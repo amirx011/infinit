@@ -1,0 +1,9 @@
+{
+  "source": "eval_pix2text.jsonl",
+  "n": 100,
+  "exp_rate": 0.18,
+  "within_1_token": 0.24,
+  "mean_ter": 0.3188750918729285,
+  "median_ter": 0.26666666666666666,
+  "mean_latency_s": 0.67521
+}

@@ -1,0 +1,9 @@
+{
+  "source": "eval_pix2text_train.jsonl",
+  "n": 100,
+  "exp_rate": 0.1,
+  "within_1_token": 0.19,
+  "mean_ter": 0.41301385749851055,
+  "median_ter": 0.3333333333333333,
+  "mean_latency_s": 0.6800699999999997
+}

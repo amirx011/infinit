@@ -1,0 +1,9 @@
+{
+  "source": "control_printed.jsonl",
+  "n": 100,
+  "exp_rate": 0.83,
+  "within_1_token": 0.9,
+  "mean_ter": 0.027017152889673608,
+  "median_ter": 0.0,
+  "mean_latency_s": null
+}

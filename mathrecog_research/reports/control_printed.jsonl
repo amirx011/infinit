@@ -1,0 +1,100 @@
+{"id": "000a4e8ca49c5a1c", "truth": "(x-y)/sqrt(2)", "pred": "( x - y ) / s q r t ( 2 )", "exact": true, "ter": 0.9230769230769231}
+{"id": "001083e26028da36", "truth": "\\nabla I=(I_{x},I_{y})", "pred": "\\nabla I = ( I _ { x } , I _ { y } )", "exact": true, "ter": 0.8235294117647058}
+{"id": "0017bb5822bcba69", "truth": "P=P(C(Z))", "pred": "P = P ( C ( Z ) )", "exact": true, "ter": 0.8888888888888888}
+{"id": "002ae6d5dd4173e4", "truth": "x_{1}-x_{2}+x_{0}=0", "pred": "x _ { 1 } - x _ { 2 } + x _ { 0 } = 0", "exact": true, "ter": 0.9473684210526315}
+{"id": "00386113d577085b", "truth": "\\langle a_{0},a_{1},...\\rangle\\in R^{\\omega}", "pred": "\\langle a _ { 0 } , a _ { 1 } , . . . \\rangle \\in R ^ { \\omega }", "exact": true, "ter": 0.8}
+{"id": "003ca9082c7047d3", "truth": "\\partial_{i}f=\\frac{\\partial f}{\\partial\\xi^{i}}:=\\frac{\\partial\\overline{f}}{\\partial\\xi^{i}}", "pred": "\\partial _ { i } f = \\frac { \\partial f } { \\partial \\xi ^ { i } } : = \\frac { \\partial f } { \\partial \\xi ^ { i } }", "exact": false, "ter": 0.8717948717948718}
+{"id": "004c9413be3ff1be", "truth": "\\langle A\\rangle_{\\psi}=||A\\psi||^{2}", "pred": "\\langle A \\rangle _ { \\psi } = | | A \\psi | | ^ { 2 }", "exact": true, "ter": 0.8421052631578947}
+{"id": "004fc8d3f626f1d9", "truth": "\\delta_{j,j_{1}}\\delta_{m,m_{1}}", "pred": "\\delta _ { j , j _ { 1 } } \\delta _ { m , m _ { 1 } }", "exact": true, "ter": 0.9545454545454546}
+{"id": "0052b8e13b5f4a36", "truth": "w(\\neg\\theta)=F_{\\neg}(w(\\theta))", "pred": "w ( \\neg \\theta ) = F _ { \\neg } ( w ( \\theta ) )", "exact": true, "ter": 0.9411764705882353}
+{"id": "00692074bbc0f678", "truth": "t\\longrightarrow F(t,t_{0},x)", "pred": "t \\longrightarrow F ( t , t _ { 0 } , x )", "exact": true, "ter": 0.8}
+{"id": "006badbfc63bbd21", "truth": "p=(p_{x},p_{y},p_{z})", "pred": "p = \\left( p _ { x } , p _ { y } , p _ { z } \\right)", "exact": true, "ter": 1.0476190476190477}
+{"id": "0082d4aa943b9f8c", "truth": "|\\frac{d^{2}y}{dx^{2}}|\\approx\\frac{1}{R}", "pred": "| \\frac { d ^ { 2 } y } { d x ^ { 2 } } | \\approx \\frac { 1 } { R }", "exact": true, "ter": 0.9629629629629629}
+{"id": "0083f66ddd05c46c", "truth": "m_{i,j}=x^{i}\\cdot x^{j}", "pred": "m _ { i , j } = x ^ { i } \\cdot x ^ { j }", "exact": true, "ter": 0.85}
+{"id": "0090db2a639b5c98", "truth": "S_{ijk}\\rightarrow S_{ij}(\\omega_{k})", "pred": "S _ { i j k } \\to S _ { i j } ( \\omega _ { k } )", "exact": false, "ter": 0.9090909090909091}
+{"id": "00915f0ffe17930e", "truth": "(g^{a}modp,g,p)", "pred": "\\left( g ^ { a } m o d p , g , p \\right)", "exact": true, "ter": 1.0666666666666667}
+{"id": "009d124a50399bba", "truth": "J_{i}=\\sum_{j}L_{ij}\\frac{\\partial F_{j}}{\\partial x_{j}}", "pred": "J _ { i } = \\sum _ { j } L _ { i j } \\frac { \\partial F _ { j } } { \\partial x _ { j } }", "exact": true, "ter": 0.8611111111111112}
+{"id": "009fb93aab47d6f5", "truth": "\\{f_{X}(\\cdot;\\theta)|\\theta\\in\\Theta\\}", "pred": "\\{ f _ { X } ( \\cdot ; \\theta ) | \\theta \\in \\Theta \\}", "exact": true, "ter": 0.9375}
+{"id": "00ad7566b9f1d872", "truth": "\\dot{x}(t)=f(x(t))", "pred": "\\dot { x } ( t ) = f ( x ( t ) )", "exact": true, "ter": 0.9333333333333333}
+{"id": "00ba90fe7f71d8c6", "truth": "\\Omega((logn)/n^{2})", "pred": "\\Omega ( ( l o g n ) / n ^ { 2 } )", "exact": true, "ter": 0.9333333333333333}
+{"id": "00c46c9b07b39bb7", "truth": "l_{n}=kl_{n}\\cdot\\frac{b_{n}}{b_{a}}\\cdot\\frac{s_{n}}{s_{a}}", "pred": "l _ { n } = k l _ { n } \\cdot \\frac { b _ { n } } { b _ { a } } \\cdot \\frac { s _ { n } } { s _ { a } }", "exact": true, "ter": 0.9772727272727273}
+{"id": "00d4fc6636cbf2d9", "truth": "\\tilde{g}_{n}=[\\begin{matrix}g_{n}\\\\ \\gamma_{n}\\end{matrix}]", "pred": "\\tilde { g } _ { n } = { g _ { n } \\brack \\gamma _ { n } }", "exact": false, "ter": 0.8536585365853658}
+{"id": "00db5331b85f4d47", "truth": "N=|V|", "pred": "N = | V |", "exact": true, "ter": 0.8}
+{"id": "00eaf4f2d3d20bb1", "truth": "B=ln(-b)", "pred": "B = l n ( - b )", "exact": true, "ter": 0.875}
+{"id": "00fcddfee1ebfee6", "truth": "2sin(x/2)", "pred": "2 s i n ( x / 2 )", "exact": true, "ter": 0.8888888888888888}
+{"id": "00fee560e6c9af79", "truth": "\\sqrt{1-\\omega^{2}r_{0}^{2}}", "pred": "\\sqrt { 1 - \\omega ^ { 2 } r _ { 0 } ^ { 2 } }", "exact": true, "ter": 0.9473684210526315}
+{"id": "010d0f9e951a7a44", "truth": "x_{i}^{\\prime}\\equiv\\frac{1}{1+e^{-\\frac{x_{i}-\\mu_{i}}{\\sigma_{i}}}}", "pred": "x _ { i } ^ { \\prime } \\equiv \\frac { 1 } { 1 + e ^ { - \\frac { x _ { i } - \\mu _ { i } } { \\sigma _ { i } } } }", "exact": true, "ter": 0.9772727272727273}
+{"id": "010d4fea2361f01f", "truth": "Inj(M_{i})<\\epsilon(n)", "pred": "I n j ( M _ { i } ) < \\epsilon ( n )", "exact": true, "ter": 0.9333333333333333}
+{"id": "0111fa141bb73b48", "truth": "-a^{n}u[-n-1]", "pred": "- a ^ { n } u [ - n - 1 ]", "exact": true, "ter": 0.9230769230769231}
+{"id": "0114e881d8b22bbb", "truth": "(\\Lambda(A):A\\in B_{b}(S))", "pred": "( \\Lambda ( A ) : A \\in B _ { b } ( S ) )", "exact": true, "ter": 0.8333333333333334}
+{"id": "011f1f41eb55b661", "truth": "(\\frac{lnN}{N})\\rightarrow0", "pred": "( \\frac { l n N } { N } ) \\to 0", "exact": false, "ter": 1.0}
+{"id": "0121d7fdad59c8ab", "truth": "\\Leftrightarrow|PA|^{2}=9|PB|^{2}", "pred": "\\Leftrightarrow | P A | ^ { 2 } = 9 | P B | ^ { 2 }", "exact": true, "ter": 0.9473684210526315}
+{"id": "01292cf19c2c9c7c", "truth": "u=1+l^{2}+m^{2}", "pred": "u = 1 + l ^ { 2 } + m ^ { 2 }", "exact": true, "ter": 0.9333333333333333}
+{"id": "013a32b84ce6252f", "truth": "\\{L(u,v):u,v\\in X\\}", "pred": "\\{ L ( u , v ) : u , v \\in X \\}", "exact": true, "ter": 0.8}
+{"id": "01453872d3d2afe5", "truth": "=J+\\epsilon_{0}\\frac{\\partial E}{\\partial t}", "pred": "= J + \\epsilon _ { 0 } \\frac { \\partial E } { \\partial t }", "exact": true, "ter": 0.7368421052631579}
+{"id": "014f7412fa06f5c0", "truth": "||L_{x}||_{(l^{p})^{*}}=||x||_{q}", "pred": "| | L _ { x } | | _ { ( l ^ { p } ) ^ { \\ast } } = | | x | | _ { q }", "exact": false, "ter": 1.0}
+{"id": "015e012d8baa97f3", "truth": "\\epsilon,\\delta,K>0", "pred": "\\epsilon , \\delta , K > 0", "exact": true, "ter": 0.8571428571428571}
+{"id": "016a39f81ff20b8d", "truth": "\\frac{\\partial}{\\partial\\overline{z}}w(z)=0", "pred": "\\frac { \\partial } { \\partial \\overline { { z } } } w ( z ) = 0", "exact": true, "ter": 1.1764705882352942}
+{"id": "01752f0f5fba0225", "truth": "L=(\\begin{matrix}1&0\\\\ \\frac{-1}{f}&1\\end{matrix})", "pred": "L = ( { \\frac { 1 } { f } } & { 0 } \\\\ { \\frac { - 1 } { f } } & { 1 } \\\\ \\end{matrix}", "exact": false, "ter": 1.2432432432432432}
+{"id": "0175c1fb5814dc11", "truth": "\\Omega=\\sqrt{|\\chi_{g,e}|^{2}+\\delta^{2}}", "pred": "\\Omega = \\sqrt { | \\chi _ { g , e } | ^ { 2 } + \\delta ^ { 2 } }", "exact": true, "ter": 0.9583333333333334}
+{"id": "0180366e774d93be", "truth": "\\Omega(eg)=g^{-1}\\Omega(e)g", "pred": "\\Omega ( e g ) = g ^ { - 1 } \\Omega ( e ) g", "exact": true, "ter": 0.9411764705882353}
+{"id": "01859fc130dc9008", "truth": "(++++)", "pred": "( + + + + )", "exact": true, "ter": 0.8333333333333334}
+{"id": "01917677eaf160bb", "truth": "Pr(s|I)\\propto1/s", "pred": "P r ( s | I ) \\propto 1 / s", "exact": true, "ter": 0.9090909090909091}
+{"id": "0199f657babdf636", "truth": "\\prod_{p}p/(p-1)", "pred": "\\prod _ { p } { p / ( p - 1 ) }", "exact": false, "ter": 1.25}
+{"id": "01a2f3186b7e33e1", "truth": "(2n,n,\\lambda,1)", "pred": "( 2 n , n , \\lambda , 1 )", "exact": true, "ter": 0.9}
+{"id": "01a53ae1e3a9b918", "truth": "E:R^{n}\\rightarrow T_{p}M", "pred": "E : R ^ { n } \\to T _ { p } M", "exact": false, "ter": 0.8666666666666667}
+{"id": "01ab618a2350036f", "truth": "f_{n}\\rightarrow\\chi_{[1,2)}", "pred": "f _ { n } \\to \\chi _ { [ 1 , 2 ) }", "exact": false, "ter": 1.0}
+{"id": "01b552b8a037ab13", "truth": "T_{pq}(e_{p}\\otimes e_{q})", "pred": "T _ { p q } ( e _ { p } \\otimes e _ { q } )", "exact": true, "ter": 0.85}
+{"id": "01b74db41e479782", "truth": "\\vec{x}\\in S", "pred": "\\vec { x } \\in S", "exact": true, "ter": 0.5714285714285714}
+{"id": "01c37bbe7ea55c56", "truth": "T+ATT=1+E", "pred": "T + A T T = 1 + E", "exact": true, "ter": 0.8888888888888888}
+{"id": "01cdd808862eab64", "truth": "T^{t}:=S^{1}\\times\\cdot\\cdot\\cdot\\times S^{1}", "pred": "T ^ { t } : = S ^ { 1 } \\times \\cdots \\times S ^ { 1 }", "exact": false, "ter": 0.8260869565217391}
+{"id": "01cf085d26abe325", "truth": "G^{p^{k}}=\\{g^{p^{k}}|g\\in G\\}", "pred": "G ^ { p ^ { k } } = \\{ g ^ { p ^ { k } } | g \\in G \\}", "exact": true, "ter": 0.8846153846153846}
+{"id": "01d12458811a5a38", "truth": "\\Omega=arg(-z_{2},z_{1})", "pred": "\\Omega = a r g ( - z _ { 2 } , z _ { 1 } )", "exact": true, "ter": 0.9473684210526315}
+{"id": "01d2b56291c7ffdd", "truth": "N_{i}\\overline{r_{i}}", "pred": "N _ { i } \\overline { { r _ { i } } }", "exact": false, "ter": 1.2307692307692308}
+{"id": "01d2f97f90ed79e6", "truth": "m\\equiv\\frac{RF_{,R}}{F}", "pred": "m \\equiv \\frac { R F _ { , R } } { F }", "exact": true, "ter": 0.9333333333333333}
+{"id": "01d4d9a9dc145333", "truth": "K_{m}=\\frac{1}{2}(k_{1}+k_{2})", "pred": "K _ { m } = { \\frac { 1 } { 2 } } ( k _ { 1 } + k _ { 2 } )", "exact": false, "ter": 1.1153846153846154}
+{"id": "01d54b93c127e89c", "truth": "F^{0}[f]=f", "pred": "F ^ { 0 } [ f ] = f", "exact": true, "ter": 0.9}
+{"id": "01d90fce29b20f64", "truth": "A\\models_{X}^{+}Rt_{1}...t_{n}", "pred": "A \\models _ { X } ^ { + } R t _ { 1 } . . . t _ { n }", "exact": true, "ter": 0.9583333333333334}
+{"id": "01e4c8973307a964", "truth": "|g,n\\rangle\\rightarrow|e,n-1\\rangle", "pred": "| g , n \\rangle \\to | e , n - 1 \\rangle", "exact": false, "ter": 1.0}
+{"id": "01e6c79f4d27bc54", "truth": "N(t)=N_{0}2^{-t/t_{1/2}}", "pred": "N ( t ) = N _ { 0 } 2 ^ { - t / t _ { 1 / 2 } }", "exact": true, "ter": 0.9583333333333334}
+{"id": "01f3445177808c3d", "truth": "X_{2i}\\epsilon R^{Q}", "pred": "X _ { 2 i } \\epsilon R ^ { Q }", "exact": true, "ter": 0.7692307692307693}
+{"id": "0204f1101b3f4033", "truth": "(x,y,\\theta,\\kappa,\\kappa^{\\prime})", "pred": "( x , y , \\theta , \\kappa , \\kappa ^ { \\prime } )", "exact": true, "ter": 0.9333333333333333}
+{"id": "02248037ee4a5528", "truth": "(h,h(\\hat{k}),h(\\hat{l}))", "pred": "( h , h ( \\hat { k } ) , h ( \\hat { l } ) )", "exact": true, "ter": 0.9473684210526315}
+{"id": "022b4cfb5a5a3856", "truth": "d^{\\prime}=V_{ud}d+V_{us}s", "pred": "d ^ { \\prime } = V _ { u d } d + V _ { u s } s", "exact": true, "ter": 0.9523809523809523}
+{"id": "022be26e0a8ab535", "truth": "|\\psi\\rangle=\\sum_{n=0}^{\\infty}a_{n}|\\psi_{n}\\rangle", "pred": "| \\psi \\rangle = \\sum _ { n = 0 } ^ { \\infty } a _ { n } | \\psi _ { n } \\rangle", "exact": true, "ter": 0.9629629629629629}
+{"id": "0235a447c15a24d7", "truth": "nlog_{2}n-\\frac{n}{ln2}", "pred": "n l o g _ { 2 } n - \\frac n { l n 2 }", "exact": true, "ter": 0.8421052631578947}
+{"id": "023a443f36a838ff", "truth": "\\nabla_{\\vec{\\theta}}=D_{d}\\nabla", "pred": "\\nabla _ { \\vec { \\theta } } = D _ { d } \\nabla", "exact": true, "ter": 0.9333333333333333}
+{"id": "024279a4b8037bae", "truth": "f(y)=2+2y+y^{2}", "pred": "f ( y ) = 2 + 2 y + y ^ { 2 }", "exact": true, "ter": 0.9333333333333333}
+{"id": "0247a5d7e1002d66", "truth": "|V_{0}|\\gg E_{f}", "pred": "| V _ { 0 } | \\gg E _ { f }", "exact": true, "ter": 0.7857142857142857}
+{"id": "0255dc5b14261907", "truth": "1+x+\\frac{x^{2}}{2}", "pred": "1 + x + \\frac { x ^ { 2 } } { 2 }", "exact": true, "ter": 0.9333333333333333}
+{"id": "025f51bee0e59494", "truth": "g=g_{-1}\\oplus g_{0}\\oplus g_{1}", "pred": "g = g _ { - 1 } \\oplus g _ { 0 } \\oplus g _ { 1 }", "exact": true, "ter": 0.7727272727272727}
+{"id": "02657f6bba1d2004", "truth": "f_{a}(bx)=f_{f_{a}(b)}(x)", "pred": "f _ { a } ( b x ) = f _ { f _ { a } ( b ) } ( x )", "exact": true, "ter": 0.96}
+{"id": "026fd85034106735", "truth": "T^{-1}=(T_{b}^{a})^{-1}", "pred": "T ^ { - 1 } = ( T _ { b } ^ { a } ) ^ { - 1 }", "exact": true, "ter": 0.9565217391304348}
+{"id": "02720f6a67e8bc09", "truth": "L_{10}=(C/P)^{p}", "pred": "L _ { 1 0 } = ( C / P ) ^ { p }", "exact": true, "ter": 0.9375}
+{"id": "0272a794109d5d2d", "truth": "P_{F}=\\sqrt{P_{P}\\cdot P_{L}}", "pred": "P _ { F } = \\sqrt { P _ { P } \\cdot P _ { L } }", "exact": true, "ter": 0.8571428571428571}
+{"id": "0276c02c9b9222e9", "truth": "f^{-1}(y)=\\sqrt{y}", "pred": "f ^ { - 1 } ( y ) = \\sqrt { y }", "exact": true, "ter": 0.9285714285714286}
+{"id": "028414d36ea98262", "truth": "\\Delta b/b^{2}\\approx\\Delta f/f^{2}", "pred": "\\Delta b / b ^ { 2 } \\approx \\Delta f / f ^ { 2 }", "exact": true, "ter": 0.7368421052631579}
+{"id": "02894b4ff1ee6c7b", "truth": "0/x=0,x/x=1", "pred": "0 / x = 0 , x / x = 1", "exact": true, "ter": 0.9090909090909091}
+{"id": "028cf1f0507df703", "truth": "U_{i}(I)=I_{L_{i}}", "pred": "U _ { i } ( I ) = I _ { L _ { i } }", "exact": true, "ter": 0.9444444444444444}
+{"id": "029b5da0999d4903", "truth": "\\omega_{\\{(k,i),(k^{\\prime},i^{\\prime}),(k^{\\prime\\prime},i^{\\prime\\prime})\\}}", "pred": "\\omega \\{ ( k , i ) , ( k ^ { \\prime } , i ^ { \\prime } ) , ( k ^ { \\prime \\prime } , i ^ { \\prime \\prime } ) \\}", "exact": false, "ter": 0.9512195121951219}
+{"id": "029decc2d74fd082", "truth": "abca^{-1}b^{-1}d\\sim?", "pred": "a b c a ^ { - 1 } b ^ { - 1 } d \\sim ?", "exact": true, "ter": 0.9444444444444444}
+{"id": "02ace78dfc726867", "truth": "2sin(\\theta/2)r", "pred": "2 s i n ( \\theta / 2 ) r", "exact": true, "ter": 0.9}
+{"id": "02aced0c052805c6", "truth": "1/x\\approx1-x", "pred": "1 / x \\approx 1 - x", "exact": true, "ter": 0.8571428571428571}
+{"id": "02b1dc6d4efd493a", "truth": "\\Omega(R)=cP(R)", "pred": "\\Omega ( R ) = c P ( R )", "exact": true, "ter": 0.9}
+{"id": "02b7060b95d998eb", "truth": "-|I|>I_{0}", "pred": "- | I | > I _ { 0 }", "exact": true, "ter": 0.9}
+{"id": "02c39c1be9d660b7", "truth": "1-4\\pi r^{3}/3V", "pred": "1 - 4 \\pi r ^ { 3 } / 3 V", "exact": true, "ter": 0.7692307692307693}
+{"id": "02c6f6dea91a2a06", "truth": "(RU^{2}D^{-1}BD^{-1})", "pred": "( R U ^ { 2 } D ^ { - 1 } B D ^ { - 1 } )", "exact": true, "ter": 0.9523809523809523}
+{"id": "02c9daf282f5a1e3", "truth": "\\sum_{x\\in\\{0,1\\}^{T}}|x\\rangle|f(x)\\rangle", "pred": "\\sum _ { x \\in \\{ 0 , 1 \\} ^ { T } } | x \\rangle | f ( x ) \\rangle", "exact": true, "ter": 0.9583333333333334}
+{"id": "02d5b5f98ac5fbd2", "truth": "f_{z}(x)=e^{ix^{t}Zx/2}", "pred": "f _ { z } ( x ) = e ^ { i x ^ { t } Z x / 2 }", "exact": true, "ter": 0.9565217391304348}
+{"id": "02da6f52e30f674d", "truth": "2^{k}t_{0}", "pred": "2 ^ { k } t _ { 0 }", "exact": true, "ter": 0.9}
+{"id": "02dcdb815d18cdf1", "truth": "f(x_{t},t)=x_{t}e^{\\theta t}", "pred": "f ( x _ { t } , t ) = x _ { t } e ^ { \\theta t }", "exact": true, "ter": 0.8695652173913043}
+{"id": "02de91b624143438", "truth": "y^{2}=x^{3}-n^{2}x", "pred": "y ^ { 2 } = x ^ { 3 } - n ^ { 2 } x", "exact": true, "ter": 0.9444444444444444}
+{"id": "030373f9d3edac3b", "truth": "\\frac{R_{U}}{r_{e}}\\approx\\frac{r_{H}}{r_{e}}\\approx10^{42}", "pred": "{ \\frac { R _ { U } } { r _ { e } } } \\approx { \\frac { r _ { H } } { r _ { e } } } \\approx 1 0 ^ { 4 2 }", "exact": false, "ter": 1.1794871794871795}
+{"id": "030a0f18b6fcb87b", "truth": "\\pi(x)-\\pi(\\frac{x}{2})\\ge1", "pred": "\\pi ( x ) - \\pi ( \\frac { x } { 2 } ) \\geq 1", "exact": false, "ter": 1.0}
+{"id": "030ea5646116a251", "truth": "M_{2}=P_{1}^{\\prime}|P_{2}|...", "pred": "M _ { 2 } = P _ { 1 } ^ { \\prime } | P _ { 2 } | . . .", "exact": true, "ter": 0.96}
+{"id": "0316d949cd776194", "truth": "X_{k}=p(e^{2\\pi i\\frac{k}{2^{n}}})", "pred": "X _ { k } = p ( e ^ { 2 \\pi i \\frac { k } { 2 ^ { n } } } )", "exact": true, "ter": 0.8928571428571429}
+{"id": "032278982233fefa", "truth": "L_{r},L_{t},L_{L}/10", "pred": "L _ { r } , L _ { t } , L _ { L } / 1 0", "exact": true, "ter": 0.95}
+{"id": "032360b882783120", "truth": "\\kappa_{2}=\\mu_{2}^{\\prime}-{\\mu_{1}^{\\prime}}^{2}", "pred": "\\kappa _ { 2 } = \\mu _ { 2 } ^ { \\prime } - \\mu _ { 1 } ^ { \\prime } ^ { 2 }", "exact": false, "ter": 0.9032258064516129}
+{"id": "0325d90612c71772", "truth": "\\hat{\\Sigma}_{j,/j}", "pred": "\\hat { \\Sigma } _ { j , / j }", "exact": true, "ter": 0.9090909090909091}
+{"id": "03277de2f80a8aaf", "truth": "Y_{n+1}=I-XY_{n}", "pred": "Y _ { n + 1 } = I - X Y _ { n }", "exact": true, "ter": 0.9375}
+{"id": "0333d9584ff7c0d0", "truth": "f^{-1}(x)=\\frac{1}{f(x)}", "pred": "f ^ { - 1 } ( x ) = \\frac { 1 } { f ( x ) }", "exact": true, "ter": 0.95}
