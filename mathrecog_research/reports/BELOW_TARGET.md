@@ -12,7 +12,7 @@ The domain slice is defined by tokens (`src/domain_slice.py`): at least one of
 `=` sign. 124 of the 200 `test`+`valid` inks qualify; the list is fixed in
 `reports/domain_slice.json`. **This is the slice the 70% bar refers to, and the
 shipping int8 model measures 15.3% (19/124) exact, 20.2% (25/124) correct within
-the top-3 candidates** (`reports/boosts.md`).
+the top-3 candidates and 22.6% (28/124) within top-5** (`reports/boosts.md`).
 
 ## Measured numbers (100 inks per split unless stated, this CPU)
 

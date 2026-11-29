@@ -57,7 +57,7 @@ Filled from `reports/eval_boost_greedy_beam3_summary.json`,
 | greedy only, int8 model | 15.3% (19/124) | — | — | — | — | 0.76 s |
 | greedy + beam 3, int8 | 15.3% (19/124) | 20.2% (25/124) | 16.1% (20/124) | — | — | 0.76 s |
 | greedy + beam 3, int8, TTA 2.5/3.0/3.5 | 14.5% (18/124) | 20.2% (25/124) | 15.3% (19/124) | 15.3% (19/124) | 14.5% (18/124) | 5.92 s |
-| greedy + beam 5, int8 | | | | | — | |
+| greedy + beam 5, int8 | 15.3% (19/124) | 22.6% (28/124) | 16.1% (20/124) | 16.1% (20/124) | — | 2.96 s |
 
 ## Reading the result
 
@@ -65,8 +65,10 @@ Three findings, all measured:
 
 1. **The alternatives are worth showing.** Beam 3 raises the ceiling from
    15.3% to 20.2%: on 6 more samples the correct reading is in the list even
-   though the greedy answer is wrong. The UI's alternative chips are therefore
-   not decoration; the plan's "correct within top-3" number is 20.2%.
+   though the greedy answer is wrong. Beam 5 reaches 22.6% (+9 samples) but
+   costs 2.96 s against 0.76 s, so the shipping default stays at top-3 and the
+   wider search is an opt-in. The plan's "correct within top-3" number is
+   20.2%.
 2. **Parser rescoring recovers one sample** (15.3% → 16.1%). The converter is a
    weak filter: 46.8% of samples have at least one candidate that converts and
    parses, but a wrong reading often parses too (it is still valid LaTeX). It is
