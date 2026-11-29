@@ -57,11 +57,13 @@ target_link_libraries(mathrecog_objects PUBLIC
     "${ONNXRUNTIME_LIBRARY}" "${ODECORE_LIBRARY}")
 
 add_library(mathrecog SHARED $<TARGET_OBJECTS:mathrecog_objects>)
+# Installed layout puts libonnxruntime.so next to libmathrecog.so, so $ORIGIN
+# is enough there.  A build-tree load (Flutter tests, the CLI) has to find ONNX
+# Runtime and libodecore where they were built instead.
 set_target_properties(mathrecog PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION 0
     OUTPUT_NAME mathrecog
-    BUILD_WITH_INSTALL_RPATH TRUE
     INSTALL_RPATH "$ORIGIN"
     BUILD_RPATH "${ONNXRUNTIME_ROOT}/lib;${CMAKE_CURRENT_SOURCE_DIR}/../core/build/lib")
 target_link_libraries(mathrecog PRIVATE "${ONNXRUNTIME_LIBRARY}" "${ODECORE_LIBRARY}")

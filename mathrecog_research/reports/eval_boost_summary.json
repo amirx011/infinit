@@ -1,0 +1,17 @@
+{
+  "tag": "pix2text-mfr-int8-boost",
+  "samples": "/home/RooTx/Desktop/infinit/mathrecog_research/reports/domain_slice.json",
+  "n": 3,
+  "tta_widths": [
+    3.0
+  ],
+  "beam": 3,
+  "greedy_exp_rate": 0.3333333333333333,
+  "oracle_top_k": 0.3333333333333333,
+  "reranked_exp_rate": 0.3333333333333333,
+  "voted_exp_rate": 0.3333333333333333,
+  "converter_usable_rate": 0.6666666666666666,
+  "mean_ter": 0.19528619528619529,
+  "mean_latency_s": 0.529,
+  "wall_s": 1.6
+}

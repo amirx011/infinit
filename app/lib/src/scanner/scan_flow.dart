@@ -19,6 +19,8 @@ import 'package:image/image.dart' as img;
 
 import '../l10n.dart';
 import '../native_engine.dart';
+import '../recognizer/adapt.dart';
+import '../recognizer_engine.dart';
 import '../scanner_engine.dart';
 import '../theme.dart';
 import 'board.dart';
@@ -292,6 +294,7 @@ class ScanFlowPage extends StatefulWidget {
 class _ScanFlowPageState extends State<ScanFlowPage> {
   final _editor = TextEditingController();
   ScannerEngine? _scanner;
+  RecognizerEngine? _recognizer;
   ui.Image? _preview;
   final _previews = <ui.Image>[];
   int _sourceWidth = 0;
@@ -445,10 +448,15 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       _error = null;
     });
     try {
-      final scanner = _scanner ??= await ScannerEngine.load();
-      final result = await scanner.read(bytes);
+      final engine = _recognizer ??= await RecognizerEngine.load();
+      final reading = await engine.recognizeBytes(bytes);
       final preview = await _decodePreview(bytes);
       if (!mounted) return;
+      final result = scanResultFromRecognizer(
+        reading,
+        width: preview.width,
+        height: preview.height,
+      );
       _previews.add(preview);
       _editor.text = result.kind == 'matrix' && result.matrix.isNotEmpty
           ? result.matrix

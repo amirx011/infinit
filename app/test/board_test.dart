@@ -33,7 +33,7 @@ void main() {
     expect(find.byTooltip(l10n.t('scan.board_clear')), findsOneWidget);
     expect(find.byTooltip(l10n.t('scan.board.fit')), findsOneWidget);
     expect(find.byTooltip(l10n.t('scan.board.settings')), findsOneWidget);
-    expect(find.byTooltip(l10n.t('scan.samples.title')), findsOneWidget);
+    expect(find.byTooltip(l10n.t('scan.result.other_readings')), findsOneWidget);
   });
 
   testWidgets('fixing a symbol needs a reading first', (tester) async {

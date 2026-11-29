@@ -115,6 +115,20 @@ The photo path does not detect formulas inside a full page: the app crops first.
 6. **Convert** — `ode_solve({"mode":"latex"})` in `libodecore`, then
    `{"mode":"parse"}` to report `parses`.
 
+## Flutter integration
+
+`app/lib/src/recognizer_engine.dart` opens the library once and runs every call
+in a background isolate, so the UI thread never blocks and no native pointer
+crosses an isolate boundary. `app/lib/src/recognizer/adapt.dart` maps the JSON
+candidates onto the `ScanResult` the scan screens already render: candidate 0 is
+the reading, the rest are the alternative chips, and a reading the core cannot
+parse is shown as `partial` for editing instead of being hidden.
+
+Library search order on the device: `INFINIT_RECOG_LIB`, then the bundled
+`lib/libmathrecog.so` (or `mathrecog.dll`), then the build tree. The whiteboard
+sends strokes directly; the photo path crops first and sends a PNG. Recognition
+is bounded by a 30 s timeout so a stalled model cannot leave a spinner forever.
+
 ## Model directory
 
 A model folder contains `encoder_model.onnx`, `decoder_model.onnx` and

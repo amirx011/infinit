@@ -1,25 +1,24 @@
-// In-app handwriting board. Strokes stay on the device, are rasterized to a
-// black-on-white bitmap, and go through the same classical recognizer as a
-// photo. Recognition runs on a short debounce for a live preview; the user
-// confirms before anything is solved.
+// In-app handwriting board. Strokes stay on the device and go straight to the
+// formula recognizer, which returns the reading plus whole-expression
+// alternatives. Recognition runs on a short debounce for a live preview; the
+// user confirms before anything is solved.
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 
 import '../l10n.dart';
+import '../recognizer/adapt.dart';
+import '../recognizer_engine.dart';
 import '../scanner_engine.dart';
 import '../theme.dart';
 import 'board_store.dart';
 import 'calibration_page.dart';
-import 'prototype_store.dart';
 
 class HandwritingBoardPage extends StatefulWidget {
   const HandwritingBoardPage({super.key, required this.l10n});
@@ -44,13 +43,13 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   final _store = BoardStore();
   Timer? _debounce;
   Timer? _saveTimer;
-  ScannerEngine? _scanner;
+  RecognizerEngine? _recognizer;
+  String? _recognizerError;
   String? _previewLatex;
-  /// The last reading, kept so a symbol can be fixed without re-running the
-  /// vision stages and so the strokes of the fixed symbol can become a
-  /// prototype (§12A.5).
+
+  /// The last reading, kept so the alternatives sheet does not re-run the
+  /// model.
   ScanResult? _result;
-  final Map<int, String> _fixes = {};
   bool _recognizing = false;
   bool _eraser = false;
   /// Stylus-only mode: a finger pans instead of drawing, which is how the plan
@@ -72,7 +71,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   @override
   void initState() {
     super.initState();
-    _loadScanner();
+    _loadRecognizer();
     _restore();
   }
 
@@ -142,12 +141,16 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     });
   }
 
-  Future<void> _loadScanner() async {
+  Future<void> _loadRecognizer() async {
     try {
-      final scanner = await ScannerEngine.load();
-      if (mounted) setState(() => _scanner = scanner);
-    } catch (_) {
-      // The board still works; recognition reports the failure when used.
+      final engine = await RecognizerEngine.load();
+      if (!mounted) return;
+      setState(() => _recognizer = engine);
+      // Strokes drawn while the library was loading have not been read yet.
+      if (_strokes.isNotEmpty || _typed.isNotEmpty) _scheduleRecognition();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _recognizerError = '$error');
     }
   }
 
@@ -195,27 +198,33 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       return;
     }
     if (_recognizedRevision == _revision && _previewLatex != null) return;
-    final scanner = _scanner;
-    if (scanner == null) return;
+    final engine = _recognizer;
+    if (engine == null) return;
     final revision = _revision;
     final request = ++_request;
-    scanner.cancel();
     setState(() => _recognizing = true);
     try {
       // Typed quick-keys are text, not strokes, so a board with typed symbols
-      // still goes through the bitmap path. Pure ink uses the stroke front end,
-      // which knows which strokes belong to the same symbol.
-      final ScanResult result;
+      // goes through the raster path. Pure ink uses the stroke entry point.
+      final int width = _boardWidth.round();
+      final int height = _boardHeight.round();
+      final RecognizerResult reading;
       if (_typed.isEmpty) {
-        result = await scanner.readInk(
-          _strokes,
-          width: _boardWidth.round(),
-          height: _boardHeight.round(),
-        );
+        reading = await engine.recognizeStrokes([
+          for (final stroke in _strokes)
+            [
+              for (final point in stroke) [point.dx, point.dy, 0.0],
+            ],
+        ]);
       } else {
         final png = await _rasterize(pixelRatio: 1.0);
-        result = await scanner.read(png);
+        reading = await engine.recognizeBytes(png);
       }
+      final result = scanResultFromRecognizer(
+        reading,
+        width: width,
+        height: height,
+      );
       if (!mounted || request != _request) return;
       setState(() {
         _previewLatex = result.latex.isEmpty ? result.expression : result.latex;
@@ -416,9 +425,11 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
             onPressed: _redoStroke,
           ),
           IconButton(
-            tooltip: l.t('scan.action.fix_symbols'),
+            tooltip: l.t('scan.result.other_readings'),
             icon: const Icon(Icons.spellcheck_rounded),
-            onPressed: (_result?.glyphs.isEmpty ?? true) ? null : _openFixSheet,
+            onPressed: (_result?.alternatives.isEmpty ?? true)
+                ? null
+                : _openAlternativesSheet,
           ),
           IconButton(
             tooltip: l.t('scan.board_clear'),
@@ -432,7 +443,6 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
               _typedRedo.clear();
               _previewLatex = null;
               _result = null;
-              _fixes.clear();
               ++_revision;
             }),
           ),
@@ -475,34 +485,6 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
               ),
             ],
           ),
-          PopupMenuButton<String>(
-            tooltip: l.t('scan.samples.title'),
-            icon: const Icon(Icons.psychology_alt_outlined),
-            onSelected: _samplesAction,
-            itemBuilder: (context) => [
-              PopupMenuItem<String>(
-                enabled: false,
-                child: Text(
-                  l.t('scan.samples.count', {
-                    'count': '${_scanner?.prototypeCount ?? 0}'
-                        ' / ${_scanner?.inkPrototypeCount ?? 0}',
-                  }),
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'export',
-                child: Text(l.t('scan.samples.export')),
-              ),
-              PopupMenuItem<String>(
-                value: 'import',
-                child: Text(l.t('scan.samples.import')),
-              ),
-              PopupMenuItem<String>(
-                value: 'reset',
-                child: Text(l.t('scan.samples.reset')),
-              ),
-            ],
-          ),
           IconButton(
             tooltip: _eraser ? l.t('scan.board_pen') : l.t('scan.board_eraser'),
             isSelected: _eraser,
@@ -521,6 +503,16 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
+            if (_recognizerError != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  l.t('ui.scanner_unavailable', {'error': _recognizerError!}),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: c.warning,
+                  ),
+                ),
+              ),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -732,11 +724,13 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   }
 
   /// Symbols the user can fix, one row each.
-  Future<void> _openFixSheet() async {
+  /// Whole-expression alternatives from the model. Picking one only changes
+  /// the preview: the confirmed board is rasterised and read again by the scan
+  /// flow, so the choice never silently replaces the final result.
+  Future<void> _openAlternativesSheet() async {
     final result = _result;
-    final scanner = _scanner;
-    if (result == null || scanner == null) return;
-    final glyph = await showModalBottomSheet<ScanGlyph>(
+    if (result == null || result.alternatives.isEmpty) return;
+    final picked = await showModalBottomSheet<ScanReading>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
@@ -746,248 +740,42 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(
-                l.t('scan.fix.hint'),
-                style: Theme.of(sheetContext).textTheme.bodySmall,
+                l.t('scan.result.other_readings'),
+                style: Theme.of(sheetContext).textTheme.titleSmall,
               ),
             ),
-            for (final entry in result.glyphs)
+            for (final alternative in result.alternatives)
               ListTile(
                 dense: true,
-                leading: Text(
-                  '#${entry.id}',
-                  style: const TextStyle(
-                    fontFamily: 'DejaVu Sans Mono',
-                    fontFamilyFallback: ['monospace'],
+                title: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(alternative.expression),
+                ),
+                subtitle: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    alternative.latex,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'DejaVu Sans Mono',
+                      fontFamilyFallback: ['monospace'],
+                    ),
                   ),
                 ),
-                title: Text(entry.label, textDirection: TextDirection.ltr),
-                subtitle: Text(entry.score.toStringAsFixed(2)),
-                onTap: () => Navigator.of(sheetContext).pop(entry),
+                trailing: Text((1.0 - alternative.cost).toStringAsFixed(2)),
+                onTap: () => Navigator.of(sheetContext).pop(alternative),
               ),
           ],
         ),
       ),
     );
-    if (glyph == null || !mounted) return;
-    final label = await _pickLabel(glyph);
-    if (label == null || label.isEmpty || !mounted) return;
-    await _applyFix(glyph, label);
-  }
-
-  /// Alternatives first, then a free text field: the same ordering as the photo
-  /// correction sheet.
-  Future<String?> _pickLabel(ScanGlyph glyph) async {
-    return showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        final controller = TextEditingController(text: glyph.label);
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  l.t('scan.fix.title'),
-                  style: Theme.of(sheetContext).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final alternative in glyph.alternatives)
-                      ActionChip(
-                        label: Text(alternative.glyph),
-                        onPressed: () =>
-                            Navigator.of(sheetContext).pop(alternative.glyph),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: controller,
-                  textDirection: TextDirection.ltr,
-                  decoration: InputDecoration(
-                    labelText: l.t('scan.fix.type_symbol'),
-                    hintText: l.t('scan.fix.type_hint'),
-                  ),
-                  onSubmitted: (value) => Navigator.of(sheetContext).pop(value),
-                ),
-                const SizedBox(height: 10),
-                FilledButton(
-                  onPressed: () => Navigator.of(sheetContext).pop(
-                    controller.text.trim(),
-                  ),
-                  child: Text(l.t('scan.action.use')),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _applyFix(ScanGlyph glyph, String label) async {
-    final scanner = _scanner;
-    final result = _result;
-    if (scanner == null || result == null) return;
-    setState(() => _recognizing = true);
-    _fixes[glyph.id] = label;
-    try {
-      final rebuilt = result.session != 0
-          ? await scanner.relabel(result.session, _fixes)
-          : await scanner.readInk(
-              _strokes,
-              width: _boardWidth.round(),
-              height: _boardHeight.round(),
-              overrides: _fixes,
-            );
-      if (!mounted) return;
-      setState(() {
-        _result = rebuilt;
-        _previewLatex = rebuilt.latex.isEmpty ? rebuilt.expression : rebuilt.latex;
-        _recognizing = false;
-        _recognizedRevision = _revision;
-      });
-      await _learnFromFix(glyph, label);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _recognizing = false);
-    }
-  }
-
-  /// The strokes inside the fixed symbol's box become a stroke prototype, so
-  /// the next time the user writes it the ink matcher already knows it.
-  Future<void> _learnFromFix(ScanGlyph glyph, String label) async {
-    final scanner = _scanner;
-    if (scanner == null || glyph.box.length < 4) return;
-    final left = glyph.box[0].toDouble();
-    final top = glyph.box[1].toDouble();
-    final right = left + glyph.box[2];
-    final bottom = top + glyph.box[3];
-    final inside = <List<Offset>>[];
-    for (final stroke in _strokes) {
-      final hits = stroke
-          .where(
-            (point) =>
-                point.dx >= left - 6 &&
-                point.dx <= right + 6 &&
-                point.dy >= top - 6 &&
-                point.dy <= bottom + 6,
-          )
-          .length;
-      if (stroke.isEmpty) continue;
-      if (hits * 2 >= stroke.length) inside.add(stroke);
-    }
-    if (inside.isEmpty) return;
-    if (!scanner.addInkPrototype(
-      label,
-      inside,
-      width: _boardWidth.round(),
-      height: _boardHeight.round(),
-    )) {
-      return;
-    }
-    final bytes = scanner.exportInkPrototypes();
-    if (bytes != null && bytes.isNotEmpty) {
-      await PrototypeStore().saveInk(bytes);
-    }
-  }
-
-  /// Export, import and reset the personal prototype set. The file is the
-  /// native prototype format, so it can be carried between devices.
-  Future<void> _samplesAction(String action) async {
-    final scanner = _scanner;
-    if (scanner == null) return;
-    try {
-      switch (action) {
-        case 'export':
-          final raster = scanner.exportPrototypes();
-          final ink = scanner.exportInkPrototypes();
-          if ((raster == null || raster.isEmpty) &&
-              (ink == null || ink.isEmpty)) {
-            _toast(l.t('scan.samples.empty'));
-            return;
-          }
-          final location = await getSaveLocation(
-            suggestedName: 'infinit-samples.bin',
-            acceptedTypeGroups: const [
-              XTypeGroup(label: 'prototypes', extensions: ['bin']),
-            ],
-          );
-          if (location == null) return;
-          if (raster != null && raster.isNotEmpty) {
-            await XFile.fromData(
-              raster,
-              name: 'infinit-samples.bin',
-            ).saveTo(location.path);
-          }
-          // The stroke bank travels next to the raster bank as a companion
-          // file: two formats, two files, no container to parse.
-          if (ink != null && ink.isNotEmpty) {
-            final companion = _companionPath(location.path);
-            await XFile.fromData(
-              ink,
-              name: 'infinit-ink-samples.bin',
-            ).saveTo(companion);
-          }
-          _toast(l.t('scan.samples.saved'));
-        case 'import':
-          final file = await openFile(
-            acceptedTypeGroups: const [
-              XTypeGroup(label: 'prototypes', extensions: ['bin']),
-            ],
-          );
-          if (file == null) return;
-          final bytes = await file.readAsBytes();
-          final rasterOk = scanner.loadPrototypes(bytes);
-          if (rasterOk) await PrototypeStore().save(bytes);
-          var inkOk = false;
-          try {
-            final companion = File(_companionPath(file.path));
-            if (await companion.exists()) {
-              final ink = await companion.readAsBytes();
-              inkOk = scanner.loadInkPrototypes(ink);
-              if (inkOk) await PrototypeStore().saveInk(ink);
-            }
-          } catch (_) {
-            // A missing companion simply means "no stroke samples in this set".
-          }
-          if (!rasterOk && !inkOk) {
-            _toast(l.t('scan.samples.bad'));
-            return;
-          }
-          if (mounted) setState(() {});
-          _toast(l.t('scan.samples.loaded'));
-        case 'reset':
-          final store = PrototypeStore();
-          await store.clear();
-          await store.clearInk();
-          scanner.loadPrototypes(Uint8List(0));
-          scanner.clearInkPrototypes();
-          if (mounted) setState(() {});
-      }
-    } catch (_) {
-      _toast(l.t('scan.samples.bad'));
-    }
-  }
-
-  /// `…/name.bin` becomes `…/name-ink.bin`.
-  String _companionPath(String path) {
-    final dot = path.lastIndexOf('.');
-    if (dot <= path.lastIndexOf(Platform.pathSeparator)) {
-      return '$path-ink.bin';
-    }
-    return '${path.substring(0, dot)}-ink.bin';
-  }
-
-  void _toast(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    if (picked == null || !mounted) return;
+    setState(() {
+      _previewLatex = picked.latex.isEmpty
+          ? picked.expression
+          : picked.latex;
+    });
   }
 
   void _eraseAt(Offset at) {
