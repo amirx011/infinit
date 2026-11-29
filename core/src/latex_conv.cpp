@@ -407,6 +407,24 @@ struct Parser {
 
     int pipes = 0;
 
+    // A malformed input can nest groups without bound (a run of "\\frac{").
+    // The descent is recursive, so without a limit the stack overflows and the
+    // whole process dies; a bounded depth is refused like any other malformed
+    // input.  Real formulas stay far below this.
+    static constexpr int kMaxNesting = 300;
+    int depth = 0;
+
+    struct DepthGuard {
+        Parser& p;
+        explicit DepthGuard(Parser& parser) : p(parser) {
+            if (++p.depth > kMaxNesting)
+                throw Unsupported("malformed: nesting too deep");
+        }
+        ~DepthGuard() { --p.depth; }
+        DepthGuard(const DepthGuard&) = delete;
+        DepthGuard& operator=(const DepthGuard&) = delete;
+    };
+
     const Tok& peek(size_t ahead = 0) const {
         size_t k = i + ahead;
         return k < t.size() ? t[k] : t.back();
@@ -432,6 +450,7 @@ struct Parser {
     }
 
     Node parseExpr() {
+        DepthGuard guard(*this);
         Node left = parseTerm();
         while (peek().k == Tk::Plus || peek().k == Tk::Minus) {
             bool neg = peek().k == Tk::Minus;
@@ -485,6 +504,7 @@ struct Parser {
     }
 
     Node parseUnary() {
+        DepthGuard guard(*this);
         if (peek().k == Tk::Minus) { ++i; return mk2(Nk::Neg, parseUnary(), mk(Nk::Num)); }
         if (peek().k == Tk::Plus) { ++i; return parseUnary(); }
         return parsePostfix();

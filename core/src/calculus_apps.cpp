@@ -76,7 +76,7 @@ Ex snap(double v) {
     for (int den = 1; den <= 64; ++den) {
         const double scaled = ratio * den;
         const double rounded = std::round(scaled);
-        if (std::fabs(scaled - rounded) < 1e-10) {
+        if (std::fabs(rounded) < 9.0e18 && std::fabs(scaled - rounded) < 1e-10) {
             const long long num = (long long)std::llround(rounded);
             if (num != 0 && std::llabs(num) <= 256)
                 return Mul(Num(Rational(num, den)), Sym("pi"));
@@ -85,7 +85,7 @@ Ex snap(double v) {
     for (int den = 1; den <= 64; ++den) {
         const double scaled = v * den;
         const double rounded = std::round(scaled);
-        if (std::fabs(scaled - rounded) < 1e-9) {
+        if (std::fabs(rounded) < 9.0e18 && std::fabs(scaled - rounded) < 1e-9) {
             const long long n = (long long)std::llround(rounded);
             if (std::llabs(n) <= 1000000) return Num(Rational(n, den));
         }
@@ -95,7 +95,7 @@ Ex snap(double v) {
     for (int den = 1; den <= 64; ++den) {
         const double scaled = sq * den;
         const double rounded = std::round(scaled);
-        if (std::fabs(scaled - rounded) < 1e-9) {
+        if (std::fabs(rounded) < 9.0e18 && std::fabs(scaled - rounded) < 1e-9) {
             const long long n = (long long)std::llround(rounded);
             if (n <= 0 || n > 1000000) continue;
             Ex root = Pow(Num(Rational(n, den)), Num(Rational(1, 2)));

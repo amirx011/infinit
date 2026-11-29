@@ -97,3 +97,62 @@ whenever it exists. The printed answer therefore starts at the lowest power,
 which is what `test_regression.cpp` has always required; the larger-root series
 is `y2`, and the reduction-of-order form replaces it when a logarithm is
 needed.
+
+## D-028 — The LaTeX parser has a nesting bound
+A run of nested groups (`\frac{` repeated twenty thousand times) overflowed the
+parser stack and took the process down. `Parser` now counts group depth and
+refuses past 300 levels with `bad_latex`; 99 nested `\frac` still convert. The
+bound is a property of the converter, not of the recognizer, so a hand-typed
+expression is limited the same way.
+
+## D-029 — The dependent variable is the base of a derivative
+`dependsOn` treats `y''` as an independent jet variable, so "the first symbol
+the expression depends on" picked a parameter as the dependent variable of
+`y'' = c`. `derivativeBase` in `parse.cpp` returns the symbol under the
+outermost derivative instead, and both branches of `parseWith` use it. Without
+this, `solveODE` recursed through `solveMissingDependent` until the stack ran
+out.
+
+## D-030 — A reduction that changes nothing is refused
+When the missing-`y` or missing-`x` reduction returns the same expression it was
+given, the form is not reducible; the solver now refuses with `ode.f16`
+("no supported form") instead of calling itself again. This is the second half
+of the `y'' = c` fix and covers any future reduction that silently fails.
+
+## D-031 — A numeric parameter outside int64 refuses, it does not wrap
+`Rational::fromDouble` cast a `double` to `long long` without a range check;
+past 2^63 that is undefined behaviour and could wrap to `INT64_MIN`. Values
+above 9e18 now raise `OverflowError`, which the API reports as
+`integer_overflow`; values between 2^53 and 9e18 are exact integers and are
+kept. `Rational::norm`, unary minus and `abs` use the same check, and the gcd is
+computed in unsigned arithmetic so `INT64_MIN` cannot overflow it. The same
+guard is applied wherever a `double` becomes an integer parameter
+(`clampedInt`, `smartNum`, the rational-snapping helpers).
+
+## D-032 — The C ABI always returns valid UTF-8
+Parsing is byte-oriented, so a malformed byte in the request could be echoed
+back (an interpreted variable name, for instance) and `jsonDecode` on the client
+would fail. Every response now passes through `sanitizeUtf8`, which replaces each
+invalid byte with U+FFFD.
+
+## D-033 — Periodic wrapping uses `fmod`, never a loop of ±2L
+`while (x <= -L) x += 2*L` never terminates once `|x|` is large enough that
+adding 2L is lost to rounding (`x = 1e308`). `wrapPeriodic` reduces with
+`std::fmod` and a single correction, and all three sites in `pde_series.cpp`
+use it.
+
+## D-034 — A matrix is refused before its entries are parsed
+`parseMatrixText` built the whole matrix and checked the size afterwards, so a
+ten-thousand-entry request cost a full parse (0.4 s release, 11 s under ASan)
+before being refused. The row and column limits are now checked as the matrix is
+built, so the cost is proportional to the limit, not the input.
+
+## D-035 — A successful numeric fallback clears the earlier error
+`tryNumericSecondOrder` could return `ok = true` while `errorCode` still held
+the analytic failure that made the fallback run. A successful result now clears
+`errorCode`, `errorParams` and `errorDetail`.
+
+## D-036 — An `EngineError` keeps its code through the ODE solver
+`EngineError` derives from `std::runtime_error`, so the generic handler turned
+`too_long` and `too_complex` into `ode.f18` ("analysis error"). `solveODE` now
+catches `EngineError` first and reports its own code with the detail as `p0`.

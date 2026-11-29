@@ -619,6 +619,7 @@ Ex solveLinear(const Ex& eq, const std::string& v) {
 // ---------------------------------------------------------------- roots
 static std::vector<long long> divisors(long long n) {
     std::vector<long long> d;
+    if (n == INT64_MIN) return {};
     if (n < 0) n = -n;
     if (n == 0) return {0};
     for (long long i = 1; i * i <= n && i <= 1000000; ++i) {

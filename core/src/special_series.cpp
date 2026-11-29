@@ -390,8 +390,7 @@ Result sturmLiouvilleSingular(const TopicRequest& req) {
     Result r;
     baseId(r, "sturm_liouville_singular", "x");
     const std::string family = req.text("family", "bessel");
-    int K = (int)std::lround(req.number("K", 4.0));
-    K = std::clamp(K, 1, 12);
+    const int K = clampedInt(req.number("K", 4.0), 1, 12);
     SingularProblem p;
     std::string code;
 
@@ -423,8 +422,7 @@ Result sturmLiouvilleSingular(const TopicRequest& req) {
     } else if (family == "custom") {
         const double a = req.number("a", 0.0);
         const double b = req.number("b", 1.0);
-        int N = (int)std::lround(req.number("N", 80.0));
-        N = std::clamp(N, 8, 300);
+        const int N = clampedInt(req.number("N", 80.0), 8, 300);
         if (!std::isfinite(a) || !std::isfinite(b) || b <= a) {
             failCode(r, "bad_interval");
             return r;
@@ -559,8 +557,7 @@ Result besselSeries(const TopicRequest& req) {
     const double nu = req.number("nu", 0.0);
     const double L = req.number("L", 1.0);
     const double x0 = req.number("x0", 0.5 * L);
-    int N = (int)std::lround(req.number("N", 12.0));
-    N = std::clamp(N, 1, 60);
+    const int N = clampedInt(req.number("N", 12.0), 1, 60);
     if (!std::isfinite(nu) || nu < 0 || !std::isfinite(L) || L <= 0) {
         failCode(r, "bad_arguments");
         return r;
@@ -700,8 +697,7 @@ Result orthogonalSeries(const TopicRequest& req) {
     const double a = req.number("a", -1.0);
     const double b = req.number("b", 1.0);
     const double x0 = req.number("x0", 0.5 * (a + b));
-    int N = (int)std::lround(req.number("N", 8.0));
-    N = std::clamp(N, 1, 40);
+    const int N = clampedInt(req.number("N", 8.0), 1, 40);
     if (!std::isfinite(a) || !std::isfinite(b) || b <= a) {
         failCode(r, "bad_interval");
         return r;

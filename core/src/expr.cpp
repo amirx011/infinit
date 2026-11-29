@@ -284,7 +284,8 @@ Ex Pow(Ex base, Ex exp) {
                     // is not, so keep it as a formal power.  Rebuilding
                     // Pow(-1, exp) here recursed forever for exp = 1/2.
                     if (q.d % 2 == 1)
-                        return Mul(Num(-1), Pow(Num(Rational(-n, d)), exp));
+                        return Mul(Num(-1),
+                                   Pow(Num(Rational(negatedOrThrow(n), d)), exp));
                     auto e = std::make_shared<Expr>();
                     e->kind = Kind::Pow;
                     e->args = {base, exp};
@@ -292,18 +293,36 @@ Ex Pow(Ex base, Ex exp) {
                 }
                 long long rn = (long long)std::llround(std::pow((double)n, 1.0 / (double)q.d));
                 long long rd = (long long)std::llround(std::pow((double)d, 1.0 / (double)q.d));
+                // The slack around the estimate can push k^q.d past int64 for a
+                // radicand near the limit; an overflowing candidate simply does
+                // not match.
+                auto nthPowerIs = [&](long long k, long long want) {
+                    try {
+                        return powRatInt(Rational(k), q.d).n == want;
+                    } catch (const std::exception&) {
+                        return false;
+                    }
+                };
                 for (long long k = std::max(0LL, rn - 2); k <= rn + 2; ++k) {
-                    if (k > 0 && powRatInt(Rational(k), q.d).n == n) rn = k;
+                    if (k > 0 && nthPowerIs(k, n)) rn = k;
                 }
                 for (long long k = std::max(1LL, rd - 2); k <= rd + 2; ++k) {
-                    if (powRatInt(Rational(k), q.d).n == d) rd = k;
+                    if (nthPowerIs(k, d)) rd = k;
                 }
-                if (powRatInt(Rational(rn, rd), q.d).n == n && powRatInt(Rational(rn, rd), q.d).d == d)
-                    return Num(Rational(rn, rd));
+                try {
+                    if (powRatInt(Rational(rn, rd), q.d).n == n &&
+                        powRatInt(Rational(rn, rd), q.d).d == d)
+                        return Num(Rational(rn, rd));
+                } catch (const std::exception&) {
+                    // Not a perfect root; fall through to the other forms.
+                }
             }
         }
         // pull square factors out of a numeric radicand: sqrt(8)=2√2, sqrt(1/2)=√2/2
-        if (q == Rational(1, 2) && base->isNum() && base->num.n > 0) {
+        if (q == Rational(1, 2) && base->isNum() && base->num.n > 0 &&
+            base->num.n <= 3000000000LL && base->num.d <= 3000000000LL) {
+            // The extraction is cosmetic, so a radicand whose numerator times
+            // denominator would overflow int64 is left unsimplified.
             Rational r = base->num;
             long long m = r.n * r.d;
             long long c = 1, rest = m;
@@ -723,8 +742,11 @@ static void fmtNum(const Ex& a, std::string& out, bool pretty, bool latex) {
         return;
     }
     if (r.d == 1) { out += std::to_string(r.n); return; }
-    std::string sign = r.n < 0 ? "-" : "";
-    out += sign + "\\frac{" + std::to_string(std::llabs(r.n)) + "}{" + std::to_string(r.d) + "}";
+    const bool neg = r.n < 0;
+    const unsigned long long mag =
+        neg ? 0ULL - (unsigned long long)r.n : (unsigned long long)r.n;
+    out += std::string(neg ? "-" : "") + "\\frac{" + std::to_string(mag) +
+           "}{" + std::to_string(r.d) + "}";
 }
 
 static bool hasDenominator(const Ex& a) {

@@ -1,0 +1,725 @@
+{
+ "linear_algebra": {
+  "label": "asan, 100 per feature",
+  "cases": 3125,
+  "failures": 0,
+  "pass_rate": 100.0,
+  "wall_seconds": 351.84,
+  "features": {
+   "rank": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 8.453
+   },
+   "det": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 9.792
+   },
+   "inverse": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 9.971
+   },
+   "lu": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 9.965
+   },
+   "linear_solve": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 11.078
+   },
+   "span": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 8.148
+   },
+   "independence": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 8.1
+   },
+   "basis": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 7.708
+   },
+   "coordinates": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 12.226
+   },
+   "change_basis": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 21.07
+   },
+   "subspace": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 7.779
+   },
+   "projection": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 8.242
+   },
+   "gram_schmidt": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 7.788
+   },
+   "qr": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 8.594
+   },
+   "least_squares": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 9.414
+   },
+   "diagonalize": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 12.627
+   },
+   "power": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 34.634
+   },
+   "orthogonal_complement": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 8.698
+   },
+   "similarity": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 21.753
+   },
+   "symmetric": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 11.615
+   },
+   "positive_definite": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 13.52
+   },
+   "svd": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 10.042
+   },
+   "norm": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 8.171
+   },
+   "power_iteration": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 31.883
+   },
+   "qr_algorithm": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 10.655
+   },
+   "iterative": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 12.616
+   },
+   "lp": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 11.053
+   },
+   "game": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 2.633
+   },
+   "fft": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 3.667
+   },
+   "graph": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.359
+   },
+   "matrix_exp": {
+    "cases": 100,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 8.307
+   },
+   "edge_cases": {
+    "cases": 25,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": null
+   }
+  }
+ },
+ "calculus": {
+  "label": "asan, 50 per feature, 90 s deadline",
+  "cases": 850,
+  "failures": 0,
+  "pass_rate": 100.0,
+  "wall_seconds": 129.3,
+  "features": {
+   "derivative": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 51.2
+   },
+   "integral": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 4.0
+   },
+   "wronskian": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 8.9
+   },
+   "limit": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.7
+   },
+   "taylor": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 5.2
+   },
+   "integral_apps": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 3.0
+   },
+   "partial": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 3.4
+   },
+   "series": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 2.1
+   },
+   "optimize": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 10.9
+   },
+   "behaviour": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 20.0
+   },
+   "tangent": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 2.3
+   },
+   "mvt": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 6.5
+   },
+   "continuity": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.7
+   },
+   "lhopital": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 2.4
+   },
+   "envelope": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 2.1
+   },
+   "orthogonal": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 2.8
+   },
+   "integral_nonelementary": {
+    "cases": 50,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.1
+   }
+  }
+ },
+ "topic": {
+  "label": "asan, 20 per feature",
+  "cases": 1340,
+  "failures": 0,
+  "pass_rate": 100.0,
+  "wall_seconds": 533.6,
+  "features": {
+   "laplace": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.8
+   },
+   "inverse_laplace": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.9
+   },
+   "laplace_ivp": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 6.0
+   },
+   "transform_derivatives": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.7
+   },
+   "step_functions": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 2.7
+   },
+   "convolution": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 2.2
+   },
+   "fourier_series": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 22.4
+   },
+   "fourier_convergence": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 10.1
+   },
+   "fourier_transform": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 7.1
+   },
+   "heat": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 15.8
+   },
+   "wave": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 4.9
+   },
+   "laplace_pde": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 32.6
+   },
+   "pde_classify": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.0
+   },
+   "pde_first_order": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.4
+   },
+   "pde_characteristics": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.7
+   },
+   "sturm_liouville": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 50.5
+   },
+   "series_power": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 4.3
+   },
+   "special_legendre": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.9
+   },
+   "special_bessel": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.0
+   },
+   "euler_equations": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.7
+   },
+   "phase_portrait": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.0
+   },
+   "linear_system": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.8
+   },
+   "system_fundamental": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.7
+   },
+   "critical_points": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 2.7
+   },
+   "liapunov": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.8
+   },
+   "rk4": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.0
+   },
+   "euler": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.0
+   },
+   "heun": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.9
+   },
+   "multistep": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.9
+   },
+   "error_convergence": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.0
+   },
+   "growth_decay": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.1
+   },
+   "cooling": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.2
+   },
+   "logistic": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.2
+   },
+   "mixing": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.2
+   },
+   "falling_body": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.2
+   },
+   "predator_prey": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.4
+   },
+   "bvp_occurrence": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.0
+   },
+   "impulse": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 15.9
+   },
+   "discontinuous_forcing": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 51.4
+   },
+   "fourier_even_odd": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 8.7
+   },
+   "bvp_two_point": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.7
+   },
+   "local_linearization": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 2.7
+   },
+   "competing_species": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.4
+   },
+   "series_frobenius": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 3.4
+   },
+   "bessel_series": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.0
+   },
+   "orthogonal_series": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.1
+   },
+   "heat_other_bc": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 5.0
+   },
+   "system_rk4": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.7
+   },
+   "ode_stiff": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.4
+   },
+   "spring_mass": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.5
+   },
+   "circuit": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.8
+   },
+   "bvp_nonhomogeneous": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 47.5
+   },
+   "heat_derivation": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 7.8
+   },
+   "wave_derivation": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 10.3
+   },
+   "integration_techniques": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.0
+   },
+   "limit_cycle": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 44.7
+   },
+   "chaos_attractor": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 131.8
+   },
+   "matrix_eigen": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.2
+   },
+   "ode_linear": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 1.1
+   },
+   "pde_separation": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 2.7
+   },
+   "series_singular_points": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.4
+   },
+   "sturm_liouville_singular": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.1
+   },
+   "system_complex_eigen": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.3
+   },
+   "system_theory": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 2.0
+   },
+   "system_repeated": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.2
+   },
+   "system_nonhomogeneous": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 0.7
+   },
+   "transcendental": {
+    "cases": 20,
+    "failures": 0,
+    "range_limited": 0,
+    "seconds": 8.5
+   }
+  }
+ }
+}

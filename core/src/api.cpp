@@ -191,6 +191,49 @@ std::string esc(const std::string& s) {
 
 std::string q(const std::string& s) { return "\"" + esc(s) + "\""; }
 
+// The C ABI promises a valid UTF-8 document.  Parsing is byte-oriented, so a
+// malformed sequence in the request can be echoed back (the interpreted input,
+// for example); replacing each invalid byte with U+FFFD keeps the response
+// decodable instead of handing the client bytes jsonDecode rejects.
+std::string sanitizeUtf8(const std::string& in) {
+    std::string out;
+    out.reserve(in.size());
+    static const unsigned int minFor[5] = {0, 0, 0x80, 0x800, 0x10000};
+    size_t i = 0;
+    while (i < in.size()) {
+        const unsigned char c = static_cast<unsigned char>(in[i]);
+        if (c < 0x80) {
+            out += static_cast<char>(c);
+            ++i;
+            continue;
+        }
+        int len = 0;
+        unsigned int cp = 0;
+        if ((c & 0xE0) == 0xC0) { len = 2; cp = c & 0x1F; }
+        else if ((c & 0xF0) == 0xE0) { len = 3; cp = c & 0x0F; }
+        else if ((c & 0xF8) == 0xF0) { len = 4; cp = c & 0x07; }
+        bool valid = len != 0 && i + static_cast<size_t>(len) <= in.size();
+        if (valid) {
+            for (int k = 1; k < len; ++k) {
+                const unsigned char cc = static_cast<unsigned char>(in[i + k]);
+                if ((cc & 0xC0) != 0x80) { valid = false; break; }
+                cp = (cp << 6) | (cc & 0x3F);
+            }
+        }
+        if (valid && (cp < minFor[len] || cp > 0x10FFFF ||
+                      (cp >= 0xD800 && cp <= 0xDFFF)))
+            valid = false;
+        if (valid) {
+            out.append(in, i, static_cast<size_t>(len));
+            i += static_cast<size_t>(len);
+        } else {
+            out += "\xEF\xBF\xBD";
+            ++i;
+        }
+    }
+    return out;
+}
+
 std::string numJson(double v) {
     if (!std::isfinite(v)) return "null";
     std::ostringstream o;
@@ -1062,6 +1105,7 @@ ODE_API char* ode_solve(const char* request_json) {
     } catch (...) {
         out = errorJson("unavailable");
     }
+    out = sanitizeUtf8(out);
     char* buf = (char*)std::malloc(out.size() + 1);
     if (!buf) return nullptr;
     std::memcpy(buf, out.c_str(), out.size() + 1);

@@ -345,10 +345,22 @@ bool parseMatrixText(const std::string& raw, SMat& A, std::string& code,
         return false;
     }
 
+    const int rowLimit = maxRows > 0 ? maxRows : maxSize;
     A.clear();
     for (const std::string& row : rows) {
+        // A ten-thousand-entry matrix used to be parsed entry by entry before
+        // the size check rejected it; refusing past the limit keeps the cost
+        // of an adversarial request proportional to the limit, not the input.
+        if ((int)A.size() >= rowLimit) {
+            code = "linalg_too_large";
+            return false;
+        }
         std::vector<Ex> entries;
         for (const std::string& cell : splitCells(row)) {
+            if ((int)entries.size() >= maxSize) {
+                code = "linalg_too_large";
+                return false;
+            }
             if (cell.empty()) {
                 code = "linalg_bad_matrix";
                 return false;
@@ -379,7 +391,6 @@ bool parseMatrixText(const std::string& raw, SMat& A, std::string& code,
         code = "linalg_bad_matrix";
         return false;
     }
-    const int rowLimit = maxRows > 0 ? maxRows : maxSize;
     if ((int)A.size() > rowLimit || (int)A.front().size() > maxSize) {
         code = "linalg_too_large";
         return false;

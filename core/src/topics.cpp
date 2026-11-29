@@ -90,7 +90,10 @@ Ex smartNum(double v) {
     if (!std::isfinite(v)) return nullptr;
     if (std::fabs(v) < 1e-12) return Num(0);
     const double rounded = std::round(v);
-    if (std::fabs(v - rounded) < 1e-10) return Num((long long)rounded);
+    // llround-style casts are undefined outside the int64 range; a value that
+    // large falls through to fromDouble, which refuses it.
+    if (std::fabs(rounded) < 9.0e18 && std::fabs(v - rounded) < 1e-10)
+        return Num((long long)rounded);
     const Rational simple = Rational::fromDouble(v, 100);
     if (std::fabs(simple.toDouble() - v) < 1e-9) return Num(simple);
     return Fn("decimal", {Num(Rational::fromDouble(v))});

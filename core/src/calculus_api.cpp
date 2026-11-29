@@ -32,6 +32,14 @@ std::string fmtReal(double v) {
 
 std::string boundText(const Ex& e) { return e ? toPlain(e) : std::string("?"); }
 
+// Number of nodes in an expression tree.
+size_t astSize(const Ex& a) {
+    if (!a) return 0;
+    size_t s = 1;
+    for (const auto& child : a->args) s += astSize(child);
+    return s;
+}
+
 static std::string jsonEscapeStr(const std::string& v) {
     std::string out;
     out.reserve(v.size() + 8);
@@ -1118,11 +1126,20 @@ Result derivativeExpression(const std::string& input, const std::string& x, int 
         std::vector<DerivationNote> notes;
         Ex current = f;
         std::vector<Ex> derivatives;
+        // A nested quotient differentiates into an expression whose size grows
+        // by roughly an order of magnitude per step: the seventh derivative of
+        // a nested tangent is a megabyte of text and took 16 s.  Past this many
+        // nodes the answer is not displayable and the next step is unbounded, so
+        // refuse with a coded error instead.
+        constexpr size_t kMaxDerivativeNodes = 5000;
         for (int k = 1; k <= r.order; ++k) {
             // Polish every order, not just the answer: each step is shown to
             // the reader, and the next derivative starts from the tidy form
             // instead of a nested product that grows with every order.
             current = simplifyStrong(simplify(diffAst(current, x, &notes)));
+            if (astSize(current) > kMaxDerivativeNodes)
+                throw EngineError("too_complex",
+                                  "the derivative is too large to display");
             derivatives.push_back(current);
         }
         r.solution = current;

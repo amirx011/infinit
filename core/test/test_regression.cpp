@@ -30,6 +30,25 @@ static bool hasForm(const Result& r, const std::string& id) {
 
 static Result solve(const std::string& input) { return solveODE(input); }
 
+// True when every byte sequence in s is a well-formed UTF-8 character.
+static bool validUtf8(const std::string& s) {
+    size_t i = 0;
+    while (i < s.size()) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        int len = 0;
+        if (c < 0x80) len = 1;
+        else if ((c & 0xE0) == 0xC0) len = 2;
+        else if ((c & 0xF0) == 0xE0) len = 3;
+        else if ((c & 0xF8) == 0xF0) len = 4;
+        else return false;
+        if (i + static_cast<size_t>(len) > s.size()) return false;
+        for (int k = 1; k < len; ++k)
+            if ((static_cast<unsigned char>(s[i + k]) & 0xC0) != 0x80) return false;
+        i += static_cast<size_t>(len);
+    }
+    return true;
+}
+
 int main() {
     {
         Result r = solve("y' = y");
@@ -168,6 +187,24 @@ int main() {
         Result r = solve("y'' = 6x");
         expect(r.ok, "y''=6x solved");
         expect(r.typeId == "direct_integration", "y''=6x direct integration");
+    }
+    {
+        // y occurs only inside the derivative and the right side is a
+        // symbolic constant.  The dependent variable used to be detected as
+        // c, so the missing-y reduction reduced nothing and recursed until the
+        // stack overflowed.
+        Result r = solve("y'' = c");
+        expect(r.ok, "y''=c solved");
+        expect(r.typeId == "direct_integration", "y''=c direct integration");
+        const std::string sol = r.solution ? toPlain(r.solution) : "";
+        expect(sol.find("c*x^2") != std::string::npos, "y''=c integrates the constant");
+        expect(sol.find("C2") != std::string::npos, "y''=c has the second constant");
+    }
+    {
+        // The dependent variable is z, not the default y.
+        Result r = solve("z'' = 1");
+        expect(r.ok, "z''=1 solved");
+        expect(r.typeId == "direct_integration", "z''=1 direct integration");
     }
     {
         Result r = solve("y = x*y' + (y')^2");
@@ -547,6 +584,22 @@ int main() {
         expect(r.ok, "second derivative computed");
         expect(r.order == 2, "derivative order is 2");
         expect(r.solution && toPlain(r.solution) == "6*x", "second derivative of x^3 is 6x");
+    }
+    {
+        // A nested quotient differentiates into a tree that grows by an order of
+        // magnitude per step; the seventh derivative is a megabyte of text.  The
+        // workbench must refuse instead of spending minutes on it.
+        const std::string nested =
+            "((sinh(((1/2))/((((1/3))^2 + 1))) + (asin(sin(-1))*(x + 0))))/"
+            "(((cos(((x)/(((x)^2 + 3))*exp(3))))^2 + 3))";
+        Result ok = derivativeExpression(nested, "x", 2);
+        expect(ok.ok, "a nested quotient still differentiates twice");
+        Result huge = derivativeExpression(nested, "x", 8);
+        expect(!huge.ok, "a derivative past the size limit is refused");
+        expect(huge.errorCode == "too_complex",
+               "the oversized derivative reports too_complex");
+        Result plain = derivativeExpression("x^5 + sin(x)*exp(x)", "x", 5);
+        expect(plain.ok, "an ordinary fifth derivative is still computed");
     }
     {
         Result r;
@@ -2132,6 +2185,58 @@ int main() {
                "a ragged matrix row is rejected");
     }
 
+    {
+        // A numeric parameter beyond the int64 range used to reach
+        // Rational::fromDouble, whose cast was undefined behaviour (and could
+        // wrap to INT64_MIN); it must refuse, not crash.
+        TopicRequest req;
+        req.topic = "falling_body";
+        req.nums["k"] = 9.223372036854776e18;
+        req.nums["x0"] = 0.5;
+        Result r = solveTopic(req);
+        expect(!r.ok, "falling_body with k = 2^63 refuses");
+        expect(r.errorCode == "integer_overflow",
+               "falling_body reports integer_overflow");
+    }
+    {
+        TopicRequest req;
+        req.topic = "transcendental";
+        req.nums["a"] = 9.223372036854776e18;
+        Result r = solveTopic(req);
+        expect(!r.ok, "transcendental at a = 2^63 refuses");
+        expect(r.errorCode == "integer_overflow",
+               "transcendental reports integer_overflow");
+        expect(!r.errorDetail.empty(),
+               "the overflow refusal carries an explanation");
+        expect(r.errorDetail.find("Taylor") == std::string::npos,
+               "the overflow detail is not replaced by the point message");
+        // A point where no expansion exists keeps the point message; the
+        // refusal must never be silent.
+        TopicRequest atZero;
+        atZero.topic = "transcendental";
+        atZero.strs["f"] = "x^2*ln(x)";
+        atZero.nums["a"] = 0.0;
+        Result zero = solveTopic(atZero);
+        expect(!zero.ok, "transcendental at a singular point refuses");
+        expect(!zero.errorDetail.empty(),
+               "the singular-point refusal carries an explanation");
+    }
+    {
+        // The C ABI must return a decodable document even when the request
+        // carries a malformed UTF-8 byte that is echoed back in the variable
+        // name.
+        const char payload[] =
+            "{\"mode\":\"limit\",\"matrix\":null,\"x\":\"in\xF4\",\"f\":\"inf\"}";
+        char* text = ode_solve(payload);
+        expect(text != nullptr, "ode_solve answers a malformed request");
+        if (text) {
+            const std::string response(text);
+            ode_free(text);
+            expect(validUtf8(response), "the response is valid UTF-8");
+            expect(response.find("\xEF\xBF\xBD") != std::string::npos,
+                   "the invalid byte became U+FFFD");
+        }
+    }
     if (failures == 0) {
         std::cout << "All ODE regression tests passed.\n";
         return 0;

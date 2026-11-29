@@ -112,6 +112,7 @@ Ex integratePolynomial(const Poly& p, const std::string& x) {
 // ---------------------------------------------------------------- factoring
 static std::vector<long long> divisorsLL(long long n) {
     std::vector<long long> d;
+    if (n == INT64_MIN) return {};
     if (n < 0) n = -n;
     if (n == 0) return {0};
     for (long long i = 1; i * i <= n && i <= 2000000; ++i) {

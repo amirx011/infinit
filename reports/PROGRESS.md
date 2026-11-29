@@ -82,3 +82,48 @@ passing.
 
 Next: phase 4 (cross-cutting robustness), then the UI/UX plan and the remaining
 anomaly audit phases.
+
+## Phase 4 — cross-cutting robustness
+
+The corpora of phases 1–3 answer "is the mathematics right". Phase 4 asks
+whether malformed, oversized or adversarial input can crash, hang, or answer
+differently on a second run or in another language. Two new harnesses:
+
+* `python/bughunt/fuzz_api.py` — forks a child per case and classifies the exit
+  status, so a crash or a hang is observed instead of taking the run down.
+  Three families: raw JSON bytes (empty, malformed, huge numbers, deeply nested,
+  odd Unicode, corrupted bytes), mutated expressions through the calculus
+  modes, and random parameters for every topic name.
+* `python/bughunt/robustness.py` — `determinism` (the same request twice),
+  `parity` (English against Persian, comparing everything that is not text) and
+  `timeouts` (adversarial parameter combinations under a deadline).
+
+Measured on the release build: **2 500/2 500** JSON cases, **2 500/2 500**
+expression cases and **2 436/2 436** topic cases with no crash and no hang;
+**127** determinism cases with **0** mismatches; **127** parity cases with **0**
+math and **0** text differences; **25** adversarial timing cases with **0**
+problems (one informational slow case, `chaos_attractor` at 200 000 steps in
+3.65 s).
+
+An ASan+UBSan build (`core/build-asan`, clang; gcc's sanitizer runtime is broken
+on this machine) runs the whole `ctest` suite (**269/269**, no sanitizer report)
+and the fuzz families (**400/400**, **400/400**, **348/348**). The corpora are
+sampled there (100 linear-algebra, 50 calculus and 20 topic cases per feature)
+because instrumentation multiplies every allocation; the full corpora stay on
+the release build.
+
+Fourteen defects were found and fixed, each with a regression test (ROB-014 is
+a documented cost, not a defect): a LaTeX
+nesting stack overflow, an infinite recursion in the ODE dependent-variable
+detection (`y'' = c`), `double`→`long long` conversion past 2^63, `llround` on
+out-of-range values, invalid UTF-8 echoed into the response, a stale error code
+after a successful numeric fallback, `INT64_MIN` negation and magnitude, a
+swallowed `EngineError` code, a periodic-wrap loop that never terminates at
+`x = 1e308`, a matrix parsed in full before being refused, integer parameters
+cast from out-of-range doubles, a square-root simplification that overflowed,
+a Taylor refusal that replaced the real reason, an explanation lost on a
+singular point, and an unbounded derivative of a nested quotient.
+`reports/robustness.md` has the write-ups and the measured numbers.
+
+Next: phase 5, the triage of every defect by root cause (`reports/bugs/`), the
+before/after pass-rate table (`reports/pass_rates.md`), then the UI/UX plan.

@@ -5,6 +5,7 @@ third_party/
 !recognizer/third_party/
 recognizer/third_party/onnxruntime/
 core/build/
+core/build-*/
 core/build-android/
 recognizer/build/
 dist/

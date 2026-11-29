@@ -26,6 +26,14 @@ struct EngineError : std::runtime_error {
         : std::runtime_error(std::move(message)), code(std::move(c)), detail(std::move(d)) {}
 };
 
+// -INT64_MIN is not representable in int64.  Negating it is undefined
+// behaviour that UBSan flags and that yields a silently wrong sign, so the
+// few places that can meet it refuse instead.
+inline long long negatedOrThrow(long long v) {
+    if (v == INT64_MIN) throw OverflowError("integer coefficient too large");
+    return -v;
+}
+
 // ---------------------------------------------------------------- Rational
 struct Rational {
     long long n = 0, d = 1;
@@ -38,6 +46,14 @@ struct Rational {
         // exact rational approximation (Stern–Brocot style, bounded denominator)
         if (!std::isfinite(v)) return Rational(0);
         bool neg = v < 0; v = std::fabs(v);
+        // Past 2^53 a double has no fractional part; past the int64 range it
+        // has no exact representation at all.  Converting it would be
+        // undefined behaviour and could wrap to INT64_MIN.
+        if (v >= 9.0e18) throw OverflowError("number too large for an exact rational");
+        if (v >= 9007199254740992.0) {
+            const long long whole = (long long)v;
+            return neg ? Rational(negatedOrThrow(whole)) : Rational(whole);
+        }
         long long ip = (long long)std::floor(v);
         double frac = v - (double)ip;
         long long bestN = 0, bestD = 1; double bestErr = 1e18;
@@ -56,22 +72,41 @@ struct Rational {
             x = 1.0 / (x - (double)a);
         }
         if (bestD == 0) { bestN = 0; bestD = 1; }
-        Rational r(ip * bestD + bestN, bestD);
-        return neg ? Rational(-r.n, r.d) : r;
+        // ip * bestD can exceed int64 for a large integral part, so the
+        // numerator is built in 128 bits and range-checked before the cast.
+#if defined(__SIZEOF_INT128__)
+        const __int128 wideNum = (__int128)ip * bestD + bestN;
+        if (wideNum > (__int128)INT64_MAX || wideNum < (__int128)INT64_MIN)
+            throw OverflowError("integer coefficient too large");
+        Rational r((long long)wideNum, bestD);
+#else
+        long long num = 0;
+        if (__builtin_mul_overflow(ip, bestD, &num) ||
+            __builtin_add_overflow(num, bestN, &num))
+            throw OverflowError("integer coefficient too large");
+        Rational r(num, bestD);
+#endif
+        return neg ? Rational(negatedOrThrow(r.n), r.d) : r;
     }
 
     void norm() {
         if (d == 0) throw std::runtime_error("division by zero");
-        if (d < 0) { n = -n; d = -d; }
-        long long g = std::gcd(n < 0 ? -n : n, d);
-        if (g > 1) { n /= g; d /= g; }
+        if (d < 0) { n = negatedOrThrow(n); d = negatedOrThrow(d); }
+        // gcd in unsigned arithmetic so that n == INT64_MIN cannot overflow.
+        const unsigned long long un =
+            n < 0 ? 0ULL - (unsigned long long)n : (unsigned long long)n;
+        const unsigned long long g = std::gcd(un, (unsigned long long)d);
+        if (g > 1) {
+            n /= (long long)g;
+            d /= (long long)g;
+        }
     }
     double toDouble() const { return (double)n / (double)d; }
     bool isZero() const { return n == 0; }
     bool isOne() const { return n == 1 && d == 1; }
     bool isInt() const { return d == 1; }
     bool isNeg() const { return n < 0; }
-    Rational abs() const { return Rational(n < 0 ? -n : n, d); }
+    Rational abs() const { return Rational(n < 0 ? negatedOrThrow(n) : n, d); }
     Rational inv() const {
         if (n == 0) throw std::runtime_error("division by zero");
         return Rational(d, n);
@@ -195,7 +230,7 @@ inline Rational operator-(Rational a, Rational b) {
     return Rational(n, d);
 #endif
 }
-inline Rational operator-(Rational a) { return Rational(-a.n, a.d); }
+inline Rational operator-(Rational a) { return Rational(negatedOrThrow(a.n), a.d); }
 inline Rational operator*(Rational a, Rational b) {
 #if defined(__SIZEOF_INT128__)
     return rationalFromWide((WideInt)a.n * b.n, (WideInt)a.d * b.d);

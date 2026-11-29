@@ -745,6 +745,24 @@ namespace {
 bool isDifferentialSymbol(const std::string& name) { return name == "dx" || name == "dy"; }
 } // namespace
 
+// The dependent variable of an ODE is the base of a derivative.  It cannot be
+// found by asking which symbol the expression depends on, because dependsOn
+// deliberately treats y' as an independent jet variable: in y'' = c the only
+// occurrence of y is inside the derivative, and the first symbol the scan
+// would accept is the constant c on the right.
+static bool derivativeBase(const Ex& e, const std::string& indep, std::string& out) {
+    if (!e) return false;
+    if (isDeriv(e) && e->args.size() >= 2 && e->args[0]->isSym() &&
+        e->args[1]->isSym(indep)) {
+        out = e->args[0]->name;
+        return true;
+    }
+    for (auto& child : e->args) {
+        if (derivativeBase(child, indep, out)) return true;
+    }
+    return false;
+}
+
 Ex parseWith(const std::string& raw, const std::string& indep, std::string* depOut,
              const std::vector<std::string>& implicitVars = {}) {
     // Bound the input: the regex preprocessor and the recursive parser should
@@ -767,12 +785,17 @@ Ex parseWith(const std::string& raw, const std::string& indep, std::string* depO
         Parser p(s, indep, implicitVars);
         Ex e = p.parse();
         if (depOut) {
-            std::vector<std::string> syms; collectSymbols(e, syms);
-            for (auto& x : syms) {
-                if (x == indep || isDifferentialSymbol(x)) continue;
-                if (x.rfind("C", 0) == 0) continue;
-                *depOut = x;
-                break;
+            std::string base;
+            if (derivativeBase(e, indep, base)) {
+                *depOut = base;
+            } else {
+                std::vector<std::string> syms; collectSymbols(e, syms);
+                for (auto& x : syms) {
+                    if (x == indep || isDifferentialSymbol(x)) continue;
+                    if (x.rfind("C", 0) == 0) continue;
+                    *depOut = x;
+                    break;
+                }
             }
         }
         return e;
@@ -782,10 +805,15 @@ Ex parseWith(const std::string& raw, const std::string& indep, std::string* depO
     Parser pl(l, indep, implicitVars), pr(r, indep, implicitVars);
     Ex L = pl.parse(), R = pr.parse();
     if (depOut) {
-        std::vector<std::string> syms; collectSymbols(L, syms); collectSymbols(R, syms);
-        for (auto& x : syms) {
-            if (x == indep || isDifferentialSymbol(x)) continue;
-            if (dependsOn(L, x) || dependsOn(R, x)) { *depOut = x; break; }
+        std::string base;
+        if (derivativeBase(L, indep, base) || derivativeBase(R, indep, base)) {
+            *depOut = base;
+        } else {
+            std::vector<std::string> syms; collectSymbols(L, syms); collectSymbols(R, syms);
+            for (auto& x : syms) {
+                if (x == indep || isDifferentialSymbol(x)) continue;
+                if (dependsOn(L, x) || dependsOn(R, x)) { *depOut = x; break; }
+            }
         }
     }
     return Add(L, Mul(Num(-1), R));

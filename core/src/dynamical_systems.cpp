@@ -165,7 +165,7 @@ bool rk4Planar(const Ex& f, const Ex& g, double x0, double y0, double t0,
     out.clear();
     double x = x0, y = y0, t = t0;
     out.push_back({x, y, t});
-    const int steps = (int)std::lround((tEnd - t0) / h);
+    const int steps = clampedInt((tEnd - t0) / h, 0, 400000);
     for (int i = 0; i < steps; ++i) {
         const double k1x = eval2(f, x, y), k1y = eval2(g, x, y);
         const double k2x = eval2(f, x + h / 2 * k1x, y + h / 2 * k1y);
@@ -746,7 +746,7 @@ Result chaosAttractor(const TopicRequest& req) {
                          std::vector<std::vector<double>>& out) {
         out.clear();
         double x = sx, y = sy, z = sz, t = 0.0;
-        const int steps = (int)std::lround(tmax / step);
+        const int steps = clampedInt(tmax / step, 0, 400000);
         out.push_back({t, x, y, z});
         for (int i = 0; i < steps; ++i) {
             double k1x, k1y, k1z, k2x, k2y, k2z, k3x, k3y, k3z, k4x, k4y, k4z;
@@ -785,8 +785,8 @@ Result chaosAttractor(const TopicRequest& req) {
     double logSum = 0.0;
     int renormalizations = 0;
     {
-        const int seg = std::max(1, (int)std::lround(tau / h));
-        const int total = (int)std::lround(tmax / h);
+        const int seg = std::max(1, clampedInt(tau / h, 1, 400000));
+        const int total = clampedInt(tmax / h, 0, 400000);
         int count = 0;
         for (int i = 0; i < total; ++i) {
             double k1x, k1y, k1z, k2x, k2y, k2z, k3x, k3y, k3z, k4x, k4y, k4z;

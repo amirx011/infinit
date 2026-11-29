@@ -232,8 +232,7 @@ Result seriesPower(const TopicRequest& req) {
         return r;
     }
     const Rational x0 = Rational::fromDouble(x0d, 1000000);
-    int terms = (int)std::lround(req.number("terms", 8.0));
-    terms = std::clamp(terms, 4, 16);
+    const int terms = clampedInt(req.number("terms", 8.0), 4, 16);
 
     Ex p, q;
     try {
@@ -527,8 +526,7 @@ Result seriesFrobenius(const TopicRequest& req) {
         return r;
     }
     const Rational x0 = Rational::fromDouble(x0d, 1000000);
-    int terms = (int)std::lround(req.number("terms", 8.0));
-    terms = std::clamp(terms, 3, 14);
+    const int terms = clampedInt(req.number("terms", 8.0), 3, 14);
 
     Ex p, q;
     try {
@@ -914,7 +912,7 @@ Result eulerEquation(const TopicRequest& req) {
 Result legendre(const TopicRequest& req) {
     Result r;
     baseId(r, "special_legendre", "x");
-    int n = (int)std::lround(req.number("n", 2.0));
+    const int n = clampedInt(req.number("n", 2.0), -1, 13);
     const double xd = req.number("x", 0.5);
     if (n < 0 || n > 12) {
         failCode(r, "degree_out_of_range");
@@ -1009,8 +1007,7 @@ Result bessel(const TopicRequest& req) {
     baseId(r, "special_bessel", "x");
     const double nu = req.number("nu", 0.0);
     const double x = req.number("x", 1.0);
-    int terms = (int)std::lround(req.number("terms", 30.0));
-    terms = std::clamp(terms, 10, 120);
+    const int terms = clampedInt(req.number("terms", 30.0), 10, 120);
     if (!std::isfinite(nu) || nu < 0 || !std::isfinite(x) || x < 0) {
         failCode(r, "bad_arguments");
         return r;

@@ -1,0 +1,31 @@
+{
+ "seed": 20261129,
+ "timeout": 120.0,
+ "seconds_budget": 1800.0,
+ "families": {
+  "json": {
+   "cases": 400,
+   "outcomes": {
+    "pass": 400
+   },
+   "failures": []
+  },
+  "expression": {
+   "cases": 400,
+   "outcomes": {
+    "pass": 400
+   },
+   "failures": []
+  },
+  "topic": {
+   "cases": 348,
+   "outcomes": {
+    "pass": 348
+   },
+   "failures": []
+  }
+ },
+ "problems": [],
+ "wall_seconds": 218.7,
+ "problems_count": 0
+}

@@ -2783,6 +2783,13 @@ static bool solveAutonomousQuadratic(Builder& b, const Ex& F);
 static bool solveMissingDependent(Builder& b, const Ex& F, int order) {
     const std::string pName = freshSymbol(F);
     Ex G = reduceMissingY(F, b.y, b.x, pName);
+    // If nothing was substituted the dependent variable is not the base of any
+    // derivative in F.  The recursive call would see the same equation with the
+    // same shape and never terminate, so refuse instead.
+    if (toPlain(G) == toPlain(F)) {
+        b.fail("ode.f16");
+        return true;
+    }
     // If only the highest derivative occurs, this is plain repeated
     // integration y^(n) = f(x); keep the established type id for that case.
     bool onlyHighest = true;
@@ -2886,6 +2893,12 @@ static bool solveMissingIndependent(Builder& b, const Ex& F, int order) {
         b.fail("ode.f4");
         return true;
     }
+    // Same guard as the missing-y reduction: an unchanged expression would be
+    // handed back to the solver unchanged, forever.
+    if (toPlain(G) == toPlain(F)) {
+        b.fail("ode.f16");
+        return true;
+    }
     b.step("ode.t55", F, "ode.n52");
     b.step("ode.t56", G, "ode.n53", pjson({{"t0", pName}, {"n0", pName}, {"n1", pName}, {"n2", pName}, {"n3", pName}, {"n4", pName}, {"n5", pName}, {"n6", pName}}));
 
@@ -2966,6 +2979,11 @@ static bool tryNumericSecondOrder(Builder& b, const Ex& F) {
     b.r.ok = true;
     b.r.order = 2;
     b.r.normalized = F;
+    // The symbolic attempt may have set a failure code before the numeric
+    // fallback took over; a successful answer must not carry it.
+    b.r.errorCode.clear();
+    b.r.errorParams.clear();
+    b.r.errorDetail.clear();
     b.r.typeId = "numeric_second_order";
     b.r.method = "runge_kutta";
     b.r.closedForm = false;
@@ -4542,6 +4560,11 @@ Result solveODE(const std::string& input, const OdeOptions& opt) {
         r.normalized = F;
     } catch (const OverflowError& e) {
         b.fail("ode.f17", pjson({{"p0", e.what()}}));
+    } catch (const EngineError& e) {
+        // A coded refusal from the parser or a helper ("too_complex" for a
+        // deeply nested expression, for instance) keeps its own code instead
+        // of becoming the generic analysis error.
+        b.fail(e.code.empty() ? "ode.f18" : e.code, pjson({{"p0", e.detail}}));
     } catch (const std::exception& e) {
         b.fail("ode.f18", pjson({{"p0", e.what()}}));
     }

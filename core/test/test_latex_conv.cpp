@@ -161,6 +161,30 @@ int main() {
     expectError("2 \\pm 3", "unsupported: \\pm");
     expectError("x \\in R", "unsupported: \\in");
 
+    {
+        // A malformed run of nested groups used to overflow the parser stack
+        // and take the whole process down.
+        std::string deep;
+        for (int i = 0; i < 4000; ++i) deep += "\\frac{";
+        deep += "x";
+        for (int i = 0; i < 4000; ++i) deep += "}{y}";
+        LatexConv r = latexToExpr(deep);
+        if (r.ok || r.error.find("nesting") == std::string::npos) {
+            ++failures;
+            std::cout << "FAIL: deeply nested \\frac was not refused with a "
+                         "nesting message\n";
+        }
+        std::string shallow;
+        for (int i = 0; i < 5; ++i) shallow += "\\frac{";
+        shallow += "x";
+        for (int i = 0; i < 5; ++i) shallow += "}{y}";
+        LatexConv converted = latexToExpr(shallow);
+        if (!converted.ok) {
+            ++failures;
+            std::cout << "FAIL: five nested \\frac no longer convert: "
+                      << converted.error << "\n";
+        }
+    }
     if (failures) {
         std::cout << failures << " failure(s)\n";
         return 1;

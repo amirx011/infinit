@@ -122,6 +122,14 @@ int main() {
                "fourier_convergence accepts a correct partial sum at small N");
     }
     {
+        // x0 = 1e308 used to make the periodic wrap loop forever: adding 2L
+        // to such a large double is lost to rounding, so the loop never ended.
+        Result r = solve("fourier_convergence", {{"x0", 1e308}}, {{"f", "sin(x)"}});
+        expect(r.ok, "fourier_convergence accepts an astronomically large x0");
+        Result far = solve("fourier_series", {{"x0", -1e308}}, {{"f", "x"}});
+        expect(far.ok, "fourier_series accepts an astronomically small x0");
+    }
+    {
         // RK4 is exact for a polynomial right-hand side, so both errors are at
         // round-off and the observed order is meaningless.
         Result r = solve("error_convergence",

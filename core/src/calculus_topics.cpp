@@ -119,8 +119,7 @@ Result transcendentalTopic(const TopicRequest& req) {
     const std::string input = req.text("f", "exp(x)*sin(x)");
     const double a = req.number("a", 0.0);
     const double x0 = req.number("x0", 0.5);
-    int order = (int)std::lround(req.number("N", 5.0));
-    order = std::clamp(order, 1, 10);
+    const int order = clampedInt(req.number("N", 5.0), 1, 10);
 
     Ex f;
     try {
@@ -187,7 +186,11 @@ Result transcendentalTopic(const TopicRequest& req) {
         // antiderivative in its place would be a different answer, and a check
         // would have to fail.  Refuse with the reason instead.
         failCode(r, tay.errorCode.empty() ? "bad_point" : tay.errorCode);
-        r.errorDetail = "no Taylor expansion about a = " + numStr(a);
+        // Keep the underlying technical detail when there is one (an overflow,
+        // for instance); otherwise explain that the point is the problem.
+        r.errorDetail = tay.errorDetail.empty()
+                            ? "no Taylor expansion about a = " + numStr(a)
+                            : tay.errorDetail;
         return r;
     }
 

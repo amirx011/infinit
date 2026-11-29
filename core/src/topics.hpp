@@ -9,10 +9,22 @@
 
 #include "solver.hpp"
 
+#include <cmath>
 #include <map>
 #include <string>
 
 namespace ode {
+
+// Round a numeric parameter into [lo, hi].  Casting a double outside the int
+// range is undefined behaviour and can wrap into a huge loop bound, so the
+// range check happens in double arithmetic before the cast.
+inline int clampedInt(double v, int lo, int hi) {
+    if (!std::isfinite(v)) return lo;
+    const double r = std::round(v);
+    if (r <= static_cast<double>(lo)) return lo;
+    if (r >= static_cast<double>(hi)) return hi;
+    return static_cast<int>(r);
+}
 
 struct TopicRequest {
     std::string topic;

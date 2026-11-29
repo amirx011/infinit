@@ -1,224 +1,224 @@
 {
  "seed": 20261129,
  "cases_per_feature": 1000,
- "wall_seconds": 212.48,
+ "wall_seconds": 333.28,
  "failures": 0,
  "features": {
   "rank": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 3.466,
+   "seconds": 4.177,
    "examples": []
   },
   "det": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 2.89,
+   "seconds": 3.142,
    "examples": []
   },
   "inverse": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 6.112,
+   "seconds": 7.203,
    "examples": []
   },
   "lu": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 10.995,
+   "seconds": 13.304,
    "examples": []
   },
   "linear_solve": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 3.599,
+   "seconds": 4.427,
    "examples": []
   },
   "span": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 2.628,
+   "seconds": 3.713,
    "examples": []
   },
   "independence": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 2.035,
+   "seconds": 3.124,
    "examples": []
   },
   "basis": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 4.751,
+   "seconds": 7.012,
    "examples": []
   },
   "coordinates": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 4.276,
+   "seconds": 6.488,
    "examples": []
   },
   "change_basis": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 8.396,
+   "seconds": 16.079,
    "examples": []
   },
   "subspace": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 4.312,
+   "seconds": 5.851,
    "examples": []
   },
   "projection": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 4.712,
+   "seconds": 4.731,
    "examples": []
   },
   "gram_schmidt": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 8.992,
+   "seconds": 9.282,
    "examples": []
   },
   "qr": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 10.506,
+   "seconds": 9.893,
    "examples": []
   },
   "least_squares": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 3.19,
+   "seconds": 2.997,
    "examples": []
   },
   "diagonalize": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 25.075,
+   "seconds": 33.676,
    "examples": []
   },
   "power": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 10.658,
+   "seconds": 39.373,
    "examples": []
   },
   "orthogonal_complement": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 3.397,
+   "seconds": 13.983,
    "examples": []
   },
   "similarity": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 8.78,
+   "seconds": 33.413,
    "examples": []
   },
   "symmetric": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 11.36,
+   "seconds": 32.827,
    "examples": []
   },
   "positive_definite": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 7.559,
+   "seconds": 14.095,
    "examples": []
   },
   "svd": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 9.322,
+   "seconds": 9.191,
    "examples": []
   },
   "norm": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 16.362,
+   "seconds": 16.035,
    "examples": []
   },
   "power_iteration": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 10.029,
+   "seconds": 10.073,
    "examples": []
   },
   "qr_algorithm": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 3.475,
+   "seconds": 3.536,
    "examples": []
   },
   "iterative": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 4.382,
+   "seconds": 4.349,
    "examples": []
   },
   "lp": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 4.25,
+   "seconds": 4.273,
    "examples": []
   },
   "game": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 0.69,
+   "seconds": 0.709,
    "examples": []
   },
   "fft": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 4.205,
+   "seconds": 4.218,
    "examples": []
   },
   "graph": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 0.205,
+   "seconds": 0.215,
    "examples": []
   },
   "matrix_exp": {
    "cases": 1000,
    "failures": 0,
    "rate": 1.0,
-   "seconds": 11.844,
+   "seconds": 11.861,
    "examples": []
   },
   "edge_cases": {

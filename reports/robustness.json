@@ -1,0 +1,33 @@
+{
+ "slow_threshold": 3.0,
+ "deadline": 20.0,
+ "determinism": {
+  "cases": 127,
+  "mismatches": [],
+  "wall_seconds": 0.7
+ },
+ "parity": {
+  "cases": 127,
+  "text_differences": 0,
+  "math_differences": [],
+  "wall_seconds": 0.7
+ },
+ "timeouts": {
+  "cases": 25,
+  "slow_threshold": 3.0,
+  "deadline": 20.0,
+  "problems": [],
+  "slow": [
+   {
+    "request": {
+     "mode": "topic",
+     "topic": "chaos_attractor",
+     "tmax": 200,
+     "h": 0.001
+    },
+    "seconds": 3.65
+   }
+  ],
+  "wall_seconds": 11.5
+ }
+}

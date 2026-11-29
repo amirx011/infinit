@@ -53,7 +53,10 @@ Ex exactCentre(double v) {
     for (int den = 1; den <= 64; ++den) {
         const double scaled = v * den;
         const double rounded = std::round(scaled);
-        if (std::fabs(scaled - rounded) < 1e-12) {
+        // llround is undefined outside the int64 range; a value that large is
+        // not a small rational multiple anyway.
+        if (std::fabs(rounded) < 9.0e18 &&
+            std::fabs(scaled - rounded) < 1e-12) {
             const long long n = (long long)std::llround(rounded);
             if (std::llabs(n) <= 1000000) return Num(Rational(n, den));
         }
@@ -72,7 +75,7 @@ Ex snap(double v) {
     for (int den = 1; den <= 64; ++den) {
         const double scaled = v / pi * den;
         const double rounded = std::round(scaled);
-        if (std::fabs(scaled - rounded) < 1e-10) {
+        if (std::fabs(rounded) < 9.0e18 && std::fabs(scaled - rounded) < 1e-10) {
             const long long num = (long long)std::llround(rounded);
             if (num != 0 && std::llabs(num) <= 256)
                 return Mul(Num(Rational(num, den)), Sym("pi"));

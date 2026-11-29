@@ -167,16 +167,25 @@ struct Jump {
     double right = 0.0;
 };
 
+// Reduce x into (-L, L] using fmod.  Adding or subtracting 2L in a loop
+// stalls once |x| is large enough that the addition is lost to rounding
+// (x = 1e308, for instance), which used to hang the Fourier topics.
+double wrapPeriodic(double x, double L) {
+    if (!std::isfinite(x) || !(L > 0)) return x;
+    const double period = 2 * L;
+    if (!std::isfinite(period)) return x;
+    double w = std::fmod(x, period);
+    if (w > L) w -= period;
+    else if (w <= -L) w += period;
+    return w;
+}
+
 // Locate the upward or downward jumps of the 2L-periodic extension by
 // comparing the two one-sided values on a coarse grid.
 std::vector<Jump> findJumps(const Ex& f, double L, int grid = 400) {
     std::vector<Jump> jumps;
     const double eps = 1e-7 * std::max(1.0, L);
-    auto sample = [&](double x) {
-        while (x <= -L) x += 2 * L;
-        while (x > L) x -= 2 * L;
-        return eval1(f, x);
-    };
+    auto sample = [&](double x) { return eval1(f, wrapPeriodic(x, L)); };
     for (int i = 0; i < grid; ++i) {
         double x = -L + 2.0 * L * i / grid;
         double left = sample(x - eps);
@@ -210,9 +219,7 @@ double gibbsRatio(const FourierExpansion& e, const Jump& jump, int terms) {
     const double window = std::min(0.5 * L, 3.0 * L / std::max(1, terms));
     double overshoot = 0.0;
     for (int j = 0; j < 4000; ++j) {
-        double x = jump.x - window + 2.0 * window * j / 4000.0;
-        while (x <= -L) x += 2 * L;
-        while (x > L) x -= 2 * L;
+        const double x = wrapPeriodic(jump.x - window + 2.0 * window * j / 4000.0, L);
         const double s = e.value(x, terms);
         if (!std::isfinite(s)) continue;
         overshoot = std::max(overshoot, s - upper);
@@ -239,8 +246,7 @@ Result fourierConvergence(const TopicRequest& req) {
     baseId(r, "fourier_convergence", "x");
     const double L = req.number("L", kPi);
     const double x0 = req.number("x0", 0.0);
-    int N = (int)std::lround(req.number("N", 20.0));
-    N = std::clamp(N, 1, 80);
+    const int N = clampedInt(req.number("N", 20.0), 1, 80);
     if (!std::isfinite(L) || L <= 0 || !std::isfinite(x0)) {
         failCode(r, "bad_arguments");
         return r;
@@ -288,9 +294,7 @@ Result fourierConvergence(const TopicRequest& req) {
 
     // Pointwise limit at x0: average the two one-sided values when they differ.
     const double eps = 1e-7 * std::max(1.0, L);
-    double xw = x0;
-    while (xw <= -L) xw += 2 * L;
-    while (xw > L) xw -= 2 * L;
+    const double xw = wrapPeriodic(x0, L);
     const double fLeft = eval1(f, xw - eps);
     const double fRight = eval1(f, xw + eps);
     const bool pointIsJump = std::isfinite(fLeft) && std::isfinite(fRight) &&
@@ -423,8 +427,7 @@ Result fourierEvenOdd(const TopicRequest& req) {
     baseId(r, "fourier_even_odd", "x");
     const double L = req.number("L", kPi);
     const double x0 = req.number("x0", 0.0);
-    int N = (int)std::lround(req.number("N", 10.0));
-    N = std::clamp(N, 1, 60);
+    const int N = clampedInt(req.number("N", 10.0), 1, 60);
     if (!std::isfinite(L) || L <= 0 || !std::isfinite(x0)) {
         failCode(r, "bad_arguments");
         return r;
@@ -593,8 +596,7 @@ Result heatDerivation(const TopicRequest& req) {
     baseId(r, "heat_derivation", "x");
     const double L = req.number("L", kPi);
     const double alpha = req.number("alpha", 1.0);
-    int N = (int)std::lround(req.number("N", 10.0));
-    N = std::clamp(N, 1, 60);
+    const int N = clampedInt(req.number("N", 10.0), 1, 60);
     if (!std::isfinite(L) || L <= 0 || !std::isfinite(alpha) || alpha <= 0) {
         failCode(r, "bad_arguments");
         return r;
@@ -765,8 +767,7 @@ Result waveDerivation(const TopicRequest& req) {
     baseId(r, "wave_derivation", "x");
     const double L = req.number("L", kPi);
     const double c = req.number("c", 1.0);
-    int N = (int)std::lround(req.number("N", 10.0));
-    N = std::clamp(N, 1, 60);
+    const int N = clampedInt(req.number("N", 10.0), 1, 60);
     const std::string domain = req.text("domain", "finite");
     if (!std::isfinite(L) || L <= 0 || !std::isfinite(c) || c <= 0) {
         failCode(r, "bad_arguments");
@@ -1091,8 +1092,7 @@ Result heatOtherBc(const TopicRequest& req) {
     const double u0 = req.number("u0", 0.0);
     const double u1 = req.number("u1", 0.0);
     const double x0 = req.number("x0", 0.5);
-    int N = (int)std::lround(req.number("N", 10.0));
-    N = std::clamp(N, 1, 40);
+    int N = clampedInt(req.number("N", 10.0), 1, 40);
     if (!std::isfinite(L) || L <= 0 || !std::isfinite(alpha) || alpha <= 0) {
         failCode(r, "bad_arguments");
         return r;

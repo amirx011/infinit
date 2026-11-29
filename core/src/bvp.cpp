@@ -180,8 +180,7 @@ Result bvpTwoPoint(const TopicRequest& req) {
     const double b = req.number("b", 1.0);
     const double alpha = req.number("alpha", 0.0);
     const double beta = req.number("beta", 0.0);
-    int N = (int)std::lround(req.number("N", 40.0));
-    N = std::clamp(N, 4, 400);
+    const int N = clampedInt(req.number("N", 40.0), 4, 400);
     if (!std::isfinite(a) || !std::isfinite(b) || !std::isfinite(alpha) ||
         !std::isfinite(beta) || b <= a) {
         failCode(r, "bad_interval");
@@ -356,10 +355,8 @@ Result sturmLiouville(const TopicRequest& req) {
     baseId(r, "sturm_liouville", "x");
     const double a = req.number("a", 0.0);
     const double b = req.number("b", 1.0);
-    int N = (int)std::lround(req.number("N", 60.0));
-    N = std::clamp(N, 8, 300);
-    int K = (int)std::lround(req.number("K", 3.0));
-    K = std::clamp(K, 1, 10);
+    const int N = clampedInt(req.number("N", 60.0), 8, 300);
+    const int K = clampedInt(req.number("K", 3.0), 1, 10);
     if (!std::isfinite(a) || !std::isfinite(b) || b <= a) {
         failCode(r, "bad_interval");
         return r;
@@ -501,8 +498,7 @@ Result bvpNonhomogeneous(const TopicRequest& req) {
     const double b = req.number("b", 1.0);
     const double alpha = req.number("alpha", 0.0);
     const double beta = req.number("beta", 0.0);
-    int N = (int)std::lround(req.number("N", 60.0));
-    N = std::clamp(N, 8, 300);
+    const int N = clampedInt(req.number("N", 60.0), 8, 300);
     if (!std::isfinite(a) || !std::isfinite(b) || !std::isfinite(alpha) ||
         !std::isfinite(beta) || b <= a) {
         failCode(r, "bad_interval");

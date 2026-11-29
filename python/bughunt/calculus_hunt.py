@@ -70,8 +70,14 @@ def _expr(text: str) -> sympy.Expr:
     return sympy.sympify(text)
 
 
-def _solve(engine: Engine, request: dict, limit: float = 20.0) -> dict:
-    outcome = run(engine, Case(name="", module="", request=request), limit=limit)
+# Per-case deadline.  ASan makes every allocation several times more expensive,
+# so a sanitizer run sets this higher with --limit.
+LIMIT = 20.0
+
+
+def _solve(engine: Engine, request: dict, limit: float | None = None) -> dict:
+    outcome = run(engine, Case(name="", module="", request=request),
+                  limit=LIMIT if limit is None else limit)
     if outcome.status == "timeout":
         raise AssertionError(f"timeout: {request}")
     return outcome.response
@@ -793,7 +799,11 @@ def main() -> int:
     ap.add_argument("--lib", default="")
     ap.add_argument("--seed", type=int, default=20261129)
     ap.add_argument("--json", default=str(REPORT))
+    ap.add_argument("--limit", type=float, default=20.0,
+                    help="deadline per case in seconds")
     args = ap.parse_args()
+    global LIMIT
+    LIMIT = args.limit
 
     engine = Engine(args.lib) if args.lib else Engine()
     names = [n.strip() for n in args.only.split(",") if n.strip()] or list(FEATURES)
