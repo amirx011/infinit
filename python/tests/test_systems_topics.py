@@ -424,3 +424,27 @@ def test_systems_translation_keys_resolve() -> None:
         "error.bad_time_interval",
     ):
         assert key in english and key in persian
+
+
+def test_system_topics_accept_linalg_matrix_text(engine: Engine) -> None:
+    """The systems workbenches read the same matrix text as the linalg ones."""
+    forms = ["[[0,1],[-2,-3]]", "0,1;-2,-3", "0 1; -2 -3", "[0 1; -2 -3]"]
+    for form in forms:
+        response = engine.call({"mode": "topic", "topic": "system_fundamental",
+                                "lang": "en", "matrix": form})
+        assert response["ok"], (form, response.get("error_code"))
+        assert response["checks"] and response["checks"][0]["ok"], form
+
+    ragged = engine.call({"mode": "topic", "topic": "system_fundamental",
+                          "lang": "en", "matrix": "1 2; 3"})
+    assert not ragged["ok"] and ragged["error_code"] == "bad_matrix"
+
+
+def test_topic_numbers_sent_as_text_are_not_replaced_by_defaults(engine: Engine) -> None:
+    """A numeric parameter sent as a string must reach the topic."""
+    response = engine.call({"mode": "topic", "topic": "predator_prey", "lang": "en",
+                            "a": 1, "b": "0.1", "c": "0.075", "d": 1.5,
+                            "x0": 10, "y0": 5, "t": 2})
+    assert response["ok"], response.get("error_code")
+    normalized = response["normalized"]["plain"]
+    assert "0.1" in normalized and "0.075" in normalized, normalized

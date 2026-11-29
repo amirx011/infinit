@@ -813,6 +813,69 @@ Ex combineOppositePowers(const Ex& ratio) {
     return Mul(fs);
 }
 
+// A Bertrand series c * n^p * (ln n)^q is decided by the integral test:
+// it converges when p < -1, diverges when p > -1, and for p = -1 it converges
+// exactly when q < -1.  Recognise the term by flattening its product factors.
+static void flattenProductFactors(const Ex& e, std::vector<Ex>& out) {
+    if (!e) return;
+    if (e->isMul()) {
+        for (const auto& f : e->args) flattenProductFactors(f, out);
+        return;
+    }
+    out.push_back(e);
+}
+
+static bool factorExponent(const Ex& e, const Ex& base, double& out) {
+    if (!e) return false;
+    if (equals(e, base)) {
+        out = 1.0;
+        return true;
+    }
+    if (e->isPow() && e->args.size() == 2 && equals(e->args[0], base) &&
+        e->args[1]->isNum()) {
+        out = e->args[1]->num.toDouble();
+        return true;
+    }
+    return false;
+}
+
+static bool bertrandExponents(const Ex& term, const std::string& n,
+                              double& powerExp, double& logExp) {
+    std::vector<Ex> raw;
+    flattenProductFactors(term, raw);
+    std::vector<Ex> factors;
+    for (const auto& f : raw) {
+        if (f->isPow() && f->args.size() == 2 && f->args[1]->isNum() &&
+            f->args[0]->isMul()) {
+            const double k = f->args[1]->num.toDouble();
+            for (const auto& g : f->args[0]->args)
+                factors.push_back(Pow(g, Num(Rational::fromDouble(k))));
+        } else {
+            factors.push_back(f);
+        }
+    }
+    const Ex nSym = Sym(n);
+    const Ex lnN = Fn("ln", {nSym});
+    powerExp = 0.0;
+    logExp = 0.0;
+    bool sawN = false;
+    for (const auto& f : factors) {
+        if (f->isNum()) continue;
+        double k = 0;
+        if (factorExponent(f, nSym, k)) {
+            powerExp += k;
+            sawN = true;
+            continue;
+        }
+        if (factorExponent(f, lnN, k)) {
+            logExp += k;
+            continue;
+        }
+        return false;
+    }
+    return sawN;
+}
+
 Result seriesAnalysisImpl(const std::string& input, const std::string& n, int start,
                           const std::string& lang) {
     const bool en = lang != "fa";
@@ -991,6 +1054,22 @@ Result seriesAnalysisImpl(const std::string& input, const std::string& n, int st
                     : "step.note.root_above_one")
                     : "step.note.root_equal_one",
                     "{\"value\":" + numStr(lv) + "}");
+            }
+        }
+
+        // Bertrand series: the ratio and root tests both return 1, but the
+        // integral test decides 1/(n (ln n)^q) exactly.
+        if (!decided) {
+            double powerExp = 0, logExp = 0;
+            if (bertrandExponents(a, n, powerExp, logExp)) {
+                r.seriesTest = "bertrand";
+                if (powerExp < -1.0 - 1e-9) r.converges = true;
+                else if (powerExp > -1.0 + 1e-9) r.converges = false;
+                else r.converges = logExp < -1.0 - 1e-9;
+                decided = true;
+                addStep(r, "step.title.bertrand_series", nullptr,
+                    "step.note.bertrand_series",
+                    "{\"p\":" + numStr(powerExp) + ",\"q\":" + numStr(logExp) + "}");
             }
         }
 

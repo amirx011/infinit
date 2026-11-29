@@ -87,24 +87,56 @@ bool parseRationalText(const std::string& raw, Rational& out) {
     while (!s.empty() && std::isspace((unsigned char)s.front())) s.erase(s.begin());
     while (!s.empty() && std::isspace((unsigned char)s.back())) s.pop_back();
     if (s.empty()) return false;
-    const size_t slash = s.find('/');
-    try {
-        if (slash != std::string::npos) {
-            const Rational a = Rational::fromDouble(std::stod(s.substr(0, slash)), 1000000);
-            const Rational b = Rational::fromDouble(std::stod(s.substr(slash + 1)), 1000000);
-            if (b.isZero()) return false;
-            out = a / b;
-            return true;
+    // The whole cell must be consumed: std::stod("0 1") returns 0 and stops
+    // at the space, which would silently read a two-entry row as one entry.
+    auto wholeDouble = [](const std::string& text, double& value) {
+        size_t used = 0;
+        try {
+            value = std::stod(text, &used);
+        } catch (...) {
+            return false;
         }
-        out = Rational::fromDouble(std::stod(s), 1000000);
+        return used == text.size();
+    };
+    const size_t slash = s.find('/');
+    double a = 0, b = 0;
+    if (slash != std::string::npos) {
+        if (!wholeDouble(s.substr(0, slash), a) ||
+            !wholeDouble(s.substr(slash + 1), b))
+            return false;
+        if (b == 0.0) return false;
+        out = Rational::fromDouble(a, 1000000) / Rational::fromDouble(b, 1000000);
         return true;
-    } catch (...) {
-        return false;
     }
+    if (!wholeDouble(s, a)) return false;
+    out = Rational::fromDouble(a, 1000000);
+    return true;
 }
 
 bool parseMatrixText(const std::string& text, QMat& A) {
     std::string norm = text;
+    // The linalg workbenches accept "[[1,2],[3,4]]"; the system workbenches
+    // must read the same text, so turn the row separator into ';' before the
+    // brackets disappear.
+    for (char& c : norm) {
+        if (c == '\n' || c == '\r') c = ';';
+    }
+    // "],[", "], [", "];[" and "]; [" all separate rows.
+    for (size_t i = 0; i + 1 < norm.size();) {
+        if (norm[i] == ']') {
+            size_t j = i + 1;
+            while (j < norm.size() && (norm[j] == ' ' || norm[j] == '\t')) ++j;
+            if (j < norm.size() && (norm[j] == ',' || norm[j] == ';')) {
+                ++j;
+                while (j < norm.size() && (norm[j] == ' ' || norm[j] == '\t')) ++j;
+                if (j < norm.size() && norm[j] == '[') {
+                    norm.replace(i, j - i + 1, ";");
+                    continue;
+                }
+            }
+        }
+        ++i;
+    }
     for (char& c : norm) {
         if (c == '[' || c == ']') c = ' ';
     }
@@ -112,12 +144,26 @@ bool parseMatrixText(const std::string& text, QMat& A) {
     std::stringstream rowStream(norm);
     std::string row;
     while (std::getline(rowStream, row, ';')) {
-        std::vector<Rational> values;
+        std::vector<std::string> cells;
         std::stringstream cellStream(row);
         std::string cell;
-        while (std::getline(cellStream, cell, ',')) {
+        while (std::getline(cellStream, cell, ',')) cells.push_back(cell);
+        // A row typed without commas ("0 1") is two entries, not one; but
+        // "1 - 2" is a single expression, so split on whitespace only when the
+        // whole row does not parse as one value.
+        if (cells.size() == 1) {
+            Rational whole;
+            if (!parseRationalText(cells[0], whole)) {
+                cells.clear();
+                std::stringstream wordStream(row);
+                std::string word;
+                while (wordStream >> word) cells.push_back(word);
+            }
+        }
+        std::vector<Rational> values;
+        for (const auto& text : cells) {
             Rational q;
-            if (!parseRationalText(cell, q)) return false;
+            if (!parseRationalText(text, q)) return false;
             values.push_back(q);
         }
         if (!values.empty()) rows.push_back(values);
@@ -474,6 +520,43 @@ ExMatrix realFundamental(const QMat& A, const std::vector<RootInfo>& roots) {
     return phi;
 }
 
+// e^{At} for a real 2x2 matrix whose eigenvalues are irrational reals.  The
+// Cayley-Hamilton form
+//   e^{At} = e^{tau t/2} [ cosh(t sqrt(D)/2) I + (2/sqrt(D)) sinh(...) B ],
+//   B = A - (tau/2) I,  D = tau^2 - 4 det,
+// is split into two exponentials with the exact roots (tau +- sqrt(D))/2, so
+// no irrational number has to be approximated.
+ExMatrix irrational2x2Fundamental(const QMat& A, const Rational& disc) {
+    const int n = 2;
+    ExMatrix phi(n, std::vector<EntryTerms>(n));
+    const Rational tau = A[0][0] + A[1][1];
+    const Rational halfTau = tau * Rational(1, 2);
+    QMat B = addMatrices(A, scaleMatrix(identityMatrix(n),
+                                        Rational(-halfTau.n, halfTau.d)));
+    const Ex root = Sqrt(Num(disc));
+    const Ex invRoot = Pow(root, Num(-1));
+    for (int sign = 1; sign >= -1; sign -= 2) {
+        Term base;
+        base.alpha = Add(Num(halfTau), Mul(Num(Rational(sign, 2)), root));
+        for (int r = 0; r < n; ++r) {
+            for (int c = 0; c < n; ++c) {
+                // e^{At} = (e^{l1 t}(A - l2 I) - e^{l2 t}(A - l1 I)) / (l1 - l2)
+                // gives coeff = 1/2 delta_rc + sign * B_rc / sqrt(D).
+                Ex coeff = r == c ? Num(Rational(1, 2)) : Num(0);
+                if (!B[r][c].isZero()) {
+                    coeff = Add(coeff, Mul(Num(Rational(sign)),
+                                           Mul(invRoot, Num(B[r][c]))));
+                }
+                if (coeff->isZero()) continue;
+                Term term = base;
+                term.coeff = simplify(coeff);
+                phi[r][c].push_back(term);
+            }
+        }
+    }
+    return phi;
+}
+
 // e^{At} for a real 2x2 matrix with a complex pair alpha +- i beta:
 //   e^{alpha t} [ cos(beta t) I + sin(beta t) (A - alpha I)/beta ].
 ExMatrix complex2x2Fundamental(const QMat& A, const RootInfo& pair) {
@@ -563,7 +646,21 @@ bool buildFundamental(const QMat& A, ExMatrix& phi, std::string& code) {
     const int n = (int)A.size();
     const Poly ch = characteristicPolynomial(A);
     std::vector<RootInfo> roots;
-    if (!eigenvalueData(ch, roots, code)) return false;
+    if (!eigenvalueData(ch, roots, code)) {
+        // A 2x2 with irrational real eigenvalues still has a closed-form
+        // exponential; only larger matrices are refused.
+        if (n == 2 && code == "irrational_eigenvalues") {
+            const Rational tau = A[0][0] + A[1][1];
+            const Rational det = A[0][0] * A[1][1] - A[0][1] * A[1][0];
+            const Rational disc = tau * tau - Rational(4) * det;
+            if (!disc.isNeg() && !disc.isZero()) {
+                phi = irrational2x2Fundamental(A, disc);
+                code.clear();
+                return true;
+            }
+        }
+        return false;
+    }
     int complexCount = 0, realCount = 0;
     for (const RootInfo& root : roots) {
         if (root.complex) ++complexCount;

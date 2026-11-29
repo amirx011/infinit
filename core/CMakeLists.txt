@@ -206,6 +206,9 @@ if(ODE_BUILD_TESTS)
   add_executable(odetest_calculus_topics test/test_calculus_topics.cpp)
   target_link_libraries(odetest_calculus_topics PRIVATE odecore)
 
+  add_executable(odetest_topic_regressions test/test_topic_regressions.cpp)
+  target_link_libraries(odetest_topic_regressions PRIVATE odecore)
+
   # One executable, one row per case: `odetest_sweep <n>` runs case n only.
   add_executable(odetest_sweep test/test_sweep.cpp)
   target_link_libraries(odetest_sweep PRIVATE odecore)
@@ -230,6 +233,7 @@ if(ODE_BUILD_TESTS)
   add_test(NAME special COMMAND odetest_special)
   add_test(NAME pde_series COMMAND odetest_pde_series)
   add_test(NAME calculus_topics COMMAND odetest_calculus_topics)
+  add_test(NAME topic_regressions COMMAND odetest_topic_regressions)
   add_test(NAME latex_conv COMMAND odetest_latex_conv)
   add_test(NAME ode_policy COMMAND odetest_policy)
 

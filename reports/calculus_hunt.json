@@ -1,0 +1,146 @@
+{
+  "seed": 20261129,
+  "cases_per_feature": 1000,
+  "wall_seconds": 192.6,
+  "failures": 1,
+  "features": {
+    "derivative": {
+      "cases": 1000,
+      "pass": 999,
+      "range_limited": 1,
+      "seconds": 38.7,
+      "rate": 0.999,
+      "problems": [
+        "range limit (integer_overflow) | {\"mode\": \"derivative\", \"lang\": \"en\", \"input\": \"((((4*x))/((((3 + 3))^2 + 2))*ln((((x*x))^2 + 1))))/((((((x)^3*exp(1))*((1*-3))/((((1)/(((-4)^2 + 1)))^2 + 2))))^2 + 3))\", \"order\": 3}"
+      ]
+    },
+    "integral": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 4.9,
+      "rate": 1.0,
+      "problems": []
+    },
+    "wronskian": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 66.0,
+      "rate": 1.0,
+      "problems": []
+    },
+    "limit": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 1.8,
+      "rate": 1.0,
+      "problems": []
+    },
+    "taylor": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 10.1,
+      "rate": 1.0,
+      "problems": []
+    },
+    "integral_apps": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 7.1,
+      "rate": 1.0,
+      "problems": []
+    },
+    "partial": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 15.7,
+      "rate": 1.0,
+      "problems": []
+    },
+    "series": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 6.6,
+      "rate": 1.0,
+      "problems": []
+    },
+    "optimize": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 14.1,
+      "rate": 1.0,
+      "problems": []
+    },
+    "behaviour": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 17.5,
+      "rate": 1.0,
+      "problems": []
+    },
+    "tangent": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 1.6,
+      "rate": 1.0,
+      "problems": []
+    },
+    "mvt": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 2.2,
+      "rate": 1.0,
+      "problems": []
+    },
+    "continuity": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 0.8,
+      "rate": 1.0,
+      "problems": []
+    },
+    "lhopital": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 2.2,
+      "rate": 1.0,
+      "problems": []
+    },
+    "envelope": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 1.5,
+      "rate": 1.0,
+      "problems": []
+    },
+    "orthogonal": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 1.5,
+      "rate": 1.0,
+      "problems": []
+    },
+    "integral_nonelementary": {
+      "cases": 1000,
+      "pass": 1000,
+      "range_limited": 0,
+      "seconds": 0.4,
+      "rate": 1.0,
+      "problems": []
+    }
+  }
+}

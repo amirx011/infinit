@@ -803,7 +803,14 @@ static Ex distributeNegatedSum(const Ex& a) {
 // One normalisation round.  Anything that comes out harder to read than it
 // went in is discarded, so this can only ever improve the expression.
 Ex normalRound(const Ex& a) {
-    Ex best = simplify(a);
+    // Normalisation is cosmetic: if a candidate cannot even be built without
+    // overflowing, keep the input rather than failing the whole answer.
+    Ex best;
+    try {
+        best = simplify(a);
+    } catch (...) {
+        return a;
+    }
     // `-(x^2 - 2 ln y)` and `-x^2 + 2 ln y` cost the same to read, but the
     // second has no wrapper to mentally distribute.
     auto leadingNegation = [](const Ex& e) {
@@ -922,16 +929,33 @@ Ex simplifyStrong(const Ex& a) {
     if (!a) return a;
     // Expanding a machine-sized polynomial just to look for a common factor is
     // not worth it; those are already in normal form.
-    if (nodeCount(a) > 800) return simplify(a);
-    Ex cur = simplify(a);
+    if (nodeCount(a) > 800) {
+        try {
+            return simplify(a);
+        } catch (...) {
+            return a;
+        }
+    }
+    Ex cur;
+    try {
+        cur = simplify(a);
+    } catch (...) {
+        return a;
+    }
     for (int round = 0; round < 8; ++round) {
         Ex next = normalRound(cur);
         if (equals(next, cur)) break;
         if (readability(next) > readability(cur)) break;
         cur = next;
     }
-    return presentPolynomialFactors(
-        presentPolynomial(positiveDenominator(cur)));
+    try {
+        return presentPolynomialFactors(
+            presentPolynomial(positiveDenominator(cur)));
+    } catch (...) {
+        // The exact expression is already correct; presentation can fail on a
+        // coefficient that does not fit int64.
+        return cur;
+    }
 }
 
 } // namespace ode

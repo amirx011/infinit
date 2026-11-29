@@ -1,0 +1,477 @@
+{
+ "seed": 20261129,
+ "cases_per_feature": 200,
+ "wall_seconds": 967.3,
+ "failures": 0,
+ "features": {
+  "laplace": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 1.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "inverse_laplace": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 1.3,
+   "rate": 1.0,
+   "problems": []
+  },
+  "laplace_ivp": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 21.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "transform_derivatives": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.5,
+   "rate": 1.0,
+   "problems": []
+  },
+  "step_functions": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.8,
+   "rate": 1.0,
+   "problems": []
+  },
+  "convolution": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.7,
+   "rate": 1.0,
+   "problems": []
+  },
+  "fourier_series": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 97.1,
+   "rate": 1.0,
+   "problems": []
+  },
+  "fourier_convergence": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 45.8,
+   "rate": 1.0,
+   "problems": []
+  },
+  "fourier_transform": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 1.5,
+   "rate": 1.0,
+   "problems": []
+  },
+  "heat": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 116.7,
+   "rate": 1.0,
+   "problems": []
+  },
+  "wave": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 6.0,
+   "rate": 1.0,
+   "problems": []
+  },
+  "laplace_pde": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 30.5,
+   "rate": 1.0,
+   "problems": []
+  },
+  "pde_classify": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.0,
+   "rate": 1.0,
+   "problems": []
+  },
+  "pde_first_order": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.3,
+   "rate": 1.0,
+   "problems": []
+  },
+  "pde_characteristics": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.4,
+   "rate": 1.0,
+   "problems": []
+  },
+  "sturm_liouville": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 3.4,
+   "rate": 1.0,
+   "problems": []
+  },
+  "series_power": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 1.8,
+   "rate": 1.0,
+   "problems": []
+  },
+  "special_legendre": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.3,
+   "rate": 1.0,
+   "problems": []
+  },
+  "special_bessel": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.1,
+   "rate": 1.0,
+   "problems": []
+  },
+  "euler_equations": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 2.9,
+   "rate": 1.0,
+   "problems": []
+  },
+  "phase_portrait": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.0,
+   "rate": 1.0,
+   "problems": []
+  },
+  "linear_system": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "system_fundamental": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 2.0,
+   "rate": 1.0,
+   "problems": []
+  },
+  "critical_points": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 1.5,
+   "rate": 1.0,
+   "problems": []
+  },
+  "liapunov": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 1.4,
+   "rate": 1.0,
+   "problems": []
+  },
+  "rk4": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "euler": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "heun": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "multistep": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "error_convergence": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "growth_decay": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.0,
+   "rate": 1.0,
+   "problems": []
+  },
+  "cooling": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "logistic": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.1,
+   "rate": 1.0,
+   "problems": []
+  },
+  "mixing": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.1,
+   "rate": 1.0,
+   "problems": []
+  },
+  "falling_body": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.1,
+   "rate": 1.0,
+   "problems": []
+  },
+  "predator_prey": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 3.6,
+   "rate": 1.0,
+   "problems": []
+  },
+  "bvp_occurrence": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.0,
+   "rate": 1.0,
+   "problems": []
+  },
+  "impulse": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 9.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "discontinuous_forcing": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 29.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "fourier_even_odd": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 43.5,
+   "rate": 1.0,
+   "problems": []
+  },
+  "bvp_two_point": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "local_linearization": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 1.4,
+   "rate": 1.0,
+   "problems": []
+  },
+  "competing_species": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.1,
+   "rate": 1.0,
+   "problems": []
+  },
+  "series_frobenius": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 1.7,
+   "rate": 1.0,
+   "problems": []
+  },
+  "bessel_series": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 4.8,
+   "rate": 1.0,
+   "problems": []
+  },
+  "orthogonal_series": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 4.5,
+   "rate": 1.0,
+   "problems": []
+  },
+  "heat_other_bc": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 27.4,
+   "rate": 1.0,
+   "problems": []
+  },
+  "system_rk4": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "ode_stiff": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.1,
+   "rate": 1.0,
+   "problems": []
+  },
+  "spring_mass": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 2.2,
+   "rate": 1.0,
+   "problems": []
+  },
+  "circuit": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 1.5,
+   "rate": 1.0,
+   "problems": []
+  },
+  "bvp_nonhomogeneous": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 303.8,
+   "rate": 1.0,
+   "problems": []
+  },
+  "heat_derivation": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 40.5,
+   "rate": 1.0,
+   "problems": []
+  },
+  "wave_derivation": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 50.6,
+   "rate": 1.0,
+   "problems": []
+  },
+  "integration_techniques": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.9,
+   "rate": 1.0,
+   "problems": []
+  },
+  "limit_cycle": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 11.6,
+   "rate": 1.0,
+   "problems": []
+  },
+  "chaos_attractor": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 73.6,
+   "rate": 1.0,
+   "problems": []
+  },
+  "matrix_eigen": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.4,
+   "rate": 1.0,
+   "problems": []
+  },
+  "ode_linear": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 3.8,
+   "rate": 1.0,
+   "problems": []
+  },
+  "pde_separation": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 1.5,
+   "rate": 1.0,
+   "problems": []
+  },
+  "series_singular_points": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.3,
+   "rate": 1.0,
+   "problems": []
+  },
+  "sturm_liouville_singular": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.4,
+   "rate": 1.0,
+   "problems": []
+  },
+  "system_complex_eigen": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.5,
+   "rate": 1.0,
+   "problems": []
+  },
+  "system_theory": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 5.8,
+   "rate": 1.0,
+   "problems": []
+  },
+  "system_repeated": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.6,
+   "rate": 1.0,
+   "problems": []
+  },
+  "system_nonhomogeneous": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 0.6,
+   "rate": 1.0,
+   "problems": []
+  },
+  "transcendental": {
+   "cases": 200,
+   "pass": 200,
+   "seconds": 3.6,
+   "rate": 1.0,
+   "problems": []
+  }
+ }
+}

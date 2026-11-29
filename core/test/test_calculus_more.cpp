@@ -234,6 +234,26 @@ static void seriesCases() {
     expect(seriesAnalysis("1/n^2", "n", 1, "en").steps.size() >= 5,
            "series shows the tests and the conclusion");
 
+    // Bertrand series: ratio and root tests both give 1, but the integral test
+    // decides 1/(n (ln n)^q) by q alone.
+    {
+        Result r = seriesAnalysis("1/(n*ln(n))", "n", 2, "en");
+        expect(r.ok, "1/(n ln n) succeeds from n = 2");
+        expect(r.seriesTest == "bertrand", "1/(n ln n) uses the integral test");
+        expect(!r.converges, "1/(n ln n) diverges");
+    }
+    {
+        Result r = seriesAnalysis("1/(n*ln(n)^2)", "n", 2, "en");
+        expect(r.ok, "1/(n ln^2 n) succeeds from n = 2");
+        expect(r.seriesTest == "bertrand", "1/(n ln^2 n) uses the integral test");
+        expect(r.converges, "1/(n ln^2 n) converges");
+    }
+    {
+        Result r = seriesAnalysis("1/(sqrt(n)*ln(n))", "n", 2, "en");
+        expect(r.ok, "1/(sqrt(n) ln n) succeeds from n = 2");
+        expect(!r.converges, "1/(sqrt(n) ln n) diverges");
+    }
+
     // A term that is undefined at the chosen start is rejected with a hint.
     {
         Result r = seriesAnalysis("1/(n*ln(n))", "n", 1, "en");
@@ -441,12 +461,37 @@ static void behaviourCases() {
     }
 }
 
+static void derivativeRangeCases() {
+    // A nested rational coefficient can overflow int64 in the expanded form
+    // even though the derivative exists.  Simplification must fall back to the
+    // unexpanded exact answer instead of failing the request.
+    {
+        Result r = derivativeExpression(
+            "(((((4/3))^3*(2)^2)*(sinh(-4))^2))/"
+            "((((((x*x))/((((2)^3)^2 + 2)))^2)^2 + 2))",
+            "x", 2, "en");
+        expect(r.ok, "an overflowing simplification still returns the derivative");
+    }
+    // When the exact answer itself exceeds int64, the error must say so rather
+    // than the generic 'unavailable'.
+    {
+        Result r = derivativeExpression(
+            "((((4*x))/((((3 + 3))^2 + 2))*ln((((x*x))^2 + 1))))/"
+            "((((((x)^3*exp(1))*((1*-3))/((((1)/(((-4)^2 + 1)))^2 + 2))))^2 + 3))",
+            "x", 3, "en");
+        expect(!r.ok, "a derivative outside the int64 range is refused");
+        expect(r.errorCode == "integer_overflow",
+               "the refusal is reported as integer_overflow");
+    }
+}
+
 int main() {
     taylorCases();
     integralApplicationCases();
     partialCases();
     seriesCases();
     behaviourCases();
+    derivativeRangeCases();
     if (failures == 0) {
         std::cout << "All calculus-extension tests passed.\n";
     } else {

@@ -1007,7 +1007,12 @@ Result errorConvergence(const TopicRequest& req, bool en) {
                          ? std::log(eFull / eHalf) / std::log(2.0)
                          : std::numeric_limits<double>::quiet_NaN();
     const bool shrinks = eHalf <= eFull * (1.0 + 1e-9);
-    const bool orderOk = std::isfinite(p) && std::fabs(p - expectedOrder) <= 1.2;
+    // A method that is exact for this right-hand side (RK4 on a polynomial,
+    // for example) has both errors at round-off, where the ratio of two noise
+    // values says nothing about the order.  That is a pass, not a failure.
+    const bool roundOff = eFull <= 1e-11 * std::max(1.0, std::fabs(reference));
+    const bool orderOk = roundOff ||
+                         (std::isfinite(p) && std::fabs(p - expectedOrder) <= 1.2);
     r.solution = smartNum(yFull);
     r.hasNumeric = true;
     r.numericValue = yFull;
@@ -3537,7 +3542,7 @@ Result laplaceTransform(const TopicRequest& req, bool en) {
         // is still returned: the probe also fails for transforms that grow
         // faster than the sampling window can absorb.
         r.verified = false;
-        addCheck(r, "check.domain", true, "check.transform_domain");
+        addCheck(r, "check.domain", false, "check.transform_domain");
     }
     return r;
 }
@@ -3726,6 +3731,10 @@ Result inverseLaplace(const TopicRequest& req, bool en) {
             rule = "1/(B(s-a)^n) -> t^(n-1)/(B (n-1)!) e^(at)";
         }
     }
+    // A constant numerator was pulled out of the table lookup, so it still has
+    // to be restored.  The generic partial-fraction path receives the original
+    // F, numerator included, and must not be scaled a second time.
+    const bool usedTable = f != nullptr;
     if (!f) {
         // The specialised table lookup above covers the common entries.  A
         // proper rational function with a factorable denominator is handled
@@ -3740,7 +3749,8 @@ Result inverseLaplace(const TopicRequest& req, bool en) {
         failCode(r, "unsupported_form");
         return r;
     }
-    if (std::fabs(numScale - 1.0) > 1e-15) f = Mul(numEx(numScale), f);
+    if (usedTable && std::fabs(numScale - 1.0) > 1e-15)
+        f = Mul(numEx(numScale), f);
     r.solution = simplify(f);
     addStep(r, "step.title.read_the_transform", F, "step.note.we_need_the_function_whose_laplace_transform_is_f_s");
     addStepRaw(r, "step.title.match_a_table_entry", nullptr, rule);
@@ -3751,9 +3761,10 @@ Result inverseLaplace(const TopicRequest& req, bool en) {
                  "s = " + numStr(probeS) + ": integral = " + numStr(probeGot) +
                      ", F(s) = " + numStr(probeWant));
     } else {
-        // Some transforms have no safely samplable growth rate; the table
-        // entry itself remains the answer.
-        addCheck(r, "check.table_check", true, "check.table_entry_valid");
+        // Some transforms have no safely samplable growth rate.  The entry is
+        // still the answer, but it is not verified, so the check must say so
+        // instead of passing silently.
+        addCheck(r, "check.table_check", false, "check.table_entry_valid");
     }
     return r;
 }
@@ -4407,7 +4418,7 @@ Result discontinuousForcing(const TopicRequest& req, bool en) {
                  "s = " + numStr(probeS) + ": integral = " + numStr(probeGot) +
                      ", Y(s) = " + numStr(probeWant));
     } else {
-        addCheck(r, "check.transform_pair", true, "check.transform_pair_valid");
+        addCheck(r, "check.transform_pair", false, "check.transform_pair_valid");
     }
 
     // Substitute the answer back into the differential equation away from the
@@ -5021,6 +5032,10 @@ Result firstOrderPde(const TopicRequest& req, bool en) {
     const double c = req.number("c", 0.0);
     Ex f;
     if (!parseProfile(r, req.text("f", "sin(x)"), f, "first order pde")) return r;
+    if (dependsOn(f, "y")) {
+        failCode(r, "bad_profile");
+        return r;
+    }
     // With b = 0 the initial line y = 0 is itself a characteristic, so the
     // data cannot determine the solution off that line.
     if (std::fabs(b) < 1e-12) {
@@ -5077,6 +5092,13 @@ Result characteristicsPde(const TopicRequest& req, bool en) {
     const double q = req.number("q", 0.0);
     Ex f;
     if (!parseProfile(r, req.text("f", "sin(x)"), f, "characteristics")) return r;
+    // f is the profile on the initial line y = 0, so it may only depend on x.
+    // A y-dependent profile cannot be carried along a characteristic; refuse
+    // it instead of returning a solution whose own residual check fails.
+    if (dependsOn(f, "y")) {
+        failCode(r, "bad_profile");
+        return r;
+    }
     if (std::fabs(b) < 1e-12) {
         failCode(r, "degenerate_characteristics");
         return r;
@@ -5346,6 +5368,10 @@ Result separationPde(const TopicRequest& req, bool en) {
     const double ratio = A / C;
     const bool hyperbolicInY = ratio > 0.0;
     const double freq = std::sqrt(std::fabs(ratio));
+    // Keep sqrt(|A/C|) exact.  Rounding it to a six-digit rational would make
+    // the printed solution fail its own residual check.
+    const Rational ratioRat = Rational::fromDouble(std::fabs(ratio), 1000000);
+    const Ex freqEx = Pow(Num(ratioRat), Num(Rational(1, 2)));
     r.normalized = Sym(linearEquation({{A, "u_xx"}, {C, "u_yy"}}, "0"));
 
     addStep(r, "step.title.separate_the_variables", Sym("u(x,y) = X(x) Y(y)"),
@@ -5356,11 +5382,11 @@ Result separationPde(const TopicRequest& req, bool en) {
             "step.note.zero_end_values_allow_only_sine_eigenfunctions");
     std::string yForm;
     if (hyperbolicInY) {
-        yForm = "Y_n = A_n sinh(" + numStr(freq) +
-                " n pi y / L) + B_n cosh(" + numStr(freq) + " n pi y / L)";
+        yForm = "Y_n = A_n sinh(" + toPretty(freqEx) +
+                " n pi y / L) + B_n cosh(" + toPretty(freqEx) + " n pi y / L)";
     } else {
-        yForm = "Y_n = A_n cos(" + numStr(freq) +
-                " n pi y / L) + B_n sin(" + numStr(freq) + " n pi y / L)";
+        yForm = "Y_n = A_n cos(" + toPretty(freqEx) +
+                " n pi y / L) + B_n sin(" + toPretty(freqEx) + " n pi y / L)";
     }
     addStep(r, "step.title.solve_the_second_factor", Sym(yForm),
             "step.note.the_sign_of_a_over_c_decides_sinh_or_sine_in_y");
@@ -5371,7 +5397,7 @@ Result separationPde(const TopicRequest& req, bool en) {
     for (int n = 1; n <= modes; ++n) {
         const Ex kn = piMultiple(n, L);
         const Ex xPart = sinEx(Mul(kn, Sym("x")));
-        const Ex scaled = Mul(numEx(freq), kn, Sym("y"));
+        const Ex scaled = Mul(freqEx, kn, Sym("y"));
         Ex yPart;
         if (hyperbolicInY) {
             yPart = Add(Mul(Sym("A_" + std::to_string(n)), sinhEx(scaled)),
@@ -5394,7 +5420,7 @@ Result separationPde(const TopicRequest& req, bool en) {
     // A u_xx + C u_yy vanishes away from y = 0.
     const Ex k1 = piMultiple(1, L);
     const Ex xFirst = sinEx(Mul(k1, Sym("x")));
-    const Ex scaledFirst = Mul(numEx(freq), k1, Sym("y"));
+    const Ex scaledFirst = Mul(freqEx, k1, Sym("y"));
     const Ex mode = hyperbolicInY
                         ? Mul(xFirst, sinhEx(scaledFirst))
                         : Mul(xFirst, cosEx(scaledFirst));

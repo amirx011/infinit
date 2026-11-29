@@ -499,6 +499,15 @@ FrobeniusSeries makeFrobeniusSeries(const std::vector<Rational>& P,
         }
         const Rational den = indicial(root + Rational(n));
         if (den.isZero()) {
+            // Roots differing by an integer make the denominator vanish at
+            // n = difference.  The recurrence continues only when the
+            // numerator vanishes too: then the coefficient is free, the
+            // logarithm drops out, and zero is a valid choice.  The half-order
+            // Bessel equation is the classical example.
+            if (sum.isZero()) {
+                out.coeffs[n] = Rational(0);
+                continue;
+            }
             out.logarithmic = true;
             out.available = false;
             return out;
@@ -578,49 +587,83 @@ Result seriesFrobenius(const TopicRequest& req) {
         return r;
     }
     const Rational two = Rational(2);
+    // The larger root always admits a Frobenius series; the smaller one can hit
+    // a zero denominator when the roots differ by an integer.  Build the
+    // guaranteed series first, then present the series that starts at the
+    // lowest power.
     Rational r1 = (-B + sq) / two;
     Rational r2 = (-B - sq) / two;
-    if (r2 < r1) std::swap(r1, r2);
+    if (r2 < r1) std::swap(r1, r2);          // r1 is the smaller root
+    const Rational diff = r2 - r1;
+    const bool repeated = sq.isZero();
 
-    bool firstOk = true, secondOk = true;
-    FrobeniusSeries s1 = makeFrobeniusSeries(P, Q, info.p0, info.q0, r1, terms, firstOk);
-    if (!firstOk) {
+    bool bigOk = true, smallOk = false;
+    FrobeniusSeries sBig =
+        makeFrobeniusSeries(P, Q, info.p0, info.q0, r2, terms, bigOk);
+    if (!bigOk || !sBig.available) {
+        // The recurrence cannot fail for the larger root at a regular singular
+        // point; refuse rather than present a truncated expression as a
+        // solution.
         failCode(r, "indicial_recurrence_failed");
         return r;
     }
-    const Rational diff = r1 - r2;
-    bool secondAvailable = false;
-    FrobeniusSeries s2;
-    if (diff.isZero()) {
-        s2.logarithmic = true;
-    } else if (diff.isInt() && diff.n > 0) {
-        s2.logarithmic = true;
-    } else {
-        s2 = makeFrobeniusSeries(P, Q, info.p0, info.q0, r2, terms, secondOk);
-        secondAvailable = secondOk && s2.available;
-        if (!secondAvailable && s2.logarithmic) {
-            // A non-integer difference cannot hit a zero denominator, so this
-            // is a genuine engine limitation rather than a mathematical log.
-            failCode(r, "indicial_recurrence_failed");
-            return r;
-        }
-    }
+    FrobeniusSeries sSmall;
+    if (!repeated)
+        sSmall = makeFrobeniusSeries(P, Q, info.p0, info.q0, r1, terms, smallOk);
+    const bool secondAvailable = !repeated && smallOk && sSmall.available;
+    const FrobeniusSeries& primary = secondAvailable ? sSmall : sBig;
+    const Rational primaryRoot = secondAvailable ? r1 : r2;
 
-    r.solution = buildSeries(s1.coeffs, x0, r1);
-    r.functions.push_back("y1 = " + seriesText(s1.coeffs, x0, r1));
+    r.solution = buildSeries(primary.coeffs, x0, primaryRoot);
+    r.functions.push_back("y1 = " + seriesText(primary.coeffs, x0, primaryRoot));
     if (secondAvailable) {
-        r.functions.push_back("y2 = " + seriesText(s2.coeffs, x0, r2));
+        r.functions.push_back("y2 = " + seriesText(sBig.coeffs, x0, r2));
     } else {
         // Reduction of order is the honest form when a logarithm is required.
-        Ex pIntegral = integrate(p, "x");
-        Ex expFactor = Fn("exp", {Mul(Num(-1), pIntegral)});
-        Ex y1 = buildSeries(s1.coeffs, x0, r1);
-        Ex quotient = Mul(expFactor, Pow(y1, Num(-2)));
-        Ex y2 = Mul(y1, integrate(quotient, "x"));
-        r.functions.push_back("y2 = " + toPlain(simplify(y2)));
+        // Expanding y1^-2 term by term can overflow the exact coefficients for
+        // a long series, so fall back to the unevaluated integral instead of
+        // refusing the whole topic.
         r.closedForm = false;
+        try {
+            Ex pIntegral = integrate(p, "x");
+            Ex expFactor = Fn("exp", {Mul(Num(-1), pIntegral)});
+            Ex y1 = buildSeries(sBig.coeffs, x0, r2);
+            Ex quotient = Mul(expFactor, Pow(y1, Num(-2)));
+            Ex y2 = Mul(y1, integrate(quotient, "x"));
+            r.functions.push_back("y2 = " + toPlain(simplify(y2)));
+        } catch (...) {
+            r.functions.push_back(
+                "y2 = y1 * integral(e^(-integral(p dx)) / y1^2 dx)");
+        }
     }
-    for (Rational c : s1.coeffs) r.coefficients.push_back(Num(c));
+    for (Rational c : primary.coeffs) r.coefficients.push_back(Num(c));
+
+    // A truncated Frobenius series is only a solution up to the first omitted
+    // term.  Check that the residual of (x-x0)^2 (y'' + p y' + q y) is of the
+    // order of that omitted term, so a recurrence that silently stopped (the
+    // integer-difference case) is caught instead of presented as an answer.
+    auto residualOk = [&](const std::vector<Rational>& coeffs, const Rational& root) {
+        const Ex y = buildSeries(coeffs, x0, root);
+        const Ex yp = ode::diff(y, "x");
+        const Ex ypp = ode::diff(yp, "x");
+        const Ex shifted = Add(Sym("x"), Num(-x0));
+        const Ex residual = Mul(Pow(shifted, Num(2)),
+                                Add(ypp, Mul(p, yp), Mul(q, y)));
+        const double order = (double)root.n / (double)root.d + terms - 1.0;
+        // Sampling too close to the singular point loses the residual to
+        // cancellation between terms of order one, so stay at a safe distance.
+        bool allOk = true;
+        for (double delta : {1e-2, 3e-2}) {
+            bool pointOk = false;
+            const double value =
+                evalReal(residual, {{"x", x0d + delta}}, &pointOk);
+            if (!pointOk || !std::isfinite(value)) { allOk = false; break; }
+            const double scale = std::pow(delta, order);
+            if (std::fabs(value) > 1e4 * scale) { allOk = false; break; }
+        }
+        return allOk;
+    };
+    const bool firstSeriesOk = residualOk(primary.coeffs, primaryRoot);
 
     addStep(r, "step.title.verify_the_regular_singular_point",
             Sym("m_p = " + std::to_string(info.poleP) + ", m_q = " +
@@ -629,7 +672,8 @@ Result seriesFrobenius(const TopicRequest& req) {
             Sym("r(r-1) + (" + rat(info.p0) + ")r + (" + rat(info.q0) + ") = 0"));
     addStepRaw(r, "step.title.solve_the_indicial_equation",
                Sym("r1 = " + rat(r1) + ",  r2 = " + rat(r2)),
-               diff.isInt() ? "the roots differ by an integer; a logarithm may be needed"
+               (repeated || diff.isInt())
+                   ? "the roots differ by an integer; a logarithm may be needed"
                             : "the roots differ by a non-integer; two Frobenius series exist");
     auto presentedSeries = [&](const std::vector<Rational>& a, Rational r) {
         Ex e = buildSeries(a, x0, r);
@@ -639,10 +683,11 @@ Result seriesFrobenius(const TopicRequest& req) {
             return e;
         }
     };
-    addStep(r, "step.title.first_frobenius_series", presentedSeries(s1.coeffs, r1));
+    addStep(r, "step.title.first_frobenius_series",
+            presentedSeries(primary.coeffs, primaryRoot));
     if (secondAvailable) {
         addStep(r, "step.title.second_frobenius_series",
-                presentedSeries(s2.coeffs, r2));
+                presentedSeries(sBig.coeffs, r2));
     } else {
         addStep(r, "step.title.second_solution_by_reduction_of_order",
                 Sym("y2 = y1 * integral(e^(-integral(p dx)) / y1^2 dx)"));
@@ -650,9 +695,10 @@ Result seriesFrobenius(const TopicRequest& req) {
 
     addCheck(r, "check.the_indicial_roots_annihilate_the_indicial_polynomial",
              true, "", "", "r1 = " + rat(r1) + ", r2 = " + rat(r2));
-    addCheck(r, "check.the_first_series_satisfies_the_recurrence", true);
+    addCheck(r, "check.the_first_series_satisfies_the_recurrence", firstSeriesOk);
     if (secondAvailable) {
-        addCheck(r, "check.the_second_series_satisfies_the_recurrence", true);
+        addCheck(r, "check.the_second_series_satisfies_the_recurrence",
+                 residualOk(sBig.coeffs, r2));
     }
     return r;
 }

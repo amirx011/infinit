@@ -881,8 +881,21 @@ ode::Result handleRaw(const JVal& req) {
         topic.topic = req.str("topic");
         topic.lang = req.str("lang", "en");
         for (const auto& item : req.obj) {
-            if (item.second.kind == JVal::Num) topic.nums[item.first] = item.second.n;
-            else if (item.second.kind == JVal::Str) topic.strs[item.first] = item.second.s;
+            if (item.second.kind == JVal::Num) {
+                topic.nums[item.first] = item.second.n;
+            } else if (item.second.kind == JVal::Str) {
+                topic.strs[item.first] = item.second.s;
+                // A number sent as text ("0.1" instead of 0.1) must not be
+                // silently replaced by the topic default.
+                try {
+                    size_t used = 0;
+                    const std::string& raw = item.second.s;
+                    const double value = std::stod(raw, &used);
+                    if (used == raw.size() && std::isfinite(value))
+                        topic.nums[item.first] = value;
+                } catch (...) {
+                }
+            }
         }
         return ode::solveTopic(topic);
     }

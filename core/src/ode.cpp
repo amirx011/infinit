@@ -4751,6 +4751,42 @@ Result solveEnvelope(const std::string& input, const std::string& c, bool orthog
             if (polyCoeffs(expand(Fc), c, cs) && cs.size() == 2)
                 cvals.push_back(simplify(Mul(Num(-1), cs[0], Pow(cs[1], Num(-1)))));
         }
+        // A family written with a reciprocal parameter (y = c x + 1/c) is not
+        // polynomial in c, so the elimination above finds nothing.  Multiplying
+        // F by the denominators clears the parameter without changing the
+        // family (c = 0 is never a member), and the envelope of the cleared
+        // equation is the same curve.
+        Ex curveSource = F;
+        if (cvals.empty()) {
+            std::vector<std::pair<Ex, long long>> dens;
+            std::function<void(const Ex&)> collect = [&](const Ex& e) {
+                if (!e) return;
+                if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
+                    e->args[1]->num.isInt() && e->args[1]->num.n < 0) {
+                    Ex base = e->args[0];
+                    if (!base->isNum() && dependsOn(base, c))
+                        dens.emplace_back(base, -e->args[1]->num.n);
+                }
+                for (const auto& a : e->args) collect(a);
+            };
+            collect(F);
+            if (!dens.empty()) {
+                std::vector<Ex> factors = {F};
+                for (auto& d : dens) factors.push_back(Pow(d.first, Num(d.second)));
+                Ex cleared = simplify(Mul(factors));
+                Ex Fclear = simplify(diff(cleared, c));
+                Ex linC = solveLinear(Fclear, c);
+                if (linC) cvals.push_back(linC);
+                else {
+                    cvals = quadraticBranches(Fclear, c);
+                    if (cvals.empty()) {
+                        auto roots = solvePoly(Fclear, c);
+                        for (auto& rr : roots) cvals.push_back(rr);
+                    }
+                }
+                if (!cvals.empty()) curveSource = cleared;
+            }
+        }
         if (cvals.empty()) {
             // No envelope candidate.  The family can still be meaningful, and
             // orthogonal trajectories are computed from F itself below.
@@ -4764,7 +4800,16 @@ Result solveEnvelope(const std::string& input, const std::string& c, bool orthog
                 r.warnings.push_back("ode.w.family_member");
                 continue;
             }
-            Ex curve = simplify(substitute(F, c, cv));
+            Ex curve = simplify(substitute(curveSource, c, cv));
+            // `curve = 0` is the equation; a leftover denominator only makes
+            // the printed form harder to read (y^2 - 4x over 4x instead of
+            // y^2 - 4x), so keep the numerator.
+            {
+                Ex frac = together(curve);
+                Ex num = numeratorOf(frac);
+                if (num && !num->isZero() && !equals(num, curve))
+                    curve = simplify(num);
+            }
             // degenerate point (e.g. c=0 in concentric circles) is not an envelope
             // A curve that depends on at least one of x/y is a valid envelope;
             // horizontal or vertical envelopes (e.g. y^2 - 1 = 0) are allowed.

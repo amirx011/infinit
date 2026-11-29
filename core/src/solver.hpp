@@ -262,6 +262,9 @@ inline void setCodedFailure(Result& r, const std::exception& e,
     if (const auto* coded = dynamic_cast<const EngineError*>(&e)) {
         r.errorCode = coded->code;
         r.errorDetail = coded->detail;
+    } else if (dynamic_cast<const OverflowError*>(&e)) {
+        r.errorCode = "integer_overflow";
+        r.errorDetail = where.empty() ? e.what() : where + ": " + e.what();
     } else {
         r.errorCode = "unavailable";
         r.errorDetail = where.empty() ? e.what() : where + ": " + e.what();

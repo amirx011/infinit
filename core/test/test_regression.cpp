@@ -262,6 +262,18 @@ int main() {
         expect(r.envelope.size() == 1, "line family has one envelope");
     }
     {
+        // y = c x + 1/c is not polynomial in c; clearing the denominator must
+        // still eliminate the parameter and give the envelope y^2 = 4x.
+        Result r = solveEnvelope("y = c*x + 1/c");
+        expect(r.ok, "reciprocal-parameter family analysed");
+        expect(r.envelope.size() == 1, "reciprocal-parameter family has one envelope");
+        if (!r.envelope.empty()) {
+            Ex at = simplify(substitute(substitute(r.envelope[0], "x", Num(1)),
+                                        "y", Num(2)));
+            expect(at->isZero(), "envelope of y = cx + 1/c passes through (1, 2)");
+        }
+    }
+    {
         Result r = solveEnvelope("x^2 + y^2 = c^2");
         expect(r.ok, "concentric circles analysed");
         expect(r.envelope.empty(), "concentric circles have no envelope");
@@ -2095,6 +2107,29 @@ int main() {
                "malformed expressions are rejected, not read out of bounds (" +
                    std::to_string(rejected) + "/" +
                    std::to_string(junk.size()) + ")");
+    }
+
+    // The system workbenches must read the same matrix text the linalg
+    // workbenches do: "[[1,2],[3,4]]", "1,2;3,4" and "1 2; 3 4" are the same
+    // 2x2 matrix, and a ragged row is rejected rather than padded.
+    {
+        const std::vector<std::string> forms = {
+            "[[0,1],[-2,-3]]", "0,1;-2,-3", "0 1; -2 -3", "[0 1; -2 -3]"};
+        for (const auto& form : forms) {
+            TopicRequest req;
+            req.topic = "system_fundamental";
+            req.strs["matrix"] = form;
+            Result r = solveTopic(req);
+            expect(r.ok, "system_fundamental accepts matrix form " + form);
+            expect(r.checks.size() >= 2 && r.checks[0].ok,
+                   "Phi(0) is the identity for matrix form " + form);
+        }
+        TopicRequest ragged;
+        ragged.topic = "system_fundamental";
+        ragged.strs["matrix"] = "1 2; 3";
+        Result bad = solveTopic(ragged);
+        expect(!bad.ok && bad.errorCode == "bad_matrix",
+               "a ragged matrix row is rejected");
     }
 
     if (failures == 0) {

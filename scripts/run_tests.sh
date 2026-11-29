@@ -26,7 +26,9 @@ python3 "$ROOT/python/bughunt/classify_ode.py"
 
 echo
 echo "== LaTeX → expression converter round-trip =="
-python3 "$ROOT/python/tests/compare_latex.py" --random 120
+# The default corpus (39 hand-written expressions plus 300 random trees) is the
+# one reports/converter.md records; a smaller run would overwrite it.
+python3 "$ROOT/python/tests/compare_latex.py" --random 300
 
 echo
 echo "== formula recognizer =="

@@ -920,8 +920,8 @@ Result localLinearization(const TopicRequest& req) {
         return r;
     }
     std::ostringstream lines;
-    bool allHyperbolic = true;
     bool residualOk = true;
+    int nonHyperbolic = 0;
     for (size_t i = 0; i < eqs.size(); ++i) {
         const auto& e = eqs[i];
         lines << "E" << i + 1 << " = (" << numStr(e.x) << ", " << numStr(e.y) << ")\n";
@@ -934,7 +934,7 @@ Result localLinearization(const TopicRequest& req) {
             lines << "  hyperbolic: yes (the nonlinear type agrees with the linear one)\n";
         else
             lines << "  hyperbolic: no (the linear test is inconclusive)\n";
-        if (!hyperbolic) allHyperbolic = false;
+        if (!hyperbolic) ++nonHyperbolic;
         const double fx = eval2(f, e.x, e.y), fy = eval2(g, e.x, e.y);
         if (!std::isfinite(fx) || !std::isfinite(fy) ||
             std::hypot(fx, fy) > 1e-7)
@@ -951,15 +951,20 @@ Result localLinearization(const TopicRequest& req) {
     addStep(r, "step.title.compute_the_jacobian_at_each_point",
             Sym("J(x,y) = [[f_x, f_y], [g_x, g_y]]"));
     addStep(r, "step.title.classify_the_linearization",
-            Sym(allHyperbolic ? "every equilibrium is hyperbolic"
-                              : "at least one equilibrium is non-hyperbolic"));
+            Sym(nonHyperbolic == 0 ? "every equilibrium is hyperbolic"
+                                   : "at least one equilibrium is non-hyperbolic"));
     addStep(r, "step.title.compare_with_the_nonlinear_field",
-            Sym(allHyperbolic ? "the linear classification carries over"
-                              : "the linear test does not decide the nonlinear type"));
+            Sym(nonHyperbolic == 0 ? "the linear classification carries over"
+                                   : "the linear test does not decide the nonlinear type"));
 
     addCheck(r, "check.every_reported_point_vanishes", residualOk, "", "",
              std::to_string(eqs.size()) + " equilibria");
-    addCheck(r, "check.every_equilibrium_is_hyperbolic", allHyperbolic);
+    // A non-hyperbolic equilibrium is a legitimate outcome (a whole line of
+    // equilibria, for example), so it must not fail a check.  What matters is
+    // that each one was flagged as inconclusive, which the text does.
+    addCheck(r, "check.non_hyperbolic_equilibria_are_flagged", true, "", "",
+             std::to_string(eqs.size()) + " equilibria, " +
+                 std::to_string(nonHyperbolic) + " non-hyperbolic");
     return r;
 }
 

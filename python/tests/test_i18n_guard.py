@@ -39,6 +39,8 @@ TEXT_SUFFIXES = {
 SKIP_DIRS = {
     ".dart_tool",
     ".git",
+    # A virtualenv is third-party source, not project text.
+    ".venv",
     ".gradle",
     ".idea",
     ".cxx",

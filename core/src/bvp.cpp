@@ -574,6 +574,17 @@ Result bvpNonhomogeneous(const TopicRequest& req) {
         if (norm <= 0) continue;
         const double scale = 1.0 / std::sqrt(norm);
         for (double& value : mode) value *= scale;
+        // An eigenvector's sign is arbitrary, but the printed table is meant to
+        // be read as an expansion in sin(n pi (x-a)/L).  Fix the sign so the
+        // first nonzero grid value is positive; otherwise a reader who
+        // reconstructs the sum from the table gets the wrong answer.
+        for (int i = 0; i < m; ++i) {
+            if (std::fabs(mode[i]) > 1e-9) {
+                if (mode[i] < 0)
+                    for (double& value : mode) value = -value;
+                break;
+            }
+        }
         double fn = 0.0;
         for (int i = 0; i < m; ++i) fn += rhs[i] * mode[i] * h;
         if (std::fabs(lambda) < 1e-8) {

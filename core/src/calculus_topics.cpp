@@ -181,6 +181,16 @@ Result transcendentalTopic(const TopicRequest& req) {
             ? maxDerivativeResidual(F, f, x, {-0.7, -0.2, 0.3, 0.8, 1.4})
             : std::numeric_limits<double>::quiet_NaN();
 
+    if (!tay.ok) {
+        // The answer of this workbench is the Taylor polynomial.  When f has no
+        // expansion about a (x^2 ln x about a = 0, for instance) reporting the
+        // antiderivative in its place would be a different answer, and a check
+        // would have to fail.  Refuse with the reason instead.
+        failCode(r, tay.errorCode.empty() ? "bad_point" : tay.errorCode);
+        r.errorDetail = "no Taylor expansion about a = " + numStr(a);
+        return r;
+    }
+
     r.functions.push_back("f(x) = " + input);
     r.functions.push_back("f'(x) = " + toPlain(f1));
     r.functions.push_back("f''(x) = " + toPlain(f2));
