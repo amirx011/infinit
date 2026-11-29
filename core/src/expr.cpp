@@ -326,10 +326,19 @@ Ex Pow(Ex base, Ex exp) {
             if (b->isInt() || a->isInt())
                 return Pow(base->args[0], Mul(a, b));
         }
-        // distribute integer powers over products: (2xy)^2
+        // distribute integer powers over products: (2xy)^2.  A rational
+        // factor is repeated instead of raised on its own: Mul then reduces
+        // the whole product at once, so (a/C)^2 * M stays exact when a^2/C^2
+        // alone would exceed int64 but a^2*M/C^2 fits.
         if (base->isMul() && q.isInt()) {
             std::vector<Ex> parts;
-            for (auto& f : base->args) parts.push_back(Pow(f, exp));
+            for (auto& f : base->args) {
+                if (f->isNum() && q.n > 0 && q.n <= 8) {
+                    for (long long i = 0; i < q.n; ++i) parts.push_back(f);
+                } else {
+                    parts.push_back(Pow(f, exp));
+                }
+            }
             return Mul(parts);
         }
         // sqrt(a^2·b) = a·sqrt(b): pull perfect squares out of a radicand.
@@ -370,10 +379,10 @@ Ex Mul(const std::vector<Ex>& factors) {
     }
     if (flat.empty()) return Num(1);
 
-    Rational coeff(1);
+    std::vector<Rational> numericFactors;
     std::map<Ex, Ex, ExCmp> powers;
     for (auto& f : flat) {
-        if (f->isNum()) { coeff = coeff * f->num; continue; }
+        if (f->isNum()) { numericFactors.push_back(f->num); continue; }
         Ex base, ex;
         if (f->isFunc("exp") && f->args.size() == 1) {
             // Treat exp(u) as e^u so that exp(a)·exp(b) = exp(a+b).
@@ -385,13 +394,18 @@ Ex Mul(const std::vector<Ex>& factors) {
         if (it == powers.end()) powers.emplace(base, ex);
         else it->second = Add(it->second, ex);
     }
-    if (coeff.isZero()) return Num(0);
     std::vector<Ex> out;
     for (auto& kv : powers) {
         if (kv.second->isZero()) continue;
-        if (kv.second->isOne()) out.push_back(kv.first);
-        else out.push_back(Pow(kv.first, kv.second));
+        Ex term = kv.second->isOne() ? kv.first : Pow(kv.first, kv.second);
+        // A power can collapse to a number: sqrt(3)*sqrt(3) = 3.  Fold it
+        // into the coefficient before multiplying, so the whole product is
+        // reduced once (a/C * a/C * M stays exact when a^2/C^2 does not).
+        if (term->isNum()) numericFactors.push_back(term->num);
+        else out.push_back(term);
     }
+    const Rational coeff = productOfRationals(numericFactors);
+    if (coeff.isZero()) return Num(0);
     if (out.empty()) return Num(coeff);
     if (out.size() == 1 && coeff.isOne()) return out[0];
     if (coeff.isOne() && out.size() == 1) return out[0];

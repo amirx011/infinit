@@ -26,12 +26,14 @@ class Engine:
                 f"native library not found: {path}\nrun scripts/build_core.sh first"
             )
         self.lib = ctypes.CDLL(str(path))
+        self.last_request: dict = {}
         self.lib.ode_solve.argtypes = [ctypes.c_char_p]
         self.lib.ode_solve.restype = ctypes.c_void_p
         self.lib.ode_free.argtypes = [ctypes.c_void_p]
         self.lib.ode_free.restype = None
 
     def call(self, request: dict) -> dict:
+        self.last_request = request
         payload = json.dumps(request).encode("utf-8")
         ptr = self.lib.ode_solve(payload)
         if not ptr:

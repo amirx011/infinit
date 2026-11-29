@@ -647,7 +647,8 @@ static void testApplicationTopics() {
     }
     {
         Result r = solve("linalg_diagonalize", {{"matrix", "0, -1; 1, 0"}});
-        expect(!r.ok && r.errorCode == "linalg_eigenvalues_not_rational",
+        expect(r.ok, "a complex spectrum is diagonalized numerically");
+        expect(allFunctions(r).find("i") != std::string::npos,
                "complex eigenvalues are reported");
     }
     {
@@ -916,12 +917,8 @@ static void testExtendedTopics() {
     {
         Result r = solve("linalg_iterative",
                          {{"matrix", "1, 2; 2, 1"}, {"rhs", "3, 3"}});
-        expect(r.ok, "a divergent iteration still returns its last iterate");
-        expect(r.warnings.size() == 1 &&
-                   r.warnings.front() == "warning.iterative_diverged",
-               "divergence is reported");
-        expect(toPlain(r.solution).find("x_") == 0,
-               "the last iterate is labelled, not presented as the answer");
+        expect(!r.ok && r.errorCode == "linalg_iterative_diverged",
+               "a diverging iteration is refused");
     }
 
     // Linear programming by the simplex method.
@@ -981,6 +978,178 @@ static void testExtendedTopics() {
     }
 }
 
+// Phase 2 of the bug-hunt plan: 1x1–6x6 coverage, overflow, and the error
+// codes the app relies on.  Every case here was a real failure before the fix.
+static void testPhase2Regressions() {
+    // 6x6 matrices must be accepted by the exact workbenches.
+    const std::string diag6 = "2, 0, 0, 0, 0, 0; 0, 2, 0, 0, 0, 0;"
+                              " 0, 0, 2, 0, 0, 0; 0, 0, 0, 2, 0, 0;"
+                              " 0, 0, 0, 0, 2, 0; 0, 0, 0, 0, 0, 2";
+    {
+        Result r = solve("linalg_det", {{"matrix", diag6}});
+        expect(r.ok, "a 6x6 determinant is computed");
+        expect(toPlain(r.solution) == "det(A) = 64",
+               "the 6x6 diagonal determinant is 2^6");
+    }
+    {
+        Result r = solve("linalg_rank", {{"matrix", diag6}});
+        expect(r.ok, "the rank of a 6x6 matrix is computed");
+        expect(toPlain(r.solution).find("rank(A) = 6") != std::string::npos,
+               "a 6x6 diagonal matrix has rank 6");
+    }
+    {
+        Result r = solve("linalg_inverse", {{"matrix", diag6}});
+        expect(r.ok, "the inverse of a 6x6 matrix is computed");
+        expect(toPlain(r.solution).find("1/2") != std::string::npos,
+               "the inverse of 2I is (1/2)I");
+    }
+    {
+        Result r = solve("linalg_lu", {{"matrix", diag6}});
+        expect(r.ok, "the LU factorisation of a 6x6 matrix is computed");
+    }
+    {
+        Result r = solve("linalg_det", {{"matrix", "5"}});
+        expect(r.ok && toPlain(r.solution) == "det(A) = 5",
+               "a 1x1 determinant is the entry");
+    }
+
+    // Whitespace-separated rows are rows of entries, not one number.
+    {
+        Result r = solve("linalg_det", {{"matrix", "1 2; 3 4"}});
+        expect(r.ok && toPlain(r.solution) == "det(A) = -2",
+               "a space-separated matrix is read entry by entry");
+    }
+    {
+        Result r = solve("linalg_det", {{"matrix", "[1 2; 3 4]"}});
+        expect(r.ok && toPlain(r.solution) == "det(A) = -2",
+               "a bracketed space-separated matrix is read entry by entry");
+    }
+
+    // FFT accepts any power of two from 2 to 16 and rejects other lengths.
+    {
+        Result r = solve("linalg_fft", {{"signal", "1, 2"}});
+        expect(r.ok, "a length-2 FFT is computed");
+        expect(allFunctions(r).find("X_0 = 3") != std::string::npos &&
+                   allFunctions(r).find("X_1 = -1") != std::string::npos,
+               "the length-2 transform matches the reference");
+    }
+    {
+        Result r = solve("linalg_fft", {{"signal", "1, 2, 3"}});
+        expect(!r.ok && r.errorCode == "linalg_fft_length",
+               "a non-power-of-two FFT length is refused");
+    }
+
+    // A wide matrix is not a rank failure.
+    {
+        Result r = solve("linalg_qr", {{"matrix", "1, 2, 3; 4, 5, 6"}});
+        expect(!r.ok && r.errorCode == "linalg_requires_tall_matrix",
+               "a wide QR is reported as needing a tall matrix");
+    }
+
+    // Irrational eigenvalues fall back to a verified numeric diagonalization.
+    {
+        Result r = solve("linalg_diagonalize", {{"matrix", "1, 2; 3, 4"}});
+        expect(r.ok, "an irrational spectrum is diagonalized numerically");
+        expect(r.checks.size() == 2 && allChecksOk(r),
+               "A P = P D and P invertible are certified");
+    }
+    {
+        Result r = solve("linalg_diagonalize", {{"matrix", "1, 1; 0, 1"}});
+        expect(!r.ok && r.errorCode == "linalg_not_diagonalizable",
+               "a defective matrix is refused");
+    }
+
+    // Power iteration restarts until the eigenpair is genuine.
+    {
+        Result r = solve("linalg_power_iteration",
+                         {{"matrix", "0, 5, -6; 5, -6, -3; -6, -3, 0"}});
+        expect(r.ok, "power iteration converges on a hard symmetric matrix");
+        expect(r.checks.size() == 1 && allChecksOk(r),
+               "the reported eigenpair satisfies A v = lambda v");
+    }
+
+    // A diverging iterative solver is an error, never a presented answer.
+    {
+        Result r = solve("linalg_iterative",
+                         {{"matrix", "14, 8; 8, 2"}, {"rhs", "-6; -5"}});
+        expect(!r.ok && r.errorCode == "linalg_iterative_diverged",
+               "a diverging Jacobi iteration is refused");
+    }
+
+    // Exact arithmetic refuses to wrap on int64 overflow.
+    {
+        Result r = solve("linalg_det",
+                         {{"matrix", "1099511627776, 1, 0; 1, 1099511627776,"
+                                     " 1; 0, 1, 1099511627776"}});
+        expect(!r.ok && r.errorCode == "integer_overflow",
+               "a determinant that overflows int64 reports integer_overflow");
+    }
+
+    // A product of rationals is reduced once: (a/C)^2 * M stays exact even
+    // when a^2/C^2 alone would exceed int64.  Gram-Schmidt's unit-length check
+    // squares normalised radical vectors and hit exactly that case.
+    {
+        Result r = solve("linalg_gram_schmidt",
+                         {{"vectors", "-3, -3, -2, -4, 4, -2;"
+                                      " 4, 4, 0, -4, -1, 2;"
+                                      " -2, -2, 4, 0, 1, 1;"
+                                      " -2, -1, 2, -3, 1, -2"}});
+        expect(r.ok, "Gram-Schmidt stays exact for 6-component vectors");
+        expect(r.checks.size() == 3 && allChecksOk(r),
+               "the orthogonal and orthonormal bases are certified");
+    }
+    {
+        Result r = solve(
+            "linalg_positive_definite",
+            {{"matrix", "29, -8, -4, -7, -12, 31; -8, 41, -5, -26, -16, -28;"
+                        " -4, -5, 30, 20, -1, 3; -7, -26, 20, 70, -7, -12;"
+                        " -12, -16, -1, -7, 31, 9; 31, -28, 3, -12, 9, 56"}});
+        expect(r.ok, "a 6x6 Cholesky factorisation stays exact");
+        expect(r.checks.size() == 2 && allChecksOk(r),
+               "L L^T = A is certified for the 6x6 factor");
+    }
+
+    // A 6x6 power goes through the numeric diagonalisation, but the displayed
+    // A^k is still the exact integer product.
+    {
+        Result r = solve("linalg_power",
+                         {{"matrix", "0, 3, -2, -2, -3, -3; 4, 2, 2, 2, -4, -3;"
+                                     " -4, -4, 1, 4, 1, -3; 1, -4, -2, -2, -3, -1;"
+                                     " -2, 3, 1, -3, 0, 4; -3, 3, 0, -1, 3, 0"},
+                          {"power", "3"}});
+        expect(r.ok, "a 6x6 matrix power is computed");
+        expect(toPlain(r.solution).find("83, -59, -98") != std::string::npos,
+               "the 6x6 power is the exact integer product");
+        expect(r.checks.size() == 1 && allChecksOk(r),
+               "P D^k P^{-1} = A^k is certified");
+    }
+
+    // A start vector orthogonal to the dominant eigenvector converges to the
+    // next eigenvalue; the dominant one must still win.
+    {
+        Result r = solve("linalg_power_iteration",
+                         {{"matrix", "8, -2, 1; -2, 8, 1; 1, 1, 4"}});
+        expect(r.ok, "power iteration skips an orthogonal start");
+        expect(toPlain(r.solution).find("lambda_1 = 10") != std::string::npos,
+               "the reported eigenvalue is the dominant one");
+    }
+
+    // 19-digit entries are legal int64 values; the arithmetic decides whether
+    // the result overflows.
+    {
+        Result r = solve("linalg_det", {{"matrix", "4611686018427387904"}});
+        expect(r.ok &&
+                   toPlain(r.solution) == "det(A) = 4611686018427387904",
+               "a 19-digit entry is parsed exactly");
+    }
+    {
+        Result r = solve("linalg_power",
+                         {{"matrix", "4611686018427387904"}, {"power", "2"}});
+        expect(!r.ok && r.errorCode == "integer_overflow",
+               "squaring 2^62 reports integer_overflow");
+    }
+}
+
 int main() {
     testSystemTheory();
     testComplexEigen();
@@ -993,6 +1162,7 @@ int main() {
     testVectorSpaceTopics();
     testApplicationTopics();
     testExtendedTopics();
+    testPhase2Regressions();
     if (failures == 0) {
         std::cout << "all linear tests passed\n";
         return 0;

@@ -35,7 +35,9 @@ struct Lexer {
             std::string num = s.substr(b, i - b);
             size_t dot = num.find('.');
             if (dot == std::string::npos) {
-                if (num.size() > 18) throw EngineError("number_too_large", "number too large", "number too large: " + num);
+                // 19 digits is the longest in-range int64; stoll below
+                // rejects anything that still does not fit.
+                if (num.size() > 19) throw EngineError("number_too_large", "number too large", "number too large: " + num);
                 try { tk.num = Rational(std::stoll(num)); }
                 catch (...) { throw EngineError("number_too_large", "number too large", "number too large: " + num); }
             } else {

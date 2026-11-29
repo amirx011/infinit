@@ -1,0 +1,231 @@
+{
+ "seed": 20261129,
+ "cases_per_feature": 1000,
+ "wall_seconds": 212.48,
+ "failures": 0,
+ "features": {
+  "rank": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 3.466,
+   "examples": []
+  },
+  "det": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 2.89,
+   "examples": []
+  },
+  "inverse": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 6.112,
+   "examples": []
+  },
+  "lu": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 10.995,
+   "examples": []
+  },
+  "linear_solve": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 3.599,
+   "examples": []
+  },
+  "span": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 2.628,
+   "examples": []
+  },
+  "independence": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 2.035,
+   "examples": []
+  },
+  "basis": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 4.751,
+   "examples": []
+  },
+  "coordinates": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 4.276,
+   "examples": []
+  },
+  "change_basis": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 8.396,
+   "examples": []
+  },
+  "subspace": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 4.312,
+   "examples": []
+  },
+  "projection": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 4.712,
+   "examples": []
+  },
+  "gram_schmidt": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 8.992,
+   "examples": []
+  },
+  "qr": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 10.506,
+   "examples": []
+  },
+  "least_squares": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 3.19,
+   "examples": []
+  },
+  "diagonalize": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 25.075,
+   "examples": []
+  },
+  "power": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 10.658,
+   "examples": []
+  },
+  "orthogonal_complement": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 3.397,
+   "examples": []
+  },
+  "similarity": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 8.78,
+   "examples": []
+  },
+  "symmetric": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 11.36,
+   "examples": []
+  },
+  "positive_definite": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 7.559,
+   "examples": []
+  },
+  "svd": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 9.322,
+   "examples": []
+  },
+  "norm": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 16.362,
+   "examples": []
+  },
+  "power_iteration": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 10.029,
+   "examples": []
+  },
+  "qr_algorithm": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 3.475,
+   "examples": []
+  },
+  "iterative": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 4.382,
+   "examples": []
+  },
+  "lp": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 4.25,
+   "examples": []
+  },
+  "game": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 0.69,
+   "examples": []
+  },
+  "fft": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 4.205,
+   "examples": []
+  },
+  "graph": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 0.205,
+   "examples": []
+  },
+  "matrix_exp": {
+   "cases": 1000,
+   "failures": 0,
+   "rate": 1.0,
+   "seconds": 11.844,
+   "examples": []
+  },
+  "edge_cases": {
+   "cases": 25,
+   "failures": 0,
+   "rate": 1.0,
+   "examples": []
+  }
+ }
+}

@@ -351,9 +351,12 @@ def test_inconsistent_system_is_coded(engine: Engine) -> None:
         ("linalg_inverse", {"matrix": "1, 2, 3; 4, 5, 6"}, "linalg_not_square"),
         ("linalg_lu", {"matrix": "1, 2, 3; 4, 5, 6"}, "linalg_not_square"),
         (
+            # Six by six is exact and supported; seven by seven is the cap.
             "linalg_det",
-            {"matrix": "1, 2, 3, 4, 5; 6, 7, 8, 9, 10; 1, 1, 1, 1, 1; "
-                       "2, 2, 2, 2, 2; 3, 3, 3, 3, 3"},
+            {"matrix": "1, 2, 3, 4, 5, 6, 7; 8, 9, 10, 11, 12, 13, 14; "
+                       "1, 1, 1, 1, 1, 1, 1; 2, 2, 2, 2, 2, 2, 2; "
+                       "3, 3, 3, 3, 3, 3, 3; 4, 4, 4, 4, 4, 4, 4; "
+                       "5, 5, 5, 5, 5, 5, 5"},
             "linalg_too_large",
         ),
         (
@@ -787,7 +790,6 @@ def test_diagonalization_matches_sympy(engine: Engine) -> None:
 def test_diagonalization_reports_failures(engine: Engine) -> None:
     cases = [
         ("1, 1; 0, 1", "linalg_not_diagonalizable"),
-        ("0, -1; 1, 0", "linalg_eigenvalues_not_rational"),
         ("a, b; c, d", "linalg_numeric_required"),
     ]
     for matrix, code in cases:
@@ -1016,8 +1018,8 @@ def test_iterative_solvers_match_sympy(engine: Engine) -> None:
             assert abs(float(sympy.N(got - want))) < 1e-9
     diverged = topic(engine, "linalg_iterative", matrix="1, 2; 2, 1",
                      rhs="3, 3")
-    assert diverged["ok"]
-    assert "warning.iterative_diverged" in diverged["warnings"]
+    assert not diverged["ok"]
+    assert diverged["error_code"] == "linalg_iterative_diverged"
 
 
 def test_linear_program_matches_the_vertices(engine: Engine) -> None:

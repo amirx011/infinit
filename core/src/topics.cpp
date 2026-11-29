@@ -189,6 +189,11 @@ void failFrom(Result& r, const std::exception& e, const char* where) {
     if (const auto* coded = dynamic_cast<const EngineError*>(&e)) {
         r.errorCode = coded->code;
         r.errorDetail = coded->detail;
+    } else if (dynamic_cast<const OverflowError*>(&e)) {
+        // Exact arithmetic is int64.  When a product leaves the range the
+        // operation is refused, never wrapped, and the caller is told why.
+        r.errorCode = "integer_overflow";
+        r.errorDetail = e.what();
     } else {
         r.errorCode = "unavailable";
         r.errorDetail = std::string(where) + ": " + e.what();

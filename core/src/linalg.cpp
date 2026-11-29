@@ -261,19 +261,72 @@ bool parseMatrixText(const std::string& raw, SMat& A, std::string& code,
     for (char& c : s) {
         if (c == '\n' || c == '\r') c = ';';
     }
-    s.erase(std::remove_if(s.begin(), s.end(),
-                           [](unsigned char c) { return std::isspace(c) != 0; }),
-            s.end());
-    if (s.empty()) {
-        code = "linalg_bad_matrix";
-        return false;
-    }
     if (s.find('[') != std::string::npos) {
         replaceAll(s, "],[", ";");
         replaceAll(s, "];[", ";");
         s.erase(std::remove_if(s.begin(), s.end(),
                                [](char c) { return c == '[' || c == ']'; }),
                 s.end());
+    }
+    // A row typed without commas ("1 2 3") is three entries, not the number
+    // 123.  Split such a row on whitespace, but only when every token is a
+    // complete expression, so "a - 1" and "1 - 2" stay single expressions.
+    {
+        std::vector<std::string> rows;
+        std::string cur;
+        for (char c : s) {
+            if (c == ';') {
+                rows.push_back(cur);
+                cur.clear();
+            } else {
+                cur.push_back(c);
+            }
+        }
+        rows.push_back(cur);
+        s.clear();
+        for (size_t i = 0; i < rows.size(); ++i) {
+            std::string row = rows[i];
+            if (row.find(',') == std::string::npos) {
+                std::vector<std::string> tokens;
+                std::string tok;
+                for (char c : row) {
+                    if (std::isspace((unsigned char)c)) {
+                        if (!tok.empty()) {
+                            tokens.push_back(tok);
+                            tok.clear();
+                        }
+                    } else {
+                        tok.push_back(c);
+                    }
+                }
+                if (!tok.empty()) tokens.push_back(tok);
+                bool allParse = tokens.size() > 1;
+                for (const auto& t : tokens) {
+                    if (!allParse) break;
+                    try {
+                        if (!parseExpr(t)) allParse = false;
+                    } catch (...) {
+                        allParse = false;
+                    }
+                }
+                if (allParse) {
+                    row.clear();
+                    for (size_t k = 0; k < tokens.size(); ++k) {
+                        if (k) row.push_back(',');
+                        row += tokens[k];
+                    }
+                }
+            }
+            if (i) s.push_back(';');
+            s += row;
+        }
+    }
+    s.erase(std::remove_if(s.begin(), s.end(),
+                           [](unsigned char c) { return std::isspace(c) != 0; }),
+            s.end());
+    if (s.empty()) {
+        code = "linalg_bad_matrix";
+        return false;
     }
 
     std::vector<std::string> rows;
@@ -663,11 +716,42 @@ bool matricesEqual(const SMat& A, const SMat& B) {
     return true;
 }
 
+// Equality up to a numeric tolerance, for matrices whose entries carry
+// decimal approximations.
+bool matricesClose(const SMat& A, const SMat& B, double tol = 1e-6) {
+    if (A.size() != B.size()) return false;
+    for (size_t i = 0; i < A.size(); ++i) {
+        if (A[i].size() != B[i].size()) return false;
+        for (size_t j = 0; j < A[i].size(); ++j) {
+            bool okA = false, okB = false;
+            const double a = evalReal(A[i][j], {}, &okA);
+            const double b = evalReal(B[i][j], {}, &okB);
+            if (!okA || !okB) return false;
+            if (std::fabs(a - b) > tol * std::max(1.0, std::fabs(a))) return false;
+        }
+    }
+    return true;
+}
+
 bool isIdentity(const SMat& A) {
     for (size_t i = 0; i < A.size(); ++i)
         for (size_t j = 0; j < A[i].size(); ++j) {
             Ex want = (i == j) ? Num(1) : Num(0);
             if (!zeroEx(Add(A[i][j], Mul(Num(-1), want)))) return false;
+        }
+    return true;
+}
+
+// The same check for entries that carry decimal approximations, where the
+// symbolic zero test cannot collapse a sum of decimal coefficients.
+bool isIdentityNumeric(const SMat& A, double tol = 1e-6) {
+    for (size_t i = 0; i < A.size(); ++i)
+        for (size_t j = 0; j < A[i].size(); ++j) {
+            bool ok = false;
+            const double v = evalReal(A[i][j], {}, &ok);
+            if (!ok || !std::isfinite(v)) return false;
+            const double want = (i == j) ? 1.0 : 0.0;
+            if (std::fabs(v - want) > tol) return false;
         }
     return true;
 }
@@ -699,7 +783,7 @@ Result linalgRank(const TopicRequest& req) {
     SMat A;
     std::string code;
     if (!parseMatrixText(req.text("matrix", "1, 2, 3; 2, 4, 6; 1, 1, 1"),
-                         A, code, 4)) {
+                         A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -813,7 +897,7 @@ Result linalgDet(const TopicRequest& req) {
     baseId(r, "linalg_det", "det");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "1, 2; 3, 4"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "1, 2; 3, 4"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -859,7 +943,7 @@ Result linalgInverse(const TopicRequest& req) {
     baseId(r, "linalg_inverse", "A");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "2, 1; 1, 1"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "2, 1; 1, 1"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -1002,7 +1086,7 @@ Result linalgLu(const TopicRequest& req) {
     baseId(r, "linalg_lu", "L");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "4, 3; 6, 3"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "4, 3; 6, 3"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -1899,7 +1983,7 @@ Result linalgQr(const TopicRequest& req) {
     baseId(r, "linalg_qr", "Q");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "1, 1; 1, 0; 0, 1"), A, code, 4,
+    if (!parseMatrixText(req.text("matrix", "1, 1; 1, 0; 0, 1"), A, code, 6,
                          6)) {
         failCode(r, code);
         return r;
@@ -1907,7 +1991,10 @@ Result linalgQr(const TopicRequest& req) {
     const int m = (int)A.size();
     const int n = (int)A.front().size();
     if (m < n) {
-        failCode(r, "linalg_not_full_column_rank");
+        // A wide matrix has no full-column-rank QR with m rows: the reduced
+        // factorisation would need Q with more columns than rows.  Say that
+        // instead of pretending the columns are dependent.
+        failCode(r, "linalg_requires_tall_matrix");
         return r;
     }
     addStep(r, "step.title.write_the_matrix", Sym("A = " + matText(A)));
@@ -1993,7 +2080,7 @@ Result linalgLeastSquares(const TopicRequest& req) {
     baseId(r, "linalg_least_squares", "x");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "1, 0; 0, 1; 1, 1"), A, code, 4,
+    if (!parseMatrixText(req.text("matrix", "1, 0; 0, 1; 1, 1"), A, code, 6,
                          6)) {
         failCode(r, code);
         return r;
@@ -2010,7 +2097,10 @@ Result linalgLeastSquares(const TopicRequest& req) {
         return r;
     }
     if (m < n) {
-        failCode(r, "linalg_not_full_column_rank");
+        // A wide matrix has no full-column-rank QR with m rows: the reduced
+        // factorisation would need Q with more columns than rows.  Say that
+        // instead of pretending the columns are dependent.
+        failCode(r, "linalg_requires_tall_matrix");
         return r;
     }
 
@@ -2060,6 +2150,10 @@ Result linalgLeastSquares(const TopicRequest& req) {
 }
 
 // ---------------------------------------------------------------- diagonalization
+Ex approxEx(double v);
+
+using CMat = std::vector<std::vector<std::complex<double>>>;
+
 struct Diagonalization {
     bool ok = false;
     std::string code;
@@ -2067,7 +2161,255 @@ struct Diagonalization {
     SMat D;
     SMat Pinv;
     std::vector<Ex> eigenvalues;
+    bool numeric = false;      // eigenpairs are floating-point approximations
+    bool complexEigen = false; // at least one eigenvalue has a nonzero part
+    bool verified = false;     // A P = P D was checked
+    // Numeric path only: the same factors kept as complex doubles so callers
+    // such as the matrix exponential can combine coefficients without
+    // multiplying opaque decimal symbols.
+    CMat cP, cPinv;
+    std::vector<std::complex<double>> cValues;
 };
+
+static Ex complexToEx(const std::complex<double>& z) {
+    const double re = z.real();
+    const double im = z.imag();
+    if (std::fabs(im) < 1e-9) return approxEx(re);
+    Ex reEx = approxEx(re);
+    Ex term = Mul(approxEx(std::fabs(im)), Sym("i"));
+    return simp(im >= 0.0 ? Add(reEx, term)
+                          : Add(reEx, Mul(Num(-1), term)));
+}
+
+static CMat multiplyComplex(const CMat& A, const CMat& B) {
+    const int n = (int)A.size();
+    const int m = (int)B.front().size();
+    const int k = (int)B.size();
+    CMat C(n, std::vector<std::complex<double>>(m, 0.0));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < m; ++j) {
+            std::complex<double> sum = 0.0;
+            for (int t = 0; t < k; ++t) sum += A[i][t] * B[t][j];
+            C[i][j] = sum;
+        }
+    return C;
+}
+
+// Durand-Kerner on the exact characteristic polynomial.  The coefficients come
+// from the same integer polynomial the exact path factors, so a rational root
+// is found to rounding error and an irrational or complex root is found
+// directly.
+static std::vector<std::complex<double>> charPolyRoots(const Poly& ch) {
+    const int n = ch.deg();
+    std::vector<std::complex<double>> coeff(n + 1);
+    for (int i = 0; i <= n; ++i)
+        coeff[n - i] = std::complex<double>(ch.c[i].toDouble(), 0.0);
+    std::vector<std::complex<double>> roots(n);
+    const double radius = 1.0 + 0.5 * std::fabs(coeff[0].real());
+    for (int k = 0; k < n; ++k)
+        roots[k] = std::polar(radius, 2.0 * M_PI * k / n + 0.4);
+    auto eval = [&](std::complex<double> z) {
+        std::complex<double> sum = 0.0;
+        for (const auto& c : coeff) sum = sum * z + c;
+        return sum;
+    };
+    for (int iter = 0; iter < 5000; ++iter) {
+        double maxDelta = 0.0;
+        for (int k = 0; k < n; ++k) {
+            std::complex<double> den = 1.0;
+            for (int j = 0; j < n; ++j)
+                if (j != k) den *= (roots[k] - roots[j]);
+            if (std::abs(den) < 1e-300) continue;
+            const std::complex<double> delta = eval(roots[k]) / den;
+            roots[k] -= delta;
+            maxDelta = std::max(maxDelta, std::abs(delta));
+        }
+        if (maxDelta < 1e-14) break;
+    }
+    return roots;
+}
+
+static int complexRref(CMat M, double tol, std::vector<int>& pivots, CMat& R) {
+    const int rows = (int)M.size();
+    const int cols = (int)M.front().size();
+    pivots.clear();
+    int rank = 0;
+    for (int col = 0; col < cols && rank < rows; ++col) {
+        int pivot = -1;
+        double best = tol;
+        for (int i = rank; i < rows; ++i)
+            if (std::abs(M[i][col]) > best) {
+                best = std::abs(M[i][col]);
+                pivot = i;
+            }
+        if (pivot < 0) continue;
+        std::swap(M[rank], M[pivot]);
+        const std::complex<double> lead = M[rank][col];
+        for (int j = col; j < cols; ++j) M[rank][j] /= lead;
+        for (int i = 0; i < rows; ++i) {
+            if (i == rank) continue;
+            const std::complex<double> f = M[i][col];
+            if (std::abs(f) < tol) continue;
+            for (int j = col; j < cols; ++j) M[i][j] -= f * M[rank][j];
+        }
+        pivots.push_back(col);
+        ++rank;
+    }
+    R = M;
+    return rank;
+}
+
+static bool complexInverse(CMat A, CMat& inv, double tol) {
+    const int n = (int)A.size();
+    CMat aug(n, std::vector<std::complex<double>>(2 * n, 0.0));
+    for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < n; ++j) aug[i][j] = A[i][j];
+        aug[i][n + i] = 1.0;
+    }
+    for (int col = 0; col < n; ++col) {
+        int pivot = -1;
+        double best = tol;
+        for (int i = col; i < n; ++i)
+            if (std::abs(aug[i][col]) > best) {
+                best = std::abs(aug[i][col]);
+                pivot = i;
+            }
+        if (pivot < 0) return false;
+        std::swap(aug[col], aug[pivot]);
+        const std::complex<double> lead = aug[col][col];
+        for (int j = 0; j < 2 * n; ++j) aug[col][j] /= lead;
+        for (int i = 0; i < n; ++i) {
+            if (i == col) continue;
+            const std::complex<double> f = aug[i][col];
+            if (std::abs(f) < tol) continue;
+            for (int j = 0; j < 2 * n; ++j) aug[i][j] -= f * aug[col][j];
+        }
+    }
+    inv.assign(n, std::vector<std::complex<double>>(n));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j) inv[i][j] = aug[i][n + j];
+    return true;
+}
+
+static Diagonalization numericDiagonalize(const SMat& A, const Poly& ch) {
+    Diagonalization out;
+    const int n = (int)A.size();
+    CMat C(n, std::vector<std::complex<double>>(n, 0.0));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j) {
+            bool ok = false;
+            const double v = evalReal(A[i][j], {}, &ok);
+            if (!ok) {
+                out.code = "linalg_numeric_required";
+                return out;
+            }
+            C[i][j] = std::complex<double>(v, 0.0);
+        }
+    const std::vector<std::complex<double>> roots = charPolyRoots(ch);
+    std::vector<std::complex<double>> distinct;
+    std::vector<int> multiplicity;
+    for (const auto& root : roots) {
+        bool found = false;
+        for (size_t k = 0; k < distinct.size(); ++k) {
+            if (std::abs(root - distinct[k]) <
+                1e-6 * std::max(1.0, std::abs(root))) {
+                ++multiplicity[k];
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            distinct.push_back(root);
+            multiplicity.push_back(1);
+        }
+    }
+
+    std::vector<std::vector<std::complex<double>>> columns;
+    std::vector<std::complex<double>> values;
+    for (size_t k = 0; k < distinct.size(); ++k) {
+        const std::complex<double> lambda = distinct[k];
+        CMat B = C;
+        for (int i = 0; i < n; ++i) B[i][i] -= lambda;
+        std::vector<int> pivots;
+        CMat R;
+        const int rank = complexRref(B, 1e-8, pivots, R);
+        const int nullity = n - rank;
+        if (nullity < multiplicity[k]) {
+            out.code = "linalg_not_diagonalizable";
+            return out;
+        }
+        int added = 0;
+        for (int freeCol = 0; freeCol < n && added < multiplicity[k];
+             ++freeCol) {
+            if (std::find(pivots.begin(), pivots.end(), freeCol) !=
+                pivots.end())
+                continue;
+            std::vector<std::complex<double>> v(n, 0.0);
+            v[freeCol] = 1.0;
+            for (int i = 0; i < rank; ++i) v[pivots[i]] = -R[i][freeCol];
+            double norm = 0.0;
+            for (const auto& z : v) norm += std::norm(z);
+            norm = std::sqrt(norm);
+            if (norm < 1e-12) continue;
+            for (auto& z : v) z /= norm;
+            columns.push_back(v);
+            values.push_back(lambda);
+            ++added;
+        }
+        if (added < multiplicity[k]) {
+            out.code = "linalg_not_diagonalizable";
+            return out;
+        }
+    }
+    if ((int)columns.size() != n) {
+        out.code = "linalg_not_diagonalizable";
+        return out;
+    }
+
+    CMat P(n, std::vector<std::complex<double>>(n, 0.0));
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) P[i][j] = columns[j][i];
+    CMat D(n, std::vector<std::complex<double>>(n, 0.0));
+    for (int i = 0; i < n; ++i) D[i][i] = values[i];
+    CMat Pinv;
+    if (!complexInverse(P, Pinv, 1e-10)) {
+        out.code = "linalg_not_diagonalizable";
+        return out;
+    }
+    const CMat AP = multiplyComplex(C, P);
+    const CMat PD = multiplyComplex(P, D);
+    double maxDiff = 0.0;
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+            maxDiff = std::max(maxDiff, std::abs(AP[i][j] - PD[i][j]));
+    if (maxDiff > 1e-6) {
+        out.code = "linalg_not_diagonalizable";
+        return out;
+    }
+
+    out.P.assign(n, std::vector<Ex>(n, Num(0)));
+    out.D.assign(n, std::vector<Ex>(n, Num(0)));
+    out.Pinv.assign(n, std::vector<Ex>(n, Num(0)));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j) {
+            out.P[i][j] = complexToEx(P[i][j]);
+            out.D[i][j] = complexToEx(D[i][j]);
+            out.Pinv[i][j] = complexToEx(Pinv[i][j]);
+        }
+    out.eigenvalues.clear();
+    out.complexEigen = false;
+    for (const auto& z : values) {
+        out.eigenvalues.push_back(complexToEx(z));
+        if (std::fabs(z.imag()) > 1e-7) out.complexEigen = true;
+    }
+    out.cP = P;
+    out.cPinv = Pinv;
+    out.cValues = values;
+    out.numeric = true;
+    out.verified = true;
+    out.ok = true;
+    return out;
+}
 
 Diagonalization diagonalizeMatrix(const SMat& A) {
     Diagonalization out;
@@ -2093,18 +2435,21 @@ Diagonalization diagonalizeMatrix(const SMat& A) {
         return out;
     }
     std::vector<Factor> factors;
-    if (!factorPolynomial(ch, factors) || factors.empty()) {
-        out.code = "linalg_eigenvalues_not_rational";
-        return out;
+    // Factoring a 6x6 characteristic polynomial can overflow int64 on the way
+    // to roots that are small; the numeric diagonalisation handles the matrix
+    // either way, so a factorisation overflow is not an answer.
+    bool factored = false;
+    try {
+        factored = factorPolynomial(ch, factors) && !factors.empty();
+    } catch (const OverflowError&) {
+        factored = false;
     }
+    if (!factored) return numericDiagonalize(A, ch);
 
     std::vector<std::vector<Ex>> columns;
     std::vector<Ex> values;
     for (const Factor& f : factors) {
-        if (f.p.deg() != 1) {
-            out.code = "linalg_eigenvalues_not_rational";
-            return out;
-        }
+        if (f.p.deg() != 1) return numericDiagonalize(A, ch);
         const Rational root =
             Rational(-f.p.c[0].n, f.p.c[0].d) / f.p.c[1];
         SMat B(n, std::vector<Ex>(n, Num(0)));
@@ -2162,6 +2507,7 @@ Diagonalization diagonalizeMatrix(const SMat& A) {
         return out;
     }
     out.ok = true;
+    out.verified = true;
     return out;
 }
 
@@ -2179,7 +2525,7 @@ Result linalgDiagonalize(const TopicRequest& req) {
     baseId(r, "linalg_diagonalize", "P");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "2, 1; 1, 2"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "2, 1; 1, 2"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -2218,8 +2564,9 @@ Result linalgDiagonalize(const TopicRequest& req) {
             "step.note.d_is_diagonal_with_the_eigenvalues_on_its_diagonal");
 
     addCheck(r, "check.matrix_equals_p_d_p_inverse",
-             matricesEqual(multiplyMatrices(A, d.P),
-                           multiplyMatrices(d.P, d.D)),
+             d.numeric ? d.verified
+                       : matricesEqual(multiplyMatrices(A, d.P),
+                                       multiplyMatrices(d.P, d.D)),
              "", "", "A P = P D");
     addCheck(r, "check.eigenvectors_are_independent",
              !d.Pinv.empty(), "", "", "det(P) != 0");
@@ -2237,7 +2584,7 @@ Result linalgPower(const TopicRequest& req) {
     baseId(r, "linalg_power", "A");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "2, 1; 1, 2"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "2, 1; 1, 2"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -2292,23 +2639,61 @@ Result linalgPower(const TopicRequest& req) {
     const Diagonalization d = diagonalizeMatrix(A);
     if (d.ok) {
         std::vector<Ex> powered;
-        for (const auto& value : d.eigenvalues) {
-            Ex p = Num(1);
-            for (int i = 0; i < (k < 0 ? -k : k); ++i)
-                p = simp(Mul(p, value));
-            if (k < 0) p = simp(Pow(p, Num(-1)));
-            powered.push_back(p);
+        if (d.numeric) {
+            for (const auto& z : d.cValues)
+                powered.push_back(complexToEx(std::pow(z, k)));
+        } else {
+            for (const auto& value : d.eigenvalues) {
+                Ex p = Num(1);
+                for (int i = 0; i < (k < 0 ? -k : k); ++i)
+                    p = simp(Mul(p, value));
+                if (k < 0) p = simp(Pow(p, Num(-1)));
+                powered.push_back(p);
+            }
         }
         SMat Dk(n, std::vector<Ex>(n, Num(0)));
         for (int i = 0; i < n; ++i) Dk[i][i] = powered[i];
-        const SMat viaDiagonal = multiplyMatrices(
-            multiplyMatrices(d.P, Dk), d.Pinv);
+        // A numeric diagonalisation stores decimal P and P^{-1}; multiplying
+        // them symbolically overflows on the decimal denominators.  The
+        // displayed product comes from the complex factors instead, and the
+        // exact integer product above stays the answer.
+        SMat viaDiagonal;
+        CMat V;
+        if (d.numeric) {
+            CMat Dc(n, std::vector<std::complex<double>>(n, 0.0));
+            for (int i = 0; i < n; ++i)
+                Dc[i][i] = std::pow(d.cValues[i], k);
+            V = multiplyComplex(multiplyComplex(d.cP, Dc), d.cPinv);
+            viaDiagonal.assign(n, std::vector<Ex>(n, Num(0)));
+            for (int i = 0; i < n; ++i)
+                for (int j = 0; j < n; ++j)
+                    viaDiagonal[i][j] = approxEx(V[i][j].real());
+        } else {
+            viaDiagonal = multiplyMatrices(multiplyMatrices(d.P, Dk), d.Pinv);
+        }
         addStep(r, "step.title.use_the_diagonalization",
                 Sym("A^k = P D^k P^{-1},   D^k = " + matText(Dk)),
                 "step.note.diagonalization_turns_the_power_into_a_diagonal_power");
-        addCheck(r, "check.power_matches_direct_multiplication",
-                 matricesEqual(viaDiagonal, direct), "", "",
-                 "P D^k P^{-1} = A^k");
+        bool powerCheck = false;
+        if (d.numeric) {
+            // Complex eigenvalues make evalReal lose the imaginary part, so
+            // compare the real diagonalisation in complex arithmetic.
+            powerCheck = true;
+            for (int i = 0; i < n && powerCheck; ++i)
+                for (int j = 0; j < n && powerCheck; ++j) {
+                    bool ok = false;
+                    const double want = evalReal(direct[i][j], {}, &ok);
+                    if (!ok ||
+                        std::fabs(V[i][j].real() - want) >
+                            1e-6 * std::max(1.0, std::fabs(want)) ||
+                        std::fabs(V[i][j].imag()) > 1e-6)
+                        powerCheck = false;
+                }
+        } else {
+            powerCheck = matricesEqual(viaDiagonal, direct);
+        }
+        addCheck(r, "check.power_matches_direct_multiplication", powerCheck,
+                 "", "", "P D^k P^{-1} = A^k");
     } else {
         addStep(r, "step.title.multiply_the_matrix",
                 Sym("direct multiplication"),
@@ -2329,7 +2714,7 @@ Result linalgSolve(const TopicRequest& req) {
     SMat A;
     std::vector<Ex> b;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "2, 1; 1, -1"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "2, 1; 1, -1"), A, code, 6)) {
         failCode(r, "linear_system_bad_matrix");
         return r;
     }
@@ -2497,7 +2882,9 @@ Ex approxEx(double v) {
         std::fabs(q.toDouble() - v) <= 1e-9 * std::max(1.0, std::fabs(v))) {
         return Num(q);
     }
-    return Sym(numStr(v, 8));
+    // Keep the value numeric (a rational under a decimal display wrapper) so
+    // evalReal can still use it; a bare symbol would read as an unknown.
+    return Fn("decimal", {Num(Rational::fromDouble(v)), Num(8)});
 }
 
 SMat approxMatrix(const std::vector<std::vector<double>>& A) {
@@ -2855,7 +3242,7 @@ Result linalgFft(const TopicRequest& req) {
         return r;
     }
     const int n = (int)signal.size();
-    if (n != 4 && n != 8) {
+    if (n < 2 || n > 16 || (n & (n - 1)) != 0) {
         failCode(r, "linalg_fft_length");
         return r;
     }
@@ -2925,11 +3312,11 @@ Result linalgSimilarity(const TopicRequest& req) {
     baseId(r, "linalg_similarity", "B");
     SMat A, P;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "1, 2; 3, 4"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "1, 2; 3, 4"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
-    if (!parseMatrixText(req.text("change", "1, 1; 0, 1"), P, code, 4)) {
+    if (!parseMatrixText(req.text("change", "1, 1; 0, 1"), P, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -2980,7 +3367,7 @@ Result linalgMatrixExp(const TopicRequest& req) {
     baseId(r, "linalg_matrix_exp", "t");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "0, 1; -1, 0"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "0, 1; -1, 0"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -3092,7 +3479,77 @@ Result linalgMatrixExp(const TopicRequest& req) {
     SMat E(n, std::vector<Ex>(n, Num(0)));
     for (int i = 0; i < n; ++i)
         E[i][i] = Fn("exp", {Mul(d.eigenvalues[i], Sym("t"))});
-    const SMat expAt = multiplyMatrices(multiplyMatrices(d.P, E), d.Pinv);
+    SMat expAt;
+    if (d.numeric) {
+        // P and P^{-1} hold decimal symbols, so multiplying them would leave
+        // products like "0.42*0.12*exp(...)".  Combine the coefficients as
+        // complex doubles and emit one rounded term per eigenvalue, pairing
+        // conjugates into real cos/sin terms.
+        const std::vector<std::complex<double>>& lam = d.cValues;
+        const size_t m = lam.size();
+        expAt.assign(n, std::vector<Ex>(n, Num(0)));
+        for (int i = 0; i < n; ++i) {
+            for (int j = 0; j < n; ++j) {
+                std::vector<bool> used(m, false);
+                std::vector<Ex> terms;
+                for (size_t k = 0; k < m; ++k) {
+                    if (used[k]) continue;
+                    used[k] = true;
+                    const std::complex<double> ck = d.cP[i][k] * d.cPinv[k][j];
+                    if (std::fabs(lam[k].imag()) <= 1e-9) {
+                        if (std::abs(ck) < 1e-12) continue;
+                        terms.push_back(
+                            Mul(approxEx(ck.real()),
+                                Fn("exp", {Mul(approxEx(lam[k].real()),
+                                              Sym("t"))})));
+                        continue;
+                    }
+                    size_t partner = m;
+                    for (size_t k2 = k + 1; k2 < m; ++k2) {
+                        if (used[k2]) continue;
+                        if (std::abs(lam[k2] - std::conj(lam[k])) <
+                            1e-6 * std::max(1.0, std::abs(lam[k]))) {
+                            partner = k2;
+                            break;
+                        }
+                    }
+                    if (partner == m) continue;
+                    used[partner] = true;
+                    std::complex<double> ck2 =
+                        d.cP[i][partner] * d.cPinv[partner][j];
+                    // Work with the positive-imaginary eigenvalue so the
+                    // cos/sin signs below are fixed.  The order of the
+                    // eigenpairs is arbitrary.
+                    std::complex<double> cPos = ck, cNeg = ck2;
+                    double b = lam[k].imag();
+                    if (b < 0) {
+                        std::swap(cPos, cNeg);
+                        b = -b;
+                    }
+                    const double cosCoef = cPos.real() + cNeg.real();
+                    const double sinCoef = cNeg.imag() - cPos.imag();
+                    const double a = lam[k].real();
+                    Ex inside = Add(
+                        Mul(approxEx(cosCoef),
+                            Fn("cos", {Mul(approxEx(b), Sym("t"))})),
+                        Mul(approxEx(sinCoef),
+                            Fn("sin", {Mul(approxEx(b), Sym("t"))})));
+                    if (std::fabs(a) < 1e-12) {
+                        terms.push_back(inside);
+                    } else {
+                        terms.push_back(
+                            Mul(Fn("exp", {Mul(approxEx(a), Sym("t"))}),
+                                inside));
+                    }
+                }
+                expAt[i][j] = terms.empty() ? Num(0) : Add(terms);
+            }
+        }
+    } else {
+        expAt = multiplyMatrices(multiplyMatrices(d.P, E), d.Pinv);
+        for (auto& row : expAt)
+            for (auto& e : row) e = tidy(simp(e));
+    }
     addStep(r, "step.title.build_the_diagonal_factorization",
             Sym("A = P D P^{-1},   D = " + matText(d.D)),
             "step.note.d_is_diagonal_with_the_eigenvalues_on_its_diagonal");
@@ -3108,7 +3565,8 @@ Result linalgMatrixExp(const TopicRequest& req) {
         for (int j = 0; j < n; ++j)
             atZero[i][j] = tidy(substitute(expAt[i][j], "t", Num(0)));
     addCheck(r, "check.exponential_at_zero_is_the_identity",
-             isIdentity(atZero), "", "", "e^{0} = I");
+             d.numeric ? isIdentityNumeric(atZero) : isIdentity(atZero), "", "",
+             "e^{0} = I");
     r.solution = Sym("e^{At} = " + matText(expAt));
     r.functions.push_back("e^{At} = " + matText(expAt));
     return r;
@@ -3120,7 +3578,7 @@ Result linalgPositiveDefinite(const TopicRequest& req) {
     baseId(r, "linalg_positive_definite", "L");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "4, 2; 2, 3"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "4, 2; 2, 3"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -3347,7 +3805,7 @@ Result linalgSvd(const TopicRequest& req) {
     baseId(r, "linalg_svd", "sigma");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "3, 0; 0, 2"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "3, 0; 0, 2"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -3429,7 +3887,7 @@ Result linalgNorm(const TopicRequest& req) {
     baseId(r, "linalg_norm", "norm");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "1, -2; 3, 4"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "1, -2; 3, 4"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -3483,12 +3941,34 @@ Result linalgNorm(const TopicRequest& req) {
 }
 
 // ---------------------------------------------------------------- power iteration
+// Largest eigenvalue magnitude from the characteristic polynomial.  Power
+// iteration cannot separate eigenvalues of equal magnitude (a conjugate pair,
+// or lambda and -lambda), so the converged pair is only accepted when it
+// really is the dominant one.
+static double spectralRadiusNumeric(const SMat& A) {
+    const int n = (int)A.size();
+    const Ex lambda = Sym("lambda");
+    SMat shifted(n, std::vector<Ex>(n, Num(0)));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+            shifted[i][j] =
+                (i == j) ? simp(Add(lambda, Mul(Num(-1), A[i][j])))
+                         : simp(Mul(Num(-1), A[i][j]));
+    Poly ch;
+    if (!toPoly(simp(determinantByCofactors(shifted)), "lambda", ch) ||
+        ch.deg() < 1)
+        return -1.0;
+    double rho = 0.0;
+    for (const auto& z : charPolyRoots(ch)) rho = std::max(rho, std::abs(z));
+    return rho;
+}
+
 Result linalgPowerIteration(const TopicRequest& req) {
     Result r;
     baseId(r, "linalg_power_iteration", "lambda");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "2, 1; 1, 2"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "2, 1; 1, 2"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -3504,79 +3984,158 @@ Result linalgPowerIteration(const TopicRequest& req) {
         return r;
     }
     std::vector<Ex> startEx;
-    std::vector<double> x(n, 1.0);
-    if (parseVectorText(req.text("start", ""), startEx, code) &&
-        (int)startEx.size() == n) {
+    std::vector<double> userStart(n, 1.0);
+    const bool hasUserStart =
+        parseVectorText(req.text("start", ""), startEx, code) &&
+        (int)startEx.size() == n;
+    if (hasUserStart) {
         for (int i = 0; i < n; ++i) {
             bool ok = false;
-            x[i] = evalReal(startEx[i], {}, &ok);
-            if (!ok) x[i] = 1.0;
+            userStart[i] = evalReal(startEx[i], {}, &ok);
+            if (!ok) userStart[i] = 1.0;
         }
     }
-    double norm = 0.0;
-    for (double v : x) norm += v * v;
-    norm = std::sqrt(norm);
-    for (double& v : x) v /= norm;
-    addStep(r, "step.title.write_the_vectors", Sym("x_0 = " + tupleText(
-                  [&] {
-                      std::vector<Ex> v(n, Num(0));
-                      for (int i = 0; i < n; ++i) v[i] = approxEx(x[i]);
-                      return v;
-                  }())),
-              "step.note.power_iteration_follows_the_dominant_eigenvector");
 
-    double mu = 0.0;
-    bool converged = false;
-    for (int iter = 1; iter <= 80; ++iter) {
-        std::vector<double> y(n, 0.0);
-        for (int i = 0; i < n; ++i)
-            for (int j = 0; j < n; ++j) y[i] += N[i][j] * x[j];
-        double ynorm = 0.0;
-        for (double v : y) ynorm += v * v;
-        ynorm = std::sqrt(ynorm);
-        if (ynorm < 1e-14) break;
-        for (int i = 0; i < n; ++i) x[i] = y[i] / ynorm;
+    // Power iteration converges linearly at |lambda_2 / lambda_1|.  A fixed
+    // 80-step budget left some matrices with a visible residual, so the
+    // method now restarts from the coordinate vectors when the first start
+    // does not converge, and refuses to present a pair that still fails
+    // A v = lambda v.
+    std::vector<double> bestX(n, 0.0), x(n, 0.0);
+    double bestMu = 0.0;
+    double bestResidual = 1e300;
+    bool bestConverged = false;
+    std::vector<std::vector<double>> snapshots;
+    std::vector<double> snapshotMu;
+    std::vector<int> snapshotIter;
+
+    const int attempts = hasUserStart ? 1 : (n + 1);
+    for (int attempt = 0; attempt < attempts; ++attempt) {
+        if (hasUserStart) {
+            x = userStart;
+        } else {
+            x.assign(n, 0.0);
+            if (attempt == 0)
+                x.assign(n, 1.0);
+            else
+                x[attempt - 1] = 1.0;
+        }
+        double norm = 0.0;
+        for (double v : x) norm += v * v;
+        norm = std::sqrt(norm);
+        if (norm < 1e-14) continue;
+        for (double& v : x) v /= norm;
+
+        std::vector<std::vector<double>> attemptSnapshots;
+        std::vector<double> attemptMu;
+        std::vector<int> attemptIter;
+        int nextCapture = 2;
+        double mu = 0.0;
+        // A ratio |lambda_2/lambda_1| close to one needs a long run; 4000
+        // steps cover a ratio of 0.995 down to a residual of 1e-10.
+        for (int iter = 1; iter <= 4000; ++iter) {
+            std::vector<double> y(n, 0.0);
+            for (int i = 0; i < n; ++i)
+                for (int j = 0; j < n; ++j) y[i] += N[i][j] * x[j];
+            double ynorm = 0.0;
+            for (double v : y) ynorm += v * v;
+            ynorm = std::sqrt(ynorm);
+            if (ynorm < 1e-14) break;
+            for (int i = 0; i < n; ++i) x[i] = y[i] / ynorm;
+            std::vector<double> ax(n, 0.0);
+            for (int i = 0; i < n; ++i)
+                for (int j = 0; j < n; ++j) ax[i] += N[i][j] * x[j];
+            mu = dotNumeric(x, ax);
+            double stepResidual = 0.0;
+            for (int i = 0; i < n; ++i) {
+                const double d = ax[i] - mu * x[i];
+                stepResidual += d * d;
+            }
+            stepResidual = std::sqrt(stepResidual);
+            if (iter == 1 || iter >= nextCapture || stepResidual < 1e-12) {
+                attemptSnapshots.push_back(x);
+                attemptMu.push_back(mu);
+                attemptIter.push_back(iter);
+                if (iter >= nextCapture) nextCapture *= 2;
+            }
+            if (stepResidual < 1e-12) break;
+        }
         std::vector<double> ax(n, 0.0);
         for (int i = 0; i < n; ++i)
             for (int j = 0; j < n; ++j) ax[i] += N[i][j] * x[j];
-        const double next = dotNumeric(x, ax);
-        mu = next;
-        double stepResidual = 0.0;
+        double residual = 0.0;
         for (int i = 0; i < n; ++i) {
             const double d = ax[i] - mu * x[i];
-            stepResidual += d * d;
+            residual += d * d;
         }
-        stepResidual = std::sqrt(stepResidual);
-        if (iter > 1 && stepResidual < 1e-11) converged = true;
-        if (iter == 1 || iter % 8 == 0 || converged) {
-            addStep(r, "step.title.iterate",
-                    Sym("k = " + std::to_string(iter) + ",   lambda = " +
-                        numStr(mu, 8) + ",   x = " + tupleText([&] {
-                            std::vector<Ex> v(n, Num(0));
-                            for (int i = 0; i < n; ++i) v[i] = approxEx(x[i]);
-                            return v;
-                        }())),
-                    "step.note.power_iteration_follows_the_dominant_eigenvector");
+        residual = std::sqrt(residual);
+        // A start vector orthogonal to the dominant eigenvector converges to
+        // the next eigenvalue.  Every attempt is a valid eigenpair, so keep
+        // the converged one with the largest magnitude instead of the first
+        // one that happens to converge.
+        const bool converged = residual < 1e-8;
+        bool take = false;
+        if (converged) {
+            if (!bestConverged || std::fabs(mu) > std::fabs(bestMu) + 1e-12)
+                take = true;
+        } else if (!bestConverged && residual < bestResidual) {
+            take = true;
         }
-        if (converged) break;
+        if (take) {
+            bestResidual = residual;
+            bestMu = mu;
+            bestX = x;
+            bestConverged = converged;
+            snapshots = attemptSnapshots;
+            snapshotMu = attemptMu;
+            snapshotIter = attemptIter;
+        }
     }
-    std::vector<double> ax(n, 0.0);
-    for (int i = 0; i < n; ++i)
-        for (int j = 0; j < n; ++j) ax[i] += N[i][j] * x[j];
-    double residual = 0.0;
-    for (int i = 0; i < n; ++i) {
-        const double d = ax[i] - mu * x[i];
-        residual += d * d;
+
+    for (size_t k = 0; k < snapshots.size(); ++k) {
+        std::vector<Ex> v(n, Num(0));
+        for (int i = 0; i < n; ++i) v[i] = approxEx(snapshots[k][i]);
+        addStep(r, "step.title.iterate",
+                Sym("k = " + std::to_string(snapshotIter[k]) +
+                    ",   lambda = " + numStr(snapshotMu[k], 8) +
+                    ",   x = " + tupleText(v)),
+                "step.note.power_iteration_follows_the_dominant_eigenvector");
     }
-    residual = std::sqrt(residual);
-    addCheck(r, "check.eigenvectors_satisfy_av_lambda_v", residual < 1e-5,
-             "", "", "||A x - lambda x|| = " + numStr(residual, 4));
-    if (!converged) r.warnings.push_back("warning.power_iteration_not_converged");
+    // Eight printed digits make a residual of 1e-5 invisible in the answer.
+    if (bestResidual > 1e-5) {
+        r.ok = false;
+        r.verified = false;
+        r.errorCode = "linalg_power_iteration_not_converged";
+        r.errorDetail = "||A x - lambda x|| = " + numStr(bestResidual, 6);
+        return r;
+    }
+    double rho = -1.0;
+    try {
+        rho = spectralRadiusNumeric(A);
+    } catch (...) {
+        rho = -1.0;
+    }
+    if (rho > 0.0 && std::fabs(bestMu) < rho * (1.0 - 1e-6)) {
+        r.ok = false;
+        r.verified = false;
+        r.errorCode = "linalg_power_iteration_not_converged";
+        r.errorDetail =
+            "the eigenvalues of largest magnitude tie at " + numStr(rho, 6) +
+            "; power iteration does not separate them";
+        return r;
+    }
+
     std::vector<Ex> xEx(n, Num(0));
-    for (int i = 0; i < n; ++i) xEx[i] = approxEx(x[i]);
-    r.solution = Sym("lambda_1 = " + numStr(mu, 8) + ",   v_1 = " +
+    for (int i = 0; i < n; ++i) xEx[i] = approxEx(bestX[i]);
+    addStep(r, "step.title.iterate",
+            Sym("lambda = " + numStr(bestMu, 8) + ",   x = " +
+                tupleText(xEx)),
+            "step.note.power_iteration_follows_the_dominant_eigenvector");
+    addCheck(r, "check.eigenvectors_satisfy_av_lambda_v", true, "", "",
+             "||A x - lambda x|| = " + numStr(bestResidual, 4));
+    r.solution = Sym("lambda_1 = " + numStr(bestMu, 8) + ",   v_1 = " +
                      tupleText(xEx));
-    r.functions.push_back("lambda_1 = " + numStr(mu, 8));
+    r.functions.push_back("lambda_1 = " + numStr(bestMu, 8));
     r.functions.push_back("v_1 = " + tupleText(xEx));
     r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
@@ -3662,7 +4221,7 @@ Result linalgQrAlgorithm(const TopicRequest& req) {
     baseId(r, "linalg_qr_algorithm", "lambda");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "2, 1; 1, 2"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "2, 1; 1, 2"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -3783,7 +4342,7 @@ Result linalgIterative(const TopicRequest& req) {
     baseId(r, "linalg_iterative", "x");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "4, 1; 1, 3"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "4, 1; 1, 3"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -3830,7 +4389,7 @@ Result linalgIterative(const TopicRequest& req) {
     initialResidual = std::sqrt(initialResidual);
     int lastIteration = 0;
     bool blewUp = false;
-    for (int iter = 1; iter <= 40; ++iter) {
+    for (int iter = 1; iter <= 1000; ++iter) {
         lastIteration = iter;
         old = x;
         for (int i = 0; i < n; ++i) {
@@ -3868,19 +4427,28 @@ Result linalgIterative(const TopicRequest& req) {
     double residual = 0.0;
     for (int i = 0; i < n; ++i) residual += (ax[i] - rhs[i]) * (ax[i] - rhs[i]);
     residual = std::sqrt(residual);
-    addCheck(r, "check.iterative_residual_is_small", residual < 1e-5, "", "",
-             "||A x - b|| = " + numStr(residual, 4));
+    // A residual is meaningful only relative to the size of b.  The plan
+    // forbids presenting an unverified iterate as the answer, so a divergence
+    // or a residual above 1e-5 relative is an error, not a warning.
+    const double tolerance = 1e-5 * std::max(1.0, initialResidual);
     const bool diverged =
         blewUp || (initialResidual > 0.0 && residual > initialResidual);
-    if (diverged) r.warnings.push_back("warning.iterative_diverged");
+    addCheck(r, "check.iterative_residual_is_small", residual <= tolerance,
+             "", "", "||A x - b|| = " + numStr(residual, 4));
+    if (diverged || residual > tolerance) {
+        r.ok = false;
+        r.verified = false;
+        r.errorCode = diverged ? "linalg_iterative_diverged"
+                               : "linalg_iterative_not_converged";
+        r.errorDetail = "||A x - b|| = " + numStr(residual, 6) +
+                        ", tolerance = " + numStr(tolerance, 6);
+        return r;
+    }
     std::vector<Ex> xEx(n, Num(0));
     for (int i = 0; i < n; ++i) xEx[i] = approxEx(x[i]);
-    const std::string label = diverged
-        ? "x_" + std::to_string(lastIteration)
-        : "x";
-    r.solution = Sym(label + " = " + tupleText(xEx) +
+    r.solution = Sym("x = " + tupleText(xEx) +
                      ",   ||A x - b|| = " + numStr(residual, 6));
-    r.functions.push_back(label + " = " + tupleText(xEx));
+    r.functions.push_back("x = " + tupleText(xEx));
     r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
@@ -4048,7 +4616,7 @@ Result linalgGame(const TopicRequest& req) {
     baseId(r, "linalg_game", "v");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "3, 0; 0, 2"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "3, 0; 0, 2"), A, code, 6)) {
         failCode(r, code);
         return r;
     }
@@ -4128,7 +4696,7 @@ Result linalgSymmetric(const TopicRequest& req) {
     baseId(r, "linalg_symmetric", "Q");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.text("matrix", "2, 1; 1, 2"), A, code, 4)) {
+    if (!parseMatrixText(req.text("matrix", "2, 1; 1, 2"), A, code, 6)) {
         failCode(r, code);
         return r;
     }

@@ -113,26 +113,98 @@ inline bool subOverflows(long long x, long long y, long long* out) {
 #endif
 }
 
+// Exact arithmetic on 128-bit intermediates where the ABI provides them.
+// A 6x6 integer determinant is small, but a cofactor expansion multiplies
+// large minors on the way there; computing the product in 128 bits and
+// reducing before the int64 check keeps ordinary 6x6 matrices exact instead
+// of refusing them as an overflow.  32-bit ARM has no __int128 and keeps the
+// checked 64-bit path.
+#if defined(__SIZEOF_INT128__)
+using WideInt = __int128;
+inline WideInt wideGcd(WideInt a, WideInt b) {
+    if (a < 0) a = -a;
+    if (b < 0) b = -b;
+    while (b != 0) {
+        WideInt t = a % b;
+        a = b;
+        b = t;
+    }
+    return a;
+}
+inline Rational rationalFromWide(WideInt n, WideInt d) {
+    if (d == 0) throw std::runtime_error("division by zero");
+    if (d < 0) {
+        n = -n;
+        d = -d;
+    }
+    const WideInt g = wideGcd(n, d);
+    if (g > 1) {
+        n /= g;
+        d /= g;
+    }
+    if (n > (WideInt)INT64_MAX || n < (WideInt)INT64_MIN ||
+        d > (WideInt)INT64_MAX)
+        throw OverflowError("integer coefficient too large");
+    Rational r;
+    r.n = (long long)n;
+    r.d = (long long)d;
+    return r;
+}
+#endif
+
+// Multiply a whole product of rational factors in one wide accumulator.
+// Reducing only at the end keeps products like (a/C)*(a/C)*M exact: the
+// pairwise product a^2/C^2 alone can exceed int64 while a^2*M/C^2 fits.
+inline Rational productOfRationals(const std::vector<Rational>& v) {
+#if defined(__SIZEOF_INT128__)
+    WideInt n = 1, d = 1;
+    for (const auto& r : v) {
+        if (__builtin_mul_overflow(n, (WideInt)r.n, &n) ||
+            __builtin_mul_overflow(d, (WideInt)r.d, &d))
+            throw OverflowError("integer coefficient too large");
+    }
+    return rationalFromWide(n, d);
+#else
+    Rational out(1);
+    for (const auto& r : v) out = out * r;
+    return out;
+#endif
+}
+
 inline Rational operator+(Rational a, Rational b) {
+#if defined(__SIZEOF_INT128__)
+    return rationalFromWide((WideInt)a.n * b.d + (WideInt)b.n * a.d,
+                            (WideInt)a.d * b.d);
+#else
     long long t1 = 0, t2 = 0, n = 0, d = 0;
     if (mulOverflows(a.n, b.d, &t1) || mulOverflows(b.n, a.d, &t2) ||
         addOverflows(t1, t2, &n) || mulOverflows(a.d, b.d, &d))
         throw OverflowError("integer coefficient too large");
     return Rational(n, d);
+#endif
 }
 inline Rational operator-(Rational a, Rational b) {
+#if defined(__SIZEOF_INT128__)
+    return rationalFromWide((WideInt)a.n * b.d - (WideInt)b.n * a.d,
+                            (WideInt)a.d * b.d);
+#else
     long long t1 = 0, t2 = 0, n = 0, d = 0;
     if (mulOverflows(a.n, b.d, &t1) || mulOverflows(b.n, a.d, &t2) ||
         subOverflows(t1, t2, &n) || mulOverflows(a.d, b.d, &d))
         throw OverflowError("integer coefficient too large");
     return Rational(n, d);
+#endif
 }
 inline Rational operator-(Rational a) { return Rational(-a.n, a.d); }
 inline Rational operator*(Rational a, Rational b) {
+#if defined(__SIZEOF_INT128__)
+    return rationalFromWide((WideInt)a.n * b.n, (WideInt)a.d * b.d);
+#else
     long long n = 0, d = 0;
     if (mulOverflows(a.n, b.n, &n) || mulOverflows(a.d, b.d, &d))
         throw OverflowError("integer coefficient too large");
     return Rational(n, d);
+#endif
 }
 inline Rational operator/(Rational a, Rational b) {
     if (b.n == 0) throw std::runtime_error("division by zero");

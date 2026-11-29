@@ -1024,10 +1024,12 @@ def test_iterative(engine: Engine) -> None:
                 for got, want in zip(values, exact):
                     assert abs(_num(got - want)) < 1e-6
 
+    # A diverging iteration has no solution to present, so it is an error, not
+    # a warning attached to an arbitrary vector.
     diverged = call(engine, "linalg_iterative", matrix="1, 2; 2, 1",
                     rhs="3, 3", method="jacobi")
-    assert diverged["ok"]
-    assert "warning.iterative_diverged" in diverged["warnings"]
+    assert not diverged["ok"]
+    assert diverged["error_code"] == "linalg_iterative_diverged"
 
 
 # ---------------------------------------------------------------- linear programming
@@ -1149,7 +1151,7 @@ def test_error_paths(engine: Engine) -> None:
         ("linalg_qr", {"matrix": "1, 2; 2, 4; 3, 6"}, "linalg_not_full_column_rank"),
         ("linalg_qr", {"matrix": "1, 2; 2, 4"}, "linalg_not_full_column_rank"),
         ("linalg_least_squares", {"matrix": "1, 0, 0; 0, 1, 0", "rhs": "1; 2"},
-         "linalg_not_full_column_rank"),
+         "linalg_requires_tall_matrix"),
         ("linalg_least_squares", {"matrix": "1, 2; 2, 4; 3, 6", "rhs": "1; 2; 3"},
          "linalg_not_full_column_rank"),
         ("linalg_least_squares", {"matrix": "1, 0; 0, 1", "rhs": "1; 2; 3"},

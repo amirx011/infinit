@@ -1042,6 +1042,8 @@ ODE_API char* ode_solve(const char* request_json) {
         }
     } catch (const ode::EngineError& e) {
         out = errorJson(e.code.empty() ? "unavailable" : e.code, e.detail);
+    } catch (const ode::OverflowError& e) {
+        out = errorJson("integer_overflow", e.what());
     } catch (const std::exception& e) {
         out = errorJson("bad_request", e.what());
     } catch (...) {
