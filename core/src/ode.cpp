@@ -2244,11 +2244,30 @@ static bool variationOfParameters(const std::vector<Ex>& a, const Ex& rhs,
            Sym("u_1' = " + toPlain(u1p) + ",   u_2' = " + toPlain(u2p)));
     const Ex u1 = integrate(u1p, x);
     const Ex u2 = integrate(u2p, x);
-    if (hasUnevaluatedIntegral(u1) || hasUnevaluatedIntegral(u2)) return false;
+    // A non-elementary integral is kept as an exact Integral node; the plan
+    // forbids approximating it.  The candidate is still verifiable without
+    // evaluating those integrals: the two equations that define u1' and u2'
+    // are algebraic, and when they hold the particular solution is exact by
+    // the variation-of-parameters theorem.
+    const bool openIntegrals =
+        hasUnevaluatedIntegral(u1) || hasUnevaluatedIntegral(u2);
+    if (openIntegrals) {
+        const Ex row1 = simplify(Add(Mul(u1p, y1), Mul(u2p, y2)));
+        const Ex row2 = simplify(Add(Mul(u1p, diff(y1, x)),
+                                     Mul(u2p, diff(y2, x)),
+                                     Mul(Num(-1), g)));
+        if (!row1->isZero() || !row2->isZero()) return false;
+    }
     b.step("step.title.integrate_to_find_u",
            Sym("u_1 = " + toPlain(u1) + ",   u_2 = " + toPlain(u2)));
     Ex part = simplify(Add({Mul(y1, u1), Mul(y2, u2)}));
     if (!part) return false;
+    if (openIntegrals) {
+        b.text("ode.t.variation_of_parameters", "ode.n.variation_of_parameters",
+               pjson({{"y1", toPretty(y1)}, {"y2", toPretty(y2)}, {"W", toPretty(W)}}));
+        out = part;
+        return true;
+    }
     // Verify the candidate before presenting it.  A symbolic zero is ideal; a
     // residual that vanishes numerically is also accepted so the answer is
     // never reported without evidence.
@@ -2390,9 +2409,65 @@ static Ex expandHyperbolic(const Ex& a) {
     }
 }
 
+// cos^2, sin^2, cos^3, sin^3 and sin*cos are products of sines and cosines,
+// so the right-hand side is eligible for undetermined coefficients; the trial
+// form only understands single-frequency terms, so reduce the powers first.
+static Ex reduceTrigPowers(const Ex& a) {
+    if (!a) return a;
+    if (a->kind == Kind::Pow && a->args.size() == 2 && a->args[1]->isNum() &&
+        a->args[1]->num.isInt()) {
+        Ex base = reduceTrigPowers(a->args[0]);
+        const int n = (int)a->args[1]->num.n;
+        if (base->isFunc() && base->args.size() == 1 &&
+            (base->name == "sin" || base->name == "cos") && (n == 2 || n == 3)) {
+            const Ex u = base->args[0];
+            const Ex twoU = Mul(Num(2), u);
+            if (base->name == "cos" && n == 2)
+                return Add(Num(Rational(1, 2)),
+                           Mul(Num(Rational(1, 2)), Fn("cos", {twoU})));
+            if (base->name == "sin" && n == 2)
+                return Add(Num(Rational(1, 2)),
+                           Mul(Num(Rational(-1, 2)), Fn("cos", {twoU})));
+            if (base->name == "cos" && n == 3)
+                return Add(Mul(Num(Rational(3, 4)), Fn("cos", {u})),
+                           Mul(Num(Rational(1, 4)),
+                               Fn("cos", {Mul(Num(3), u)})));
+            if (base->name == "sin" && n == 3)
+                return Add(Mul(Num(Rational(3, 4)), Fn("sin", {u})),
+                           Mul(Num(Rational(-1, 4)),
+                               Fn("sin", {Mul(Num(3), u)})));
+        }
+        return Pow(base, a->args[1]);
+    }
+    if (a->kind == Kind::Mul && a->args.size() == 2) {
+        Ex l = reduceTrigPowers(a->args[0]);
+        Ex r = reduceTrigPowers(a->args[1]);
+        if (l->isFunc() && r->isFunc() && l->args.size() == 1 &&
+            r->args.size() == 1) {
+            const bool sinCos =
+                (l->name == "sin" && r->name == "cos") ||
+                (l->name == "cos" && r->name == "sin");
+            if (sinCos && toPlain(l->args[0]) == toPlain(r->args[0]))
+                return Mul(Num(Rational(1, 2)),
+                           Fn("sin", {Mul(Num(2), l->args[0])}));
+        }
+        return Mul(l, r);
+    }
+    if (a->args.empty()) return a;
+    std::vector<Ex> v;
+    for (auto& c : a->args) v.push_back(reduceTrigPowers(c));
+    switch (a->kind) {
+        case Kind::Add: return Add(v);
+        case Kind::Mul: return Mul(v);
+        case Kind::Pow: return Pow(v[0], v[1]);
+        case Kind::Func: return Fn(a->name, v);
+        default: return a;
+    }
+}
+
 static Ex particularSolution(const std::vector<Ex>& a, const Ex& rhs, const std::string& x,
                              Builder& b, bool en) {
-    Ex expanded = expand(expandHyperbolic(rhs));
+    Ex expanded = expand(reduceTrigPowers(expandHyperbolic(rhs)));
     std::vector<Ex> terms = expanded->isAdd() ? expanded->args : std::vector<Ex>{expanded};
     Ex total = Num(0);
     for (auto& term : terms) {
@@ -3721,9 +3796,13 @@ static bool solveHigherOrder(Builder& b, const Ex& F) {
     // (undetermined coefficients, or variation of parameters), and that is the
     // documented default; reduction of order stays the fallback for the forms
     // without a direct method.
-    if (!dependsOn(F, b.y) &&
-        !(linear && constCoef && rhs && !rhs->isZero()))
+    if (!dependsOn(F, b.y) && !(linear && constCoef)) {
+        // A variable-coefficient linear equation that misses y can still be
+        // Cauchy-Euler; try that before the p = y' reduction.
+        const int n0 = linear ? (int)a.size() - 1 : 0;
+        if (n0 >= 2 && solveCauchyEuler(b, F, a, rhs, n0)) return true;
         return solveMissingDependent(b, F, order);
+    }
 
     if (!linear) {
         if (!dependsOn(F, b.x)) return solveMissingIndependent(b, F, order);

@@ -633,23 +633,20 @@ int main() {
         expect(r.checks.size() == 1 && r.checks[0].ok, "y''=6x verified");
     }
     {
-        // Order reduction wins the classification, but the equation is also
-        // linear with constant coefficients.  The reader gets a hint about the
-        // direct method when that method is not longer.
+        // A missing y is not a reason to reduce the order: constant
+        // coefficients with a forcing term take the direct method.
         Result r = solve("y'' + y' = x");
-        expect(r.ok && r.typeId == "reduction_missing_y",
-               "y''+y'=x still uses the missing-y reduction");
-        expect(std::find(r.warnings.begin(), r.warnings.end(),
-                         "ode.w.alt_undetermined") != r.warnings.end(),
-               "y''+y'=x suggests undetermined coefficients");
+        expect(r.ok && r.typeId == "linear_cc",
+               "y''+y'=x uses the constant-coefficient path");
+        expect(r.method == "undetermined_coefficients",
+               "y''+y'=x uses undetermined coefficients");
     }
     {
         Result r = solve("y'' + y' = sec(x)");
-        expect(r.ok && r.typeId == "reduction_missing_y",
-               "y''+y'=sec(x) still uses the missing-y reduction");
-        expect(std::find(r.warnings.begin(), r.warnings.end(),
-                         "ode.w.alt_variation") != r.warnings.end(),
-               "y''+y'=sec(x) suggests variation of parameters");
+        expect(r.ok && r.typeId == "linear_cc",
+               "y''+y'=sec(x) uses the constant-coefficient path");
+        expect(r.method == "variation_of_parameters",
+               "y''+y'=sec(x) uses variation of parameters");
     }
     {
         // Variable coefficients: neither direct constant-coefficient method

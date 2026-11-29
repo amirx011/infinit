@@ -21,6 +21,10 @@ echo "== native ↔ SymPy cross-check =="
 python3 "$ROOT/python/tests/compare_cpp.py"
 
 echo
+echo "== ODE classification audit =="
+python3 "$ROOT/python/bughunt/classify_ode.py"
+
+echo
 echo "== LaTeX → expression converter round-trip =="
 python3 "$ROOT/python/tests/compare_latex.py" --random 120
 

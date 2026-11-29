@@ -210,6 +210,9 @@ if(ODE_BUILD_TESTS)
   add_executable(odetest_sweep test/test_sweep.cpp)
   target_link_libraries(odetest_sweep PRIVATE odecore)
 
+  add_executable(odetest_policy test/test_ode_policy.cpp)
+  target_link_libraries(odetest_policy PRIVATE odecore)
+
   enable_testing()
   add_test(NAME algebra COMMAND odetest)
   add_test(NAME ode COMMAND odetest_ode)
@@ -228,6 +231,7 @@ if(ODE_BUILD_TESTS)
   add_test(NAME pde_series COMMAND odetest_pde_series)
   add_test(NAME calculus_topics COMMAND odetest_calculus_topics)
   add_test(NAME latex_conv COMMAND odetest_latex_conv)
+  add_test(NAME ode_policy COMMAND odetest_policy)
 
   # 250 independent sweep cases, registered one by one so a regression names
   # the exact input that broke.
