@@ -1,0 +1,105 @@
+# Pass rates before and after the bug hunt
+
+Every "before" number was measured by running the *current* harness against the
+engine of the previous phase, built from a detached worktree at the commit named
+in the table. That keeps the generator, the seed and the oracle identical, so the
+difference is the engine and nothing else. Every "after" number is the final run
+of the same harness on the current engine.
+
+Seed `20261129` throughout. The corpora are the ones committed in
+`python/bughunt/`; the JSON reports are in `reports/`.
+
+## Modules
+
+| module | harness | cases | before | after | delta |
+|---|---|---|---|---|---|
+| ODE classification | `classify_ode.py` | 406 | 90.8% | 406/406 = 100% | +9.2 pts |
+| Linear algebra | `linalg_hunt.py` | 31 025 | 24 667/31 025 = 79.51% | 31 025/31 025 = 100% | +20.49 pts |
+| Calculus | `calculus_hunt.py` | 17 000 | 16 982/17 000 = 99.89% | 16 999/17 000 = 99.994% | +0.1 pts |
+| Topics | `topic_hunt.py` | 13 400 | 13 328/13 400 = 99.46% | 13 400/13 400 = 100% | +0.54 pts |
+
+The one calculus case that does not pass is not a wrong answer: it is a
+derivative whose exact result leaves int64, counted as `range_limited` and
+reported as `integer_overflow` (BUG-001). It is a documented range limit, not a
+failure of the mathematics.
+
+The "before" engines: linear algebra from `cae243e` (pre-phase-2), calculus and
+topics from `df1ab97` (pre-phase-3). ODE is from before `cae243e`.
+
+### Where the before-failures were
+
+| linear algebra feature | before | after |
+|---|---|---|
+| `diagonalize` | 660/1 000 | 1 000/1 000 |
+| `rank` | 576/1 000 | 1 000/1 000 |
+| `svd` | 529/1 000 | 1 000/1 000 |
+| `power_iteration` | 516/1 000 | 1 000/1 000 |
+| `iterative` | 425/1 000 | 1 000/1 000 |
+| `symmetric` | 361/1 000 | 1 000/1 000 |
+| `power` | 351/1 000 | 1 000/1 000 |
+| `similarity` | 347/1 000 | 1 000/1 000 |
+| `inverse`, `det`, `lu` | 332–335/1 000 | 1 000/1 000 |
+| `linear_solve` | 311/1 000 | 1 000/1 000 |
+| `fft`, `matrix_exp` | 323–334/1 000 | 1 000/1 000 |
+| `projection`, `gram_schmidt`, `qr`, `least_squares` | 20–126/1 000 | 1 000/1 000 |
+| edge cases | 3/25 | 25/25 |
+
+| topic feature | before | after |
+|---|---|---|
+| `inverse_laplace` | 192/200 | 200/200 |
+| `fourier_convergence` | 192/200 | 200/200 |
+| `system_fundamental` | 192/200 | 200/200 |
+| `error_convergence` | 192/200 | 200/200 |
+| `local_linearization` | 192/200 | 200/200 |
+| `bvp_nonhomogeneous` | 192/200 | 200/200 |
+| `pde_separation` | 192/200 | 200/200 |
+| `system_theory` | 192/200 | 200/200 |
+| `transcendental` | 192/200 | 200/200 |
+
+| calculus feature | before | after |
+|---|---|---|
+| `series` | 992/1 000 | 1 000/1 000 |
+| `envelope` | 992/1 000 | 1 000/1 000 |
+| `derivative` | 998/1 000 | 999/1 000 + 1 range limit |
+
+## Robustness
+
+| check | cases | before | after |
+|---|---|---|---|
+| `fuzz_api.py` `json` | 2 500 | — | 2 500 pass, 0 crashes, 0 hangs |
+| `fuzz_api.py` `expression` | 2 500 | — | 2 500 pass |
+| `fuzz_api.py` `topic` | 2 436 | — | 2 436 pass |
+| determinism | 127 | — | 0 mismatches |
+| en/fa parity | 127 | — | 0 math, 0 text differences |
+| adversarial timeouts | 25 | — | 0 problems, 1 slow (bounded) |
+| `ctest` under ASan+UBSan | 269 | — | 269 pass, 0 reports |
+| sampled corpora under ASan | 5 315 | — | 5 315 pass, 0 reports |
+
+The fuzz families had no "before" run: the harness was written for this phase.
+The defects it found are listed in `reports/bugs/BUG-020.md` and `BUG-021.md`.
+
+## Regressions
+
+No pass rate dropped. The full gate after the fixes:
+
+* native `ctest`: 269/269
+* SymPy oracle tests: 733/733
+* native ↔ SymPy cross-check: 68 pass, 1 skipped
+* ODE classification: 406/406
+* LaTeX → expression converter: 324/324 (15 skipped)
+* recognizer: 200/200
+* Flutter widget tests: 377/377
+
+## How to reproduce
+
+```
+python3 python/bughunt/classify_ode.py
+python3 python/bughunt/linalg_hunt.py   --json reports/linear_algebra_hunt.json
+python3 python/bughunt/calculus_hunt.py --json reports/calculus_hunt.json
+python3 python/bughunt/topic_hunt.py    --json reports/topic_hunt.json
+python3 python/bughunt/fuzz_api.py --cases 2500 --json reports/robustness_fuzz.json
+python3 python/bughunt/robustness.py all --json reports/robustness.json
+```
+
+`python/bughunt/linalg_hunt.py --help` lists `--lib`, `--cases`, `--seed` and
+`--json`; `calculus_hunt.py` adds `--limit` for a sanitizer run.

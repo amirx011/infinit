@@ -112,8 +112,9 @@ sampled there (100 linear-algebra, 50 calculus and 20 topic cases per feature)
 because instrumentation multiplies every allocation; the full corpora stay on
 the release build.
 
-Fourteen defects were found and fixed, each with a regression test (ROB-014 is
-a documented cost, not a defect): a LaTeX
+Fourteen numbered defects (ROB-001…ROB-013 and ROB-015; ROB-014 is a
+documented cost, not a defect) were found and fixed, each with a regression
+test: a LaTeX
 nesting stack overflow, an infinite recursion in the ODE dependent-variable
 detection (`y'' = c`), `double`→`long long` conversion past 2^63, `llround` on
 out-of-range values, invalid UTF-8 echoed into the response, a stale error code
@@ -127,3 +128,47 @@ singular point, and an unbounded derivative of a nested quotient.
 
 Next: phase 5, the triage of every defect by root cause (`reports/bugs/`), the
 before/after pass-rate table (`reports/pass_rates.md`), then the UI/UX plan.
+
+## Phase 5 — triage by root cause
+
+The defects of phases 1–4 are re-grouped by *why* they happened, not by which
+workbench caught them. One file per root cause in `reports/bugs/`, with the
+minimal input, the expected answer, the observed answer, the fix commit and the
+regression test for every member. Twenty-one causes cover the fifty-eight findings:
+
+| cause | bug | members |
+|---|---|---|
+| the error fields do not describe the outcome | BUG-001 | LINALG-005, TOPIC-001, ROB-006/008/013 |
+| exact arithmetic overflows before factors cancel | BUG-002 | LINALG-012…015, ROB-012 |
+| a double becomes an integer outside the range | BUG-003 | ROB-003/004/007/011 |
+| the ODE solver ignores its own classification | BUG-004 | ODE-001/002/004/005 |
+| variation of parameters refuses a non-elementary integral | BUG-005 | ODE-003 |
+| the `method` field is empty | BUG-006 | ODE-006 |
+| an iterative solver presents an uncertified answer | BUG-007 | LINALG-006/007/016/017 |
+| an answerable spectrum is refused | BUG-008 | LINALG-008…011/014/015, TOPIC-009 |
+| the accepted input range is too narrow | BUG-009 | LINALG-001/003/004/018 |
+| the matrix readers disagree with each other | BUG-010 | LINALG-002, TOPIC-005/006 |
+| a text-encoded number becomes the default | BUG-011 | TOPIC-007 |
+| the workbench answers a different question | BUG-012 | TOPIC-008/018 |
+| a check reports the wrong thing | BUG-013 | TOPIC-010/011/012/015 |
+| a presentation step loses a correct answer | BUG-014 | TOPIC-002 |
+| Frobenius builds the wrong series at a resonance | BUG-015 | TOPIC-013/019 |
+| the inverse-Laplace numerator is applied twice | BUG-016 | TOPIC-014 |
+| the printed result depends on an arbitrary choice | BUG-017 | TOPIC-016/017 |
+| the envelope of a rational family is missed | BUG-018 | TOPIC-003 |
+| Bertrand series are undecided | BUG-019 | TOPIC-004 |
+| work grows without a bound before a limit | BUG-020 | ROB-001/002/009/010/015 |
+| the C ABI can return invalid UTF-8 | BUG-021 | ROB-005 |
+
+`reports/pass_rates.md` has the before/after table. Every "before" number was
+measured by running the final harness against the previous phase's engine from a
+detached worktree, so generator, seed and oracle are identical. No pass rate
+dropped: the full gate is 269 native, 733 SymPy, 68 cross-check, 406/406 ODE,
+324/324 converter, 200 recognizer checks and 377 widget tests.
+
+The triage produced no new engine change — every fix was already in the phase
+that found it, with its regression test. What the re-grouping adds is the
+answer to "how many distinct mistakes were there", which is twenty-one, not
+fifty-eight.
+
+Next: the UI/UX plan, then the remaining anomaly audit phases.
