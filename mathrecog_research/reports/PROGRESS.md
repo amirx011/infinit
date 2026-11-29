@@ -47,3 +47,11 @@ Open issues:
 - Golden test: 20/20 rendered images byte-identical to Python, 20/20 greedy
   token ids and LaTeX identical, 200 checks pass.
 - `docs/recognizer.md` documents the API and the pipeline.
+
+## Boost measurement (2026-11-29)
+
+- `src/boost_eval.py`: beam search, parser rescoring through `libodecore`, TTA.
+- Domain slice, int8: greedy 15.3% (19/124), beam-3 oracle 20.2% (25/124),
+  parser rescoring 16.1% (20/124). TTA rejected (D-013).
+- Corrected an earlier reporting error: the 16.9% domain number was the fp32
+  model, not the shipping int8 one. `BELOW_TARGET.md` now separates them.

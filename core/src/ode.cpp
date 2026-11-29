@@ -713,6 +713,24 @@ static void setSolution(Result& r, const std::string& id, const Ex& sol,
     r.isExplicit = explicitForm;
     r.explicitY = explicitForm ? (yExpr ? yExpr : sol) : nullptr;
     r.closedForm = !hasUnevaluatedIntegral(sol) && (!r.explicitY || !hasUnevaluatedIntegral(r.explicitY));
+    // A stable method name for the UI badge.  The type id is a classification
+    // ("linear_cc", "reduction_missing_y"), which is not the same thing as the
+    // method the reader used; the branches that pick between two methods
+    // overwrite this after the call.
+    if (r.method.empty()) {
+        if (id == "linear_cc" || id == "linear_higher")
+            r.method = "characteristic_equation";
+        else if (id == "reduction_missing_y" || id == "reduction_missing_x")
+            r.method = "reduction_of_order";
+        else if (id == "linear")
+            r.method = "integrating_factor";
+        else if (id == "homogeneous")
+            r.method = "homogeneous_substitution";
+        else if (id == "linear_sub")
+            r.method = "linear_substitution";
+        else
+            r.method = id;
+    }
 }
 
 static bool tryClairautLagrange(Builder& b, const Ex& F, const Ex& p) {
@@ -3140,6 +3158,7 @@ static bool solveCauchyEuler(Builder& b, const Ex& F, const std::vector<Ex>& a,
                pjson({{"n", std::to_string(n)}}));
     }
     setSolution(b.r, "linear_higher", sol, true, sol);
+    b.r.method = "cauchy_euler";
     verifyExplicit(b.r, F, sol, b.x, b.y, b.en);
     return true;
 }
@@ -3414,6 +3433,7 @@ static bool solveSpecialCanonical(Builder& b, const Ex& F, const std::vector<Ex>
         b.step("ode.t.type_identification", F, "ode.n.linear_homogeneous_order",
                pjson({{"n", "2"}}));
         setSolution(b.r, "linear_higher", sol, true, sol);
+        b.r.method = "special_function";
         verifyExplicit(b.r, F, sol, b.x, b.y, b.en);
         return true;
     };
@@ -3473,6 +3493,7 @@ static bool solveSpecialCanonical(Builder& b, const Ex& F, const std::vector<Ex>
                 if (named) {
                     if (part) sol = simplify(Add(sol, part));
                     setSolution(b.r, "linear_higher", sol, true, sol);
+                    b.r.method = "special_function";
                     const double nuV = nu->num.toDouble();
                     const double nu2V = nu2->num.toDouble();
                     bool ok = true;
@@ -3498,6 +3519,7 @@ static bool solveSpecialCanonical(Builder& b, const Ex& F, const std::vector<Ex>
                     return true;
                 }
                 setSolution(b.r, "linear_higher", sol, true, sol);
+                b.r.method = "special_function";
                 verifyExplicit(b.r, F, sol, b.x, b.y, b.en);
                 return true;
             }
@@ -3549,6 +3571,7 @@ static bool solveSpecialCanonical(Builder& b, const Ex& F, const std::vector<Ex>
         Ex sol = simplify(Add(Mul(Cst(1), y1), Mul(Cst(2), y2)));
         if (part) sol = simplify(Add(sol, part));
         setSolution(b.r, "linear_higher", sol, true, sol);
+        b.r.method = "special_function";
         bool ok = true;
         int good = 0;
         for (double xv : {-1.7, -0.9, -0.3, 0.2, 0.6, 1.1, 1.6}) {
@@ -3672,6 +3695,7 @@ static bool solveReductionGuess(Builder& b, const Ex& F, const std::vector<Ex>& 
            pjson({{"n", "2"}}));
     b.step("ode.t69", Add(Mul(Cst(1), y1), Mul(Cst(2), y2)), "ode.n66");
     setSolution(b.r, "linear_higher", sol, true, sol);
+    b.r.method = "reduction_of_order";
     verifyExplicit(b.r, F, sol, b.x, b.y, b.en);
     return true;
 }
@@ -3686,12 +3710,22 @@ static bool solveHigherOrder(Builder& b, const Ex& F) {
     if (order == 2 && !dependsOn(F, b.x) && !dependsOn(F, b.y) &&
         solveAutonomousQuadratic(b, F))
         return true;
-    // No bare y: reduce with p = y' before trying the linear classifier.
-    if (!dependsOn(F, b.y)) return solveMissingDependent(b, F, order);
-
     std::vector<Ex> a;
     Ex rhs;
-    if (!extractLinearODE(F, b.y, b.x, a, rhs)) {
+    const bool linear = extractLinearODE(F, b.y, b.x, a, rhs);
+    bool constCoef = linear && !a.empty();
+    for (auto& c : a) if (!c->isNum()) constCoef = false;
+
+    // A missing y is not by itself a reason to reduce the order.  A linear
+    // constant-coefficient equation with a forcing term has a direct method
+    // (undetermined coefficients, or variation of parameters), and that is the
+    // documented default; reduction of order stays the fallback for the forms
+    // without a direct method.
+    if (!dependsOn(F, b.y) &&
+        !(linear && constCoef && rhs && !rhs->isZero()))
+        return solveMissingDependent(b, F, order);
+
+    if (!linear) {
         if (!dependsOn(F, b.x)) return solveMissingIndependent(b, F, order);
         return false;
     }
@@ -3702,8 +3736,6 @@ static bool solveHigherOrder(Builder& b, const Ex& F) {
     }
     b.r.order = n;
     b.r.normalized = F;
-    bool constCoef = true;
-    for (auto& c : a) if (!c->isNum()) constCoef = false;
     if (!constCoef) {
         if (solveCauchyEuler(b, F, a, rhs, n)) return true;
         if (solveSpecialCanonical(b, F, a, rhs, n)) return true;
@@ -3743,6 +3775,7 @@ static bool solveHigherOrder(Builder& b, const Ex& F) {
                 Ex sol = simplify(Add(hom, vp));
                 b.step("ode.t70", sol, "ode.n67");
                 setSolution(b.r, "linear_cc", sol, true, sol);
+                b.r.method = "variation_of_parameters";
                 verifyExplicit(b.r, F, sol, b.x, b.y, b.en);
                 return true;
             }
@@ -3754,6 +3787,7 @@ static bool solveHigherOrder(Builder& b, const Ex& F) {
         Ex sol = simplify(Add(hom, part));
         b.step("ode.t70", sol, "ode.n67");
         setSolution(b.r, "linear_cc", sol, true, sol);
+        b.r.method = "undetermined_coefficients";
         verifyExplicit(b.r, F, sol, b.x, b.y, b.en);
         return true;
     }

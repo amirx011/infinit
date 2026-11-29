@@ -86,3 +86,10 @@ The recognizer response carries `expr` and `parses`, so it calls
 ONNX Runtime, which is the constraint in the plan; the reverse dependency is
 fine because both libraries are always packaged together and the app already
 loads both.
+
+## D-013 — Test-time augmentation is rejected
+Rendering the same ink at stroke widths 2.5, 3.0 and 3.5 and voting on the
+merged candidate lists costs 5.9 s per formula (against 0.76 s for beam 3) and
+does not raise the oracle: both are 20.2% on the domain slice. The first width
+also decides the reported greedy result, and 2.5 px is 0.8 points worse than the
+shipping 3.0 px. Measured in `reports/eval_boost_tta_summary.json`.

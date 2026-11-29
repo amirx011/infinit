@@ -1,0 +1,20 @@
+{
+  "tag": "pix2text-mfr-int8-boost",
+  "samples": "reports/domain_slice.json",
+  "n": 124,
+  "tta_widths": [
+    2.5,
+    3.0,
+    3.5
+  ],
+  "beam": 3,
+  "greedy_exp_rate": 0.14516129032258066,
+  "oracle_top_k": 0.20161290322580644,
+  "reranked_exp_rate": 0.1532258064516129,
+  "parser_first_exp_rate": 0.1532258064516129,
+  "voted_exp_rate": 0.14516129032258066,
+  "converter_usable_rate": 0.5080645161290323,
+  "mean_ter": 0.3093168136789987,
+  "mean_latency_s": 5.923387096774193,
+  "wall_s": 737.7
+}

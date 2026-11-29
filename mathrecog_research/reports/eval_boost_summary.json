@@ -9,9 +9,10 @@
   "greedy_exp_rate": 0.3333333333333333,
   "oracle_top_k": 0.3333333333333333,
   "reranked_exp_rate": 0.3333333333333333,
+  "parser_first_exp_rate": 0.3333333333333333,
   "voted_exp_rate": 0.3333333333333333,
   "converter_usable_rate": 0.6666666666666666,
   "mean_ter": 0.19528619528619529,
-  "mean_latency_s": 0.529,
-  "wall_s": 1.6
+  "mean_latency_s": 2.051,
+  "wall_s": 6.2
 }

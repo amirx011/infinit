@@ -4,14 +4,15 @@ Target (`MATH_RECOGNITION_PLAN_V2.md` §3): **≥ 70% expression exact match on 
 handwritten domain slice**, with "correct within top-3" and "≤ 1 token error"
 reported alongside.
 
-Measured: **18%** (best license-clean model), **7%** (handwriting-trained
-PosFormer). Nothing below is estimated.
+Measured: **15%** on the domain slice with the shipping int8 model, **7%** with
+the handwriting-trained PosFormer. Nothing below is estimated.
 
 The domain slice is defined by tokens (`src/domain_slice.py`): at least one of
 `\frac \sqrt \int \sum \lim`, a trig/log/exp function, a derivative mark or an
 `=` sign. 124 of the 200 `test`+`valid` inks qualify; the list is fixed in
 `reports/domain_slice.json`. **This is the slice the 70% bar refers to, and the
-measured number is 17%.**
+shipping int8 model measures 15.3% (19/124) exact, 20.2% (25/124) correct within
+the top-3 candidates** (`reports/boosts.md`).
 
 ## Measured numbers (100 inks per split unless stated, this CPU)
 
@@ -19,7 +20,9 @@ measured number is 17%.**
 |---|---|---:|---:|---:|---:|
 | pix2text-mfr fp32 | handwritten `test` | 18% | 24% | 0.319 | 0.68 s |
 | pix2text-mfr int8 (31 MB) | handwritten `test` | 18% | 24% | 0.324 | 0.25 s |
-| pix2text-mfr int8 | **domain slice** (`test`+`valid`, n=124) | **17%** | 24% | 0.375 | 0.54 s |
+| pix2text-mfr fp32 | **domain slice** (`test`+`valid`, n=124) | 16.9% | 24% | 0.375 | 0.54 s |
+| pix2text-mfr int8 | **domain slice**, top-3 | 20.2% | — | 0.314 | 0.76 s |
+| pix2text-mfr int8 | **domain slice** (`test`+`valid`, n=124) | **15.3%** | — | 0.314 | 0.76 s |
 | pix2text-mfr int8 | `test`, shipping renderer + preprocessing | 16% | 22% | 0.323 | 0.37 s |
 | pix2text-mfr int8 per-channel | handwritten `test` | 19% | — | 0.324 | 0.24 s |
 | pix2text-mfr fp32 | handwritten `train` | 10% | 19% | 0.413 | 0.68 s |

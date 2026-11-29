@@ -92,9 +92,12 @@ def log_softmax(row: np.ndarray) -> np.ndarray:
     return row - np.log(np.exp(row).sum())
 
 
-def greedy(encoder, decoder, pixels: np.ndarray, budget: int) -> list[int]:
+def greedy(encoder, decoder, pixels: np.ndarray,
+           budget: int) -> tuple[list[int], float]:
+    """Greedy decode with its mean token log-probability, for comparability."""
     hidden = encoder.run(None, {"pixel_values": pixels})[0]
     ids = [START]
+    total = 0.0
     for _ in range(budget):
         logits = decoder.run(
             None,
@@ -103,11 +106,13 @@ def greedy(encoder, decoder, pixels: np.ndarray, budget: int) -> list[int]:
                 "encoder_hidden_states": hidden,
             },
         )[0]
+        row = log_softmax(logits[0, -1])
         nxt = int(logits[0, -1].argmax())
         if nxt == EOS:
             break
+        total += float(row[nxt])
         ids.append(nxt)
-    return ids[1:]
+    return ids[1:], total / max(1, len(ids) - 1)
 
 
 def beam(encoder, decoder, pixels: np.ndarray, width: int,
@@ -139,10 +144,8 @@ def beam(encoder, decoder, pixels: np.ndarray, width: int,
                 done.append((seq, score))
             elif len(beams) < width:
                 beams.append((seq, score))
-            if len(beams) >= width and len(done) >= width:
+            if len(beams) >= width:
                 break
-        if len(done) >= width:
-            break
     for seq, score in beams:
         done.append((seq, score))
     # Mean log-probability: longer readings are not punished just for being long.
@@ -211,7 +214,6 @@ def main() -> int:
         ink = read_inkml(path)
         truth = ink.label
         candidates: list[dict] = []
-        greedy_ids: list[int] = []
         t0 = time.time()
         for width in widths:
             field = render_field(ink, target_height=args.target_height,
@@ -220,11 +222,13 @@ def main() -> int:
                 np.clip(field * 255.0 + 0.5, 0, 255).astype(np.uint8), mode="L"
             )
             pixels = preprocess_ref(np.asarray(img, dtype=np.uint8))
-            if not greedy_ids:
-                greedy_ids = greedy(encoder, decoder, pixels, args.max_new_tokens)
+            if not candidates:
+                greedy_ids, greedy_score = greedy(
+                    encoder, decoder, pixels, args.max_new_tokens
+                )
                 candidates.append({
                     "latex": decode_ids(tok, greedy_ids),
-                    "score": 0.0,
+                    "score": greedy_score,
                     "source": "greedy",
                 })
             for ids, score in beam(encoder, decoder, pixels, args.beam,
@@ -260,6 +264,11 @@ def main() -> int:
         else:
             reranked = greedy_entry
 
+        # The plan's rule: prefer the highest-scoring candidate the parser
+        # accepts, greedy or not.
+        usable_all = [c for c in rescored if c["parses"]]
+        parser_first = (usable_all or rescored)[0]
+
         top = [c["latex"] for c in merged[: args.beam]]
         voted = vote(merged[: args.beam]) if len(widths) > 1 else merged[0]
 
@@ -272,6 +281,9 @@ def main() -> int:
             "oracle": any(normalize(c) == normalize(truth) for c in top),
             "reranked": reranked["latex"],
             "reranked_exact": normalize(reranked["latex"]) == normalize(truth),
+            "parser_first": parser_first["latex"],
+            "parser_first_exact":
+                normalize(parser_first["latex"]) == normalize(truth),
             "voted": voted["latex"],
             "voted_exact": normalize(voted["latex"]) == normalize(truth),
             "converter_ok": any(c["parses"] for c in rescored),
@@ -303,6 +315,8 @@ def main() -> int:
         "greedy_exp_rate": sum(r["greedy_exact"] for r in results) / n,
         "oracle_top_k": sum(r["oracle"] for r in results) / n,
         "reranked_exp_rate": sum(r["reranked_exact"] for r in results) / n,
+        "parser_first_exp_rate":
+            sum(r["parser_first_exact"] for r in results) / n,
         "voted_exp_rate": sum(r["voted_exact"] for r in results) / n,
         "converter_usable_rate": sum(r["converter_ok"] for r in results) / n,
         "mean_ter": float(np.mean([r["ter"] for r in results])),
