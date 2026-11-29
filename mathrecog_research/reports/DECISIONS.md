@@ -48,3 +48,41 @@ may be vendored under `mathrecog_research/vendor/`, but no model weights or
 vendored code are committed to the repository or shipped in a build. The
 distribution decision is deferred to the owner and must be taken again before
 any release. `reports/BLOCKERS.md` records it as deferred, not resolved.
+
+## D-008 — The shipping renderer is a distance-field rasteriser
+PIL's polyline rasteriser cannot be reproduced outside Cairo/PIL, so the shipping
+path uses `src/render_df.py`: coverage = clamp(half_width + 0.5 - distance to the
+nearest segment, 0, 1). It costs about one point of accuracy against PIL
+(17% vs 18% on `test`, n=100) and makes the C++ port testable byte for byte.
+Measured in `reports/render_sweep_df.json` and `eval_pix2text_int8_df.jsonl`.
+
+## D-009 — Preprocessing is defined by an explicit algorithm, not by PIL
+The published pipeline resizes with PIL BICUBIC, whose fixed-point coefficients
+are not reproducible. `src/preprocess_ref.py` defines the resampler instead:
+Catmull-Rom cubic (a = -0.5), half-pixel centres, edge clamping, four taps
+accumulated left to right in float64, then (v/255 - 0.5)/0.5. Measured accuracy
+with this path: 16% on `test` (n=100), against 17% for the PIL path. The 1-point
+difference is the price of a definition the C++ runtime can match exactly.
+
+## D-010 — Renderer and preprocessing produce float64, rounded once to uint8
+Returning float32 from the field and then multiplying by 255 rounds twice, and a
+handful of pixels land one grey level away from the C++ renderer. That was
+enough to flip a token on 2 of 20 golden samples. Both sides now compute in
+float64 and round once, at the uint8 cast. After the change the C++ render is
+byte-identical on all 20 golden samples and the greedy decode matches Python
+exactly.
+
+## D-011 — Candidate 0 is a separate batch-of-one greedy pass
+The measured 18% is greedy decoding. A batched decoder run can differ from a
+single-row run in the last bit, and with an int8 model that flips tokens
+(observed on 2 of 20 golden samples). The recognizer therefore decodes the
+greedy path on its own and runs the beam search for the alternatives separately,
+so the number in the reports describes the candidate the user sees first.
+Cost: 0.37 s greedy + 0.5 s beam for top-3, measured in `docs/recognizer.md`.
+
+## D-012 — `libmathrecog` links `libodecore`, not the other way round
+The recognizer response carries `expr` and `parses`, so it calls
+`ode_solve({"mode":"latex"})` and `{"mode":"parse"}`. `libodecore` stays free of
+ONNX Runtime, which is the constraint in the plan; the reverse dependency is
+fine because both libraries are always packaged together and the app already
+loads both.

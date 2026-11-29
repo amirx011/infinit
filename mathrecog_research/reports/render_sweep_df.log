@@ -1,0 +1,11 @@
+{"target_height": 96, "stroke_width": 2.0, "n": 60, "exp_rate": 0.11666666666666667, "mean_ter": 0.4116251114810589, "mean_latency_s": 0.20506149133046467}
+{"target_height": 96, "stroke_width": 3.0, "n": 60, "exp_rate": 0.11666666666666667, "mean_ter": 0.37201039863789453, "mean_latency_s": 0.20651681025822957}
+{"target_height": 96, "stroke_width": 4.0, "n": 60, "exp_rate": 0.1, "mean_ter": 0.37818400669940805, "mean_latency_s": 0.21893983284632365}
+{"target_height": 128, "stroke_width": 2.0, "n": 60, "exp_rate": 0.13333333333333333, "mean_ter": 0.41042658783141467, "mean_latency_s": 0.2166761596997579}
+{"target_height": 128, "stroke_width": 3.0, "n": 60, "exp_rate": 0.11666666666666667, "mean_ter": 0.4233669483124098, "mean_latency_s": 0.22390803098678588}
+{"target_height": 128, "stroke_width": 4.0, "n": 60, "exp_rate": 0.08333333333333333, "mean_ter": 0.39910952823702406, "mean_latency_s": 0.21650564670562744}
+{"target_height": 160, "stroke_width": 2.0, "n": 60, "exp_rate": 0.06666666666666667, "mean_ter": 0.4345636043741217, "mean_latency_s": 0.21887468894322712}
+{"target_height": 160, "stroke_width": 3.0, "n": 60, "exp_rate": 0.11666666666666667, "mean_ter": 0.41606029803878325, "mean_latency_s": 0.21554384231567383}
+{"target_height": 160, "stroke_width": 4.0, "n": 60, "exp_rate": 0.1, "mean_ter": 0.43719758804155534, "mean_latency_s": 0.22291922966639202}
+best: {"target_height": 128, "stroke_width": 2.0, "n": 60, "exp_rate": 0.13333333333333333, "mean_ter": 0.41042658783141467, "mean_latency_s": 0.2166761596997579}
+EXIT=0

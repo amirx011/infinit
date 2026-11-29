@@ -1,0 +1,22 @@
+10/100 exact=1 mean_latency=0.22s
+20/100 exact=2 mean_latency=0.23s
+30/100 exact=2 mean_latency=0.22s
+40/100 exact=2 mean_latency=0.21s
+50/100 exact=5 mean_latency=0.21s
+60/100 exact=7 mean_latency=0.21s
+70/100 exact=8 mean_latency=0.21s
+80/100 exact=10 mean_latency=0.21s
+90/100 exact=13 mean_latency=0.21s
+100/100 exact=15 mean_latency=0.21s
+{
+  "model": "pix2text-mfr-int8-df-w2",
+  "renderer": "df",
+  "split": "test",
+  "n": 100,
+  "exp_rate": 0.15,
+  "mean_ter": 0.33143379573685133,
+  "mean_latency_s": 0.20963,
+  "max_latency_s": 0.408,
+  "wall_s": 21.7
+}
+EXIT=0

@@ -1,10 +1,12 @@
 {
-  "model": "pix2text-mfr-int8-pc",
-  "split": "test",
-  "n": 100,
-  "exp_rate": 0.19,
-  "mean_ter": 0.32419159439531336,
-  "mean_latency_s": 0.24396000000000007,
-  "max_latency_s": 0.555,
-  "wall_s": 25.7
+  "model": "pix2text-mfr-int8-df-ref-domain",
+  "renderer": "df",
+  "preprocess": "ref",
+  "split": "reports/domain_slice.json",
+  "n": 124,
+  "exp_rate": 0.1693548387096774,
+  "mean_ter": 0.37498972454807084,
+  "mean_latency_s": 0.5387822580645161,
+  "max_latency_s": 1.042,
+  "wall_s": 68.8
 }

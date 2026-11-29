@@ -21,6 +21,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from inkml import list_split, read_inkml  # noqa: E402
 from normalize import normalize, token_error_rate  # noqa: E402
 from render import render_ink  # noqa: E402
+from render_df import render_field  # noqa: E402
+from preprocess_ref import preprocess as preprocess_ref  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_DIR = ROOT / "models" / "pix2text-mfr"
@@ -60,6 +62,12 @@ def main() -> int:
     ap.add_argument("--out", default=str(ROOT / "reports" / "eval_pix2text.jsonl"))
     ap.add_argument("--model-dir", default=str(MODEL_DIR))
     ap.add_argument("--tag", default="pix2text-mfr")
+    ap.add_argument("--renderer", choices=("pil", "df"), default="pil")
+    ap.add_argument("--stroke-width", type=float, default=3.0)
+    ap.add_argument("--target-height", type=int, default=128)
+    ap.add_argument("--preprocess", choices=("pil", "ref"), default="pil")
+    ap.add_argument("--sample-list", default="",
+                    help="JSON with a \"samples\" list of {id, split}; overrides --split")
     args = ap.parse_args()
 
     model_dir = Path(args.model_dir)
@@ -67,14 +75,34 @@ def main() -> int:
     decoder = ort.InferenceSession(str(model_dir / "decoder_model.onnx"), providers=["CPUExecutionProvider"])
     tok = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
 
-    files = list_split(DATA_DIR, args.split)[: args.limit]
+    if args.sample_list:
+        payload = json.loads(Path(args.sample_list).read_text())
+        files = []
+        for sample in payload["samples"]:
+            files.append(DATA_DIR / sample.get("split", "test") / (sample["id"] + ".inkml"))
+        if args.limit:
+            files = files[: args.limit]
+    else:
+        files = list_split(DATA_DIR, args.split)[: args.limit]
     results = []
     started = time.time()
     for n, path in enumerate(files, 1):
         ink = read_inkml(path)
-        img = render_ink(ink)
+        if args.renderer == "df":
+            field = render_field(  # float32, 0 = ink
+                ink,
+                target_height=args.target_height,
+                stroke_width=args.stroke_width,
+            )
+            img = Image.fromarray(
+                np.clip(field * 255.0 + 0.5, 0, 255).astype(np.uint8), mode="L"
+            )
+        else:
+            img = render_ink(ink)
         t0 = time.time()
-        ids = greedy_decode(encoder, decoder, preprocess(img), args.max_new_tokens)
+        pixels = (preprocess_ref(np.asarray(img, dtype=np.uint8))
+                  if args.preprocess == "ref" else preprocess(img))
+        ids = greedy_decode(encoder, decoder, pixels, args.max_new_tokens)
         latency = time.time() - t0
         pred = tok.decode(ids).strip()
         truth = ink.label
@@ -99,7 +127,9 @@ def main() -> int:
     exact = sum(r["exact"] for r in results)
     summary = {
         "model": args.tag,
-        "split": args.split,
+        "renderer": args.renderer,
+        "preprocess": args.preprocess,
+        "split": args.split if not args.sample_list else args.sample_list,
         "n": len(results),
         "exp_rate": exact / len(results),
         "mean_ter": float(np.mean([r["ter"] for r in results])),

@@ -1,0 +1,102 @@
+[
+  {
+    "case": "case_00.json",
+    "label": "(x-y)/sqrt(2)",
+    "latex": "x - y / s q r ^ { 4 } ( z )"
+  },
+  {
+    "case": "case_01.json",
+    "label": "\\nabla I=(I_{x},I_{y})",
+    "latex": "\\exists I = ( \\pm _ { x } \\pm _ { y } )"
+  },
+  {
+    "case": "case_02.json",
+    "label": "P=P(C(Z))",
+    "latex": "P = P ( c ( z ) )"
+  },
+  {
+    "case": "case_03.json",
+    "label": "x_{1}-x_{2}+x_{0}=0",
+    "latex": "x _ { 1 } - x _ { 2 } + x _ { 0 } = 0"
+  },
+  {
+    "case": "case_04.json",
+    "label": "\\langle a_{0},a_{1},...\\rangle\\in R^{\\omega}",
+    "latex": "\\langle a _ { 0 } , a _ { 1 } , \\ldots \\rangle \\in R ^ { \\infty }"
+  },
+  {
+    "case": "case_05.json",
+    "label": "\\partial_{i}f=\\frac{\\partial f}{\\partial\\xi^{i}}:=\\frac{\\partial\\overline{f}}{\\partial\\xi^{i}}",
+    "latex": "\\rho _ { i } l = \\frac { o l } { o 3 } i = \\frac { 2 I } { o 3 }"
+  },
+  {
+    "case": "case_06.json",
+    "label": "\\langle A\\rangle_{\\psi}=||A\\psi||^{2}",
+    "latex": "\\angle A \\rangle _ { 4 } = \\left\\Vert A \\psi \\right\\Vert ^ { 2 }"
+  },
+  {
+    "case": "case_07.json",
+    "label": "\\delta_{j,j_{1}}\\delta_{m,m_{1}}",
+    "latex": "\\delta j , j \\bot \\delta m , m ,"
+  },
+  {
+    "case": "case_08.json",
+    "label": "w(\\neg\\theta)=F_{\\neg}(w(\\theta))",
+    "latex": "w ( - \\theta ) = F _ { 7 } ( w ( \\theta )"
+  },
+  {
+    "case": "case_09.json",
+    "label": "t\\longrightarrow F(t,t_{0},x)",
+    "latex": "\\rightarrow F ( t + t _ { 0 } x )"
+  },
+  {
+    "case": "case_10.json",
+    "label": "p=(p_{x},p_{y},p_{z})",
+    "latex": "P = \\left( p _ { x , P _ { y } , P _ { z } } \\right)"
+  },
+  {
+    "case": "case_11.json",
+    "label": "|\\frac{d^{2}y}{dx^{2}}|\\approx\\frac{1}{R}",
+    "latex": "\\left| \\begin{matrix} a ^ { 2 } y } \\\\ { a x ^ { 2 } } \\vert \\approx \\frac { 1 } { R } \\end{matrix} \\right."
+  },
+  {
+    "case": "case_12.json",
+    "label": "m_{i,j}=x^{i}\\cdot x^{j}",
+    "latex": "m _ { i j } = x ^ { i } \\cdot x ^ { j }"
+  },
+  {
+    "case": "case_13.json",
+    "label": "S_{ijk}\\rightarrow S_{ij}(\\omega_{k})",
+    "latex": "S _ { i j } l \\to S _ { i j } ( w _ { k } )"
+  },
+  {
+    "case": "case_14.json",
+    "label": "(g^{a}modp,g,p)",
+    "latex": "\\log ^ { \\pi } m o d p , \\infty p"
+  },
+  {
+    "case": "case_15.json",
+    "label": "J_{i}=\\sum_{j}L_{ij}\\frac{\\partial F_{j}}{\\partial x_{j}}",
+    "latex": "J _ { i } = \\sum _ { j } L _ { i j } \\frac { \\partial F _ { j } } { \\partial x _ { j } }"
+  },
+  {
+    "case": "case_16.json",
+    "label": "\\{f_{X}(\\cdot;\\theta)|\\theta\\in\\Theta\\}",
+    "latex": "\\{ f _ { x } ( \\cdot ; \\theta ) \\vert \\theta \\in \\Theta \\}"
+  },
+  {
+    "case": "case_17.json",
+    "label": "\\dot{x}(t)=f(x(t))",
+    "latex": "x \\left( \\varepsilon \\right) = f \\left( x \\left( \\varepsilon \\right) \\right)"
+  },
+  {
+    "case": "case_18.json",
+    "label": "\\Omega((logn)/n^{2})",
+    "latex": "\\Omega ( \\left( y _ { n } \\right) n ^ { 2 } )"
+  },
+  {
+    "case": "case_19.json",
+    "label": "l_{n}=kl_{n}\\cdot\\frac{b_{n}}{b_{a}}\\cdot\\frac{s_{n}}{s_{a}}",
+    "latex": "\\beta _ { n } = k \\beta _ { n } \\frac { b _ { n } } { b _ { n } } \\cdot \\frac { s _ { n } } { s _ { q } }"
+  }
+]

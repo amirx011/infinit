@@ -1,0 +1,766 @@
+{
+  "splits": [
+    "test",
+    "valid"
+  ],
+  "min_hits": 1,
+  "total_files": 200,
+  "markers": [
+    "\\\\frac",
+    "\\\\sqrt",
+    "\\\\int",
+    "\\\\sum",
+    "\\\\lim",
+    "\\\\sin|\\\\cos|\\\\tan|\\\\cot|\\\\sec|\\\\csc",
+    "\\\\log|\\\\ln|\\\\exp",
+    "\\\\arcsin|\\\\arccos|\\\\arctan",
+    "\\\\dot|\\\\ddot|'",
+    "="
+  ],
+  "samples": [
+    {
+      "id": "001083e26028da36",
+      "split": "test",
+      "label": "\\nabla I=(I_{x},I_{y})",
+      "hits": 1
+    },
+    {
+      "id": "0017bb5822bcba69",
+      "split": "test",
+      "label": "P=P(C(Z))",
+      "hits": 1
+    },
+    {
+      "id": "002ae6d5dd4173e4",
+      "split": "test",
+      "label": "x_{1}-x_{2}+x_{0}=0",
+      "hits": 1
+    },
+    {
+      "id": "003ca9082c7047d3",
+      "split": "test",
+      "label": "\\partial_{i}f=\\frac{\\partial f}{\\partial\\xi^{i}}:=\\frac{\\partial\\overline{f}}{\\partial\\xi^{i}}",
+      "hits": 2
+    },
+    {
+      "id": "004c9413be3ff1be",
+      "split": "test",
+      "label": "\\langle A\\rangle_{\\psi}=||A\\psi||^{2}",
+      "hits": 1
+    },
+    {
+      "id": "0052b8e13b5f4a36",
+      "split": "test",
+      "label": "w(\\neg\\theta)=F_{\\neg}(w(\\theta))",
+      "hits": 1
+    },
+    {
+      "id": "006badbfc63bbd21",
+      "split": "test",
+      "label": "p=(p_{x},p_{y},p_{z})",
+      "hits": 1
+    },
+    {
+      "id": "0082d4aa943b9f8c",
+      "split": "test",
+      "label": "|\\frac{d^{2}y}{dx^{2}}|\\approx\\frac{1}{R}",
+      "hits": 1
+    },
+    {
+      "id": "0083f66ddd05c46c",
+      "split": "test",
+      "label": "m_{i,j}=x^{i}\\cdot x^{j}",
+      "hits": 1
+    },
+    {
+      "id": "009d124a50399bba",
+      "split": "test",
+      "label": "J_{i}=\\sum_{j}L_{ij}\\frac{\\partial F_{j}}{\\partial x_{j}}",
+      "hits": 3
+    },
+    {
+      "id": "00ad7566b9f1d872",
+      "split": "test",
+      "label": "\\dot{x}(t)=f(x(t))",
+      "hits": 2
+    },
+    {
+      "id": "00c46c9b07b39bb7",
+      "split": "test",
+      "label": "l_{n}=kl_{n}\\cdot\\frac{b_{n}}{b_{a}}\\cdot\\frac{s_{n}}{s_{a}}",
+      "hits": 2
+    },
+    {
+      "id": "00d4fc6636cbf2d9",
+      "split": "test",
+      "label": "\\tilde{g}_{n}=[\\begin{matrix}g_{n}\\\\ \\gamma_{n}\\end{matrix}]",
+      "hits": 1
+    },
+    {
+      "id": "00db5331b85f4d47",
+      "split": "test",
+      "label": "N=|V|",
+      "hits": 1
+    },
+    {
+      "id": "00eaf4f2d3d20bb1",
+      "split": "test",
+      "label": "B=ln(-b)",
+      "hits": 1
+    },
+    {
+      "id": "00fee560e6c9af79",
+      "split": "test",
+      "label": "\\sqrt{1-\\omega^{2}r_{0}^{2}}",
+      "hits": 1
+    },
+    {
+      "id": "010d0f9e951a7a44",
+      "split": "test",
+      "label": "x_{i}^{\\prime}\\equiv\\frac{1}{1+e^{-\\frac{x_{i}-\\mu_{i}}{\\sigma_{i}}}}",
+      "hits": 1
+    },
+    {
+      "id": "011f1f41eb55b661",
+      "split": "test",
+      "label": "(\\frac{lnN}{N})\\rightarrow0",
+      "hits": 1
+    },
+    {
+      "id": "0121d7fdad59c8ab",
+      "split": "test",
+      "label": "\\Leftrightarrow|PA|^{2}=9|PB|^{2}",
+      "hits": 1
+    },
+    {
+      "id": "01292cf19c2c9c7c",
+      "split": "test",
+      "label": "u=1+l^{2}+m^{2}",
+      "hits": 1
+    },
+    {
+      "id": "01453872d3d2afe5",
+      "split": "test",
+      "label": "=J+\\epsilon_{0}\\frac{\\partial E}{\\partial t}",
+      "hits": 2
+    },
+    {
+      "id": "014f7412fa06f5c0",
+      "split": "test",
+      "label": "||L_{x}||_{(l^{p})^{*}}=||x||_{q}",
+      "hits": 1
+    },
+    {
+      "id": "016a39f81ff20b8d",
+      "split": "test",
+      "label": "\\frac{\\partial}{\\partial\\overline{z}}w(z)=0",
+      "hits": 2
+    },
+    {
+      "id": "01752f0f5fba0225",
+      "split": "test",
+      "label": "L=(\\begin{matrix}1&0\\\\ \\frac{-1}{f}&1\\end{matrix})",
+      "hits": 2
+    },
+    {
+      "id": "0175c1fb5814dc11",
+      "split": "test",
+      "label": "\\Omega=\\sqrt{|\\chi_{g,e}|^{2}+\\delta^{2}}",
+      "hits": 2
+    },
+    {
+      "id": "0180366e774d93be",
+      "split": "test",
+      "label": "\\Omega(eg)=g^{-1}\\Omega(e)g",
+      "hits": 1
+    },
+    {
+      "id": "01c37bbe7ea55c56",
+      "split": "test",
+      "label": "T+ATT=1+E",
+      "hits": 1
+    },
+    {
+      "id": "01cdd808862eab64",
+      "split": "test",
+      "label": "T^{t}:=S^{1}\\times\\cdot\\cdot\\cdot\\times S^{1}",
+      "hits": 1
+    },
+    {
+      "id": "01cf085d26abe325",
+      "split": "test",
+      "label": "G^{p^{k}}=\\{g^{p^{k}}|g\\in G\\}",
+      "hits": 1
+    },
+    {
+      "id": "01d12458811a5a38",
+      "split": "test",
+      "label": "\\Omega=arg(-z_{2},z_{1})",
+      "hits": 1
+    },
+    {
+      "id": "01d2f97f90ed79e6",
+      "split": "test",
+      "label": "m\\equiv\\frac{RF_{,R}}{F}",
+      "hits": 1
+    },
+    {
+      "id": "01d4d9a9dc145333",
+      "split": "test",
+      "label": "K_{m}=\\frac{1}{2}(k_{1}+k_{2})",
+      "hits": 2
+    },
+    {
+      "id": "01d54b93c127e89c",
+      "split": "test",
+      "label": "F^{0}[f]=f",
+      "hits": 1
+    },
+    {
+      "id": "01e6c79f4d27bc54",
+      "split": "test",
+      "label": "N(t)=N_{0}2^{-t/t_{1/2}}",
+      "hits": 1
+    },
+    {
+      "id": "022b4cfb5a5a3856",
+      "split": "test",
+      "label": "d^{\\prime}=V_{ud}d+V_{us}s",
+      "hits": 1
+    },
+    {
+      "id": "022be26e0a8ab535",
+      "split": "test",
+      "label": "|\\psi\\rangle=\\sum_{n=0}^{\\infty}a_{n}|\\psi_{n}\\rangle",
+      "hits": 2
+    },
+    {
+      "id": "0235a447c15a24d7",
+      "split": "test",
+      "label": "nlog_{2}n-\\frac{n}{ln2}",
+      "hits": 1
+    },
+    {
+      "id": "023a443f36a838ff",
+      "split": "test",
+      "label": "\\nabla_{\\vec{\\theta}}=D_{d}\\nabla",
+      "hits": 1
+    },
+    {
+      "id": "024279a4b8037bae",
+      "split": "test",
+      "label": "f(y)=2+2y+y^{2}",
+      "hits": 1
+    },
+    {
+      "id": "0255dc5b14261907",
+      "split": "test",
+      "label": "1+x+\\frac{x^{2}}{2}",
+      "hits": 1
+    },
+    {
+      "id": "025f51bee0e59494",
+      "split": "test",
+      "label": "g=g_{-1}\\oplus g_{0}\\oplus g_{1}",
+      "hits": 1
+    },
+    {
+      "id": "02657f6bba1d2004",
+      "split": "test",
+      "label": "f_{a}(bx)=f_{f_{a}(b)}(x)",
+      "hits": 1
+    },
+    {
+      "id": "026fd85034106735",
+      "split": "test",
+      "label": "T^{-1}=(T_{b}^{a})^{-1}",
+      "hits": 1
+    },
+    {
+      "id": "02720f6a67e8bc09",
+      "split": "test",
+      "label": "L_{10}=(C/P)^{p}",
+      "hits": 1
+    },
+    {
+      "id": "0272a794109d5d2d",
+      "split": "test",
+      "label": "P_{F}=\\sqrt{P_{P}\\cdot P_{L}}",
+      "hits": 2
+    },
+    {
+      "id": "0276c02c9b9222e9",
+      "split": "test",
+      "label": "f^{-1}(y)=\\sqrt{y}",
+      "hits": 2
+    },
+    {
+      "id": "02894b4ff1ee6c7b",
+      "split": "test",
+      "label": "0/x=0,x/x=1",
+      "hits": 1
+    },
+    {
+      "id": "028cf1f0507df703",
+      "split": "test",
+      "label": "U_{i}(I)=I_{L_{i}}",
+      "hits": 1
+    },
+    {
+      "id": "02b1dc6d4efd493a",
+      "split": "test",
+      "label": "\\Omega(R)=cP(R)",
+      "hits": 1
+    },
+    {
+      "id": "02c9daf282f5a1e3",
+      "split": "test",
+      "label": "\\sum_{x\\in\\{0,1\\}^{T}}|x\\rangle|f(x)\\rangle",
+      "hits": 1
+    },
+    {
+      "id": "02d5b5f98ac5fbd2",
+      "split": "test",
+      "label": "f_{z}(x)=e^{ix^{t}Zx/2}",
+      "hits": 1
+    },
+    {
+      "id": "02dcdb815d18cdf1",
+      "split": "test",
+      "label": "f(x_{t},t)=x_{t}e^{\\theta t}",
+      "hits": 1
+    },
+    {
+      "id": "02de91b624143438",
+      "split": "test",
+      "label": "y^{2}=x^{3}-n^{2}x",
+      "hits": 1
+    },
+    {
+      "id": "030373f9d3edac3b",
+      "split": "test",
+      "label": "\\frac{R_{U}}{r_{e}}\\approx\\frac{r_{H}}{r_{e}}\\approx10^{42}",
+      "hits": 1
+    },
+    {
+      "id": "030a0f18b6fcb87b",
+      "split": "test",
+      "label": "\\pi(x)-\\pi(\\frac{x}{2})\\ge1",
+      "hits": 1
+    },
+    {
+      "id": "030ea5646116a251",
+      "split": "test",
+      "label": "M_{2}=P_{1}^{\\prime}|P_{2}|...",
+      "hits": 1
+    },
+    {
+      "id": "0316d949cd776194",
+      "split": "test",
+      "label": "X_{k}=p(e^{2\\pi i\\frac{k}{2^{n}}})",
+      "hits": 2
+    },
+    {
+      "id": "032360b882783120",
+      "split": "test",
+      "label": "\\kappa_{2}=\\mu_{2}^{\\prime}-{\\mu_{1}^{\\prime}}^{2}",
+      "hits": 1
+    },
+    {
+      "id": "03277de2f80a8aaf",
+      "split": "test",
+      "label": "Y_{n+1}=I-XY_{n}",
+      "hits": 1
+    },
+    {
+      "id": "0333d9584ff7c0d0",
+      "split": "test",
+      "label": "f^{-1}(x)=\\frac{1}{f(x)}",
+      "hits": 2
+    },
+    {
+      "id": "000453d57c3d334d",
+      "split": "valid",
+      "label": "\\int_{E}f(x)\\mu(dx)",
+      "hits": 1
+    },
+    {
+      "id": "0005d0be8e507b24",
+      "split": "valid",
+      "label": "\\overline{z}=1-i\\sqrt{\\nu}",
+      "hits": 2
+    },
+    {
+      "id": "0005ea8e21185d36",
+      "split": "valid",
+      "label": "S=\\int_{M}BF",
+      "hits": 2
+    },
+    {
+      "id": "00061be0501a1fa8",
+      "split": "valid",
+      "label": "Q:=\\bigcup_{\\sigma\\in\\sigma(T_{0})}Q_{\\sigma}",
+      "hits": 1
+    },
+    {
+      "id": "0013be3abc070fb7",
+      "split": "valid",
+      "label": "\\frac{1}{\\sqrt{d}_{u}}",
+      "hits": 2
+    },
+    {
+      "id": "00146a32fdab9e8e",
+      "split": "valid",
+      "label": "\\frac{d^{2}x}{dt^{2}}",
+      "hits": 1
+    },
+    {
+      "id": "00184588166a4dac",
+      "split": "valid",
+      "label": "\\frac{dP}{d\\tau}",
+      "hits": 1
+    },
+    {
+      "id": "0019bb8e97507f8e",
+      "split": "valid",
+      "label": "\\int x\\cdot dx",
+      "hits": 1
+    },
+    {
+      "id": "001f0c3d8940f546",
+      "split": "valid",
+      "label": "\\frac{dC_{U}}{dC_{W}}",
+      "hits": 1
+    },
+    {
+      "id": "00235ec3dee919dd",
+      "split": "valid",
+      "label": "\\int_{0}^{\\infty}\\frac{sin(x)}{x}dx",
+      "hits": 2
+    },
+    {
+      "id": "0023e88388577dc1",
+      "split": "valid",
+      "label": "V=(\\begin{matrix}0&1\\\\ 1&0\\end{matrix})",
+      "hits": 1
+    },
+    {
+      "id": "00245713d08b4f1a",
+      "split": "valid",
+      "label": "R=\\int_{0}^{\\tau}X(s)ds",
+      "hits": 2
+    },
+    {
+      "id": "00253e181f0200ab",
+      "split": "valid",
+      "label": "T=(\\begin{matrix}1&0\\\\ 1&0\\end{matrix})",
+      "hits": 1
+    },
+    {
+      "id": "002651244bc93554",
+      "split": "valid",
+      "label": "\\int_{A}P_{A}dA=1",
+      "hits": 2
+    },
+    {
+      "id": "002b6a98000765fb",
+      "split": "valid",
+      "label": "\\frac{\\partial\\varphi}{\\partial t}(x,t)=F(\\varphi).",
+      "hits": 2
+    },
+    {
+      "id": "002c168eb422aab9",
+      "split": "valid",
+      "label": "10^{-12}W/\\sqrt{Hz}",
+      "hits": 1
+    },
+    {
+      "id": "003169384315282b",
+      "split": "valid",
+      "label": "\\int x^{s}\\phi(x)dx",
+      "hits": 1
+    },
+    {
+      "id": "003921302c543b2c",
+      "split": "valid",
+      "label": "\\frac{d^{2}u}{dx^{2}}-u=0",
+      "hits": 2
+    },
+    {
+      "id": "0040a950663bd899",
+      "split": "valid",
+      "label": "pz\\overline{z}+gz+\\overline{gz}=q",
+      "hits": 1
+    },
+    {
+      "id": "006631d6baa51d31",
+      "split": "valid",
+      "label": "V=|a\\cdot(b\\times c)|",
+      "hits": 1
+    },
+    {
+      "id": "0067440924b60b2b",
+      "split": "valid",
+      "label": "[g^{ij}]=\\frac{1}{g}\\frac{\\partial g}{\\partial g_{ij}}",
+      "hits": 2
+    },
+    {
+      "id": "0068bc1f523b42d8",
+      "split": "valid",
+      "label": "P(e^{\\prime})=\\{a_{1},b_{4}\\}",
+      "hits": 1
+    },
+    {
+      "id": "006b9bfab1127fac",
+      "split": "valid",
+      "label": "X\\frac{d}{dX}",
+      "hits": 1
+    },
+    {
+      "id": "007a46e2dd19428e",
+      "split": "valid",
+      "label": "4^{-N}(\\begin{matrix}2N\\\\ N\\end{matrix})\\approx\\frac{1}{\\sqrt{\\pi N}}",
+      "hits": 2
+    },
+    {
+      "id": "007a639f47c479d0",
+      "split": "valid",
+      "label": "\\sqrt[3]{z}",
+      "hits": 1
+    },
+    {
+      "id": "008004981b5b3ee1",
+      "split": "valid",
+      "label": "\\tilde{E}=E\\times\\mathbb{Z}_{n}",
+      "hits": 1
+    },
+    {
+      "id": "008f588f1c25ce16",
+      "split": "valid",
+      "label": "v_{y}\\sqrt{v_{x}^{2}+v_{y}^{2}}",
+      "hits": 1
+    },
+    {
+      "id": "009183c575123315",
+      "split": "valid",
+      "label": "\\prod_{i=1}^{n}",
+      "hits": 1
+    },
+    {
+      "id": "00997a3afd226540",
+      "split": "valid",
+      "label": "r=a-|n|\\lfloor\\frac{a}{|n|}\\rfloor",
+      "hits": 2
+    },
+    {
+      "id": "009f7b727b467490",
+      "split": "valid",
+      "label": "\\frac{\\pi}{2}(i-1)\\le v_{i}<\\frac{\\pi}{2}i",
+      "hits": 1
+    },
+    {
+      "id": "009fc6849e2b7909",
+      "split": "valid",
+      "label": "|\\omega_{i}|=q^{1/2}",
+      "hits": 1
+    },
+    {
+      "id": "00b2ce18a5aa30a6",
+      "split": "valid",
+      "label": "\\sum_{i=1}^{k}\\sum_{w\\in V}f_{i}(s_{i},w)",
+      "hits": 2
+    },
+    {
+      "id": "00b45d3bd1d56ead",
+      "split": "valid",
+      "label": "\\int v_{i}dm",
+      "hits": 1
+    },
+    {
+      "id": "00c94cb75d8df0bf",
+      "split": "valid",
+      "label": "\\int^{c\\in C}F(c,c)",
+      "hits": 1
+    },
+    {
+      "id": "00d3c94d3fc0dd27",
+      "split": "valid",
+      "label": "arctan\\sqrt{2}=54.7^{\\circ}",
+      "hits": 2
+    },
+    {
+      "id": "00ee5698f103452f",
+      "split": "valid",
+      "label": "F=Mg=\\dot{m}\\Delta v",
+      "hits": 2
+    },
+    {
+      "id": "00f546829c405447",
+      "split": "valid",
+      "label": "[K^{j},P^{k}]=i\\delta^{jk}H",
+      "hits": 1
+    },
+    {
+      "id": "0101e1e2b84d7837",
+      "split": "valid",
+      "label": "H_{i}=\\langle h_{i},G^{\\prime}\\rangle",
+      "hits": 1
+    },
+    {
+      "id": "01054bf06792066a",
+      "split": "valid",
+      "label": "\\sum_{0\\le k\\le n}(\\begin{matrix}n\\\\ k\\end{matrix})=2^{n}",
+      "hits": 2
+    },
+    {
+      "id": "01058e873802b3d2",
+      "split": "valid",
+      "label": "\\xi_{[t]}=(\\xi_{1},...,\\xi_{t})",
+      "hits": 1
+    },
+    {
+      "id": "010963a06d1d5a79",
+      "split": "valid",
+      "label": "\\tilde{\\gamma}(0)=p",
+      "hits": 1
+    },
+    {
+      "id": "0114d751a72fd56b",
+      "split": "valid",
+      "label": "y=c_{1}e^{x}+xe^{x}",
+      "hits": 1
+    },
+    {
+      "id": "011bc2c4d3e15714",
+      "split": "valid",
+      "label": "T_{0}=2\\pi\\sqrt{\\frac{l}{g}}",
+      "hits": 3
+    },
+    {
+      "id": "012c517a05e2c2d4",
+      "split": "valid",
+      "label": "\\int x^{k}d\\mu(x)=m_{k}",
+      "hits": 2
+    },
+    {
+      "id": "012cebd6f0be97bb",
+      "split": "valid",
+      "label": "X_{i}=(Y|Y>K)",
+      "hits": 1
+    },
+    {
+      "id": "012f1f23d40a2995",
+      "split": "valid",
+      "label": "\\int_{\\gamma}f(z)dz",
+      "hits": 1
+    },
+    {
+      "id": "013f565c7a547d0b",
+      "split": "valid",
+      "label": "\\mu_{G}(H_{1},H_{2})=(-1)^{k}p^{(\\begin{matrix}k\\\\ 2\\end{matrix})}",
+      "hits": 1
+    },
+    {
+      "id": "01470b33b8c78f3f",
+      "split": "valid",
+      "label": "X:=\\bigcup_{k=1}^{m}3B_{j_{k}}",
+      "hits": 1
+    },
+    {
+      "id": "014be054e72e64fd",
+      "split": "valid",
+      "label": "\\int_{1}^{0}\\frac{dt}{t}=-\\infty",
+      "hits": 3
+    },
+    {
+      "id": "014d90d483380e66",
+      "split": "valid",
+      "label": "\\langle\\psi^{jk}|\\psi_{lm}\\rangle=\\delta_{jl}\\delta_{km}",
+      "hits": 1
+    },
+    {
+      "id": "01529aa0572f4897",
+      "split": "valid",
+      "label": "R_{x}=(R_{2}/R_{1})\\cdot R_{3}",
+      "hits": 1
+    },
+    {
+      "id": "016af79ba8f2cca8",
+      "split": "valid",
+      "label": "1.3\\frac{a}{d}\\sqrt{n}",
+      "hits": 2
+    },
+    {
+      "id": "016e9b0a2882071d",
+      "split": "valid",
+      "label": "x=\\sqrt[3]{u}+\\sqrt[3]{v}",
+      "hits": 2
+    },
+    {
+      "id": "017a79eea7fa5f63",
+      "split": "valid",
+      "label": "(l_{1}+l_{2})^{\\theta}=l_{1}^{\\theta}+l_{2}^{\\theta}",
+      "hits": 1
+    },
+    {
+      "id": "017c4e5970880570",
+      "split": "valid",
+      "label": "2,\\sqrt{5},\\sqrt{6},3",
+      "hits": 1
+    },
+    {
+      "id": "018b8fb309ce7af2",
+      "split": "valid",
+      "label": "d\\overline{v}=-\\frac{e\\cdot\\overline{E}}{m}dt",
+      "hits": 2
+    },
+    {
+      "id": "018f456e217f1301",
+      "split": "valid",
+      "label": "log\\hat{\\lambda}\\approx Z\\sqrt{4/D}",
+      "hits": 1
+    },
+    {
+      "id": "018fb881d2eef21d",
+      "split": "valid",
+      "label": "F_{r}=\\frac{v}{\\sqrt{g\\frac{A}{B}}}",
+      "hits": 3
+    },
+    {
+      "id": "01998b624db95830",
+      "split": "valid",
+      "label": "\\hat{\\beta}=(\\overline{y/x})",
+      "hits": 1
+    },
+    {
+      "id": "019d0ab8b91ae217",
+      "split": "valid",
+      "label": "L_{X}dz=f(z)dz",
+      "hits": 1
+    },
+    {
+      "id": "01a0415f932322d3",
+      "split": "valid",
+      "label": "\\rho(\\nu)d\\nu=\\frac{u(\\nu)d\\nu}{V}",
+      "hits": 2
+    },
+    {
+      "id": "01a0b54b759ab60d",
+      "split": "valid",
+      "label": "3k+1=2^{a}k^{\\prime}",
+      "hits": 1
+    },
+    {
+      "id": "01a33dcbdaf5d858",
+      "split": "valid",
+      "label": "\\hat{\\theta}=\\hat{z}",
+      "hits": 1
+    },
+    {
+      "id": "01a595d8d764a7b7",
+      "split": "valid",
+      "label": "f_{c}=\\frac{1}{2\\pi C(R+S)}",
+      "hits": 2
+    }
+  ]
+}

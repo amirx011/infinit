@@ -32,3 +32,18 @@ Open issues:
 - `us4/trocr-mathwriting` unmeasured (download throttling, 2.2 GB vs 3 GB RAM).
 - The published decoder has no KV cache; a cached decoder graph is the main
   latency win left on the table.
+
+## Phase 5 progress (2026-11-29)
+
+- Domain slice built (`src/domain_slice.py`): labels with at least one of
+  `\frac \sqrt \int \sum \lim`, a trig/log/exp function, a derivative mark or an
+  `=` sign, over `test` + `valid`. 124 of 200 samples, list saved to
+  `reports/domain_slice.json`.
+- **Domain slice measured: 16.9% ExpRate, 0.375 TER, 0.54 s mean latency**
+  (`reports/eval_domain_df_ref.jsonl`, n=124). This is the number the owner's
+  70% bar refers to; it is 53 points short.
+- C++ recognizer written and tested: `recognizer/` with `libmathrecog.so`,
+  renderer, preprocessing, tokenizer, greedy + beam decoding, C ABI.
+- Golden test: 20/20 rendered images byte-identical to Python, 20/20 greedy
+  token ids and LaTeX identical, 200 checks pass.
+- `docs/recognizer.md` documents the API and the pipeline.
