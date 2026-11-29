@@ -58,11 +58,14 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=100)
     ap.add_argument("--max-new-tokens", type=int, default=96)
     ap.add_argument("--out", default=str(ROOT / "reports" / "eval_pix2text.jsonl"))
+    ap.add_argument("--model-dir", default=str(MODEL_DIR))
+    ap.add_argument("--tag", default="pix2text-mfr")
     args = ap.parse_args()
 
-    encoder = ort.InferenceSession(str(MODEL_DIR / "encoder_model.onnx"), providers=["CPUExecutionProvider"])
-    decoder = ort.InferenceSession(str(MODEL_DIR / "decoder_model.onnx"), providers=["CPUExecutionProvider"])
-    tok = Tokenizer.from_file(str(MODEL_DIR / "tokenizer.json"))
+    model_dir = Path(args.model_dir)
+    encoder = ort.InferenceSession(str(model_dir / "encoder_model.onnx"), providers=["CPUExecutionProvider"])
+    decoder = ort.InferenceSession(str(model_dir / "decoder_model.onnx"), providers=["CPUExecutionProvider"])
+    tok = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
 
     files = list_split(DATA_DIR, args.split)[: args.limit]
     results = []
@@ -95,7 +98,7 @@ def main() -> int:
 
     exact = sum(r["exact"] for r in results)
     summary = {
-        "model": "pix2text-mfr",
+        "model": args.tag,
         "split": args.split,
         "n": len(results),
         "exp_rate": exact / len(results),

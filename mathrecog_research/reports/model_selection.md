@@ -12,7 +12,7 @@ Nothing here is copied from a paper.
 |---|---|---|---:|---|---:|---:|---:|
 | pix2text-mfr | MIT | 118 MB ONNX | onnxruntime CPU | **18%** | 24% | 0.319 | 0.68 s |
 | PosFormer (CROHME ckpt) | none stated | 40 MB PyTorch | torch CPU | **7%** | 19% | 0.321 | 0.22 s |
-| us4/trocr-mathwriting | not stated | 2.2 GB fp32 | transformers CPU | pending | — | — | — |
+| us4/trocr-mathwriting | not stated | 2.2 GB fp32 | transformers CPU | not measured (download throttled to 47 KB/s) | — | — | — |
 
 Controls and extra splits:
 
@@ -48,12 +48,14 @@ Controls and extra splits:
 
 No license-clean model is good enough, and the one handwriting model that is
 available (PosFormer) is trained on a different dataset. The single remaining
-candidate that was trained on MathWriting itself is `us4/trocr-mathwriting`
-(2.2 GB, no model card, 0.05 epoch of training, eval CER 0.195 on its own
-validation split). It is being measured; if it also misses the bar, the
-conclusion is that 70% needs a fine-tune on in-domain data, not a better
-download.
+candidate trained on MathWriting itself, `us4/trocr-mathwriting` (2.2 GB, no
+model card, 0.05 epoch, eval CER 0.195), could not be measured: Hugging Face
+throttled the download to 47 KB/s after ~1 GB and the fp32 model would not fit
+comfortably in the ~3 GB of available RAM.
 
-Per `MATH_RECOGNITION_PLAN_V2.md` §3 the miss is recorded in
-`reports/BELOW_TARGET.md` and integration continues with the best measured
-model so the rest of the plan is not blocked.
+Selected primary model: **pix2text-mfr int8** (31 MB, 18% ExpRate, 0.25 s mean
+latency on this CPU). It is the highest-scoring license-clean candidate, it is
+already ONNX, and quantization costs no accuracy (`reports/quantization.md`).
+The 70% bar is missed and recorded in `reports/BELOW_TARGET.md`; per
+`MATH_RECOGNITION_PLAN_V2.md` §3 integration continues with this model and the
+result stays editable with top-3 alternatives.

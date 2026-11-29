@@ -1,45 +1,34 @@
 # Progress
 
-## 2026-11-28 — Step 0b: handwriting-trained model (in progress)
+## 2026-11-29 — Step 0c: model selection closed, quantization measured
 
-Owner decision: licenses are not a constraint during research (D-007). Nothing
-is committed or shipped.
-
-- PosFormer (CROHME checkpoint, 40 MB) vendored under `vendor/` and wired into
-  the same renderer/eval harness (`src/run_posformer.py`).
-- Environment for it: torch 2.15.0+cpu, torchvision 0.29.2, einops,
-  torchmetrics; `pytorch_lightning` replaced by a two-line shim because only
-  `LightningModule` is needed and no trainer is used.
-- Blocked while the 40 MB checkpoint finishes downloading (the server resets
-  HTTP/2 streams around 20 MB; resuming with HTTP/1.1).
-
-## 2026-11-28 — Step 0: recognition feasibility spike (done)
+Owner decision (2026-11-28): licenses are not a constraint during research
+(D-007); nothing is committed or shipped.
 
 Done:
 
-- Environment measured and recorded (`reports/env.md`).
-- Host repo checked: `main`, clean, HEAD `0887109`.
-- License table built with fetched evidence (`reports/licenses.md`).
-- MathWriting excerpt downloaded and parsed (100 inks per split).
-- Deterministic renderer, InkML reader, LaTeX canonicalizer, eval harness and
-  printed-TeX control written under `src/`.
-- pix2text-mfr (MIT, ONNX) benchmarked end to end:
-  - handwritten `test`: **18% ExpRate**, 24% within one token, TER 0.32;
-  - handwritten `train`: **10%**, TER 0.41;
-  - printed TeX control, same labels: **83%**, TER 0.027;
-  - latency 0.68 s mean, 1.45 s worst case on this CPU.
-- Findings written (`reports/spike_findings.md`), owner decisions listed
-  (`reports/BLOCKERS.md`).
+- PosFormer (CROHME) wired into the same harness: 7% ExpRate on `test`, 8% on
+  `synthetic`, 3x faster than pix2text. Renderer sweep (height 64/128, width
+  2/3/5) moves ExpRate between 0% and 5%, so preprocessing is not the issue.
+- `us4/trocr-mathwriting` (the only MathWriting-trained checkpoint, 2.2 GB)
+  could not be downloaded: Hugging Face throttled to 47 KB/s after ~1 GB.
+  Recorded as unmeasured, with the reason, in `reports/BELOW_TARGET.md`.
+- Dynamic int8 quantization of pix2text-mfr: 117.6 MB -> 31.1 MB, ExpRate 18%
+  (unchanged), latency 0.675 s -> 0.247 s. Per-channel: 19%, 0.244 s.
+  `reports/quantization.md`.
+- `reports/BELOW_TARGET.md` written: the 70% bar is missed (18% measured), with
+  error categories and four options for the owner.
+- Selected primary model: pix2text-mfr int8, 31 MB.
 
-Conclusion: the runtime side is feasible (118 MB, 0.68 s, CPU-only), but no
-permissively licensed handwriting model exists among the candidates. The
-feature cannot reach the 70% bar without an owner decision on B-001/B-002.
+Next (Phase 5 of the recognition plan): C++ recognizer module with ONNX Runtime,
+golden tests against the Python renderer, then the Flutter whiteboard and the
+LaTeX→Infinit converter. The editable result and top-3 alternatives are
+mandatory at this accuracy.
 
-Next (blocked on the owner):
+Open issues:
 
-- Pick one of the four options in `reports/spike_findings.md`.
-- If "narrow the scope" is chosen, the next step is a constrained
-  symbol-recognition prototype with the existing math keypad as the fallback.
-- If a model is accepted, continue with Phase 0/1 of
-  `MATH_RECOGNITION_PLAN_V2.md` and re-run this harness on the full test split
-  (≥ 500 samples).
+- 70% bar missed (BELOW_TARGET.md). Needs the owner: fine-tune budget or a
+  narrower scope.
+- `us4/trocr-mathwriting` unmeasured (download throttling, 2.2 GB vs 3 GB RAM).
+- The published decoder has no KV cache; a cached decoder graph is the main
+  latency win left on the table.

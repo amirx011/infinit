@@ -1,0 +1,83 @@
+# Below target: the 70% ExpRate bar is not met
+
+Target (`MATH_RECOGNITION_PLAN_V2.md` §3): **≥ 70% expression exact match on the
+handwritten domain slice**, with "correct within top-3" and "≤ 1 token error"
+reported alongside.
+
+Measured: **18%** (best license-clean model), **7%** (handwriting-trained
+PosFormer). Nothing below is estimated.
+
+## Measured numbers (100 inks per split, this CPU)
+
+| Model | Split / input | ExpRate | ≤ 1 token | mean TER | Latency |
+|---|---|---:|---:|---:|---:|
+| pix2text-mfr fp32 | handwritten `test` | 18% | 24% | 0.319 | 0.68 s |
+| pix2text-mfr int8 (31 MB) | handwritten `test` | 18% | 24% | 0.324 | 0.25 s |
+| pix2text-mfr int8 per-channel | handwritten `test` | 19% | — | 0.324 | 0.24 s |
+| pix2text-mfr fp32 | handwritten `train` | 10% | 19% | 0.413 | 0.68 s |
+| pix2text-mfr fp32 | **printed TeX control** | **83%** | 90% | 0.027 | — |
+| PosFormer (CROHME) | handwritten `test` | 7% | 19% | 0.321 | 0.22 s |
+| PosFormer (CROHME) | handwritten `synthetic` | 8% | — | — | 0.61 s |
+| PosFormer (CROHME) | handwritten `train` | 7% | — | — | — |
+
+The printed control isolates the pipeline: the same decoder reads the same
+labels at 83% when they are typeset, so the harness, the canonicalizer and the
+decoder are sound. The gap is the handwriting domain.
+
+## Main error categories (from `reports/eval_pix2text.jsonl` and `eval_posformer_test_beam1.jsonl`)
+
+1. **Subscripts are the weakest structure**: 2% (PosFormer) and 9% (pix2text)
+   exact when the label contains `_`, against 18% overall.
+2. **Symbol confusions**, not structure loss: `x`↔`X`, `v`↔`V`, `\beta`↔`\rightarrow`,
+   `\partial`→`2`, `\oplus`→`\theta`, `\pm`→`I`, `z`→`\varepsilon`,
+   `\sqrt`→`5qr`. Both models keep the layout and lose the glyphs.
+3. **Length**: labels ≤ 20 characters 29% exact (pix2text), > 40 characters 12%;
+   PosFormer 16% and 0%.
+4. **Notation the vocabulary lacks**: `\nabla`, `\oplus`, `\langle`, `\rangle`
+   are absent from the CROHME vocabulary, so PosFormer cannot ever produce them.
+
+## Why the numbers are low, in order of evidence
+
+1. Every permissively licensed model was trained on **printed** formulas
+   (`reports/licenses.md`). Their accuracy on handwriting is not a tuning
+   problem: the printed control is 65 points higher.
+2. The only handwriting-trained checkpoint available (PosFormer) was trained on
+   **CROHME**, a different collection of writers and renderings. It does not
+   transfer: 8% even on MathWriting's `synthetic` split, which has cleanly
+   separated glyphs.
+3. The one checkpoint trained on MathWriting itself (`us4/trocr-mathwriting`,
+   2.2 GB fp32) **could not be measured here**: Hugging Face throttled the
+   download to 47 KB/s – 1.4 MB/s, and 1.08 GB of 2.23 GB was reached before
+   the attempt was stopped; the model also needs ~2.5 GB of RAM in fp32 with
+   only ~3 GB available. It is a 0.05-epoch fine-tune with no model card and
+   eval CER 0.195 on its own validation split, so it is not expected to close a
+   52-point gap, but this is an expectation, not a measurement.
+
+## Options for the owner
+
+1. **Short CPU/GPU fine-tune of the small model on domain-slice data.**
+   The int8 model is 31 MB and the pipeline is ready; what is missing is
+   in-domain training data. Public handwriting data (MathWriting, CROHME) is
+   non-commercial, so the resulting weights inherit that unless the owner
+   accepts it (D-007 already defers this). **Cost is not estimated**: no step
+   time has been measured on a GPU, and this machine has none. A rough
+   feasibility check on CPU is possible but would take days per epoch for the
+   118 MB model.
+2. **Narrow the scope.** Handwriting for a small symbol set (digits, `x`, `y`,
+   `+ - = ^ / ( )`) with a constrained decoder, or handwriting only for the
+   module input that the math keypad already covers. This is the only option
+   that can be verified on this machine in this run.
+3. **Hybrid input.** Ship the whiteboard with the recognised text **always
+   editable**, top-3 alternatives, and the math keypad next to it (the UI/UX
+   plan already specifies the editable result and the alternative chips). At
+   18% the first candidate is often wrong; at 24% within one token the user can
+   usually fix it in a keystroke or two.
+4. **Collect the owner's own samples first** (Phase 7): a few hundred
+   expressions in the owner's handwriting, used as the benchmark and as the
+   seed of an in-house dataset with no license problem.
+
+The plan (§3) says to continue the remaining phases with the best model marked
+`BELOW_TARGET` so integration is not blocked. That is what happens next:
+pix2text-mfr int8 (31 MB, 0.25 s) is the primary model, PosFormer is not used
+(no license, worse accuracy), and every screen that consumes a recognition
+result keeps the editable field and the alternatives.

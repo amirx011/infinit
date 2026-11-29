@@ -1,9 +1,10 @@
 {
-  "source": "eval_pix2text.jsonl",
+  "model": "pix2text-mfr-int8-pc",
+  "split": "test",
   "n": 100,
-  "exp_rate": 0.18,
-  "within_1_token": 0.24,
-  "mean_ter": 0.3188750918729285,
-  "median_ter": 0.26666666666666666,
-  "mean_latency_s": 0.67521
+  "exp_rate": 0.19,
+  "mean_ter": 0.32419159439531336,
+  "mean_latency_s": 0.24396000000000007,
+  "max_latency_s": 0.555,
+  "wall_s": 25.7
 }
