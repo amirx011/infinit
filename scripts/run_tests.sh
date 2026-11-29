@@ -20,6 +20,10 @@ echo
 echo "== native ↔ SymPy cross-check =="
 python3 "$ROOT/python/tests/compare_cpp.py"
 
+echo
+echo "== LaTeX → expression converter round-trip =="
+python3 "$ROOT/python/tests/compare_latex.py" --random 120
+
 if [[ -x "$FLUTTER_BIN/flutter" ]]; then
   echo
   echo "== Flutter analysis and widget tests =="

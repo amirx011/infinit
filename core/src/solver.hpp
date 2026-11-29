@@ -80,6 +80,10 @@ struct Result {
     bool hasErrorPoint = false;
     // Canonical form of the parsed input when it differs from the raw text.
     std::string interpretedAs;
+    // LaTeX conversion (mode "latex"): project-syntax text plus a note about
+    // anything that was dropped (a d/dx operator, integral bounds, ...).
+    std::string expr;
+    std::string note;
     std::string engine = "native";
     std::string method;        // integration method, e.g. substitution / parts
     std::string variable;      // calculus variable

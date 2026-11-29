@@ -9,6 +9,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(ODE_SOURCES
     src/expr.cpp
     src/latex_text.cpp
+    src/latex_conv.cpp
     src/parse.cpp
     src/algebra.cpp
     src/simplify_strong.cpp
@@ -199,6 +200,9 @@ if(ODE_BUILD_TESTS)
   add_executable(odetest_pde_series test/test_pde_series.cpp)
   target_link_libraries(odetest_pde_series PRIVATE odecore)
 
+  add_executable(odetest_latex_conv test/test_latex_conv.cpp)
+  target_link_libraries(odetest_latex_conv PRIVATE odecore)
+
   add_executable(odetest_calculus_topics test/test_calculus_topics.cpp)
   target_link_libraries(odetest_calculus_topics PRIVATE odecore)
 
@@ -223,6 +227,7 @@ if(ODE_BUILD_TESTS)
   add_test(NAME special COMMAND odetest_special)
   add_test(NAME pde_series COMMAND odetest_pde_series)
   add_test(NAME calculus_topics COMMAND odetest_calculus_topics)
+  add_test(NAME latex_conv COMMAND odetest_latex_conv)
 
   # 250 independent sweep cases, registered one by one so a regression names
   # the exact input that broke.

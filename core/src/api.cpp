@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "graph.hpp"
 #include "calculus_apps.hpp"
+#include "latex_conv.hpp"
 #include "localize.hpp"
 #include "odecore.h"
 #include "solver.hpp"
@@ -455,6 +456,8 @@ std::string resultJson(const ode::Result& r) {
     o << ",\"interpreted_as_latex\":"
       << q(r.interpretedAs.empty() ? std::string()
                                    : ode::toLatexText(r.interpretedAs));
+    o << ",\"expr\":" << q(r.expr);
+    o << ",\"note\":" << q(r.note);
     o << ",\"closed_form\":" << (r.closedForm ? "true" : "false");
     o << ",\"time_ms\":" << r.timeMs;
     o << ",\"normalized\":" << exJson(r.normalized);
@@ -705,6 +708,24 @@ bool sameIgnoringWhitespace(std::string a, std::string b) {
 
 ode::Result handleRaw(const JVal& req) {
     std::string mode = req.str("mode", "ode");
+    if (mode == "latex") {
+        // Recognizer LaTeX -> project syntax.  The caller (libmathrecog) turns
+        // this into candidates; the app uses it for the editable field.
+        ode::Result r;
+        r.mode = "latex";
+        r.typeId = "latex";
+        ode::LatexConv conv = ode::latexToExpr(req.str("input"));
+        r.ok = conv.ok;
+        r.expr = conv.expr;
+        r.note = conv.note;
+        r.variable = conv.variable.empty() ? req.str("x", "x") : conv.variable;
+        if (!conv.ok) {
+            r.error = conv.error;
+            r.errorCode = conv.error.rfind("unsupported", 0) == 0 ? "unsupported"
+                                                                  : "bad_latex";
+        }
+        return r;
+    }
     if (mode == "parse") {
         ode::Result r;
         r.mode = "parse";
