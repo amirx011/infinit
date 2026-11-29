@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-11-28 — Step 0b: handwriting-trained model (in progress)
+
+Owner decision: licenses are not a constraint during research (D-007). Nothing
+is committed or shipped.
+
+- PosFormer (CROHME checkpoint, 40 MB) vendored under `vendor/` and wired into
+  the same renderer/eval harness (`src/run_posformer.py`).
+- Environment for it: torch 2.15.0+cpu, torchvision 0.29.2, einops,
+  torchmetrics; `pytorch_lightning` replaced by a two-line shim because only
+  `LightningModule` is needed and no trainer is used.
+- Blocked while the 40 MB checkpoint finishes downloading (the server resets
+  HTTP/2 streams around 20 MB; resuming with HTTP/1.1).
+
 ## 2026-11-28 — Step 0: recognition feasibility spike (done)
 
 Done:

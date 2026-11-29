@@ -1,0 +1,100 @@
+{"id": "00000e2b2e813760", "truth": "[\\begin{matrix}n\\\\ n-3\\end{matrix}]=\\sum_{i=0}^{n-1}\\sum_{j=0}^{i-1}\\sum_{k=0}^{j-1}ijk=(\\begin{matrix}n\\\\ 2\\end{matrix})(\\begin{matrix}n\\\\ 4\\end{matrix}),", "pred": "[n-3]=\\sum\\limits_{i=0}^{n-1}\\sum\\limits_{i=1}\\sum\\limits_{k=1-1}4^{k}=(\\limits_{2}^{n})(_{4}^{n})", "exact": false, "latency_s": 1.322}
+{"id": "00003a22b704282e", "truth": "b_{n+1}=max(a_{n},b_{n}+1)", "pred": "b_{n+1}=ma)\\times(a_{n},b_{n}+1)", "exact": false, "latency_s": 0.432}
+{"id": "00006210bcd6c975", "truth": "\\hat{q}=q_{i}i+q_{j}j+q_{k}k+q_{r}=[\\begin{matrix}q_{i}\\\\ q_{j}\\\\ q_{k}\\\\ q_{r}\\end{matrix}]", "pred": "q=2i+vi)+q_{n}+qx+q_{n}|=\\sum\\limits_{q_{n}^{n}}|", "exact": false, "latency_s": 0.486}
+{"id": "00009cc521976274", "truth": "R_{0}=\\frac{\\langle k^{2}\\rangle}{\\langle k\\rangle}-1,", "pred": "R_{0}=\\frac{k^{2})}{(k)}-1", "exact": false, "latency_s": 0.343}
+{"id": "0000baa17488cf00", "truth": "(u+v)/(1+(uv/c^{2}))", "pred": "(u+v)/(1+(uV/C^{2}))", "exact": false, "latency_s": 0.397}
+{"id": "0000cbeca361b986", "truth": "x!=\\Gamma(x+1)=\\int_{0}^{\\infty}\\frac{t^{x}}{e^{t}}dt", "pred": "x^{\\prime}=r(x+1)=\\int\\limits_{0}^{\\infty}\\frac{t^{x}}{e^{i}}dt", "exact": false, "latency_s": 0.635}
+{"id": "0000d71cda4329a6", "truth": "f(x)=\\sum_{k=1}^{\\infty}\\frac{sin(2^{k}x)}{\\sqrt{2}^{k}}", "pred": "f(x)=\\sum\\limits_{k=1}^{\\infty}\\frac{\\sin(z^{k}x)}{\\sqrt{2}^{k}}", "exact": false, "latency_s": 0.462}
+{"id": "0000d72d6d24c485", "truth": "Hol^{0}(\\nabla)", "pred": "H01^{0}(0)", "exact": false, "latency_s": 0.137}
+{"id": "0000e31e33be1430", "truth": "\\tau_{1}=\\frac{L/2}{c+u};\\tau_{2}=\\frac{L/2}{c-u}", "pred": "T_{1}=\\frac{L(2}{c+u},T_{2}=\\frac{L/2}{c-u}", "exact": false, "latency_s": 0.578}
+{"id": "0000ec54f84b729e", "truth": "\\rho=max\\{|\\lambda|\\}\\le1", "pred": "\\int=m92x|\\leq|\\lambda|\\leq1", "exact": false, "latency_s": 0.288}
+{"id": "000133c1b3a5739e", "truth": "E_{2}^{p,q}(X)=H^{p}(X;KU^{q}(pt))", "pred": "E_{2}^{p,q}(X)=HP(X,ku^{q}(pt))", "exact": false, "latency_s": 0.482}
+{"id": "00015681597577ca", "truth": "g(x)=G^{\\prime}(x)=0", "pred": "g(x)=0^{\\prime}(x)=0", "exact": false, "latency_s": 0.292}
+{"id": "0001721306e6f1df", "truth": "tan(-\\theta)=-tan\\theta", "pred": "\\tan\\theta-\\theta=-\\tan\\theta", "exact": false, "latency_s": 0.278}
+{"id": "0001d203bdf3b07e", "truth": "x=\\frac{a^{2}-2}{2},y=\\frac{ab}{2}", "pred": "x=\\frac{a^{2}-2}{2},y=\\frac{ab}{2}", "exact": true, "latency_s": 0.326}
+{"id": "0001e24e0cc47752", "truth": "\\mu(G)-\\{w\\}", "pred": "\\mu(G)-\\intw\\}", "exact": false, "latency_s": 0.156}
+{"id": "0001e735aa74f8bc", "truth": "O_{ij}", "pred": "u_{1}", "exact": false, "latency_s": 0.068}
+{"id": "000231fcc0808b6a", "truth": "y\\in\\mathbb{Z}_{n}^{*}", "pred": "Y<L_{n}^{x}", "exact": false, "latency_s": 0.142}
+{"id": "0002407f992e8307", "truth": "\\mu^{*}=k\\mu", "pred": "\\mu^{\\alpha}=k\\mu", "exact": false, "latency_s": 0.18}
+{"id": "0002459d7b2998f7", "truth": "s(\\lambda),\\lambda\\in\\sigma(A),", "pred": "S(\\lambda)_{1}\\lambda(A-\\sigma)", "exact": false, "latency_s": 0.273}
+{"id": "0002683ca298b741", "truth": "\\lambda=(4,3,1,1)", "pred": "\\lambda=(4,3,1,1)", "exact": true, "latency_s": 0.246}
+{"id": "000269ab4b30fcb0", "truth": "\\frac{8.243752}{\\frac{10000000}{54.536-111555556688}*7.7095}", "pred": "\\frac{52}{900372.51450036-1115545688}\\times7.7095}", "exact": false, "latency_s": 0.71}
+{"id": "00026ea02bde7a04", "truth": "-\\frac{dT_{0}}{dt}-\\epsilon\\frac{dT_{1}}{dt}=T_{0}^{4}+4T_{0}^{3}T_{1}\\epsilon-\\epsilon", "pred": "-\\frac{dT_{0}}{dt}-t_{1}}\\frac{dT_{0}^{y}=T_{0}^{4}+4T_{1}^{2}-c}", "exact": false, "latency_s": 1.606}
+{"id": "00029f64ce4df82b", "truth": "\\vec{A}=[\\begin{matrix}A_{x}\\\\ A_{y}\\\\ A_{z}\\\\ \\end{matrix}]", "pred": "x=\\int\\frac{A_{x}}{A_{x}}|", "exact": false, "latency_s": 0.271}
+{"id": "0002aa1c9c2b291e", "truth": "S_{14}=(i\\gamma_{5}\\gamma_{1})(i\\gamma_{5}\\gamma_{4})", "pred": "S(4=(1Y_{5}X,X)(13\\gamma_{4})", "exact": false, "latency_s": 0.582}
+{"id": "0002f466c11dda20", "truth": "b\\cdot c=a", "pred": "b\\rightarrowa", "exact": false, "latency_s": 0.162}
+{"id": "00031fd3a9bbd70f", "truth": "P_{\\Delta x}(x)=P(x<X<x+\\Delta x|X>x)=\\frac{F_{X}(x+\\Delta x)-F_{X}(x)}{(1-F_{X}(x))}", "pred": "X(X(X)=P(X<X<X\\Delta+X(X)X(X>X)X(X-X(X)X(X-F-X(X))}", "exact": false, "latency_s": 1.256}
+{"id": "00032092410c1677", "truth": "\\delta g_{B}=2\\pi\\rho GH", "pred": "\\DeltaB-2-B\\inH", "exact": false, "latency_s": 0.256}
+{"id": "00032e42d3968c35", "truth": "n_{2}\\sigma_{e}(\\omega)v(\\omega)D(\\omega)+n_{2}a(\\omega)=n_{1}\\sigma_{a}(\\omega)v(\\omega)D(\\omega)(balance)", "pred": "(v_{2}v_{0}v_{0}(w)(w)(w)+m_{2}(w)=n,v_{a}(w)(w)(w)(ba\\tan(e)", "exact": false, "latency_s": 0.872}
+{"id": "00037f1a6f22b509", "truth": "\\frac{z+550044444444}{10000000}", "pred": "\\frac{7+5540044444}{10000}", "exact": false, "latency_s": 0.356}
+{"id": "0003edb353f2f110", "truth": "F_{+}(x)-F_{-}(x)=f(x)", "pred": "F+(X)-F-(X)=f(X)", "exact": false, "latency_s": 0.326}
+{"id": "0003f2b706b94e79", "truth": "d_{FG}=d_{F}+d_{G}.", "pred": "d_{F}-dF+dG_{1}", "exact": false, "latency_s": 0.376}
+{"id": "00040c7f0ccce622", "truth": "U\\times X", "pred": "|xX", "exact": false, "latency_s": 0.11}
+{"id": "000440fb7f5d3094", "truth": "A\\ge0.018", "pred": "A\\geq1.018", "exact": false, "latency_s": 0.179}
+{"id": "0004597d0d1b430f", "truth": "\\frac{61}{\\frac{\\frac{111155552221}{9.7805}}{999995555222}}", "pred": "\\frac{\\pi\\frac{6l}{19595+2589\\times21}{19532}}}", "exact": false, "latency_s": 0.365}
+{"id": "00049d9271209efb", "truth": "Az+B", "pred": "Az+B", "exact": true, "latency_s": 0.166}
+{"id": "0004bce586182a21", "truth": "\\dot{f}(t)\\rightarrow0", "pred": "F(t)\\geq0", "exact": false, "latency_s": 0.181}
+{"id": "0004f177e981e3ae", "truth": "\\neg^{T}", "pred": "-T", "exact": false, "latency_s": 0.096}
+{"id": "0005bd3dd973f475", "truth": "\\sigma(i)=i", "pred": "\\sigma(i)=i", "exact": true, "latency_s": 0.171}
+{"id": "0005ccb2789b30f8", "truth": "P^{\\mu}=p^{\\mu}+qA^{\\mu}.", "pred": "P^{M}=p^{\\mu}+q^{\\mu}", "exact": false, "latency_s": 0.432}
+{"id": "0005d575fc3397cb", "truth": "A=UDV^{*}", "pred": "A-IVIY", "exact": false, "latency_s": 0.248}
+{"id": "0005e13622983f76", "truth": "\\langle\\nabla_{w}f,G\\rangle_{H(E)}=\\langle f,\\nabla_{w}^{*}G\\rangle_{H(V)}forallf\\in H(V),G\\in H(E).", "pred": "(0,f,\\theta)(E)=(f,\\theta_{w}^{\\alpha}G)H(V)\\tan(udC+A(V).6+H(E)", "exact": false, "latency_s": 0.672}
+{"id": "0005ec27f7221a95", "truth": "\\Delta\\eta_{ij}", "pred": "\\Delta_{nii}", "exact": false, "latency_s": 0.107}
+{"id": "0005f2bd440af609", "truth": "Aut(V)", "pred": "Au(V)", "exact": false, "latency_s": 0.115}
+{"id": "00060721c2add647", "truth": "(1-d)", "pred": "(l(d)", "exact": false, "latency_s": 0.121}
+{"id": "00062ab9cb5926f2", "truth": "\\frac{889994446666}{\\frac{\\frac{666555555222}{131}}{555550000008}\\cdot\\frac{46.19}{111333334466}*\\frac{8}{a}}", "pred": "\\frac{50535158359494646{56}{50009\\times1313133466}\\times\\frac{8}{9}}", "exact": false, "latency_s": 1.12}
+{"id": "00062af9cb5101f5", "truth": "\\Rightarrow\\frac{-lnx}{3}=W(\\frac{-1}{3})", "pred": "=\\frac{-1nx}{3}=w(\\frac{-1}{3})", "exact": false, "latency_s": 0.306}
+{"id": "0006c633e31cb23a", "truth": "\\bigcup_{i\\in I}C_{i}", "pred": "\\lim\\limits_{i\\inI}(i", "exact": false, "latency_s": 0.126}
+{"id": "0006d70f6ba76817", "truth": "f=1-exp(-\\frac{\\pi}{3}\\dot{N}G^{3}t^{4})", "pred": "c=1-er(-\\frac{\\pi}{3}NC^{3}t^{4})", "exact": false, "latency_s": 0.548}
+{"id": "00070574bf81e8f6", "truth": "\\frac{z}{22288226611}", "pred": "\\frac{z}{2288226611}", "exact": false, "latency_s": 0.246}
+{"id": "000738d0afa0adb1", "truth": "j=\\frac{da}{dt}=\\frac{d^{2}v}{dt^{2}}=\\frac{d^{3}r}{dt^{3}}.", "pred": "j=\\frac{da}{dt}=\\frac{d^{2}v}{dt^{2}}=\\frac{d^{3}\\gamma}{d+3}", "exact": false, "latency_s": 0.913}
+{"id": "0007766d3234cdbc", "truth": "\\pi((g^{t})^{-1})f_{z}(x)=m(g,z)^{-1/2}f_{gz}(x).", "pred": "\\pi((g^{t})^{-1}X_{2}(X)=m(g,z)^{\\cdotl(2/2}f_{2}(X)", "exact": false, "latency_s": 1.055}
+{"id": "00078ec9bfbf96e3", "truth": "S=\\int_{0}^{T}\\frac{dQ_{rev}}{T}", "pred": "S=\\int\\limits_{0}^{T}\\frac{derev}{T}", "exact": false, "latency_s": 0.41}
+{"id": "0007b4476b305063", "truth": "999229999966", "pred": "94922.9y\\cosC", "exact": false, "latency_s": 0.3}
+{"id": "0007c0cc361ef700", "truth": "\\int_{a}^{b}f(x,\\alpha)dx=\\varphi(\\alpha),", "pred": "\\int\\limits_{a}^{b}f(x,\\alpha)dx=p(\\alpha)", "exact": false, "latency_s": 0.439}
+{"id": "0007c32e1880c9a4", "truth": "R(X,L)=\\bigoplus_{d=0}^{\\infty}H^{0}(X,L^{\\otimes d}).", "pred": "R(X,L)=(\\theta_{d=0}H^{0}(X,(\\theta)})", "exact": false, "latency_s": 0.459}
+{"id": "0007fad189c59cf8", "truth": "limPr(A_{n})=Pr(A_{\\infty})", "pred": "l(M_{n}/M_{n})=Pr(A_{\\alpha)", "exact": false, "latency_s": 0.59}
+{"id": "00083308cce64627", "truth": "\\frac{\\Phi_{G}}{m}", "pred": "\\frac{\\phi_{G}}{m}", "exact": false, "latency_s": 0.105}
+{"id": "0008be2f445b2bfb", "truth": "\\lambda I\\gg J^{T}WJ,\\Delta\\beta\\approx\\frac{1}{\\lambda}J^{T}W\\Delta y.", "pred": "I>S>I,v,y\\rightarrow\\frac{1}{x}=\\intw_{\\Deltay}", "exact": false, "latency_s": 0.624}
+{"id": "0009005ebfd6abaa", "truth": "k_{x}", "pred": "x_{x}", "exact": false, "latency_s": 0.081}
+{"id": "000918f80b681a7a", "truth": "\\frac{I}{2}", "pred": "\\frac{I}{2}", "exact": true, "latency_s": 0.069}
+{"id": "00094d55c6b7cf9e", "truth": "u^{*}\\frac{\\partial u^{*}}{\\partial s^{*}}+v^{*}\\frac{\\partial u^{*}}{\\partial y^{*}}=[\\frac{g\\beta(T_{s}-T_{0})L_{c}^{3}}{\\nu^{2}}]\\frac{T^{*}}{Re_{L}^{2}}+\\frac{1}{Re_{L}}\\frac{\\partial^{2}u^{*}}{\\partial{y^{*}}^{2}}", "pred": "u^{x}\\frac{du^{x}}{ds^{x}}+v^{2}}=[\\frac{g(t_{s}-T_{0}^{3}}{dy_{0}}{2}}{2}]\\frac{T_{2}^{2}}+\\frac{1}}\\frac{\\frac{x^{\\frac{x^{2}", "exact": false, "latency_s": 13.88}
+{"id": "000953b97f720153", "truth": "\\rightarrow\\forall v\\forall l((v,l)\\in M\\wedge C(l))\\rightarrow v\\in S", "pred": "\\forallVV((V,l)\\inMC(l)>V\\inS", "exact": false, "latency_s": 0.609}
+{"id": "00097e7e3c9f1f9b", "truth": "C^{\\prime}(\\beta(\\tilde{\\sigma}(\\hat{\\sigma})))\\beta^{\\prime}(\\tilde{\\sigma}(\\hat{\\sigma}))\\tilde{\\sigma}^{\\prime}(\\hat{\\sigma})=C^{\\prime}(\\beta(\\phi(\\hat{\\sigma})))\\beta^{\\prime}(\\phi(\\hat{\\sigma}))\\phi^{\\prime}(\\hat{\\sigma});", "pred": "C(\\beta(\\sigma(\\sigma)))(\\theta(\\theta))^{\\prime}(\\theta))=C^{|(\\beta(\\phi(\\theta))\\beta(\\theta))\\beta(\\phi(\\theta))^{\\prime}(\\theta(\\theta)i)", "exact": false, "latency_s": 1.72}
+{"id": "00098463d5ada4bd", "truth": "do(a,s)", "pred": "do(a,s)", "exact": true, "latency_s": 0.216}
+{"id": "0009a349d9752e67", "truth": "(\\frac{7}{\\sqrt{10}},\\frac{-5}{\\sqrt{6}},\\frac{1}{\\sqrt{3}},\\pm1)", "pred": "(\\frac{7}{\\sqrt{10}}\\frac{-5}{56},\\frac{1}{\\sqrt{3}},\\pm1)", "exact": false, "latency_s": 0.85}
+{"id": "0009a534d839ffef", "truth": "M(x)\\cdot x^{n}=Q(x)\\cdot x\\cdot K^{\\prime}(x)+x\\cdot R(x)", "pred": "M(x)-X^{n}=G(x)\\times\\pik^{\\prime}(x)\\timesR(x)", "exact": false, "latency_s": 0.618}
+{"id": "0009b02280fd14c0", "truth": "\\Phi(X\\times Y)=\\Phi(X)\\Phi(Y)", "pred": "\\phi(X\\timesX)=\\phi(X)\\phi(Y)", "exact": false, "latency_s": 0.411}
+{"id": "0009e82c62c2aaf4", "truth": "\\pi^{2k}", "pred": "\\pi^{2k}", "exact": true, "latency_s": 0.132}
+{"id": "000a192d6e72d170", "truth": "\\gamma_{2}=-0.0747", "pred": "x_{2}=00!\\tan7", "exact": false, "latency_s": 0.382}
+{"id": "000a259db55c92df", "truth": "B=coreB.", "pred": "\\cosC\\cosC", "exact": false, "latency_s": 0.276}
+{"id": "000a48db4e4d6adc", "truth": "u,v,", "pred": "u_{1}v_{x}", "exact": false, "latency_s": 0.268}
+{"id": "000a5eb4dbb0a626", "truth": "\\hat{x}=R_{1}^{-1}(Q_{1}^{T}b)", "pred": "x=R_{1}^{-1}(\\cos^{T}b)", "exact": false, "latency_s": 0.47}
+{"id": "000a7a5a694616a5", "truth": "\\hat{\\psi}", "pred": "Y", "exact": false, "latency_s": 0.08}
+{"id": "000a981b892ab8d1", "truth": "P_{c}=N_{0}RP_{S}P_{t}P_{R}P_{g}", "pred": "P_{c}=N_{0}P+P_{P}P_{y}", "exact": false, "latency_s": 0.55}
+{"id": "000b7c3278aa77bf", "truth": "x=\\frac{E}{\\omega_{c}B}(1-cos(\\omega_{c}t))", "pred": "x=\\frac{E}{w_{c}B}(1-\\cos(w_{c}t))", "exact": false, "latency_s": 0.411}
+{"id": "000b80a1a1f5a854", "truth": "[I_{R}]=-\\sum_{i=1}^{n}m_{i}[r_{i}-R][r_{i}-R],", "pred": "[I_{R}]=-\\sum\\limits_{i=1}^{n}m-[r_{i}-RTr_{i}-R]", "exact": false, "latency_s": 0.781}
+{"id": "000b905c653fd48d", "truth": "+b", "pred": "+f", "exact": false, "latency_s": 0.104}
+{"id": "000b9a9b2f830aa9", "truth": "\\eta_{0}(\\tilde{x},\\tilde{t})=Re(\\hat{\\eta}_{0}(\\tilde{x})e^{-it})", "pred": "u(X_{1},t)=Re(po(X)e^{-t})", "exact": false, "latency_s": 0.692}
+{"id": "000bbf477610dad5", "truth": "H(X_{1},X_{2})", "pred": "H(X_{1},X_{2})", "exact": true, "latency_s": 0.294}
+{"id": "000bc1ef3c3ee9aa", "truth": "Availability=", "pred": "AdVlabi])Y=", "exact": false, "latency_s": 0.384}
+{"id": "000bc7ee546680fe", "truth": "n_{k}", "pred": "V_{k}", "exact": false, "latency_s": 0.123}
+{"id": "000bec6751692179", "truth": "F=\\frac{1}{4}+(\\frac{1}{4})^{2}+(\\frac{1}{4})^{3}+(\\frac{1}{4})^{4}+\\cdot\\cdot\\cdot=\\frac{\\frac{1}{4}}{1-\\frac{1}{4}}=\\frac{1}{3}.", "pred": "f=\\frac{1}{4}+(\\frac{1}{4})^{2}+(\\frac{1}{4})^{3}+(\\frac{1}{4})^{4}+18=\\frac{1}{4}=\\frac{1-\\frac{1}{4}}", "exact": false, "latency_s": 2.336}
+{"id": "000bed2d2f2e43d8", "truth": "\\alpha_{p}(X)=\\{x\\in O(X):x^{p}=0\\}", "pred": "\\alpha_{p}(X)=1\\times0(X)X^{p}=0)", "exact": false, "latency_s": 0.433}
+{"id": "000cc63ea16feb7c", "truth": "(X,Y,1)", "pred": "(X_{2}Y,\\lambda)", "exact": false, "latency_s": 0.173}
+{"id": "000cd9b275fc6016", "truth": "SR=1", "pred": "\\{I|", "exact": false, "latency_s": 0.129}
+{"id": "000cddcb51302ae2", "truth": "\\sigma_{applied}", "pred": "\\sigmaalldC", "exact": false, "latency_s": 0.174}
+{"id": "000cff6e9b8d4939", "truth": "\\varphi(x\\alpha,y\\beta)=\\sigma(\\alpha)\\varphi(x,y)\\beta.", "pred": "\\phi(\\times\\alpha,\\gamma,\\beta)=6(\\alpha)p(X,y)\\beta", "exact": false, "latency_s": 0.35}
+{"id": "000d6170688670d0", "truth": "Z^{n}\\times\\mu_{R}", "pred": "z^{h}X\\mu_{R}", "exact": false, "latency_s": 0.194}
+{"id": "000d657eba4141ca", "truth": "\\iota_{\\rho(\\xi)}\\omega=dH_{\\xi}", "pred": "l_{f(y)w=dH_{z}", "exact": false, "latency_s": 0.278}
+{"id": "000d8f307d81395e", "truth": "(Tf)(x)=\\int_{0}^{x}f(t)g(t)dt.", "pred": "(Tt)(x)=\\int\\limits_{0}^{x}f(t)g(t)dt", "exact": false, "latency_s": 0.456}
+{"id": "000da0e972a64830", "truth": "J^{n}\\subseteq V", "pred": "I^{n}\\leqV", "exact": false, "latency_s": 0.15}
+{"id": "000dbc279ea73041", "truth": "\\Delta W_{n}=W_{\\tau_{n+1}}-W_{\\tau_{n}}", "pred": "w_{h}=w_{y_{n}+1}-w_{u_{n}}", "exact": false, "latency_s": 0.544}
+{"id": "000dd1d7b7d9ea40", "truth": "\\frac{\\frac{\\frac{100000000}{3.064879951}-10000000000}{\\frac{105.8744494}{28}}}{32}", "pred": "\\frac{\\frac{100}{10\\Delta_{10}v_{0}v_{10}-1}-100000000}{32}", "exact": false, "latency_s": 0.75}
+{"id": "000e15155cba9feb", "truth": "m^{*}(E,\\hat{B},k_{\\hat{B}})=\\frac{\\hbar^{2}}{2\\pi}\\cdot\\frac{\\partial}{\\partial E}A(E,\\hat{B},k_{\\hat{B}})", "pred": "m^{x}(E,B,k_{B})=\\frac{h^{2}}{2\\pi}-\\frac{o}{dE}A(E,B,k_{B})", "exact": false, "latency_s": 1.294}
+{"id": "000e33646eb22a80", "truth": "\\overline{\\rho}_{i}(t_{2})=\\frac{1}{x_{i+\\frac{1}{2}}-x_{i-\\frac{1}{2}}}\\int_{x_{i-\\frac{1}{2}}}^{x_{i+\\frac{1}{2}}}\\rho(x,t_{2})dx,", "pred": "f_{i}(t_{2})=\\frac{1}{x_{i+\\frac{1}{2}}-x_{i-\\frac{1}{2}}\\int\\limits_{i-\\frac{1}{x_{i}}(x_{1}+t_{2})dx_{1}", "exact": false, "latency_s": 2.471}
+{"id": "000e45dc2fdce340", "truth": "\\int(sin(x)+1)dx=\\int sin(x)dx+\\int1dx=-cos(x)+x+C", "pred": "\\int(\\sin(x)+1)dx=\\int\\sin(x)x+\\int1dx=-\\cos(x)+x+C", "exact": false, "latency_s": 0.649}
+{"id": "000e643a429dba48", "truth": "\\nabla_{u}g(x):=a(x)g(x)+(D_{u}g)(x)", "pred": "v_{4}g(x)=\\alpha(x)g(x)+(0_{u})(x)", "exact": false, "latency_s": 0.627}
+{"id": "000eb731bc645751", "truth": "E[X^{p}Y^{q}]=E[X^{p}]E[Y^{q}]=\\frac{\\Gamma(\\alpha+p)}{\\Gamma(\\alpha)}\\frac{\\Gamma(\\beta+q)}{\\Gamma(\\beta)}", "pred": "[P_{X)})Y,Y]=\\sqrt[X]\\sqrt[Y]=\\frac{F(\\alpha+p)}{P(\\alpha)\\frac{P(\\beta+q)}{r(\\beta)}", "exact": false, "latency_s": 1.47}
+{"id": "000ec7031be06d31", "truth": "p\\mathbb{N}+b", "pred": "PN+b", "exact": false, "latency_s": 0.117}
+{"id": "000ef5e38715a9bc", "truth": "\\xi(B_{1}),...,\\xi(B_{n})", "pred": "\\{(B_{1}]_{1}B_{1}^{e}(B_{n})", "exact": false, "latency_s": 0.616}

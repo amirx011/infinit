@@ -1,0 +1,9 @@
+{
+  "model": "PosFormer (CROHME)",
+  "split": "synthetic",
+  "n": 100,
+  "beam": 1,
+  "exp_rate": 0.08,
+  "mean_latency_s": 0.61112,
+  "wall_s": 62.8
+}

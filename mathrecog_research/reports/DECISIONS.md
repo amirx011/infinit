@@ -40,3 +40,11 @@ label.
 The spike is a time-boxed feasibility check, not Phase 2 of the plan. The other
 candidates are assessed on license, size, format and availability, and marked
 "not measured". No accuracy number in the reports is estimated.
+
+## D-007 — Licenses are not a constraint during research (owner decision, 2026-11-28)
+The owner said the license does not matter for now. Interpretation: models with
+unclear or non-commercial terms may be downloaded and measured, and their code
+may be vendored under `mathrecog_research/vendor/`, but no model weights or
+vendored code are committed to the repository or shipped in a build. The
+distribution decision is deferred to the owner and must be taken again before
+any release. `reports/BLOCKERS.md` records it as deferred, not resolved.

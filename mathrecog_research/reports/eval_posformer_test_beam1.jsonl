@@ -1,0 +1,100 @@
+{"id": "000a4e8ca49c5a1c", "truth": "(x-y)/sqrt(2)", "pred": "x-y/5qr+(2)", "exact": false, "latency_s": 0.149}
+{"id": "001083e26028da36", "truth": "\\nabla I=(I_{x},I_{y})", "pred": "vI=(I,I_{i})", "exact": false, "latency_s": 0.153}
+{"id": "0017bb5822bcba69", "truth": "P=P(C(Z))", "pred": "P\\geqP((z))", "exact": false, "latency_s": 0.106}
+{"id": "002ae6d5dd4173e4", "truth": "x_{1}-x_{2}+x_{0}=0", "pred": "X_{1}-X_{2}+X_{0}=0", "exact": false, "latency_s": 0.261}
+{"id": "00386113d577085b", "truth": "\\langle a_{0},a_{1},...\\rangle\\in R^{\\omega}", "pred": "a_{0},a_{1},\\ldots+R^{w}", "exact": false, "latency_s": 0.254}
+{"id": "003ca9082c7047d3", "truth": "\\partial_{i}f=\\frac{\\partial f}{\\partial\\xi^{i}}:=\\frac{\\partial\\overline{f}}{\\partial\\xi^{i}}", "pred": "0_{1}=\\frac{0f}{03^{2}}=\\frac{7}{23^{1}}", "exact": false, "latency_s": 0.357}
+{"id": "004c9413be3ff1be", "truth": "\\langle A\\rangle_{\\psi}=||A\\psi||^{2}", "pred": "<A)_{4}=|A(|1|^{2}", "exact": false, "latency_s": 0.205}
+{"id": "004fc8d3f626f1d9", "truth": "\\delta_{j,j_{1}}\\delta_{m,m_{1}}", "pred": "f_{j,j_{1}j_{m_{1},m_{1}", "exact": false, "latency_s": 0.281}
+{"id": "0052b8e13b5f4a36", "truth": "w(\\neg\\theta)=F_{\\neg}(w(\\theta))", "pred": "w(-\\theta)=F(w(\\theta))", "exact": false, "latency_s": 0.21}
+{"id": "00692074bbc0f678", "truth": "t\\longrightarrow F(t,t_{0},x)", "pred": "t\\neqH(t,\\tanx)", "exact": false, "latency_s": 0.123}
+{"id": "006badbfc63bbd21", "truth": "p=(p_{x},p_{y},p_{z})", "pred": "P=(X,p_{Y},l_{2})", "exact": false, "latency_s": 0.2}
+{"id": "0082d4aa943b9f8c", "truth": "|\\frac{d^{2}y}{dx^{2}}|\\approx\\frac{1}{R}", "pred": "|dx^{2}y^{2}}|=\\frac{1}{R}", "exact": false, "latency_s": 0.274}
+{"id": "0083f66ddd05c46c", "truth": "m_{i,j}=x^{i}\\cdot x^{j}", "pred": "m_{ij}=x^{i}+x^{j}", "exact": false, "latency_s": 0.189}
+{"id": "0090db2a639b5c98", "truth": "S_{ijk}\\rightarrow S_{ij}(\\omega_{k})", "pred": "S_{(j,L\\rightarrow\\int\\limits_{i}(w_{k})", "exact": false, "latency_s": 0.254}
+{"id": "00915f0ffe17930e", "truth": "(g^{a}modp,g,p)", "pred": "(g^{a}midp,g,f)", "exact": false, "latency_s": 0.186}
+{"id": "009d124a50399bba", "truth": "J_{i}=\\sum_{j}L_{ij}\\frac{\\partial F_{j}}{\\partial x_{j}}", "pred": "j_{i}=\\sum_{j}L_{ij}\\frac{2F_{i}}{2x_{i}}", "exact": false, "latency_s": 0.381}
+{"id": "009fb93aab47d6f5", "truth": "\\{f_{X}(\\cdot;\\theta)|\\theta\\in\\Theta\\}", "pred": "\\{f_{x}(i,\\theta)|\\theta\\in\\theta\\}", "exact": false, "latency_s": 0.184}
+{"id": "00ad7566b9f1d872", "truth": "\\dot{x}(t)=f(x(t))", "pred": "x(t)=f(x(t))", "exact": false, "latency_s": 0.155}
+{"id": "00ba90fe7f71d8c6", "truth": "\\Omega((logn)/n^{2})", "pred": "\\sin(((n)r^{2})", "exact": false, "latency_s": 0.173}
+{"id": "00c46c9b07b39bb7", "truth": "l_{n}=kl_{n}\\cdot\\frac{b_{n}}{b_{a}}\\cdot\\frac{s_{n}}{s_{a}}", "pred": "f_{n}=kl_{n}}\\frac{b_{n}}{b_{a}}\\frac{s_{n}}{s_{4}}", "exact": false, "latency_s": 0.491}
+{"id": "00d4fc6636cbf2d9", "truth": "\\tilde{g}_{n}=[\\begin{matrix}g_{n}\\\\ \\gamma_{n}\\end{matrix}]", "pred": "a_{n}=[g_{y_{n}]", "exact": false, "latency_s": 0.199}
+{"id": "00db5331b85f4d47", "truth": "N=|V|", "pred": "|=|V|", "exact": false, "latency_s": 0.089}
+{"id": "00eaf4f2d3d20bb1", "truth": "B=ln(-b)", "pred": "B=|n(-b)", "exact": false, "latency_s": 0.114}
+{"id": "00fcddfee1ebfee6", "truth": "2sin(x/2)", "pred": "2\\sin(x/2)", "exact": false, "latency_s": 0.102}
+{"id": "00fee560e6c9af79", "truth": "\\sqrt{1-\\omega^{2}r_{0}^{2}}", "pred": "\\sqrt{1-v^{2}r_{0}^{2}}", "exact": false, "latency_s": 0.204}
+{"id": "010d0f9e951a7a44", "truth": "x_{i}^{\\prime}\\equiv\\frac{1}{1+e^{-\\frac{x_{i}-\\mu_{i}}{\\sigma_{i}}}}", "pred": "x_{1}=\\frac{1}{1+c^{-\\frac{v_{i}-u_{i}}{k}}", "exact": false, "latency_s": 0.413}
+{"id": "010d4fea2361f01f", "truth": "Inj(M_{i})<\\epsilon(n)", "pred": "l_{n\\div(M_{L})C\\leq(M)", "exact": false, "latency_s": 0.239}
+{"id": "0111fa141bb73b48", "truth": "-a^{n}u[-n-1]", "pred": "-a^{n}u[-n-1]", "exact": true, "latency_s": 0.163}
+{"id": "0114e881d8b22bbb", "truth": "(\\Lambda(A):A\\in B_{b}(S))", "pred": "(/(A)\\cdotA-B_{b}(\\theta))", "exact": false, "latency_s": 0.224}
+{"id": "011f1f41eb55b661", "truth": "(\\frac{lnN}{N})\\rightarrow0", "pred": "(\\frac{1nN}{N})\\rightarrow0", "exact": false, "latency_s": 0.157}
+{"id": "0121d7fdad59c8ab", "truth": "\\Leftrightarrow|PA|^{2}=9|PB|^{2}", "pred": "S>\\{P_{A}|^{2}=q|b|^{2}", "exact": false, "latency_s": 0.289}
+{"id": "01292cf19c2c9c7c", "truth": "u=1+l^{2}+m^{2}", "pred": "u=1+1^{2}+m^{2}", "exact": false, "latency_s": 0.185}
+{"id": "013a32b84ce6252f", "truth": "\\{L(u,v):u,v\\in X\\}", "pred": "\\sumL(uV)\\cdotuV\\inX\\}", "exact": false, "latency_s": 0.184}
+{"id": "01453872d3d2afe5", "truth": "=J+\\epsilon_{0}\\frac{\\partial E}{\\partial t}", "pred": "=T+\\sum\\limits_{0}\\frac{0E}{dt}", "exact": false, "latency_s": 0.214}
+{"id": "014f7412fa06f5c0", "truth": "||L_{x}||_{(l^{p})^{*}}=||x||_{q}", "pred": "|(|x)|((p)^{x}=|x|)|x|", "exact": false, "latency_s": 0.302}
+{"id": "015e012d8baa97f3", "truth": "\\epsilon,\\delta,K>0", "pred": "E,d,k>0", "exact": false, "latency_s": 0.122}
+{"id": "016a39f81ff20b8d", "truth": "\\frac{\\partial}{\\partial\\overline{z}}w(z)=0", "pred": "\\frac{a}{d_{z}w(z)=0", "exact": false, "latency_s": 0.183}
+{"id": "01752f0f5fba0225", "truth": "L=(\\begin{matrix}1&0\\\\ \\frac{-1}{f}&1\\end{matrix})", "pred": "L=(\\frac{1}{f}}i)", "exact": false, "latency_s": 0.142}
+{"id": "0175c1fb5814dc11", "truth": "\\Omega=\\sqrt{|\\chi_{g,e}|^{2}+\\delta^{2}}", "pred": "r=\\sqrt{|x_{g,c}|^{2}+\\int^{2}}", "exact": false, "latency_s": 0.261}
+{"id": "0180366e774d93be", "truth": "\\Omega(eg)=g^{-1}\\Omega(e)g", "pred": "2(ey)=y^{-1}2(e)y", "exact": false, "latency_s": 0.235}
+{"id": "01859fc130dc9008", "truth": "(++++)", "pred": "(+t+t)", "exact": false, "latency_s": 0.119}
+{"id": "01917677eaf160bb", "truth": "Pr(s|I)\\propto1/s", "pred": "P(S)I\\{\\phi^{l}|S", "exact": false, "latency_s": 0.159}
+{"id": "0199f657babdf636", "truth": "\\prod_{p}p/(p-1)", "pred": "T_{p}[P/(p-1)", "exact": false, "latency_s": 0.152}
+{"id": "01a2f3186b7e33e1", "truth": "(2n,n,\\lambda,1)", "pred": "(21,n,1,1)", "exact": false, "latency_s": 0.185}
+{"id": "01a53ae1e3a9b918", "truth": "E:R^{n}\\rightarrow T_{p}M", "pred": "E\\cdotk^{n}>T_{0}M", "exact": false, "latency_s": 0.168}
+{"id": "01ab618a2350036f", "truth": "f_{n}\\rightarrow\\chi_{[1,2)}", "pred": "f_{n}\\rightarrowX(1,z)", "exact": false, "latency_s": 0.172}
+{"id": "01b552b8a037ab13", "truth": "T_{pq}(e_{p}\\otimes e_{q})", "pred": "T_{q}(e_{p}\\thetae_{q})", "exact": false, "latency_s": 0.195}
+{"id": "01b74db41e479782", "truth": "\\vec{x}\\in S", "pred": "x\\geqE", "exact": false, "latency_s": 0.114}
+{"id": "01c37bbe7ea55c56", "truth": "T+ATT=1+E", "pred": "T+AT=I+E", "exact": false, "latency_s": 0.185}
+{"id": "01cdd808862eab64", "truth": "T^{t}:=S^{1}\\times\\cdot\\cdot\\cdot\\times S^{1}", "pred": "T^{t}=S^{1}\\timesxS^{1}", "exact": false, "latency_s": 0.272}
+{"id": "01cf085d26abe325", "truth": "G^{p^{k}}=\\{g^{p^{k}}|g\\in G\\}", "pred": "C^{p^{k}}=\\phig^{p^{1k}}|g(-G)", "exact": false, "latency_s": 0.384}
+{"id": "01d12458811a5a38", "truth": "\\Omega=arg(-z_{2},z_{1})", "pred": "r=a(s(-z_{2},z_{1})", "exact": false, "latency_s": 0.254}
+{"id": "01d2b56291c7ffdd", "truth": "N_{i}\\overline{r_{i}}", "pred": "N_{i}{r_{i}}", "exact": false, "latency_s": 0.13}
+{"id": "01d2f97f90ed79e6", "truth": "m\\equiv\\frac{RF_{,R}}{F}", "pred": "m=\\frac{RF,R}{F}", "exact": false, "latency_s": 0.104}
+{"id": "01d4d9a9dc145333", "truth": "K_{m}=\\frac{1}{2}(k_{1}+k_{2})", "pred": "k_{m}=\\frac{1}{2}(k_{1}+k_{2})", "exact": false, "latency_s": 0.342}
+{"id": "01d54b93c127e89c", "truth": "F^{0}[f]=f", "pred": "F^{\\sigma}[f]=f", "exact": false, "latency_s": 0.151}
+{"id": "01d90fce29b20f64", "truth": "A\\models_{X}^{+}Rt_{1}...t_{n}", "pred": "A|=t_{1}\\timesRt_{1}t_{n}", "exact": false, "latency_s": 0.261}
+{"id": "01e4c8973307a964", "truth": "|g,n\\rangle\\rightarrow|e,n-1\\rangle", "pred": "|g,h)=|e,n-1", "exact": false, "latency_s": 0.21}
+{"id": "01e6c79f4d27bc54", "truth": "N(t)=N_{0}2^{-t/t_{1/2}}", "pred": "V(t)=V_{0}^{t}/t_{2}}", "exact": false, "latency_s": 0.321}
+{"id": "01f3445177808c3d", "truth": "X_{2i}\\epsilon R^{Q}", "pred": "X_{2i}\\sumPC", "exact": false, "latency_s": 0.132}
+{"id": "0204f1101b3f4033", "truth": "(x,y,\\theta,\\kappa,\\kappa^{\\prime})", "pred": "(X,Y,\\theta,k,k^{1})", "exact": false, "latency_s": 0.203}
+{"id": "02248037ee4a5528", "truth": "(h,h(\\hat{k}),h(\\hat{l}))", "pred": "(h,h(k,h(i))", "exact": false, "latency_s": 0.173}
+{"id": "022b4cfb5a5a3856", "truth": "d^{\\prime}=V_{ud}d+V_{us}s", "pred": "d^{\\prime}=V_{ud}d+V_{u5}S", "exact": false, "latency_s": 0.315}
+{"id": "022be26e0a8ab535", "truth": "|\\psi\\rangle=\\sum_{n=0}^{\\infty}a_{n}|\\psi_{n}\\rangle", "pred": "(v)=\\sum\\limits_{n=0}^{\\infty}a_{n}|y_{n})", "exact": false, "latency_s": 0.323}
+{"id": "0235a447c15a24d7", "truth": "nlog_{2}n-\\frac{n}{ln2}", "pred": "n\\log_{2}n-\\frac{n}{1n2}", "exact": false, "latency_s": 0.202}
+{"id": "023a443f36a838ff", "truth": "\\nabla_{\\vec{\\theta}}=D_{d}\\nabla", "pred": "\\sqrt{\\theta}=\\thetadV", "exact": false, "latency_s": 0.151}
+{"id": "024279a4b8037bae", "truth": "f(y)=2+2y+y^{2}", "pred": "f(y)=2+2y+y^{2}", "exact": true, "latency_s": 0.174}
+{"id": "0247a5d7e1002d66", "truth": "|V_{0}|\\gg E_{f}", "pred": "|v_{0}|>E_{f}", "exact": false, "latency_s": 0.152}
+{"id": "0255dc5b14261907", "truth": "1+x+\\frac{x^{2}}{2}", "pred": "1+x+\\frac{x^{2}}{2}", "exact": true, "latency_s": 0.163}
+{"id": "025f51bee0e59494", "truth": "g=g_{-1}\\oplus g_{0}\\oplus g_{1}", "pred": "y=y_{-1}\\thetay_{0}\\thetay_{1}", "exact": false, "latency_s": 0.337}
+{"id": "02657f6bba1d2004", "truth": "f_{a}(bx)=f_{f_{a}(b)}(x)", "pred": "f_{n}(bx)=f_{f_{a}(h)^{(Y)}", "exact": false, "latency_s": 0.405}
+{"id": "026fd85034106735", "truth": "T^{-1}=(T_{b}^{a})^{-1}", "pred": "T^{-1}=(T_{b}^{4})^{-1}", "exact": false, "latency_s": 0.281}
+{"id": "02720f6a67e8bc09", "truth": "L_{10}=(C/P)^{p}", "pred": "L_{10}=((P)^{P}", "exact": false, "latency_s": 0.21}
+{"id": "0272a794109d5d2d", "truth": "P_{F}=\\sqrt{P_{P}\\cdot P_{L}}", "pred": "p_{F}=\\sqrt{p_{p}\\cdotp}<}", "exact": false, "latency_s": 0.211}
+{"id": "0276c02c9b9222e9", "truth": "f^{-1}(y)=\\sqrt{y}", "pred": "f^{-1}(y)=\\sqrt{y}", "exact": true, "latency_s": 0.171}
+{"id": "028414d36ea98262", "truth": "\\Delta b/b^{2}\\approx\\Delta f/f^{2}", "pred": "A6/6^{2}Nf/f^{2}", "exact": false, "latency_s": 0.242}
+{"id": "02894b4ff1ee6c7b", "truth": "0/x=0,x/x=1", "pred": "0/X=0,X/X=1", "exact": false, "latency_s": 0.207}
+{"id": "028cf1f0507df703", "truth": "U_{i}(I)=I_{L_{i}}", "pred": "v_{i}(I)=IL_{i}", "exact": false, "latency_s": 0.156}
+{"id": "029b5da0999d4903", "truth": "\\omega_{\\{(k,i),(k^{\\prime},i^{\\prime}),(k^{\\prime\\prime},i^{\\prime\\prime})\\}}", "pred": "w(k_{i})(k_{i})(k,i,i)/(k^{n},i))", "exact": false, "latency_s": 0.39}
+{"id": "029decc2d74fd082", "truth": "abca^{-1}b^{-1}d\\sim?", "pred": "ab(a^{-1}b^{-1}dr)", "exact": false, "latency_s": 0.236}
+{"id": "02ace78dfc726867", "truth": "2sin(\\theta/2)r", "pred": "2\\sin(\\theta(2)r", "exact": false, "latency_s": 0.139}
+{"id": "02aced0c052805c6", "truth": "1/x\\approx1-x", "pred": "|\\times\\sin1-x", "exact": false, "latency_s": 0.138}
+{"id": "02b1dc6d4efd493a", "truth": "\\Omega(R)=cP(R)", "pred": "2(R)=cP(a)", "exact": false, "latency_s": 0.254}
+{"id": "02b7060b95d998eb", "truth": "-|I|>I_{0}", "pred": "|T|>I_{0}", "exact": false, "latency_s": 0.168}
+{"id": "02c39c1be9d660b7", "truth": "1-4\\pi r^{3}/3V", "pred": "1-4\\pir^{3}/3V", "exact": true, "latency_s": 0.204}
+{"id": "02c6f6dea91a2a06", "truth": "(RU^{2}D^{-1}BD^{-1})", "pred": "(RV^{2}P^{-1}\\beta)^{-1})", "exact": false, "latency_s": 0.363}
+{"id": "02c9daf282f5a1e3", "truth": "\\sum_{x\\in\\{0,1\\}^{T}}|x\\rangle|f(x)\\rangle", "pred": "\\sum\\limits_{t}(0,1\\}^{T})|f(x))", "exact": false, "latency_s": 0.369}
+{"id": "02d5b5f98ac5fbd2", "truth": "f_{z}(x)=e^{ix^{t}Zx/2}", "pred": "f_{z}(X)=e^{ix^{t}z\\timesk2}", "exact": false, "latency_s": 0.395}
+{"id": "02da6f52e30f674d", "truth": "2^{k}t_{0}", "pred": "2^{k}t_{0}", "exact": true, "latency_s": 0.169}
+{"id": "02dcdb815d18cdf1", "truth": "f(x_{t},t)=x_{t}e^{\\theta t}", "pred": "f(x_{t,t)=x_{t}e^{\\thetat}", "exact": false, "latency_s": 0.338}
+{"id": "02de91b624143438", "truth": "y^{2}=x^{3}-n^{2}x", "pred": "y^{2}=x^{3}-r^{2}x", "exact": false, "latency_s": 0.285}
+{"id": "030373f9d3edac3b", "truth": "\\frac{R_{U}}{r_{e}}\\approx\\frac{r_{H}}{r_{e}}\\approx10^{42}", "pred": "\\frac{R_{v}}{r_{e}}r\\frac{r_{H}}{r_{e}}=10^{4z}", "exact": false, "latency_s": 0.466}
+{"id": "030a0f18b6fcb87b", "truth": "\\pi(x)-\\pi(\\frac{x}{2})\\ge1", "pred": "\\pi(x)-\\pi(\\frac{X}{2})\\geq1", "exact": false, "latency_s": 0.28}
+{"id": "030ea5646116a251", "truth": "M_{2}=P_{1}^{\\prime}|P_{2}|...", "pred": "|y_{2}=p_{1}^{1}|p_{2}|", "exact": false, "latency_s": 0.253}
+{"id": "0316d949cd776194", "truth": "X_{k}=p(e^{2\\pi i\\frac{k}{2^{n}}})", "pred": "X_{k}=p(e^{2\\pii\\cdot\\frac{k}{2^{2}})", "exact": false, "latency_s": 0.301}
+{"id": "032278982233fefa", "truth": "L_{r},L_{t},L_{L}/10", "pred": "L_{r},L_{t},L_{2}/10", "exact": false, "latency_s": 0.248}
+{"id": "032360b882783120", "truth": "\\kappa_{2}=\\mu_{2}^{\\prime}-{\\mu_{1}^{\\prime}}^{2}", "pred": "k_{2}=\\mu_{2}^{1}-\\mu_{1}^{12}", "exact": false, "latency_s": 0.3}
+{"id": "0325d90612c71772", "truth": "\\hat{\\Sigma}_{j,/j}", "pred": "\\sum\\limits_{j,j}", "exact": false, "latency_s": 0.113}
+{"id": "03277de2f80a8aaf", "truth": "Y_{n+1}=I-XY_{n}", "pred": "(h+1}=2-V/4", "exact": false, "latency_s": 0.173}
+{"id": "0333d9584ff7c0d0", "truth": "f^{-1}(x)=\\frac{1}{f(x)}", "pred": "f^{-1}(x)=\\frac{1}{f(x)}", "exact": true, "latency_s": 0.232}
