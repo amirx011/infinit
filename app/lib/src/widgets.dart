@@ -205,22 +205,28 @@ class MathBlock extends StatelessWidget {
                   : Alignment.centerLeft,
               child: Directionality(
                 textDirection: TextDirection.ltr,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Math.tex(
-                    inlineSafeMath(math.latex),
-                    mathStyle: MathStyle.display,
-                    textStyle: TextStyle(
-                      fontSize: effectiveSize,
-                      color: accent ? c.text : c.text.withValues(alpha: 0.92),
-                    ),
-                    onErrorFallback: (error) => Text(
-                      math.pretty,
-                      style: TextStyle(
-                        fontFamily: 'DejaVu Sans Mono',
-                        fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+                child: Semantics(
+                  label: spokenMath(math.latex, plain: math.plain),
+                  excludeSemantics: true,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Math.tex(
+                      inlineSafeMath(math.latex),
+                      mathStyle: MathStyle.display,
+                      textStyle: TextStyle(
                         fontSize: effectiveSize,
                         color: accent ? c.text : c.text.withValues(alpha: 0.92),
+                      ),
+                      onErrorFallback: (error) => Text(
+                        math.pretty,
+                        style: TextStyle(
+                          fontFamily: 'DejaVu Sans Mono',
+                          fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+                          fontSize: effectiveSize,
+                          color: accent
+                              ? c.text
+                              : c.text.withValues(alpha: 0.92),
+                        ),
                       ),
                     ),
                   ),
@@ -251,6 +257,70 @@ String inlineSafeMath(String tex) => tex
     .replaceAll(RegExp(r'\\(?:left|right|middle)\s*\.'), '')
     .replaceAll(RegExp(r'\\(?:left|right|middle)(?![A-Za-z])\s*'), '');
 
+/// A screen-reader sentence for a formula.
+///
+/// Glyphs mean nothing to a screen reader and TeX punctuation is worse, so
+/// this strips the markup and spells the common operators. A formula is read
+/// as "y equals 2 x to the power of 2" instead of "backslash frac".
+String spokenMath(String tex, {String? plain}) {
+  if (plain != null && plain.trim().isNotEmpty) {
+    return plain
+        .replaceAll('^', ' to the power of ')
+        .replaceAll('*', ' times ')
+        .replaceAll('/', ' over ')
+        .replaceAll('=', ' equals ')
+        .replaceAll('_', ' sub ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+  var text = tex;
+  text = text.replaceAll(RegExp(r'\\frac'), ' over ');
+  text = text.replaceAll(RegExp(r'\\sqrt'), ' root of ');
+  text = text.replaceAll(RegExp(r'\\cdot|\\times'), ' times ');
+  text = text.replaceAll(RegExp(r'\\div'), ' divided by ');
+  text = text.replaceAll(RegExp(r'\\pm'), ' plus or minus ');
+  text = text.replaceAll(RegExp(r'\\le|\\leq'), ' less or equal ');
+  text = text.replaceAll(RegExp(r'\\ge|\\geq'), ' greater or equal ');
+  text = text.replaceAll(RegExp(r'\\neq'), ' not equal ');
+  text = text.replaceAll(RegExp(r'\\infty'), ' infinity ');
+  text = text.replaceAll(RegExp(r'\\alpha'), ' alpha ');
+  text = text.replaceAll(RegExp(r'\\beta'), ' beta ');
+  text = text.replaceAll(RegExp(r'\\gamma'), ' gamma ');
+  text = text.replaceAll(RegExp(r'\\delta'), ' delta ');
+  text = text.replaceAll(RegExp(r'\\lambda'), ' lambda ');
+  text = text.replaceAll(RegExp(r'\\mu'), ' mu ');
+  text = text.replaceAll(RegExp(r'\\pi'), ' pi ');
+  text = text.replaceAll(RegExp(r'\\theta'), ' theta ');
+  text = text.replaceAll(RegExp(r'\\phi'), ' phi ');
+  text = text.replaceAll(RegExp(r'\\omega'), ' omega ');
+  text = text.replaceAll(RegExp(r'\\[A-Za-z]+'), ' ');
+  text = text.replaceAll(RegExp(r'[{}]'), '');
+  text = text.replaceAll('^', ' to the power of ');
+  text = text.replaceAll('_', ' sub ');
+  text = text.replaceAll('=', ' equals ');
+  return text.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+/// An icon that points the way the text reads.
+///
+/// Material's directional icons are not mirrored automatically, so a
+/// right-pointing "open" arrow would still point right in Persian. This flips
+/// it in a right-to-left context; symmetric icons must not use it.
+class MirrorIcon extends StatelessWidget {
+  const MirrorIcon(this.icon, {super.key, this.size, this.color});
+
+  final IconData icon;
+  final double? size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Icon(icon, size: size, color: color);
+    if (Directionality.of(context) != TextDirection.rtl) return child;
+    return Transform.flip(flipX: true, child: child);
+  }
+}
+
 /// A formula rendered on the text baseline, for rows and tables where a full
 /// [MathBlock] would be too heavy.  Fractions and roots still use the real
 /// mathematical layout instead of the linear `.pretty` fallback.
@@ -267,17 +337,21 @@ class MathInline extends StatelessWidget {
     final style = TextStyle(fontSize: size, color: color ?? c.text);
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Math.tex(
-          inlineSafeMath(math.latex),
-          mathStyle: MathStyle.text,
-          textStyle: style,
-          onErrorFallback: (error) => Text(
-            math.pretty,
-            style: style.copyWith(
-              fontFamily: 'DejaVu Sans Mono',
-              fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+      child: Semantics(
+        label: spokenMath(math.latex, plain: math.plain),
+        excludeSemantics: true,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Math.tex(
+            inlineSafeMath(math.latex),
+            mathStyle: MathStyle.text,
+            textStyle: style,
+            onErrorFallback: (error) => Text(
+              math.pretty,
+              style: style.copyWith(
+                fontFamily: 'DejaVu Sans Mono',
+                fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+              ),
             ),
           ),
         ),
@@ -351,16 +425,20 @@ class MathText extends StatelessWidget {
             alignment: PlaceholderAlignment.middle,
             child: Directionality(
               textDirection: TextDirection.ltr,
-              child: Math.tex(
-                display ? tex : inlineSafeMath(tex),
-                mathStyle: display ? MathStyle.display : MathStyle.text,
-                textStyle: base.copyWith(fontSize: display ? size + 2 : size),
-                textScaleFactor: MediaQuery.textScalerOf(context).scale(1.0),
-                onErrorFallback: (error) => Text(
-                  tex,
-                  style: base.copyWith(
-                    fontFamily: 'DejaVu Sans Mono',
-                    fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+              child: Semantics(
+                label: spokenMath(tex),
+                excludeSemantics: true,
+                child: Math.tex(
+                  display ? tex : inlineSafeMath(tex),
+                  mathStyle: display ? MathStyle.display : MathStyle.text,
+                  textStyle: base.copyWith(fontSize: display ? size + 2 : size),
+                  textScaleFactor: MediaQuery.textScalerOf(context).scale(1.0),
+                  onErrorFallback: (error) => Text(
+                    tex,
+                    style: base.copyWith(
+                      fontFamily: 'DejaVu Sans Mono',
+                      fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+                    ),
                   ),
                 ),
               ),
@@ -2971,7 +3049,7 @@ void revealWidget(GlobalKey key) {
         final position = scrollable.position;
         position.animateTo(
           offset.clamp(position.minScrollExtent, position.maxScrollExtent),
-          duration: const Duration(milliseconds: 340),
+          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
         );
       });

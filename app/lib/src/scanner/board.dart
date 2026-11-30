@@ -13,6 +13,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 
 import '../l10n.dart';
+import '../widgets.dart';
 import '../recognizer/adapt.dart';
 import '../recognizer_engine.dart';
 import '../scanner_engine.dart';
@@ -710,7 +711,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                               if (!context.mounted) return;
                               Navigator.of(context).pop(png);
                             },
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                      icon: const MirrorIcon(Icons.arrow_forward_rounded, size: 18),
                       label: Text(l.t('scan.board_use')),
                     ),
                   ),

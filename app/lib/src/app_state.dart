@@ -33,6 +33,8 @@ class AppSettings extends ChangeNotifier {
   static const _showTheoryKey = 'show_theory';
   static const _copyLatexKey = 'copy_latex';
   static const _desktopModeKey = 'desktop_mode';
+  static const _onboardingKey = 'onboarding_seen';
+  static const _persianDigitsKey = 'persian_digits';
   static const _recentKey = 'library_recent';
   static const _favoritesKey = 'library_favorites';
 
@@ -59,6 +61,8 @@ class AppSettings extends ChangeNotifier {
   bool _showTheory = true;
   bool _copyLatex = false;
   bool _desktopMode = false;
+  bool _onboardingSeen = false;
+  bool _persianDigits = false;
   final List<LibraryEntry> _recent = [];
   final List<LibraryEntry> _favorites = [];
   bool _loaded = false;
@@ -81,6 +85,12 @@ class AppSettings extends ChangeNotifier {
   bool get showTheory => _showTheory;
   bool get copyLatex => _copyLatex;
   bool get desktopMode => _desktopMode;
+
+  /// True after the first-run cards were finished or skipped once.
+  bool get onboardingSeen => _onboardingSeen;
+
+  /// Persian numerals for counts and labels (never for formulas).
+  bool get persianDigits => _persianDigits;
 
   /// Solved problems, newest first.  The list is capped at [maxRecent].
   List<LibraryEntry> get recent => List.unmodifiable(_recent);
@@ -130,6 +140,8 @@ class AppSettings extends ChangeNotifier {
       _showTheory = values[_showTheoryKey] != 'false';
       _copyLatex = values[_copyLatexKey] == 'true';
       _desktopMode = values[_desktopModeKey] == 'true';
+      _onboardingSeen = values[_onboardingKey] == 'true';
+      _persianDigits = values[_persianDigitsKey] == 'true';
       _readLibrary(values[_recentKey], _recent);
       _readLibrary(values[_favoritesKey], _favorites);
     } catch (_) {
@@ -287,6 +299,20 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> setPersianDigits(bool value) async {
+    if (_persianDigits == value) return;
+    _persianDigits = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> markOnboardingSeen() async {
+    if (_onboardingSeen) return;
+    _onboardingSeen = true;
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> setDesktopMode(bool value) async {
     if (_desktopMode == value) return;
     _desktopMode = value;
@@ -401,6 +427,8 @@ class AppSettings extends ChangeNotifier {
     _showTheory = true;
     _copyLatex = false;
     _desktopMode = false;
+    _onboardingSeen = false;
+    _persianDigits = false;
     _recent.clear();
     _favorites.clear();
   }
@@ -432,9 +460,9 @@ class AppSettings extends ChangeNotifier {
         _showTheoryKey: _showTheory ? 'true' : 'false',
         _copyLatexKey: _copyLatex ? 'true' : 'false',
         _desktopModeKey: _desktopMode ? 'true' : 'false',
-        _recentKey: jsonEncode([
-          for (final entry in _recent) entry.toJson(),
-        ]),
+        _onboardingKey: _onboardingSeen ? 'true' : 'false',
+        _persianDigitsKey: _persianDigits ? 'true' : 'false',
+        _recentKey: jsonEncode([for (final entry in _recent) entry.toJson()]),
         _favoritesKey: jsonEncode([
           for (final entry in _favorites) entry.toJson(),
         ]),

@@ -74,6 +74,32 @@ const String kDefaultLanguage = String.fromEnvironment(
 Locale defaultLocale() =>
     Locale(isSupportedLanguage(kDefaultLanguage) ? kDefaultLanguage : 'en');
 
+/// Digits for display-only numbers.
+///
+/// Mathematical notation stays ASCII on purpose: the engine reads and writes
+/// Latin digits, and a formula that disagrees with its copyable form is worse
+/// than a count in Latin digits. Prose counts and preference labels follow the
+/// reader's choice.
+class DigitStyle {
+  DigitStyle._();
+
+  static bool persian = false;
+
+  static const _latin = '0123456789';
+  static const _eastern = '۰۱۲۳۴۵۶۷۸۹';
+
+  static String of(String text) {
+    if (!persian) return text;
+    final buffer = StringBuffer();
+    for (final rune in text.runes) {
+      final char = String.fromCharCode(rune);
+      final index = _latin.indexOf(char);
+      buffer.write(index < 0 ? char : _eastern[index]);
+    }
+    return buffer.toString().replaceAll('%', '٪');
+  }
+}
+
 class L10n {
   const L10n(this.locale);
 
@@ -101,6 +127,10 @@ class L10n {
   /// widgets and are never substituted into a sentence.
   String t(String key, [Map<String, Object?>? params]) =>
       I18n.instance.text(code, key, params);
+
+  /// A display-only number in the reader's digits. Use it for counts and
+  /// preference labels, never for formulas or input.
+  String n(Object value) => isFa ? DigitStyle.of('$value') : '$value';
 
   /// Reads the contiguous numbered keys `<prefix>.0`, `<prefix>.1`, ...
   /// Stops at the first missing index so content lists keep their length in

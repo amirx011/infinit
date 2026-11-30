@@ -281,6 +281,23 @@ The shortcut sheet in the shell lists all of them, and the three workbench
 shortcuts are bound inside `TwoPaneWorkbench`, so they only fire while focus is
 in the workbench rather than stealing keys from every page.
 
+## 10b. Accessibility, language and first run
+
+- Every formula has a spoken label (`spokenMath`); the glyphs are excluded from
+  the semantics tree. Never put a raw TeX string in a `Semantics` label.
+- Text tokens must pass WCAG AA on every palette (`contrast_test.dart`); the
+  high-contrast toggle may only raise a ratio, never lower one.
+- Every screen must lay out at 200% text. Wrap a label beside an icon in
+  `Flexible`, never in an unbounded `Row`.
+- Directional icons use `MirrorIcon`; mathematical arrows do not.
+- User-facing text lives in `assets/i18n/<language>.json`. A missing key must
+  be on the complete list in `reports/i18n_gaps.md`; the parity test enforces
+  both directions.
+- Persian numerals apply to counts and preference labels through `L10n.n`,
+  never to formulas or input.
+- First run is three skippable cards, shown once. Their flag is a preference,
+  not a separate store.
+
 ## 11. Adding a component
 
 1. Compose it from the tokens and `context.colors`; do not introduce a number

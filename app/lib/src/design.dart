@@ -84,7 +84,7 @@ abstract final class OdeTarget {
 abstract final class OdeMotion {
   static const Duration fast = Duration(milliseconds: 120);
   static const Duration base = Duration(milliseconds: 220);
-  static const Duration slow = Duration(milliseconds: 340);
+  static const Duration slow = Duration(milliseconds: 240);
 
   static Duration of(BuildContext context, Duration duration) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false

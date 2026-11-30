@@ -263,7 +263,11 @@ class _ArticleCard extends StatelessWidget {
                         ?.copyWith(color: c.muted),
                   ),
                   const Spacer(),
-                  Icon(Icons.arrow_forward_rounded, size: 15, color: c.accent),
+                  MirrorIcon(
+                    Icons.arrow_forward_rounded,
+                    size: 15,
+                    color: c.accent,
+                  ),
                 ],
               ),
             ],

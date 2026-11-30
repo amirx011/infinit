@@ -341,3 +341,54 @@ rule rather than trusting an 800x600 media size. Both rules are documented in
 Tests: `app/test/two_pane_test.dart` (4: stacked layout, split layout, drag and
 arrow keys, shortcuts). The full suite is 440 tests. Screenshot:
 `reports/ux/after/ode-desktop-split-en.png`.
+
+## UI/UX redesign — phase 7 (accessibility, localization, first run)
+
+**Spoken math.** `MathBlock`, `MathInline` and every `$...$` fragment inside
+`MathText` now carry a `Semantics` label built by `spokenMath`: a formula is
+read as "y equals x to the power of 2" rather than TeX, and the visual glyphs
+are excluded from the tree so a screen reader does not spell them. It uses the
+ASCII `plain` form when the result has one.
+
+**Contrast and targets.** A new test computes WCAG relative luminance for every
+palette in light and dark and requires 4.5:1 for text, muted text and accents
+and 3:1 for accent-on-tint; the high-contrast mode may only raise a ratio.
+Home and Settings are checked against Flutter's Android tap-target and labelled
+tap-target guidelines.
+
+**200% text.** Three app screens and the Settings page are pumped at 2x; the
+two overflows this found (the "Live preview" label and the writing-direction
+row) are fixed with `Flexible`. Settings also gained a 2x test because it is
+the densest page.
+
+**Localization.** `app/test/i18n_parity_test.dart` requires Persian to have
+every English key, every missing key in the ten lagging catalogues to be on the
+complete list in `reports/i18n_gaps.md`, and that no listed key has since been
+translated. It also enforces `i18n_leak_allowlist.txt`: no Persian or Arabic
+text in `app/lib` except the digit table. A pseudo-localization test lengthens
+every English sentence (the German/Finnish case) and pumps four screens; the
+two overflows it found in the quick-tour rows and the linear-algebra metadata
+row are fixed.
+
+**Persian numerals.** A new preference (`ui.persian_digits`) shows counts and
+preference labels as ۰۱۲۳۴۵۶۷۸۹. Formulas and input stay in Latin digits on
+purpose: the engine reads and writes Latin, and a copyable formula must match
+what was typed. The switch appears only while Persian is selected, and the
+mapping lives in `DigitStyle` so it is tested once.
+
+**First run.** Three skippable cards (what the app does, how to type math,
+where the work is stored) appear once, on the first launch, and the flag is
+written however the dialog closes. `MemorySettingsPersistence` starts as a
+returning reader, so tests of other screens are not hidden by the cards; the
+onboarding tests pass `{'onboarding_seen': 'false'}` explicitly.
+
+**Motion.** Directional icons use `MirrorIcon`, which flips in RTL; the only
+arrow that should not flip is the interval "from → to" glyph, which is
+mathematical. The animation scale is now capped at 250 ms and reduce-motion
+turns every animation off. Empty, loading and error states were audited across
+the workbenches in phases 4-6 (skeletons, `EmptyState`, `ErrorBanner`, plot
+retry).
+
+Tests: `a11y_test.dart` (7), `contrast_test.dart` (2), `i18n_parity_test.dart`
+(4), `pseudo_locale_test.dart` (1), `persian_digits_test.dart` (3),
+`onboarding_test.dart` (4). Screenshot: `reports/ux/after/onboarding-phone-*.png`.

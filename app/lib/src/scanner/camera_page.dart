@@ -593,7 +593,7 @@ class _FocusRing extends StatelessWidget {
     return IgnorePointer(
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 1.35, end: 1),
-        duration: const Duration(milliseconds: 260),
+        duration: const Duration(milliseconds: 220),
         builder: (context, value, child) =>
             Transform.scale(scale: value, child: child),
         child: Container(

@@ -138,7 +138,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context,
       duration: widget.settings.reduceMotion
           ? Duration.zero
-          : const Duration(milliseconds: 260),
+          : const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       alignment: 0.04,
     );
@@ -559,7 +559,7 @@ class _SettingsPageState extends State<SettingsPage> {
               _OptionTile(
                 icon: Icons.format_size_rounded,
                 label: labels[i],
-                subtitle: '${(kTextScaleOptions[i] * 100).round()}%',
+                subtitle: l.n('${(kTextScaleOptions[i] * 100).round()}%'),
                 trailing: Text(
                   sizes[i],
                   style: TextStyle(
@@ -592,10 +592,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   Icon(Icons.visibility_outlined, size: 15, color: c.muted),
                   const SizedBox(width: 6),
-                  Text(
-                    l.t('ui.live_preview'),
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(fontWeight: FontWeight.w600),
+                  Flexible(
+                    child: Text(
+                      l.t('ui.live_preview'),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ],
               ),
@@ -655,9 +657,11 @@ class _SettingsPageState extends State<SettingsPage> {
               color: c.muted,
             ),
             const SizedBox(width: 7),
-            Text(
-              current.rtl ? l.t('ui.right_to_left') : l.t('ui.left_to_right'),
-              style: Theme.of(context).textTheme.bodySmall,
+            Flexible(
+              child: Text(
+                current.rtl ? l.t('ui.right_to_left') : l.t('ui.left_to_right'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
           ],
         ),
@@ -666,6 +670,16 @@ class _SettingsPageState extends State<SettingsPage> {
           l.t('ui.changing_the_language_updates_labels_immediately'),
           style: Theme.of(context).textTheme.bodySmall,
         ),
+        if (s.isPersian) ...[
+          const SizedBox(height: 14),
+          _SwitchRow(
+            icon: Icons.pin_outlined,
+            title: l.t('ui.persian_digits'),
+            subtitle: l.t('ui.persian_digits_subtitle'),
+            value: s.persianDigits,
+            onChanged: s.setPersianDigits,
+          ),
+        ],
       ],
     );
   }
@@ -733,11 +747,11 @@ class _SettingsPageState extends State<SettingsPage> {
           runSpacing: 8,
           children: [
             TypeBadge(
-              l.t('ui.recent_count', {'count': recent}),
+              l.t('ui.recent_count', {'count': l.n(recent)}),
               icon: Icons.history_rounded,
             ),
             TypeBadge(
-              l.t('ui.favorite_count', {'count': favorites}),
+              l.t('ui.favorite_count', {'count': l.n(favorites)}),
               icon: Icons.bookmark_rounded,
             ),
           ],
@@ -868,7 +882,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 label: label,
                 subtitle: value == 0
                     ? l.t('ui.keeps_full_precision')
-                    : value.toStringAsFixed(value),
+                    : l.n(value.toStringAsFixed(value)),
                 selected: s.decimalPlaces == value,
                 onTap: () => s.setDecimalPlaces(value),
               ),

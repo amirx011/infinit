@@ -4218,5 +4218,17 @@
  "ui.type_a_function_and_a_centre_and_solve": "Type a function and a centre, then build the polynomial.",
  "ui.solve_shortcut": "Solve the current problem",
  "ui.focus_input_shortcut": "Focus the input field",
- "ui.clear_input_shortcut": "Clear the workbench"
+ "ui.clear_input_shortcut": "Clear the workbench",
+ "ui.onboarding_title_1": "Welcome to Infinit Lab",
+ "ui.onboarding_body_1": "An offline workspace for differential equations, integrals, limits, series and the rest of classical mathematics. Everything is computed on this device, with the steps shown.",
+ "ui.onboarding_title_2": "Type it the way you write it",
+ "ui.onboarding_body_2": "Use ^ for powers, / for fractions and sin(x) for functions. The preview under the field shows exactly what the engine will read, and the scan button turns a photo of handwriting into the same kind of input.",
+ "ui.onboarding_title_3": "Your work stays here",
+ "ui.onboarding_body_3": "Results, history and favorites are stored locally. Save a solved problem and it waits on the home screen; nothing is uploaded.",
+ "ui.onboarding_skip": "Skip",
+ "ui.onboarding_back": "Back",
+ "ui.onboarding_next": "Next",
+ "ui.onboarding_start": "Start solving",
+ "ui.persian_digits": "Persian digits",
+ "ui.persian_digits_subtitle": "Counts and preference labels use ۰۱۲۳۴۵۶۷۸۹. Formulas and input stay in Latin digits so they match what the engine reads."
 }

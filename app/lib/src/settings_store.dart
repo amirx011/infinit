@@ -76,8 +76,10 @@ class PlatformSettingsPersistence implements SettingsPersistence {
 }
 
 class MemorySettingsPersistence implements SettingsPersistence {
+  /// Tests start as a returning reader, so the first-run cards do not hide
+  /// the screen under test. Pass `{'onboarding_seen': 'false'}` to test them.
   MemorySettingsPersistence([Map<String, String>? initial])
-    : _values = Map<String, String>.from(initial ?? const {});
+    : _values = {'onboarding_seen': 'true', ...?initial};
 
   final Map<String, String> _values;
 

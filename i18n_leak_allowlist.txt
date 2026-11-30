@@ -5,3 +5,6 @@
 # the scan: the first two are not program logic, the store copy is Persian on
 # purpose.
 
+# Paths are relative to app/lib. Persian digit literals are data, not UI copy:
+# the digit table in DigitStyle is what the Persian-numerals option maps to.
+src/l10n.dart	2

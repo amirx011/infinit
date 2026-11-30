@@ -196,6 +196,8 @@ class _InfinitAppState extends State<InfinitApp> {
       listenable: settings,
       builder: (context, _) {
         final palette = OdePalette.byId(settings.palette);
+        DigitStyle.persian =
+            settings.locale.languageCode == 'fa' && settings.persianDigits;
         return MaterialApp(
           title: 'Infinit Lab',
           debugShowCheckedModeBanner: false,
@@ -278,6 +280,25 @@ class HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       _engineError = e.toString();
     }
+    if (!widget.settings.onboardingSeen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showOnboarding());
+    }
+  }
+
+  /// Three skippable cards, once. A returning reader never sees them again
+  /// because the flag is written as soon as the dialog closes.
+  Future<void> _showOnboarding() async {
+    if (!mounted || widget.settings.onboardingSeen) return;
+    final l10n = L10n(widget.settings.locale);
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (context) => _OnboardingDialog(
+        l10n: l10n,
+        reduceMotion: widget.settings.reduceMotion,
+      ),
+    );
+    await widget.settings.markOnboardingSeen();
   }
 
   void _open(int index, {String? seed, Map<String, String>? fields}) {
@@ -3837,13 +3858,17 @@ class _HeroPreview extends StatelessWidget {
               children: [
                 Icon(items[i].$1, size: 14, color: c.muted),
                 const SizedBox(width: 7),
-                Text(
-                  items[i].$2,
-                  style: TextStyle(
-                    fontFamily: 'Vazirmatn',
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: c.muted,
+                Flexible(
+                  child: Text(
+                    items[i].$2,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.muted,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -4143,3 +4168,158 @@ class _HoverSurfaceState extends State<_HoverSurface> {
 }
 
 TextDirection l10nDirection(BuildContext context) => Directionality.of(context);
+
+/// First-run cards: what the app does, how to type math, and where the work is
+/// kept. At most three, every one skippable, and the flag is written when the
+/// dialog closes however it closes.
+class _OnboardingDialog extends StatefulWidget {
+  const _OnboardingDialog({required this.l10n, required this.reduceMotion});
+
+  final L10n l10n;
+  final bool reduceMotion;
+
+  @override
+  State<_OnboardingDialog> createState() => _OnboardingDialogState();
+}
+
+class _OnboardingDialogState extends State<_OnboardingDialog> {
+  final _controller = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _go(int page) {
+    final next = page.clamp(0, 2);
+    if (next == _page) return;
+    setState(() => _page = next);
+    _controller.animateToPage(
+      next,
+      duration: widget.reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.l10n;
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    final cards = [
+      (
+        Icons.functions_rounded,
+        l.t('ui.onboarding_title_1'),
+        l.t('ui.onboarding_body_1'),
+      ),
+      (
+        Icons.keyboard_alt_outlined,
+        l.t('ui.onboarding_title_2'),
+        l.t('ui.onboarding_body_2'),
+      ),
+      (
+        Icons.lock_outline_rounded,
+        l.t('ui.onboarding_title_3'),
+        l.t('ui.onboarding_body_3'),
+      ),
+    ];
+    return AlertDialog(
+      insetPadding: const EdgeInsets.all(20),
+      contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 250,
+              child: PageView.builder(
+                controller: _controller,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: cards.length,
+                itemBuilder: (context, index) {
+                  final card = cards[index];
+                  return SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: c.accentSoft,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(card.$1, color: c.accent, size: 24),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          card.$2,
+                          style: theme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          card.$3,
+                          style: theme.bodyMedium?.copyWith(height: 1.65),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (var i = 0; i < cards.length; i++)
+                  Container(
+                    width: i == _page ? 18 : 7,
+                    height: 7,
+                    margin: const EdgeInsetsDirectional.only(end: 6),
+                    decoration: BoxDecoration(
+                      color: i == _page ? c.accent : c.line,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                const Spacer(),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    '${_page + 1} / ${cards.length}',
+                    style: theme.bodySmall?.copyWith(color: c.muted),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.t('ui.onboarding_skip')),
+        ),
+        if (_page > 0)
+          TextButton(
+            onPressed: () => _go(_page - 1),
+            child: Text(l.t('ui.onboarding_back')),
+          ),
+        FilledButton(
+          onPressed: _page == 2
+              ? () => Navigator.of(context).pop()
+              : () => _go(_page + 1),
+          child: Text(
+            _page == 2 ? l.t('ui.onboarding_start') : l.t('ui.onboarding_next'),
+          ),
+        ),
+      ],
+    );
+  }
+}
