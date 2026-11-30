@@ -5,9 +5,12 @@ import 'package:flutter/services.dart';
 
 import '../app_state.dart';
 import '../app_version.dart';
+import '../design.dart';
+import '../recognition/model_repository.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'model_manager_page.dart';
 
 /// One destination in the settings index. The keys point at the section
 /// wrappers so the index can scroll the page without a second ScrollView.
@@ -69,6 +72,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _solutionsKey = GlobalKey();
   final _workspaceKey = GlobalKey();
   final _dataKey = GlobalKey();
+  final _recognitionKey = GlobalKey();
   final _deviceKey = GlobalKey();
   final _aboutKey = GlobalKey();
   int _active = 0;
@@ -108,6 +112,11 @@ class _SettingsPageState extends State<SettingsPage> {
       key: _dataKey,
       icon: Icons.cleaning_services_outlined,
       label: widget.l10n.t('ui.data'),
+    ),
+    _SettingsDestination(
+      key: _recognitionKey,
+      icon: Icons.document_scanner_outlined,
+      label: widget.l10n.t('ui.recognition'),
     ),
     _SettingsDestination(
       key: _deviceKey,
@@ -326,6 +335,14 @@ class _SettingsPageState extends State<SettingsPage> {
                       title: l.t('ui.data'),
                       subtitle: l.t('ui.data_subtitle'),
                       child: _data(context, s, l),
+                    ),
+                    const SizedBox(height: 16),
+                    _section(
+                      key: _recognitionKey,
+                      icon: Icons.document_scanner_outlined,
+                      title: l.t('ui.recognition'),
+                      subtitle: l.t('ui.recognition_subtitle'),
+                      child: _recognition(context, s, l),
                     ),
                     const SizedBox(height: 16),
                     _section(
@@ -938,6 +955,82 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ],
             ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// What actually reads handwriting in this build, and — only when the
+  /// build opts in on a desktop — the way to the model manager preview.
+  Widget _recognition(BuildContext context, AppSettings s, L10n l) {
+    final c = context.colors;
+    final canManage =
+        kModelManagerBuild && (Platform.isLinux || Platform.isWindows);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: c.cardAlt,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: c.line),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.document_scanner_outlined, size: 18, color: c.accent),
+              const SizedBox(width: OdeSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l.t('ui.recognizer_builtin'),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l.t('ui.recognizer_builtin_subtitle'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: OdeSpace.sm),
+              TypeBadge(l.t('ui.model_status_active'), tone: c.success),
+            ],
+          ),
+        ),
+        if (canManage) ...[
+          const SizedBox(height: OdeSpace.md),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ModelManagerPage(
+                  l10n: l,
+                  repository: FakeModelRepository(),
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.memory_rounded, size: 18),
+            label: Text(l.t('ui.manage_models')),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, OdeTarget.min),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l.t('ui.manage_models_subtitle'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ] else ...[
+          const SizedBox(height: OdeSpace.sm),
+          Text(
+            l.t('ui.manage_models_desktop_only'),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ],

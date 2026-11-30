@@ -282,3 +282,37 @@ recorded as a recommendation instead of faking a control.
 Tests: `app/test/results_experience_test.dart` (8), `app/test/solve_lifecycle_test.dart`
 (5: guard, cancel, timeout, status bar, message mapping),
 `app/test/plot_failure_test.dart` (1); the full suite is 427 tests.
+
+## UI/UX redesign — phase 5 (Settings, About and the model manager)
+
+Settings now has a **Recognition** group beside Appearance, Language,
+Typography, Reading, Solutions, Workspace, Data, Device and About. It states
+what actually reads handwriting in this build — the template scanner inside
+`libodecore`, offline, no download — and, only when the build opts in on
+Linux/Windows, a way into the model-manager preview.
+
+About already drew the app version from the generated `app_version.dart`, which
+`test/app_version_test.dart` checks against `app/pubspec.yaml`; the engine
+version is a separate badge, because the two numbers are not the same thing.
+`test/settings_groups_test.dart` asserts the groups, the version, and that
+every preference written through `AppSettings` survives a reload of the same
+store (theme, palette, locale, text scale, steps, checks, graphs, LaTeX copy,
+reduce motion, contrast, compact, desktop mode).
+
+**Model manager preview** (`app/lib/src/pages/model_manager_page.dart`):
+`ModelRepository` is the contract; `FakeModelRepository` provides the built-in
+scanner plus the int8 and fp32 pix2text packages with the measured numbers
+(20.2% exact at oracle@3, 25/124; 15.3% greedy; 31 MB / 210 MB). Install, set
+active, remove, test speed and import-from-file all work against the fake, and
+the incompatible package refuses installation with the reason (more RAM than
+the 8 GB target) instead of a dead button. A banner says the screen is a
+sample repository and that the built-in scanner is what runs today.
+
+The whole screen is compiled out unless
+`--dart-define=INFINIT_MODEL_MANAGER=true`, and the settings entry appears only
+on Linux/Windows, so a phone build cannot link it by accident.
+
+Tests: `app/test/model_manager_test.dart` (7) and
+`app/test/settings_groups_test.dart` (2). Screenshots:
+`reports/ux/after/model-manager-desktop-en.png` and
+`model-manager-phone-fa.png`.

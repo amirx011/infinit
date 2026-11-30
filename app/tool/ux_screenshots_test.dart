@@ -17,7 +17,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
 import 'package:infinit/src/app_state.dart';
 import 'package:infinit/src/i18n/catalog.dart';
+import 'package:infinit/src/l10n.dart';
+import 'package:infinit/src/pages/model_manager_page.dart';
+import 'package:infinit/src/recognition/model_repository.dart';
 import 'package:infinit/src/settings_store.dart';
+import 'package:infinit/src/theme.dart';
 import 'package:infinit/src/widgets.dart';
 
 const _shotKey = ValueKey('ux-shot');
@@ -288,6 +292,34 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.ensureVisible(find.byType(MethodBadge).first);
       await tester.pump(const Duration(milliseconds: 400));
+      await _capture(tester, '../reports/ux/$_out/${entry.$3}');
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('the model manager preview', (tester) async {
+    for (final entry in const [
+      (Locale('en'), desktop, 'model-manager-desktop-en'),
+      (Locale('fa'), phone, 'model-manager-phone-fa'),
+    ]) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = entry.$2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: _shotKey,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+            home: ModelManagerPage(
+              l10n: L10n(entry.$1),
+              repository: FakeModelRepository(delay: Duration.zero),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
       await _capture(tester, '../reports/ux/$_out/${entry.$3}');
       await tester.pumpWidget(const SizedBox.shrink());
     }

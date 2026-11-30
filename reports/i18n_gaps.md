@@ -29,8 +29,8 @@ purely one of language coverage.
 
 ## UI redesign keys
 
-The UI redesign added these 98 keys to `en.json` and `fa.json` only; the ten
-other catalogues fall back to English until a translator fills them (980
+The UI redesign added these 133 keys to `en.json` and `fa.json` only; the ten
+other catalogues fall back to English until a translator fills them (1,330
 strings). The first group is the shell and input workbench:
 
 `ui.recent_problems`, `ui.favorite_problems`, `ui.unknown_workbench`,
@@ -58,3 +58,26 @@ The result experience added 71:
   `ui.try_a_smaller_interval`, `ui.could_not_draw_the_plot`.
 - `ui.hint_simplify_or_numeric`, `ui.hint_unsupported_family`,
   `ui.hint_check_syntax`.
+
+The Settings phase added 35 more, all user-facing on the new Recognition
+section and the desktop model-manager preview:
+
+`ui.recognition`, `ui.recognition_subtitle`, `ui.recognizer_builtin`,
+`ui.recognizer_builtin_subtitle`, `ui.manage_models`,
+`ui.manage_models_subtitle`, `ui.manage_models_desktop_only`,
+`ui.model_manager_title`, `ui.model_manager_subtitle`,
+`ui.model_preview_notice`, `ui.model_status_active`,
+`ui.model_status_installed`, `ui.model_status_available`,
+`ui.model_status_incompatible`, `ui.model_install`, `ui.model_activate`,
+`ui.model_remove`, `ui.model_test_speed`, `ui.model_import`, `ui.model_size`,
+`ui.model_ram`, `ui.model_license`, `ui.model_accuracy`, `ui.model_speed`,
+`ui.model_test_result`, `ui.model_action_failed`, `ui.model_install_failed`,
+`ui.model_import_failed`, `ui.model_not_found`,
+`ui.model_builtin_cannot_be_removed`, `ui.model_needs_more_ram`,
+`ui.model_builtin_desc`, `ui.model_pix2text_desc`,
+`ui.model_pix2text_fp32_desc`, `ui.model_imported_desc`.
+
+The model-manager screen is compiled out unless the build passes
+`--dart-define=INFINIT_MODEL_MANAGER=true`, so the ten fallback catalogues only
+show these strings in a preview build.
+
