@@ -1,0 +1,2 @@
+Terminated                 ASAN_OPTIONS=detect_leaks=0:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 "$OUT" --seconds "$SECONDS_ARG" --seed "$SEED_ARG"
+exit=143

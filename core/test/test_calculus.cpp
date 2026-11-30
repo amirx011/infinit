@@ -115,6 +115,17 @@ int main() {
         expect(r.solution && toPlain(r.solution) == "x/y",
                "implicit derivative treats y as the dependent variable");
     }
+    {
+        // The total derivative substitutes -F_x/F_y for every y, so the tree
+        // grows by an order of magnitude per step.  Before the bound this
+        // order-10 request ran for minutes; it must refuse immediately.
+        Result huge = derivativeExpression("y' = sin(x*y)", "x", 10, "en");
+        expect(!huge.ok, "an oversized implicit derivative is refused");
+        expect(huge.errorCode == "too_complex",
+               "the oversized implicit derivative reports too_complex");
+        Result normal = derivativeExpression("x^2 + y^2 = 4", "x", 2, "en");
+        expect(normal.ok, "an ordinary implicit derivative is untouched");
+    }
 
     // ------------------------------------------------- definite integrals
     {

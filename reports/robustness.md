@@ -241,3 +241,27 @@ at order 5 takes 10 ms).
   build of the app was made.
 * Windows and Android sanitizer builds were not attempted; only the Linux x86-64
   build was measured.
+
+## Phase 6 follow-up — a hang the bounded session found
+
+### ROB-016 — an implicit derivative had no size bound
+
+The 30-minute ASan session stopped making progress at iteration 22,908 and was
+still running 17 minutes later. The payload on disk was
+`{"mode":"derivative","input":"y' =sin(x*y)","order":10}`.
+
+The explicit derivative path refuses a tree larger than 5,000 nodes after every
+order (ROB-015); the implicit path total-differentiates `-F_x/F_y` and grows by
+about an order of magnitude per step with no check. Order 4 returned an 83 KB
+expression, order 6 did not return in 8 s, and the release build did not return
+in 30 s.
+
+Fix: the implicit loop now applies the same 5,000-node bound and refuses with
+`too_complex` (BUG-023). A regression in `test_calculus.cpp` pins the refusal
+and the untouched ordinary case. The fuzz driver also has a per-call watchdog
+now, so the next hang costs one iteration instead of the session.
+
+**Correction to the session log.** The first session's log records
+`exit=143` because the process was stopped by hand; it produced no iteration
+count. The second session runs the rebuilt library from a fixed seed and
+reports its own count.

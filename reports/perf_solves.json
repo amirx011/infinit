@@ -1,0 +1,102 @@
+[
+ {
+  "ms": 17.73337100007666,
+  "case": "(x*y - 1)dx + (x^2 - x*y)dy = 0",
+  "mode": "ode"
+ },
+ {
+  "ms": 10.850659999960044,
+  "case": "y dx + (x^2*y - x)dy = 0",
+  "mode": "ode"
+ },
+ {
+  "ms": 10.489567999911742,
+  "case": "taylor_ln",
+  "mode": "taylor"
+ },
+ {
+  "ms": 9.416450000117038,
+  "case": "y''' - y = 0",
+  "mode": "ode"
+ },
+ {
+  "ms": 8.850259999917398,
+  "case": "y' = y^2 - 2/x^2",
+  "mode": "ode"
+ },
+ {
+  "ms": 8.621480999863707,
+  "case": "fourier_x2_exp",
+  "mode": "topic"
+ },
+ {
+  "ms": 8.584510999980921,
+  "case": "y' = y^2 - y/x + 1/x^2",
+  "mode": "ode"
+ },
+ {
+  "ms": 8.123243999989427,
+  "case": "y' = 1/(x+y)",
+  "mode": "ode"
+ },
+ {
+  "ms": 7.297955000012735,
+  "case": "(y*exp(x*y)+2*x)dx + (x*exp(x*y)+3*y^2)dy = 0",
+  "mode": "ode"
+ },
+ {
+  "ms": 7.29582400003892,
+  "case": "optimize_extra_symbol",
+  "mode": "optimize"
+ },
+ {
+  "ms": 6.9669699998939905,
+  "case": "y' = (x+y)^2",
+  "mode": "ode"
+ },
+ {
+  "ms": 6.197580999923957,
+  "case": "fourier_x2",
+  "mode": "topic"
+ },
+ {
+  "ms": 5.822390000048472,
+  "case": "(y*cos(x*y)+2*x)dx + (x*cos(x*y)+1)dy = 0",
+  "mode": "ode"
+ },
+ {
+  "ms": 5.408877000036227,
+  "case": "2*y'*cos(x) = 2*cos(x)^2 - y*sin(x) + y^2",
+  "mode": "ode"
+ },
+ {
+  "ms": 5.300562999991598,
+  "case": "fourier_x",
+  "mode": "topic"
+ },
+ {
+  "ms": 5.158005999874149,
+  "case": "x*y*y' - y^2 + x^2*e^(y/x) = 0",
+  "mode": "ode"
+ },
+ {
+  "ms": 4.83499999995729,
+  "case": "y' + y*tan(x) = y^3*cos(x)",
+  "mode": "ode"
+ },
+ {
+  "ms": 4.593257999886191,
+  "case": "optimize_unbounded_csc",
+  "mode": "optimize"
+ },
+ {
+  "ms": 4.205107999950997,
+  "case": "y' - 3*y = x^4",
+  "mode": "ode"
+ },
+ {
+  "ms": 4.189501999917411,
+  "case": "y = x*(y')^2 + (y')^3",
+  "mode": "ode"
+ }
+]

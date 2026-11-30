@@ -1,0 +1,7 @@
+mode=derivative order=10
+{"mode":"derivative","input":"y' =sin(x*y)","order":10}
+
+Found at iteration 22908 of the 2026-11-30 ASan session (seed 20261130).
+Before BUG-023 this request did not return within 35 minutes under ASan or
+30 seconds on the release build. After the node bound it answers `too_complex`
+in about 0.04 s.

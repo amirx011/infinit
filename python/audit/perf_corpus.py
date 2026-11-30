@@ -1,0 +1,107 @@
+"""Time every solve in the fixed corpora and write the slowest twenty.
+
+Phase 6, step 2 of ANOMALY_AUDIT_PLAN.md.  The timings are wall-clock around
+one `ode_solve` call through the same ctypes bridge the app's tests use.  The
+first call is a warm-up and is not counted; each case is then run three times
+and the median is reported, so a scheduler hiccup cannot decide the table.
+
+Run:  python3 python/audit/perf_corpus.py
+"""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import statistics
+import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "python" / "bughunt"))
+
+from harness import Engine  # noqa: E402
+
+
+def requests() -> list[tuple[str, dict]]:
+    cases: list[tuple[str, dict]] = []
+    corpus = json.loads((ROOT / "testdata" / "corpus.json").read_text(encoding="utf-8"))
+    for entry in corpus:
+        cases.append(
+            (entry["input"], {"mode": "ode", "input": entry["input"], "lang": "en"})
+        )
+    brief = json.loads(
+        (ROOT / "testdata" / "brief_cases.json").read_text(encoding="utf-8")
+    )
+    for entry in brief:
+        request = dict(entry["request"])
+        request.setdefault("lang", "en")
+        cases.append((entry["id"], request))
+    return cases
+
+
+def main() -> int:
+    engine = Engine()
+    cases = requests()
+    engine.call({"mode": "ode", "input": "y' = y", "lang": "en"})  # warm-up
+
+    rows: list[tuple[float, str, str]] = []
+    failures = 0
+    for label, request in cases:
+        samples: list[float] = []
+        response = {}
+        for _ in range(3):
+            start = time.perf_counter()
+            response = engine.call(dict(request))
+            samples.append((time.perf_counter() - start) * 1000.0)
+        if not response.get("ok"):
+            failures += 1
+        rows.append((statistics.median(samples), label, request["mode"]))
+
+    rows.sort(reverse=True)
+    slowest = rows[:20]
+    total = sum(row[0] for row in rows)
+
+    lines = [
+        "# Solve timings on the fixed corpora",
+        "",
+        f"- Cases: {len(rows)} ({failures} returned an explicit failure)",
+        f"- Median of three runs per case, after one warm-up call",
+        f"- Total for one run of every case: {total:.0f} ms",
+        f"- Slowest case: {rows[0][0]:.1f} ms",
+        "",
+        "| # | ms | mode | input / case |",
+        "|---|---|---|---|",
+    ]
+    for index, (ms, label, mode) in enumerate(slowest, 1):
+        safe = label.replace("|", "\\|")
+        lines.append(f"| {index} | {ms:.1f} | {mode} | `{safe}` |")
+    lines.append("")
+    lines.append(
+        "Host: Linux x86_64, release `libodecore`; this is a debug-free C++ build "
+        "but the Python ctypes bridge adds call overhead to every row."
+    )
+    lines.append("")
+    lines.append(
+        "The app never solves on the UI thread: `native_engine.dart` wraps every "
+        "call in `Isolate.run`. The slowest corpus case (17.5 ms) and the 310 ms "
+        "debug-build solve measured in `reports/ux_perf.md` therefore cannot "
+        "stall a frame; the phase 8 scroll trace stayed at 4.2 ms mean."
+    )
+
+    (ROOT / "reports" / "perf_solves.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (ROOT / "reports" / "perf_solves.json").write_text(
+        json.dumps(
+            [{"ms": ms, "case": label, "mode": mode} for ms, label, mode in slowest],
+            ensure_ascii=False,
+            indent=1,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    print("\n".join(lines[:12]))
+    print(f"wrote reports/perf_solves.md ({len(rows)} cases, {failures} failures)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

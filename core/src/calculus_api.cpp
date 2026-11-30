@@ -32,14 +32,6 @@ std::string fmtReal(double v) {
 
 std::string boundText(const Ex& e) { return e ? toPlain(e) : std::string("?"); }
 
-// Number of nodes in an expression tree.
-size_t astSize(const Ex& a) {
-    if (!a) return 0;
-    size_t s = 1;
-    for (const auto& child : a->args) s += astSize(child);
-    return s;
-}
-
 static std::string jsonEscapeStr(const std::string& v) {
     std::string out;
     out.reserve(v.size() + 8);

@@ -16,6 +16,9 @@ struct DerivationNote {
     int depth = 0;       // recursion depth (0 = whole expression)
 };
 
+// Number of nodes in an expression tree.
+size_t astSize(const Ex& a);
+
 // Differentiate an expression tree node by node, recording every rule that fires.
 Ex diffAst(const Ex& a, const std::string& v, std::vector<DerivationNote>* notes = nullptr,
            int depth = 0);

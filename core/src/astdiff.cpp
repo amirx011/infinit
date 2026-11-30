@@ -15,9 +15,18 @@
 #include "calculus_ext.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <sstream>
 
 namespace ode {
+
+// Number of nodes in an expression tree.
+size_t astSize(const Ex& a) {
+    if (!a) return 0;
+    size_t s = 1;
+    for (const auto& child : a->args) s += astSize(child);
+    return s;
+}
 namespace {
 
 std::string clip(const std::string& s, size_t maxLen = 72) {
@@ -212,10 +221,19 @@ Ex implicitDerivativeOf(const Ex& F, const std::string& x, const std::string& y,
     if (first) *first = yp;
     if (order == 1) return yp;
 
+    // The total derivative replaces every y with -F_x/F_y, so the tree grows by
+    // roughly an order of magnitude per step just like the explicit path.  An
+    // order-10 request on a trigonometric F otherwise runs for minutes before
+    // it can even be printed.  The explicit derivative refuses past the same
+    // node count for the same reason.
+    constexpr size_t kMaxImplicitNodes = 5000;
     Ex cur = yp;
     for (int k = 2; k <= order; ++k) {
         Ex total = Add(diffAst(cur, x), Mul(yp, diffAst(cur, y)));
         cur = simplify(total);
+        if (astSize(cur) > kMaxImplicitNodes)
+            throw EngineError("too_complex",
+                              "the implicit derivative is too large to display");
     }
     return cur;
 }
