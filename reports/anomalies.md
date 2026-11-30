@@ -48,3 +48,4 @@ is only used by the Flutter tool to fill the platform metadata (Android
   version, labelled "Engine version" in the UI).
 - `app/test/version_source_test.dart` reads `pubspec.yaml` and asserts both the
   generated constants and the rendered Settings screen.
+| AN-018 | F — build portability | High | `core/src/expr.hpp` | the armeabi-v7a Android build failed: `productOfRationals` used `operator*` before its declaration, which compiles only on targets with `__int128` and only failed on 32-bit ARM | moved a declaration above the function; the full three-ABI APK build now succeeds (1.0.8) | Fixed, verified by `scripts/build_android.sh` |

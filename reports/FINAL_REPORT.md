@@ -169,12 +169,12 @@ in `reports/bugs/BUG-001.md` … `BUG-023.md`.
 |---|---:|---:|---:|
 | A — single source of truth / contract / artifact | 5 | 4 | 1 |
 | E — documentation drift | 4 | 4 | 0 |
-| F — build, packaging and toolchain | 3 | 2 | 1 |
+| F — build, packaging and toolchain | 4 | 3 | 1 |
 | L — dependency, test-guard and localisation hygiene | 4 | 2 | 2 |
 | I — accessibility / plan gap | 1 | 0 | 1 |
-| **Total** | **17** | **12** | **5** |
+| **Total** | **18** | **13** | **5** |
 
-By severity: 4 High (3 fixed), 7 Medium (6 fixed), 6 Low (3 fixed). The five
+By severity: 5 High (4 fixed), 7 Medium (6 fixed), 6 Low (3 fixed). The five
 open items are:
 
 - AN-006 — the in-app text-size menu stops at 125%; 200% is covered at system

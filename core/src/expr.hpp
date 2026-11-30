@@ -187,6 +187,10 @@ inline Rational rationalFromWide(WideInt n, WideInt d) {
 }
 #endif
 
+// Defined below; the 32-bit path of productOfRationals needs the declaration
+// because a non-dependent call is looked up at template/parse point.
+inline Rational operator*(Rational a, Rational b);
+
 // Multiply a whole product of rational factors in one wide accumulator.
 // Reducing only at the end keeps products like (a/C)*(a/C)*M exact: the
 // pairwise product a^2/C^2 alone can exceed int64 while a^2*M/C^2 fits.
