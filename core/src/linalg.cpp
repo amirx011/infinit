@@ -2217,8 +2217,10 @@ static std::vector<std::complex<double>> charPolyRoots(const Poly& ch) {
         coeff[n - i] = std::complex<double>(ch.c[i].toDouble(), 0.0);
     std::vector<std::complex<double>> roots(n);
     const double radius = 1.0 + 0.5 * std::fabs(coeff[0].real());
+    // M_PI is a POSIX extension that MSVC does not define.
+    const double pi = std::acos(-1.0);
     for (int k = 0; k < n; ++k)
-        roots[k] = std::polar(radius, 2.0 * M_PI * k / n + 0.4);
+        roots[k] = std::polar(radius, 2.0 * pi * k / n + 0.4);
     auto eval = [&](std::complex<double> z) {
         std::complex<double> sum = 0.0;
         for (const auto& c : coeff) sum = sum * z + c;

@@ -80,10 +80,14 @@ struct Rational {
             throw OverflowError("integer coefficient too large");
         Rational r((long long)wideNum, bestD);
 #else
-        long long num = 0;
-        if (__builtin_mul_overflow(ip, bestD, &num) ||
-            __builtin_add_overflow(num, bestN, &num))
+        // MSVC and 32-bit ARM have no __int128 and MSVC has no GCC builtins
+        // either, so check the multiply-add with plain integer division.
+        // bestD > 0 and bestN is in [0, bestD), so only a positive overflow
+        // is possible after the multiplication.
+        if (bestD <= 0 || ip > (INT64_MAX - bestN) / bestD ||
+            ip < INT64_MIN / bestD)
             throw OverflowError("integer coefficient too large");
+        const long long num = ip * bestD + bestN;
         Rational r(num, bestD);
 #endif
         return neg ? Rational(negatedOrThrow(r.n), r.d) : r;
