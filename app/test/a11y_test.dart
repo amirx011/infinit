@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
 import 'package:infinit/src/app_state.dart';
-import 'package:infinit/src/app_version.dart';
 import 'package:infinit/src/design.dart';
 import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/l10n.dart';
@@ -126,7 +125,6 @@ void main() {
               child: SettingsPage(
                 settings: await _settings(textScale: 2),
                 l10n: const L10n(Locale('en')),
-                appVersion: kAppVersion,
                 engineVersion: '1.0.7',
               ),
             ),

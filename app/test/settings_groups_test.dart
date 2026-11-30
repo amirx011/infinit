@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/app_state.dart';
-import 'package:infinit/src/app_version.dart';
 import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/l10n.dart';
 import 'package:infinit/src/pages/settings_page.dart';
@@ -35,7 +34,6 @@ void main() {
             child: SettingsPage(
               settings: settings,
               l10n: const L10n(Locale('en')),
-              appVersion: kAppVersion,
               engineVersion: '1.0.7',
             ),
           ),
@@ -56,8 +54,9 @@ void main() {
       expect(find.text(group), findsWidgets, reason: 'missing $group');
     }
 
-    expect(find.textContaining(kAppVersion), findsWidgets);
-    expect(find.textContaining('$kAppBuildNumber'), findsWidgets);
+    // The app version is deliberately not shown in the interface.
+    expect(find.textContaining('App version'), findsNothing);
+    expect(find.textContaining(RegExp(r'v\d+\.\d+\.\d+')), findsNothing);
     expect(find.text('Template scanner'), findsOneWidget);
     expect(find.textContaining('needs no model download'), findsOneWidget);
     // The preview is compiled out unless the build opts in.

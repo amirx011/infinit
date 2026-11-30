@@ -4090,7 +4090,6 @@
  "ui.favorites_cleared": "نشان‌شده‌ها پاک شد",
  "ui.recent_count": "{count} مورد اخیر",
  "ui.favorite_count": "{count} مورد ذخیره‌شده",
- "ui.about_app_version": "نسخهٔ برنامه",
  "ui.about_engine_version": "موتور",
  "ui.input_problem_unclosed": "یک پرانتز بسته کم است.",
  "ui.input_problem_extra": "یک پرانتز بستهٔ اضافه وجود دارد.",

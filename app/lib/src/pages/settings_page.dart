@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_state.dart';
-import '../app_version.dart';
 import '../design.dart';
 import '../recognition/model_repository.dart';
 import '../l10n.dart';
@@ -47,15 +46,11 @@ class SettingsPage extends StatefulWidget {
     super.key,
     required this.settings,
     required this.l10n,
-    required this.appVersion,
     required this.engineVersion,
   });
 
   final AppSettings settings;
   final L10n l10n;
-
-  /// Application version from `app/pubspec.yaml` (generated file).
-  final String appVersion;
 
   /// Version reported by the native engine; a different number on purpose.
   final String engineVersion;
@@ -147,8 +142,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _copyDiagnostics(L10n l) async {
     final s = widget.settings;
     final text = [
-      'Infinit Lab ${widget.appVersion} (${widget.settings.locale.languageCode})',
-      'App build: $kAppBuildNumber',
+      'Infinit Lab (${widget.settings.locale.languageCode})',
       'Engine: ${widget.engineVersion}',
       'OS: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
       'Theme: ${s.themeMode.name} · palette: ${s.palette}',
@@ -232,12 +226,6 @@ class _SettingsPageState extends State<SettingsPage> {
                         l.t('ui.local_preferences'),
                         icon: Icons.lock_outline_rounded,
                       ),
-                      if (widget.appVersion.isNotEmpty)
-                        TypeBadge(
-                          'v${widget.appVersion}',
-                          icon: Icons.sell_outlined,
-                          tone: c.muted,
-                        ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -1060,11 +1048,6 @@ class _SettingsPageState extends State<SettingsPage> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            TypeBadge(
-              '${l.t('ui.about_app_version')} ${widget.appVersion}'
-              ' (${kAppBuildNumber})',
-              icon: Icons.sell_outlined,
-            ),
             if (widget.engineVersion.isNotEmpty)
               TypeBadge(
                 '${l.t('ui.about_engine_version')} ${widget.engineVersion}',
@@ -1108,7 +1091,6 @@ class _SettingsPageState extends State<SettingsPage> {
               onPressed: () => showLicensePage(
                 context: context,
                 applicationName: 'Infinit Lab',
-                applicationVersion: '${widget.appVersion} (${kAppBuildNumber})',
               ),
               icon: const Icon(Icons.article_outlined, size: 17),
               label: Text(l.t('ui.licences')),

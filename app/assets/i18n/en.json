@@ -4090,7 +4090,6 @@
  "ui.favorites_cleared": "Favorites cleared",
  "ui.recent_count": "{count} recent",
  "ui.favorite_count": "{count} saved",
- "ui.about_app_version": "App version",
  "ui.about_engine_version": "Engine",
  "ui.input_problem_unclosed": "A closing parenthesis is missing.",
  "ui.input_problem_extra": "There is an extra closing parenthesis.",

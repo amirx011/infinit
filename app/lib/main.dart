@@ -7,7 +7,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 
 import 'src/app_state.dart';
-import 'src/app_version.dart';
 import 'src/curriculum_articles.dart';
 import 'src/design.dart';
 import 'src/desktop_viewport.dart';
@@ -636,7 +635,6 @@ class HomeScreenState extends State<HomeScreen> {
           key: const ValueKey('settings'),
           settings: widget.settings,
           l10n: l10n,
-          appVersion: kAppVersion,
           engineVersion: _version,
         );
       case 23:
