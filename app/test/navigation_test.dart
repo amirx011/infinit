@@ -1,0 +1,150 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:infinit/main.dart';
+import 'package:infinit/src/app_state.dart';
+import 'package:infinit/src/i18n/catalog.dart';
+import 'package:infinit/src/l10n.dart';
+import 'package:infinit/src/settings_store.dart';
+
+Future<AppSettings> _settings() async {
+  final settings = AppSettings(persistence: MemorySettingsPersistence());
+  await settings.load();
+  return settings;
+}
+
+void _phone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(500, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    I18n.instance = await I18n.load();
+  });
+
+  testWidgets('the phone shell carries a bottom navigation bar', (
+    tester,
+  ) async {
+    _phone(tester);
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Modules'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+  });
+
+  testWidgets('the wide shell has no bottom bar', (tester) async {
+    tester.view.physicalSize = const Size(1500, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byKey(const ValueKey('nav-side')), findsOneWidget);
+  });
+
+  testWidgets('the module directory searches and opens a module', (
+    tester,
+  ) async {
+    _phone(tester);
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Search modules'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Taylor');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Taylor & Maclaurin'), findsOneWidget);
+    await tester.tap(find.text('Taylor & Maclaurin'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search modules'), findsNothing);
+    expect(find.text('Taylor & Maclaurin'), findsOneWidget);
+  });
+
+  testWidgets('the home screen opens the same directory', (tester) async {
+    _phone(tester);
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final browse = find.text('Browse all modules');
+    await tester.ensureVisible(browse);
+    await tester.pumpAndSettle();
+    await tester.tap(browse);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, 'Wronskian');
+    await tester.pumpAndSettle();
+    expect(find.text('Wronskian'), findsNWidgets(2));
+    await tester.tap(find.text('Wronskian').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Search modules'), findsNothing);
+    expect(find.text('Wronskian & linear independence'), findsOneWidget);
+  });
+
+  test('the directory covers the navigation tree exactly once', () async {
+    final l10n = const L10n(Locale('en'));
+    final nav = navReachableIndices(l10n).where((i) => i != 22).toList();
+    final directory = moduleDirectoryIndices(l10n);
+    expect(directory.toSet(), nav.toSet());
+    expect(directory.length, directory.toSet().length);
+  });
+
+  testWidgets('the current module and its input survive a resize', (
+    tester,
+  ) async {
+    _phone(tester);
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Taylor');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Taylor & Maclaurin'));
+    await tester.pumpAndSettle();
+
+    final input = find.byType(TextField).first;
+    await tester.enterText(input, 'exp(x)');
+    await tester.pump();
+
+    tester.view.physicalSize = const Size(1500, 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('Taylor & Maclaurin'), findsWidgets);
+    expect(find.text('exp(x)'), findsOneWidget);
+  });
+
+  testWidgets('a search with no match shows the empty state', (tester) async {
+    _phone(tester);
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'zzzz-nothing');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No module matches that search.'),
+      findsOneWidget,
+    );
+  });
+}

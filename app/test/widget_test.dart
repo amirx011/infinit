@@ -157,7 +157,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.menu_rounded).first);
     await tester.pumpAndSettle();
-    expect(find.text('Modules'), findsOneWidget);
+    expect(find.text('Modules'), findsWidgets);
     expect(find.text('Integral'), findsWidgets);
 
     await tester.tap(find.text('Differential & integral'));
@@ -911,7 +911,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.settings_rounded).first);
     await tester.pumpAndSettle();
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Settings'), findsWidgets);
     expect(find.text('Appearance'), findsWidgets);
     expect(find.text('Language'), findsOneWidget);
     expect(find.text('System'), findsOneWidget);
@@ -1098,7 +1098,8 @@ void main() {
       find.descendant(of: bar, matching: find.byIcon(Icons.settings_rounded)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Settings'), findsOneWidget);
+    // The phone shell also labels its bottom-bar destination "Settings".
+    expect(find.text('Settings'), findsWidgets);
   });
 
   testWidgets('desktop mode hides the Android status bar', (tester) async {

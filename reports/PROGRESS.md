@@ -172,3 +172,32 @@ answer to "how many distinct mistakes were there", which is twenty-one, not
 fifty-eight.
 
 Next: the UI/UX plan, then the remaining anomaly audit phases.
+
+
+## UI/UX redesign — phase 1 (navigation shell)
+
+Branch `feat/ui-redesign`. The app now has a phone bottom bar (Home, Modules,
+Settings), a searchable module directory that covers the navigation tree
+exactly once, and a home card that opens the same directory. The directory is
+generated from `_navSections`, so the drawer, command palette and directory
+cannot disagree; a test compares their index sets. Selecting a module keeps
+the typed input when the window crosses the sidebar breakpoint.
+
+Input (type) is unified: `MathInputField` draws a symbol palette, parses the
+text after a 320 ms pause and shows the formatted result, and warns about an
+unclosed bracket, an extra one, a trailing operator or a dangling decimal
+point in plain language. It is used by the derivative, integral, limit, ODE,
+series and Taylor workbenches. Recent and favourite problems live in the
+existing settings file, capped at 12 and deduplicated by page and input.
+
+The app version now has one source: `scripts/gen_app_version.sh` reads
+`app/pubspec.yaml` and writes `app/lib/src/app_version.dart`;
+`scripts/bump_version.py` regenerates it, `run_tests.sh` checks for drift and
+`app/test/app_version_test.dart` guards it.
+
+Tests: 403 widget tests (388 before this phase), including the library,
+math-input, navigation and version-source suites.
+
+Next: the design-system documentation and phase 0 screenshots, then the
+two-pane result layout, model-manager screen, accessibility and the final
+report.

@@ -293,6 +293,17 @@ class HomeScreenState extends State<HomeScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
+  Future<void> _openModuleDirectory() async {
+    final l10n = L10n(widget.settings.locale);
+    final choice = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(
+        fullscreenDialog: true,
+        builder: (context) => _ModuleDirectoryPage(l10n: l10n),
+      ),
+    );
+    if (choice != null && mounted) _open(choice);
+  }
+
   Future<void> _showShortcuts() {
     final l10n = L10n(widget.settings.locale);
     return showDialog<void>(
@@ -610,7 +621,11 @@ class HomeScreenState extends State<HomeScreen> {
           initial: _scanFields,
         );
       default:
-        return _HomePage(l10n: l10n, onOpen: _open);
+        return _HomePage(
+          l10n: l10n,
+          onOpen: _open,
+          onBrowse: _openModuleDirectory,
+        );
     }
   }
 
@@ -655,6 +670,38 @@ class HomeScreenState extends State<HomeScreen> {
                   Navigator.of(context).pop();
                 },
               ),
+              bottomNavigationBar: wide
+                  ? null
+                  : NavigationBar(
+                      height: 64,
+                      selectedIndex: _index == 0 ? 0 : (_index == 22 ? 2 : 1),
+                      onDestinationSelected: (i) {
+                        if (i == 0) {
+                          _open(0);
+                        } else if (i == 1) {
+                          _openModuleDirectory();
+                        } else {
+                          _open(22);
+                        }
+                      },
+                      destinations: [
+                        NavigationDestination(
+                          icon: const Icon(Icons.home_outlined),
+                          selectedIcon: const Icon(Icons.home_rounded),
+                          label: l10n.t('ui.home'),
+                        ),
+                        NavigationDestination(
+                          icon: const Icon(Icons.widgets_outlined),
+                          selectedIcon: const Icon(Icons.widgets_rounded),
+                          label: l10n.t('ui.modules'),
+                        ),
+                        NavigationDestination(
+                          icon: const Icon(Icons.settings_outlined),
+                          selectedIcon: const Icon(Icons.settings_rounded),
+                          label: l10n.t('ui.settings'),
+                        ),
+                      ],
+                    ),
               body: Container(
                 decoration: pageBackground(c),
                 child: SafeArea(
@@ -719,17 +766,22 @@ class HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       );
-                      if (!wide) return content;
+                      // Keep the row shape constant: swapping between
+                      // "content" and a row remounts the page and loses the
+                      // text the user has typed when the window is resized.
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _SideNav(
-                            l10n: l10n,
-                            selected: _index,
-                            onSelected: _open,
-                            onSearch: _openSearch,
-                            version: _version,
-                          ),
+                          if (wide)
+                            _SideNav(
+                              l10n: l10n,
+                              selected: _index,
+                              onSelected: _open,
+                              onSearch: _openSearch,
+                              version: _version,
+                            )
+                          else
+                            const SizedBox(width: 0),
                           Expanded(child: content),
                         ],
                       );
@@ -1123,6 +1175,194 @@ List<_SearchResult> _searchNav(List<_DrawerEntry> sections, String query) {
 
 /// Persistent desktop navigation. It mirrors the drawer but keeps the module
 /// tree visible, which makes moving between calculus tools a single click.
+/// One top-level section of the module directory.
+class _ModuleGroup {
+  const _ModuleGroup({this.title, required this.icon, required this.entries});
+
+  final String? title;
+  final IconData icon;
+  final List<_DrawerEntry> entries;
+}
+
+/// Every reachable workbench, grouped the same way as the navigation tree and
+/// deduplicated by page index, so the directory and the drawer cannot disagree.
+List<_ModuleGroup> _moduleGroups(L10n l10n) {
+  final seen = <int>{};
+  final groups = <_ModuleGroup>[];
+  for (final section in _navSections(l10n)) {
+    final entries = <_DrawerEntry>[];
+    for (final entry in _flattenNav([section])) {
+      final index = entry.index;
+      if (index == null || index == 0 || index == 22) continue;
+      if (!seen.add(index)) continue;
+      entries.add(entry);
+    }
+    if (entries.isNotEmpty) {
+      groups.add(
+        _ModuleGroup(
+          title: section.isGroup ? section.label : null,
+          icon: section.icon,
+          entries: entries,
+        ),
+      );
+    }
+  }
+  return groups;
+}
+
+/// Every page index the directory offers, in display order. It must cover the
+/// navigation tree exactly once; the navigation test compares the two sets.
+@visibleForTesting
+List<int> moduleDirectoryIndices(L10n l10n) => [
+  for (final group in _moduleGroups(l10n))
+    for (final entry in group.entries) entry.index!,
+];
+
+/// A searchable, grouped list of every module. It returns the chosen page index
+/// to the shell, which owns navigation and the scroll position.
+class _ModuleDirectoryPage extends StatefulWidget {
+  const _ModuleDirectoryPage({required this.l10n});
+
+  final L10n l10n;
+
+  @override
+  State<_ModuleDirectoryPage> createState() => _ModuleDirectoryPageState();
+}
+
+class _ModuleDirectoryPageState extends State<_ModuleDirectoryPage> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.l10n;
+    final c = context.colors;
+    final query = _query.trim().toLowerCase();
+    final groups = <_ModuleGroup>[];
+    for (final group in _moduleGroups(l)) {
+      final matches = group.entries
+          .where(
+            (entry) =>
+                query.isEmpty ||
+                entry.label.toLowerCase().contains(query) ||
+                (entry.hint ?? '').toLowerCase().contains(query),
+          )
+          .toList();
+      if (matches.isNotEmpty) {
+        groups.add(
+          _ModuleGroup(
+            title: group.title,
+            icon: group.icon,
+            entries: matches,
+          ),
+        );
+      }
+    }
+
+    return Scaffold(
+      backgroundColor: c.background,
+      appBar: AppBar(
+        title: Text(l.t('ui.modules')),
+        backgroundColor: c.background,
+        surfaceTintColor: Colors.transparent,
+      ),
+      body: Container(
+        decoration: pageBackground(c),
+        child: SafeArea(
+          top: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+                children: [
+                  TextField(
+                    controller: _search,
+                    autofocus: false,
+                    decoration: InputDecoration(
+                      hintText: l.t('ui.search_modules'),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      suffixIcon: _query.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: l.t('ui.clear'),
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: () {
+                                _search.clear();
+                                setState(() => _query = '');
+                              },
+                            ),
+                    ),
+                    onChanged: (value) => setState(() => _query = value),
+                  ),
+                  const SizedBox(height: 18),
+                  if (groups.isEmpty)
+                    SoftCard(
+                      child: Row(
+                        children: [
+                          Icon(Icons.search_off_rounded, size: 20, color: c.muted),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              l.t('ui.no_module_matches_that_search'),
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    for (final group in groups) ...[
+                      if (group.title != null) ...[
+                        SectionLabel(group.title!, icon: group.icon),
+                        const SizedBox(height: 10),
+                      ],
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final width = constraints.maxWidth;
+                          final columns = width >= 900
+                              ? 3
+                              : (width >= 580 ? 2 : 1);
+                          const gap = 10.0;
+                          final itemWidth =
+                              (width - gap * (columns - 1)) / columns;
+                          return Wrap(
+                            spacing: gap,
+                            runSpacing: gap,
+                            children: [
+                              for (final entry in group.entries)
+                                SizedBox(
+                                  width: itemWidth,
+                                  child: _WideCard(
+                                    icon: entry.icon,
+                                    title: entry.label,
+                                    subtitle: entry.hint ?? '',
+                                    onTap: () =>
+                                        Navigator.of(context).pop(entry.index),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SideNav extends StatelessWidget {
   const _SideNav({
     required this.l10n,
@@ -2924,11 +3164,16 @@ class _LibraryCard extends StatelessWidget {
 }
 
 class _HomePage extends StatefulWidget {
-  const _HomePage({required this.l10n, required this.onOpen});
+  const _HomePage({
+    required this.l10n,
+    required this.onOpen,
+    required this.onBrowse,
+  });
 
   final L10n l10n;
   final void Function(int index, {String? seed, Map<String, String>? fields})
   onOpen;
+  final VoidCallback onBrowse;
 
   @override
   State<_HomePage> createState() => _HomePageState();
@@ -2956,6 +3201,14 @@ class _HomePageState extends State<_HomePage> {
             fields: entry.fields,
           ),
         ),
+        const SizedBox(height: 16),
+        _WideCard(
+          icon: Icons.widgets_rounded,
+          title: l.t('ui.browse_modules'),
+          subtitle: l.t('ui.browse_modules_subtitle'),
+          onTap: widget.onBrowse,
+        ),
+        const SizedBox(height: 16),
         LearningCard(
           l10n: l,
           title: l.t('ui.how_to_read_a_solution'),

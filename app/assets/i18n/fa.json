@@ -4099,5 +4099,7 @@
  "ui.show_keypad": "نمایش صفحه‌کلید ریاضی",
  "ui.hide_keypad": "پنهان کردن صفحه‌کلید ریاضی",
  "ui.preview": "پیش‌نمایش",
- "ui.preview_unavailable": "پیش‌نمایش قالب‌بندی‌شده ندارد"
+ "ui.preview_unavailable": "پیش‌نمایش قالب‌بندی‌شده ندارد",
+ "ui.browse_modules": "مرور همهٔ ماژول‌ها",
+ "ui.browse_modules_subtitle": "همهٔ کارگاه‌ها، مقاله‌ها و ابزارها، همراه با جست‌وجو."
 }
