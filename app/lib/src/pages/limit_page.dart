@@ -7,6 +7,7 @@ import '../native_engine.dart';
 import '../scanner/scan_button.dart';
 import '../theme.dart';
 import '../ux/math_input.dart';
+import '../ux/two_pane.dart';
 import '../ux/solve_journal.dart';
 import '../widgets.dart';
 
@@ -156,7 +157,7 @@ class _LimitPageState extends State<LimitPage> {
   Widget build(BuildContext context) {
     final l = widget.l10n;
     final c = context.colors;
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -323,9 +324,15 @@ class _LimitPageState extends State<LimitPage> {
             ),
           ),
         ],
-        if (_result != null) ...[
-          const SizedBox(height: 18),
-          Container(
+      ],
+    );
+    final result = _result == null
+        ? EmptyState(
+            icon: Icons.insights_outlined,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_limit_and_solve'),
+          )
+        : Container(
             key: _resultKey,
             child: ResultView(
               result: _result!,
@@ -359,9 +366,25 @@ class _LimitPageState extends State<LimitPage> {
                       ],
                     ),
             ),
-          ),
-        ],
-      ],
+          );
+    return TwoPaneWorkbench(
+      storageKey: 'limit',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _compute,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      onClear: _clear,
+      input: input,
+      result: result,
     );
+  }
+
+  void _clear() {
+    if (_busy) return;
+    setState(() {
+      _input.clear();
+      _result = null;
+      _error = null;
+    });
+    _inputFocus.requestFocus();
   }
 }

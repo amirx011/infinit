@@ -297,6 +297,31 @@ void main() {
     }
   });
 
+  testWidgets('a solved ODE on a wide window', (tester) async {
+    final settings = await _settings(locale: const Locale('en'), startPage: 2);
+    await _pumpApp(tester, settings, desktop);
+    final field = find.byType(TextField).first;
+    await tester.enterText(field, "y'' - 3y' + 2y = exp(x)");
+    await tester.pump(const Duration(milliseconds: 400));
+    final solve = find.text('Solve equation');
+    await tester.ensureVisible(solve);
+    await tester.pumpAndSettle();
+    await tester.tap(solve);
+    await _awaitEngine(tester, find.byType(MethodBadge));
+    // The plot samples the solution on its own isolate; wait for it so the
+    // capture does not show a spinner where the curve belongs.
+    for (var attempt = 0; attempt < 60; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+      if (find.byType(CircularProgressIndicator).evaluate().isEmpty) break;
+    }
+    await tester.ensureVisible(find.text('Differential equation').first);
+    await tester.pump(const Duration(milliseconds: 400));
+    await _capture(tester, '../reports/ux/$_out/ode-desktop-split-en');
+  });
+
   testWidgets('the model manager preview', (tester) async {
     for (final entry in const [
       (Locale('en'), desktop, 'model-manager-desktop-en'),

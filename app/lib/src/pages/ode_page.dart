@@ -9,6 +9,7 @@ import '../scanner/scan_button.dart';
 import '../theme.dart';
 import '../ux/math_input.dart';
 import '../ux/solve_journal.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 class OdePage extends StatefulWidget {
@@ -159,7 +160,7 @@ class _OdePageState extends State<OdePage> {
   Widget build(BuildContext context) {
     final l = widget.l10n;
     final c = context.colors;
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -403,17 +404,15 @@ class _OdePageState extends State<OdePage> {
             ),
           ),
         ],
-        if (_result == null) ...[
-          const SizedBox(height: 18),
-          EmptyState(
+      ],
+    );
+    final result = _result == null
+        ? EmptyState(
             icon: Icons.insights_outlined,
             title: l.t('ui.answer_appears_here'),
             message: l.t('ui.type_an_equation_and_solve'),
-          ),
-        ],
-        if (_result != null) ...[
-          const SizedBox(height: 18),
-          Container(
+          )
+        : Container(
             key: _resultKey,
             child: ResultView(
               result: _result!,
@@ -448,10 +447,27 @@ class _OdePageState extends State<OdePage> {
                             ),
                           )),
             ),
-          ),
-        ],
-      ],
+          );
+    return TwoPaneWorkbench(
+      storageKey: 'ode',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _solve,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      onClear: _clear,
+      input: input,
+      result: result,
     );
+  }
+
+  void _clear() {
+    if (_busy) return;
+    setState(() {
+      _input.clear();
+      _result = null;
+      _error = null;
+      _ambiguitySuggestion = null;
+    });
+    _inputFocus.requestFocus();
   }
 
   Widget _smallField(

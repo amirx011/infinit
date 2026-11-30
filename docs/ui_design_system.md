@@ -254,6 +254,33 @@ The golden runs on Linux with the bundled fonts, the platform where it was
 generated; elsewhere it is skipped rather than compared against a different
 rasteriser.
 
+## 10a. The workbench layout and the keyboard
+
+`TwoPaneWorkbench` (`app/lib/src/ux/two_pane.dart`) puts the input on the left
+and the answer on the right once the content area is at least 940 dp wide and
+the window is at least 640 dp tall; below either bound it keeps the single
+column. The divider is a 12 dp hit area with a 1 dp line that thickens and
+takes the accent colour when focused. It can be dragged, focused and moved with
+the arrow keys, and exposes increase/decrease semantics for screen readers. The
+split ratio is remembered per workbench for the session.
+
+Each pane scrolls on its own, so the input stays in place while a long solution
+is read. The pane height follows the window, not the content, which is why the
+short-window rule exists: two 300 dp strips are worse than one page.
+
+| Shortcut | Action |
+|---|---|
+| Ctrl/Cmd + Enter | solve the current problem |
+| Ctrl/Cmd + E | focus the input field |
+| Ctrl/Cmd + Shift + Backspace | clear the workbench |
+| Ctrl/Cmd + K | search the module directory |
+| Ctrl/Cmd + , | open settings |
+| F1 | the shortcut sheet |
+
+The shortcut sheet in the shell lists all of them, and the three workbench
+shortcuts are bound inside `TwoPaneWorkbench`, so they only fire while focus is
+in the workbench rather than stealing keys from every page.
+
 ## 11. Adding a component
 
 1. Compose it from the tokens and `context.colors`; do not introduce a number

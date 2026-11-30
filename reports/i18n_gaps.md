@@ -29,8 +29,8 @@ purely one of language coverage.
 
 ## UI redesign keys
 
-The UI redesign added these 133 keys to `en.json` and `fa.json` only; the ten
-other catalogues fall back to English until a translator fills them (1,330
+The UI redesign added these 140 keys to `en.json` and `fa.json` only; the ten
+other catalogues fall back to English until a translator fills them (1,400
 strings). The first group is the shell and input workbench:
 
 `ui.recent_problems`, `ui.favorite_problems`, `ui.unknown_workbench`,
@@ -80,4 +80,9 @@ section and the desktop model-manager preview:
 The model-manager screen is compiled out unless the build passes
 `--dart-define=INFINIT_MODEL_MANAGER=true`, so the ten fallback catalogues only
 show these strings in a preview build.
+
+The two-pane workbench added seven: `ui.resize_panes`, `ui.solve_shortcut`,
+`ui.focus_input_shortcut`, `ui.clear_input_shortcut`, and the empty-state
+messages `ui.type_a_limit_and_solve`, `ui.type_a_series_and_solve`,
+`ui.type_a_function_and_a_centre_and_solve`.
 

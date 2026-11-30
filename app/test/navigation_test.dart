@@ -129,7 +129,8 @@ void main() {
 
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text('Taylor & Maclaurin'), findsWidgets);
-    expect(find.text('exp(x)'), findsOneWidget);
+    // The preview may echo the same text; the field is what must survive.
+    expect(find.widgetWithText(TextField, 'exp(x)'), findsOneWidget);
   });
 
   testWidgets('a search with no match shows the empty state', (tester) async {

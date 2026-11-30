@@ -316,3 +316,28 @@ Tests: `app/test/model_manager_test.dart` (7) and
 `app/test/settings_groups_test.dart` (2). Screenshots:
 `reports/ux/after/model-manager-desktop-en.png` and
 `model-manager-phone-fa.png`.
+
+## UI/UX redesign — phase 6 (two-pane workbench and the keyboard)
+
+Wide windows now use the space: `TwoPaneWorkbench` splits the ODE, integral,
+limit, series and Taylor pages into an input column and an answer column at
+940 dp of content width and 640 dp of height, and keeps the single column below
+that. The divider drags, takes focus, moves with the arrow keys and exposes
+increase/decrease actions to screen readers; each workbench remembers its
+split for the session. Either pane scrolls alone, so a long solution does not
+push the input off the screen.
+
+The same component binds Ctrl/Cmd+Enter (solve), Ctrl/Cmd+E (focus the input)
+and Ctrl/Cmd+Shift+Backspace (clear the workbench), and the shell's shortcut
+sheet lists them beside search, settings and F1. The bindings live inside the
+workbench's focus subtree, so a text field elsewhere keeps its own keys.
+
+Two honest limits: there is no "try another method" control because the C ABI
+cannot force a solver (recorded in phase 4), and `setSurfaceSize` in widget
+tests does not move `MediaQuery`, so the split adds a 640 dp minimum height
+rule rather than trusting an 800x600 media size. Both rules are documented in
+`docs/ui_design_system.md` §10a.
+
+Tests: `app/test/two_pane_test.dart` (4: stacked layout, split layout, drag and
+arrow keys, shortcuts). The full suite is 440 tests. Screenshot:
+`reports/ux/after/ode-desktop-split-en.png`.

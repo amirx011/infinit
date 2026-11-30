@@ -340,6 +340,21 @@ class HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 10),
               _ShortcutLine(
+                keys: const ['Ctrl', 'Enter'],
+                label: l10n.t('ui.solve_shortcut'),
+              ),
+              const SizedBox(height: 10),
+              _ShortcutLine(
+                keys: const ['Ctrl', 'E'],
+                label: l10n.t('ui.focus_input_shortcut'),
+              ),
+              const SizedBox(height: 10),
+              _ShortcutLine(
+                keys: const ['Ctrl', 'Shift', '⌫'],
+                label: l10n.t('ui.clear_input_shortcut'),
+              ),
+              const SizedBox(height: 10),
+              _ShortcutLine(
                 keys: const ['Esc'],
                 label: l10n.t('ui.close_dialog'),
               ),

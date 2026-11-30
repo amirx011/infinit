@@ -4211,5 +4211,12 @@
  "ui.model_builtin_desc": "The shipping scanner. It reads handwritten math with local glyph templates, runs fully offline and needs no download.",
  "ui.model_pix2text_desc": "Optional neural recognizer for handwriting. The int8 package is the one measured in the research spike; it is not part of this build.",
  "ui.model_pix2text_fp32_desc": "Full-precision package kept for comparison. It needs more memory than the target machine has.",
- "ui.model_imported_desc": "A package you imported. Check its licence and measured accuracy before activating it."
+ "ui.model_imported_desc": "A package you imported. Check its licence and measured accuracy before activating it.",
+ "ui.resize_panes": "Resize the panes",
+ "ui.type_a_limit_and_solve": "Type an expression and a point, then compute the limit.",
+ "ui.type_a_series_and_solve": "Type a series term, then test whether it converges.",
+ "ui.type_a_function_and_a_centre_and_solve": "Type a function and a centre, then build the polynomial.",
+ "ui.solve_shortcut": "Solve the current problem",
+ "ui.focus_input_shortcut": "Focus the input field",
+ "ui.clear_input_shortcut": "Clear the workbench"
 }
