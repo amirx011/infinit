@@ -240,9 +240,9 @@ class _OdePageState extends State<OdePage> {
                 ),
               ),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  FilledButton.icon(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final button = FilledButton.icon(
                     onPressed: _busy ? null : _solve,
                     icon: _busy
                         ? const SizedBox(
@@ -257,15 +257,25 @@ class _OdePageState extends State<OdePage> {
                     label: Text(
                       _busy ? l.t('ui.solving') : l.t('ui.solve_equation'),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      l.t('ui.exact_symbolic_answers_non_elementary_integrals'),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                ],
+                  );
+                  final hint = Text(
+                    l.t('ui.exact_symbolic_answers_non_elementary_integrals'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  );
+                  if (constraints.maxWidth < 520) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [button, const SizedBox(height: 8), hint],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      button,
+                      const SizedBox(width: 12),
+                      Expanded(child: hint),
+                    ],
+                  );
+                },
               ),
             ],
           ),

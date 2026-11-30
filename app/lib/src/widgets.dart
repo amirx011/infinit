@@ -411,13 +411,17 @@ class TypeBadge extends StatelessWidget {
             Icon(icon, size: 14, color: color),
             const SizedBox(width: 5),
           ],
-          MathText(
-            text,
-            style: TextStyle(
-              fontFamily: 'Vazirmatn',
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: color,
+          Flexible(
+            child: MathText(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Vazirmatn',
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
             ),
           ),
         ],
@@ -2299,7 +2303,10 @@ class ResultView extends StatelessWidget {
           width: 74,
           child: Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: MathText(label, style: Theme.of(context).textTheme.bodySmall),
+            child: MathText(
+              label,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
         ),
         Expanded(child: MathBlock(math: math, size: 18)),

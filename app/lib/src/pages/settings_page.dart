@@ -50,6 +50,7 @@ class SettingsPage extends StatefulWidget {
 
   final AppSettings settings;
   final L10n l10n;
+
   /// Application version from `app/pubspec.yaml` (generated file).
   final String appVersion;
 
@@ -701,9 +702,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (ok != true) return;
     await clear();
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(done)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
   }
 
   Widget _data(BuildContext context, AppSettings s, L10n l) {
@@ -1002,8 +1001,7 @@ class _SettingsPageState extends State<SettingsPage> {
               onPressed: () => showLicensePage(
                 context: context,
                 applicationName: 'Infinit Lab',
-                applicationVersion:
-                    '${widget.appVersion} (${kAppBuildNumber})',
+                applicationVersion: '${widget.appVersion} (${kAppBuildNumber})',
               ),
               icon: const Icon(Icons.article_outlined, size: 17),
               label: Text(l.t('ui.licences')),
@@ -1032,32 +1030,32 @@ class _QuickPreferences extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        _QuickGroup(
-          icon: Icons.brightness_6_outlined,
-          children: [
-            _QuickChip(
-              label: l10n.t('ui.system'),
-              selected: settings.themeMode == ThemeMode.system,
-              onTap: () => settings.setThemeMode(ThemeMode.system),
-            ),
-            _QuickChip(
-              label: l10n.t('ui.light'),
-              selected: settings.themeMode == ThemeMode.light,
-              onTap: () => settings.setThemeMode(ThemeMode.light),
-            ),
-            _QuickChip(
-              label: l10n.t('ui.dark'),
-              selected: settings.themeMode == ThemeMode.dark,
-              onTap: () => settings.setThemeMode(ThemeMode.dark),
-            ),
-          ],
-        ),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _QuickGroup(
+            icon: Icons.brightness_6_outlined,
+            children: [
+              _QuickChip(
+                label: l10n.t('ui.system'),
+                selected: settings.themeMode == ThemeMode.system,
+                onTap: () => settings.setThemeMode(ThemeMode.system),
+              ),
+              _QuickChip(
+                label: l10n.t('ui.light'),
+                selected: settings.themeMode == ThemeMode.light,
+                onTap: () => settings.setThemeMode(ThemeMode.light),
+              ),
+              _QuickChip(
+                label: l10n.t('ui.dark'),
+                selected: settings.themeMode == ThemeMode.dark,
+                onTap: () => settings.setThemeMode(ThemeMode.dark),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

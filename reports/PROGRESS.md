@@ -201,3 +201,23 @@ math-input, navigation and version-source suites.
 Next: the design-system documentation and phase 0 screenshots, then the
 two-pane result layout, model-manager screen, accessibility and the final
 report.
+
+## UI/UX redesign — phase 0 (audit)
+
+`reports/ux_audit.md` describes the app as it stands, from the source inventory
+(162 labelled destinations, 154 unique module pages, 19 study articles) and
+thirteen automatic screenshots in `reports/ux/before/` (phone/tablet/desktop,
+light/dark, en/fa/ar/de, 1.0/1.5x text). The capture harness
+`app/tool/ux_screenshots_test.dart` loads the real fonts, runs the real engine
+and now fails the run on any layout exception, so an overflow cannot survive a
+phase.
+
+The first run found three real overflows, all fixed here: the ODE primary row
+at 390 px, the settings quick-preference chips, and `TypeBadge` with a long
+label. Twenty findings are ranked; the High ones are the old drawer navigation
+(fixed in phase 1), the result without a method story or actions (phase 4) and
+bottom-nav labels clipping at 1.5x text (phase 7). Catalogue measurements are
+recorded too: ar/de/es/fr/hi/ja/pt/ru/tr/zh are missing the same 23 keys and
+have 2666–2732 values identical to English; fa is complete.
+
+Next: `docs/ui_design_system.md` and the shared result components.
