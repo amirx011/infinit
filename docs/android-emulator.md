@@ -39,7 +39,7 @@ sudo setsebool -P selinuxuser_execheap 1
 
 ```bash
 ADB="$ANDROID_HOME/platform-tools/adb"
-"$ADB" install -r release/infinit-lab-1.0.7-android.apk
+"$ADB" install -r release/infinit-lab-1.0.8-android.apk
 "$ADB" shell wm size 640x1280
 "$ADB" shell wm density 240
 "$ADB" shell am start -n ir.infinit/.MainActivity
