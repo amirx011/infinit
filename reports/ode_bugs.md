@@ -69,6 +69,23 @@ that choose between two methods overwrite it (`undetermined_coefficients`,
 `variation_of_parameters`, `cauchy_euler`, `special_function`,
 `reduction_of_order`). The field is additive; `type_id` is unchanged.
 
+## ODE-007 — a complex root pair rejected a residual that only cancels through an identity
+
+*Symptom.* `y'' + y = 1/x`, `y'' + y = ln(x)` and `y'' + y = exp(x)/x` were
+refused even though variation of parameters applies. The candidate rows
+`u_1' y_1 + u_2' y_2` and `u_1' y_1' + u_2' y_2' - g` simplify to a multiple of
+`sin(x)^2 + cos(x)^2 - 1`, which `simplify` does not reduce, so the
+open-integral guard treated a correct Cramer row as a mismatch.
+
+*Fix.* The symbolic zero check stays first; when it fails, the residual is now
+also accepted if it is numerically zero at eight points (1e-6). A genuinely
+wrong Cramer row stays visibly nonzero, so the theorem check is not weakened.
+`closed_form` stays false and the exact `Integral(...)` node is kept.
+
+*Regression.* `core/test/test_ode_policy.cpp` asserts all three equations solve
+with `method = variation_of_parameters`, `closed_form = false` and an
+`Integral(` node.
+
 ## What the corpus covers
 
 | Family | Cases |

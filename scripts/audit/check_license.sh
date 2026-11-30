@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# The product, the badge, the bundled licence text and the About page must all
+# say Apache-2.0 (ANOMALY_AUDIT_PLAN.md phase 7).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+fail() { echo "check_license: $*" >&2; exit 1; }
+
+grep -q "Apache License" "$ROOT/LICENSE" || fail "LICENSE is not Apache"
+grep -q "Version 2.0" "$ROOT/LICENSE" || fail "LICENSE is not version 2.0"
+grep -q "license-Apache%202.0" "$ROOT/README.md" || fail "README badge is not Apache-2.0"
+grep -q "Apache License 2.0" "$ROOT/README.md" || fail "README license section is not Apache-2.0"
+cmp -s "$ROOT/LICENSE" "$ROOT/app/assets/legal/LICENSE" || \
+  fail "app/assets/legal/LICENSE drifted from LICENSE"
+grep -q "Apache License" "$ROOT/NOTICE" || fail "NOTICE does not name the licence"
+grep -q "LicenseRegistry.addLicense" "$ROOT/app/lib/main.dart" || \
+  fail "the app does not register its own licence with LicenseRegistry"
+grep -q "showLicensePage" "$ROOT/app/lib/src/pages/settings_page.dart" || \
+  fail "the About section does not open the licence page"
+
+for component in Flutter flutter_math_fork ffi file_selector image Vazirmatn \
+                 "ONNX Runtime" stb_image pix2text-mfr; do
+  grep -qi -- "$component" "$ROOT/THIRD_PARTY_NOTICES.md" || \
+    fail "THIRD_PARTY_NOTICES.md does not list $component"
+done
+
+echo "check_license: OK"

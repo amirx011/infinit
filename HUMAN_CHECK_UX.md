@@ -19,9 +19,11 @@ install). Everything below works offline.
 - [ ] **3. Settings → Language → رقم‌های فارسی.** The text-size percentages and
       the recent/saved counts switch to ۰۱۲۳۴۵۶۷۸۹. Type `x^2` in any field:
       the formula and the preview still use Latin digits.
-- [ ] **4. Settings → Text size → Extra large (200%).** Scroll every Settings
+- [ ] **4. Settings → Text size → Extra large (125%).** Scroll every Settings
       group: nothing is cut off, no yellow-and-black overflow stripes, and the
-      "Live preview" row wraps instead of spilling.
+      "Live preview" row wraps instead of spilling. System-level 200% text is
+      covered by `app/test/a11y_test.dart` and is not offered in the in-app
+      size menu (AN-006).
 
 ## Solving
 

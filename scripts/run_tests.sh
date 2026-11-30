@@ -17,6 +17,25 @@ echo "== app version single source =="
 "$ROOT/scripts/gen_app_version.sh" --check
 
 echo
+echo "== audit guards =="
+for guard in check_versions check_license check_i18n check_todos check_docs \
+             check_contract check_artifacts check_routes; do
+  "$ROOT/scripts/audit/$guard.sh"
+done
+
+if [[ -n "${INFINIT_FULL_AUDIT:-}" ]]; then
+  echo
+  echo "== full route flow =="
+  "$ROOT/scripts/audit/check_routes.sh" --full
+fi
+
+if [[ -n "${INFINIT_FUZZ_SECONDS:-}" ]]; then
+  echo
+  echo "== sanitizer fuzz ($INFINIT_FUZZ_SECONDS s) =="
+  "$ROOT/scripts/audit/fuzz_api.sh" --seconds "$INFINIT_FUZZ_SECONDS"
+fi
+
+echo
 echo "== SymPy oracle tests =="
 (cd "$ROOT/python" && python3 -m pytest -q)
 
@@ -59,7 +78,11 @@ if [[ -x "$FLUTTER_BIN/flutter" ]]; then
   # `test/ux_matrix_test.dart` compares 36 golden screenshots (phone, tablet
   # and desktop; light and dark; EN, FA, AR and DE) and runs inside this suite
   # on Linux, where the goldens were generated.
-  (cd "$ROOT/app" && flutter analyze && flutter test)
+  #
+  # `--no-fatal-infos` is required on Flutter 3.50: `package:flutter/material.dart`
+  # is deprecated there and 99 info notices would otherwise fail the suite.
+  # Warnings and errors are still fatal, which is the guard AN-002 asked for.
+  (cd "$ROOT/app" && flutter analyze --no-fatal-infos && flutter test)
 
   # The two harnesses below write into reports/, so they are opt-in: a normal
   # run must not rewrite the reviewed screenshots or the measured numbers.

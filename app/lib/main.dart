@@ -167,8 +167,18 @@ final Map<int, CurriculumArticle> _curriculumArticles = {
   for (final article in kCurriculumArticles) article.index: article,
 };
 
+/// The app's own licence must appear in the licence page; Flutter only
+/// registers package licences by default.
+void registerAppLicence() {
+  LicenseRegistry.addLicense(() async* {
+    final text = await rootBundle.loadString('assets/legal/LICENSE');
+    yield LicenseEntryWithLineBreaks(['Infinit Lab'], text);
+  });
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerAppLicence();
   I18n.instance = await I18n.load();
   final settings = AppSettings();
   await settings.load();

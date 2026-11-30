@@ -10,3 +10,8 @@ Measured on the feature branch before phase 1 changes:
 - ODE classification on the new 406-case corpus: 90.8% before the fixes.
 
 Note: the 266 count includes the 250 one-per-case sweep tests.
+
+Toolchain: Flutter 3.47.8 (the version pinned in `.github/workflows/ci.yml`
+and in `scripts/run_tests.sh`) with Dart 3.13.7; a local Flutter 3.50.0 with
+Dart 3.14.0 also builds the app. Goldens are generated with the pinned 3.47.8
+(AN-017).

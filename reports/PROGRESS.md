@@ -411,9 +411,9 @@ move between two modules. It presses the visible Solve button; the performance h
 with the documented Ctrl+Enter shortcut and says so.
 
 **Measured performance.** `app/tool/ux_perf_test.dart` writes
-`reports/ux_perf.md`: first frame 814 ms cold / 212 ms warm, solve 310 ms,
-scroll 4.2 ms mean per frame (p95 5.3 ms, 0/40 over 16 ms) in a debug build
-without a raster thread. It also records the host, Dart and Flutter versions so
+`reports/ux_perf.md`: first frame 876 ms cold / 213 ms warm, solve 310 ms,
+scroll 4.41 ms mean per frame (p95 7.23 ms, worst 8.72 ms, 0/40 over 16 ms) in
+a debug build without a raster thread. It also records the host, Dart and Flutter versions so
 the numbers are not floating claims. Two harness bugs were fixed while getting
 honest numbers: asset loading inside `testWidgets` deadlocks on the fake clock
 (load in `setUpAll`), and a pending plot timer fails the leak check unless the
@@ -451,3 +451,29 @@ Open: AN-014 (release packaging does not stage the recogniser or its model).
 **Next:** phase 6 (ASan/UBSan fuzz, slowest-solve table, 1,000-solve memory
 loop, platform/packaging parity), then phase 7 guard scripts and the final
 bug-hunt report.
+
+## Anomaly audit, phases 6–7 (done)
+
+**Phase 6 — robustness, performance, platform.** The clang ASan+UBSan build
+passes all 269 native tests. A 30-minute JSON-ABI fuzz session stopped making
+progress and exposed BUG-023: an implicit derivative had no node bound, so
+order 10 of `y' = sin(x*y)` ran for more than 35 minutes. The loop now applies
+the same 5,000-node bound as the explicit path and refuses with `too_complex`;
+the fuzz driver gained a per-call watchdog so a hang costs one iteration. The
+rebuilt library then ran the fixed seed again. The 107 corpus cases take 252 ms
+in total and the slowest is 17.5 ms; 1,000 mixed solves grow RSS by 12 KiB after
+the first 100 calls. Linux desktop is measured; Android and Windows are not
+available here (`reports/platform_parity.md`, `reports/perf_solves.md`,
+`reports/memory_solves.md`, `reports/asan_ctest.log`).
+
+**Phase 7 — permanent guards.** `scripts/audit/` now holds `check_versions`,
+`check_license`, `check_i18n`, `check_todos`, `check_docs`, `check_contract`,
+`check_artifacts` and `check_routes`, plus the opt-in `fuzz_api`. The cheap ones
+run in `scripts/run_tests.sh`; full route flows and fuzzing sit behind
+`INFINIT_FULL_AUDIT` and `INFINIT_FUZZ_SECONDS`. The app now registers its own
+Apache-2.0 licence, and `NOTICE` / `THIRD_PARTY_NOTICES.md` list every bundled
+component. `reports/guards.md` documents each guard and its deliberate limits.
+
+**Phase 8 — closing report.** `reports/FINAL_REPORT.md` part II carries the
+per-severity and per-category counts, the measurements, what could not be
+checked and the follow-ups.

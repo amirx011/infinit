@@ -55,9 +55,11 @@ and dark, English, Persian, Arabic and German.
 
 ## 3. Tests and measurements
 
-Run on 30 November 2026, Linux, Flutter 3.50.0, Dart 3.14.0:
+Run on 30 November 2026, Linux. Tests and goldens use Flutter 3.47.8, the
+version pinned in CI and in `scripts/run_tests.sh`; the performance harness was
+last run with Flutter 3.50.0 and records that version itself.
 
-- **468** widget and integration tests pass (`cd app && flutter test`), of
+- **469** widget and integration tests pass (`cd app && flutter test`), of
   which 36 are golden comparisons and 3 are end-to-end reader flows (open a
   module, solve, read the steps, copy, save, reopen from history).
 - `flutter analyze` reports no errors or warnings.
@@ -68,10 +70,10 @@ Run on 30 November 2026, Linux, Flutter 3.50.0, Dart 3.14.0:
 - Localization: every Persian key exists; every missing key in the ten other
   catalogues is written down in `reports/i18n_gaps.md` (152 today) and the
   test fails in both directions; long-string pseudo-locale at four screens.
-- Performance (`reports/ux_perf.md`, debug build, no GPU raster): first frame
-  814 ms cold (engine load included) and 212 ms warm, a solve renders in
-  310 ms, and scrolling the expanded answer costs 4.2 ms mean per frame
-  (p95 5.3 ms, worst 5.8 ms, 0 of 40 frames over 16 ms).
+- Performance (`reports/ux_perf.md`, Flutter 3.50.0 debug build, no GPU
+  raster): first frame 876 ms cold (engine load included) and 213 ms warm, a
+  solve renders in 310 ms, and scrolling the expanded answer costs 4.41 ms mean
+  per frame (p95 7.23 ms, worst 8.72 ms, 0 of 40 frames over 16 ms).
 - The core, SymPy, cross-check and converter suites are untouched by this work;
   their latest results are in `reports/pass_rates.md` and
   `reports/converter.md`.
@@ -115,9 +117,8 @@ cd app && flutter test tool/ux_perf_test.dart           # rewrites reports/ux_pe
 3. Build and smoke-test the Windows and Android packages, then close B-002.
 4. Measure release frame times on the target phone before claiming smoothness;
    the current numbers are a lower bound on jank, not a release claim.
-5. Finish the anomaly-audit phases 4–7 (localization audit, documentation
-   drift, platform/robustness passes, permanent guards) and publish the
-   bug-hunt report.
+5. ~~Finish the anomaly-audit phases 4–7 and publish the bug-hunt report.~~
+   Done — see part II below.
 
 ## 6. Pointers
 
@@ -127,3 +128,135 @@ cd app && flutter test tool/ux_perf_test.dart           # rewrites reports/ux_pe
 - Owner checklist: `HUMAN_CHECK_UX.md`.
 - Decisions taken along the way: `reports/DECISIONS.md` (D-037 onward).
 - Phase log: `reports/PROGRESS.md`.
+
+---
+
+# Part II — bug hunt and anomaly audit
+
+Scope: `BUG_HUNT_AND_FIX_PLAN.md` phases 1–4 and `ANOMALY_AUDIT_PLAN.md`
+phases 4–7, on the same branch, after the UI/UX work. Every number below was
+measured on this machine; nothing was pushed or released.
+
+## 7. Findings by severity and category
+
+### Engine and workbench defects
+
+Twenty-three root causes were reduced from the property harnesses and the
+sanitizer runs, and each has a minimal case, a fix and a regression test in
+`core/test/test_*regressions.cpp`, `test_calculus.cpp` or
+`test_ode_policy.cpp`.
+
+| Severity | Root causes | Member symptoms fixed |
+|---|---:|---:|
+| S1 — wrong answer, crash, hang, or a correct answer refused | 14 | 36 |
+| S2 — undefined behaviour, wrong error/flag, unverifiable answer | 8 | 22 |
+| S3 — contract/UI defect on a right answer | 1 | 1 |
+| **Total** | **23** | **59** |
+
+One further sanitizer finding, ROB-014, is a bounded case that is slow only
+under ASan; it is documented as *not a bug* rather than counted as fixed. The
+modules covered are ODE (7 symptoms, the last one ODE-007 from phase 5), linear
+algebra (18), calculus and topics (19) and cross-cutting robustness (15,
+including the implicit-derivative hang the phase 6 fuzz found).
+
+Files: `reports/ode_bugs.md`, `reports/linear_algebra_bugs.md`,
+`reports/calculus_bugs.md`, `reports/robustness.md`, and one file per root cause
+in `reports/bugs/BUG-001.md` … `BUG-023.md`.
+
+### Process, contract and documentation anomalies
+
+| Category | Findings | Fixed | Open |
+|---|---:|---:|---:|
+| A — single source of truth / contract / artifact | 5 | 4 | 1 |
+| E — documentation drift | 4 | 4 | 0 |
+| F — build, packaging and toolchain | 3 | 2 | 1 |
+| L — dependency, test-guard and localisation hygiene | 4 | 2 | 2 |
+| I — accessibility / plan gap | 1 | 0 | 1 |
+| **Total** | **17** | **12** | **5** |
+
+By severity: 4 High (3 fixed), 7 Medium (6 fixed), 6 Low (3 fixed). The five
+open items are:
+
+- AN-006 — the in-app text-size menu stops at 125%; 200% is covered at system
+  level, and the human checklist was corrected to stop claiming the option.
+- AN-007 — `image` 4.3.0 is not upgraded; its only consumer is the scanner being
+  replaced.
+- AN-010 — the internal `mode:"latex"` diagnostic is English by design; the app
+  shows a translated error instead.
+- AN-014 — release scripts do not stage `libmathrecog` or a model, so a release
+  artifact cannot scan; release is deferred with B-001/B-002.
+- AN-016 — a local, ignored 1.0.6 APK exists next to the 1.0.7 tree; it was not
+  deleted, and `check_artifacts.sh --strict` will block it before a release.
+
+## 8. Measurements
+
+- Native: 269 `ctest` cases pass, including the new variation-of-parameters
+  regressions; the same suite passes under AddressSanitizer + UBSan
+  (`reports/asan_ctest.log`).
+- Python oracle and cross-check suites: 734 tests pass.
+- Flutter: 469 tests pass with the pinned Flutter 3.47.8 (`flutter test`), and
+  `flutter analyze --no-fatal-infos` reports no errors or warnings; the 5
+  remaining infos are style/import notices (Flutter 3.50.0 adds 100
+  `material.dart` deprecation infos, AN-002).
+- Fuzzing: 22,908 sanitizer iterations before the session found one hang
+  (BUG-023); the rebuilt library then ran 75,153 iterations in 20 minutes with
+  the same seed, no crash, no hang and no sanitizer report — see §9.
+- Timings: 107 corpus cases take 252 ms total on one run; the slowest is
+  17.5 ms. Every call runs in `Isolate.run`, so no case can block a frame.
+  `reports/perf_solves.md`.
+- Memory: 1,000 mixed solves grow RSS by 12 KiB after the first 100 calls, far
+  below a 4 KiB-per-request leak. `reports/memory_solves.md`.
+- Internationalisation: 424 engine requests in both languages produce no
+  language leak across 212 cases (`reports/i18n_engine.json`).
+- Documentation: 15 documented requests, 17 sample equations, 11 method claims,
+  7 README claims, 5 limitation probes and 48 stale-phrase checks pass; 107
+  corpus responses satisfy the contract (`reports/doc_audit.md`).
+
+## 9. Fuzzing
+
+The driver is `core/fuzz/fuzz_api.cpp`, built by `scripts/audit/fuzz_api.sh`
+against `core/build-asan` (clang, `-fsanitize=address,undefined`). It mutates
+seed equations with insertions, deletions, bracket floods, truncation and
+random Unicode/Persian/Arabic digits, wraps them in all twelve request modes,
+and includes deliberately malformed JSON. It requires only that every call
+returns a JSON object, so the parser and solver see inputs the fixed corpora do
+not contain.
+
+Session 1 (seed `20261130`, 1,800 s) made 22,908 iterations before it stopped
+returning: order 10 of `y' = sin(x*y)` (BUG-023, `reports/fuzz_hang.txt`). It
+was stopped by hand after 35 minutes; the log records that termination, not a
+sanitizer report.
+
+Session 2 ran the rebuilt library with the same seed and a per-call 30-second
+watchdog: **75,153 iterations in 1,200.0 s, exit 0**, with no ASan/UBSan report
+and no call-timeout. The fixed request now answers `too_complex` in about
+0.04 s. The 75,153 requests cover all twelve modes, mutated and random
+expressions, Persian/Arabic digits, control characters, bracket floods and
+malformed JSON. This is evidence for the inputs it generated, not a proof of
+absence; the fixed corpora and the 269 sanitizer tests cover the rest.
+
+## 10. What could not be checked here
+
+- **Android and Windows.** No device and no cross-toolchain; the APK and the
+  Windows package are unverified. Linux desktop is the only measured bundle
+  (`reports/platform_parity.md`).
+- **Clean install/uninstall and signing.** Deferred with the release work
+  (B-001/B-002); no signed 1.0.7 artifact was produced.
+- **Release raster and real devices.** Frame paint cost, camera, haptics and
+  screen readers remain device-owner checks in `HUMAN_CHECK_UX.md`.
+- **Translations.** The ten fallback catalogues still miss the documented 152
+  keys; a translator is the fix, not a test.
+- **Concurrency.** The C ABI has no shared mutable state, but no threaded
+  stress test was run.
+
+## 11. Recommended follow-ups
+
+1. Stage `libmathrecog` and its model in the Linux/Windows/Android packaging
+   scripts and add a smoke test that a bundled build can scan (AN-014).
+2. Decide the in-app text-size ceiling; either add 150%/200% with new labels
+   and per-screen checks, or keep 125% and record it as a product limit
+   (AN-006).
+3. Run `HUMAN_CHECK_UX.md` on one Android phone and one Linux desktop.
+4. Translate the 152 keys in `reports/i18n_gaps.md`.
+5. Before a release: delete or rebuild the stale 1.0.6 APK, run
+   `check_artifacts.sh --strict`, and sign the 1.0.7 artifacts.

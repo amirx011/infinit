@@ -27,6 +27,7 @@ flutter:
     - assets/fonts/
     - assets/branding/
     - assets/i18n/
+    - assets/legal/
     - assets/scanner/
   fonts:
     - family: Vazirmatn

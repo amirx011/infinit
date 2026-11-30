@@ -206,3 +206,36 @@ toolchain is 3.50.0. `.github/workflows/ci.yml` and `release.yml` both pin
 3.47.8, so the badge and build requirement describe the supported floor, not
 the developer machine. Changing them to 3.50 would contradict the release
 workflow and was rejected.
+
+## D-044 — The in-app text-size menu stops at 125%
+`kTextScaleOptions` is `[0.9, 1.0, 1.12, 1.25]`. A 200% in-app option needs
+two new labels in twelve catalogues and per-screen layout work; the plan's
+200% check is already covered at system level by `app/test/a11y_test.dart`.
+`HUMAN_CHECK_UX.md` task 4 was corrected to test the 125% option that exists,
+and AN-006 records the menu gap as a follow-up rather than an untested claim.
+
+## D-045 — The app registers its own licence
+Flutter's `LicenseRegistry` only carries package licences, so the About →
+licences page never showed Apache-2.0 for Infinit Lab itself. `NOTICE` and
+`THIRD_PARTY_NOTICES.md` were added, `LICENSE` is bundled as
+`app/assets/legal/LICENSE`, and `registerAppLicence()` adds it at startup.
+`check_license.sh` fails if any of those links disappear.
+
+## D-046 — Artifact version drift is a warning outside release
+The owner's `release/infinit-lab-1.0.6-android-fa.apk` is local, ignored and
+older than `pubspec.yaml`. A normal test run must not go red because of a stale
+local build, so `check_artifacts.sh` warns by default and release CI calls it
+with `--strict`. The artifact was not deleted (owner's file, AN-016).
+
+## D-047 — Fuzz and full route flows are opt-in
+`fuzz_api.sh` needs the clang ASan build and 30–60 minutes, and the full route
+matrix duplicates `flutter test`; both are too expensive for every commit.
+They are wired behind `INFINIT_FUZZ_SECONDS` and `INFINIT_FULL_AUDIT`, and the
+measured fuzz session is kept in `reports/fuzz_asan.log`.
+
+## D-048 — Goldens are generated with the CI-pinned Flutter
+Flutter 3.47.8 and 3.50.0 shape the same Arabic/Persian home text about 0.1%
+differently in eight RTL images. The golden matrix is a CI contract, and CI and
+`scripts/run_tests.sh` both use 3.47.8, so the images were regenerated with
+3.47.8. Running the goldens with a newer local SDK can show those eight diffs;
+that is toolchain drift, not a UI regression, and `AN-017` records it.
