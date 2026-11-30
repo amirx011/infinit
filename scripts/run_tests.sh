@@ -56,7 +56,22 @@ if [[ -x "$FLUTTER_BIN/flutter" ]]; then
   echo
   echo "== Flutter analysis and widget tests =="
   export PATH="$FLUTTER_BIN:$PATH"
+  # `test/ux_matrix_test.dart` compares 36 golden screenshots (phone, tablet
+  # and desktop; light and dark; EN, FA, AR and DE) and runs inside this suite
+  # on Linux, where the goldens were generated.
   (cd "$ROOT/app" && flutter analyze && flutter test)
+
+  # The two harnesses below write into reports/, so they are opt-in: a normal
+  # run must not rewrite the reviewed screenshots or the measured numbers.
+  if [[ -n "${INFINIT_UX_REPORTS:-}" ]]; then
+    echo
+    echo "== UI screenshots and performance report =="
+    (cd "$ROOT/app" && UX_OUT=after flutter test tool/ux_screenshots_test.dart)
+    (cd "$ROOT/app" && flutter test tool/ux_perf_test.dart)
+  else
+    echo "SKIPPED: UI screenshots and reports. Set INFINIT_UX_REPORTS=1 to"
+    echo "         regenerate reports/ux/after/ and reports/ux_perf.md."
+  fi
 else
   echo "Flutter SDK not found at $FLUTTER_BIN; skipping UI tests."
 fi

@@ -392,3 +392,42 @@ retry).
 Tests: `a11y_test.dart` (7), `contrast_test.dart` (2), `i18n_parity_test.dart`
 (4), `pseudo_locale_test.dart` (1), `persian_digits_test.dart` (3),
 `onboarding_test.dart` (4). Screenshot: `reports/ux/after/onboarding-phone-*.png`.
+
+
+## UI/UX redesign — phase 8 (tests, verification, hand-over)
+
+**Golden matrix.** `app/test/ux_matrix_test.dart` compares 36 screenshots:
+home at phone/tablet/desktop x light/dark x EN/FA/AR/DE, plus the workbench and
+Settings at every size and theme. Desktop is 1280 dp so the golden does not
+pin the engine version printed in the sidebar; the 1440 dp shell is in the
+review screenshots. `app/test/support/ux_harness.dart` holds the shared font
+loading, view sizing and layout-error guard, and a golden run fails on any
+overflow, not just on a pixel diff.
+
+**Reader flows.** `app/test/user_flow_test.dart` drives the real shell and the
+real engine: find a module in the directory, solve, expand every step, copy,
+save, return home, reopen from history; then the same for an integral; then
+move between two modules. It presses the visible Solve button; the performance harness starts the solve
+with the documented Ctrl+Enter shortcut and says so.
+
+**Measured performance.** `app/tool/ux_perf_test.dart` writes
+`reports/ux_perf.md`: first frame 814 ms cold / 212 ms warm, solve 310 ms,
+scroll 4.2 ms mean per frame (p95 5.3 ms, 0/40 over 16 ms) in a debug build
+without a raster thread. It also records the host, Dart and Flutter versions so
+the numbers are not floating claims. Two harness bugs were fixed while getting
+honest numbers: asset loading inside `testWidgets` deadlocks on the fake clock
+(load in `setUpAll`), and a pending plot timer fails the leak check unless the
+fake clock is drained.
+
+**Hand-over.** `HUMAN_CHECK_UX.md` is a 15-task, ten-minute list for the owner
+(15 because three device-only checks cannot be automated). `reports/FINAL_REPORT.md`
+closes the audit's findings with the phase that fixed each, lists the test and
+performance numbers, and states what was not verified: physical devices,
+release raster, other platform builds, real screen readers and the 152
+translation gaps.
+
+`scripts/run_tests.sh` still runs `flutter test` (goldens included); the two
+report-writing harnesses are opt-in behind `INFINIT_UX_REPORTS=1` so a test
+run never rewrites reviewed screenshots.
+
+Tests: 468 passing at the phase 8 commit, `flutter analyze` clean.
