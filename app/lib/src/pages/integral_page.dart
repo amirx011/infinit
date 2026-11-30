@@ -426,6 +426,14 @@ class _IntegralPageState extends State<IntegralPage> {
             ),
           ),
         ],
+        if (_result == null) ...[
+          const SizedBox(height: 18),
+          EmptyState(
+            icon: Icons.insights_outlined,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_an_integral_and_solve'),
+          ),
+        ],
         if (_result != null) ...[
           const SizedBox(height: 18),
           Container(

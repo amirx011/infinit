@@ -29,8 +29,8 @@ purely one of language coverage.
 
 ## UI redesign keys
 
-The UI redesign added these 23 keys to `en.json` and `fa.json` only; the ten
-other catalogues fall back to English until a translator fills them (230
+The UI redesign added these 27 keys to `en.json` and `fa.json` only; the ten
+other catalogues fall back to English until a translator fills them (270
 strings):
 
 `ui.recent_problems`, `ui.favorite_problems`, `ui.unknown_workbench`,
@@ -40,4 +40,6 @@ strings):
 `ui.input_problem_unclosed`, `ui.input_problem_extra`,
 `ui.input_problem_trailing`, `ui.input_problem_decimal`, `ui.show_keypad`,
 `ui.hide_keypad`, `ui.preview`, `ui.preview_unavailable`,
-`ui.browse_modules`, `ui.browse_modules_subtitle`.
+`ui.browse_modules`, `ui.browse_modules_subtitle`, `ui.verified`,
+`ui.answer_appears_here`, `ui.type_an_equation_and_solve`,
+`ui.type_an_integral_and_solve`.

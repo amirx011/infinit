@@ -1,0 +1,93 @@
+// Design tokens shared by every screen.
+//
+// Screens used to carry their own 4/8/12/16/24 values. That works until two
+// cards disagree by two pixels, so the scale lives here and new components
+// read from it. The values are deliberately small: this app is dense, and the
+// scale is 4 dp based to match Material's spacing guidance.
+//
+// Colour roles live in OdeColors (theme.dart); this file never defines a
+// colour, so a palette change cannot break spacing.
+import 'package:flutter/widgets.dart';
+
+/// 4 dp spacing scale.
+abstract final class OdeSpace {
+  static const double xxs = 2;
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 20;
+  static const double xxl = 24;
+  static const double xxxl = 32;
+  static const double huge = 40;
+  static const double giant = 48;
+  static const double monster = 64;
+
+  /// Page gutter. Phones get 16, wider layouts 24; the shell already clips the
+  /// content column, so this is the inner breathing room of a card.
+  static EdgeInsets page(double width) =>
+      EdgeInsets.symmetric(horizontal: width < 560 ? lg : xxl, vertical: xl);
+
+  static const EdgeInsets card = EdgeInsets.all(xxl);
+  static const EdgeInsets cardTight = EdgeInsets.symmetric(
+    horizontal: lg,
+    vertical: md,
+  );
+  static const EdgeInsets pill = EdgeInsets.symmetric(
+    horizontal: md,
+    vertical: 6,
+  );
+  static const EdgeInsets chip = EdgeInsets.symmetric(
+    horizontal: md,
+    vertical: sm,
+  );
+}
+
+/// Corner radii. Cards are rounder than controls so the hierarchy is visible
+/// before reading a label.
+abstract final class OdeRadius {
+  static const double xs = 8;
+  static const double sm = 10;
+  static const double md = 14;
+  static const double lg = 18;
+  static const double xl = 20;
+  static const double xxl = 24;
+  static const double pill = 999;
+
+  static BorderRadius get control => BorderRadius.circular(md);
+  static BorderRadius get card => BorderRadius.circular(xl);
+  static BorderRadius get sheet => BorderRadius.circular(xxl);
+}
+
+/// The one drop shadow used by raised cards in light mode.
+abstract final class OdeElevation {
+  static List<BoxShadow> card(bool dark) => dark
+      ? const []
+      : [
+          BoxShadow(
+            color: const Color(0xFF0B1220).withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ];
+}
+
+/// Minimum interactive sizes. 48 dp is the Material recommendation and the
+/// value the accessibility tests check; compact mode may shrink visuals but
+/// never the hit area of a primary action.
+abstract final class OdeTarget {
+  static const double min = 48;
+  static const double icon = 44;
+}
+
+/// Named durations so "reduce motion" has one place to turn everything off.
+abstract final class OdeMotion {
+  static const Duration fast = Duration(milliseconds: 120);
+  static const Duration base = Duration(milliseconds: 220);
+  static const Duration slow = Duration(milliseconds: 340);
+
+  static Duration of(BuildContext context, Duration duration) =>
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false
+      ? Duration.zero
+      : duration;
+}

@@ -4101,5 +4101,9 @@
  "ui.preview": "Preview",
  "ui.preview_unavailable": "No formatted preview",
  "ui.browse_modules": "Browse all modules",
- "ui.browse_modules_subtitle": "Every workbench, article and tool, with a search box."
+ "ui.browse_modules_subtitle": "Every workbench, article and tool, with a search box.",
+ "ui.verified": "Verified",
+ "ui.answer_appears_here": "The answer appears here",
+ "ui.type_an_equation_and_solve": "Type an equation and press Solve.",
+ "ui.type_an_integral_and_solve": "Type an integral and press Solve."
 }

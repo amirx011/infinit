@@ -4101,5 +4101,9 @@
  "ui.preview": "پیش‌نمایش",
  "ui.preview_unavailable": "پیش‌نمایش قالب‌بندی‌شده ندارد",
  "ui.browse_modules": "مرور همهٔ ماژول‌ها",
- "ui.browse_modules_subtitle": "همهٔ کارگاه‌ها، مقاله‌ها و ابزارها، همراه با جست‌وجو."
+ "ui.browse_modules_subtitle": "همهٔ کارگاه‌ها، مقاله‌ها و ابزارها، همراه با جست‌وجو.",
+ "ui.verified": "تأییدشده",
+ "ui.answer_appears_here": "پاسخ اینجا نمایش داده می‌شود",
+ "ui.type_an_equation_and_solve": "یک معادله بنویسید و روی «حل» بزنید.",
+ "ui.type_an_integral_and_solve": "یک انتگرال بنویسید و روی «حل» بزنید."
 }

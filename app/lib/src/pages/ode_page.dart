@@ -398,6 +398,14 @@ class _OdePageState extends State<OdePage> {
             ),
           ),
         ],
+        if (_result == null) ...[
+          const SizedBox(height: 18),
+          EmptyState(
+            icon: Icons.insights_outlined,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_an_equation_and_solve'),
+          ),
+        ],
         if (_result != null) ...[
           const SizedBox(height: 18),
           Container(

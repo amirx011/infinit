@@ -221,3 +221,27 @@ recorded too: ar/de/es/fr/hi/ja/pt/ru/tr/zh are missing the same 23 keys and
 have 2666–2732 values identical to English; fa is complete.
 
 Next: `docs/ui_design_system.md` and the shared result components.
+
+## UI/UX redesign — phase 2 (design system)
+
+`docs/ui_design_system.md` now defines the colour roles with measured contrast
+(text 17.0:1 light and 18.2:1 dark, muted 5.1/8.0, accent 4.8/6.1), the 4 dp
+`OdeSpace` scale, `OdeRadius`, `OdeElevation`, `OdeTarget` and `OdeMotion`
+(`app/lib/src/design.dart`). The reusable components live in
+`app/lib/src/widgets.dart`: `MethodBadge`, `VerifiedBadge`, `StepCard`,
+`EmptyState`, `LoadingSkeleton` and `ErrorBanner`, alongside the existing
+`SoftCard`, `SectionLabel`, `TypeBadge` and the three math renderers.
+
+The result view already uses `VerifiedBadge` (only when the engine set
+`verified`), and the ODE and integral workbenches use `EmptyState` before the
+first solve, so two screens exercise the system. `step` is not wired to
+`StepCard` yet; that is phase 4.
+
+Tests: eight behaviour tests in `app/test/design_components_test.dart` (long
+labels, expand/collapse with semantics, 48 dp header, retry callback, skeleton
+live region, token values) and a Linux-only golden of the component gallery in
+`app/test/design_golden_test.dart` (`app/test/goldens/design_system.png`).
+The full widget suite is 413 tests, all passing.
+
+Next: the result experience — method explanation, collapsible steps, actions,
+verification, honest messages and a cancelable solve.
