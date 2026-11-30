@@ -1,8 +1,9 @@
 # UI/UX redesign — final report
 
 Scope: `UIUX_REDESIGN_PLAN.md`, phases 0 to 8, on branch `feat/ui-redesign`.
-Nothing was pushed and nothing was released; the release gates of the bug-hunt
-work (`BLOCKERS.md` B-001/B-002) still stand.
+Nothing had been pushed or released when this audit was written; Part III
+records the 1.0.8 release that followed. The open release gap of the bug-hunt
+work (`BLOCKERS.md` B-001/B-002, AN-014) still stands.
 
 The short version: the app still runs on Flutter with the same state
 management, the same engine and the same capabilities, but every screen now
@@ -135,7 +136,7 @@ cd app && flutter test tool/ux_perf_test.dart           # rewrites reports/ux_pe
 
 Scope: `BUG_HUNT_AND_FIX_PLAN.md` phases 1–4 and `ANOMALY_AUDIT_PLAN.md`
 phases 4–7, on the same branch, after the UI/UX work. Every number below was
-measured on this machine; nothing was pushed or released.
+measured on this machine; nothing was pushed or released during the audit.
 
 ## 7. Findings by severity and category
 
@@ -167,14 +168,14 @@ in `reports/bugs/BUG-001.md` … `BUG-023.md`.
 
 | Category | Findings | Fixed | Open |
 |---|---:|---:|---:|
-| A — single source of truth / contract / artifact | 5 | 4 | 1 |
+| A — single source of truth / contract / artifact | 5 | 5 | 0 |
 | E — documentation drift | 4 | 4 | 0 |
 | F — build, packaging and toolchain | 5 | 4 | 1 |
 | L — dependency, test-guard and localisation hygiene | 4 | 2 | 2 |
 | I — accessibility / plan gap | 1 | 0 | 1 |
-| **Total** | **19** | **14** | **5** |
+| **Total** | **19** | **15** | **4** |
 
-By severity: 6 High (5 fixed), 7 Medium (6 fixed), 6 Low (3 fixed). The five
+By severity: 6 High (5 fixed), 7 Medium (6 fixed), 6 Low (4 fixed). The four
 open items are:
 
 - AN-006 — the in-app text-size menu stops at 125%; 200% is covered at system
@@ -185,8 +186,6 @@ open items are:
   shows a translated error instead.
 - AN-014 — release scripts do not stage `libmathrecog` or a model, so a release
   artifact cannot scan; release is deferred with B-001/B-002.
-- AN-016 — a local, ignored 1.0.6 APK exists next to the 1.0.7 tree; it was not
-  deleted, and `check_artifacts.sh --strict` will block it before a release.
 
 ## 8. Measurements
 
@@ -260,3 +259,36 @@ absence; the fixed corpora and the 269 sanitizer tests cover the rest.
 4. Translate the 152 keys in `reports/i18n_gaps.md`.
 5. Before a release: delete or rebuild the stale 1.0.6 APK, run
    `check_artifacts.sh --strict`, and sign the 1.0.7 artifacts.
+
+---
+
+# Part III — the 1.0.8 release
+
+The work above shipped on 30 November 2026.
+
+- Tag `v1.0.8` points at `90835ac`. The first tag (`d48fe60`, commit `c1ed9b9`)
+  failed the Windows job for the reason in AN-019, so the tag was moved after
+  `fe3bbd0` and force-pushed.
+- CI run
+  [`46468684399`](https://github.com/amirx011/infinit/actions/runs/46468684399)
+  passed every job: Version and tag, Linux bundle, Windows installer, Android
+  APKs and Publish. The release page carries ten assets (Linux tarball, RPM,
+  AppImage; universal, arm64-v8a, armeabi-v7a and x86_64 APKs;
+  `InfinitLab-1.0.8-Setup.exe`; the portable zip; `SHA256SUMS`) and is the
+  latest release.
+- The published Linux tarball was downloaded back: its SHA-256 matches
+  `SHA256SUMS` and its catalogue contains no app-version string.
+- The Settings screen no longer shows the app version — header badge, About
+  badge, copied diagnostics and licence page all drop it; the engine version
+  stays. Six Settings goldens were regenerated with Flutter 3.47.8 and the
+  tests assert the app version is absent.
+- The local artifacts in `release/` were rebuilt from `90835ac`, signed where
+  applicable, and checked to hide the app version:
+  - `infinit-lab-1.0.8-android.apk` — `3a20e7219f1e8922ed6791cc66426bd47166e2450f8d1bb7d8f9ab096c3b1919`
+  - `infinit-lab-1.0.8-android-fa.apk` (Myket only, `CN=Infinit Lab`) — `f9511e68afd9d58839a4f8b042133fc14f362a890354cbb6e0953b607349a72a`
+  - `infinit-lab-1.0.8-linux-x64.tar.gz` — `269868b148e1deda76a92226114d057bad97f1c2fa5314630d0030672ac612ba`
+  - `infinit-lab-1.0.8-x86_64.AppImage` — `00bfe40efa776353300a5346b0e9c1b5ebe107e5518e4c0dd56288c600236838`
+- AN-016 is closed: the stale 1.0.6 APK was deleted and the reproducible build
+  directories were removed. AN-014 is unchanged — the shipped artifacts still
+  do not stage `libmathrecog` or a model, so the classical scanner is not
+  packaged.
