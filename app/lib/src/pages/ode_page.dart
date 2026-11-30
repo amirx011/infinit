@@ -39,6 +39,7 @@ class _OdePageState extends State<OdePage> {
   final _yv = TextEditingController(text: 'y');
   final _particular = TextEditingController();
   final _resultKey = GlobalKey();
+  final _inputFocus = FocusNode();
   SolveResult? _result;
   String? _error;
   bool _busy = false;
@@ -90,6 +91,7 @@ class _OdePageState extends State<OdePage> {
 
   @override
   void dispose() {
+    _inputFocus.dispose();
     _input.dispose();
     _xv.dispose();
     _yv.dispose();
@@ -142,10 +144,12 @@ class _OdePageState extends State<OdePage> {
       });
       context.recordSolve(text, result);
       revealWidget(_resultKey);
+    } on EngineCancelled {
+      if (mounted) setState(() => _busy = false);
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = widget.l10n.t('ui.engine_error');
+        _error = engineFailureMessage(e, widget.l10n);
         _busy = false;
       });
     }
@@ -172,6 +176,7 @@ class _OdePageState extends State<OdePage> {
               const SizedBox(height: 18),
               MathInputField(
                 controller: _input,
+                focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
                 hint: "y' = y    •    y'' - 3y' + 2y = 0",
@@ -413,6 +418,8 @@ class _OdePageState extends State<OdePage> {
             child: ResultView(
               result: _result!,
               l10n: l,
+              problem: _input.text,
+              onEditInput: () => _inputFocus.requestFocus(),
               visual: _fieldEquation == null
                   ? null
                   : ((_result?.order ?? 1) <= 1

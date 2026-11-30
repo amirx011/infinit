@@ -38,6 +38,7 @@ class _IntegralPageState extends State<IntegralPage> {
   late final TextEditingController _input;
   late final TextEditingController _xv;
   final _resultKey = GlobalKey();
+  final _inputFocus = FocusNode();
   late final Map<String, TextEditingController> _lo;
   late final Map<String, TextEditingController> _hi;
   SolveResult? _result;
@@ -97,6 +98,7 @@ class _IntegralPageState extends State<IntegralPage> {
 
   @override
   void dispose() {
+    _inputFocus.dispose();
     _input.dispose();
     _xv.dispose();
     for (final c in [..._lo.values, ..._hi.values]) {
@@ -183,10 +185,12 @@ class _IntegralPageState extends State<IntegralPage> {
       });
       context.recordSolve(text, r);
       revealWidget(_resultKey);
+    } on EngineCancelled {
+      if (mounted) setState(() => _busy = false);
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = l.t('ui.engine_error');
+        _error = engineFailureMessage(e, l);
         _busy = false;
       });
     }
@@ -287,6 +291,7 @@ class _IntegralPageState extends State<IntegralPage> {
               const SizedBox(height: 18),
               MathInputField(
                 controller: _input,
+                focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
                 hint: l.t('ui.e_g_x_exp_x'),
@@ -441,6 +446,8 @@ class _IntegralPageState extends State<IntegralPage> {
             child: ResultView(
               result: _result!,
               l10n: l,
+              problem: _input.text,
+              onEditInput: () => _inputFocus.requestFocus(),
               visual:
                   showGraphs &&
                       _result!.ok &&

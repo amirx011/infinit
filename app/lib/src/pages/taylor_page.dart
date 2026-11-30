@@ -34,6 +34,7 @@ class _TaylorPageState extends State<TaylorPage> {
   final _xv = TextEditingController(text: 'x');
   final _center = TextEditingController(text: '0');
   final _resultKey = GlobalKey();
+  final _inputFocus = FocusNode();
   SolveResult? _result;
   String? _error;
   bool _busy = false;
@@ -60,6 +61,7 @@ class _TaylorPageState extends State<TaylorPage> {
 
   @override
   void dispose() {
+    _inputFocus.dispose();
     _input.dispose();
     _xv.dispose();
     _center.dispose();
@@ -105,10 +107,12 @@ class _TaylorPageState extends State<TaylorPage> {
       });
       context.recordSolve(text, r);
       revealWidget(_resultKey);
+    } on EngineCancelled {
+      if (mounted) setState(() => _busy = false);
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = l.t('ui.engine_error');
+        _error = engineFailureMessage(e, l);
         _busy = false;
       });
     }
@@ -137,6 +141,7 @@ class _TaylorPageState extends State<TaylorPage> {
               const SizedBox(height: 18),
               MathInputField(
                 controller: _input,
+                focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
                 hint: l.t('ui.e_g_exp_x'),
@@ -229,6 +234,8 @@ class _TaylorPageState extends State<TaylorPage> {
             child: ResultView(
               result: r,
               l10n: l,
+              problem: _input.text,
+              onEditInput: () => _inputFocus.requestFocus(),
               visual:
                   showGraphs &&
                       r.ok &&

@@ -138,10 +138,12 @@ class _DerivativePageState extends State<DerivativePage> {
         _busy = false;
       });
       revealWidget(_keyFor(order));
+    } on EngineCancelled {
+      if (mounted) setState(() => _busy = false);
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = l.t('ui.engine_error');
+        _error = engineFailureMessage(e, l);
         _busy = false;
       });
     }

@@ -105,10 +105,12 @@ class _TangentPageState extends State<TangentPage> {
         _busy = false;
       });
       revealWidget(_resultKey);
+    } on EngineCancelled {
+      if (mounted) setState(() => _busy = false);
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = l.t('ui.engine_error');
+        _error = engineFailureMessage(e, l);
         _busy = false;
       });
     }

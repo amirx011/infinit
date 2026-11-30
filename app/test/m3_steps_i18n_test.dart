@@ -9,7 +9,11 @@ import 'package:infinit/src/widgets.dart';
 Widget _host(SolveResult result, Locale locale) => MaterialApp(
   theme: ThemeData(extensions: const [OdeColors.light]),
   home: Scaffold(
-    body: ResultView(result: result, l10n: L10n(locale)),
+    // The app always shows a result inside a scrolled page. The host does the
+    // same so a long result cannot overflow the 800x600 test surface.
+    body: SingleChildScrollView(
+      child: ResultView(result: result, l10n: L10n(locale)),
+    ),
   ),
 );
 

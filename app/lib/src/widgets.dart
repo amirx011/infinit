@@ -7,10 +7,12 @@ import 'app_state.dart';
 import 'calc_widgets.dart';
 import 'design.dart';
 import 'i18n/sentence.dart';
+import 'library.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'solution_plan.dart';
 import 'theme.dart';
+import 'ux/solve_journal.dart';
 
 class PageTitle extends StatelessWidget {
   const PageTitle({
@@ -669,6 +671,9 @@ class ResultView extends StatelessWidget {
     required this.result,
     required this.l10n,
     this.visual,
+    this.problem,
+    this.problemFields = const {},
+    this.onEditInput,
   });
 
   final SolveResult result;
@@ -677,6 +682,32 @@ class ResultView extends StatelessWidget {
   /// The graph of the current problem.  It sits between the teaching note and
   /// the answer, so a reader sees the picture before reading the solution.
   final Widget? visual;
+
+  /// The expression the reader solved. Supplying it enables "save" (the library
+  /// keys an entry by workbench and input) and gives the share sheet a complete
+  /// summary. A result shown without it keeps copy and share of the answer.
+  final String? problem;
+
+  /// The other text fields of the workbench, restored when the problem is
+  /// reopened from the library.
+  final Map<String, String> problemFields;
+
+  /// Focuses the input field again. Null on a result the reader cannot edit.
+  final VoidCallback? onEditInput;
+
+  String get _answerText {
+    for (final math in [result.solution, result.explicitY, result.value]) {
+      if (math != null && math.plain.isNotEmpty) return math.plain;
+    }
+    return result.error;
+  }
+
+  String get _answerLatex {
+    for (final math in [result.solution, result.explicitY]) {
+      if (math != null && math.latex.isNotEmpty) return math.latex;
+    }
+    return '';
+  }
 
   Future<void> _copyMath(BuildContext context, ExView? math) async {
     if (math == null) return;
@@ -694,40 +725,26 @@ class ResultView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!result.ok) {
-      final scheme = Theme.of(context).colorScheme;
-      return SoftCard(
-        borderColor: scheme.error.withValues(alpha: 0.5),
-        color: scheme.errorContainer,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.error_outline_rounded, color: scheme.error),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.t('ui.not_solved'),
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(color: scheme.error),
-                  ),
-                  const SizedBox(height: 6),
-                  MathText(
-                    _errorMessage(),
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      return ErrorBanner(
+        title: l10n.t('ui.not_solved'),
+        message: _errorMessage(),
+        hint: _errorHint(),
+        onRetry: onEditInput,
+        retryLabel: onEditInput == null ? null : l10n.t('ui.edit_input'),
       );
     }
 
     final settings = SettingsScope.maybeOf(context);
     final showSteps = settings?.showSteps ?? true;
     final showChecks = settings?.showChecks ?? true;
+
+    final methodLabel = result.method.isEmpty
+        ? ''
+        : _methodName(result.method, l10n);
+    final methodReason = result.method.isEmpty
+        ? ''
+        : _methodReason(result.method, l10n);
+    final typeLabel = _typeName();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -738,6 +755,21 @@ class ResultView extends StatelessWidget {
         ],
         if (visual != null) ...[visual!, const SizedBox(height: 18)],
         _answerCard(context),
+        if (methodLabel.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: MethodBadge(
+              label: methodLabel,
+              typeLabel: typeLabel.isEmpty || typeLabel == methodLabel
+                  ? null
+                  : typeLabel,
+              detail: methodReason.isEmpty ? null : methodReason,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        _actions(context, methodLabel, typeLabel),
         if (showSteps && result.steps.isNotEmpty) ...[
           const SizedBox(height: 18),
           _stepsCard(context),
@@ -751,6 +783,44 @@ class ResultView extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  /// The next action for a failure, chosen by what kind of failure it is.
+  ///
+  /// The engine's message says what went wrong; this line says what to change,
+  /// which is the part a reader cannot infer from "integration failed".
+  String? _errorHint() {
+    final code = result.errorCode;
+    const simplify = {
+      'not_integrable',
+      'integration_failed',
+      'too_complex',
+      'too_long',
+      'too_many_steps',
+    };
+    const unsupported = {
+      'unsupported',
+      'unsupported_form',
+      'unsupported_characteristic_polynomial',
+      'unknown_family',
+      'unknown_topic',
+      'unknown_case',
+      'complex_repeated_eigenvalue_not_supported',
+    };
+    const syntax = {
+      'bad_expression',
+      'invalid_expression',
+      'unexpected_token',
+      'trailing_input',
+      'bad_characters',
+      'unknown_function',
+      'bad_bounds',
+      'bounds_missing',
+    };
+    if (simplify.contains(code)) return l10n.t('ui.hint_simplify_or_numeric');
+    if (unsupported.contains(code)) return l10n.t('ui.hint_unsupported_family');
+    if (syntax.contains(code)) return l10n.t('ui.hint_check_syntax');
+    return null;
   }
 
   String _errorMessage() {
@@ -1054,13 +1124,158 @@ class ResultView extends StatelessWidget {
     );
   }
 
+  /// Copy, share, save and edit, the four things a reader wants next.
+  ///
+  /// Save needs the workbench index, which only the surrounding journal knows,
+  /// and an input string. Without either, the button is omitted rather than
+  /// saving an entry that cannot be reopened.
+  Widget _actions(BuildContext context, String methodLabel, String typeLabel) {
+    final trimmed = problem?.trim() ?? '';
+    final journal = SolveJournal.maybeOf(context);
+    final settings = SettingsScope.maybeOf(context);
+    final entry = (trimmed.isNotEmpty && journal != null)
+        ? LibraryEntry(
+            page: journal.page,
+            input: trimmed,
+            answer: _answerText,
+            at: DateTime.now().millisecondsSinceEpoch,
+            fields: problemFields,
+          )
+        : null;
+    final saved = entry != null && settings?.isFavorite(entry) == true;
+
+    Widget button(IconData icon, String label, VoidCallback onPressed) {
+      return OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 17),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, OdeTarget.min),
+          padding: const EdgeInsets.symmetric(horizontal: OdeSpace.md),
+          textStyle: const TextStyle(
+            fontFamily: 'Vazirmatn',
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+    }
+
+    final answer = _answerText;
+    return Wrap(
+      spacing: OdeSpace.sm,
+      runSpacing: OdeSpace.sm,
+      children: [
+        if (answer.isNotEmpty)
+          button(Icons.copy_rounded, l10n.t('ui.copy_answer'), () async {
+            await Clipboard.setData(ClipboardData(text: answer));
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
+          }),
+        if (_answerLatex.isNotEmpty)
+          button(Icons.code_rounded, l10n.t('ui.copy_latex'), () async {
+            await Clipboard.setData(ClipboardData(text: _answerLatex));
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
+          }),
+        button(Icons.ios_share_rounded, l10n.t('ui.share'), () {
+          _showShare(context, methodLabel, typeLabel);
+        }),
+        if (entry != null && settings != null)
+          button(
+            saved ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
+            l10n.t(saved ? 'ui.saved_problem' : 'ui.save_problem'),
+            () => settings.toggleFavorite(entry),
+          ),
+        if (onEditInput != null)
+          button(Icons.edit_outlined, l10n.t('ui.edit_input'), onEditInput!),
+      ],
+    );
+  }
+
+  Future<void> _showShare(
+    BuildContext context,
+    String methodLabel,
+    String typeLabel,
+  ) async {
+    final summary = <String>[
+      'Infinit Lab',
+      if (problem != null && problem!.trim().isNotEmpty)
+        '${l10n.t('ui.problem')}: ${problem!.trim()}',
+      if (_answerText.isNotEmpty) '${l10n.t('ui.answer')}: $_answerText',
+      if (methodLabel.isNotEmpty) '${l10n.t('ui.method')}: $methodLabel',
+      if (typeLabel.isNotEmpty && typeLabel != methodLabel) '$typeLabel',
+    ].join('\n');
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.t('ui.share_solution')),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.t('ui.share_hint'),
+                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                ),
+                const SizedBox(height: OdeSpace.md),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(OdeSpace.md),
+                  decoration: BoxDecoration(
+                    color: dialogContext.colors.cardAlt,
+                    borderRadius: BorderRadius.circular(OdeRadius.sm),
+                    border: Border.all(color: dialogContext.colors.line),
+                  ),
+                  child: SelectableText(
+                    summary,
+                    style: const TextStyle(
+                      fontFamily: 'DejaVu Sans Mono',
+                      fontSize: 13,
+                      height: 1.6,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.t('ui.close')),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: summary));
+              if (!dialogContext.mounted) return;
+              Navigator.of(dialogContext).pop();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
+            },
+            icon: const Icon(Icons.copy_rounded, size: 17),
+            label: Text(l10n.t('ui.copy')),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _answerCard(BuildContext context) {
     final c = context.colors;
     final badges = <Widget>[];
     if (result.ok && result.verified) {
       badges.add(VerifiedBadge(label: l10n.t('ui.verified')));
     }
-    if (_typeName().isNotEmpty) {
+    // When the engine named a method, the MethodBadge under this card already
+    // carries the problem family; repeating it here would say the same thing
+    // twice on one screen.
+    if (result.method.isEmpty && _typeName().isNotEmpty) {
       badges.add(TypeBadge(_typeName(), icon: Icons.category_outlined));
     }
     if (result.order > 0) {
@@ -1248,21 +1463,6 @@ class ResultView extends StatelessWidget {
               'points': result.singularities.join(', '),
             }),
             color: c.muted,
-          ),
-        );
-      }
-      if (result.method.isNotEmpty) {
-        children.add(const SizedBox(height: 12));
-        children.add(
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              TypeBadge(
-                _methodName(result.method, l10n),
-                icon: Icons.route_outlined,
-              ),
-            ],
           ),
         );
       }
@@ -2356,23 +2556,11 @@ class ResultView extends StatelessWidget {
   }
 
   Widget _stepsCard(BuildContext context) {
-    return SoftCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SectionLabel(l10n.t('ui.solution_path'), icon: Icons.route_outlined),
-          _SolutionPlanBlock(result: result, l10n: l10n, typeName: _typeName()),
-          const SizedBox(height: 18),
-          for (var i = 0; i < result.steps.length; i++)
-            _StepRow(
-              index: i + 1,
-              step: result.steps[i],
-              last: i == result.steps.length - 1,
-              l10n: l10n,
-              onCopy: (m) => _copyMath(context, m),
-            ),
-        ],
-      ),
+    return _StepsCard(
+      result: result,
+      l10n: l10n,
+      typeName: _typeName(),
+      onCopy: (m) => _copyMath(context, m),
     );
   }
 
@@ -2477,20 +2665,144 @@ class ResultView extends StatelessWidget {
   }
 }
 
-String _methodName(String id, L10n l10n) => l10n.t('ui.method.$id');
+String _methodName(String id, L10n l10n) {
+  final key = 'ui.method.$id';
+  if (l10n.has(key)) return l10n.t(key);
+  final typeKey = 'ui.type.$id';
+  if (l10n.has(typeKey)) return l10n.t(typeKey);
+  return id;
+}
 
-class _StepRow extends StatelessWidget {
-  const _StepRow({
-    required this.index,
-    required this.step,
-    required this.last,
+/// Why the engine picked this method, in one sentence. Empty when the method
+/// has no catalogue entry, so the badge simply omits the line instead of
+/// showing a raw key.
+String _methodReason(String id, L10n l10n) {
+  final key = 'ui.why.$id';
+  return l10n.has(key) ? l10n.t(key) : '';
+}
+
+class _StepsCard extends StatefulWidget {
+  const _StepsCard({
+    required this.result,
     required this.l10n,
+    required this.typeName,
     this.onCopy,
   });
 
-  final int index;
+  final SolveResult result;
+  final L10n l10n;
+  final String typeName;
+  final ValueChanged<ExView?>? onCopy;
+
+  @override
+  State<_StepsCard> createState() => _StepsCardState();
+}
+
+class _StepsCardState extends State<_StepsCard> {
+  /// The step the reader is most likely to want first. Everything else opens
+  /// on demand, so a fifteen-step proof does not bury the answer.
+  final Set<int> _open = {0};
+
+  @override
+  void didUpdateWidget(covariant _StepsCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.result, widget.result)) {
+      _open
+        ..clear()
+        ..add(0);
+    }
+  }
+
+  bool get _allOpen => _open.length >= widget.result.steps.length;
+
+  void _toggleAll() {
+    setState(() {
+      if (_allOpen) {
+        _open.clear();
+      } else {
+        _open.addAll(List<int>.generate(widget.result.steps.length, (i) => i));
+      }
+    });
+  }
+
+  void _toggle(int index) {
+    setState(() {
+      if (!_open.remove(index)) _open.add(index);
+    });
+  }
+
+  Widget _title(BuildContext context, StepView step) {
+    final style = Theme.of(context).textTheme.titleMedium
+        ?.copyWith(fontSize: 14, fontWeight: FontWeight.w700);
+    if (step.titleKey.isNotEmpty) {
+      return LocalizedSentence(
+        l10n: widget.l10n,
+        messageKey: step.titleKey,
+        params: step.params,
+        style: style,
+      );
+    }
+    return MathText(step.title, style: style);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = widget.result.steps;
+    return SoftCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel(
+            widget.l10n.t('ui.solution_path'),
+            icon: Icons.route_outlined,
+            trailing: steps.length < 2
+                ? null
+                : TextButton(
+                    onPressed: _toggleAll,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: OdeSpace.sm,
+                      ),
+                    ),
+                    child: Text(
+                      widget.l10n.t(
+                        _allOpen ? 'ui.collapse_all' : 'ui.expand_all',
+                      ),
+                    ),
+                  ),
+          ),
+          _SolutionPlanBlock(
+            result: widget.result,
+            l10n: widget.l10n,
+            typeName: widget.typeName,
+          ),
+          const SizedBox(height: 18),
+          for (var i = 0; i < steps.length; i++)
+            StepCard(
+              key: ValueKey('step-$i'),
+              index: i + 1,
+              title: _title(context, steps[i]),
+              expanded: _open.contains(i),
+              onToggle: () => _toggle(i),
+              child: _StepBody(
+                step: steps[i],
+                l10n: widget.l10n,
+                onCopy: widget.onCopy,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The formula and the teaching note of one step. The number and the title
+/// belong to [StepCard]'s header, so they stay visible while it is closed.
+class _StepBody extends StatelessWidget {
+  const _StepBody({required this.step, required this.l10n, this.onCopy});
+
   final StepView step;
-  final bool last;
   final L10n l10n;
   final ValueChanged<ExView?>? onCopy;
 
@@ -2552,75 +2864,17 @@ class _StepRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Column(
-          children: [
-            Container(
-              width: 27,
-              height: 27,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: c.accentSoft,
-                shape: BoxShape.circle,
-                border: Border.all(color: c.accent.withValues(alpha: 0.35)),
-              ),
-              child: Text(
-                '$index',
-                style: TextStyle(
-                  fontFamily: 'Vazirmatn',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: c.accent,
-                ),
-              ),
-            ),
-            if (!last)
-              Container(
-                width: 1.4,
-                height: 22,
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                color: c.line,
-              ),
-          ],
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: last ? 0 : 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (step.titleKey.isNotEmpty)
-                  LocalizedSentence(
-                    l10n: l10n,
-                    messageKey: step.titleKey,
-                    params: step.params,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
-                  )
-                else
-                  MathText(
-                    step.title,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                if (step.math != null) ...[
-                  const SizedBox(height: 8),
-                  MathBlock(
-                    math: step.math!,
-                    size: 16,
-                    tooltip: l10n.t('ui.copy'),
-                    onCopy: onCopy == null ? null : () => onCopy!(step.math),
-                  ),
-                ],
-                ..._note(context),
-              ],
-            ),
+        if (step.math != null)
+          MathBlock(
+            math: step.math!,
+            size: 16,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: onCopy == null ? null : () => onCopy!(step.math),
           ),
-        ),
+        ..._note(context),
       ],
     );
   }
@@ -2811,7 +3065,7 @@ class _SolutionPlanBlock extends StatelessWidget {
                 child: Text(
                   methodName.isEmpty ? typeName : '$typeName · $methodName',
                   textAlign: TextAlign.end,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.bodySmall?.copyWith(
                     fontSize: 11.5,

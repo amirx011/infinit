@@ -39,6 +39,7 @@ class _SeriesPageState extends State<SeriesPage> {
   late final TextEditingController _nv;
   late final TextEditingController _start;
   final _resultKey = GlobalKey();
+  final _inputFocus = FocusNode();
   SolveResult? _result;
   String? _error;
   bool _busy = false;
@@ -76,6 +77,7 @@ class _SeriesPageState extends State<SeriesPage> {
 
   @override
   void dispose() {
+    _inputFocus.dispose();
     _input.dispose();
     _nv.dispose();
     _start.dispose();
@@ -122,10 +124,12 @@ class _SeriesPageState extends State<SeriesPage> {
       });
       context.recordSolve(text, r);
       revealWidget(_resultKey);
+    } on EngineCancelled {
+      if (mounted) setState(() => _busy = false);
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = l.t('ui.engine_error');
+        _error = engineFailureMessage(e, l);
         _busy = false;
       });
     }
@@ -154,6 +158,7 @@ class _SeriesPageState extends State<SeriesPage> {
               const SizedBox(height: 18),
               MathInputField(
                 controller: _input,
+                focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
                 hint: l.t('ui.e_g_1_n_2'),
@@ -230,6 +235,8 @@ class _SeriesPageState extends State<SeriesPage> {
             child: ResultView(
               result: r,
               l10n: l,
+              problem: _input.text,
+              onEditInput: () => _inputFocus.requestFocus(),
               visual: showGraphs && r.ok && r.partialSums.length > 1
                   ? _PartialSumPlot(
                       sums: r.partialSums,

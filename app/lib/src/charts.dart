@@ -456,11 +456,8 @@ class _PlotPainter extends CustomPainter {
   static const _padRight = 16.0;
   static const _padBottom = 28.0;
 
-  TextStyle get _tickStyle => TextStyle(
-    color: colors.muted,
-    fontSize: 10,
-    fontFamily: 'Vazirmatn',
-  );
+  TextStyle get _tickStyle =>
+      TextStyle(color: colors.muted, fontSize: 10, fontFamily: 'Vazirmatn');
 
   TextStyle get _axisLabelStyle => TextStyle(
     color: colors.muted,
@@ -826,7 +823,9 @@ class _PlotPainter extends CustomPainter {
     final power = parts.exponent == null
         ? null
         : _layout(
-            parts.exponent! < 0 ? '−${parts.exponent!.abs()}' : '${parts.exponent}',
+            parts.exponent! < 0
+                ? '−${parts.exponent!.abs()}'
+                : '${parts.exponent}',
             _tickStyle.copyWith(fontSize: (_tickStyle.fontSize ?? 10) * 0.72),
           );
     return _TickLabel(body, power);
@@ -956,12 +955,53 @@ class _PlotPainter extends CustomPainter {
     }
   }
 
-
   @override
   bool shouldRepaint(covariant _PlotPainter oldDelegate) =>
       oldDelegate.spec != spec ||
       oldDelegate.colors != colors ||
       oldDelegate.textDirection != textDirection;
+}
+
+/// The sentence under a failed plot. A timeout names its own cause; every
+/// other failure keeps the generic message.
+String _plotFailure(Object error, L10n l10n) => error is EngineTimeout
+    ? l10n.t('ui.plot_timed_out', {
+        'seconds': '${NativeEngine.timeout.inSeconds}',
+      })
+    : l10n.t('ui.plot_error');
+
+/// A failed plot with the one action that usually helps: sample again.
+class _PlotFailure extends StatelessWidget {
+  const _PlotFailure({
+    required this.message,
+    required this.height,
+    required this.l10n,
+    required this.onRetry,
+  });
+
+  final String message;
+  final double height;
+  final L10n l10n;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: ErrorBanner(
+            title: l10n.t('ui.could_not_draw_the_plot'),
+            message: message,
+            hint: l10n.t('ui.try_a_smaller_interval'),
+            onRetry: onRetry,
+            retryLabel: l10n.t('ui.try_again'),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Samples a function through the native engine and paints it, keeping the
@@ -1078,7 +1118,7 @@ class _CurvePlotState extends State<CurvePlot> {
       setState(() {
         _busy = false;
         _sample = null;
-        _error = widget.l10n.t('ui.plot_error');
+        _error = _plotFailure(e, widget.l10n);
       });
     }
   }
@@ -1159,23 +1199,11 @@ class _CurvePlotState extends State<CurvePlot> {
               ),
             )
           else if (_error != null)
-            SizedBox(
+            _PlotFailure(
+              message: _error!,
               height: widget.height,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: MathText(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Vazirmatn',
-                      color: c.warning,
-                      fontSize: 13,
-                      height: 1.7,
-                    ),
-                  ),
-                ),
-              ),
+              l10n: widget.l10n,
+              onRetry: _load,
             )
           else
             MathPlot(
@@ -1352,7 +1380,7 @@ class _FieldPlotState extends State<FieldPlot> {
         _busy = false;
         _field = null;
         _extraSamples = const [];
-        _error = widget.l10n.t('ui.plot_error');
+        _error = _plotFailure(e, widget.l10n);
       });
     }
   }
@@ -1509,23 +1537,11 @@ class _FieldPlotState extends State<FieldPlot> {
               ),
             )
           else if (_error != null)
-            SizedBox(
+            _PlotFailure(
+              message: _error!,
               height: widget.height,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: MathText(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Vazirmatn',
-                      color: c.warning,
-                      fontSize: 13,
-                      height: 1.7,
-                    ),
-                  ),
-                ),
-              ),
+              l10n: widget.l10n,
+              onRetry: _load,
             )
           else if (field != null)
             MathPlot(
@@ -1749,23 +1765,11 @@ class _MultiCurvePlotState extends State<MultiCurvePlot> {
               ),
             )
           else if (_error != null)
-            SizedBox(
+            _PlotFailure(
+              message: _error!,
               height: widget.height,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: MathText(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Vazirmatn',
-                      color: c.warning,
-                      fontSize: 13,
-                      height: 1.7,
-                    ),
-                  ),
-                ),
-              ),
+              l10n: widget.l10n,
+              onRetry: _load,
             )
           else
             MathPlot(
@@ -1905,7 +1909,7 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
       setState(() {
         _busy = false;
         _result = null;
-        _error = widget.l10n.t('ui.plot_error');
+        _error = _plotFailure(e, widget.l10n);
       });
     }
   }
@@ -2038,23 +2042,11 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
               ),
             )
           else if (_error != null)
-            SizedBox(
+            _PlotFailure(
+              message: _error!,
               height: widget.height,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: MathText(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Vazirmatn',
-                      color: c.warning,
-                      fontSize: 13,
-                      height: 1.7,
-                    ),
-                  ),
-                ),
-              ),
+              l10n: widget.l10n,
+              onRetry: _load,
             )
           else if (result != null)
             MathPlot(
@@ -2172,7 +2164,7 @@ class _SurfacePlotState extends State<SurfacePlot> {
       setState(() {
         _busy = false;
         _result = null;
-        _error = widget.l10n.t('ui.plot_error');
+        _error = _plotFailure(e, widget.l10n);
       });
     }
   }
@@ -2232,23 +2224,11 @@ class _SurfacePlotState extends State<SurfacePlot> {
               ),
             )
           else if (_error != null)
-            SizedBox(
+            _PlotFailure(
+              message: _error!,
               height: widget.height,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: MathText(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Vazirmatn',
-                      color: c.warning,
-                      fontSize: 13,
-                      height: 1.7,
-                    ),
-                  ),
-                ),
-              ),
+              l10n: widget.l10n,
+              onRetry: _load,
             )
           else if (result != null)
             Column(

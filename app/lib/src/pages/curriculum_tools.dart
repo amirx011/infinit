@@ -197,11 +197,13 @@ class _ClassificationState extends State<_Classification> {
               : result.error;
         }
       });
+    } on EngineCancelled {
+      if (mounted) setState(() => _busy = false);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.toString();
+        _error = engineFailureMessage(e, widget.l10n);
       });
     }
   }
@@ -327,11 +329,13 @@ class _ExistenceState extends State<_Existence> {
               : result.error;
         }
       });
+    } on EngineCancelled {
+      if (mounted) setState(() => _busy = false);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.toString();
+        _error = engineFailureMessage(e, widget.l10n);
       });
     }
   }

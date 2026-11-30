@@ -1,0 +1,254 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:infinit/main.dart';
+import 'package:infinit/src/app_state.dart';
+import 'package:infinit/src/i18n/catalog.dart';
+import 'package:infinit/src/l10n.dart';
+import 'package:infinit/src/models.dart';
+import 'package:infinit/src/settings_store.dart';
+import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/widgets.dart';
+
+Future<AppSettings> _settings() async {
+  final settings = AppSettings(persistence: MemorySettingsPersistence());
+  await settings.load();
+  return settings;
+}
+
+Future<void> _awaitEngine(WidgetTester tester, Finder done) async {
+  for (var attempt = 0; attempt < 60; attempt++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    if (done.evaluate().isNotEmpty) return;
+  }
+  fail('The native engine did not finish within six seconds.');
+}
+
+/// Opens the ODE workbench and solves a constant-coefficient equation, which
+/// the engine answers with the undetermined-coefficients branch.
+Future<AppSettings> _solveUndetermined(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1200, 3000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  final settings = await _settings();
+  await tester.pumpWidget(InfinitApp(settings: settings));
+  await tester.pump(const Duration(milliseconds: 300));
+
+  await tester.tap(find.byIcon(Icons.menu_rounded).first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Differential equations').last);
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(Drawer),
+      matching: find.text('Solve an equation'),
+    ),
+  );
+  await tester.pumpAndSettle();
+
+  await tester.enterText(
+    find.byType(TextField).first,
+    "y'' - 3y' + 2y = exp(x)",
+  );
+  await tester.tap(find.text('Solve equation'));
+  await _awaitEngine(tester, find.text('Undetermined coefficients'));
+  await tester.pumpAndSettle();
+  return settings;
+}
+
+class _Clip {
+  String? text;
+}
+
+_Clip _mockClipboard(WidgetTester tester) {
+  final clip = _Clip();
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async {
+      if (call.method == 'Clipboard.setData') {
+        clip.text = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
+  return clip;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async => I18n.instance = await I18n.load());
+
+  testWidgets('the empty result panel explains itself before the first solve', (
+    tester,
+  ) async {
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byIcon(Icons.menu_rounded).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Differential equations').last);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.text('Solve an equation'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('The answer appears here'), findsOneWidget);
+    expect(find.text('Type an equation and press Solve.'), findsOneWidget);
+  });
+
+  testWidgets('the result names the method and says why it was chosen', (
+    tester,
+  ) async {
+    await _solveUndetermined(tester);
+
+    expect(find.text('Undetermined coefficients'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'The coefficients are constant and the forcing is a polynomial',
+      ),
+      findsOneWidget,
+    );
+    // The type pill stays only when it adds information.
+    expect(find.text('Constant coefficients'), findsOneWidget);
+  });
+
+  testWidgets('steps open one at a time and all together', (tester) async {
+    await _solveUndetermined(tester);
+
+    Iterable<StepCard> cards() =>
+        tester.widgetList<StepCard>(find.byType(StepCard));
+    expect(cards().length, greaterThan(2));
+    expect(cards().where((card) => card.expanded).length, 1);
+
+    // Collapsed cards keep their titles visible; only the body is hidden.
+    expect(find.text('Collapse all'), findsNothing);
+    await tester.ensureVisible(find.text('Expand all'));
+    await tester.tap(find.text('Expand all'));
+    await tester.pumpAndSettle();
+    expect(cards().every((card) => card.expanded), isTrue);
+    expect(find.text('Collapse all'), findsOneWidget);
+
+    await tester.tap(find.text('Collapse all'));
+    await tester.pumpAndSettle();
+    expect(cards().any((card) => card.expanded), isFalse);
+  });
+
+  testWidgets('the answer can be copied as text and as LaTeX', (tester) async {
+    final clip = _mockClipboard(tester);
+    await _solveUndetermined(tester);
+
+    await tester.ensureVisible(find.text('Copy answer'));
+    await tester.tap(find.text('Copy answer'));
+    await tester.pumpAndSettle();
+    expect(clip.text, isNotNull);
+    expect(clip.text, isNotEmpty);
+    expect(clip.text!.contains(r'\'), isFalse, reason: 'plain text, not LaTeX');
+
+    await tester.tap(find.text('Copy LaTeX'));
+    await tester.pumpAndSettle();
+    expect(clip.text, contains(r'\'));
+  });
+
+  testWidgets('save puts the problem in the local favorites', (tester) async {
+    final settings = await _solveUndetermined(tester);
+    expect(settings.favorites, isEmpty);
+
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(settings.favorites, hasLength(1));
+    expect(settings.favorites.single.input, "y'' - 3y' + 2y = exp(x)");
+    expect(find.text('Saved'), findsOneWidget);
+
+    await tester.tap(find.text('Saved'));
+    await tester.pumpAndSettle();
+    expect(settings.favorites, isEmpty);
+    expect(find.text('Save'), findsOneWidget);
+  });
+
+  testWidgets('share opens a copyable summary', (tester) async {
+    final clip = _mockClipboard(tester);
+    await _solveUndetermined(tester);
+
+    await tester.ensureVisible(find.text('Share'));
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Share this solution'), findsOneWidget);
+    final preview = tester.widget<SelectableText>(find.byType(SelectableText));
+    expect(preview.data, contains('Infinit Lab'));
+    expect(preview.data, contains('Problem:'));
+    expect(preview.data, contains('Undetermined coefficients'));
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Copy'));
+    await tester.pumpAndSettle();
+    expect(clip.text, contains('Infinit Lab'));
+    expect(find.text('Share this solution'), findsNothing);
+  });
+
+  testWidgets('edit input returns focus to the expression field', (
+    tester,
+  ) async {
+    await _solveUndetermined(tester);
+
+    await tester.ensureVisible(find.text('Edit input'));
+    await tester.tap(find.text('Edit input'));
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextField>(find.byType(TextField).first);
+    expect(field.focusNode?.hasFocus, isTrue);
+  });
+
+  testWidgets('a failed solve says what went wrong and what to change', (
+    tester,
+  ) async {
+    var edited = false;
+    final result = SolveResult.fromJson({
+      'ok': false,
+      'mode': 'integral',
+      'error_code': 'integration_failed',
+      'error': 'integration failed',
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ResultView(
+              result: result,
+              l10n: const L10n(Locale('en')),
+              onEditInput: () => edited = true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Not solved'), findsOneWidget);
+    expect(find.byType(ErrorBanner), findsOneWidget);
+    expect(
+      find.textContaining('Try simplifying the expression'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Edit input'));
+    expect(edited, isTrue);
+  });
+}

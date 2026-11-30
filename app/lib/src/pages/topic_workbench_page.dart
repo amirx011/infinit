@@ -131,10 +131,12 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       });
       _record(r);
       revealWidget(_resultKey);
+    } on EngineCancelled {
+      if (mounted) setState(() => _busy = false);
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = l.t('ui.engine_error');
+        _error = engineFailureMessage(e, l);
         _result = null;
         _busy = false;
       });

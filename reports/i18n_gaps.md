@@ -29,9 +29,9 @@ purely one of language coverage.
 
 ## UI redesign keys
 
-The UI redesign added these 27 keys to `en.json` and `fa.json` only; the ten
-other catalogues fall back to English until a translator fills them (270
-strings):
+The UI redesign added these 98 keys to `en.json` and `fa.json` only; the ten
+other catalogues fall back to English until a translator fills them (980
+strings). The first group is the shell and input workbench:
 
 `ui.recent_problems`, `ui.favorite_problems`, `ui.unknown_workbench`,
 `ui.data`, `ui.data_subtitle`, `ui.clear_history`, `ui.clear_favorites`,
@@ -43,3 +43,18 @@ strings):
 `ui.browse_modules`, `ui.browse_modules_subtitle`, `ui.verified`,
 `ui.answer_appears_here`, `ui.type_an_equation_and_solve`,
 `ui.type_an_integral_and_solve`.
+
+The result experience added 71:
+
+- `ui.method.<id>` (20) — the method names for ODE and integral solvers.
+- `ui.why.<id>` (29) — one sentence per method explaining why it was chosen;
+  nine of them are integral methods (`substitution`, `parts`, `rational`,
+  `trig`, `table`, `sum`, `expand`, `constant`, `definite`).
+- `ui.expand_all`, `ui.collapse_all`.
+- `ui.problem`, `ui.answer`, `ui.method`, `ui.share`, `ui.share_solution`,
+  `ui.share_hint`, `ui.copy_answer`, `ui.copy_latex`, `ui.edit_input`,
+  `ui.save_problem`, `ui.saved_problem`.
+- `ui.engine_timed_out`, `ui.cancelled`, `ui.plot_timed_out`, `ui.try_again`,
+  `ui.try_a_smaller_interval`, `ui.could_not_draw_the_plot`.
+- `ui.hint_simplify_or_numeric`, `ui.hint_unsupported_family`,
+  `ui.hint_check_syntax`.

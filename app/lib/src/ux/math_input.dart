@@ -82,6 +82,7 @@ class MathInputField extends StatefulWidget {
     this.trailing,
     this.autofocus = false,
     this.compact = false,
+    this.focusNode,
   });
 
   final TextEditingController controller;
@@ -98,6 +99,9 @@ class MathInputField extends StatefulWidget {
   /// Compact fields sit in a grid of topic parameters; they keep the palette
   /// and the warning but skip the large preview card.
   final bool compact;
+
+  /// Optional external focus, used by the result's "Edit input" action.
+  final FocusNode? focusNode;
 
   @override
   State<MathInputField> createState() => _MathInputFieldState();
@@ -207,6 +211,7 @@ class _MathInputFieldState extends State<MathInputField> {
       children: [
         TextField(
           controller: widget.controller,
+          focusNode: widget.focusNode,
           autofocus: widget.autofocus,
           textDirection: TextDirection.ltr,
           textAlign: TextAlign.left,

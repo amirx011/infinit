@@ -611,6 +611,15 @@ void main() {
     await tester.tap(button);
     await _awaitEngine(tester, find.text('Find the critical points'));
     await tester.pumpAndSettle();
+
+    // Steps start collapsed; the summary the test checks lives in step 3.
+    final expandAll = find.text('Expand all');
+    if (expandAll.evaluate().isNotEmpty) {
+      await tester.ensureVisible(expandAll);
+      await tester.pumpAndSettle();
+      await tester.tap(expandAll);
+      await tester.pumpAndSettle();
+    }
     expect(
       find.text('3 critical point(s) were found in the given box.'),
       findsOneWidget,

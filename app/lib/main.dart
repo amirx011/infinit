@@ -9,6 +9,7 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import 'src/app_state.dart';
 import 'src/app_version.dart';
 import 'src/curriculum_articles.dart';
+import 'src/design.dart';
 import 'src/desktop_viewport.dart';
 import 'src/i18n/catalog.dart';
 import 'src/l10n.dart';
@@ -260,6 +261,7 @@ class HomeScreenState extends State<HomeScreen> {
   final _scroll = ScrollController();
   int _index = 0;
   String? _odeSeed;
+
   /// Fields a scanner reading wants prefilled in the target workbench.
   Map<String, String>? _scanFields;
   NativeEngine? _engine;
@@ -702,97 +704,192 @@ class HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-              body: Container(
-                decoration: pageBackground(c),
-                child: SafeArea(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final width = constraints.maxWidth;
-                      final desktopMode = widget.settings.desktopMode;
-                      // Desktop mode renders a virtual desktop window, so the
-                      // shell only needs a lower breakpoint for the sidebar.
-                      final wide = width >= (desktopMode ? 1000 : 1320);
-                      final content = Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1120),
-                          child: ListView(
-                            key: const ValueKey('home-scroll'),
-                            controller: _scroll,
-                            padding: const EdgeInsets.fromLTRB(24, 20, 24, 48),
-                            children: [
-                              _Header(
-                                l10n: l10n,
-                                showMenu: !wide,
-                                onMenu: () =>
-                                    _scaffoldKey.currentState?.openDrawer(),
-                                onHome: _index == 0 ? null : () => _open(0),
-                                onSearch: _openSearch,
-                                onSettings: () => _open(22),
-                                onShortcuts: _isMobilePlatform
-                                    ? null
-                                    : _showShortcuts,
-                              ),
-                              const SizedBox(height: 28),
-                              AnimatedSwitcher(
-                                duration: widget.settings.reduceMotion
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 240),
-                                switchInCurve: Curves.easeOutCubic,
-                                switchOutCurve: Curves.easeInCubic,
-                                transitionBuilder: (child, animation) =>
-                                    FadeTransition(
-                                      opacity: animation,
-                                      child: SlideTransition(
-                                        position: Tween<Offset>(
-                                          begin: const Offset(0, 0.02),
-                                          end: Offset.zero,
-                                        ).animate(animation),
-                                        child: child,
+              body: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Container(
+                      decoration: pageBackground(c),
+                      child: SafeArea(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final width = constraints.maxWidth;
+                            final desktopMode = widget.settings.desktopMode;
+                            // Desktop mode renders a virtual desktop window, so the
+                            // shell only needs a lower breakpoint for the sidebar.
+                            final wide = width >= (desktopMode ? 1000 : 1320);
+                            final content = Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 1120,
+                                ),
+                                child: ListView(
+                                  key: const ValueKey('home-scroll'),
+                                  controller: _scroll,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    24,
+                                    20,
+                                    24,
+                                    48,
+                                  ),
+                                  children: [
+                                    _Header(
+                                      l10n: l10n,
+                                      showMenu: !wide,
+                                      onMenu: () => _scaffoldKey.currentState
+                                          ?.openDrawer(),
+                                      onHome: _index == 0
+                                          ? null
+                                          : () => _open(0),
+                                      onSearch: _openSearch,
+                                      onSettings: () => _open(22),
+                                      onShortcuts: _isMobilePlatform
+                                          ? null
+                                          : _showShortcuts,
+                                    ),
+                                    const SizedBox(height: 28),
+                                    AnimatedSwitcher(
+                                      duration: widget.settings.reduceMotion
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 240),
+                                      switchInCurve: Curves.easeOutCubic,
+                                      switchOutCurve: Curves.easeInCubic,
+                                      transitionBuilder: (child, animation) =>
+                                          FadeTransition(
+                                            opacity: animation,
+                                            child: SlideTransition(
+                                              position: Tween<Offset>(
+                                                begin: const Offset(0, 0.02),
+                                                end: Offset.zero,
+                                              ).animate(animation),
+                                              child: child,
+                                            ),
+                                          ),
+                                      child: SolveJournal(
+                                        key: ValueKey('journal-$_index'),
+                                        page: _index,
+                                        record: (input, answer, fields) =>
+                                            widget.settings.recordSolve(
+                                              page: _index,
+                                              input: input,
+                                              answer: answer,
+                                              fields: fields,
+                                            ),
+                                        child: _page(l10n),
                                       ),
                                     ),
-                                child: SolveJournal(
-                                  key: ValueKey('journal-$_index'),
-                                  record: (input, answer, fields) =>
-                                      widget.settings.recordSolve(
-                                        page: _index,
-                                        input: input,
-                                        answer: answer,
-                                        fields: fields,
-                                      ),
-                                  child: _page(l10n),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
+                            );
+                            // Keep the row shape constant: swapping between
+                            // "content" and a row remounts the page and loses the
+                            // text the user has typed when the window is resized.
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (wide)
+                                  _SideNav(
+                                    l10n: l10n,
+                                    selected: _index,
+                                    onSelected: _open,
+                                    onSearch: _openSearch,
+                                    version: _version,
+                                  )
+                                else
+                                  const SizedBox(width: 0),
+                                Expanded(child: content),
+                              ],
+                            );
+                          },
                         ),
-                      );
-                      // Keep the row shape constant: swapping between
-                      // "content" and a row remounts the page and loses the
-                      // text the user has typed when the window is resized.
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (wide)
-                            _SideNav(
-                              l10n: l10n,
-                              selected: _index,
-                              onSelected: _open,
-                              onSearch: _openSearch,
-                              version: _version,
-                            )
-                          else
-                            const SizedBox(width: 0),
-                          Expanded(child: content),
-                        ],
-                      );
-                    },
+                      ),
+                    ),
                   ),
-                ),
+                  PositionedDirectional(
+                    start: 0,
+                    end: 0,
+                    bottom: 16,
+                    child: SolveStatusBar(l10n: l10n),
+                  ),
+                ],
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One progress-and-cancel bar for every workbench.
+///
+/// The solves already run on background isolates; this only makes the wait
+/// visible and stoppable in one place, so no page invents its own spinner.
+class SolveStatusBar extends StatelessWidget {
+  const SolveStatusBar({super.key, required this.l10n, this.running});
+
+  final L10n l10n;
+
+  /// Defaults to the engine's counter; a test can pass its own notifier.
+  final ValueListenable<int>? running;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: running ?? NativeEngine.running,
+      builder: (context, count, _) {
+        if (count <= 0) return const SizedBox.shrink();
+        final c = context.colors;
+        return Center(
+          child: Semantics(
+            liveRegion: true,
+            label: l10n.t('ui.solving'),
+            child: Material(
+              elevation: 6,
+              borderRadius: BorderRadius.circular(OdeRadius.pill),
+              color: c.card,
+              child: Container(
+                padding: const EdgeInsetsDirectional.only(
+                  start: 16,
+                  end: 4,
+                  top: 4,
+                  bottom: 4,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(OdeRadius.pill),
+                  border: Border.all(color: c.line),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 17,
+                      height: 17,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: c.accent,
+                      ),
+                    ),
+                    const SizedBox(width: OdeSpace.md),
+                    Text(
+                      l10n.t('ui.solving'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: c.text,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: OdeSpace.xs),
+                    TextButton(
+                      onPressed: NativeEngine.cancelAll,
+                      child: Text(l10n.t('ui.cancel')),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1256,11 +1353,7 @@ class _ModuleDirectoryPageState extends State<_ModuleDirectoryPage> {
           .toList();
       if (matches.isNotEmpty) {
         groups.add(
-          _ModuleGroup(
-            title: group.title,
-            icon: group.icon,
-            entries: matches,
-          ),
+          _ModuleGroup(title: group.title, icon: group.icon, entries: matches),
         );
       }
     }
@@ -1306,7 +1399,11 @@ class _ModuleDirectoryPageState extends State<_ModuleDirectoryPage> {
                     SoftCard(
                       child: Row(
                         children: [
-                          Icon(Icons.search_off_rounded, size: 20, color: c.muted),
+                          Icon(
+                            Icons.search_off_rounded,
+                            size: 20,
+                            color: c.muted,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -1812,16 +1909,19 @@ List<_DrawerEntry> _navSections(L10n l10n) {
           label: l10n.t('nav.group.linalg.vector_spaces'),
           children: [
             topic(131, Icons.blur_on_rounded, 'topic.linalg_span.title'),
-            topic(132, Icons.rule_rounded,
-                'topic.linalg_independence.title'),
-            topic(133, Icons.account_tree_rounded,
-                'topic.linalg_basis.title'),
-            topic(134, Icons.my_location_rounded,
-                'topic.linalg_coordinates.title'),
-            topic(135, Icons.swap_horiz_rounded,
-                'topic.linalg_change_basis.title'),
-            topic(136, Icons.checklist_rounded,
-                'topic.linalg_subspace.title'),
+            topic(132, Icons.rule_rounded, 'topic.linalg_independence.title'),
+            topic(133, Icons.account_tree_rounded, 'topic.linalg_basis.title'),
+            topic(
+              134,
+              Icons.my_location_rounded,
+              'topic.linalg_coordinates.title',
+            ),
+            topic(
+              135,
+              Icons.swap_horiz_rounded,
+              'topic.linalg_change_basis.title',
+            ),
+            topic(136, Icons.checklist_rounded, 'topic.linalg_subspace.title'),
             topic(144, Icons.hub_rounded, 'topic.linalg_graph.title'),
           ],
         ),
@@ -1829,15 +1929,27 @@ List<_DrawerEntry> _navSections(L10n l10n) {
           icon: Icons.vertical_align_center_rounded,
           label: l10n.t('nav.group.linalg.orthogonality'),
           children: [
-            topic(137, Icons.vertical_align_center_rounded,
-                'topic.linalg_projection.title'),
-            topic(138, Icons.auto_fix_high_rounded,
-                'topic.linalg_gram_schmidt.title'),
+            topic(
+              137,
+              Icons.vertical_align_center_rounded,
+              'topic.linalg_projection.title',
+            ),
+            topic(
+              138,
+              Icons.auto_fix_high_rounded,
+              'topic.linalg_gram_schmidt.title',
+            ),
             topic(139, Icons.qr_code_2_rounded, 'topic.linalg_qr.title'),
-            topic(140, Icons.show_chart_rounded,
-                'topic.linalg_least_squares.title'),
-            topic(143, Icons.blur_circular_rounded,
-                'topic.linalg_orthogonal_complement.title'),
+            topic(
+              140,
+              Icons.show_chart_rounded,
+              'topic.linalg_least_squares.title',
+            ),
+            topic(
+              143,
+              Icons.blur_circular_rounded,
+              'topic.linalg_orthogonal_complement.title',
+            ),
             topic(145, Icons.graphic_eq_rounded, 'topic.linalg_fft.title'),
           ],
         ),
@@ -1846,23 +1958,30 @@ List<_DrawerEntry> _navSections(L10n l10n) {
           label: l10n.t('nav.group.linalg.eigen'),
           children: [
             topic(28, Icons.grid_4x4_rounded, 'topic.matrix_eigen.title'),
-            topic(141, Icons.filter_center_focus_rounded,
-                'topic.linalg_diagonalize.title'),
+            topic(
+              141,
+              Icons.filter_center_focus_rounded,
+              'topic.linalg_diagonalize.title',
+            ),
             topic(142, Icons.bolt_rounded, 'topic.linalg_power.title'),
-            topic(146, Icons.compare_arrows_rounded,
-                'topic.linalg_similarity.title'),
-            topic(147, Icons.timeline_rounded,
-                'topic.linalg_matrix_exp.title'),
-            topic(156, Icons.balance_rounded,
-                'topic.linalg_symmetric.title'),
+            topic(
+              146,
+              Icons.compare_arrows_rounded,
+              'topic.linalg_similarity.title',
+            ),
+            topic(147, Icons.timeline_rounded, 'topic.linalg_matrix_exp.title'),
+            topic(156, Icons.balance_rounded, 'topic.linalg_symmetric.title'),
           ],
         ),
         _DrawerEntry.group(
           icon: Icons.check_circle_rounded,
           label: l10n.t('nav.group.linalg.positive'),
           children: [
-            topic(148, Icons.check_circle_rounded,
-                'topic.linalg_positive_definite.title'),
+            topic(
+              148,
+              Icons.check_circle_rounded,
+              'topic.linalg_positive_definite.title',
+            ),
             topic(149, Icons.auto_graph_rounded, 'topic.linalg_svd.title'),
           ],
         ),
@@ -1871,10 +1990,16 @@ List<_DrawerEntry> _navSections(L10n l10n) {
           label: l10n.t('nav.group.linalg.numerical'),
           children: [
             topic(150, Icons.straighten_rounded, 'topic.linalg_norm.title'),
-            topic(151, Icons.trending_up_rounded,
-                'topic.linalg_power_iteration.title'),
-            topic(152, Icons.qr_code_2_rounded,
-                'topic.linalg_qr_algorithm.title'),
+            topic(
+              151,
+              Icons.trending_up_rounded,
+              'topic.linalg_power_iteration.title',
+            ),
+            topic(
+              152,
+              Icons.qr_code_2_rounded,
+              'topic.linalg_qr_algorithm.title',
+            ),
             topic(153, Icons.sync_rounded, 'topic.linalg_iterative.title'),
           ],
         ),
@@ -1883,8 +2008,7 @@ List<_DrawerEntry> _navSections(L10n l10n) {
           label: l10n.t('nav.group.linalg.optimization'),
           children: [
             topic(154, Icons.linear_scale_rounded, 'topic.linalg_lp.title'),
-            topic(155, Icons.sports_esports_rounded,
-                'topic.linalg_game.title'),
+            topic(155, Icons.sports_esports_rounded, 'topic.linalg_game.title'),
           ],
         ),
         _DrawerEntry.group(
@@ -1909,10 +2033,9 @@ List<_DrawerEntry> _navSections(L10n l10n) {
               index: kStudyLibraryPage,
               icon: Icons.local_library_rounded,
               label: l10n.t('study.library.title'),
-              hint: l10n.t(
-                'study.library.count',
-                {'count': kStudyArticles.length},
-              ),
+              hint: l10n.t('study.library.count', {
+                'count': kStudyArticles.length,
+              }),
             ),
           ],
         ),

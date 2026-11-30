@@ -245,3 +245,40 @@ The full widget suite is 413 tests, all passing.
 
 Next: the result experience — method explanation, collapsible steps, actions,
 verification, honest messages and a cancelable solve.
+
+## UI/UX redesign — phase 4 (results experience)
+
+The answer card now carries the method as `MethodBadge` with a one-sentence
+reason drawn from `ui.why.<method>` (20 method names, 29 reasons in `en` and
+`fa`). Steps are `StepCard`s: the first opens, the rest wait, and one
+"Expand all / Collapse all" control sits above the list. The body of a step is
+built only while it is open, so a fifteen-step proof does not lay out fourteen
+hidden subtrees.
+
+Four result actions follow the badge: copy as text, copy as LaTeX, share (a
+copyable summary with the problem, answer and method), save to favorites, and
+"Edit input", which focuses the workbench field again. Save appears only when
+the result knows its problem and the surrounding `SolveJournal` knows its
+page, because a favourite that cannot be reopened is a dead entry.
+
+Solving already ran on an isolate. Phase 4 makes the wait visible and
+stoppable in one place: `SolveStatusBar` in the shell watches
+`NativeEngine.running` and shows the same progress-and-cancel bar for every
+workbench. `NativeEngine.cancelAll()` completes a cancel signal, the page
+clears its busy flag immediately and the abandoned isolate is discarded
+(Dart cannot interrupt native code, so the CPU work may finish later; the UI
+does not wait for it). A 60 s `EngineTimeout` has its own localized sentence
+instead of "engine error", and `EngineCancelled` is silent by design.
+
+Failures render `ErrorBanner` with an actionable hint chosen from the error
+family — simplify or ask for a numeric value, unsupported family, or syntax —
+and an "Edit input" action. A failed plot shows the same banner in place with
+"Try again"; its timeout has a distinct sentence.
+
+"Try another method" is not built: the C ABI has no way to force a method, and
+`alsoForms` lists alternative classifications, not alternative solvers. It is
+recorded as a recommendation instead of faking a control.
+
+Tests: `app/test/results_experience_test.dart` (8), `app/test/solve_lifecycle_test.dart`
+(5: guard, cancel, timeout, status bar, message mapping),
+`app/test/plot_failure_test.dart` (1); the full suite is 427 tests.

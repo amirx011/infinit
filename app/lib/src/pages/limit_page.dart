@@ -37,6 +37,7 @@ class _LimitPageState extends State<LimitPage> {
   late final TextEditingController _xv;
   late final TextEditingController _point;
   final _resultKey = GlobalKey();
+  final _inputFocus = FocusNode();
   SolveResult? _result;
   String? _error;
   bool _busy = false;
@@ -76,6 +77,7 @@ class _LimitPageState extends State<LimitPage> {
 
   @override
   void dispose() {
+    _inputFocus.dispose();
     _input.dispose();
     _xv.dispose();
     _point.dispose();
@@ -139,10 +141,12 @@ class _LimitPageState extends State<LimitPage> {
       });
       context.recordSolve(text, r);
       revealWidget(_resultKey);
+    } on EngineCancelled {
+      if (mounted) setState(() => _busy = false);
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = l.t('ui.engine_error');
+        _error = engineFailureMessage(e, l);
         _busy = false;
       });
     }
@@ -170,6 +174,7 @@ class _LimitPageState extends State<LimitPage> {
               const SizedBox(height: 18),
               MathInputField(
                 controller: _input,
+                focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
                 hint: l.t('ui.e_g_sin_x_x'),
@@ -325,6 +330,8 @@ class _LimitPageState extends State<LimitPage> {
             child: ResultView(
               result: _result!,
               l10n: l,
+              problem: _input.text,
+              onEditInput: () => _inputFocus.requestFocus(),
               visual: _plottedExpr == null
                   ? null
                   : CurvePlot(

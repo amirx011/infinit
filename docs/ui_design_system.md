@@ -122,6 +122,7 @@ All live in `app/lib/src/widgets.dart` unless noted.
 | `EmptyState` | explains an empty panel and offers one action | with/without action |
 | `LoadingSkeleton` | static bars shaped like the arriving content | labelled or decorative |
 | `ErrorBanner` | failure title, plain message, hint, retry | with/without retry |
+| `SolveStatusBar` (in `main.dart`) | one progress-and-cancel bar for every running computation | hidden / running |
 | `MathBlock` | display math with a copy action and horizontal scroll | plain / accent |
 | `MathInline` | one formula inside a sentence | custom size and colour |
 | `MathText` | prose with `$...$` inline and `$$...$$` display math | max lines, overflow, alignment |
@@ -206,6 +207,21 @@ never a restatement of the failure.
    padding and the gap between cards come from `OdeSpace`.
 3. **Settings**: the quick-preference row uses `OdeSpace` and scrolls
    horizontally on a phone instead of overflowing.
+4. **Every workbench during a solve**: `SolveStatusBar` floats above the page
+   with the same spinner and the same Cancel action, because the computation
+   state lives in the engine, not in a page.
+
+## 8a. Failures
+
+A failed solve renders `ErrorBanner` with three parts: the engine's own
+message, a hint chosen from the failure family (simplify or go numeric;
+unsupported family; check the syntax), and an "Edit input" action. A hint is
+never a restatement of the error.
+
+`EngineCancelled` is not an error and shows nothing: the reader asked to stop.
+`EngineTimeout` gets its own sentence naming the limit (60 s) so it is never
+confused with a solver bug. A failed plot does the same in place, with a
+"Try again" that samples the same function again.
 
 ## 9. Accessibility rules
 

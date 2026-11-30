@@ -10,15 +10,15 @@ import '../models.dart';
 class SolveJournal extends InheritedWidget {
   const SolveJournal({
     super.key,
+    required this.page,
     required this.record,
     required super.child,
   });
 
-  final void Function(
-    String input,
-    String answer,
-    Map<String, String> fields,
-  )
+  /// Navigation index of the workbench this journal belongs to.
+  final int page;
+
+  final void Function(String input, String answer, Map<String, String> fields)
   record;
 
   static SolveJournal? maybeOf(BuildContext context) =>
@@ -26,7 +26,7 @@ class SolveJournal extends InheritedWidget {
 
   @override
   bool updateShouldNotify(SolveJournal oldWidget) =>
-      oldWidget.record != record;
+      oldWidget.record != record || oldWidget.page != page;
 }
 
 /// Convenience for workbenches: report the problem and its answer to the

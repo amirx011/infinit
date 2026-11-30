@@ -18,6 +18,7 @@ import 'package:infinit/main.dart';
 import 'package:infinit/src/app_state.dart';
 import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/settings_store.dart';
+import 'package:infinit/src/widgets.dart';
 
 const _shotKey = ValueKey('ux-shot');
 
@@ -177,13 +178,17 @@ Future<void> _loadFonts() async {
   }
 }
 
+/// Where the captures go. `UX_OUT=after` keeps the audit baseline in
+/// `reports/ux/before/` and writes the current interface beside it.
+final String _out = Platform.environment['UX_OUT'] ?? 'before';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
     await _loadFonts();
     I18n.instance = await I18n.load();
-    Directory('../reports/ux/before').createSync(recursive: true);
+    Directory('../reports/ux/$_out').createSync(recursive: true);
   });
 
   setUp(_logLayoutErrors);
@@ -207,7 +212,7 @@ void main() {
         textScale: entry.$3,
       );
       await _pumpApp(tester, settings, phone);
-      await _capture(tester, '../reports/ux/before/${entry.$4}');
+      await _capture(tester, '../reports/ux/$_out/${entry.$4}');
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
@@ -222,7 +227,7 @@ void main() {
         dark: entry.$2,
       );
       await _pumpApp(tester, settings, entry.$1);
-      await _capture(tester, '../reports/ux/before/${entry.$3}');
+      await _capture(tester, '../reports/ux/$_out/${entry.$3}');
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
@@ -232,7 +237,7 @@ void main() {
     await _pumpApp(tester, settings, phone);
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
-    await _capture(tester, '../reports/ux/before/modules-phone-en');
+    await _capture(tester, '../reports/ux/$_out/modules-phone-en');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -247,7 +252,7 @@ void main() {
         startPage: 22,
       );
       await _pumpApp(tester, settings, phone);
-      await _capture(tester, '../reports/ux/before/${entry.$3}');
+      await _capture(tester, '../reports/ux/$_out/${entry.$3}');
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
@@ -255,8 +260,37 @@ void main() {
   testWidgets('an ODE workbench', (tester) async {
     final settings = await _settings(locale: const Locale('en'), startPage: 2);
     await _pumpApp(tester, settings, phone);
-    await _capture(tester, '../reports/ux/before/ode-phone-en');
+    await _capture(tester, '../reports/ux/$_out/ode-phone-en');
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a solved ODE result', (tester) async {
+    for (final entry in const [
+      ('en', false, 'result-phone-en'),
+      ('fa', true, 'result-phone-fa-dark'),
+    ]) {
+      final settings = await _settings(
+        locale: Locale(entry.$1),
+        dark: entry.$2,
+        startPage: 2,
+      );
+      await _pumpApp(tester, settings, phone);
+      final field = find.byType(TextField).first;
+      await tester.enterText(field, "y'' - 3y' + 2y = exp(x)");
+      await tester.pump(const Duration(milliseconds: 400));
+      final solve = find.text(
+        entry.$1 == 'fa' ? 'حل معادله' : 'Solve equation',
+      );
+      await tester.ensureVisible(solve);
+      await tester.pumpAndSettle();
+      await tester.tap(solve);
+      await _awaitEngine(tester, find.byType(StepCard));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.ensureVisible(find.byType(MethodBadge).first);
+      await tester.pump(const Duration(milliseconds: 400));
+      await _capture(tester, '../reports/ux/$_out/${entry.$3}');
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('an integral result', (tester) async {
@@ -289,7 +323,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.ensureVisible(find.byTooltip('Copy').first);
     await tester.pump(const Duration(milliseconds: 400));
-    await _capture(tester, '../reports/ux/before/integral-desktop-en-dark');
+    await _capture(tester, '../reports/ux/$_out/integral-desktop-en-dark');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

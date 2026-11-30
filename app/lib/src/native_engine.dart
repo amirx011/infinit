@@ -6,8 +6,10 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart';
 
 import 'julia_bridge.dart';
+import 'l10n.dart';
 import 'models.dart';
 
 typedef _SolveNative = Pointer<Utf8> Function(Pointer<Utf8> request);
@@ -22,6 +24,32 @@ class EngineUnavailable implements Exception {
   final String message;
   @override
   String toString() => message;
+}
+
+/// The computation ran past [NativeEngine.timeout] and was abandoned.
+class EngineTimeout extends EngineUnavailable {
+  EngineTimeout(super.message);
+}
+
+/// The reader asked to stop waiting. The background isolate is abandoned, not
+/// killed (Dart cannot interrupt native code), so the UI stops waiting even
+/// though the CPU work may finish later and be discarded.
+class EngineCancelled extends EngineUnavailable {
+  EngineCancelled() : super('cancelled');
+}
+
+/// The localized sentence to show for a failed background computation.
+///
+/// Cancel is not an error: the caller clears its busy flag without showing a
+/// banner. A timeout names its own cause so the reader can act on it.
+String? engineFailureMessage(Object error, L10n l10n) {
+  if (error is EngineCancelled) return null;
+  if (error is EngineTimeout) {
+    return l10n.t('ui.engine_timed_out', {
+      'seconds': '${NativeEngine.timeout.inSeconds}',
+    });
+  }
+  return l10n.t('ui.engine_error');
 }
 
 class _OpenedLibrary {
@@ -173,6 +201,68 @@ class NativeEngine {
     }
   }
 
+  /// Number of computations the UI is currently waiting for.
+  ///
+  /// The shell watches this to show one identical progress-and-cancel bar for
+  /// every workbench, instead of each page growing its own.
+  static final ValueNotifier<int> running = ValueNotifier<int>(0);
+  static final Set<Completer<void>> _cancellations = {};
+
+  static int _running = 0;
+
+  /// Stops waiting for every computation in flight.
+  ///
+  /// The isolates finish on their own and their results are dropped; this
+  /// clears the UI immediately, which is what the reader asked for.
+  static void cancelAll() {
+    final pending = _cancellations.toList();
+    _cancellations.clear();
+    for (final completer in pending) {
+      if (!completer.isCompleted) completer.complete();
+    }
+  }
+
+  /// Races [work] against the cancel bar and the timeout, keeping the running
+  /// count balanced whatever wins.
+  Future<T> _guard<T>(
+    Future<T> work,
+    Completer<void> cancel, {
+    Duration limit = timeout,
+  }) async {
+    _running++;
+    running.value = _running;
+    // A cancelled or timed-out call must not surface the abandoned isolate's
+    // error later as an unhandled exception.
+    work.ignore();
+    try {
+      return await Future.any<T>([
+        work,
+        cancel.future.then<T>((_) => throw EngineCancelled()),
+      ]).timeout(limit);
+    } on TimeoutException {
+      throw EngineTimeout(
+        'The computation took longer than ${timeout.inSeconds}s and was stopped.',
+      );
+    } finally {
+      _cancellations.remove(cancel);
+      _running--;
+      running.value = _running;
+    }
+  }
+
+  /// The same guard the real calls use, exposed so cancellation and the
+  /// timeout can be tested without waiting a minute for a pathological input.
+  @visibleForTesting
+  Future<T> guardForTesting<T>(
+    Future<T> work, {
+    Duration limit = timeout,
+    Completer<void>? cancel,
+  }) {
+    final signal = cancel ?? Completer<void>();
+    _cancellations.add(signal);
+    return _guard(work, signal, limit: limit);
+  }
+
   /// Solves on a background isolate so the Flutter UI thread stays responsive.
   ///
   /// On desktop the optional Julia sidecar is tried first for the heavy linear
@@ -185,14 +275,16 @@ class NativeEngine {
       'library': libraryPath,
       'request': jsonEncode(request),
     };
+    final cancel = Completer<void>();
+    _cancellations.add(cancel);
     try {
-      final raw = await Isolate.run(() => _solveInIsolate(payload))
-          .timeout(timeout);
-      return SolveResult.fromRaw(raw);
-    } on TimeoutException {
-      throw EngineUnavailable(
-        'The computation took longer than ${timeout.inSeconds}s and was stopped.',
+      final raw = await _guard(
+        Isolate.run(() => _solveInIsolate(payload)),
+        cancel,
       );
+      return SolveResult.fromRaw(raw);
+    } finally {
+      _cancellations.remove(cancel);
     }
   }
 
