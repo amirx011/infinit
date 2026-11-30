@@ -1,0 +1,74 @@
+{
+ "empty input": {
+  "en_ok": false,
+  "fa_ok": false,
+  "en_code": "invalid_expression",
+  "fa_code": "invalid_expression",
+  "en_error": "",
+  "fa_error": ""
+ },
+ "unclosed group": {
+  "en_ok": false,
+  "fa_ok": false,
+  "en_code": "invalid_expression",
+  "fa_code": "invalid_expression",
+  "en_error": "",
+  "fa_error": ""
+ },
+ "missing right side": {
+  "en_ok": false,
+  "fa_ok": false,
+  "en_code": "equation_sides",
+  "fa_code": "equation_sides",
+  "en_error": "",
+  "fa_error": ""
+ },
+ "trailing operator": {
+  "en_ok": false,
+  "fa_ok": false,
+  "en_code": "invalid_expression",
+  "fa_code": "invalid_expression",
+  "en_error": "",
+  "fa_error": ""
+ },
+ "malformed latex": {
+  "en_ok": false,
+  "fa_ok": false,
+  "en_code": "bad_latex",
+  "fa_code": "bad_latex",
+  "en_error": "malformed: unexpected token",
+  "fa_error": "malformed: unexpected token"
+ },
+ "unknown topic": {
+  "en_ok": false,
+  "fa_ok": false,
+  "en_code": "unknown_topic",
+  "fa_code": "unknown_topic",
+  "en_error": "",
+  "fa_error": ""
+ },
+ "matrix entry": {
+  "en_ok": true,
+  "fa_ok": true,
+  "en_code": "",
+  "fa_code": "",
+  "en_error": "",
+  "fa_error": ""
+ },
+ "bad interval": {
+  "en_ok": true,
+  "fa_ok": true,
+  "en_code": "",
+  "fa_code": "",
+  "en_error": "",
+  "fa_error": ""
+ },
+ "bad derivative order": {
+  "en_ok": false,
+  "fa_ok": false,
+  "en_code": "derivative_order",
+  "fa_code": "derivative_order",
+  "en_error": "",
+  "fa_error": ""
+ }
+}

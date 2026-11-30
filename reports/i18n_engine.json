@@ -1,0 +1,1497 @@
+{
+ "cases": 212,
+ "pairs": 424,
+ "byKind": {
+  "ode": 60,
+  "topic_default": 98,
+  "topic_example": 29,
+  "mode": 25
+ },
+ "failures": [],
+ "results": {
+  "ode: y' = y": {
+   "ok": true,
+   "method": "separable",
+   "solution": "ln(abs(y)) - x",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' + y/x = x^2": {
+   "ok": true,
+   "method": "integrating_factor",
+   "solution": "1/4*x^3 + C/x",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: 2*y + x*y' = 0": {
+   "ok": true,
+   "method": "separable",
+   "solution": "ln(abs(y)) + 2*ln(abs(x))",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' = 1/(x^2-x+1)": {
+   "ok": true,
+   "method": "integrating_factor",
+   "solution": "C + 2/3*sqrt(3)*atan(1/3*sqrt(3)*(2*x - 1))",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' = exp(-x^2)": {
+   "ok": true,
+   "method": "integrating_factor",
+   "solution": "C + 1/2*sqrt(pi)*erf(x)",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: dy/dx = x + y": {
+   "ok": true,
+   "method": "integrating_factor",
+   "solution": "-x + C*e^x - 1",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' + (2/x)*y = x^3": {
+   "ok": true,
+   "method": "integrating_factor",
+   "solution": "1/6*x^4 + C/x^2",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' + 2*y = exp(-x)": {
+   "ok": true,
+   "method": "integrating_factor",
+   "solution": "e^(-2*x)*(C + e^x)",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' - 3*y = x^4": {
+   "ok": true,
+   "method": "integrating_factor",
+   "solution": "-4/9*x^2 - 4/9*x^3 - 1/3*x^4 - 8/27*x + C*e^(3*x) - 8/81",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' = y^2": {
+   "ok": true,
+   "method": "separable",
+   "solution": "-x - 1/y",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' = 1 + y^2": {
+   "ok": true,
+   "method": "separable",
+   "solution": "atan(y) - x",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' = x/y": {
+   "ok": true,
+   "method": "separable",
+   "solution": "-x^2 + y^2",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' = exp(x+y)": {
+   "ok": true,
+   "method": "separable",
+   "solution": "-e^x - e^(-y)",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' = sin(x)*cos(y)": {
+   "ok": true,
+   "method": "separable",
+   "solution": "cos(x) + ln(abs(sec(y) + tan(y)))",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' = (x+1)*(y-2)": {
+   "ok": true,
+   "method": "integrating_factor",
+   "solution": "C*e^(1/2*x*(x + 2)) + 2",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' = (x^2+y^2)/(x*y)": {
+   "ok": true,
+   "method": "bernoulli",
+   "solution": "-2*ln(abs(x)) + y^2/x^2",
+   "steps": 4,
+   "error": ""
+  },
+  "ode: x*y' = y + sqrt(x^2+y^2)": {
+   "ok": true,
+   "method": "homogeneous_substitution",
+   "solution": "asinh(y/x) - ln(abs(x))",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: x*y*y' - y^2 + x^2*e^(y/x) = 0": {
+   "ok": true,
+   "method": "homogeneous_substitution",
+   "solution": "-ln(abs(x)) + e^(-y/x)*(y/x + 1)",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y' = y/x + tan(y/x)": {
+   "ok": true,
+   "method": "homogeneous_substitution",
+   "solution": "ln(abs(sin(y/x))) - ln(abs(x))",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: (2x+y) + (x+2y)*y' = 0": {
+   "ok": true,
+   "method": "exact",
+   "solution": "x^2 + x*y + y^2",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: (2*x*y+3) + (x^2-1)*y' = 0": {
+   "ok": true,
+   "method": "exact",
+   "solution": "y*x^2 + 3*x - y",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: (x+y)dx + (x+2y)dy = 0": {
+   "ok": true,
+   "method": "exact",
+   "solution": "1/2*x^2 + x*y + y^2",
+   "steps": 4,
+   "error": ""
+  },
+  "ode: (y*cos(x*y)+2*x)dx + (x*cos(x*y)+1)dy = 0": {
+   "ok": true,
+   "method": "exact",
+   "solution": "y + x^2 + sin(x*y)",
+   "steps": 4,
+   "error": ""
+  },
+  "ode: (y*exp(x*y)+2*x)dx + (x*exp(x*y)+3*y^2)dy = 0": {
+   "ok": true,
+   "method": "exact",
+   "solution": "x^2 + y^3 + e^(x*y)",
+   "steps": 4,
+   "error": ""
+  },
+  "ode: (x^2+y^2)dx - 2*x*y dy = 0": {
+   "ok": true,
+   "method": "bernoulli",
+   "solution": "-x + y^2/x",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y dx + (x^2*y - x)dy = 0": {
+   "ok": true,
+   "method": "integrating_factor",
+   "solution": "1/2*y*(y - 2/x)",
+   "steps": 6,
+   "error": ""
+  },
+  "ode: (2*y^2+3*x)dx + 2*x*y dy = 0": {
+   "ok": true,
+   "method": "bernoulli",
+   "solution": "x^2*y^2 + x^3",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: (x*y - 1)dx + (x^2 - x*y)dy = 0": {
+   "ok": true,
+   "method": "integrating_factor",
+   "solution": "-ln(abs(x)) - 1/2*y^2 + x*y",
+   "steps": 6,
+   "error": ""
+  },
+  "ode: (2*y-3*x)dx + x dy = 0": {
+   "ok": true,
+   "method": "integrating_factor",
+   "solution": "x + C/x^2",
+   "steps": 4,
+   "error": ""
+  },
+  "ode: (y+x*y^2)dx - x dy = 0": {
+   "ok": true,
+   "method": "bernoulli",
+   "solution": "-2*x/(x^2 - 2*C)",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y' = x*y + y^2": {
+   "ok": true,
+   "method": "bernoulli",
+   "solution": "e^(1/2*x^2)/(C - Integral(e^(1/2*x^2), x))",
+   "steps": 4,
+   "error": ""
+  },
+  "ode: y' + y = x*sqrt(y)": {
+   "ok": true,
+   "method": "bernoulli",
+   "solution": "(x + C*e^(-1/2*x) - 2)^2",
+   "steps": 4,
+   "error": ""
+  },
+  "ode: y' + y*tan(x) = y^3*cos(x)": {
+   "ok": true,
+   "method": "bernoulli",
+   "solution": "-2/3*sin(x)^3 + 2*sin(x) + cos(x)^2/y^2",
+   "steps": 4,
+   "error": ""
+  },
+  "ode: x*y' - 2*y = x^3*y^2": {
+   "ok": true,
+   "method": "bernoulli",
+   "solution": "-5*x^2/(x^5 - 5*C)",
+   "steps": 4,
+   "error": ""
+  },
+  "ode: y' = y^2 - 2/x^2": {
+   "ok": true,
+   "method": "riccati",
+   "solution": "1/x - 3*x^2/(x^3 - 3*C)",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y' = 1 + x^2 - 2*x*y + y^2": {
+   "ok": true,
+   "method": "riccati",
+   "solution": "x + 1/(C - x)",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: 2*y'*cos(x) = 2*cos(x)^2 - y*sin(x) + y^2": {
+   "ok": true,
+   "method": "riccati",
+   "solution": "sin(x) - 2/(sqrt(cos(x))*(Integral(cos(x)^(-3/2), x) - 2*C))",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y = x*y' + (y')^2": {
+   "ok": true,
+   "method": "clairaut",
+   "solution": "C^2 + C*x",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y = x*y' + y'*ln(y')": {
+   "ok": true,
+   "method": "clairaut",
+   "solution": "C*(x + ln(C))",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y = x*y' + y'*sin(y')": {
+   "ok": true,
+   "method": "clairaut",
+   "solution": "C*(x + sin(C))",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y = x*y' + sqrt(1+y'^2)": {
+   "ok": true,
+   "method": "clairaut",
+   "solution": "sqrt((C^2 + 1)) + C*x",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y = x*y' + exp(y')": {
+   "ok": true,
+   "method": "clairaut",
+   "solution": "e^C + C*x",
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y = 2*x*y' + (y')^2": {
+   "ok": true,
+   "method": "",
+   "solution": null,
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y = x*(y')^2 + (y')^3": {
+   "ok": true,
+   "method": "",
+   "solution": null,
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y = 3*x*y' + (y')^2": {
+   "ok": true,
+   "method": "",
+   "solution": null,
+   "steps": 5,
+   "error": ""
+  },
+  "ode: y' = (x+y)^2": {
+   "ok": true,
+   "method": "linear_substitution",
+   "solution": "atan(x + y) - x",
+   "steps": 4,
+   "error": ""
+  },
+  "ode: y' = 1/(x+y)": {
+   "ok": true,
+   "method": "linear_substitution",
+   "solution": "y - ln(abs(x + y + 1))",
+   "steps": 4,
+   "error": ""
+  },
+  "ode: y'' - 3y' + 2y = 0": {
+   "ok": true,
+   "method": "characteristic_equation",
+   "solution": "C*e^x + C2*e^(2*x)",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y'' + y = 0": {
+   "ok": true,
+   "method": "characteristic_equation",
+   "solution": "C*cos(x) + C2*sin(x)",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y'' = 6x": {
+   "ok": true,
+   "method": "direct_integration",
+   "solution": "x^3 + C*x + C2",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y'' - y = 0": {
+   "ok": true,
+   "method": "characteristic_equation",
+   "solution": "C*e^(-x) + C2*e^x",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y'' + 2*y' + y = 0": {
+   "ok": true,
+   "method": "characteristic_equation",
+   "solution": "e^(-x)*(C2*x + C)",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y'' + 2*y' + 5*y = 0": {
+   "ok": true,
+   "method": "characteristic_equation",
+   "solution": "e^(-x)*(C*cos(2*x) + C2*sin(2*x))",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y''' - y = 0": {
+   "ok": true,
+   "method": "characteristic_equation",
+   "solution": "C*e^x + e^(-1/2*x)*(C2*cos(1/2*x*sqrt(3)) + C3*sin(1/2*x*sqrt(3)))",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: d^2y/dx^2 = 6*x": {
+   "ok": true,
+   "method": "direct_integration",
+   "solution": "x^3 + C*x + C2",
+   "steps": 3,
+   "error": ""
+  },
+  "ode: y' = sin(y')": {
+   "ok": false,
+   "method": "",
+   "solution": null,
+   "steps": 0,
+   "error": ""
+  },
+  "ode: (x+y)dx + (x+2y)dy = 5": {
+   "ok": false,
+   "method": "",
+   "solution": null,
+   "steps": 0,
+   "error": ""
+  },
+  "ode: y' = y^2 - y/x + 1/x^2": {
+   "ok": true,
+   "method": "riccati",
+   "solution": "-(cos(ln(x)) - C*sin(ln(x)))/(x*(sin(ln(x)) + C*cos(ln(x))))",
+   "steps": 4,
+   "error": ""
+  },
+  "ode: x^2*y'' + x*y' - y = 0": {
+   "ok": true,
+   "method": "cauchy_euler",
+   "solution": "C/x + C2*x",
+   "steps": 1,
+   "error": ""
+  },
+  "ode: y' = y^3 + x^4*y^7 + 1": {
+   "ok": false,
+   "method": "",
+   "solution": null,
+   "steps": 0,
+   "error": ""
+  },
+  "topic growth_decay": {
+   "ok": true,
+   "method": "",
+   "solution": "100*e^(1/5*t)",
+   "steps": 4,
+   "error": ""
+  },
+  "topic cooling": {
+   "ok": true,
+   "method": "",
+   "solution": "70*e^(-1/10*t) + 20",
+   "steps": 4,
+   "error": ""
+  },
+  "topic logistic": {
+   "ok": true,
+   "method": "",
+   "solution": "1000/(19*e^(-1/2*t) + 1)",
+   "steps": 4,
+   "error": ""
+  },
+  "topic mixing": {
+   "ok": true,
+   "method": "",
+   "solution": "-10*e^(-1/20*t) + 20",
+   "steps": 4,
+   "error": ""
+  },
+  "topic spring_mass": {
+   "ok": true,
+   "method": "",
+   "solution": "e^(-1/4*t)*(cos(1.98431*t) + 0.125988*sin(1.98431*t))",
+   "steps": 6,
+   "error": ""
+  },
+  "topic circuit": {
+   "ok": true,
+   "method": "",
+   "solution": "e^(-1/4*t)*(cos(1.98431*t) + 0.125988*sin(1.98431*t))",
+   "steps": 6,
+   "error": ""
+  },
+  "topic falling_body": {
+   "ok": true,
+   "method": "",
+   "solution": "-981/50*e^(-1/2*t) + 981/50",
+   "steps": 4,
+   "error": ""
+  },
+  "topic euler": {
+   "ok": true,
+   "method": "",
+   "solution": "3.18748",
+   "steps": 3,
+   "error": ""
+  },
+  "topic heun": {
+   "ok": true,
+   "method": "",
+   "solution": "3.42816",
+   "steps": 3,
+   "error": ""
+  },
+  "topic rk4": {
+   "ok": true,
+   "method": "",
+   "solution": "3.43656",
+   "steps": 3,
+   "error": ""
+  },
+  "topic multistep": {
+   "ok": true,
+   "method": "",
+   "solution": "3.43645",
+   "steps": 4,
+   "error": ""
+  },
+  "topic error_convergence": {
+   "ok": true,
+   "method": "",
+   "solution": "3.43656",
+   "steps": 5,
+   "error": ""
+  },
+  "topic linear_system": {
+   "ok": true,
+   "method": "",
+   "solution": "C_1*cos(t) + C_2*sin(t)",
+   "steps": 5,
+   "error": ""
+  },
+  "topic linear_solve": {
+   "ok": true,
+   "method": "",
+   "solution": "x = (2, 1)",
+   "steps": 7,
+   "error": ""
+  },
+  "topic linalg_rank": {
+   "ok": true,
+   "method": "",
+   "solution": "rank(A) = 2,  nullity(A) = 1",
+   "steps": 13,
+   "error": ""
+  },
+  "topic linalg_det": {
+   "ok": true,
+   "method": "",
+   "solution": "det(A) = -2",
+   "steps": 3,
+   "error": ""
+  },
+  "topic linalg_inverse": {
+   "ok": true,
+   "method": "",
+   "solution": "A^{-1} = [[1, -1]; [-1, 2]]",
+   "steps": 8,
+   "error": ""
+  },
+  "topic linalg_lu": {
+   "ok": true,
+   "method": "",
+   "solution": "L = [[1, 0]; [3/2, 1]],  U = [[4, 3]; [0, -3/2]],  P = [[1, 0]; [0, 1]]",
+   "steps": 4,
+   "error": ""
+  },
+  "topic linalg_span": {
+   "ok": true,
+   "method": "",
+   "solution": "b = 3 v_1 + 5 v_2  lies in span{v_1, v_2},  dim span = 2",
+   "steps": 7,
+   "error": ""
+  },
+  "topic linalg_independence": {
+   "ok": true,
+   "method": "",
+   "solution": "v_1, v_2 are linearly dependent: -2 v_1 + v_2 = 0",
+   "steps": 5,
+   "error": ""
+  },
+  "topic linalg_basis": {
+   "ok": true,
+   "method": "",
+   "solution": "basis = {[[1]; [2]; [3]], [[1]; [1]; [1]]},  dim = 2",
+   "steps": 10,
+   "error": ""
+  },
+  "topic linalg_coordinates": {
+   "ok": true,
+   "method": "",
+   "solution": "[v]_B = (3, 2)",
+   "steps": 5,
+   "error": ""
+  },
+  "topic linalg_change_basis": {
+   "ok": true,
+   "method": "",
+   "solution": "P_{C<-B} = [[1, 0]; [-1, 1]]",
+   "steps": 3,
+   "error": ""
+  },
+  "topic linalg_subspace": {
+   "ok": true,
+   "method": "",
+   "solution": "W is a subspace,  dim W = 2,  basis = {[[1]; [0]], [[0]; [1]]}",
+   "steps": 6,
+   "error": ""
+  },
+  "topic linalg_projection": {
+   "ok": true,
+   "method": "",
+   "solution": "proj_W(v) = (3, 4),   v - proj_W(v) = (0, 0),   distance = 0",
+   "steps": 7,
+   "error": ""
+  },
+  "topic linalg_gram_schmidt": {
+   "ok": true,
+   "method": "",
+   "solution": "orthogonal basis = {(3, 4), (16/25, -12/25)},   orthonormal basis = {(3/5, 4/5), (4/5, -3/5)}",
+   "steps": 4,
+   "error": ""
+  },
+  "topic linalg_qr": {
+   "ok": true,
+   "method": "",
+   "solution": "Q = [[1/2*sqrt(2), 1/6*sqrt(6)]; [1/2*sqrt(2), -1/6*sqrt(6)]; [0, 1/3*sqrt(6)]],   R = [[sqrt(2), 1/2*sqrt(2)]; [0, 1/2*sqrt(6)]]",
+   "steps": 2,
+   "error": ""
+  },
+  "topic linalg_least_squares": {
+   "ok": true,
+   "method": "",
+   "solution": "x = (1, 2),   residual = (0, 0, 0),   ||r|| = 0",
+   "steps": 8,
+   "error": ""
+  },
+  "topic linalg_diagonalize": {
+   "ok": true,
+   "method": "",
+   "solution": "A = P D P^{-1},   P = [[-1, 1]; [1, 1]],   D = [[1, 0]; [0, 3]]",
+   "steps": 5,
+   "error": ""
+  },
+  "topic linalg_power": {
+   "ok": true,
+   "method": "",
+   "solution": "A^3 = [[14, 13]; [13, 14]]",
+   "steps": 5,
+   "error": ""
+  },
+  "topic linalg_orthogonal_complement": {
+   "ok": true,
+   "method": "",
+   "solution": "N(A^T) = {v_1 = (-2, 1, 0),  v_2 = (-3, 0, 1)},   dim = 2",
+   "steps": 6,
+   "error": ""
+  },
+  "topic linalg_graph": {
+   "ok": true,
+   "method": "",
+   "solution": "components = 1,   rank(B) = 2,   cycle dimension = 1",
+   "steps": 8,
+   "error": ""
+  },
+  "topic linalg_fft": {
+   "ok": true,
+   "method": "",
+   "solution": "X_0 = 10,  X_1 = -2 + 2i,  X_2 = -2,  X_3 = -2 - 2i",
+   "steps": 4,
+   "error": ""
+  },
+  "topic linalg_similarity": {
+   "ok": true,
+   "method": "",
+   "solution": "B = P^{-1} A P = [[-2, -4]; [3, 7]]",
+   "steps": 3,
+   "error": ""
+  },
+  "topic linalg_matrix_exp": {
+   "ok": true,
+   "method": "",
+   "solution": "e^{At} = [[cos(t), sin(t)]; [-sin(t), cos(t)]]",
+   "steps": 3,
+   "error": ""
+  },
+  "topic linalg_positive_definite": {
+   "ok": true,
+   "method": "",
+   "solution": "A = L L^T,   L = [[2, 0]; [1, sqrt(2)]]",
+   "steps": 3,
+   "error": ""
+  },
+  "topic linalg_svd": {
+   "ok": true,
+   "method": "",
+   "solution": "sigma = (sigma_1 = 3,   sigma_2 = 2),   rank = 2,   cond(A) = 1.5",
+   "steps": 4,
+   "error": ""
+  },
+  "topic linalg_norm": {
+   "ok": true,
+   "method": "",
+   "solution": "||A||_1 = 6,   ||A||_inf = 7,   ||A||_2 = 5.11667,   cond_2(A) = 2.61803",
+   "steps": 3,
+   "error": ""
+  },
+  "topic linalg_power_iteration": {
+   "ok": true,
+   "method": "",
+   "solution": "lambda_1 = 3,   v_1 = (0.70710678, 0.70710678)",
+   "steps": 8,
+   "error": ""
+  },
+  "topic linalg_qr_algorithm": {
+   "ok": true,
+   "method": "",
+   "solution": "lambda_1 = 3,   lambda_2 = 1",
+   "steps": 3,
+   "error": ""
+  },
+  "topic linalg_iterative": {
+   "ok": true,
+   "method": "",
+   "solution": "x = (1/11, 7/11),   ||A x - b|| = 0",
+   "steps": 11,
+   "error": ""
+  },
+  "topic linalg_lp": {
+   "ok": true,
+   "method": "",
+   "solution": "x = (2, 2),   z = 10",
+   "steps": 6,
+   "error": ""
+  },
+  "topic linalg_game": {
+   "ok": true,
+   "method": "",
+   "solution": "value = 1.2,   row strategy = (0.4, 0.6),   column strategy = (0.4, 0.6)",
+   "steps": 2,
+   "error": ""
+  },
+  "topic linalg_symmetric": {
+   "ok": true,
+   "method": "",
+   "solution": "A = Q D Q^T,   lambda_1 = 3,   lambda_2 = 1",
+   "steps": 3,
+   "error": ""
+  },
+  "topic matrix_eigen": {
+   "ok": true,
+   "method": "",
+   "solution": "λ1 = 2,  λ2 = 5",
+   "steps": 7,
+   "error": ""
+  },
+  "topic phase_portrait": {
+   "ok": true,
+   "method": "",
+   "solution": "stable node",
+   "steps": 5,
+   "error": ""
+  },
+  "topic critical_points": {
+   "ok": true,
+   "method": "",
+   "solution": "P1 = (0, 0): saddle;  P2 = (0.5, 0.5): stable spiral;  P3 = (1, 0): saddle",
+   "steps": 6,
+   "error": ""
+  },
+  "topic predator_prey": {
+   "ok": true,
+   "method": "",
+   "solution": "(x, y)(10) = (13.6336, 2.55195)",
+   "steps": 7,
+   "error": ""
+  },
+  "topic fourier_series": {
+   "ok": true,
+   "method": "",
+   "solution": "-sin(2*x) - 1/2*sin(4*x) + 2/5*sin(5*x) + 2/3*sin(3*x) + 2*sin(x)",
+   "steps": 3,
+   "error": ""
+  },
+  "topic pde_first_order": {
+   "ok": true,
+   "method": "",
+   "solution": "sin(x - y)",
+   "steps": 4,
+   "error": ""
+  },
+  "topic pde_characteristics": {
+   "ok": true,
+   "method": "",
+   "solution": "e^y*sin(x - y)",
+   "steps": 4,
+   "error": ""
+  },
+  "topic pde_classify": {
+   "ok": true,
+   "method": "",
+   "solution": "elliptic",
+   "steps": 5,
+   "error": ""
+  },
+  "topic pde_separation": {
+   "ok": true,
+   "method": "",
+   "solution": "sin(x)*(A_1*sinh(y) + B_1*cosh(y))",
+   "steps": 5,
+   "error": ""
+  },
+  "topic heat": {
+   "ok": true,
+   "method": "",
+   "solution": "e^(-t)*sin(x)",
+   "steps": 3,
+   "error": ""
+  },
+  "topic wave": {
+   "ok": true,
+   "method": "",
+   "solution": "cos(t)*sin(x)",
+   "steps": 3,
+   "error": ""
+  },
+  "topic laplace_pde": {
+   "ok": true,
+   "method": "",
+   "solution": "sin(x)*sinh(y)/sinh(pi)",
+   "steps": 3,
+   "error": ""
+  },
+  "topic laplace": {
+   "ok": true,
+   "method": "",
+   "solution": "3/((s - 2)^2 + 9)",
+   "steps": 3,
+   "error": ""
+  },
+  "topic inverse_laplace": {
+   "ok": true,
+   "method": "",
+   "solution": "1/2*sin(2*t)",
+   "steps": 3,
+   "error": ""
+  },
+  "topic convolution": {
+   "ok": true,
+   "method": "",
+   "solution": "t - sin(t)",
+   "steps": 3,
+   "error": ""
+  },
+  "topic transform_derivatives": {
+   "ok": true,
+   "method": "",
+   "solution": "1",
+   "steps": 5,
+   "error": ""
+  },
+  "topic laplace_ivp": {
+   "ok": true,
+   "method": "",
+   "solution": "-2/3*e^(-2*t) + 1/6*e^t + 3/2*e^(-t)",
+   "steps": 6,
+   "error": ""
+  },
+  "topic step_functions": {
+   "ok": true,
+   "method": "",
+   "solution": "e^(-s)/s^2",
+   "steps": 5,
+   "error": ""
+  },
+  "topic discontinuous_forcing": {
+   "ok": true,
+   "method": "",
+   "solution": "e^(-t)*(-t - 1) + u(t - 1)*(t*e^(-t + 1) - 1) + 1",
+   "steps": 8,
+   "error": ""
+  },
+  "topic impulse": {
+   "ok": true,
+   "method": "",
+   "solution": "1/2*sin(2*(t - 1))*u(t - 1)",
+   "steps": 6,
+   "error": ""
+  },
+  "topic fourier_transform": {
+   "ok": true,
+   "method": "",
+   "solution": "1",
+   "steps": 3,
+   "error": ""
+  },
+  "topic ode_linear": {
+   "ok": true,
+   "method": "",
+   "solution": "cos(t)",
+   "steps": 4,
+   "error": ""
+  },
+  "topic ode_stiff": {
+   "ok": true,
+   "method": "",
+   "solution": "0.556851",
+   "steps": 3,
+   "error": ""
+  },
+  "topic series_power": {
+   "ok": true,
+   "method": "",
+   "solution": "-1/720*x^6 + 1/24*x^4 - 1/2*x^2 + 1",
+   "steps": 8,
+   "error": ""
+  },
+  "topic series_singular_points": {
+   "ok": true,
+   "method": "",
+   "solution": "regular_singular_point",
+   "steps": 5,
+   "error": ""
+  },
+  "topic series_frobenius": {
+   "ok": true,
+   "method": "",
+   "solution": "sqrt(x) - x^(3/2) + 1/6*x^(5/2) - 1/90*x^(7/2) + 1/2520*x^(9/2) - 1/113400*x^(11/2) + 1/7484400*x^(13/2) - 1/681080400*x^(15/2)",
+   "steps": 5,
+   "error": ""
+  },
+  "topic euler_equations": {
+   "ok": true,
+   "method": "",
+   "solution": "sqrt(x)*(C1*cos(1/2*sqrt(3)*ln(abs(x))) + C2*sin(1/2*sqrt(3)*ln(abs(x))))",
+   "steps": 5,
+   "error": ""
+  },
+  "topic special_legendre": {
+   "ok": true,
+   "method": "",
+   "solution": "3/2*x^2 - 1/2",
+   "steps": 4,
+   "error": ""
+  },
+  "topic special_bessel": {
+   "ok": true,
+   "method": "",
+   "solution": null,
+   "steps": 4,
+   "error": ""
+  },
+  "topic system_theory": {
+   "ok": true,
+   "method": "",
+   "solution": "x(t) = Phi(t) c",
+   "steps": 5,
+   "error": ""
+  },
+  "topic system_complex_eigen": {
+   "ok": true,
+   "method": "",
+   "solution": "x(t) = Phi(t) c",
+   "steps": 4,
+   "error": ""
+  },
+  "topic system_fundamental": {
+   "ok": true,
+   "method": "",
+   "solution": "Phi(t) = [[-e^(-2*t) + 2*e^(-t), e^(-t) - e^(-2*t)]; [2*(e^(-2*t) - e^(-t)), -e^(-t) + 2*e^(-2*t)]]",
+   "steps": 3,
+   "error": ""
+  },
+  "topic system_repeated": {
+   "ok": true,
+   "method": "",
+   "solution": "x1(t) = [1, 0]*e^(3*t)\nx2(t) = e^(3*t)*([0, 1] + [1, 0]*t)",
+   "steps": 5,
+   "error": ""
+  },
+  "topic system_nonhomogeneous": {
+   "ok": true,
+   "method": "",
+   "solution": "x(t) = Phi(t) c + x_p(t)",
+   "steps": 4,
+   "error": ""
+  },
+  "topic system_rk4": {
+   "ok": true,
+   "method": "rk4",
+   "solution": "x(5) = 6.7277192,  y(5) = 6.0958517",
+   "steps": 3,
+   "error": ""
+  },
+  "topic competing_species": {
+   "ok": true,
+   "method": "",
+   "solution": "critical points: E1 = (0, 0)  unstable node / unstable  [tr=1.8, det=0.8]\nE2 = (3.3333333, 0)  stable node / asymptotically stable  [tr=-1.533, det=0.5333]\nE3 = (0, 2.6666667)  saddle / unstable  [tr=-0.3333, det=-0.3733]\n",
+   "steps": 5,
+   "error": ""
+  },
+  "topic liapunov": {
+   "ok": true,
+   "method": "",
+   "solution": "asymptotically stable (evidence on a sampled circle)",
+   "steps": 5,
+   "error": ""
+  },
+  "topic limit_cycle": {
+   "ok": true,
+   "method": "",
+   "solution": "period ~ 6.6632898",
+   "steps": 4,
+   "error": ""
+  },
+  "topic chaos_attractor": {
+   "ok": true,
+   "method": "",
+   "solution": "lambda_max ~ 0.82882",
+   "steps": 3,
+   "error": ""
+  },
+  "topic local_linearization": {
+   "ok": true,
+   "method": "",
+   "solution": "E1 = (0, 0)\n  J = [[1, 0], [0, -0.5]]\n  linear: saddle / unstable\n  hyperbolic: yes (the nonlinear type agrees with the linear one)\nE2 = (0.5, 0.5)\n  J = [[-0.5, -0.5], [0.5, 0]]\n  linear: stable_spiral / asymptotically_stable\n  hyperbolic: yes (the nonlinear type agrees with the linear one)\nE3 = (1, 0)\n  J = [[-1, -1], [0, 0.5]]\n  linear: saddle / unstable\n  hyperbolic: yes (the nonlinear type agrees with the linear one)\n",
+   "steps": 4,
+   "error": ""
+  },
+  "topic bvp_two_point": {
+   "ok": true,
+   "method": "",
+   "solution": "y(x) on the grid (numerical)",
+   "steps": 5,
+   "error": ""
+  },
+  "topic bvp_occurrence": {
+   "ok": true,
+   "method": "",
+   "solution": "two-point boundary value problem",
+   "steps": 4,
+   "error": ""
+  },
+  "topic sturm_liouville": {
+   "ok": true,
+   "method": "",
+   "solution": "lambda_1 = 9.8673498\nlambda_2 = 39.442353\nlambda_3 = 88.643948\n",
+   "steps": 5,
+   "error": ""
+  },
+  "topic bvp_nonhomogeneous": {
+   "ok": true,
+   "method": "",
+   "solution": "y(x) = u(x) + sum_n (f_n / lambda_n) phi_n(x)  (numerical)",
+   "steps": 5,
+   "error": ""
+  },
+  "topic sturm_liouville_singular": {
+   "ok": true,
+   "method": "",
+   "solution": "eigenvalues: 5.783186, 30.471262, ...",
+   "steps": 4,
+   "error": ""
+  },
+  "topic bessel_series": {
+   "ok": true,
+   "method": "",
+   "solution": "S_N(x) = sum c_n J_nu(alpha_n x/L), N = 12",
+   "steps": 5,
+   "error": ""
+  },
+  "topic orthogonal_series": {
+   "ok": true,
+   "method": "",
+   "solution": "S_N(x) = sum c_n phi_n(x), N = 8",
+   "steps": 5,
+   "error": ""
+  },
+  "topic fourier_convergence": {
+   "ok": true,
+   "method": "",
+   "solution": "S_N(x) = a_0/2 + sum (a_n cos(n pi x/L) + b_n sin(n pi x/L))",
+   "steps": 7,
+   "error": ""
+  },
+  "topic fourier_even_odd": {
+   "ok": true,
+   "method": "",
+   "solution": "f = f_e + f_o,  f_e ~ sum a_n cos(n pi x/L),  f_o ~ sum b_n sin(n pi x/L)",
+   "steps": 5,
+   "error": ""
+  },
+  "topic heat_derivation": {
+   "ok": true,
+   "method": "",
+   "solution": "u(x,t) = sum b_n sin(n pi x/L) e^(-alpha^2 (n pi/L)^2 t)",
+   "steps": 8,
+   "error": ""
+  },
+  "topic wave_derivation": {
+   "ok": true,
+   "method": "",
+   "solution": "u(x,t) = sum [A_n cos(c mu_n t) + B_n sin(c mu_n t)] sin(mu_n x)",
+   "steps": 8,
+   "error": ""
+  },
+  "topic heat_other_bc": {
+   "ok": true,
+   "method": "",
+   "solution": "u(x,t) = v(x) + sum c_n phi_n(x) e^(-alpha^2 lambda_n t)",
+   "steps": 7,
+   "error": ""
+  },
+  "topic transcendental": {
+   "ok": true,
+   "method": "table",
+   "solution": "-1/30*x^5 + 1/3*x^3 + x^2 + x",
+   "steps": 6,
+   "error": ""
+  },
+  "topic integration_techniques": {
+   "ok": true,
+   "method": "parts",
+   "solution": "e^x*(x - 1)",
+   "steps": 4,
+   "error": ""
+  },
+  "topic growth_decay: k = 0.2, y₀ = 100, t = 5": {
+   "ok": true,
+   "method": "",
+   "solution": "100*e^(1/5*t)",
+   "steps": 4,
+   "error": ""
+  },
+  "topic cooling: k = 0.1, room = 20, T₀ = 90, t = 10": {
+   "ok": true,
+   "method": "",
+   "solution": "70*e^(-1/10*t) + 20",
+   "steps": 4,
+   "error": ""
+  },
+  "topic logistic: r = 0.5, K = 1000, P₀ = 50, t = 10": {
+   "ok": true,
+   "method": "",
+   "solution": "1000/(19*e^(-1/2*t) + 1)",
+   "steps": 4,
+   "error": ""
+  },
+  "topic mixing: V₀ = 100, Q₀ = 10, r = 5, c = 0.2": {
+   "ok": true,
+   "method": "",
+   "solution": "-10*e^(-1/20*t) + 20",
+   "steps": 4,
+   "error": ""
+  },
+  "topic spring_mass: m = 1, c = 0.5, k = 4, F₀ = 0": {
+   "ok": true,
+   "method": "",
+   "solution": "e^(-1/4*t)*(cos(1.98431*t) + 0.125988*sin(1.98431*t))",
+   "steps": 6,
+   "error": ""
+  },
+  "topic spring_mass: m = 1, c = 0.5, k = 4  →  underdamped": {
+   "ok": true,
+   "method": "",
+   "solution": "e^(-1/4*t)*(cos(1.98431*t) + 0.125988*sin(1.98431*t))",
+   "steps": 6,
+   "error": ""
+  },
+  "topic spring_mass: m = 1, c = 4, k = 4  →  critically damped": {
+   "ok": true,
+   "method": "",
+   "solution": "e^(-2*t)*(2*t + 1)",
+   "steps": 6,
+   "error": ""
+  },
+  "topic spring_mass: m = 1, c = 0, k = 4, F₀ = 1, ω = 1  →  forced": {
+   "ok": true,
+   "method": "",
+   "solution": "cos(2*t)",
+   "steps": 6,
+   "error": ""
+  },
+  "topic falling_body: m = 1, k = 0.5, g = 9.81, v₀ = 0": {
+   "ok": true,
+   "method": "",
+   "solution": "-981/50*e^(-1/2*t) + 981/50",
+   "steps": 4,
+   "error": ""
+  },
+  "topic euler: y' = x + y, y(0) = 1, h = 0.1": {
+   "ok": true,
+   "method": "",
+   "solution": "3.18748",
+   "steps": 3,
+   "error": ""
+  },
+  "topic heun: y' = x + y, y(0) = 1, h = 0.1": {
+   "ok": true,
+   "method": "",
+   "solution": "3.42816",
+   "steps": 3,
+   "error": ""
+  },
+  "topic rk4: y' = x + y, y(0) = 1, h = 0.1": {
+   "ok": true,
+   "method": "",
+   "solution": "3.43656",
+   "steps": 3,
+   "error": ""
+  },
+  "topic multistep: y' = x + y, y(0) = 1, h = 0.1, order 4": {
+   "ok": true,
+   "method": "",
+   "solution": "3.43645",
+   "steps": 4,
+   "error": ""
+  },
+  "topic error_convergence: y' = x + y, y(0) = 1, h = 0.1, RK4": {
+   "ok": true,
+   "method": "",
+   "solution": "3.43656",
+   "steps": 5,
+   "error": ""
+  },
+  "topic phase_portrait: a = −1, b = 0, c = 0, d = −2  →  stable node": {
+   "ok": true,
+   "method": "",
+   "solution": "stable node",
+   "steps": 5,
+   "error": ""
+  },
+  "topic phase_portrait: a = 1, b = 0, c = 0, d = −1  →  saddle": {
+   "ok": true,
+   "method": "",
+   "solution": "saddle",
+   "steps": 5,
+   "error": ""
+  },
+  "topic phase_portrait: a = 0, b = 1, c = −1, d = 0  →  centre": {
+   "ok": true,
+   "method": "",
+   "solution": "degenerate (non-hyperbolic)",
+   "steps": 5,
+   "error": ""
+  },
+  "topic pde_separation: A = 1, C = 1  →  sinh and cosh in y": {
+   "ok": true,
+   "method": "",
+   "solution": "sin(x)*(A_1*sinh(y) + B_1*cosh(y))",
+   "steps": 5,
+   "error": ""
+  },
+  "topic pde_separation: A = −1, C = 1  →  sine and cosine in y": {
+   "ok": true,
+   "method": "",
+   "solution": "sin(x)*(A_1*sinh(y) + B_1*cosh(y))",
+   "steps": 5,
+   "error": ""
+  },
+  "topic convolution: f(t) = t, g(t) = sin(t), t = 1": {
+   "ok": true,
+   "method": "",
+   "solution": "t - sin(t)",
+   "steps": 3,
+   "error": ""
+  },
+  "topic series_singular_points: p = −1/(2x), q = (1 + x)/(2x²) at x₀ = 0": {
+   "ok": false,
+   "method": "",
+   "solution": null,
+   "steps": 0,
+   "error": ""
+  },
+  "topic series_singular_points: p = 0, q = 1 at x₀ = 0  →  ordinary": {
+   "ok": true,
+   "method": "",
+   "solution": "regular_singular_point",
+   "steps": 5,
+   "error": ""
+  },
+  "topic special_legendre: n = 3, x = 0.5  →  P₃(0.5)": {
+   "ok": true,
+   "method": "",
+   "solution": "5/2*x^3 - 3/2*x",
+   "steps": 4,
+   "error": ""
+  },
+  "topic special_bessel: ν = 1, x = 2": {
+   "ok": true,
+   "method": "",
+   "solution": null,
+   "steps": 4,
+   "error": ""
+  },
+  "topic system_nonhomogeneous: A = [[1, 0], [0, 2]], f = [1, 0]": {
+   "ok": false,
+   "method": "",
+   "solution": null,
+   "steps": 0,
+   "error": ""
+  },
+  "topic system_nonhomogeneous: A = [[0, 1], [−1, 0]], f = [0, eᵗ]": {
+   "ok": false,
+   "method": "",
+   "solution": null,
+   "steps": 0,
+   "error": ""
+  },
+  "topic system_rk4: x₀ = 2, y₀ = 1, T = 5, h = 0.05": {
+   "ok": true,
+   "method": "rk4",
+   "solution": "x(5) = 6.7277192,  y(5) = 6.0958517",
+   "steps": 3,
+   "error": ""
+  },
+  "topic bessel_series: f(x) = 1 − x², ν = 0, L = 1": {
+   "ok": true,
+   "method": "",
+   "solution": "S_N(x) = sum c_n J_nu(alpha_n x/L), N = 12",
+   "steps": 5,
+   "error": ""
+  },
+  "topic transcendental: f(x) = eˣ sin x at a = 0": {
+   "ok": true,
+   "method": "table",
+   "solution": "-1/30*x^5 + 1/3*x^3 + x^2 + x",
+   "steps": 6,
+   "error": ""
+  },
+  "integral indefinite": {
+   "ok": true,
+   "method": "parts",
+   "solution": "e^x*(x - 1)",
+   "steps": 2,
+   "error": ""
+  },
+  "integral definite": {
+   "ok": true,
+   "method": "definite",
+   "solution": "2",
+   "steps": 4,
+   "error": ""
+  },
+  "integral 2d": {
+   "ok": true,
+   "method": "table",
+   "solution": "1/4*x^2*y^2",
+   "steps": 4,
+   "error": ""
+  },
+  "integral 3d": {
+   "ok": true,
+   "method": "table",
+   "solution": "1/8*x^2*y^2*z^2",
+   "steps": 5,
+   "error": ""
+  },
+  "derivative": {
+   "ok": true,
+   "method": "",
+   "solution": "cos(x) + 3*x^2",
+   "steps": 2,
+   "error": ""
+  },
+  "derivative order 2": {
+   "ok": true,
+   "method": "",
+   "solution": "-sin(x) + 6*x",
+   "steps": 3,
+   "error": ""
+  },
+  "limit": {
+   "ok": true,
+   "method": "",
+   "solution": "1",
+   "steps": 5,
+   "error": ""
+  },
+  "continuity": {
+   "ok": true,
+   "method": "",
+   "solution": null,
+   "steps": 5,
+   "error": ""
+  },
+  "wronskian": {
+   "ok": true,
+   "method": "",
+   "solution": "x^2",
+   "steps": 4,
+   "error": ""
+  },
+  "envelope": {
+   "ok": true,
+   "method": "",
+   "solution": "1/4*x^2 + y",
+   "steps": 3,
+   "error": ""
+  },
+  "orthogonal": {
+   "ok": false,
+   "method": "",
+   "solution": null,
+   "steps": 2,
+   "error": ""
+  },
+  "oblique": {
+   "ok": false,
+   "method": "",
+   "solution": null,
+   "steps": 2,
+   "error": ""
+  },
+  "behaviour": {
+   "ok": true,
+   "method": "",
+   "solution": "x^3 - 3*x",
+   "steps": 6,
+   "error": ""
+  },
+  "tangent": {
+   "ok": true,
+   "method": "",
+   "solution": null,
+   "steps": 4,
+   "error": ""
+  },
+  "optimize": {
+   "ok": true,
+   "method": "",
+   "solution": null,
+   "steps": 4,
+   "error": ""
+  },
+  "related rates": {
+   "ok": true,
+   "method": "",
+   "solution": "-y/x",
+   "steps": 2,
+   "error": ""
+  },
+  "mean value": {
+   "ok": true,
+   "method": "",
+   "solution": null,
+   "steps": 4,
+   "error": ""
+  },
+  "cauchy": {
+   "ok": true,
+   "method": "",
+   "solution": null,
+   "steps": 3,
+   "error": ""
+  },
+  "lhopital": {
+   "ok": true,
+   "method": "",
+   "solution": "1",
+   "steps": 3,
+   "error": ""
+  },
+  "taylor": {
+   "ok": true,
+   "method": "",
+   "solution": "1/24*x^4 + 1/6*x^3 + 1/2*x^2 + x + 1",
+   "steps": 9,
+   "error": ""
+  },
+  "integral apps area": {
+   "ok": true,
+   "method": "",
+   "solution": "1/3",
+   "steps": 3,
+   "error": ""
+  },
+  "integral apps volume": {
+   "ok": true,
+   "method": "",
+   "solution": "1/5*pi",
+   "steps": 2,
+   "error": ""
+  },
+  "integral apps arc": {
+   "ok": true,
+   "method": "",
+   "solution": "(asinh(2) - asinh(0) + 2*sqrt(5))/4",
+   "steps": 2,
+   "error": ""
+  },
+  "partial": {
+   "ok": true,
+   "method": "",
+   "solution": null,
+   "steps": 9,
+   "error": ""
+  },
+  "series": {
+   "ok": true,
+   "method": "",
+   "solution": "1/6*pi^2",
+   "steps": 6,
+   "error": ""
+  }
+ }
+}

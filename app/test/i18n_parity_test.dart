@@ -108,7 +108,13 @@ void main() {
         if (line.trim().isEmpty || line.startsWith('#')) continue;
         final parts = line.split('\t');
         if (parts.length == 2) {
-          allowlist[parts[0].trim()] = int.tryParse(parts[1].trim()) ?? 0;
+          // The Python guard stores repository-relative paths; this test walks
+          // `lib/`, so accept both spellings.
+          var path = parts[0].trim();
+          if (path.startsWith('app/lib/')) {
+            path = path.substring('app/lib/'.length);
+          }
+          allowlist[path] = int.tryParse(parts[1].trim()) ?? 0;
         }
       }
     }

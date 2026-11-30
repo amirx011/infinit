@@ -1,10 +1,11 @@
 # Language-leak allowlist for the language-free core migration (L0).
 # Format: <path>\t<number of lines containing Persian/Arabic/ZWNJ>.
 # Counts may only shrink: a migration lowers them in the same commit.
-# Documentation (*.md), app/assets/i18n/** and docs/store/** are outside
+# Documentation (*.md), app/assets/i18n/**, docs/store/** and tests are outside
 # the scan: the first two are not program logic, the store copy is Persian on
-# purpose.
-
-# Paths are relative to app/lib. Persian digit literals are data, not UI copy:
-# the digit table in DigitStyle is what the Persian-numerals option maps to.
-src/l10n.dart	2
+# purpose, and test assertions must quote the localized text they check.
+#
+# Paths are relative to the repository root.  Persian digit literals are data,
+# not UI copy: the digit table in DigitStyle is what the Persian-numerals
+# option maps to, and the percent sign belongs to the same table.
+app/lib/src/l10n.dart	2

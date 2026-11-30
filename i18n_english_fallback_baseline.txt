@@ -1,0 +1,20 @@
+# English sentences still carried by non-English catalogues.
+# Format: <language>\t<number of values identical to en.json that contain prose>.
+#
+# This is a shrink-only budget.  A new untranslated string fails the guard in
+# python/tests/test_i18n_guard.py; translating a string fails it too until the
+# number here is lowered in the same commit.  Math, placeholder-only templates
+# and labels such as f(x) are not counted.
+#
+# fa has three entries by design: LaTeX, Otsu and Sauvola are proper nouns.
+fa	3
+ar	2532
+de	2569
+es	2543
+fr	2572
+hi	2532
+ja	2532
+pt	2540
+ru	2531
+tr	2540
+zh	2533
