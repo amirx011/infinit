@@ -52,7 +52,7 @@ const char* ode_core_version(void);
 | `x` | string | `"x"` | متغیر مستقل |
 | `y` | string | `"y"` | متغیر وابسته |
 | `particular` | string | `""` | جواب خصوصی اختیاری برای ریکاتی |
-| `lang` | string | `"en"` | زبان متن گام‌ها/خطاها: `en` یا `fa` |
+| `lang` | string | `"en"` | زبان متن خام گام‌ها/خطاها: `fa` فارسی، هر مقدار دیگر انگلیسی. رابط کاربری برای ده زبان دیگر از کلیدهای `title_key`/`note_key` استفاده می‌کند و به این متن خام وابسته نیست. |
 
 ### ۲.۲. رونسکی
 
@@ -127,7 +127,7 @@ const char* ode_core_version(void);
 }
 ```
 
-`order` پیش‌فرض `1` است؛ رابط کاربری مرتبهٔ اول و دوم را ارائه می‌دهد. `type_id` مقدار `"derivative"` و `type_fa` متن «مشتق مرتبهٔ اول/دوم» دارد.
+`order` پیش‌فرض `1` است؛ رابط کاربری مرتبهٔ اول و دوم را ارائه می‌دهد. `type_id` مقدار `"derivative"` دارد. نام قابل‌نمایش نوع را رابط کاربری از `type_id` و کاتالوگ زبان خودش می‌سازد؛ `type_fa`/`type_en` برای سازگاری نگه داشته شده‌اند و ممکن است تهی باشند.
 
 ---
 
@@ -203,6 +203,18 @@ const char* ode_core_version(void);
 معادله‌های درجهٔ دوم در `y′` (کلرو و لاگرانژ) هر دو شاخه عددی نگه داشته می‌شوند و مسیر از
 شاخهٔ نزدیک‌تر پیروی می‌کند.
 
+این حالت پاکت جواب ندارد و پاسخش فقط شبکهٔ نمونه‌برداری‌شده است:
+
+| فیلد | نوع | معنی |
+|---|---|---|
+| `rhs` / `rhs_latex` | string | سمت راست `y′ = f(x, y)` به شکل خوانا و LaTeX |
+| `xmin` / `xmax` / `ymin` / `ymax` | number | بازهٔ نمونه‌برداری |
+| `cols` / `rows` | int | اندازهٔ واقعی شبکه؛ مقدار درخواست بین ۴ و ۶۱ محدود می‌شود و پاسخ اندازهٔ نهایی را برمی‌گرداند |
+| `slopes` | (number\|null)[][] | ماتریس `rows × cols`؛ خانه‌ای که شیب در آن تعریف نشده `null` است |
+| `curves` | object[] | هر منحنی با `ic_x`، `ic_y`، `xs` و `ys` (هم‌طول) |
+
+در خطا، پاسخ همان پاکت خطای بخش ۴ است.
+
 ---
 
 ## ۳. پاسخ
@@ -213,21 +225,22 @@ const char* ode_core_version(void);
 {
   "ok": true,
   "mode": "ode",
-  "type_id": "linear",
-  "type_fa": "خطی مرتبهٔ اول",
-  "type_en": "First-order linear",
-  "also_forms": ["linear", "separable"],
-  "method": "",
+  "type_id": "separable",
+  "type_fa": "",
+  "type_en": "",
+  "also_forms": ["separable", "linear"],
+  "method": "separable",
   "variable": "x",
   "order": 1,
   "engine": "native",
   "error": "",
+  "error_code": "",
   "closed_form": true,
   "time_ms": 0,
-  "normalized": {"plain": "...", "pretty": "...", "latex": "..."},
-  "solution": {"plain": "C*exp(x)", "pretty": "C·exp(x)", "latex": "C e^{x}"},
+  "normalized": {"plain": "y", "pretty": "y", "latex": "y"},
+  "solution": {"plain": "ln(abs(y)) - x", "pretty": "ln(|y|) − x", "latex": "\\ln\\left(\\left|y\\right|\\right) - x"},
   "is_explicit": true,
-  "explicit_y": {"plain": "C*exp(x)", "pretty": "C·exp(x)", "latex": "C e^{x}"},
+  "explicit_y": {"plain": "C*exp(x)", "pretty": "C·exp(x)", "latex": "C\\cdot e^{x}"},
   "param_x": null,
   "param_y": null,
   "param_name": "p",
@@ -246,13 +259,16 @@ const char* ode_core_version(void);
   "family": "",
   "steps": [
     {
-      "title": "شناسایی نوع",
-      "note": "...",
-      "math": {"plain": "...", "pretty": "...", "latex": "..."}
+      "title": "",
+      "note": "",
+      "title_key": "ode.t32",
+      "note_key": "ode.n29",
+      "params": {"n0": "1", "n1": "y"},
+      "math": {"plain": "y", "pretty": "y", "latex": "y"}
     }
   ],
   "checks": [
-    {"name": "جایگذاری در معادله", "ok": true, "detail": "..."}
+    {"name": "", "ok": true, "detail": "", "name_key": "ode.c_exactness", "detail_key": "ode.c_exact_ok"}
   ],
   "warnings": [],
   "assumptions": []
@@ -264,12 +280,12 @@ const char* ode_core_version(void);
 | فیلد | نوع | معنی |
 |---|---|---|
 | `ok` | bool | تحلیل با موفقیت انجام شد |
-| `mode` | string | `ode` / `wronskian` / `envelope` / `orthogonal` / `oblique` / `integral` / `derivative` |
-| `type_id` | string | شناسهٔ انگلیسی نوع |
-| `type_fa` | string | نام فارسی نوع |
-| `type_en` | string | نام انگلیسی نوع |
+| `mode` | string | `ode` / `wronskian` / `envelope` / `orthogonal` / `oblique` / `integral` / `derivative` / `behaviour` / `tangent` / `optimize` / `related_rates` / `mvt` / `cauchy` / `lhopital` / `topic` / `field` |
+| `type_id` | string | شناسهٔ انگلیسی نوع؛ رابط کاربری نام نمایشی را از همین شناسه می‌سازد |
+| `type_fa` / `type_en` | string | **منسوخ**: برای سازگاری نگه داشته شده و در عمل تهی است؛ به آن تکیه نکنید |
 | `also_forms` | string[] | همهٔ خانواده‌های مرتبهٔ اول که معادله در آن‌ها جا می‌گیرد، به ترتیب کاتالوگ و با احتساب نوع اصلی |
-| `method` | string | روش تشخیص‌داده‌شده (انتگرال) |
+| `method` | string | روش تشخیص‌داده‌شده (یا برای انتگرال، روش انتگرال‌گیری) |
+| `error_code` | string | در پاسخ موفق تهی؛ در خطا شناسهٔ پایدار مثل `ode.f13` (بخش ۴) |
 | `variable` | string | متغیر مستقل |
 | `order` | int | مرتبهٔ معادله یا مشتق |
 | `closed_form` | bool | جواب شامل انتگرال غیرمقدماتی نیست |
@@ -308,43 +324,69 @@ const char* ode_core_version(void);
 ### `Step`
 
 ```json
-{"title": "عامل انتگرال‌ساز", "math": {"plain": "...", ...}, "note": "..."}
+{
+  "title": "",
+  "note": "",
+  "title_key": "ode.t32",
+  "note_key": "ode.n29",
+  "params": {"n0": "1", "n1": "y"},
+  "math": {"plain": "y", "pretty": "y", "latex": "y"}
+}
 ```
 
-`math` می‌تواند `null` باشد (گام توضیحی).
+`title`/`note` متن خام زبان درخواست‌اند و در پاسخ‌های جدید تهی‌اند؛ رابط کاربری `title_key`/`note_key` را در کاتالوگ خودش ترجمه می‌کند و `params` را جای‌گذار می‌کند. `math` می‌تواند `null` باشد (گام توضیحی).
 
 ### `Check`
 
 ```json
-{"name": "جایگذاری در معادله", "ok": true, "detail": "..."}
+{"name": "", "ok": true, "detail": "", "name_key": "ode.c_exactness", "detail_key": "ode.c_exact_ok"}
 ```
+
+مانند `Step`، متن خام تهی است؛ `name_key`/`detail_key` برای ترجمه و `detail_math` (اختیاری) برای عددهای جای‌گذاری‌شده است.
 
 ---
 
 ## ۴. خطاها
 
-خطاها هم با HTTP-like payload برمی‌گردند:
+پاسخ خطا همان پاکت پاسخ است، با `ok=false`، `error_code` پایدار و متن خام اختیاری:
 
 ```json
 {
   "ok": false,
   "mode": "ode",
-  "error": "این معادله با روش‌های استاندارد این نسخه حل نشد.",
-  ...
+  "error": "",
+  "error_code": "ode.f13",
+  "error_params": {},
+  "error_detail": "",
+  "error_point": null,
+  "steps": [],
+  "checks": [],
+  "warnings": [],
+  "assumptions": []
 }
 ```
 
-خطاهای رایج:
-
-| پیام | علت |
+| فیلد | معنی |
 |---|---|
-| `معادله هیچ مشتقی ندارد` | ورودی ODE نیست |
-| `معادله نسبت به y′ خطی نیست...` | شکل پشتیبانی‌نشده |
-| `ضرایب عددی بیش از حد بزرگ شدند` | سرریز `Rational` |
-| `شکل دیفرانسیلی معادله خوانده نشد` | `dx`/`dy` مبهم |
-| `درخواست نامعتبر است` | JSON یا فیلد ناقص |
+| `error_code` | شناسهٔ پایدار؛ رابط کاربری کلید `error.<code>` را ترجمه می‌کند |
+| `error_params` | جای‌گذارهای متن خطا (مثلاً `{"p0": "x"}`) |
+| `error_detail` | جزئیات فنی برای گزارش خطا، نه برای نمایش |
+| `error_point` | موقعیت کاراکتر در ورودی، اگر پارسر بداند |
+| `error` | متن خام زبان درخواست؛ در پاسخ‌های جدید تهی است |
 
----
+کدهای رایج:
+
+| کد | معنی |
+|---|---|
+| `invalid_expression` | عبارت خوانده نشد یا خالی است |
+| `bad_request` | JSON یا فیلد اجباری ناقص است |
+| `bad_latex` | `mode:"latex"` نتوانست LaTeX را تبدیل کند |
+| `ode.f13` | معادله هیچ مشتق یا دیفرانسیل صریحی ندارد |
+| `ode.f9` | جملهٔ ناهمگن پوشش داده نشده است |
+| `ode.f14` | معادلهٔ مرتبهٔ بالا در قالب پشتیبانی‌شده نیست |
+| `ode.f17` | ضرایب عددی از حد مجاز بزرگ‌تر شدند |
+
+فهرست کامل کدها در `app/assets/i18n/en.json` زیر کلیدهای `error.*` است؛ ۱۵۵ کد وجود دارد و هر کد باید در هر دو زبان `en` و `fa` ترجمه داشته باشد.
 
 ## ۵. نمونه‌های `curl`-like (بدون سرور)
 

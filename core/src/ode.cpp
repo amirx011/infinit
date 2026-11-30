@@ -2256,7 +2256,14 @@ static bool variationOfParameters(const std::vector<Ex>& a, const Ex& rhs,
         const Ex row2 = simplify(Add(Mul(u1p, diff(y1, x)),
                                      Mul(u2p, diff(y2, x)),
                                      Mul(Num(-1), g)));
-        if (!row1->isZero() || !row2->isZero()) return false;
+        // `simplify` does not always see sin^2 + cos^2 = 1 inside a quotient
+        // (for example y'' + y = 1/x).  Keep the symbolic check first and fall
+        // back to an eight-point residual, which catches the identity while a
+        // genuinely wrong Cramer row stays visibly nonzero.
+        const auto zero = [&](const Ex& row) {
+            return row && (row->isZero() || numericallyZero(row, {x}, 8, 1e-6));
+        };
+        if (!zero(row1) || !zero(row2)) return false;
     }
     b.step("step.title.integrate_to_find_u",
            Sym("u_1 = " + toPlain(u1) + ",   u_2 = " + toPlain(u2)));

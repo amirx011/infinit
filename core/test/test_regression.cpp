@@ -807,6 +807,8 @@ int main() {
         std::string response(raw);
         expect(response.find("\"ok\":true") != std::string::npos, "C ABI result is ok");
         expect(response.find("\"steps\"") != std::string::npos, "C ABI includes steps");
+        expect(response.find("\"variable\":\"x\"") != std::string::npos,
+               "C ABI reports the independent variable");
         ode_free(raw);
     }
     raw = ode_solve("{\"mode\":\"wronskian\",\"functions\":[\"x\",\"2x\"]}");

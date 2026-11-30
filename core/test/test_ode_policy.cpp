@@ -62,6 +62,18 @@ int main() {
         expect(r.ok, "y''+y=sec(x) solved");
         expect(r.closedForm, "sec(x) against a complex root pair is elementary");
     }
+    // A complex root pair with a non-elementary quotient: the two Cramer rows
+    // only cancel after sin^2 + cos^2 = 1, which simplify() need not see.
+    for (const char* input : {"y'' + y = 1/x", "y'' + y = ln(x)",
+                              "y'' + y = exp(x)/x"}) {
+        Result r = solve(input);
+        expect(r.ok, std::string(input) + " solved");
+        expect(r.method == "variation_of_parameters",
+               std::string(input) + " uses variation of parameters");
+        expect(!r.closedForm, std::string(input) + " stays open");
+        expect(toPlain(r.solution).find("Integral(") != std::string::npos,
+               std::string(input) + " keeps an exact Integral node");
+    }
 
     // Trig powers are products of sines and cosines: UC-eligible.
     check("y'' + y = cos(x)^2", "linear_cc", "undetermined_coefficients");

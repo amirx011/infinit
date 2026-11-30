@@ -171,3 +171,38 @@ after a 320 ms debounce. A parse of one expression costs microseconds, while an
 isolate round-trip per keystroke costs far more and leaves a 60-second timeout
 timer behind in widget tests. The preview is an aid only: a failed parse leaves
 the typed text visible and never blocks solving.
+
+## D-039 — The ODE response reports the requested variable
+`docs/api.md` promises `variable` on every answer, but `solveODE` never copied
+`opt.x` into the result. The API handler fills it after the solve instead of
+threading it through every solver branch; an empty field is always wrong there,
+so the fallback cannot mask a real value.
+
+## D-040 — `field` keeps its own response envelope
+The direction-field request answers with the sampled grid (`rhs`, `slopes`,
+`curves`) rather than a solution, so the shared contract validator would reject
+every valid field answer. `contract.py` validates `field` against a dedicated
+schema, including `rows`/`cols` agreement, `null` slopes and equal-length curve
+arrays; the prose contract in `docs/api.md` does the same.
+
+## D-041 — Ten UI languages use catalogue keys, not engine prose
+The engine only writes `en`/`fa` sentences. `title_key`/`note_key` and
+`name_key`/`detail_key` are the contract for the other ten languages, and the
+`lang` request field only selects the raw fallback. Docs now say so, and the
+`type_fa`/`type_en` fields are marked deprecated instead of being removed,
+because older clients still read them.
+
+## D-042 — The README does not promise a model download
+The plan allows a network call for an optional, user-started model download,
+but no download exists: `libmathrecog` and its model directory are provisioned
+at build time, and the model-manager screen is still a flagged preview. The
+README therefore describes that provisioning and avoids advertising a download
+button the app does not have. Release packaging of the recogniser is logged as
+AN-014.
+
+## D-043 — The Flutter badge stays at the CI-pinned version
+`README.md` advertises Flutter 3.47 and `3.47.8 or newer`, while the local
+toolchain is 3.50.0. `.github/workflows/ci.yml` and `release.yml` both pin
+3.47.8, so the badge and build requirement describe the supported floor, not
+the developer machine. Changing them to 3.50 would contradict the release
+workflow and was rejected.

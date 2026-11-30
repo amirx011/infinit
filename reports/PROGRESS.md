@@ -431,3 +431,23 @@ report-writing harnesses are opt-in behind `INFINIT_UX_REPORTS=1` so a test
 run never rewrites reviewed screenshots.
 
 Tests: 468 passing at the phase 8 commit, `flutter analyze` clean.
+
+## Anomaly audit, phases 4–5 (done)
+
+**Phase 4 — localization.** `en.json` is the source; `fa.json` is complete.
+The ten fallback catalogues are allowed to lag by exactly the documented
+152-key gap, their English-prose counts are frozen in
+`i18n_english_fallback_baseline.txt`, and the guard checks empty values and
+placeholders. An engine sweep of 424 requests in both languages found no
+leaks. Reports: `reports/i18n_audit.md`, `reports/i18n_gaps.md`.
+
+**Phase 5 — docs and contract.** 15 documented requests, 17 sample equations,
+11 method claims, 7 README claims, 5 limitation probes and 48 stale-phrase
+checks pass; 107 corpus responses satisfy the contract. The
+variation-of-parameters fix is covered by `test_ode_policy`. ODE answers now
+carry `variable`. Reports: `reports/doc_audit.md`, `reports/doc_tests.json`.
+Open: AN-014 (release packaging does not stage the recogniser or its model).
+
+**Next:** phase 6 (ASan/UBSan fuzz, slowest-solve table, 1,000-solve memory
+loop, platform/packaging parity), then phase 7 guard scripts and the final
+bug-hunt report.

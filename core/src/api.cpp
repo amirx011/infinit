@@ -990,7 +990,11 @@ ode::Result handleRaw(const JVal& req) {
     opt.y = req.str("y", "y");
     opt.particular = req.str("particular");
     opt.lang = req.str("lang", "en");
-    return ode::solveODE(req.str("input"), opt);
+    ode::Result r = ode::solveODE(req.str("input"), opt);
+    // docs/api.md promises the independent variable on every ODE answer; the
+    // solver works on opt.x but does not copy it back.
+    if (r.variable.empty()) r.variable = opt.x;
+    return r;
 }
 
 // Answers leave the engine in their shortest readable form, so the UI never
