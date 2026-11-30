@@ -156,3 +156,18 @@ the analytic failure that made the fallback run. A successful result now clears
 `EngineError` derives from `std::runtime_error`, so the generic handler turned
 `too_long` and `too_complex` into `ode.f18` ("analysis error"). `solveODE` now
 catches `EngineError` first and reports its own code with the detail as `p0`.
+
+## D-037 — The solve library reuses the settings store
+Recent and favourite problems are two JSON string keys (`library_recent`,
+`library_favorites`) in the existing settings file, not a second store. The
+loader keeps every valid row and drops a damaged one, so a hand-edited file
+cannot stop the app from starting. Entries are deduplicated by
+`page + input`, so opening the same problem again moves it to the top instead
+of adding a duplicate; the history is capped at 12 and favourites are not.
+
+## D-038 — The math input previews synchronously
+`MathInputField` parses its text through the synchronous `solve` entry point
+after a 320 ms debounce. A parse of one expression costs microseconds, while an
+isolate round-trip per keystroke costs far more and leaves a 60-second timeout
+timer behind in widget tests. The preview is an aid only: a failed parse leaves
+the typed text visible and never blocks solving.

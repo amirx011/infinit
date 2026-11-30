@@ -7,10 +7,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 
 import 'src/app_state.dart';
+import 'src/app_version.dart';
 import 'src/curriculum_articles.dart';
 import 'src/desktop_viewport.dart';
 import 'src/i18n/catalog.dart';
 import 'src/l10n.dart';
+import 'src/library.dart';
 import 'src/native_engine.dart';
 import 'src/pages/behaviour_page.dart';
 import 'src/pages/coming_soon_page.dart';
@@ -40,6 +42,7 @@ import 'src/pages/integral_apps_page.dart';
 import 'src/pages/partial_page.dart';
 import 'src/pages/series_page.dart';
 import 'src/theme.dart';
+import 'src/ux/solve_journal.dart';
 import 'src/widgets.dart';
 
 /// Highest index in the navigation tree. Indices 27–60 are the
@@ -373,11 +376,12 @@ class HomeScreenState extends State<HomeScreen> {
     final topicId = _topicPages[_index];
     if (topicId != null) {
       return TopicWorkbenchPage(
-        key: ValueKey('topic-$topicId-$_index'),
+        key: ValueKey('topic-$topicId-$_index-${_scanFields?.hashCode ?? 0}'),
         spec: kTopicCatalog[topicId]!,
         engine: _engine,
         l10n: l10n,
         engineError: _engineError,
+        initial: _scanFields,
       );
     }
     final article = _curriculumArticles[_index];
@@ -573,7 +577,8 @@ class HomeScreenState extends State<HomeScreen> {
           key: const ValueKey('settings'),
           settings: widget.settings,
           l10n: l10n,
-          version: _version,
+          appVersion: kAppVersion,
+          engineVersion: _version,
         );
       case 23:
         return TaylorPage(
@@ -698,7 +703,17 @@ class HomeScreenState extends State<HomeScreen> {
                                         child: child,
                                       ),
                                     ),
-                                child: _page(l10n),
+                                child: SolveJournal(
+                                  key: ValueKey('journal-$_index'),
+                                  record: (input, answer, fields) =>
+                                      widget.settings.recordSolve(
+                                        page: _index,
+                                        input: input,
+                                        answer: answer,
+                                        fields: fields,
+                                      ),
+                                  child: _page(l10n),
+                                ),
                               ),
                             ],
                           ),
@@ -2734,11 +2749,186 @@ const _forms = <_OdeForm>[
   ),
 ];
 
+/// Recent problems and bookmarks, shown above the catalogue.
+///
+/// The strip is the "continue" affordance: a reader who solved something a
+/// minute ago should not have to find the module again.  A bookmark keeps the
+/// problem after the history is cleared.
+class _LibrarySection extends StatelessWidget {
+  const _LibrarySection({required this.l10n, required this.onOpen});
+
+  final L10n l10n;
+  final ValueChanged<LibraryEntry> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsScope.of(context);
+    final recent = settings.recent;
+    final favorites = settings.favorites;
+    if (recent.isEmpty && favorites.isEmpty) return const SizedBox.shrink();
+    final nav = _flattenNav(_navSections(l10n));
+
+    _DrawerEntry? entryFor(int page) {
+      for (final entry in nav) {
+        if (entry.index == page) return entry;
+      }
+      return null;
+    }
+
+    Widget strip(List<LibraryEntry> entries) {
+      return SizedBox(
+        height: 148,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: entries.length,
+          separatorBuilder: (context, index) => const SizedBox(width: 10),
+          itemBuilder: (context, index) {
+            final entry = entries[index];
+            final target = entryFor(entry.page);
+            return SizedBox(
+              width: 262,
+              child: _LibraryCard(
+                entry: entry,
+                title: target?.label ?? l10n.t('ui.unknown_workbench'),
+                icon: target?.icon ?? Icons.functions_rounded,
+                isFavorite: settings.isFavorite(entry),
+                onOpen: () => onOpen(entry),
+                onToggleFavorite: () => settings.toggleFavorite(entry),
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (recent.isNotEmpty) ...[
+          SectionLabel(
+            l10n.t('ui.recent_problems'),
+            icon: Icons.history_rounded,
+          ),
+          const SizedBox(height: 10),
+          strip(recent),
+          const SizedBox(height: 20),
+        ],
+        if (favorites.isNotEmpty) ...[
+          SectionLabel(
+            l10n.t('ui.favorite_problems'),
+            icon: Icons.bookmark_rounded,
+          ),
+          const SizedBox(height: 10),
+          strip(favorites),
+          const SizedBox(height: 20),
+        ],
+      ],
+    );
+  }
+}
+
+class _LibraryCard extends StatelessWidget {
+  const _LibraryCard({
+    required this.entry,
+    required this.title,
+    required this.icon,
+    required this.isFavorite,
+    required this.onOpen,
+    required this.onToggleFavorite,
+  });
+
+  final LibraryEntry entry;
+  final String title;
+  final IconData icon;
+  final bool isFavorite;
+  final VoidCallback onOpen;
+  final VoidCallback onToggleFavorite;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final body = Theme.of(context).textTheme.bodySmall;
+    return SoftCard(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 17, color: c.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: body?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: c.text,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      isFavorite
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_border_rounded,
+                      size: 18,
+                      color: isFavorite ? c.accent : c.muted,
+                    ),
+                    onPressed: onToggleFavorite,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  entry.input,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'DejaVu Sans Mono',
+                    fontFamilyFallback: ['monospace', 'Vazirmatn'],
+                    fontSize: 12.5,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  entry.answer.isEmpty ? '—' : entry.answer,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: body?.copyWith(
+                    fontSize: 12,
+                    height: 1.35,
+                    color: c.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _HomePage extends StatefulWidget {
   const _HomePage({required this.l10n, required this.onOpen});
 
   final L10n l10n;
-  final void Function(int index, {String? seed}) onOpen;
+  final void Function(int index, {String? seed, Map<String, String>? fields})
+  onOpen;
 
   @override
   State<_HomePage> createState() => _HomePageState();
@@ -2758,6 +2948,14 @@ class _HomePageState extends State<_HomePage> {
       children: [
         _hero(context, l),
         const SizedBox(height: 16),
+        _LibrarySection(
+          l10n: l,
+          onOpen: (entry) => widget.onOpen(
+            entry.page,
+            seed: entry.input,
+            fields: entry.fields,
+          ),
+        ),
         LearningCard(
           l10n: l,
           title: l.t('ui.how_to_read_a_solution'),

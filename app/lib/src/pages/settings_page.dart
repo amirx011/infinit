@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_state.dart';
+import '../app_version.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -43,12 +44,17 @@ class SettingsPage extends StatefulWidget {
     super.key,
     required this.settings,
     required this.l10n,
-    required this.version,
+    required this.appVersion,
+    required this.engineVersion,
   });
 
   final AppSettings settings;
   final L10n l10n;
-  final String version;
+  /// Application version from `app/pubspec.yaml` (generated file).
+  final String appVersion;
+
+  /// Version reported by the native engine; a different number on purpose.
+  final String engineVersion;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -61,6 +67,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _readingKey = GlobalKey();
   final _solutionsKey = GlobalKey();
   final _workspaceKey = GlobalKey();
+  final _dataKey = GlobalKey();
   final _deviceKey = GlobalKey();
   final _aboutKey = GlobalKey();
   int _active = 0;
@@ -97,6 +104,11 @@ class _SettingsPageState extends State<SettingsPage> {
       label: widget.l10n.t('ui.start_page'),
     ),
     _SettingsDestination(
+      key: _dataKey,
+      icon: Icons.cleaning_services_outlined,
+      label: widget.l10n.t('ui.data'),
+    ),
+    _SettingsDestination(
       key: _deviceKey,
       icon: Icons.devices_other_rounded,
       label: widget.l10n.t('ui.device'),
@@ -125,7 +137,9 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _copyDiagnostics(L10n l) async {
     final s = widget.settings;
     final text = [
-      'Infinit Lab ${widget.version}',
+      'Infinit Lab ${widget.appVersion} (${widget.settings.locale.languageCode})',
+      'App build: $kAppBuildNumber',
+      'Engine: ${widget.engineVersion}',
       'OS: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
       'Theme: ${s.themeMode.name} · palette: ${s.palette}',
       'High contrast: ${s.highContrast}',
@@ -208,9 +222,9 @@ class _SettingsPageState extends State<SettingsPage> {
                         l.t('ui.local_preferences'),
                         icon: Icons.lock_outline_rounded,
                       ),
-                      if (widget.version.isNotEmpty)
+                      if (widget.appVersion.isNotEmpty)
                         TypeBadge(
-                          'v${widget.version}',
+                          'v${widget.appVersion}',
                           icon: Icons.sell_outlined,
                           tone: c.muted,
                         ),
@@ -303,6 +317,14 @@ class _SettingsPageState extends State<SettingsPage> {
                         'ui.pick_the_page_that_opens_when_infinit_lab_starts',
                       ),
                       child: _workspace(context, s, l),
+                    ),
+                    const SizedBox(height: 16),
+                    _section(
+                      key: _dataKey,
+                      icon: Icons.cleaning_services_outlined,
+                      title: l.t('ui.data'),
+                      subtitle: l.t('ui.data_subtitle'),
+                      child: _data(context, s, l),
                     ),
                     const SizedBox(height: 16),
                     _section(
@@ -653,6 +675,92 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  Future<void> _confirmClear(
+    L10n l, {
+    required String title,
+    required Future<void> Function() clear,
+    required String done,
+  }) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(l.t('ui.data_subtitle')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l.t('ui.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(title),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await clear();
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(done)));
+  }
+
+  Widget _data(BuildContext context, AppSettings s, L10n l) {
+    final recent = s.recent.length;
+    final favorites = s.favorites.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            TypeBadge(
+              l.t('ui.recent_count', {'count': recent}),
+              icon: Icons.history_rounded,
+            ),
+            TypeBadge(
+              l.t('ui.favorite_count', {'count': favorites}),
+              icon: Icons.bookmark_rounded,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            OutlinedButton.icon(
+              onPressed: recent == 0
+                  ? null
+                  : () => _confirmClear(
+                      l,
+                      title: l.t('ui.clear_history'),
+                      clear: s.clearRecent,
+                      done: l.t('ui.history_cleared'),
+                    ),
+              icon: const Icon(Icons.history_rounded, size: 17),
+              label: Text(l.t('ui.clear_history')),
+            ),
+            OutlinedButton.icon(
+              onPressed: favorites == 0
+                  ? null
+                  : () => _confirmClear(
+                      l,
+                      title: l.t('ui.clear_favorites'),
+                      clear: s.clearFavorites,
+                      done: l.t('ui.favorites_cleared'),
+                    ),
+              icon: const Icon(Icons.bookmark_remove_outlined, size: 17),
+              label: Text(l.t('ui.clear_favorites')),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _device(BuildContext context, AppSettings s, L10n l) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -842,6 +950,24 @@ class _SettingsPageState extends State<SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            TypeBadge(
+              '${l.t('ui.about_app_version')} ${widget.appVersion}'
+              ' (${kAppBuildNumber})',
+              icon: Icons.sell_outlined,
+            ),
+            if (widget.engineVersion.isNotEmpty)
+              TypeBadge(
+                '${l.t('ui.about_engine_version')} ${widget.engineVersion}',
+                icon: Icons.memory_rounded,
+                tone: c.muted,
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -876,7 +1002,8 @@ class _SettingsPageState extends State<SettingsPage> {
               onPressed: () => showLicensePage(
                 context: context,
                 applicationName: 'Infinit Lab',
-                applicationVersion: widget.version,
+                applicationVersion:
+                    '${widget.appVersion} (${kAppBuildNumber})',
               ),
               icon: const Icon(Icons.article_outlined, size: 17),
               label: Text(l.t('ui.licences')),

@@ -7,6 +7,7 @@ import '../models.dart';
 import '../native_engine.dart';
 import '../scanner/scan_button.dart';
 import '../theme.dart';
+import '../ux/math_input.dart';
 import '../widgets.dart';
 
 /// Derivative workspace: orders 1–3 are revealed progressively, with a picker
@@ -166,25 +167,12 @@ class _DerivativePageState extends State<DerivativePage> {
                 ),
               ),
               const SizedBox(height: 18),
-              TextField(
+              MathInputField(
                 controller: _input,
-                textDirection: TextDirection.ltr,
-                textAlign: TextAlign.left,
-                style: const TextStyle(
-                  fontFamily: 'DejaVu Sans Mono',
-                  fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                  fontSize: 16,
-                  height: 1.5,
-                ),
-                decoration: InputDecoration(
-                  hintText: l.t('ui.e_g_x_3_sin_x_or_x_2_y_2_4'),
-                  prefixIcon: Icon(
-                    Icons.edit_outlined,
-                    size: 20,
-                    color: c.muted,
-                  ),
-                  suffixIcon: ScanFieldButton(controller: _input),
-                ),
+                l10n: l,
+                engine: widget.engine,
+                hint: l.t('ui.e_g_x_3_sin_x_or_x_2_y_2_4'),
+                trailing: ScanFieldButton(controller: _input),
                 onSubmitted: (_) => _compute(1),
               ),
               const SizedBox(height: 12),

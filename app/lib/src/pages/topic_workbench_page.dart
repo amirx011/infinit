@@ -13,6 +13,7 @@ import '../native_engine.dart';
 import '../scanner/matrix_input.dart';
 import '../theme.dart';
 import '../topic_catalog.dart';
+import '../ux/solve_journal.dart';
 import '../widgets.dart';
 
 class TopicWorkbenchPage extends StatefulWidget {
@@ -22,12 +23,17 @@ class TopicWorkbenchPage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final TopicSpec spec;
   final NativeEngine? engine;
   final L10n l10n;
   final String? engineError;
+
+  /// Values restored from a recent or favourite entry.  Unknown keys are
+  /// ignored, so an older entry never breaks a changed workbench.
+  final Map<String, String>? initial;
 
   @override
   State<TopicWorkbenchPage> createState() => _TopicWorkbenchPageState();
@@ -44,7 +50,10 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
   void initState() {
     super.initState();
     for (final field in widget.spec.fields) {
-      _controllers[field.key] = TextEditingController(text: field.initial);
+      final restored = widget.initial?[field.key];
+      _controllers[field.key] = TextEditingController(
+        text: restored == null || restored.isEmpty ? field.initial : restored,
+      );
     }
   }
 
@@ -120,6 +129,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         _result = r;
         _busy = false;
       });
+      _record(r);
       revealWidget(_resultKey);
     } catch (e) {
       if (!mounted) return;
@@ -129,6 +139,30 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         _busy = false;
       });
     }
+  }
+
+  /// Reports the solved problem to the local library.  The primary input is
+  /// the first expression field, which is the one the reader thinks of as "the
+  /// problem"; the rest travel along so the workbench reopens exactly.
+  void _record(SolveResult r) {
+    final journal = SolveJournal.maybeOf(context);
+    if (journal == null) return;
+    final fields = <String, String>{
+      for (final entry in _controllers.entries) entry.key: entry.value.text,
+    };
+    String primary = '';
+    for (final field in widget.spec.fields) {
+      if (field.numeric || field.choices.isNotEmpty) continue;
+      primary = _controllers[field.key]?.text.trim() ?? '';
+      if (primary.isNotEmpty) break;
+    }
+    if (primary.isEmpty) {
+      primary = _controllers.values
+          .map((controller) => controller.text.trim())
+          .firstWhere((text) => text.isNotEmpty, orElse: () => '');
+    }
+    final answer = r.solution?.plain ?? r.explicitY?.plain ?? r.error;
+    journal.record(primary, answer, fields);
   }
 
   static const Set<String> _wideKeys = <String>{

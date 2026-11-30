@@ -8,7 +8,10 @@ import '../charts.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
+import '../scanner/scan_button.dart';
 import '../theme.dart';
+import '../ux/math_input.dart';
+import '../ux/solve_journal.dart';
 import '../widgets.dart';
 
 class SeriesPage extends StatefulWidget {
@@ -117,6 +120,7 @@ class _SeriesPageState extends State<SeriesPage> {
         _result = r;
         _busy = false;
       });
+      context.recordSolve(text, r);
       revealWidget(_resultKey);
     } catch (e) {
       if (!mounted) return;
@@ -148,10 +152,13 @@ class _SeriesPageState extends State<SeriesPage> {
                 ),
               ),
               const SizedBox(height: 18),
-              ExpressionField(
+              MathInputField(
                 controller: _input,
+                l10n: l,
+                engine: widget.engine,
                 hint: l.t('ui.e_g_1_n_2'),
-                onSubmitted: _run,
+                trailing: ScanFieldButton(controller: _input),
+                onSubmitted: (_) => _run(),
               ),
               const SizedBox(height: 12),
               Wrap(

@@ -13,6 +13,10 @@ echo "== native tests =="
 ctest --test-dir "$ROOT/core/build" --output-on-failure
 
 echo
+echo "== app version single source =="
+"$ROOT/scripts/gen_app_version.sh" --check
+
+echo
 echo "== SymPy oracle tests =="
 (cd "$ROOT/python" && python3 -m pytest -q)
 

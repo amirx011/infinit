@@ -7,6 +7,8 @@ import '../models.dart';
 import '../native_engine.dart';
 import '../scanner/scan_button.dart';
 import '../theme.dart';
+import '../ux/math_input.dart';
+import '../ux/solve_journal.dart';
 import '../widgets.dart';
 
 /// Integral workspace: single / double / triple, each in indefinite or
@@ -179,6 +181,7 @@ class _IntegralPageState extends State<IntegralPage> {
         _result = r;
         _busy = false;
       });
+      context.recordSolve(text, r);
       revealWidget(_resultKey);
     } catch (e) {
       if (!mounted) return;
@@ -282,25 +285,12 @@ class _IntegralPageState extends State<IntegralPage> {
                 ),
               ],
               const SizedBox(height: 18),
-              TextField(
+              MathInputField(
                 controller: _input,
-                textDirection: TextDirection.ltr,
-                textAlign: TextAlign.left,
-                style: const TextStyle(
-                  fontFamily: 'DejaVu Sans Mono',
-                  fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                  fontSize: 16,
-                  height: 1.5,
-                ),
-                decoration: InputDecoration(
-                  hintText: l.t('ui.e_g_x_exp_x'),
-                  prefixIcon: Icon(
-                    Icons.functions_rounded,
-                    size: 20,
-                    color: c.muted,
-                  ),
-                  suffixIcon: ScanFieldButton(controller: _input),
-                ),
+                l10n: l,
+                engine: widget.engine,
+                hint: l.t('ui.e_g_x_exp_x'),
+                trailing: ScanFieldButton(controller: _input),
                 onSubmitted: (_) => _solve(),
               ),
               if (_dimension == 1) ...[

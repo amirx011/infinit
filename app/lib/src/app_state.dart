@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'l10n.dart';
+import 'library.dart';
 import 'settings_store.dart';
 
 /// Text sizes offered by the settings page. Stored as a number so the list can
@@ -30,6 +33,11 @@ class AppSettings extends ChangeNotifier {
   static const _showTheoryKey = 'show_theory';
   static const _copyLatexKey = 'copy_latex';
   static const _desktopModeKey = 'desktop_mode';
+  static const _recentKey = 'library_recent';
+  static const _favoritesKey = 'library_favorites';
+
+  /// How many solved problems the home screen remembers.
+  static const int maxRecent = 12;
 
   final SettingsPersistence _persistence;
 
@@ -51,6 +59,8 @@ class AppSettings extends ChangeNotifier {
   bool _showTheory = true;
   bool _copyLatex = false;
   bool _desktopMode = false;
+  final List<LibraryEntry> _recent = [];
+  final List<LibraryEntry> _favorites = [];
   bool _loaded = false;
 
   ThemeMode get themeMode => _themeMode;
@@ -71,6 +81,13 @@ class AppSettings extends ChangeNotifier {
   bool get showTheory => _showTheory;
   bool get copyLatex => _copyLatex;
   bool get desktopMode => _desktopMode;
+
+  /// Solved problems, newest first.  The list is capped at [maxRecent].
+  List<LibraryEntry> get recent => List.unmodifiable(_recent);
+
+  /// Problems the reader bookmarked, newest first.
+  List<LibraryEntry> get favorites => List.unmodifiable(_favorites);
+
   bool get loaded => _loaded;
   bool get isMobile =>
       !kIsWeb &&
@@ -113,6 +130,8 @@ class AppSettings extends ChangeNotifier {
       _showTheory = values[_showTheoryKey] != 'false';
       _copyLatex = values[_copyLatexKey] == 'true';
       _desktopMode = values[_desktopModeKey] == 'true';
+      _readLibrary(values[_recentKey], _recent);
+      _readLibrary(values[_favoritesKey], _favorites);
     } catch (_) {
       _resetFields();
     }
@@ -282,6 +301,80 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  /// Records a successful solve.  The same problem replaces its older row so
+  /// the list stays useful instead of filling with repeated attempts.
+  Future<void> recordSolve({
+    required int page,
+    required String input,
+    required String answer,
+    Map<String, String> fields = const {},
+  }) async {
+    final text = input.trim();
+    if (text.isEmpty) return;
+    final entry = LibraryEntry(
+      page: page,
+      input: text,
+      answer: answer,
+      at: DateTime.now().millisecondsSinceEpoch,
+      fields: fields,
+    );
+    _recent.removeWhere((item) => item.key == entry.key);
+    _recent.insert(0, entry);
+    if (_recent.length > maxRecent) {
+      _recent.removeRange(maxRecent, _recent.length);
+    }
+    notifyListeners();
+    await _persist();
+  }
+
+  bool isFavorite(LibraryEntry entry) =>
+      _favorites.any((item) => item.key == entry.key);
+
+  /// Adds or removes a bookmark.  The stored copy keeps the answer so a
+  /// favourite still shows what it solved after the history is cleared.
+  Future<void> toggleFavorite(LibraryEntry entry) async {
+    final index = _favorites.indexWhere((item) => item.key == entry.key);
+    if (index >= 0) {
+      _favorites.removeAt(index);
+    } else {
+      _favorites.insert(0, entry);
+    }
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> clearRecent() async {
+    if (_recent.isEmpty) return;
+    _recent.clear();
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> clearFavorites() async {
+    if (_favorites.isEmpty) return;
+    _favorites.clear();
+    notifyListeners();
+    await _persist();
+  }
+
+  static void _readLibrary(String? raw, List<LibraryEntry> target) {
+    target.clear();
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      for (final row in decoded) {
+        final entry = LibraryEntry.fromJson(row);
+        if (entry != null) target.add(entry);
+      }
+      if (target.length > maxRecent) {
+        target.removeRange(maxRecent, target.length);
+      }
+    } catch (_) {
+      // A damaged row is dropped; the rest of the preferences still load.
+    }
+  }
+
   Future<void> resetDefaults() async {
     _resetFields();
     notifyListeners();
@@ -308,6 +401,8 @@ class AppSettings extends ChangeNotifier {
     _showTheory = true;
     _copyLatex = false;
     _desktopMode = false;
+    _recent.clear();
+    _favorites.clear();
   }
 
   void toggleTheme() => setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
@@ -337,6 +432,12 @@ class AppSettings extends ChangeNotifier {
         _showTheoryKey: _showTheory ? 'true' : 'false',
         _copyLatexKey: _copyLatex ? 'true' : 'false',
         _desktopModeKey: _desktopMode ? 'true' : 'false',
+        _recentKey: jsonEncode([
+          for (final entry in _recent) entry.toJson(),
+        ]),
+        _favoritesKey: jsonEncode([
+          for (final entry in _favorites) entry.toJson(),
+        ]),
       });
     } catch (_) {
       // Preferences are best-effort only.

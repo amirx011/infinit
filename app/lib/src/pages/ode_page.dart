@@ -7,6 +7,8 @@ import '../models.dart';
 import '../native_engine.dart';
 import '../scanner/scan_button.dart';
 import '../theme.dart';
+import '../ux/math_input.dart';
+import '../ux/solve_journal.dart';
 import '../widgets.dart';
 
 class OdePage extends StatefulWidget {
@@ -138,6 +140,7 @@ class _OdePageState extends State<OdePage> {
         _result = result;
         _busy = false;
       });
+      context.recordSolve(text, result);
       revealWidget(_resultKey);
     } catch (e) {
       if (!mounted) return;
@@ -167,25 +170,12 @@ class _OdePageState extends State<OdePage> {
                 ),
               ),
               const SizedBox(height: 18),
-              TextField(
+              MathInputField(
                 controller: _input,
-                textDirection: TextDirection.ltr,
-                textAlign: TextAlign.left,
-                style: const TextStyle(
-                  fontFamily: 'DejaVu Sans Mono',
-                  fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                  fontSize: 17,
-                  height: 1.5,
-                ),
-                decoration: InputDecoration(
-                  hintText: "y' = y    •    y'' - 3y' + 2y = 0",
-                  prefixIcon: Icon(
-                    Icons.edit_outlined,
-                    size: 20,
-                    color: c.muted,
-                  ),
-                  suffixIcon: ScanFieldButton(controller: _input),
-                ),
+                l10n: l,
+                engine: widget.engine,
+                hint: "y' = y    •    y'' - 3y' + 2y = 0",
+                trailing: ScanFieldButton(controller: _input),
                 onSubmitted: (_) => _solve(),
               ),
               const SizedBox(height: 14),
