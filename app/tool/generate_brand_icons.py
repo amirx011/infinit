@@ -56,39 +56,16 @@ def mark_bbox(image: Image.Image) -> tuple[int, int, int, int]:
 
 
 def recolor(source: Image.Image, accent: str, alt: str) -> Image.Image:
-    """Replace the mark's blue gradient with a palette gradient, keeping alpha."""
-    out = Image.new("RGBA", source.size)
-    a = hex_rgb(accent)
-    b = hex_rgb(alt)
-    left, _top, right, _bottom = mark_bbox(source)
-    span = max(1, right - left)
-    src = source.load()
-    dst = out.load()
-    for y in range(source.height):
-        for x in range(source.width):
-            r, g, bl, alpha = src[x, y]
-            if alpha == 0:
-                continue
-            t = (x - left) / span
-            cr, cg, cb = lerp(a, b, max(0.0, min(1.0, t)))
-            dst[x, y] = (cr, cg, cb, alpha)
-    return out
+    """Tint the white mark flat with the palette accent, keeping its alpha."""
+    tint = Image.new("RGBA", source.size, (*hex_rgb(accent), 255))
+    tint.putalpha(source.getchannel("A"))
+    return tint
 
 
 def background(size: int, round_icon: bool) -> Image.Image:
-    """Dark radial backdrop, clipped to the legacy launcher shape."""
+    """Flat ink tile, clipped to the legacy launcher shape."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    gradient = Image.new("RGBA", (size, size))
-    px = gradient.load()
-    corner = hex_rgb("#050810")
-    centre = hex_rgb("#0E1B3A")
-    cx, cy = size * 0.5, size * 0.45
-    radius = size * 0.75
-    for y in range(size):
-        for x in range(size):
-            d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5 / radius
-            t = min(1.0, d)
-            px[x, y] = (*lerp(centre, corner, t), 255)
+    fill = Image.new("RGBA", (size, size), (*hex_rgb("#0F1B33"), 255))
 
     mask = Image.new("L", (size, size), 0)
     draw = ImageDraw.Draw(mask)
@@ -97,7 +74,7 @@ def background(size: int, round_icon: bool) -> Image.Image:
     else:
         radius = round(size * 0.22)
         draw.rounded_rectangle((0, 0, size - 1, size - 1), radius=radius, fill=255)
-    img.paste(gradient, (0, 0), mask)
+    img.paste(fill, (0, 0), mask)
     return img
 
 
