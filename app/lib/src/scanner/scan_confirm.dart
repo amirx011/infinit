@@ -213,7 +213,32 @@ class ScanConfirmSheet extends StatelessWidget {
               ),
             ],
             if (hasReading) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(
+                    result.engine == 'neural'
+                        ? Icons.memory_rounded
+                        : Icons.grid_on_rounded,
+                    size: 14,
+                    color: c.muted,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.t(
+                        result.engine == 'neural'
+                            ? 'scan.read_by.neural'
+                            : 'scan.read_by.template',
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: c.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               Directionality(
                 textDirection: TextDirection.ltr,
                 child: SelectableText(

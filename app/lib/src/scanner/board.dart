@@ -20,6 +20,16 @@ import '../theme.dart';
 import 'board_store.dart';
 import 'calibration_page.dart';
 
+/// The board's result: the ink as pixels plus the reading that belongs to
+/// those pixels. Passing the reading along lets the review screen keep the
+/// per-symbol fixes instead of recognising the same strokes a second time.
+class BoardCapture {
+  const BoardCapture({required this.bytes, this.reading});
+
+  final Uint8List bytes;
+  final ScanResult? reading;
+}
+
 class HandwritingBoardPage extends StatefulWidget {
   const HandwritingBoardPage({super.key, required this.l10n});
 
@@ -45,6 +55,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   Timer? _saveTimer;
   ScannerEngine? _scanner;
   String? _scannerError;
+  String? _recognizeError;
   String? _previewLatex;
 
   /// The last reading, kept so the alternatives sheet does not re-run the
@@ -52,6 +63,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   ScanResult? _result;
   bool _recognizing = false;
   bool _eraser = false;
+
   /// Stylus-only mode: a finger pans instead of drawing, which is how the plan
   /// asks for palm rejection without a settings dance.
   bool _stylusOnly = false;
@@ -60,6 +72,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   int _pointers = 0;
   bool _fitted = false;
   Size _viewport = Size.zero;
+
   /// True while the current drag belongs to the pen, not to a pan.
   bool _drawing = false;
   int _revision = 0;
@@ -129,8 +142,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         'strokes': [
           for (final stroke in _strokes)
             [
-              for (final point in stroke)
-                [point.dx.round(), point.dy.round()],
+              for (final point in stroke) [point.dx.round(), point.dy.round()],
             ],
         ],
         'typed': [
@@ -194,7 +206,10 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
 
   Future<void> _recognize() async {
     if (_strokes.isEmpty && _typed.isEmpty) {
-      setState(() => _previewLatex = null);
+      setState(() {
+        _previewLatex = null;
+        _recognizeError = null;
+      });
       return;
     }
     if (_recognizedRevision == _revision && _previewLatex != null) return;
@@ -202,7 +217,10 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     if (scanner == null) return;
     final revision = _revision;
     final request = ++_request;
-    setState(() => _recognizing = true);
+    setState(() {
+      _recognizing = true;
+      _recognizeError = null;
+    });
     try {
       // Typed quick-keys are text, not strokes, so a board with typed symbols
       // goes through the raster path. Pure ink uses the stroke entry point.
@@ -231,8 +249,11 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         _result = result;
         if (revision == _revision) _recognizedRevision = revision;
         _recognizing = false;
+        _recognizeError = null;
       });
-      final spoken = result.expression.isEmpty ? result.latex : result.expression;
+      final spoken = result.expression.isEmpty
+          ? result.latex
+          : result.expression;
       if (spoken.isNotEmpty) {
         SemanticsService.sendAnnouncement(
           View.of(context),
@@ -242,7 +263,10 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       }
     } catch (_) {
       if (!mounted || request != _request) return;
-      setState(() => _recognizing = false);
+      setState(() {
+        _recognizing = false;
+        _recognizeError = l.t('scan.board_unreadable');
+      });
     }
   }
 
@@ -282,7 +306,8 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     if (_isScratchOut(last)) {
       final covered = last.fold<Rect?>(
         null,
-        (rect, point) => rect == null ? Rect.fromLTWH(point.dx, point.dy, 0, 0)
+        (rect, point) => rect == null
+            ? Rect.fromLTWH(point.dx, point.dy, 0, 0)
             : rect.expandToInclude(Rect.fromLTWH(point.dx, point.dy, 0, 0)),
       );
       setState(() {
@@ -425,6 +450,13 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
             onPressed: _redoStroke,
           ),
           IconButton(
+            tooltip: l.t('scan.action.fix_symbols'),
+            icon: const Icon(Icons.touch_app_rounded),
+            onPressed: (_result?.glyphs.isEmpty ?? true)
+                ? null
+                : _openGlyphSheet,
+          ),
+          IconButton(
             tooltip: l.t('scan.result.other_readings'),
             icon: const Icon(Icons.spellcheck_rounded),
             onPressed: (_result?.alternatives.isEmpty ?? true)
@@ -508,9 +540,8 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Text(
                   l.t('ui.scanner_unavailable', {'error': _scannerError!}),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: c.warning,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: c.warning),
                 ),
               ),
             Expanded(
@@ -536,73 +567,74 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                           if (_pointers > 0) _pointers--;
                         },
                         child: InteractiveViewer(
-                        transformationController: _transform,
-                        constrained: false,
-                        minScale: 0.2,
-                        maxScale: 4.0,
-                        // One finger draws; two fingers move the board. That
-                        // is the plan's rule, and it needs no mode switch.
-                        panEnabled: _pointers >= 2,
-                        scaleEnabled: _pointers >= 2,
-                        boundaryMargin: const EdgeInsets.all(400),
-                        child: SizedBox(
-                          width: _boardWidth,
-                          height: _boardHeight,
-                          child: GestureDetector(
-                            key: _paintKey,
-                            behavior: HitTestBehavior.opaque,
-                            onPanStart: (details) {
-                              // A finger is a pan gesture in stylus-only mode,
-                              // and a second pointer always pans.
-                              final finger = details.kind != null &&
-                                  details.kind != PointerDeviceKind.stylus;
-                              if (_pointers >= 2 ||
-                                  (_stylusOnly && finger)) {
+                          transformationController: _transform,
+                          constrained: false,
+                          minScale: 0.2,
+                          maxScale: 4.0,
+                          // One finger draws; two fingers move the board. That
+                          // is the plan's rule, and it needs no mode switch.
+                          panEnabled: _pointers >= 2,
+                          scaleEnabled: _pointers >= 2,
+                          boundaryMargin: const EdgeInsets.all(400),
+                          child: SizedBox(
+                            width: _boardWidth,
+                            height: _boardHeight,
+                            child: GestureDetector(
+                              key: _paintKey,
+                              behavior: HitTestBehavior.opaque,
+                              onPanStart: (details) {
+                                // A finger is a pan gesture in stylus-only mode,
+                                // and a second pointer always pans.
+                                final finger =
+                                    details.kind != null &&
+                                    details.kind != PointerDeviceKind.stylus;
+                                if (_pointers >= 2 || (_stylusOnly && finger)) {
+                                  _drawing = false;
+                                  return;
+                                }
+                                _drawing = true;
+                                if (_eraser) {
+                                  _eraseAt(details.localPosition);
+                                } else {
+                                  setState(() {
+                                    _strokes.add([details.localPosition]);
+                                    _undo.clear();
+                                    _redo.clear();
+                                    ++_revision;
+                                  });
+                                  _scheduleSave();
+                                }
+                              },
+                              onPanUpdate: (details) {
+                                if (!_drawing) return;
+                                if (_eraser) {
+                                  _eraseAt(details.localPosition);
+                                } else if (_strokes.isNotEmpty) {
+                                  setState(
+                                    () => _strokes.last.add(
+                                      details.localPosition,
+                                    ),
+                                  );
+                                }
+                              },
+                              onPanEnd: (_) {
+                                if (!_drawing) return;
                                 _drawing = false;
-                                return;
-                              }
-                              _drawing = true;
-                              if (_eraser) {
-                                _eraseAt(details.localPosition);
-                              } else {
-                                setState(() {
-                                  _strokes.add([details.localPosition]);
-                                  _undo.clear();
-                                  _redo.clear();
-                                  ++_revision;
-                                });
+                                _finishGesture();
                                 _scheduleSave();
-                              }
-                            },
-                            onPanUpdate: (details) {
-                              if (!_drawing) return;
-                              if (_eraser) {
-                                _eraseAt(details.localPosition);
-                              } else if (_strokes.isNotEmpty) {
-                                setState(
-                                  () =>
-                                      _strokes.last.add(details.localPosition),
-                                );
-                              }
-                            },
-                            onPanEnd: (_) {
-                              if (!_drawing) return;
-                              _drawing = false;
-                              _finishGesture();
-                              _scheduleSave();
-                              _scheduleRecognition();
-                            },
-                            child: CustomPaint(
-                              size: const Size(_boardWidth, _boardHeight),
-                              painter: _InkPainter(
-                                strokes: _strokes,
-                                typed: _typed,
-                                preview: false,
-                                guides: _guideLines,
+                                _scheduleRecognition();
+                              },
+                              child: CustomPaint(
+                                size: const Size(_boardWidth, _boardHeight),
+                                painter: _InkPainter(
+                                  strokes: _strokes,
+                                  typed: _typed,
+                                  preview: false,
+                                  guides: _guideLines,
+                                ),
                               ),
                             ),
                           ),
-                        ),
                         ),
                       );
                     },
@@ -610,7 +642,9 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                 ),
               ),
             ),
-            if (_recognizing || _previewLatex != null)
+            if (_recognizing ||
+                _previewLatex != null ||
+                _recognizeError != null)
               Container(
                 width: double.infinity,
                 margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
@@ -637,6 +671,28 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                             Text(
                               l.t('scan.processing'),
                               style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        )
+                      : _recognizeError != null
+                      ? Row(
+                          children: [
+                            Icon(
+                              Icons.error_outline_rounded,
+                              size: 16,
+                              color: c.warning,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _recognizeError!,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: c.warning),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _recognize,
+                              child: Text(l.t('scan.action.recognize')),
                             ),
                           ],
                         )
@@ -708,9 +764,22 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                           : () async {
                               final png = await _rasterize(pixelRatio: 1.0);
                               if (!context.mounted) return;
-                              Navigator.of(context).pop(png);
+                              // Only carry the reading when it belongs to the
+                              // same strokes; a stale reading would put the
+                              // boxes over the wrong pixels.
+                              final reading =
+                                  _result != null &&
+                                      _recognizedRevision == _revision
+                                  ? _result
+                                  : null;
+                              Navigator.of(
+                                context,
+                              ).pop(BoardCapture(bytes: png, reading: reading));
                             },
-                      icon: const MirrorIcon(Icons.arrow_forward_rounded, size: 18),
+                      icon: const MirrorIcon(
+                        Icons.arrow_forward_rounded,
+                        size: 18,
+                      ),
                       label: Text(l.t('scan.board_use')),
                     ),
                   ),
@@ -724,6 +793,152 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   }
 
   /// Symbols the user can fix, one row each.
+  Future<void> _openGlyphSheet() async {
+    final result = _result;
+    if (result == null || result.glyphs.isEmpty) return;
+    final picked = await showModalBottomSheet<ScanGlyph>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Text(
+                l.t('scan.fix.title'),
+                style: Theme.of(sheetContext).textTheme.titleSmall,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                l.t('scan.fix.hint'),
+                style: Theme.of(sheetContext).textTheme.bodySmall,
+              ),
+            ),
+            for (final glyph in result.glyphs)
+              ListTile(
+                dense: true,
+                title: Text(
+                  glyph.label,
+                  style: const TextStyle(
+                    fontFamily: 'DejaVu Sans Mono',
+                    fontFamilyFallback: ['monospace', 'Vazirmatn'],
+                    fontSize: 20,
+                  ),
+                ),
+                subtitle: glyph.alternatives.isEmpty
+                    ? null
+                    : Text(
+                        glyph.alternatives
+                            .map((alternative) => alternative.glyph)
+                            .join(' · '),
+                        style: const TextStyle(
+                          fontFamily: 'DejaVu Sans Mono',
+                          fontFamilyFallback: ['monospace', 'Vazirmatn'],
+                        ),
+                      ),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                onTap: () => Navigator.of(sheetContext).pop(glyph),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    await _pickReplacement(picked);
+  }
+
+  Future<void> _pickReplacement(ScanGlyph glyph) async {
+    final controller = TextEditingController();
+    controller.text = glyph.label;
+    final replacement = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l.t('scan.fix.title')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (glyph.alternatives.isNotEmpty)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final alternative in glyph.alternatives)
+                    ActionChip(
+                      label: Math.tex(
+                        alternative.glyph,
+                        onErrorFallback: (_) => Text(alternative.glyph),
+                      ),
+                      onPressed: () =>
+                          Navigator.of(dialogContext).pop(alternative.glyph),
+                    ),
+                ],
+              ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              textDirection: TextDirection.ltr,
+              decoration: InputDecoration(
+                labelText: l.t('scan.fix.type_symbol'),
+                hintText: l.t('scan.fix.type_hint'),
+              ),
+              onSubmitted: (value) =>
+                  Navigator.of(dialogContext).pop(value.trim()),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l.t('ui.cancel')),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: Text(l.t('scan.action.use')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (replacement == null || replacement.isEmpty || !mounted) return;
+    await _correctGlyph(glyph, replacement);
+  }
+
+  /// Rebuilds the reading from the cached session with one label changed, so a
+  /// fix keeps the boxes, the confidence and the rest of the expression.
+  Future<void> _correctGlyph(ScanGlyph glyph, String label) async {
+    final scanner = _scanner;
+    final current = _result;
+    if (scanner == null || current == null || current.session == 0) return;
+    final fixes = Map<int, String>.of(current.overrides)..[glyph.id] = label;
+    setState(() {
+      _recognizing = true;
+      _recognizeError = null;
+    });
+    try {
+      final next = await scanner.relabel(current.session, fixes);
+      if (!mounted) return;
+      setState(() {
+        _result = next;
+        _previewLatex = next.latex.isEmpty ? next.expression : next.latex;
+        _recognizedRevision = _revision;
+        _recognizing = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _recognizing = false;
+        _recognizeError = l.t('scan.board_unreadable');
+      });
+    }
+  }
+
   /// Whole-expression alternatives from the model. Picking one only changes
   /// the preview: the confirmed board is rasterised and read again by the scan
   /// flow, so the choice never silently replaces the final result.
@@ -772,9 +987,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _previewLatex = picked.latex.isEmpty
-          ? picked.expression
-          : picked.latex;
+      _previewLatex = picked.latex.isEmpty ? picked.expression : picked.latex;
     });
   }
 

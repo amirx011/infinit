@@ -57,7 +57,9 @@ Every key below is present in `en.json` and `fa.json` and awaiting the other
 ten catalogues. The parity test (`app/test/i18n_parity_test.dart`) fails if a
 missing key is not on this page, or if a key listed here is no longer missing.
 
-`scan.matrix.paste` `ui.about.app_licence` `ui.about.engine` `ui.about.engine_missing`
+`scan.action.models` `scan.board_unreadable` `scan.low_confidence` `scan.matrix.paste`
+`scan.read_by.neural` `scan.read_by.template` `scan.result.model_missing` `scan.result.not_found`
+`scan.result.reader_unavailable` `ui.about.app_licence` `ui.about.engine` `ui.about.engine_missing`
 `ui.about.model_licence` `ui.about.privacy_body` `ui.about.privacy_title` `ui.about.tagline`
 `ui.about.third_party` `ui.about.third_party_subtitle` `ui.about.version` `ui.about_app_version`
 `ui.about_engine_version` `ui.add_to_favorites` `ui.all_areas` `ui.all_modules`
@@ -97,17 +99,16 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.preview` `ui.preview_unavailable` `ui.problem` `ui.quick_areas`
 `ui.recent_count` `ui.recent_problems` `ui.recognition` `ui.recognition_subtitle`
 `ui.recognizer_builtin` `ui.recognizer_builtin_subtitle` `ui.remove_from_favorites` `ui.resize_panes`
-`ui.save_problem` `ui.saved_problem` `ui.scan_read_by_neural` `ui.search_history`
-`ui.see_all` `ui.share` `ui.share_hint` `ui.share_solution`
-`ui.show_keypad` `ui.solve_shortcut` `ui.steps` `ui.study_library`
-`ui.try_a_smaller_interval` `ui.try_again` `ui.type_a_function_and_a_centre_and_solve` `ui.type_a_limit_and_solve`
-`ui.type_a_problem_and_solve` `ui.type_a_series_and_solve` `ui.type_an_equation_and_solve` `ui.type_an_integral_and_solve`
-`ui.undo` `ui.unknown_workbench` `ui.verified` `ui.version_value`
-`ui.why.bernoulli` `ui.why.cauchy_euler` `ui.why.characteristic_equation` `ui.why.clairaut`
-`ui.why.constant` `ui.why.definite` `ui.why.direct_integration` `ui.why.exact`
-`ui.why.expand` `ui.why.homogeneous_substitution` `ui.why.implicit` `ui.why.integrating_factor`
-`ui.why.lagrange` `ui.why.linear_substitution` `ui.why.numeric` `ui.why.parts`
-`ui.why.rational` `ui.why.reduction_of_order` `ui.why.rewrite` `ui.why.riccati`
-`ui.why.runge_kutta` `ui.why.separable` `ui.why.special_function` `ui.why.substitution`
-`ui.why.sum` `ui.why.table` `ui.why.trig` `ui.why.undetermined_coefficients`
-`ui.why.variation_of_parameters`
+`ui.save_problem` `ui.saved_problem` `ui.search_history` `ui.see_all`
+`ui.share` `ui.share_hint` `ui.share_solution` `ui.show_keypad`
+`ui.solve_shortcut` `ui.steps` `ui.study_library` `ui.try_a_smaller_interval`
+`ui.try_again` `ui.type_a_function_and_a_centre_and_solve` `ui.type_a_limit_and_solve` `ui.type_a_problem_and_solve`
+`ui.type_a_series_and_solve` `ui.type_an_equation_and_solve` `ui.type_an_integral_and_solve` `ui.undo`
+`ui.unknown_workbench` `ui.verified` `ui.version_value` `ui.why.bernoulli`
+`ui.why.cauchy_euler` `ui.why.characteristic_equation` `ui.why.clairaut` `ui.why.constant`
+`ui.why.definite` `ui.why.direct_integration` `ui.why.exact` `ui.why.expand`
+`ui.why.homogeneous_substitution` `ui.why.implicit` `ui.why.integrating_factor` `ui.why.lagrange`
+`ui.why.linear_substitution` `ui.why.numeric` `ui.why.parts` `ui.why.rational`
+`ui.why.reduction_of_order` `ui.why.rewrite` `ui.why.riccati` `ui.why.runge_kutta`
+`ui.why.separable` `ui.why.special_function` `ui.why.substitution` `ui.why.sum`
+`ui.why.table` `ui.why.trig` `ui.why.undetermined_coefficients` `ui.why.variation_of_parameters`

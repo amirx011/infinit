@@ -19,7 +19,10 @@ import 'package:image/image.dart' as img;
 
 import '../l10n.dart';
 import '../native_engine.dart';
+import '../pages/model_manager_page.dart';
+import '../recognition/model_repository.dart';
 import '../recognition/scan_router.dart';
+import '../recognizer_engine.dart';
 import '../scanner_engine.dart';
 import '../theme.dart';
 import 'board.dart';
@@ -110,15 +113,16 @@ Future<ScanOutcome?> scanExpression(
 
   while (true) {
     if (!context.mounted) return null;
-    final bytes = await _acquire(context, picked, text);
-    if (bytes == null || bytes.isEmpty) return null;
+    final acquired = await _acquire(context, picked, text);
+    if (acquired == null || acquired.bytes.isEmpty) return null;
     if (!context.mounted) return null;
     final outcome = await Navigator.of(context).push<ScanOutcome>(
       MaterialPageRoute(
         builder: (_) => ScanFlowPage(
           l10n: text,
-          bytes: bytes,
+          bytes: acquired.bytes,
           allowCrop: picked != ScanSource.ink,
+          initialReading: acquired.reading,
         ),
       ),
     );
@@ -129,7 +133,7 @@ Future<ScanOutcome?> scanExpression(
 
 /// One capture for the chosen source: a gallery picker or the handwriting
 /// board. The camera is handled above.
-Future<Uint8List?> _acquire(
+Future<({Uint8List bytes, ScanResult? reading})?> _acquire(
   BuildContext context,
   ScanSource source,
   L10n text,
@@ -141,7 +145,7 @@ Future<Uint8List?> _acquire(
       final file = await openFile(acceptedTypeGroups: const [_imageTypes]);
       if (file == null) return null;
       try {
-        return await file.readAsBytes();
+        return (bytes: await file.readAsBytes(), reading: null);
       } catch (_) {
         if (!context.mounted) return null;
         await showDialog<void>(
@@ -160,9 +164,11 @@ Future<Uint8List?> _acquire(
         return null;
       }
     case ScanSource.ink:
-      return Navigator.of(context).push<Uint8List>(
+      final capture = await Navigator.of(context).push<BoardCapture>(
         MaterialPageRoute(builder: (_) => HandwritingBoardPage(l10n: text)),
       );
+      if (capture == null) return null;
+      return (bytes: capture.bytes, reading: capture.reading);
     case ScanSource.type:
       return null;
   }
@@ -283,10 +289,15 @@ class ScanFlowPage extends StatefulWidget {
     required this.bytes,
     this.allowCrop = true,
     this.debugResult,
+    this.initialReading,
   });
 
   final L10n l10n;
   final Uint8List bytes;
+
+  /// A reading that already belongs to [bytes], as the handwriting board
+  /// produces. It skips recognition so the board's per-symbol fixes survive.
+  final ScanResult? initialReading;
 
   /// Test-only: open straight on the review screen with this reading, so the
   /// widget tests can cover every result state (valid, needs review, failed,
@@ -322,6 +333,9 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   bool _busy = false;
   bool _overlay = true;
   bool _edited = false;
+
+  /// Set when neither reader could run because the recognition model is missing.
+  bool _modelMissing = false;
 
   /// LaTeX of the alternative the user picked, if any. The native reading is
   /// still the source of truth; this only changes the preview.
@@ -417,21 +431,22 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       _quality = await measureImage(bytes);
       if (!mounted) return;
       _previews.add(frame.image);
-      final debug = widget.debugResult;
+      final seed = widget.debugResult ?? widget.initialReading;
       setState(() {
         _preview = frame.image;
         _stage = widget.allowCrop ? _Stage.crop : _Stage.processing;
-        if (debug != null) {
-          // Test-only shortcut: the review screen shows a reading that was
-          // handed in instead of one produced by the native scanner.
-          _result = debug;
+        if (seed != null) {
+          // The review screen shows a reading that was handed in instead of
+          // one produced by the native scanner. The board uses this to keep
+          // its per-symbol fixes; the widget tests use it to pin every state.
+          _result = seed;
           _cropped = bytes;
-          _editor.text = debug.expression;
-          _resetLines(debug);
+          _editor.text = seed.expression;
+          _resetLines(seed);
           _stage = _Stage.result;
         }
       });
-      if (!widget.allowCrop && widget.debugResult == null) {
+      if (!widget.allowCrop && seed == null) {
         await _recognize(bytes);
       }
     } catch (error) {
@@ -452,6 +467,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
     setState(() {
       _stage = _Stage.processing;
       _error = null;
+      _modelMissing = false;
     });
     try {
       final preview = await _decodePreview(bytes);
@@ -485,11 +501,28 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       _announce(result);
     } catch (error) {
       if (!mounted) return;
+      final missing = error is RecognizerUnavailable;
       setState(() {
-        _error = l.t('ui.scanner_failed', {'error': '$error'});
+        _modelMissing = missing;
+        _error = error is ScannerUnavailable
+            ? l.t('scan.result.not_found')
+            : missing
+            ? l.t('scan.result.model_missing')
+            : l.t('ui.scanner_failed', {'error': '$error'});
         _stage = _Stage.failed;
       });
     }
+  }
+
+  /// Opens the model manager from the failed scan, so the missing-model state
+  /// has a way out instead of a dead end.
+  void _openModels() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ModelManagerPage(l10n: l, repository: LocalModelRepository()),
+      ),
+    );
   }
 
   Future<void> _correct(ScanGlyph glyph, String label) async {
@@ -1046,13 +1079,17 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       case _Stage.failed:
         return _FailedView(
           l10n: l,
-          message: _error ?? l.t('scan.result.failed'),
+          title: _modelMissing
+              ? l.t('scan.result.reader_unavailable')
+              : l.t('scan.result.failed'),
+          message: _error ?? l.t('scan.result.not_found'),
           onRetry: () => Navigator.of(context).pop(),
           onCropAgain: _cropAgain,
           onManual: () => setState(() {
             _manualReturn = _Stage.failed;
             _stage = _Stage.manual;
           }),
+          onModels: _modelMissing ? _openModels : null,
         );
       case _Stage.manual:
         return _ManualEntry(
@@ -1397,17 +1434,24 @@ class _ManualEntryState extends State<_ManualEntry> {
 class _FailedView extends StatelessWidget {
   const _FailedView({
     required this.l10n,
+    required this.title,
     required this.message,
     required this.onRetry,
     required this.onCropAgain,
     required this.onManual,
+    this.onModels,
   });
 
   final L10n l10n;
+  final String title;
   final String message;
   final VoidCallback onRetry;
   final VoidCallback onCropAgain;
   final VoidCallback onManual;
+
+  /// Present when recognition cannot run because a model is missing; the
+  /// button opens the model manager instead of leaving a dead end.
+  final VoidCallback? onModels;
 
   @override
   Widget build(BuildContext context) {
@@ -1421,7 +1465,7 @@ class _FailedView extends StatelessWidget {
             Icon(Icons.error_outline_rounded, size: 40, color: c.warning),
             const SizedBox(height: 12),
             Text(
-              l10n.t('scan.result.failed'),
+              title,
               style: Theme.of(context).textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
@@ -1450,6 +1494,12 @@ class _FailedView extends StatelessWidget {
                   onPressed: onManual,
                   child: Text(l10n.t('scan.action.manual')),
                 ),
+                if (onModels != null)
+                  TextButton.icon(
+                    onPressed: onModels,
+                    icon: const Icon(Icons.memory_rounded, size: 18),
+                    label: Text(l10n.t('scan.action.models')),
+                  ),
               ],
             ),
           ],
@@ -2022,23 +2072,30 @@ class _ResultView extends StatelessWidget {
             ),
           ),
         ),
-      if (result.engine == 'neural') ...[
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Icon(Icons.memory_rounded, size: 15, color: c.muted),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                l10n.t('ui.scan_read_by_neural'),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: c.muted),
+      const SizedBox(height: 10),
+      Row(
+        children: [
+          Icon(
+            result.engine == 'neural'
+                ? Icons.memory_rounded
+                : Icons.grid_on_rounded,
+            size: 15,
+            color: c.muted,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              l10n.t(
+                result.engine == 'neural'
+                    ? 'scan.read_by.neural'
+                    : 'scan.read_by.template',
               ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: c.muted),
             ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
       if (multiLine) ...[
         Text(
           l10n.t('scan.result.lines'),
@@ -2048,43 +2105,52 @@ class _ResultView extends StatelessWidget {
         for (final index in lineOrder) _lineCard(context, index),
       ],
       if (result.alternatives.isNotEmpty) ...[
-        const SizedBox(height: 4),
-        Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: EdgeInsets.zero,
-            title: Text(
-              l10n.t('scan.result.other_readings'),
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: c.accent),
-            ),
-            children: [
-              for (final alternative in result.alternatives)
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      alternative.expression,
-                      style: const TextStyle(
-                        fontFamily: 'DejaVu Sans Mono',
-                        fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                        fontSize: 15,
+        const SizedBox(height: 8),
+        Text(
+          l10n.t('scan.result.other_readings'),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: c.accent),
+        ),
+        const SizedBox(height: 6),
+        // The alternatives are a swipeable strip: a long list of readings would
+        // push the editor and the Use button off the screen otherwise.
+        SizedBox(
+          height: 52,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: result.alternatives.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final alternative = result.alternatives[index];
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: OutlinedButton.icon(
+                    onPressed: () => onPickAlternative(alternative),
+                    icon: alternative.valid
+                        ? Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 17,
+                            color: c.success,
+                          )
+                        : const Icon(Icons.help_outline_rounded, size: 17),
+                    label: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        alternative.expression,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'DejaVu Sans Mono',
+                          fontFamilyFallback: ['monospace', 'Vazirmatn'],
+                          fontSize: 14,
+                        ),
                       ),
                     ),
                   ),
-                  trailing: alternative.valid
-                      ? Icon(
-                          Icons.check_circle_outline_rounded,
-                          size: 18,
-                          color: c.success,
-                        )
-                      : null,
-                  onTap: () => onPickAlternative(alternative),
                 ),
-            ],
+              );
+            },
           ),
         ),
       ],
@@ -2504,17 +2570,50 @@ class _OverlayImage extends StatelessWidget {
                         rect: _glyphRect(glyph, scaleX, scaleY),
                         child: IgnorePointer(
                           child: Semantics(
-                            label: l10n.t('scan.semantics.symbol', {
-                              'glyph': glyph.label,
-                            }),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: _tone(c, glyph).withValues(alpha: 0.9),
-                                  width: glyph.score >= 0.8 ? 1.2 : 2,
+                            label: glyph.score >= 0.8 && glyph.label != '?'
+                                ? l10n.t('scan.semantics.symbol', {
+                                    'glyph': glyph.label,
+                                  })
+                                : l10n.t('scan.low_confidence', {
+                                    'glyph': glyph.label,
+                                  }),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Positioned.fill(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: _tone(
+                                          c,
+                                          glyph,
+                                        ).withValues(alpha: 0.9),
+                                        width: glyph.score >= 0.8 ? 1.2 : 2,
+                                      ),
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                  ),
                                 ),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
+                                if (glyph.score < 0.8 || glyph.label == '?')
+                                  Positioned(
+                                    right: -7,
+                                    top: -8,
+                                    child: ExcludeSemantics(
+                                      child: Container(
+                                        padding: const EdgeInsets.all(1.5),
+                                        decoration: BoxDecoration(
+                                          color: _tone(c, glyph),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.priority_high_rounded,
+                                          size: 9,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),

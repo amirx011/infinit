@@ -298,3 +298,10 @@ generic `TopicWorkbenchPage` that hosts all 32 linear-algebra workbenches and
 the other topic workbenches. The mobile layout is the same page in one column;
 there is no second layout to maintain. The matrix editor gained keyboard
 navigation and block paste in the same pass.
+
+## D-055 — A board reading travels with its pixels
+The handwriting board now hands back `BoardCapture` (raster + `ScanResult`)
+instead of a bare PNG. `ScanFlowPage.initialReading` opens the review screen
+with that reading, so corrections survive Use, and the overlay boxes still line
+up with the pixels. If the strokes changed after the last recognition, the
+board omits the reading and the flow recognises the raster again.

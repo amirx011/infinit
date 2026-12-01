@@ -152,3 +152,19 @@ Tab/Shift+Tab traverse cells, ↑/↓ move between rows, Enter moves down, and
 Ctrl/Cmd+V pastes a block from the focused cell. A paste can grow the grid up to
 the existing 8 × 8 limit. `,` inside a cell is left alone because it is legal
 inside an expression; the paste button covers comma-only blocks.
+
+## UI-020 — The review screen names its reader everywhere
+
+Every reading shows a compact "Read by the template scanner / neural model" line
+on the camera confirmation card and on the full review screen. The model path
+keeps its warning; the template path is named too, because "which reader ran"
+is part of judging the result. Low-confidence symbols carry a warning icon in
+addition to the thicker box, so the cue is not colour-only.
+
+## UI-021 — The ink board returns its reading, not just pixels
+
+`HandwritingBoardPage` pops a `BoardCapture` with the raster and the reading
+that belongs to it. `ScanFlowPage` accepts an `initialReading` and opens the
+review screen directly, so a per-symbol fix on the board is not undone by a
+second recognition pass. A reading from a stale revision is dropped and the
+normal recognition path runs instead.

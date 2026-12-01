@@ -45,6 +45,9 @@ ScanResult result({
   String kind = 'expression',
   List<ScanLineReading> lineDetails = const [],
   List<String> warnings = const [],
+  List<ScanReading> alternatives = const [],
+  List<ScanGlyph>? glyphs,
+  String engine = 'classical',
 }) => ScanResult(
   expression: expression,
   latex: expression,
@@ -57,7 +60,7 @@ ScanResult result({
   height: 160,
   symbols: 3,
   lines: [expression],
-  glyphs: [glyph(0, 'x', 0.9), glyph(1, '2', 0.8)],
+  glyphs: glyphs ?? [glyph(0, 'x', 0.9), glyph(1, '2', 0.8)],
   repaired: false,
   session: 0,
   overrides: const {},
@@ -66,6 +69,8 @@ ScanResult result({
   timing: const {'preprocess': 8.0, 'segment': 0.2},
   warnings: warnings,
   lineDetails: lineDetails,
+  alternatives: alternatives,
+  engine: engine,
 );
 
 Future<void> pumpFlow(
@@ -83,10 +88,10 @@ Future<void> pumpFlow(
         theme: buildOdeTheme(dark: dark),
         home: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(scale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
             child: ScanFlowPage(
+              key: UniqueKey(),
               l10n: l10n,
               bytes: whitePage(),
               debugResult: reading,
@@ -150,12 +155,7 @@ void main() {
     await pumpFlow(
       tester,
       l10n,
-      result(
-        lineDetails: [
-          line('x+1=2'),
-          line('2y-', parseValid: false),
-        ],
-      ),
+      result(lineDetails: [line('x+1=2'), line('2y-', parseValid: false)]),
     );
 
     expect(find.text(l10n.t('scan.line.invalid')), findsWidgets);
@@ -179,15 +179,15 @@ void main() {
     expect(field.textDirection, TextDirection.ltr);
   });
 
-  testWidgets('large text does not overflow the review screen', (
-    tester,
-  ) async {
+  testWidgets('large text does not overflow the review screen', (tester) async {
     final l10n = const L10n(Locale('en'));
     await pumpFlow(tester, l10n, result(), scale: 1.8);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the crop screen offers rotate, adjust and reset', (tester) async {
+  testWidgets('the crop screen offers rotate, adjust and reset', (
+    tester,
+  ) async {
     final l10n = const L10n(Locale('en'));
     await tester.runAsync(() async {
       await tester.pumpWidget(
@@ -213,15 +213,64 @@ void main() {
     expect(find.byType(Slider), findsNWidgets(2));
   });
 
-  testWidgets('a warning from the reader is shown, not swallowed', (
+  testWidgets('the review screen names the reader that produced the text', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    await pumpFlow(tester, l10n, result());
+    expect(find.text(l10n.t('scan.read_by.template')), findsOneWidget);
+
+    await pumpFlow(tester, l10n, result(engine: 'neural'));
+    expect(find.text(l10n.t('scan.read_by.neural')), findsOneWidget);
+  });
+
+  testWidgets('a low-confidence symbol carries an icon, not only a colour', (
     tester,
   ) async {
     final l10n = const L10n(Locale('en'));
     await pumpFlow(
       tester,
       l10n,
-      result(warnings: ['low_margin:id=0']),
+      result(glyphs: [glyph(0, 'x', 0.92), glyph(1, '7', 0.41)]),
     );
+    expect(find.byIcon(Icons.priority_high_rounded), findsOneWidget);
+  });
+
+  testWidgets('other readings are a horizontal strip above the editor', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    await pumpFlow(
+      tester,
+      l10n,
+      result(
+        alternatives: const [
+          ScanReading(
+            expression: 'x^2-5x+5=0',
+            latex: 'x^2-5x+5=0',
+            cost: 0.2,
+            valid: true,
+          ),
+          ScanReading(
+            expression: 'x^2+5x+6=0',
+            latex: 'x^2+5x+6=0',
+            cost: 0.4,
+            valid: true,
+          ),
+        ],
+      ),
+    );
+    expect(find.text(l10n.t('scan.result.other_readings')), findsOneWidget);
+    expect(find.text('x^2-5x+5=0'), findsOneWidget);
+    final strip = tester.widget<ListView>(find.byType(ListView));
+    expect(strip.scrollDirection, Axis.horizontal);
+  });
+
+  testWidgets('a warning from the reader is shown, not swallowed', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    await pumpFlow(tester, l10n, result(warnings: ['low_margin:id=0']));
     // The persistent warning line is always there; the reader's own warning
     // must not break the layout even when the list is populated.
     expect(find.text(l10n.t('scan.result.warning')), findsOneWidget);
