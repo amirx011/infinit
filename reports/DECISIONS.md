@@ -280,3 +280,14 @@ nothing becomes unreachable. The three-card first-run dialog was removed as
 well: the home screen explains itself and the app opens without a modal. This
 supersedes the phase-1 navigation choice and the phase-7 first-run cards; the
 wide desktop side navigation is unchanged.
+
+## D-053 — drawer-only navigation replaces the wide side rail
+The permanent `nav-side` rail is gone at every width. Header + hamburger drawer
+is the only navigation; the complete module tree now lives in All modules and
+the command palette. The drawer carries destinations (Lab, All modules, Study
+library, History, Search, Settings, About) plus quick areas. This supersedes the
+last sentence of D-052 ("the wide desktop side navigation is unchanged") and the
+three-surface model in D-052's motivation. On phones, inner pages hide the
+header settings icon so the page name can be shown in full; Settings remains a
+labelled drawer row. Workbench example lists are capped at six chips (D-053 is
+the navigation change; the cap is UI-012 in `docs/ui/decisions.md`).

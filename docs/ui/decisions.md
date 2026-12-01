@@ -1,0 +1,100 @@
+# UI decisions
+
+Decisions made while implementing `INFINIT_UI_UX_PLAN.md`. Each one records the
+alternative that was rejected, so a later reader can tell a choice from an
+accident.
+
+## UI-001 — One navigation model: header + drawer
+
+Kept the drawer on every width. Removed the permanent side rail at ≥1320 dp and
+the bottom `NavigationBar` on phones. The plan's rule is one place to learn;
+three synchronised catalogues were the source of the ordering bugs.
+
+Rejected: rail on desktop plus drawer on mobile. It duplicates the catalogue and
+makes the desktop and mobile builds diverge again.
+
+## UI-002 — Drawer is destinations, not the tree
+
+Drawer rows: Lab, All modules, Study library, History, Search, Settings, About,
+then five quick areas (Differential equations, Calculus, Linear algebra,
+Applications, Geometry), then theme and language. The complete module tree is
+the All modules page and the command palette.
+
+Rejected: keeping the collapsible tree in the drawer. It is a file browser; it
+requires knowing the classification before searching.
+
+## UI-003 — No first-run tour
+
+The old modal tour was removed with the navigation it described. The Lab is the
+tutorial now: the ask bar, areas and examples are visible on first frame.
+
+## UI-004 — Header carries the page name
+
+The header takes a `title`: the Lab brand on home, the destination name on
+inner pages, with a back arrow to the Lab. On phones the settings icon is
+hidden on inner pages (the drawer still has a labelled Settings row) so a long
+name such as "Solve an equation" is shown in full instead of ellipsised. On
+≥880 dp the search icon is replaced by the palette field; showing both was
+redundant.
+
+Rejected: shrinking the title with `FittedBox` (it rendered at ~10 px) and
+ellipsising it (it read "Solve an e…"). Hiding the back arrow was rejected too,
+because it is the fastest way back on an inner page.
+
+## UI-005 — Brand: concept A, flat
+
+The mark is the lemniscate ribbon with a node, drawn from geometry in
+`app/tool/build_brand.py`. It is one ink colour (plus accent in the accent
+variant), has no gradient, glow or shadow, reads at 16 px, and has a monochrome
+variant for Android's monochrome icon and the Windows tray-sized icon.
+
+Rejected: B (two arcs) and C (monogram) because both lose the infinity reading
+at small sizes; see `docs/brand/decisions.md`.
+
+## UI-006 — Goldens are the screenshot record
+
+The existing `ux_matrix_test.dart` matrix (home, workbench, settings × three
+widths × light/dark × four languages) was regenerated after the rebuild and is
+the committed before/after record. A scripted live-device screenshot pass is
+still Phase 8 work and is not claimed here.
+
+## UI-007 — New strings go to en + fa only
+
+Fifty new keys were added to `en.json` and `fa.json` (now 4279 keys each) and
+appended to `## Complete list` in `reports/i18n_gaps.md`. The other ten
+catalogues keep their existing fallback until a translator touches them; the
+English fallback baseline did not grow.
+
+## UI-008 — History is the place for undo
+
+Deleting a recent problem or a favourite from History removes it immediately and
+offers a SnackBar Undo, backed by `removeRecent` / `restoreRecent` and
+`removeFavorite` / `restoreFavorite` on `AppSettings`. The Lab "Continue" strip
+only opens and favourites; bulk management is History.
+
+## UI-009 — Accessibility is a build gate
+
+Header and ask-bar icon buttons keep a 48 px tap target even though the visible
+circle is 40 px (Material's padded tap target). A formula in the home examples
+row is wrapped in `FittedBox(fit: scaleDown)` so 200 % text never overflows.
+`flutter test test/a11y_test.dart` covers both.
+
+## UI-010 — Tap target vs. visual size
+
+Two values are intentional: circle 40, hit area 48. Do not "fix" the 40 by
+shrinking the target; `a11y_test` measures the semantics rect.
+
+## UI-011 — No core or contract changes
+
+The solver, the JSON ABI and `core/` are untouched. The UI reads the same
+results it did before; `scanExpression` only gained an optional `source:` so the
+Lab can open the camera or ink board directly.
+
+## UI-012 — Four to six examples per workbench
+
+Every workbench example row was trimmed to 4–6 chips, one per family the engine
+actually distinguishes (ODE: separable, linear, Clairaut, exact form, a
+constant-coefficient second-order equation). The old lists grew by accretion —
+the ODE page had 21 chips in five rows — and pushed the Solve button below the
+fold. The six chips in ODE are the smallest set that still reaches every
+classification branch.
