@@ -1,0 +1,76 @@
+{
+  "persian": [
+    {
+      "raw": "01-home-fa-light",
+      "out": "01-home",
+      "caption": "هر مسئله را بنویس؛ جواب و مسیر حلش را ببین."
+    },
+    {
+      "raw": "02-result-fa-light",
+      "out": "02-result",
+      "caption": "جواب دقیق، گام‌های حل و بررسی نهایی."
+    },
+    {
+      "raw": "03-graph-fa-light",
+      "out": "03-graph",
+      "caption": "میدان جهت و خانوادهٔ جواب‌ها را ببین."
+    },
+    {
+      "raw": "04-scan-fa-light",
+      "out": "04-scan",
+      "caption": "دوربین را بگیر؛ خواندهٔ عبارت را قبل از حل بررسی کن."
+    },
+    {
+      "raw": "05-ink-fa-light",
+      "out": "05-ink",
+      "caption": "با انگشت بنویس؛ تخته همان لحظه می‌خواند."
+    },
+    {
+      "raw": "06-matrix-fa-light",
+      "out": "06-matrix",
+      "caption": "ماتریس را وارد کن؛ دترمینان و مراحلش را بگیر."
+    },
+    {
+      "raw": "07-study-fa-light",
+      "out": "07-study",
+      "caption": "درسنامه با مثال، دام‌ها و پیوند به کارگاه."
+    },
+    {
+      "raw": "08-dark-fa",
+      "out": "08-dark",
+      "caption": "حالت تاریک، برای مطالعهٔ شبانه."
+    }
+  ],
+  "english": [
+    {
+      "raw": "en-01-home",
+      "out": "01-home",
+      "caption": "Write a problem. See the answer and how it was found."
+    },
+    {
+      "raw": "en-02-result",
+      "out": "02-result",
+      "caption": "The exact answer, the steps and the check."
+    },
+    {
+      "raw": "en-03-graph",
+      "out": "03-graph",
+      "caption": "The direction field and the family of solutions."
+    },
+    {
+      "raw": "en-07-scan",
+      "out": "04-scan",
+      "caption": "Scan a formula, then check the reading before solving."
+    },
+    {
+      "raw": "en-08-ink",
+      "out": "05-ink",
+      "caption": "Write with a finger; the board reads it as you go."
+    },
+    {
+      "raw": "en-04-matrix",
+      "out": "06-matrix",
+      "caption": "Enter a matrix and get the determinant with its steps."
+    }
+  ]
+}

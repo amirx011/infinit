@@ -31,9 +31,13 @@ class BoardCapture {
 }
 
 class HandwritingBoardPage extends StatefulWidget {
-  const HandwritingBoardPage({super.key, required this.l10n});
+  const HandwritingBoardPage({super.key, required this.l10n, this.debugInk});
 
   final L10n l10n;
+
+  /// Strokes in board coordinates, for screenshot capture and tests. When set,
+  /// the saved board is not restored.
+  final List<List<Offset>>? debugInk;
 
   @override
   State<HandwritingBoardPage> createState() => _HandwritingBoardPageState();
@@ -85,7 +89,13 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   void initState() {
     super.initState();
     _loadScanner();
-    _restore();
+    final ink = widget.debugInk;
+    if (ink != null) {
+      _strokes.addAll(ink);
+      ++_revision;
+    } else {
+      _restore();
+    }
   }
 
   /// Restores the last board. Drawing is local only, so this is a plain file

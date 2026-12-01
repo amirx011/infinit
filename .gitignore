@@ -51,3 +51,6 @@ core/Testing/
 
 # Persian-default Myket build: local only, never in the repository.
 scripts/build_android_fa.sh
+
+# Intermediate store captures; regenerate with scripts/make_store_assets.py
+/docs/store/myket/screenshots/raw/
