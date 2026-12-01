@@ -168,3 +168,35 @@ that belongs to it. `ScanFlowPage` accepts an `initialReading` and opens the
 review screen directly, so a per-symbol fix on the board is not undone by a
 second recognition pass. A reading from a stale revision is dropped and the
 normal recognition path runs instead.
+
+## UI-022 — The home wordmark follows the locale
+
+The home header used the SpaceGrotesk wordmark with a forced left-to-right
+direction in every language. SpaceGrotesk has no Arabic glyphs, so Persian and
+Arabic showed boxes on the wrong side. The wordmark face and LTR direction now
+apply only to LTR locales; RTL titles use Vazirmatn and the interface
+direction. The 12 affected home goldens were regenerated in the same commit.
+
+## UI-023 — A matrix reads left-to-right in every language
+
+The grid inherited the interface direction, so under RTL the first cell sat on
+the right and the rows read backwards. The grid is wrapped in an explicit
+`Directionality(textDirection: TextDirection.ltr)`; the labels, hints and
+buttons around it stay mirrored. `matrix_input_test.dart` asserts the cell
+order under an RTL parent.
+
+## UI-024 — Palette symbols must typeset, not throw
+
+The ink palette sent a bare `\sqrt` to the typesetter, which painted "Parser
+Error: Expected group after \sqrt" on the button. The palette now sends
+`\sqrt{\ }`, and every symbol chip falls back to its ink glyph if typesetting
+ever fails, so a button never shows an error string. `board_test.dart` asserts
+the radical is typeset and no parser error appears.
+
+## UI-025 — Store screenshots come from the widget tree
+
+`store_screens_test.dart` captures the real screens with fixed inputs and
+settings, gated by `INFINIT_CAPTURE=1`, instead of photographing a device by
+hand. Captions live in `docs/store/myket/captions.json` because the i18n guard
+keeps Persian out of Python; `scripts/make_store_assets.py` only frames and
+composites. Raw captures are intermediate and ignored by Git.
