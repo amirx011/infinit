@@ -2,6 +2,9 @@
 
 Everything the store form asks for, and where it comes from.
 
+The asset pack itself is documented in `docs/store/myket/README.md`; this file
+is the upload checklist.
+
 ## Package
 
 | | |
@@ -10,7 +13,7 @@ Everything the store form asks for, and where it comes from.
 | Version | `MAJOR.MINOR.PATCH` from `app/pubspec.yaml`, moved on by `scripts/bump_version.py` |
 | File for Myket | `release/infinit-lab-<version>-android-fa.apk` |
 | File for everyone else | `release/infinit-lab-<version>-android.apk` |
-| Size | about 72 MB, one universal APK |
+| Size | about 230 MB, one universal APK (the per-ABI files are smaller) |
 | ABIs | `arm64-v8a`, `armeabi-v7a`, `x86_64` |
 | Minimum API | 24 |
 
@@ -29,46 +32,46 @@ It must print `CN=Infinit Lab` and exit zero. Keep `app/android/infinit-release.
 and `app/android/key.properties` backed up: an update is only installable over
 the published app when it carries the same key.
 
+**The APK must be built after the UI changes.** No release artifact was rebuilt
+in the redesign pass; building is the owner's call.
+
 ## Text
 
-- `docs/store/myket-fa.txt` - full description, Persian, right-to-left.
-- `docs/store/myket-fa-short.txt` - short description; the first line is the
-  one-line summary, the second is the tagline.
+- `docs/store/myket/listing-fa.md` - Persian listing, sections for the short
+  description, the full description, what's new and keywords.
+- `docs/store/myket/listing-fa.txt` - the same full description as plain text.
+- `docs/store/myket/listing-fa-short.txt` - short description, two lines.
+- `docs/store/myket/listing-en.md` - English version.
 
-Every line starts with U+200F (right-to-left mark) so the store does not
-reorder a line that begins with a Latin word such as `Infinit Lab`. Keep that
-character when editing.
+Every line in the `.txt` files starts with U+200F (right-to-left mark) so the
+store does not reorder a line that begins with a Latin word such as
+`Infinit Lab`. Keep that character when editing.
 
 ## Images
 
-Four PNG files, 1080x1920 (9:16), in `/home/RooTx/Desktop/myket/`:
+| File | Size | Shows |
+|---|---|---|
+| `docs/store/myket/screenshots/01-home.png` | 1080 × 1920 | Lab home with the Ask bar |
+| `docs/store/myket/screenshots/02-result.png` | 1080 × 1920 | A solved equation and its steps |
+| `docs/store/myket/screenshots/03-graph.png` | 1080 × 1920 | Direction field and solution curves |
+| `docs/store/myket/screenshots/04-scan.png` | 1080 × 1920 | Scan review, "check what we read" |
+| `docs/store/myket/screenshots/05-ink.png` | 1080 × 1920 | Handwriting board |
+| `docs/store/myket/screenshots/06-matrix.png` | 1080 × 1920 | Linear-algebra matrix workbench |
+| `docs/store/myket/screenshots/07-study.png` | 1080 × 1920 | Study article |
+| `docs/store/myket/screenshots/08-dark.png` | 1080 × 1920 | Dark theme in Persian |
+| `docs/store/myket/icon/icon-512.png` | 512 × 512 | Launcher icon |
+| `docs/store/myket/banner/social-preview-1280x640.png` | 1280 × 640 | Cover / social preview |
 
-| File | Shows |
-|---|---|
-| `myket-00-hero.png` | Title card: the whole workbench, with the home screen |
-| `myket-01-derivative.png` | A derivative: function and slope side by side |
-| `myket-02-integral.png` | A definite integral and its plot |
-| `myket-03-modules.png` | The module drawer: every workbench in one list |
+The English set is in `docs/store/myket/screenshots/en/`. Myket's panel was not
+read in this pass (the owner waived it); if it rejects a size, re-export from
+`scripts/make_store_assets.py` rather than editing an image by hand.
 
-The cards are composed from real phone captures of the Persian build. The
-capture test drives the app in a widget test at 1080x2340, the compose script
-frames each screenshot and draws the Persian headline and subtitle with
-Pillow. Both tools are local-only and stay out of the repository; the working
-copies live in `/tmp/opencode/promo-tool/` and `/tmp/opencode/make_promo.py`.
-Rebuilding a card therefore starts with a fresh capture from the app, then a
-re-run of the compose script.
+## Regenerate
 
-## Before pressing publish
+```bash
+cd app && INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
+cd .. && python3 scripts/make_store_assets.py
+```
 
-1. `scripts/build_android.sh`, and the local-only Persian build
-2. `scripts/verify_apk_signature.sh` on both APKs
-3. Install the Persian APK on a phone and open a few workbenches
-4. Upload the APK, both text files, and the four images
-
-The **Release builds** workflow builds and signs the public APKs on a runner and
-attaches them to the run. The Persian-default file for Myket is built only on
-the maintainer's machine: neither its script nor the APK is committed, and the
-release workflow refuses to publish one.
-
-For later updates, run `adb install -r` over the published build before
-uploading: it proves the new APK carries the same key the store accepted.
+Captions live in `docs/store/myket/captions.json`. Raw captures are written to
+`docs/store/myket/screenshots/raw/` and are ignored by Git.

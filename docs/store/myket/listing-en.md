@@ -1,0 +1,60 @@
+# Infinit Lab — listing (English, secondary)
+
+Display name: **Infinit Lab — Math Workbench**
+
+## Short description
+
+Exact, step-by-step solutions for differential equations, integrals and linear algebra. Offline, no ads.
+
+## Full description
+
+Infinit Lab solves differential equations and calculus problems symbolically in a native C++17 engine, then shows the answer with the family it recognised, the method it used and the check that puts the result back into the equation. The same engine and the same interface run on phones and desktops.
+
+### What it solves
+
+- **First-order differential equations** and their type: separable, exact, linear, Bernoulli, homogeneous, integrating factor, Riccati, Clairaut, Lagrange and linear substitution.
+- **Higher order:** constant coefficients, direct integration, and order reduction when x or y is missing.
+- **Every family, not just the first match:** each family the equation belongs to is listed with its derivation, potential function and substitution.
+- **Derivatives** up to order 10, with the rules shown.
+- **Indefinite integrals** through tables, substitution, integration by parts, rational functions and trigonometric powers.
+- **Taylor and Maclaurin series** with the remainder.
+- **Area between curves, volumes of revolution and arc length.**
+- **Extrema, tangent and normal lines, related rates, the mean value theorems and L'Hôpital's rule.**
+- **Linear algebra with 30 workbenches in six groups:** rank, determinant, inverse and LU; vector spaces, independence, basis and coordinates; projection, Gram–Schmidt, QR and least squares; eigenvalues, diagonalisation and the matrix exponential; positive definiteness and the SVD; norms, conditioning, iterative solvers and linear programming.
+- **Laplace and inverse Laplace, Fourier series and transform, convolution.**
+- **Numerical methods:** Euler, Heun, RK4 and Adams–Bashforth with error and convergence.
+- **Models:** phase portraits, Lotka–Volterra, growth and decay, Newton cooling, logistic growth, spring–mass, circuits and free fall.
+
+### How it teaches
+
+Type an equation and it first names the type and shows why, then walks to the answer one step at a time. Every step carries a short explanation, not a bare line of algebra. The graph tab draws the direction field and a family of solution curves for first-order equations, and sampled RK4 trajectories for higher order.
+
+Nineteen self-contained articles are built in: key idea, full explanation, two worked examples and a list of common mistakes. Each article links to the workbench that puts the method to use.
+
+### Type it, photograph it or write it
+
+Enter an expression with the keyboard, read it from a photo, or write it with a finger on the board. Whatever was read is shown first so you can check and correct it; handwriting recognition is not perfect and the app does not pretend otherwise. No image leaves the device.
+
+### Honest by design
+
+When a problem has no exact solution, the app says so instead of inventing one, and labels a numeric approximation as such. Arithmetic uses exact fractions, so 1/3 does not quietly become 0.333 halfway through.
+
+### Private and offline
+
+No internet connection is needed: no sign-up, no data sent anywhere, no ads and no in-app purchases. Settings stay on the device.
+
+### 12 languages, including right-to-left
+
+English, Persian, Arabic, German, Spanish, French, Hindi, Japanese, Portuguese, Russian, Turkish and Chinese. Persian and Arabic flip the whole layout to right-to-left. Light, dark and system themes, six accent palettes and a high-contrast mode.
+
+## What's new
+
+- A new look with header and drawer navigation; no bottom dock and no first-run tour.
+- The handwriting board and scan review now name the reader that produced the reading.
+- The matrix editor behaves like a spreadsheet: Tab and arrow keys move, a block can be pasted.
+- A two-pane workbench on wide screens, one column on phones.
+- Study articles link to the workbench they belong to.
+
+## Keywords
+
+differential equations, integral, derivative, linear algebra, matrix, Laplace, Fourier, numerical methods, scientific calculator, step-by-step, offline
