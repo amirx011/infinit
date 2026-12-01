@@ -200,3 +200,11 @@ settings, gated by `INFINIT_CAPTURE=1`, instead of photographing a device by
 hand. Captions live in `docs/store/myket/captions.json` because the i18n guard
 keeps Persian out of Python; `scripts/make_store_assets.py` only frames and
 composites. Raw captures are intermediate and ignored by Git.
+
+## UI-026 — Numeric runs are isolated inside translated sentences
+
+A coordinate pair rendered inside a Persian sentence is a weak left-to-right
+run, so the bidi algorithm moved the minus sign after the digits: the graph
+legend read `(4.29-, 0)`. The point is wrapped in a first-strong isolate
+(U+2066 … U+2069). The same pattern is used for the solve-time badge; new
+translated sentences that embed a signed number should do the same.

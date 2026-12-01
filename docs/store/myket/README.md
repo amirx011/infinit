@@ -36,7 +36,9 @@ writes the icon copies, the banner, the README images under `docs/images/` and
 the contact sheet at `docs/ui/screenshots/phase-8/contact-sheet.png`.
 
 Pillow must be built with libraqm; the script stops instead of drawing
-disconnected Persian letters if it is not.
+disconnected Persian letters if it is not. The solve-time badge in the answer
+shot is measured on the capture host, so it can differ by a millisecond
+between runs; it is the only part of the set that is not byte-stable.
 
 ## Before uploading
 

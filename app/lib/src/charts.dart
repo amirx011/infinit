@@ -1418,8 +1418,10 @@ class _FieldPlotState extends State<FieldPlot> {
     for (var i = 0; i < field.curves.length; i++) {
       final curve = field.curves[i];
       final color = palette[i % palette.length];
+      // The point is a numeric run inside a translated sentence: isolate it
+      // so an RTL paragraph cannot move the minus sign after the digits.
       final label = l.t('ui.solution_through', {
-        'point': '(${_short(curve.icX)}, ${_short(curve.icY)})',
+        'point': '\u2066(${_short(curve.icX)}, ${_short(curve.icY)})\u2069',
       });
       series.add(
         PlotSeries(xs: curve.xs, ys: curve.ys, color: color, label: label),

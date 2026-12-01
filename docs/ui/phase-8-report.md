@@ -84,6 +84,7 @@ These were found by looking at the produced images, not by a failing test.
 | “Parser Error: Expected group after `\sqrt`” in the ink palette | The palette sent a bare `\sqrt` to `Math.tex` | Palette emits `\sqrt{\ }`, and the chip falls back to its glyph (`√`) if a symbol fails to typeset | `test/board_test.dart`, capture shot 05 |
 | Persian/Arabic home title rendered as empty boxes and left-aligned | `_Header` forced `SpaceGrotesk` and LTR on the home title | Wordmark face only for LTR locales; RTL titles use Vazirmatn and the locale direction | 12 refreshed home goldens |
 | Matrix cells read right-to-left under RTL, so `1,2 / 3,4` appeared swapped | The grid inherited the interface direction | The grid is wrapped in `Directionality(textDirection: ltr)`; labels stay RTL | `test/matrix_input_test.dart` |
+| Legend read `(4.29-, 0)` instead of `(-4.29, 0)` | The numeric point was a weak run inside an RTL sentence, so the minus moved | Wrap the point in a first-strong LTR isolate (U+2066…U+2069) | capture shot 03 and the contact sheet |
 
 ## 6. Quality check
 
@@ -95,8 +96,9 @@ Every produced image was opened and inspected:
 - Phone frames identical across the set; the dark shot keeps the light paper
   background so the set reads as one campaign.
 - No personal data, no debug banner, no test-only placeholder text.
-- The matrix shot now reads `1 2 / 3 4`, and the ink shot shows the radical
-  chip as `√` rather than an error.
+- The matrix shot now reads `1 2 / 3 4`, the ink shot shows the radical chip
+  as `√` rather than an error, and the graph legend keeps `(-4.29, 0)` in
+  order.
 
 ## 7. Verification
 
