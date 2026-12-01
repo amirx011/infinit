@@ -44,13 +44,10 @@ class _DomainRangePageState extends State<DomainRangePage> {
 
   static const _examples = <(String, String, String)>[
     ('1/(x^2-1)', '-12', '12'),
-    ('sqrt(x^2-1)', '-12', '12'),
     ('sqrt(4-x^2)', '-12', '12'),
     ('ln(x)', '-4', '12'),
     ('e^x', '-12', '12'),
-    ('atan(x)', '-12', '12'),
     ('1/sqrt(x)', '-4', '12'),
-    ('sin(x)/x', '-12', '12'),
     ('x^3-3*x', '-6', '6'),
   ];
 

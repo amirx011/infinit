@@ -231,9 +231,10 @@ class FakeModelRepository implements ModelRepository {
 /// The bundled package is always present. Anything else appears only after it
 /// was downloaded, hash-checked and unpacked by [ModelStore].
 class LocalModelRepository implements ModelRepository {
-  LocalModelRepository({ModelStore? store, AssetBundle? bundle})
-    : _store = store ?? ModelStore.instance,
-      _bundle = bundle;
+  factory LocalModelRepository({ModelStore? store, AssetBundle? bundle}) =>
+      LocalModelRepository._(store ?? ModelStore.instance, bundle);
+
+  LocalModelRepository._(this._store, this._bundle);
 
   final ModelStore _store;
   final AssetBundle? _bundle;

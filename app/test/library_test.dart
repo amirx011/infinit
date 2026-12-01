@@ -112,7 +112,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Recent problems'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
     expect(find.text('x^2 - 4'), findsOneWidget);
     expect(find.byIcon(Icons.bookmark_border_rounded), findsOneWidget);
   });

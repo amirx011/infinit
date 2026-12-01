@@ -356,6 +356,44 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  /// Removes one row from the history.  The caller keeps the entry so the
+  /// delete stays undoable for as long as the snackbar is visible.
+  Future<void> removeRecent(LibraryEntry entry) async {
+    final before = _recent.length;
+    _recent.removeWhere((item) => item.key == entry.key);
+    if (_recent.length == before) return;
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Puts a removed row back where it was, newest first.
+  Future<void> restoreRecent(LibraryEntry entry) async {
+    _recent.removeWhere((item) => item.key == entry.key);
+    _recent.add(entry);
+    _recent.sort((a, b) => b.at.compareTo(a.at));
+    if (_recent.length > maxRecent) {
+      _recent.removeRange(maxRecent, _recent.length);
+    }
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> removeFavorite(LibraryEntry entry) async {
+    final before = _favorites.length;
+    _favorites.removeWhere((item) => item.key == entry.key);
+    if (_favorites.length == before) return;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> restoreFavorite(LibraryEntry entry) async {
+    _favorites.removeWhere((item) => item.key == entry.key);
+    _favorites.add(entry);
+    _favorites.sort((a, b) => b.at.compareTo(a.at));
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> clearRecent() async {
     if (_recent.isEmpty) return;
     _recent.clear();

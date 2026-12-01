@@ -22,7 +22,7 @@ import 'support/ux_harness.dart';
 const _sizes = <String, Size>{
   'phone': phoneSize,
   'tablet': tabletSize,
-  'desktop': const Size(1280, 900),
+  'desktop': Size(1280, 900),
 };
 
 const _locales = ['en', 'fa', 'ar', 'de'];

@@ -49,28 +49,15 @@ class _OdePageState extends State<OdePage> {
   String _fieldX = 'x';
   String _fieldY = 'y';
 
+  // One example per family the engine distinguishes: separable, linear,
+  // Clairaut, exact form, and a constant-coefficient second-order equation.
   static const _examples = <String>[
     "y' = y",
-    "y' + y/x = x^2",
     "y' = x/y",
-    "y' = y^2",
-    "y' = 1 + y^2",
-    "y' = (x+y)^2",
-    "y' = x*y + y^2",
-    "y' = y^2 - 2/x^2",
+    "y' + y/x = x^2",
     "y = x*y' + (y')^2",
-    "y = 2*x*y' + (y')^2",
-    "(2x+y) + (x+2y)y' = 0",
     "(x+y)dx + (x+2y)dy = 0",
     "y'' - 3y' + 2y = 0",
-    "y'' + y = 0",
-    "y'' = 6x",
-    "y'' = y'^2",
-    "y'' + y' = x",
-    "y''' = y''",
-    "y'' = y*y'",
-    "y'' + y*y' = 0",
-    "y'' = y^2",
   ];
 
   @override

@@ -25,7 +25,7 @@ Future<void> _openDirectory(WidgetTester tester) async {
   await tester.tap(
     find.descendant(
       of: find.byType(Drawer),
-      matching: find.text('Browse all modules'),
+      matching: find.text('All modules'),
     ),
   );
   await tester.pumpAndSettle();
@@ -52,7 +52,7 @@ void main() {
     await tester.pumpAndSettle();
     final drawer = find.byType(Drawer);
     expect(drawer, findsOneWidget);
-    for (final label in ['Home', 'Browse all modules', 'Settings']) {
+    for (final label in ['Home', 'All modules', 'Settings']) {
       expect(
         find.descendant(of: drawer, matching: find.text(label)),
         findsOneWidget,
@@ -71,7 +71,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byType(NavigationBar), findsNothing);
-    expect(find.byKey(const ValueKey('nav-side')), findsOneWidget);
+    // No permanent rail at any width; the hamburger opens the drawer.
+    expect(find.byKey(const ValueKey('nav-side')), findsNothing);
+    expect(find.byTooltip('Open menu'), findsOneWidget);
   });
 
   testWidgets('the module directory searches and opens a module', (
@@ -91,8 +93,8 @@ void main() {
     expect(find.text('Taylor & Maclaurin'), findsOneWidget);
     await tester.tap(find.text('Taylor & Maclaurin'));
     await tester.pumpAndSettle();
-    expect(find.text('Search modules'), findsNothing);
-    expect(find.text('Taylor & Maclaurin'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Modules'), findsNothing);
+    expect(find.text('Taylor & Maclaurin'), findsWidgets);
   });
 
   testWidgets('the home screen opens the same directory', (tester) async {
@@ -101,18 +103,14 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 
-    final browse = find.text('Browse all modules');
-    await tester.ensureVisible(browse);
-    await tester.pumpAndSettle();
-    await tester.tap(browse);
-    await tester.pumpAndSettle();
+    await _openDirectory(tester);
 
     await tester.enterText(find.byType(TextField).last, 'Wronskian');
     await tester.pumpAndSettle();
     expect(find.text('Wronskian'), findsNWidgets(2));
     await tester.tap(find.text('Wronskian').last);
     await tester.pumpAndSettle();
-    expect(find.text('Search modules'), findsNothing);
+    expect(find.widgetWithText(AppBar, 'Modules'), findsNothing);
     expect(find.text('Wronskian & linear independence'), findsOneWidget);
   });
 

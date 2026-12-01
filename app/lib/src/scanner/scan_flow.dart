@@ -80,20 +80,28 @@ const _imageTypes = XTypeGroup(
 /// Opens the source sheet and, when the user picks a picture or the board,
 /// runs the review flow. Returns null on cancel and when the user chooses to
 /// type instead.
-Future<ScanOutcome?> scanExpression(BuildContext context, {L10n? l10n}) async {
+Future<ScanOutcome?> scanExpression(
+  BuildContext context, {
+  L10n? l10n,
+  ScanSource? source,
+}) async {
   final text = l10n ?? L10n(Localizations.localeOf(context));
-  final source = await showModalBottomSheet<ScanSource>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (context) => _SourceSheet(l10n: text),
-  );
-  if (source == null || source == ScanSource.type) return null;
+  // A caller that already knows the source (the Ask bar's camera and pen
+  // buttons) skips the chooser; the field button still shows it.
+  final picked =
+      source ??
+      await showModalBottomSheet<ScanSource>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (context) => _SourceSheet(l10n: text),
+      );
+  if (picked == null || picked == ScanSource.type) return null;
 
   // The camera owns its whole path: shutter, recognition, confirmation card.
   // Only a confirmed reading leaves the page, so the field never receives
   // something the user has not seen.
-  if (source == ScanSource.camera) {
+  if (picked == ScanSource.camera) {
     if (!context.mounted) return null;
     return Navigator.of(context).push<ScanOutcome>(
       MaterialPageRoute(builder: (_) => CameraScanPage(l10n: text)),
@@ -102,7 +110,7 @@ Future<ScanOutcome?> scanExpression(BuildContext context, {L10n? l10n}) async {
 
   while (true) {
     if (!context.mounted) return null;
-    final bytes = await _acquire(context, source, text);
+    final bytes = await _acquire(context, picked, text);
     if (bytes == null || bytes.isEmpty) return null;
     if (!context.mounted) return null;
     final outcome = await Navigator.of(context).push<ScanOutcome>(
@@ -110,7 +118,7 @@ Future<ScanOutcome?> scanExpression(BuildContext context, {L10n? l10n}) async {
         builder: (_) => ScanFlowPage(
           l10n: text,
           bytes: bytes,
-          allowCrop: source != ScanSource.ink,
+          allowCrop: picked != ScanSource.ink,
         ),
       ),
     );

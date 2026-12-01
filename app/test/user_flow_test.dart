@@ -28,23 +28,38 @@ Future<void> _openFromDirectory(
   String query,
   String label,
 ) async {
-  await tester.tap(find.byTooltip('Open menu'));
+  // The drawer carries destinations only now, so the palette is the search
+  // that still reaches every module leaf.
+  await tester.tap(find.byIcon(Icons.search_rounded).first);
   await tester.pumpAndSettle();
-  await tester.tap(
-    find.descendant(
-      of: find.byType(Drawer),
-      matching: find.text('Browse all modules'),
-    ),
+  final field = find.descendant(
+    of: find.byType(Dialog),
+    matching: find.byType(TextField),
   );
+  await tester.enterText(field, query);
   await tester.pumpAndSettle();
-  await tester.enterText(find.byType(TextField).last, query);
-  await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(InkWell, label).first);
+  final result = find.descendant(
+    of: find.byType(Dialog),
+    matching: find.text(label),
+  );
+  Finder? tile;
+  for (final element in result.evaluate()) {
+    final ancestor = find.ancestor(
+      of: find.byWidget(element.widget),
+      matching: find.byType(InkWell),
+    );
+    if (ancestor.evaluate().isNotEmpty) {
+      tile = ancestor;
+      break;
+    }
+  }
+  expect(tile, isNotNull, reason: 'no palette result for "$label"');
+  await tester.tap(tile!.first);
   await tester.pumpAndSettle();
 }
 
 Future<void> _home(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Home'));
+  await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
   await tester.pumpAndSettle();
 }
 
@@ -110,7 +125,7 @@ void main() {
 
     // Home shows what was just solved, and the card reopens it.
     await _home(tester);
-    expect(find.text('Recent problems'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
     final card = find.text(problem).first;
     await tester.ensureVisible(card);
     await tester.pumpAndSettle();

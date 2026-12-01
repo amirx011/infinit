@@ -10,6 +10,38 @@ import 'package:infinit/src/settings_store.dart';
 import 'package:infinit/src/theme.dart';
 import 'package:infinit/src/widgets.dart';
 
+
+/// Opens a module through the command palette, the one search that reaches
+/// every leaf now that the drawer carries destinations only.
+Future<void> _openFromPalette(WidgetTester tester, String label) async {
+  await tester.tap(find.byIcon(Icons.search_rounded).first);
+  await tester.pumpAndSettle();
+  final field = find.descendant(
+    of: find.byType(Dialog),
+    matching: find.byType(TextField),
+  );
+  await tester.enterText(field, label);
+  await tester.pumpAndSettle();
+  final result = find.descendant(
+    of: find.byType(Dialog),
+    matching: find.text(label),
+  );
+  Finder? tile;
+  for (final element in result.evaluate()) {
+    final ancestor = find.ancestor(
+      of: find.byWidget(element.widget),
+      matching: find.byType(InkWell),
+    );
+    if (ancestor.evaluate().isNotEmpty) {
+      tile = ancestor;
+      break;
+    }
+  }
+  expect(tile, isNotNull, reason: 'no palette result for "$label"');
+  await tester.tap(tile!.first);
+  await tester.pumpAndSettle();
+}
+
 Future<AppSettings> _settings() async {
   final settings = AppSettings(persistence: MemorySettingsPersistence());
   await settings.load();
@@ -39,17 +71,7 @@ Future<AppSettings> _solveUndetermined(WidgetTester tester) async {
   await tester.pumpWidget(InfinitApp(settings: settings));
   await tester.pump(const Duration(milliseconds: 300));
 
-  await tester.tap(find.byIcon(Icons.menu_rounded).first);
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Differential equations').last);
-  await tester.pumpAndSettle();
-  await tester.tap(
-    find.descendant(
-      of: find.byType(Drawer),
-      matching: find.text('Solve an equation'),
-    ),
-  );
-  await tester.pumpAndSettle();
+  await _openFromPalette(tester, 'Solve an equation');
 
   await tester.enterText(
     find.byType(TextField).first,
@@ -96,17 +118,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Differential equations').last);
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(Drawer),
-        matching: find.text('Solve an equation'),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _openFromPalette(tester, 'Solve an equation');
 
     expect(find.text('The answer appears here'), findsOneWidget);
     expect(find.text('Type an equation and press Solve.'), findsOneWidget);

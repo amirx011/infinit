@@ -1,12 +1,11 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_math_fork/flutter_math.dart';
 
 import 'src/app_state.dart';
+import 'src/brand.dart';
+import 'src/app_version.dart';
 import 'src/curriculum_articles.dart';
 import 'src/design.dart';
 import 'src/desktop_viewport.dart';
@@ -14,7 +13,9 @@ import 'src/i18n/catalog.dart';
 import 'src/l10n.dart';
 import 'src/library.dart';
 import 'src/native_engine.dart';
+import 'src/scanner/scan_flow.dart';
 import 'src/pages/behaviour_page.dart';
+import 'src/pages/about_page.dart';
 import 'src/pages/coming_soon_page.dart';
 import 'src/pages/continuity_page.dart';
 import 'src/pages/curriculum_article_page.dart';
@@ -28,6 +29,7 @@ import 'src/topic_catalog.dart';
 import 'src/pages/derivative_page.dart';
 import 'src/pages/domain_range_page.dart';
 import 'src/pages/envelope_page.dart';
+import 'src/pages/history_page.dart';
 import 'src/pages/integral_page.dart';
 import 'src/pages/limit_page.dart';
 import 'src/pages/linear_algebra_page.dart';
@@ -52,7 +54,13 @@ import 'src/widgets.dart';
 /// explanations library, 126 is the Gauss/Cramer linear-system workbench,
 /// 127–130 are the linear-algebra workbenches and 131–136 are the
 /// vector-space workbenches.
-const int _lastPageIndex = 162;
+const int _lastPageIndex = 164;
+
+/// Destinations that are not part of the module tree. They sit above the
+/// catalog in the drawer, so they get fixed indices instead of slots in
+/// `_navSections`.
+const int kHistoryPage = 163;
+const int kAboutPage = 164;
 
 /// Curriculum slots that still render the shared coming-soon page.
 ///
@@ -306,6 +314,17 @@ class HomeScreenState extends State<HomeScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
+  Future<void> _scanFromHome(ScanSource source) async {
+    final l10n = L10n(widget.settings.locale);
+    final outcome = await scanExpression(context, l10n: l10n, source: source);
+    if (outcome == null || !mounted) return;
+    if (outcome.result?.kind == 'matrix') {
+      _open(1);
+    } else {
+      _open(2, seed: outcome.text);
+    }
+  }
+
   Future<void> _openModuleDirectory() async {
     final l10n = L10n(widget.settings.locale);
     final choice = await Navigator.of(context).push<int>(
@@ -393,6 +412,49 @@ class HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  /// Finds the navigation row that owns a page, so History and the shared
+  /// cards can show the same label and icon the drawer uses.
+  _DrawerEntry? _navEntryFor(int page) {
+    final l10n = L10n(widget.settings.locale);
+    for (final entry in _flattenNav(_navSections(l10n))) {
+      if (entry.index == page) return entry;
+    }
+    return null;
+  }
+
+  /// Title shown in the header. Every destination gets its navigation label,
+  /// so the header and the drawer can never name the same screen differently.
+  String _screenTitle(L10n l10n) {
+    if (_index == 0) return l10n.t('ui.lab');
+    if (_index == 22) return l10n.t('ui.settings');
+    if (_index == kHistoryPage) return l10n.t('ui.history');
+    if (_index == kAboutPage) return l10n.t('ui.about');
+    if (_index == kStudyLibraryPage) return l10n.t('ui.study_library');
+    return _navEntryFor(_index)?.label ?? l10n.t('ui.modules');
+  }
+
+  /// The top-level navigation group an entry belongs to; used as the History
+  /// filter and shown as the area in its row.
+  String _areaFor(int page) {
+    final l10n = L10n(widget.settings.locale);
+    for (final section in _navSections(l10n)) {
+      for (final entry in _flattenNav([section])) {
+        if (entry.index == page) return section.label;
+      }
+    }
+    return '';
+  }
+
+  void _toggleDrawer() {
+    final state = _scaffoldKey.currentState;
+    if (state == null) return;
+    if (state.isDrawerOpen) {
+      state.closeDrawer();
+    } else {
+      state.openDrawer();
+    }
+  }
+
   Future<void> _openSearch() async {
     final l10n = L10n(widget.settings.locale);
     final choice = await showDialog<_DrawerEntry>(
@@ -451,6 +513,30 @@ class HomeScreenState extends State<HomeScreen> {
         article: studyArticle,
         l10n: l10n,
         onOpen: (page, seed) => _open(page, seed: seed),
+      );
+    }
+    if (_index == kHistoryPage) {
+      return HistoryPage(
+        key: const ValueKey('history'),
+        l10n: l10n,
+        onOpen: (entry) => _open(
+          entry.page,
+          seed: entry.input,
+          fields: entry.fields,
+        ),
+        destinationFor: (page) {
+          final entry = _navEntryFor(page);
+          if (entry == null) return null;
+          return (label: entry.label, icon: entry.icon);
+        },
+        areaFor: _areaFor,
+      );
+    }
+    if (_index == kAboutPage) {
+      return AboutPage(
+        key: const ValueKey('about'),
+        l10n: l10n,
+        engineVersion: _version,
       );
     }
     switch (_index) {
@@ -652,6 +738,8 @@ class HomeScreenState extends State<HomeScreen> {
           l10n: l10n,
           onOpen: _open,
           onBrowse: _openModuleDirectory,
+          onScan: _scanFromHome,
+          onHistory: () => _open(kHistoryPage),
         );
     }
   }
@@ -678,6 +766,10 @@ class HomeScreenState extends State<HomeScreen> {
           const SingleActivator(LogicalKeyboardKey.comma, meta: true): () =>
               _open(22),
           const SingleActivator(LogicalKeyboardKey.f1): _showShortcuts,
+          const SingleActivator(LogicalKeyboardKey.keyB, control: true):
+              _toggleDrawer,
+          const SingleActivator(LogicalKeyboardKey.keyB, meta: true):
+              _toggleDrawer,
         },
         child: Focus(
           autofocus: true,
@@ -697,6 +789,7 @@ class HomeScreenState extends State<HomeScreen> {
                   Navigator.of(context).pop();
                 },
                 onBrowse: _openModuleDirectory,
+                onSearch: _openSearch,
               ),
               body: Stack(
                 children: [
@@ -706,12 +799,10 @@ class HomeScreenState extends State<HomeScreen> {
                       child: SafeArea(
                         child: LayoutBuilder(
                           builder: (context, constraints) {
-                            final width = constraints.maxWidth;
-                            final desktopMode = widget.settings.desktopMode;
-                            // Desktop mode renders a virtual desktop window, so the
-                            // shell only needs a lower breakpoint for the sidebar.
-                            final wide = width >= (desktopMode ? 1000 : 1320);
-                            final content = Center(
+                            // Navigation is drawable on every window class, so
+                            // the content column is the only thing that
+                            // changes with width.
+                            return Center(
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
                                   maxWidth: 1120,
@@ -728,7 +819,8 @@ class HomeScreenState extends State<HomeScreen> {
                                   children: [
                                     _Header(
                                       l10n: l10n,
-                                      showMenu: !wide,
+                                      title: _screenTitle(l10n),
+                                      isHome: _index == 0,
                                       onMenu: () => _scaffoldKey.currentState
                                           ?.openDrawer(),
                                       onHome: _index == 0
@@ -774,25 +866,6 @@ class HomeScreenState extends State<HomeScreen> {
                                   ],
                                 ),
                               ),
-                            );
-                            // Keep the row shape constant: swapping between
-                            // "content" and a row remounts the page and loses the
-                            // text the user has typed when the window is resized.
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (wide)
-                                  _SideNav(
-                                    l10n: l10n,
-                                    selected: _index,
-                                    onSelected: _open,
-                                    onSearch: _openSearch,
-                                    version: _version,
-                                  )
-                                else
-                                  const SizedBox(width: 0),
-                                Expanded(child: content),
-                              ],
                             );
                           },
                         ),
@@ -916,50 +989,39 @@ class _DrawerEntry {
   bool get isGroup => index == null;
 }
 
-class _AppDrawer extends StatefulWidget {
+class _AppDrawer extends StatelessWidget {
   const _AppDrawer({
     required this.l10n,
     required this.selected,
     required this.onSelected,
     required this.onBrowse,
+    required this.onSearch,
   });
 
   final L10n l10n;
   final int selected;
   final ValueChanged<int> onSelected;
   final VoidCallback onBrowse;
+  final VoidCallback onSearch;
 
-  @override
-  State<_AppDrawer> createState() => _AppDrawerState();
-}
-
-class _AppDrawerState extends State<_AppDrawer> {
-  final _search = TextEditingController();
-  String _query = '';
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
+  bool _at(int page) => selected == page;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final sections = _navSections(widget.l10n);
-    final query = _query.trim().toLowerCase();
+    final settings = SettingsScope.of(context);
     return Drawer(
-      width: 336,
+      width: 340,
       backgroundColor: c.card,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 10, 16),
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 18, 10, 16),
               child: Row(
                 children: [
-                  const InfinitMark(size: 34),
+                  const InfinitMark(size: 38),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -969,23 +1031,34 @@ class _AppDrawerState extends State<_AppDrawer> {
                           'Infinit Lab',
                           maxLines: 1,
                           softWrap: false,
+                          textDirection: TextDirection.ltr,
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(
                                 fontFamily: 'SpaceGrotesk',
-                                fontSize: 17,
+                                fontSize: 18,
                                 fontWeight: FontWeight.w700,
-                                letterSpacing: -0.2,
+                                letterSpacing: -0.3,
                               ),
                         ),
+                        const SizedBox(height: 1),
                         Text(
-                          widget.l10n.t('ui.modules'),
-                          style: Theme.of(context).textTheme.bodySmall,
+                          l10n.t('ui.version_value', {
+                            'version': kAppVersion,
+                          }),
+                          textDirection: TextDirection.ltr,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                fontSize: 11.5,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    tooltip: widget.l10n.t('ui.close_menu'),
+                    tooltip: l10n.t('ui.close_menu'),
                     onPressed: () => Navigator.of(context).pop(),
                     icon: Icon(Icons.close_rounded, size: 20, color: c.muted),
                   ),
@@ -993,306 +1066,293 @@ class _AppDrawerState extends State<_AppDrawer> {
               ),
             ),
             Divider(color: c.line, height: 1),
-            if (query.isEmpty)
-              _DrawerLocation(sections: sections, selected: widget.selected),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: _DrawerSearchField(
-                l10n: widget.l10n,
-                controller: _search,
-                onChanged: (value) => setState(() => _query = value),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                  _DrawerTile(
+                    icon: Icons.home_outlined,
+                    label: l10n.t('ui.home'),
+                    selected: _at(0),
+                    onTap: () => onSelected(0),
+                  ),
+                  _DrawerTile(
+                    icon: Icons.widgets_outlined,
+                    label: l10n.t('ui.all_modules'),
+                    selected: false,
+                    onTap: onBrowse,
+                  ),
+                  _DrawerTile(
+                    icon: Icons.auto_stories_outlined,
+                    label: l10n.t('ui.study_library'),
+                    selected: _at(kStudyLibraryPage),
+                    onTap: () => onSelected(kStudyLibraryPage),
+                  ),
+                  _DrawerTile(
+                    icon: Icons.history_rounded,
+                    label: l10n.t('ui.history'),
+                    selected: _at(kHistoryPage),
+                    onTap: () => onSelected(kHistoryPage),
+                  ),
+                  _DrawerTile(
+                    icon: Icons.search_rounded,
+                    label: l10n.t('ui.search_modules'),
+                    hint: _isMobilePlatform ? null : 'Ctrl K',
+                    selected: false,
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onSearch();
+                    },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                    child: Divider(color: c.line, height: 1),
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(13, 6, 13, 6),
+                    child: Text(
+                      l10n.t('ui.quick_areas'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: c.muted,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                  ),
+                  _quick(context, 2, Icons.functions_rounded, 'ui.area.de'),
+                  _quick(
+                    context,
+                    5,
+                    Icons.architecture_rounded,
+                    'ui.area.calculus',
+                  ),
+                  _quick(context, 1, Icons.grid_on_rounded, 'ui.area.linalg'),
+                  _quick(
+                    context,
+                    24,
+                    Icons.timeline_rounded,
+                    'ui.area.applications',
+                  ),
+                  _quick(
+                    context,
+                    4,
+                    Icons.join_inner_rounded,
+                    'ui.area.geometry',
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                    child: Divider(color: c.line, height: 1),
+                  ),
+                  _DrawerTile(
+                    icon: Icons.settings_outlined,
+                    label: l10n.t('ui.settings'),
+                    selected: _at(22),
+                    onTap: () => onSelected(22),
+                  ),
+                  _DrawerTile(
+                    icon: Icons.info_outline_rounded,
+                    label: l10n.t('ui.about'),
+                    selected: _at(kAboutPage),
+                    onTap: () => onSelected(kAboutPage),
+                  ),
+                  ],
+                ),
               ),
             ),
-            Expanded(
-              child: query.isEmpty
-                  ? ListView(
-                      padding: const EdgeInsets.fromLTRB(10, 4, 10, 24),
-                      children: [
-                        _DrawerTile(
-                          icon: Icons.home_outlined,
-                          label: widget.l10n.t('ui.home'),
-                          selected: widget.selected == 0,
-                          onTap: () => widget.onSelected(0),
+            Divider(color: c.line, height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+              child: Column(
+                children: [
+                  _ThemeSwitch(l10n: l10n, settings: settings),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _showLanguageDialog(context, l10n),
+                      icon: const Icon(Icons.translate_rounded, size: 18),
+                      label: Text(
+                        '${languageFor(settings.locale.languageCode).nativeName}'
+                        '  ·  ${languageFor(settings.locale.languageCode).englishName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Vazirmatn',
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
                         ),
-                        _DrawerTile(
-                          icon: Icons.widgets_outlined,
-                          label: widget.l10n.t('ui.browse_modules'),
-                          selected: false,
-                          onTap: () {
-                            Navigator.of(context).pop();
-                            widget.onBrowse();
-                          },
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: c.text,
+                        alignment: AlignmentDirectional.centerStart,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
                         ),
-                        _DrawerTile(
-                          icon: Icons.settings_outlined,
-                          label: widget.l10n.t('ui.settings'),
-                          selected: widget.selected == 22,
-                          onTap: () => widget.onSelected(22),
+                        side: BorderSide(color: c.line),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-                          child: Divider(color: c.line, height: 1),
-                        ),
-                        for (var i = 0; i < sections.length; i++) ...[
-                          if (i > 0 && sections[i].isGroup)
-                            const SizedBox(height: 4),
-                          _DrawerNode(
-                            entry: sections[i],
-                            l10n: widget.l10n,
-                            selected: widget.selected,
-                            onSelected: widget.onSelected,
-                            depth: 0,
-                          ),
-                        ],
-                      ],
-                    )
-                  : _DrawerSearchResults(
-                      sections: sections,
-                      l10n: widget.l10n,
-                      selected: widget.selected,
-                      onSelected: widget.onSelected,
-                      query: query,
+                      ),
                     ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _quick(
+    BuildContext context,
+    int page,
+    IconData icon,
+    String labelKey,
+  ) {
+    return _DrawerTile(
+      icon: icon,
+      label: l10n.t(labelKey),
+      selected: _at(page),
+      onTap: () => onSelected(page),
+    );
+  }
 }
 
-/// Shows where the current page sits in the module tree. This is the drawer's
-/// wayfinding cue: the accordion keeps the list short, while the trail keeps
-/// the user oriented when they open it from a deep page.
-class _DrawerLocation extends StatelessWidget {
-  const _DrawerLocation({required this.sections, required this.selected});
+/// Theme is the setting people change most, so it sits in the drawer footer as
+/// three explicit choices instead of a menu that hides the current one.
+class _ThemeSwitch extends StatelessWidget {
+  const _ThemeSwitch({required this.l10n, required this.settings});
 
-  final List<_DrawerEntry> sections;
-  final int selected;
+  final L10n l10n;
+  final AppSettings settings;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final path = _findPath(sections, selected);
-    if (path == null || path.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+    final options = <(ThemeMode, IconData, String)>[
+      (ThemeMode.light, Icons.light_mode_outlined, l10n.t('ui.light')),
+      (ThemeMode.dark, Icons.dark_mode_outlined, l10n.t('ui.dark')),
+      (ThemeMode.system, Icons.brightness_auto_outlined, l10n.t('ui.system')),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: c.cardAlt,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: c.line),
+      ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(Icons.my_location_rounded, size: 14, color: c.muted),
-          ),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  for (var i = 0; i < path.length; i++) ...[
-                    if (i > 0)
-                      TextSpan(
-                        text: '  /  ',
-                        style: TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontSize: 11.5,
-                          color: c.muted.withValues(alpha: 0.65),
-                        ),
-                      ),
-                    TextSpan(
-                      text: path[i].label,
-                      style: TextStyle(
-                        fontFamily: 'Vazirmatn',
-                        fontSize: 11.5,
-                        fontWeight: i == path.length - 1
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: i == path.length - 1 ? c.accent : c.muted,
+          for (final option in options)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: settings.themeMode == option.$1,
+                label: option.$3,
+                child: Material(
+                  color: settings.themeMode == option.$1
+                      ? c.card
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  child: InkWell(
+                    onTap: () => settings.setThemeMode(option.$1),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            option.$2,
+                            size: 16,
+                            color: settings.themeMode == option.$1
+                                ? c.accent
+                                : c.muted,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              option.$3,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Vazirmatn',
+                                fontSize: 12,
+                                fontWeight: settings.themeMode == option.$1
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: settings.themeMode == option.$1
+                                    ? c.text
+                                    : c.muted,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ],
+                  ),
+                ),
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
-          ),
         ],
       ),
     );
   }
 }
 
-class _DrawerSearchField extends StatelessWidget {
-  const _DrawerSearchField({
-    required this.l10n,
-    required this.controller,
-    required this.onChanged,
-  });
-
-  final L10n l10n;
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return TextField(
-      controller: controller,
-      onChanged: onChanged,
-      textInputAction: TextInputAction.search,
-      style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 13),
-      decoration: InputDecoration(
-        isDense: true,
-        filled: true,
-        fillColor: c.cardAlt,
-        hintText: l10n.t('ui.search_modules_2'),
-        hintStyle: TextStyle(
-          fontFamily: 'Vazirmatn',
-          fontSize: 12.5,
-          color: c.muted,
-        ),
-        prefixIcon: Icon(Icons.search_rounded, size: 19, color: c.muted),
-        suffixIcon: controller.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: l10n.t('ui.clear'),
-                onPressed: () {
-                  controller.clear();
-                  onChanged('');
-                },
-                icon: Icon(Icons.close_rounded, size: 17, color: c.muted),
-              ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 12,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: c.line),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: c.line),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: c.accent.withValues(alpha: 0.65)),
-        ),
-      ),
-    );
-  }
-}
-
-class _SearchResult {
-  const _SearchResult(this.entry, this.path);
-
-  final _DrawerEntry entry;
-  final String path;
-}
-
-class _DrawerSearchResults extends StatelessWidget {
-  const _DrawerSearchResults({
-    required this.sections,
-    required this.l10n,
-    required this.selected,
-    required this.onSelected,
-    required this.query,
-  });
-
-  final List<_DrawerEntry> sections;
-  final L10n l10n;
-  final int selected;
-  final ValueChanged<int> onSelected;
-  final String query;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final results = _searchNav(sections, query);
-    if (results.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            l10n.t('ui.no_module_matches_that_search'),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Vazirmatn',
-              fontSize: 12.5,
-              height: 1.7,
-              color: c.muted,
+Future<void> _showLanguageDialog(BuildContext context, L10n l10n) async {
+  final settings = SettingsScope.of(context);
+  final current = settings.locale.languageCode;
+  final chosen = await showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(l10n.t('ui.language')),
+      children: [
+        for (final language in appLanguages)
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(language.code),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        language.nativeName,
+                        style: TextStyle(
+                          fontFamily: 'Vazirmatn',
+                          fontWeight: language.code == current
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        language.englishName,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                if (language.code == current)
+                  Icon(
+                    Icons.check_rounded,
+                    size: 18,
+                    color: context.colors.accent,
+                  ),
+              ],
             ),
           ),
-        ),
-      );
-    }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 20),
-      children: [
-        for (final result in results)
-          _DrawerTile(
-            icon: result.entry.icon,
-            label: result.entry.label,
-            hint: result.entry.hint,
-            subtitle: result.path,
-            selected: selected == result.entry.index,
-            onTap: () => onSelected(result.entry.index!),
-          ),
       ],
-    );
-  }
+    ),
+  );
+  if (chosen != null) await settings.setLocale(Locale(chosen));
 }
 
-List<_DrawerEntry>? _findPath(List<_DrawerEntry> entries, int index) {
-  for (final entry in entries) {
-    if (entry.index == index) return [entry];
-    if (entry.children.isNotEmpty) {
-      final tail = _findPath(entry.children, index);
-      if (tail != null) return [entry, ...tail];
-    }
-  }
-  return null;
-}
-
-bool _containsIndex(_DrawerEntry entry, int index) {
-  if (entry.index == index) return true;
-  for (final child in entry.children) {
-    if (_containsIndex(child, index)) return true;
-  }
-  return false;
-}
-
-int _leafCount(_DrawerEntry entry) {
-  if (!entry.isGroup) return 1;
-  var total = 0;
-  for (final child in entry.children) {
-    total += _leafCount(child);
-  }
-  return total;
-}
-
-List<_SearchResult> _searchNav(List<_DrawerEntry> sections, String query) {
-  final results = <_SearchResult>[];
-  void walk(List<_DrawerEntry> entries, List<String> path) {
-    for (final entry in entries) {
-      if (entry.isGroup) {
-        walk(entry.children, [...path, entry.label]);
-      } else {
-        final haystack = '${entry.label} ${path.join(' ')}'.toLowerCase();
-        if (haystack.contains(query)) {
-          results.add(_SearchResult(entry, path.join(' / ')));
-        }
-      }
-    }
-  }
-
-  walk(sections, const []);
-  return results;
-}
-
-/// Persistent desktop navigation. It mirrors the drawer but keeps the module
-/// tree visible, which makes moving between calculus tools a single click.
 /// One top-level section of the module directory.
 class _ModuleGroup {
   const _ModuleGroup({this.title, required this.icon, required this.entries});
@@ -1474,175 +1534,6 @@ class _ModuleDirectoryPageState extends State<_ModuleDirectoryPage> {
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SideNav extends StatelessWidget {
-  const _SideNav({
-    required this.l10n,
-    required this.selected,
-    required this.onSelected,
-    required this.onSearch,
-    required this.version,
-  });
-
-  final L10n l10n;
-  final int selected;
-  final ValueChanged<int> onSelected;
-  final VoidCallback onSearch;
-  final String version;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final sections = _navSections(l10n);
-    return Container(
-      key: const ValueKey('nav-side'),
-      width: 280,
-      decoration: BoxDecoration(
-        color: c.card.withValues(alpha: 0.52),
-        border: BorderDirectional(end: BorderSide(color: c.line)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-            child: Row(
-              children: [
-                const InfinitMark(size: 34),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Infinit Lab',
-                        maxLines: 1,
-                        softWrap: false,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              fontFamily: 'SpaceGrotesk',
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.2,
-                            ),
-                      ),
-                      Text(
-                        l10n.t('ui.symbolic_workspace'),
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(fontSize: 11.5),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: _SearchLauncher(l10n: l10n, onTap: onSearch),
-          ),
-          const SizedBox(height: 10),
-          Divider(color: c.line, height: 1),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(10, 12, 10, 20),
-              children: [
-                for (var i = 0; i < sections.length; i++) ...[
-                  if (i > 0 && sections[i].isGroup) const SizedBox(height: 4),
-                  _DrawerNode(
-                    entry: sections[i],
-                    l10n: l10n,
-                    selected: selected,
-                    onSelected: onSelected,
-                    depth: 0,
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (version.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: Text(
-                'v$version',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 11,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SearchLauncher extends StatelessWidget {
-  const _SearchLauncher({required this.l10n, required this.onTap});
-
-  final L10n l10n;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: c.cardAlt,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: c.line),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.search_rounded, size: 18, color: c.muted),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  l10n.t('ui.search_modules'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Vazirmatn',
-                    fontSize: 12.5,
-                    color: c.muted,
-                  ),
-                ),
-              ),
-              if (!_isMobilePlatform)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.card,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: c.line),
-                  ),
-                  child: Text(
-                    'Ctrl K',
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                      fontFamily: 'SpaceGrotesk',
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: c.muted,
-                    ),
-                  ),
-                ),
-            ],
           ),
         ),
       ),
@@ -2482,233 +2373,8 @@ List<_DrawerEntry> _navSections(L10n l10n) {
   ]);
 }
 
-/// Renders either a single drawer row or a collapsible group, at any depth.
-class _DrawerNode extends StatelessWidget {
-  const _DrawerNode({
-    required this.entry,
-    required this.l10n,
-    required this.selected,
-    required this.onSelected,
-    required this.depth,
-  });
-
-  final _DrawerEntry entry;
-  final L10n l10n;
-  final int selected;
-  final ValueChanged<int> onSelected;
-  final int depth;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!entry.isGroup) {
-      return _DrawerTile(
-        icon: entry.icon,
-        label: entry.label,
-        hint: entry.hint,
-        selected: selected == entry.index,
-        onTap: () => onSelected(entry.index!),
-        depth: depth,
-      );
-    }
-    return _DrawerGroupNode(
-      entry: entry,
-      l10n: l10n,
-      selected: selected,
-      onSelected: onSelected,
-      depth: depth,
-    );
-  }
-}
-
-/// Collapsible drawer section. A group with no children expands to a short
-/// honest note instead of a dead link, which is what the empty educational
-/// section needs.
-class _DrawerGroupNode extends StatefulWidget {
-  const _DrawerGroupNode({
-    required this.entry,
-    required this.l10n,
-    required this.selected,
-    required this.onSelected,
-    required this.depth,
-  });
-
-  final _DrawerEntry entry;
-  final L10n l10n;
-  final int selected;
-  final ValueChanged<int> onSelected;
-  final int depth;
-
-  @override
-  State<_DrawerGroupNode> createState() => _DrawerGroupNodeState();
-}
-
-class _DrawerGroupNodeState extends State<_DrawerGroupNode> {
-  late bool _open = _containsSelected();
-
-  @override
-  void didUpdateWidget(covariant _DrawerGroupNode oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // A command-palette jump can land inside a group the user had collapsed.
-    if (widget.selected != oldWidget.selected && _containsSelected()) {
-      _open = true;
-    }
-  }
-
-  bool _containsSelected() => _containsIndex(widget.entry, widget.selected);
-
-  bool get _active => _containsSelected();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final empty = widget.entry.children.isEmpty;
-    final count = _leafCount(widget.entry);
-    final titleSize = widget.depth == 0 ? 13.5 : 12.5;
-    final indent = widget.depth * 12.0;
-    final reduceMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          button: true,
-          expanded: _open,
-          child: Material(
-            color: _active && !_open ? c.accentSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => setState(() => _open = !_open),
-              child: Padding(
-                padding: EdgeInsetsDirectional.only(
-                  start: 13 + indent,
-                  end: 13,
-                  top: widget.depth == 0 ? 12 : 10,
-                  bottom: widget.depth == 0 ? 12 : 10,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      widget.entry.icon,
-                      size: widget.depth == 0 ? 19 : 17,
-                      color: _active ? c.accent : c.muted,
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            widget.entry.label,
-                            style: TextStyle(
-                              fontFamily: 'Vazirmatn',
-                              fontSize: titleSize,
-                              fontWeight: _active
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                              color: _active ? c.accent : c.text,
-                            ),
-                          ),
-                          if (widget.depth == 0 &&
-                              widget.entry.hint != null &&
-                              widget.entry.hint!.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                widget.entry.hint!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'Vazirmatn',
-                                  fontSize: 11,
-                                  color: c.muted,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (count > 0) ...[
-                      const SizedBox(width: 8),
-                      // A count is meta, so it reads as quiet text instead of a
-                      // pill repeated on every group header.
-                      Text(
-                        '$count',
-                        style: TextStyle(
-                          fontFamily: 'SpaceGrotesk',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color: _active ? c.accent : c.muted,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: 4),
-                    AnimatedRotation(
-                      turns: _open ? 0.5 : 0.0,
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 180),
-                      child: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 21,
-                        color: _active ? c.accent : c.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        AnimatedSize(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 190),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: _open
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (empty)
-                      Padding(
-                        padding: EdgeInsetsDirectional.fromSTEB(
-                          13 + indent,
-                          6,
-                          13,
-                          10,
-                        ),
-                        child: Text(
-                          widget.l10n.t(
-                            'ui.nothing_has_been_added_to_this_section_yet',
-                          ),
-                          style: TextStyle(
-                            fontFamily: 'Vazirmatn',
-                            fontSize: 12,
-                            height: 1.7,
-                            color: c.muted,
-                          ),
-                        ),
-                      ),
-                    for (final child in widget.entry.children)
-                      _DrawerNode(
-                        entry: child,
-                        l10n: widget.l10n,
-                        selected: widget.selected,
-                        onSelected: widget.onSelected,
-                        depth: widget.depth + 1,
-                      ),
-                  ],
-                )
-              : const SizedBox(width: double.infinity, height: 0),
-        ),
-      ],
-    );
-  }
-}
-
+/// One destination row in the drawer. Icon plus label, never icon alone: the
+/// subject does not depend on colour memory.
 class _DrawerTile extends StatelessWidget {
   const _DrawerTile({
     required this.icon,
@@ -2716,27 +2382,19 @@ class _DrawerTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.hint,
-    this.subtitle,
-    this.depth = 0,
   });
 
   final IconData icon;
   final String label;
   final String? hint;
-  final String? subtitle;
   final bool selected;
   final VoidCallback onTap;
-  final int depth;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: EdgeInsetsDirectional.only(
-        start: depth * 12.0,
-        top: 2,
-        bottom: 2,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
         color: selected ? c.accentSoft : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
@@ -2764,20 +2422,6 @@ class _DrawerTile extends StatelessWidget {
                           color: selected ? c.accent : c.text,
                         ),
                       ),
-                      if (subtitle != null && subtitle!.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Vazirmatn',
-                              fontSize: 11,
-                              color: c.muted,
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ),
@@ -2819,52 +2463,11 @@ class _DrawerTile extends StatelessWidget {
 /// The Infinit Lab mark: the same artwork as the launcher icon, tinted with the
 /// active palette. Using the real drawing instead of a tiny hand-built path
 /// keeps the loops and the 0/1 counters smooth at header sizes.
-class InfinitMark extends StatelessWidget {
-  const InfinitMark({super.key, this.size = 42, this.tilt = 0});
-
-  /// Height of the mark; the artwork is a little wider than it is tall.
-  final double size;
-
-  /// Optional lean in degrees. The header leaves it at 0 so the mark sits
-  /// square with the title and menu button.
-  final double tilt;
-
-  static const _aspect = 878 / 513;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final mark = SizedBox(
-      width: size * _aspect,
-      height: size,
-      child: ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (rect) => LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [
-            c.accent,
-            Color.lerp(c.accent, c.accentAlt, 0.55)!,
-            c.accentAlt,
-          ],
-        ).createShader(rect),
-        child: Image.asset(
-          'assets/branding/infinit-mark.png',
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.high,
-          excludeFromSemantics: true,
-        ),
-      ),
-    );
-    if (tilt == 0) return mark;
-    return Transform.rotate(angle: tilt * math.pi / 180, child: mark);
-  }
-}
-
 class _Header extends StatelessWidget {
   const _Header({
     required this.l10n,
-    required this.showMenu,
+    required this.title,
+    required this.isHome,
     required this.onMenu,
     required this.onHome,
     required this.onSearch,
@@ -2873,7 +2476,11 @@ class _Header extends StatelessWidget {
   });
 
   final L10n l10n;
-  final bool showMenu;
+
+  /// The current screen's name. The brand mark is only on Lab; inner screens
+  /// show where the reader is, so the title is the way back marker.
+  final String title;
+  final bool isHome;
   final VoidCallback onMenu;
   final VoidCallback? onHome;
   final VoidCallback onSearch;
@@ -2882,81 +2489,162 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The header is shared by desktop and phones; the mark needs to stay
-    // proportionate to the title on a narrow screen instead of dominating it.
-    // Use the row's own constraints: a split window can be narrower than the
-    // screen reported by MediaQuery.
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 700;
-        return Row(
-          children: [
-            if (showMenu) ...[
+        final showPalette = constraints.maxWidth >= 880;
+        return SizedBox(
+          height: 56,
+          child: Row(
+            children: [
               _RoundIconButton(
                 tooltip: l10n.t('ui.open_menu'),
                 icon: Icons.menu_rounded,
                 onPressed: onMenu,
               ),
-              const SizedBox(width: 14),
-            ],
-            if (onHome != null) ...[
-              _RoundIconButton(
-                tooltip: l10n.t('ui.home'),
-                icon: Icons.home_outlined,
-                onPressed: onHome!,
-              ),
-              const SizedBox(width: 14),
-            ],
-            if (!compact) ...[
-              const InfinitMark(size: 42, tilt: 0),
-              const SizedBox(width: 14),
-            ],
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Infinit Lab',
-                    maxLines: 1,
-                    softWrap: false,
-                    textDirection: TextDirection.ltr,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontFamily: 'SpaceGrotesk',
-                      fontSize: 27,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.6,
-                    ),
+              if (onHome != null) ...[
+                const SizedBox(width: 4),
+                _RoundIconButton(
+                  tooltip: l10n.t('ui.back'),
+                  icon: Icons.arrow_back_rounded,
+                  onPressed: onHome!,
+                ),
+              ],
+              const SizedBox(width: 8),
+              if (isHome && !compact) ...[
+                const InfinitMark(size: 34),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: isHome ? TextDirection.ltr : null,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontFamily: isHome ? 'SpaceGrotesk' : 'Vazirmatn',
+                    fontSize: isHome ? 24 : 16,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: isHome ? -0.5 : -0.3,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 4),
-            if (onShortcuts != null && !compact) ...[
-              _RoundIconButton(
-                tooltip: l10n.t('ui.keyboard_shortcuts'),
-                icon: Icons.keyboard_alt_outlined,
-                onPressed: onShortcuts!,
-              ),
-              const SizedBox(width: 8),
+              if (showPalette) ...[
+                const SizedBox(width: 24),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: _HeaderSearch(l10n: l10n, onTap: onSearch),
+                  ),
+                ),
+              ],
+              if (onShortcuts != null && !compact) ...[
+                const SizedBox(width: 6),
+                _RoundIconButton(
+                  tooltip: l10n.t('ui.keyboard_shortcuts'),
+                  icon: Icons.keyboard_alt_outlined,
+                  onPressed: onShortcuts!,
+                ),
+              ],
+              // The palette field already is the search on wide screens.
+              if (!showPalette) ...[
+                const SizedBox(width: 4),
+                _RoundIconButton(
+                  tooltip: _isMobilePlatform
+                      ? l10n.t('ui.search_modules')
+                      : l10n.t('ui.search_modules_ctrl_k'),
+                  icon: Icons.search_rounded,
+                  onPressed: onSearch,
+                ),
+              ],
+              // A phone has room for the page name, search and one action.
+              // Settings stays in the drawer, one clearly labelled tap away.
+              if (!compact || isHome) ...[
+                const SizedBox(width: 4),
+                _RoundIconButton(
+                  tooltip: l10n.t('ui.settings_ctrl'),
+                  icon: Icons.settings_rounded,
+                  onPressed: onSettings,
+                ),
+              ],
             ],
-            _RoundIconButton(
-              tooltip: _isMobilePlatform
-                  ? l10n.t('ui.search_modules')
-                  : l10n.t('ui.search_modules_ctrl_k'),
-              icon: Icons.search_rounded,
-              onPressed: onSearch,
-            ),
-            const SizedBox(width: 8),
-            _RoundIconButton(
-              tooltip: l10n.t('ui.settings_ctrl'),
-              icon: Icons.settings_rounded,
-              onPressed: onSettings,
-            ),
-          ],
+          ),
         );
       },
+    );
+  }
+}
+
+/// The command-palette field in the desktop header. It is a button, not an
+/// input: typing belongs in the palette's own search box, which owns focus,
+/// history and keyboard navigation.
+class _HeaderSearch extends StatelessWidget {
+  const _HeaderSearch({required this.l10n, required this.onTap});
+
+  final L10n l10n;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: l10n.t('ui.search_modules_ctrl_k'),
+      child: Material(
+        color: c.cardAlt,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 360),
+            padding: const EdgeInsetsDirectional.fromSTEB(11, 9, 7, 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: c.line),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.search_rounded, size: 17, color: c.muted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.t('ui.search_modules_2'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: 12.5,
+                      color: c.muted,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.card,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: c.line),
+                  ),
+                  child: Text(
+                    'Ctrl K',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      fontFamily: 'SpaceGrotesk',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: c.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -3023,7 +2711,11 @@ class _RoundIconButton extends StatelessWidget {
       style: IconButton.styleFrom(
         backgroundColor: c.card,
         side: BorderSide(color: c.line),
-        padding: const EdgeInsets.all(12),
+        // The circle stays 40; the padded tap target keeps 48 for the
+        // accessibility guideline.
+        minimumSize: const Size(40, 40),
+        padding: const EdgeInsets.all(10),
+        tapTargetSize: MaterialTapTargetSize.padded,
       ),
       icon: Icon(icon, size: 20, color: c.muted),
     );
@@ -3032,117 +2724,16 @@ class _RoundIconButton extends StatelessWidget {
 
 // --------------------------------------------------------------------- home
 
-class _OdeForm {
-  const _OdeForm({
-    required this.labelKey,
-    required this.standard,
-    required this.example,
-    required this.order,
-  });
-
-  final String labelKey;
-  final String standard; // LaTeX
-  final String example;
-  final int order;
-}
-
-const _forms = <_OdeForm>[
-  _OdeForm(
-    labelKey: 'ui.ode_form.exact',
-
-    standard: r'M\,dx + N\,dy = 0',
-    example: '(2x+y) + (x+2y)y\' = 0',
-    order: 1,
-  ),
-  _OdeForm(
-    labelKey: 'ui.ode_form.homogeneous',
-
-    standard: r"y' = f\left(\frac{y}{x}\right)",
-    example: "y' = (x^2+y^2)/(x*y)",
-    order: 1,
-  ),
-  _OdeForm(
-    labelKey: 'ui.ode_form.linear',
-
-    standard: r"y' + P(x)\,y = Q(x)",
-    example: "y' + y/x = x^2",
-    order: 1,
-  ),
-  _OdeForm(
-    labelKey: 'ui.ode_form.bernoulli',
-
-    standard: r"y' + P(x)\,y = Q(x)\,y^n",
-    example: "y' = x*y + y^2",
-    order: 1,
-  ),
-  _OdeForm(
-    labelKey: 'ui.ode_form.clairaut',
-
-    standard: r"y = x\,y' + f(y')",
-    example: "y = x*y' + (y')^2",
-    order: 1,
-  ),
-  _OdeForm(
-    labelKey: 'ui.ode_form.lagrange',
-
-    standard: r"y = x\,g(y') + f(y')",
-    example: "y = 2*x*y' + (y')^2",
-    order: 1,
-  ),
-  _OdeForm(
-    labelKey: 'ui.ode_form.riccati',
-
-    standard: r"y' = P + Qy + Ry^2",
-    example: "y' = y^2 - 2/x^2",
-    order: 1,
-  ),
-  _OdeForm(
-    labelKey: 'ui.ode_form.separable',
-
-    standard: r"y' = f(x)\,g(y)",
-    example: "y' = y^2",
-    order: 1,
-  ),
-  _OdeForm(
-    labelKey: 'ui.ode_form.linear_substitution',
-
-    standard: r"y' = f(ax+by+c)",
-    example: "y' = (x+y)^2",
-    order: 1,
-  ),
-  _OdeForm(
-    labelKey: 'ui.ode_form.constant_coefficients',
-
-    standard: r"y'' + p\,y' + q\,y = f(x)",
-    example: "y'' - 3y' + 2y = 0",
-    order: 2,
-  ),
-  _OdeForm(
-    labelKey: 'ui.ode_form.direct_integration',
-
-    standard: r"y'' = f(x)",
-    example: "y'' = 6x",
-    order: 2,
-  ),
-  _OdeForm(
-    labelKey: 'ui.ode_form.oscillator',
-
-    standard: r"y'' + \omega^2 y = 0",
-    example: "y'' + y = 0",
-    order: 2,
-  ),
-];
-
-/// Recent problems and bookmarks, shown above the catalogue.
-///
-/// The strip is the "continue" affordance: a reader who solved something a
-/// minute ago should not have to find the module again.  A bookmark keeps the
-/// problem after the history is cleared.
 class _LibrarySection extends StatelessWidget {
-  const _LibrarySection({required this.l10n, required this.onOpen});
+  const _LibrarySection({
+    required this.l10n,
+    required this.onOpen,
+    this.onSeeAll,
+  });
 
   final L10n l10n;
   final ValueChanged<LibraryEntry> onOpen;
+  final VoidCallback? onSeeAll;
 
   @override
   Widget build(BuildContext context) {
@@ -3189,9 +2780,20 @@ class _LibrarySection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (recent.isNotEmpty) ...[
-          SectionLabel(
-            l10n.t('ui.recent_problems'),
-            icon: Icons.history_rounded,
+          Row(
+            children: [
+              Expanded(
+                child: SectionLabel(
+                  l10n.t('ui.continue'),
+                  icon: Icons.history_rounded,
+                ),
+              ),
+              if (onSeeAll != null)
+                TextButton(
+                  onPressed: onSeeAll,
+                  child: Text(l10n.t('ui.see_all')),
+                ),
+            ],
           ),
           const SizedBox(height: 10),
           strip(recent),
@@ -3307,52 +2909,55 @@ class _LibraryCard extends StatelessWidget {
   }
 }
 
-class _HomePage extends StatefulWidget {
+class _HomePage extends StatelessWidget {
   const _HomePage({
     required this.l10n,
     required this.onOpen,
     required this.onBrowse,
+    required this.onScan,
+    required this.onHistory,
   });
 
   final L10n l10n;
   final void Function(int index, {String? seed, Map<String, String>? fields})
   onOpen;
   final VoidCallback onBrowse;
-
-  @override
-  State<_HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<_HomePage> {
-  int _order = 1;
+  final ValueChanged<ScanSource> onScan;
+  final VoidCallback onHistory;
 
   @override
   Widget build(BuildContext context) {
-    final l = widget.l10n;
-    final c = context.colors;
-    final forms = _forms.where((f) => f.order == _order).toList();
-
+    final l = l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _hero(context, l),
-        const SizedBox(height: 16),
+        // One primary action. Everything below is a shortcut into the same
+        // Solve screen, never a second way of entering a problem.
+        _AskBar(
+          l10n: l,
+          onType: () => onOpen(2),
+          onScan: () => onScan(ScanSource.camera),
+          onWrite: () => onScan(ScanSource.ink),
+        ),
+        const SizedBox(height: 24),
         _LibrarySection(
           l10n: l,
-          onOpen: (entry) => widget.onOpen(
+          onOpen: (entry) => onOpen(
             entry.page,
             seed: entry.input,
             fields: entry.fields,
           ),
+          onSeeAll: onHistory,
         ),
-        const SizedBox(height: 16),
-        _WideCard(
-          icon: Icons.widgets_rounded,
-          title: l.t('ui.browse_modules'),
-          subtitle: l.t('ui.browse_modules_subtitle'),
-          onTap: widget.onBrowse,
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 26),
+        SectionLabel(l.t('ui.areas'), icon: Icons.grid_view_rounded),
+        const SizedBox(height: 12),
+        _Areas(l10n: l, onOpen: onOpen, onBrowse: onBrowse),
+        const SizedBox(height: 28),
+        SectionLabel(l.t('ui.examples'), icon: Icons.lightbulb_outline_rounded),
+        const SizedBox(height: 12),
+        _Examples(l10n: l, onOpen: onOpen),
+        const SizedBox(height: 30),
         LearningCard(
           l10n: l,
           title: l.t('ui.how_to_read_a_solution'),
@@ -3364,410 +2969,15 @@ class _HomePageState extends State<_HomePage> {
             l.t('ui.validation_substitutes_the_answer_back_a_failed'),
           ],
         ),
-        const SizedBox(height: 28),
-        const SizedBox(height: 32),
-        SectionLabel(l.t('ui.more_sections')),
-        const SizedBox(height: 12),
-        _topicCards(context, l),
-        const SizedBox(height: 32),
-        SectionLabel(l.t('ui.analysis_tools')),
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 620;
-            final cards = [
-              _WideCard(
-                icon: Icons.grid_on_rounded,
-                title: l.t('ui.wronskian'),
-                subtitle: l.t('ui.linear_independence_of_a_set_of_functions'),
-                onTap: () => widget.onOpen(3),
-              ),
-              _WideCard(
-                icon: Icons.join_inner_rounded,
-                title: l.t('ui.envelope_trajectories'),
-                subtitle: l.t(
-                  'ui.envelopes_of_a_family_orthogonal_trajectories_an',
-                ),
-                onTap: () => widget.onOpen(4),
-              ),
-            ];
-            if (!wide) {
-              return Column(
-                children: [
-                  for (var i = 0; i < cards.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 10),
-                    cards[i],
-                  ],
-                ],
-              );
-            }
-            return IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: cards[0]),
-                  const SizedBox(width: 10),
-                  Expanded(child: cards[1]),
-                ],
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 32),
-        SectionLabel(l.t('ui.calculus_tools')),
-        const SizedBox(height: 12),
-        _calculusRow(context, l),
-        SoftCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SectionLabel(
-                l.t('ui.forms_we_recognise'),
-                icon: Icons.functions_rounded,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l.t('ui.pick_the_form_closest_to_your_equation'),
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(fontSize: 13, height: 1.6),
-              ),
-              const SizedBox(height: 14),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final switcher = SegmentedButton<int>(
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    segments: [
-                      ButtonSegment(
-                        value: 1,
-                        label: Text(l.t('ui.first_order')),
-                      ),
-                      ButtonSegment(
-                        value: 2,
-                        label: Text(l.t('ui.second_order')),
-                      ),
-                    ],
-                    selected: {_order},
-                    onSelectionChanged: (v) => setState(() => _order = v.first),
-                  );
-                  return Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: switcher,
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  final columns = width >= 900 ? 3 : (width >= 580 ? 2 : 1);
-                  const gap = 10.0;
-                  final itemWidth = (width - gap * (columns - 1)) / columns;
-                  return Wrap(
-                    spacing: gap,
-                    runSpacing: gap,
-                    children: [
-                      for (final form in forms)
-                        SizedBox(
-                          width: itemWidth,
-                          child: _FormCard(
-                            label: l.t(form.labelKey),
-                            latex: form.standard,
-                            onTap: () => widget.onOpen(2, seed: form.example),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 26),
         Center(
           child: Text(
             l.t('ui.see_the_steps_not_just_the_answer'),
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(fontSize: 12, letterSpacing: 0.2, color: c.muted),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _hero(BuildContext context, L10n l) {
-    final c = context.colors;
-    // The accent wash marks the hero as the single focal point of the page.
-    // Everything below it uses flat card surfaces.
-    final copy = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          l.t('ui.mathematics_workbench'),
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontSize: 27,
-            fontWeight: FontWeight.w700,
-            height: 1.25,
-            letterSpacing: -0.4,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          l.t('ui.type_any_problem_from_any_section_and_read_the'),
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.65),
-        ),
-        const SizedBox(height: 18),
-        // Equal-weight entry points: the app is a workbench, not an ODE
-        // solver with extras, so no single area gets the primary button.
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final entry in [
-              (
-                icon: Icons.functions_rounded,
-                label: l.t('ui.differential_equations'),
-                index: 2,
-              ),
-              (
-                icon: Icons.integration_instructions_rounded,
-                label: l.t('ui.integral'),
-                index: 6,
-              ),
-              (
-                icon: Icons.drive_file_rename_outline_rounded,
-                label: l.t('ui.derivative'),
-                index: 5,
-              ),
-              (
-                icon: Icons.grid_on_rounded,
-                label: l.t('ui.linear_algebra'),
-                index: 1,
-              ),
-            ])
-              FilledButton.tonalIcon(
-                onPressed: () => widget.onOpen(entry.index),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 11,
-                  ),
-                  textStyle: const TextStyle(
-                    fontFamily: 'Vazirmatn',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                icon: Icon(entry.icon, size: 17),
-                label: Text(entry.label),
-              ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        Wrap(
-          spacing: 16,
-          runSpacing: 8,
-          children: [
-            _HeroFeature(
-              icon: Icons.check_circle_outline_rounded,
-              label: l.t('ui.exact_rational_arithmetic'),
-            ),
-            _HeroFeature(
-              icon: Icons.route_outlined,
-              label: l.t('ui.every_step_explained'),
-            ),
-            _HeroFeature(
-              icon: Icons.cloud_off_rounded,
-              label: l.t('ui.works_fully_offline'),
-            ),
-          ],
-        ),
-      ],
-    );
-
-    // Quiet chrome around a rich preview: the example panel carries the
-    // accent and the detail, the hero surface stays on the neutral ramp.
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: c.line),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < 780) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                copy,
-                const SizedBox(height: 22),
-                _HeroPreview(l10n: l),
-              ],
-            );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(flex: 6, child: copy),
-              const SizedBox(width: 28),
-              Expanded(flex: 5, child: _HeroPreview(l10n: l)),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  /// Five entry points that are not differential equations.  Each card names
-  /// the topic in one line and shows its defining formula, so the home page
-  /// reads as a map of the whole workbench instead of a list of ODE forms.
-  Widget _topicCards(BuildContext context, L10n l) {
-    final cards = <Widget>[
-      _WideCard(
-        icon: Icons.grid_on_rounded,
-        title: l.t('ui.linear_algebra'),
-        subtitle: l.t('linalg.home.subtitle'),
-        formula: r"A\mathbf{x} = \mathbf{b}",
-        onTap: () => widget.onOpen(1),
-      ),
-      _WideCard(
-        icon: Icons.square_foot_rounded,
-        title: l.t('topic.euler_equations.title'),
-        subtitle: l.t('topic.euler_equations.blurb'),
-        formula: r"x^{2}y'' + axy' + by = 0",
-        onTap: () => widget.onOpen(111),
-      ),
-      _WideCard(
-        icon: Icons.straighten_rounded,
-        title: l.t('topic.sturm_liouville.title'),
-        subtitle: l.t('topic.sturm_liouville.blurb'),
-        formula: r"-(p\,y')' + q\,y = \lambda\,w\,y",
-        onTap: () => widget.onOpen(91),
-      ),
-      _WideCard(
-        icon: Icons.transform_rounded,
-        title: l.t('topic.laplace.title'),
-        subtitle: l.t('topic.laplace.blurb'),
-        formula: r"\mathcal{L}\{y''\} = s^{2}Y - s\,y(0) - y'(0)",
-        onTap: () => widget.onOpen(37),
-      ),
-      _WideCard(
-        icon: Icons.waves_rounded,
-        title: l.t('topic.fourier_series.title'),
-        subtitle: l.t('topic.fourier_series.blurb'),
-        formula: r"f(x) \sim \frac{a_0}{2} + \sum a_n\cos\frac{n\pi x}{L} + b_n\sin\frac{n\pi x}{L}",
-        onTap: () => widget.onOpen(40),
-      ),
-      _WideCard(
-        icon: Icons.blur_circular_rounded,
-        title: l.t('topic.phase_portrait.title'),
-        subtitle: l.t('topic.phase_portrait.blurb'),
-        formula: r"x' = ax + by,\quad y' = cx + dy",
-        onTap: () => widget.onOpen(29),
-      ),
-    ];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 620;
-        if (!wide) {
-          return Column(
-            children: [
-              for (var i = 0; i < cards.length; i++) ...[
-                if (i > 0) const SizedBox(height: 10),
-                cards[i],
-              ],
-            ],
-          );
-        }
-        final width = (constraints.maxWidth - 10) / 2;
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final card in cards) SizedBox(width: width, child: card),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _calculusRow(BuildContext context, L10n l) {
-    final c = context.colors;
-    final items = [
-      (
-        icon: Icons.drive_file_rename_outline_rounded,
-        label: l.t('ui.derivative'),
-        index: 5,
-      ),
-      (
-        icon: Icons.integration_instructions_rounded,
-        label: l.t('ui.integral'),
-        index: 6,
-      ),
-      (icon: Icons.linear_scale_rounded, label: l.t('ui.limit'), index: 7),
-      (icon: Icons.timeline_rounded, label: l.t('ui.continuity'), index: 8),
-      (icon: Icons.explore_rounded, label: l.t('ui.domain_range'), index: 9),
-    ];
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (final item in items)
-          TextButton.icon(
-            onPressed: () => widget.onOpen(item.index),
-            style: TextButton.styleFrom(
-              foregroundColor: c.text,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              minimumSize: const Size(0, 40),
-              textStyle: const TextStyle(
-                fontFamily: 'Vazirmatn',
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            icon: Icon(item.icon, size: 15, color: c.muted),
-            label: Text(item.label),
-          ),
-      ],
-    );
-  }
-}
-
-class _HeroFeature extends StatelessWidget {
-  const _HeroFeature({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 15, color: c.accent),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Vazirmatn',
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              color: c.muted,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 12,
+              letterSpacing: 0.1,
+              color: context.colors.muted,
             ),
           ),
         ),
@@ -3776,147 +2986,84 @@ class _HeroFeature extends StatelessWidget {
   }
 }
 
-class _HeroPreview extends StatelessWidget {
-  const _HeroPreview({required this.l10n});
-
-  final L10n l10n;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    // One short formula from each area, so the preview reads as a map of the
-    // workbench instead of a single solved equation.
-    final items = <(IconData, String, String)>[
-      (
-        Icons.drive_file_rename_outline_rounded,
-        l10n.t('ui.derivative'),
-        r"\frac{d}{dx}\sin x = \cos x",
-      ),
-      (
-        Icons.integration_instructions_rounded,
-        l10n.t('ui.integral'),
-        r"\int x\,e^{x}\,dx = e^{x}(x-1)",
-      ),
-      (
-        Icons.linear_scale_rounded,
-        l10n.t('ui.limit'),
-        r"\lim_{x\to 0}\frac{\sin x}{x} = 1",
-      ),
-      (
-        Icons.grid_on_rounded,
-        l10n.t('ui.linear_algebra'),
-        r"A\mathbf{x} = \mathbf{b}",
-      ),
-    ];
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      decoration: BoxDecoration(
-        color: c.background.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: c.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.explore_rounded, size: 15, color: c.accent),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  l10n.t('ui.quick_tour'),
-                  style: TextStyle(
-                    fontFamily: 'Vazirmatn',
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.2,
-                    color: c.muted,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          for (var i = 0; i < items.length; i++) ...[
-            const SizedBox(height: 9),
-            Row(
-              children: [
-                Icon(items[i].$1, size: 14, color: c.muted),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    items[i].$2,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Vazirmatn',
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: c.muted,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _MathLine(
-                    latex: items[i].$3,
-                    color: c.text,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
-          Divider(height: 1, color: c.line),
-          const SizedBox(height: 10),
-          Text(
-            l10n.t('ui.and_dozens_more'),
-            style: TextStyle(
-              fontFamily: 'Vazirmatn',
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: c.accent,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MathLine extends StatelessWidget {
-  const _MathLine({
-    required this.latex,
-    required this.color,
-    this.fontSize = 14,
+/// The single entry point: type, scan or write. The bar itself opens Solve;
+/// the three trailing buttons are the three input paths it names.
+class _AskBar extends StatelessWidget {
+  const _AskBar({
+    required this.l10n,
+    required this.onType,
+    required this.onScan,
+    required this.onWrite,
   });
 
-  final String latex;
-  final Color color;
-  final double fontSize;
+  final L10n l10n;
+  final VoidCallback onType;
+  final VoidCallback onScan;
+  final VoidCallback onWrite;
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Math.tex(
-            latex,
-            textStyle: TextStyle(
-              fontFamily: 'Vazirmatn',
-              fontSize: fontSize,
-              color: color,
-            ),
-            onErrorFallback: (error) => Text(
-              latex,
-              style: TextStyle(
-                fontFamily: 'DejaVu Sans Mono',
-                fontSize: fontSize - 1,
-                color: color,
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: l10n.t('ui.ask_hint'),
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(OdeRadius.lg),
+          border: Border.all(color: c.line, width: 1.2),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onType,
+            borderRadius: BorderRadius.circular(OdeRadius.lg),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 10, 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: c.accentSoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.functions_rounded,
+                      size: 19,
+                      color: c.accent,
+                    ),
+                  ),
+                  const SizedBox(width: OdeSpace.md),
+                  Expanded(
+                    child: Text(
+                      l10n.t('ui.ask_hint'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: c.muted,
+                        fontFamily: 'Vazirmatn',
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                  _AskAction(
+                    icon: Icons.keyboard_alt_outlined,
+                    tooltip: l10n.t('ui.ask_type'),
+                    onTap: onType,
+                  ),
+                  _AskAction(
+                    icon: Icons.photo_camera_outlined,
+                    tooltip: l10n.t('ui.ask_scan'),
+                    onTap: onScan,
+                  ),
+                  _AskAction(
+                    icon: Icons.draw_outlined,
+                    tooltip: l10n.t('ui.ask_write'),
+                    onTap: onWrite,
+                  ),
+                ],
               ),
             ),
           ),
@@ -3926,64 +3073,276 @@ class _MathLine extends StatelessWidget {
   }
 }
 
-class _FormCard extends StatelessWidget {
-  const _FormCard({
-    required this.label,
-    required this.latex,
+class _AskAction extends StatelessWidget {
+  const _AskAction({
+    required this.icon,
+    required this.tooltip,
     required this.onTap,
   });
 
-  final String label;
-  final String latex;
+  final IconData icon;
+  final String tooltip;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return _HoverSurface(
-      onTap: onTap,
-      radius: 16,
-      childBuilder: (context, hovered) => Padding(
-        padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      icon: Icon(icon, size: 20, color: c.muted),
+      style: IconButton.styleFrom(
+        minimumSize: const Size(40, 40),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+    );
+  }
+}
+
+/// Six areas, each with the plain-language one-liner the plan asks for.
+class _Areas extends StatelessWidget {
+  const _Areas({
+    required this.l10n,
+    required this.onOpen,
+    required this.onBrowse,
+  });
+
+  final L10n l10n;
+  final void Function(int index, {String? seed, Map<String, String>? fields})
+  onOpen;
+  final VoidCallback onBrowse;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final areas = <_Area>[
+      _Area(
+        Icons.functions_rounded,
+        l10n.t('ui.area.de'),
+        l10n.t('ui.area.de.blurb'),
+        c.accent,
+        () => onOpen(2),
+      ),
+      _Area(
+        Icons.architecture_rounded,
+        l10n.t('ui.area.calculus'),
+        l10n.t('ui.area.calculus.blurb'),
+        c.info,
+        () => onOpen(5),
+      ),
+      _Area(
+        Icons.grid_on_rounded,
+        l10n.t('ui.area.linalg'),
+        l10n.t('ui.area.linalg.blurb'),
+        c.success,
+        () => onOpen(1),
+      ),
+      _Area(
+        Icons.timeline_rounded,
+        l10n.t('ui.area.applications'),
+        l10n.t('ui.area.applications.blurb'),
+        c.warning,
+        () => onOpen(24),
+      ),
+      _Area(
+        Icons.join_inner_rounded,
+        l10n.t('ui.area.geometry'),
+        l10n.t('ui.area.geometry.blurb'),
+        c.creative,
+        () => onOpen(4),
+      ),
+      _Area(
+        Icons.science_outlined,
+        l10n.t('ui.area.workbenches'),
+        l10n.t('ui.area.workbenches.blurb'),
+        c.accentAlt,
+        onBrowse,
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final columns = width >= 900 ? 3 : (width >= 600 ? 2 : 1);
+        const gap = 10.0;
+        final itemWidth = (width - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
           children: [
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Vazirmatn',
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: hovered ? c.accent : c.text,
+            for (final area in areas)
+              SizedBox(
+                width: itemWidth,
+                child: _AreaCard(area: area),
               ),
-            ),
-            const SizedBox(height: 6),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Math.tex(
-                  latex,
-                  textStyle: TextStyle(
-                    fontSize: 14,
-                    color: hovered ? c.accent : c.text.withValues(alpha: 0.78),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Area {
+  const _Area(this.icon, this.title, this.blurb, this.tone, this.onTap);
+
+  final IconData icon;
+  final String title;
+  final String blurb;
+  final Color tone;
+  final VoidCallback onTap;
+}
+
+class _AreaCard extends StatelessWidget {
+  const _AreaCard({required this.area});
+
+  final _Area area;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Material(
+      color: c.card,
+      borderRadius: BorderRadius.circular(OdeRadius.lg),
+      child: InkWell(
+        onTap: area.onTap,
+        borderRadius: BorderRadius.circular(OdeRadius.lg),
+        child: Container(
+          padding: const EdgeInsets.all(OdeSpace.lg),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(OdeRadius.lg),
+            border: Border.all(color: c.line),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: area.tone.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: area.tone.withValues(alpha: 0.3),
                   ),
-                  onErrorFallback: (error) => Text(
-                    latex,
-                    style: TextStyle(
-                      fontFamily: 'DejaVu Sans Mono',
-                      fontSize: 12,
-                      color: c.text.withValues(alpha: 0.78),
+                ),
+                child: Icon(area.icon, size: 20, color: area.tone),
+              ),
+              const SizedBox(width: OdeSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      area.title,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.1,
+                      ),
                     ),
+                    const SizedBox(height: 3),
+                    Text(
+                      area.blurb,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: c.muted,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Examples extends StatelessWidget {
+  const _Examples({required this.l10n, required this.onOpen});
+
+  final L10n l10n;
+  final void Function(int index, {String? seed, Map<String, String>? fields})
+  onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final rows = <(int, String, String)>[
+      (2, 'y\' = x*y', 'ui.example.separable'),
+      (2, 'y\'\' + 3*y\' + 2*y = 0', 'ui.example.second_order'),
+      (5, 'x^3*sin(x)', 'ui.example.derivative'),
+      (6, 'x*exp(x)', 'ui.example.integral'),
+      (23, 'sin(x)', 'ui.example.series'),
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(OdeRadius.lg),
+        border: Border.all(color: c.line),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0)
+              Divider(color: c.line, height: 1, indent: 16, endIndent: 16),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () =>
+                    onOpen(rows[i].$1, seed: rows[i].$2),
+                borderRadius: BorderRadius.circular(OdeRadius.lg),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    OdeSpace.lg,
+                    13,
+                    OdeSpace.md,
+                    13,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.t(rows[i].$3),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: c.muted,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 11.5,
+                                  ),
+                            ),
+                            const SizedBox(height: 4),
+                            // A formula cannot break mid-expression, so at
+                            // 200% text it scales down rather than overflowing.
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: MathText(
+                                '\$${rows[i].$2}\$',
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      fontFamily: 'SpaceGrotesk',
+                                      fontSize: 14,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 17,
+                        color: c.muted,
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -3995,16 +3354,12 @@ class _WideCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.formula,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-
-  /// Optional defining formula, rendered under the description.
-  final String? formula;
 
   @override
   Widget build(BuildContext context) {
@@ -4052,30 +3407,6 @@ class _WideCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(fontSize: 12),
                   ),
-                  if (formula != null) ...[
-                    const SizedBox(height: 8),
-                    Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Math.tex(
-                          formula!,
-                          textStyle: TextStyle(
-                            fontSize: 12.5,
-                            color: c.text.withValues(alpha: 0.72),
-                          ),
-                          onErrorFallback: (error) => Text(
-                            formula!,
-                            style: TextStyle(
-                              fontFamily: 'DejaVu Sans Mono',
-                              fontSize: 11,
-                              color: c.text.withValues(alpha: 0.72),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),

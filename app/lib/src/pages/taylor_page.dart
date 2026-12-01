@@ -44,7 +44,6 @@ class _TaylorPageState extends State<TaylorPage> {
   static const _examples = <String>[
     'e^x',
     'sin(x)',
-    'cos(x)',
     'ln(1+x)',
     '1/(1-x)',
     'sqrt(1+x)',

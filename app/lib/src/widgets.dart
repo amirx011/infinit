@@ -1284,7 +1284,7 @@ class ResultView extends StatelessWidget {
         '${l10n.t('ui.problem')}: ${problem!.trim()}',
       if (_answerText.isNotEmpty) '${l10n.t('ui.answer')}: $_answerText',
       if (methodLabel.isNotEmpty) '${l10n.t('ui.method')}: $methodLabel',
-      if (typeLabel.isNotEmpty && typeLabel != methodLabel) '$typeLabel',
+      if (typeLabel.isNotEmpty && typeLabel != methodLabel) typeLabel,
     ].join('\n');
     await showDialog<void>(
       context: context,

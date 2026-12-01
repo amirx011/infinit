@@ -63,8 +63,6 @@ class _LimitPageState extends State<LimitPage> {
     ('x*ln(x)', '0'),
     ('(x^2-4)/(x-2)', '2'),
     ('(3*x^2+2)/(x^2-1)', 'inf'),
-    ('tan(x)/x', '0'),
-    ('1/x', '0'),
   ];
 
   @override

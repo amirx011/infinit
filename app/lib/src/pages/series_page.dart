@@ -59,12 +59,8 @@ class _SeriesPageState extends State<SeriesPage> {
     '1/n',
     '1/2^n',
     '(-1)^n/n',
-    '1/n^0.5',
-    'n/2^n',
-    '(-1)^n/sqrt(n)',
     '1/n!',
     '2^n/n!',
-    '(n/(2*n+1))^n',
   ];
 
   @override
