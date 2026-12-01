@@ -3,6 +3,7 @@
 // "a, b; c, d"; this widget is the only place that string is assembled, so a
 // user never has to type a semicolon.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../l10n.dart';
 import '../theme.dart';
@@ -39,6 +40,25 @@ List<List<String>> parseMatrixCells(String text) {
   return rows;
 }
 
+/// Reads a pasted block — the shape a spreadsheet or another matrix field
+/// copies — into rows. Tabs and newlines separate as well as `,` and `;`, so
+/// a paste from a spreadsheet lands in the right cells.
+List<List<String>> parsePastedMatrix(String text) {
+  final rows = text
+      .replaceAll('\r\n', '\n')
+      .split(RegExp('[;\u061B\n]'))
+      .map((row) => row.trim())
+      .where((row) => row.isNotEmpty)
+      .map(
+        (row) => row
+            .split(RegExp('[,\u060C\t]'))
+            .map((cell) => cell.trim())
+            .toList(),
+      )
+      .toList();
+  return rows;
+}
+
 /// Joins the grid back into the compact text the core parses.
 String joinMatrixCells(List<List<String>> cells) {
   return cells
@@ -68,6 +88,7 @@ class _MatrixInputState extends State<MatrixInput> {
   var _rows = 2;
   var _columns = 2;
   var _syncing = false;
+  final _focus = <List<FocusNode>>[];
 
   L10n get l => widget.l10n;
 
@@ -94,6 +115,11 @@ class _MatrixInputState extends State<MatrixInput> {
     for (final row in _cells) {
       for (final cell in row) {
         cell.dispose();
+      }
+    }
+    for (final row in _focus) {
+      for (final node in row) {
+        node.dispose();
       }
     }
     super.dispose();
@@ -125,14 +151,100 @@ class _MatrixInputState extends State<MatrixInput> {
             ),
         ],
     ];
-    for (final row in _cells) {
-      for (final cell in row) {
-        cell.addListener(_onCellChanged);
+    for (final row in _focus) {
+      for (final node in row) {
+        node.dispose();
       }
+    }
+    _focus.clear();
+    for (var r = 0; r < _rows; r++) {
+      final row = <FocusNode>[];
+      for (var c = 0; c < _columns; c++) {
+        final node = FocusNode(debugLabel: 'matrix-$r-$c');
+        node.onKeyEvent = (node, event) => _onCellKey(event, r, c);
+        row.add(node);
+        _cells[r][c].addListener(() => _onCellEdited(r, c));
+      }
+      _focus.add(row);
     }
   }
 
-  void _onCellChanged() => _pushToField();
+  KeyEventResult _onCellKey(KeyEvent event, int row, int column) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    // Left/right belong to the caret inside the cell. Up/down move between
+    // cells, the way a spreadsheet grid behaves.
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      _focusCell(row + 1, column);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      _focusCell(row - 1, column);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _focusCell(int row, int column) {
+    if (row < 0 || row >= _rows || column < 0 || column >= _columns) return;
+    _focus[row][column].requestFocus();
+  }
+
+  void _onCellEdited(int row, int column) {
+    if (_syncing) return;
+    final text = _cells[row][column].text;
+    if (text.contains('\n') ||
+        text.contains('\t') ||
+        text.contains(';') ||
+        text.contains('\u061B')) {
+      // The cell's controller is mid-notification, so resizing (which disposes
+      // controllers) has to wait for the frame to finish.
+      _syncing = true;
+      _cells[row][column].clear();
+      _syncing = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _applyPasted(text, row, column);
+      });
+      return;
+    }
+    _pushToField();
+  }
+
+  /// Spreads a pasted block across the grid, starting at the focused cell. The
+  /// grid grows when the block is larger than the current shape; nothing is
+  /// silently truncated.
+  void _applyPasted(String text, int row, int column) {
+    final parsed = parsePastedMatrix(text);
+    if (parsed.isEmpty) return;
+    var width = 0;
+    for (final line in parsed) {
+      if (line.length > width) width = line.length;
+    }
+    final rows = (row + parsed.length).clamp(1, kMatrixMaxSize);
+    final columns = (column + width).clamp(1, kMatrixMaxSize);
+    _syncing = true;
+    _resize(rows, columns);
+    for (var r = 0; r < parsed.length && row + r < _rows; r++) {
+      for (var c = 0; c < parsed[r].length && column + c < _columns; c++) {
+        _cells[row + r][column + c].text = parsed[r][c];
+      }
+    }
+    _syncing = false;
+    _pushToField();
+  }
+
+  Future<void> _pasteFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text;
+    if (text == null || text.trim().isEmpty) return;
+    _applyPasted(text, 0, 0);
+  }
+
+  Future<void> _pasteIntoCell(int row, int column) async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text;
+    if (text == null || text.trim().isEmpty) return;
+    _applyPasted(text, row, column);
+  }
 
   void _onExternalChange() {
     if (_syncing) return;
@@ -147,9 +259,10 @@ class _MatrixInputState extends State<MatrixInput> {
     final text = joinMatrixCells([
       for (final row in _cells) [for (final cell in row) cell.text],
     ]);
+    final wasSyncing = _syncing;
     _syncing = true;
     widget.controller.text = text;
-    _syncing = false;
+    _syncing = wasSyncing;
   }
 
   void _resize(int rows, int columns) {
@@ -173,10 +286,21 @@ class _MatrixInputState extends State<MatrixInput> {
               ),
           ],
       ];
-      for (final row in _cells) {
-        for (final cell in row) {
-          cell.addListener(_onCellChanged);
+      for (final row in _focus) {
+        for (final node in row) {
+          node.dispose();
         }
+      }
+      _focus.clear();
+      for (var r = 0; r < _rows; r++) {
+        final row = <FocusNode>[];
+        for (var c = 0; c < _columns; c++) {
+          final node = FocusNode(debugLabel: 'matrix-$r-$c');
+          node.onKeyEvent = (node, event) => _onCellKey(event, r, c);
+          row.add(node);
+          _cells[r][c].addListener(() => _onCellEdited(r, c));
+        }
+        _focus.add(row);
       }
     });
     _pushToField();
@@ -237,6 +361,13 @@ class _MatrixInputState extends State<MatrixInput> {
                 ],
               ),
               IconButton(
+                tooltip: l.t('scan.matrix.paste'),
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                icon: const Icon(Icons.content_paste_rounded),
+                onPressed: _pasteFromClipboard,
+              ),
+              IconButton(
                 tooltip: l.t('scan.matrix.clear'),
                 visualDensity: VisualDensity.compact,
                 iconSize: 18,
@@ -253,55 +384,78 @@ class _MatrixInputState extends State<MatrixInput> {
             ],
           ),
           const SizedBox(height: 4),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: c.cardAlt,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: c.line),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var r = 0; r < _rows; r++)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: r == _rows - 1 ? 0 : 6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var col = 0; col < _columns; col++)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                right: col == _columns - 1 ? 0 : 6,
-                              ),
-                              child: SizedBox(
-                                width: 64,
-                                child: TextField(
-                                  controller: _cells[r][col],
-                                  textDirection: TextDirection.ltr,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontFamily: 'DejaVu Sans Mono',
-                                    fontFamilyFallback: ['monospace'],
-                                    fontSize: 14,
-                                  ),
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 10,
+          FocusTraversalGroup(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: c.cardAlt,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.line),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var r = 0; r < _rows; r++)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          bottom: r == _rows - 1 ? 0 : 6,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var col = 0; col < _columns; col++)
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  right: col == _columns - 1 ? 0 : 6,
+                                ),
+                                child: SizedBox(
+                                  width: 64,
+                                  child: CallbackShortcuts(
+                                    bindings: {
+                                      const SingleActivator(
+                                        LogicalKeyboardKey.keyV,
+                                        control: true,
+                                      ): () =>
+                                          _pasteIntoCell(r, col),
+                                      const SingleActivator(
+                                        LogicalKeyboardKey.keyV,
+                                        meta: true,
+                                      ): () =>
+                                          _pasteIntoCell(r, col),
+                                    },
+                                    child: TextField(
+                                      controller: _cells[r][col],
+                                      focusNode: _focus[r][col],
+                                      textInputAction: TextInputAction.next,
+                                      onSubmitted: (_) =>
+                                          _focusCell(r + 1, col),
+                                      textDirection: TextDirection.ltr,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontFamily: 'DejaVu Sans Mono',
+                                        fontFamilyFallback: ['monospace'],
+                                        fontSize: 14,
+                                      ),
+                                      decoration: InputDecoration(
+                                        isDense: true,
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 10,
+                                            ),
+                                        hintText: '0',
+                                      ),
                                     ),
-                                    hintText: '0',
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

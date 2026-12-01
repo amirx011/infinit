@@ -812,9 +812,8 @@ class _ResultTabsState extends State<_ResultTabs> {
                 ),
               ),
               foregroundColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? c.accent
-                    : c.muted,
+                (states) =>
+                    states.contains(WidgetState.selected) ? c.accent : c.muted,
               ),
               side: WidgetStatePropertyAll(BorderSide(color: c.line)),
             ),
@@ -914,8 +913,7 @@ class ResultView extends StatelessWidget {
       children: [
         if (showSteps && result.steps.isNotEmpty) _stepsCard(context),
         if (showChecks && result.checks.isNotEmpty) ...[
-          if (showSteps && result.steps.isNotEmpty)
-            const SizedBox(height: 18),
+          if (showSteps && result.steps.isNotEmpty) const SizedBox(height: 18),
           _verificationNode(context),
         ],
         if (showChecks &&
@@ -1083,10 +1081,8 @@ class ResultView extends StatelessWidget {
       index: result.steps.length + 1,
       title: Text(
         l10n.t('ui.check_by_substitution'),
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-        ),
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
       ),
       expanded: true,
       onToggle: () {},

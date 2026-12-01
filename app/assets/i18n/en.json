@@ -4288,5 +4288,6 @@
  "ui.families": "Families",
  "ui.check_by_substitution": "Check by substitution",
  "ui.approximate_rk4": "Approximate (RK4)",
- "ui.numeric_graph_note": "These curves are computed numerically with RK4; they are not an exact solution."
+ "ui.numeric_graph_note": "These curves are computed numerically with RK4; they are not an exact solution.",
+ "scan.matrix.paste": "Paste a matrix"
 }

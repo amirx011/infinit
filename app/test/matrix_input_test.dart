@@ -1,10 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/calc_widgets.dart';
 import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/l10n.dart';
 import 'package:infinit/src/theme.dart';
 import 'package:infinit/src/scanner/matrix_input.dart';
+
+/// Stands in for the platform clipboard during a widget test.
+void _mockClipboard(WidgetTester tester, String text) {
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async {
+      if (call.method == 'Clipboard.getData') return {'text': text};
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
+}
+
+Future<void> _paste(WidgetTester tester) async {
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+  await tester.pump();
+  await tester.pump();
+}
 
 void main() {
   setUpAll(() async {
@@ -32,6 +58,22 @@ void main() {
       expect(parseMatrixCells('1\u060C 2\u061B 3'), [
         ['1', '2'],
         ['3', ''],
+      ]);
+    });
+
+    test('reads a pasted block with tabs, newlines and semicolons', () {
+      expect(parsePastedMatrix('1\t2\n3\t4'), [
+        ['1', '2'],
+        ['3', '4'],
+      ]);
+      expect(parsePastedMatrix('5, 6; 7, 8'), [
+        ['5', '6'],
+        ['7', '8'],
+      ]);
+      expect(parsePastedMatrix('1; 2; 3'), [
+        ['1'],
+        ['2'],
+        ['3'],
       ]);
     });
 
@@ -74,6 +116,99 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '7');
     await tester.pump();
     expect(controller.text, '7, 2; 3, 4');
+  });
+
+  testWidgets('a pasted block spreads across the grid', (tester) async {
+    final controller = TextEditingController(text: '1, 2; 3, 4');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MatrixInput(
+              controller: controller,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    _mockClipboard(tester, '10\t20\n30\t40');
+    await tester.tap(find.byType(TextField).first);
+    await tester.pump();
+    await _paste(tester);
+    expect(controller.text, '10, 20; 30, 40');
+    expect(find.byType(TextField), findsNWidgets(4));
+  });
+
+  testWidgets('paste at the edge grows the grid instead of truncating', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: '1, 2; 3, 4');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MatrixInput(
+              controller: controller,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Paste into the second cell: the grid grows to 2×3.
+    _mockClipboard(tester, '5\t6; 7\t8');
+    await tester.tap(find.byType(TextField).at(1));
+    await tester.pump();
+    await _paste(tester);
+    expect(controller.text, '1, 5, 6; 3, 7, 8');
+    expect(find.byType(TextField), findsNWidgets(6));
+  });
+
+  testWidgets('Tab and the arrow keys move between cells', (tester) async {
+    final controller = TextEditingController(text: '1, 2; 3, 4');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MatrixInput(
+              controller: controller,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final fields = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .toList();
+    await tester.tap(find.byType(TextField).first);
+    await tester.pump();
+    expect(fields[0].focusNode?.hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(fields[1].focusNode?.hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(fields[3].focusNode?.hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(fields[1].focusNode?.hasFocus, isTrue);
   });
 
   testWidgets('an external value reshapes the grid', (tester) async {

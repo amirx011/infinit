@@ -56,11 +56,8 @@ class _Symbol {
   final String? altInsert;
   final int altBack;
 
-  _Symbol get alternate => _Symbol(
-    altLabel ?? label,
-    altInsert ?? insert,
-    back: altBack,
-  );
+  _Symbol get alternate =>
+      _Symbol(altLabel ?? label, altInsert ?? insert, back: altBack);
 
   bool get hasAlternate => altInsert != null;
 }
@@ -245,7 +242,9 @@ class _MathInputFieldState extends State<MathInputField> {
   }
 
   void _changed() {
-    setState(() => _problem = mathInputProblem(widget.controller.text, widget.l10n));
+    setState(
+      () => _problem = mathInputProblem(widget.controller.text, widget.l10n),
+    );
     _schedule();
   }
 
@@ -344,8 +343,7 @@ class _MathInputFieldState extends State<MathInputField> {
                     size: 20,
                     color: _showPalette ? c.accent : c.muted,
                   ),
-                  onPressed: () =>
-                      setState(() => _showPalette = !_showPalette),
+                  onPressed: () => setState(() => _showPalette = !_showPalette),
                 ),
               ],
             ),
@@ -365,10 +363,8 @@ class _MathInputFieldState extends State<MathInputField> {
               Expanded(
                 child: Text(
                   _problem!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: c.warning,
-                    height: 1.4,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: c.warning, height: 1.4),
                 ),
               ),
             ],
@@ -390,10 +386,8 @@ class _MathInputFieldState extends State<MathInputField> {
               if (!hasPreview && _previewText == text)
                 Text(
                   l.t('ui.preview_unavailable'),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontSize: 11,
-                    color: c.muted,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(fontSize: 11, color: c.muted),
                 ),
             ],
           ),
