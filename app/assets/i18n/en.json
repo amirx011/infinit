@@ -4277,5 +4277,16 @@
  "ui.about.third_party_subtitle": "Packages, fonts and models bundled with the app.",
  "ui.about.model_licence": "Recognition model licence",
  "ui.about.privacy_title": "Private by design",
- "ui.about.privacy_body": "The app has no accounts and makes no network calls. Your history, favourites and settings stay on this device."
+ "ui.about.privacy_body": "The app has no accounts and makes no network calls. Your history, favourites and settings stay on this device.",
+ "ui.keypad_numbers": "Numbers",
+ "ui.keypad_functions": "Functions",
+ "ui.keypad_calculus": "Calculus",
+ "ui.keypad_symbols": "Symbols",
+ "ui.keypad_letters": "Letters",
+ "ui.steps": "Steps",
+ "ui.graph": "Graph",
+ "ui.families": "Families",
+ "ui.check_by_substitution": "Check by substitution",
+ "ui.approximate_rk4": "Approximate (RK4)",
+ "ui.numeric_graph_note": "These curves are computed numerically with RK4; they are not an exact solution."
 }

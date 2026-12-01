@@ -743,6 +743,90 @@ class _LearningCardState extends State<LearningCard> {
   }
 }
 
+/// One tab of the result panel: a name, an icon and the body to show.
+class _ResultTab {
+  const _ResultTab({
+    required this.icon,
+    required this.label,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String label;
+  final Widget child;
+}
+
+/// Steps, Graph and Families behind one segmented control.
+///
+/// Only the selected body is built: a graph is the most expensive widget on
+/// the page, and it has no business being laid out while the reader is
+/// reading the steps. The control scrolls horizontally so a long Persian
+/// label never squeezes the three segments into unreadable widths.
+class _ResultTabs extends StatefulWidget {
+  const _ResultTabs({required this.tabs});
+
+  final List<_ResultTab> tabs;
+
+  @override
+  State<_ResultTabs> createState() => _ResultTabsState();
+}
+
+class _ResultTabsState extends State<_ResultTabs> {
+  int _index = 0;
+
+  @override
+  void didUpdateWidget(covariant _ResultTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_index >= widget.tabs.length) _index = 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final selected = _index < widget.tabs.length ? _index : 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: [
+              for (var i = 0; i < widget.tabs.length; i++)
+                ButtonSegment<int>(
+                  value: i,
+                  icon: Icon(widget.tabs[i].icon, size: 17),
+                  label: Text(widget.tabs[i].label),
+                ),
+            ],
+            selected: {selected},
+            onSelectionChanged: (values) =>
+                setState(() => _index = values.first),
+            style: ButtonStyle(
+              visualDensity: VisualDensity.compact,
+              textStyle: WidgetStatePropertyAll(
+                const TextStyle(
+                  fontFamily: 'Vazirmatn',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? c.accent
+                    : c.muted,
+              ),
+              side: WidgetStatePropertyAll(BorderSide(color: c.line)),
+            ),
+          ),
+        ),
+        const SizedBox(height: OdeSpace.lg),
+        widget.tabs[selected].child,
+      ],
+    );
+  }
+}
+
 class ResultView extends StatelessWidget {
   const ResultView({
     super.key,
@@ -823,6 +907,69 @@ class ResultView extends StatelessWidget {
         ? ''
         : _methodReason(result.method, l10n);
     final typeLabel = _typeName();
+    final c = context.colors;
+
+    final stepsBody = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showSteps && result.steps.isNotEmpty) _stepsCard(context),
+        if (showChecks && result.checks.isNotEmpty) ...[
+          if (showSteps && result.steps.isNotEmpty)
+            const SizedBox(height: 18),
+          _verificationNode(context),
+        ],
+        if (showChecks &&
+            (result.warnings.isNotEmpty || result.assumptions.isNotEmpty)) ...[
+          const SizedBox(height: 18),
+          _checksCard(context, includeChecks: false),
+        ],
+      ],
+    );
+    final familiesBody = _familiesCard(context);
+
+    // The picture used to sit above the answer on every page. On a phone that
+    // pushed the answer below the fold; the tabs keep the answer first and
+    // still make the graph one tap away.
+    // A tab only exists when it has something to show: switching Steps off in
+    // settings must not leave an empty first tab in front of the graph.
+    final hasPath =
+        (showSteps && result.steps.isNotEmpty) ||
+        (showChecks && result.checks.isNotEmpty) ||
+        (showChecks &&
+            (result.warnings.isNotEmpty || result.assumptions.isNotEmpty));
+    final tabs = <_ResultTab>[
+      if (hasPath)
+        _ResultTab(
+          icon: Icons.route_outlined,
+          label: l10n.t('ui.steps'),
+          child: stepsBody,
+        ),
+      if (visual != null)
+        _ResultTab(
+          icon: Icons.show_chart_rounded,
+          label: l10n.t('ui.graph'),
+          child: result.numericOnly && result.mode != 'topic'
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _NoteRow(
+                      icon: Icons.straighten_rounded,
+                      text: l10n.t('ui.numeric_graph_note'),
+                      color: c.warning,
+                    ),
+                    const SizedBox(height: 10),
+                    visual!,
+                  ],
+                )
+              : visual!,
+        ),
+      if (familiesBody != null)
+        _ResultTab(
+          icon: Icons.layers_outlined,
+          label: l10n.t('ui.families'),
+          child: familiesBody,
+        ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -831,7 +978,6 @@ class ResultView extends StatelessWidget {
           _interpretationCard(context),
           const SizedBox(height: 18),
         ],
-        if (visual != null) ...[visual!, const SizedBox(height: 18)],
         _answerCard(context),
         if (methodLabel.isNotEmpty) ...[
           const SizedBox(height: 14),
@@ -848,18 +994,125 @@ class ResultView extends StatelessWidget {
         ],
         const SizedBox(height: 12),
         _actions(context, methodLabel, typeLabel),
-        if (showSteps && result.steps.isNotEmpty) ...[
+        if (tabs.length == 1) ...[
           const SizedBox(height: 18),
-          _stepsCard(context),
-        ],
-        if (showChecks &&
-            (result.checks.isNotEmpty ||
-                result.warnings.isNotEmpty ||
-                result.assumptions.isNotEmpty)) ...[
+          tabs.single.child,
+        ] else if (tabs.length > 1) ...[
           const SizedBox(height: 18),
-          _checksCard(context),
+          _ResultTabs(tabs: tabs),
         ],
       ],
+    );
+  }
+
+  /// Every family the result belongs to: the alternative forms the engine
+  /// named, the branches of a family, and any singular solutions. Null when
+  /// the engine reported nothing to list.
+  Widget? _familiesCard(BuildContext context) {
+    final c = context.colors;
+    final items = <Widget>[];
+    final alternates = <String>[];
+    for (final id in result.alsoForms) {
+      if (id == result.typeId) continue;
+      final key = 'ui.type.$id';
+      if (l10n.has(key)) alternates.add(l10n.t(key));
+    }
+    if (alternates.isNotEmpty) {
+      items.add(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final name in alternates)
+              TypeBadge(name, icon: Icons.layers_outlined),
+          ],
+        ),
+      );
+    }
+    for (final branch in result.familyBranches) {
+      items.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: MathBlock(math: branch, size: 16),
+        ),
+      );
+    }
+    if (result.singular.isNotEmpty) {
+      items.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: SectionLabel(l10n.t('ui.singular_solutions')),
+        ),
+      );
+      for (final single in result.singular) {
+        items.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: MathBlock(math: single, size: 16),
+          ),
+        );
+      }
+    }
+    if (items.isEmpty) return null;
+    return SoftCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel(l10n.t('ui.families'), icon: Icons.layers_outlined),
+          const SizedBox(height: 12),
+          ...items,
+          if (result.family.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _NoteRow(
+              icon: Icons.info_outline_rounded,
+              text: l10n.has('ui.type.${result.family}')
+                  ? l10n.t('ui.type.${result.family}')
+                  : result.family,
+              color: c.muted,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// The last node of the solution path: the engine's substitution checks.
+  Widget _verificationNode(BuildContext context) {
+    final c = context.colors;
+    return StepCard(
+      index: result.steps.length + 1,
+      title: Text(
+        l10n.t('ui.check_by_substitution'),
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      expanded: true,
+      onToggle: () {},
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final check in result.checks)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    check.ok
+                        ? Icons.verified_rounded
+                        : Icons.error_outline_rounded,
+                    size: 19,
+                    color: check.ok ? c.success : c.warning,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(child: _checkBody(context, check)),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1347,8 +1600,19 @@ class ResultView extends StatelessWidget {
   Widget _answerCard(BuildContext context) {
     final c = context.colors;
     final badges = <Widget>[];
-    if (result.ok && result.verified) {
+    if (result.ok && result.verified && !result.numericOnly) {
       badges.add(VerifiedBadge(label: l10n.t('ui.verified')));
+    }
+    // A numeric answer must never read like a closed form. The badge and the
+    // warning border are the two signals a reader sees before the formula.
+    if (result.numericOnly && result.mode != 'topic') {
+      badges.add(
+        TypeBadge(
+          l10n.t('ui.approximate_rk4'),
+          icon: Icons.straighten_rounded,
+          tone: c.warning,
+        ),
+      );
     }
     // When the engine named a method, the MethodBadge under this card already
     // carries the problem family; repeating it here would say the same thing
@@ -2222,6 +2486,9 @@ class ResultView extends StatelessWidget {
     }
 
     return SoftCard(
+      borderColor: result.numericOnly && result.mode != 'topic'
+          ? c.warning.withValues(alpha: 0.45)
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: children,
@@ -2693,32 +2960,36 @@ class ResultView extends StatelessWidget {
     );
   }
 
-  Widget _checksCard(BuildContext context) {
+  /// Warnings and assumptions. The substitution checks themselves are the
+  /// last node of the solution path, so this card only carries the notes.
+  Widget _checksCard(BuildContext context, {bool includeChecks = true}) {
     final c = context.colors;
     return SoftCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionLabel(l10n.t('ui.validation'), icon: Icons.verified_outlined),
-          if (result.checks.isNotEmpty) const SizedBox(height: 12),
-          for (final check in result.checks)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    check.ok
-                        ? Icons.verified_rounded
-                        : Icons.error_outline_rounded,
-                    size: 19,
-                    color: check.ok ? c.success : c.warning,
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(child: _checkBody(context, check)),
-                ],
+          if (includeChecks && result.checks.isNotEmpty)
+            const SizedBox(height: 12),
+          if (includeChecks)
+            for (final check in result.checks)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      check.ok
+                          ? Icons.verified_rounded
+                          : Icons.error_outline_rounded,
+                      size: 19,
+                      color: check.ok ? c.success : c.warning,
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(child: _checkBody(context, check)),
+                  ],
+                ),
               ),
-            ),
           if (result.warnings.isNotEmpty) ...[
             const SizedBox(height: 8),
             for (final w in result.warnings)

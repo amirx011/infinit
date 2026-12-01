@@ -143,8 +143,12 @@ void main() {
   testWidgets('steps open one at a time and all together', (tester) async {
     await _solveUndetermined(tester);
 
-    Iterable<StepCard> cards() =>
-        tester.widgetList<StepCard>(find.byType(StepCard));
+    // The verification node is a StepCard too, but it is never collapsible;
+    // the numbered solution steps are the ones with a `step-N` key.
+    Iterable<StepCard> cards() => tester
+        .widgetList<StepCard>(find.byType(StepCard))
+        .where((card) => card.key is ValueKey<String> &&
+            (card.key! as ValueKey<String>).value.startsWith('step-'));
     expect(cards().length, greaterThan(2));
     expect(cards().where((card) => card.expanded).length, 1);
 

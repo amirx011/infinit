@@ -39,6 +39,27 @@ Future<void> _awaitEngine(WidgetTester tester, Finder done) async {
   fail('The native engine did not finish within 5 seconds.');
 }
 
+/// The result panel keeps Steps, Graph and Families in one segmented control;
+/// only the selected body is built. A test that needs the plot must open the
+/// Graph segment first, then wait for it.
+Future<void> _openGraphTab(WidgetTester tester) async {
+  final graph = find.text('Graph');
+  if (graph.evaluate().isEmpty) return;
+  await tester.ensureVisible(graph.first);
+  await tester.pumpAndSettle();
+  await tester.tap(graph.first);
+  await tester.pump();
+}
+
+/// Taps one segment of the result control, scrolling it into view first.
+Future<void> _selectResultTab(WidgetTester tester, String label) async {
+  final tab = find.text(label);
+  await tester.ensureVisible(tab.first);
+  await tester.pumpAndSettle();
+  await tester.tap(tab.first);
+  await tester.pump();
+}
+
 /// Opens a destination through the command palette.
 ///
 /// The drawer only carries the six destinations and the quick areas; the full
@@ -186,6 +207,7 @@ void main() {
     await tester.tap(find.text('Find orthogonal trajectories'));
     await _awaitEngine(tester, find.text('Orthogonal family'));
     expect(find.text('Orthogonal trajectories'), findsWidgets);
+    await _openGraphTab(tester);
     await _awaitEngine(tester, find.byKey(const ValueKey('field-ready')));
     expect(find.textContaining('direction field'), findsOneWidget);
   });
@@ -726,13 +748,18 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '2*x*cos(x^2)');
     await tester.tap(find.text('Compute integral'));
     await _awaitEngine(tester, find.text('Substitution'));
-    await _awaitEngine(tester, find.byKey(const ValueKey('multi-curve-ready')));
 
+    // Steps is the default segment: the method and the plan are in it.
     expect(find.text('Substitution'), findsOneWidget);
     expect(find.text('How this is solved'), findsOneWidget);
     expect(find.text('Standard form'), findsOneWidget);
     expect(find.textContaining('Differentiate the result'), findsOneWidget);
     expect(find.byType(Math), findsWidgets);
+
+    // The graph is one tap away and paints once the engine sends curves.
+    await _openGraphTab(tester);
+    await _awaitEngine(tester, find.byKey(const ValueKey('multi-curve-ready')));
+    expect(find.byKey(const ValueKey('multi-curve-ready')), findsOneWidget);
   });
 
   testWidgets('offers the second derivative after the first', (tester) async {
@@ -750,6 +777,7 @@ void main() {
 
     await tester.tap(find.text('Compute first derivative'));
     await _awaitEngine(tester, find.text('Compute second derivative'));
+    await _openGraphTab(tester);
     await _awaitEngine(tester, find.byKey(const ValueKey('multi-curve-ready')));
     expect(find.text('Compute second derivative'), findsOneWidget);
 
@@ -1145,16 +1173,17 @@ void main() {
     await tester.enterText(find.byType(TextField).first, "y' = y");
     await tester.tap(find.text('Solve equation'));
     await _awaitEngine(tester, find.text('Explicit solution'));
+    await _openGraphTab(tester);
     await _awaitEngine(tester, find.byKey(const ValueKey('field-ready')));
 
     expect(find.text('Explicit solution'), findsOneWidget);
     expect(find.byType(Math), findsWidgets);
+    await _selectResultTab(tester, 'Steps');
     expect(find.text('Solution path'), findsOneWidget);
-    expect(find.text('Validation'), findsOneWidget);
-    expect(find.text('Also: First-order linear'), findsOneWidget);
+    expect(find.text('Check by substitution'), findsOneWidget);
   });
 
-  testWidgets('shows the graph above the answer and names the method', (
+  testWidgets('puts Steps, Graph and Families behind one control', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1200, 4000));
@@ -1167,27 +1196,37 @@ void main() {
 
     await tester.enterText(find.byType(TextField).first, "y' + y/x = x^2");
     await tester.tap(find.text('Solve equation'));
-    await _awaitEngine(tester, find.byKey(const ValueKey('field-ready')));
-    await tester.pumpAndSettle();
+    await _awaitEngine(tester, find.text('Solution path'));
 
-    // The plan card tells the reader which method was used, the standard form
-    // and the substitution, not just the arithmetic of each step.
+    // Steps is the default: the plan card tells the reader which method was
+    // used, the standard form and the substitution.
     expect(find.text('How this is solved'), findsOneWidget);
     expect(find.text('Standard form'), findsOneWidget);
     expect(find.text('Substitution'), findsOneWidget);
     expect(find.text('Key formulas'), findsOneWidget);
     expect(find.textContaining('First-order linear'), findsWidgets);
 
-    // The picture belongs above the answer and the solution path.
-    final plot = tester.getTopLeft(
-      find.text('Direction field & solution family'),
-    );
-    final steps = tester.getTopLeft(find.text('Solution path'));
-    expect(plot.dy, lessThan(steps.dy));
-    // The plan sits inside the solution card, above the numbered steps.
-    final plan = tester.getTopLeft(find.text('How this is solved'));
-    expect(plan.dy, greaterThan(steps.dy));
-    expect(plan.dy, lessThan(tester.getTopLeft(find.text('Key formulas')).dy));
+    // The plot is one segment away and is built only when selected.
+    expect(find.byKey(const ValueKey('field-ready')), findsNothing);
+    await _openGraphTab(tester);
+    await _awaitEngine(tester, find.byKey(const ValueKey('field-ready')));
+    expect(find.text('Direction field & solution family'), findsOneWidget);
+    expect(find.text('Solution path'), findsNothing);
+
+    // Families only exists when the engine names another form, so this
+    // equation (one method only) has no third segment.
+    expect(find.text('Families'), findsNothing);
+
+    // y' = y/x is separable, linear and homogeneous at once: the Families
+    // segment lists the other readings.
+    await _selectResultTab(tester, 'Steps');
+    await tester.enterText(find.byType(TextField).first, "y' = y/x");
+    await tester.tap(find.text('Solve equation'));
+    await _awaitEngine(tester, find.text('Solution path'));
+    await _selectResultTab(tester, 'Families');
+    expect(find.text('Families'), findsWidgets);
+    expect(find.text('Homogeneous'), findsWidgets);
+    expect(find.text('Solution path'), findsNothing);
   });
 
   testWidgets('copies the ODE answer as plain text, not LaTeX', (tester) async {
@@ -1297,12 +1336,15 @@ void main() {
       '(x+y)dx + (x+2y)dy = 0',
     );
     await tester.tap(find.text('Solve equation'));
+    await _awaitEngine(tester, find.text('Solution path'));
+    await _openGraphTab(tester);
     await _awaitEngine(tester, find.byKey(const ValueKey('field-ready')));
 
     // The chart painted itself, which only happens when slopes and RK4 curves
     // came back from the engine.
     expect(find.byKey(const ValueKey('field-ready')), findsOneWidget);
     expect(find.text('Direction field & solution family'), findsOneWidget);
+    await _selectResultTab(tester, 'Steps');
     expect(find.text('Solution path'), findsOneWidget);
     expect(find.text('Exactness test'), findsOneWidget);
   });

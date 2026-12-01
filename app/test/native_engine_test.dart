@@ -263,6 +263,22 @@ void main() {
     );
   });
 
+  test('implicit multiplication is parsed and reported, not rejected', () {
+    // The plan assumed the parser needed an explicit `*`. It does not: the
+    // parser rewrites juxtaposition and says so in `interpreted_as`, which is
+    // what the input preview shows. Keep this pinned so the UI never grows a
+    // "fix" for a failure that cannot happen.
+    final result = engine.solve({
+      'mode': 'parse',
+      'input': '2x(x+1)',
+      'x': 'x',
+      'lang': 'en',
+    });
+    expect(result.ok, isTrue);
+    expect(result.interpretedAs, '2*x*(x + 1)');
+    expect(result.solution?.pretty, contains('2·x'));
+  });
+
   test('parser reports when input was reinterpreted', () {
     final interpreted = engine.solve({'mode': 'parse', 'input': 'e^2t'});
     expect(interpreted.ok, isTrue);

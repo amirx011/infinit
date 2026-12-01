@@ -98,3 +98,41 @@ constant-coefficient second-order equation). The old lists grew by accretion —
 the ODE page had 21 chips in five rows — and pushed the Solve button below the
 fold. The six chips in ODE are the smallest set that still reaches every
 classification branch.
+
+## UI-013 — The keypad is five tabs, not forty keys
+
+Numbers, Functions, Calculus, Symbols and Letters. The keypad opens on
+Numbers, a long press inserts the key's alternate, and the alternate is the
+semantics hint. A flat list forced a phone reader to scroll to reach `sin`; the
+tabs keep every family one tap away without shrinking the keys below 42 px.
+
+## UI-014 — Steps, Graph and Families share one control
+
+Steps is the default and the answer card always sits above the control. Graph
+is built lazily, only when selected: it is the most expensive widget on the
+page. Families only appears when the engine named another form, a branch or a
+singular solution — never as an empty tab. When Steps is switched off in
+settings, the control starts with Graph instead of an empty first segment.
+
+## UI-015 — Verification is the last timeline node
+
+The substitution checks used to be a separate card below the steps. They are
+now “Check by substitution”, the last node of the solution path, with warnings
+and assumptions in their own card underneath. Two cards saying “Validation”
+next to each other was redundant.
+
+## UI-016 — Exact and approximate never share a treatment
+
+`numeric_only` answers get an “Approximate (RK4)” badge on the answer card, a
+warning border, no Verified badge, and a note above the graph. This is stronger
+than the previous single badge inside the numerical block, because the reader
+sees the distinction before reading the formula.
+
+## UI-017 — No implicit-multiplication “fix”
+
+The plan assumed the parser rejects `2x`. It does not: the engine parses
+juxtaposition and reports the rewrite in `interpreted_as` (`2x(x+1)` becomes
+`2*x*(x + 1)`), which the live preview already shows. The one-tap
+`2x → 2*x` correction was implemented, measured against the engine, and removed
+before commit rather than shipping a fix for a failure that cannot happen. The
+behaviour is pinned in `test/native_engine_test.dart`.

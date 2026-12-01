@@ -100,11 +100,61 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.functions_rounded));
     await tester.pumpAndSettle();
+    // The keypad opens on numbers; the function templates live in their tab.
+    await tester.tap(find.text('Functions'));
+    await tester.pumpAndSettle();
     expect(find.text('√'), findsOneWidget);
 
     await tester.tap(find.text('√'));
     await tester.pump();
     expect(controller.text, 'sqrt()');
     expect(controller.selection.baseOffset, 5);
+  });
+
+  testWidgets('the keypad opens on numbers and groups the keys in tabs', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller));
+
+    await tester.tap(find.byIcon(Icons.functions_rounded));
+    await tester.pumpAndSettle();
+
+    // Numbers first: the common case needs no scrolling.
+    expect(find.text('Numbers'), findsOneWidget);
+    expect(find.text('7'), findsOneWidget);
+    expect(find.text('sin'), findsNothing);
+
+    await tester.tap(find.text('Functions'));
+    await tester.pumpAndSettle();
+    expect(find.text('sin'), findsOneWidget);
+    expect(find.text('7'), findsNothing);
+
+    await tester.tap(find.text('Calculus'));
+    await tester.pumpAndSettle();
+    expect(find.text('y′'), findsOneWidget);
+
+    await tester.tap(find.text('Symbols'));
+    await tester.pumpAndSettle();
+    expect(find.text('^'), findsOneWidget);
+  });
+
+  testWidgets('a long press inserts the alternate of a key', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller));
+
+    await tester.tap(find.byIcon(Icons.functions_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Symbols'));
+    await tester.pumpAndSettle();
+
+    // `^` is the common key; `^()` is its long-press alternate, and the
+    // cursor lands between the brackets.
+    await tester.longPress(find.text('^'));
+    await tester.pump();
+    expect(controller.text, '^()');
+    expect(controller.selection.baseOffset, 2);
   });
 }

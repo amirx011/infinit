@@ -118,6 +118,12 @@ class _TwoPaneWorkbenchState extends State<TwoPaneWorkbench> {
           widget.onFocusInput ?? () {},
       const SingleActivator(LogicalKeyboardKey.keyE, meta: true):
           widget.onFocusInput ?? () {},
+      // Ctrl/Cmd+L is the conventional "focus the address/input" key; Ctrl+E
+      // stays as the alias this app has always documented.
+      const SingleActivator(LogicalKeyboardKey.keyL, control: true):
+          widget.onFocusInput ?? () {},
+      const SingleActivator(LogicalKeyboardKey.keyL, meta: true):
+          widget.onFocusInput ?? () {},
       const SingleActivator(
         LogicalKeyboardKey.backspace,
         control: true,

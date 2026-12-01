@@ -35,35 +35,141 @@ String? mathInputProblem(String text, L10n l10n) {
 }
 
 class _Symbol {
-  const _Symbol(this.label, this.insert, {this.back = 0});
+  const _Symbol(
+    this.label,
+    this.insert, {
+    this.back = 0,
+    this.altLabel,
+    this.altInsert,
+    this.altBack = 0,
+  });
+
   final String label;
   final String insert;
 
   /// How many characters to step back from the end of the insertion, so a
   /// template leaves the cursor inside its brackets.
   final int back;
+
+  /// The variant a long press inserts, for the keys that have one.
+  final String? altLabel;
+  final String? altInsert;
+  final int altBack;
+
+  _Symbol get alternate => _Symbol(
+    altLabel ?? label,
+    altInsert ?? insert,
+    back: altBack,
+  );
+
+  bool get hasAlternate => altInsert != null;
 }
 
-const List<_Symbol> _symbols = <_Symbol>[
-  _Symbol('x', 'x'),
-  _Symbol('y', 'y'),
-  _Symbol('e', 'e'),
-  _Symbol('π', 'pi'),
-  _Symbol('+', ' + '),
-  _Symbol('−', ' - '),
-  _Symbol('×', ' * '),
-  _Symbol('÷', ' / '),
-  _Symbol('^', '^'),
-  _Symbol('√', 'sqrt()', back: 1),
-  _Symbol('( )', '()', back: 1),
-  _Symbol('sin', 'sin()', back: 1),
-  _Symbol('cos', 'cos()', back: 1),
-  _Symbol('tan', 'tan()', back: 1),
-  _Symbol('ln', 'ln()', back: 1),
-  _Symbol('exp', 'exp()', back: 1),
-  _Symbol("y′", "'"),
-  _Symbol("y″", "''"),
-];
+/// The keypad's five tabs. Numbers and letters stay apart from functions so a
+/// phone reader does not scroll a wall of forty keys to reach `sin`.
+enum _KeyTab { numbers, functions, calculus, symbols, letters }
+
+const Map<_KeyTab, List<_Symbol>> _keys = <_KeyTab, List<_Symbol>>{
+  _KeyTab.numbers: <_Symbol>[
+    _Symbol('7', '7'),
+    _Symbol('8', '8'),
+    _Symbol('9', '9'),
+    _Symbol('4', '4'),
+    _Symbol('5', '5'),
+    _Symbol('6', '6'),
+    _Symbol('1', '1'),
+    _Symbol('2', '2'),
+    _Symbol('3', '3'),
+    _Symbol('0', '0'),
+    _Symbol('.', '.'),
+    _Symbol('=', ' = '),
+  ],
+  _KeyTab.functions: <_Symbol>[
+    _Symbol(
+      'sin',
+      'sin()',
+      back: 1,
+      altLabel: 'asin',
+      altInsert: 'asin()',
+      altBack: 1,
+    ),
+    _Symbol('cos', 'cos()', back: 1),
+    _Symbol(
+      'tan',
+      'tan()',
+      back: 1,
+      altLabel: 'atan',
+      altInsert: 'atan()',
+      altBack: 1,
+    ),
+    _Symbol(
+      'ln',
+      'ln()',
+      back: 1,
+      altLabel: 'log',
+      altInsert: 'log()',
+      altBack: 1,
+    ),
+    _Symbol('exp', 'exp()', back: 1),
+    _Symbol(
+      '√',
+      'sqrt()',
+      back: 1,
+      altLabel: '|x|',
+      altInsert: 'abs()',
+      altBack: 1,
+    ),
+    _Symbol('e', 'e'),
+    _Symbol('π', 'pi', altLabel: '∞', altInsert: 'inf'),
+  ],
+  _KeyTab.calculus: <_Symbol>[
+    _Symbol("y′", "'", altLabel: 'y″', altInsert: "''"),
+    _Symbol("y″", "''", altLabel: 'y‴', altInsert: "'''"),
+    _Symbol('dx', 'dx'),
+    _Symbol('dy', 'dy'),
+    _Symbol('dt', 'dt'),
+    _Symbol('d', 'd'),
+    _Symbol('f(x)', 'f(x)'),
+  ],
+  _KeyTab.symbols: <_Symbol>[
+    _Symbol('+', ' + ', altLabel: '−', altInsert: ' - '),
+    _Symbol('−', ' - '),
+    _Symbol('×', ' * '),
+    _Symbol('÷', ' / '),
+    _Symbol('^', '^', altLabel: '^()', altInsert: '^()', altBack: 1),
+    _Symbol('( )', '()', back: 1),
+    _Symbol('[ ]', '[]', back: 1),
+    _Symbol('=', ' = '),
+    _Symbol('<', ' < '),
+    _Symbol('>', ' > '),
+    _Symbol('|', '|'),
+  ],
+  _KeyTab.letters: <_Symbol>[
+    _Symbol('x', 'x', altLabel: 't', altInsert: 't'),
+    _Symbol('y', 'y', altLabel: 'z', altInsert: 'z'),
+    _Symbol('z', 'z'),
+    _Symbol('t', 't'),
+    _Symbol('n', 'n'),
+    _Symbol('r', 'r'),
+    _Symbol('a', 'a'),
+    _Symbol('b', 'b'),
+    _Symbol('c', 'c'),
+    _Symbol('k', 'k'),
+    _Symbol('m', 'm'),
+    _Symbol('s', 's'),
+    _Symbol('u', 'u'),
+    _Symbol('v', 'v'),
+    _Symbol('w', 'w'),
+  ],
+};
+
+String _tabLabel(_KeyTab tab, L10n l10n) => switch (tab) {
+  _KeyTab.numbers => l10n.t('ui.keypad_numbers'),
+  _KeyTab.functions => l10n.t('ui.keypad_functions'),
+  _KeyTab.calculus => l10n.t('ui.keypad_calculus'),
+  _KeyTab.symbols => l10n.t('ui.keypad_symbols'),
+  _KeyTab.letters => l10n.t('ui.keypad_letters'),
+};
 
 /// The shared expression input: monospace text, a math palette, a live
 /// preview of what the engine understood, and a friendly structural warning.
@@ -248,7 +354,7 @@ class _MathInputFieldState extends State<MathInputField> {
         ),
         if (_showPalette) ...[
           const SizedBox(height: 8),
-          _Palette(onPick: _insert),
+          _Palette(onPick: _insert, l10n: l),
         ],
         if (_problem != null) ...[
           const SizedBox(height: 8),
@@ -323,45 +429,156 @@ class _MathInputFieldState extends State<MathInputField> {
   }
 }
 
-class _Palette extends StatelessWidget {
-  const _Palette({required this.onPick});
+/// The math keypad: five tabs of keys, and a long press on a key inserts its
+/// alternate (`^` becomes `^()`, a prime becomes a double prime).
+class _Palette extends StatefulWidget {
+  const _Palette({required this.onPick, required this.l10n});
 
   final ValueChanged<_Symbol> onPick;
+  final L10n l10n;
+
+  @override
+  State<_Palette> createState() => _PaletteState();
+}
+
+class _PaletteState extends State<_Palette> {
+  _KeyTab _tab = _KeyTab.numbers;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final keys = _keys[_tab]!;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
       decoration: BoxDecoration(
         color: c.cardAlt,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: c.line),
       ),
-      child: Wrap(
-        spacing: 5,
-        runSpacing: 5,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final symbol in _symbols)
-            SizedBox(
-              height: 34,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 11),
-                  minimumSize: const Size(38, 34),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  textStyle: const TextStyle(
-                    fontFamily: 'DejaVu Sans Mono',
-                    fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                    fontSize: 14,
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final tab in _KeyTab.values) ...[
+                  if (tab != _KeyTab.values.first) const SizedBox(width: 4),
+                  _TabButton(
+                    label: _tabLabel(tab, widget.l10n),
+                    selected: tab == _tab,
+                    onTap: () => setState(() => _tab = tab),
                   ),
-                ),
-                onPressed: () => onPick(symbol),
-                child: Text(symbol.label),
-              ),
+                ],
+              ],
             ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 5,
+            runSpacing: 5,
+            children: [
+              for (final symbol in keys)
+                _Key(
+                  symbol: symbol,
+                  l10n: widget.l10n,
+                  onTap: () => widget.onPick(symbol),
+                  onLongPress: symbol.hasAlternate
+                      ? () => widget.onPick(symbol.alternate)
+                      : null,
+                ),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _TabButton extends StatelessWidget {
+  const _TabButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? c.accentSoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(
+            color: selected ? c.accent.withValues(alpha: 0.35) : c.line,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Vazirmatn',
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? c.accent : c.muted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Key extends StatelessWidget {
+  const _Key({
+    required this.symbol,
+    required this.l10n,
+    required this.onTap,
+    this.onLongPress,
+  });
+
+  final _Symbol symbol;
+  final L10n l10n;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: symbol.label,
+      hint: symbol.hasAlternate ? symbol.altLabel : null,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 42, minHeight: 36),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: c.line),
+          ),
+          child: Text(
+            symbol.label,
+            style: const TextStyle(
+              fontFamily: 'DejaVu Sans Mono',
+              fontFamilyFallback: ['monospace', 'Vazirmatn'],
+              fontSize: 14,
+            ),
+          ),
+        ),
       ),
     );
   }
