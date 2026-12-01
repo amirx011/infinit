@@ -23,8 +23,8 @@ sources or in the package metadata.
 
 | Component | Source | Licence |
 |---|---|---|
-| ONNX Runtime | fetched by `scripts/fetch_onnxruntime.sh` into `recognizer/third_party/onnxruntime/` | MIT |
-| pix2text-mfr model | `mathrecog_research/models/pix2text-mfr-int8` (not committed) | MIT, per the model card recorded in `reports/model_selection.md` |
+| ONNX Runtime | fetched by `scripts/fetch_onnxruntime.sh` into `recognizer/third_party/onnxruntime/`; `onnxruntime.dll`/`libonnxruntime.so` ship next to the recognizer | MIT |
+| pix2text-mfr model (int8) | bundled at `app/assets/models/pix2text-mfr-int8/`; the MIT text from the upstream project ships beside it as `LICENSE` | MIT, Copyright (c) 2022 BreezeDeus |
 | stb_image / stb_image_write | `scanner/third_party/` | Public domain / MIT (dual) |
 | OpenCV | optional build-time dependency of the scanner tests; not shipped | Apache-2.0 |
 

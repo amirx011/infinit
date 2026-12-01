@@ -8,6 +8,7 @@ core/build/
 core/build-*/
 core/build-android/
 recognizer/build/
+recognizer/build-*/
 dist/
 release/
 *.o

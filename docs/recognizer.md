@@ -16,15 +16,20 @@ ODE engine never depends on ONNX Runtime.
 ## Building
 
 ```sh
-scripts/build_core.sh            # libodecore (the LaTeX converter lives there)
-scripts/fetch_onnxruntime.sh     # ONNX Runtime headers + library
-scripts/build_recognizer.sh      # libmathrecog + tests
+scripts/build_core.sh               # libodecore (the LaTeX converter lives there)
+scripts/fetch_onnxruntime.sh        # ONNX Runtime headers + library (desktop)
+scripts/fetch_onnxruntime_android.sh # ONNX Runtime per-ABI libraries (Maven AAR)
+scripts/build_recognizer.sh         # libmathrecog + tests
 ```
 
 `scripts/fetch_onnxruntime.sh` downloads the official ONNX Runtime release for
-the platform and falls back to the source mirror plus the PyPI wheel. The
-headers and the library land in `recognizer/third_party/onnxruntime/`, which is
-not committed.
+the platform and falls back to the source mirror plus the PyPI wheel. On
+Windows the GitHub assets are not reachable from every network, so
+`scripts/build_windows.ps1` takes `onnxruntime.dll` from the official CPython
+wheel and builds a one-symbol import library with `lib.exe` (D-050). Android
+uses the Maven AAR and stages `libonnxruntime.so` per ABI (D-051). The headers
+and the libraries land in `recognizer/third_party/onnxruntime/`, which is not
+committed.
 
 CMake variables: `ONNXRUNTIME_ROOT`, `ODECORE_LIBRARY`, `MATHRECOG_TESTS`.
 
@@ -129,6 +134,19 @@ Library search order on the device: `INFINIT_RECOG_LIB`, then the bundled
 sends strokes directly; the photo path crops first and sends a PNG. Recognition
 is bounded by a 30 s timeout so a stalled model cannot leave a spinner forever.
 
+`ScanRouter` (`app/lib/src/recognition/scan_router.dart`) picks the reader for
+each request. The template scanner answers when it returns a parsed reading with
+confidence ≥ 0.55; otherwise the neural model runs and wins only when it parses
+and is at least as confident. With no package installed the router is a thin
+pass-through to the template scanner.
+
+`ModelStore` (`app/lib/src/recognition/model_store.dart`) owns the packages.
+The bundled int8 files are extracted from the Flutter asset bundle into the
+per-user data directory on first use; other packages are downloaded once,
+checked against a pinned SHA-256 and unpacked under `installed/`. `models.json`
+records what is installed and which package is active. Settings → Models is the
+UI for install, activate, remove, speed test and folder import.
+
 ## Model directory
 
 A model folder contains `encoder_model.onnx`, `decoder_model.onnx` and
@@ -144,7 +162,8 @@ with open("models/pix2text-mfr-int8/vocab.txt", "w", encoding="utf-8") as f:
 PY
 ```
 
-Search order: `MATHRECOG_MODEL_DIR`, `<lib dir>/models/pix2text-mfr-int8`,
+Search order: `model_dir` in the request (the app always sends the active
+package), `MATHRECOG_MODEL_DIR`, `<lib dir>/models/pix2text-mfr-int8`,
 `<lib dir>/../models/...`, `<lib dir>/../share/infinit/models/...`, then
 `models/pix2text-mfr-int8` under the current directory.
 
@@ -169,7 +188,9 @@ what `scripts/run_tests.sh` sets.
 
 ## Licences
 
-ONNX Runtime is MIT. The model is `breezedeus/pix2text-mfr`; its licence and the
-distribution decision are recorded in `mathrecog_research/reports/licenses.md`
-and `BLOCKERS.md`. Nothing is shipped from this repository until the owner
-accepts that licence (D-007).
+ONNX Runtime is MIT. The model is `breezedeus/pix2text-mfr`, also MIT
+(Copyright (c) 2022 BreezeDeus); the upstream licence text ships beside the
+weights as `app/assets/models/pix2text-mfr-int8/LICENSE`, and the bundling
+decision and its measured limits are D-049 and
+`mathrecog_research/reports/BELOW_TARGET.md`. The research copies of the model
+stay out of the repository; only the 31 MB int8 package is shipped.

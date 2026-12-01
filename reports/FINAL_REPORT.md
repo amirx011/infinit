@@ -2,8 +2,8 @@
 
 Scope: `UIUX_REDESIGN_PLAN.md`, phases 0 to 8, on branch `feat/ui-redesign`.
 Nothing had been pushed or released when this audit was written; Part III
-records the 1.0.8 release that followed. The open release gap of the bug-hunt
-work (`BLOCKERS.md` B-001/B-002, AN-014) still stands.
+records the 1.0.8 release that followed. The release gap of the bug-hunt work
+(`BLOCKERS.md` B-001/B-002, AN-014) was closed in 1.0.9; Part IV records how.
 
 The short version: the app still runs on Flutter with the same state
 management, the same engine and the same capabilities, but every screen now
@@ -17,12 +17,12 @@ golden-layout checks.
 | Phase | Commit | What the reader gets |
 | --- | --- | --- |
 | 0 — audit | `4608167` | `reports/ux_audit.md`: 14 findings, ranked, with 13 before screenshots. Three real overflows found and fixed as part of the audit. |
-| 1 — navigation | `c634aed` | Phone bottom navigation, a searchable module directory covering all 154 pages exactly once, a "Browse all modules" card on Home. Every page reachable in one or two taps. |
+| 1 — navigation | `c634aed` | A searchable module directory covering all 154 pages exactly once and a "Browse all modules" card on Home; the phone bottom dock added here was removed in 1.0.9 (Part IV). |
 | 2 — design system | `31027d3` | Design tokens (`app/lib/src/design.dart`), six shared components (`MethodBadge`, `VerifiedBadge`, `StepCard`, `EmptyState`, `LoadingSkeleton`, `ErrorBanner`), a Linux golden, and `docs/ui_design_system.md` with two screens rebuilt on it. |
 | 4 — results | `9e1722d` | The answer names its method and why it was chosen, steps open one at a time or all at once, copy / copy-as-LaTeX / share / save / edit, one shell-level cancel, distinct timeout and failure messages, plot retry. |
 | 5 — settings and About | `208247b` | Recognition settings group, About with app and engine versions from one source, and a model-manager preview compiled out unless asked for. |
 | 6 — desktop | `5035011` | `TwoPaneWorkbench`: input left, answer right above 940 dp, draggable and keyboard-operable divider, per-workbench split, Ctrl+Enter / Ctrl+E / Ctrl+Shift+Backspace. |
-| 7 — access, language, first run | `c28deed` | Spoken alternatives for formulas, WCAG-checked colours, 200% text, i18n parity against an explicit gap list, pseudo-localization, Persian numerals, mirrored directional icons, ≤250 ms motion, three skippable first-run cards. |
+| 7 — access, language, first run | `c28deed` | Spoken alternatives for formulas, WCAG-checked colours, 200% text, i18n parity against an explicit gap list, pseudo-localization, Persian numerals, mirrored directional icons, ≤250 ms motion, a first-run card dialog (removed in 1.0.9, Part IV). |
 
 The plans' own files stayed the source of truth; `reports/PROGRESS.md` records
 each phase as it landed.
@@ -33,7 +33,7 @@ The audit's findings and where they closed:
 
 | Finding | Closed in | Evidence |
 | --- | --- | --- |
-| UX-01 module reachable only through a 162-link drawer | phase 1 | bottom navigation + directory; `navigation_test.dart`; `modules-phone-en.png` |
+| UX-01 module reachable only through a 162-link drawer | phase 1 | directory, home card and drawer quick links; `navigation_test.dart`; `modules-phone-en.png` |
 | UX-02 result had no method story and no actions | phase 4 | `results_experience_test.dart`; `result-phone-en.png` |
 | UX-03 bottom labels clip at 1.5x text | phase 4 | `home-phone-en-1.5x.png` |
 | UX-04 settings runs under the viewport edge | phases 5, 7 | settings golden at 2x text; `a11y_test.dart` |
@@ -49,7 +49,7 @@ The audit's findings and where they closed:
 | UX-14 home hero duplicated the shortcuts | phase 1 | hero explains the workbench, shortcuts moved to navigation |
 
 Screenshots: `reports/ux/before/` (13) against `reports/ux/after/` (20,
-including first-run cards, the module directory, a solved ODE, an integral, the
+including the module directory, a solved ODE, an integral, the
 desktop split and the model-manager preview). The golden matrix lives in
 `app/test/goldens/matrix/`: 36 images across phone, tablet and desktop, light
 and dark, English, Persian, Arabic and German.
@@ -106,8 +106,8 @@ cd app && flutter test tool/ux_perf_test.dart           # rewrites reports/ux_pe
 - **Translations.** Nine of the twelve catalogues fall back to English for the
   keys in `reports/i18n_gaps.md` (152 keys). They need a translator, not a
   test.
-- **Model manager.** It is a preview against a fake repository and is compiled
-  out unless `--dart-define=INFINIT_MODEL_MANAGER=true`.
+- **Model manager.** At the time of this audit it was a preview against a fake
+  repository. 1.0.9 replaced it with the local backend in Part IV.
 
 ## 5. Recommended next steps
 
@@ -289,6 +289,106 @@ The work above shipped on 30 November 2026.
   - `infinit-lab-1.0.8-linux-x64.tar.gz` — `269868b148e1deda76a92226114d057bad97f1c2fa5314630d0030672ac612ba`
   - `infinit-lab-1.0.8-x86_64.AppImage` — `00bfe40efa776353300a5346b0e9c1b5ebe107e5518e4c0dd56288c600236838`
 - AN-016 is closed: the stale 1.0.6 APK was deleted and the reproducible build
-  directories were removed. AN-014 is unchanged — the shipped artifacts still
-  do not stage `libmathrecog` or a model, so the classical scanner is not
-  packaged.
+  directories were removed. AN-014 (the recognizer was not staged) is fixed in
+  1.0.9; see Part IV.
+
+---
+
+# Part IV — the 1.0.9 release
+
+Scope: ship the neural recognizer inside every build while keeping the template
+scanner as the default reader for handwriting, and replace the model-manager
+preview with a real local backend.
+
+## What is packaged
+
+- **Model.** `pix2text-mfr` int8, 31 MB, MIT. The files are Flutter assets:
+  `encoder_model.onnx`, `decoder_model.onnx`, `vocab.txt`. `ModelProvisioner`
+  copies them once into the per-user data directory; a revision stamp makes
+  later launches a single stat.
+- **Linux.** `libmathrecog.so` (322 KB) and `libonnxruntime.so.1` (35 MB) sit in
+  `bundle/lib`, which the tarball and the AppImage carry. The library's RUNPATH
+  starts with `$ORIGIN` and the versioned SONAMEs are shipped, so a machine
+  without the build tree resolves both (AN-020).
+- **Android.** `libmathrecog.so` per ABI (240/152/259 KB) and ONNX Runtime from
+  the Maven AAR (36/26/45 MB). The universal APK is 230 MB; per-ABI APKs remain
+  available for size-sensitive distribution (AN-022).
+- **Windows.** `mathrecog.dll` and `onnxruntime.dll` go into the installer
+  folder. ONNX Runtime comes from the official CPython wheel plus a one-symbol
+  import library (D-050). This path is not executable on the Linux host, so the
+  first Windows CI job is its verification (AN-021).
+
+## Routing and the manager
+
+`ScanRouter` keeps the template scanner in front: a parsed reading with
+confidence ≥ 0.55 is returned as-is. Otherwise the neural model runs and wins
+only when it parses and is at least as confident; with no package installed the
+router is a pass-through. The whiteboard, the gallery/review flow and the camera
+confirmation card all go through it, so the 1.0.8 `RecognizerUnavailable`
+regression cannot come back through a path that forgot to load a library.
+
+Settings → Models is real on desktop: it lists the built-in scanner, the bundled
+int8 package, the optional fp32 package (118 MB, same accuracy, 2.7× slower) and
+PosFormer (listed with the reason this runtime cannot run it), installs with a
+pinned SHA-256 check, activates, removes, benchmarks with a fixed image, and
+imports a folder (`tokenizer.json` is converted to the `vocab.txt` the native
+reader expects). Every accuracy line quotes the metric and the sample size;
+nothing is estimated.
+
+## Interface change in this release
+
+Two removals were requested while the release was being built. The Linux
+tarball and AppImage carry both; the local Android APKs in `release/` predate
+this edit, and the published Android files are built by CI from the tag. The
+phone bottom dock is gone: search, settings and home
+are in the header, and the hamburger drawer now opens with Home, All modules
+and Settings followed by the module tree, so the directory is still one tap
+away and nothing becomes unreachable. Wide desktops keep the side navigation.
+The three-card first-run dialog is gone as well; the app opens on the home
+screen with no modal. `navigation_test.dart` asserts the missing
+`NavigationBar` and the three drawer links, `widget_test.dart` asserts that
+Settings appears in the header and the drawer, and the ten onboarding keys
+were removed from the catalogues (the documented gap is 149 keys). The 36
+goldens were regenerated with the pinned Flutter 3.47.8.
+
+## Measured on the built artifacts
+
+- The **published tarball**, extracted outside the repository, reads the printed
+  benchmark correctly: `x + 1 = 2`. Timing for the app's default `top_n=3` was
+  1,541–2,257 ms across three runs on this CPU, decode dominating at
+  1,350–1,692 ms (the first breakdown: render 0, preprocess 2.5, encode 188.5,
+  decode 1,350.1). That is beam decoding of three whole expressions, not the
+  greedy number below.
+- The greedy int8 mean latency is **0.247 s** on the research set (n=100,
+  `mathrecog_research/reports/quantization.md`); the manager's speed test uses
+  `top_n=1` and reports the time it actually measures on the machine.
+- Accuracy is unchanged from the research measurements: **15.3% exact** (19/124)
+  on the handwriting slice, **18%** on the plainer 100-ink set, **20.2%** at
+  oracle@3, **83%** on printed formulas. These were not re-measured by the app,
+  and the manager does not claim otherwise.
+- Two new tests exercise the packaged path on this machine: the bundled model
+  reads the benchmark, and the router returns a reading with its engine named.
+  The store tests cover import, tokenizer conversion, activation, removal and
+  the refusal to remove the built-in scanner.
+- Flutter: **475** tests pass (the 1.0.8 figure plus the new store, router,
+  provisioner and manager tests, minus the removed onboarding tests);
+  `flutter analyze` reports no errors or warnings.
+
+## Verified and not verified
+
+- Verified locally: Linux bundle, tarball and AppImage contents; the tarball's
+  model read above; the `$ORIGIN` resolution with `LD_DEBUG=libs`; the APK's
+  `versionCode=109`, three `libmathrecog.so` files, three ONNX Runtime libraries
+  and the three model assets; signing by `CN=Infinit Lab`.
+- Not verified locally: the Windows installer (no Windows host) and an install
+  of the APK on a device or emulator this round. CI builds both; the release is
+  not "verified on Windows" until that job passes.
+
+## Local artifacts (SHA-256)
+
+| Artifact | SHA-256 |
+|---|---|
+| `infinit-lab-1.0.9-linux-x64.tar.gz` | `bee36a8362eab2b02cf8ae9e36e72a7aa1c66bbce4f2b356be64961e410142e1` |
+| `infinit-lab-1.0.9-x86_64.AppImage` | `dab80c97299b10cd82329077442b7dda0f736079a7822a888a37188fc24fe4fd` |
+| `infinit-lab-1.0.9-android.apk` | `cdd42befe80ad4e8829fdda94d518a26fd8f04797c105ab25e0387f73d3320f3` (pre-UI edit, not the release file) |
+| `infinit-lab-1.0.9-android-fa.apk` | `2ab4477f35db42844da3bec5f745eac93e3a29c78b07f4f85bca3f637dfb5731` (pre-UI edit, Persian default, local only) |

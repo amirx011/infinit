@@ -11,6 +11,8 @@ import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 
+import 'recognition/model_store.dart';
+
 typedef _RecognizeNative = Pointer<Utf8> Function(Pointer<Utf8> request);
 typedef _RecognizeDart = Pointer<Utf8> Function(Pointer<Utf8> request);
 typedef _FreeNative = Void Function(Pointer<Utf8> text);
@@ -229,18 +231,41 @@ class RecognizerEngine {
     }
   }
 
+  /// The active package, or the bundled copy when none was chosen.
+  static Future<String?> activeModelDirectory() async =>
+      (await ModelStore.instance.activeDirectory())?.path;
+
+  /// The native library needs a real directory; the model travels as an asset
+  /// (or as an installed package), so every request names the resolved folder.
+  /// [modelDir] lets the model manager benchmark a package that is not active.
+  Future<Map<String, dynamic>> _withModel(
+    Map<String, dynamic> request, {
+    String? modelDir,
+  }) async {
+    final dir = modelDir ?? await activeModelDirectory();
+    if (dir != null) request['model_dir'] = dir;
+    return request;
+  }
+
   /// Recognizes ink strokes. Points are `[x, y, t]` in board pixels.
   Future<RecognizerResult> recognizeStrokes(
     List<List<List<double>>> strokes, {
     int topN = 3,
-  }) => _run('recog_recognize', {
-    'strokes': strokes,
-    'top_n': topN,
-  });
+    String? modelDir,
+  }) async => _run(
+    'recog_recognize',
+    await _withModel({'strokes': strokes, 'top_n': topN}, modelDir: modelDir),
+  );
 
   /// Recognizes an image file (PNG/JPEG/BMP). The caller crops first.
-  Future<RecognizerResult> recognizeImage(String path, {int topN = 3}) =>
-      _run('recog_recognize_image', {'image': path, 'top_n': topN});
+  Future<RecognizerResult> recognizeImage(
+    String path, {
+    int topN = 3,
+    String? modelDir,
+  }) async => _run(
+    'recog_recognize_image',
+    await _withModel({'image': path, 'top_n': topN}, modelDir: modelDir),
+  );
 
   /// Convenience for callers that hold encoded bytes: writes a temporary file
   /// and removes it again, so the native side uses the same code path as a
@@ -249,12 +274,13 @@ class RecognizerEngine {
     List<int> bytes, {
     int topN = 3,
     String extension = 'png',
+    String? modelDir,
   }) async {
     final dir = await Directory.systemTemp.createTemp('infinit-recog-');
     final file = File('${dir.path}/crop.$extension');
     try {
       await file.writeAsBytes(bytes, flush: true);
-      return await recognizeImage(file.path, topN: topN);
+      return await recognizeImage(file.path, topN: topN, modelDir: modelDir);
     } finally {
       try {
         await dir.delete(recursive: true);

@@ -26,20 +26,20 @@ script that can be re-run.
 
 | Language | Keys | Missing | Empty | Placeholder mismatch | English sentences |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `en` source | 4,232 | 0 | 0 | 0 | — |
-| `fa` | 4,232 | 0 | 0 | 0 | 3 (proper nouns) |
-| `ar` | 4,080 | 152 | 0 | 0 | 2,532 |
-| `de` | 4,080 | 152 | 0 | 0 | 2,569 |
-| `es` | 4,080 | 152 | 0 | 0 | 2,543 |
-| `fr` | 4,080 | 152 | 0 | 0 | 2,572 |
-| `hi` | 4,080 | 152 | 0 | 0 | 2,532 |
-| `ja` | 4,080 | 152 | 0 | 0 | 2,532 |
-| `pt` | 4,080 | 152 | 0 | 0 | 2,540 |
-| `ru` | 4,080 | 152 | 0 | 0 | 2,531 |
-| `tr` | 4,080 | 152 | 0 | 0 | 2,540 |
-| `zh` | 4,080 | 152 | 0 | 0 | 2,533 |
+| `en` source | 4,229 | 0 | 0 | 0 | — |
+| `fa` | 4,229 | 0 | 0 | 0 | 3 (proper nouns) |
+| `ar` | 4,080 | 149 | 0 | 0 | 2,532 |
+| `de` | 4,080 | 149 | 0 | 0 | 2,569 |
+| `es` | 4,080 | 149 | 0 | 0 | 2,543 |
+| `fr` | 4,080 | 149 | 0 | 0 | 2,572 |
+| `hi` | 4,080 | 149 | 0 | 0 | 2,532 |
+| `ja` | 4,080 | 149 | 0 | 0 | 2,532 |
+| `pt` | 4,080 | 149 | 0 | 0 | 2,540 |
+| `ru` | 4,080 | 149 | 0 | 0 | 2,531 |
+| `tr` | 4,080 | 149 | 0 | 0 | 2,540 |
+| `zh` | 4,080 | 149 | 0 | 0 | 2,533 |
 
-- **Missing keys:** the same 152 keys in all ten non-base catalogues, exactly the
+- **Missing keys:** the same 149 keys in all ten non-base catalogues, exactly the
   list in `reports/i18n_gaps.md`; the app falls back to English. The parity test
   fails in both directions, so the list cannot drift.
 - **Empty values:** none in any catalogue.

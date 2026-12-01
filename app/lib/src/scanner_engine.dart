@@ -331,6 +331,7 @@ class ScanResult {
     this.alternatives = const [],
     this.lineDetails = const [],
     this.relations = const [],
+    this.engine = 'classical',
   });
 
   final String expression;
@@ -363,6 +364,10 @@ class ScanResult {
   final List<ScanReading> alternatives;
   final List<ScanLineReading> lineDetails;
   final List<ScanRelation> relations;
+
+  /// Which reader produced this result: "classical" for the template scanner,
+  /// "neural" for libmathrecog. The review screen uses it to say what ran.
+  final String engine;
 
   /// Native handle for this image. Corrections send a new label map to it and
   /// reuse the binarised pixels and segmentation, so fixing a symbol never

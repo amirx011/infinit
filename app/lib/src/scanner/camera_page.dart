@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n.dart';
+import '../recognition/scan_router.dart';
 import '../scanner_engine.dart';
 import 'desktop_camera.dart';
 import 'scan_confirm.dart';
@@ -207,7 +208,14 @@ class _CameraScanPageState extends State<CameraScanPage>
     ScanResult? result;
     try {
       final scanner = await ScannerEngine.load();
-      result = await scanner.read(bytes);
+      // The confirmation card only needs the expression; the review screen
+      // re-reads the crop with the real pixel dimensions.
+      result = await ScanRouter.readImage(
+        bytes,
+        width: 0,
+        height: 0,
+        scanner: scanner,
+      );
     } catch (_) {
       // Native recognition is optional for this path: a failure sends the user
       // back to the shutter instead of leaving a stuck spinner.

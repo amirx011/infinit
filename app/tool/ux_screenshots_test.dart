@@ -31,13 +31,8 @@ Future<AppSettings> _settings({
   bool dark = false,
   double textScale = 1,
   int startPage = 0,
-  bool onboarding = false,
 }) async {
-  final settings = AppSettings(
-    persistence: MemorySettingsPersistence(
-      onboarding ? {'onboarding_seen': 'false'} : null,
-    ),
-  );
+  final settings = AppSettings(persistence: MemorySettingsPersistence());
   await settings.load();
   await settings.setLocale(locale);
   await settings.setThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
@@ -244,7 +239,14 @@ void main() {
   testWidgets('module directory', (tester) async {
     final settings = await _settings(locale: const Locale('en'));
     await _pumpApp(tester, settings, phone);
-    await tester.tap(find.text('Modules'));
+    await tester.tap(find.byTooltip('Open menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.text('Browse all modules'),
+      ),
+    );
     await tester.pumpAndSettle();
     await _capture(tester, '../reports/ux/$_out/modules-phone-en');
     await tester.pumpWidget(const SizedBox.shrink());
@@ -261,23 +263,6 @@ void main() {
         startPage: 22,
       );
       await _pumpApp(tester, settings, phone);
-      await _capture(tester, '../reports/ux/$_out/${entry.$3}');
-      await tester.pumpWidget(const SizedBox.shrink());
-    }
-  });
-
-  testWidgets('the first-run cards', (tester) async {
-    for (final entry in const [
-      ('en', false, 'onboarding-phone-en'),
-      ('fa', true, 'onboarding-phone-fa-dark'),
-    ]) {
-      final settings = await _settings(
-        locale: Locale(entry.$1),
-        dark: entry.$2,
-        onboarding: true,
-      );
-      await _pumpApp(tester, settings, phone);
-      await tester.pumpAndSettle();
       await _capture(tester, '../reports/ux/$_out/${entry.$3}');
       await tester.pumpWidget(const SizedBox.shrink());
     }

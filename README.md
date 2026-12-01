@@ -33,11 +33,11 @@ The same engine and the same interface run on Linux, Windows and Android.
 
 **Workbenches.** Linear systems and phase portraits, critical points and stability, Lotka-Volterra, Laplace and inverse Laplace transforms, discontinuous forcing and impulses, convolution, Fourier series and transform, Euler, Heun, RK4 and Adams-Bashforth methods with error and convergence, growth and decay, Newton cooling, logistic growth, mixing, spring-mass systems, damped oscillation, circuits, free fall, and a partial differential equations group covering transport, characteristics, classification, separation of variables, and the heat, wave and Laplace equations on a rectangle.
 
-**Math scanner.** A photo or a handwritten formula is read on the device by a small neural recognizer (`libmathrecog`, ONNX Runtime, CPU only). It returns the LaTeX candidates its model produces with a confidence for each; the app converts the chosen candidate into its own syntax and lets you correct any symbol by hand. The classical glyph bank in `libodecore` still powers that per-symbol correction and the built-in template fallback. The recognizer library and its model directory are provisioned at build time (see `docs/recognizer.md`); without them the scan sheet says so and the keyboard stays available. Nothing is uploaded and no image leaves the device.
+**Math scanner.** Handwriting is read on the device by the built-in template scanner, which also powers per-symbol correction; a small neural recognizer (`libmathrecog`, ONNX Runtime, CPU only) handles photos the templates cannot read and returns whole-expression alternatives. The int8 model (31 MB, MIT) travels inside every build, so scanning works offline from the first launch. Measured on the handwriting slice, the model is right exactly 15.3% of the time, which is why the templates stay in front; Settings → Models can install, activate, benchmark or import another package on desktop. Nothing is uploaded and no image leaves the device. Details: `docs/recognizer.md`.
 
 **Study library.** Nineteen self-contained articles with key ideas, the full explanation, two worked examples and a list of common mistakes. Each article links to the workbench that puts the method to use.
 
-**Interface.** Dark, light and system themes with six accent palettes, high-contrast mode, reduced motion and four text sizes. Twelve languages, with Persian and Arabic switching the whole layout to right-to-left. Keyboard shortcuts and a command palette on desktop, touch-first layout on phones. Fully offline: preferences stay on the device and nothing is sent anywhere.
+**Interface.** Dark, light and system themes with six accent palettes, high-contrast mode, reduced motion and four text sizes. Twelve languages, with Persian and Arabic switching the whole layout to right-to-left. Keyboard shortcuts and a command palette on desktop, touch-first layout on phones. Navigation lives in the header and the hamburger drawer (Home, All modules, Settings); phones have no bottom dock and there is no first-run tour. Fully offline: preferences stay on the device and nothing is sent anywhere.
 
 ## Limitations
 
@@ -45,7 +45,7 @@ The same engine and the same interface run on Linux, Windows and Android.
 - **Unsupported forms fail explicitly.** A first-order equation outside the supported families returns `ode.f16` with the list of forms that were tried; a higher-order form outside the linear, direct-integration and missing-variable classes returns `ode.f14`. The engine does not guess.
 - **Numerical fallback is limited.** Only non-linear second-order equations get the labelled RK4 path, with `numeric_only = true`; every other failed equation stays unsolved rather than switching silently to numbers.
 - **Parser limits.** The expression parser has a depth limit (200) and needs explicit multiplication (`2*x`, not `2x`); unsupported functions return `unknown_function`.
-- **Scanner provisioning.** Formula recognition needs `libmathrecog` and a model directory at runtime (see `docs/recognizer.md`). A build without them keeps the keyboard and the classical correction bank, and says the recogniser is unavailable instead of pretending to read the photo.
+- **Scanner accuracy.** The template scanner is the default reader because the bundled neural model measures 15.3% exact on handwriting (18% on a plainer set, 20.2% in its top three). Printed formulas are read at 83%. A wrong reading is shown for confirmation and can be edited; see `mathrecog_research/reports/BELOW_TARGET.md`.
 - **Translations.** English and Persian are hand-written; the other ten catalogues still fall back to English for the keys listed in `reports/i18n_gaps.md`.
 
 ## Install
@@ -78,11 +78,11 @@ This writes `~/.local/bin/infinit` and an **Infinit Lab** entry. Remove it with 
 
 Run `InfinitLab-<version>-Setup.exe` and follow the wizard. It does not need administrator rights and adds Start menu and optional desktop shortcuts.
 
-The portable zip needs no installation: unpack it anywhere and keep `odecore.dll` next to `infinit.exe`. Settings live in `%APPDATA%\infinit\settings.json`.
+The portable zip needs no installation: unpack it anywhere and keep `odecore.dll`, `mathrecog.dll` and `onnxruntime.dll` next to `infinit.exe`. Settings live in `%APPDATA%\infinit\settings.json`.
 
 ### Android
 
-Open `infinit-lab-<version>-android.apk` on the phone and allow the installation when the file manager asks. It is a universal build: the native engine for 64-bit ARM, 32-bit ARM and x86_64 travels inside, so the same file installs on phones, tablets, Chromebooks and emulators. With a connected device:
+Open `infinit-lab-<version>-android.apk` on the phone and allow the installation when the file manager asks. It is a universal build: the native engine, the recognizer and ONNX Runtime for 64-bit ARM, 32-bit ARM and x86_64 travel inside, so the same file installs on phones, tablets, Chromebooks and emulators. That makes the universal file about 230 MB; the per-architecture files below are the smaller choice. With a connected device:
 
 ```bash
 adb install -r infinit-lab-<version>-android.apk

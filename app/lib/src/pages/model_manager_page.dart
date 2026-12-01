@@ -4,21 +4,24 @@ import 'package:flutter/material.dart';
 import '../design.dart';
 import '../l10n.dart';
 import '../recognition/model_repository.dart';
+import '../recognition/model_store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// Desktop-only preview of the recognition model packages.
+/// Desktop screen for the recognition model packages.
 ///
-/// The screen is complete but the backend is not: it is built against
-/// [ModelRepository] and mounted with [FakeModelRepository] behind the
-/// `INFINIT_MODEL_MANAGER` flag. A banner says so, because pretending that a
-/// model is installed would be a lie.
+/// It is built against [ModelRepository]; the app mounts it with
+/// [LocalModelRepository], which reads and writes real folders. The design
+/// preview and the widget tests pass [FakeModelRepository] and `preview: true`,
+/// which shows a banner, because pretending a model is installed would be a
+/// lie.
 class ModelManagerPage extends StatefulWidget {
   const ModelManagerPage({
     super.key,
     required this.l10n,
     required this.repository,
     this.desktop = true,
+    this.preview = false,
   });
 
   final L10n l10n;
@@ -26,6 +29,9 @@ class ModelManagerPage extends StatefulWidget {
 
   /// Import from file is offered only on a desktop build.
   final bool desktop;
+
+  /// Keeps the "sample repository" banner for the design preview and tests.
+  final bool preview;
 
   @override
   State<ModelManagerPage> createState() => _ModelManagerPageState();
@@ -60,6 +66,7 @@ class _ModelManagerPageState extends State<ModelManagerPage> {
 
   String _message(Object error) => switch (error) {
     ModelActionException(:final messageKey) => widget.l10n.t(messageKey),
+    ModelStoreException(:final messageKey) => widget.l10n.t(messageKey),
     _ => widget.l10n.t('ui.model_install_failed'),
   };
 
@@ -113,13 +120,15 @@ class _ModelManagerPageState extends State<ModelManagerPage> {
 
   Future<void> _import() async {
     try {
-      final file = await openFile();
-      if (file == null) return;
+      final path = await getDirectoryPath(
+        confirmButtonText: widget.l10n.t('ui.model_import_choose'),
+      );
+      if (path == null) return;
       setState(() {
         _busyId = 'import';
         _error = null;
       });
-      await widget.repository.importFromFile(file.path);
+      await widget.repository.importFromFile(path);
       final models = await widget.repository.list();
       if (!mounted) return;
       setState(() {
@@ -160,27 +169,29 @@ class _ModelManagerPageState extends State<ModelManagerPage> {
                           ?.copyWith(color: c.muted),
                     ),
                     const SizedBox(height: OdeSpace.lg),
-                    SoftCard(
-                      padding: const EdgeInsets.all(OdeSpace.lg),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.science_outlined,
-                            size: 18,
-                            color: c.accent,
-                          ),
-                          const SizedBox(width: OdeSpace.md),
-                          Expanded(
-                            child: Text(
-                              l.t('ui.model_preview_notice'),
-                              style: Theme.of(context).textTheme.bodySmall,
+                    if (widget.preview) ...[
+                      SoftCard(
+                        padding: const EdgeInsets.all(OdeSpace.lg),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.science_outlined,
+                              size: 18,
+                              color: c.accent,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: OdeSpace.md),
+                            Expanded(
+                              child: Text(
+                                l.t('ui.model_preview_notice'),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: OdeSpace.lg),
+                      const SizedBox(height: OdeSpace.lg),
+                    ],
                     if (_error != null) ...[
                       ErrorBanner(
                         title: l.t('ui.model_action_failed'),

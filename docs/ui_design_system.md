@@ -295,8 +295,10 @@ in the workbench rather than stealing keys from every page.
   both directions.
 - Persian numerals apply to counts and preference labels through `L10n.n`,
   never to formulas or input.
-- First run is three skippable cards, shown once. Their flag is a preference,
-  not a separate store.
+- There is no first-run modal. The home screen explains itself, and the
+  header plus the drawer carry navigation: search, settings and home in the
+  header; Home, All modules and Settings at the top of the hamburger drawer,
+  followed by the module tree. Phones have no bottom dock.
 
 ## 11. Adding a component
 

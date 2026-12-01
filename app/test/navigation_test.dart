@@ -19,6 +19,18 @@ void _phone(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
+Future<void> _openDirectory(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Open menu'));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(Drawer),
+      matching: find.text('Browse all modules'),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -26,7 +38,7 @@ void main() {
     I18n.instance = await I18n.load();
   });
 
-  testWidgets('the phone shell carries a bottom navigation bar', (
+  testWidgets('phones have no bottom dock; the drawer carries the links', (
     tester,
   ) async {
     _phone(tester);
@@ -34,10 +46,18 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Modules'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+
+    await tester.tap(find.byTooltip('Open menu'));
+    await tester.pumpAndSettle();
+    final drawer = find.byType(Drawer);
+    expect(drawer, findsOneWidget);
+    for (final label in ['Home', 'Browse all modules', 'Settings']) {
+      expect(
+        find.descendant(of: drawer, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
   });
 
   testWidgets('the wide shell has no bottom bar', (tester) async {
@@ -62,8 +82,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.tap(find.text('Modules'));
-    await tester.pumpAndSettle();
+    await _openDirectory(tester);
 
     expect(find.text('Search modules'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'Taylor');
@@ -113,8 +132,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.tap(find.text('Modules'));
-    await tester.pumpAndSettle();
+    await _openDirectory(tester);
     await tester.enterText(find.byType(TextField).last, 'Taylor');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Taylor & Maclaurin'));
@@ -139,13 +157,9 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.tap(find.text('Modules'));
-    await tester.pumpAndSettle();
+    await _openDirectory(tester);
     await tester.enterText(find.byType(TextField).last, 'zzzz-nothing');
     await tester.pumpAndSettle();
-    expect(
-      find.text('No module matches that search.'),
-      findsOneWidget,
-    );
+    expect(find.text('No module matches that search.'), findsOneWidget);
   });
 }

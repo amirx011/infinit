@@ -13,6 +13,7 @@ Widget _host({Locale locale = const Locale('en'), double width = 800}) =>
         l10n: L10n(locale),
         repository: FakeModelRepository(delay: Duration.zero),
         desktop: false,
+        preview: true,
       ),
       builder: (context, child) => Center(
         child: SizedBox(width: width, child: child),
@@ -47,7 +48,7 @@ void main() {
 
     // The measured number is shown as measured, with its metric.
     expect(find.textContaining('oracle@3 (25/124)'), findsOneWidget);
-    expect(find.textContaining('31 MB'), findsOneWidget);
+    expect(find.text('31 MB'), findsOneWidget);
   });
 
   testWidgets('install then activate moves the active badge', (tester) async {

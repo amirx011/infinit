@@ -376,11 +376,12 @@ purpose: the engine reads and writes Latin, and a copyable formula must match
 what was typed. The switch appears only while Persian is selected, and the
 mapping lives in `DigitStyle` so it is tested once.
 
-**First run.** Three skippable cards (what the app does, how to type math,
-where the work is stored) appear once, on the first launch, and the flag is
-written however the dialog closes. `MemorySettingsPersistence` starts as a
-returning reader, so tests of other screens are not hidden by the cards; the
-onboarding tests pass `{'onboarding_seen': 'false'}` explicitly.
+**First run (revised in 1.0.9).** The three-card dialog was removed on the
+owner's request: it hid the home screen on every first launch. There is no
+replacement modal; the home screen and the drawer explain the app. The phone
+bottom dock was removed for the same reason: search, settings and home already
+sit in the header, and the drawer now starts with Home, All modules and
+Settings so the module tree is still one tap away.
 
 **Motion.** Directional icons use `MirrorIcon`, which flips in RTL; the only
 arrow that should not flip is the interval "from → to" glyph, which is
@@ -390,8 +391,9 @@ the workbenches in phases 4-6 (skeletons, `EmptyState`, `ErrorBanner`, plot
 retry).
 
 Tests: `a11y_test.dart` (7), `contrast_test.dart` (2), `i18n_parity_test.dart`
-(4), `pseudo_locale_test.dart` (1), `persian_digits_test.dart` (3),
-`onboarding_test.dart` (4). Screenshot: `reports/ux/after/onboarding-phone-*.png`.
+(4), `pseudo_locale_test.dart` (1), `persian_digits_test.dart` (3).
+`navigation_test.dart` now asserts that phones have no bottom dock and that the
+drawer carries Home, All modules and Settings.
 
 
 ## UI/UX redesign — phase 8 (tests, verification, hand-over)

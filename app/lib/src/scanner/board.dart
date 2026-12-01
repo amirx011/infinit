@@ -14,8 +14,7 @@ import 'package:flutter_math_fork/flutter_math.dart';
 
 import '../l10n.dart';
 import '../widgets.dart';
-import '../recognizer/adapt.dart';
-import '../recognizer_engine.dart';
+import '../recognition/scan_router.dart';
 import '../scanner_engine.dart';
 import '../theme.dart';
 import 'board_store.dart';
@@ -44,8 +43,8 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   final _store = BoardStore();
   Timer? _debounce;
   Timer? _saveTimer;
-  RecognizerEngine? _recognizer;
-  String? _recognizerError;
+  ScannerEngine? _scanner;
+  String? _scannerError;
   String? _previewLatex;
 
   /// The last reading, kept so the alternatives sheet does not re-run the
@@ -72,7 +71,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   @override
   void initState() {
     super.initState();
-    _loadRecognizer();
+    _loadScanner();
     _restore();
   }
 
@@ -142,16 +141,16 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     });
   }
 
-  Future<void> _loadRecognizer() async {
+  Future<void> _loadScanner() async {
     try {
-      final engine = await RecognizerEngine.load();
+      final engine = await ScannerEngine.load();
       if (!mounted) return;
-      setState(() => _recognizer = engine);
+      setState(() => _scanner = engine);
       // Strokes drawn while the library was loading have not been read yet.
       if (_strokes.isNotEmpty || _typed.isNotEmpty) _scheduleRecognition();
     } catch (error) {
       if (!mounted) return;
-      setState(() => _recognizerError = '$error');
+      setState(() => _scannerError = '$error');
     }
   }
 
@@ -199,8 +198,8 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       return;
     }
     if (_recognizedRevision == _revision && _previewLatex != null) return;
-    final engine = _recognizer;
-    if (engine == null) return;
+    final scanner = _scanner;
+    if (scanner == null) return;
     final revision = _revision;
     final request = ++_request;
     setState(() => _recognizing = true);
@@ -209,23 +208,23 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       // goes through the raster path. Pure ink uses the stroke entry point.
       final int width = _boardWidth.round();
       final int height = _boardHeight.round();
-      final RecognizerResult reading;
+      final ScanResult result;
       if (_typed.isEmpty) {
-        reading = await engine.recognizeStrokes([
-          for (final stroke in _strokes)
-            [
-              for (final point in stroke) [point.dx, point.dy, 0.0],
-            ],
-        ]);
+        result = await ScanRouter.readStrokes(
+          _strokes,
+          width: width,
+          height: height,
+          scanner: scanner,
+        );
       } else {
         final png = await _rasterize(pixelRatio: 1.0);
-        reading = await engine.recognizeBytes(png);
+        result = await ScanRouter.readImage(
+          png,
+          width: width,
+          height: height,
+          scanner: scanner,
+        );
       }
-      final result = scanResultFromRecognizer(
-        reading,
-        width: width,
-        height: height,
-      );
       if (!mounted || request != _request) return;
       setState(() {
         _previewLatex = result.latex.isEmpty ? result.expression : result.latex;
@@ -504,11 +503,11 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-            if (_recognizerError != null)
+            if (_scannerError != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Text(
-                  l.t('ui.scanner_unavailable', {'error': _recognizerError!}),
+                  l.t('ui.scanner_unavailable', {'error': _scannerError!}),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: c.warning,
                   ),

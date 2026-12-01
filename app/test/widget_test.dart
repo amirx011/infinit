@@ -1242,7 +1242,7 @@ void main() {
     expect(find.text('Ajustes'), findsWidgets);
   });
 
-  testWidgets('settings lives in the header, not the drawer', (tester) async {
+  testWidgets('settings lives in the header and the drawer', (tester) async {
     final settings = await _settings();
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
@@ -1251,7 +1251,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.descendant(of: find.byType(Drawer), matching: find.text('Settings')),
-      findsNothing,
+      findsOneWidget,
     );
   });
 

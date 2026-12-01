@@ -967,8 +967,7 @@ class _SettingsPageState extends State<SettingsPage> {
   /// build opts in on a desktop — the way to the model manager preview.
   Widget _recognition(BuildContext context, AppSettings s, L10n l) {
     final c = context.colors;
-    final canManage =
-        kModelManagerBuild && (Platform.isLinux || Platform.isWindows);
+    final canManage = Platform.isLinux || Platform.isWindows;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1013,7 +1012,7 @@ class _SettingsPageState extends State<SettingsPage> {
               MaterialPageRoute<void>(
                 builder: (_) => ModelManagerPage(
                   l10n: l,
-                  repository: FakeModelRepository(),
+                  repository: LocalModelRepository(),
                 ),
               ),
             ),

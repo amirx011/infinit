@@ -198,7 +198,8 @@ but no download exists: `libmathrecog` and its model directory are provisioned
 at build time, and the model-manager screen is still a flagged preview. The
 README therefore describes that provisioning and avoids advertising a download
 button the app does not have. Release packaging of the recogniser is logged as
-AN-014.
+AN-014. **Superseded by D-049**: 1.0.9 ships the model inside every bundle and
+the in-app manager installs further packages on request.
 
 ## D-043 — The Flutter badge stays at the CI-pinned version
 `README.md` advertises Flutter 3.47 and `3.47.8 or newer`, while the local
@@ -239,3 +240,43 @@ differently in eight RTL images. The golden matrix is a CI contract, and CI and
 `scripts/run_tests.sh` both use 3.47.8, so the images were regenerated with
 3.47.8. Running the goldens with a newer local SDK can show those eight diffs;
 that is toolchain drift, not a UI regression, and `AN-017` records it.
+
+## D-049 — The model ships inside the app and the template scanner stays the default
+Option 1 of the release choice: the int8 `pix2text-mfr` package (31 MB, MIT) is
+bundled on Linux, Windows and Android, so scanning works offline with no first
+run download. The measured accuracy is 15.3% exact on the handwriting slice
+(`mathrecog_research/reports/BELOW_TARGET.md`), so the template scanner remains
+the default reader for ink and the neural reader is used when the templates
+cannot produce a parsed, confident reading, or when the reader activates a
+package explicitly. `ScanRouter` owns that choice; `ModelStore` owns the files.
+The Settings → Models screen is no longer a preview: it lists the built-in
+scanner, the bundled package, the optional fp32 package and imports from a
+folder, and every listed number is a measured one.
+
+## D-050 — Windows takes ONNX Runtime from the official Python wheel
+The GitHub release assets for 1.32.0 answer 404 from this network and the NuGet
+package is 184 MB, which timed out here. The official `onnxruntime` wheel for
+CPython 3.12/windows-amd64 contains the same `onnxruntime.dll` and is 17 MB.
+Only `OrtGetApiBase` crosses the DLL boundary, so the build script writes a
+one-symbol `.def`, turns it into `onnxruntime.lib` with the Visual Studio
+`lib.exe`, and links against that. Headers come from the pinned `v1.32.0` tag
+on jsDelivr. This path cannot be executed on the Linux host; the first Windows
+CI job is the verification.
+
+## D-051 — Android takes ONNX Runtime from the Maven AAR
+`onnxruntime-android:1.32.0` is published on Maven Central and contains the
+arm64-v8a, armeabi-v7a and x86_64 libraries; `onnxruntime-mobile` has no 1.32.0
+artifact. `scripts/fetch_onnxruntime_android.sh` downloads and unpacks the AAR,
+and `scripts/build_android.sh` builds `libmathrecog.so` per ABI and stages both
+libraries in `jniLibs`. The cost is size: the universal APK grows to 230 MB
+because three ORT builds travel in it. Split APKs stay available through
+`scripts/build_android_apks.sh`.
+
+## D-052 — no bottom dock and no first-run dialog
+Phones and narrow desktop windows no longer carry a bottom `NavigationBar`.
+Search, settings and home are already in the header, and the hamburger drawer
+now opens with Home, All modules and Settings followed by the module tree, so
+nothing becomes unreachable. The three-card first-run dialog was removed as
+well: the home screen explains itself and the app opens without a modal. This
+supersedes the phase-1 navigation choice and the phase-7 first-run cards; the
+wide desktop side navigation is unchanged.

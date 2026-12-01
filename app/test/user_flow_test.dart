@@ -28,10 +28,12 @@ Future<void> _openFromDirectory(
   String query,
   String label,
 ) async {
+  await tester.tap(find.byTooltip('Open menu'));
+  await tester.pumpAndSettle();
   await tester.tap(
     find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.text('Modules'),
+      of: find.byType(Drawer),
+      matching: find.text('Browse all modules'),
     ),
   );
   await tester.pumpAndSettle();
@@ -42,12 +44,7 @@ Future<void> _openFromDirectory(
 }
 
 Future<void> _home(WidgetTester tester) async {
-  await tester.tap(
-    find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.text('Home'),
-    ),
-  );
+  await tester.tap(find.byTooltip('Home'));
   await tester.pumpAndSettle();
 }
 

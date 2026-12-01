@@ -135,6 +135,16 @@ function Find-CMake([string]$VisualStudio) {
     return $null
 }
 
+function Find-VcTool([string]$VisualStudio, [string]$Name) {
+    $root = Join-Path $VisualStudio 'VC\Tools\MSVC'
+    if (-not (Test-Path $root)) { return $null }
+    foreach ($version in (Get-ChildItem -Path $root -Directory | Sort-Object Name -Descending)) {
+        $candidate = Join-Path $version.FullName "bin\Hostx64\x64\$Name"
+        if (Test-Path $candidate) { return $candidate }
+    }
+    return $null
+}
+
 function Find-InnoSetup {
     # The installer ships as "Inno Setup 6", "Inno Setup 7" and so on, and the
     # chocolatey package follows the newest one.
@@ -194,6 +204,72 @@ try {
             Select-Object -First 1 -ExpandProperty FullName
     }
     if (-not $dll) { throw 'odecore.dll was not produced.' }
+    # MSVC links against the import library, not the DLL itself.
+    $odecoreLib = Join-Path $CoreBuild 'lib\Release\odecore.lib'
+    if (-not (Test-Path $odecoreLib)) {
+        $odecoreLib = Get-ChildItem -Path $CoreBuild -Filter odecore.lib -Recurse |
+            Select-Object -First 1 -ExpandProperty FullName
+    }
+    if (-not $odecoreLib) { throw 'odecore.lib (the import library) was not produced.' }
+
+    Write-Step 'Preparing the neural recognizer (ONNX Runtime)'
+    $OrtRoot = Join-Path $Root 'recognizer\third_party\onnxruntime'
+    $OrtWin = Join-Path $OrtRoot 'windows'
+    $OrtDll = Join-Path $OrtWin 'onnxruntime.dll'
+    $OrtImport = Join-Path $OrtWin 'onnxruntime.lib'
+    $OrtInclude = Join-Path $OrtRoot 'include'
+    if (-not (Test-Path $OrtDll) -or -not (Test-Path $OrtImport)) {
+        if ($NoBootstrap) { throw 'ONNX Runtime for Windows is missing and -NoBootstrap was used.' }
+        New-Item -ItemType Directory -Force -Path $OrtWin | Out-Null
+        New-Item -ItemType Directory -Force -Path $OrtInclude | Out-Null
+        # The GitHub release assets are not reachable from every network, so the
+        # DLL comes from the official Python wheel (same build, same version).
+        $wheel = Join-Path $env:TEMP 'onnxruntime-win64.whl'
+        $wheelZip = Join-Path $env:TEMP 'onnxruntime-win64.zip'
+        Save-File 'https://files.pythonhosted.org/packages/a9/3e/27039badc39a1b01628b6b40b1ff1bf4a886e6dfb2f311c483606b7c86f7/onnxruntime-1.32.0-cp312-cp312-win_amd64.whl' $wheel
+        Copy-Item $wheel $wheelZip -Force
+        $expanded = Join-Path $env:TEMP 'onnxruntime-win64'
+        if (Test-Path $expanded) { Remove-Item -Recurse -Force $expanded }
+        Expand-Archive -Path $wheelZip -DestinationPath $expanded -Force
+        Copy-Item (Join-Path $expanded 'onnxruntime\capi\onnxruntime.dll') $OrtDll -Force
+        Remove-Item $wheel, $wheelZip -Force -ErrorAction SilentlyContinue
+
+        # Headers are platform independent and come from the pinned tag.
+        foreach ($header in @(
+            'onnxruntime_c_api.h', 'onnxruntime_cxx_api.h', 'onnxruntime_cxx_inline.h',
+            'onnxruntime_float16.h', 'onnxruntime_error_code.h', 'onnxruntime_ep_c_api.h'
+        )) {
+            Save-File "https://cdn.jsdelivr.net/gh/microsoft/onnxruntime@v1.32.0/include/onnxruntime/core/session/$header" (Join-Path $OrtInclude $header)
+        }
+
+        # Only OrtGetApiBase crosses the DLL boundary; a one-symbol import
+        # library is enough and avoids a 180 MB NuGet download.
+        $def = Join-Path $env:TEMP 'onnxruntime.def'
+        Set-Content -Path $def -Value "LIBRARY onnxruntime.dll`nEXPORTS`n    OrtGetApiBase" -Encoding Ascii
+        $libExe = Find-VcTool $visualStudio 'lib.exe'
+        if (-not $libExe) { throw 'lib.exe was not found in the Visual Studio toolchain.' }
+        & $libExe "/def:$def" '/machine:x64' "/out:$OrtImport"
+        if ($LASTEXITCODE -ne 0) { throw 'Could not create the ONNX Runtime import library.' }
+        Remove-Item $def -Force -ErrorAction SilentlyContinue
+    }
+
+    Write-Step 'Building the neural recognizer (mathrecog.dll)'
+    $RecognizerDir = Join-Path $Root 'recognizer'
+    $RecognizerBuild = Join-Path $RecognizerDir 'build-windows'
+    & $cmake -S $RecognizerDir -B $RecognizerBuild -A x64 `
+        "-DONNXRUNTIME_INCLUDE_DIR=$OrtInclude" `
+        "-DONNXRUNTIME_LIBRARY=$OrtImport" `
+        "-DODECORE_LIBRARY=$odecoreLib" `
+        -DMATHRECOG_TESTS=OFF
+    if ($LASTEXITCODE -ne 0) { throw 'The recognizer configure step failed.' }
+    & $cmake --build $RecognizerBuild --config Release --parallel
+    if ($LASTEXITCODE -ne 0) { throw 'The recognizer build failed.' }
+    $mathrecog = Join-Path $RecognizerBuild 'Release\mathrecog.dll'
+    if (-not (Test-Path $mathrecog)) {
+        $mathrecog = Get-ChildItem -Path $RecognizerBuild -Filter mathrecog.dll -Recurse |
+            Select-Object -First 1 -ExpandProperty FullName
+    }
+    if (-not $mathrecog) { throw 'mathrecog.dll was not produced.' }
 
     Write-Step 'Preparing the Windows runner'
     if (-not (Test-Path (Join-Path $AppDir 'windows\runner\main.cpp'))) {
@@ -218,6 +294,8 @@ try {
         throw 'infinit.exe was not produced.'
     }
     Copy-Item $dll (Join-Path $bundle 'odecore.dll') -Force
+    Copy-Item $mathrecog (Join-Path $bundle 'mathrecog.dll') -Force
+    Copy-Item $OrtDll (Join-Path $bundle 'onnxruntime.dll') -Force
 
     # libodecore.dll links OpenCV when it is present, so its runtime DLLs must
     # travel with the bundle. Without them the engine cannot load at all, which

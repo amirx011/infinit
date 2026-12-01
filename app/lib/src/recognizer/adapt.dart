@@ -74,5 +74,6 @@ ScanResult scanResultFromRecognizer(
     parseValid: best.parses,
     timing: timing,
     alternatives: alternatives,
+    engine: 'neural',
   );
 }

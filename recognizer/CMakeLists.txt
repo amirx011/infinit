@@ -64,8 +64,16 @@ set_target_properties(mathrecog PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION 0
     OUTPUT_NAME mathrecog
-    INSTALL_RPATH "$ORIGIN"
-    BUILD_RPATH "${ONNXRUNTIME_ROOT}/lib;${CMAKE_CURRENT_SOURCE_DIR}/../core/build/lib")
+    INSTALL_RPATH "$ORIGIN")
+if(NOT ANDROID AND NOT WIN32)
+  # Android resolves both libraries from the APK and Windows from the app
+  # folder, so only the desktop build needs rpath entries.
+  # $ORIGIN comes first so the packaged copy finds the two libraries that sit
+  # next to it; the build paths keep the in-tree CLI and the Flutter tests
+  # working, and are harmless once those directories do not exist.
+  set_target_properties(mathrecog PROPERTIES
+      BUILD_RPATH "$ORIGIN;$ORIGIN/../lib;${ONNXRUNTIME_ROOT}/lib;${CMAKE_CURRENT_SOURCE_DIR}/../core/build/lib")
+endif()
 target_link_libraries(mathrecog PRIVATE "${ONNXRUNTIME_LIBRARY}" "${ODECORE_LIBRARY}")
 
 install(TARGETS mathrecog LIBRARY DESTINATION lib)
@@ -85,8 +93,10 @@ if(MATHRECOG_TESTS)
   target_compile_definitions(recogtest PRIVATE
       RECOG_VERSION="${PROJECT_VERSION}"
       GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
-  set_target_properties(recogtest PROPERTIES
-      BUILD_RPATH "${ONNXRUNTIME_ROOT}/lib;${CMAKE_CURRENT_SOURCE_DIR}/../core/build/lib")
+  if(NOT ANDROID AND NOT WIN32)
+    set_target_properties(recogtest PROPERTIES
+        BUILD_RPATH "${ONNXRUNTIME_ROOT}/lib;${CMAKE_CURRENT_SOURCE_DIR}/../core/build/lib")
+  endif()
   target_link_libraries(recogtest PRIVATE
       "${ONNXRUNTIME_LIBRARY}" "${ODECORE_LIBRARY}" ${CMAKE_DL_LIBS})
   add_test(NAME recognizer COMMAND recogtest)

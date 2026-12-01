@@ -94,13 +94,8 @@ Future<AppSettings> uxSettings({
   bool dark = false,
   double textScale = 1,
   int startPage = 0,
-  bool onboarding = false,
 }) async {
-  final settings = AppSettings(
-    persistence: MemorySettingsPersistence(
-      onboarding ? {'onboarding_seen': 'false'} : null,
-    ),
-  );
+  final settings = AppSettings(persistence: MemorySettingsPersistence());
   await settings.load();
   await settings.setLocale(locale);
   await settings.setThemeMode(dark ? ThemeMode.dark : ThemeMode.light);

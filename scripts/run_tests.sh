@@ -82,7 +82,7 @@ if [[ -x "$FLUTTER_BIN/flutter" ]]; then
   # `--no-fatal-infos` is required on Flutter 3.50: `package:flutter/material.dart`
   # is deprecated there and 99 info notices would otherwise fail the suite.
   # Warnings and errors are still fatal, which is the guard AN-002 asked for.
-  (cd "$ROOT/app" && flutter analyze --no-fatal-infos && flutter test)
+  (cd "$ROOT/app" && flutter analyze --no-pub --no-fatal-infos && flutter test --no-pub)
 
   # The two harnesses below write into reports/, so they are opt-in: a normal
   # run must not rewrite the reviewed screenshots or the measured numbers.

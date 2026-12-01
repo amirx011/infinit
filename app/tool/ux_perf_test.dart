@@ -50,10 +50,12 @@ Future<void> _awaitResult(WidgetTester tester, Finder done) async {
 }
 
 Future<void> _openOde(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Open menu'));
+  await tester.pumpAndSettle();
   await tester.tap(
     find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.text('Modules'),
+      of: find.byType(Drawer),
+      matching: find.text('Browse all modules'),
     ),
   );
   await tester.pumpAndSettle();

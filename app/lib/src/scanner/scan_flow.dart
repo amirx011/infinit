@@ -19,8 +19,7 @@ import 'package:image/image.dart' as img;
 
 import '../l10n.dart';
 import '../native_engine.dart';
-import '../recognizer/adapt.dart';
-import '../recognizer_engine.dart';
+import '../recognition/scan_router.dart';
 import '../scanner_engine.dart';
 import '../theme.dart';
 import 'board.dart';
@@ -294,7 +293,6 @@ class ScanFlowPage extends StatefulWidget {
 class _ScanFlowPageState extends State<ScanFlowPage> {
   final _editor = TextEditingController();
   ScannerEngine? _scanner;
-  RecognizerEngine? _recognizer;
   ui.Image? _preview;
   final _previews = <ui.Image>[];
   int _sourceWidth = 0;
@@ -448,15 +446,15 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       _error = null;
     });
     try {
-      final engine = _recognizer ??= await RecognizerEngine.load();
-      final reading = await engine.recognizeBytes(bytes);
       final preview = await _decodePreview(bytes);
-      if (!mounted) return;
-      final result = scanResultFromRecognizer(
-        reading,
+      final scanner = _scanner ??= await ScannerEngine.load();
+      final result = await ScanRouter.readImage(
+        bytes,
         width: preview.width,
         height: preview.height,
+        scanner: scanner,
       );
+      if (!mounted) return;
       _previews.add(preview);
       _editor.text = result.kind == 'matrix' && result.matrix.isNotEmpty
           ? result.matrix
@@ -2016,6 +2014,23 @@ class _ResultView extends StatelessWidget {
             ),
           ),
         ),
+      if (result.engine == 'neural') ...[
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Icon(Icons.memory_rounded, size: 15, color: c.muted),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                l10n.t('ui.scan_read_by_neural'),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: c.muted),
+              ),
+            ),
+          ],
+        ),
+      ],
       if (multiLine) ...[
         Text(
           l10n.t('scan.result.lines'),

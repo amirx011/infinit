@@ -5,7 +5,7 @@ catalogue carries the same keys, so the app never shows a raw key, but the ten
 other catalogues lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 152 such keys today (1,520 strings over ten
+   English value. There are 149 such keys today (1,490 strings over ten
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The ten
    catalogues translate the main UI, but 2,532 to 2,572 sentences each are
@@ -20,7 +20,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (4,232 keys).
+- `en.json` — source language (4,229 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -29,25 +29,25 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `ar` | 4,080 | 152 | 2,532 |
-| `de` | 4,080 | 152 | 2,569 |
-| `es` | 4,080 | 152 | 2,543 |
-| `fr` | 4,080 | 152 | 2,572 |
-| `hi` | 4,080 | 152 | 2,532 |
-| `ja` | 4,080 | 152 | 2,532 |
-| `pt` | 4,080 | 152 | 2,540 |
-| `ru` | 4,080 | 152 | 2,531 |
-| `tr` | 4,080 | 152 | 2,540 |
-| `zh` | 4,080 | 152 | 2,533 |
+| `ar` | 4,080 | 149 | 2,532 |
+| `de` | 4,080 | 149 | 2,569 |
+| `es` | 4,080 | 149 | 2,543 |
+| `fr` | 4,080 | 149 | 2,572 |
+| `hi` | 4,080 | 149 | 2,532 |
+| `ja` | 4,080 | 149 | 2,532 |
+| `pt` | 4,080 | 149 | 2,540 |
+| `ru` | 4,080 | 149 | 2,531 |
+| `tr` | 4,080 | 149 | 2,540 |
+| `zh` | 4,080 | 149 | 2,533 |
 
 The shape is the same in every one of them (counts from `de`): 606 solver-step
 sentences, 542 study-article sentences, 498 UI descriptions, 252 ODE notes,
 198 topic notes, 135 error sentences, 117 theorem statements, 107 check
 descriptions, 51 scanner labels, 38 curriculum notes and 19 smaller groups.
 
-The 152 missing keys are the work of the UI redesign: shell, input workbench,
+The 149 missing keys are the work of the UI redesign: shell, input workbench,
 result actions, method names and reasons, Recognition settings, the model
-manager preview, Persian numerals and the onboarding cards. They are listed
+manager preview and Persian numerals. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
 key is not on this page, or if a key listed here is no longer missing.
 
@@ -72,15 +72,15 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.method.reduction_of_order` `ui.method.rewrite` `ui.method.riccati` `ui.method.runge_kutta`
 `ui.method.separable` `ui.method.special_function` `ui.method.undetermined_coefficients` `ui.method.variation_of_parameters`
 `ui.model_accuracy` `ui.model_action_failed` `ui.model_activate` `ui.model_builtin_cannot_be_removed`
-`ui.model_builtin_desc` `ui.model_import` `ui.model_import_failed` `ui.model_imported_desc`
+`ui.model_builtin_desc` `ui.model_checksum_failed` `ui.model_download_failed` `ui.model_import`
+`ui.model_import_choose` `ui.model_import_failed` `ui.model_import_missing_files` `ui.model_imported_desc`
 `ui.model_install` `ui.model_install_failed` `ui.model_license` `ui.model_manager_subtitle`
-`ui.model_manager_title` `ui.model_needs_more_ram` `ui.model_not_found` `ui.model_pix2text_desc`
-`ui.model_pix2text_fp32_desc` `ui.model_preview_notice` `ui.model_ram` `ui.model_remove`
+`ui.model_manager_title` `ui.model_needs_more_ram` `ui.model_not_found` `ui.model_not_installed` `ui.model_pix2text_desc`
+`ui.model_pix2text_fp32_desc` `ui.model_posformer_desc` `ui.model_posformer_incompatible` `ui.model_preview_notice`
+`ui.scan_read_by_neural` `ui.model_ram` `ui.model_remove`
 `ui.model_size` `ui.model_speed` `ui.model_status_active` `ui.model_status_available`
 `ui.model_status_incompatible` `ui.model_status_installed` `ui.model_test_result` `ui.model_test_speed`
-`ui.onboarding_back` `ui.onboarding_body_1` `ui.onboarding_body_2` `ui.onboarding_body_3`
-`ui.onboarding_next` `ui.onboarding_skip` `ui.onboarding_start` `ui.onboarding_title_1`
-`ui.onboarding_title_2` `ui.onboarding_title_3` `ui.persian_digits` `ui.persian_digits_subtitle`
+`ui.persian_digits` `ui.persian_digits_subtitle`
 `ui.plot_timed_out` `ui.preview` `ui.preview_unavailable` `ui.problem`
 `ui.recent_count` `ui.recent_problems` `ui.recognition` `ui.recognition_subtitle`
 `ui.recognizer_builtin` `ui.recognizer_builtin_subtitle` `ui.resize_panes` `ui.save_problem`

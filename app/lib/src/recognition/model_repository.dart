@@ -1,4 +1,12 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+import '../recognizer_engine.dart';
+import '../scanner_engine.dart';
+import 'model_provisioner.dart';
+import 'model_store.dart';
 
 /// One math-recognition model package the desktop app could run.
 ///
@@ -69,10 +77,9 @@ class ModelActionException implements Exception {
 
 /// What the model-manager screen needs from the backend.
 ///
-/// The real backend does not exist yet, so [FakeModelRepository] stands in
-/// behind the `INFINIT_MODEL_MANAGER` build flag. The screen is written against
-/// this interface so the real repository can replace the fake without touching
-/// the UI.
+/// [LocalModelRepository] is the shipping backend; [FakeModelRepository] stays
+/// for the design preview and the widget tests, which must not touch the disk
+/// or download anything.
 abstract class ModelRepository {
   Future<List<RecognitionModel>> list();
 
@@ -218,6 +225,168 @@ class FakeModelRepository implements ModelRepository {
   }
 }
 
-/// The preview is compiled out unless the build opts in, and it only makes
-/// sense where the desktop app can manage files.
-const bool kModelManagerBuild = bool.fromEnvironment('INFINIT_MODEL_MANAGER');
+/// The real backend: files on disk, a pinned catalogue and the native engines
+/// for the benchmark.
+///
+/// The bundled package is always present. Anything else appears only after it
+/// was downloaded, hash-checked and unpacked by [ModelStore].
+class LocalModelRepository implements ModelRepository {
+  LocalModelRepository({ModelStore? store, AssetBundle? bundle})
+    : _store = store ?? ModelStore.instance,
+      _bundle = bundle;
+
+  final ModelStore _store;
+  final AssetBundle? _bundle;
+
+  static const String _benchmarkAsset = 'assets/models/benchmark.png';
+
+  @override
+  Future<List<RecognitionModel>> list() async {
+    final active = await _store.activeId();
+    final installed = await _store.installed();
+    final installedIds = {for (final entry in installed) entry.id};
+    final out = <RecognitionModel>[
+      RecognitionModel(
+        id: kBuiltinModelId,
+        name: 'Template scanner',
+        family: 'Built into libodecore',
+        sizeMb: 2,
+        ramMb: 12,
+        license: 'MIT',
+        accuracy: 'Measured on the 200-case recognizer suite',
+        speedMs: 8,
+        descriptionKey: 'ui.model_builtin_desc',
+        status: active == kBuiltinModelId
+            ? ModelStatus.active
+            : ModelStatus.installed,
+      ),
+    ];
+
+    for (final entry in kModelCatalog) {
+      final status = active == entry.id
+          ? ModelStatus.active
+          : entry.incompatibleKey != null
+          ? ModelStatus.incompatible
+          : entry.bundled || installedIds.contains(entry.id)
+          ? ModelStatus.installed
+          : ModelStatus.available;
+      out.add(
+        RecognitionModel(
+          id: entry.id,
+          name: entry.name,
+          family: entry.family,
+          sizeMb: entry.sizeMb,
+          ramMb: entry.ramMb,
+          license: entry.license,
+          accuracy: entry.accuracy,
+          speedMs: entry.speedMs,
+          descriptionKey: entry.descriptionKey,
+          status: status,
+          incompatibilityKey: entry.incompatibleKey,
+        ),
+      );
+    }
+
+    for (final entry in installed) {
+      if (_store.package(entry.id) != null) continue;
+      out.add(
+        RecognitionModel(
+          id: entry.id,
+          name: entry.name,
+          family: 'Imported package',
+          sizeMb: entry.sizeMb,
+          ramMb: 0,
+          license: entry.license,
+          accuracy: entry.accuracy,
+          speedMs: 0,
+          descriptionKey: 'ui.model_imported_desc',
+          status: active == entry.id
+              ? ModelStatus.active
+              : ModelStatus.installed,
+        ),
+      );
+    }
+    return out;
+  }
+
+  @override
+  Future<RecognitionModel> install(String id) async {
+    final entry = _store.package(id);
+    if (entry == null) throw ModelActionException('ui.model_not_found');
+    await _store.install(entry);
+    return _find(id);
+  }
+
+  @override
+  Future<RecognitionModel> activate(String id) async {
+    await _store.setActive(id);
+    return _find(id);
+  }
+
+  @override
+  Future<RecognitionModel> remove(String id) async {
+    // The record is read before the files go: afterwards even the catalogue
+    // entry has no installed state to report.
+    final model = await _find(id);
+    await _store.remove(id);
+    return model.copyWith(status: ModelStatus.available);
+  }
+
+  @override
+  Future<int> testSpeed(String id) async {
+    final models = await list();
+    final model = models.firstWhere(
+      (entry) => entry.id == id,
+      orElse: () => throw ModelActionException('ui.model_not_found'),
+    );
+    if (model.status == ModelStatus.available) {
+      throw ModelActionException('ui.model_not_installed');
+    }
+    final dir = await _directoryFor(id);
+    if (id != kBuiltinModelId && dir == null) {
+      throw ModelActionException('ui.model_not_installed');
+    }
+    final data = await (_bundle ?? rootBundle).load(_benchmarkAsset);
+    final bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
+
+    final watch = Stopwatch()..start();
+    try {
+      if (id == kBuiltinModelId) {
+        final scanner = await ScannerEngine.load();
+        await scanner.read(bytes);
+      } else {
+        final engine = await RecognizerEngine.load();
+        await engine.recognizeBytes(bytes, topN: 1, modelDir: dir?.path);
+      }
+    } catch (_) {
+      // A package that cannot read the benchmark still has a measurable cost;
+      // the result says "on this machine", not "accurate".
+    }
+    watch.stop();
+    return watch.elapsedMilliseconds;
+  }
+
+  @override
+  Future<RecognitionModel> importFromFile(String path) async {
+    final imported = await _store.importPath(path);
+    return _find(imported.id);
+  }
+
+  Future<RecognitionModel> _find(String id) async {
+    final models = await list();
+    return models.firstWhere(
+      (entry) => entry.id == id,
+      orElse: () => throw ModelActionException('ui.model_not_found'),
+    );
+  }
+
+  Future<Directory?> _directoryFor(String id) async {
+    if (id == kBuiltinModelId) return null;
+    if (id == kBundledModelId) return ModelProvisioner.ensure();
+    final dir = Directory('${_store.installedRoot.path}/$id');
+    return await dir.exists() ? dir : null;
+  }
+}
