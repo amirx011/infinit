@@ -519,11 +519,8 @@ class HomeScreenState extends State<HomeScreen> {
       return HistoryPage(
         key: const ValueKey('history'),
         l10n: l10n,
-        onOpen: (entry) => _open(
-          entry.page,
-          seed: entry.input,
-          fields: entry.fields,
-        ),
+        onOpen: (entry) =>
+            _open(entry.page, seed: entry.input, fields: entry.fields),
         destinationFor: (page) {
           final entry = _navEntryFor(page);
           if (entry == null) return null;
@@ -1042,9 +1039,7 @@ class _AppDrawer extends StatelessWidget {
                         ),
                         const SizedBox(height: 1),
                         Text(
-                          l10n.t('ui.version_value', {
-                            'version': kAppVersion,
-                          }),
+                          l10n.t('ui.version_value', {'version': kAppVersion}),
                           textDirection: TextDirection.ltr,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
@@ -1072,91 +1067,96 @@ class _AppDrawer extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                  _DrawerTile(
-                    icon: Icons.home_outlined,
-                    label: l10n.t('ui.home'),
-                    selected: _at(0),
-                    onTap: () => onSelected(0),
-                  ),
-                  _DrawerTile(
-                    icon: Icons.widgets_outlined,
-                    label: l10n.t('ui.all_modules'),
-                    selected: false,
-                    onTap: onBrowse,
-                  ),
-                  _DrawerTile(
-                    icon: Icons.auto_stories_outlined,
-                    label: l10n.t('ui.study_library'),
-                    selected: _at(kStudyLibraryPage),
-                    onTap: () => onSelected(kStudyLibraryPage),
-                  ),
-                  _DrawerTile(
-                    icon: Icons.history_rounded,
-                    label: l10n.t('ui.history'),
-                    selected: _at(kHistoryPage),
-                    onTap: () => onSelected(kHistoryPage),
-                  ),
-                  _DrawerTile(
-                    icon: Icons.search_rounded,
-                    label: l10n.t('ui.search_modules'),
-                    hint: _isMobilePlatform ? null : 'Ctrl K',
-                    selected: false,
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      onSearch();
-                    },
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                    child: Divider(color: c.line, height: 1),
-                  ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(13, 6, 13, 6),
-                    child: Text(
-                      l10n.t('ui.quick_areas'),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: c.muted,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
+                    _DrawerTile(
+                      icon: Icons.home_outlined,
+                      label: l10n.t('ui.home'),
+                      selected: _at(0),
+                      onTap: () => onSelected(0),
+                    ),
+                    _DrawerTile(
+                      icon: Icons.widgets_outlined,
+                      label: l10n.t('ui.all_modules'),
+                      selected: false,
+                      onTap: onBrowse,
+                    ),
+                    _DrawerTile(
+                      icon: Icons.auto_stories_outlined,
+                      label: l10n.t('ui.study_library'),
+                      selected: _at(kStudyLibraryPage),
+                      onTap: () => onSelected(kStudyLibraryPage),
+                    ),
+                    _DrawerTile(
+                      icon: Icons.history_rounded,
+                      label: l10n.t('ui.history'),
+                      selected: _at(kHistoryPage),
+                      onTap: () => onSelected(kHistoryPage),
+                    ),
+                    _DrawerTile(
+                      icon: Icons.search_rounded,
+                      label: l10n.t('ui.search_modules'),
+                      hint: _isMobilePlatform ? null : 'Ctrl K',
+                      selected: false,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onSearch();
+                      },
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                      child: Divider(color: c.line, height: 1),
+                    ),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        13,
+                        6,
+                        13,
+                        6,
+                      ),
+                      child: Text(
+                        l10n.t('ui.quick_areas'),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: c.muted,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
+                        ),
                       ),
                     ),
-                  ),
-                  _quick(context, 2, Icons.functions_rounded, 'ui.area.de'),
-                  _quick(
-                    context,
-                    5,
-                    Icons.architecture_rounded,
-                    'ui.area.calculus',
-                  ),
-                  _quick(context, 1, Icons.grid_on_rounded, 'ui.area.linalg'),
-                  _quick(
-                    context,
-                    24,
-                    Icons.timeline_rounded,
-                    'ui.area.applications',
-                  ),
-                  _quick(
-                    context,
-                    4,
-                    Icons.join_inner_rounded,
-                    'ui.area.geometry',
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                    child: Divider(color: c.line, height: 1),
-                  ),
-                  _DrawerTile(
-                    icon: Icons.settings_outlined,
-                    label: l10n.t('ui.settings'),
-                    selected: _at(22),
-                    onTap: () => onSelected(22),
-                  ),
-                  _DrawerTile(
-                    icon: Icons.info_outline_rounded,
-                    label: l10n.t('ui.about'),
-                    selected: _at(kAboutPage),
-                    onTap: () => onSelected(kAboutPage),
-                  ),
+                    _quick(context, 2, Icons.functions_rounded, 'ui.area.de'),
+                    _quick(
+                      context,
+                      5,
+                      Icons.architecture_rounded,
+                      'ui.area.calculus',
+                    ),
+                    _quick(context, 1, Icons.grid_on_rounded, 'ui.area.linalg'),
+                    _quick(
+                      context,
+                      24,
+                      Icons.timeline_rounded,
+                      'ui.area.applications',
+                    ),
+                    _quick(
+                      context,
+                      4,
+                      Icons.join_inner_rounded,
+                      'ui.area.geometry',
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                      child: Divider(color: c.line, height: 1),
+                    ),
+                    _DrawerTile(
+                      icon: Icons.settings_outlined,
+                      label: l10n.t('ui.settings'),
+                      selected: _at(22),
+                      onTap: () => onSelected(22),
+                    ),
+                    _DrawerTile(
+                      icon: Icons.info_outline_rounded,
+                      label: l10n.t('ui.about'),
+                      selected: _at(kAboutPage),
+                      onTap: () => onSelected(kAboutPage),
+                    ),
                   ],
                 ),
               ),
@@ -2520,9 +2520,15 @@ class _Header extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  textDirection: isHome ? TextDirection.ltr : null,
+                  // The wordmark font has no Arabic glyphs, so a translated
+                  // home title uses the UI face and its own direction.
+                  textDirection: isHome && !l10n.isRtl
+                      ? TextDirection.ltr
+                      : null,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontFamily: isHome ? 'SpaceGrotesk' : 'Vazirmatn',
+                    fontFamily: isHome && !l10n.isRtl
+                        ? 'SpaceGrotesk'
+                        : 'Vazirmatn',
                     fontSize: isHome ? 24 : 16,
                     fontWeight: FontWeight.w700,
                     letterSpacing: isHome ? -0.5 : -0.3,
@@ -2942,11 +2948,8 @@ class _HomePage extends StatelessWidget {
         const SizedBox(height: 24),
         _LibrarySection(
           l10n: l,
-          onOpen: (entry) => onOpen(
-            entry.page,
-            seed: entry.input,
-            fields: entry.fields,
-          ),
+          onOpen: (entry) =>
+              onOpen(entry.page, seed: entry.input, fields: entry.fields),
           onSeeAll: onHistory,
         ),
         const SizedBox(height: 26),
@@ -3220,9 +3223,7 @@ class _AreaCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: area.tone.withValues(alpha: 0.13),
                   borderRadius: BorderRadius.circular(11),
-                  border: Border.all(
-                    color: area.tone.withValues(alpha: 0.3),
-                  ),
+                  border: Border.all(color: area.tone.withValues(alpha: 0.3)),
                 ),
                 child: Icon(area.icon, size: 20, color: area.tone),
               ),
@@ -3241,10 +3242,8 @@ class _AreaCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       area.blurb,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: c.muted,
-                        height: 1.5,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: c.muted, height: 1.5),
                     ),
                   ],
                 ),
@@ -3288,8 +3287,7 @@ class _Examples extends StatelessWidget {
             Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () =>
-                    onOpen(rows[i].$1, seed: rows[i].$2),
+                onTap: () => onOpen(rows[i].$1, seed: rows[i].$2),
                 borderRadius: BorderRadius.circular(OdeRadius.lg),
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(
