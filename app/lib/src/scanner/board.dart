@@ -718,7 +718,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                   for (final symbol in const [
                     (latex: '\\int', ink: '∫'),
                     (latex: '\\sum', ink: '∑'),
-                    (latex: '\\sqrt', ink: '√'),
+                    (latex: '\\sqrt{\\ }', ink: '√'),
                     (latex: '\\pi', ink: 'π'),
                     (latex: '\\theta', ink: 'θ'),
                     (latex: '\\le', ink: '≤'),
@@ -739,7 +739,10 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                         ),
                         onPressed: () => _insertSymbol(symbol.ink),
-                        child: Math.tex(symbol.latex),
+                        child: Math.tex(
+                          symbol.latex,
+                          onErrorFallback: (_) => Text(symbol.ink),
+                        ),
                       ),
                     ),
                 ],

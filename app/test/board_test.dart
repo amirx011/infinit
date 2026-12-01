@@ -3,6 +3,7 @@
 // reading, the personal-sample menu, and the board settings (stylus-only, guide
 // lines) plus Fit.
 import 'package:flutter/material.dart';
+import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/l10n.dart';
@@ -33,7 +34,24 @@ void main() {
     expect(find.byTooltip(l10n.t('scan.board_clear')), findsOneWidget);
     expect(find.byTooltip(l10n.t('scan.board.fit')), findsOneWidget);
     expect(find.byTooltip(l10n.t('scan.board.settings')), findsOneWidget);
-    expect(find.byTooltip(l10n.t('scan.result.other_readings')), findsOneWidget);
+    expect(
+      find.byTooltip(l10n.t('scan.result.other_readings')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('every palette symbol typesets, including the radical', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    await pumpBoard(tester, l10n);
+
+    // A bare \sqrt used to reach the typesetter and paint
+    // "Parser Error: Expected group after \sqrt"; the radical must be
+    // typeset, so its fallback glyph stays unused.
+    expect(find.text('√'), findsNothing);
+    expect(find.textContaining('Parser Error'), findsNothing);
+    expect(find.byType(Math), findsNWidgets(14));
   });
 
   testWidgets('fixing a symbol needs a reading first', (tester) async {
@@ -41,10 +59,12 @@ void main() {
     await pumpBoard(tester, l10n);
 
     final button = tester.widget<IconButton>(
-      find.ancestor(
-        of: find.byIcon(Icons.spellcheck_rounded),
-        matching: find.byType(IconButton),
-      ).first,
+      find
+          .ancestor(
+            of: find.byIcon(Icons.spellcheck_rounded),
+            matching: find.byType(IconButton),
+          )
+          .first,
     );
     expect(button.onPressed, isNull);
   });
