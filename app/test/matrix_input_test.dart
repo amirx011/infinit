@@ -118,6 +118,42 @@ void main() {
     expect(controller.text, '7, 2; 3, 4');
   });
 
+  testWidgets('the grid stays left-to-right in a right-to-left layout', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: '1, 2; 3, 4');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: MatrixInput(
+                controller: controller,
+                l10n: const L10n(Locale('fa')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // A matrix is written left-to-right in every language: cell 0 is the
+    // top-left one even when the interface is Persian.
+    final fields = find.byType(TextField);
+    expect(
+      tester.getCenter(fields.at(0)).dx,
+      lessThan(tester.getCenter(fields.at(1)).dx),
+    );
+    expect(
+      tester.getCenter(fields.at(2)).dx,
+      lessThan(tester.getCenter(fields.at(3)).dx),
+    );
+  });
+
   testWidgets('a pasted block spreads across the grid', (tester) async {
     final controller = TextEditingController(text: '1, 2; 3, 4');
     addTearDown(controller.dispose);

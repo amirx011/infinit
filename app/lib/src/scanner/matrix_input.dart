@@ -397,74 +397,79 @@ class _MatrixInputState extends State<MatrixInput> {
           FocusTraversalGroup(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: c.cardAlt,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: c.line),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var r = 0; r < _rows; r++)
-                      Padding(
-                        padding: EdgeInsets.only(
-                          bottom: r == _rows - 1 ? 0 : 6,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (var col = 0; col < _columns; col++)
-                              Padding(
-                                padding: EdgeInsets.only(
-                                  right: col == _columns - 1 ? 0 : 6,
-                                ),
-                                child: SizedBox(
-                                  width: 64,
-                                  child: CallbackShortcuts(
-                                    bindings: {
-                                      const SingleActivator(
-                                        LogicalKeyboardKey.keyV,
-                                        control: true,
-                                      ): () =>
-                                          _pasteIntoCell(r, col),
-                                      const SingleActivator(
-                                        LogicalKeyboardKey.keyV,
-                                        meta: true,
-                                      ): () =>
-                                          _pasteIntoCell(r, col),
-                                    },
-                                    child: TextField(
-                                      controller: _cells[r][col],
-                                      focusNode: _focus[r][col],
-                                      textInputAction: TextInputAction.next,
-                                      onSubmitted: (_) =>
-                                          _focusCell(r + 1, col),
-                                      textDirection: TextDirection.ltr,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        fontFamily: 'DejaVu Sans Mono',
-                                        fontFamilyFallback: ['monospace'],
-                                        fontSize: 14,
-                                      ),
-                                      decoration: InputDecoration(
-                                        isDense: true,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 10,
-                                            ),
-                                        hintText: '0',
+              // A matrix is written left-to-right in every language; only the
+              // labels around it follow the interface direction.
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: c.cardAlt,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: c.line),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var r = 0; r < _rows; r++)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            bottom: r == _rows - 1 ? 0 : 6,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var col = 0; col < _columns; col++)
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    right: col == _columns - 1 ? 0 : 6,
+                                  ),
+                                  child: SizedBox(
+                                    width: 64,
+                                    child: CallbackShortcuts(
+                                      bindings: {
+                                        const SingleActivator(
+                                          LogicalKeyboardKey.keyV,
+                                          control: true,
+                                        ): () =>
+                                            _pasteIntoCell(r, col),
+                                        const SingleActivator(
+                                          LogicalKeyboardKey.keyV,
+                                          meta: true,
+                                        ): () =>
+                                            _pasteIntoCell(r, col),
+                                      },
+                                      child: TextField(
+                                        controller: _cells[r][col],
+                                        focusNode: _focus[r][col],
+                                        textInputAction: TextInputAction.next,
+                                        onSubmitted: (_) =>
+                                            _focusCell(r + 1, col),
+                                        textDirection: TextDirection.ltr,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontFamily: 'DejaVu Sans Mono',
+                                          fontFamilyFallback: ['monospace'],
+                                          fontSize: 14,
+                                        ),
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 6,
+                                                vertical: 10,
+                                              ),
+                                          hintText: '0',
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
