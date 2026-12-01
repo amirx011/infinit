@@ -136,3 +136,19 @@ juxtaposition and reports the rewrite in `interpreted_as` (`2x(x+1)` becomes
 `2x → 2*x` correction was implemented, measured against the engine, and removed
 before commit rather than shipping a fix for a failure that cannot happen. The
 behaviour is pinned in `test/native_engine_test.dart`.
+
+## UI-018 — One workbench shell for every solver page
+
+Every page with a `ResultView` returns a `TwoPaneWorkbench`: input left, answer
+right at ≥ 940 dp, one column below, shared shortcuts and a shared empty state.
+The shell already existed; the phase-4 work moved the remaining calculus,
+applications, geometry and theorem pages onto it, and moved the generic topic
+workbench onto it, which covers all 32 linear-algebra workbenches at once. New
+pages should not hand-build a `Column` of input card and result.
+
+## UI-019 — The matrix grid behaves like a spreadsheet
+
+Tab/Shift+Tab traverse cells, ↑/↓ move between rows, Enter moves down, and
+Ctrl/Cmd+V pastes a block from the focused cell. A paste can grow the grid up to
+the existing 8 × 8 limit. `,` inside a cell is left alone because it is legal
+inside an expression; the paste button covers comma-only blocks.

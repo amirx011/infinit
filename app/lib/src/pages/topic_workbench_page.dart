@@ -14,6 +14,7 @@ import '../scanner/matrix_input.dart';
 import '../theme.dart';
 import '../topic_catalog.dart';
 import '../ux/solve_journal.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 class TopicWorkbenchPage extends StatefulWidget {
@@ -41,6 +42,7 @@ class TopicWorkbenchPage extends StatefulWidget {
 
 class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
   final _controllers = <String, TextEditingController>{};
+  final _inputFocus = FocusNode();
   final _resultKey = GlobalKey();
   SolveResult? _result;
   String? _error;
@@ -81,6 +83,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
     for (final controller in _controllers.values) {
       controller.dispose();
     }
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -209,6 +212,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
               controller: _controllers[field.key]!,
               l10n: l,
               width: width,
+              focusNode: spec.fields.first == field ? _inputFocus : null,
             )
           else
             LabelledField(
@@ -217,12 +221,13 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
               hint: field.hintKey.isEmpty ? null : l.t(field.hintKey),
               width: width,
               scan: !field.numeric,
+              focusNode: spec.fields.first == field ? _inputFocus : null,
               onSubmitted: _run,
             ),
         ],
       ),
     );
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -318,6 +323,17 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
             points: spec.examples,
           ),
         ],
+      ],
+    );
+    final resultPane = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (r == null && _error == null)
+          EmptyState(
+            icon: spec.icon,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           ErrorCard(message: _error!),
@@ -330,6 +346,14 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
           ),
         ],
       ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'topic-${spec.id}',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _run,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      input: input,
+      result: resultPane,
     );
   }
 }

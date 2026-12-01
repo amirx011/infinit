@@ -11,6 +11,7 @@ import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
 import '../theme.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 class TangentPage extends StatefulWidget {
@@ -34,6 +35,7 @@ class _TangentPageState extends State<TangentPage> {
   final _xv = TextEditingController(text: 'x');
   final _at = TextEditingController(text: '1');
   final _resultKey = GlobalKey();
+  final _inputFocus = FocusNode();
   SolveResult? _result;
   String? _error;
   bool _busy = false;
@@ -64,6 +66,7 @@ class _TangentPageState extends State<TangentPage> {
     _input.dispose();
     _xv.dispose();
     _at.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -120,7 +123,7 @@ class _TangentPageState extends State<TangentPage> {
   Widget build(BuildContext context) {
     final l = widget.l10n;
     final r = _result;
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -137,6 +140,7 @@ class _TangentPageState extends State<TangentPage> {
               const SizedBox(height: 18),
               ExpressionField(
                 controller: _input,
+                focusNode: _inputFocus,
                 hint: l.t('ui.e_g_x_2'),
                 onSubmitted: _run,
               ),
@@ -197,6 +201,17 @@ class _TangentPageState extends State<TangentPage> {
           ],
           pitfall: l.t('ui.the_normal_line_is_not_the_reciprocal_of_the_fun'),
         ),
+      ],
+    );
+    final result = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (r == null && _error == null)
+          EmptyState(
+            icon: Icons.timeline_rounded,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           ErrorCard(message: _error!),
@@ -213,6 +228,14 @@ class _TangentPageState extends State<TangentPage> {
           ),
         ],
       ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'tangent',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _run,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      input: input,
+      result: result,
     );
   }
 

@@ -12,6 +12,7 @@ import '../models.dart';
 import '../native_engine.dart';
 import '../theme.dart';
 import '../theorems.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 /// Which theorem the page presents.
@@ -48,6 +49,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
   final _b = TextEditingController(text: '1');
   final _point = TextEditingController(text: '0');
   final _resultKey = GlobalKey();
+  final _inputFocus = FocusNode();
   SolveResult? _result;
   String? _error;
   bool _busy = false;
@@ -109,6 +111,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
     _a.dispose();
     _b.dispose();
     _point.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -226,7 +229,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
     final entry = _entry;
     final result = _result;
     final isLhopital = widget.mode == TheoremMode.lhopital;
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -250,6 +253,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
               if (!isLhopital)
                 ExpressionField(
                   controller: _f,
+                  focusNode: _inputFocus,
                   hint: l.t('ui.e_g_x_2'),
                   onSubmitted: _run,
                 )
@@ -259,6 +263,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                     Expanded(
                       child: ExpressionField(
                         controller: _f,
+                        focusNode: _inputFocus,
                         hint: l.t('ui.numerator_f'),
                         onSubmitted: _run,
                       ),
@@ -345,6 +350,17 @@ class _TheoremsPageState extends State<TheoremsPage> {
             ],
           ),
         ),
+      ],
+    );
+    final resultPane = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (result == null && _error == null)
+          EmptyState(
+            icon: Icons.rule_rounded,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           ErrorCard(message: _error!),
@@ -365,6 +381,14 @@ class _TheoremsPageState extends State<TheoremsPage> {
           ),
         ],
       ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'theorems',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _run,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      input: input,
+      result: resultPane,
     );
   }
 

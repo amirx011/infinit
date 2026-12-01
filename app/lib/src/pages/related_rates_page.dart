@@ -11,6 +11,7 @@ import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
 import '../theme.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 class RelatedRatesPage extends StatefulWidget {
@@ -38,6 +39,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
   final _wValue = TextEditingController();
   final _givenRate = TextEditingController();
   final _resultKey = GlobalKey();
+  final _inputFocus = FocusNode();
   SolveResult? _result;
   String? _error;
   bool _busy = false;
@@ -69,6 +71,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
     _qValue.dispose();
     _wValue.dispose();
     _givenRate.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -138,7 +141,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
   Widget build(BuildContext context) {
     final l = widget.l10n;
     final r = _result;
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -155,6 +158,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
               const SizedBox(height: 18),
               ExpressionField(
                 controller: _relation,
+                focusNode: _inputFocus,
                 hint: l.t('ui.e_g_x_2_y_2_25'),
                 onSubmitted: _run,
               ),
@@ -254,6 +258,17 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
           ],
           pitfall: l.t('ui.substituting_the_numbers_first_turns_the_relatio'),
         ),
+      ],
+    );
+    final result = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (r == null && _error == null)
+          EmptyState(
+            icon: Icons.link_rounded,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           ErrorCard(message: _error!),
@@ -270,6 +285,14 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
           ),
         ],
       ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'related_rates',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _run,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      input: input,
+      result: result,
     );
   }
 

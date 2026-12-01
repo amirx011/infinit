@@ -7,6 +7,7 @@ import '../models.dart';
 import '../native_engine.dart';
 import '../scanner/scan_button.dart';
 import '../theme.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 class WronskianPage extends StatefulWidget {
@@ -31,6 +32,7 @@ class _WronskianPageState extends State<WronskianPage> {
     TextEditingController(text: 'cos(x)'),
   ];
   final _xv = TextEditingController(text: 'x');
+  final _inputFocus = FocusNode();
   final _resultKey = GlobalKey();
   SolveResult? _result;
   String? _error;
@@ -59,6 +61,7 @@ class _WronskianPageState extends State<WronskianPage> {
       c.dispose();
     }
     _xv.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -125,7 +128,7 @@ class _WronskianPageState extends State<WronskianPage> {
     final l = widget.l10n;
     final c = context.colors;
     final showGraphs = SettingsScope.maybeOf(context)?.showGraphs ?? true;
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -166,6 +169,7 @@ class _WronskianPageState extends State<WronskianPage> {
                     Expanded(
                       child: TextField(
                         controller: _functions[i],
+                        focusNode: i == 0 ? _inputFocus : null,
                         textDirection: TextDirection.ltr,
                         textAlign: TextAlign.left,
                         style: const TextStyle(
@@ -294,6 +298,17 @@ class _WronskianPageState extends State<WronskianPage> {
           ),
           pitfall: l.t('ui.do_not_confuse_w_0_at_one_point_with_w_0_on_the'),
         ),
+      ],
+    );
+    final result = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_result == null && _error == null)
+          EmptyState(
+            icon: Icons.grid_on_rounded,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           SoftCard(
@@ -329,6 +344,14 @@ class _WronskianPageState extends State<WronskianPage> {
           ),
         ],
       ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'wronskian',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _solve,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      input: input,
+      result: result,
     );
   }
 

@@ -4289,5 +4289,6 @@
  "ui.check_by_substitution": "بررسی با جایگذاری",
  "ui.approximate_rk4": "تقریبی (RK4)",
  "ui.numeric_graph_note": "این نمودارها به‌صورت عددی با روش RK4 محاسبه شده‌اند؛ جواب دقیق نیستند.",
- "scan.matrix.paste": "جای‌گذاری ماتریس"
+ "scan.matrix.paste": "جای‌گذاری ماتریس",
+ "ui.type_a_problem_and_solve": "یک مسئله بنویس و دکمهٔ حل را بزن."
 }

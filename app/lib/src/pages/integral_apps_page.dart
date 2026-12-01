@@ -11,6 +11,7 @@ import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
 import '../theme.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 enum _IntegralApp { area, volume, arcLength }
@@ -37,6 +38,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
   final _a = TextEditingController(text: '0');
   final _b = TextEditingController(text: '1');
   final _resultKey = GlobalKey();
+  final _inputFocus = FocusNode();
   SolveResult? _result;
   String? _error;
   bool _busy = false;
@@ -73,6 +75,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
     _g.dispose();
     _a.dispose();
     _b.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -158,7 +161,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
     final r = _result;
     final c = context.colors;
     final showGraphs = SettingsScope.maybeOf(context)?.showGraphs ?? true;
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -240,6 +243,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
               const SizedBox(height: 14),
               ExpressionField(
                 controller: _f,
+                focusNode: _inputFocus,
                 hint: l.t('ui.upper_curve_f_x'),
                 onSubmitted: _run,
               ),
@@ -302,6 +306,17 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
           ],
           pitfall: l.t('ui.check_which_curve_is_on_top_before_subtracting_a'),
         ),
+      ],
+    );
+    final result = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (r == null && _error == null)
+          EmptyState(
+            icon: Icons.area_chart_rounded,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           ErrorCard(message: _error!),
@@ -360,6 +375,14 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
           ),
         ],
       ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'integral_apps',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _run,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      input: input,
+      result: result,
     );
   }
 

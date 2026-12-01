@@ -6,6 +6,7 @@ import '../models.dart';
 import '../native_engine.dart';
 import '../scanner/scan_button.dart';
 import '../theme.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 enum _TrajectoryMode { envelope, orthogonal, oblique }
@@ -43,6 +44,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
   final _xv = TextEditingController(text: 'x');
   final _yv = TextEditingController(text: 'y');
   final _angle = TextEditingController(text: '45');
+  final _inputFocus = FocusNode();
   final _resultKey = GlobalKey();
   bool _orthogonal = false;
   SolveResult? _result;
@@ -114,6 +116,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
     _xv.dispose();
     _yv.dispose();
     _angle.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -203,7 +206,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
     final mode = _mode;
     final oblique = mode == _TrajectoryMode.oblique;
     final orthogonal = mode == _TrajectoryMode.orthogonal;
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -235,6 +238,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
               const SizedBox(height: 18),
               TextField(
                 controller: _input,
+                focusNode: _inputFocus,
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.left,
                 style: const TextStyle(
@@ -377,6 +381,17 @@ class _EnvelopePageState extends State<EnvelopePage> {
         ),
         const SizedBox(height: 16),
         _learningCard(l, mode),
+      ],
+    );
+    final result = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_result == null && _error == null)
+          EmptyState(
+            icon: Icons.join_inner_rounded,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           SoftCard(
@@ -410,6 +425,14 @@ class _EnvelopePageState extends State<EnvelopePage> {
           ),
         ],
       ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'envelope',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _solve,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      input: input,
+      result: result,
     );
   }
 

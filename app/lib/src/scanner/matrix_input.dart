@@ -72,12 +72,18 @@ class MatrixInput extends StatefulWidget {
     required this.controller,
     required this.l10n,
     this.width = 380,
+    this.focusNode,
   });
 
   /// The field value, kept in the core's compact text form.
   final TextEditingController controller;
   final L10n l10n;
   final double width;
+
+  /// Focus for the first cell, so the workbench's keyboard shortcut can put
+  /// the caret in the grid. The widget does not dispose a node it did not
+  /// create.
+  final FocusNode? focusNode;
 
   @override
   State<MatrixInput> createState() => _MatrixInputState();
@@ -119,7 +125,7 @@ class _MatrixInputState extends State<MatrixInput> {
     }
     for (final row in _focus) {
       for (final node in row) {
-        node.dispose();
+        if (node != widget.focusNode) node.dispose();
       }
     }
     super.dispose();
@@ -153,14 +159,16 @@ class _MatrixInputState extends State<MatrixInput> {
     ];
     for (final row in _focus) {
       for (final node in row) {
-        node.dispose();
+        if (node != widget.focusNode) node.dispose();
       }
     }
     _focus.clear();
     for (var r = 0; r < _rows; r++) {
       final row = <FocusNode>[];
       for (var c = 0; c < _columns; c++) {
-        final node = FocusNode(debugLabel: 'matrix-$r-$c');
+        final node = r == 0 && c == 0 && widget.focusNode != null
+            ? widget.focusNode!
+            : FocusNode(debugLabel: 'matrix-$r-$c');
         node.onKeyEvent = (node, event) => _onCellKey(event, r, c);
         row.add(node);
         _cells[r][c].addListener(() => _onCellEdited(r, c));
@@ -295,7 +303,9 @@ class _MatrixInputState extends State<MatrixInput> {
       for (var r = 0; r < _rows; r++) {
         final row = <FocusNode>[];
         for (var c = 0; c < _columns; c++) {
-          final node = FocusNode(debugLabel: 'matrix-$r-$c');
+          final node = r == 0 && c == 0 && widget.focusNode != null
+              ? widget.focusNode!
+              : FocusNode(debugLabel: 'matrix-$r-$c');
           node.onKeyEvent = (node, event) => _onCellKey(event, r, c);
           row.add(node);
           _cells[r][c].addListener(() => _onCellEdited(r, c));

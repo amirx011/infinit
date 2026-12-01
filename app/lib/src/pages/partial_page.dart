@@ -7,6 +7,7 @@ import '../charts.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 class PartialPage extends StatefulWidget {
@@ -31,6 +32,7 @@ class _PartialPageState extends State<PartialPage> {
   final _point = TextEditingController(text: '1, 2');
   final _direction = TextEditingController(text: '1, 1');
   final _resultKey = GlobalKey();
+  final _inputFocus = FocusNode();
   SolveResult? _result;
   String? _error;
   bool _busy = false;
@@ -59,6 +61,7 @@ class _PartialPageState extends State<PartialPage> {
     _vars.dispose();
     _point.dispose();
     _direction.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -119,7 +122,7 @@ class _PartialPageState extends State<PartialPage> {
         .map((v) => v.trim())
         .where((v) => v.isNotEmpty)
         .toList();
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -136,6 +139,7 @@ class _PartialPageState extends State<PartialPage> {
               const SizedBox(height: 18),
               ExpressionField(
                 controller: _input,
+                focusNode: _inputFocus,
                 hint: l.t('ui.e_g_x_2_y_y_3'),
                 onSubmitted: _run,
               ),
@@ -204,6 +208,17 @@ class _PartialPageState extends State<PartialPage> {
           ],
           pitfall: l.t('ui.forgetting_that_y_is_constant_is_the_usual_mista'),
         ),
+      ],
+    );
+    final result = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (r == null && _error == null)
+          EmptyState(
+            icon: Icons.call_split_rounded,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           ErrorCard(message: _error!),
@@ -232,6 +247,14 @@ class _PartialPageState extends State<PartialPage> {
           ),
         ],
       ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'partial',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _run,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      input: input,
+      result: result,
     );
   }
 }

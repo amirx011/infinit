@@ -8,6 +8,7 @@ import '../native_engine.dart';
 import '../scanner/scan_button.dart';
 import '../theme.dart';
 import '../ux/math_input.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 /// Derivative workspace: orders 1–3 are revealed progressively, with a picker
@@ -31,6 +32,7 @@ class DerivativePage extends StatefulWidget {
 class _DerivativePageState extends State<DerivativePage> {
   final _input = TextEditingController(text: 'x^3*sin(x)');
   final _xv = TextEditingController(text: 'x');
+  final _inputFocus = FocusNode();
   final _firstKey = GlobalKey();
   final _secondKey = GlobalKey();
   final _thirdKey = GlobalKey();
@@ -68,6 +70,7 @@ class _DerivativePageState extends State<DerivativePage> {
   void dispose() {
     _input.dispose();
     _xv.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -154,7 +157,7 @@ class _DerivativePageState extends State<DerivativePage> {
     final l = widget.l10n;
     final c = context.colors;
     final showGraphs = SettingsScope.maybeOf(context)?.showGraphs ?? true;
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -171,6 +174,7 @@ class _DerivativePageState extends State<DerivativePage> {
               const SizedBox(height: 18),
               MathInputField(
                 controller: _input,
+                focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
                 hint: l.t('ui.e_g_x_3_sin_x_or_x_2_y_2_4'),
@@ -255,6 +259,17 @@ class _DerivativePageState extends State<DerivativePage> {
           ),
           pitfall: l.t('ui.the_derivative_of_a_product_is_not_the_product_o'),
         ),
+      ],
+    );
+    final result = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_first == null && _error == null)
+          EmptyState(
+            icon: Icons.drive_file_rename_outline_rounded,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           SoftCard(
@@ -405,6 +420,14 @@ class _DerivativePageState extends State<DerivativePage> {
           ),
         ],
       ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'derivative',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: () => _compute(1),
+      onFocusInput: () => _inputFocus.requestFocus(),
+      input: input,
+      result: result,
     );
   }
 }

@@ -10,6 +10,7 @@ import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
 import '../theme.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 class OptimizePage extends StatefulWidget {
@@ -34,6 +35,7 @@ class _OptimizePageState extends State<OptimizePage> {
   final _xmin = TextEditingController(text: '-2');
   final _xmax = TextEditingController(text: '2');
   final _resultKey = GlobalKey();
+  final _inputFocus = FocusNode();
   SolveResult? _result;
   String? _error;
   bool _busy = false;
@@ -66,6 +68,7 @@ class _OptimizePageState extends State<OptimizePage> {
     _xv.dispose();
     _xmin.dispose();
     _xmax.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -134,7 +137,7 @@ class _OptimizePageState extends State<OptimizePage> {
   Widget build(BuildContext context) {
     final l = widget.l10n;
     final r = _result;
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -151,6 +154,7 @@ class _OptimizePageState extends State<OptimizePage> {
               const SizedBox(height: 18),
               ExpressionField(
                 controller: _input,
+                focusNode: _inputFocus,
                 hint: l.t('ui.e_g_x_3_3_x'),
                 onSubmitted: _run,
               ),
@@ -219,6 +223,17 @@ class _OptimizePageState extends State<OptimizePage> {
           ],
           pitfall: l.t('ui.skipping_the_endpoints_is_the_classic_mistake_th'),
         ),
+      ],
+    );
+    final result = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (r == null && _error == null)
+          EmptyState(
+            icon: Icons.speed_rounded,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           ErrorCard(message: _error!),
@@ -235,6 +250,14 @@ class _OptimizePageState extends State<OptimizePage> {
           ),
         ],
       ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'optimize',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _run,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      input: input,
+      result: result,
     );
   }
 

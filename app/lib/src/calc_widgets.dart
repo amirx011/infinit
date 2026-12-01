@@ -313,6 +313,7 @@ class LabelledField extends StatelessWidget {
     this.width = 130,
     this.onSubmitted,
     this.scan = false,
+    this.focusNode,
   });
 
   final TextEditingController controller;
@@ -320,6 +321,7 @@ class LabelledField extends StatelessWidget {
   final String? hint;
   final double width;
   final VoidCallback? onSubmitted;
+  final FocusNode? focusNode;
 
   /// Shows the scanner button. Numeric side fields leave it off; expression
   /// fields turn it on.
@@ -331,6 +333,7 @@ class LabelledField extends StatelessWidget {
       width: width,
       child: TextField(
         controller: controller,
+        focusNode: focusNode,
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.left,
         style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
@@ -355,17 +358,20 @@ class ExpressionField extends StatelessWidget {
     required this.controller,
     required this.hint,
     this.onSubmitted,
+    this.focusNode,
   });
 
   final TextEditingController controller;
   final String hint;
   final VoidCallback? onSubmitted;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return TextField(
       controller: controller,
+      focusNode: focusNode,
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.left,
       style: const TextStyle(

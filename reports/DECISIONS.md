@@ -291,3 +291,10 @@ three-surface model in D-052's motivation. On phones, inner pages hide the
 header settings icon so the page name can be shown in full; Settings remains a
 labelled drawer row. Workbench example lists are capped at six chips (D-053 is
 the navigation change; the cap is UI-012 in `docs/ui/decisions.md`).
+
+## D-054 — Two-pane is the only workbench layout
+Every page that renders a result now uses `TwoPaneWorkbench`, including the
+generic `TopicWorkbenchPage` that hosts all 32 linear-algebra workbenches and
+the other topic workbenches. The mobile layout is the same page in one column;
+there is no second layout to maintain. The matrix editor gained keyboard
+navigation and block paste in the same pass.

@@ -11,6 +11,7 @@ import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
 import '../theme.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 class BehaviourPage extends StatefulWidget {
@@ -34,6 +35,7 @@ class _BehaviourPageState extends State<BehaviourPage> {
   final _xv = TextEditingController(text: 'x');
   final _xmin = TextEditingController(text: '-3');
   final _xmax = TextEditingController(text: '3');
+  final _inputFocus = FocusNode();
   final _resultKey = GlobalKey();
   SolveResult? _result;
   String? _error;
@@ -67,6 +69,7 @@ class _BehaviourPageState extends State<BehaviourPage> {
     _xv.dispose();
     _xmin.dispose();
     _xmax.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -135,7 +138,7 @@ class _BehaviourPageState extends State<BehaviourPage> {
   Widget build(BuildContext context) {
     final l = widget.l10n;
     final r = _result;
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -152,6 +155,7 @@ class _BehaviourPageState extends State<BehaviourPage> {
               const SizedBox(height: 18),
               ExpressionField(
                 controller: _input,
+                focusNode: _inputFocus,
                 hint: l.t('ui.e_g_x_3_3_x'),
                 onSubmitted: _run,
               ),
@@ -218,6 +222,17 @@ class _BehaviourPageState extends State<BehaviourPage> {
           ],
           pitfall: l.t('ui.a_stationary_turning_point_such_as_x_0_for_x_has'),
         ),
+      ],
+    );
+    final result = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (r == null && _error == null)
+          EmptyState(
+            icon: Icons.insights_rounded,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           ErrorCard(message: _error!),
@@ -234,6 +249,14 @@ class _BehaviourPageState extends State<BehaviourPage> {
           ),
         ],
       ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'behaviour',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _run,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      input: input,
+      result: result,
     );
   }
 

@@ -101,12 +101,13 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.see_all` `ui.share` `ui.share_hint` `ui.share_solution`
 `ui.show_keypad` `ui.solve_shortcut` `ui.steps` `ui.study_library`
 `ui.try_a_smaller_interval` `ui.try_again` `ui.type_a_function_and_a_centre_and_solve` `ui.type_a_limit_and_solve`
-`ui.type_a_series_and_solve` `ui.type_an_equation_and_solve` `ui.type_an_integral_and_solve` `ui.undo`
-`ui.unknown_workbench` `ui.verified` `ui.version_value` `ui.why.bernoulli`
-`ui.why.cauchy_euler` `ui.why.characteristic_equation` `ui.why.clairaut` `ui.why.constant`
-`ui.why.definite` `ui.why.direct_integration` `ui.why.exact` `ui.why.expand`
-`ui.why.homogeneous_substitution` `ui.why.implicit` `ui.why.integrating_factor` `ui.why.lagrange`
-`ui.why.linear_substitution` `ui.why.numeric` `ui.why.parts` `ui.why.rational`
-`ui.why.reduction_of_order` `ui.why.rewrite` `ui.why.riccati` `ui.why.runge_kutta`
-`ui.why.separable` `ui.why.special_function` `ui.why.substitution` `ui.why.sum`
-`ui.why.table` `ui.why.trig` `ui.why.undetermined_coefficients` `ui.why.variation_of_parameters`
+`ui.type_a_problem_and_solve` `ui.type_a_series_and_solve` `ui.type_an_equation_and_solve` `ui.type_an_integral_and_solve`
+`ui.undo` `ui.unknown_workbench` `ui.verified` `ui.version_value`
+`ui.why.bernoulli` `ui.why.cauchy_euler` `ui.why.characteristic_equation` `ui.why.clairaut`
+`ui.why.constant` `ui.why.definite` `ui.why.direct_integration` `ui.why.exact`
+`ui.why.expand` `ui.why.homogeneous_substitution` `ui.why.implicit` `ui.why.integrating_factor`
+`ui.why.lagrange` `ui.why.linear_substitution` `ui.why.numeric` `ui.why.parts`
+`ui.why.rational` `ui.why.reduction_of_order` `ui.why.rewrite` `ui.why.riccati`
+`ui.why.runge_kutta` `ui.why.separable` `ui.why.special_function` `ui.why.substitution`
+`ui.why.sum` `ui.why.table` `ui.why.trig` `ui.why.undetermined_coefficients`
+`ui.why.variation_of_parameters`

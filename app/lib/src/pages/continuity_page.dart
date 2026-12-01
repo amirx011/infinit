@@ -6,6 +6,7 @@ import '../models.dart';
 import '../native_engine.dart';
 import '../scanner/scan_button.dart';
 import '../theme.dart';
+import '../ux/two_pane.dart';
 import '../widgets.dart';
 
 /// Continuity at a point, following the definition itself:
@@ -31,6 +32,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
   final _input = TextEditingController(text: '(x^2-4)/(x-2)');
   final _xv = TextEditingController(text: 'x');
   final _point = TextEditingController(text: '2');
+  final _inputFocus = FocusNode();
   final _resultKey = GlobalKey();
   SolveResult? _result;
   String? _error;
@@ -61,6 +63,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
     _input.dispose();
     _xv.dispose();
     _point.dispose();
+    _inputFocus.dispose();
     super.dispose();
   }
 
@@ -134,7 +137,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
   Widget build(BuildContext context) {
     final l = widget.l10n;
     final c = context.colors;
-    return Column(
+    final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SoftCard(
@@ -152,6 +155,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
               const SizedBox(height: 18),
               TextField(
                 controller: _input,
+                focusNode: _inputFocus,
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.left,
                 style: const TextStyle(
@@ -271,6 +275,17 @@ class _ContinuityPageState extends State<ContinuityPage> {
           ),
           pitfall: l.t('ui.an_existing_limit_is_not_enough_the_value_f_a_mu'),
         ),
+      ],
+    );
+    final result = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_result == null && _error == null)
+          EmptyState(
+            icon: Icons.timeline_rounded,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           SoftCard(
@@ -323,6 +338,14 @@ class _ContinuityPageState extends State<ContinuityPage> {
           ),
         ],
       ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'continuity',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _compute,
+      onFocusInput: () => _inputFocus.requestFocus(),
+      input: input,
+      result: result,
     );
   }
 }
