@@ -32,6 +32,9 @@ APP_BRANDING = APP / "assets" / "branding"
 FONT = APP / "assets" / "fonts" / "SpaceGrotesk.ttf"
 
 INK = "#0F1B33"
+BLACK = "#000000"
+GRID = "#15171F"
+AXIS = "#2A2E3A"
 PAPER = "#F5F7FB"
 ACCENT = "#4455F2"
 ACCENT_ALT = "#8B8CF9"
@@ -264,6 +267,23 @@ def build_android_sources() -> None:
     canvas.save(res / "drawable-xxxhdpi" / "ic_launcher_monochrome.png")
 
 
+def grid_tile(size: int) -> Image.Image:
+    """The launcher tile: black graph paper with the axes one shade brighter."""
+    tile = Image.new("RGBA", (size, size), BLACK)
+    draw = ImageDraw.Draw(tile)
+    step = size / 8
+    width = max(1, round(size / 256))
+    for i in range(1, 8):
+        at = round(i * step)
+        draw.line((at, 0, at, size), fill=GRID, width=width)
+        draw.line((0, at, size, at), fill=GRID, width=width)
+    mid = size // 2
+    axis = max(1, round(size / 128))
+    draw.line((mid, 0, mid, size), fill=AXIS, width=axis)
+    draw.line((0, mid, size, mid), fill=AXIS, width=axis)
+    return tile
+
+
 def build_contact_sheet() -> None:
     """Sizes, colours and Android masks on one page."""
     sheet = Image.new("RGB", (1600, 1320), PAPER)
@@ -295,11 +315,11 @@ def build_contact_sheet() -> None:
             x += size + 36
         y += 180
 
-    # Dark tile with the paper mark, at the sizes Android asks for.
-    draw.text((60, y - 34), "on ink", font=label, fill=INK)
+    # Black tile with the paper mark, at the sizes Android asks for.
+    draw.text((60, y - 34), "on black", font=label, fill=INK)
     x = 60
     for size in (48, 72, 96, 144, 192):
-        tile = Image.new("RGBA", (size, size), INK)
+        tile = grid_tile(size)
         icon = paper_mark.copy()
         icon.thumbnail((int(size * 0.62), int(size * 0.62)), Image.LANCZOS)
         tile.alpha_composite(icon, ((size - icon.width) // 2, (size - icon.height) // 2))
@@ -312,7 +332,7 @@ def build_contact_sheet() -> None:
     x = 60
     for radius_kind in ("circle", "squircle", "rounded"):
         size = 220
-        tile = Image.new("RGBA", (size, size), INK)
+        tile = grid_tile(size)
         icon = paper_mark.copy()
         icon.thumbnail((int(size * 0.58), int(size * 0.58)), Image.LANCZOS)
         tile.alpha_composite(icon, ((size - icon.width) // 2, (size - icon.height) // 2))
@@ -331,7 +351,8 @@ def build_contact_sheet() -> None:
     lock = Image.open(LOGO / "lockup-horizontal.png").convert("RGBA")
     lock.thumbnail((700, 200), Image.LANCZOS)
     sheet.paste(lock, (60, 1090), lock)
-    dark = Image.new("RGBA", (720, 180), INK)
+    # The lockup strip stays plain: the grid belongs to the icon tile.
+    dark = Image.new("RGBA", (720, 180), BLACK)
     lock_white = Image.open(LOGO / "lockup-horizontal-white.png").convert("RGBA")
     lock_white.thumbnail((680, 160), Image.LANCZOS)
     dark.alpha_composite(lock_white, (20, (180 - lock_white.height) // 2))
@@ -339,6 +360,32 @@ def build_contact_sheet() -> None:
 
     BRAND.mkdir(parents=True, exist_ok=True)
     sheet.save(BRAND / "contact-sheet.png")
+
+
+def build_app_icon_svg() -> None:
+    """The scalable Linux/app icon: black graph-paper tile plus the white mark."""
+    step = 1024 / 8
+    vertical = " ".join(f"M {round(i * step)},0 V 1024" for i in range(1, 8))
+    horizontal = " ".join(f"M 0,{round(i * step)} H 1024" for i in range(1, 8))
+    axes = "M 512,0 V 1024 M 0,512 H 1024"
+    inner = _mark_inner("#FFFFFF")
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="tile">
+      <rect width="1024" height="1024" rx="225"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="{BLACK}"/>
+    <path d="{vertical} {horizontal}" fill="none" stroke="{GRID}" stroke-width="4"/>
+    <path d="{axes}" fill="none" stroke="{AXIS}" stroke-width="6"/>
+    <svg x="32" y="272" width="960" height="480" viewBox="0 0 1024 512" preserveAspectRatio="xMidYMid meet">
+{inner}
+    </svg>
+  </g>
+</svg>
+"""
+    write(APP / "assets" / "branding" / "infinit-icon.svg", svg)
 
 
 def build_concepts() -> None:
@@ -354,6 +401,7 @@ def build_concepts() -> None:
 def main() -> None:
     build_concepts()
     build_mark()
+    build_app_icon_svg()
     build_android_sources()
     build_lockups()
     build_contact_sheet()

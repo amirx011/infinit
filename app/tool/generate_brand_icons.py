@@ -62,10 +62,35 @@ def recolor(source: Image.Image, accent: str, alt: str) -> Image.Image:
     return tint
 
 
+BLACK = "#000000"
+GRID = "#15171F"
+AXIS = "#2A2E3A"
+
+
 def background(size: int, round_icon: bool) -> Image.Image:
-    """Flat ink tile, clipped to the legacy launcher shape."""
+    """Black graph-paper tile, clipped to the legacy launcher shape.
+
+    The grid is deliberately one step above black: it says "math workbench"
+    at 128 px and up, and disappears into the black at 16-48 px instead of
+    turning into noise.
+    """
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    fill = Image.new("RGBA", (size, size), (*hex_rgb("#0F1B33"), 255))
+    fill = Image.new("RGBA", (size, size), (*hex_rgb(BLACK), 255))
+    grid = ImageDraw.Draw(fill)
+    step = size / 8
+    width = max(1, round(size / 256))
+    for i in range(1, 8):
+        at = round(i * step)
+        grid.line((at, 0, at, size), fill=(*hex_rgb(GRID), 255), width=width)
+        grid.line((0, at, size, at), fill=(*hex_rgb(GRID), 255), width=width)
+
+    # The two centre lines are the axes of the plotted mark, one shade
+    # brighter than the grid so the tile reads as a coordinate plane rather
+    # than wallpaper.
+    mid = size // 2
+    axis_width = max(1, round(size / 128))
+    grid.line((mid, 0, mid, size), fill=(*hex_rgb(AXIS), 255), width=axis_width)
+    grid.line((0, mid, size, mid), fill=(*hex_rgb(AXIS), 255), width=axis_width)
 
     mask = Image.new("L", (size, size), 0)
     draw = ImageDraw.Draw(mask)

@@ -28,14 +28,24 @@ second colour, so the mark survives:
 Aspect ratio is fixed at **1024 × 512** (2:1). The mark always sits on a flat
 background; it has no gradient, glow, bevel or shadow.
 
+The mark is read as a plotted curve: the lemniscate passes through the origin
+of the tile, and the node marks the point where it crosses. The app tile is
+**graph paper** — black, an 8 × 8 grid one step above black, and the two axes a
+shade brighter than the grid. At 48 px and below the grid fades into the black
+and only the ribbon and its node remain, so the icon still reads on a home
+screen.
+
 ## Colour
 
 | Token | Value | Use |
 | --- | --- | --- |
-| Ink | `#0F1B33` | Mark on light surfaces, Android icon background |
+| Ink | `#0F1B33` | Mark on light surfaces; app text |
 | Paper | `#F5F7FB` | Mark on dark surfaces, lockup background |
 | Accent | `#4455F2` | Node in the accent mark, links, focus |
 | Accent alt | `#8B8CF9` | Secondary accent in the accent lockup |
+| Tile | `#000000` | Launcher icon background |
+| Grid | `#15171F` | Graph-paper grid on the tile |
+| Axis | `#2A2E3A` | Tile axes through the mark's crossing |
 
 The in-app mark is not hard-coded to these values: it is tinted with the
 reader's active palette (indigo, emerald, ocean, amber, rose, graphite), which
@@ -62,6 +72,8 @@ is why the shipped asset is white-on-transparent.
 ## Clear space and minimum size
 
 - Clear space: at least the height of the node on every side.
+- On the tile, the mark spans the middle 62 % of the width (adaptive safe
+  zone); do not enlarge it, the grid needs the margin to read.
 - Minimum size: **16 px** for the mark alone; below that use the monochrome
   cut. The lockup needs **96 px** of width.
 - Do not stretch, outline, rotate, or place the mark on a busy photo.

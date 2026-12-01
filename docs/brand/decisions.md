@@ -42,7 +42,19 @@ the primary one and English is secondary. This does not change the app's
 default language (English) or its Persian completeness (both catalogues are
 complete).
 
-## B-006 — No logo in the drawer header
+## B-006 — The tile is graph paper, black, with axes
+
+The launcher tile used to be flat ink (`#0F1B33`). It is now black with an
+8 × 8 grid (`#15171F`) and two axes (`#2A2E3A`) through the centre, so the tile
+reads as the workbench the app is: a coordinate plane with a curve plotted on
+it. The mark's crossing node sits exactly on the origin. The grid fades into
+black below ~64 px, so small launchers stay clean rather than noisy.
+
+Rejected: keeping flat ink (correct but generic) and adding ticks, labels or a
+formula to the tile (unreadable at launcher sizes, and the icon is not a
+screenshot).
+
+## B-007 — No logo in the drawer header
 
 The drawer starts with the destination list; the brand lives in the Lab header.
 Repeating the lockup in the drawer added a third place for the old wordmark to
