@@ -77,7 +77,7 @@ including all `ode.*` families. Two additions finish the plan:
 ## Verification
 
 - `flutter analyze --no-pub` → no issues.
-- `flutter test --no-pub` → **492 passing**, 12 skipped.
+- `flutter test --no-pub` → **492 passing**, 19 skipped.
 - `scripts/audit/check_i18n.sh` → 6 passing; the 22 new keys are in `en.json`
   and `fa.json` and documented in `reports/i18n_gaps.md`.
 - `scripts/audit/check_docs.sh` → OK.
