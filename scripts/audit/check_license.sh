@@ -15,8 +15,10 @@ cmp -s "$ROOT/LICENSE" "$ROOT/app/assets/legal/LICENSE" || \
 grep -q "Apache License" "$ROOT/NOTICE" || fail "NOTICE does not name the licence"
 grep -q "LicenseRegistry.addLicense" "$ROOT/app/lib/main.dart" || \
   fail "the app does not register its own licence with LicenseRegistry"
-grep -q "showLicensePage" "$ROOT/app/lib/src/pages/settings_page.dart" || \
-  fail "the About section does not open the licence page"
+grep -q "LicencesPage" "$ROOT/app/lib/src/pages/settings_page.dart" || \
+  fail "Settings does not open the licence page"
+grep -q "showLicensePage" "$ROOT/app/lib/src/pages/licenses_page.dart" || \
+  fail "the licence page does not list the third-party packages"
 
 for component in Flutter flutter_math_fork ffi file_selector image Vazirmatn \
                  "ONNX Runtime" stb_image pix2text-mfr; do
