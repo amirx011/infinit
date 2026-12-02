@@ -54,23 +54,6 @@ echo "== LaTeX → expression converter round-trip =="
 python3 "$ROOT/python/tests/compare_latex.py" --random 300
 
 echo
-echo "== formula recognizer =="
-if [[ -e "$ROOT/recognizer/third_party/onnxruntime/include/onnxruntime_cxx_api.h" ]]; then
-  "$ROOT/scripts/build_recognizer.sh" > /tmp/infinit-recognizer-build.log 2>&1 || {
-    cat /tmp/infinit-recognizer-build.log
-    exit 1
-  }
-  MODEL_DIR="${MATHRECOG_MODEL_DIR:-$ROOT/mathrecog_research/models/pix2text-mfr-int8}"
-  if [[ -d "$MODEL_DIR" ]]; then
-    export MATHRECOG_MODEL_DIR="$MODEL_DIR"
-    export MATHRECOG_REQUIRE_MODEL=1
-  fi
-  (cd "$ROOT/recognizer/build" && ctest --output-on-failure)
-else
-  echo "SKIPPED: ONNX Runtime is not fetched. Run scripts/fetch_onnxruntime.sh to"
-  echo "         build and test libmathrecog. The rest of the suite still runs."
-fi
-
 if [[ -x "$FLUTTER_BIN/flutter" ]]; then
   echo
   echo "== Flutter analysis and widget tests =="

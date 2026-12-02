@@ -366,7 +366,7 @@ class ScanResult {
   final List<ScanRelation> relations;
 
   /// Which reader produced this result: "classical" for the template scanner,
-  /// "neural" for libmathrecog. The review screen uses it to say what ran.
+  /// The reader that produced this result. The classical scanner reports "template".
   final String engine;
 
   /// Native handle for this image. Corrections send a new label map to it and

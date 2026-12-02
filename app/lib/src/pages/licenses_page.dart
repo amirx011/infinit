@@ -1,15 +1,14 @@
 // Licences.
 //
 // One page lists what actually ships in the build: the application licence
-// read from the repository LICENSE, the bundled fonts, every recognition model
-// in the catalogue with its licence, and the Flutter/Dart packages themselves.
-// Nothing is fetched; every text comes from an asset or the package registry.
+// read from the repository LICENSE, the bundled fonts, and the Flutter/Dart
+// packages themselves. Nothing is fetched; every text comes from an asset or
+// the package registry.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../design.dart';
 import '../l10n.dart';
-import '../recognition/model_store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -24,7 +23,6 @@ class LicencesPage extends StatefulWidget {
 
 class _LicencesPageState extends State<LicencesPage> {
   String? _appLicence;
-  final Map<String, String> _modelLicences = {};
 
   @override
   void initState() {
@@ -34,16 +32,8 @@ class _LicencesPageState extends State<LicencesPage> {
 
   Future<void> _load() async {
     final app = await _read('assets/legal/LICENSE');
-    final models = <String, String>{};
-    for (final model in kModelCatalog.where((model) => model.bundled)) {
-      final text = await _read('assets/models/${model.id}/LICENSE');
-      if (text != null) models[model.id] = text;
-    }
     if (!mounted) return;
-    setState(() {
-      _appLicence = app;
-      _modelLicences.addAll(models);
-    });
+    setState(() => _appLicence = app);
   }
 
   Future<String?> _read(String asset) async {
@@ -142,21 +132,6 @@ class _LicencesPageState extends State<LicencesPage> {
                   ),
                   const SizedBox(height: OdeSpace.md),
                   _card(
-                    icon: Icons.memory_rounded,
-                    title: l.t('ui.licences_models'),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (var i = 0; i < kModelCatalog.length; i++) ...[
-                          if (i > 0)
-                            Divider(color: c.line, height: OdeSpace.xxl),
-                          _modelRow(context, kModelCatalog[i]),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: OdeSpace.md),
-                  _card(
                     icon: Icons.inventory_2_outlined,
                     title: l.t('ui.licences_packages'),
                     child: Column(
@@ -239,73 +214,6 @@ class _LicencesPageState extends State<LicencesPage> {
       children: [
         Expanded(child: Text(name, style: theme.bodyMedium)),
         TypeBadge(licence, icon: Icons.verified_outlined),
-      ],
-    );
-  }
-
-  Widget _modelRow(BuildContext context, ModelPackage model) {
-    final l = widget.l10n;
-    final theme = Theme.of(context).textTheme;
-    final c = context.colors;
-    final licenceText = _modelLicences[model.id];
-    final stated = model.license.trim();
-    final verified =
-        stated.isNotEmpty &&
-        !stated.toLowerCase().contains('unknown') &&
-        !stated.toLowerCase().contains('check');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    model.name,
-                    style: theme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${model.family} · ${model.sizeMb} MB',
-                    style: theme.bodySmall?.copyWith(color: c.muted),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: OdeSpace.sm),
-            TypeBadge(
-              model.bundled
-                  ? l.t('ui.licences_bundled')
-                  : l.t('ui.licences_optional'),
-              icon: model.bundled
-                  ? Icons.inventory_2_outlined
-                  : Icons.download_rounded,
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                verified ? stated : l.t('ui.model_license_unknown_value'),
-                style: theme.bodySmall?.copyWith(
-                  color: verified ? c.text : c.warning,
-                ),
-              ),
-            ),
-            if (licenceText != null)
-              TextButton(
-                onPressed: () => _show(model.name, licenceText),
-                child: Text(l.t('ui.licences_view')),
-              ),
-          ],
-        ),
       ],
     );
   }

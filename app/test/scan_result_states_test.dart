@@ -219,9 +219,6 @@ void main() {
     final l10n = const L10n(Locale('en'));
     await pumpFlow(tester, l10n, result());
     expect(find.text(l10n.t('scan.read_by.template')), findsOneWidget);
-
-    await pumpFlow(tester, l10n, result(engine: 'neural'));
-    expect(find.text(l10n.t('scan.read_by.neural')), findsOneWidget);
   });
 
   testWidgets('a low-confidence symbol carries an icon, not only a colour', (

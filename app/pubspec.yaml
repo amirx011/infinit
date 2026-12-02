@@ -1,7 +1,7 @@
 name: infinit
 description: "Infinit Lab: exact symbolic differential equations, calculus and linear algebra"
 publish_to: 'none'
-version: 1.0.9+109
+version: 1.1.0+110
 environment:
   sdk: ^3.13.7
 
@@ -11,7 +11,6 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  crypto: ^3.0.7
   ffi: ^2.1.4
   flutter_math_fork: ^0.7.4
   file_selector: ^1.1.0
@@ -29,8 +28,6 @@ flutter:
     - assets/branding/
     - assets/i18n/
     - assets/legal/
-    - assets/models/
-    - assets/models/pix2text-mfr-int8/
     - assets/scanner/
   fonts:
     - family: Vazirmatn

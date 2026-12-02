@@ -60,16 +60,6 @@ fi
 ABIS=(${ABIS:-arm64-v8a armeabi-v7a x86_64})
 API="${ANDROID_API:-21}"
 
-# The neural recognizer needs ONNX Runtime and a per-ABI libodecore.  Its
-# Windows/Linux counterpart is fetched by fetch_onnxruntime.sh; Android takes
-# the libraries from the Maven AAR.
-if [[ ! -s "$ROOT/recognizer/third_party/onnxruntime/android/arm64-v8a/libonnxruntime.so" ]]; then
-  echo
-  echo "== fetching ONNX Runtime for Android =="
-  "$ROOT/scripts/fetch_onnxruntime_android.sh"
-fi
-ORT_INCLUDE="$ROOT/recognizer/third_party/onnxruntime/include"
-
 for abi in "${ABIS[@]}"; do
   echo
   echo "== building libodecore.so for $abi =="
@@ -96,31 +86,6 @@ for abi in "${ABIS[@]}"; do
   fi
   echo "  -> $dest/libodecore.so"
 
-  echo
-  echo "== building libmathrecog.so for $abi =="
-  recog_build="$ROOT/recognizer/build-android/$abi"
-  ORT_LIB="$ROOT/recognizer/third_party/onnxruntime/android/$abi/libonnxruntime.so"
-  if [[ ! -s "$ORT_LIB" ]]; then
-    echo "ONNX Runtime is missing for $abi (expected $ORT_LIB)" >&2
-    exit 1
-  fi
-  cmake -S "$ROOT/recognizer" -B "$recog_build" -G Ninja \
-    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI="$abi" \
-    -DANDROID_PLATFORM="android-$API" \
-    -DANDROID_STL=c++_static \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DONNXRUNTIME_INCLUDE_DIR="$ORT_INCLUDE" \
-    -DONNXRUNTIME_LIBRARY="$ORT_LIB" \
-    -DODECORE_LIBRARY="$build/lib/libodecore.so" \
-    -DMATHRECOG_TESTS=OFF
-  cmake --build "$recog_build" -j "${JOBS:-$(nproc)}"
-  cp "$recog_build/libmathrecog.so" "$dest/libmathrecog.so"
-  cp "$ORT_LIB" "$dest/libonnxruntime.so"
-  if [[ -x "$STRIP" ]]; then
-    "$STRIP" --strip-unneeded "$dest/libmathrecog.so"
-  fi
-  echo "  -> $dest/libmathrecog.so + libonnxruntime.so"
 done
 
 if [[ "$CORE_ONLY" == 1 ]]; then

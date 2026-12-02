@@ -752,8 +752,8 @@ bool sameIgnoringWhitespace(std::string a, std::string b) {
 ode::Result handleRaw(const JVal& req) {
     std::string mode = req.str("mode", "ode");
     if (mode == "latex") {
-        // Recognizer LaTeX -> project syntax.  The caller (libmathrecog) turns
-        // this into candidates; the app uses it for the editable field.
+        // Scanner LaTeX -> project syntax. The app uses this mode for the
+        // editable expression field and for reviewed readings.
         ode::Result r;
         r.mode = "latex";
         r.typeId = "latex";

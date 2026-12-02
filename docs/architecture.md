@@ -135,26 +135,20 @@ const char* ode_core_version(void);
 
 ### ۲.۷. اسکنر ریاضی (`scanner/`)
 
-دو ماژول جدا در کارند:
+یک ماژول، درون `libodecore`:
 
-- **بازشناس عصبی (`libmathrecog`)**: مدل `pix2text-mfr` (int8، ۳۱ مگابایت) روی ONNX Runtime، فقط CPU. ورودی، جوهر تخته یا عکس برش‌خورده است و خروجی، چند کاندید LaTeX با امتیاز. `libmathrecog` کتابخانهٔ جدا از `libodecore` است تا هستهٔ ODE به ONNX Runtime وابسته نشود. مدل در نصب بسته نشده و از `MATHRECOG_MODEL_DIR`، کنار کتابخانه یا مسیر پیش‌فرض پیدا می‌شود (`docs/recognizer.md`).
-- **اسکنر کلاسیک (`libodecore/scanner`)**: برای اصلاح تک‌نماد و بازگشت به الگو وقتی مدل نصب نیست. پیش‌پردازش با `stb_image`، دو آستانهٔ Otsu/Sauvola، مؤلفه‌های ۸-همسایه، بانک الگو و تحلیل ساختار کسر/رادیکال/توان/سیگما/انتگرال/حد. خروجی، متن سازگار با پارسر هسته به‌همراه `kind` و `parts` است.
+- **اسکنر کلاسیک (`libodecore/scanner`)**: پیش‌پردازش با OpenCV، دو آستانهٔ Otsu/Sauvola، مؤلفه‌های ۸-همسایه، بانک الگو و تحلیل ساختار کسر/رادیکال/توان/سیگما/انتگرال/حد. خروجی، متن سازگار با پارسر هسته به‌همراه `kind` و `parts` است. تنها خوانندهٔ برنامه است؛ مدل عصبی و ONNX Runtime در نسخه نیستند.
 
 ```c
 int         scanner_load_templates(const unsigned char* data, size_t size);
 char*       scanner_read(const unsigned char* data, size_t size);
 void        scanner_free(char* text);
 const char* scanner_version(void);
-
-const char* recog_version(void);
-char*       recog_recognize(const char* request_json);
-char*       recog_recognize_image(const char* request_json);
-void        recog_free(char* text);
 ```
 
-بانک الگو در `app/assets/scanner/glyph_templates.bin` بسته‌بندی می‌شود و با `scanner/data/glyph_templates.bin` یکی است. سمت Flutter، `scanner_engine.dart` بانک را یک بار بار می‌کند و خواندن هر عکس را در یک isolate پس‌زمینه انجام می‌دهد؛ `recognizer_engine.dart` مسیر `libmathrecog` را پیدا و کاندیدها را به `recognizer/adapt.dart` می‌دهد. پارسر هسته `sum` و `lim` را نمی‌شناسد؛ برای همین اپ از `parts` برای پر کردن فیلدهای کارگاه استفاده می‌کند، نه از متن خام.
+بانک الگو در `app/assets/scanner/glyph_templates.bin` بسته‌بندی می‌شود و با `scanner/data/glyph_templates.bin` یکی است. سمت Flutter، `scanner_engine.dart` بانک را یک بار بار می‌کند و خواندن هر عکس را در یک isolate پس‌زمینه انجام می‌دهد. پارسر هسته `sum` و `lim` را نمی‌شناسد؛ برای همین اپ از `parts` برای پر کردن فیلدهای کارگاه استفاده می‌کند، نه از متن خام.
 
-آزمون‌ها: `ctest` در `scanner/build` و `recognizer/build` (قطعه‌بندی، خط لوله روی نمونه‌ها، ساختار دستی، دقت مدل) و `app/test/scanner_engine_test.dart` / مسیرهای آزمون بازشناس (FFI و isolate).
+آزمون‌ها: `ctest` در `core/build` و `scanner/build` (قطعه‌بندی، خط لوله روی نمونه‌ها، ساختار دستی) و `app/test/scanner_engine_test.dart`.
 
 ### ۲.۸. اوراکل پایتون
 

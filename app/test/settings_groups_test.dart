@@ -58,9 +58,8 @@ void main() {
     expect(find.textContaining('App version'), findsNothing);
     expect(find.textContaining(RegExp(r'v\d+\.\d+\.\d+')), findsNothing);
     expect(find.text('Template scanner'), findsOneWidget);
-    expect(find.textContaining('Reads handwriting offline'), findsOneWidget);
-    // Desktop builds manage the optional packages from here.
-    expect(find.text('Manage recognition models'), findsOneWidget);
+    expect(find.textContaining('Reads handwriting and photos offline'), findsOneWidget);
+    expect(find.text('Manage recognition models'), findsNothing);
   });
 
   test('every preference survives a restart', () async {

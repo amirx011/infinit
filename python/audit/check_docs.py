@@ -8,9 +8,9 @@ Phase 5 of ANOMALY_AUDIT_PLAN.md.  Three kinds of claim are executable:
    ``docs/classification_order.md``, encoded as (input, type, method,
    closed_form).
 
-The script also refuses README text that describes the removed classical
-scanner or claims there is no machine learning, because the recogniser is now
-a neural model with an optional, user-started download.
+The script also refuses README text that still describes the removed neural
+recognizer or its ONNX model package, because the classical scanner is the only
+reader in the build.
 
 Run:  python3 python/audit/check_docs.py
 """
@@ -62,18 +62,18 @@ LIMITATION_CLAIMS = [
     ("y'' + y = gamma(x)", "unknown_function", ""),
 ]
 
-# Statements the README makes about the recogniser and privacy.  The old
-# scanner is gone; the new one is a neural model with an optional download.
+# Statements the README makes about the scanner and privacy.
 README_MUST_SAY = (
     "on the device",
-    "ONNX Runtime",
+    "classical scanner",
     "Nothing is uploaded",
 )
 README_MUST_NOT_SAY = (
-    "No machine learning",
+    "ONNX Runtime",
+    "neural model",
+    "pix2text",
+    "libmathrecog",
     "236-template",
-    "classical pipeline",
-    "classical scanner",
 )
 
 
@@ -183,16 +183,14 @@ def _method_claims(engine: Engine, problems: list[str]) -> int:
 # English phrases only: python/ is scanned for non-English prose by the i18n
 # guard, and the English README/docs are where the old scanner claim lived.
 STALE = (
-    "No machine learning",
-    "236-template",
-    "classical pipeline",
-    "classical scanner",
+    "libmathrecog",
+    "pix2text-mfr",
+    "recog_recognize",
 )
 
 
 def _stale_phrases(problems: list[str]) -> int:
-    """The recogniser replaced the template-only pipeline; no current doc may
-    still describe the old one as the whole story."""
+    """The neural recognizer is gone; no current doc may still describe it."""
     count = 0
     for path in _doc_files():
         text = path.read_text(encoding="utf-8")

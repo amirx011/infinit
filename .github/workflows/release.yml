@@ -112,7 +112,13 @@ jobs:
           channel: stable
           cache: true
 
+      # The bundle carries OpenCV core+imgproc so the scanner works on a
+      # distro whose OpenCV SONAME differs from the runner's. The desktop
+      # camera needs videoio/imgcodecs, which pull in FFmpeg and GStreamer, so
+      # the release build leaves them out and the camera reports unavailable.
       - name: Build the bundle
+        env:
+          ODE_SCANNER_VIDEO: "OFF"
         run: ./scripts/build_linux.sh
 
       - name: Package the tarball

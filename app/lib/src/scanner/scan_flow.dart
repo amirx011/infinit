@@ -19,10 +19,7 @@ import 'package:image/image.dart' as img;
 
 import '../l10n.dart';
 import '../native_engine.dart';
-import '../pages/model_manager_page.dart';
-import '../recognition/model_repository.dart';
 import '../recognition/scan_router.dart';
-import '../recognizer_engine.dart';
 import '../scanner_engine.dart';
 import '../theme.dart';
 import 'board.dart';
@@ -334,9 +331,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   bool _overlay = true;
   bool _edited = false;
 
-  /// Set when neither reader could run because the recognition model is missing.
-  bool _modelMissing = false;
-
   /// LaTeX of the alternative the user picked, if any. The native reading is
   /// still the source of truth; this only changes the preview.
   String? _pickedLatex;
@@ -467,7 +461,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
     setState(() {
       _stage = _Stage.processing;
       _error = null;
-      _modelMissing = false;
     });
     try {
       final preview = await _decodePreview(bytes);
@@ -501,28 +494,13 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       _announce(result);
     } catch (error) {
       if (!mounted) return;
-      final missing = error is RecognizerUnavailable;
       setState(() {
-        _modelMissing = missing;
         _error = error is ScannerUnavailable
             ? l.t('scan.result.not_found')
-            : missing
-            ? l.t('scan.result.model_missing')
             : l.t('ui.scanner_failed', {'error': '$error'});
         _stage = _Stage.failed;
       });
     }
-  }
-
-  /// Opens the model manager from the failed scan, so the missing-model state
-  /// has a way out instead of a dead end.
-  void _openModels() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            ModelManagerPage(l10n: l, repository: LocalModelRepository()),
-      ),
-    );
   }
 
   Future<void> _correct(ScanGlyph glyph, String label) async {
@@ -1079,9 +1057,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       case _Stage.failed:
         return _FailedView(
           l10n: l,
-          title: _modelMissing
-              ? l.t('scan.result.reader_unavailable')
-              : l.t('scan.result.failed'),
+          title: l.t('scan.result.failed'),
           message: _error ?? l.t('scan.result.not_found'),
           onRetry: () => Navigator.of(context).pop(),
           onCropAgain: _cropAgain,
@@ -1089,7 +1065,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
             _manualReturn = _Stage.failed;
             _stage = _Stage.manual;
           }),
-          onModels: _modelMissing ? _openModels : null,
         );
       case _Stage.manual:
         return _ManualEntry(
@@ -1439,7 +1414,6 @@ class _FailedView extends StatelessWidget {
     required this.onRetry,
     required this.onCropAgain,
     required this.onManual,
-    this.onModels,
   });
 
   final L10n l10n;
@@ -1448,10 +1422,6 @@ class _FailedView extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onCropAgain;
   final VoidCallback onManual;
-
-  /// Present when recognition cannot run because a model is missing; the
-  /// button opens the model manager instead of leaving a dead end.
-  final VoidCallback? onModels;
 
   @override
   Widget build(BuildContext context) {
@@ -1494,12 +1464,6 @@ class _FailedView extends StatelessWidget {
                   onPressed: onManual,
                   child: Text(l10n.t('scan.action.manual')),
                 ),
-                if (onModels != null)
-                  TextButton.icon(
-                    onPressed: onModels,
-                    icon: const Icon(Icons.memory_rounded, size: 18),
-                    label: Text(l10n.t('scan.action.models')),
-                  ),
               ],
             ),
           ],
@@ -2076,20 +2040,14 @@ class _ResultView extends StatelessWidget {
       Row(
         children: [
           Icon(
-            result.engine == 'neural'
-                ? Icons.memory_rounded
-                : Icons.grid_on_rounded,
+            Icons.grid_on_rounded,
             size: 15,
             color: c.muted,
           ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              l10n.t(
-                result.engine == 'neural'
-                    ? 'scan.read_by.neural'
-                    : 'scan.read_by.template',
-              ),
+              l10n.t('scan.read_by.template'),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: c.muted),
             ),

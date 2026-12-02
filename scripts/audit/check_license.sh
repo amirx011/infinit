@@ -21,7 +21,7 @@ grep -q "showLicensePage" "$ROOT/app/lib/src/pages/licenses_page.dart" || \
   fail "the licence page does not list the third-party packages"
 
 for component in Flutter flutter_math_fork ffi file_selector image Vazirmatn \
-                 "ONNX Runtime" stb_image pix2text-mfr; do
+                 stb_image OpenCV; do
   grep -qi -- "$component" "$ROOT/THIRD_PARTY_NOTICES.md" || \
     fail "THIRD_PARTY_NOTICES.md does not list $component"
 done

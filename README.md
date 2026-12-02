@@ -65,9 +65,9 @@ Wronskians, envelopes, and orthogonal and oblique trajectories.
 
 ### Math scanner
 
-Handwriting is read on the device by the built-in template scanner, which also powers per-symbol correction; a small neural recognizer (`libmathrecog`, ONNX Runtime, CPU only) handles photos the templates cannot read and returns whole-expression alternatives. The int8 model (31 MB, MIT) travels inside every build, so scanning works offline from the first launch.
+Handwriting and photos are read on the device by the classical template scanner: OpenCV preprocessing, glyph templates and structural analysis for fractions, roots, powers, sums, integrals and limits. Per-symbol correction and whole-expression alternatives are part of the same reader, so the reading can be fixed before solving.
 
-Measured on the handwriting slice, the model is right exactly 15.3% of the time, which is why the templates stay in front. Printed formulas are read at 83%. Every reading shows what it read and can be corrected before solving; nothing is uploaded and no image leaves the device. Settings → Models can install, activate, benchmark or import another package on desktop. Details: `docs/recognizer.md`.
+Nothing is uploaded and no image leaves the device. The scanner needs no model download and works offline from the first launch.
 
 ### Study library
 
@@ -85,7 +85,7 @@ Navigation lives in the header and the hamburger drawer: **Lab**, **All modules*
 - **Unsupported forms fail explicitly.** A first-order equation outside the supported families returns `ode.f16` with the list of forms that were tried; a higher-order form outside the linear, direct-integration and missing-variable classes returns `ode.f14`. The engine does not guess.
 - **Numerical fallback is limited.** Only non-linear second-order equations get the labelled RK4 path, with `numeric_only = true`; every other failed equation stays unsolved rather than switching silently to numbers.
 - **Parser limits.** The expression parser has a depth limit (200). Implicit multiplication is accepted (`2x` means `2*x`); unsupported functions return `unknown_function`.
-- **Scanner accuracy.** The template scanner is the default reader because the bundled neural model measures 15.3% exact on handwriting (18% on a plainer set, 20.2% in its top three). Printed formulas are read at 83%. A wrong reading is shown for confirmation and can be edited; see `mathrecog_research/reports/BELOW_TARGET.md`.
+- **Scanner accuracy.** The classical scanner is heuristic: it is strongest on clear handwriting, printed formulas and the in-app handwriting board. A wrong reading is always shown for confirmation and can be edited or retyped before solving.
 - **Translations.** English and Persian are hand-written; the other ten catalogues still fall back to English for the keys listed in `reports/i18n_gaps.md`.
 
 ## Install
@@ -103,7 +103,7 @@ sudo dnf install infinit-lab-<version>-1.x86_64.rpm   # Fedora, RHEL, openSUSE
 chmod +x infinit-lab-<version>-x86_64.AppImage && ./infinit-lab-<version>-x86_64.AppImage
 ```
 
-The tarball is self-contained apart from the GTK 3 runtime. The `.deb` and RPM add `/usr/bin/infinit`, a menu entry and a desktop icon, so the app starts from the application menu; `apt` also pulls in the GTK runtime. The AppImage is a single file that needs no installation.
+The tarball is self-contained apart from the GTK 3 runtime; the scanner's OpenCV core and image-processing libraries travel inside it. The bundled Linux build leaves the desktop camera feed out, so scan from a photo or the handwriting board. The `.deb` and RPM add `/usr/bin/infinit`, a menu entry and a desktop icon, so the app starts from the application menu; `apt` also pulls in the GTK runtime. The AppImage is a single file that needs no installation.
 
 Install the runtime once if it is missing: `sudo apt install libgtk-3-0` on Debian or Ubuntu, `sudo dnf install gtk3` on Fedora.
 
@@ -119,11 +119,11 @@ This writes `~/.local/bin/infinit` and an **Infinit Lab** entry. Remove it with 
 
 Run `InfinitLab-<version>-Setup.exe` and follow the wizard. It does not need administrator rights and adds Start menu and optional desktop shortcuts.
 
-The portable zip needs no installation: unpack it anywhere and keep `odecore.dll`, `mathrecog.dll` and `onnxruntime.dll` next to `infinit.exe`. Settings live in `%APPDATA%\infinit\settings.json`.
+The portable zip needs no installation: unpack it anywhere and keep `odecore.dll` and the `opencv_*.dll` files next to `infinit.exe`. Settings live in `%APPDATA%\infinit\settings.json`.
 
 ### Android
 
-Open `infinit-lab-<version>-android.apk` on the phone and allow the installation when the file manager asks. It is a universal build: the native engine, the recognizer and ONNX Runtime for 64-bit ARM, 32-bit ARM and x86_64 travel inside, so the same file installs on phones, tablets, Chromebooks and emulators. That makes the universal file about 230 MB; the per-architecture files below are the smaller choice. With a connected device:
+Open `infinit-lab-<version>-android.apk` on the phone and allow the installation when the file manager asks. It is a universal build: the native engine and the classical scanner for 64-bit ARM, 32-bit ARM and x86_64 travel inside, so the same file installs on phones, tablets, Chromebooks and emulators. The per-architecture files below are the smaller choice. With a connected device:
 
 ```bash
 adb install -r infinit-lab-<version>-android.apk

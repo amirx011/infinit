@@ -1,5 +1,5 @@
 // In-app handwriting board. Strokes stay on the device and go straight to the
-// formula recognizer, which returns the reading plus whole-expression
+// classical scanner, which returns the reading plus whole-expression
 // alternatives. Recognition runs on a short debounce for a live preview; the
 // user confirms before anything is solved.
 import 'dart:async';
@@ -63,7 +63,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   String? _previewLatex;
 
   /// The last reading, kept so the alternatives sheet does not re-run the
-  /// model.
+  /// scanner.
   ScanResult? _result;
   bool _recognizing = false;
   bool _eraser = false;
@@ -952,7 +952,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     }
   }
 
-  /// Whole-expression alternatives from the model. Picking one only changes
+  /// Whole-expression alternatives from the scanner. Picking one only changes
   /// the preview: the confirmed board is rasterised and read again by the scan
   /// flow, so the choice never silently replaces the final result.
   Future<void> _openAlternativesSheet() async {

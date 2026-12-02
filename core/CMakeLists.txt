@@ -41,6 +41,12 @@ set(ODE_SOURCES
 
 # The classical math scanner ships inside the same shared library, so the app
 # loads one .so and one set of symbols. Its sources are dependency-free C++17.
+option(ODE_SCANNER
+    "Compile the classical scanner (needs OpenCV) into libodecore" ON)
+# videoio and imgcodecs power the desktop camera feed. Release Linux bundles
+# turn them off so only OpenCV core and imgproc have to travel with the app.
+option(ODE_SCANNER_VIDEO
+    "Build the OpenCV videoio/imgcodecs camera feed into the scanner" ON)
 set(INFINIT_SCANNER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../scanner)
 set(ODE_SCANNER_INCLUDE "")
 set(INFINIT_SCANNER_OPENCV OFF)
@@ -49,10 +55,13 @@ set(INFINIT_SCANNER_VIDEO OFF)
 # Android install it (libopencv-dev / opencv-mobile) and get the scanner; a
 # toolchain without it builds the same engine without the scanner, and the app
 # reports "scanner unavailable" instead of failing to start.
-if(EXISTS ${INFINIT_SCANNER_DIR}/src/scanner_api.cpp)
+if(NOT ODE_SCANNER)
+  set(OpenCV_FOUND OFF)
+  message(STATUS "Scanner: OFF (ODE_SCANNER=OFF)")
+elseif(EXISTS ${INFINIT_SCANNER_DIR}/src/scanner_api.cpp)
   if(ANDROID)
     find_package(OpenCV QUIET COMPONENTS core imgproc)
-  else()
+  elseif(ODE_SCANNER_VIDEO)
     # videoio and imgcodecs power the in-app desktop camera feed. Asking for
     # them together keeps OpenCV_LIBS complete; the fallback keeps the scanner
     # buildable on a toolchain that has only core+imgproc.
@@ -62,6 +71,8 @@ if(EXISTS ${INFINIT_SCANNER_DIR}/src/scanner_api.cpp)
     else()
       find_package(OpenCV QUIET COMPONENTS core imgproc)
     endif()
+  else()
+    find_package(OpenCV QUIET COMPONENTS core imgproc)
   endif()
 endif()
 if(OpenCV_FOUND)
@@ -141,6 +152,16 @@ set_target_properties(odecore_shared PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION 0
 )
+
+# A release bundle carries OpenCV next to libodecore.so.0. DT_RPATH (rather
+# than RUNPATH) is inherited by OpenCV's own dependencies such as libtbb, so
+# one entry here covers the whole subtree.
+if(UNIX AND NOT ANDROID AND NOT APPLE)
+  set_target_properties(odecore_shared PROPERTIES
+      INSTALL_RPATH "$ORIGIN"
+      BUILD_WITH_INSTALL_RPATH TRUE)
+  target_link_options(odecore_shared PRIVATE "LINKER:--disable-new-dtags")
+endif()
 
 if (UNIX)
     if(ODE_BUILD_STATIC)

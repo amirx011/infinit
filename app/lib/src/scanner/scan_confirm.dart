@@ -217,20 +217,14 @@ class ScanConfirmSheet extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    result.engine == 'neural'
-                        ? Icons.memory_rounded
-                        : Icons.grid_on_rounded,
+                    Icons.grid_on_rounded,
                     size: 14,
                     color: c.muted,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      l10n.t(
-                        result.engine == 'neural'
-                            ? 'scan.read_by.neural'
-                            : 'scan.read_by.template',
-                      ),
+                      l10n.t('scan.read_by.template'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.muted,
                       ),

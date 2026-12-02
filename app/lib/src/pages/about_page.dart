@@ -1,10 +1,9 @@
 // About.
 //
 // Every value on this page is read from a real source: the version comes from
-// the generated build constant, the licence from the same LICENSE file the
-// repository ships, and the model licence from the file beside the weights.
-// Nothing here is typed by hand, so a release cannot advertise a version it is
-// not.
+// the generated build constant and the licence from the same LICENSE file the
+// repository ships. Nothing here is typed by hand, so a release cannot
+// advertise a version it is not.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -34,7 +33,6 @@ class AboutPage extends StatefulWidget {
 
 class _AboutPageState extends State<AboutPage> {
   String? _licence;
-  String? _modelLicence;
 
   @override
   void initState() {
@@ -44,12 +42,8 @@ class _AboutPageState extends State<AboutPage> {
 
   Future<void> _load() async {
     final licence = await _read('assets/legal/LICENSE');
-    final model = await _read('assets/models/pix2text-mfr-int8/LICENSE');
     if (!mounted) return;
-    setState(() {
-      _licence = licence;
-      _modelLicence = model;
-    });
+    setState(() => _licence = licence);
   }
 
   Future<String?> _read(String asset) async {
@@ -184,17 +178,6 @@ class _AboutPageState extends State<AboutPage> {
                   applicationVersion: kAppVersion,
                   applicationLegalese: 'Apache License 2.0',
                 ),
-              ),
-              _ActionRow(
-                icon: Icons.model_training_rounded,
-                title: l.t('ui.about.model_licence'),
-                subtitle: l.t('ui.model_pix2text_desc'),
-                onTap: _modelLicence == null
-                    ? null
-                    : () => _showLicence(
-                        l.t('ui.about.model_licence'),
-                        _modelLicence!,
-                      ),
               ),
             ],
           ),

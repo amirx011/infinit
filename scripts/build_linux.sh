@@ -39,41 +39,58 @@ flutter build linux "--$MODE" --no-pub
 
 BUNDLE="$ROOT/app/build/linux/x64/$MODE/bundle"
 
-# The neural recognizer and its ONNX Runtime are separate libraries so the ODE
-# core never links them.  Both the model and the libraries used to be
-# developer-machine only, which left the released bundle unable to scan.
-if [[ ! -e "$ROOT/recognizer/third_party/onnxruntime/lib/libonnxruntime.so" ]]; then
-  "$ROOT/scripts/fetch_onnxruntime.sh"
-fi
-"$ROOT/scripts/build_recognizer.sh"
+# libodecore links the classical scanner against OpenCV. Release bundles turn
+# the camera components off and carry OpenCV core+imgproc plus their non-base
+# runtime dependencies, because distro SONAMEs differ (Fedora ships .413,
+# Ubuntu 22.04 .4.5d) and linking one distro's copy makes the engine unloadable
+# on every other one.
 mkdir -p "$BUNDLE/lib"
-cp -L "$(readlink -f "$ROOT/recognizer/build/libmathrecog.so")" \
-  "$BUNDLE/lib/libmathrecog.so"
-# The SONAMEs are versioned (libonnxruntime.so.1, libodecore.so.0) and the
-# app also opens the unversioned names, so both have to be present.  Symlinks
-# keep the bundle one copy of each; tar and the AppImage preserve them.
-ORT_LIB="$(readlink -f "$ROOT/recognizer/third_party/onnxruntime/lib/libonnxruntime.so")"
-cp -L "$ORT_LIB" "$BUNDLE/lib/libonnxruntime.so.1"
-ln -sf libonnxruntime.so.1 "$BUNDLE/lib/libonnxruntime.so"
 cp -L "$(readlink -f "$ROOT/core/build/lib/libodecore.so")" \
   "$BUNDLE/lib/libodecore.so.0"
 ln -sf libodecore.so.0 "$BUNDLE/lib/libodecore.so"
 
-if ldd "$BUNDLE/lib/libmathrecog.so" | grep -q 'not found'; then
-  echo "libmathrecog has unresolved libraries:" >&2
-  ldd "$BUNDLE/lib/libmathrecog.so" >&2
+copy_runtime() {
+  local library="$1" dep base
+  ldd "$library" 2>/dev/null | while read -r line; do
+    dep="$(printf '%s\n' "$line" | sed -n 's/.*=> \(\/[^ ]*\).*/\1/p')"
+    [[ -n "$dep" ]] || continue
+    base="$(basename "$dep")"
+    case "$base" in
+      ld-linux*|libc.so*|libm.so*|libpthread*|libdl.so*|librt.so*|\
+      libgcc_s.so*|libstdc++.so*|libresolv.so*|libutil.so*|libnsl.so*)
+        continue ;;
+    esac
+    [[ -e "$BUNDLE/lib/$base" ]] && continue
+    cp -L "$dep" "$BUNDLE/lib/$base"
+  done
+}
+
+# Three passes follow libodecore -> OpenCV -> OpenCV's own dependencies.
+for _ in 1 2 3; do
+  for library in "$BUNDLE/lib/"*.so*; do
+    copy_runtime "$library"
+  done
+done
+
+if ldd "$BUNDLE/lib/libodecore.so.0" | grep -q 'not found'; then
+  echo "libodecore has unresolved libraries:" >&2
+  ldd "$BUNDLE/lib/libodecore.so.0" >&2
   exit 1
 fi
-if ! readelf -d "$BUNDLE/lib/libmathrecog.so" | grep -q '\$ORIGIN'; then
-  echo "libmathrecog has no \$ORIGIN rpath; it will not find its libraries" >&2
+if ! readelf -d "$BUNDLE/lib/libodecore.so.0" | grep -q '\$ORIGIN'; then
+  echo "libodecore has no \$ORIGIN rpath; it will not find its libraries" >&2
   exit 1
 fi
-for needed in libonnxruntime.so.1 libodecore.so.0; do
+for needed in libodecore.so.0 libodecore.so; do
   if [[ ! -e "$BUNDLE/lib/$needed" ]]; then
     echo "the bundle is missing $needed" >&2
     exit 1
   fi
 done
+if ! nm -D "$BUNDLE/lib/libodecore.so.0" | grep -q ' T scanner_read'; then
+  echo "the bundle has no classical scanner (is libopencv-dev installed?)" >&2
+  exit 1
+fi
 
 # Ship the tiny Julia bridge source next to the executable.  The Julia runtime
 # itself is never bundled: if `julia` is not installed the app silently uses the

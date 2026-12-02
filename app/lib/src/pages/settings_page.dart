@@ -5,12 +5,10 @@ import 'package:flutter/services.dart';
 
 import '../app_state.dart';
 import '../design.dart';
-import '../recognition/model_repository.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'licenses_page.dart';
-import 'model_manager_page.dart';
 
 /// One destination in the settings index. The keys point at the section
 /// wrappers so the index can scroll the page without a second ScrollView.
@@ -964,78 +962,40 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  /// What actually reads handwriting in this build, and — only when the
-  /// build opts in on a desktop — the way to the model manager preview.
+  /// What reads photos and handwriting in this build.
   Widget _recognition(BuildContext context, AppSettings s, L10n l) {
     final c = context.colors;
-    final canManage = Platform.isLinux || Platform.isWindows;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: c.cardAlt,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.line),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.document_scanner_outlined, size: 18, color: c.accent),
-              const SizedBox(width: OdeSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l.t('ui.recognizer_builtin'),
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l.t('ui.recognizer_builtin_subtitle'),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.cardAlt,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.line),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.document_scanner_outlined, size: 18, color: c.accent),
+          const SizedBox(width: OdeSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l.t('ui.recognizer_builtin'),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
-              ),
-              const SizedBox(width: OdeSpace.sm),
-              TypeBadge(l.t('ui.model_status_active'), tone: c.success),
-            ],
-          ),
-        ),
-        if (canManage) ...[
-          const SizedBox(height: OdeSpace.md),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ModelManagerPage(
-                  l10n: l,
-                  repository: LocalModelRepository(),
+                const SizedBox(height: 2),
+                Text(
+                  l.t('ui.recognizer_builtin_subtitle'),
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-              ),
+              ],
             ),
-            icon: const Icon(Icons.memory_rounded, size: 18),
-            label: Text(l.t('ui.manage_models')),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, OdeTarget.min),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            l.t('ui.manage_models_subtitle'),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ] else ...[
-          const SizedBox(height: OdeSpace.sm),
-          Text(
-            l.t('ui.manage_models_desktop_only'),
-            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
-      ],
+      ),
     );
   }
 

@@ -8,7 +8,9 @@ BUILD_TYPE="${BUILD_TYPE:-Release}"
 
 cmake -S "$ROOT/core" -B "$BUILD_DIR" -G Ninja \
   -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
-  -DODE_BUILD_TESTS="${ODE_BUILD_TESTS:-ON}"
+  -DODE_BUILD_TESTS="${ODE_BUILD_TESTS:-ON}" \
+  -DODE_SCANNER="${ODE_SCANNER:-ON}" \
+  -DODE_SCANNER_VIDEO="${ODE_SCANNER_VIDEO:-ON}"
 cmake --build "$BUILD_DIR" -j "${JOBS:-$(nproc)}"
 
 echo

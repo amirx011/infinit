@@ -133,11 +133,6 @@ val buildOdeCoreAndroid by tasks.registering {
     inputs.files(fileTree(rootProject.file("../../scanner")) {
         include("src/**")
     })
-    // libmathrecog is built by the same script, so its sources matter too.
-    inputs.files(fileTree(rootProject.file("../../recognizer")) {
-        include("CMakeLists.txt", "include/**", "src/**", "third_party/stb/**")
-    })
-    inputs.files(rootProject.file("../../scripts/fetch_onnxruntime_android.sh"))
     inputs.property("abis", odeCoreAbis)
     outputs.dir(jniDir)
 

@@ -1,14 +1,8 @@
 # Native build outputs
 third_party/
-# The recognizer keeps its one public-domain image loader in the tree; the
-# ONNX Runtime headers and library are fetched by scripts/fetch_onnxruntime.sh.
-!recognizer/third_party/
-recognizer/third_party/onnxruntime/
 core/build/
 core/build-*/
 core/build-android/
-recognizer/build/
-recognizer/build-*/
 dist/
 release/
 *.o

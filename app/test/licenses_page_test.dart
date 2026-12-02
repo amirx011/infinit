@@ -9,9 +9,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => I18n.instance = await I18n.load());
 
-  testWidgets('the page lists the app, fonts, models and packages', (
-    tester,
-  ) async {
+  testWidgets('the page lists the app, fonts and packages', (tester) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -29,9 +27,6 @@ void main() {
     expect(find.textContaining('Apache License 2.0'), findsOneWidget);
     expect(find.text('Vazirmatn'), findsOneWidget);
     expect(find.text('Space Grotesk'), findsOneWidget);
-    expect(find.text('pix2text-mfr (int8)'), findsOneWidget);
-    expect(find.text('MIT'), findsWidgets);
-    expect(find.text('Bundled'), findsWidgets);
   });
 
   testWidgets('the page renders in Persian without overflow', (tester) async {
