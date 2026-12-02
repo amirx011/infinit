@@ -8,7 +8,7 @@
 # Options:
 #   -SkipInstaller   build the app bundle only
 #   -Clean           remove previous build folders first
-#   -NoBootstrap     never download or install tools, only use what is present
+#   -NoBootstrap     never download or install tools; build dependencies still download
 
 [CmdletBinding()]
 param(
@@ -219,7 +219,8 @@ try {
     $OrtImport = Join-Path $OrtWin 'onnxruntime.lib'
     $OrtInclude = Join-Path $OrtRoot 'include'
     if (-not (Test-Path $OrtDll) -or -not (Test-Path $OrtImport)) {
-        if ($NoBootstrap) { throw 'ONNX Runtime for Windows is missing and -NoBootstrap was used.' }
+        # ONNX Runtime is a build dependency, not a tool, so it is fetched even
+        # with -NoBootstrap. CI has the Visual Studio toolchain but no runtime.
         New-Item -ItemType Directory -Force -Path $OrtWin | Out-Null
         New-Item -ItemType Directory -Force -Path $OrtInclude | Out-Null
         # The GitHub release assets are not reachable from every network, so the
