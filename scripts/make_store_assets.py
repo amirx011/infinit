@@ -290,7 +290,7 @@ def build_banner() -> list[pathlib.Path]:
     )
     draw.rounded_rectangle((74, 448, 170, 454), radius=3, fill=ACCENT)
 
-    shot = Image.open(RAW / "d-02-result.png")
+    shot = Image.open(RAW / "en-10-result-dark.png")
     width, height = 262, 567
     left, top = 940, 40
     paste_screen(canvas, shot, (left, top, left + width, top + height))
@@ -347,8 +347,8 @@ def build_mobile_composite() -> pathlib.Path:
     """One light and one dark phone, tilted, on the launcher's black paper."""
     size = (1600, 1000)
     canvas = grid_background(size, fill=BLACK, line="#15171F").convert("RGBA")
-    light = Image.open(RAW / "02-result-fa-light.png")
-    dark = Image.open(RAW / "d-02-result.png")
+    light = Image.open(RAW / "en-02-result.png")
+    dark = Image.open(RAW / "en-10-result-dark.png")
     left = tilted(light, 360, -7)
     right = tilted(dark, 360, 7)
     canvas.alpha_composite(left, (180, 70))
@@ -363,7 +363,7 @@ def build_readme_images(screens: list[pathlib.Path]) -> list[pathlib.Path]:
     written = []
     # The README shows exactly two images: the dark desktop and a light/dark
     # phone pair. Everything else lives in the store sets.
-    source = RAW / "d-desktop-result.png"
+    source = RAW / "en-09-desktop-result-dark.png"
     if source.exists():
         target = IMAGES / "overview.png"
         shutil.copyfile(source, target)

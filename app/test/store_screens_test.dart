@@ -422,6 +422,12 @@ void main() {
     await _save(tester, 'en-05-desktop-result', pixelRatio: 1.5);
     await _openApp(tester, l, _desktop);
     await _save(tester, 'en-06-desktop-home', pixelRatio: 1.5);
+    await _openApp(tester, l, _desktop, dark: true, startPage: 2);
+    await _solveOde(tester, l);
+    await _save(tester, 'en-09-desktop-result-dark', pixelRatio: 1.5);
+    await _openApp(tester, l, _phone, dark: true, startPage: 2);
+    await _solveOde(tester, l);
+    await _save(tester, 'en-10-result-dark');
   }, skip: !_enabled);
 
   testWidgets('English scan review', (tester) async {
