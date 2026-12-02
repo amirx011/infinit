@@ -118,6 +118,100 @@ class _ModelManagerPageState extends State<ModelManagerPage> {
     }
   }
 
+  /// A package only counts as licensed when it names a licence the app can
+  /// show. An imported folder often carries no licence file, and "check the
+  /// package licence" is not a licence.
+  bool _licenseVerified(RecognitionModel model) {
+    final value = model.license.trim().toLowerCase();
+    if (value.isEmpty) return false;
+    return !value.contains('unknown') &&
+        !value.contains('check') &&
+        !value.contains('unverified');
+  }
+
+  int get _installedCount => (_models ?? const <RecognitionModel>[])
+      .where(
+        (model) =>
+            model.status == ModelStatus.active ||
+            model.status == ModelStatus.installed,
+      )
+      .length;
+
+  int get _installedMb => (_models ?? const <RecognitionModel>[])
+      .where(
+        (model) =>
+            model.status == ModelStatus.active ||
+            model.status == ModelStatus.installed,
+      )
+      .fold(0, (sum, model) => sum + model.sizeMb);
+
+  /// The licence gate from plan 5.10: a package is never activated silently.
+  Future<void> _activate(RecognitionModel model) async {
+    final l = widget.l10n;
+    final verified = _licenseVerified(model);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final c = context.colors;
+        final theme = Theme.of(context).textTheme;
+        return AlertDialog(
+          title: Text(l.t('ui.model_license_gate_title')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                model.name,
+                style: theme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                verified
+                    ? l.t('ui.model_license_gate_body', {
+                        'licence': model.license,
+                      })
+                    : l.t('ui.model_license_gate_unknown'),
+                style: theme.bodyMedium?.copyWith(height: 1.55),
+              ),
+              if (!verified) ...[
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: c.warning,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l.t('ui.model_license_unverified'),
+                        style: theme.bodySmall?.copyWith(color: c.warning),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l.t('ui.cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l.t('ui.model_activate')),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) return;
+    await _run(model, () => widget.repository.activate(model.id));
+  }
+
   Future<void> _import() async {
     try {
       final path = await getDirectoryPath(
@@ -168,6 +262,17 @@ class _ModelManagerPageState extends State<ModelManagerPage> {
                       style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(color: c.muted),
                     ),
+                    if (_models != null && _installedCount > 0) ...[
+                      const SizedBox(height: OdeSpace.sm),
+                      Text(
+                        l.t('ui.model_disk_usage', {
+                          'count': '$_installedCount',
+                          'mb': '$_installedMb',
+                        }),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: c.muted),
+                      ),
+                    ],
                     const SizedBox(height: OdeSpace.lg),
                     if (widget.preview) ...[
                       SoftCard(
@@ -196,7 +301,7 @@ class _ModelManagerPageState extends State<ModelManagerPage> {
                       ErrorBanner(
                         title: l.t('ui.model_action_failed'),
                         message: _error!,
-                        hint: l.t('ui.try_again'),
+                        hint: l.t('ui.model_fallback_note'),
                         onRetry: _load,
                         retryLabel: l.t('ui.try_again'),
                       ),
@@ -219,9 +324,8 @@ class _ModelManagerPageState extends State<ModelManagerPage> {
                             onInstall: () => _run(model, () {
                               return widget.repository.install(model.id);
                             }),
-                            onActivate: () => _run(model, () {
-                              return widget.repository.activate(model.id);
-                            }),
+                            onActivate: () => _activate(model),
+                            licenseVerified: _licenseVerified(model),
                             onRemove: () => _run(model, () {
                               return widget.repository.remove(model.id);
                             }),
@@ -264,6 +368,7 @@ class _ModelCard extends StatelessWidget {
     required this.onActivate,
     required this.onRemove,
     required this.onTestSpeed,
+    required this.licenseVerified,
     this.speedResult,
   });
 
@@ -275,6 +380,7 @@ class _ModelCard extends StatelessWidget {
   final VoidCallback onActivate;
   final VoidCallback onRemove;
   final VoidCallback onTestSpeed;
+  final bool licenseVerified;
 
   String get _statusKey => switch (model.status) {
     ModelStatus.active => 'ui.model_status_active',
@@ -377,6 +483,22 @@ class _ModelCard extends StatelessWidget {
               ),
             ],
           ),
+          if (!licenseVerified) ...[
+            const SizedBox(height: OdeSpace.sm),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.warning_amber_rounded, size: 16, color: c.warning),
+                const SizedBox(width: OdeSpace.sm),
+                Expanded(
+                  child: Text(
+                    l.t('ui.model_license_unverified'),
+                    style: theme.bodySmall?.copyWith(color: c.warning),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: OdeSpace.md),
           Text(
             l.t(model.descriptionKey),
@@ -389,7 +511,12 @@ class _ModelCard extends StatelessWidget {
             children: [
               meta('ui.model_size', '${model.sizeMb} MB'),
               meta('ui.model_ram', '${model.ramMb} MB'),
-              meta('ui.model_license', model.license),
+              meta(
+                'ui.model_license',
+                licenseVerified
+                    ? model.license
+                    : l.t('ui.model_license_unknown_value'),
+              ),
               meta('ui.model_accuracy', model.accuracy),
               meta('ui.model_speed', '${model.speedMs} ms'),
             ],

@@ -886,12 +886,19 @@ class ResultView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!result.ok) {
-      return ErrorBanner(
-        title: l10n.t('ui.not_solved'),
-        message: _errorMessage(),
-        hint: _errorHint(),
-        onRetry: onEditInput,
-        retryLabel: onEditInput == null ? null : l10n.t('ui.edit_input'),
+      final tried = _whatWeTried(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ErrorBanner(
+            title: l10n.t('ui.not_solved'),
+            message: _errorMessage(),
+            hint: _errorHint(),
+            onRetry: onEditInput,
+            retryLabel: onEditInput == null ? null : l10n.t('ui.edit_input'),
+          ),
+          if (tried != null) ...[const SizedBox(height: 12), tried],
+        ],
       );
     }
 
@@ -1108,6 +1115,90 @@ class ResultView extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  /// The forms the engine checked before it gave up.
+  ///
+  /// The failure message names them in one sentence; this card repeats the
+  /// list as badges, collapsed, so the reader can see what was actually tried
+  /// instead of guessing whether their type was considered.
+  Widget? _whatWeTried(BuildContext context) {
+    final List<String> forms;
+    final String intro;
+    if (result.errorCode == 'ode.f16') {
+      forms = const [
+        'separable',
+        'exact',
+        'linear',
+        'bernoulli',
+        'homogeneous',
+        'riccati',
+        'clairaut',
+        'lagrange',
+        'linear_sub',
+      ];
+      intro = l10n.t('ui.first_order_not_matched');
+    } else if (result.errorCode == 'ode.f14') {
+      forms = const [
+        'linear_cc',
+        'quadrature',
+        'reduction_missing_x',
+        'reduction_missing_y',
+      ];
+      intro = l10n.t('ui.higher_order_not_matched');
+    } else {
+      return null;
+    }
+    final c = context.colors;
+    final theme = Theme.of(context);
+    return SoftCard(
+      padding: EdgeInsets.zero,
+      elevated: false,
+      child: Theme(
+        data: theme.copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(
+            horizontal: OdeSpace.lg,
+            vertical: OdeSpace.xs,
+          ),
+          childrenPadding: const EdgeInsets.fromLTRB(
+            OdeSpace.lg,
+            0,
+            OdeSpace.lg,
+            OdeSpace.lg,
+          ),
+          leading: Icon(Icons.fact_check_outlined, size: 18, color: c.muted),
+          title: Text(
+            l10n.t('ui.what_we_tried'),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                intro,
+                style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+              ),
+            ),
+            const SizedBox(height: OdeSpace.sm),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final id in forms)
+                  TypeBadge(
+                    l10n.has('ui.type.$id') ? l10n.t('ui.type.$id') : id,
+                    icon: Icons.check_circle_outline_rounded,
+                    tone: c.muted,
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

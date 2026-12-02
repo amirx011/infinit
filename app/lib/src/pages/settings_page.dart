@@ -9,6 +9,7 @@ import '../recognition/model_repository.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'licenses_page.dart';
 import 'model_manager_page.dart';
 
 /// One destination in the settings index. The keys point at the section
@@ -1087,9 +1088,8 @@ class _SettingsPageState extends State<SettingsPage> {
               label: Text(l.t('ui.copy_diagnostics')),
             ),
             OutlinedButton.icon(
-              onPressed: () => showLicensePage(
-                context: context,
-                applicationName: 'Infinit Lab',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => LicencesPage(l10n: l)),
               ),
               icon: const Icon(Icons.article_outlined, size: 17),
               label: Text(l.t('ui.licences')),

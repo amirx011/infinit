@@ -20,7 +20,6 @@ Widget _host({Locale locale = const Locale('en'), double width = 800}) =>
       ),
     );
 
-
 void _size(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -63,10 +62,47 @@ void main() {
 
     await tester.tap(find.text('Set active'));
     await tester.pumpAndSettle();
+
+    // The licence gate names the licence before anything changes.
+    expect(find.text('Licence before activation'), findsOneWidget);
+    expect(find.textContaining('listed as MIT'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Set active'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
     // Two models now carry a badge in the active slot: the new one is Active
     // and the built-in scanner becomes Installed.
     expect(find.text('Active'), findsOneWidget);
     expect(find.text('Installed'), findsOneWidget);
+  });
+
+  testWidgets('the installed packages report their disk use', (tester) async {
+    _size(tester, const Size(820, 1500));
+    await tester.pumpWidget(_host());
+    await tester.pumpAndSettle();
+
+    // Only the built-in template scanner is installed at first.
+    expect(find.textContaining('on disk'), findsOneWidget);
+    expect(find.textContaining('MB'), findsWidgets);
+  });
+
+  testWidgets('cancelling the licence gate changes nothing', (tester) async {
+    _size(tester, const Size(820, 1500));
+    await tester.pumpWidget(_host());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Install'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set active'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Active'), findsOneWidget);
   });
 
   testWidgets('an incompatible package explains itself and offers no install', (
