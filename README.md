@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/overview.png" alt="Infinit Lab on the desktop in dark mode: the equation workbench on the right and the solved answer, its method badges and the solution path on the left" width="100%">
+  <img src="docs/images/overview.png" alt="Infinit Lab: the dark desktop workbench with an exact solution and its steps, a direction field and a determinant on a phone, under the line Exact answers. Every step." width="100%">
 </p>
 
 <h1 align="center">Infinit Lab</h1>

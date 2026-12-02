@@ -428,6 +428,16 @@ void main() {
     await _openApp(tester, l, _phone, dark: true, startPage: 2);
     await _solveOde(tester, l);
     await _save(tester, 'en-10-result-dark');
+    await _openApp(tester, l, _desktop, dark: true, startPage: 2);
+    await _solveOde(tester, l);
+    await tester.tap(find.text(l.t('ui.graph')));
+    await _settleEngine(tester);
+    await _save(tester, 'en-11-desktop-graph-dark', pixelRatio: 1.5);
+    await _openApp(tester, l, _phone, dark: true, startPage: 128);
+    await _save(tester, 'en-12-matrix-dark');
+    await tester.tap(find.text('Show the answer and steps'));
+    await _settleEngine(tester);
+    await _save(tester, 'en-14-matrix-answer-dark');
   }, skip: !_enabled);
 
   testWidgets('English scan review', (tester) async {

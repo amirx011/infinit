@@ -35,7 +35,7 @@ cd .. && python3 scripts/make_store_assets.py
 The first command writes 28 raw captures to
 `screenshots/raw/` (ignored by Git). The second frames the three sets, writes
 the icon copies, the banner, the two README images under `docs/images/`
-(`overview.png` is the dark desktop; `mobile.png` is the tilted light/dark
+(`overview.png` is the positioning hero; `mobile.png` is the tilted light/dark
 phone pair) and both contact sheets at `docs/ui/screenshots/phase-8/`.
 
 Pillow must be built with libraqm; the script stops instead of drawing

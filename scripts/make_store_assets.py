@@ -300,7 +300,9 @@ def build_banner() -> list[pathlib.Path]:
     return [target]
 
 
-def phone_panel(shot: Image.Image, width: int) -> Image.Image:
+def phone_panel(
+    shot: Image.Image, width: int, radius_ratio: float = 0.08
+) -> Image.Image:
     """A standalone phone frame for the README composite."""
     height = round(width * shot.height / shot.width)
     ring = max(4, round(width * 0.012))
@@ -308,7 +310,7 @@ def phone_panel(shot: Image.Image, width: int) -> Image.Image:
     canvas = Image.new(
         "RGBA", (width + margin * 2, height + margin * 2), (0, 0, 0, 0)
     )
-    radius = max(12, round(width * 0.08))
+    radius = max(10, round(width * radius_ratio))
     shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     ImageDraw.Draw(shadow).rounded_rectangle(
         (
@@ -343,6 +345,80 @@ def tilted(shot: Image.Image, width: int, angle: float) -> Image.Image:
     )
 
 
+def build_github_hero() -> pathlib.Path:
+    """The first GitHub image: positioning plus one real screen per pillar."""
+    size = (1680, 960)
+    canvas = grid_background(size, fill=BLACK, line="#15171F").convert("RGBA")
+    draw = ImageDraw.Draw(canvas)
+
+    mark = Image.open(APP / "assets" / "branding" / "infinit-mark.png").convert(
+        "RGBA"
+    )
+    mark = mark.resize((120, 60), Image.LANCZOS)
+    tint = Image.new("RGBA", mark.size, (*_rgb(ACCENT), 255))
+    tint.putalpha(mark.getchannel("A"))
+    canvas.alpha_composite(tint, (64, 56))
+    draw.text(
+        (198, 62), "Infinit Lab", font=font(FONT_DISPLAY, 32), fill="#E7ECF5"
+    )
+
+    draw.text(
+        (62, 168), "Exact answers.", font=font(FONT_DISPLAY, 68), fill="#F2F5FA"
+    )
+    draw.text(
+        (62, 244), "Every step.", font=font(FONT_DISPLAY, 68), fill="#F2F5FA"
+    )
+    body = font(FONT_DISPLAY, 27)
+    draw.text(
+        (64, 360),
+        "Differential equations, calculus",
+        font=body,
+        fill="#A8B6CC",
+    )
+    draw.text((64, 396), "and linear algebra.", font=body, fill="#A8B6CC")
+    draw.text(
+        (64, 464),
+        "Linux  ·  Windows  ·  Android",
+        font=font(FONT_DISPLAY, 21),
+        fill="#A8B6CC",
+    )
+    draw.text(
+        (64, 500),
+        "Offline. No account. No cloud.",
+        font=font(FONT_DISPLAY, 19),
+        fill="#7C8CF8",
+    )
+    draw.rounded_rectangle((64, 548, 190, 554), radius=3, fill=ACCENT)
+
+    # One real screen per pillar: steps on the desktop, the direction field,
+    # and a determinant on a phone. No scanner, no feature tour.
+    desktop = Image.open(RAW / "en-09-desktop-result-dark.png")
+    canvas.alpha_composite(
+        phone_panel(desktop, 1000, radius_ratio=0.02), (556, 110)
+    )
+
+    graph = Image.open(RAW / "en-11-desktop-graph-dark.png")
+    gw, gh = graph.size
+    plot = graph.crop(
+        (round(gw * 0.45), round(gh * 0.55), round(gw * 0.98), round(gh * 0.94))
+    )
+    canvas.alpha_composite(phone_panel(plot, 430, radius_ratio=0.03), (62, 602))
+
+    matrix = Image.open(RAW / "en-14-matrix-answer-dark.png")
+    mw, mh = matrix.size
+    answer = matrix.crop(
+        (round(mw * 0.02), round(mh * 0.02), round(mw * 0.98), round(mh * 0.86))
+    )
+    phone = phone_panel(answer, 208, radius_ratio=0.04).rotate(
+        4, resample=Image.BICUBIC, expand=True
+    )
+    canvas.alpha_composite(phone, (1408, 468))
+
+    target = IMAGES / "overview.png"
+    canvas.convert("RGB").save(target, optimize=True)
+    return target
+
+
 def build_mobile_composite() -> pathlib.Path:
     """One light and one dark phone, tilted, on the launcher's black paper."""
     size = (1600, 1000)
@@ -361,13 +437,9 @@ def build_mobile_composite() -> pathlib.Path:
 def build_readme_images(screens: list[pathlib.Path]) -> list[pathlib.Path]:
     IMAGES.mkdir(parents=True, exist_ok=True)
     written = []
-    # The README shows exactly two images: the dark desktop and a light/dark
-    # phone pair. Everything else lives in the store sets.
-    source = RAW / "en-09-desktop-result-dark.png"
-    if source.exists():
-        target = IMAGES / "overview.png"
-        shutil.copyfile(source, target)
-        written.append(target)
+    # The README shows exactly two images: the positioning hero and a
+    # light/dark phone pair. Everything else lives in the store sets.
+    written.append(build_github_hero())
     written.append(build_mobile_composite())
     return written
 
