@@ -17,6 +17,10 @@
 #include <vector>
 
 #if defined(_WIN32)
+// windows.h defines min() and max() as macros, which turns every
+// std::max/std::min below into a syntax error. Keep the standard ones.
+#define NOMINMAX 1
+#define WIN32_LEAN_AND_MEAN 1
 #include <windows.h>
 #else
 #include <dlfcn.h>
