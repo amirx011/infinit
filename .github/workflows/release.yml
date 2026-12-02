@@ -1,7 +1,7 @@
 name: Release builds
 
 # Builds every shipping file on GitHub-hosted runners and publishes a release:
-# the Linux tarball, RPM and AppImage, the universal Android APK plus one APK
+# the Linux tarball, .deb, RPM and AppImage, the universal Android APK plus one APK
 # per phone architecture, and the Windows installer with its portable zip.
 #
 # Run it from the Actions tab and it moves app/pubspec.yaml to the next version
@@ -118,6 +118,9 @@ jobs:
       - name: Package the tarball
         run: ./scripts/package_linux.sh
 
+      - name: Build the Debian package
+        run: ./scripts/package_deb.sh
+
       - name: Build the RPM
         run: ./scripts/package_rpm.sh
 
@@ -127,7 +130,7 @@ jobs:
       - name: Write the checksums
         run: |
           cd release
-          sha256sum ./*.tar.gz ./*.rpm ./*.AppImage > SHA256SUMS-linux
+          sha256sum ./*.tar.gz ./*.deb ./*.rpm ./*.AppImage > SHA256SUMS-linux
           cat SHA256SUMS-linux
 
       - name: Upload the bundle
@@ -136,6 +139,7 @@ jobs:
           name: infinit-lab-linux-${{ needs.prepare.outputs.version }}
           path: |
             release/*.tar.gz
+            release/*.deb
             release/*.rpm
             release/*.AppImage
             release/SHA256SUMS-linux
@@ -376,6 +380,7 @@ jobs:
           generate_release_notes: true
           files: |
             dist/*.tar.gz
+            dist/*.deb
             dist/*.rpm
             dist/*.AppImage
             dist/InfinitLab-*-Setup.exe
