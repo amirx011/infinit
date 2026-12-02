@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/overview.png" alt="Infinit Lab on the desktop: the equation workbench on the right and the solved answer, its method badges and the solution path on the left" width="100%">
+  <img src="docs/images/overview.png" alt="Infinit Lab on the desktop in dark mode: the equation workbench on the right and the solved answer, its method badges and the solution path on the left" width="100%">
 </p>
 
 <h1 align="center">Infinit Lab</h1>
@@ -16,12 +16,8 @@ Infinit Lab is a desktop and mobile workbench for differential equations, calcul
 The same engine and the same interface run on Linux, Windows and Android.
 
 <p align="center">
-  <img src="docs/images/answer.png" alt="A first-order linear equation on Android: the exact answer, the method badges, the copy and save actions, and the Steps/Graph switch" width="250">
-  <img src="docs/images/scan.png" alt="Scan review on Android: the photo with its symbol boxes, the recognised equation and the alternative readings, each with a check mark" width="250">
-  <img src="docs/images/ink.png" alt="The handwriting board on Android: the formula x squared plus one written in ink, with the symbol palette below" width="250">
+  <img src="docs/images/mobile.png" alt="The same solved equation on a phone in light mode and in dark mode, two tilted phone frames side by side" width="100%">
 </p>
-
-<p align="center"><sub>The answer with its method and steps · review what the scanner read · write on the board</sub></p>
 
 ## What it does
 
@@ -31,8 +27,6 @@ The same engine and the same interface run on Linux, Windows and Android.
 - **Higher order:** constant-coefficient equations of second and higher order, direct integration, and order reduction for equations missing `x` or `y`.
 - **Every family, not just the first match:** each family the equation belongs to is listed with its derivation, potential function and substitution.
 - **Direction field:** after a solve, the graph tab plots the slope field and a family of solution curves; higher-order equations get sampled RK4 trajectories instead.
-
-<p align="center"><img src="docs/images/graph.png" alt="The graph tab on Android: a slope field with five solution curves, each marked at its starting point, over the range minus five to five" width="280"></p>
 
 ### Calculus
 
@@ -100,15 +94,16 @@ Download the files for your platform from the [latest release](https://github.co
 
 ### Linux
 
-Three packages are published, all with the same build.
+Four packages are published, all with the same build.
 
 ```bash
 tar xzf infinit-lab-<version>-linux-x64.tar.gz   # portable folder
+sudo apt install ./infinit-lab_<version>_amd64.deb   # Debian, Ubuntu, Mint
 sudo dnf install infinit-lab-<version>-1.x86_64.rpm   # Fedora, RHEL, openSUSE
 chmod +x infinit-lab-<version>-x86_64.AppImage && ./infinit-lab-<version>-x86_64.AppImage
 ```
 
-The tarball is self-contained apart from the GTK 3 runtime. The RPM adds `/usr/bin/infinit`, a menu entry and a desktop icon, so it can be started from the application menu. The AppImage is a single file that needs no installation.
+The tarball is self-contained apart from the GTK 3 runtime. The `.deb` and RPM add `/usr/bin/infinit`, a menu entry and a desktop icon, so the app starts from the application menu; `apt` also pulls in the GTK runtime. The AppImage is a single file that needs no installation.
 
 Install the runtime once if it is missing: `sudo apt install libgtk-3-0` on Debian or Ubuntu, `sudo dnf install gtk3` on Fedora.
 

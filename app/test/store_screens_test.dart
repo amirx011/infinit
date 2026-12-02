@@ -298,6 +298,86 @@ void main() {
     await _save(tester, '08-dark-fa');
   }, skip: !_enabled);
 
+  // ---- Persian, dark: the Myket dark set -------------------------------
+
+  testWidgets('dark home', (tester) async {
+    if (!_enabled) return;
+    const l = L10n(Locale('fa'));
+    await _openApp(tester, l, _phone, dark: true);
+    await _save(tester, 'd-01-home');
+  }, skip: !_enabled);
+
+  testWidgets('dark solved equation and graph', (tester) async {
+    if (!_enabled) return;
+    const l = L10n(Locale('fa'));
+    await _openApp(tester, l, _phone, dark: true, startPage: 2);
+    await _solveOde(tester, l);
+    await _save(tester, 'd-02-result');
+    await tester.tap(find.text(l.t('ui.graph')));
+    await _settleEngine(tester);
+    await tester.dragFrom(const Offset(195, 300), const Offset(0, -260));
+    await tester.pumpAndSettle();
+    await _save(tester, 'd-03-graph');
+  }, skip: !_enabled);
+
+  testWidgets('dark scan review', (tester) async {
+    if (!_enabled) return;
+    const l = L10n(Locale('fa'));
+    final bytes = File('../scanner/samples/quadratic_photo.png')
+        .readAsBytesSync();
+    final reading = _sampleReading();
+    _phoneView(tester);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        _page(
+          ScanFlowPage(l10n: l, bytes: bytes, debugResult: reading),
+          dark: true,
+        ),
+      );
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await tester.pump();
+      }
+    });
+    await tester.pump();
+    await _save(tester, 'd-04-scan');
+  }, skip: !_enabled);
+
+  testWidgets('dark ink board', (tester) async {
+    if (!_enabled) return;
+    const l = L10n(Locale('fa'));
+    _phoneView(tester);
+    await tester.pumpWidget(
+      _page(
+        const HandwritingBoardPage(l10n: l, debugInk: _demoInk),
+        dark: true,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await _save(tester, 'd-05-ink');
+  }, skip: !_enabled);
+
+  testWidgets('dark matrix workbench', (tester) async {
+    if (!_enabled) return;
+    const l = L10n(Locale('fa'));
+    await _openApp(tester, l, _phone, dark: true, startPage: 128);
+    await _save(tester, 'd-06-matrix');
+  }, skip: !_enabled);
+
+  testWidgets('dark study article', (tester) async {
+    if (!_enabled) return;
+    const l = L10n(Locale('fa'));
+    await _openApp(tester, l, _phone, dark: true, startPage: 116);
+    await _save(tester, 'd-07-study');
+  }, skip: !_enabled);
+
+  testWidgets('dark settings', (tester) async {
+    if (!_enabled) return;
+    const l = L10n(Locale('fa'));
+    await _openApp(tester, l, _phone, dark: true, startPage: 22);
+    await _save(tester, 'd-08-settings');
+  }, skip: !_enabled);
+
   // ---- Persian, larger breakpoints: README and gallery -------------------
 
   testWidgets('desktop split', (tester) async {
@@ -308,6 +388,9 @@ void main() {
     await _save(tester, '09-desktop-result-fa', pixelRatio: 1.5);
     await _openApp(tester, l, _desktop);
     await _save(tester, '10-desktop-home-fa', pixelRatio: 1.5);
+    await _openApp(tester, l, _desktop, dark: true, startPage: 2);
+    await _solveOde(tester, l);
+    await _save(tester, 'd-desktop-result', pixelRatio: 1.5);
   }, skip: !_enabled);
 
   testWidgets('tablet workbench', (tester) async {

@@ -56,9 +56,9 @@ CAPTION_LINES = 2
 CAPTIONS = STORE / "captions.json"
 
 
-def _load_captions() -> tuple[list[dict], list[dict]]:
+def _load_captions() -> tuple[list[dict], list[dict], list[dict]]:
     data = json.loads(CAPTIONS.read_text(encoding="utf-8"))
-    return data["persian"], data["english"]
+    return data["persian"], data["persian_dark"], data["english"]
 
 
 def require_raqm() -> None:
@@ -219,11 +219,17 @@ def store_shot(raw: Image.Image, caption: str, rtl: bool) -> Image.Image:
 def build_screens() -> list[pathlib.Path]:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "en").mkdir(exist_ok=True)
-    persian, english = _load_captions()
+    (OUT / "dark").mkdir(exist_ok=True)
+    persian, dark, english = _load_captions()
     written: list[pathlib.Path] = []
     for scene in persian:
         shot = Image.open(RAW / f"{scene['raw']}.png")
         target = OUT / f"{scene['out']}.png"
+        store_shot(shot, scene["caption"], rtl=True).save(target, optimize=True)
+        written.append(target)
+    for scene in dark:
+        shot = Image.open(RAW / f"{scene['raw']}.png")
+        target = OUT / "dark" / f"{scene['out']}.png"
         store_shot(shot, scene["caption"], rtl=True).save(target, optimize=True)
         written.append(target)
     for scene in english:
@@ -284,7 +290,7 @@ def build_banner() -> list[pathlib.Path]:
     )
     draw.rounded_rectangle((74, 448, 170, 454), radius=3, fill=ACCENT)
 
-    shot = Image.open(RAW / "en-02-result.png")
+    shot = Image.open(RAW / "d-02-result.png")
     width, height = 262, 567
     left, top = 940, 40
     paste_screen(canvas, shot, (left, top, left + width, top + height))
@@ -294,23 +300,75 @@ def build_banner() -> list[pathlib.Path]:
     return [target]
 
 
+def phone_panel(shot: Image.Image, width: int) -> Image.Image:
+    """A standalone phone frame for the README composite."""
+    height = round(width * shot.height / shot.width)
+    ring = max(4, round(width * 0.012))
+    margin = ring * 5
+    canvas = Image.new(
+        "RGBA", (width + margin * 2, height + margin * 2), (0, 0, 0, 0)
+    )
+    radius = max(12, round(width * 0.08))
+    shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        (
+            margin - ring,
+            margin + ring * 3,
+            margin + width + ring,
+            margin + height + ring * 5,
+        ),
+        radius=radius + ring,
+        fill=(0, 0, 0, 150),
+    )
+    canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(ring * 2.2)))
+
+    screen = shot.convert("RGB").resize((width, height), Image.LANCZOS)
+    mask = Image.new("L", screen.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, width - 1, height - 1), radius=radius, fill=255
+    )
+    canvas.paste(screen, (margin, margin), mask)
+    ImageDraw.Draw(canvas).rounded_rectangle(
+        (margin - ring, margin - ring, margin + width + ring, margin + height + ring),
+        radius=radius + ring,
+        outline="#2A2E3A",
+        width=ring,
+    )
+    return canvas
+
+
+def tilted(shot: Image.Image, width: int, angle: float) -> Image.Image:
+    return phone_panel(shot, width).rotate(
+        angle, resample=Image.BICUBIC, expand=True
+    )
+
+
+def build_mobile_composite() -> pathlib.Path:
+    """One light and one dark phone, tilted, on the launcher's black paper."""
+    size = (1600, 1000)
+    canvas = grid_background(size, fill=BLACK, line="#15171F").convert("RGBA")
+    light = Image.open(RAW / "02-result-fa-light.png")
+    dark = Image.open(RAW / "d-02-result.png")
+    left = tilted(light, 360, -7)
+    right = tilted(dark, 360, 7)
+    canvas.alpha_composite(left, (180, 70))
+    canvas.alpha_composite(right, (870, 90))
+    target = IMAGES / "mobile.png"
+    canvas.convert("RGB").save(target, optimize=True)
+    return target
+
+
 def build_readme_images(screens: list[pathlib.Path]) -> list[pathlib.Path]:
     IMAGES.mkdir(parents=True, exist_ok=True)
     written = []
-    pairs = {
-        "overview.png": "en-05-desktop-result",
-        "answer.png": "en-02-result",
-        "scan.png": "en-07-scan",
-        "ink.png": "en-08-ink",
-        "graph.png": "en-03-graph",
-    }
-    for name, raw_name in pairs.items():
-        source = RAW / f"{raw_name}.png"
-        if not source.exists():
-            continue
-        target = IMAGES / name
+    # The README shows exactly two images: the dark desktop and a light/dark
+    # phone pair. Everything else lives in the store sets.
+    source = RAW / "d-desktop-result.png"
+    if source.exists():
+        target = IMAGES / "overview.png"
         shutil.copyfile(source, target)
         written.append(target)
+    written.append(build_mobile_composite())
     return written
 
 
@@ -349,12 +407,46 @@ def build_contact_sheet(screens: list[pathlib.Path]) -> pathlib.Path:
     return target
 
 
+def build_contact_sheet_dark(screens: list[pathlib.Path]) -> pathlib.Path:
+    dark = [p for p in screens if p.parent == OUT / "dark"]
+    columns, gap, margin = 4, 24, 48
+    thumb_w = 270
+    thumb_h = 480
+    rows = (len(dark) + columns - 1) // columns
+    title_h = 96
+    width = margin * 2 + columns * thumb_w + (columns - 1) * gap
+    height = title_h + margin + rows * thumb_h + (rows - 1) * gap + margin
+    sheet = Image.new("RGB", (width, height), BLACK)
+    draw = ImageDraw.Draw(sheet)
+    draw.text(
+        (margin, 28),
+        "Infinit Lab  -  store screens, Persian dark set",
+        font=font(FONT_DISPLAY, 30),
+        fill="#E7ECF5",
+    )
+    for index, path in enumerate(dark):
+        row, col = divmod(index, columns)
+        x = margin + col * (thumb_w + gap)
+        y = title_h + row * (thumb_h + gap)
+        image = Image.open(path).resize((thumb_w, thumb_h), Image.LANCZOS)
+        sheet.paste(image, (x, y))
+        draw.rounded_rectangle(
+            (x, y, x + thumb_w - 1, y + thumb_h - 1),
+            radius=10,
+            outline="#2A2E3A",
+            width=1,
+        )
+    target = UI_SHOTS / "contact-sheet-dark.png"
+    sheet.save(target, optimize=True)
+    return target
+
+
 def main() -> None:
     require_raqm()
-    persian, english = _load_captions()
+    persian, dark, english = _load_captions()
     missing = [
         scene["raw"]
-        for scene in persian + english
+        for scene in persian + dark + english
         if not (RAW / f"{scene['raw']}.png").exists()
     ]
     if missing:
@@ -369,7 +461,8 @@ def main() -> None:
     banners = build_banner()
     readme = build_readme_images(screens)
     sheet = build_contact_sheet(screens)
-    for path in screens + icons + banners + readme + [sheet]:
+    sheet_dark = build_contact_sheet_dark(screens)
+    for path in screens + icons + banners + readme + [sheet, sheet_dark]:
         print(path.relative_to(ROOT))
 
 
