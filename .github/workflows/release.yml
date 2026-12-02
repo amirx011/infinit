@@ -286,9 +286,29 @@ jobs:
 
       # -NoBootstrap keeps the script from installing tools the image already
       # has (Visual Studio C++, CMake).  Flutter comes from the action above.
+      # The log goes through a file so a failure can be surfaced as workflow
+      # annotations, which stay readable without a token.
       - name: Build the app and the installer
         shell: pwsh
-        run: ./scripts/build_windows.ps1 -NoBootstrap
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'build-windows.log'
+          try {
+            ./scripts/build_windows.ps1 -NoBootstrap *>&1 | Tee-Object -FilePath $log
+          } catch {
+            $_ | Out-String | Add-Content -Path $log
+            throw
+          }
+
+      - name: Surface the Windows failure
+        if: failure()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'build-windows.log'
+          if (Test-Path $log) {
+            Get-Content $log -Tail 60 | ForEach-Object {
+              Write-Host "::error title=Windows build::$_"
+            }
+          }
 
       - name: Check the installer
         shell: pwsh
