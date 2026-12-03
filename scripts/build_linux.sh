@@ -55,6 +55,16 @@ cp -L "$(readlink -f "$ROOT/core/build/lib/libodecore.so")" \
   "$BUNDLE/lib/libodecore.so.0"
 ln -sf libodecore.so.0 "$BUNDLE/lib/libodecore.so"
 
+# FlexiBLAS loads its backend plugins from <dir of libflexiblas>/flexiblas,
+# relative to the wrapper itself. Resolve that directory from the freshly
+# built engine, which still points at the host copy instead of the bundle.
+FLEXIBLAS_BACKENDS=""
+flexiblas_host="$(ldd "$ROOT/core/build/lib/libodecore.so" 2>/dev/null \
+  | awk '/libflexiblas\.so/ {print $3; exit}')"
+if [[ -n "$flexiblas_host" ]]; then
+  FLEXIBLAS_BACKENDS="$(dirname "$(readlink -f "$flexiblas_host")")/flexiblas"
+fi
+
 # Follow only the dependencies of libodecore, not every library in the
 # Flutter bundle. Seeding this from the whole lib/ directory would copy the
 # runner's GTK stack from the build machine into the bundle, and those Ubuntu
@@ -86,6 +96,30 @@ copy_runtime_deps() {
 
 copy_runtime_deps "$BUNDLE/lib/libodecore.so.0"
 
+# The flexiblas wrapper is useless without its plugins: the first BLAS call
+# aborts with "Failed to load the BLAS fallback library" when the wrapper sits
+# alone in the bundle. The fallback LAPACK and netlib backends are
+# self-contained, so they cover a host whose /etc/flexiblasrc names a backend
+# we did not ship (for example openblas).
+if [[ -e "$BUNDLE/lib/libflexiblas.so.3" ]]; then
+  if [[ -z "$FLEXIBLAS_BACKENDS" || ! -d "$FLEXIBLAS_BACKENDS" ]]; then
+    echo "libflexiblas was bundled without a backend directory." >&2
+    exit 1
+  fi
+  mkdir -p "$BUNDLE/lib/flexiblas"
+  copied_backend=0
+  for backend in libflexiblas_fallback_lapack.so libflexiblas_netlib.so; do
+    if [[ -e "$FLEXIBLAS_BACKENDS/$backend" ]]; then
+      cp -L "$FLEXIBLAS_BACKENDS/$backend" "$BUNDLE/lib/flexiblas/$backend"
+      copied_backend=1
+    fi
+  done
+  if (( ! copied_backend )); then
+    echo "no usable flexiblas backend found in $FLEXIBLAS_BACKENDS" >&2
+    exit 1
+  fi
+fi
+
 # The Flutter runner and the OpenCV libraries must keep using the distro GTK
 # and image stack. Catching a bundled system library here prevents the
 # Ubuntu-only soname failure from reaching a release.
@@ -101,17 +135,19 @@ for forbidden in libgtk-3.so* libglib-2.0.so* libgdk-3.so* \
   done
 done
 
-if ldd "$BUNDLE/infinit" | grep -q 'not found'; then
+# grep without -q on purpose: -q exits at the first match, the producer then
+# dies of SIGPIPE, and `set -o pipefail` reports the whole check as failed.
+if ldd "$BUNDLE/infinit" | grep 'not found' > /dev/null; then
   echo "the app has unresolved libraries:" >&2
   ldd "$BUNDLE/infinit" >&2
   exit 1
 fi
-if ldd "$BUNDLE/lib/libodecore.so.0" | grep -q 'not found'; then
+if ldd "$BUNDLE/lib/libodecore.so.0" | grep 'not found' > /dev/null; then
   echo "libodecore has unresolved libraries:" >&2
   ldd "$BUNDLE/lib/libodecore.so.0" >&2
   exit 1
 fi
-if ! readelf -d "$BUNDLE/lib/libodecore.so.0" | grep -q '\$ORIGIN'; then
+if ! readelf -d "$BUNDLE/lib/libodecore.so.0" | grep '\$ORIGIN' > /dev/null; then
   echo "libodecore has no \$ORIGIN rpath; it will not find its libraries" >&2
   exit 1
 fi
@@ -121,7 +157,7 @@ for needed in libodecore.so.0 libodecore.so; do
     exit 1
   fi
 done
-if ! nm -D "$BUNDLE/lib/libodecore.so.0" | grep -q ' T scanner_read'; then
+if ! nm -D "$BUNDLE/lib/libodecore.so.0" | grep ' T scanner_read' > /dev/null; then
   echo "the bundle has no classical scanner (is libopencv-dev installed?)" >&2
   exit 1
 fi
