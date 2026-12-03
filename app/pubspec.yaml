@@ -1,7 +1,7 @@
 name: infinit
 description: "Infinit Lab: exact symbolic differential equations, calculus and linear algebra"
 publish_to: 'none'
-version: 1.1.1+111
+version: 1.0.9+112
 environment:
   sdk: ^3.13.7
 
