@@ -2748,18 +2748,25 @@ class _Header extends StatelessWidget {
                 const SizedBox(width: 12),
               ],
               Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  // The home title is the wordmark in every language, so it
-                  // always runs left to right in the brand face.
-                  textDirection: isHome ? TextDirection.ltr : null,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontFamily: isHome ? 'SpaceGrotesk' : 'Vazirmatn',
-                    fontSize: isHome ? 24 : 16,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: isHome ? -0.5 : -0.3,
+                // Align to the page's own start, not the text's: the home
+                // wordmark runs LTR in every language, and a bare Expanded
+                // used to leave it stranded in the middle of an RTL header
+                // instead of sitting beside the mark.
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    // The home title is the wordmark in every language, so it
+                    // always runs left to right in the brand face.
+                    textDirection: isHome ? TextDirection.ltr : null,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontFamily: isHome ? 'SpaceGrotesk' : 'Vazirmatn',
+                      fontSize: isHome ? 24 : 16,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: isHome ? -0.5 : -0.3,
+                    ),
                   ),
                 ),
               ),
@@ -3519,12 +3526,25 @@ class _Examples extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final rows = <(int, String, String)>[
-      (2, 'y\' = x*y', 'ui.example.separable'),
-      (2, 'y\'\' + 3*y\' + 2*y = 0', 'ui.example.second_order'),
-      (5, 'x^3*sin(x)', 'ui.example.derivative'),
-      (6, 'x*exp(x)', 'ui.example.integral'),
-      (23, 'sin(x)', 'ui.example.series'),
+    final rows = <(int, String, String, Map<String, String>?)>[
+      (2, 'y\' = x*y', 'ui.example.separable', null),
+      (2, 'y\'\' + 3*y\' + 2*y = 0', 'ui.example.second_order', null),
+      (42, 'y\' = x + y', 'topic.euler.title', {'f': 'x + y'}),
+      (
+        128,
+        r'\det\begin{bmatrix}1&2\\3&4\end{bmatrix}',
+        'topic.linalg_det.title',
+        {'matrix': '1, 2; 3, 4'},
+      ),
+      (
+        129,
+        r'\begin{bmatrix}2&1\\1&1\end{bmatrix}^{-1}',
+        'topic.linalg_inverse.title',
+        {'matrix': '2, 1; 1, 1'},
+      ),
+      (5, 'x^3*sin(x)', 'ui.example.derivative', null),
+      (6, 'x*exp(x)', 'ui.example.integral', null),
+      (23, 'sin(x)', 'ui.example.series', null),
     ];
     return Container(
       decoration: BoxDecoration(
@@ -3540,7 +3560,8 @@ class _Examples extends StatelessWidget {
             Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () => onOpen(rows[i].$1, seed: rows[i].$2),
+                onTap: () =>
+                    onOpen(rows[i].$1, seed: rows[i].$2, fields: rows[i].$4),
                 borderRadius: BorderRadius.circular(OdeRadius.lg),
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(

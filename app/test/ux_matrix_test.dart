@@ -129,6 +129,44 @@ void main() {
     expect(heights, hasLength(1), reason: 'card heights: $heights');
   });
 
+  testWidgets('the Euler and linear algebra examples open their workbenches', (
+    tester,
+  ) async {
+    final settings = await uxSettings(locale: const Locale('en'));
+    await pumpApp(tester, settings, desktopSize);
+    await tester.pumpAndSettle();
+
+    List<String?> fieldTexts() => tester
+        .widgetList<TextField>(find.byType(TextField))
+        .map((field) => field.controller?.text)
+        .toList();
+
+    Future<void> openRow(String label) async {
+      final row = find.text(label);
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Show the answer and steps'), findsOneWidget);
+    }
+
+    Future<void> backHome() async {
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+      await tester.pumpAndSettle();
+    }
+
+    await openRow('Determinant');
+    expect(fieldTexts(), containsAll(<String>['1', '2', '3', '4']));
+    await backHome();
+
+    await openRow('Matrix inverse');
+    expect(fieldTexts(), containsAll(<String>['2', '1', '1']));
+    await backHome();
+
+    await openRow('Euler method');
+    expect(fieldTexts(), contains('x + y'));
+  });
+
   testWidgets('the matrix ran with the bundled fonts', (tester) async {
     expect(Platform.isLinux, isTrue);
     expect(Directory('assets/fonts').existsSync(), isTrue);
