@@ -6,6 +6,12 @@ TOOLCHAINS="${TOOLCHAINS:-$HOME/toolchains}"
 FLUTTER_BIN="${FLUTTER_BIN:-$TOOLCHAINS/flutter-sdk/bin}"
 MODE="${MODE:-release}"
 
+# The Linux bundle ships the scanner without the desktop camera. videoio and
+# imgcodecs pull FFmpeg/GStreamer and distro-specific image libraries into the
+# bundle, which is exactly how a release ends up needing an Ubuntu-only
+# libjpeg.so.8 on Fedora.
+export ODE_SCANNER_VIDEO="${ODE_SCANNER_VIDEO:-OFF}"
+
 # 1. Native engine
 "$ROOT/scripts/build_core.sh"
 
@@ -49,29 +55,57 @@ cp -L "$(readlink -f "$ROOT/core/build/lib/libodecore.so")" \
   "$BUNDLE/lib/libodecore.so.0"
 ln -sf libodecore.so.0 "$BUNDLE/lib/libodecore.so"
 
-copy_runtime() {
-  local library="$1" dep base
-  ldd "$library" 2>/dev/null | while read -r line; do
-    dep="$(printf '%s\n' "$line" | sed -n 's/.*=> \(\/[^ ]*\).*/\1/p')"
-    [[ -n "$dep" ]] || continue
-    base="$(basename "$dep")"
-    case "$base" in
-      ld-linux*|libc.so*|libm.so*|libpthread*|libdl.so*|librt.so*|\
-      libgcc_s.so*|libstdc++.so*|libresolv.so*|libutil.so*|libnsl.so*)
-        continue ;;
-    esac
-    [[ -e "$BUNDLE/lib/$base" ]] && continue
-    cp -L "$dep" "$BUNDLE/lib/$base"
+# Follow only the dependencies of libodecore, not every library in the
+# Flutter bundle. Seeding this from the whole lib/ directory would copy the
+# runner's GTK stack from the build machine into the bundle, and those Ubuntu
+# libraries pull Ubuntu-only sonames such as libjpeg.so.8 and libpcre.so.3
+# that do not exist on Fedora.
+copy_runtime_deps() {
+  local library dep base target
+  local queue=("$1")
+  while (( ${#queue[@]} )); do
+    library="${queue[0]}"
+    queue=("${queue[@]:1}")
+    while read -r line; do
+      dep="$(printf '%s\n' "$line" | sed -n 's/.*=> \(\/[^ ]*\).*/\1/p')"
+      [[ -n "$dep" ]] || continue
+      base="$(basename "$dep")"
+      case "$base" in
+        ld-linux*|libc.so*|libm.so*|libpthread*|libdl.so*|librt.so*|\
+        libgcc_s.so*|libstdc++.so*|libresolv.so*|libutil.so*|libnsl.so*|\
+        libz.so*|libzstd.so*|liblzma.so*|libbz2.so*)
+          continue ;;
+      esac
+      target="$BUNDLE/lib/$base"
+      [[ -e "$target" ]] && continue
+      cp -L "$dep" "$target"
+      queue+=("$target")
+    done < <(ldd "$library" 2>/dev/null)
   done
 }
 
-# Three passes follow libodecore -> OpenCV -> OpenCV's own dependencies.
-for _ in 1 2 3; do
-  for library in "$BUNDLE/lib/"*.so*; do
-    copy_runtime "$library"
+copy_runtime_deps "$BUNDLE/lib/libodecore.so.0"
+
+# The Flutter runner and the OpenCV libraries must keep using the distro GTK
+# and image stack. Catching a bundled system library here prevents the
+# Ubuntu-only soname failure from reaching a release.
+for forbidden in libgtk-3.so* libglib-2.0.so* libgdk-3.so* \
+                 libgdk_pixbuf-2.0.so* libjpeg.so* libpng*.so* \
+                 libpcre*.so* libfontconfig.so* libfreetype.so* \
+                 libharfbuzz.so* libcairo.so*; do
+  for match in "$BUNDLE/lib/"$forbidden; do
+    if [[ -e "$match" ]]; then
+      echo "the bundle must not carry a system library: $(basename "$match")" >&2
+      exit 1
+    fi
   done
 done
 
+if ldd "$BUNDLE/infinit" | grep -q 'not found'; then
+  echo "the app has unresolved libraries:" >&2
+  ldd "$BUNDLE/infinit" >&2
+  exit 1
+fi
 if ldd "$BUNDLE/lib/libodecore.so.0" | grep -q 'not found'; then
   echo "libodecore has unresolved libraries:" >&2
   ldd "$BUNDLE/lib/libodecore.so.0" >&2
