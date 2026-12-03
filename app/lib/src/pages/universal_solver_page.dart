@@ -116,8 +116,23 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
         lower.startsWith('rank')) {
       return true;
     }
-    if (!text.contains(';') && !text.contains('[[')) return false;
-    return RegExp(r'^[\s\[\]0-9,;.\-+/]+$').hasMatch(text);
+    if (text.contains('=')) return false;
+    // A bracket form is unambiguous.  Without brackets, two or more rows are
+    // the signal: the scanner emits "1, 2; 3, 4" or one row per line, and a
+    // single line of arithmetic must still simplify rather than become a
+    // one-row matrix.
+    if (text.contains('[[') ||
+        (text.trimLeft().startsWith('[') && text.contains(']'))) {
+      return true;
+    }
+    final rows = text
+        .split(RegExp(r'[\n;]'))
+        .where((row) => row.trim().isNotEmpty)
+        .toList();
+    if (rows.length < 2) return false;
+    return rows.every(
+      (row) => RegExp(r'^[\s0-9,.;+\-*/^()a-zA-Z]+$').hasMatch(row),
+    );
   }
 
   String _matrixText(String text) {
@@ -135,7 +150,10 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
       'rank(',
     ]);
     value = value.replaceAll('[[', '').replaceAll(']]', '');
-    value = value.replaceAll('],[', ';').replaceAll('], [', ';');
+    value = value
+        .replaceAll('],[', ';')
+        .replaceAll('], [', ';')
+        .replaceAll('][', ';');
     value = value.replaceAll('[', '').replaceAll(']', '');
     return value.trim();
   }
@@ -153,7 +171,8 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
     if (engine == null) {
       setState(
         () => _error =
-            widget.engineError ?? l.t('ui.the_computation_engine_is_unavailable'),
+            widget.engineError ??
+            l.t('ui.the_computation_engine_is_unavailable'),
       );
       return;
     }
@@ -176,9 +195,8 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
           params: {'matrix': _matrixText(raw)},
           lang: lang,
         );
-      } else if (RegExp(
-        r"y\s*'|y\s*[″‴]|y''|dy\s*/\s*d[xy]|d\^?\d*y",
-      ).hasMatch(raw)) {
+      } else if (RegExp(r"y\s*'|y\s*[″‴]|y''|dy\s*/\s*d[xy]|d\^?\d*y")
+          .hasMatch(raw)) {
         result = await engine.solveOdeAsync(raw, lang: lang);
       } else if (raw.toLowerCase().startsWith('lim')) {
         final match = RegExp(
@@ -195,9 +213,9 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
           lang: lang,
         );
       } else if (RegExp(
-        r'^\s*(?:derivative|differentiate)\b',
-        caseSensitive: false,
-      ).hasMatch(raw) ||
+            r'^\s*(?:derivative|differentiate)\b',
+            caseSensitive: false,
+          ).hasMatch(raw) ||
           RegExp(r'^\s*d(?:\^\d+)?\s*/\s*d[a-zA-Z]').hasMatch(raw)) {
         final op = RegExp(
           r'^\s*d(?:\^(\d+))?\s*/\s*d([a-zA-Z])(?:\^\d+)?\s*(.*)$',
@@ -211,7 +229,11 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
           order = int.tryParse(op.group(1) ?? '1') ?? 1;
         } else {
           expression = _trimBrackets(
-            _stripPrefix(raw, const ['derivative of ', 'derivative ', 'differentiate ']),
+            _stripPrefix(raw, const [
+              'derivative of ',
+              'derivative ',
+              'differentiate ',
+            ]),
           );
           variable = _variableFor(expression);
           order = 1;
@@ -226,11 +248,7 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
         r'^\s*(?:integral|integrate|int)\b',
         caseSensitive: false,
       ).hasMatch(raw)) {
-        var body = _stripPrefix(raw, const [
-          'integral ',
-          'integrate ',
-          'int ',
-        ]);
+        var body = _stripPrefix(raw, const ['integral ', 'integrate ', 'int ']);
         var definite = false;
         var lower = <String>[];
         var upper = <String>[];
@@ -245,9 +263,8 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
           body = bounds.group(3)!;
         }
         var variable = 'x';
-        final differential = RegExp(
-          r'^(.*?)\s*d([a-zA-Z])\s*$',
-        ).firstMatch(body);
+        final differential = RegExp(r'^(.*?)\s*d([a-zA-Z])\s*$')
+            .firstMatch(body);
         if (differential != null) {
           body = differential.group(1)!;
           variable = differential.group(2)!;

@@ -37,11 +37,7 @@ const _startPages = <(int, String)>[
 ];
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({
-    super.key,
-    required this.settings,
-    required this.l10n,
-  });
+  const SettingsPage({super.key, required this.settings, required this.l10n});
 
   final AppSettings settings;
   final L10n l10n;
@@ -869,9 +865,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     Text(
                       'Infinit Lab',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 2),
                     Text(

@@ -325,11 +325,10 @@ class HomeScreenState extends State<HomeScreen> {
     final l10n = L10n(widget.settings.locale);
     final outcome = await scanExpression(context, l10n: l10n, source: source);
     if (outcome == null || !mounted) return;
-    if (outcome.result?.kind == 'matrix') {
-      _open(1);
-    } else {
-      _open(kUniversalSolverPage, seed: outcome.text);
-    }
+    // Both expressions and matrices go to the universal solver: it classifies
+    // the reading and keeps the matrix grid intact instead of opening a
+    // section overview with no problem in it.
+    _open(kUniversalSolverPage, seed: outcome.text);
   }
 
   Future<void> _openModuleDirectory() async {
@@ -473,7 +472,10 @@ class HomeScreenState extends State<HomeScreen> {
   Widget _sectionHome(int index, L10n l10n) {
     final sections = _navSections(l10n);
     final de = _findNavGroup(sections, l10n.t('ui.differential_equations'));
-    final calculus = _findNavGroup(sections, l10n.t('ui.differential_integral'));
+    final calculus = _findNavGroup(
+      sections,
+      l10n.t('ui.differential_integral'),
+    );
     final applications =
         _findNavGroup(sections, l10n.t('ui.applications')) ??
         _findNavGroup(sections, l10n.t('ui.area.applications'));
@@ -494,8 +496,11 @@ class HomeScreenState extends State<HomeScreen> {
           ?applications,
           ?series,
           link(24, Icons.architecture_rounded, 'ui.integral_applications'),
-          link(97, Icons.integration_instructions_rounded,
-              'topic.integration_techniques.title'),
+          link(
+            97,
+            Icons.integration_instructions_rounded,
+            'topic.integration_techniques.title',
+          ),
         ],
       ),
       kSeriesHomePage => _DrawerEntry.group(
@@ -1134,12 +1139,7 @@ class _SectionHomePage extends StatelessWidget {
       onTap: () => onOpen(entry.index!),
       borderRadius: BorderRadius.circular(OdeRadius.sm),
       child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          12 + depth * 10.0,
-          11,
-          12,
-          11,
-        ),
+        padding: EdgeInsetsDirectional.fromSTEB(12 + depth * 10.0, 11, 12, 11),
         child: Row(
           children: [
             Icon(entry.icon, size: 19, color: c.accent),
@@ -1147,9 +1147,8 @@ class _SectionHomePage extends StatelessWidget {
             Expanded(
               child: Text(
                 entry.label,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
             if (entry.hint != null && entry.hint!.isNotEmpty)
@@ -1159,9 +1158,8 @@ class _SectionHomePage extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: c.muted,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: c.muted),
                 ),
               ),
             const SizedBox(width: 6),

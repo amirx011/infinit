@@ -2343,9 +2343,7 @@ class ResultView extends StatelessWidget {
       children.add(
         SectionLabel(
           l10n.t(hasRoots ? 'ui.roots' : 'ui.simplified'),
-          icon: hasRoots
-              ? Icons.checklist_rounded
-              : Icons.short_text_rounded,
+          icon: hasRoots ? Icons.checklist_rounded : Icons.short_text_rounded,
         ),
       );
       children.add(const SizedBox(height: 10));

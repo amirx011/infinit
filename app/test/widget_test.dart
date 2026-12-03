@@ -159,6 +159,24 @@ void main() {
     expect(find.byType(Math), findsWidgets);
   });
 
+  testWidgets('the universal solver keeps a matrix grid', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('Type a problem, or scan or write it'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '[[1, 2], [3, 4]]');
+    await tester.tap(find.widgetWithText(FilledButton, 'Solve'));
+    await _awaitEngine(tester, find.text('Simplest answer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Simplest answer'), findsOneWidget);
+    expect(find.text('Not solved'), findsNothing);
+  });
+
   testWidgets('area cards open a section overview, not one tool', (
     tester,
   ) async {
@@ -482,8 +500,9 @@ void main() {
       find.byWidgetPredicate(
         (w) =>
             w is Text &&
-            (w.data ?? w.textSpan?.toPlainText() ?? '')
-                .contains('Eigenvectors satisfy'),
+            (w.data ?? w.textSpan?.toPlainText() ?? '').contains(
+              'Eigenvectors satisfy',
+            ),
       ),
       findsOneWidget,
     );

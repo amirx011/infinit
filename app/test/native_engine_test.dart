@@ -382,10 +382,7 @@ void main() {
     final quadratic = await engine.solveAnythingAsync('x^2 - 4 = 0');
     expect(quadratic.ok, isTrue);
     expect(quadratic.mode, 'solve');
-    expect(
-      quadratic.roots.map((root) => root.plain),
-      containsAll(['-2', '2']),
-    );
+    expect(quadratic.roots.map((root) => root.plain), containsAll(['-2', '2']));
 
     final logEquation = await engine.solveAnythingAsync('log(x) = 2');
     expect(logEquation.ok, isTrue);
