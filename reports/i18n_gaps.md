@@ -5,7 +5,7 @@ catalogue carries the same keys, so the app never shows a raw key, but the ten
 other catalogues lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 149 such keys today (1, 490 strings over ten
+   English value. There are 185 such keys today (1, 850 strings over ten
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The ten
    catalogues translate the main UI, but 2, 532 to 2, 572 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (4, 229 keys).
+- `en.json` — source language (4, 271 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,23 +28,24 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `ar` | 4, 080 | 149 | 2, 532 |
-| `de` | 4, 080 | 149 | 2, 569 |
-| `es` | 4, 080 | 149 | 2, 543 |
-| `fr` | 4, 080 | 149 | 2, 572 |
-| `hi` | 4, 080 | 149 | 2, 532 |
-| `ja` | 4, 080 | 149 | 2, 532 |
-| `pt` | 4, 080 | 149 | 2, 540 |
-| `ru` | 4, 080 | 149 | 2, 531 |
-| `tr` | 4, 080 | 149 | 2, 540 |
-| `zh` | 4, 080 | 149 | 2, 533 |
+| `ar` | 4, 086 | 185 | 2, 532 |
+| `de` | 4, 086 | 185 | 2, 569 |
+| `es` | 4, 086 | 185 | 2, 543 |
+| `fr` | 4, 086 | 185 | 2, 572 |
+| `hi` | 4, 086 | 185 | 2, 532 |
+| `ja` | 4, 086 | 185 | 2, 532 |
+| `pt` | 4, 086 | 185 | 2, 540 |
+| `ru` | 4, 086 | 185 | 2, 531 |
+| `tr` | 4, 086 | 185 | 2, 540 |
+| `zh` | 4, 086 | 185 | 2, 533 |
 
 The shape is the same in every one of them (counts from `de`): 606 solver-step
 sentences, 542 study-article sentences, 498 UI descriptions, 252 ODE notes, 198 topic notes, 135 error sentences, 117 theorem statements, 107 check
 descriptions, 51 scanner labels, 38 curriculum notes and 19 smaller groups.
 
-The 241 missing keys are the work of the UI redesign: shell, input workbench, result actions, method names and reasons, Recognition settings, the model
-manager preview and Persian numerals. They are listed
+The 185 missing keys are the work of recent UI work: shell, input
+workbench, result actions, method names and reasons, curriculum topics and
+Persian numerals. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
 key is not on this page, or if a key listed here is no longer missing.
 
@@ -91,8 +92,7 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.numeric_graph_note` `ui.persian_digits` `ui.persian_digits_subtitle` `ui.plot_timed_out`
 `ui.preview` `ui.preview_unavailable` `ui.problem` `ui.quick_areas` `ui.recent_count`
 `ui.recent_problems` `ui.recognition` `ui.recognition_subtitle` `ui.recognizer_builtin` `ui.recognizer_builtin_subtitle` `ui.remove_from_favorites` `ui.resize_panes`
-`ui.save_problem` `ui.saved_problem` `ui.search_history` `ui.see_all` `ui.share`
-`ui.share_hint` `ui.share_solution` `ui.show_keypad` `ui.solve_shortcut` `ui.steps`
+`ui.save_problem` `ui.saved_problem` `ui.search_history` `ui.see_all` `ui.show_keypad` `ui.solve_shortcut` `ui.steps`
 `ui.study_library` `ui.try_a_smaller_interval` `ui.try_again`
 `ui.type_a_function_and_a_centre_and_solve` `ui.type_a_limit_and_solve`
 `ui.type_a_problem_and_solve` `ui.type_a_series_and_solve` `ui.type_an_equation_and_solve`

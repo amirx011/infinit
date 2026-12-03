@@ -830,6 +830,47 @@ int main() {
         ode_free(raw);
     }
 
+    // Universal solver: the same C ABI answers equations, bare expressions
+    // and the honest no-real-root case without changing older fields.
+    raw = ode_solve(
+        "{\"mode\":\"solve\",\"lang\":\"en\",\"input\":\"x^2 - 4 = 0\"}");
+    expect(raw != nullptr, "C ABI solve response");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"mode\":\"solve\"") != std::string::npos,
+               "C ABI solve reports its mode");
+        expect(response.find("\"type_id\":\"equation\"") != std::string::npos,
+               "C ABI solve labels an equation");
+        expect(response.find("\"roots\":[") != std::string::npos,
+               "C ABI solve returns a roots array");
+        expect(response.find("\"plain\":\"2\"") != std::string::npos,
+               "C ABI solve returns the positive root");
+        expect(response.find("\"plain\":\"-2\"") != std::string::npos,
+               "C ABI solve returns the negative root");
+        ode_free(raw);
+    }
+    raw = ode_solve(
+        "{\"mode\":\"solve\",\"lang\":\"en\",\"input\":\"2*x + 3*x\"}");
+    expect(raw != nullptr, "C ABI solve expression response");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"type_id\":\"expression\"") != std::string::npos,
+               "C ABI solve labels a bare expression");
+        expect(response.find("\"plain\":\"5*x\"") != std::string::npos,
+               "C ABI solve simplifies a bare expression");
+        ode_free(raw);
+    }
+    raw = ode_solve(
+        "{\"mode\":\"solve\",\"lang\":\"en\",\"input\":\"x^2 + 1 = 0\"}");
+    expect(raw != nullptr, "C ABI solve no-real-root response");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"error_code\":\"no_real_roots\"") !=
+                   std::string::npos,
+               "C ABI solve reports no real roots");
+        ode_free(raw);
+    }
+
     // Laplace transform of t*e^(2t).  The generic constant-multiple branch
     // used to recurse on itself forever when a bare factor t was present.
     raw = ode_solve(

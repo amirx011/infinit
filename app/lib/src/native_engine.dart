@@ -356,6 +356,14 @@ class NativeEngine {
     String lang = 'en',
   }) => solveAsync({'mode': 'topic', 'topic': topic, ...params, 'lang': lang});
 
+  /// Universal entry point: an equation is solved for [x], a bare expression
+  /// is simplified.  The engine keeps both on the same Result contract.
+  Future<SolveResult> solveAnythingAsync(
+    String input, {
+    String x = 'x',
+    String lang = 'en',
+  }) => solveAsync({'mode': 'solve', 'input': input, 'x': x, 'lang': lang});
+
   // --------------------------------------------------------------- requests
   Map<String, dynamic> _odeRequest(
     String input, {

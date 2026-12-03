@@ -4158,9 +4158,6 @@
  "ui.collapse_all": "Collapse all",
  "ui.problem": "Problem",
  "ui.answer": "Answer",
- "ui.share": "Share",
- "ui.share_solution": "Share this solution",
- "ui.share_hint": "Copy the text below and paste it wherever you need it.",
  "ui.copy_answer": "Copy answer",
  "ui.copy_latex": "Copy LaTeX",
  "ui.edit_input": "Edit input",
@@ -4266,5 +4263,11 @@
  "ui.licences_offline": "Every licence text is stored on the device; nothing is fetched.",
  "ui.what_we_tried": "What we tried",
  "ui.first_order_not_matched": "The equation was checked against these first-order forms:",
- "ui.higher_order_not_matched": "The supported higher-order forms are:"
+ "ui.higher_order_not_matched": "The supported higher-order forms are:",
+ "ui.roots": "Roots",
+ "ui.simplified": "Simplified",
+ "ui.solve_anything": "Solve anything",
+ "ui.solve_anything_hint": "Type an equation, expression, derivative, integral, limit or matrix.",
+ "ui.solve_button": "Solve",
+ "error.no_real_roots": "This equation has no real roots in the supported range."
 }

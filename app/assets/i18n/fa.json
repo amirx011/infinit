@@ -4158,11 +4158,8 @@
  "ui.collapse_all": "بستن همه",
  "ui.problem": "مسئله",
  "ui.answer": "پاسخ",
- "ui.share": "اشتراک‌گذاری",
- "ui.share_solution": "اشتراک‌گذاری این جواب",
- "ui.share_hint": "متن زیر را رونوشت کنید و هرجا لازم است بچسبانید.",
- "ui.copy_answer": "رونوشت پاسخ",
- "ui.copy_latex": "رونوشت LaTeX",
+ "ui.copy_answer": "کپی پاسخ",
+ "ui.copy_latex": "کپی LaTeX",
  "ui.edit_input": "ویرایش ورودی",
  "ui.save_problem": "ذخیره",
  "ui.saved_problem": "ذخیره‌شده",
@@ -4266,5 +4263,11 @@
  "ui.licences_offline": "متن همهٔ مجوزها روی دستگاه ذخیره است؛ چیزی دانلود نمی‌شود.",
  "ui.what_we_tried": "چه چیزهایی را امتحان کردیم",
  "ui.first_order_not_matched": "معادله با این فرم‌های مرتبه اول بررسی شد:",
- "ui.higher_order_not_matched": "فرم‌های مرتبه بالاتر که پشتیبانی می‌شوند این‌ها هستند:"
+ "ui.higher_order_not_matched": "فرم‌های مرتبه بالاتر که پشتیبانی می‌شوند این‌ها هستند:",
+ "ui.roots": "ریشه‌ها",
+ "ui.simplified": "ساده‌شده",
+ "ui.solve_anything": "حل هر مسئله",
+ "ui.solve_anything_hint": "یک معادله، عبارت، مشتق، انتگرال، حد یا ماتریس بنویس.",
+ "ui.solve_button": "حل کن",
+ "error.no_real_roots": "این معادله در بازه‌ی پشتیبانی‌شده ریشه‌ی حقیقی ندارد."
 }

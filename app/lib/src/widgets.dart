@@ -844,9 +844,9 @@ class ResultView extends StatelessWidget {
   /// the answer, so a reader sees the picture before reading the solution.
   final Widget? visual;
 
-  /// The expression the reader solved. Supplying it enables "save" (the library
-  /// keys an entry by workbench and input) and gives the share sheet a complete
-  /// summary. A result shown without it keeps copy and share of the answer.
+  /// The expression the reader solved. Supplying it enables "save" (the
+  /// library keys an entry by workbench and input). A result shown without it
+  /// keeps copy of the answer.
   final String? problem;
 
   /// The other text fields of the workbench, restored when the problem is
@@ -857,6 +857,9 @@ class ResultView extends StatelessWidget {
   final VoidCallback? onEditInput;
 
   String get _answerText {
+    if (result.mode == 'solve' && result.roots.isNotEmpty) {
+      return result.roots.map((root) => root.plain).join(', ');
+    }
     for (final math in [result.solution, result.explicitY, result.value]) {
       if (math != null && math.plain.isNotEmpty) return math.plain;
     }
@@ -864,6 +867,9 @@ class ResultView extends StatelessWidget {
   }
 
   String get _answerLatex {
+    if (result.mode == 'solve' && result.roots.isNotEmpty) {
+      return result.roots.map((root) => root.latex).join(r',\;');
+    }
     for (final math in [result.solution, result.explicitY]) {
       if (math != null && math.latex.isNotEmpty) return math.latex;
     }
@@ -998,7 +1004,7 @@ class ResultView extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 12),
-        _actions(context, methodLabel, typeLabel),
+        _actions(context),
         if (tabs.length == 1) ...[
           const SizedBox(height: 18),
           tabs.single.child,
@@ -1542,12 +1548,12 @@ class ResultView extends StatelessWidget {
     );
   }
 
-  /// Copy, share, save and edit, the four things a reader wants next.
+  /// Copy, save and edit, the three things a reader wants next.
   ///
   /// Save needs the workbench index, which only the surrounding journal knows,
   /// and an input string. Without either, the button is omitted rather than
   /// saving an entry that cannot be reopened.
-  Widget _actions(BuildContext context, String methodLabel, String typeLabel) {
+  Widget _actions(BuildContext context) {
     final trimmed = problem?.trim() ?? '';
     final journal = SolveJournal.maybeOf(context);
     final settings = SettingsScope.maybeOf(context);
@@ -1598,9 +1604,6 @@ class ResultView extends StatelessWidget {
             ScaffoldMessenger.of(context)
                 .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
           }),
-        button(Icons.ios_share_rounded, l10n.t('ui.share'), () {
-          _showShare(context, methodLabel, typeLabel);
-        }),
         if (entry != null && settings != null)
           button(
             saved ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
@@ -1610,77 +1613,6 @@ class ResultView extends StatelessWidget {
         if (onEditInput != null)
           button(Icons.edit_outlined, l10n.t('ui.edit_input'), onEditInput!),
       ],
-    );
-  }
-
-  Future<void> _showShare(
-    BuildContext context,
-    String methodLabel,
-    String typeLabel,
-  ) async {
-    final summary = <String>[
-      'Infinit Lab',
-      if (problem != null && problem!.trim().isNotEmpty)
-        '${l10n.t('ui.problem')}: ${problem!.trim()}',
-      if (_answerText.isNotEmpty) '${l10n.t('ui.answer')}: $_answerText',
-      if (methodLabel.isNotEmpty) '${l10n.t('ui.method')}: $methodLabel',
-      if (typeLabel.isNotEmpty && typeLabel != methodLabel) typeLabel,
-    ].join('\n');
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.t('ui.share_solution')),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.t('ui.share_hint'),
-                  style: Theme.of(dialogContext).textTheme.bodySmall,
-                ),
-                const SizedBox(height: OdeSpace.md),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(OdeSpace.md),
-                  decoration: BoxDecoration(
-                    color: dialogContext.colors.cardAlt,
-                    borderRadius: BorderRadius.circular(OdeRadius.sm),
-                    border: Border.all(color: dialogContext.colors.line),
-                  ),
-                  child: SelectableText(
-                    summary,
-                    style: const TextStyle(
-                      fontFamily: 'DejaVu Sans Mono',
-                      fontSize: 13,
-                      height: 1.6,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.t('ui.close')),
-          ),
-          FilledButton.icon(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: summary));
-              if (!dialogContext.mounted) return;
-              Navigator.of(dialogContext).pop();
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
-            },
-            icon: const Icon(Icons.copy_rounded, size: 17),
-            label: Text(l10n.t('ui.copy')),
-          ),
-        ],
-      ),
     );
   }
 
@@ -2399,6 +2331,47 @@ class ResultView extends StatelessWidget {
             _formatNumber(result.partialSum, decimals: _decimals(context)),
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontFamily: 'DejaVu Sans Mono'),
+          ),
+        );
+      }
+    } else if (result.mode == 'solve') {
+      // Universal solver: an equation reports every root it found, while a
+      // bare expression reports its simplified form.
+      final roots = result.roots;
+      final answer = result.solution;
+      final hasRoots = roots.isNotEmpty;
+      children.add(
+        SectionLabel(
+          l10n.t(hasRoots ? 'ui.roots' : 'ui.simplified'),
+          icon: hasRoots
+              ? Icons.checklist_rounded
+              : Icons.short_text_rounded,
+        ),
+      );
+      children.add(const SizedBox(height: 10));
+      if (hasRoots) {
+        for (var i = 0; i < roots.length; i++) {
+          children.add(
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+              child: MathBlock(
+                math: roots[i],
+                accent: i == 0,
+                size: 22,
+                tooltip: l10n.t('ui.copy'),
+                onCopy: () => _copyMath(context, roots[i]),
+              ),
+            ),
+          );
+        }
+      } else if (answer != null) {
+        children.add(
+          MathBlock(
+            math: answer,
+            accent: true,
+            size: 22,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(context, answer),
           ),
         );
       }

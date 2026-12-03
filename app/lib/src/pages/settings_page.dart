@@ -1,14 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../app_state.dart';
-import '../design.dart';
+import '../app_version.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'licenses_page.dart';
 
 /// One destination in the settings index. The keys point at the section
 /// wrappers so the index can scroll the page without a second ScrollView.
@@ -45,14 +41,10 @@ class SettingsPage extends StatefulWidget {
     super.key,
     required this.settings,
     required this.l10n,
-    required this.engineVersion,
   });
 
   final AppSettings settings;
   final L10n l10n;
-
-  /// Version reported by the native engine; a different number on purpose.
-  final String engineVersion;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -66,9 +58,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _solutionsKey = GlobalKey();
   final _workspaceKey = GlobalKey();
   final _dataKey = GlobalKey();
-  final _recognitionKey = GlobalKey();
   final _deviceKey = GlobalKey();
-  final _aboutKey = GlobalKey();
   int _active = 0;
 
   List<_SettingsDestination> get _destinations => [
@@ -108,19 +98,9 @@ class _SettingsPageState extends State<SettingsPage> {
       label: widget.l10n.t('ui.data'),
     ),
     _SettingsDestination(
-      key: _recognitionKey,
-      icon: Icons.document_scanner_outlined,
-      label: widget.l10n.t('ui.recognition'),
-    ),
-    _SettingsDestination(
       key: _deviceKey,
       icon: Icons.devices_other_rounded,
       label: widget.l10n.t('ui.device'),
-    ),
-    _SettingsDestination(
-      key: _aboutKey,
-      icon: Icons.info_outline_rounded,
-      label: widget.l10n.t('ui.about'),
     ),
   ];
 
@@ -135,25 +115,6 @@ class _SettingsPageState extends State<SettingsPage> {
           : const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       alignment: 0.04,
-    );
-  }
-
-  Future<void> _copyDiagnostics(L10n l) async {
-    final s = widget.settings;
-    final text = [
-      'Infinit Lab (${widget.settings.locale.languageCode})',
-      'Engine: ${widget.engineVersion}',
-      'OS: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
-      'Theme: ${s.themeMode.name} · palette: ${s.palette}',
-      'High contrast: ${s.highContrast}',
-      'Compact layout: ${s.compact}',
-      'Desktop mode: ${s.desktopMode}',
-      'Locale: ${s.locale.languageCode} · text scale: ${s.textScale}',
-    ].join('\n');
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l.t('ui.diagnostics_copied_to_the_clipboard'))),
     );
   }
 
@@ -325,14 +286,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const SizedBox(height: 16),
                     _section(
-                      key: _recognitionKey,
-                      icon: Icons.document_scanner_outlined,
-                      title: l.t('ui.recognition'),
-                      subtitle: l.t('ui.recognition_subtitle'),
-                      child: _recognition(context, s, l),
-                    ),
-                    const SizedBox(height: 16),
-                    _section(
                       key: _deviceKey,
                       icon: Icons.devices_other_rounded,
                       title: l.t('ui.device'),
@@ -340,15 +293,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       child: _device(context, s, l),
                     ),
                     const SizedBox(height: 16),
-                    _section(
-                      key: _aboutKey,
-                      icon: Icons.info_outline_rounded,
-                      title: l.t('ui.engine_about'),
-                      subtitle: l.t(
-                        'ui.build_information_diagnostics_and_the_way_back_t',
-                      ),
-                      child: _about(context, s, l),
-                    ),
+                    _footer(context, l),
                   ],
                 );
                 if (!wide) {
@@ -529,79 +474,22 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _typography(BuildContext context, AppSettings s, L10n l) {
-    final c = context.colors;
     final labels = [
       l.t('ui.small'),
       l.t('ui.normal'),
       l.t('ui.large'),
       l.t('ui.extra_large'),
     ];
-    final sizes = ['Aa', 'Aa', 'Aa', 'Aa'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return _OptionGrid(
       children: [
-        _OptionGrid(
-          children: [
-            for (var i = 0; i < kTextScaleOptions.length; i++)
-              _OptionTile(
-                icon: Icons.format_size_rounded,
-                label: labels[i],
-                subtitle: l.n('${(kTextScaleOptions[i] * 100).round()}%'),
-                trailing: Text(
-                  sizes[i],
-                  style: TextStyle(
-                    fontFamily: 'SpaceGrotesk',
-                    fontSize: 13 + i * 2.5,
-                    fontWeight: FontWeight.w700,
-                    color: s.textScale == kTextScaleOptions[i]
-                        ? c.accent
-                        : c.muted,
-                  ),
-                ),
-                selected: (s.textScale - kTextScaleOptions[i]).abs() < 0.005,
-                onTap: () => s.setTextScale(kTextScaleOptions[i]),
-              ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          decoration: BoxDecoration(
-            color: c.cardAlt,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: c.line),
+        for (var i = 0; i < kTextScaleOptions.length; i++)
+          _OptionTile(
+            icon: Icons.format_size_rounded,
+            label: labels[i],
+            subtitle: l.n('${(kTextScaleOptions[i] * 100).round()}%'),
+            selected: (s.textScale - kTextScaleOptions[i]).abs() < 0.005,
+            onTap: () => s.setTextScale(kTextScaleOptions[i]),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.visibility_outlined, size: 15, color: c.muted),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      l.t('ui.live_preview'),
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l.t('ui.every_equation_has_a_form'),
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                l.t('ui.the_answer_the_solution_path_and_the_validation'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -962,99 +850,44 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  /// What reads photos and handwriting in this build.
-  Widget _recognition(BuildContext context, AppSettings s, L10n l) {
+  /// The only footer settings needs: the app version and the way back to the
+  /// defaults.  Engine details and diagnostics belong in About, not here.
+  Widget _footer(BuildContext context, L10n l) {
     final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: c.cardAlt,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: c.line),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.document_scanner_outlined, size: 18, color: c.accent),
-          const SizedBox(width: OdeSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l.t('ui.recognizer_builtin'),
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  l.t('ui.recognizer_builtin_subtitle'),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _about(BuildContext context, AppSettings s, L10n l) {
-    final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            if (widget.engineVersion.isNotEmpty)
-              TypeBadge(
-                '${l.t('ui.about_engine_version')} ${widget.engineVersion}',
-                icon: Icons.memory_rounded,
-                tone: c.muted,
-              ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: c.cardAlt,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.line),
-          ),
-          child: Row(
+          Row(
             children: [
-              Icon(Icons.storage_rounded, size: 17, color: c.muted),
-              const SizedBox(width: 9),
+              Icon(Icons.info_outline_rounded, size: 19, color: c.muted),
+              const SizedBox(width: 11),
               Expanded(
-                child: Text(
-                  l.t('ui.preferences_are_stored_locally_in_your_user_conf'),
-                  style: Theme.of(context).textTheme.bodySmall,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Infinit Lab',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l.t('ui.version_value', {'version': kAppVersion}),
+                      textDirection: TextDirection.ltr,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            OutlinedButton.icon(
-              onPressed: () => _copyDiagnostics(l),
-              icon: const Icon(Icons.copy_all_rounded, size: 17),
-              label: Text(l.t('ui.copy_diagnostics')),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => LicencesPage(l10n: l)),
-              ),
-              icon: const Icon(Icons.article_outlined, size: 17),
-              label: Text(l.t('ui.licences')),
-            ),
-            OutlinedButton.icon(
+          const SizedBox(height: 12),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: OutlinedButton.icon(
               onPressed: () => _confirmReset(l),
               style: OutlinedButton.styleFrom(
                 foregroundColor: c.warning,
@@ -1063,9 +896,9 @@ class _SettingsPageState extends State<SettingsPage> {
               icon: const Icon(Icons.restart_alt_rounded, size: 17),
               label: Text(l.t('ui.restore_defaults_2')),
             ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1391,13 +1224,11 @@ class _OptionTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.subtitle,
-    this.trailing,
   });
 
   final IconData icon;
   final String label;
   final String? subtitle;
-  final Widget? trailing;
   final bool selected;
   final VoidCallback onTap;
 
@@ -1457,10 +1288,7 @@ class _OptionTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (trailing != null) ...[
-                  const SizedBox(width: 6),
-                  trailing!,
-                ] else if (selected) ...[
+                if (selected) ...[
                   const SizedBox(width: 6),
                   Icon(Icons.check_circle_rounded, size: 16, color: c.accent),
                 ],

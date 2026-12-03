@@ -125,7 +125,6 @@ void main() {
               child: SettingsPage(
                 settings: await _settings(textScale: 2),
                 l10n: const L10n(Locale('en')),
-                engineVersion: '1.0.7',
               ),
             ),
           ),

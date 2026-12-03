@@ -4078,5 +4078,11 @@
  "step.title.bertrand_series": "Bertrand series (integral test)",
  "step.note.bertrand_series": "For 1/(n (ln n)^q) the integral test converges exactly when q > 1.",
  "error.bad_profile": "The initial profile must be a function of x alone, because it is given on the line y = 0.",
- "check.non_hyperbolic_equilibria_are_flagged": "Every non-hyperbolic equilibrium is flagged as inconclusive."
+ "check.non_hyperbolic_equilibria_are_flagged": "Every non-hyperbolic equilibrium is flagged as inconclusive.",
+ "ui.roots": "Raíces",
+ "ui.simplified": "Simplificado",
+ "ui.solve_anything": "Resuelve cualquier cosa",
+ "ui.solve_anything_hint": "Escribe una ecuación, expresión, derivada, integral, límite o matriz.",
+ "ui.solve_button": "Resolver",
+ "error.no_real_roots": "Esta ecuación no tiene raíces reales en el rango admitido."
 }

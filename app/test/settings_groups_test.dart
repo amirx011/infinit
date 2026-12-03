@@ -34,7 +34,6 @@ void main() {
             child: SettingsPage(
               settings: settings,
               l10n: const L10n(Locale('en')),
-              engineVersion: '1.0.7',
             ),
           ),
         ),
@@ -48,18 +47,17 @@ void main() {
       'Reading',
       'Solutions & graphs',
       'Data',
-      'Recognition',
-      'About',
+      'This device',
     ]) {
       expect(find.text(group), findsWidgets, reason: 'missing $group');
     }
 
-    // The app version is deliberately not shown in the interface.
-    expect(find.textContaining('App version'), findsNothing);
-    expect(find.textContaining(RegExp(r'v\d+\.\d+\.\d+')), findsNothing);
-    expect(find.text('Template scanner'), findsOneWidget);
-    expect(find.textContaining('Reads handwriting and photos offline'), findsOneWidget);
-    expect(find.text('Manage recognition models'), findsNothing);
+    // The footer keeps only the version and the way back to the defaults.
+    expect(find.textContaining(RegExp(r'1\.0\.\d+')), findsWidgets);
+    expect(find.text('Recognition'), findsNothing);
+    expect(find.text('About'), findsNothing);
+    expect(find.text('Template scanner'), findsNothing);
+    expect(find.textContaining('Reads handwriting and photos offline'), findsNothing);
   });
 
   test('every preference survives a restart', () async {

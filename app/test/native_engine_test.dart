@@ -377,4 +377,27 @@ void main() {
     expect(pde.solution?.plain, isNot(contains('80143857')));
     expect(pde.solution?.plain, contains('sinh'));
   });
+
+  test('the universal solver returns roots and simplifications', () async {
+    final quadratic = await engine.solveAnythingAsync('x^2 - 4 = 0');
+    expect(quadratic.ok, isTrue);
+    expect(quadratic.mode, 'solve');
+    expect(
+      quadratic.roots.map((root) => root.plain),
+      containsAll(['-2', '2']),
+    );
+
+    final logEquation = await engine.solveAnythingAsync('log(x) = 2');
+    expect(logEquation.ok, isTrue);
+    expect(logEquation.roots.single.plain, contains('e^2'));
+
+    final expression = await engine.solveAnythingAsync('2*x + 3*x');
+    expect(expression.ok, isTrue);
+    expect(expression.roots, isEmpty);
+    expect(expression.solution?.plain, '5*x');
+
+    final noReal = await engine.solveAnythingAsync('x^2 + 1 = 0');
+    expect(noReal.ok, isFalse);
+    expect(noReal.errorCode, 'no_real_roots');
+  });
 }

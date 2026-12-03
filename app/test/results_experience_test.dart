@@ -199,26 +199,6 @@ void main() {
     expect(find.text('Save'), findsOneWidget);
   });
 
-  testWidgets('share opens a copyable summary', (tester) async {
-    final clip = _mockClipboard(tester);
-    await _solveUndetermined(tester);
-
-    await tester.ensureVisible(find.text('Share'));
-    await tester.tap(find.text('Share'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Share this solution'), findsOneWidget);
-    final preview = tester.widget<SelectableText>(find.byType(SelectableText));
-    expect(preview.data, contains('Infinit Lab'));
-    expect(preview.data, contains('Problem:'));
-    expect(preview.data, contains('Undetermined coefficients'));
-
-    await tester.tap(find.widgetWithText(FilledButton, 'Copy'));
-    await tester.pumpAndSettle();
-    expect(clip.text, contains('Infinit Lab'));
-    expect(find.text('Share this solution'), findsNothing);
-  });
-
   testWidgets('edit input returns focus to the expression field', (
     tester,
   ) async {

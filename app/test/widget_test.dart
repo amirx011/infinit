@@ -131,13 +131,49 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Lab'), findsOneWidget);
-    expect(find.text('Lab'), findsOneWidget);
+    expect(find.text('infinit'), findsOneWidget);
     expect(find.text('Type a problem, or scan or write it'), findsOneWidget);
     expect(find.text('Areas'), findsOneWidget);
     expect(find.text('Examples'), findsWidgets);
     expect(find.text('Differential equations'), findsWidgets);
     expect(find.text('How to read a solution'), findsOneWidget);
+  });
+
+  testWidgets('solves any problem from the home ask bar', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('Type a problem, or scan or write it'));
+    await tester.pumpAndSettle();
+    expect(find.text('Solve anything'), findsWidgets);
+
+    await tester.enterText(find.byType(TextField).first, 'x^2 - 4 = 0');
+    await tester.tap(find.widgetWithText(FilledButton, 'Solve'));
+    await _awaitEngine(tester, find.text('Roots'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Roots'), findsOneWidget);
+    expect(find.byType(Math), findsWidgets);
+  });
+
+  testWidgets('area cards open a section overview, not one tool', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('Differential equations').last);
+    await tester.pumpAndSettle();
+
+    // The overview lists the whole section, starting with its solver.
+    expect(find.text('Solve an equation'), findsOneWidget);
+    expect(find.text('Series & special functions'), findsWidgets);
   });
 
   testWidgets('switches to Persian and back', (tester) async {
@@ -147,12 +183,12 @@ void main() {
 
     await settings.setLocale(const Locale('fa'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('کارگاه'), findsOneWidget);
+    expect(find.text('infinit'), findsOneWidget);
     expect(find.text('\u0645\u0634\u062a\u0642'), findsWidgets);
 
     await settings.setLocale(const Locale('en'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Lab'), findsOneWidget);
+    expect(find.text('infinit'), findsOneWidget);
   });
 
   testWidgets('opens the drawer and enters the integral module', (

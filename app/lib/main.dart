@@ -25,6 +25,7 @@ import 'src/pages/related_rates_page.dart';
 import 'src/pages/tangent_page.dart';
 import 'src/pages/theorems_page.dart';
 import 'src/pages/topic_workbench_page.dart';
+import 'src/pages/universal_solver_page.dart';
 import 'src/topic_catalog.dart';
 import 'src/pages/derivative_page.dart';
 import 'src/pages/domain_range_page.dart';
@@ -54,13 +55,19 @@ import 'src/widgets.dart';
 /// explanations library, 126 is the Gauss/Cramer linear-system workbench,
 /// 127–130 are the linear-algebra workbenches and 131–136 are the
 /// vector-space workbenches.
-const int _lastPageIndex = 164;
+const int _lastPageIndex = 170;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
 /// `_navSections`.
 const int kHistoryPage = 163;
 const int kAboutPage = 164;
+const int kUniversalSolverPage = 165;
+const int kDeHomePage = 166;
+const int kCalculusHomePage = 167;
+const int kApplicationsHomePage = 168;
+const int kSeriesHomePage = 169;
+const int kGeometryHomePage = 170;
 
 /// Curriculum slots that still render the shared coming-soon page.
 ///
@@ -306,8 +313,8 @@ class HomeScreenState extends State<HomeScreen> {
     widget.settings.notePage(index);
     setState(() {
       _index = index;
-      if (seed != null) _odeSeed = seed;
       // A plain navigation must not keep an old scan in the next workbench.
+      _odeSeed = seed;
       _scanFields = fields;
     });
     // A new page must start at its own top, never at the previous offset.
@@ -321,7 +328,7 @@ class HomeScreenState extends State<HomeScreen> {
     if (outcome.result?.kind == 'matrix') {
       _open(1);
     } else {
-      _open(2, seed: outcome.text);
+      _open(kUniversalSolverPage, seed: outcome.text);
     }
   }
 
@@ -425,7 +432,13 @@ class HomeScreenState extends State<HomeScreen> {
   /// Title shown in the header. Every destination gets its navigation label,
   /// so the header and the drawer can never name the same screen differently.
   String _screenTitle(L10n l10n) {
-    if (_index == 0) return l10n.t('ui.lab');
+    if (_index == 0) return 'infinit';
+    if (_index == kUniversalSolverPage) return l10n.t('ui.solve_anything');
+    if (_index == kDeHomePage) return l10n.t('ui.differential_equations');
+    if (_index == kCalculusHomePage) return l10n.t('ui.differential_integral');
+    if (_index == kApplicationsHomePage) return l10n.t('ui.area.applications');
+    if (_index == kSeriesHomePage) return l10n.t('ui.series_convergence');
+    if (_index == kGeometryHomePage) return l10n.t('ui.area.geometry');
     if (_index == 22) return l10n.t('ui.settings');
     if (_index == kHistoryPage) return l10n.t('ui.history');
     if (_index == kAboutPage) return l10n.t('ui.about');
@@ -443,6 +456,86 @@ class HomeScreenState extends State<HomeScreen> {
       }
     }
     return '';
+  }
+
+  _DrawerEntry? _findNavGroup(List<_DrawerEntry> entries, String label) {
+    for (final entry in entries) {
+      if (!entry.isGroup) continue;
+      if (entry.label == label) return entry;
+      final nested = _findNavGroup(entry.children, label);
+      if (nested != null) return nested;
+    }
+    return null;
+  }
+
+  /// A section overview: every module in the area is one tap away, so a quick
+  /// access row never drops the reader into a single tool by accident.
+  Widget _sectionHome(int index, L10n l10n) {
+    final sections = _navSections(l10n);
+    final de = _findNavGroup(sections, l10n.t('ui.differential_equations'));
+    final calculus = _findNavGroup(sections, l10n.t('ui.differential_integral'));
+    final applications =
+        _findNavGroup(sections, l10n.t('ui.applications')) ??
+        _findNavGroup(sections, l10n.t('ui.area.applications'));
+    final series = _findNavGroup(sections, l10n.t('nav.group.calculus_series'));
+    final fourier = _findNavGroup(sections, l10n.t('nav.group.ch10'));
+
+    _DrawerEntry link(int page, IconData icon, String labelKey) =>
+        _DrawerEntry.link(index: page, icon: icon, label: l10n.t(labelKey));
+
+    final group = switch (index) {
+      kDeHomePage => de,
+      kCalculusHomePage => calculus,
+      kApplicationsHomePage => _DrawerEntry.group(
+        icon: Icons.timeline_rounded,
+        label: l10n.t('ui.area.applications'),
+        hint: l10n.t('ui.area.applications.blurb'),
+        children: [
+          ?applications,
+          ?series,
+          link(24, Icons.architecture_rounded, 'ui.integral_applications'),
+          link(97, Icons.integration_instructions_rounded,
+              'topic.integration_techniques.title'),
+        ],
+      ),
+      kSeriesHomePage => _DrawerEntry.group(
+        icon: Icons.multiline_chart_rounded,
+        label: l10n.t('ui.series_convergence'),
+        hint: l10n.t('ui.area.applications.blurb'),
+        children: [
+          ?series,
+          ?fourier,
+          link(96, Icons.show_chart_rounded, 'topic.transcendental.title'),
+        ],
+      ),
+      kGeometryHomePage => _DrawerEntry.group(
+        icon: Icons.join_inner_rounded,
+        label: l10n.t('ui.area.geometry'),
+        hint: l10n.t('ui.area.geometry.blurb'),
+        children: [
+          link(4, Icons.join_inner_rounded, 'ui.envelope'),
+          link(20, Icons.swap_calls_rounded, 'ui.orthogonal_trajectories'),
+          link(21, Icons.swap_horiz_rounded, 'ui.oblique_trajectories'),
+          link(3, Icons.grid_on_rounded, 'ui.wronskian'),
+        ],
+      ),
+      _ => null,
+    };
+    if (group == null) {
+      return _HomePage(
+        l10n: l10n,
+        onOpen: _open,
+        onBrowse: _openModuleDirectory,
+        onScan: _scanFromHome,
+        onHistory: () => _open(kHistoryPage),
+      );
+    }
+    return _SectionHomePage(
+      key: ValueKey('section-home-$index'),
+      l10n: l10n,
+      group: group,
+      onOpen: (page) => _open(page),
+    );
   }
 
   void _toggleDrawer() {
@@ -535,6 +628,18 @@ class HomeScreenState extends State<HomeScreen> {
         l10n: l10n,
         engineVersion: _version,
       );
+    }
+    if (_index == kUniversalSolverPage) {
+      return UniversalSolverPage(
+        key: ValueKey('universal-solver-${_odeSeed ?? ''}'),
+        engine: _engine,
+        engineError: _engineError,
+        l10n: l10n,
+        initial: _odeSeed,
+      );
+    }
+    if (_index >= kDeHomePage && _index <= kGeometryHomePage) {
+      return _sectionHome(_index, l10n);
     }
     switch (_index) {
       case 1:
@@ -699,7 +804,6 @@ class HomeScreenState extends State<HomeScreen> {
           key: const ValueKey('settings'),
           settings: widget.settings,
           l10n: l10n,
-          engineVersion: _version,
         );
       case 23:
         return TaylorPage(
@@ -986,6 +1090,125 @@ class _DrawerEntry {
   bool get isGroup => index == null;
 }
 
+/// A section overview page.  It renders the same navigation tree the drawer
+/// uses, so the quick access rows and the section page can never disagree.
+class _SectionHomePage extends StatelessWidget {
+  const _SectionHomePage({
+    super.key,
+    required this.l10n,
+    required this.group,
+    required this.onOpen,
+  });
+
+  final L10n l10n;
+  final _DrawerEntry group;
+  final void Function(int page) onOpen;
+
+  Widget _row(BuildContext context, _DrawerEntry entry, int depth) {
+    final c = context.colors;
+    if (entry.isGroup) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              12 + depth * 10.0,
+              depth == 0 ? 4 : 14,
+              12,
+              6,
+            ),
+            child: Text(
+              entry.label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: c.muted,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+          for (final child in entry.children) _row(context, child, depth + 1),
+        ],
+      );
+    }
+    return InkWell(
+      onTap: () => onOpen(entry.index!),
+      borderRadius: BorderRadius.circular(OdeRadius.sm),
+      child: Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          12 + depth * 10.0,
+          11,
+          12,
+          11,
+        ),
+        child: Row(
+          children: [
+            Icon(entry.icon, size: 19, color: c.accent),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Text(
+                entry.label,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (entry.hint != null && entry.hint!.isNotEmpty)
+              Flexible(
+                child: Text(
+                  entry.hint!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: c.muted,
+                  ),
+                ),
+              ),
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right_rounded, size: 18, color: c.muted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final directLinks = group.children.where((e) => !e.isGroup).toList();
+    final groups = group.children.where((e) => e.isGroup).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SoftCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PageTitle(
+                tone: c.accent,
+                icon: group.icon,
+                title: group.label,
+                subtitle: group.hint ?? '',
+              ),
+              if (directLinks.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                for (final entry in directLinks) _row(context, entry, 0),
+              ],
+            ],
+          ),
+        ),
+        for (final entry in groups) ...[
+          const SizedBox(height: 16),
+          SoftCard(
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
+            child: _row(context, entry, 0),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _AppDrawer extends StatelessWidget {
   const _AppDrawer({
     required this.l10n,
@@ -1121,23 +1344,34 @@ class _AppDrawer extends StatelessWidget {
                         ),
                       ),
                     ),
-                    _quick(context, 2, Icons.functions_rounded, 'ui.area.de'),
                     _quick(
                       context,
-                      5,
+                      kDeHomePage,
+                      Icons.functions_rounded,
+                      'ui.area.de',
+                    ),
+                    _quick(
+                      context,
+                      kCalculusHomePage,
                       Icons.architecture_rounded,
                       'ui.area.calculus',
                     ),
                     _quick(context, 1, Icons.grid_on_rounded, 'ui.area.linalg'),
                     _quick(
                       context,
-                      24,
+                      kApplicationsHomePage,
                       Icons.timeline_rounded,
                       'ui.area.applications',
                     ),
                     _quick(
                       context,
-                      4,
+                      kSeriesHomePage,
+                      Icons.multiline_chart_rounded,
+                      'ui.series_convergence',
+                    ),
+                    _quick(
+                      context,
+                      kGeometryHomePage,
                       Icons.join_inner_rounded,
                       'ui.area.geometry',
                     ),
@@ -2520,15 +2754,11 @@ class _Header extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  // The wordmark font has no Arabic glyphs, so a translated
-                  // home title uses the UI face and its own direction.
-                  textDirection: isHome && !l10n.isRtl
-                      ? TextDirection.ltr
-                      : null,
+                  // The home title is the wordmark in every language, so it
+                  // always runs left to right in the brand face.
+                  textDirection: isHome ? TextDirection.ltr : null,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontFamily: isHome && !l10n.isRtl
-                        ? 'SpaceGrotesk'
-                        : 'Vazirmatn',
+                    fontFamily: isHome ? 'SpaceGrotesk' : 'Vazirmatn',
                     fontSize: isHome ? 24 : 16,
                     fontWeight: FontWeight.w700,
                     letterSpacing: isHome ? -0.5 : -0.3,
@@ -2941,7 +3171,7 @@ class _HomePage extends StatelessWidget {
         // Solve screen, never a second way of entering a problem.
         _AskBar(
           l10n: l,
-          onType: () => onOpen(2),
+          onType: () => onOpen(kUniversalSolverPage),
           onScan: () => onScan(ScanSource.camera),
           onWrite: () => onScan(ScanSource.ink),
         ),
@@ -3124,14 +3354,14 @@ class _Areas extends StatelessWidget {
         l10n.t('ui.area.de'),
         l10n.t('ui.area.de.blurb'),
         c.accent,
-        () => onOpen(2),
+        () => onOpen(kDeHomePage),
       ),
       _Area(
         Icons.architecture_rounded,
         l10n.t('ui.area.calculus'),
         l10n.t('ui.area.calculus.blurb'),
         c.info,
-        () => onOpen(5),
+        () => onOpen(kCalculusHomePage),
       ),
       _Area(
         Icons.grid_on_rounded,
@@ -3145,14 +3375,14 @@ class _Areas extends StatelessWidget {
         l10n.t('ui.area.applications'),
         l10n.t('ui.area.applications.blurb'),
         c.warning,
-        () => onOpen(24),
+        () => onOpen(kApplicationsHomePage),
       ),
       _Area(
         Icons.join_inner_rounded,
         l10n.t('ui.area.geometry'),
         l10n.t('ui.area.geometry.blurb'),
         c.creative,
-        () => onOpen(4),
+        () => onOpen(kGeometryHomePage),
       ),
       _Area(
         Icons.science_outlined,

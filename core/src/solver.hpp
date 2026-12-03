@@ -91,6 +91,7 @@ struct Result {
 
     Ex normalized;             // F(x,y,y',...) = 0
     Ex solution;               // implicit u(x,y)=C, or explicit y(x)
+    std::vector<Ex> roots;     // algebraic solve: every real root found
     bool isExplicit = false;
     Ex explicitY;              // valid when isExplicit
     Ex paramX, paramY;         // parametric solution (t = parameter)

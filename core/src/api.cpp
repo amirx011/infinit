@@ -505,6 +505,7 @@ std::string resultJson(const ode::Result& r) {
     o << ",\"time_ms\":" << r.timeMs;
     o << ",\"normalized\":" << exJson(r.normalized);
     o << ",\"solution\":" << exJson(r.solution);
+    o << ",\"roots\":" << exArrayJson(r.roots);
     o << ",\"is_explicit\":" << (r.isExplicit ? "true" : "false");
     o << ",\"explicit_y\":" << exJson(r.explicitY);
     o << ",\"param_x\":" << exJson(r.paramX);
@@ -749,6 +750,80 @@ bool sameIgnoringWhitespace(std::string a, std::string b) {
     return a == b;
 }
 
+// Solve one algebraic or elementary equation for `var`.  Polynomials go
+// through the exact root finder; logarithms and exponentials are isolated and
+// handed back to the same routine; the handful of elementary trigonometric
+// equations with a closed-form family return that family.
+std::vector<ode::Ex> solveAlgebraic(const ode::Ex& expr,
+                                    const std::string& var, int depth = 0) {
+    using namespace ode;
+    if (!expr || depth > 6) return {};
+    Ex linear = solveLinear(expr, var);
+    if (linear) return {simplifyStrong(linear)};
+    std::vector<Ex> poly = solvePoly(expr, var, 4);
+    if (!poly.empty()) {
+        for (auto& root : poly) root = simplifyStrong(root);
+        return poly;
+    }
+
+    // expr = term + rest = 0, with rest independent of var.
+    std::vector<Ex> terms;
+    if (expr->isAdd()) {
+        terms = expr->args;
+    } else {
+        terms = {expr};
+    }
+    for (size_t i = 0; i < terms.size(); ++i) {
+        const Ex& term = terms[i];
+        if (!term->isFunc() || term->args.size() != 1) continue;
+        if (!dependsOn(term, var)) continue;
+        std::vector<Ex> restTerms;
+        for (size_t j = 0; j < terms.size(); ++j)
+            if (j != i) restTerms.push_back(terms[j]);
+        Ex rest = restTerms.empty() ? Num(0) : Add(restTerms);
+        if (dependsOn(rest, var)) continue;
+        Ex rhs = simplify(Mul(Num(-1), rest));
+        const Ex& inner = term->args[0];
+
+        if (term->name == "ln" || term->name == "log") {
+            Ex equation = Add(inner, Mul(Num(-1), Fn("exp", {rhs})));
+            auto roots = solveAlgebraic(equation, var, depth + 1);
+            if (!roots.empty()) return roots;
+        } else if (term->name == "exp") {
+            if (!rhs->isNum() || !rhs->num.isNeg()) {
+                Ex equation = Add(inner, Mul(Num(-1), Fn("ln", {rhs})));
+                auto roots = solveAlgebraic(equation, var, depth + 1);
+                if (!roots.empty()) return roots;
+            }
+        } else if (term->name == "sin" || term->name == "cos" ||
+                   term->name == "tan") {
+            // Only the constant right-hand sides with a one-line family are
+            // claimed here; everything else falls through as unsupported.
+            const Ex n = Sym("n");
+            const Ex pi = Sym("pi");
+            const Ex twoPiN = Mul(Num(2), pi, n);
+            Ex root;
+            if (term->name == "tan" && rhs->isZero()) {
+                root = Mul(pi, n);
+            } else if (term->name == "sin" && rhs->isZero()) {
+                root = Mul(pi, n);
+            } else if (term->name == "sin" && rhs->isNum(1)) {
+                root = Add(Mul(Num(Rational(1, 2)), pi), twoPiN);
+            } else if (term->name == "sin" && rhs->isMinusOne()) {
+                root = Add(Mul(Num(Rational(-1, 2)), pi), twoPiN);
+            } else if (term->name == "cos" && rhs->isZero()) {
+                root = Add(Mul(Num(Rational(1, 2)), pi), Mul(pi, n));
+            } else if (term->name == "cos" && rhs->isNum(1)) {
+                root = twoPiN;
+            } else if (term->name == "cos" && rhs->isMinusOne()) {
+                root = Add(pi, twoPiN);
+            }
+            if (root) return {root};
+        }
+    }
+    return {};
+}
+
 ode::Result handleRaw(const JVal& req) {
     std::string mode = req.str("mode", "ode");
     if (mode == "latex") {
@@ -766,6 +841,44 @@ ode::Result handleRaw(const JVal& req) {
             r.error = conv.error;
             r.errorCode = conv.error.rfind("unsupported", 0) == 0 ? "unsupported"
                                                                   : "bad_latex";
+        }
+        return r;
+    }
+    if (mode == "solve") {
+        // Universal solver: an equation is moved to lhs - rhs and solved for
+        // the requested variable; a bare expression is simplified.  Both
+        // paths are exact and share the same Result contract as the rest of
+        // the engine, so the app can render them with one widget.
+        ode::Result r;
+        r.mode = "solve";
+        r.variable = req.str("x", "x");
+        if (r.variable.empty()) r.variable = "x";
+        const std::string input = req.str("input");
+        if (input.empty()) {
+            r.errorCode = "bad_expression";
+            return r;
+        }
+        const bool hasEquation = input.find('=') != std::string::npos;
+        try {
+            ode::Ex expr = ode::parseODEExpr(
+                input, r.variable, nullptr, {r.variable, "e", "pi"});
+            r.normalized = expr;
+            if (hasEquation && ode::dependsOn(expr, r.variable))
+                r.roots = solveAlgebraic(expr, r.variable);
+            if (!r.roots.empty()) {
+                r.solution = r.roots.front();
+                r.typeId = "equation";
+                r.ok = true;
+            } else if (hasEquation && ode::dependsOn(expr, r.variable)) {
+                r.errorCode = "no_real_roots";
+                r.verified = false;
+            } else {
+                r.solution = ode::simplifyStrong(expr);
+                r.typeId = "expression";
+                r.ok = true;
+            }
+        } catch (const std::exception& e) {
+            ode::setFailure(r, req.str("lang", "en") != "fa", e);
         }
         return r;
     }
@@ -1050,7 +1163,7 @@ ode::Result handle(const JVal& req) {
         mode == "derivative" || mode == "integral" || mode == "integral_apps" ||
         mode == "limit" || mode == "continuity" || mode == "tangent" ||
         mode == "mvt" || mode == "cauchy" || mode == "lhopital" ||
-        mode == "partial" || mode == "series") {
+        mode == "partial" || mode == "series" || mode == "solve") {
         text = req.str("input");
     } else if (mode == "topic") {
         text = req.str("f");

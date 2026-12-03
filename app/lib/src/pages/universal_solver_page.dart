@@ -1,0 +1,415 @@
+import 'package:flutter/material.dart';
+
+import '../l10n.dart';
+import '../models.dart';
+import '../native_engine.dart';
+import '../scanner/scan_button.dart';
+import '../theme.dart';
+import '../ux/math_input.dart';
+import '../ux/solve_journal.dart';
+import '../ux/two_pane.dart';
+import '../widgets.dart';
+
+/// One workspace for any problem the reader types: equations, expressions,
+/// derivatives, integrals, limits and matrices.  The page classifies the text
+/// and calls the matching engine entry point, so the home bar never has to
+/// guess which workbench the reader meant.
+class UniversalSolverPage extends StatefulWidget {
+  const UniversalSolverPage({
+    super.key,
+    required this.engine,
+    required this.l10n,
+    this.engineError,
+    this.initial,
+  });
+
+  final NativeEngine? engine;
+  final String? engineError;
+  final L10n l10n;
+  final String? initial;
+
+  @override
+  State<UniversalSolverPage> createState() => _UniversalSolverPageState();
+}
+
+class _UniversalSolverPageState extends State<UniversalSolverPage> {
+  late final TextEditingController _input;
+  final _focus = FocusNode();
+  final _resultKey = GlobalKey();
+  SolveResult? _result;
+  String? _error;
+  bool _busy = false;
+
+  static const _examples = <String>[
+    'x^2 - 4 = 0',
+    'log(x) = 2',
+    'sin(x) = 0',
+    'd/dx x^3*sin(x)',
+    'integral x^2 dx',
+    'lim_{x->0} sin(x)/x',
+    '[[1, 2], [3, 4]]',
+    '2*x + 3 = 7',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _input = TextEditingController(text: widget.initial ?? '');
+    if ((widget.initial ?? '').trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _solve());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant UniversalSolverPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.l10n.isFa != widget.l10n.isFa) {
+      setState(() {
+        _result = null;
+        _error = null;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  String _stripPrefix(String text, List<String> prefixes) {
+    final lower = text.toLowerCase();
+    for (final prefix in prefixes) {
+      if (lower.startsWith(prefix)) {
+        return text.substring(prefix.length).trim();
+      }
+    }
+    return text;
+  }
+
+  String _variableFor(String text) {
+    for (final variable in const ['x', 't', 'z', 'y']) {
+      if (RegExp('(^|[^a-zA-Z])$variable([^a-zA-Z]|\$)').hasMatch(text)) {
+        return variable;
+      }
+    }
+    return 'x';
+  }
+
+  String _trimBrackets(String text) {
+    var value = text.trim();
+    while (value.startsWith('(') && value.endsWith(')')) {
+      value = value.substring(1, value.length - 1).trim();
+    }
+    while (value.startsWith('[') && value.endsWith(']')) {
+      value = value.substring(1, value.length - 1).trim();
+    }
+    return value;
+  }
+
+  bool _looksLikeMatrix(String text) {
+    final lower = text.toLowerCase();
+    if (lower.startsWith('matrix') ||
+        lower.startsWith('det') ||
+        lower.startsWith('inverse') ||
+        lower.startsWith('rank')) {
+      return true;
+    }
+    if (!text.contains(';') && !text.contains('[[')) return false;
+    return RegExp(r'^[\s\[\]0-9,;.\-+/]+$').hasMatch(text);
+  }
+
+  String _matrixText(String text) {
+    var value = _stripPrefix(text, const [
+      'determinant of ',
+      'inverse of ',
+      'rank of ',
+      'determinant ',
+      'inverse ',
+      'rank ',
+      'matrix ',
+      'det ',
+      'det(',
+      'inverse(',
+      'rank(',
+    ]);
+    value = value.replaceAll('[[', '').replaceAll(']]', '');
+    value = value.replaceAll('],[', ';').replaceAll('], [', ';');
+    value = value.replaceAll('[', '').replaceAll(']', '');
+    return value.trim();
+  }
+
+  String _matrixTopic(String text) {
+    final lower = text.toLowerCase();
+    if (lower.startsWith('inverse')) return 'linalg_inverse';
+    if (lower.startsWith('rank')) return 'linalg_rank';
+    return 'linalg_det';
+  }
+
+  Future<void> _solve() async {
+    final engine = widget.engine;
+    final l = widget.l10n;
+    if (engine == null) {
+      setState(
+        () => _error =
+            widget.engineError ?? l.t('ui.the_computation_engine_is_unavailable'),
+      );
+      return;
+    }
+    final raw = _input.text.trim();
+    if (raw.isEmpty) {
+      setState(() => _error = l.t('ui.enter_an_expression'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _result = null;
+    });
+    final lang = l.isFa ? 'fa' : 'en';
+    try {
+      final SolveResult result;
+      if (_looksLikeMatrix(raw)) {
+        result = await engine.topicAsync(
+          _matrixTopic(raw),
+          params: {'matrix': _matrixText(raw)},
+          lang: lang,
+        );
+      } else if (RegExp(
+        r"y\s*'|y\s*[″‴]|y''|dy\s*/\s*d[xy]|d\^?\d*y",
+      ).hasMatch(raw)) {
+        result = await engine.solveOdeAsync(raw, lang: lang);
+      } else if (raw.toLowerCase().startsWith('lim')) {
+        final match = RegExp(
+          r'^\s*lim(?:it)?\s*(?:[_{]\s*)?([a-zA-Z])\s*(?:->|→|to)\s*([^}\s]+)\s*}?\s*(.*)$',
+          caseSensitive: false,
+        ).firstMatch(raw);
+        if (match == null) {
+          throw const FormatException('bad limit');
+        }
+        result = await engine.limitAsync(
+          match.group(4)!.trim(),
+          x: match.group(1)!,
+          point: match.group(2)!,
+          lang: lang,
+        );
+      } else if (RegExp(
+        r'^\s*(?:derivative|differentiate)\b',
+        caseSensitive: false,
+      ).hasMatch(raw) ||
+          RegExp(r'^\s*d(?:\^\d+)?\s*/\s*d[a-zA-Z]').hasMatch(raw)) {
+        final op = RegExp(
+          r'^\s*d(?:\^(\d+))?\s*/\s*d([a-zA-Z])(?:\^\d+)?\s*(.*)$',
+        ).firstMatch(raw);
+        final String expression;
+        final String variable;
+        final int order;
+        if (op != null) {
+          expression = _trimBrackets(op.group(3) ?? '');
+          variable = op.group(2) ?? 'x';
+          order = int.tryParse(op.group(1) ?? '1') ?? 1;
+        } else {
+          expression = _trimBrackets(
+            _stripPrefix(raw, const ['derivative of ', 'derivative ', 'differentiate ']),
+          );
+          variable = _variableFor(expression);
+          order = 1;
+        }
+        result = await engine.derivativeAsync(
+          expression,
+          x: variable,
+          order: order,
+          lang: lang,
+        );
+      } else if (RegExp(
+        r'^\s*(?:integral|integrate|int)\b',
+        caseSensitive: false,
+      ).hasMatch(raw)) {
+        var body = _stripPrefix(raw, const [
+          'integral ',
+          'integrate ',
+          'int ',
+        ]);
+        var definite = false;
+        var lower = <String>[];
+        var upper = <String>[];
+        final bounds = RegExp(
+          r'^from\s+(\S+)\s+to\s+(\S+)\s+(.*)$',
+          caseSensitive: false,
+        ).firstMatch(body);
+        if (bounds != null) {
+          definite = true;
+          lower = [bounds.group(1)!];
+          upper = [bounds.group(2)!];
+          body = bounds.group(3)!;
+        }
+        var variable = 'x';
+        final differential = RegExp(
+          r'^(.*?)\s*d([a-zA-Z])\s*$',
+        ).firstMatch(body);
+        if (differential != null) {
+          body = differential.group(1)!;
+          variable = differential.group(2)!;
+        }
+        result = await engine.integralAsync(
+          _trimBrackets(body),
+          x: variable,
+          definite: definite,
+          lower: lower,
+          upper: upper,
+          lang: lang,
+        );
+      } else {
+        var text = raw;
+        final solvePrefix = RegExp(
+          r'^\s*solve\b',
+          caseSensitive: false,
+        ).hasMatch(text);
+        text = _stripPrefix(text, const ['solve ', 'simplify ']);
+        if (solvePrefix && !text.contains('=')) text = '$text = 0';
+        result = await engine.solveAnythingAsync(
+          text,
+          x: _variableFor(text),
+          lang: lang,
+        );
+      }
+      if (!mounted) return;
+      setState(() {
+        _result = result;
+        _busy = false;
+      });
+      if (result.ok) context.recordSolve(raw, result);
+      revealWidget(_resultKey);
+    } on EngineCancelled {
+      if (mounted) setState(() => _busy = false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = engineFailureMessage(e, l);
+        _busy = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.l10n;
+    final c = context.colors;
+    final input = SoftCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PageTitle(
+            icon: Icons.auto_awesome_rounded,
+            title: l.t('ui.solve_anything'),
+            subtitle: l.t('ui.type_any_problem_from_any_section_and_read_the'),
+          ),
+          const SizedBox(height: 18),
+          MathInputField(
+            controller: _input,
+            focusNode: _focus,
+            l10n: l,
+            engine: widget.engine,
+            hint: l.t('ui.solve_anything_hint'),
+            trailing: ScanFieldButton(controller: _input),
+            onSubmitted: (_) => _solve(),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            l.t('ui.examples'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              for (final example in _examples)
+                ExampleChip(
+                  label: example,
+                  onTap: () {
+                    _input.text = example;
+                    _solve();
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: _busy ? null : _solve,
+            icon: _busy
+                ? const SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.auto_awesome_rounded, size: 19),
+            label: Text(_busy ? l.t('ui.solving') : l.t('ui.solve_button')),
+          ),
+        ],
+      ),
+    );
+    final result = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_result == null && _error == null)
+          EmptyState(
+            icon: Icons.auto_awesome_rounded,
+            title: l.t('ui.answer_appears_here'),
+            message: l.t('ui.type_a_problem_and_solve'),
+          ),
+        if (_error != null) ...[
+          const SizedBox(height: 16),
+          SoftCard(
+            color: c.warningSoft,
+            borderColor: c.warning.withValues(alpha: 0.4),
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.error_outline_rounded, color: c.warning, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: MathText(
+                    _error!,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (_result != null) ...[
+          const SizedBox(height: 18),
+          Container(
+            key: _resultKey,
+            child: ResultView(
+              result: _result!,
+              l10n: l,
+              problem: _input.text.trim(),
+              onEditInput: () {
+                _focus.requestFocus();
+                _input.selection = TextSelection(
+                  baseOffset: 0,
+                  extentOffset: _input.text.length,
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+    return TwoPaneWorkbench(
+      storageKey: 'universal-solver',
+      dividerLabel: l.t('ui.resize_panes'),
+      onSolve: _solve,
+      onFocusInput: () => _focus.requestFocus(),
+      input: input,
+      result: result,
+    );
+  }
+}

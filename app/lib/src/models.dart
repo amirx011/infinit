@@ -269,6 +269,7 @@ class SolveResult {
     required this.timeMs,
     required this.normalized,
     required this.solution,
+    this.roots = const [],
     required this.isExplicit,
     required this.explicitY,
     required this.paramX,
@@ -424,6 +425,7 @@ class SolveResult {
   final int timeMs;
   final ExView? normalized;
   final ExView? solution;
+  final List<ExView> roots;
   final bool isExplicit;
   final ExView? explicitY;
   final ExView? paramX;
@@ -612,6 +614,7 @@ class SolveResult {
     timeMs: (j['time_ms'] as num?)?.toInt() ?? 0,
     normalized: ExView.fromJson(j['normalized']),
     solution: ExView.fromJson(j['solution']),
+    roots: _exList(j['roots']),
     isExplicit: j['is_explicit'] == true,
     explicitY: ExView.fromJson(j['explicit_y']),
     paramX: ExView.fromJson(j['param_x']),
