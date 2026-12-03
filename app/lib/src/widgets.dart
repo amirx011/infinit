@@ -185,48 +185,35 @@ class MathBlock extends StatelessWidget {
     // Phone cards are narrow; a display-size formula would be clipped by half.
     final narrow = MediaQuery.sizeOf(context).width < 560;
     final effectiveSize = narrow ? size * 0.82 : size;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-      decoration: BoxDecoration(
-        color: accent ? c.accentSoft.withValues(alpha: 0.72) : c.cardAlt,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: accent ? c.accent.withValues(alpha: 0.28) : c.line,
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Align(
-              alignment: rightAligned
-                  ? Alignment.centerRight
-                  : Alignment.centerLeft,
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: Semantics(
-                  label: spokenMath(math.latex, plain: math.plain),
-                  excludeSemantics: true,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Math.tex(
-                      inlineSafeMath(math.latex),
-                      mathStyle: MathStyle.display,
-                      textStyle: TextStyle(
+    final formula = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Align(
+            alignment: rightAligned
+                ? Alignment.centerRight
+                : Alignment.centerLeft,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Semantics(
+                label: spokenMath(math.latex, plain: math.plain),
+                excludeSemantics: true,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Math.tex(
+                    inlineSafeMath(math.latex),
+                    mathStyle: MathStyle.display,
+                    textStyle: TextStyle(
+                      fontSize: effectiveSize,
+                      color: accent ? c.text : c.text.withValues(alpha: 0.92),
+                    ),
+                    onErrorFallback: (error) => Text(
+                      math.pretty,
+                      style: TextStyle(
+                        fontFamily: 'DejaVu Sans Mono',
+                        fontFamilyFallback: const ['monospace', 'Vazirmatn'],
                         fontSize: effectiveSize,
                         color: accent ? c.text : c.text.withValues(alpha: 0.92),
-                      ),
-                      onErrorFallback: (error) => Text(
-                        math.pretty,
-                        style: TextStyle(
-                          fontFamily: 'DejaVu Sans Mono',
-                          fontFamilyFallback: const ['monospace', 'Vazirmatn'],
-                          fontSize: effectiveSize,
-                          color: accent
-                              ? c.text
-                              : c.text.withValues(alpha: 0.92),
-                        ),
                       ),
                     ),
                   ),
@@ -234,15 +221,40 @@ class MathBlock extends StatelessWidget {
               ),
             ),
           ),
-          if (onCopy != null)
-            IconButton(
-              tooltip: tooltip,
-              visualDensity: VisualDensity.compact,
-              icon: Icon(Icons.copy_rounded, size: 19, color: c.muted),
-              onPressed: onCopy,
-            ),
-        ],
+        ),
+        if (onCopy != null)
+          IconButton(
+            tooltip: tooltip,
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.copy_rounded, size: 19, color: c.muted),
+            onPressed: onCopy,
+          ),
+      ],
+    );
+    // A formula sits on the surface that already groups it. A second rounded
+    // panel here made the answer and the live input preview read as nested
+    // boxes; the leading rule keeps the emphasis without drawing a card.
+    if (!accent) {
+      return SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
+          child: formula,
+        ),
+      );
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsetsDirectional.only(start: 14, top: 7, bottom: 7),
+      decoration: BoxDecoration(
+        border: BorderDirectional(
+          start: BorderSide(
+            color: c.accent.withValues(alpha: 0.55),
+            width: 2.5,
+          ),
+        ),
       ),
+      child: formula,
     );
   }
 }
@@ -2354,7 +2366,7 @@ class ResultView extends StatelessWidget {
               padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
               child: MathBlock(
                 math: roots[i],
-                accent: i == 0,
+                accent: true,
                 size: 22,
                 tooltip: l10n.t('ui.copy'),
                 onCopy: () => _copyMath(context, roots[i]),

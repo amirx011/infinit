@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/i18n/catalog.dart';
+import 'package:infinit/src/l10n.dart';
 
 import 'support/ux_harness.dart';
 
@@ -56,7 +57,11 @@ void main() {
   setUpAll(() async {
     await loadUxFonts();
     I18n.instance = await I18n.load();
+    // The blink phase of a focused cursor depends on wall-clock timing, which
+    // made the workbench goldens differ by a caret between local runs and CI.
+    EditableText.debugDeterministicCursor = true;
   });
+  tearDownAll(() => EditableText.debugDeterministicCursor = false);
   setUp(guardLayoutErrors);
 
   testWidgets('home: every size, theme and language', (tester) async {
@@ -99,6 +104,29 @@ void main() {
         );
       }
     }
+  });
+
+  testWidgets('the six area cards share one height in Persian', (tester) async {
+    final settings = await uxSettings(locale: const Locale('fa'), dark: true);
+    await pumpApp(tester, settings, desktopSize);
+
+    final l10n = L10n(const Locale('fa'));
+    final heights = <double>{};
+    for (final key in const [
+      'ui.area.de',
+      'ui.area.calculus',
+      'ui.area.linalg',
+      'ui.area.applications',
+      'ui.area.geometry',
+      'ui.area.workbenches',
+    ]) {
+      final title = find.text(l10n.t(key));
+      expect(title, findsOneWidget, reason: key);
+      final card = find.ancestor(of: title, matching: find.byType(Material));
+      heights.add(tester.getSize(card.first).height);
+    }
+    // A one-line blurb used to make its card shorter than the rest.
+    expect(heights, hasLength(1), reason: 'card heights: $heights');
   });
 
   testWidgets('the matrix ran with the bundled fonts', (tester) async {

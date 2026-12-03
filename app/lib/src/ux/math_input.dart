@@ -327,6 +327,13 @@ class _MathInputFieldState extends State<MathInputField> {
             height: 1.5,
           ),
           decoration: InputDecoration(
+            // The expression is written straight on the page surface.  A
+            // filled outline made it look like a second card inside the
+            // workbench card; the underline still marks the field and tells
+            // the reader where focus is.
+            filled: false,
+            isDense: true,
+            contentPadding: const EdgeInsetsDirectional.fromSTEB(8, 12, 4, 12),
             hintText: widget.hint,
             prefixIcon: Icon(Icons.edit_outlined, size: 20, color: c.muted),
             suffixIcon: Row(
@@ -346,6 +353,19 @@ class _MathInputFieldState extends State<MathInputField> {
                   onPressed: () => setState(() => _showPalette = !_showPalette),
                 ),
               ],
+            ),
+            border: UnderlineInputBorder(borderSide: BorderSide(color: c.line)),
+            enabledBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: c.line),
+            ),
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: c.accent, width: 1.6),
+            ),
+            errorBorder: UnderlineInputBorder(
+              borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.error
+                    .withValues(alpha: 0.7),
+              ),
             ),
           ),
           onSubmitted: (value) => widget.onSubmitted?.call(value),
@@ -395,14 +415,8 @@ class _MathInputFieldState extends State<MathInputField> {
           if (hasPreview)
             MathBlock(math: _preview!, size: 17)
           else
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: c.cardAlt,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: c.line),
-              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
               child: Directionality(
                 textDirection: TextDirection.ltr,
                 child: Text(

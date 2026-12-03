@@ -3430,6 +3430,12 @@ class _AreaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final blurbStyle = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: c.muted, height: 1.5);
+    // Two lines hold every blurb at the normal size; larger text needs more
+    // room, and the hidden ruler below keeps the row even in that case too.
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final blurbLines = scale >= 1.8 ? 4 : (scale >= 1.3 ? 3 : 2);
     return Material(
       color: c.card,
       borderRadius: BorderRadius.circular(OdeRadius.lg),
@@ -3468,10 +3474,29 @@ class _AreaCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 3),
-                    Text(
-                      area.blurb,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: c.muted, height: 1.5),
+                    // Reserve the same number of lines for every blurb so the
+                    // six cards keep one height in every locale.  A one-line
+                    // blurb used to leave its row shorter than the rest.
+                    Stack(
+                      children: [
+                        Text(
+                          area.blurb,
+                          maxLines: blurbLines,
+                          overflow: TextOverflow.ellipsis,
+                          style: blurbStyle,
+                        ),
+                        Visibility(
+                          visible: false,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: Text(
+                            List.filled(blurbLines, 'M').join('\n'),
+                            maxLines: blurbLines,
+                            style: blurbStyle,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

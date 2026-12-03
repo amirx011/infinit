@@ -1032,10 +1032,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final bar = find.byKey(const ValueKey('desktop-zoom-bar'));
-    await tester.tap(
-      find.descendant(of: bar, matching: find.byIcon(Icons.add_rounded)),
-    );
-    await tester.pumpAndSettle();
+    // Two steps, not one: the test font is wider than Vazirmatn, and at a
+    // single step the home page may still fit the virtual window exactly,
+    // which would make the drag below a no-op.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(
+        find.descendant(of: bar, matching: find.byIcon(Icons.add_rounded)),
+      );
+      await tester.pumpAndSettle();
+    }
 
     final list = find.byKey(const ValueKey('home-scroll'));
     final controller = tester.widget<ListView>(list).controller!;
