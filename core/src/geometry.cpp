@@ -1,0 +1,53 @@
+// Infinit Lab — geometry topic dispatcher.
+// SPDX-License-Identifier: Apache-2.0
+#include "geometry.hpp"
+
+#include "geom_math.hpp"
+
+#include <array>
+#include <exception>
+#include <string_view>
+
+namespace ode {
+namespace {
+
+using GeomHandler = Result (*)(const TopicRequest&);
+
+struct GeomRoute {
+    std::string_view id;
+    GeomHandler fn;
+};
+
+// Populated incrementally as each phase's workbenches are implemented.
+constexpr std::array<GeomRoute, 0> kGeomRoutes{};
+
+}  // namespace
+
+Result solveGeometryTopic(const TopicRequest& req) {
+    for (const auto& route : kGeomRoutes) {
+        if (!route.fn || req.topic != route.id) continue;
+        Result r;
+        try {
+            r = route.fn(req);
+        } catch (const std::exception& e) {
+            r.mode = "topic";
+            r.typeId = req.topic;
+            r.engine = "native";
+            setCodedFailure(r, e, req.topic);
+        }
+        syncVerified(r);
+        return r;
+    }
+
+    Result unknown;
+    unknown.ok = false;
+    unknown.verified = false;
+    unknown.mode = "topic";
+    unknown.typeId = req.topic;
+    unknown.engine = "native";
+    unknown.errorCode = "unknown_topic";
+    unknown.errorDetail = req.topic;
+    return unknown;
+}
+
+}  // namespace ode

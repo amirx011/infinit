@@ -229,6 +229,23 @@ struct Result {
     long long timeMs = 0;
 };
 
+// Invariant: `verified` is false whenever `ok` is false or any recorded check
+// failed.  A solver may still set `verified = false` for a correct negative
+// answer (for example "the function is discontinuous"), so this only clears
+// the flag and never restores it.
+inline void syncVerified(Result& r) {
+    if (!r.ok) {
+        r.verified = false;
+        return;
+    }
+    for (const auto& c : r.checks) {
+        if (!c.ok) {
+            r.verified = false;
+            return;
+        }
+    }
+}
+
 // Append a key-based validation.  Math and sentences stay separate: a formula
 // goes in `detailMath`, a sentence in `detailKey`, and `params` holds numbers.
 inline void addCheck(Result& r, const std::string& nameKey, bool ok,
@@ -241,6 +258,7 @@ inline void addCheck(Result& r, const std::string& nameKey, bool ok,
     c.params = params;
     c.detailMath = detailMath;
     r.checks.push_back(std::move(c));
+    if (!ok) r.verified = false;
 }
 
 // User-facing English text for a coded engine failure.

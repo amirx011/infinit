@@ -28,6 +28,7 @@ set(ODE_SOURCES
     src/calculus_more.cpp
     src/limits.cpp
     src/topics.cpp
+    src/geometry.cpp
     src/series_solutions.cpp
     src/linear_systems.cpp
     src/linalg.cpp
@@ -230,6 +231,9 @@ if(ODE_BUILD_TESTS)
   add_executable(odetest_topic_regressions test/test_topic_regressions.cpp)
   target_link_libraries(odetest_topic_regressions PRIVATE odecore)
 
+  add_executable(odetest_geometry test/test_geometry.cpp)
+  target_link_libraries(odetest_geometry PRIVATE odecore)
+
   # One executable, one row per case: `odetest_sweep <n>` runs case n only.
   add_executable(odetest_sweep test/test_sweep.cpp)
   target_link_libraries(odetest_sweep PRIVATE odecore)
@@ -255,6 +259,7 @@ if(ODE_BUILD_TESTS)
   add_test(NAME pde_series COMMAND odetest_pde_series)
   add_test(NAME calculus_topics COMMAND odetest_calculus_topics)
   add_test(NAME topic_regressions COMMAND odetest_topic_regressions)
+  add_test(NAME geometry COMMAND odetest_geometry)
   add_test(NAME latex_conv COMMAND odetest_latex_conv)
   add_test(NAME ode_policy COMMAND odetest_policy)
 

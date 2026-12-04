@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "topics.hpp"
 
+#include "geometry.hpp"
+
 #include "series_solutions.hpp"
 #include "linear_systems.hpp"
 #include "linalg.hpp"
@@ -5451,6 +5453,11 @@ Result solveTopic(const TopicRequest& req) {
     const bool en = req.lang != "fa";
     const std::string& t = req.topic;
     try {
+        if (t.rfind("geom_", 0) == 0) {
+            Result r = solveGeometryTopic(req);
+            syncVerified(r);
+            return r;
+        }
         if (t == "growth_decay") return growthDecay(req, en);
         if (t == "cooling") return newtonCooling(req, en);
         if (t == "logistic") return logistic(req, en);

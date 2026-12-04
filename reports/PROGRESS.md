@@ -479,3 +479,41 @@ component. `reports/guards.md` documents each guard and its deliberate limits.
 **Phase 8 — closing report.** `reports/FINAL_REPORT.md` part II carries the
 per-severity and per-category counts, the measurements, what could not be
 checked and the follow-ups.
+
+## Geometry campaign, Phase 0 (2026-12-04)
+
+**Baseline before Phase 0.** `ctest` 269/269, `pytest` 734 passed,
+`compare_cpp.py` 68 passed / 1 skipped, and every audit guard OK except
+`check_license`: `Settings does not open the licence page`. `LicencesPage`
+exists but is not instantiated anywhere. The owner chose to fix the guard
+rather than the Settings UI (D-057). Flutter was not reached in the first
+baseline run because `run_tests.sh` stops at the first failing guard.
+
+**Changes.** `syncVerified` in `core/src/solver.hpp`; `addCheck` clears
+`verified` on a failed check. New `geom_math.hpp`, `geom_common.hpp`,
+`geometry.hpp`, `geometry.cpp` and `core/test/test_geometry.cpp`.
+`geom_*` prefix routing in `topics.cpp`; `src/geometry.cpp` and the
+`odetest_geometry` ctest entry in `core/CMakeLists.txt`. The route table is an
+empty `std::array<GeomRoute, 0>` because a zero-size C array is ill-formed C++.
+`check_license.sh` now accepts Settings -> `LicencesPage` or About ->
+`showLicensePage`. Decisions D-056 (ask before real decisions) and D-057
+(licence route) are recorded in `reports/DECISIONS.md`.
+
+**Results after Phase 0.** `odetest_geometry` all checks passed; `ctest`
+270/270; `pytest` 734 passed; `compare_cpp.py` 68 passed / 1 skipped; all audit
+guards OK; `flutter analyze --no-pub --no-fatal-infos` no issues; `flutter test
+--no-pub` 474 passed / 19 skipped. A final `./scripts/run_tests.sh` exited 0
+with `All checks completed.`
+
+**Flutter environment note.** The first full run failed with `Type 'Hyphens'
+not found` because `app/.dart_tool/package_config.json` pointed at
+`/home/RooTx/flutter` (Flutter 3.50.0) while `run_tests.sh` uses
+`~/toolchains/flutter-sdk` (Flutter 3.47.8). `flutter pub get --offline` with
+the pinned SDK regenerated the package config; the `pubspec.lock` churn
+(`test_api` 0.7.14 -> 0.7.12, removed `listen`) was reverted. `.dart_tool/` is
+generated and untracked.
+
+**Open items.** `LicencesPage` is still not instantiated; the guard accepts the
+About route, and the dead page is a follow-up. Phase 1 workbenches, their locale
+keys, `kTopicCatalog` entries, navigation wiring and `geom_scene_2d` are not
+started.

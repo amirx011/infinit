@@ -305,3 +305,21 @@ instead of a bare PNG. `ScanFlowPage.initialReading` opens the review screen
 with that reading, so corrections survive Use, and the overlay boxes still line
 up with the pixels. If the strokes changed after the last recognition, the
 board omits the reading and the flow recognises the raster again.
+
+## D-056 — The owner is asked before every real design choice
+For the geometry campaign the owner asked to be consulted before algorithm or
+policy choices, interface/API changes, new dependencies, deletions or rewrites,
+user-visible behaviour changes, visual/golden changes and build/release work.
+Routine work — tests, regressions, typos, comments, naming, small behaviour-
+preserving refactors, fast checks and matching documentation — continues
+without a question. This supersedes the "run continuously, do not ask" default
+in the skill's autonomy section for this campaign.
+
+## D-057 — The licence guard accepts the About route
+Settings does not open `LicencesPage`; About opens `showLicensePage`, which
+includes the app's own Apache-2.0 entry registered by `registerAppLicence()`.
+`check_license.sh` now accepts either Settings -> `LicencesPage` or About ->
+`showLicensePage`, so the requirement is still "a licence page is reachable".
+`LicencesPage` remains unused; it is recorded as a dead-UI follow-up rather
+than silently deleted. This was the owner's chosen route (fix the guard, not
+the Settings UI).
