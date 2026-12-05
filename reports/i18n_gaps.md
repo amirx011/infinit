@@ -5,7 +5,7 @@ catalogue carries the same keys, so the app never shows a raw key, but the ten
 other catalogues lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 744 such keys today (7, 440 strings over ten
+   English value. There are 1, 024 such keys today (10, 240 strings over ten
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The ten
    catalogues translate the main UI, but 2, 532 to 2, 572 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (4, 830 keys).
+- `en.json` — source language (5, 110 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,16 +28,16 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `ar` | 4, 086 | 744 | 2, 532 |
-| `de` | 4, 086 | 744 | 2, 569 |
-| `es` | 4, 086 | 744 | 2, 543 |
-| `fr` | 4, 086 | 744 | 2, 572 |
-| `hi` | 4, 086 | 744 | 2, 532 |
-| `ja` | 4, 086 | 744 | 2, 532 |
-| `pt` | 4, 086 | 744 | 2, 540 |
-| `ru` | 4, 086 | 744 | 2, 531 |
-| `tr` | 4, 086 | 744 | 2, 540 |
-| `zh` | 4, 086 | 744 | 2, 533 |
+| `ar` | 4, 086 | 1, 024 | 2, 532 |
+| `de` | 4, 086 | 1, 024 | 2, 569 |
+| `es` | 4, 086 | 1, 024 | 2, 543 |
+| `fr` | 4, 086 | 1, 024 | 2, 572 |
+| `hi` | 4, 086 | 1, 024 | 2, 532 |
+| `ja` | 4, 086 | 1, 024 | 2, 532 |
+| `pt` | 4, 086 | 1, 024 | 2, 540 |
+| `ru` | 4, 086 | 1, 024 | 2, 531 |
+| `tr` | 4, 086 | 1, 024 | 2, 540 |
+| `zh` | 4, 086 | 1, 024 | 2, 533 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 study articles, UI descriptions, ODE notes, topic notes, error sentences,
@@ -241,3 +241,283 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `topic.geom_phase_geometry.field.g.label`
 `topic.geom_phase_geometry.field.x0.label`
 `topic.geom_phase_geometry.field.y0.label`
+`check.geom_conic_center`
+`check.geom_conic_classification`
+`check.geom_conic_determinant`
+`check.geom_conic_trace`
+`check.geom_fit_normal_equations`
+`check.geom_fit_orthogonal_residual`
+`check.geom_fit_sse`
+`check.geom_quadratic_form_signature`
+`check.geom_quadratic_form_trace`
+`check.geom_quadric_class`
+`check.geom_quadric_determinant`
+`check.geom_quadric_signature`
+`check.geom_quadric_trace`
+`check.geom_transform3_columns`
+`check.geom_transform3_inverse`
+`check.geom_transform3_orthogonal`
+`check.geom_transform3_point`
+`check.geom_transform3_quaternion`
+`check.geom_transform_columns`
+`check.geom_transform_determinant`
+`check.geom_transform_fixed`
+`check.geom_transform_inverse`
+`check.geom_transform_point`
+`error.geom_bad_axis`
+`error.geom_bad_data`
+`error.geom_bad_degree`
+`error.geom_bad_dimension`
+`error.geom_bad_matrix`
+`error.geom_bad_quaternion`
+`error.geom_nonrational_coefficient`
+`error.geom_not_symmetric`
+`error.geom_singular_normal_equations`
+`error.geom_underdetermined`
+`error.geom_unknown_euler_order`
+`error.geom_unknown_transform`
+`step.note.geom_conic_canonical`
+`step.note.geom_conic_invariants`
+`step.note.geom_conic_rotation`
+`step.note.geom_fit_normal_equations`
+`step.note.geom_fit_polynomial`
+`step.note.geom_quadratic_form_matrix`
+`step.note.geom_quadratic_form_signature`
+`step.note.geom_quadric_invariants`
+`step.note.geom_quadric_signs`
+`step.note.geom_transform3_image`
+`step.note.geom_transform3_matrix`
+`step.note.geom_transform_image`
+`step.note.geom_transform_matrix`
+`step.title.geom_conic_canonical`
+`step.title.geom_conic_invariants`
+`step.title.geom_conic_rotation`
+`step.title.geom_fit_normal_equations`
+`step.title.geom_fit_polynomial`
+`step.title.geom_quadratic_form_matrix`
+`step.title.geom_quadratic_form_signature`
+`step.title.geom_quadric_invariants`
+`step.title.geom_quadric_signs`
+`step.title.geom_transform3_image`
+`step.title.geom_transform3_matrix`
+`step.title.geom_transform_image`
+`step.title.geom_transform_matrix`
+`topic.geom_conic_classify.blurb`
+`topic.geom_conic_classify.field.a.label`
+`topic.geom_conic_classify.field.b.label`
+`topic.geom_conic_classify.field.c.label`
+`topic.geom_conic_classify.field.d.label`
+`topic.geom_conic_classify.field.e.label`
+`topic.geom_conic_classify.field.f.label`
+`topic.geom_conic_classify.title`
+`topic.geom_least_squares_fit.blurb`
+`topic.geom_least_squares_fit.field.degree.label`
+`topic.geom_least_squares_fit.field.xs.label`
+`topic.geom_least_squares_fit.field.ys.label`
+`topic.geom_least_squares_fit.title`
+`topic.geom_quadratic_form.blurb`
+`topic.geom_quadratic_form.field.m.label`
+`topic.geom_quadratic_form.field.n.label`
+`topic.geom_quadratic_form.title`
+`topic.geom_quadric_classify.blurb`
+`topic.geom_quadric_classify.field.a.label`
+`topic.geom_quadric_classify.field.b.label`
+`topic.geom_quadric_classify.field.c.label`
+`topic.geom_quadric_classify.field.d.label`
+`topic.geom_quadric_classify.field.e.label`
+`topic.geom_quadric_classify.field.f.label`
+`topic.geom_quadric_classify.field.g.label`
+`topic.geom_quadric_classify.field.h.label`
+`topic.geom_quadric_classify.field.i.label`
+`topic.geom_quadric_classify.field.j.label`
+`topic.geom_quadric_classify.title`
+`topic.geom_transform_2d.blurb`
+`topic.geom_transform_2d.field.a.label`
+`topic.geom_transform_2d.field.angle.label`
+`topic.geom_transform_2d.field.axis.label`
+`topic.geom_transform_2d.field.b.label`
+`topic.geom_transform_2d.field.c.label`
+`topic.geom_transform_2d.field.d.label`
+`topic.geom_transform_2d.field.kind.label`
+`topic.geom_transform_2d.field.kx.label`
+`topic.geom_transform_2d.field.ky.label`
+`topic.geom_transform_2d.field.px.label`
+`topic.geom_transform_2d.field.py.label`
+`topic.geom_transform_2d.field.sx.label`
+`topic.geom_transform_2d.field.sy.label`
+`topic.geom_transform_2d.field.tx.label`
+`topic.geom_transform_2d.field.ty.label`
+`topic.geom_transform_2d.kind.matrix`
+`topic.geom_transform_2d.kind.reflect`
+`topic.geom_transform_2d.kind.rotate`
+`topic.geom_transform_2d.kind.scale`
+`topic.geom_transform_2d.kind.shear`
+`topic.geom_transform_2d.kind.translate`
+`topic.geom_transform_2d.title`
+`topic.geom_transform_3d.blurb`
+`topic.geom_transform_3d.field.angle.label`
+`topic.geom_transform_3d.field.axis.label`
+`topic.geom_transform_3d.field.kind.label`
+`topic.geom_transform_3d.field.m.label`
+`topic.geom_transform_3d.field.order.label`
+`topic.geom_transform_3d.field.pitch.label`
+`topic.geom_transform_3d.field.px.label`
+`topic.geom_transform_3d.field.py.label`
+`topic.geom_transform_3d.field.pz.label`
+`topic.geom_transform_3d.field.qw.label`
+`topic.geom_transform_3d.field.qx.label`
+`topic.geom_transform_3d.field.qy.label`
+`topic.geom_transform_3d.field.qz.label`
+`topic.geom_transform_3d.field.roll.label`
+`topic.geom_transform_3d.field.sx.label`
+`topic.geom_transform_3d.field.sy.label`
+`topic.geom_transform_3d.field.sz.label`
+`topic.geom_transform_3d.field.tx.label`
+`topic.geom_transform_3d.field.ty.label`
+`topic.geom_transform_3d.field.tz.label`
+`topic.geom_transform_3d.field.yaw.label`
+`topic.geom_transform_3d.kind.axis_angle`
+`topic.geom_transform_3d.kind.euler`
+`topic.geom_transform_3d.kind.matrix`
+`topic.geom_transform_3d.kind.quaternion`
+`topic.geom_transform_3d.kind.reflect`
+`topic.geom_transform_3d.kind.scale`
+`topic.geom_transform_3d.kind.translate`
+`topic.geom_transform_3d.title`
+`ui.type.geom_conic_classify`
+`ui.type.geom_least_squares_fit`
+`ui.type.geom_quadratic_form`
+`ui.type.geom_quadric_classify`
+`ui.type.geom_transform_2d`
+`ui.type.geom_transform_3d`
+`warning.geom_quadratic_form_numeric_eigenvalues`
+`warning.geom_quadric_numeric_eigenvalues`
+`warning.geom_singular_transform`
+`warning.geom_transform_numeric_quaternion`
+`check.geom_christoffel_metric`
+`check.geom_christoffel_symmetry`
+`check.geom_geodesic_equations`
+`check.geom_geodesic_initial`
+`check.geom_geodesic_numeric`
+`check.geom_geodesic_speed`
+`check.geom_surface_asymptotic`
+`check.geom_surface_direction`
+`check.geom_surface_first_determinant`
+`check.geom_surface_first_positive`
+`check.geom_surface_gauss`
+`check.geom_surface_gram`
+`check.geom_surface_mean`
+`check.geom_surface_mixed_partial`
+`check.geom_surface_normal_curvature`
+`check.geom_surface_plane`
+`check.geom_surface_regular`
+`check.geom_surface_second_normal`
+`check.geom_surface_tangent_normal`
+`check.geom_surface_unit_normal`
+`error.geom_degenerate_direction`
+`error.geom_singular_surface`
+`error.geom_unknown_surface_form`
+`step.note.geom_christoffel_metric`
+`step.note.geom_christoffel_symbols`
+`step.note.geom_geodesic_equations`
+`step.note.geom_geodesic_path`
+`step.note.geom_surface_derivatives`
+`step.note.geom_surface_parametrization`
+`step.title.geom_christoffel_metric`
+`step.title.geom_christoffel_symbols`
+`step.title.geom_geodesic_equations`
+`step.title.geom_geodesic_path`
+`step.title.geom_surface_derivatives`
+`step.title.geom_surface_parametrization`
+`topic.geom_christoffel.blurb`
+`topic.geom_christoffel.field.f.label`
+`topic.geom_christoffel.field.form.label`
+`topic.geom_christoffel.field.u0.label`
+`topic.geom_christoffel.field.v0.label`
+`topic.geom_christoffel.field.x.label`
+`topic.geom_christoffel.field.y.label`
+`topic.geom_christoffel.field.z.label`
+`topic.geom_christoffel.form.graph`
+`topic.geom_christoffel.form.parametric`
+`topic.geom_christoffel.title`
+`topic.geom_first_fundamental.blurb`
+`topic.geom_first_fundamental.field.f.label`
+`topic.geom_first_fundamental.field.form.label`
+`topic.geom_first_fundamental.field.u0.label`
+`topic.geom_first_fundamental.field.v0.label`
+`topic.geom_first_fundamental.field.x.label`
+`topic.geom_first_fundamental.field.y.label`
+`topic.geom_first_fundamental.field.z.label`
+`topic.geom_first_fundamental.form.graph`
+`topic.geom_first_fundamental.form.parametric`
+`topic.geom_first_fundamental.title`
+`topic.geom_geodesics.blurb`
+`topic.geom_geodesics.field.f.label`
+`topic.geom_geodesics.field.form.label`
+`topic.geom_geodesics.field.speed.label`
+`topic.geom_geodesics.field.steps.label`
+`topic.geom_geodesics.field.theta.label`
+`topic.geom_geodesics.field.tmax.label`
+`topic.geom_geodesics.field.u0.label`
+`topic.geom_geodesics.field.v0.label`
+`topic.geom_geodesics.field.x.label`
+`topic.geom_geodesics.field.y.label`
+`topic.geom_geodesics.field.z.label`
+`topic.geom_geodesics.form.graph`
+`topic.geom_geodesics.form.parametric`
+`topic.geom_geodesics.title`
+`topic.geom_second_fundamental.blurb`
+`topic.geom_second_fundamental.field.f.label`
+`topic.geom_second_fundamental.field.form.label`
+`topic.geom_second_fundamental.field.u0.label`
+`topic.geom_second_fundamental.field.v0.label`
+`topic.geom_second_fundamental.field.x.label`
+`topic.geom_second_fundamental.field.y.label`
+`topic.geom_second_fundamental.field.z.label`
+`topic.geom_second_fundamental.form.graph`
+`topic.geom_second_fundamental.form.parametric`
+`topic.geom_second_fundamental.title`
+`topic.geom_surface_curvature.blurb`
+`topic.geom_surface_curvature.field.f.label`
+`topic.geom_surface_curvature.field.form.label`
+`topic.geom_surface_curvature.field.u0.label`
+`topic.geom_surface_curvature.field.v0.label`
+`topic.geom_surface_curvature.field.x.label`
+`topic.geom_surface_curvature.field.y.label`
+`topic.geom_surface_curvature.field.z.label`
+`topic.geom_surface_curvature.form.graph`
+`topic.geom_surface_curvature.form.parametric`
+`topic.geom_surface_curvature.title`
+`topic.geom_surface_curves.blurb`
+`topic.geom_surface_curves.field.f.label`
+`topic.geom_surface_curves.field.form.label`
+`topic.geom_surface_curves.field.theta.label`
+`topic.geom_surface_curves.field.u0.label`
+`topic.geom_surface_curves.field.v0.label`
+`topic.geom_surface_curves.field.x.label`
+`topic.geom_surface_curves.field.y.label`
+`topic.geom_surface_curves.field.z.label`
+`topic.geom_surface_curves.form.graph`
+`topic.geom_surface_curves.form.parametric`
+`topic.geom_surface_curves.title`
+`topic.geom_surface_tangent.blurb`
+`topic.geom_surface_tangent.field.f.label`
+`topic.geom_surface_tangent.field.form.label`
+`topic.geom_surface_tangent.field.u0.label`
+`topic.geom_surface_tangent.field.v0.label`
+`topic.geom_surface_tangent.field.x.label`
+`topic.geom_surface_tangent.field.y.label`
+`topic.geom_surface_tangent.field.z.label`
+`topic.geom_surface_tangent.form.graph`
+`topic.geom_surface_tangent.form.parametric`
+`topic.geom_surface_tangent.title`
+`ui.type.geom_christoffel`
+`ui.type.geom_first_fundamental`
+`ui.type.geom_geodesics`
+`ui.type.geom_second_fundamental`
+`ui.type.geom_surface_curvature`
+`ui.type.geom_surface_curves`
+`ui.type.geom_surface_tangent`
+`warning.geom_geodesic_numeric_failure`
+`warning.geom_geodesic_path_numeric`
+`warning.geom_surface_numeric_curvature`

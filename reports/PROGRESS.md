@@ -666,3 +666,89 @@ checkout resolved against another SDK cannot feed the pinned engine a stale
 
 **Open items.** Separatrix tracing and global nonlinear phase portraits stay
 in the dynamical-systems pages.
+
+## Geometry campaign, Phase 3 complete — linear-algebra bridge (2026-12-05)
+
+**Scope.** Six workbenches that connect the linear-algebra engine to geometry:
+`geom_transform_2d`, `geom_transform_3d`, `geom_conic_classify`,
+`geom_quadric_classify`, `geom_quadratic_form` and `geom_least_squares_fit`.
+The owner chose named transforms plus a raw matrix as input, and exact
+classification with a labelled numeric fallback where the characteristic
+polynomial does not close.
+
+**Changes.** `core/src/geometry_lin.cpp` implements all six workbenches without
+touching `core/src/linalg.cpp`. `geom_transform_2d`/`geom_transform_3d` compose
+`matrix`, `rotate`, `scale`, `shear`, `reflect` and `translate` (3D also
+axis-angle, Euler with an explicit order, and a quaternion), then report the
+matrix, determinant, inverse and probe images, with a singular transform warned
+and left without an inverse. The conic and quadric workbenches classify through
+the exact eigenvalues and the affine part; the quadratic form reports its
+matrix, eigenvalues, signature, definiteness and diagonal form. Least squares
+solves the normal equations exactly, refuses underdetermined and singular
+systems, and verifies the normal equations plus the orthogonal residual. The
+route table grows from 17 to 23 entries; the Flutter catalogue gains six entries,
+navigation uses pages 188-193 under Geometry, and `en`/`fa` gain the topic,
+field, choice, step, check, warning and error keys (both catalogues reach 4,983
+keys). The other ten catalogues fall back and are listed in
+`reports/i18n_gaps.md` (897 missing keys at this point).
+
+**Tests.** The native Phase 3 block in `core/test/test_geometry.cpp` pins a
+rotation/reflection composition, a 3D Euler rotation, the conic classes
+(ellipse, hyperbola, parabola, circle and the degenerate cases), the quadric
+classes, the quadratic-form signature, and the least-squares line/quadratic with
+its underdetermined and singular refusals. Six SymPy oracle tests re-derive the
+transforms, the eigenvalue classifications and the normal-equation solution.
+
+**Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
+764 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
+`flutter analyze` no errors or warnings (the pre-existing `material.dart` infos
+remain); `flutter test` 501 passed / 19 skipped; the i18n guard 6 passed.
+
+**Open items.** Phase 4 adds the surface and geodesic workbenches.
+
+## Geometry campaign, Phase 4 complete — surfaces, curvature and geodesics (2026-12-05)
+
+**Scope.** Seven workbenches on surfaces: `geom_surface_tangent`,
+`geom_first_fundamental`, `geom_second_fundamental`,
+`geom_surface_curvature`, `geom_surface_curves`, `geom_christoffel` and
+`geom_geodesics`. The owner chose the parametric/graph selector and a symbolic
+ODE system plus a numeric geodesic path.
+
+**Changes.** `core/src/geometry_surf.cpp` reduces both surface forms to one map
+`r(u, v)` before differentiating, takes every derivative symbolically, and
+substitutes `(u0, v0)` only at the end so special angles stay exact. The
+workbenches report the normal/tangent plane, `E, F, G` and the line/area
+elements, `e, f, g` and the Weingarten matrix, `K`, `H`, the principal
+curvatures and the local shape, the normal curvature of a direction and the
+asymptotic directions, the six Christoffel symbols with symmetry and
+metric-compatibility checks, and the geodesic equations with a constant-speed
+RK4 path. Principal curvatures are `H ± sqrt(H^2 - K)` accepted only when both
+Vieta identities verify exactly; otherwise the result sets `closedForm = false`
+and labels the numeric roots. The geodesic path is always numeric and labelled
+`warning.geom_geodesic_path_numeric`; its equations are independently checked
+against the Euler-Lagrange equations of `E u'^2 + 2F u'v' + G v'^2`. The route
+table grows from 23 to 30 entries. The Flutter catalogue gains seven entries,
+navigation uses pages 194-200 under Geometry, and `en`/`fa` gain 127 keys (both
+catalogues reach 5,110 keys); the other ten catalogues fall back and the gap
+list grows to 1,024 keys. `geom::sumTerms` moved into `core/src/geom_common.hpp`
+so the Phase 3 and Phase 4 expression formatting share one implementation.
+
+**Tests.** The native Phase 4 block pins the unit sphere at the equator
+(`normal = (1, 0, 0)`, plane `x = 1`, `E = G = 1`, `e = g = -1`, `K = 1`,
+`H = -1`, umbilic), the saddle `z = u^2 - v^2` (`K = -4/25`, exact surd
+principal curvatures, asymptotic directions 45 and 135 degrees), the cylinder
+(parabolic, one zero principal curvature), the plane (planar), the paraboloid
+Christoffel symbols, the sphere geodesic equations and constant speed, the flat
+cylinder geodesic, and the singular/unknown-form/bad-parameter refusals. Six
+SymPy oracle tests re-derive the tangent plane, both fundamental forms, the
+curvatures, the normal and asymptotic directions, the Christoffel symbols and
+the geodesic path.
+
+**Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
+770 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
+`flutter analyze` no errors or warnings (the pre-existing `material.dart` infos
+remain); `flutter test` 508 passed / 19 skipped; `./scripts/run_tests.sh`
+exited 0 with `All checks completed.`
+
+**Open items.** Global surface theory (Gauss-Bonnet, parallel transport,
+minimal surfaces) stays for the next phase.

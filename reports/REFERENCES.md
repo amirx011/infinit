@@ -38,11 +38,12 @@ lending page; no unauthorised copy was downloaded.
   radical axis (link).
 - **Phase 2 (done)** — Shifrin §1.1–1.2 and ch. 2; Crane §3.3; Pressley
   ch. 1–4 (link); do Carmo ch. 1–3 (link); Arnold (link) for the phase plane.
-- **Phase 3 (linear-algebra bridge)** — Fuller §4-2–4-4, §5-13, §11-5–11-6;
+- **Phase 3 (done)** — Fuller §4-2–4-4, §5-13, §11-5–11-6;
   Strang ch. 5–6; Hoffman ch. 8–10; Trefethen; Audin (link); Kostrikin & Manin
   (link); Dunn & Parberry; Eberly `ClassifyingQuadrics`.
-- **Phases 4–5 (surfaces, curvature, geodesics)** — Shifrin ch. 2–3; Crane
-  ch. 5–8; Pressley; do Carmo; Lee (link); Eberly curvature/geodesic PDFs.
+- **Phase 4 (done)** — Shifrin ch. 2–3; Crane ch. 5–8; Pressley; do Carmo;
+  Lee (link); Eberly curvature/geodesic PDFs.
+- **Phase 5 (remaining surfaces)** — the same sources for the global theory.
 - **Phase 6 (computational/algebraic geometry)** — de Berg; CGAL;
   CP-Algorithms; KACTL; Cox–Little–O'Shea; Eberly distance/intersection PDFs.
 

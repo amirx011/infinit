@@ -393,3 +393,51 @@ framework and the pinned engine fails on missing framework symbols. The script
 therefore runs `flutter pub get` with the selected `FLUTTER_BIN` before
 `flutter analyze`/`flutter test`. The alternative — committing `.dart_tool` —
 was rejected because it is generated state and would pin one machine's paths.
+
+## D-063 — The linear-algebra bridge reads a named transform or a raw matrix
+`geom_transform_2d`/`geom_transform_3d` accept either a named operation
+(`matrix`, `rotate`, `scale`, `shear`, `reflect`, `translate`; 3D also
+axis-angle, Euler with an explicit order, and a quaternion) or the matrix
+entries directly, and always report the composed matrix, its determinant, its
+inverse when it exists and the image of a probe point. The inverse is checked by
+multiplying back to the identity, not by trusting the formula, and a singular
+transform is reported with `warning.geom_singular_transform` rather than an
+inverse. `geom_conic_classify`, `geom_quadric_classify` and
+`geom_quadratic_form` classify through the exact eigenvalues of the symmetric
+matrix; when `solvePoly` cannot close the characteristic polynomial they fall
+back to a numeric symmetric eigensolver, set `closedForm = false` and emit
+`warning.geom_*_numeric_eigenvalues`, and the signature/rank checks still have to
+pass. `geom_least_squares_fit` solves the normal equations exactly, refuses
+`geom_underdetermined` when the degree exceeds the distinct abscissae and
+`geom_singular_normal_equations` when the normal matrix is singular, and
+verifies both the normal equations and the orthogonality of the residual.
+`core/src/linalg.cpp` is not modified; the bridge lives in
+`core/src/geometry_lin.cpp`.
+
+## D-064 — Surfaces are one parametric map, and curvature is exact-first
+Every Phase 4 workbench reduces `form=parametric` (`x(u,v), y(u,v), z(u,v)`) and
+`form=graph` (`z=f(x,y)`) to the same map before differentiating, so the graph
+branch is `(u, v, f(u, v))` and no formula is duplicated. All first and second
+derivatives are symbolic; the point `(u0, v0)` is substituted only afterwards,
+which keeps `pi/2`, `pi/3` and similar angles exact. `geom_surface_tangent`
+reports the unnormalised normal (the tangent plane is written as
+`N·(X - r) = 0`), the unit normal and the plane; `geom_first_fundamental` reports
+`E, F, G, W = EG - F^2`, the line and area elements and the angle between the
+parameter curves; `geom_second_fundamental` reports `e, f, g` and the Weingarten
+matrix; `geom_surface_curvature` reports `K = (eg - f^2)/W`,
+`H = (eG - 2fF + gE)/(2W)` and the principal curvatures, classified as
+`elliptic`, `parabolic`, `hyperbolic` or `planar`. The principal curvatures are
+`H ± sqrt(H^2 - K)` accepted only when both Vieta identities verify exactly;
+otherwise the workbench sets `closedForm = false` and reports the numeric roots
+with `warning.geom_surface_numeric_curvature`. `geom_surface_curves` evaluates
+the normal curvature of the direction `cos(theta) r_u + sin(theta) r_v` and the
+asymptotic directions of `e + 2ft + gt^2 = 0`. `geom_christoffel` builds the six
+symbols from the metric derivatives and verifies both symmetry and metric
+compatibility; `geom_geodesics` writes the two equations
+`u''^k + Gamma^k_ij u'^i u'^j = 0`, then integrates them with classical RK4 from
+`(u0, v0)` in the direction `theta` at the given speed. The path is always
+numeric and labelled `closedForm = false` with
+`warning.geom_geodesic_path_numeric`; the constant-speed check must stay within
+1e-4 relative drift. A zero Gram determinant is refused as
+`geom_singular_surface`, an unknown form as `geom_unknown_surface_form`, and a
+bad integration parameter as `geom_bad_parameter`.
