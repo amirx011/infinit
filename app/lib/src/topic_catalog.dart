@@ -5108,6 +5108,18 @@ const kTopicCatalog = <String, TopicSpec>{
     icon: Icons.filter_center_focus_rounded,
     fields: [
       TopicField(
+        'case',
+        labelKey: 'topic.geom_projective_2d.field.case.label',
+        initial: 'homography',
+        choices: [
+          TopicChoice(
+            'homography',
+            'topic.geom_projective_2d.case.homography',
+          ),
+          TopicChoice('duality', 'topic.geom_projective_2d.case.duality'),
+        ],
+      ),
+      TopicField(
         'givens',
         labelKey: 'topic.geom_projective_2d.field.givens.label',
         initial: 'matrix',
@@ -5118,6 +5130,12 @@ const kTopicCatalog = <String, TopicSpec>{
             'topic.geom_projective_2d.givens.correspondences',
           ),
         ],
+      ),
+      TopicField(
+        'conic',
+        labelKey: 'topic.geom_projective_2d.field.conic.label',
+        initial: '1, 0, 0; 0, 1, 0; 0, 0, -1',
+        matrix: true,
       ),
       TopicField(
         'h',

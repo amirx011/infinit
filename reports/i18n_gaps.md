@@ -760,3 +760,4 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.reset_view`
 `ui.solid_preview`
 `topic.geom_barycentric.case.trilinear` `topic.geom_barycentric.field.tri.label` `check.geom_trilinear_relation` `check.geom_trilinear_normalized`
+`topic.geom_projective_2d.field.case.label` `topic.geom_projective_2d.case.homography` `topic.geom_projective_2d.case.duality` `topic.geom_projective_2d.field.conic.label` `step.title.geom_projective_duality` `step.note.geom_projective_duality` `check.geom_duality_incidence` `check.geom_duality_adjugate` `check.geom_duality_pole`

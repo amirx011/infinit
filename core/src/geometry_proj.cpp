@@ -310,6 +310,121 @@ bool collinear(const std::vector<Vec2>& p) {
 Result geomProjective2dTopicImpl(const TopicRequest& req) {
     Result r;
     geom::baseId(r, req.topic, "x");
+    const std::string mode = req.text("case", "homography");
+    if (mode == "duality") {
+        // Polarity with respect to a conic: the polar of P is C P and the
+        // pole of l is C^{-1} l.  Symmetrising keeps C^T = C, which is what
+        // makes polarity preserve incidence.
+        auto conic = parseMatrix3(
+            req.text("conic", "1, 0, 0, 0, 1, 0, 0, 0, -1"), "conic");
+        for (int i = 0; i < 3; ++i) {
+            for (int j = i; j < 3; ++j) {
+                const Ex s = simplifyStrong(Mul(
+                    Num(Rational(1, 2)),
+                    Add({conic[static_cast<size_t>(i)][static_cast<size_t>(j)],
+                         conic[static_cast<size_t>(j)][static_cast<size_t>(i)]})));
+                conic[static_cast<size_t>(i)][static_cast<size_t>(j)] = s;
+                conic[static_cast<size_t>(j)][static_cast<size_t>(i)] = s;
+            }
+        }
+        const Ex det = simplifyStrong(geom::det3(conic));
+        if (geom::isZeroEx(det)) {
+            geom::failCode(r, "geom_bad_matrix", "the conic is singular");
+            return r;
+        }
+        const auto inv = inverse3(conic, det);
+        std::array<std::array<Ex, 3>, 3> adj{};
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+                adj[static_cast<size_t>(i)][static_cast<size_t>(j)] =
+                    simplifyStrong(Mul(det, inv[static_cast<size_t>(i)]
+                                               [static_cast<size_t>(j)]));
+        const Vec2 point = parsePoint(req, "p", "1, 1");
+        const std::vector<Ex> lineNumbers =
+            parseNumbers(req.text("line", "1, 0, 0"), "line");
+        if (lineNumbers.size() != 3) {
+            geom::failCode(r, "geom_bad_data",
+                           "a line needs three coefficients");
+            return r;
+        }
+        const std::array<Ex, 3> ph{point.x, point.y, Num(1)};
+        const std::array<Ex, 3> line{lineNumbers[0], lineNumbers[1],
+                                     lineNumbers[2]};
+        const std::array<Ex, 3> polar = apply3(conic, ph);
+        const std::array<Ex, 3> pole = apply3(inv, line);
+
+        geom::addStep(r, "step.title.geom_projective_duality",
+                      Sym("l_P = C P,  P_l = C^{-1} l"),
+                      "step.note.geom_projective_duality");
+
+        r.solution = Sym("polar = " +
+                         geom::point3Text(polar[0], polar[1], polar[2]));
+        r.functions.push_back("case = duality");
+        r.functions.push_back("conic = " + mat3Text(conic));
+        r.functions.push_back("det_conic = " + toPlain(det));
+        r.functions.push_back("dual_conic = " + mat3Text(adj));
+        r.functions.push_back("point = " + geom::point2Text(point.x, point.y));
+        r.functions.push_back(
+            "point_dual_line = " +
+            geom::point3Text(ph[0], ph[1], ph[2]));
+        r.functions.push_back(
+            "line = " + geom::point3Text(line[0], line[1], line[2]));
+        r.functions.push_back(
+            "line_dual_point = " +
+            geom::point3Text(line[0], line[1], line[2]));
+        r.functions.push_back(
+            "polar = " + geom::point3Text(polar[0], polar[1], polar[2]));
+        r.functions.push_back(
+            "pole = " + geom::point3Text(pole[0], pole[1], pole[2]));
+
+        const Ex incidence =
+            Add({Mul(polar[0], pole[0]), Mul(polar[1], pole[1]),
+                 Mul(polar[2], pole[2])});
+        const Ex pointLine =
+            Add({Mul(line[0], ph[0]), Mul(line[1], ph[1]),
+                 Mul(line[2], ph[2])});
+        addCheck(r, "check.geom_duality_incidence",
+                 geom::isZeroEx(Add({incidence, Mul(Num(-1), pointLine)})), "",
+                 "", "(C P) . (C^{-1} l) = P . l");
+        bool adjugateOk = true;
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                Ex sum = Num(0);
+                for (int k = 0; k < 3; ++k)
+                    sum = Add({sum,
+                               Mul(adj[static_cast<size_t>(i)]
+                                      [static_cast<size_t>(k)],
+                                   conic[static_cast<size_t>(k)]
+                                        [static_cast<size_t>(j)])});
+                const Ex expected =
+                    i == j ? det : Num(0);
+                if (!geom::isZeroEx(Add({simplifyStrong(sum),
+                                         Mul(Num(-1), expected)})))
+                    adjugateOk = false;
+            }
+        }
+        addCheck(r, "check.geom_duality_adjugate", adjugateOk, "", "",
+                 "C^{*} C = det(C) I");
+        addCheck(r, "check.geom_duality_pole",
+                 geom::isZeroEx(Add({Mul(conic[0][0], pole[0]),
+                                     Mul(conic[0][1], pole[1]),
+                                     Mul(conic[0][2], pole[2]),
+                                     Mul(Num(-1), line[0])})) &&
+                     geom::isZeroEx(Add({Mul(conic[1][0], pole[0]),
+                                         Mul(conic[1][1], pole[1]),
+                                         Mul(conic[1][2], pole[2]),
+                                         Mul(Num(-1), line[1])})) &&
+                     geom::isZeroEx(Add({Mul(conic[2][0], pole[0]),
+                                         Mul(conic[2][1], pole[1]),
+                                         Mul(conic[2][2], pole[2]),
+                                         Mul(Num(-1), line[2])})),
+                 "", "", "C P_l = l");
+        return r;
+    }
+    if (mode != "homography") {
+        geom::failCode(r, "geom_unknown_case", mode);
+        return r;
+    }
     const std::string givens = req.text("givens", "matrix");
     std::array<std::array<Ex, 3>, 3> h{};
     std::vector<Vec2> givenSrc;

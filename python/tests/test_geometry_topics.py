@@ -1700,6 +1700,23 @@ def test_projective_2d_matches_sympy(engine: Engine) -> None:
     assert not degenerate["ok"]
     assert degenerate["error_code"] == "geom_degenerate_correspondence"
 
+    # Polarity with respect to the unit circle.
+    C = sp.Matrix([[1, 0, 0], [0, 1, 0], [0, 0, -1]])
+    P = sp.Matrix([1, 1, 1])
+    line = sp.Matrix([1, 0, 0])
+    dual = topic(engine, "geom_projective_2d", case="duality")
+    assert_checks(dual)
+    df = functions(dual)
+    assert df["case"] == "case = duality"
+    assert sp.Matrix(sp.sympify(df["polar"].split(" = ", 1)[1])) == C * P
+    assert sp.Matrix(sp.sympify(df["pole"].split(" = ", 1)[1])) == (
+        C.inv() * line
+    )
+    assert sp.Matrix(sp.sympify(df["dual_conic"].split(" = ", 1)[1])) == (
+        C.adjugate()
+    )
+    assert sp.simplify(C.adjugate() * C - C.det() * sp.eye(3)) == sp.zeros(3, 3)
+
     singular = topic(
         engine, "geom_projective_2d", h="1, 0, 0, 0, 1, 0, 0, 0, 0",
     )

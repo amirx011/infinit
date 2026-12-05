@@ -1911,6 +1911,49 @@ int main() {
     }
 
     {
+        // Polarity for the unit circle: (1, 1) has polar x + y - 1 = 0,
+        // and the line x = 0 has the pole (1, 0, 0) at infinity.
+        TopicRequest req;
+        req.topic = "geom_projective_2d";
+        req.lang = "en";
+        req.strs = {{"case", "duality"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the default polarity verifies exactly");
+        expect(hasFn(r, "case = duality") &&
+                   hasFn(r, "polar = (1, 1, -1)") &&
+                   hasFn(r, "pole = (1, 0, 0)") &&
+                   hasFn(r, "dual_conic = [[-1, 0, 0], [0, -1, 0], [0, 0, 1]]"),
+               "the polar, pole and dual conic are exact");
+        expect(hasCheck(r, "check.geom_duality_incidence") &&
+                   hasCheck(r, "check.geom_duality_adjugate") &&
+                   hasCheck(r, "check.geom_duality_pole"),
+               "the duality checks all pass");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_projective_2d";
+        req.lang = "en";
+        req.strs = {{"case", "duality"}, {"p", "1, 1"},
+                    {"line", "1, 0, -1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "pole = (1, 0, 1)"),
+               "a finite pole is recovered");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_projective_2d";
+        req.lang = "en";
+        req.strs = {{"case", "duality"},
+                    {"conic", "1, 0, 0, 0, 1, 0, 0, 0, 0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_matrix",
+               "a singular conic is refused");
+    }
+
+    {
         TopicRequest req;
         req.topic = "geom_barycentric";
         req.lang = "en";
