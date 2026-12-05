@@ -1854,6 +1854,39 @@ int main() {
     }
 
     {
+        // Recover H = [[2,0,1],[0,3,2],[1/2,1/4,1]] from four correspondences.
+        TopicRequest req;
+        req.topic = "geom_projective_2d";
+        req.lang = "en";
+        req.strs = {{"givens", "correspondences"},
+                    {"src", "0,0; 1,0; 0,1; 1,1"},
+                    {"dst", "1,2; 2,4/3; 4/5,4; 12/7,20/7"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the four-point homography verifies exactly");
+        expect(hasFn(r, "givens = correspondences") &&
+                   hasFn(r, "H = [[2, 0, 1], [0, 3, 2], [1/2, 1/4, 1]]") &&
+                   hasFn(r, "det = 7/2"),
+               "the recovered homography is the original matrix");
+        expect(hasCheck(r, "check.geom_projective_correspondence") &&
+                   hasCheck(r, "check.geom_projective_inverse"),
+               "the recovered homography maps all four points");
+    }
+
+    {
+        // Repeated source points cannot fix a homography.
+        TopicRequest req;
+        req.topic = "geom_projective_2d";
+        req.lang = "en";
+        req.strs = {{"givens", "correspondences"},
+                    {"src", "0,0; 0,0; 1,1; 0,1"},
+                    {"dst", "0,0; 1,0; 1,1; 0,1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_degenerate_correspondence",
+               "a degenerate correspondence set is refused");
+    }
+
+    {
         TopicRequest req;
         req.topic = "geom_projective_2d";
         req.lang = "en";

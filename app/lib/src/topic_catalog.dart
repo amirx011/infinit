@@ -5103,10 +5103,32 @@ const kTopicCatalog = <String, TopicSpec>{
     icon: Icons.filter_center_focus_rounded,
     fields: [
       TopicField(
+        'givens',
+        labelKey: 'topic.geom_projective_2d.field.givens.label',
+        initial: 'matrix',
+        choices: [
+          TopicChoice('matrix', 'topic.geom_projective_2d.givens.matrix'),
+          TopicChoice(
+            'correspondences',
+            'topic.geom_projective_2d.givens.correspondences',
+          ),
+        ],
+      ),
+      TopicField(
         'h',
         labelKey: 'topic.geom_projective_2d.field.h.label',
         initial: '1, 0, 0; 0, 1, 0; 1, 0, 1',
         matrix: true,
+      ),
+      TopicField(
+        'src',
+        labelKey: 'topic.geom_projective_2d.field.src.label',
+        initial: '0,0; 1,0; 1,1; 0,1',
+      ),
+      TopicField(
+        'dst',
+        labelKey: 'topic.geom_projective_2d.field.dst.label',
+        initial: '0,0; 2,0; 3,2; 0,1',
       ),
       TopicField(
         'p',

@@ -160,6 +160,88 @@ std::array<std::array<Ex, 3>, 3> inverse3(
     return inv;
 }
 
+// Exact Gauss-Jordan elimination.  Coefficients are rationals in practice, so
+// the divisions close; a singular system is reported instead of guessed.
+bool solveLinearSystem(std::vector<std::vector<Ex>> a, std::vector<Ex> b,
+                       std::vector<Ex>* x) {
+    const int n = static_cast<int>(a.size());
+    for (int col = 0; col < n; ++col) {
+        int pivot = -1;
+        for (int row = col; row < n; ++row) {
+            if (!geom::isZeroEx(a[static_cast<size_t>(row)]
+                                 [static_cast<size_t>(col)])) {
+                pivot = row;
+                break;
+            }
+        }
+        if (pivot < 0) return false;
+        if (pivot != col) {
+            std::swap(a[static_cast<size_t>(pivot)],
+                      a[static_cast<size_t>(col)]);
+            std::swap(b[static_cast<size_t>(pivot)],
+                      b[static_cast<size_t>(col)]);
+        }
+        const Ex pv = a[static_cast<size_t>(col)][static_cast<size_t>(col)];
+        for (int row = 0; row < n; ++row) {
+            if (row == col) continue;
+            if (geom::isZeroEx(a[static_cast<size_t>(row)]
+                                [static_cast<size_t>(col)]))
+                continue;
+            const Ex factor = simplifyStrong(
+                Mul(a[static_cast<size_t>(row)][static_cast<size_t>(col)],
+                    Pow(pv, Num(-1))));
+            for (int c = col; c < n; ++c) {
+                a[static_cast<size_t>(row)][static_cast<size_t>(c)] =
+                    simplifyStrong(Add(
+                        {a[static_cast<size_t>(row)][static_cast<size_t>(c)],
+                         Mul(Num(-1),
+                             Mul(factor, a[static_cast<size_t>(col)]
+                                          [static_cast<size_t>(c)]))}));
+            }
+            b[static_cast<size_t>(row)] = simplifyStrong(
+                Add({b[static_cast<size_t>(row)],
+                     Mul(Num(-1), Mul(factor, b[static_cast<size_t>(col)]))}));
+        }
+    }
+    x->assign(static_cast<size_t>(n), Num(0));
+    for (int i = 0; i < n; ++i) {
+        (*x)[static_cast<size_t>(i)] = simplifyStrong(
+            Mul(b[static_cast<size_t>(i)],
+                Pow(a[static_cast<size_t>(i)][static_cast<size_t>(i)],
+                    Num(-1))));
+    }
+    return true;
+}
+
+// The homography with h33 = 1 through four point correspondences.  Each pair
+// (x, y) -> (u, v) contributes two rows of the 8x8 system.
+bool homographyFromCorrespondences(const std::vector<Vec2>& src,
+                                   const std::vector<Vec2>& dst,
+                                   std::array<std::array<Ex, 3>, 3>* h) {
+    std::vector<std::vector<Ex>> a;
+    std::vector<Ex> b;
+    a.reserve(8);
+    b.reserve(8);
+    for (size_t k = 0; k < 4; ++k) {
+        const Ex x = src[k].x, y = src[k].y;
+        const Ex u = dst[k].x, v = dst[k].y;
+        a.push_back({x, y, Num(1), Num(0), Num(0), Num(0),
+                     simplifyStrong(Mul(Num(-1), Mul(u, x))),
+                     simplifyStrong(Mul(Num(-1), Mul(u, y)))});
+        b.push_back(u);
+        a.push_back({Num(0), Num(0), Num(0), x, y, Num(1),
+                     simplifyStrong(Mul(Num(-1), Mul(v, x))),
+                     simplifyStrong(Mul(Num(-1), Mul(v, y)))});
+        b.push_back(v);
+    }
+    std::vector<Ex> sol;
+    if (!solveLinearSystem(a, b, &sol) || sol.size() != 8) return false;
+    *h = {{{sol[0], sol[1], sol[2]},
+           {sol[3], sol[4], sol[5]},
+           {sol[6], sol[7], Num(1)}}};
+    return true;
+}
+
 bool matrixIsIdentity(const std::array<std::array<Ex, 3>, 3>& a,
                       const std::array<std::array<Ex, 3>, 3>& b) {
     for (int i = 0; i < 3; ++i) {
@@ -228,8 +310,30 @@ bool collinear(const std::vector<Vec2>& p) {
 Result geomProjective2dTopicImpl(const TopicRequest& req) {
     Result r;
     geom::baseId(r, req.topic, "x");
-    const auto h = parseMatrix3(
-        req.text("h", "1, 0, 0, 0, 1, 0, 1, 0, 1"), "h");
+    const std::string givens = req.text("givens", "matrix");
+    std::array<std::array<Ex, 3>, 3> h{};
+    std::vector<Vec2> givenSrc;
+    std::vector<Vec2> givenDst;
+    if (givens == "correspondences") {
+        givenSrc = parsePoints(req.text("src", "0,0; 1,0; 1,1; 0,1"), "src");
+        givenDst = parsePoints(req.text("dst", "0,0; 2,0; 3,2; 0,1"), "dst");
+        if (givenSrc.size() != 4 || givenDst.size() != 4) {
+            geom::failCode(r, "geom_bad_data",
+                           "four source and four target points are required");
+            return r;
+        }
+        if (!homographyFromCorrespondences(givenSrc, givenDst, &h)) {
+            geom::failCode(r, "geom_degenerate_correspondence",
+                           "the four correspondences do not fix a homography");
+            return r;
+        }
+    } else if (givens == "matrix") {
+        h = parseMatrix3(req.text("h", "1, 0, 0, 0, 1, 0, 1, 0, 1"), "h");
+    } else {
+        geom::failCode(r, "geom_bad_data",
+                       "givens must be matrix or correspondences");
+        return r;
+    }
     const Ex det = simplifyStrong(geom::det3(h));
     if (geom::isZeroEx(det)) {
         geom::failCode(r, "geom_bad_matrix", "the homography is singular");
@@ -330,6 +434,7 @@ Result geomProjective2dTopicImpl(const TopicRequest& req) {
     r.solution = Sym("point_image = " +
                      (pointFinite ? geom::point2Text(imageX, imageY)
                                   : std::string("at infinity")));
+    r.functions.push_back("givens = " + givens);
     r.functions.push_back("H = " + mat3Text(h));
     r.functions.push_back("det = " + toPlain(det));
     r.functions.push_back("inverse = " + mat3Text(inv));
@@ -396,6 +501,21 @@ Result geomProjective2dTopicImpl(const TopicRequest& req) {
     if (imagesFinite)
         addCheck(r, "check.geom_projective_cross_ratio", ratioInvariant, "",
                  "", "(P1,P2;P3,P4) = (P1',P2';P3',P4')");
+    if (givens == "correspondences") {
+        bool correspondenceOk = true;
+        for (size_t k = 0; k < 4; ++k) {
+            const std::array<Ex, 3> q = apply3(
+                h, {givenSrc[k].x, givenSrc[k].y, Num(1)});
+            const Ex dx = Add({q[0], Mul(Num(-1), Mul(givenDst[k].x, q[2]))});
+            const Ex dy = Add({q[1], Mul(Num(-1), Mul(givenDst[k].y, q[2]))});
+            if (!geom::isZeroEx(dx) || !geom::isZeroEx(dy)) {
+                correspondenceOk = false;
+                break;
+            }
+        }
+        addCheck(r, "check.geom_projective_correspondence",
+                 correspondenceOk, "", "", "H P_i ~ Q_i for i = 1..4");
+    }
     return r;
 }
 

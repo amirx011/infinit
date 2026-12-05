@@ -1666,6 +1666,40 @@ def test_projective_2d_matches_sympy(engine: Engine) -> None:
     assert sp.simplify(rhs(f["cross_ratio"]) - cross) == 0
     assert sp.simplify(rhs(f["cross_ratio_image"]) - cross) == 0
 
+    # Four point correspondences recover the same homography exactly.
+    H0 = sp.Matrix([
+        [2, 0, 1],
+        [0, 3, 2],
+        [sp.Rational(1, 2), sp.Rational(1, 4), 1],
+    ])
+    src_points = [(0, 0), (1, 0), (0, 1), (1, 1)]
+    dst_points = []
+    for x, y in src_points:
+        q = H0 * sp.Matrix([x, y, 1])
+        dst_points.append((q[0] / q[2], q[1] / q[2]))
+    recovered = topic(
+        engine, "geom_projective_2d", givens="correspondences",
+        src="; ".join(f"{x},{y}" for x, y in src_points),
+        dst="; ".join(f"{a},{b}" for a, b in dst_points),
+    )
+    assert_checks(recovered)
+    rf = functions(recovered)
+    assert rf["givens"] == "givens = correspondences"
+    got_h = sp.Matrix(sp.sympify(rf["H"].split(" = ", 1)[1]))
+    assert sp.simplify(got_h - H0) == sp.zeros(3, 3)
+    for (x, y), (a, b) in zip(src_points, dst_points):
+        q = got_h * sp.Matrix([x, y, 1])
+        assert sp.simplify(q[0] * b - q[1] * a) == 0
+        assert sp.simplify(q[0] - a * q[2]) == 0
+        assert sp.simplify(q[1] - b * q[2]) == 0
+
+    degenerate = topic(
+        engine, "geom_projective_2d", givens="correspondences",
+        src="0,0; 0,0; 1,1; 0,1", dst="0,0; 1,0; 1,1; 0,1",
+    )
+    assert not degenerate["ok"]
+    assert degenerate["error_code"] == "geom_degenerate_correspondence"
+
     singular = topic(
         engine, "geom_projective_2d", h="1, 0, 0, 0, 1, 0, 0, 0, 0",
     )

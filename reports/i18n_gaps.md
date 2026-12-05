@@ -754,3 +754,5 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `step.title.geom_implicit_surface` `step.note.geom_implicit_surface`
 `check.geom_surface_on_level` `error.geom_point_not_on_surface`
 `ui.curvature` `ui.curvature_none` `ui.gaussian_curvature` `ui.mean_curvature`
+`topic.geom_projective_2d.field.givens.label` `topic.geom_projective_2d.givens.matrix` `topic.geom_projective_2d.givens.correspondences` `topic.geom_projective_2d.field.src.label` `topic.geom_projective_2d.field.dst.label`
+`check.geom_projective_correspondence` `error.geom_degenerate_correspondence`
