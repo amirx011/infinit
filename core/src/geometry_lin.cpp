@@ -1802,9 +1802,253 @@ Result geomLeastSquaresFitTopicImpl(const TopicRequest& req) {
         geom::failCode(r, "geom_bad_data", "xs and ys must have equal length");
         return r;
     }
+    const std::string kind = req.text("kind", "poly");
+
+    // Kasa circle fit: x^2 + y^2 + D x + E y + F = 0 is linear in (D, E, F).
+    if (kind == "circle") {
+        if (xs.size() < 3) {
+            geom::failCode(r, "geom_underdetermined",
+                           "a circle needs at least three points");
+            return r;
+        }
+        std::vector<std::vector<Ex>> G(3, std::vector<Ex>(3, Num(0)));
+        std::vector<Ex> h(3, Num(0));
+        std::vector<Ex> u;
+        for (size_t k = 0; k < xs.size(); ++k)
+            u.push_back(simplifyStrong(
+                Add({geom::sq(xs[k]), geom::sq(ys[k])})));
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                Ex s = Num(0);
+                for (size_t k = 0; k < xs.size(); ++k) {
+                    const Ex bi = i == 0 ? xs[k]
+                                         : (i == 1 ? ys[k] : Num(1));
+                    const Ex bj = j == 0 ? xs[k]
+                                         : (j == 1 ? ys[k] : Num(1));
+                    s = Add(s, Mul(bi, bj));
+                }
+                G[i][j] = simplifyStrong(s);
+            }
+            Ex s = Num(0);
+            for (size_t k = 0; k < xs.size(); ++k) {
+                const Ex bi = i == 0 ? xs[k]
+                                     : (i == 1 ? ys[k] : Num(1));
+                s = Add(s, Mul(Mul(Num(-1), bi), u[k]));
+            }
+            h[i] = simplifyStrong(s);
+        }
+        std::vector<Ex> def;
+        if (!solveLinearExact(G, h, &def)) {
+            geom::failCode(r, "geom_singular_normal_equations",
+                           "the points do not determine a circle");
+            return r;
+        }
+        const Ex D = def[0], E = def[1], F = def[2];
+        const Ex cx = simplifyStrong(Mul(Num(Rational(-1, 2)), D));
+        const Ex cy = simplifyStrong(Mul(Num(Rational(-1, 2)), E));
+        const Ex radiusSq = simplifyStrong(Add(
+            {Mul(Num(Rational(1, 4)), Add({geom::sq(D), geom::sq(E)})),
+             Mul(Num(-1), F)}));
+        bool okRadius = false;
+        const double radiusValue = geom::realValue(radiusSq, &okRadius);
+        if (!okRadius || radiusValue < -1e-12) {
+            geom::failCode(r, "geom_bad_data",
+                           "the fitted circle has a negative radius");
+            return r;
+        }
+        Ex radius = radiusValue < 0 ? Num(0) : simplifyStrong(Sqrt(radiusSq));
+        Ex sse = Num(0);
+        for (size_t k = 0; k < xs.size(); ++k) {
+            const Ex res = simplifyStrong(
+                Add({u[k], Mul(D, xs[k]), Mul(E, ys[k]), F}));
+            sse = Add(sse, geom::sq(res));
+        }
+        sse = simplifyStrong(sse);
+
+        geom::addStep(r, "step.title.geom_fit_circle",
+                      Sym("x^2 + y^2 + D x + E y + F = 0"),
+                      "step.note.geom_fit_circle");
+        r.solution = Sym("center = (" + toPlain(cx) + ", " + toPlain(cy) +
+                         "), radius = " + toPlain(radius));
+        r.functions.push_back("kind = circle");
+        r.functions.push_back("D = " + toPlain(D));
+        r.functions.push_back("E = " + toPlain(E));
+        r.functions.push_back("F = " + toPlain(F));
+        r.functions.push_back("center = (" + toPlain(cx) + ", " +
+                              toPlain(cy) + ")");
+        r.functions.push_back("radius^2 = " + toPlain(radiusSq));
+        r.functions.push_back("radius = " + toPlain(radius));
+        r.functions.push_back("sse = " + toPlain(sse));
+
+        bool normalOk = true;
+        for (int i = 0; i < 3; ++i) {
+            Ex s = Num(0);
+            for (int j = 0; j < 3; ++j) s = Add(s, Mul(G[i][j], def[j]));
+            if (!geom::isZeroEx(
+                    Add({simplifyStrong(s), Mul(Num(-1), h[i])})))
+                normalOk = false;
+        }
+        addCheck(r, "check.geom_fit_normal_equations", normalOk, "", "",
+                 "G c = h");
+        addCheck(r, "check.geom_fit_circle_center",
+                 geom::isZeroEx(Add({Mul(Num(2), cx), D})) &&
+                     geom::isZeroEx(Add({Mul(Num(2), cy), E})),
+                 "", "", "center = (-D/2, -E/2)");
+        return r;
+    }
+
+    // Total least squares line: the normal is the eigenvector of the centred
+    // covariance matrix with the smaller eigenvalue.
+    if (kind == "tls") {
+        Ex sx = Num(0), sy = Num(0);
+        for (size_t k = 0; k < xs.size(); ++k) {
+            sx = Add(sx, xs[k]);
+            sy = Add(sy, ys[k]);
+        }
+        const Ex count = Num(static_cast<long long>(xs.size()));
+        const Ex xbar = simplifyStrong(Mul(sx, Pow(count, Num(-1))));
+        const Ex ybar = simplifyStrong(Mul(sy, Pow(count, Num(-1))));
+        Ex sxx = Num(0), syy = Num(0), sxy = Num(0);
+        for (size_t k = 0; k < xs.size(); ++k) {
+            const Ex dx = simplifyStrong(Add({xs[k], Mul(Num(-1), xbar)}));
+            const Ex dy = simplifyStrong(Add({ys[k], Mul(Num(-1), ybar)}));
+            sxx = Add(sxx, geom::sq(dx));
+            syy = Add(syy, geom::sq(dy));
+            sxy = Add(sxy, Mul(dx, dy));
+        }
+        sxx = simplifyStrong(sxx);
+        syy = simplifyStrong(syy);
+        sxy = simplifyStrong(sxy);
+        const Ex tr = simplifyStrong(Add({sxx, syy}));
+        const Ex det = simplifyStrong(
+            Add({Mul(sxx, syy), Mul(Num(-1), geom::sq(sxy))}));
+        const Ex disc = simplifyStrong(Add(
+            {geom::sq(tr), Mul(Num(-4), det)}));
+        const Ex lambdaMin = simplifyStrong(Mul(
+            Num(Rational(1, 2)), Add({tr, Mul(Num(-1), Sqrt(disc))})));
+        Ex a = nullptr, b = nullptr;
+        if (!geom::isZeroEx(sxy)) {
+            a = sxy;
+            b = simplifyStrong(Add({lambdaMin, Mul(Num(-1), sxx)}));
+        } else if (geom::realValue(sxx) <= geom::realValue(syy)) {
+            a = Num(1);
+            b = Num(0);
+        } else {
+            a = Num(0);
+            b = Num(1);
+        }
+        const Ex c = simplifyStrong(Add(
+            {Mul(Num(-1), Mul(a, xbar)), Mul(Num(-1), Mul(b, ybar))}));
+
+        geom::addStep(r, "step.title.geom_fit_tls",
+                      Sym(geom::line2Text(a, b, c)),
+                      "step.note.geom_fit_tls");
+        r.solution = Sym("line = " + geom::line2Text(a, b, c));
+        r.functions.push_back("kind = tls");
+        r.functions.push_back("centroid = (" + toPlain(xbar) + ", " +
+                              toPlain(ybar) + ")");
+        r.functions.push_back("line = " + geom::line2Text(a, b, c));
+        r.functions.push_back("normal = (" + toPlain(a) + ", " + toPlain(b) +
+                              ")");
+        r.functions.push_back("tls_residual = " + toPlain(lambdaMin));
+
+        const Ex r0 = simplifyStrong(Add(
+            {Mul(sxx, a), Mul(sxy, b), Mul(Num(-1), Mul(lambdaMin, a))}));
+        const Ex r1 = simplifyStrong(Add(
+            {Mul(sxy, a), Mul(syy, b), Mul(Num(-1), Mul(lambdaMin, b))}));
+        addCheck(r, "check.geom_fit_tls_eigen",
+                 geom::nearEqual(r0, Num(0), 1e-9) &&
+                     geom::nearEqual(r1, Num(0), 1e-9),
+                 "", "", "C n = lambda_min n");
+        addCheck(r, "check.geom_fit_tls_centroid",
+                 geom::nearEqual(
+                     Add({Mul(a, xbar), Mul(b, ybar), c}), Num(0), 1e-9),
+                 "", "", "the line passes through the centroid");
+        return r;
+    }
+
+    // Plane fit z = a + b x + c y by ordinary least squares.
+    if (kind == "plane") {
+        const std::vector<Ex> zs = parseCoordinateList(req, "zs", "");
+        if (zs.size() != xs.size() || xs.size() < 3) {
+            geom::failCode(r, "geom_bad_data",
+                           "a plane needs matching xs, ys and zs");
+            return r;
+        }
+        std::vector<std::vector<Ex>> G(3, std::vector<Ex>(3, Num(0)));
+        std::vector<Ex> h(3, Num(0));
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                Ex s = Num(0);
+                for (size_t k = 0; k < xs.size(); ++k) {
+                    const Ex bi = i == 0 ? Num(1)
+                                         : (i == 1 ? xs[k] : ys[k]);
+                    const Ex bj = j == 0 ? Num(1)
+                                         : (j == 1 ? xs[k] : ys[k]);
+                    s = Add(s, Mul(bi, bj));
+                }
+                G[i][j] = simplifyStrong(s);
+            }
+            Ex s = Num(0);
+            for (size_t k = 0; k < xs.size(); ++k) {
+                const Ex bi = i == 0 ? Num(1)
+                                     : (i == 1 ? xs[k] : ys[k]);
+                s = Add(s, Mul(bi, zs[k]));
+            }
+            h[i] = simplifyStrong(s);
+        }
+        std::vector<Ex> coeff;
+        if (!solveLinearExact(G, h, &coeff)) {
+            geom::failCode(r, "geom_singular_normal_equations",
+                           "the points are not distinct enough");
+            return r;
+        }
+        Ex sse = Num(0);
+        std::vector<Ex> residual;
+        for (size_t k = 0; k < xs.size(); ++k) {
+            const Ex pred = simplifyStrong(Add(
+                {coeff[0], Mul(coeff[1], xs[k]), Mul(coeff[2], ys[k])}));
+            const Ex res = simplifyStrong(Add({pred, Mul(Num(-1), zs[k])}));
+            residual.push_back(res);
+            sse = Add(sse, geom::sq(res));
+        }
+        sse = simplifyStrong(sse);
+        geom::addStep(r, "step.title.geom_fit_plane",
+                      Sym("z = a + b x + c y"),
+                      "step.note.geom_fit_plane");
+        r.solution = Sym("z = (" + toPlain(coeff[0]) + ") + (" +
+                         toPlain(coeff[1]) + ") x + (" + toPlain(coeff[2]) +
+                         ") y");
+        r.functions.push_back("kind = plane");
+        r.functions.push_back("a = " + toPlain(coeff[0]));
+        r.functions.push_back("b = " + toPlain(coeff[1]));
+        r.functions.push_back("c = " + toPlain(coeff[2]));
+        r.functions.push_back("sse = " + toPlain(sse));
+        for (size_t k = 0; k < residual.size(); ++k)
+            r.functions.push_back("residual_" + std::to_string(k + 1) + " = " +
+                                  toPlain(residual[k]));
+        bool normalOk = true;
+        for (int i = 0; i < 3; ++i) {
+            Ex s = Num(0);
+            for (int j = 0; j < 3; ++j) s = Add(s, Mul(G[i][j], coeff[j]));
+            if (!geom::isZeroEx(
+                    Add({simplifyStrong(s), Mul(Num(-1), h[i])})))
+                normalOk = false;
+        }
+        addCheck(r, "check.geom_fit_normal_equations", normalOk, "", "",
+                 "G c = h");
+        return r;
+    }
+
+    if (kind != "poly" && kind != "line") {
+        geom::failCode(r, "geom_unknown_fit_kind", kind);
+        return r;
+    }
+
     const Ex rawDegree = geom::parseCoord(req, "degree", "1");
     bool degOk = false;
-    const int degree = geom::integerValue(rawDegree, &degOk);
+    int degree = geom::integerValue(rawDegree, &degOk);
+    if (kind == "line") degree = 1;
     if (!degOk || degree < 0 || degree > 6) {
         geom::failCode(r, "geom_bad_degree", toPlain(rawDegree));
         return r;
@@ -1899,6 +2143,21 @@ Result geomLeastSquaresFitTopicImpl(const TopicRequest& req) {
     addCheck(r, "check.geom_fit_sse",
              geom::isZeroEx(Add({simplifyStrong(sse2), Mul(Num(-1), sse)})),
              "", "", "SSE = sum r_i^2");
+    if (kind == "line") {
+        r.functions.push_back("kind = line");
+        r.functions.push_back("slope = " + toPlain(coeff[1]));
+        r.functions.push_back("intercept = " + toPlain(coeff[0]));
+        // The residual of a line fit has zero sum and zero first moment.
+        Ex sum = Num(0), moment = Num(0);
+        for (size_t k = 0; k < xs.size(); ++k) {
+            sum = Add(sum, residual[k]);
+            moment = Add(moment, Mul(residual[k], xs[k]));
+        }
+        addCheck(r, "check.geom_fit_line_residual",
+                 geom::isZeroEx(simplifyStrong(sum)) &&
+                     geom::isZeroEx(simplifyStrong(moment)),
+                 "", "", "sum r_i = sum r_i x_i = 0");
+    }
     return r;
 }
 

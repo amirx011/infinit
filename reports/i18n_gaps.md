@@ -744,3 +744,8 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `warning.geom_conic_numeric_elements` `check.geom_metric_positive_definite`
 `check.geom_surface_principal_direction` `check.geom_theorema_egregium`
 `check.geom_geodesic_constant_speed`
+`check.geom_jacobian_determinant`
+`step.title.geom_fit_circle` `step.note.geom_fit_circle` `step.title.geom_fit_tls`
+`step.note.geom_fit_tls` `step.title.geom_fit_plane` `step.note.geom_fit_plane`
+`check.geom_fit_circle_center` `check.geom_fit_tls_eigen` `check.geom_fit_tls_centroid`
+`check.geom_fit_line_residual` `error.geom_unknown_fit_kind`

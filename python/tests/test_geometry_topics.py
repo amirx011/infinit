@@ -1133,6 +1133,75 @@ def test_least_squares_matches_sympy(engine: Engine) -> None:
     assert underdetermined["error_code"] == "geom_underdetermined"
 
 
+def test_least_squares_variants_match_sympy(engine: Engine) -> None:
+    # Kasa circle: the four unit-circle points are fitted exactly.
+    circle = topic(
+        engine, "geom_least_squares_fit",
+        kind="circle", xs="0, 1, 0, -1", ys="1, 0, -1, 0",
+    )
+    assert_checks(circle)
+    f = functions(circle)
+    center = sp.Matrix(list(sp.sympify(f["center"].split(" = ")[1])))
+    assert center == sp.Matrix([0, 0])
+    assert sp.sympify(f["radius"].split(" = ")[1]) == 1
+
+    # Total least squares: the normal is the small eigenvector of the
+    # centred covariance matrix.
+    xs = [0, 1, 2, 3]
+    ys = [1, 3, 2, 5]
+    tls = topic(
+        engine, "geom_least_squares_fit",
+        kind="tls", xs="0, 1, 2, 3", ys="1, 3, 2, 5",
+    )
+    assert_checks(tls)
+    f = functions(tls)
+    xbar = sp.Rational(sum(xs), len(xs))
+    ybar = sp.Rational(sum(ys), len(ys))
+    sxx = sum((sp.Integer(x) - xbar) ** 2 for x in xs)
+    syy = sum((sp.Integer(y) - ybar) ** 2 for y in ys)
+    sxy = sum(
+        (sp.Integer(x) - xbar) * (sp.Integer(y) - ybar)
+        for x, y in zip(xs, ys)
+    )
+    covariance = sp.Matrix([[sxx, sxy], [sxy, syy]])
+    lam = min(covariance.eigenvals())
+    assert sp.sympify(f["tls_residual"].split(" = ")[1]) == lam
+    normal = sp.Matrix(list(sp.sympify(f["normal"].split(" = ")[1])))
+    residual = covariance * normal - lam * normal
+    assert residual[0].simplify() == 0
+    assert residual[1].simplify() == 0
+
+    # Plane fit z = a + b x + c y.
+    px = [0, 1, 0, 1]
+    py = [0, 0, 1, 1]
+    pz = [1, 2, 2, 3]
+    plane = topic(
+        engine, "geom_least_squares_fit",
+        kind="plane", xs="0, 1, 0, 1", ys="0, 0, 1, 1",
+        zs="1, 2, 2, 3",
+    )
+    assert_checks(plane)
+    f = functions(plane)
+    design = sp.Matrix([[1, x, y] for x, y in zip(px, py)])
+    target = sp.Matrix(pz)
+    solution = (design.T * design).solve(design.T * target)
+    for index, key in enumerate(("a", "b", "c")):
+        assert sp.sympify(f[key].split(" = ")[1]) == solution[index]
+
+    # Ordinary line: slope and intercept.
+    line_fit = topic(
+        engine, "geom_least_squares_fit",
+        kind="line", xs="0, 1, 2, 3", ys="1, 3, 2, 5",
+    )
+    assert_checks(line_fit)
+    f = functions(line_fit)
+    normal = sp.Matrix([[4, sum(xs)], [sum(xs), sum(x * x for x in xs)]])
+    right = sp.Matrix([sum(ys), sum(x * y for x, y in zip(xs, ys))])
+    intercept, slope = normal.solve(right)
+    assert sp.sympify(f["intercept"].split(" = ")[1]) == intercept
+    assert sp.sympify(f["slope"].split(" = ")[1]) == slope
+
+
 def _sphere_frame():
     u, v = sp.symbols("u v")
     r = sp.Matrix([

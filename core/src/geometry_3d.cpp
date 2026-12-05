@@ -1185,8 +1185,87 @@ Result geomCoordsConvertTopic(const TopicRequest& req) {
         return r;
     }
 
+    // Differentiate the coordinate map itself.  The symbolic variables stand
+    // for the radian coordinates, so the determinant is the true area/volume
+    // element; the numeric values are substituted afterwards.
+    Ex jacobianDet = nullptr;
+    {
+        const Ex Rs = Sym("r");
+        const Ex Th = Sym("theta");
+        const Ex Ph = Sym("phi");
+        const Ex Zs = Sym("z");
+        Ex mapX = nullptr, mapY = nullptr, mapZ = Num(0);
+        const char* varNames[3] = {"r", "theta", "phi"};
+        int dim = 2;
+        if (system == "polar") {
+            mapX = Mul(Rs, Fn("cos", {Th}));
+            mapY = Mul(Rs, Fn("sin", {Th}));
+        } else if (system == "cylindrical") {
+            mapX = Mul(Rs, Fn("cos", {Th}));
+            mapY = Mul(Rs, Fn("sin", {Th}));
+            mapZ = Zs;
+            varNames[2] = "z";
+            dim = 3;
+        } else {
+            mapX = Mul(Rs, Fn("sin", {Ph}), Fn("cos", {Th}));
+            mapY = Mul(Rs, Fn("sin", {Ph}), Fn("sin", {Th}));
+            mapZ = Mul(Rs, Fn("cos", {Ph}));
+            dim = 3;
+        }
+        Ex J[3][3] = {{Num(0), Num(0), Num(0)},
+                      {Num(0), Num(0), Num(0)},
+                      {Num(0), Num(0), Num(0)}};
+        const Ex rows[3] = {mapX, mapY, mapZ};
+        for (int i = 0; i < dim; ++i) {
+            for (int j = 0; j < dim; ++j) {
+                J[i][j] = simplifyStrong(diff(rows[i], varNames[j]));
+            }
+        }
+        const std::map<std::string, Ex> values = {
+            {"r", radius},
+            {"theta", geom::radians(theta)},
+            {"phi", geom::radians(phi)},
+            {"z", z}};
+        auto subst = [&](const Ex& e) {
+            return simplifyStrong(substituteMany(e, values));
+        };
+        auto rowText = [&](int i) {
+            std::string out = "[";
+            for (int j = 0; j < dim; ++j) {
+                if (j) out += ", ";
+                out += toPlain(subst(J[i][j]));
+            }
+            return out + "]";
+        };
+        r.functions.push_back("jacobian_matrix = [" + rowText(0) + ", " +
+                              rowText(1) +
+                              (dim == 3 ? ", " + rowText(2) : "") + "]");
+        if (dim == 2) {
+            jacobianDet = simplifyStrong(Add(
+                {Mul(subst(J[0][0]), subst(J[1][1])),
+                 Mul(Num(-1), Mul(subst(J[0][1]), subst(J[1][0])))}));
+        } else {
+            std::array<std::array<Ex, 3>, 3> M{};
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j) M[i][j] = subst(J[i][j]);
+            jacobianDet = simplifyStrong(geom::det3(M));
+        }
+        r.functions.push_back("jacobian_det = " + toPlain(jacobianDet));
+    }
+
     r.functions.push_back("jacobian = " + jacobianText);
     r.functions.push_back(differential);
+    bool detOk = false, jacOk = false;
+    const double detValue =
+        jacobianDet != nullptr ? geom::realValue(jacobianDet, &detOk) : 0.0;
+    const double jacValue = geom::realValue(jacobian, &jacOk);
+    // The sign is the orientation of the coordinate ordering; the volume
+    // element is the magnitude of the determinant.
+    addCheck(r, "check.geom_jacobian_determinant",
+             detOk && jacOk &&
+                 std::fabs(std::fabs(detValue) - std::fabs(jacValue)) <=
+                     1e-9 * std::max(1.0, std::fabs(jacValue)),
+             "", "", "|det J| = " + jacobianText);
 
     // Round trip: rebuild the original radius and azimuth from (x, y, z).
     bool okX = false;

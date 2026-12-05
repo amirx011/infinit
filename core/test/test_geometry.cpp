@@ -642,9 +642,36 @@ int main() {
         expect(r.solution &&
                    toPlain(r.solution) == "(x, y) = (1, 2*sin(1/3*pi))",
                "geom_coords_convert reports the Cartesian pair");
-        expect(r.steps.size() == 2 && r.checks.size() == 5 &&
-                   r.functions.size() == 6,
+        expect(r.steps.size() == 2 && r.checks.size() == 6 &&
+                   r.functions.size() == 8,
                "geom_coords_convert emits coordinates and the Jacobian");
+        expect(hasFn(r, "jacobian_matrix = [[1/2, -2*sin(1/3*pi)], "
+                        "[sin(1/3*pi), 1]]"),
+               "the polar Jacobian is differentiated exactly");
+        expect(hasFnContaining(r, "jacobian_det = ") &&
+                   hasCheck(r, "check.geom_jacobian_determinant"),
+               "the Jacobian determinant equals r in magnitude");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_coords_convert";
+        req.lang = "en";
+        req.strs = {{"system", "spherical"}, {"rho", "2"},
+                    {"theta", "60"}, {"phi", "60"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the spherical conversion verifies");
+        expect(hasFn(r, "jacobian = rho^2 sin(phi)") &&
+                   hasFn(r, "dV = rho^2 sin(phi) drho dtheta dphi"),
+               "the spherical volume element is exact");
+        expect(hasFn(r, "jacobian_matrix = "
+                        "[[1/2*sin(1/3*pi), -2*sin(1/3*pi)^2, 1/2], "
+                        "[sin(1/3*pi)^2, sin(1/3*pi), sin(1/3*pi)], "
+                        "[1/2, 0, -2*sin(1/3*pi)]]"),
+               "the spherical Jacobian is differentiated exactly");
+        expect(hasCheck(r, "check.geom_jacobian_determinant") &&
+                   hasCheck(r, "check.geom_radial_round_trip"),
+               "the determinant magnitude and the radius round-trip hold");
     }
 
     {
@@ -1257,6 +1284,79 @@ int main() {
                    hasCheck(r, "check.geom_fit_orthogonal_residual") &&
                    hasCheck(r, "check.geom_fit_sse"),
                "all three least-squares checks are present");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_least_squares_fit";
+        req.lang = "en";
+        req.strs = {{"kind", "line"}, {"xs", "0, 1, 2, 3"},
+                    {"ys", "1, 3, 2, 5"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the line fit verifies");
+        expect(hasFn(r, "kind = line") && hasFn(r, "slope = 11/10") &&
+                   hasFn(r, "intercept = 11/10"),
+               "the line fit reports its slope and intercept");
+        expect(hasCheck(r, "check.geom_fit_line_residual"),
+               "the line residual has zero sum and first moment");
+    }
+
+    {
+        // The four points of the unit circle are fitted exactly.
+        TopicRequest req;
+        req.topic = "geom_least_squares_fit";
+        req.lang = "en";
+        req.strs = {{"kind", "circle"}, {"xs", "0, 1, 0, -1"},
+                    {"ys", "1, 0, -1, 0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the Kasa circle fit verifies");
+        expect(hasFn(r, "center = (0, 0)") && hasFn(r, "radius = 1") &&
+                   hasFn(r, "sse = 0"),
+               "the unit circle is recovered exactly");
+        expect(hasCheck(r, "check.geom_fit_circle_center"),
+               "the centre is (-D/2, -E/2)");
+    }
+
+    {
+        // Collinear data make the total-least-squares residual vanish.
+        TopicRequest req;
+        req.topic = "geom_least_squares_fit";
+        req.lang = "en";
+        req.strs = {{"kind", "tls"}, {"xs", "0, 1, 2"},
+                    {"ys", "0, 1, 2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the total-least-squares fit verifies");
+        expect(hasFn(r, "line = 2 x + -2 y + 0 = 0") &&
+                   hasFn(r, "tls_residual = 0"),
+               "the TLS line is y = x with zero residual");
+        expect(hasCheck(r, "check.geom_fit_tls_eigen") &&
+                   hasCheck(r, "check.geom_fit_tls_centroid"),
+               "the normal is the small eigenvector and passes the centroid");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_least_squares_fit";
+        req.lang = "en";
+        req.strs = {{"kind", "plane"}, {"xs", "0, 1, 0, 1"},
+                    {"ys", "0, 0, 1, 1"}, {"zs", "1, 2, 2, 3"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the plane fit verifies");
+        expect(hasFn(r, "a = 1") && hasFn(r, "b = 1") &&
+                   hasFn(r, "c = 1") && hasFn(r, "sse = 0"),
+               "z = 1 + x + y is recovered exactly");
+        expect(hasCheck(r, "check.geom_fit_normal_equations"),
+               "the plane normal equations hold");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_least_squares_fit";
+        req.lang = "en";
+        req.strs = {{"kind", "bogus"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_unknown_fit_kind",
+               "an unknown fit kind is refused");
     }
 
     {
