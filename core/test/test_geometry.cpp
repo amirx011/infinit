@@ -1503,6 +1503,52 @@ int main() {
     }
 
     {
+        // The implicit unit sphere: grad F = (2, 0, 0) at (1, 0, 0).
+        TopicRequest req;
+        req.topic = "geom_surface_tangent";
+        req.lang = "en";
+        req.strs = {{"form", "implicit"}, {"f", "x^2 + y^2 + z^2 - 1"},
+                    {"x0", "1"}, {"y0", "0"}, {"z0", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the implicit sphere tangent verifies");
+        expect(hasFn(r, "gradient = (2, 0, 0)") &&
+                   hasFn(r, "unit_normal = (1, 0, 0)") &&
+                   hasFn(r, "plane = 2 x = 2"),
+               "the gradient gives the normal and tangent plane");
+        expect(hasCheck(r, "check.geom_surface_on_level") &&
+                   hasCheck(r, "check.geom_surface_tangent_normal") &&
+                   hasCheck(r, "check.geom_surface_plane"),
+               "the point is on the level set and the plane is tangent");
+    }
+
+    {
+        // z = x^2 + y^2 as F = z - x^2 - y^2 = 0 at (1, 1, 2).
+        TopicRequest req;
+        req.topic = "geom_surface_tangent";
+        req.lang = "en";
+        req.strs = {{"form", "implicit"}, {"f", "z - x^2 - y^2"},
+                    {"x0", "1"}, {"y0", "1"}, {"z0", "2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the implicit paraboloid tangent verifies");
+        expect(hasFn(r, "normal = (-2, -2, 1)") &&
+                   hasFn(r, "plane = -2 x - 2 y + z = -2"),
+               "the implicit paraboloid tangent plane is exact");
+        expect(hasCheck(r, "check.geom_surface_tangent_normal"),
+               "the two tangent directions are orthogonal to the gradient");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_surface_tangent";
+        req.lang = "en";
+        req.strs = {{"form", "implicit"}, {"f", "x^2 + y^2 + z^2 - 1"},
+                    {"x0", "2"}, {"y0", "0"}, {"z0", "0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_point_not_on_surface",
+               "a point off the level set is refused");
+    }
+
+    {
         TopicRequest req;
         req.topic = "geom_first_fundamental";
         req.lang = "en";

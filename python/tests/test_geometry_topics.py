@@ -1528,6 +1528,38 @@ def test_geodesics_numeric_path(engine: Engine) -> None:
         assert pu >= 0.0
 
 
+def test_implicit_surface_tangent_matches_sympy(engine: Engine) -> None:
+    x, y, z = sp.symbols("x y z", real=True)
+    surface = z - x**2 - y**2
+    point = (1, 1, 2)
+    native = topic(
+        engine, "geom_surface_tangent",
+        form="implicit", f="z - x^2 - y^2",
+        x0=point[0], y0=point[1], z0=point[2],
+    )
+    assert_checks(native)
+    f = functions(native)
+    gradient = sp.Matrix([
+        sp.diff(surface, variable) for variable in (x, y, z)
+    ]).subs({x: point[0], y: point[1], z: point[2]})
+    normal = sp.Matrix(list(sp.sympify(f["normal"].split(" = ")[1])))
+    assert normal == gradient
+    unit = sp.Matrix(list(sp.sympify(f["unit_normal"].split(" = ")[1])))
+    assert sp.simplify(unit - gradient / gradient.norm()) == sp.zeros(3, 1)
+    # Both reported tangent directions are orthogonal to the gradient.
+    for key in ("tangent_1", "tangent_2"):
+        direction = sp.Matrix(list(sp.sympify(f[key].split(" = ")[1])))
+        assert sp.simplify(gradient.dot(direction)) == 0
+
+    off = topic(
+        engine, "geom_surface_tangent",
+        form="implicit", f="x^2 + y^2 + z^2 - 1",
+        x0=2, y0=0, z0=0,
+    )
+    assert not off["ok"]
+    assert off["error_code"] == "geom_point_not_on_surface"
+
+
 def test_surface_failures(engine: Engine) -> None:
     singular = topic(
         engine, "geom_surface_tangent",

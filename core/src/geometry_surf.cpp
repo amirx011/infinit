@@ -416,6 +416,104 @@ bool addRegularityChecks(Result& r, const Local& L) {
 Result geomSurfaceTangentTopicImpl(const TopicRequest& req) {
     Result r;
     geom::baseId(r, req.topic, kU);
+    const std::string form = req.text("form", "parametric");
+    if (form == "implicit") {
+        // F(x, y, z) = 0: the gradient is the normal and the tangent plane is
+        // grad F . (X - p) = 0.  Only the tangent workbench needs this form.
+        bool ok = true;
+        const Ex F = parseSurfaceExpr(req, "f", "x^2 + y^2 + z^2 - 1", &ok);
+        if (!ok) {
+            geom::failCode(r, "geom_bad_expression", req.text("f"));
+            return r;
+        }
+        const Ex x0 = geom::parseCoord(req, "x0", "1");
+        const Ex y0 = geom::parseCoord(req, "y0", "0");
+        const Ex z0 = geom::parseCoord(req, "z0", "0");
+        const std::map<std::string, Ex> at = {
+            {"x", x0}, {"y", y0}, {"z", z0}};
+        const Ex Fp = simplifyStrong(substituteMany(F, at));
+        const Ex Fx = simplifyStrong(substituteMany(diff(F, "x"), at));
+        const Ex Fy = simplifyStrong(substituteMany(diff(F, "y"), at));
+        const Ex Fz = simplifyStrong(substituteMany(diff(F, "z"), at));
+        if (!geom::nearEqual(Fp, Num(0), 1e-9)) {
+            geom::failCode(r, "geom_point_not_on_surface",
+                           geom::point3Text(x0, y0, z0));
+            return r;
+        }
+        if (geom::isZeroEx(Fx) && geom::isZeroEx(Fy) && geom::isZeroEx(Fz)) {
+            geom::failCode(r, "geom_singular_surface",
+                           geom::point3Text(x0, y0, z0));
+            return r;
+        }
+        const Ex norm = simplifyStrong(
+            Sqrt(Add({geom::sq(Fx), geom::sq(Fy), geom::sq(Fz)})));
+        const Ex nx = simplifyStrong(Mul(Fx, Pow(norm, Num(-1))));
+        const Ex ny = simplifyStrong(Mul(Fy, Pow(norm, Num(-1))));
+        const Ex nz = simplifyStrong(Mul(Fz, Pow(norm, Num(-1))));
+        Ex t1[3], t2[3];
+        if (!(geom::isZeroEx(Fx) && geom::isZeroEx(Fy))) {
+            t1[0] = Mul(Num(-1), Fy);
+            t1[1] = Fx;
+            t1[2] = Num(0);
+        } else {
+            t1[0] = Num(0);
+            t1[1] = Mul(Num(-1), Fz);
+            t1[2] = Fy;
+        }
+        t2[0] = simplifyStrong(Add(
+            {Mul(Fy, t1[2]), Mul(Num(-1), Mul(Fz, t1[1]))}));
+        t2[1] = simplifyStrong(Add(
+            {Mul(Fz, t1[0]), Mul(Num(-1), Mul(Fx, t1[2]))}));
+        t2[2] = simplifyStrong(Add(
+            {Mul(Fx, t1[1]), Mul(Num(-1), Mul(Fy, t1[0]))}));
+        const Ex d = simplifyStrong(Add(
+            {Mul(Fx, x0), Mul(Fy, y0), Mul(Fz, z0)}));
+        const std::string plane =
+            geom::sumTerms({{Fx, "x"}, {Fy, "y"}, {Fz, "z"}}) + " = " +
+            toPlain(d);
+
+        geom::addStep(r, "step.title.geom_implicit_surface",
+                      Sym("F(x, y, z) = " + toPlain(F)),
+                      "step.note.geom_implicit_surface");
+        r.solution = Sym("normal = " + geom::point3Text(Fx, Fy, Fz));
+        r.functions.push_back("f = " + toPlain(F));
+        r.functions.push_back("point = " + geom::point3Text(x0, y0, z0));
+        r.functions.push_back("gradient = " + geom::point3Text(Fx, Fy, Fz));
+        r.functions.push_back("normal = " + geom::point3Text(Fx, Fy, Fz));
+        r.functions.push_back("unit_normal = " +
+                              geom::point3Text(nx, ny, nz));
+        r.functions.push_back(
+            "tangent_1 = " + geom::point3Text(t1[0], t1[1], t1[2]));
+        r.functions.push_back(
+            "tangent_2 = " + geom::point3Text(t2[0], t2[1], t2[2]));
+        r.functions.push_back("plane = " + plane);
+
+        auto dot = [](const Ex a[3], const Ex b[3]) {
+            return simplifyStrong(Add(
+                {Mul(a[0], b[0]), Mul(a[1], b[1]), Mul(a[2], b[2])}));
+        };
+        const Ex g[3] = {Fx, Fy, Fz};
+        const Ex cross = simplifyStrong(Add(
+            {Mul(t1[1], t2[2]), Mul(Num(-1), Mul(t1[2], t2[1]))}));
+        addCheck(r, "check.geom_surface_on_level",
+                 geom::nearEqual(Fp, Num(0), 1e-9), "", "",
+                 "F(p) = 0");
+        addCheck(r, "check.geom_surface_tangent_normal",
+                 geom::isZeroEx(dot(g, t1)) && geom::isZeroEx(dot(g, t2)) &&
+                     !geom::isZeroEx(cross),
+                 "", "", "grad F . t_1 = grad F . t_2 = 0");
+        addCheck(r, "check.geom_surface_plane",
+                 geom::isZeroEx(Add({Mul(Fx, x0), Mul(Fy, y0), Mul(Fz, z0),
+                                     Mul(Num(-1), d)})),
+                 "", "", plane);
+        addCheck(r, "check.geom_surface_unit_normal",
+                 geom::nearEqual(
+                     Add({geom::sq(nx), geom::sq(ny), geom::sq(nz)}), Num(1),
+                     1e-9),
+                 "", "", "|n| = 1");
+        return r;
+    }
+
     Surface s;
     if (!buildSurface(req, &s, r)) return r;
     const Ex u0 = geom::parseCoord(req, "u0", "pi/2");

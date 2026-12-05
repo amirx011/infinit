@@ -751,3 +751,5 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `check.geom_fit_line_residual` `error.geom_unknown_fit_kind`
 `check.geom_transform3_svd` `warning.geom_transform_numeric_svd`
 `check.geom_quadratic_form_cholesky` `check.geom_quadratic_form_ellipsoid`
+`step.title.geom_implicit_surface` `step.note.geom_implicit_surface`
+`check.geom_surface_on_level` `error.geom_point_not_on_surface`
