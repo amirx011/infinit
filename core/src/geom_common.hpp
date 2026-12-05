@@ -3,10 +3,16 @@
 #pragma once
 
 #include "expr.hpp"
+#include "geom_math.hpp"
+#include "numeric.hpp"
 #include "solver.hpp"
 #include "topics.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <iomanip>
+#include <sstream>
+#include <string>
 
 namespace ode::geom {
 
@@ -59,6 +65,128 @@ inline Ex parseCoord(const TopicRequest& req, const std::string& key,
     Ex e = simplify(parseExpr(raw));
     if (!e) throw EngineError("bad_characters", "invalid coordinate", key);
     return e;
+}
+
+inline double realValue(const Ex& e, bool* ok = nullptr) {
+    bool local = false;
+    const double value = evalReal(e, {}, ok == nullptr ? &local : ok);
+    return value;
+}
+
+inline std::string decimalText(double value, int digits = 6) {
+    if (!std::isfinite(value)) return "nan";
+    std::ostringstream out;
+    out << std::setprecision(digits) << value;
+    return out.str();
+}
+
+inline std::string degreesText(double degrees, int digits = 4) {
+    return decimalText(degrees, digits) + " deg";
+}
+
+inline std::string point2Text(const Ex& x, const Ex& y) {
+    return "(" + toPlain(x) + ", " + toPlain(y) + ")";
+}
+
+inline std::string point3Text(const Ex& x, const Ex& y, const Ex& z) {
+    return "(" + toPlain(x) + ", " + toPlain(y) + ", " + toPlain(z) + ")";
+}
+
+inline double acosDegrees(const Ex& cosine, bool* ok = nullptr) {
+    bool local = false;
+    bool* valid = ok == nullptr ? &local : ok;
+    const double value = realValue(cosine, valid);
+    if (!*valid || !std::isfinite(value)) return 0.0;
+    const double clamped = std::max(-1.0, std::min(1.0, value));
+    return std::acos(clamped) * 180.0 / 3.14159265358979323846;
+}
+
+inline double atan2Degrees(double y, double x) {
+    return std::atan2(y, x) * 180.0 / 3.14159265358979323846;
+}
+
+// A line a x + b y + c = 0 with printable integer/rational coefficients.
+inline std::string line2Text(const Ex& a, const Ex& b, const Ex& c) {
+    return toPlain(a) + " x + " + toPlain(b) + " y + " + toPlain(c) + " = 0";
+}
+
+constexpr double kPi = 3.14159265358979323846;
+
+inline Ex sq(const Ex& e) { return Mul(e, e); }
+inline Ex absEx(const Ex& e) { return Fn("abs", {e}); }
+
+// Degrees to radians, kept symbolic so exact angles survive.
+inline Ex radians(const Ex& degrees) {
+    return Mul(degrees, Sym("pi"), Num(Rational(1, 180)));
+}
+inline Ex sinDeg(const Ex& degrees) { return Fn("sin", {radians(degrees)}); }
+inline Ex cosDeg(const Ex& degrees) { return Fn("cos", {radians(degrees)}); }
+
+inline double degreesValue(const Ex& degrees, bool* ok = nullptr) {
+    return realValue(degrees, ok);
+}
+
+inline Ex degreesFromRadians(double radiansValue) {
+    return Num(Rational::fromDouble(radiansValue * 180.0 / kPi));
+}
+
+inline Ex acosDegreesEx(const Ex& cosine) {
+    bool ok = false;
+    double value = realValue(cosine, &ok);
+    if (!ok || !std::isfinite(value)) return Num(0);
+    value = std::max(-1.0, std::min(1.0, value));
+    return degreesFromRadians(std::acos(value));
+}
+
+inline Ex asinDegreesEx(const Ex& sine) {
+    bool ok = false;
+    double value = realValue(sine, &ok);
+    if (!ok || !std::isfinite(value)) return Num(0);
+    value = std::max(-1.0, std::min(1.0, value));
+    return degreesFromRadians(std::asin(value));
+}
+
+inline bool nearZero(const Ex& e, double tol = 1e-9) {
+    if (isZeroEx(e)) return true;
+    bool ok = false;
+    const double value = realValue(e, &ok);
+    return ok && std::isfinite(value) && std::fabs(value) <= tol;
+}
+
+inline bool nearEqual(const Ex& a, const Ex& b, double tol = 1e-8) {
+    bool oka = false;
+    bool okb = false;
+    const double va = realValue(a, &oka);
+    const double vb = realValue(b, &okb);
+    if (!oka || !okb || !std::isfinite(va) || !std::isfinite(vb)) return false;
+    return std::fabs(va - vb) <=
+           tol * std::max(1.0, std::max(std::fabs(va), std::fabs(vb)));
+}
+
+inline bool positive(const Ex& e) {
+    bool ok = false;
+    const double value = realValue(e, &ok);
+    return ok && std::isfinite(value) && value > 0.0;
+}
+
+inline int integerValue(const Ex& e, bool* ok) {
+    bool local = false;
+    bool* valid = ok == nullptr ? &local : ok;
+    const double value = realValue(e, valid);
+    if (!*valid || !std::isfinite(value)) return 0;
+    const int n = static_cast<int>(std::llround(value));
+    if (std::fabs(value - static_cast<double>(n)) > 1e-9) *valid = false;
+    return n;
+}
+
+inline std::string vector3Text(const Ex& x, const Ex& y, const Ex& z) {
+    return "(" + toPlain(x) + ", " + toPlain(y) + ", " + toPlain(z) + ")";
+}
+
+inline std::string plane3Text(const Ex& a, const Ex& b, const Ex& c,
+                              const Ex& d) {
+    return toPlain(a) + " x + " + toPlain(b) + " y + " + toPlain(c) +
+           " z + " + toPlain(d) + " = 0";
 }
 
 }  // namespace ode::geom

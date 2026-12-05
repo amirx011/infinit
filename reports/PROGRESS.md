@@ -548,3 +548,44 @@ exited 0 with `All checks completed.`
 **Open items.** Phase 1's remaining Group 0/1 workbenches (triangles, circles,
 polygons, similarity, solids, 3D lines/planes, spheres, coordinate conversion)
 are not started; `geom_scene_2d` currently supports only the two-line scene.
+
+## Geometry campaign, Phase 1 complete (2026-12-05)
+
+**Scope.** The remaining ten Group 0/1 workbenches from the reference table:
+`geom_triangle_solver`, `geom_triangle_centers`, `geom_circle_theorems`,
+`geom_polygon_metrics`, `geom_similarity_ratios`, `geom_solids_3d`,
+`geom_vectors_3d`, `geom_line_plane_3d`, `geom_sphere_3d` and
+`geom_coords_convert`. The table's algorithms and checks take precedence over
+the earlier per-topic sketches, as the owner asked.
+
+**Changes.** `core/src/geometry_basic.cpp` adds the five 2D workbenches (SSS/SAS/
+ASA/AAS/SSA with ambiguous detection, the five triangle centres and the Euler
+line, circle power/tangent/polar/radical axis/exact intersections, shoelace and
+convex hull, section/bisector/homothety). `core/src/geometry_3d.cpp` adds the
+five 3D workbenches (prism-to-Platonic solids, vector products, planes and skew
+lines, spheres through four points via a 4x4 determinant, coordinate systems
+with Jacobians). `geom_common.hpp` gains the shared degree/vector helpers and
+`geometry.cpp` registers all eleven routes. `buildGeomScene2D` now infers the
+triangle-centre, circle, polygon and similarity scenes from the present keys and
+draws circles and polygon edges as segment primitives; the `geom_scene_2d` key
+whitelist was widened accordingly. The Flutter catalog gains ten entries with
+segmented selectors, the painter gains roles and labels for vertices, centres,
+circles, hulls and bisectors, and navigation uses indices 172-181 under the
+Geometry group. `en`/`fa` carry every new topic, field, choice, step, check and
+error string; the other ten catalogues list all 395 new keys in
+`reports/i18n_gaps.md`.
+
+**Tests.** Native coverage pins every default exact case, a numeric-coordinate
+path where one exists, the stable refusal codes and the new scene roles. The
+SymPy oracle checks areas, centres, powers, hulls, products, planes, spheres and
+coordinate conversions, and pins the four new 2D scenes.
+
+**Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
+751 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
+`flutter analyze` no issues; `flutter test` 488 passed / 19 skipped;
+`./scripts/run_tests.sh` exited 0 with `All checks completed.`
+
+**Open items.** Phase 2 and later (analytic geometry, linear-algebra geometry
+and the remaining campaign phases) are not started. The 2D painter still draws
+circles as 96 segments; a dedicated circle primitive would be a visual change
+for a later pass.

@@ -2552,9 +2552,25 @@ class _GeomScenePainter extends CustomPainter {
 
     for (final prim in scene.prims) {
       if (prim.kind != GeomPrimKind.segment) continue;
+      final color = switch (prim.role) {
+        'tri' || 'poly' => colors.accent,
+        'hull' => colors.accentAlt,
+        'bisector' => colors.warning,
+        'angle_bisector' => colors.info,
+        'circum' => colors.muted.withValues(alpha: 0.7),
+        'c1' => colors.accent,
+        'c2' => colors.accentAlt,
+        'c3' => colors.info,
+        _ => colors.muted,
+      };
+      final width = prim.role == 'tri' ||
+              prim.role == 'poly' ||
+              prim.role == 'hull'
+          ? 2.0
+          : 1.4;
       final paint = Paint()
-        ..color = colors.muted
-        ..strokeWidth = 1.4
+        ..color = color
+        ..strokeWidth = width
         ..style = PaintingStyle.stroke;
       final a = Offset(sx(prim.x), sy(prim.y));
       final b = Offset(sx(prim.x2), sy(prim.y2));
@@ -2573,6 +2589,16 @@ class _GeomScenePainter extends CustomPainter {
         'q' => colors.text,
         'f' => colors.warning,
         'r' => colors.info,
+        'v1' || 'v2' || 'v3' => colors.text,
+        'g' || 'centroid' => colors.accent,
+        'o' || 'o1' || 'o2' || 'o3' => colors.accentAlt,
+        'i' || 'i1' || 'i2' => colors.success,
+        'h' => colors.warning,
+        'n' => colors.info,
+        'external' => colors.info,
+        'mid' => colors.warning,
+        'angle_bisector' => colors.accentAlt,
+        'radical' => colors.accentAlt,
         _ => colors.accent,
       };
       canvas.drawCircle(
@@ -2590,6 +2616,24 @@ class _GeomScenePainter extends CustomPainter {
         'q' => 'Q',
         'f' => 'F',
         'r' => 'R',
+        'v1' => 'A',
+        'v2' => 'B',
+        'v3' => 'C',
+        'g' => 'G',
+        'o' => 'O',
+        'i' => 'I',
+        'h' => 'H',
+        'n' => 'N',
+        'centroid' => 'C',
+        'external' => 'Q',
+        'mid' => 'M',
+        'angle_bisector' => 'D',
+        'radical' => 'R',
+        'i1' => 'I₁',
+        'i2' => 'I₂',
+        'o1' => 'O₁',
+        'o2' => 'O₂',
+        'o3' => 'O₃',
         _ => '',
       };
       if (label.isNotEmpty) {

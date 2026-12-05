@@ -10,6 +10,7 @@ from __future__ import annotations
 import ctypes
 import json
 import pathlib
+import re
 
 import pytest
 import sympy as sp
@@ -221,3 +222,436 @@ def test_scene_2d_refuses_bad_coordinate(engine: Engine) -> None:
     )
     assert not scene["ok"]
     assert scene["error"]
+
+
+def functions(native: dict) -> dict[str, str]:
+    return {entry.split(" = ", 1)[0]: entry for entry in native["functions"]}
+
+
+def degrees(entry: str) -> float:
+    return float(entry.split(" = ", 1)[1][: -len(" deg")])
+
+
+def plane_coefficients(entry: str) -> tuple[sp.Expr, sp.Expr, sp.Expr, sp.Expr]:
+    body = entry.split(" = ", 1)[1].removesuffix(" = 0")
+    match = re.fullmatch(
+        r"\s*([^ ]+) x \+ ([^ ]+) y \+ ([^ ]+) z \+ ([^ ]+)\s*", body
+    )
+    assert match, entry
+    return tuple(sp.sympify(part) for part in match.groups())
+
+
+def test_triangle_solver_matches_sympy(engine: Engine) -> None:
+    native = topic(engine, "geom_triangle_solver", givens="sss", a=3, b=4, c=5)
+    assert_checks(native)
+    f = functions(native)
+
+    sides = {"a": 3, "b": 4, "c": 5}
+    s = sp.Rational(sum(sides.values()), 2)
+    area = sp.sqrt(s * (s - 3) * (s - 4) * (s - 5))
+    assert sp.simplify(rhs(f["area"]) - area) == 0
+    assert sp.simplify(rhs(f["perimeter"]) - 12) == 0
+    assert sp.simplify(rhs(f["s"]) - s) == 0
+    assert sp.simplify(rhs(f["r"]) - area / s) == 0
+    assert sp.simplify(rhs(f["R"]) - sp.Rational(3 * 4 * 5, 4) / area) == 0
+    for side, other in (("a", "h_a"), ("b", "h_b"), ("c", "h_c")):
+        assert sp.simplify(rhs(f[other]) - 2 * area / sides[side]) == 0
+
+    def angle(opposite: int, left: int, right: int) -> float:
+        cos = sp.Rational(left * left + right * right - opposite * opposite,
+                          2 * left * right)
+        return float(sp.acos(cos) * 180 / sp.pi)
+
+    assert abs(degrees(f["A"]) - angle(3, 4, 5)) < 5e-3
+    assert abs(degrees(f["B"]) - angle(4, 3, 5)) < 5e-3
+    assert abs(degrees(f["C"]) - 90) < 5e-3
+
+
+def test_triangle_solver_sas_and_failures(engine: Engine) -> None:
+    native = topic(engine, "geom_triangle_solver", givens="sas", b=4, c=5,
+                   alpha=60)
+    assert_checks(native)
+    f = functions(native)
+    a = sp.sqrt(16 + 25 - 2 * 4 * 5 * sp.cos(sp.pi / 3))
+    assert sp.simplify(rhs(f["a"]) - a) == 0
+    assert sp.simplify(rhs(f["area"]) - sp.Rational(1, 2) * 4 * 5 *
+                       sp.sin(sp.pi / 3)) == 0
+
+    ambiguous = topic(engine, "geom_triangle_solver", givens="ssa", a=3, b=4,
+                      alpha=30)
+    assert not ambiguous["ok"]
+    assert ambiguous["error_code"] == "geom_ambiguous_ssa"
+
+    impossible = topic(engine, "geom_triangle_solver", givens="ssa", a=3, b=4,
+                       alpha=90)
+    assert not impossible["ok"]
+    assert impossible["error_code"] == "geom_no_solution_ssa"
+
+    broken = topic(engine, "geom_triangle_solver", givens="sss", a=1, b=1, c=3)
+    assert not broken["ok"]
+    assert broken["error_code"] == "geom_invalid_triangle"
+
+
+def test_triangle_centers_match_sympy(engine: Engine) -> None:
+    ax, ay, bx, by, cx, cy = 0, 0, 4, 0, 0, 3
+    native = topic(engine, "geom_triangle_centers", x1=ax, y1=ay, x2=bx, y2=by,
+                   x3=cx, y3=cy)
+    assert_checks(native)
+    f = functions(native)
+
+    a, b, c = sp.sqrt(25), sp.sqrt(9), sp.sqrt(16)
+    g = sp.Tuple(sp.Rational(ax + bx + cx, 3), sp.Rational(ay + by + cy, 3))
+    assert same_point(point(f["G"]), g)
+
+    # Circumcentre of the right triangle is the midpoint of the hypotenuse.
+    o = sp.Tuple(sp.Rational(bx, 2), sp.Rational(cy, 2))
+    assert same_point(point(f["O"]), o)
+
+    i = sp.Tuple(
+        sp.simplify((a * ax + b * bx + c * cx) / (a + b + c)),
+        sp.simplify((a * ay + b * by + c * cy) / (a + b + c)),
+    )
+    assert same_point(point(f["I"]), i)
+
+    h = sp.Tuple(ax + bx + cx - 2 * o[0], ay + by + cy - 2 * o[1])
+    assert same_point(point(f["H"]), h)
+    n = sp.Tuple((o[0] + h[0]) / 2, (o[1] + h[1]) / 2)
+    assert same_point(point(f["N"]), n)
+    assert sp.simplify(rhs(f["R9"]) - rhs(f["R"]) / 2) == 0
+
+    collinear = topic(engine, "geom_triangle_centers", x1=0, y1=0, x2=1, y2=1,
+                      x3=2, y3=2)
+    assert not collinear["ok"]
+    assert collinear["error_code"] == "geom_collinear_points"
+
+
+def test_circle_theorems_match_sympy(engine: Engine) -> None:
+    native = topic(
+        engine,
+        "geom_circle_theorems",
+        h1=0, k1=0, r1=5, h2=4, k2=0, r2=3, h3=0, k3=4, r3=3,
+        x0=6, y0=8,
+    )
+    assert_checks(native)
+    f = functions(native)
+
+    assert sp.simplify(rhs(f["power"]) - (6 * 6 + 8 * 8 - 25)) == 0
+    assert sp.simplify(rhs(f["tangent"]) - sp.sqrt(75)) == 0
+
+    x, y = sp.symbols("x y")
+    polar = f["polar"].split(" = ", 1)[1].removesuffix(" = 0")
+    assert sp.simplify(sp.sympify(polar.replace(" x", "*x").replace(" y", "*y"))
+                       - (6 * x + 8 * y - 25)) == 0
+
+    assert same_point(point(f["radical_center"]), sp.Tuple(4, 4))
+    assert same_point(point(f["I1"]), sp.Tuple(4, 3))
+    assert same_point(point(f["I2"]), sp.Tuple(4, -3))
+
+    concentric = topic(
+        engine,
+        "geom_circle_theorems",
+        h1=0, k1=0, r1=5, h2=0, k2=0, r2=3, h3=0, k3=0, r3=1,
+        x0=6, y0=8,
+    )
+    assert not concentric["ok"]
+    assert concentric["error_code"] == "geom_no_radical_center"
+
+
+def test_polygon_metrics_match_sympy(engine: Engine) -> None:
+    pts = [(0, 0), (4, 0), (4, 3), (2, 1), (0, 3)]
+    native = topic(
+        engine,
+        "geom_polygon_metrics",
+        n=5,
+        px=1,
+        py="3/2",
+        **{f"x{i + 1}": p[0] for i, p in enumerate(pts)},
+        **{f"y{i + 1}": p[1] for i, p in enumerate(pts)},
+    )
+    assert_checks(native)
+    f = functions(native)
+
+    twice = sum(
+        pts[i][0] * pts[(i + 1) % 5][1] - pts[(i + 1) % 5][0] * pts[i][1]
+        for i in range(5)
+    )
+    area = sp.Rational(twice, 2)
+    assert sp.simplify(rhs(f["area"]) - area) == 0
+    assert sp.simplify(rhs(f["signed_area"]) - area) == 0
+    centroid_x = sp.Rational(
+        sum((pts[i][0] + pts[(i + 1) % 5][0]) *
+            (pts[i][0] * pts[(i + 1) % 5][1] -
+             pts[(i + 1) % 5][0] * pts[i][1]) for i in range(5)),
+        3 * twice,
+    )
+    centroid_y = sp.Rational(
+        sum((pts[i][1] + pts[(i + 1) % 5][1]) *
+            (pts[i][0] * pts[(i + 1) % 5][1] -
+             pts[(i + 1) % 5][0] * pts[i][1]) for i in range(5)),
+        3 * twice,
+    )
+    assert same_point(point(f["centroid"]), sp.Tuple(centroid_x, centroid_y))
+    assert f["convex"].endswith("no")
+    assert f["location"].endswith("inside")
+    assert f["winding"].endswith("1")
+    assert sp.simplify(rhs(f["hull_area"]) - 12) == 0
+    assert sp.simplify(rhs(f["hull_perimeter"]) - 14) == 0
+
+    too_few = topic(engine, "geom_polygon_metrics", n=2)
+    assert not too_few["ok"]
+    assert too_few["error_code"] == "geom_polygon_too_few_sides"
+
+
+def test_similarity_ratios_match_sympy(engine: Engine) -> None:
+    ax, ay, bx, by, cx, cy = 0, 0, 6, 0, 0, 8
+    m, n = 2, 1
+    native = topic(engine, "geom_similarity_ratios", x1=ax, y1=ay, x2=bx,
+                   y2=by, x3=cx, y3=cy, m=m, n=n)
+    assert_checks(native)
+    f = functions(native)
+
+    assert same_point(
+        point(f["P"]),
+        sp.Tuple(sp.Rational(n * ax + m * bx, m + n),
+                 sp.Rational(n * ay + m * by, m + n)),
+    )
+    assert same_point(
+        point(f["Q"]),
+        sp.Tuple(sp.Rational(m * bx - n * ax, m - n),
+                 sp.Rational(m * by - n * ay, m - n)),
+    )
+    assert same_point(point(f["M"]), sp.Tuple((ax + bx) / 2, (ay + by) / 2))
+
+    ab = sp.sqrt((bx - ax) ** 2 + (by - ay) ** 2)
+    ac = sp.sqrt((cx - ax) ** 2 + (cy - ay) ** 2)
+    d = sp.Tuple((ac * bx + ab * cx) / (ab + ac),
+                 (ac * by + ab * cy) / (ab + ac))
+    assert same_point(point(f["D"]), d)
+    assert sp.simplify(rhs(f["BD/DC"]) - ab / ac) == 0
+    assert same_point(
+        point(f["G"]),
+        sp.Tuple(sp.Rational(ax + bx + cx, 3), sp.Rational(ay + by + cy, 3)),
+    )
+    assert sp.simplify(rhs(f["k"]) + sp.Rational(1, 2)) == 0
+
+    zero = topic(engine, "geom_similarity_ratios", m=0, n=1)
+    assert not zero["ok"]
+    assert zero["error_code"] == "geom_nonpositive_length"
+
+
+def test_solids_3d_formulas(engine: Engine) -> None:
+    prism = topic(engine, "geom_solids_3d", solid="prism", a=3, b=4, h=5)
+    assert_checks(prism)
+    f = functions(prism)
+    assert sp.simplify(rhs(f["surface_area"]) - 94) == 0
+    assert sp.simplify(rhs(f["lateral_area"]) - 70) == 0
+    assert sp.simplify(rhs(f["base_area"]) - 12) == 0
+    assert sp.simplify(rhs(f["volume"]) - 60) == 0
+    assert sp.simplify(rhs(f["diagonal"]) - sp.sqrt(50)) == 0
+
+    sphere = topic(engine, "geom_solids_3d", solid="sphere", r=2)
+    assert_checks(sphere)
+    f = functions(sphere)
+    assert sp.simplify(rhs(f["surface_area"]) - 16 * sp.pi) == 0
+    assert sp.simplify(rhs(f["volume"]) - sp.Rational(32, 3) * sp.pi) == 0
+
+    torus = topic(engine, "geom_solids_3d", solid="torus", R=5, r=2)
+    assert_checks(torus)
+    f = functions(torus)
+    assert sp.simplify(rhs(f["surface_area"]) - 4 * sp.pi**2 * 5 * 2) == 0
+    assert sp.simplify(rhs(f["volume"]) - 2 * sp.pi**2 * 5 * 4) == 0
+
+    cube = topic(engine, "geom_solids_3d", solid="cube", a=2)
+    assert_checks(cube)
+    f = functions(cube)
+    assert (rhs(f["vertices"]), rhs(f["edges"]), rhs(f["faces"])) == (8, 12, 6)
+
+    unknown = topic(engine, "geom_solids_3d", solid="nope")
+    assert not unknown["ok"]
+    assert unknown["error_code"] == "geom_unknown_solid"
+
+
+def test_vectors_3d_match_sympy(engine: Engine) -> None:
+    u = sp.Matrix([1, 2, 3])
+    v = sp.Matrix([4, 5, 6])
+    w = sp.Matrix([1, 0, 2])
+    native = topic(engine, "geom_vectors_3d",
+                   **{f"u{i + 1}": int(u[i]) for i in range(3)},
+                   **{f"v{i + 1}": int(v[i]) for i in range(3)},
+                   **{f"w{i + 1}": int(w[i]) for i in range(3)})
+    assert_checks(native)
+    f = functions(native)
+
+    assert sp.simplify(rhs(f["dot"]) - (u.T * v)[0]) == 0
+    cross = u.cross(v)
+    assert same_point(point(f["cross"]),
+                      sp.Tuple(*[cross[i] for i in range(3)]))
+    assert sp.simplify(rhs(f["|u x v|"]) - cross.norm()) == 0
+    triple = u.dot(v.cross(w))
+    assert sp.simplify(rhs(f["scalar_triple"]) - triple) == 0
+    vector_triple = u.cross(v.cross(w))
+    assert same_point(point(f["vector_triple"]),
+                      sp.Tuple(*[vector_triple[i] for i in range(3)]))
+    projection = (u.dot(v) / v.dot(v)) * v
+    rejection = u - projection
+    assert same_point(point(f["projection"]),
+                      sp.Tuple(*[sp.simplify(projection[i]) for i in range(3)]))
+    assert same_point(point(f["rejection"]),
+                      sp.Tuple(*[sp.simplify(rejection[i]) for i in range(3)]))
+    assert abs(degrees(f["angle"]) -
+               float(sp.acos(u.dot(v) / (u.norm() * v.norm())) * 180 / sp.pi)) < 5e-3
+
+    zero = topic(engine, "geom_vectors_3d", u1=0, u2=0, u3=0)
+    assert not zero["ok"]
+    assert zero["error_code"] == "geom_zero_vector"
+
+
+def test_line_plane_3d_cases(engine: Engine) -> None:
+    plane = topic(engine, "geom_line_plane_3d", case="plane3points")
+    assert_checks(plane)
+    f = functions(plane)
+    a, b, c, d = plane_coefficients(f["plane"])
+    assert (a, b, c) == (0, 0, 1) and d == 0
+    assert same_point(point(f["normal"]), sp.Tuple(0, 0, 1))
+
+    through = topic(engine, "geom_line_plane_3d", case="plane_normal",
+                    x0=1, y0=2, z0=3, nx=0, ny=0, nz=1)
+    assert_checks(through)
+    a, b, c, d = plane_coefficients(functions(through)["plane"])
+    assert sp.simplify(a * 1 + b * 2 + c * 3 + d) == 0
+
+    meeting = topic(engine, "geom_line_plane_3d", case="line_plane")
+    assert_checks(meeting)
+    assert same_point(point(functions(meeting)["intersection"]),
+                      sp.Tuple(0, 0, 0))
+
+    pair = topic(engine, "geom_line_plane_3d", case="plane_plane")
+    assert_checks(pair)
+    f = functions(pair)
+    assert abs(degrees(f["dihedral"]) - 90) < 5e-3
+    assert same_point(point(f["direction"]), sp.Tuple(-1, 0, 0))
+
+    skew = topic(engine, "geom_line_plane_3d", case="skew")
+    assert_checks(skew)
+    f = functions(skew)
+    assert sp.simplify(rhs(f["distance"]) - 1) == 0
+
+    unknown = topic(engine, "geom_line_plane_3d", case="nope")
+    assert not unknown["ok"]
+    assert unknown["error_code"] == "geom_unknown_case"
+
+
+def test_sphere_3d_cases(engine: Engine) -> None:
+    equation = topic(engine, "geom_sphere_3d", case="from_equation",
+                     D=-2, E=-4, F=-6, G=10)
+    assert_checks(equation)
+    f = functions(equation)
+    assert same_point(point(f["center"]), sp.Tuple(1, 2, 3))
+    assert sp.simplify(rhs(f["radius"]) - 2) == 0
+
+    through = topic(engine, "geom_sphere_3d", case="through4")
+    assert_checks(through)
+    f = functions(through)
+    assert same_point(point(f["center"]), sp.Tuple(1, 1, 1))
+    assert sp.simplify(rhs(f["radius"]) - sp.sqrt(3)) == 0
+
+    tangent = topic(engine, "geom_sphere_3d", case="tangent_plane")
+    assert_checks(tangent)
+    a, b, c, d = plane_coefficients(functions(tangent)["plane"])
+    # The plane touches the sphere at (3,4,0): 3x + 4y = 25.
+    assert sp.simplify(a * 3 + b * 4 + c * 0 + d) == 0
+    assert sp.simplify(a * 3 + b * 4 - 25) == 0
+
+    cut = topic(engine, "geom_sphere_3d", case="plane_circle")
+    assert_checks(cut)
+    f = functions(cut)
+    assert same_point(point(f["circle_center"]), sp.Tuple(0, 0, 0))
+    assert sp.simplify(rhs(f["circle_radius"]) - 5) == 0
+
+    two = topic(engine, "geom_sphere_3d", case="sphere_circle")
+    assert_checks(two)
+    f = functions(two)
+    assert same_point(point(f["circle_center"]), sp.Tuple(4, 0, 0))
+    assert sp.simplify(rhs(f["circle_radius"]) - 3) == 0
+
+    imaginary = topic(engine, "geom_sphere_3d", case="from_equation",
+                      D=0, E=0, F=0, G=1)
+    assert not imaginary["ok"]
+    assert imaginary["error_code"] == "geom_degenerate_sphere"
+
+
+def test_coords_convert_matches_sympy(engine: Engine) -> None:
+    polar = topic(engine, "geom_coords_convert", system="polar", r=2, theta=60)
+    assert_checks(polar)
+    f = functions(polar)
+    assert sp.simplify(rhs(f["x"]) - 1) == 0
+    assert sp.simplify(rhs(f["y"]) - sp.sqrt(3)) == 0
+    assert rhs(f["jacobian"]) == sp.Symbol("r")
+
+    cylindrical = topic(engine, "geom_coords_convert", system="cylindrical",
+                        r=2, theta=60, z=3)
+    assert_checks(cylindrical)
+    f = functions(cylindrical)
+    assert sp.simplify(rhs(f["x"]) - 1) == 0
+    assert sp.simplify(rhs(f["y"]) - sp.sqrt(3)) == 0
+    assert sp.simplify(rhs(f["z"]) - 3) == 0
+
+    spherical = topic(engine, "geom_coords_convert", system="spherical",
+                      rho=2, theta=60, phi=60)
+    assert_checks(spherical)
+    f = functions(spherical)
+    assert sp.simplify(rhs(f["x"]) - sp.sqrt(3) / 2) == 0
+    assert sp.simplify(rhs(f["y"]) - sp.Rational(3, 2)) == 0
+    assert sp.simplify(rhs(f["z"]) - 1) == 0
+    assert f["jacobian"].endswith("rho^2 sin(phi)")
+
+    unknown = topic(engine, "geom_coords_convert", system="nope")
+    assert not unknown["ok"]
+    assert unknown["error_code"] == "geom_unknown_coordinate_system"
+
+
+def test_scene_2d_centre_circle_polygon_similarity(engine: Engine) -> None:
+    centre = engine.call(
+        {"mode": "geom_scene_2d", "x1": 0, "y1": 0, "x2": 4, "y2": 0,
+         "x3": 0, "y3": 3}
+    )
+    assert centre["ok"], centre.get("error")
+    roles = {prim["role"] for prim in centre["prims"]}
+    assert {"tri", "circum", "euler", "v1", "v2", "v3", "g", "o", "i",
+            "h", "n"} <= roles
+    assert centre["xmin"] < 0 < 4 < centre["xmax"]
+
+    circle = engine.call(
+        {"mode": "geom_scene_2d", "h1": 0, "k1": 0, "r1": 5,
+         "h2": 4, "k2": 0, "r2": 3, "h3": 0, "k3": 4, "r3": 3,
+         "x0": 6, "y0": 8}
+    )
+    assert circle["ok"], circle.get("error")
+    roles = {prim["role"] for prim in circle["prims"]}
+    assert {"c1", "c2", "c3", "o1", "o2", "o3", "q", "radical",
+            "i1", "i2"} <= roles
+
+    polygon = engine.call(
+        {"mode": "geom_scene_2d", "n": 4,
+         "x1": 0, "y1": 0, "x2": 0, "y2": 2, "x3": 2, "y3": 2,
+         "x4": 2, "y4": 0, "px": 5, "py": 5}
+    )
+    assert polygon["ok"], polygon.get("error")
+    roles = {prim["role"] for prim in polygon["prims"]}
+    assert {"poly", "v1", "v2", "v3", "v4", "q", "hull", "centroid"} <= roles
+
+    similarity = engine.call(
+        {"mode": "geom_scene_2d", "x1": 0, "y1": 0, "x2": 6, "y2": 0,
+         "x3": 0, "y3": 8, "m": 2, "n": 1}
+    )
+    assert similarity["ok"], similarity.get("error")
+    roles = {prim["role"] for prim in similarity["prims"]}
+    assert {"tri", "p", "external", "mid", "bisector", "angle_bisector",
+            "g", "medial", "v1", "v2", "v3"} <= roles
+
+    collinear = engine.call(
+        {"mode": "geom_scene_2d", "x1": 0, "y1": 0, "x2": 1, "y2": 1,
+         "x3": 2, "y3": 2}
+    )
+    assert not collinear["ok"]
+    assert collinear["error"]

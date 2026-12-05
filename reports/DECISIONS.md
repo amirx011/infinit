@@ -334,3 +334,23 @@ arrives through a second graph-mode request, `geom_scene_2d`, so the symbolic
 in the Geometry section home. This was the owner's choice from the Phase 1
 options (full table vs intersection only; separate scene vs embedded; new index
 vs reused slot).
+
+## D-059 — The Phase 1 reference table is the implementation contract
+For the ten remaining Group 0/1 workbenches the algorithm/check table in the
+owner's reference plan wins over the earlier per-topic sketches: SSS/SAS/ASA/
+AAS/SSA (with the ambiguous case refused as `geom_ambiguous_ssa`), five triangle
+centres plus the Euler line, power/polar/radical-axis circle theorems, shoelace
+plus monotone-chain hull, section/bisector/homothety, the full solid list, the
+three vector products, six line/plane cases, five sphere cases and three
+coordinate systems with Jacobians. Every branch ends with independent checks,
+so `verified` stays true only while the identities hold.
+
+New request selectors use `givens` (triangle solver), `case` (line/plane,
+sphere), `solid` (solids) and `system` (coordinates) rather than `mode`, because
+`api.cpp` copies the outer `"mode":"topic"` into `TopicRequest::strs`; a field
+named `mode` would collide with it. The 2D scene infers its branch from the keys
+present, so the existing two-line request is unchanged, and circle/polygon
+outlines are approximated with segment primitives until a circle primitive is
+approved. The i18n keys for the capital-letter fields `D`, `E`, `F`, `G` and `R`
+use lowercase slugs (`field.d`, `field.r_outer`, ...) because the gap guard only
+documents lowercase keys; the request fields keep their mathematical names.

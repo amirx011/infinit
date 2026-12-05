@@ -1340,69 +1340,25 @@ double sceneValue(const std::map<std::string, std::string>& values,
 GeomScene2DOutput buildGeomScene2D(const std::map<std::string, std::string>& values) {
     GeomScene2DOutput out;
     bool ok = true;
-    const double a1 = sceneValue(values, "a1", 1.0, &ok);
-    const double b1 = sceneValue(values, "b1", -1.0, &ok);
-    const double c1 = sceneValue(values, "c1", 0.0, &ok);
-    const double a2 = sceneValue(values, "a2", 1.0, &ok);
-    const double b2 = sceneValue(values, "b2", 1.0, &ok);
-    const double c2 = sceneValue(values, "c2", -2.0, &ok);
-    const double x0 = sceneValue(values, "x0", 3.0, &ok);
-    const double y0 = sceneValue(values, "y0", 0.0, &ok);
-    if (!ok) {
-        out.error = "invalid coordinate";
-        return out;
-    }
 
-    const double n1sq = a1 * a1 + b1 * b1;
-    const double n2sq = a2 * a2 + b2 * b2;
-    if (n1sq < 1e-24 || n2sq < 1e-24) {
-        out.error = "degenerate line";
-        return out;
-    }
-
-    const double det = a1 * b2 - a2 * b1;
-    const bool unique = std::fabs(det) > 1e-12;
-    double px = 0.0;
-    double py = 0.0;
-    if (unique) {
-        px = (-c1 * b2 + b1 * c2) / det;
-        py = (-a1 * c2 + c1 * a2) / det;
-    }
-
-    // The query point, its foot on the first line, and the reflection across it.
-    const double signedDist = a1 * x0 + b1 * y0 + c1;
-    const double fx = x0 - signedDist * a1 / n1sq;
-    const double fy = y0 - signedDist * b1 / n1sq;
-    const double rx = 2.0 * fx - x0;
-    const double ry = 2.0 * fy - y0;
-
-    double minX = x0;
-    double maxX = x0;
-    double minY = y0;
-    double maxY = y0;
+    double minX = 0.0;
+    double maxX = 0.0;
+    double minY = 0.0;
+    double maxY = 0.0;
+    bool haveBounds = false;
     const auto include = [&](double x, double y) {
         if (!std::isfinite(x) || !std::isfinite(y)) return;
+        if (!haveBounds) {
+            minX = maxX = x;
+            minY = maxY = y;
+            haveBounds = true;
+            return;
+        }
         minX = std::min(minX, x);
         maxX = std::max(maxX, x);
         minY = std::min(minY, y);
         maxY = std::max(maxY, y);
     };
-    include(fx, fy);
-    include(rx, ry);
-    // A near-parallel pair can put the intersection far outside the useful
-    // picture; draw it, but do not let it shrink everything else to a dot.
-    const bool nearIntersection =
-        unique && std::hypot(px - x0, py - y0) < 40.0;
-    if (nearIntersection) include(px, py);
-
-    const double cx = (minX + maxX) / 2.0;
-    const double cy = (minY + maxY) / 2.0;
-    double half = std::max({3.0, 0.65 * (maxX - minX), 0.65 * (maxY - minY)});
-    half = std::min(half, 20.0);
-    out.xmin = cx - half;
-    out.xmax = cx + half;
-    out.ymin = cy - half;
-    out.ymax = cy + half;
 
     const auto addLine = [&](double a, double b, double c, const char* role) {
         GeomPrim2D p;
@@ -1420,6 +1376,7 @@ GeomScene2DOutput buildGeomScene2D(const std::map<std::string, std::string>& val
         p.y = y;
         p.role = role;
         out.prims.push_back(p);
+        include(x, y);
     };
     const auto addSegment = [&](double xa, double ya, double xb, double yb,
                                 const char* role, bool dashed) {
@@ -1432,18 +1389,399 @@ GeomScene2DOutput buildGeomScene2D(const std::map<std::string, std::string>& val
         p.role = role;
         p.dashed = dashed;
         out.prims.push_back(p);
+        include(xa, ya);
+        include(xb, yb);
+    };
+    const auto addCircle = [&](double cx, double cy, double radius,
+                               const char* role) {
+        if (!std::isfinite(radius) || radius <= 0.0) return;
+        constexpr int kSteps = 96;
+        double prevX = cx + radius;
+        double prevY = cy;
+        for (int i = 1; i <= kSteps; ++i) {
+            const double angle =
+                2.0 * 3.14159265358979323846 * static_cast<double>(i) / kSteps;
+            const double x = cx + radius * std::cos(angle);
+            const double y = cy + radius * std::sin(angle);
+            addSegment(prevX, prevY, x, y, role, false);
+            prevX = x;
+            prevY = y;
+        }
+    };
+    const auto finishBounds = [&](double cap) {
+        if (!haveBounds) {
+            out.xmin = -10;
+            out.xmax = 10;
+            out.ymin = -10;
+            out.ymax = 10;
+            return;
+        }
+        const double cx = (minX + maxX) / 2.0;
+        const double cy = (minY + maxY) / 2.0;
+        double half = std::max({3.0, 0.65 * (maxX - minX),
+                                0.65 * (maxY - minY)});
+        half = std::min(half, cap);
+        out.xmin = cx - half;
+        out.xmax = cx + half;
+        out.ymin = cy - half;
+        out.ymax = cy + half;
     };
 
-    addLine(a1, b1, c1, "l1");
-    addLine(a2, b2, c2, "l2");
-    addSegment(x0, y0, fx, fy, "qf", true);
-    addSegment(x0, y0, rx, ry, "qr", true);
-    if (unique) addPoint(px, py, "p");
-    addPoint(x0, y0, "q");
-    addPoint(fx, fy, "f");
-    addPoint(rx, ry, "r");
+    // ------------------------------------------------------------ two lines
+    const bool hasLine = values.count("a1") || values.count("b1") ||
+                         values.count("c1") || values.count("a2") ||
+                         values.count("b2") || values.count("c2");
+    if (hasLine || values.empty()) {
+        const double a1 = sceneValue(values, "a1", 1.0, &ok);
+        const double b1 = sceneValue(values, "b1", -1.0, &ok);
+        const double c1 = sceneValue(values, "c1", 0.0, &ok);
+        const double a2 = sceneValue(values, "a2", 1.0, &ok);
+        const double b2 = sceneValue(values, "b2", 1.0, &ok);
+        const double c2 = sceneValue(values, "c2", -2.0, &ok);
+        const double x0 = sceneValue(values, "x0", 3.0, &ok);
+        const double y0 = sceneValue(values, "y0", 0.0, &ok);
+        if (!ok) {
+            out.error = "invalid coordinate";
+            return out;
+        }
 
-    out.ok = true;
+        const double n1sq = a1 * a1 + b1 * b1;
+        const double n2sq = a2 * a2 + b2 * b2;
+        if (n1sq < 1e-24 || n2sq < 1e-24) {
+            out.error = "degenerate line";
+            return out;
+        }
+
+        const double det = a1 * b2 - a2 * b1;
+        const bool unique = std::fabs(det) > 1e-12;
+        double px = 0.0;
+        double py = 0.0;
+        if (unique) {
+            px = (-c1 * b2 + b1 * c2) / det;
+            py = (-a1 * c2 + c1 * a2) / det;
+        }
+
+        // The query point, its foot on the first line, and the reflection.
+        const double signedDist = a1 * x0 + b1 * y0 + c1;
+        const double fx = x0 - signedDist * a1 / n1sq;
+        const double fy = y0 - signedDist * b1 / n1sq;
+        const double rx = 2.0 * fx - x0;
+        const double ry = 2.0 * fy - y0;
+
+        include(x0, y0);
+        include(fx, fy);
+        include(rx, ry);
+        // A near-parallel pair can put the intersection far outside the useful
+        // picture; draw it, but do not let it shrink everything else to a dot.
+        const bool nearIntersection =
+            unique && std::hypot(px - x0, py - y0) < 40.0;
+        if (nearIntersection) include(px, py);
+        finishBounds(20.0);
+
+        addLine(a1, b1, c1, "l1");
+        addLine(a2, b2, c2, "l2");
+        addSegment(x0, y0, fx, fy, "qf", true);
+        addSegment(x0, y0, rx, ry, "qr", true);
+        if (unique) addPoint(px, py, "p");
+        addPoint(x0, y0, "q");
+        addPoint(fx, fy, "f");
+        addPoint(rx, ry, "r");
+
+        out.ok = true;
+        return out;
+    }
+
+    // ------------------------------------------------------------ circles
+    const bool hasCircle = values.count("h1") || values.count("k1") ||
+                           values.count("r1") || values.count("h2") ||
+                           values.count("k2") || values.count("r2") ||
+                           values.count("h3") || values.count("k3") ||
+                           values.count("r3");
+    if (hasCircle) {
+        const double h1 = sceneValue(values, "h1", 0.0, &ok);
+        const double k1 = sceneValue(values, "k1", 0.0, &ok);
+        const double r1 = sceneValue(values, "r1", 5.0, &ok);
+        const double h2 = sceneValue(values, "h2", 4.0, &ok);
+        const double k2 = sceneValue(values, "k2", 0.0, &ok);
+        const double r2 = sceneValue(values, "r2", 3.0, &ok);
+        const double h3 = sceneValue(values, "h3", 0.0, &ok);
+        const double k3 = sceneValue(values, "k3", 4.0, &ok);
+        const double r3 = sceneValue(values, "r3", 3.0, &ok);
+        const double x0 = sceneValue(values, "x0", 6.0, &ok);
+        const double y0 = sceneValue(values, "y0", 8.0, &ok);
+        if (!ok) {
+            out.error = "invalid coordinate";
+            return out;
+        }
+        addCircle(h1, k1, r1, "c1");
+        addCircle(h2, k2, r2, "c2");
+        addCircle(h3, k3, r3, "c3");
+        addPoint(h1, k1, "o1");
+        addPoint(h2, k2, "o2");
+        addPoint(h3, k3, "o3");
+        addPoint(x0, y0, "q");
+
+        // Radical centre of the three circles, by a 2x2 numeric solve.
+        const double a1 = 2.0 * (h2 - h1);
+        const double b1 = 2.0 * (k2 - k1);
+        const double c1 = h1 * h1 + k1 * k1 - r1 * r1 -
+                          (h2 * h2 + k2 * k2 - r2 * r2);
+        const double a2 = 2.0 * (h3 - h1);
+        const double b2 = 2.0 * (k3 - k1);
+        const double c2 = h1 * h1 + k1 * k1 - r1 * r1 -
+                          (h3 * h3 + k3 * k3 - r3 * r3);
+        const double det = a1 * b2 - a2 * b1;
+        if (std::fabs(det) > 1e-12) {
+            addPoint((c1 * b2 - c2 * b1) / det,
+                     (a1 * c2 - a2 * c1) / det, "radical");
+        }
+
+        // Intersection of the first two circles.
+        const double dx = h2 - h1;
+        const double dy = k2 - k1;
+        const double d = std::hypot(dx, dy);
+        if (d > 1e-12) {
+            const double a = (r1 * r1 - r2 * r2 + d * d) / (2.0 * d);
+            const double hSq = r1 * r1 - a * a;
+            if (hSq >= -1e-12) {
+                const double hh = std::sqrt(std::max(0.0, hSq));
+                const double mx = h1 + a * dx / d;
+                const double my = k1 + a * dy / d;
+                const double ox = -dy / d;
+                const double oy = dx / d;
+                addPoint(mx + hh * ox, my + hh * oy, "i1");
+                if (hh > 1e-9) addPoint(mx - hh * ox, my - hh * oy, "i2");
+            }
+        }
+
+        finishBounds(60.0);
+        out.ok = true;
+        return out;
+    }
+
+    // ------------------------------------------------------------ similarity
+    const bool hasSimilarity = values.count("m");
+    if (hasSimilarity) {
+        const double ax = sceneValue(values, "x1", 0.0, &ok);
+        const double ay = sceneValue(values, "y1", 0.0, &ok);
+        const double bx = sceneValue(values, "x2", 6.0, &ok);
+        const double by = sceneValue(values, "y2", 0.0, &ok);
+        const double cx = sceneValue(values, "x3", 0.0, &ok);
+        const double cy = sceneValue(values, "y3", 8.0, &ok);
+        const double m = sceneValue(values, "m", 2.0, &ok);
+        const double n = sceneValue(values, "n", 1.0, &ok);
+        if (!ok) {
+            out.error = "invalid coordinate";
+            return out;
+        }
+        if (m <= 0.0 || n <= 0.0) {
+            out.error = "nonpositive ratio";
+            return out;
+        }
+        addSegment(ax, ay, bx, by, "tri", false);
+        addSegment(bx, by, cx, cy, "tri", false);
+        addSegment(cx, cy, ax, ay, "tri", false);
+
+        const double px = (n * ax + m * bx) / (m + n);
+        const double py = (n * ay + m * by) / (m + n);
+        addPoint(px, py, "p");
+        if (std::fabs(m - n) > 1e-12) {
+            addPoint((m * bx - n * ax) / (m - n),
+                     (m * by - n * ay) / (m - n), "external");
+        }
+        addPoint((ax + bx) / 2.0, (ay + by) / 2.0, "mid");
+
+        const double ab = std::hypot(bx - ax, by - ay);
+        const double ac = std::hypot(cx - ax, cy - ay);
+        if (ab + ac > 1e-12) {
+            const double dx = (ac * bx + ab * cx) / (ab + ac);
+            const double dy = (ac * by + ab * cy) / (ab + ac);
+            addSegment(ax, ay, dx, dy, "bisector", false);
+            addPoint(dx, dy, "angle_bisector");
+        }
+        addPoint((ax + bx + cx) / 3.0, (ay + by + cy) / 3.0, "g");
+        addSegment((bx + cx) / 2.0, (by + cy) / 2.0,
+                   (cx + ax) / 2.0, (cy + ay) / 2.0, "medial", true);
+        addSegment((cx + ax) / 2.0, (cy + ay) / 2.0,
+                   (ax + bx) / 2.0, (ay + by) / 2.0, "medial", true);
+        addSegment((ax + bx) / 2.0, (ay + by) / 2.0,
+                   (bx + cx) / 2.0, (by + cy) / 2.0, "medial", true);
+
+        addPoint(ax, ay, "v1");
+        addPoint(bx, by, "v2");
+        addPoint(cx, cy, "v3");
+        finishBounds(40.0);
+        out.ok = true;
+        return out;
+    }
+
+    // ------------------------------------------------------------ polygon
+    const bool hasPolygon = values.count("n") || values.count("px") ||
+                            values.count("py") || values.count("x4") ||
+                            values.count("x5") || values.count("x12");
+    if (hasPolygon) {
+        int count = static_cast<int>(
+            std::llround(sceneValue(values, "n", 5.0, &ok)));
+        if (!ok || count < 3 || count > 12) {
+            out.error = "invalid polygon size";
+            return out;
+        }
+        static const double kDefaultX[] = {0, 4, 4, 2, 0};
+        static const double kDefaultY[] = {0, 0, 3, 1, 3};
+        std::vector<std::pair<double, double>> points;
+        points.reserve(static_cast<size_t>(count));
+        for (int i = 1; i <= count; ++i) {
+            const std::string xs = "x" + std::to_string(i);
+            const std::string ys = "y" + std::to_string(i);
+            const double fallbackX = i <= 5 ? kDefaultX[i - 1] : 0.0;
+            const double fallbackY = i <= 5 ? kDefaultY[i - 1] : 0.0;
+            points.emplace_back(sceneValue(values, xs, fallbackX, &ok),
+                                sceneValue(values, ys, fallbackY, &ok));
+        }
+        if (!ok) {
+            out.error = "invalid coordinate";
+            return out;
+        }
+        for (int i = 0; i < count; ++i) {
+            const auto& a = points[static_cast<size_t>(i)];
+            const auto& b = points[static_cast<size_t>((i + 1) % count)];
+            addSegment(a.first, a.second, b.first, b.second, "poly", false);
+            addPoint(a.first, a.second,
+                     ("v" + std::to_string(i + 1)).c_str());
+        }
+        const double px = sceneValue(values, "px", 1.0, &ok);
+        const double py = sceneValue(values, "py", 1.5, &ok);
+        if (!ok) {
+            out.error = "invalid coordinate";
+            return out;
+        }
+        addPoint(px, py, "q");
+
+        // Andrew's monotone chain, numeric mirror of the topic's exact hull.
+        std::vector<std::pair<double, double>> sorted = points;
+        std::sort(sorted.begin(), sorted.end(),
+                  [](const auto& a, const auto& b) {
+                      if (std::fabs(a.first - b.first) > 1e-12)
+                          return a.first < b.first;
+                      return a.second < b.second;
+                  });
+        sorted.erase(std::unique(sorted.begin(), sorted.end(),
+                                 [](const auto& a, const auto& b) {
+                                     return std::fabs(a.first - b.first) <= 1e-12 &&
+                                            std::fabs(a.second - b.second) <= 1e-12;
+                                 }),
+                     sorted.end());
+        const auto cross = [](const auto& o, const auto& a, const auto& b) {
+            return (a.first - o.first) * (b.second - o.second) -
+                   (a.second - o.second) * (b.first - o.first);
+        };
+        std::vector<std::pair<double, double>> hull;
+        for (const auto& p : sorted) {
+            while (hull.size() >= 2 &&
+                   cross(hull[hull.size() - 2], hull.back(), p) <= 1e-12) {
+                hull.pop_back();
+            }
+            hull.push_back(p);
+        }
+        const size_t lowerSize = hull.size();
+        for (size_t i = sorted.size(); i-- > 0;) {
+            const auto& p = sorted[i];
+            while (hull.size() > lowerSize &&
+                   cross(hull[hull.size() - 2], hull.back(), p) <= 1e-12) {
+                hull.pop_back();
+            }
+            hull.push_back(p);
+        }
+        if (hull.size() > 1) hull.pop_back();
+        for (size_t i = 0; i < hull.size(); ++i) {
+            const auto& a = hull[i];
+            const auto& b = hull[(i + 1) % hull.size()];
+            addSegment(a.first, a.second, b.first, b.second, "hull", false);
+        }
+
+        // Area-weighted centroid of the input polygon.
+        double twice = 0.0;
+        double cxNum = 0.0;
+        double cyNum = 0.0;
+        for (int i = 0; i < count; ++i) {
+            const auto& a = points[static_cast<size_t>(i)];
+            const auto& b = points[static_cast<size_t>((i + 1) % count)];
+            const double c = a.first * b.second - b.first * a.second;
+            twice += c;
+            cxNum += (a.first + b.first) * c;
+            cyNum += (a.second + b.second) * c;
+        }
+        if (std::fabs(twice) > 1e-12) {
+            addPoint(cxNum / (3.0 * twice), cyNum / (3.0 * twice), "centroid");
+        }
+
+        finishBounds(60.0);
+        out.ok = true;
+        return out;
+    }
+
+    // ------------------------------------------------------------ triangle centres
+    if (values.count("x1") || values.count("y1") || values.count("x2") ||
+        values.count("y2") || values.count("x3") || values.count("y3")) {
+        const double ax = sceneValue(values, "x1", 0.0, &ok);
+        const double ay = sceneValue(values, "y1", 0.0, &ok);
+        const double bx = sceneValue(values, "x2", 4.0, &ok);
+        const double by = sceneValue(values, "y2", 0.0, &ok);
+        const double cx = sceneValue(values, "x3", 0.0, &ok);
+        const double cy = sceneValue(values, "y3", 3.0, &ok);
+        if (!ok) {
+            out.error = "invalid coordinate";
+            return out;
+        }
+        const double twiceArea =
+            (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if (std::fabs(twiceArea) < 1e-12) {
+            out.error = "collinear points";
+            return out;
+        }
+        addSegment(ax, ay, bx, by, "tri", false);
+        addSegment(bx, by, cx, cy, "tri", false);
+        addSegment(cx, cy, ax, ay, "tri", false);
+
+        const double gx = (ax + bx + cx) / 3.0;
+        const double gy = (ay + by + cy) / 3.0;
+        const double d = 2.0 * (ax * (by - cy) + bx * (cy - ay) +
+                                cx * (ay - by));
+        const double ox = ((ax * ax + ay * ay) * (by - cy) +
+                           (bx * bx + by * by) * (cy - ay) +
+                           (cx * cx + cy * cy) * (ay - by)) / d;
+        const double oy = ((ax * ax + ay * ay) * (cx - bx) +
+                           (bx * bx + by * by) * (ax - cx) +
+                           (cx * cx + cy * cy) * (bx - ax)) / d;
+        const double sideA = std::hypot(cx - bx, cy - by);
+        const double sideB = std::hypot(ax - cx, ay - cy);
+        const double sideC = std::hypot(bx - ax, by - ay);
+        const double perimeter = sideA + sideB + sideC;
+        const double ix = (sideA * ax + sideB * bx + sideC * cx) / perimeter;
+        const double iy = (sideA * ay + sideB * by + sideC * cy) / perimeter;
+        const double hx = ax + bx + cx - 2.0 * ox;
+        const double hy = ay + by + cy - 2.0 * oy;
+        const double nx = (ox + hx) / 2.0;
+        const double ny = (oy + hy) / 2.0;
+        const double circumRadius = std::hypot(ox - ax, oy - ay);
+
+        addCircle(ox, oy, circumRadius, "circum");
+        addSegment(ox, oy, hx, hy, "euler", true);
+        addPoint(ax, ay, "v1");
+        addPoint(bx, by, "v2");
+        addPoint(cx, cy, "v3");
+        addPoint(gx, gy, "g");
+        addPoint(ox, oy, "o");
+        addPoint(ix, iy, "i");
+        addPoint(hx, hy, "h");
+        addPoint(nx, ny, "n");
+
+        finishBounds(40.0);
+        out.ok = true;
+        return out;
+    }
+
+    out.error = "no scene";
     return out;
 }
 

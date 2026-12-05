@@ -435,7 +435,14 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
     }
     if (mode == "geom_scene_2d") {
         std::map<std::string, std::string> values;
-        for (const char* key : {"a1", "b1", "c1", "a2", "b2", "c2", "x0", "y0"}) {
+        static const char* const kSceneKeys[] = {
+            "a1", "b1", "c1", "a2", "b2", "c2", "x0", "y0",
+            "x1", "y1", "x2", "y2", "x3", "y3",
+            "x4", "y4", "x5", "y5", "x6", "y6", "x7", "y7",
+            "x8", "y8", "x9", "y9", "x10", "y10", "x11", "y11",
+            "x12", "y12", "n", "px", "py", "m",
+            "h1", "k1", "r1", "h2", "k2", "r2", "h3", "k3", "r3"};
+        for (const char* key : kSceneKeys) {
             const JVal* v = req.get(key);
             if (!v) continue;
             if (v->kind == JVal::Str) {

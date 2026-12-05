@@ -55,7 +55,7 @@ import 'src/widgets.dart';
 /// explanations library, 126 is the Gauss/Cramer linear-system workbench,
 /// 127–130 are the linear-algebra workbenches and 131–136 are the
 /// vector-space workbenches.
-const int _lastPageIndex = 171;
+const int _lastPageIndex = 181;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -69,6 +69,16 @@ const int kApplicationsHomePage = 168;
 const int kSeriesHomePage = 169;
 const int kGeometryHomePage = 170;
 const int kGeometryLinePage = 171;
+const int kGeomTriangleSolverPage = 172;
+const int kGeomTriangleCentersPage = 173;
+const int kGeomCircleTheoremsPage = 174;
+const int kGeomPolygonMetricsPage = 175;
+const int kGeomSimilarityRatiosPage = 176;
+const int kGeomSolids3dPage = 177;
+const int kGeomVectors3dPage = 178;
+const int kGeomLinePlane3dPage = 179;
+const int kGeomSphere3dPage = 180;
+const int kGeomCoordsConvertPage = 181;
 
 /// Curriculum slots that still render the shared coming-soon page.
 ///
@@ -176,6 +186,16 @@ const Map<int, String> _topicPages = <int, String>{
   112: 'local_linearization',
   113: 'heat_other_bc',
   171: 'geom_line_2d',
+  172: 'geom_triangle_solver',
+  173: 'geom_triangle_centers',
+  174: 'geom_circle_theorems',
+  175: 'geom_polygon_metrics',
+  176: 'geom_similarity_ratios',
+  177: 'geom_solids_3d',
+  178: 'geom_vectors_3d',
+  179: 'geom_line_plane_3d',
+  180: 'geom_sphere_3d',
+  181: 'geom_coords_convert',
 };
 
 /// Reading pages for curriculum slots that are explained but not interactive.
@@ -443,6 +463,11 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == kGeometryLinePage) {
       return l10n.t('topic.geom_line_2d.title');
     }
+    if (_index >= kGeomTriangleSolverPage &&
+        _index <= kGeomCoordsConvertPage) {
+      final topic = _topicPages[_index];
+      if (topic != null) return l10n.t('topic.$topic.title');
+    }
     if (_index == 22) return l10n.t('ui.settings');
     if (_index == kHistoryPage) return l10n.t('ui.history');
     if (_index == kAboutPage) return l10n.t('ui.about');
@@ -527,6 +552,56 @@ class HomeScreenState extends State<HomeScreen> {
             kGeometryLinePage,
             Icons.straighten_rounded,
             'topic.geom_line_2d.title',
+          ),
+          link(
+            kGeomTriangleSolverPage,
+            Icons.change_history_rounded,
+            'topic.geom_triangle_solver.title',
+          ),
+          link(
+            kGeomTriangleCentersPage,
+            Icons.scatter_plot_rounded,
+            'topic.geom_triangle_centers.title',
+          ),
+          link(
+            kGeomCircleTheoremsPage,
+            Icons.circle_outlined,
+            'topic.geom_circle_theorems.title',
+          ),
+          link(
+            kGeomPolygonMetricsPage,
+            Icons.hexagon_outlined,
+            'topic.geom_polygon_metrics.title',
+          ),
+          link(
+            kGeomSimilarityRatiosPage,
+            Icons.percent_rounded,
+            'topic.geom_similarity_ratios.title',
+          ),
+          link(
+            kGeomSolids3dPage,
+            Icons.view_in_ar_rounded,
+            'topic.geom_solids_3d.title',
+          ),
+          link(
+            kGeomVectors3dPage,
+            Icons.threed_rotation_rounded,
+            'topic.geom_vectors_3d.title',
+          ),
+          link(
+            kGeomLinePlane3dPage,
+            Icons.linear_scale_rounded,
+            'topic.geom_line_plane_3d.title',
+          ),
+          link(
+            kGeomSphere3dPage,
+            Icons.public_rounded,
+            'topic.geom_sphere_3d.title',
+          ),
+          link(
+            kGeomCoordsConvertPage,
+            Icons.swap_horiz_rounded,
+            'topic.geom_coords_convert.title',
           ),
           link(4, Icons.join_inner_rounded, 'ui.envelope'),
           link(20, Icons.swap_calls_rounded, 'ui.orthogonal_trajectories'),
