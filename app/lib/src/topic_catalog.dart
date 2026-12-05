@@ -5098,4 +5098,144 @@ const kTopicCatalog = <String, TopicSpec>{
       'constant-speed numeric path',
     ],
   ),
+  'geom_projective_2d': TopicSpec(
+    id: 'geom_projective_2d',
+    icon: Icons.filter_center_focus_rounded,
+    fields: [
+      TopicField(
+        'h',
+        labelKey: 'topic.geom_projective_2d.field.h.label',
+        initial: '1, 0, 0; 0, 1, 0; 1, 0, 1',
+        matrix: true,
+      ),
+      TopicField(
+        'p',
+        labelKey: 'topic.geom_projective_2d.field.p.label',
+        initial: '0, 1',
+      ),
+      TopicField(
+        'line',
+        labelKey: 'topic.geom_projective_2d.field.line.label',
+        initial: '1, 0, 0',
+      ),
+      TopicField(
+        'points',
+        labelKey: 'topic.geom_projective_2d.field.points.label',
+        initial: '0,0; 1,0; 2,0; 4,0',
+      ),
+    ],
+    examples: [
+      'point and line images under a homography',
+      'cross ratio of four collinear points',
+      'incidence is preserved',
+    ],
+  ),
+  'geom_barycentric': TopicSpec(
+    id: 'geom_barycentric',
+    icon: Icons.pie_chart_outline_rounded,
+    fields: [
+      TopicField(
+        'case',
+        labelKey: 'topic.geom_barycentric.field.case.label',
+        initial: 'point',
+        choices: [
+          TopicChoice('point', 'topic.geom_barycentric.case.point'),
+          TopicChoice('weights', 'topic.geom_barycentric.case.weights'),
+        ],
+      ),
+      TopicField(
+        'a',
+        labelKey: 'topic.geom_barycentric.field.a.label',
+        initial: '0, 0',
+      ),
+      TopicField(
+        'b',
+        labelKey: 'topic.geom_barycentric.field.b.label',
+        initial: '1, 0',
+      ),
+      TopicField(
+        'c',
+        labelKey: 'topic.geom_barycentric.field.c.label',
+        initial: '0, 1',
+      ),
+      TopicField(
+        'p',
+        labelKey: 'topic.geom_barycentric.field.p.label',
+        initial: '1/4, 1/4',
+      ),
+      TopicField(
+        'weights',
+        labelKey: 'topic.geom_barycentric.field.weights.label',
+        initial: '1/3, 1/3, 1/3',
+      ),
+    ],
+    examples: [
+      'centroid of the reference triangle',
+      'point on an edge',
+      'outside point has a negative weight',
+    ],
+  ),
+  'geom_resultant_elim': TopicSpec(
+    id: 'geom_resultant_elim',
+    icon: Icons.functions_rounded,
+    fields: [
+      TopicField(
+        'var',
+        labelKey: 'topic.geom_resultant_elim.field.var.label',
+        initial: 'x',
+      ),
+      TopicField(
+        'p',
+        labelKey: 'topic.geom_resultant_elim.field.p.label',
+        initial: 'x^2 - 1',
+      ),
+      TopicField(
+        'q',
+        labelKey: 'topic.geom_resultant_elim.field.q.label',
+        initial: 'x - 2',
+      ),
+    ],
+    examples: [
+      'Res(x² − 1, x − 2) = 3',
+      'a shared root gives Res = 0',
+      'eliminate x from x² + y and x + 1',
+    ],
+  ),
+  'geom_bezier_spline': TopicSpec(
+    id: 'geom_bezier_spline',
+    icon: Icons.draw_rounded,
+    fields: [
+      TopicField(
+        'points',
+        labelKey: 'topic.geom_bezier_spline.field.points.label',
+        initial: '0,0; 1,2; 2,2; 3,0',
+      ),
+      TopicField(
+        't',
+        labelKey: 'topic.geom_bezier_spline.field.t.label',
+        initial: '1/2',
+      ),
+    ],
+    examples: [
+      'cubic Bézier and its derivative',
+      'de Casteljau subdivision',
+      'numeric arc length',
+    ],
+  ),
+  'geom_voronoi_delaunay': TopicSpec(
+    id: 'geom_voronoi_delaunay',
+    icon: Icons.hub_rounded,
+    fields: [
+      TopicField(
+        'points',
+        labelKey: 'topic.geom_voronoi_delaunay.field.points.label',
+        initial: '0,0; 1,0; 1,1; 0,1',
+      ),
+    ],
+    examples: [
+      'Delaunay triangulation of a square',
+      'Voronoi vertices are circumcentres',
+      'Euler formula T = 2n − 2 − h',
+    ],
+  ),
 };

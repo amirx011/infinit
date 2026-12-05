@@ -98,6 +98,11 @@ const int kGeomSurfaceCurvaturePage = 197;
 const int kGeomSurfaceCurvesPage = 198;
 const int kGeomChristoffelPage = 199;
 const int kGeomGeodesicsPage = 200;
+const int kGeomProjective2dPage = 201;
+const int kGeomBarycentricPage = 202;
+const int kGeomResultantElimPage = 203;
+const int kGeomBezierSplinePage = 204;
+const int kGeomVoronoiDelaunayPage = 205;
 
 /// Curriculum slots that still render the shared coming-soon page.
 ///
@@ -234,6 +239,11 @@ const Map<int, String> _topicPages = <int, String>{
   198: 'geom_surface_curves',
   199: 'geom_christoffel',
   200: 'geom_geodesics',
+  201: 'geom_projective_2d',
+  202: 'geom_barycentric',
+  203: 'geom_resultant_elim',
+  204: 'geom_bezier_spline',
+  205: 'geom_voronoi_delaunay',
 };
 
 /// Reading pages for curriculum slots that are explained but not interactive.
@@ -502,7 +512,7 @@ class HomeScreenState extends State<HomeScreen> {
       return l10n.t('topic.geom_line_2d.title');
     }
     if (_index >= kGeomTriangleSolverPage &&
-        _index <= kGeomGeodesicsPage) {
+        _index <= kGeomVoronoiDelaunayPage) {
       final topic = _topicPages[_index];
       if (topic != null) return l10n.t('topic.$topic.title');
     }
@@ -735,6 +745,31 @@ class HomeScreenState extends State<HomeScreen> {
             kGeomGeodesicsPage,
             Icons.route_rounded,
             'topic.geom_geodesics.title',
+          ),
+          link(
+            kGeomProjective2dPage,
+            Icons.filter_center_focus_rounded,
+            'topic.geom_projective_2d.title',
+          ),
+          link(
+            kGeomBarycentricPage,
+            Icons.pie_chart_outline_rounded,
+            'topic.geom_barycentric.title',
+          ),
+          link(
+            kGeomResultantElimPage,
+            Icons.functions_rounded,
+            'topic.geom_resultant_elim.title',
+          ),
+          link(
+            kGeomBezierSplinePage,
+            Icons.draw_rounded,
+            'topic.geom_bezier_spline.title',
+          ),
+          link(
+            kGeomVoronoiDelaunayPage,
+            Icons.hub_rounded,
+            'topic.geom_voronoi_delaunay.title',
           ),
           link(4, Icons.join_inner_rounded, 'ui.envelope'),
           link(20, Icons.swap_calls_rounded, 'ui.orthogonal_trajectories'),
