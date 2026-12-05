@@ -1088,6 +1088,75 @@ def test_quadric_classification_matches_sympy(engine: Engine) -> None:
     assert irrational["error_code"] == "geom_nonrational_coefficient"
 
 
+_QUADRIC_TABLE = [
+    ("ellipsoid", {}, (3, 0, 0)),
+    ("hyperboloid of one sheet",
+     {"a": 1, "b": 1, "c": -1, "j": -1}, (2, 1, 0)),
+    ("hyperboloid of two sheets",
+     {"a": 1, "b": 1, "c": -1, "j": 1}, (2, 1, 0)),
+    ("no solution", {"a": 1, "b": 1, "c": 1, "j": 1}, (3, 0, 0)),
+    ("point", {"a": 1, "b": 1, "c": 1, "j": 0}, (3, 0, 0)),
+    ("elliptic cone",
+     {"a": 1, "b": 1, "c": -1, "j": 0}, (2, 1, 0)),
+    ("elliptic paraboloid",
+     {"a": 1, "b": 1, "c": 0, "i": -1, "j": 0}, (2, 0, 1)),
+    ("hyperbolic paraboloid",
+     {"a": 1, "b": -1, "c": 0, "i": -1, "j": 0}, (1, 1, 1)),
+    ("hyperbolic cylinder",
+     {"a": 1, "b": -1, "c": 0, "j": -1}, (1, 1, 1)),
+    ("elliptic cylinder",
+     {"a": 1, "b": 1, "c": 0, "j": -1}, (2, 0, 1)),
+    ("two planes", {"a": 1, "b": 0, "c": 0, "j": -1}, (1, 0, 2)),
+    ("line", {"a": 1, "b": 1, "c": 0, "j": 0}, (2, 0, 1)),
+    ("parabolic cylinder",
+     {"a": 1, "b": 0, "c": 0, "i": -1, "j": 0}, (1, 0, 2)),
+    ("one plane", {"a": 1, "b": 0, "c": 0, "j": 0}, (1, 0, 2)),
+    ("plane", {"a": 0, "b": 0, "c": 0, "i": -1, "j": 0}, (0, 0, 3)),
+    ("all points",
+     {"a": 0, "b": 0, "c": 0, "d": 0, "e": 0, "f": 0, "g": 0, "h": 0,
+      "i": 0, "j": 0}, (0, 0, 3)),
+]
+
+
+@pytest.mark.parametrize("name,params,signature", _QUADRIC_TABLE)
+def test_quadric_table_matches_sympy(
+    engine: Engine,
+    name: str,
+    params: dict[str, int],
+    signature: tuple[int, int, int],
+) -> None:
+    native = topic(engine, "geom_quadric_classify", **params)
+    assert_checks(native)
+    assert plain(native["solution"]) == f"type = {name}"
+    f = functions(native)
+
+    values = {key: sp.Rational(params.get(key, 1 if key in "abc" else 0))
+              for key in ("a", "b", "c", "d", "e", "f", "g", "h", "i")}
+    values["j"] = sp.Rational(params.get("j", -1))
+    a, b, c, d, e, ff, g, h, i = (
+        values[key] for key in ("a", "b", "c", "d", "e", "f", "g", "h", "i")
+    )
+    c0 = values["j"]
+    matrix = sp.Matrix([
+        [a, d / 2, e / 2],
+        [d / 2, b, ff / 2],
+        [e / 2, ff / 2, c],
+    ])
+    bvec = sp.Matrix([g, h, i])
+    assert _quadric_signature(matrix) == signature
+    assert f["signature"] == (
+        f"signature = ({signature[0]}, {signature[1]}, {signature[2]})"
+    )
+    assert sp.sympify(f["det3"].split(" = ")[1]) == matrix.det()
+    augmented = matrix.row_join(bvec / 2).col_join(
+        (bvec / 2).T.row_join(sp.Matrix([[c0]]))
+    )
+    assert sp.sympify(f["det4"].split(" = ")[1]) == augmented.det()
+    if signature[2] == 0:
+        reduced = (bvec.T * matrix.inv() * bvec)[0] / 4 - c0
+        assert sp.sympify(f["r"].split(" = ")[1]) == reduced
+
+
 def test_quadratic_form_matches_sympy(engine: Engine) -> None:
     indefinite = topic(engine, "geom_quadratic_form", n=2, m="1 2; 2 1")
     assert_checks(indefinite)

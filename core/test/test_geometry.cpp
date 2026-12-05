@@ -1238,6 +1238,60 @@ int main() {
     }
 
     {
+        // Every real class in Eberly's table, with one representative each.
+        struct Case {
+            const char* expected;
+            std::map<std::string, std::string> params;
+        };
+        const std::vector<Case> cases = {
+            {"ellipsoid", {}},
+            {"hyperboloid of one sheet",
+             {{"a", "1"}, {"b", "1"}, {"c", "-1"}, {"j", "-1"}}},
+            {"hyperboloid of two sheets",
+             {{"a", "1"}, {"b", "1"}, {"c", "-1"}, {"j", "1"}}},
+            {"no solution",
+             {{"a", "1"}, {"b", "1"}, {"c", "1"}, {"j", "1"}}},
+            {"point", {{"a", "1"}, {"b", "1"}, {"c", "1"}, {"j", "0"}}},
+            {"elliptic cone",
+             {{"a", "1"}, {"b", "1"}, {"c", "-1"}, {"j", "0"}}},
+            {"elliptic paraboloid",
+             {{"a", "1"}, {"b", "1"}, {"c", "0"}, {"i", "-1"}, {"j", "0"}}},
+            {"hyperbolic paraboloid",
+             {{"a", "1"}, {"b", "-1"}, {"c", "0"}, {"i", "-1"},
+              {"j", "0"}}},
+            {"hyperbolic cylinder",
+             {{"a", "1"}, {"b", "-1"}, {"c", "0"}, {"j", "-1"}}},
+            {"elliptic cylinder",
+             {{"a", "1"}, {"b", "1"}, {"c", "0"}, {"j", "-1"}}},
+            {"two planes", {{"a", "1"}, {"b", "0"}, {"c", "0"},
+                            {"j", "-1"}}},
+            {"line", {{"a", "1"}, {"b", "1"}, {"c", "0"}, {"j", "0"}}},
+            {"parabolic cylinder",
+             {{"a", "1"}, {"b", "0"}, {"c", "0"}, {"i", "-1"},
+              {"j", "0"}}},
+            {"one plane", {{"a", "1"}, {"b", "0"}, {"c", "0"},
+                           {"j", "0"}}},
+            {"plane", {{"a", "0"}, {"b", "0"}, {"c", "0"}, {"i", "-1"},
+                       {"j", "0"}}},
+            {"all points",
+             {{"a", "0"}, {"b", "0"}, {"c", "0"}, {"d", "0"}, {"e", "0"},
+              {"f", "0"}, {"g", "0"}, {"h", "0"}, {"i", "0"},
+              {"j", "0"}}},
+        };
+        for (const Case& c : cases) {
+            TopicRequest req;
+            req.topic = "geom_quadric_classify";
+            req.lang = "en";
+            req.strs = c.params;
+            const Result r = solveTopic(req);
+            const std::string expected = std::string("type = ") + c.expected;
+            expect(r.ok && r.verified && r.solution &&
+                       toPlain(r.solution) == expected,
+                   std::string("quadric class: ") + c.expected);
+        }
+    }
+
+    {
         TopicRequest req;
         req.topic = "geom_quadratic_form";
         req.lang = "en";
