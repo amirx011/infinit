@@ -1374,6 +1374,255 @@ def test_surface_failures(engine: Engine) -> None:
     assert steps["error_code"] == "geom_bad_parameter"
 
 
+def line2_coefficients(entry: str) -> tuple[sp.Expr, sp.Expr, sp.Expr]:
+    body = entry.split(" = ", 1)[1].removesuffix(" = 0")
+    match = re.fullmatch(r"\s*(\S+) x \+ (\S+) y \+ (\S+)\s*", body)
+    assert match, entry
+    return tuple(sp.sympify(part) for part in match.groups())
+
+
+def _parse_pairs(entry: str) -> list[sp.Tuple]:
+    return [
+        sp.Tuple(sp.sympify(a), sp.sympify(b))
+        for a, b in re.findall(r"\(([^,()]+), ([^,()]+)\)", entry)
+    ]
+
+
+def _parse_triangles(entry: str) -> list[tuple[int, int, int]]:
+    return [
+        tuple(int(v) for v in body.split(","))
+        for body in re.findall(r"\(([^()]+)\)", entry)
+    ]
+
+
+def test_projective_2d_matches_sympy(engine: Engine) -> None:
+    H = sp.Matrix([[2, 0, 1], [0, 2, 1], [0, 0, 1]])
+    native = topic(
+        engine, "geom_projective_2d",
+        h="2, 0, 1, 0, 2, 1, 0, 0, 1", p="1, 1",
+        line="1, -1, 0", points="0,0; 1,0; 2,0; 3,0",
+    )
+    assert_checks(native)
+    f = functions(native)
+
+    image = H * sp.Matrix([1, 1, 1])
+    expected = sp.Tuple(image[0] / image[2], image[1] / image[2])
+    assert same_point(point(f["point_image"]), expected)
+
+    inverse = sp.sympify(f["inverse"].split(" = ", 1)[1])
+    assert inverse == H.inv().tolist()
+
+    line = sp.Matrix([1, -1, 0])
+    expected_line = H.inv().T * line
+    got_line = sp.Matrix(line2_coefficients(f["line_image"]))
+    # Lines are homogeneous: the coefficients agree up to a common scale.
+    ratios = [
+        got_line[i] / expected_line[i]
+        for i in range(3)
+        if expected_line[i] != 0
+    ]
+    assert all(sp.simplify(r - ratios[0]) == 0 for r in ratios)
+
+    # The cross ratio of four collinear points is a projective invariant.
+    p1, p2, p3, p4 = (sp.Rational(v) for v in (0, 1, 2, 3))
+    cross = ((p3 - p1) / (p3 - p2)) / ((p4 - p1) / (p4 - p2))
+    assert sp.simplify(rhs(f["cross_ratio"]) - cross) == 0
+    assert sp.simplify(rhs(f["cross_ratio_image"]) - cross) == 0
+
+    singular = topic(
+        engine, "geom_projective_2d", h="1, 0, 0, 0, 1, 0, 0, 0, 0",
+    )
+    assert not singular["ok"]
+    assert singular["error_code"] == "geom_bad_matrix"
+
+
+def test_barycentric_matches_sympy(engine: Engine) -> None:
+    A = sp.Matrix([0, 0])
+    B = sp.Matrix([1, 0])
+    C = sp.Matrix([0, 1])
+    P = sp.Matrix([sp.Rational(1, 4), sp.Rational(1, 4)])
+    beta, gamma = sp.Matrix.hstack(B - A, C - A).solve(P - A)
+    alpha = 1 - beta - gamma
+
+    native = topic(engine, "geom_barycentric")
+    assert_checks(native)
+    f = functions(native)
+    for name, expected in (("alpha", alpha), ("beta", beta), ("gamma", gamma)):
+        assert sp.sympify(f[name].split(" = ", 1)[1]) == expected
+    assert f["class"] == "class = inside"
+
+    # The signed areas reproduce the barycentric coordinates.
+    def area2(p, q, r):
+        return sp.Matrix.hstack(q - p, r - p).det()
+
+    base = area2(A, B, C)
+    assert sp.simplify(rhs(f["area_pbc"]) * 2 / base - alpha) == 0
+    assert sp.simplify(rhs(f["area_pca"]) * 2 / base - beta) == 0
+    assert sp.simplify(rhs(f["area_pab"]) * 2 / base - gamma) == 0
+
+    outside = topic(engine, "geom_barycentric", p="2, 2")
+    assert_checks(outside)
+    assert functions(outside)["class"] == "class = outside"
+
+    edge = topic(engine, "geom_barycentric", p="1/2, 0")
+    assert_checks(edge)
+    assert functions(edge)["class"] == "class = on edge AB"
+
+    weights = topic(
+        engine, "geom_barycentric", case="weights", weights="2, 3, 5",
+    )
+    assert_checks(weights)
+    wf = functions(weights)
+    assert sp.sympify(wf["alpha"].split(" = ")[1]) == sp.Rational(1, 5)
+    assert sp.sympify(wf["beta"].split(" = ")[1]) == sp.Rational(3, 10)
+    assert sp.sympify(wf["gamma"].split(" = ")[1]) == sp.Rational(1, 2)
+    assert "warning.geom_weights_normalized" in weights["warnings"]
+
+    degenerate = topic(
+        engine, "geom_barycentric", a="0, 0", b="1, 1", c="2, 2",
+    )
+    assert not degenerate["ok"]
+    assert degenerate["error_code"] == "geom_degenerate_triangle"
+
+
+def test_resultant_matches_sympy(engine: Engine) -> None:
+    x, y = sp.symbols("x y")
+    native = topic(engine, "geom_resultant_elim")
+    assert_checks(native)
+    assert sp.sympify(functions(native)["resultant"].split(" = ")[1]) == (
+        sp.resultant(x**2 - 1, x - 2, x)
+    )
+
+    shared = topic(engine, "geom_resultant_elim", p="x^2 - 1", q="x - 1")
+    assert_checks(shared)
+    sf = functions(shared)
+    assert sp.sympify(sf["resultant"].split(" = ")[1]) == 0
+    assert sf["common_roots"] == "common_roots = 1"
+
+    elimination = topic(engine, "geom_resultant_elim", p="x^2 + y", q="x + 1")
+    assert_checks(elimination)
+    expected = sp.expand(sp.resultant(x**2 + y, x + 1, x))
+    got = sp.sympify(functions(elimination)["resultant"].split(" = ")[1])
+    assert sp.simplify(got - expected) == 0
+
+    higher = topic(engine, "geom_resultant_elim", p="x^3 - 1", q="x^2 - 1")
+    assert_checks(higher)
+    assert sp.sympify(functions(higher)["resultant"].split(" = ")[1]) == 0
+
+    coprime = topic(engine, "geom_resultant_elim", p="x^2 + 1", q="x^2 - 1")
+    assert_checks(coprime)
+    assert sp.sympify(functions(coprime)["resultant"].split(" = ")[1]) == (
+        sp.resultant(x**2 + 1, x**2 - 1, x)
+    )
+
+
+def test_bezier_spline_matches_sympy(engine: Engine) -> None:
+    points = [(0, 0), (1, 2), (2, 2), (3, 0)]
+    t = sp.symbols("t")
+    n = len(points) - 1
+    bx = sum(
+        sp.binomial(n, i) * t**i * (1 - t) ** (n - i) * points[i][0]
+        for i in range(n + 1)
+    )
+    by = sum(
+        sp.binomial(n, i) * t**i * (1 - t) ** (n - i) * points[i][1]
+        for i in range(n + 1)
+    )
+    half = sp.Rational(1, 2)
+
+    native = topic(engine, "geom_bezier_spline")
+    assert_checks(native)
+    assert not native["closed_form"]
+    f = functions(native)
+    assert same_point(point(f["point"]), sp.Tuple(bx.subs(t, half), by.subs(t, half)))
+    assert same_point(
+        point(f["derivative"]),
+        sp.Tuple(bx.diff(t).subs(t, half), by.diff(t).subs(t, half)),
+    )
+    assert same_point(
+        point(f["second_derivative"]),
+        sp.Tuple(bx.diff(t, 2).subs(t, half), by.diff(t, 2).subs(t, half)),
+    )
+    assert same_point(point(f["start"]), sp.Tuple(0, 0))
+    assert same_point(point(f["end"]), sp.Tuple(3, 0))
+
+    length_entry = next(
+        entry for entry in native["functions"] if entry.startswith("arc_length ~ ")
+    )
+    got_length = float(length_entry.split("~", 1)[1])
+    speed = sp.sqrt(bx.diff(t) ** 2 + by.diff(t) ** 2)
+    expected_length = float(sp.Integral(speed, (t, 0, 1)).evalf())
+    assert abs(got_length - expected_length) < 1e-4
+
+    line = topic(engine, "geom_bezier_spline", points="0,0; 3,4", t="1/2")
+    assert_checks(line)
+    lf = functions(line)
+    assert lf["arc_length ~ 5"] == "arc_length ~ 5"
+    assert lf["chord ~ 5"] == "chord ~ 5"
+
+    bad = topic(engine, "geom_bezier_spline", points="0,0; 3,4", t="2")
+    assert not bad["ok"]
+    assert bad["error_code"] == "geom_bad_parameter"
+
+
+def test_voronoi_delaunay_matches_sympy(engine: Engine) -> None:
+    native = topic(engine, "geom_voronoi_delaunay")
+    assert_checks(native)
+    f = functions(native)
+    assert f["triangle_count"] == "triangle_count = 2"
+    assert f["hull_count"] == "hull_count = 4"
+    assert same_point(
+        point(f["voronoi_vertices"]),
+        sp.Tuple(sp.Rational(1, 2), sp.Rational(1, 2)),
+    )
+
+    sites = [sp.Tuple(0, 0), sp.Tuple(1, 0), sp.Tuple(1, 1), sp.Tuple(0, 1)]
+
+    def incircle(a, b, c, d) -> sp.Expr:
+        ax, ay = a[0] - d[0], a[1] - d[1]
+        bx, by = b[0] - d[0], b[1] - d[1]
+        cx, cy = c[0] - d[0], c[1] - d[1]
+        return sp.Matrix([
+            [ax, ay, ax**2 + ay**2],
+            [bx, by, bx**2 + by**2],
+            [cx, cy, cx**2 + cy**2],
+        ]).det()
+
+    triangles = _parse_triangles(f["triangles"])
+    assert len(triangles) == 2
+    for tri in triangles:
+        a, b, c = (sites[i - 1] for i in tri)
+        assert sp.simplify(incircle(a, b, c, sites[0])) >= 0
+        for d in sites:
+            assert sp.simplify(incircle(a, b, c, d)) >= 0
+
+    centre = topic(
+        engine, "geom_voronoi_delaunay",
+        points="0,0; 4,0; 4,4; 0,4; 2,2",
+    )
+    assert_checks(centre)
+    cf = functions(centre)
+    assert cf["triangle_count"] == "triangle_count = 4"
+    vertices = _parse_pairs(cf["voronoi_vertices"])
+    assert len(vertices) == 4
+    # The four circumcentres of the square-with-centre triangulation.
+    assert set(vertices) == {
+        sp.Tuple(2, 0), sp.Tuple(4, 2), sp.Tuple(2, 4), sp.Tuple(0, 2),
+    }
+
+    collinear = topic(
+        engine, "geom_voronoi_delaunay", points="0,0; 1,0; 2,0",
+    )
+    assert not collinear["ok"]
+    assert collinear["error_code"] == "geom_collinear_points"
+
+    duplicate = topic(
+        engine, "geom_voronoi_delaunay", points="0,0; 0,0; 1,1",
+    )
+    assert not duplicate["ok"]
+    assert duplicate["error_code"] == "geom_bad_data"
+
+
 def test_scene_2d_curves_isoclines_and_phase(engine: Engine) -> None:
     curve = engine.call(
         {"mode": "geom_scene_2d", "scene": "curve", "form": "parametric",

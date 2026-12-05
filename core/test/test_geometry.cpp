@@ -1458,6 +1458,350 @@ int main() {
                "too few integration steps are refused");
     }
 
+    // ---------------------------------------------------------- Phase 5
+    {
+        // The default homography fixes the point (0, 1) on x = 0 and keeps the
+        // cross ratio of four collinear points.
+        TopicRequest req;
+        req.topic = "geom_projective_2d";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the default homography verifies exactly");
+        expect(hasFn(r, "det = 1") && hasFn(r, "point_image = (0, 1)"),
+               "the default image point is exact");
+        expect(hasFn(r, "cross_ratio = 3/2") &&
+                   hasFn(r, "cross_ratio_image = 3/2"),
+               "the cross ratio is invariant");
+        expect(hasCheck(r, "check.geom_projective_inverse") &&
+                   hasCheck(r, "check.geom_projective_incidence") &&
+                   hasCheck(r, "check.geom_projective_line") &&
+                   hasCheck(r, "check.geom_projective_cross_ratio"),
+               "the projective checks all pass");
+    }
+
+    {
+        // A scaling-plus-translation homography sends (1, 1) to (3, 3).
+        TopicRequest req;
+        req.topic = "geom_projective_2d";
+        req.lang = "en";
+        req.strs = {{"h", "2, 0, 1, 0, 2, 1, 0, 0, 1"},
+                    {"p", "1, 1"},
+                    {"line", "1, -1, 0"},
+                    {"points", "0,0; 1,0; 2,0; 3,0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the affine homography verifies");
+        expect(hasFn(r, "point_image = (3, 3)") &&
+                   hasFn(r, "line_image = 1/2 x + -1/2 y + 0 = 0"),
+               "the point and line images are exact");
+        expect(hasFn(r, "cross_ratio = 4/3") &&
+                   hasFn(r, "cross_ratio_image = 4/3"),
+               "the cross ratio is invariant under an affine map");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_projective_2d";
+        req.lang = "en";
+        req.strs = {{"h", "1, 0, 0, 0, 1, 0, 0, 0, 0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_matrix",
+               "a singular homography is refused");
+    }
+
+    {
+        // The bottom row sends (0, 1, 1) to (0, 1, 0): the image is at
+        // infinity, which is reported as a warning, not a failure.
+        TopicRequest req;
+        req.topic = "geom_projective_2d";
+        req.lang = "en";
+        req.strs = {{"h", "1, 0, 0, 0, 1, 0, 0, 1, -1"}, {"p", "0, 1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the point at infinity still verifies");
+        expect(hasFn(r, "point_image = at infinity") &&
+                   hasWarning(r, "warning.geom_point_at_infinity"),
+               "the infinite image is labelled");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_barycentric";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the default barycentric point verifies");
+        expect(hasFn(r, "alpha = 1/2") && hasFn(r, "beta = 1/4") &&
+                   hasFn(r, "gamma = 1/4") && hasFn(r, "class = inside"),
+               "the coordinates and the inside class are exact");
+        expect(hasFn(r, "area_abc = 1/2") && hasFn(r, "area_pab = 1/8"),
+               "the area ratios are exact");
+        expect(hasCheck(r, "check.geom_barycentric_sum") &&
+                   hasCheck(r, "check.geom_barycentric_reconstruct") &&
+                   hasCheck(r, "check.geom_barycentric_areas"),
+               "the barycentric checks all pass");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_barycentric";
+        req.lang = "en";
+        req.strs = {{"p", "2, 2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the outside point verifies");
+        expect(hasFn(r, "alpha = -3") && hasFn(r, "class = outside"),
+               "an outside point has a negative weight");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_barycentric";
+        req.lang = "en";
+        req.strs = {{"p", "1/2, 0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "class = on edge AB") &&
+                   hasFn(r, "gamma = 0"),
+               "a point on AB has gamma = 0");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_barycentric";
+        req.lang = "en";
+        req.strs = {{"case", "weights"}, {"weights", "2, 3, 5"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the weight branch verifies");
+        expect(hasFn(r, "alpha = 1/5") && hasFn(r, "beta = 3/10") &&
+                   hasFn(r, "gamma = 1/2"),
+               "unnormalised weights are normalised exactly");
+        expect(hasWarning(r, "warning.geom_weights_normalized"),
+               "the normalisation is reported");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_barycentric";
+        req.lang = "en";
+        req.strs = {{"a", "0, 0"}, {"b", "1, 1"}, {"c", "2, 2"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_degenerate_triangle",
+               "a collinear triangle is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_barycentric";
+        req.lang = "en";
+        req.strs = {{"case", "weights"}, {"weights", "0, 0, 0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "all-zero weights are refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_resultant_elim";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the default resultant verifies exactly");
+        expect(hasFn(r, "resultant = 3") && hasFn(r, "gcd = 1"),
+               "Res(x^2 - 1, x - 2) = 3 and the gcd is trivial");
+        expect(hasCheck(r, "check.geom_resultant_antisymmetry") &&
+                   hasCheck(r, "check.geom_resultant_gcd") &&
+                   hasCheck(r, "check.geom_resultant_product"),
+               "the resultant identities all hold");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_resultant_elim";
+        req.lang = "en";
+        req.strs = {{"p", "x^2 - 1"}, {"q", "x - 1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "resultant = 0") &&
+                   hasFn(r, "common_roots = 1"),
+               "a shared root gives a zero resultant");
+    }
+
+    {
+        // Eliminating x from x^2 + y and x + 1 leaves y + 1.
+        TopicRequest req;
+        req.topic = "geom_resultant_elim";
+        req.lang = "en";
+        req.strs = {{"p", "x^2 + y"}, {"q", "x + 1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the symbolic elimination verifies");
+        expect(hasFn(r, "resultant = y + 1"),
+               "the eliminated polynomial is y + 1");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_resultant_elim";
+        req.lang = "en";
+        req.strs = {{"p", "x^3 - 1"}, {"q", "x^2 - 1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "resultant = 0") &&
+                   hasFn(r, "gcd = -1 + x"),
+               "cubic versus quadratic share the factor x - 1");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_resultant_elim";
+        req.lang = "en";
+        req.strs = {{"p", "x^2 + 1"}, {"q", "x^2 - 1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "resultant = 4"),
+               "Res(x^2 + 1, x^2 - 1) = 4");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_resultant_elim";
+        req.lang = "en";
+        req.strs = {{"p", "0"}, {"q", "x - 1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "resultant = 0") &&
+                   hasCheck(r, "check.geom_resultant_zero"),
+               "the zero polynomial gives a zero resultant");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_bezier_spline";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && !r.closedForm,
+               "the Bezier curve verifies with a numeric length");
+        expect(hasFn(r, "degree = 3") && hasFn(r, "point = (3/2, 3/2)") &&
+                   hasFn(r, "derivative = (3, 0)") &&
+                   hasFn(r, "second_derivative = (0, -12)"),
+               "the arbitrary-degree point and derivatives are exact");
+        expect(hasFn(r, "start = (0, 0)") && hasFn(r, "end = (3, 0)"),
+               "the endpoints interpolate the control polygon");
+        expect(hasCheck(r, "check.geom_bezier_endpoints") &&
+                   hasCheck(r, "check.geom_bezier_partition") &&
+                   hasCheck(r, "check.geom_bezier_derivative") &&
+                   hasCheck(r, "check.geom_bezier_subdivision") &&
+                   hasCheck(r, "check.geom_bezier_length"),
+               "the Bezier checks all pass");
+        expect(hasWarning(r, "warning.geom_bezier_numeric_length"),
+               "the numeric length is labelled");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_bezier_spline";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 3,4"}, {"t", "1/2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "degree = 1") &&
+                   hasFn(r, "arc_length ~ 5") && hasFn(r, "chord ~ 5"),
+               "a degree-one Bezier has length equal to its chord");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_bezier_spline";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 1,0; 2,0; 3,0"}, {"t", "1/2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "arc_length ~ 3"),
+               "a collinear Bezier has the straight length");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_bezier_spline";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 3,4"}, {"t", "2"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_parameter",
+               "a parameter outside [0, 1] is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_bezier_spline";
+        req.lang = "en";
+        req.strs = {{"points", "0,0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "a single control point is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_voronoi_delaunay";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the unit-square Delaunay triangulation verifies");
+        expect(hasFn(r, "triangle_count = 2") && hasFn(r, "hull_count = 4") &&
+                   hasFn(r, "voronoi_vertices = (1/2, 1/2)"),
+               "the square splits into two triangles about (1/2, 1/2)");
+        expect(hasCheck(r, "check.geom_delaunay_euler") &&
+                   hasCheck(r, "check.geom_delaunay_incircle") &&
+                   hasCheck(r, "check.geom_delaunay_orientation") &&
+                   hasCheck(r, "check.geom_delaunay_coverage") &&
+                   hasCheck(r, "check.geom_voronoi_equidistant"),
+               "the Delaunay and Voronoi checks all pass");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_voronoi_delaunay";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 4,0; 4,4; 0,4; 2,2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the centre point verifies");
+        expect(hasFn(r, "triangle_count = 4") &&
+                   hasFn(r, "voronoi_vertices = (2, 0), (4, 2), (2, 4), (0, 2)"),
+               "the centre site gives four triangles and four circumcentres");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_voronoi_delaunay";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 2,0; 4,0; 0,2; 2,2; 4,2; 0,4; 2,4; 4,4"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the 3x3 grid verifies");
+        expect(hasFn(r, "triangle_count = 8") && hasFn(r, "hull_count = 8"),
+               "the 3x3 grid has eight triangles and a square hull");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_voronoi_delaunay";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 1,0; 2,0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_collinear_points",
+               "collinear sites are refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_voronoi_delaunay";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 0,0; 1,1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "a duplicate site is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_voronoi_delaunay";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 1/2,0; 1,1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "non-integer sites are refused to keep the exact arithmetic safe");
+    }
+
     if (failures == 0) {
         std::cout << "geometry: all checks passed\n";
         return 0;

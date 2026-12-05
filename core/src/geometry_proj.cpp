@@ -1,0 +1,1473 @@
+// Infinit Lab — projective, algebraic and computational geometry.
+// SPDX-License-Identifier: Apache-2.0
+//
+// Phase 5 workbenches: the projective plane, barycentric coordinates, the
+// resultant (Sylvester determinant) and its elimination role, arbitrary-degree
+// Bezier curves, and the Delaunay triangulation with its Voronoi dual.
+#include "geometry.hpp"
+
+#include "geom_common.hpp"
+#include "geom_math.hpp"
+#include "numeric.hpp"
+#include "solver.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <map>
+#include <numeric>
+#include <set>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace ode {
+namespace {
+
+using Vec2 = geom::Vec2Ex;
+
+// ---------------------------------------------------------------- parsing
+
+std::vector<Ex> parseNumbers(const std::string& raw, const std::string& key) {
+    std::string text;
+    text.reserve(raw.size());
+    for (char ch : raw) {
+        if (ch == ',' || ch == ';' || ch == '[' || ch == ']' || ch == '(' ||
+            ch == ')') {
+            text.push_back(' ');
+        } else {
+            text.push_back(ch);
+        }
+    }
+    std::istringstream in(text);
+    std::vector<Ex> out;
+    std::string token;
+    while (in >> token) {
+        Ex e = simplify(parseExpr(token));
+        if (!e) throw EngineError("geom_bad_data", "invalid number", key);
+        out.push_back(e);
+    }
+    return out;
+}
+
+std::vector<Vec2> parsePoints(const std::string& raw, const std::string& key) {
+    const std::vector<Ex> numbers = parseNumbers(raw, key);
+    if (numbers.empty() || numbers.size() % 2 != 0)
+        throw EngineError("geom_bad_data",
+                          "a point list needs an even number of coordinates",
+                          key);
+    std::vector<Vec2> out;
+    for (size_t i = 0; i + 1 < numbers.size(); i += 2)
+        out.push_back({numbers[i], numbers[i + 1]});
+    return out;
+}
+
+Vec2 parsePoint(const TopicRequest& req, const std::string& key,
+                const std::string& fallback) {
+    const std::vector<Ex> v = parseNumbers(req.text(key, fallback), key);
+    if (v.size() != 2)
+        throw EngineError("geom_bad_data", "a point needs two coordinates", key);
+    return {v[0], v[1]};
+}
+
+std::array<std::array<Ex, 3>, 3> parseMatrix3(const std::string& raw,
+                                              const std::string& key) {
+    const std::vector<Ex> v = parseNumbers(raw, key);
+    if (v.size() != 9)
+        throw EngineError("geom_bad_matrix", "a 3x3 matrix needs nine entries",
+                          key);
+    std::array<std::array<Ex, 3>, 3> m{};
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) m[i][j] = v[static_cast<size_t>(3 * i + j)];
+    return m;
+}
+
+std::string mat3Text(const std::array<std::array<Ex, 3>, 3>& m) {
+    std::string out = "[[";
+    for (int i = 0; i < 3; ++i) {
+        if (i) out += "], [";
+        for (int j = 0; j < 3; ++j) {
+            if (j) out += ", ";
+            out += toPlain(m[i][j]);
+        }
+    }
+    return out + "]]";
+}
+
+// ---------------------------------------------------------------- algebra
+
+Ex detEx(std::vector<std::vector<Ex>> m) {
+    const int n = static_cast<int>(m.size());
+    if (n == 0) return Num(1);
+    Ex sign = Num(1);
+    Ex previous = Num(1);
+    for (int k = 0; k + 1 < n; ++k) {
+        if (geom::isZeroEx(m[static_cast<size_t>(k)][static_cast<size_t>(k)])) {
+            int swap = -1;
+            for (int i = k + 1; i < n; ++i) {
+                if (!geom::isZeroEx(
+                        m[static_cast<size_t>(i)][static_cast<size_t>(k)])) {
+                    swap = i;
+                    break;
+                }
+            }
+            if (swap < 0) return Num(0);
+            std::swap(m[static_cast<size_t>(k)], m[static_cast<size_t>(swap)]);
+            sign = Mul(Num(-1), sign);
+        }
+        const Ex pivot = m[static_cast<size_t>(k)][static_cast<size_t>(k)];
+        for (int i = k + 1; i < n; ++i) {
+            for (int j = k + 1; j < n; ++j) {
+                const Ex numerator = Add(
+                    {Mul(m[static_cast<size_t>(i)][static_cast<size_t>(j)], pivot),
+                     Mul(Num(-1),
+                         Mul(m[static_cast<size_t>(i)][static_cast<size_t>(k)],
+                             m[static_cast<size_t>(k)][static_cast<size_t>(j)]))});
+                m[static_cast<size_t>(i)][static_cast<size_t>(j)] =
+                    simplifyStrong(Mul(numerator, Pow(previous, Num(-1))));
+            }
+            m[static_cast<size_t>(i)][static_cast<size_t>(k)] = Num(0);
+        }
+        previous = pivot;
+    }
+    return simplifyStrong(Mul(sign, m[static_cast<size_t>(n - 1)]
+                                        [static_cast<size_t>(n - 1)]));
+}
+
+std::array<std::array<Ex, 3>, 3> inverse3(
+    const std::array<std::array<Ex, 3>, 3>& m, const Ex& det) {
+    std::array<std::array<Ex, 3>, 3> inv{};
+    const Ex scale = Pow(det, Num(-1));
+    inv[0][0] = simplifyStrong(Mul(geom::det2(m[1][1], m[1][2], m[2][1], m[2][2]),
+                                   scale));
+    inv[0][1] = simplifyStrong(Mul(geom::det2(m[0][2], m[0][1], m[2][2], m[2][1]),
+                                   scale));
+    inv[0][2] = simplifyStrong(Mul(geom::det2(m[0][1], m[0][2], m[1][1], m[1][2]),
+                                   scale));
+    inv[1][0] = simplifyStrong(Mul(geom::det2(m[1][2], m[1][0], m[2][2], m[2][0]),
+                                   scale));
+    inv[1][1] = simplifyStrong(Mul(geom::det2(m[0][0], m[0][2], m[2][0], m[2][2]),
+                                   scale));
+    inv[1][2] = simplifyStrong(Mul(geom::det2(m[0][2], m[0][0], m[1][2], m[1][0]),
+                                   scale));
+    inv[2][0] = simplifyStrong(Mul(geom::det2(m[1][0], m[1][1], m[2][0], m[2][1]),
+                                   scale));
+    inv[2][1] = simplifyStrong(Mul(geom::det2(m[0][1], m[0][0], m[2][1], m[2][0]),
+                                   scale));
+    inv[2][2] = simplifyStrong(Mul(geom::det2(m[0][0], m[0][1], m[1][0], m[1][1]),
+                                   scale));
+    return inv;
+}
+
+bool matrixIsIdentity(const std::array<std::array<Ex, 3>, 3>& a,
+                      const std::array<std::array<Ex, 3>, 3>& b) {
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            Ex sum = Num(0);
+            for (int k = 0; k < 3; ++k)
+                sum = Add({sum, Mul(a[static_cast<size_t>(i)]
+                                        [static_cast<size_t>(k)],
+                                    b[static_cast<size_t>(k)]
+                                     [static_cast<size_t>(j)])});
+            const Ex target = i == j ? Num(1) : Num(0);
+            if (!geom::isZeroEx(Add({sum, Mul(Num(-1), target)})))
+                return false;
+        }
+    }
+    return true;
+}
+
+// ---------------------------------------------------------------- projective
+
+std::array<Ex, 3> apply3(const std::array<std::array<Ex, 3>, 3>& m,
+                         const std::array<Ex, 3>& v) {
+    std::array<Ex, 3> out{};
+    for (int i = 0; i < 3; ++i) {
+        Ex sum = Num(0);
+        for (int j = 0; j < 3; ++j)
+            sum = Add({sum, Mul(m[static_cast<size_t>(i)]
+                                    [static_cast<size_t>(j)],
+                                v[static_cast<size_t>(j)])});
+        out[static_cast<size_t>(i)] = simplifyStrong(sum);
+    }
+    return out;
+}
+
+Ex crossRatio(const std::vector<Vec2>& p) {
+    const Ex dx = Add({p[2].x, Mul(Num(-1), p[0].x)});
+    const Ex dy = Add({p[2].y, Mul(Num(-1), p[0].y)});
+    bool ok = false;
+    const double ddx = geom::realValue(dx, &ok);
+    const double ddy = geom::realValue(dy, &ok);
+    const bool useX = std::fabs(ddx) >= std::fabs(ddy);
+    auto t = [&](size_t i) { return useX ? p[i].x : p[i].y; };
+    const Ex t31 = Add({t(2), Mul(Num(-1), t(0))});
+    const Ex t32 = Add({t(2), Mul(Num(-1), t(1))});
+    const Ex t41 = Add({t(3), Mul(Num(-1), t(0))});
+    const Ex t42 = Add({t(3), Mul(Num(-1), t(1))});
+    if (geom::isZeroEx(t32) || geom::isZeroEx(t42))
+        throw EngineError("geom_bad_data", "cross ratio needs distinct points");
+    return simplifyStrong(
+        Mul(Mul(t31, Pow(t32, Num(-1))),
+            Pow(Mul(t41, Pow(t42, Num(-1))), Num(-1))));
+}
+
+bool collinear(const std::vector<Vec2>& p) {
+    if (p.size() < 3) return true;
+    const Ex dx = Add({p[1].x, Mul(Num(-1), p[0].x)});
+    const Ex dy = Add({p[1].y, Mul(Num(-1), p[0].y)});
+    for (size_t i = 2; i < p.size(); ++i) {
+        const Ex ex = Add({p[i].x, Mul(Num(-1), p[0].x)});
+        const Ex ey = Add({p[i].y, Mul(Num(-1), p[0].y)});
+        if (!geom::isZeroEx(geom::det2(dx, dy, ex, ey))) return false;
+    }
+    return true;
+}
+
+Result geomProjective2dTopicImpl(const TopicRequest& req) {
+    Result r;
+    geom::baseId(r, req.topic, "x");
+    const auto h = parseMatrix3(
+        req.text("h", "1, 0, 0, 0, 1, 0, 1, 0, 1"), "h");
+    const Ex det = simplifyStrong(geom::det3(h));
+    if (geom::isZeroEx(det)) {
+        geom::failCode(r, "geom_bad_matrix", "the homography is singular");
+        return r;
+    }
+    const auto inv = inverse3(h, det);
+    const Vec2 point = parsePoint(req, "p", "0, 1");
+    const std::vector<Ex> lineNumbers =
+        parseNumbers(req.text("line", "1, 0, 0"), "line");
+    if (lineNumbers.size() != 3) {
+        geom::failCode(r, "geom_bad_data", "a line needs three coefficients");
+        return r;
+    }
+    const Ex la = lineNumbers[0], lb = lineNumbers[1], lc = lineNumbers[2];
+
+    geom::addStep(r, "step.title.geom_projective_homography",
+                  Sym("P' = H P, l' = H^{-T} l"),
+                  "step.note.geom_projective_homography");
+    geom::addStep(r, "step.title.geom_projective_cross_ratio",
+                  Sym("(P1,P2;P3,P4) = ((t3-t1)/(t3-t2))/((t4-t1)/(t4-t2))"),
+                  "step.note.geom_projective_cross_ratio");
+
+    const std::array<Ex, 3> ph{point.x, point.y, Num(1)};
+    const std::array<Ex, 3> imageH = apply3(h, ph);
+    bool pointFinite = !geom::isZeroEx(imageH[2]);
+    Ex imageX = Num(0), imageY = Num(0);
+    if (pointFinite) {
+        imageX = simplifyStrong(Mul(imageH[0], Pow(imageH[2], Num(-1))));
+        imageY = simplifyStrong(Mul(imageH[1], Pow(imageH[2], Num(-1))));
+    } else {
+        r.warnings.push_back("warning.geom_point_at_infinity");
+    }
+
+    // l' = H^{-T} l: multiply the transpose of the inverse by the line.
+    const std::array<Ex, 3> line{la, lb, lc};
+    std::array<Ex, 3> lineImage{};
+    for (int i = 0; i < 3; ++i) {
+        Ex sum = Num(0);
+        for (int j = 0; j < 3; ++j)
+            sum = Add({sum, Mul(inv[static_cast<size_t>(j)]
+                                   [static_cast<size_t>(i)],
+                               line[static_cast<size_t>(j)])});
+        lineImage[static_cast<size_t>(i)] = simplifyStrong(sum);
+    }
+
+    const Ex incidenceBefore =
+        Add({Mul(la, point.x), Mul(lb, point.y), lc});
+    const bool onLine = geom::isZeroEx(incidenceBefore);
+    Ex incidenceAfter = Num(0);
+    if (pointFinite)
+        incidenceAfter = Add({Mul(lineImage[0], imageX),
+                              Mul(lineImage[1], imageY), lineImage[2]});
+    const bool incidenceOk =
+        pointFinite ? geom::isZeroEx(incidenceAfter) == onLine : true;
+
+    // Cross ratio of four collinear points, and its image under H.
+    const std::vector<Vec2> points =
+        parsePoints(req.text("points", "0,0; 1,0; 2,0; 4,0"), "points");
+    if (points.size() != 4) {
+        geom::failCode(r, "geom_bad_data",
+                       "the cross ratio needs exactly four points");
+        return r;
+    }
+    if (!collinear(points)) {
+        geom::failCode(r, "geom_bad_data",
+                       "the cross-ratio points must be collinear");
+        return r;
+    }
+    const Ex ratio = crossRatio(points);
+    std::vector<Vec2> images;
+    bool imagesFinite = true;
+    for (const Vec2& p : points) {
+        const std::array<Ex, 3> q =
+            apply3(h, {p.x, p.y, Num(1)});
+        if (geom::isZeroEx(q[2])) {
+            imagesFinite = false;
+            break;
+        }
+        images.push_back(
+            {simplifyStrong(Mul(q[0], Pow(q[2], Num(-1)))),
+             simplifyStrong(Mul(q[1], Pow(q[2], Num(-1))))});
+    }
+    Ex ratioImage = Num(0);
+    bool ratioInvariant = true;
+    if (imagesFinite) {
+        if (!collinear(images)) {
+            ratioInvariant = false;
+        } else {
+            ratioImage = crossRatio(images);
+            ratioInvariant =
+                geom::isZeroEx(Add({ratio, Mul(Num(-1), ratioImage)}));
+        }
+    } else {
+        r.warnings.push_back("warning.geom_point_at_infinity");
+        ratioInvariant = false;
+    }
+
+    r.solution = Sym("point_image = " +
+                     (pointFinite ? geom::point2Text(imageX, imageY)
+                                  : std::string("at infinity")));
+    r.functions.push_back("H = " + mat3Text(h));
+    r.functions.push_back("det = " + toPlain(det));
+    r.functions.push_back("inverse = " + mat3Text(inv));
+    r.functions.push_back("point = " + geom::point2Text(point.x, point.y));
+    r.functions.push_back(
+        "point_h = " + geom::point3Text(ph[0], ph[1], ph[2]));
+    r.functions.push_back("point_image = " +
+                          (pointFinite
+                               ? geom::point2Text(imageX, imageY)
+                               : std::string("at infinity")));
+    r.functions.push_back(
+        "point_image_h = " + geom::point3Text(imageH[0], imageH[1],
+                                              imageH[2]));
+    r.functions.push_back("line = " + geom::line2Text(la, lb, lc));
+    r.functions.push_back(
+        "line_image = " + geom::line2Text(lineImage[0], lineImage[1],
+                                          lineImage[2]));
+    r.functions.push_back("incidence = " +
+                          std::string(onLine ? "on the line" : "off the line"));
+    r.functions.push_back("cross_ratio = " + toPlain(ratio));
+    if (imagesFinite)
+        r.functions.push_back("cross_ratio_image = " + toPlain(ratioImage));
+    else
+        r.functions.push_back("cross_ratio_image = at infinity");
+
+    // An independent line check: two points of l must map onto l'.
+    bool lineOk = true;
+    auto onImageLine = [&](const Vec2& q) {
+        const std::array<Ex, 3> hq = apply3(h, {q.x, q.y, Num(1)});
+        if (geom::isZeroEx(hq[2])) return true;
+        const Ex qx = Mul(hq[0], Pow(hq[2], Num(-1)));
+        const Ex qy = Mul(hq[1], Pow(hq[2], Num(-1)));
+        return geom::isZeroEx(Add({Mul(lineImage[0], qx),
+                                   Mul(lineImage[1], qy), lineImage[2]}));
+    };
+    if (!geom::isZeroEx(la)) {
+        lineOk = lineOk && onImageLine(
+                                {Mul(Num(-1), Mul(lc, Pow(la, Num(-1)))),
+                                 Num(0)});
+        lineOk = lineOk && onImageLine(
+                                {Mul(Add({Mul(Num(-1), lb), Mul(Num(-1), lc)}),
+                                     Pow(la, Num(-1))),
+                                 Num(1)});
+    } else if (!geom::isZeroEx(lb)) {
+        lineOk = lineOk && onImageLine(
+                                {Num(0),
+                                 Mul(Num(-1), Mul(lc, Pow(lb, Num(-1))))});
+        lineOk = lineOk && onImageLine(
+                                {Num(1),
+                                 Mul(Add({Mul(Num(-1), la), Mul(Num(-1), lc)}),
+                                     Pow(lb, Num(-1)))});
+    } else {
+        // The line at infinity has no finite points, so the two-point test is
+        // vacuous; the image is still computed by H^{-T} l.
+        lineOk = true;
+    }
+
+    addCheck(r, "check.geom_projective_inverse",
+             matrixIsIdentity(h, inv), "", "", "H H^{-1} = I");
+    addCheck(r, "check.geom_projective_incidence", incidenceOk, "", "",
+             "P on l iff P' on l'");
+    addCheck(r, "check.geom_projective_line", lineOk, "", "",
+             "images of two points of l lie on l'");
+    if (imagesFinite)
+        addCheck(r, "check.geom_projective_cross_ratio", ratioInvariant, "",
+                 "", "(P1,P2;P3,P4) = (P1',P2';P3',P4')");
+    return r;
+}
+
+// ---------------------------------------------------------------- barycentric
+
+Result geomBarycentricTopicImpl(const TopicRequest& req) {
+    Result r;
+    geom::baseId(r, req.topic, "x");
+    const Vec2 a = parsePoint(req, "a", "0, 0");
+    const Vec2 b = parsePoint(req, "b", "1, 0");
+    const Vec2 c = parsePoint(req, "c", "0, 1");
+    const Ex area2 = simplifyStrong(
+        geom::det2(Add({b.x, Mul(Num(-1), a.x)}), Add({b.y, Mul(Num(-1), a.y)}),
+             Add({c.x, Mul(Num(-1), a.x)}), Add({c.y, Mul(Num(-1), a.y)})));
+    if (geom::isZeroEx(area2)) {
+        geom::failCode(r, "geom_degenerate_triangle",
+                       geom::point2Text(a.x, a.y));
+        return r;
+    }
+
+    const std::string mode = req.text("case", "point");
+    Ex alpha = Num(0), beta = Num(0), gamma = Num(0);
+    Vec2 point{Num(0), Num(0)};
+    if (mode == "weights") {
+        const std::vector<Ex> w =
+            parseNumbers(req.text("weights", "1/3, 1/3, 1/3"), "weights");
+        if (w.size() != 3) {
+            geom::failCode(r, "geom_bad_data",
+                           "three barycentric weights are required");
+            return r;
+        }
+        Ex sum = Add({w[0], w[1], w[2]});
+        if (geom::isZeroEx(sum)) {
+            geom::failCode(r, "geom_bad_data",
+                           "the barycentric weights cannot all vanish");
+            return r;
+        }
+        if (!geom::isZeroEx(Add({sum, Num(-1)}))) {
+            r.warnings.push_back("warning.geom_weights_normalized");
+            const Ex inv = Pow(sum, Num(-1));
+            alpha = simplifyStrong(Mul(w[0], inv));
+            beta = simplifyStrong(Mul(w[1], inv));
+            gamma = simplifyStrong(Mul(w[2], inv));
+        } else {
+            alpha = w[0];
+            beta = w[1];
+            gamma = w[2];
+        }
+        point = {simplifyStrong(Add({Mul(alpha, a.x), Mul(beta, b.x),
+                                     Mul(gamma, c.x)})),
+                 simplifyStrong(Add({Mul(alpha, a.y), Mul(beta, b.y),
+                                     Mul(gamma, c.y)}))};
+    } else if (mode == "point") {
+        point = parsePoint(req, "p", "1/4, 1/4");
+        const geom::Solve2Result s = geom::solve2x2(
+            Add({b.x, Mul(Num(-1), a.x)}), Add({c.x, Mul(Num(-1), a.x)}),
+            Add({point.x, Mul(Num(-1), a.x)}),
+            Add({b.y, Mul(Num(-1), a.y)}), Add({c.y, Mul(Num(-1), a.y)}),
+            Add({point.y, Mul(Num(-1), a.y)}));
+        if (!s.unique) {
+            geom::failCode(r, "geom_degenerate_triangle",
+                           geom::point2Text(a.x, a.y));
+            return r;
+        }
+        beta = s.x;
+        gamma = s.y;
+        alpha = simplifyStrong(Add({Num(1), Mul(Num(-1), beta),
+                                    Mul(Num(-1), gamma)}));
+    } else {
+        geom::failCode(r, "geom_unknown_case", mode);
+        return r;
+    }
+
+    geom::addStep(r, "step.title.geom_barycentric_solve",
+                  Sym("P = alpha A + beta B + gamma C, alpha + beta + gamma = 1"),
+                  "step.note.geom_barycentric_solve");
+    geom::addStep(r, "step.title.geom_barycentric_areas",
+                  Sym("alpha = [PBC]/[ABC], beta = [PCA]/[ABC], "
+                      "gamma = [PAB]/[ABC]"),
+                  "step.note.geom_barycentric_areas");
+
+    const Ex areaPbc = simplifyStrong(
+        geom::det2(Add({b.x, Mul(Num(-1), point.x)}),
+             Add({b.y, Mul(Num(-1), point.y)}),
+             Add({c.x, Mul(Num(-1), point.x)}),
+             Add({c.y, Mul(Num(-1), point.y)})));
+    const Ex areaPca = simplifyStrong(
+        geom::det2(Add({c.x, Mul(Num(-1), point.x)}),
+             Add({c.y, Mul(Num(-1), point.y)}),
+             Add({a.x, Mul(Num(-1), point.x)}),
+             Add({a.y, Mul(Num(-1), point.y)})));
+    const Ex areaPab = simplifyStrong(
+        geom::det2(Add({a.x, Mul(Num(-1), point.x)}),
+             Add({a.y, Mul(Num(-1), point.y)}),
+             Add({b.x, Mul(Num(-1), point.x)}),
+             Add({b.y, Mul(Num(-1), point.y)})));
+
+    bool okA = false, okB = false, okG = false;
+    const double da = geom::realValue(alpha, &okA);
+    const double db = geom::realValue(beta, &okB);
+    const double dg = geom::realValue(gamma, &okG);
+    const double eps = 1e-9;
+    std::string classification = "outside";
+    if (okA && okB && okG) {
+        if (da > eps && db > eps && dg > eps)
+            classification = "inside";
+        else if (std::fabs(da) <= eps && db >= -eps && dg >= -eps)
+            classification = "on edge BC";
+        else if (std::fabs(db) <= eps && da >= -eps && dg >= -eps)
+            classification = "on edge CA";
+        else if (std::fabs(dg) <= eps && da >= -eps && db >= -eps)
+            classification = "on edge AB";
+        else if (std::fabs(da) <= eps || std::fabs(db) <= eps ||
+                 std::fabs(dg) <= eps)
+            classification = "on an edge line";
+    }
+
+    r.solution = Sym("alpha = " + toPlain(alpha) + ", beta = " +
+                     toPlain(beta) + ", gamma = " + toPlain(gamma));
+    r.functions.push_back("alpha = " + toPlain(alpha));
+    r.functions.push_back("beta = " + toPlain(beta));
+    r.functions.push_back("gamma = " + toPlain(gamma));
+    r.functions.push_back(
+        "sum = " + toPlain(simplifyStrong(Add({alpha, beta, gamma}))));
+    r.functions.push_back("point = " + geom::point2Text(point.x, point.y));
+    r.functions.push_back("class = " + classification);
+    r.functions.push_back("area_abc = " + toPlain(simplifyStrong(
+                                                Mul(Num(Rational(1, 2)),
+                                                    area2))));
+    r.functions.push_back("area_pbc = " + toPlain(simplifyStrong(
+                                                Mul(Num(Rational(1, 2)),
+                                                    areaPbc))));
+    r.functions.push_back("area_pca = " + toPlain(simplifyStrong(
+                                                Mul(Num(Rational(1, 2)),
+                                                    areaPca))));
+    r.functions.push_back("area_pab = " + toPlain(simplifyStrong(
+                                                Mul(Num(Rational(1, 2)),
+                                                    areaPab))));
+
+    addCheck(r, "check.geom_barycentric_sum",
+             geom::isZeroEx(Add({alpha, beta, gamma, Num(-1)})), "", "",
+             "alpha + beta + gamma = 1");
+    addCheck(r, "check.geom_barycentric_reconstruct",
+             geom::isZeroEx(Add({Mul(alpha, a.x), Mul(beta, b.x),
+                                 Mul(gamma, c.x),
+                                 Mul(Num(-1), point.x)})) &&
+                 geom::isZeroEx(Add({Mul(alpha, a.y), Mul(beta, b.y),
+                                     Mul(gamma, c.y),
+                                     Mul(Num(-1), point.y)})),
+             "", "", "alpha A + beta B + gamma C = P");
+    addCheck(r, "check.geom_barycentric_areas",
+             geom::isZeroEx(Add({alpha, Mul(Num(-1), Mul(areaPbc,
+                                                          Pow(area2, Num(-1))))})) &&
+                 geom::isZeroEx(Add({beta, Mul(Num(-1), Mul(areaPca,
+                                                           Pow(area2, Num(-1))))})) &&
+                 geom::isZeroEx(Add({gamma, Mul(Num(-1), Mul(areaPab,
+                                                            Pow(area2, Num(-1))))})),
+             "", "", "alpha = [PBC]/[ABC], beta = [PCA]/[ABC], "
+                     "gamma = [PAB]/[ABC]");
+    return r;
+}
+
+// ---------------------------------------------------------------- resultant
+
+std::vector<Ex> trimPoly(std::vector<Ex> p) {
+    while (!p.empty() && geom::isZeroEx(p.back())) p.pop_back();
+    return p;
+}
+
+std::vector<Ex> polyRemainder(const std::vector<Ex>& a,
+                              const std::vector<Ex>& b) {
+    std::vector<Ex> rem = a;
+    const size_t db = b.size() - 1;
+    while (rem.size() >= b.size() && !rem.empty()) {
+        const size_t shift = rem.size() - b.size();
+        const Ex factor = simplifyStrong(
+            Mul(rem.back(), Pow(b.back(), Num(-1))));
+        for (size_t i = 0; i <= db; ++i) {
+            rem[shift + i] = simplifyStrong(
+                Add({rem[shift + i],
+                     Mul(Num(-1), Mul(factor, b[i]))}));
+        }
+        rem = trimPoly(rem);
+    }
+    return rem;
+}
+
+std::vector<Ex> polyGcd(std::vector<Ex> a, std::vector<Ex> b) {
+    a = trimPoly(a);
+    b = trimPoly(b);
+    while (!b.empty()) {
+        std::vector<Ex> rem = polyRemainder(a, b);
+        a = b;
+        b = rem;
+    }
+    if (a.empty()) return a;
+    const Ex lead = a.back();
+    for (Ex& c : a) c = simplifyStrong(Mul(c, Pow(lead, Num(-1))));
+    return a;
+}
+
+bool numericPoly(const std::vector<Ex>& p) {
+    for (const Ex& c : p)
+        if (!c->isNum()) return false;
+    return true;
+}
+
+std::vector<std::vector<Ex>> sylvesterMatrix(const std::vector<Ex>& p,
+                                             const std::vector<Ex>& q) {
+    const size_t m = p.size() - 1;
+    const size_t n = q.size() - 1;
+    std::vector<std::vector<Ex>> s(m + n,
+                                   std::vector<Ex>(m + n, Num(0)));
+    for (size_t row = 0; row < n; ++row) {
+        for (size_t i = 0; i <= m; ++i)
+            s[row][row + i] = p[m - i];
+    }
+    for (size_t row = 0; row < m; ++row) {
+        for (size_t i = 0; i <= n; ++i)
+            s[n + row][row + i] = q[n - i];
+    }
+    return s;
+}
+
+Ex polyToExpr(const std::vector<Ex>& p, const std::string& var) {
+    Ex out = Num(0);
+    for (size_t i = 0; i < p.size(); ++i)
+        out = Add({out, Mul(p[i], Pow(Sym(var), Num(i)))});
+    return out;
+}
+
+std::string polyText(const std::vector<Ex>& p, const std::string& var) {
+    std::vector<std::pair<Ex, std::string>> terms;
+    for (size_t i = 0; i < p.size(); ++i) {
+        if (geom::isZeroEx(p[i])) continue;
+        std::string body;
+        if (i == 1)
+            body = var;
+        else if (i > 1)
+            body = var + "^" + std::to_string(i);
+        terms.push_back({p[i], body});
+    }
+    return geom::sumTerms(terms);
+}
+
+Result geomResultantElimTopicImpl(const TopicRequest& req) {
+    Result r;
+    geom::baseId(r, req.topic, "x");
+    const std::string var = req.text("var", "x");
+    const std::string pText = req.text("p", "x^2 - 1");
+    const std::string qText = req.text("q", "x - 2");
+    Ex p = simplify(expand(parseExpr(pText)));
+    Ex q = simplify(expand(parseExpr(qText)));
+    if (!p || !q) {
+        geom::failCode(r, "geom_bad_polynomial", pText + "; " + qText);
+        return r;
+    }
+    std::vector<Ex> cp, cq;
+    if (!polyCoeffs(p, var, cp) || !polyCoeffs(q, var, cq)) {
+        geom::failCode(r, "geom_bad_polynomial", pText + "; " + qText);
+        return r;
+    }
+    cp = trimPoly(cp);
+    cq = trimPoly(cq);
+    const int m = static_cast<int>(cp.size()) - 1;
+    const int n = static_cast<int>(cq.size()) - 1;
+    if (cp.empty() || cq.empty()) {
+        r.solution = Sym("resultant = 0");
+        r.functions.push_back("p = " + toPlain(p));
+        r.functions.push_back("q = " + toPlain(q));
+        r.functions.push_back("degree_p = " + std::to_string(m));
+        r.functions.push_back("degree_q = " + std::to_string(n));
+        r.functions.push_back("sylvester = []");
+        r.functions.push_back("resultant = 0");
+        r.functions.push_back("gcd = 0");
+        addCheck(r, "check.geom_resultant_zero", true, "", "",
+                 "a zero polynomial gives resultant zero");
+        return r;
+    }
+
+    geom::addStep(r, "step.title.geom_resultant_sylvester",
+                  Sym("Res(p, q) = det(Sylvester(p, q))"),
+                  "step.note.geom_resultant_sylvester");
+    geom::addStep(r, "step.title.geom_resultant_elimination",
+                  Sym("Res(p, q) = 0 iff p and q share a root"),
+                  "step.note.geom_resultant_elimination");
+
+    Ex resultant = Num(0);
+    std::string sylvester = "[]";
+    if (m == 0 || n == 0) {
+        if (m == 0 && n == 0)
+            resultant = geom::isZeroEx(cp[0]) || geom::isZeroEx(cq[0])
+                            ? Num(0)
+                            : Num(1);
+        else if (m == 0)
+            resultant = geom::isZeroEx(cp[0])
+                            ? Num(0)
+                            : simplifyStrong(Pow(cp[0], Num(n)));
+        else
+            resultant = geom::isZeroEx(cq[0])
+                            ? Num(0)
+                            : simplifyStrong(Pow(cq[0], Num(m)));
+    } else {
+        const auto s = sylvesterMatrix(cp, cq);
+        resultant = detEx(s);
+        sylvester = "[[";
+        for (size_t i = 0; i < s.size(); ++i) {
+            if (i) sylvester += "], [";
+            for (size_t j = 0; j < s[i].size(); ++j) {
+                if (j) sylvester += ", ";
+                sylvester += toPlain(s[i][j]);
+            }
+        }
+        sylvester += "]]";
+    }
+
+    const bool numeric = numericPoly(cp) && numericPoly(cq);
+    std::vector<Ex> gcd;
+    std::string gcdText = "1";
+    std::string rootsText;
+    if (numeric) {
+        gcd = polyGcd(cp, cq);
+        if (gcd.size() > 1) {
+            gcdText = polyText(gcd, var);
+            const std::vector<Ex> roots = solvePoly(
+                polyToExpr(gcd, var), var,
+                std::min<int>(4, static_cast<int>(gcd.size()) - 1));
+            for (size_t i = 0; i < roots.size(); ++i) {
+                if (i) rootsText += ", ";
+                rootsText += toPlain(roots[i]);
+            }
+        }
+    }
+
+    r.solution = Sym("resultant = " + toPlain(resultant));
+    r.functions.push_back("p = " + toPlain(p));
+    r.functions.push_back("q = " + toPlain(q));
+    r.functions.push_back("degree_p = " + std::to_string(m));
+    r.functions.push_back("degree_q = " + std::to_string(n));
+    r.functions.push_back("sylvester = " + sylvester);
+    r.functions.push_back("resultant = " + toPlain(resultant));
+    r.functions.push_back("gcd = " + gcdText);
+    if (!rootsText.empty())
+        r.functions.push_back("common_roots = " + rootsText);
+
+    // Anti-symmetry: Res(q, p) = (-1)^{mn} Res(p, q).
+    Ex swapped = Num(0);
+    if (m > 0 && n > 0) {
+        swapped = detEx(sylvesterMatrix(cq, cp));
+    } else if (m == 0 && n == 0) {
+        swapped = resultant;
+    } else if (m == 0) {
+        swapped = simplifyStrong(Pow(cp[0], Num(n)));
+    } else {
+        swapped = simplifyStrong(Pow(cq[0], Num(m)));
+    }
+    const Ex sign = ((m * n) % 2 == 0) ? Num(1) : Num(-1);
+    addCheck(r, "check.geom_resultant_antisymmetry",
+             geom::isZeroEx(Add({swapped, Mul(Num(-1), Mul(sign, resultant))})),
+             "", "", "Res(q, p) = (-1)^{mn} Res(p, q)");
+
+    if (numeric) {
+        const bool zero = geom::isZeroEx(resultant);
+        const bool shared = gcd.size() > 1;
+        addCheck(r, "check.geom_resultant_gcd", zero == shared, "", "",
+                 "Res(p, q) = 0 iff gcd(p, q) is non-constant");
+    }
+
+    // Independent product formula when the roots are available.
+    if (numeric && m >= 1 && m <= 4) {
+        const std::vector<Ex> roots = solvePoly(polyToExpr(cp, var), var, 4);
+        if (static_cast<int>(roots.size()) == m) {
+            Ex product = simplifyStrong(Pow(cp[m], Num(n)));
+            for (const Ex& root : roots) {
+                Ex value = Num(0);
+                for (size_t i = 0; i < cq.size(); ++i)
+                    value = Add({value, Mul(cq[i], Pow(root, Num(i)))});
+                product = simplifyStrong(Mul(product, value));
+            }
+            addCheck(r, "check.geom_resultant_product",
+                     geom::isZeroEx(Add({resultant, Mul(Num(-1), product)})),
+                     "", "", "Res(p, q) = lead(p)^n prod q(root_i)");
+        }
+    }
+    return r;
+}
+
+// ---------------------------------------------------------------- Bezier
+
+long long binomial(int n, int k) {
+    if (k < 0 || k > n) return 0;
+    if (k > n - k) k = n - k;
+    long long result = 1;
+    for (int i = 1; i <= k; ++i) result = result * (n - k + i) / i;
+    return result;
+}
+
+Ex bernstein(int n, int i, const Ex& t) {
+    return Mul(Num(binomial(n, i)), Pow(t, Num(i)),
+               Pow(Add({Num(1), Mul(Num(-1), t)}), Num(n - i)));
+}
+
+Vec2 bezierPoint(const std::vector<Vec2>& points, const Ex& t) {
+    const int n = static_cast<int>(points.size()) - 1;
+    Vec2 out{Num(0), Num(0)};
+    for (int i = 0; i <= n; ++i) {
+        const Ex b = simplifyStrong(bernstein(n, i, t));
+        out.x = Add({out.x, Mul(b, points[static_cast<size_t>(i)].x)});
+        out.y = Add({out.y, Mul(b, points[static_cast<size_t>(i)].y)});
+    }
+    return {simplifyStrong(out.x), simplifyStrong(out.y)};
+}
+
+std::vector<Vec2> bezierDerivativeControl(const std::vector<Vec2>& points) {
+    const int n = static_cast<int>(points.size()) - 1;
+    std::vector<Vec2> out;
+    for (int i = 0; i < n; ++i) {
+        out.push_back({Add({points[static_cast<size_t>(i + 1)].x,
+                            Mul(Num(-1), points[static_cast<size_t>(i)].x)}),
+                       Add({points[static_cast<size_t>(i + 1)].y,
+                            Mul(Num(-1), points[static_cast<size_t>(i)].y)})});
+    }
+    return out;
+}
+
+Vec2 bezierDerivative(const std::vector<Vec2>& points, const Ex& t) {
+    const int n = static_cast<int>(points.size()) - 1;
+    const std::vector<Vec2> d = bezierDerivativeControl(points);
+    Vec2 out{Num(0), Num(0)};
+    for (size_t i = 0; i < d.size(); ++i) {
+        const Ex b =
+            simplifyStrong(bernstein(static_cast<int>(d.size()) - 1,
+                                     static_cast<int>(i), t));
+        out.x = Add({out.x, Mul(b, d[i].x)});
+        out.y = Add({out.y, Mul(b, d[i].y)});
+    }
+    return {simplifyStrong(Mul(Num(n), out.x)),
+            simplifyStrong(Mul(Num(n), out.y))};
+}
+
+Vec2 bezierSecondDerivative(const std::vector<Vec2>& points, const Ex& t) {
+    const int n = static_cast<int>(points.size()) - 1;
+    if (n < 2) return {Num(0), Num(0)};
+    std::vector<Vec2> d;
+    for (int i = 0; i < n - 1; ++i) {
+        d.push_back(
+            {Add({points[static_cast<size_t>(i + 2)].x,
+                  Mul(Num(-2), points[static_cast<size_t>(i + 1)].x),
+                  points[static_cast<size_t>(i)].x}),
+             Add({points[static_cast<size_t>(i + 2)].y,
+                  Mul(Num(-2), points[static_cast<size_t>(i + 1)].y),
+                  points[static_cast<size_t>(i)].y})});
+    }
+    Vec2 out{Num(0), Num(0)};
+    for (size_t i = 0; i < d.size(); ++i) {
+        const Ex b =
+            simplifyStrong(bernstein(static_cast<int>(d.size()) - 1,
+                                     static_cast<int>(i), t));
+        out.x = Add({out.x, Mul(b, d[i].x)});
+        out.y = Add({out.y, Mul(b, d[i].y)});
+    }
+    const Ex scale = Num(n * (n - 1));
+    return {simplifyStrong(Mul(scale, out.x)),
+            simplifyStrong(Mul(scale, out.y))};
+}
+
+std::pair<std::vector<Vec2>, std::vector<Vec2>> deCasteljauSplit(
+    const std::vector<Vec2>& points, const Ex& t) {
+    const int n = static_cast<int>(points.size()) - 1;
+    std::vector<std::vector<Vec2>> levels;
+    levels.push_back(points);
+    for (int level = 1; level <= n; ++level) {
+        std::vector<Vec2> next;
+        for (int i = 0; i <= n - level; ++i) {
+            const Vec2& p = levels[static_cast<size_t>(level - 1)]
+                                  [static_cast<size_t>(i)];
+            const Vec2& q = levels[static_cast<size_t>(level - 1)]
+                                  [static_cast<size_t>(i + 1)];
+            next.push_back(
+                {simplifyStrong(Add({Mul(Add({Num(1), Mul(Num(-1), t)}), p.x),
+                                     Mul(t, q.x)})),
+                 simplifyStrong(Add({Mul(Add({Num(1), Mul(Num(-1), t)}), p.y),
+                                     Mul(t, q.y)}))});
+        }
+        levels.push_back(next);
+    }
+    std::vector<Vec2> left, right;
+    for (int level = 0; level <= n; ++level)
+        left.push_back(levels[static_cast<size_t>(level)][0]);
+    for (int level = n; level >= 0; --level)
+        right.push_back(levels[static_cast<size_t>(level)]
+                              [static_cast<size_t>(n - level)]);
+    return {left, right};
+}
+
+double bezierSpeed(const std::vector<Vec2>& derivative, double t) {
+    bool ok = true;
+    const Ex ts = Num(Rational::fromDouble(t));
+    Ex dx = Num(0), dy = Num(0);
+    const int n = static_cast<int>(derivative.size()) - 1;
+    for (int i = 0; i <= n; ++i) {
+        const Ex b = simplifyStrong(bernstein(n, i, ts));
+        dx = Add({dx, Mul(b, derivative[static_cast<size_t>(i)].x)});
+        dy = Add({dy, Mul(b, derivative[static_cast<size_t>(i)].y)});
+    }
+    const double vx = geom::realValue(dx, &ok);
+    const double vy = geom::realValue(dy, &ok);
+    if (!ok || !std::isfinite(vx) || !std::isfinite(vy)) return NAN;
+    // The difference polygon is the derivative divided by the curve degree.
+    return static_cast<double>(derivative.size()) * std::hypot(vx, vy);
+}
+
+double simpson(const std::vector<Vec2>& derivative, double a, double b,
+               double eps, int depth) {
+    const double c = (a + b) / 2.0;
+    const double fa = bezierSpeed(derivative, a);
+    const double fb = bezierSpeed(derivative, b);
+    const double fc = bezierSpeed(derivative, c);
+    if (!std::isfinite(fa) || !std::isfinite(fb) || !std::isfinite(fc))
+        return NAN;
+    const double whole = (b - a) * (fa + 4.0 * fc + fb) / 6.0;
+    const double left = (c - a) * (fa + 4.0 * bezierSpeed(derivative, (a + c) / 2.0) + fc) / 6.0;
+    const double right = (b - c) * (fc + 4.0 * bezierSpeed(derivative, (c + b) / 2.0) + fb) / 6.0;
+    if (depth <= 0 || std::fabs(left + right - whole) <= 15.0 * eps)
+        return left + right + (left + right - whole) / 15.0;
+    return simpson(derivative, a, c, eps / 2.0, depth - 1) +
+           simpson(derivative, c, b, eps / 2.0, depth - 1);
+}
+
+double bezierLength(const std::vector<Vec2>& points, bool* ok) {
+    const std::vector<Vec2> derivative = bezierDerivativeControl(points);
+    const double value = simpson(derivative, 0.0, 1.0, 1e-10, 20);
+    *ok = std::isfinite(value);
+    return value;
+}
+
+Result geomBezierSplineTopicImpl(const TopicRequest& req) {
+    Result r;
+    geom::baseId(r, req.topic, "t");
+    const std::vector<Vec2> points =
+        parsePoints(req.text("points", "0,0; 1,2; 2,2; 3,0"), "points");
+    if (points.size() < 2 || points.size() > 20) {
+        geom::failCode(r, "geom_bad_data",
+                       "a Bezier curve needs between 2 and 20 control points");
+        return r;
+    }
+    const Ex t = geom::parseCoord(req, "t", "1/2");
+    bool okT = false;
+    const double td = geom::realValue(t, &okT);
+    if (!okT || !std::isfinite(td) || td < -1e-12 || td > 1.0 + 1e-12) {
+        geom::failCode(r, "geom_bad_parameter", toPlain(t));
+        return r;
+    }
+    const int n = static_cast<int>(points.size()) - 1;
+
+    geom::addStep(r, "step.title.geom_bezier_bernstein",
+                  Sym("B(t) = sum_i C(n,i) t^i (1-t)^{n-i} P_i"),
+                  "step.note.geom_bezier_bernstein");
+    geom::addStep(r, "step.title.geom_bezier_subdivision",
+                  Sym("de Casteljau at t"),
+                  "step.note.geom_bezier_subdivision");
+
+    const Vec2 point = bezierPoint(points, t);
+    const Vec2 derivative = bezierDerivative(points, t);
+    const Vec2 second = bezierSecondDerivative(points, t);
+    const auto split = deCasteljauSplit(points, t);
+    const Vec2 atZero = bezierPoint(points, Num(0));
+    const Vec2 atOne = bezierPoint(points, Num(1));
+
+    // The polynomial derivative must agree with the difference form.
+    Ex curvePoly = Num(0);
+    for (int i = 0; i <= n; ++i) {
+        const Ex b = bernstein(n, i, Sym("t"));
+        curvePoly = Add({curvePoly, Mul(b, points[static_cast<size_t>(i)].x)});
+    }
+    Ex curvePolyY = Num(0);
+    for (int i = 0; i <= n; ++i) {
+        const Ex b = bernstein(n, i, Sym("t"));
+        curvePolyY = Add({curvePolyY, Mul(b, points[static_cast<size_t>(i)].y)});
+    }
+    const Ex dxPoly = substituteMany(diff(curvePoly, "t"), {{"t", t}});
+    const Ex dyPoly = substituteMany(diff(curvePolyY, "t"), {{"t", t}});
+
+    std::string leftText, rightText;
+    auto polygonText = [](const std::vector<Vec2>& v) {
+        std::string out;
+        for (size_t i = 0; i < v.size(); ++i) {
+            if (i) out += ", ";
+            out += geom::point2Text(v[i].x, v[i].y);
+        }
+        return out;
+    };
+    leftText = polygonText(split.first);
+    rightText = polygonText(split.second);
+
+    bool lengthOk = true;
+    const double length = bezierLength(points, &lengthOk);
+    const Vec2 first = points.front(), last = points.back();
+    bool chordOk = false;
+    const double chord = std::hypot(
+        geom::realValue(Add({last.x, Mul(Num(-1), first.x)}), &chordOk),
+        geom::realValue(Add({last.y, Mul(Num(-1), first.y)}), &chordOk));
+    double polygon = 0.0;
+    for (size_t i = 0; i + 1 < points.size(); ++i) {
+        bool ok = false;
+        const double dx = geom::realValue(
+            Add({points[i + 1].x, Mul(Num(-1), points[i].x)}), &ok);
+        const double dy = geom::realValue(
+            Add({points[i + 1].y, Mul(Num(-1), points[i].y)}), &ok);
+        if (!ok) {
+            polygon = NAN;
+            break;
+        }
+        polygon += std::hypot(dx, dy);
+    }
+
+    r.solution = Sym("B(" + toPlain(t) + ") = " +
+                     geom::point2Text(point.x, point.y));
+    r.functions.push_back("degree = " + std::to_string(n));
+    r.functions.push_back("control = " + polygonText(points));
+    r.functions.push_back("point = " + geom::point2Text(point.x, point.y));
+    r.functions.push_back(
+        "derivative = " + geom::point2Text(derivative.x, derivative.y));
+    r.functions.push_back(
+        "second_derivative = " + geom::point2Text(second.x, second.y));
+    r.functions.push_back("left_control = " + leftText);
+    r.functions.push_back("right_control = " + rightText);
+    r.functions.push_back("start = " + geom::point2Text(atZero.x, atZero.y));
+    r.functions.push_back("end = " + geom::point2Text(atOne.x, atOne.y));
+    if (lengthOk) {
+        r.functions.push_back("arc_length ~ " + geom::decimalText(length, 6));
+        r.functions.push_back("chord ~ " + geom::decimalText(chord, 6));
+        r.functions.push_back("control_polygon ~ " +
+                              geom::decimalText(polygon, 6));
+        r.closedForm = false;
+        r.warnings.push_back("warning.geom_bezier_numeric_length");
+    } else {
+        r.warnings.push_back("warning.geom_bezier_length_unavailable");
+    }
+
+    addCheck(r, "check.geom_bezier_endpoints",
+             geom::isZeroEx(Add({atZero.x, Mul(Num(-1), first.x)})) &&
+                 geom::isZeroEx(Add({atZero.y, Mul(Num(-1), first.y)})) &&
+                 geom::isZeroEx(Add({atOne.x, Mul(Num(-1), last.x)})) &&
+                 geom::isZeroEx(Add({atOne.y, Mul(Num(-1), last.y)})),
+             "", "", "B(0) = P_0 and B(1) = P_n");
+    Ex basisSum = Num(0);
+    for (int i = 0; i <= n; ++i) basisSum = Add({basisSum, bernstein(n, i, t)});
+    addCheck(r, "check.geom_bezier_partition",
+             geom::isZeroEx(Add({basisSum, Num(-1)})), "", "",
+             "sum_i B_i(t) = 1");
+    addCheck(r, "check.geom_bezier_derivative",
+             geom::isZeroEx(Add({derivative.x, Mul(Num(-1), dxPoly)})) &&
+                 geom::isZeroEx(Add({derivative.y, Mul(Num(-1), dyPoly)})),
+             "", "", "the difference form matches dB/dt");
+    addCheck(r, "check.geom_bezier_subdivision",
+             geom::isZeroEx(Add({split.first.back().x,
+                                 Mul(Num(-1), point.x)})) &&
+                 geom::isZeroEx(Add({split.first.back().y,
+                                     Mul(Num(-1), point.y)})) &&
+                 geom::isZeroEx(Add({split.second.front().x,
+                                     Mul(Num(-1), point.x)})) &&
+                 geom::isZeroEx(Add({split.second.front().y,
+                                     Mul(Num(-1), point.y)})) &&
+                 geom::isZeroEx(Add({split.first.front().x,
+                                     Mul(Num(-1), first.x)})) &&
+                 geom::isZeroEx(Add({split.second.back().x,
+                                     Mul(Num(-1), last.x)})) &&
+                 geom::isZeroEx(Add({split.second.back().y,
+                                     Mul(Num(-1), last.y)})),
+             "", "", "the two control polygons meet at B(t)");
+    if (lengthOk && std::isfinite(chord) && std::isfinite(polygon)) {
+        addCheck(r, "check.geom_bezier_length",
+                 length >= chord - 1e-7 && length <= polygon + 1e-7, "", "",
+                 "chord <= length <= control polygon");
+    }
+    return r;
+}
+
+// ---------------------------------------------------------------- Voronoi
+
+struct Site {
+    Ex x, y;
+};
+
+struct Triangle {
+    int a = 0, b = 0, c = 0;
+};
+
+Ex orient2d(const Site& a, const Site& b, const Site& c) {
+    return simplifyStrong(
+        geom::det2(Add({b.x, Mul(Num(-1), a.x)}), Add({b.y, Mul(Num(-1), a.y)}),
+             Add({c.x, Mul(Num(-1), a.x)}), Add({c.y, Mul(Num(-1), a.y)})));
+}
+
+int signOf(const Ex& e) {
+    if (geom::isZeroEx(e)) return 0;
+    bool ok = false;
+    const double v = geom::realValue(e, &ok);
+    if (!ok || !std::isfinite(v)) return 0;
+    return v > 0.0 ? 1 : -1;
+}
+
+Ex incircle(const Site& a, const Site& b, const Site& c, const Site& d) {
+    const Ex adx = Add({a.x, Mul(Num(-1), d.x)});
+    const Ex ady = Add({a.y, Mul(Num(-1), d.y)});
+    const Ex bdx = Add({b.x, Mul(Num(-1), d.x)});
+    const Ex bdy = Add({b.y, Mul(Num(-1), d.y)});
+    const Ex cdx = Add({c.x, Mul(Num(-1), d.x)});
+    const Ex cdy = Add({c.y, Mul(Num(-1), d.y)});
+    const Ex al = Add({Mul(adx, adx), Mul(ady, ady)});
+    const Ex bl = Add({Mul(bdx, bdx), Mul(bdy, bdy)});
+    const Ex cl = Add({Mul(cdx, cdx), Mul(cdy, cdy)});
+    std::array<std::array<Ex, 3>, 3> m{{
+        {{adx, ady, al}},
+        {{bdx, bdy, bl}},
+        {{cdx, cdy, cl}},
+    }};
+    return geom::det3(m);
+}
+
+bool circumcenter(const Site& a, const Site& b, const Site& c, Vec2* out) {
+    const Ex d = simplifyStrong(Add(
+        {Mul(a.x, Add({b.y, Mul(Num(-1), c.y)})),
+         Mul(b.x, Add({c.y, Mul(Num(-1), a.y)})),
+         Mul(c.x, Add({a.y, Mul(Num(-1), b.y)}))}));
+    if (geom::isZeroEx(d)) return false;
+    const Ex a2 = Add({Mul(a.x, a.x), Mul(a.y, a.y)});
+    const Ex b2 = Add({Mul(b.x, b.x), Mul(b.y, b.y)});
+    const Ex c2 = Add({Mul(c.x, c.x), Mul(c.y, c.y)});
+    const Ex ux = Add(
+        {Mul(a2, Add({b.y, Mul(Num(-1), c.y)})),
+         Mul(b2, Add({c.y, Mul(Num(-1), a.y)})),
+         Mul(c2, Add({a.y, Mul(Num(-1), b.y)}))});
+    const Ex uy = Add(
+        {Mul(a2, Add({c.x, Mul(Num(-1), b.x)})),
+         Mul(b2, Add({a.x, Mul(Num(-1), c.x)})),
+         Mul(c2, Add({b.x, Mul(Num(-1), a.x)}))});
+    const Ex scale = Pow(Mul(Num(2), d), Num(-1));
+    out->x = simplifyStrong(Mul(ux, scale));
+    out->y = simplifyStrong(Mul(uy, scale));
+    return true;
+}
+
+std::string siteText(const std::vector<Site>& sites) {
+    std::string out;
+    for (size_t i = 0; i < sites.size(); ++i) {
+        if (i) out += ", ";
+        out += geom::point2Text(sites[i].x, sites[i].y);
+    }
+    return out;
+}
+
+std::string triangleText(const std::vector<Triangle>& tris) {
+    std::string out;
+    for (size_t i = 0; i < tris.size(); ++i) {
+        if (i) out += ", ";
+        out += "(" + std::to_string(tris[i].a + 1) + "," +
+               std::to_string(tris[i].b + 1) + "," +
+               std::to_string(tris[i].c + 1) + ")";
+    }
+    return out;
+}
+
+Result geomVoronoiDelaunayTopicImpl(const TopicRequest& req) {
+    Result r;
+    geom::baseId(r, req.topic, "x");
+    const std::vector<Vec2> parsed =
+        parsePoints(req.text("points", "0,0; 1,0; 1,1; 0,1"), "points");
+    if (parsed.size() < 3 || parsed.size() > 40) {
+        geom::failCode(r, "geom_bad_data",
+                       "Delaunay needs between 3 and 40 sites");
+        return r;
+    }
+    std::vector<Site> sites;
+    for (const Vec2& p : parsed) {
+        // Exact incircle determinants grow like the sixth power of the
+        // denominator, so the sites are restricted to small integers to keep
+        // every Rational operation inside int64.
+        if (!p.x->isInt() || !p.y->isInt()) {
+            geom::failCode(r, "geom_bad_data",
+                           "the sites must have integer coordinates");
+            return r;
+        }
+        bool ok = false;
+        const double x = geom::realValue(p.x, &ok);
+        const double y = geom::realValue(p.y, &ok);
+        if (!ok || std::fabs(x) > 100.0 || std::fabs(y) > 100.0) {
+            geom::failCode(r, "geom_bad_data",
+                           "the sites must lie in [-100, 100]^2");
+            return r;
+        }
+        for (const Site& s : sites) {
+            if (geom::isZeroEx(Add({s.x, Mul(Num(-1), p.x)})) &&
+                geom::isZeroEx(Add({s.y, Mul(Num(-1), p.y)}))) {
+                geom::failCode(r, "geom_bad_data", "duplicate site");
+                return r;
+            }
+        }
+        sites.push_back({p.x, p.y});
+    }
+    const int n = static_cast<int>(sites.size());
+
+    Ex minX = sites[0].x, maxX = sites[0].x, minY = sites[0].y,
+       maxY = sites[0].y;
+    for (const Site& s : sites) {
+        if (signOf(Add({s.x, Mul(Num(-1), minX)})) < 0) minX = s.x;
+        if (signOf(Add({s.x, Mul(Num(-1), maxX)})) > 0) maxX = s.x;
+        if (signOf(Add({s.y, Mul(Num(-1), minY)})) < 0) minY = s.y;
+        if (signOf(Add({s.y, Mul(Num(-1), maxY)})) > 0) maxY = s.y;
+    }
+    const Ex cx = Mul(Add({minX, maxX}), Num(Rational(1, 2)));
+    const Ex cy = Mul(Add({minY, maxY}), Num(Rational(1, 2)));
+    Ex span = Num(1);
+    for (const Ex& e : {minX, maxX, minY, maxY}) {
+        const Ex a = simplifyStrong(e);
+        const Ex absA = signOf(a) < 0 ? Mul(Num(-1), a) : a;
+        if (signOf(Add({absA, Mul(Num(-1), span)})) > 0) span = absA;
+    }
+    const Ex m = span;
+    sites.push_back({Add({cx, Mul(Num(-3), m)}), Add({cy, Mul(Num(-1), m)})});
+    sites.push_back({Add({cx, Mul(Num(3), m)}), Add({cy, Mul(Num(-1), m)})});
+    sites.push_back({cx, Add({cy, Mul(Num(3), m)})});
+    const int s0 = n, s1 = n + 1, s2 = n + 2;
+
+    std::vector<Triangle> tris{{s0, s1, s2}};
+    for (int p = 0; p < n; ++p) {
+        std::vector<Triangle> bad;
+        for (const Triangle& t : tris) {
+            const Ex value =
+                incircle(sites[static_cast<size_t>(t.a)],
+                         sites[static_cast<size_t>(t.b)],
+                         sites[static_cast<size_t>(t.c)],
+                         sites[static_cast<size_t>(p)]);
+            if (signOf(value) > 0) bad.push_back(t);
+        }
+        std::map<std::pair<int, int>, int> edges;
+        for (const Triangle& t : bad) {
+            const std::pair<int, int> e[3] = {
+                {std::min(t.a, t.b), std::max(t.a, t.b)},
+                {std::min(t.b, t.c), std::max(t.b, t.c)},
+                {std::min(t.c, t.a), std::max(t.c, t.a)},
+            };
+            for (const auto& edge : e) edges[edge]++;
+        }
+        std::vector<Triangle> kept;
+        for (const Triangle& t : tris) {
+            bool isBad = false;
+            for (const Triangle& b : bad) {
+                if (t.a == b.a && t.b == b.b && t.c == b.c) {
+                    isBad = true;
+                    break;
+                }
+            }
+            if (!isBad) kept.push_back(t);
+        }
+        tris.swap(kept);
+        for (const auto& entry : edges) {
+            if (entry.second != 1) continue;
+            int a = entry.first.first;
+            int b = entry.first.second;
+            const Ex o = orient2d(sites[static_cast<size_t>(a)],
+                                  sites[static_cast<size_t>(b)],
+                                  sites[static_cast<size_t>(p)]);
+            if (geom::isZeroEx(o)) continue;
+            if (signOf(o) < 0) std::swap(a, b);
+            tris.push_back({a, b, p});
+        }
+    }
+
+    std::vector<Triangle> finite;
+    for (const Triangle& t : tris) {
+        if (t.a < n && t.b < n && t.c < n) finite.push_back(t);
+    }
+    if (finite.empty()) {
+        geom::failCode(r, "geom_collinear_points", "no Delaunay triangle");
+        return r;
+    }
+    std::sort(finite.begin(), finite.end(), [](const Triangle& x,
+                                               const Triangle& y) {
+        if (x.a != y.a) return x.a < y.a;
+        if (x.b != y.b) return x.b < y.b;
+        return x.c < y.c;
+    });
+
+    std::map<std::pair<int, int>, int> edgeCount;
+    for (const Triangle& t : finite) {
+        const std::pair<int, int> e[3] = {
+            {std::min(t.a, t.b), std::max(t.a, t.b)},
+            {std::min(t.b, t.c), std::max(t.b, t.c)},
+            {std::min(t.c, t.a), std::max(t.c, t.a)},
+        };
+        for (const auto& edge : e) edgeCount[edge]++;
+    }
+    std::vector<std::pair<int, int>> hull;
+    std::vector<std::pair<int, int>> delaunayEdges;
+    for (const auto& entry : edgeCount) {
+        delaunayEdges.push_back(entry.first);
+        if (entry.second == 1) hull.push_back(entry.first);
+    }
+    const int h = static_cast<int>(hull.size());
+
+    // Circumcentres, deduplicated by their exact coordinates.
+    std::vector<Vec2> centres;
+    std::vector<int> centreOf(finite.size(), -1);
+    std::map<std::string, int> centreIndex;
+    bool centresOk = true;
+    for (size_t i = 0; i < finite.size(); ++i) {
+        Vec2 centre{Num(0), Num(0)};
+        if (!circumcenter(sites[static_cast<size_t>(finite[i].a)],
+                          sites[static_cast<size_t>(finite[i].b)],
+                          sites[static_cast<size_t>(finite[i].c)],
+                          &centre)) {
+            centresOk = false;
+            break;
+        }
+        const std::string key = toPlain(centre.x) + "|" + toPlain(centre.y);
+        const auto it = centreIndex.find(key);
+        if (it == centreIndex.end()) {
+            const int id = static_cast<int>(centres.size());
+            centres.push_back(centre);
+            centreIndex[key] = id;
+            centreOf[i] = id;
+        } else {
+            centreOf[i] = it->second;
+        }
+    }
+
+    std::map<std::pair<int, int>, std::vector<int>> edgeTriangles;
+    for (size_t i = 0; i < finite.size(); ++i) {
+        const Triangle& t = finite[i];
+        const std::pair<int, int> e[3] = {
+            {std::min(t.a, t.b), std::max(t.a, t.b)},
+            {std::min(t.b, t.c), std::max(t.b, t.c)},
+            {std::min(t.c, t.a), std::max(t.c, t.a)},
+        };
+        for (const auto& edge : e)
+            edgeTriangles[edge].push_back(static_cast<int>(i));
+    }
+    std::set<std::pair<int, int>> voronoiEdges;
+    if (centresOk) {
+        for (const auto& entry : edgeTriangles) {
+            if (entry.second.size() != 2) continue;
+            const int u = centreOf[static_cast<size_t>(entry.second[0])];
+            const int v = centreOf[static_cast<size_t>(entry.second[1])];
+            if (u < 0 || v < 0 || u == v) continue;
+            voronoiEdges.insert({std::min(u, v), std::max(u, v)});
+        }
+    }
+
+    geom::addStep(r, "step.title.geom_delaunay_triangulation",
+                  Sym("empty circumcircle: every triangle is Delaunay"),
+                  "step.note.geom_delaunay_triangulation");
+    geom::addStep(r, "step.title.geom_voronoi_dual",
+                  Sym("Voronoi vertices are the triangle circumcentres"),
+                  "step.note.geom_voronoi_dual");
+
+    r.solution = Sym("triangles = " + std::to_string(finite.size()) +
+                     ", hull = " + std::to_string(h));
+    r.functions.push_back("sites = " + siteText(
+                                         std::vector<Site>(sites.begin(),
+                                                           sites.begin() + n)));
+    r.functions.push_back("triangles = " + triangleText(finite));
+    r.functions.push_back("triangle_count = " +
+                          std::to_string(finite.size()));
+    std::string hullText;
+    for (size_t i = 0; i < hull.size(); ++i) {
+        if (i) hullText += ", ";
+        hullText += std::to_string(hull[i].first + 1) + "-" +
+                    std::to_string(hull[i].second + 1);
+    }
+    r.functions.push_back("hull = " + hullText);
+    r.functions.push_back("hull_count = " + std::to_string(h));
+    r.functions.push_back("edge_count = " +
+                          std::to_string(delaunayEdges.size()));
+    if (centresOk) {
+        std::string vertexText;
+        for (size_t i = 0; i < centres.size(); ++i) {
+            if (i) vertexText += ", ";
+            vertexText += geom::point2Text(centres[i].x, centres[i].y);
+        }
+        r.functions.push_back("voronoi_vertices = " + vertexText);
+        std::string edgeText;
+        for (const auto& e : voronoiEdges) {
+            if (!edgeText.empty()) edgeText += ", ";
+            edgeText += std::to_string(e.first + 1) + "-" +
+                        std::to_string(e.second + 1);
+        }
+        r.functions.push_back("voronoi_edges = " + edgeText);
+    }
+
+    bool incircleOk = true;
+    bool orientationOk = true;
+    bool equidistantOk = centresOk;
+    for (size_t i = 0; i < finite.size(); ++i) {
+        const Triangle& t = finite[i];
+        const Ex o = orient2d(sites[static_cast<size_t>(t.a)],
+                              sites[static_cast<size_t>(t.b)],
+                              sites[static_cast<size_t>(t.c)]);
+        if (signOf(o) <= 0) orientationOk = false;
+        for (int p = 0; p < n; ++p) {
+            if (p == t.a || p == t.b || p == t.c) continue;
+            if (signOf(incircle(sites[static_cast<size_t>(t.a)],
+                                sites[static_cast<size_t>(t.b)],
+                                sites[static_cast<size_t>(t.c)],
+                                sites[static_cast<size_t>(p)])) > 0)
+                incircleOk = false;
+        }
+        if (centresOk) {
+            const Vec2& centre = centres[static_cast<size_t>(centreOf[i])];
+            auto distance = [&](int index) {
+                const Ex dx = Add({centre.x,
+                                   Mul(Num(-1),
+                                       sites[static_cast<size_t>(index)].x)});
+                const Ex dy = Add({centre.y,
+                                   Mul(Num(-1),
+                                       sites[static_cast<size_t>(index)].y)});
+                return Add({Mul(dx, dx), Mul(dy, dy)});
+            };
+            const Ex d0 = distance(t.a);
+            if (!geom::isZeroEx(Add({d0, Mul(Num(-1), distance(t.b))})) ||
+                !geom::isZeroEx(Add({d0, Mul(Num(-1), distance(t.c))})))
+                equidistantOk = false;
+        }
+    }
+    bool coverage = true;
+    for (int p = 0; p < n; ++p) {
+        bool found = false;
+        for (const Triangle& t : finite) {
+            if (t.a == p || t.b == p || t.c == p) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) coverage = false;
+    }
+
+    const int expectedTriangles = 2 * n - 2 - h;
+    const int expectedEdges = 3 * n - 3 - h;
+    addCheck(r, "check.geom_delaunay_euler",
+             static_cast<int>(finite.size()) == expectedTriangles &&
+                 static_cast<int>(delaunayEdges.size()) == expectedEdges,
+             "", "",
+             "T = 2n - 2 - h and E = 3n - 3 - h");
+    addCheck(r, "check.geom_delaunay_incircle", incircleOk, "", "",
+             "no site lies inside a triangle circumcircle");
+    addCheck(r, "check.geom_delaunay_orientation", orientationOk, "", "",
+             "every triangle is counter-clockwise");
+    addCheck(r, "check.geom_delaunay_coverage", coverage, "", "",
+             "every site belongs to a triangle");
+    addCheck(r, "check.geom_voronoi_equidistant", centresOk && equidistantOk,
+             "", "",
+             "every circumcentre is equidistant from its three sites");
+    return r;
+}
+
+}  // namespace
+
+Result geomProjective2dTopic(const TopicRequest& req) {
+    return geomProjective2dTopicImpl(req);
+}
+Result geomBarycentricTopic(const TopicRequest& req) {
+    return geomBarycentricTopicImpl(req);
+}
+Result geomResultantElimTopic(const TopicRequest& req) {
+    return geomResultantElimTopicImpl(req);
+}
+Result geomBezierSplineTopic(const TopicRequest& req) {
+    return geomBezierSplineTopicImpl(req);
+}
+Result geomVoronoiDelaunayTopic(const TopicRequest& req) {
+    return geomVoronoiDelaunayTopicImpl(req);
+}
+
+}  // namespace ode
