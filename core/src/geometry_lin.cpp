@@ -432,6 +432,144 @@ std::string quaternionText(double w, double x, double y, double z) {
     return o.str();
 }
 
+// ------------------------------------------------------- numeric SVD (3x3)
+
+struct Mat3d {
+    double m[3][3];
+};
+
+Mat3d identity3d() {
+    Mat3d out{};
+    for (int i = 0; i < 3; ++i) out.m[i][i] = 1.0;
+    return out;
+}
+
+// Jacobi rotations diagonalise a symmetric 3x3 matrix.  The eigenvectors are
+// the columns of `vectors`.
+void jacobiEigen3(const Mat3d& input, double values[3], Mat3d* vectors) {
+    Mat3d a = input;
+    Mat3d v = identity3d();
+    for (int sweep = 0; sweep < 64; ++sweep) {
+        const double off = std::fabs(a.m[0][1]) + std::fabs(a.m[0][2]) +
+                           std::fabs(a.m[1][2]);
+        if (off < 1e-16) break;
+        for (int p = 0; p < 2; ++p) {
+            for (int q = p + 1; q < 3; ++q) {
+                if (std::fabs(a.m[p][q]) < 1e-18) continue;
+                const double theta =
+                    (a.m[q][q] - a.m[p][p]) / (2.0 * a.m[p][q]);
+                const double t =
+                    (theta >= 0 ? 1.0 : -1.0) /
+                    (std::fabs(theta) + std::sqrt(theta * theta + 1.0));
+                const double c = 1.0 / std::sqrt(t * t + 1.0);
+                const double s = t * c;
+                for (int k = 0; k < 3; ++k) {
+                    const double akp = a.m[k][p], akq = a.m[k][q];
+                    a.m[k][p] = c * akp - s * akq;
+                    a.m[k][q] = s * akp + c * akq;
+                }
+                for (int k = 0; k < 3; ++k) {
+                    const double apk = a.m[p][k], aqk = a.m[q][k];
+                    a.m[p][k] = c * apk - s * aqk;
+                    a.m[q][k] = s * apk + c * aqk;
+                }
+                for (int k = 0; k < 3; ++k) {
+                    const double vkp = v.m[k][p], vkq = v.m[k][q];
+                    v.m[k][p] = c * vkp - s * vkq;
+                    v.m[k][q] = s * vkp + c * vkq;
+                }
+            }
+        }
+    }
+    for (int i = 0; i < 3; ++i) values[i] = a.m[i][i];
+    *vectors = v;
+}
+
+std::string mat3dText(const Mat3d& m, int digits = 6) {
+    std::string out = "[";
+    for (int i = 0; i < 3; ++i) {
+        if (i) out += ", ";
+        out += "[";
+        for (int j = 0; j < 3; ++j) {
+            if (j) out += ", ";
+            out += geom::decimalText(m.m[i][j], digits);
+        }
+        out += "]";
+    }
+    return out + "]";
+}
+
+// M = U diag(sigma) V^T for the numeric linear part.  Returns the largest
+// reconstruction error so the caller can attach an honest check.
+double svd3(const Mat3d& m, double sigma[3], Mat3d* u, Mat3d* v) {
+    Mat3d mtm{};
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            double s = 0.0;
+            for (int k = 0; k < 3; ++k) s += m.m[k][i] * m.m[k][j];
+            mtm.m[i][j] = s;
+        }
+    }
+    double values[3];
+    Mat3d vec;
+    jacobiEigen3(mtm, values, &vec);
+    // Sort the eigenpairs by descending eigenvalue.
+    int order[3] = {0, 1, 2};
+    for (int i = 0; i < 3; ++i)
+        for (int j = i + 1; j < 3; ++j)
+            if (values[order[j]] > values[order[i]]) {
+                const int tmp = order[i];
+                order[i] = order[j];
+                order[j] = tmp;
+            }
+    for (int i = 0; i < 3; ++i) {
+        const int src = order[i];
+        sigma[i] = std::sqrt(std::max(0.0, values[src]));
+        for (int k = 0; k < 3; ++k) v->m[k][i] = vec.m[k][src];
+    }
+    Mat3d uu = identity3d();
+    auto completeColumn = [&](int col) {
+        for (int trial = 0; trial < 3; ++trial) {
+            double cand[3] = {0.0, 0.0, 0.0};
+            cand[trial] = 1.0;
+            for (int prev = 0; prev < col; ++prev) {
+                double dot = 0.0;
+                for (int k = 0; k < 3; ++k) dot += cand[k] * uu.m[k][prev];
+                for (int k = 0; k < 3; ++k) cand[k] -= dot * uu.m[k][prev];
+            }
+            double norm = 0.0;
+            for (int k = 0; k < 3; ++k) norm += cand[k] * cand[k];
+            norm = std::sqrt(norm);
+            if (norm > 1e-8) {
+                for (int k = 0; k < 3; ++k) uu.m[k][col] = cand[k] / norm;
+                return;
+            }
+        }
+    };
+    for (int i = 0; i < 3; ++i) {
+        if (sigma[i] > 1e-12) {
+            for (int k = 0; k < 3; ++k) {
+                double s = 0.0;
+                for (int j = 0; j < 3; ++j) s += m.m[k][j] * v->m[j][i];
+                uu.m[k][i] = s / sigma[i];
+            }
+        } else {
+            completeColumn(i);
+        }
+    }
+    *u = uu;
+    double error = 0.0;
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            double reconstructed = 0.0;
+            for (int k = 0; k < 3; ++k)
+                reconstructed += uu.m[i][k] * sigma[k] * v->m[j][k];
+            error = std::max(error, std::fabs(reconstructed - m.m[i][j]));
+        }
+    }
+    return error;
+}
+
 Result geomTransform3dTopicImpl(const TopicRequest& req) {
     Result r;
     geom::baseId(r, "geom_transform_3d", "x");
@@ -683,6 +821,42 @@ Result geomTransform3dTopicImpl(const TopicRequest& req) {
     r.functions.push_back("image_e3 = " + geom::point3Text(e3x, e3y, e3z));
     r.functions.push_back("image_origin = " + geom::point3Text(ox, oy, oz));
     r.functions.push_back("image_point = " + geom::point3Text(qx, qy, qz));
+
+    // Geometric SVD of the linear part: the singular values are the stretch
+    // factors along the right singular directions.  It is a numeric
+    // presentation of an exact matrix, so it carries its own warning.
+    {
+        Mat3d mnum{};
+        bool ok = true;
+        for (int i = 0; i < 3 && ok; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                bool entryOk = false;
+                const double value = geom::realValue(t.m[i][j], &entryOk);
+                if (!entryOk || !std::isfinite(value)) {
+                    ok = false;
+                    break;
+                }
+                mnum.m[i][j] = value;
+            }
+        }
+        if (ok) {
+            double sigma[3];
+            Mat3d u, v;
+            const double error = svd3(mnum, sigma, &u, &v);
+            auto dec = [](double x) { return geom::decimalText(x, 6); };
+            r.functions.push_back("singular_values = (" + dec(sigma[0]) +
+                                  ", " + dec(sigma[1]) + ", " +
+                                  dec(sigma[2]) + ")");
+            r.functions.push_back("svd_U = " + mat3dText(u));
+            r.functions.push_back("svd_V = " + mat3dText(v));
+            if (sigma[2] > 1e-12)
+                r.functions.push_back("svd_condition = " +
+                                      dec(sigma[0] / sigma[2]));
+            addCheck(r, "check.geom_transform3_svd", error <= 1e-7, "", "",
+                     "M = U diag(sigma) V^T");
+            r.warnings.push_back("warning.geom_transform_numeric_svd");
+        }
+    }
 
     const Ex rx = simplifyStrong(Add(
         {ox, Mul(px, Add({e1x, Mul(Num(-1), ox)})),

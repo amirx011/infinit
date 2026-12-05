@@ -4960,6 +4960,8 @@
   "check.geom_transform3_inverse": "وارون در ماتریس ضرب می‌شود و همانی می‌دهد",
   "check.geom_transform3_orthogonal": "بخش خطی متعامد است",
   "check.geom_transform3_quaternion": "کواترنیون یکه است",
+  "check.geom_transform3_svd": "$M = U \\Sigma V^T$",
+  "warning.geom_transform_numeric_svd": "تجزیه مقدارهای ویژه به‌صورت عددی نشان داده می‌شود.",
   "check.geom_conic_trace": "مجموع مقدارهای ویژه برابر $A + C$ است",
   "check.geom_conic_determinant": "حاصل‌ضرب مقدارهای ویژه برابر $AC - B^2/4$ است",
   "check.geom_conic_center": "گرادیان در مرکز صفر می‌شود",

@@ -4960,6 +4960,8 @@
   "check.geom_transform3_inverse": "The inverse multiplies the matrix to the identity",
   "check.geom_transform3_orthogonal": "The linear part is orthogonal",
   "check.geom_transform3_quaternion": "The quaternion is a unit quaternion",
+  "check.geom_transform3_svd": "$M = U \\Sigma V^T$",
+  "warning.geom_transform_numeric_svd": "The singular value decomposition is presented numerically.",
   "check.geom_conic_trace": "The eigenvalues sum to $A + C$",
   "check.geom_conic_determinant": "The eigenvalue product equals $AC - B^2/4$",
   "check.geom_conic_center": "The gradient vanishes at the centre",

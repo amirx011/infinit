@@ -948,6 +948,29 @@ def test_transform_3d_matches_sympy(engine: Engine) -> None:
     assert g["image_origin"] == "image_origin = (5, 6, 7)"
     assert g["image_point"] == "image_point = (6, 8, 10)"
 
+    # The geometric SVD of a diagonal scale has singular values (4, 3, 2).
+    scaled = topic(
+        engine, "geom_transform_3d",
+        kind="scale", sx=2, sy=3, sz=4,
+    )
+    assert_checks(scaled)
+    f = functions(scaled)
+    values = [
+        float(sp.sympify(part))
+        for part in f["singular_values"].split(" = ")[1].strip("()").split(", ")
+    ]
+    expected = sorted(
+        float(value) for value in sp.diag(2, 3, 4).singular_values()
+    )[::-1]
+    assert all(abs(a - b) < 1e-5 for a, b in zip(values, expected))
+    u = sp.Matrix(sp.sympify(f["svd_U"].split(" = ")[1]))
+    v = sp.Matrix(sp.sympify(f["svd_V"].split(" = ")[1]))
+    reconstructed = u * sp.diag(*[sp.Float(value) for value in values]) * v.T
+    target = sp.diag(2, 3, 4)
+    for i in range(3):
+        for j in range(3):
+            assert abs(float(reconstructed[i, j]) - float(target[i, j])) < 1e-5
+
 
 def test_conic_classification_matches_sympy(engine: Engine) -> None:
     x, y = sp.symbols("x y", real=True)

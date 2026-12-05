@@ -749,3 +749,4 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `step.note.geom_fit_tls` `step.title.geom_fit_plane` `step.note.geom_fit_plane`
 `check.geom_fit_circle_center` `check.geom_fit_tls_eigen` `check.geom_fit_tls_centroid`
 `check.geom_fit_line_residual` `error.geom_unknown_fit_kind`
+`check.geom_transform3_svd` `warning.geom_transform_numeric_svd`

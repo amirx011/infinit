@@ -1017,6 +1017,24 @@ int main() {
     }
 
     {
+        // A diagonal scale has singular values (4, 3, 2).
+        TopicRequest req;
+        req.topic = "geom_transform_3d";
+        req.lang = "en";
+        req.strs = {{"kind", "scale"}, {"sx", "2"}, {"sy", "3"},
+                    {"sz", "4"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the scaled transform verifies");
+        expect(hasFn(r, "singular_values = (4, 3, 2)") &&
+                   hasFn(r, "svd_condition = 2"),
+               "the singular values are the axis stretches");
+        expect(hasCheck(r, "check.geom_transform3_svd"),
+               "the SVD reconstructs the linear part");
+        expect(hasWarning(r, "warning.geom_transform_numeric_svd"),
+               "the numeric SVD is labelled");
+    }
+
+    {
         TopicRequest req;
         req.topic = "geom_conic_classify";
         req.lang = "en";
