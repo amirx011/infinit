@@ -53,5 +53,6 @@ Result geomBarycentricTopic(const TopicRequest& req);
 Result geomResultantElimTopic(const TopicRequest& req);
 Result geomBezierSplineTopic(const TopicRequest& req);
 Result geomVoronoiDelaunayTopic(const TopicRequest& req);
+Result geomPolygonClipTopic(const TopicRequest& req);
 
 }  // namespace ode

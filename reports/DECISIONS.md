@@ -573,3 +573,16 @@ sample with `warning.geom_minimal_numeric` when an identity such as
 new `buildLocalAt`/`buildLocalSymbolic` pair exposes the symbolic coefficients.
 No new dependency, JSON shape or API change is introduced, the route table grows
 to 36 entries, and `core/src/linalg.cpp` remains untouched.
+
+## D-071 — Polygon clipping is a standalone Sutherland–Hodgman workbench
+The first Phase 6b computational-geometry slice ships as its own
+`geom_polygon_clip` topic rather than a case of an existing workbench, because
+it has two independent polygon inputs and its own checks and errors. The
+subject may be concave but must be simple; the clip window must be strictly
+convex, since Sutherland–Hodgman is correct only for a convex clip region. Both
+inputs are normalized to counter-clockwise order and all crossing points are
+computed exactly from the line-line determinant, so the result stays rational
+for rational input. A disjoint intersection is a verified empty polygon with
+`warning.geom_clip_degenerate`, not an error. The route table grows to 37
+entries, page 216 hosts the workbench, and `core/src/linalg.cpp` remains
+untouched.

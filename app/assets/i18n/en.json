@@ -5516,5 +5516,20 @@
   "ui.curve_points": "{n} points",
   "ui.param_triangles": "{n} triangles",
   "ui.the_native_engine_is_not_loaded_so_the_curve_c": "The native engine is not loaded, so the curve cannot be drawn.",
-  "plot.empty_curve": "The curve has no finite points in this interval."
+  "plot.empty_curve": "The curve has no finite points in this interval.",
+  "topic.geom_polygon_clip.title": "Polygon clipping",
+  "topic.geom_polygon_clip.blurb": "Sutherland–Hodgman clipping of a simple polygon against a convex window, with exact intersection vertices, area, perimeter and containment checks.",
+  "topic.geom_polygon_clip.field.subject.label": "Subject polygon",
+  "topic.geom_polygon_clip.field.window.label": "Convex clip window",
+  "ui.type.geom_polygon_clip": "Polygon clipping",
+  "step.title.geom_clip_window": "Read the convex clip window",
+  "step.note.geom_clip_window": "The window is normalized counter-clockwise; each directed edge defines an inside half-plane.",
+  "step.title.geom_clip_halfplanes": "Clip against every half-plane",
+  "step.note.geom_clip_halfplanes": "Sutherland–Hodgman keeps the part of each edge inside the current half-plane and inserts the exact crossing point.",
+  "step.title.geom_clip_result": "Collect the clipped polygon",
+  "step.note.geom_clip_result": "Repeated vertices are dropped; the result is the intersection of the subject with the window.",
+  "check.geom_clip_inside_window": "Every clipped vertex is inside or on the window",
+  "check.geom_clip_area_bounds": "The clipped area lies between zero and the smaller of the two input areas",
+  "check.geom_clip_subject_contains": "Every clipped vertex is inside or on the subject",
+  "warning.geom_clip_degenerate": "The subject and the window do not overlap, or their intersection is degenerate."
 }

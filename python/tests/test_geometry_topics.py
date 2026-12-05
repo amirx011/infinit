@@ -237,6 +237,95 @@ def degrees(entry: str) -> float:
     return float(entry.split(" = ", 1)[1][: -len(" deg")])
 
 
+def _polygon_text(points: list[tuple[sp.Expr, sp.Expr]]) -> str:
+    return "; ".join(f"{x},{y}" for x, y in points)
+
+
+def _polygon_ccw(
+    points: list[tuple[sp.Expr, sp.Expr]],
+) -> list[tuple[sp.Expr, sp.Expr]]:
+    n = len(points)
+    twice = sum(
+        points[i][0] * points[(i + 1) % n][1]
+        - points[i][1] * points[(i + 1) % n][0]
+        for i in range(n)
+    )
+    return list(reversed(points)) if twice < 0 else list(points)
+
+
+def _polygon_area(points: list[tuple[sp.Expr, sp.Expr]]) -> sp.Expr:
+    if len(points) < 3:
+        return sp.Integer(0)
+    n = len(points)
+    twice = sum(
+        points[i][0] * points[(i + 1) % n][1]
+        - points[i][1] * points[(i + 1) % n][0]
+        for i in range(n)
+    )
+    return sp.Abs(twice) / 2
+
+
+def _polygon_perimeter(points: list[tuple[sp.Expr, sp.Expr]]) -> sp.Expr:
+    n = len(points)
+    return sum(
+        sp.sqrt(
+            (points[(i + 1) % n][0] - points[i][0]) ** 2
+            + (points[(i + 1) % n][1] - points[i][1]) ** 2
+        )
+        for i in range(n)
+    )
+
+
+def _clip_polygon(
+    subject: list[tuple[sp.Expr, sp.Expr]],
+    window: list[tuple[sp.Expr, sp.Expr]],
+) -> list[tuple[sp.Expr, sp.Expr]]:
+    """Sutherland-Hodgman in exact rational arithmetic, independent of C++."""
+
+    def orient(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (
+            b[1] - a[1]
+        ) * (c[0] - a[0])
+
+    def inside(a, b, p):
+        return orient(a, b, p) >= 0
+
+    def intersect(s, e, a, b):
+        d = (b[0] - a[0], b[1] - a[1])
+        es = (e[0] - s[0], e[1] - s[1])
+        denom = es[0] * d[1] - es[1] * d[0]
+        if denom == 0:
+            return e
+        t = ((a[0] - s[0]) * d[1] - (a[1] - s[1]) * d[0]) / denom
+        return (s[0] + t * es[0], s[1] + t * es[1])
+
+    output = _polygon_ccw(subject)
+    for i in range(len(window)):
+        a = window[i]
+        b = window[(i + 1) % len(window)]
+        if not output:
+            break
+        source = output
+        output = []
+        s = source[-1]
+        for e in source:
+            if inside(a, b, e):
+                if not inside(a, b, s):
+                    output.append(intersect(s, e, a, b))
+                output.append(e)
+            elif inside(a, b, s):
+                output.append(intersect(s, e, a, b))
+            s = e
+        cleaned = []
+        for p in output:
+            if not cleaned or p != cleaned[-1]:
+                cleaned.append(p)
+        if len(cleaned) > 1 and cleaned[0] == cleaned[-1]:
+            cleaned.pop()
+        output = cleaned
+    return output
+
+
 def plane_coefficients(entry: str) -> tuple[sp.Expr, sp.Expr, sp.Expr, sp.Expr]:
     body = entry.split(" = ", 1)[1].removesuffix(" = 0")
     match = re.fullmatch(
@@ -2103,6 +2192,84 @@ def test_voronoi_delaunay_matches_sympy(engine: Engine) -> None:
     )
     assert not duplicate["ok"]
     assert duplicate["error_code"] == "geom_bad_data"
+
+
+def _clip_vertices(native: dict) -> list[sp.Tuple]:
+    entries = [e for e in native["functions"] if re.match(r"^C\d+ = ", e)]
+    return [sp.Tuple(sp.sympify(a), sp.sympify(b)) for a, b in (
+        re.fullmatch(r"C\d+ = \(([^,()]+), ([^,()]+)\)", e).groups()
+        for e in entries
+    )]
+
+
+def test_polygon_clip_matches_sutherland_hodgman(engine: Engine) -> None:
+    subject = [(sp.Integer(0), sp.Integer(0)), (sp.Integer(4), sp.Integer(0)),
+               (sp.Integer(4), sp.Integer(4)), (sp.Integer(0), sp.Integer(4))]
+    window = [(sp.Integer(1), sp.Integer(1)), (sp.Integer(3), sp.Integer(1)),
+              (sp.Integer(3), sp.Integer(3)), (sp.Integer(1), sp.Integer(3))]
+    native = topic(engine, "geom_polygon_clip")
+    assert_checks(native)
+    f = functions(native)
+    expected = _clip_polygon(subject, window)
+    assert sp.simplify(_polygon_area(expected) - 4) == 0
+    assert sp.simplify(_polygon_perimeter(expected) - 8) == 0
+    assert f["area"] == "area = 4"
+    assert f["vertices"] == "vertices = 4"
+    assert f["area_ratio"] == "area_ratio = 1/4"
+    assert set(_clip_vertices(native)) == set(expected)
+    assert "warning.geom_clip_degenerate" not in native["warnings"]
+
+    cases = [
+        (
+            [(0, 0), (4, 0), (2, 4)],
+            [(1, 1), (3, 1), (3, 3), (1, 3)],
+        ),
+        (
+            [(0, 0), (4, 0), (4, 1), (1, 1), (1, 4), (0, 4)],
+            [(0, 0), (3, 0), (3, 3), (0, 3)],
+        ),
+        (
+            [(sp.Integer(0), sp.Integer(0)),
+             (sp.Rational(3, 2), sp.Integer(0)),
+             (sp.Integer(0), sp.Rational(3, 2))],
+            [(0, 0), (1, 0), (1, 1), (0, 1)],
+        ),
+    ]
+    for subject_raw, window_raw in cases:
+        subject = [(sp.sympify(x), sp.sympify(y)) for x, y in subject_raw]
+        window = [(sp.sympify(x), sp.sympify(y)) for x, y in window_raw]
+        native = topic(
+            engine, "geom_polygon_clip",
+            subject=_polygon_text(subject), window=_polygon_text(window),
+        )
+        assert_checks(native)
+        f = functions(native)
+        expected = _clip_polygon(subject, window)
+        assert set(_clip_vertices(native)) == set(expected)
+        got_area = sp.sympify(f["area"].split(" = ", 1)[1])
+        assert sp.simplify(got_area - _polygon_area(expected)) == 0
+        got_perimeter = sp.sympify(f["perimeter"].split(" = ", 1)[1])
+        assert sp.simplify(got_perimeter - _polygon_perimeter(expected)) == 0
+
+    disjoint = topic(
+        engine, "geom_polygon_clip",
+        subject="0,0; 1,0; 1,1; 0,1", window="2,2; 4,2; 4,4; 2,4",
+    )
+    assert disjoint["ok"] and disjoint["verified"]
+    assert "warning.geom_clip_degenerate" in disjoint["warnings"]
+    assert functions(disjoint)["area"] == "area = 0"
+    assert _clip_vertices(disjoint) == []
+
+    for params, code in (
+        ({"window": "0,0; 4,0; 4,4; 2,1; 0,4"}, "geom_nonconvex_window"),
+        ({"subject": "0,0; 4,4; 4,0; 0,4"}, "geom_self_intersecting_polygon"),
+        ({"subject": "0,0; 1,0; 2,0"}, "geom_degenerate_polygon"),
+        ({"subject": "0,0; 1,0; 1"}, "geom_bad_data"),
+        ({"subject": "0,0; 1,0"}, "geom_bad_data"),
+    ):
+        bad = topic(engine, "geom_polygon_clip", **params)
+        assert not bad["ok"]
+        assert bad["error_code"] == code
 
 
 def test_scene_2d_curves_isoclines_and_phase(engine: Engine) -> None:

@@ -2720,6 +2720,154 @@ int main() {
                "an empty surface window is refused");
     }
 
+    // ------------------------------------------------- polygon clipping
+    {
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the default clip is exact and verified");
+        expect(r.solution && toPlain(r.solution) == "area = 4",
+               "the window clips the square to area 4");
+        expect(hasFn(r, "vertices = 4") && hasFn(r, "perimeter = 8") &&
+                   hasFn(r, "subject_area = 16") &&
+                   hasFn(r, "window_area = 4") &&
+                   hasFn(r, "removed_area = 12") &&
+                   hasFn(r, "area_ratio = 1/4"),
+               "the default areas and ratio are exact");
+        expect(hasFn(r, "C1 = (1, 3)") && hasFn(r, "C4 = (3, 3)"),
+               "the clipped square is reported counter-clockwise");
+        expect(hasCheck(r, "check.geom_clip_inside_window") &&
+                   hasCheck(r, "check.geom_clip_area_bounds") &&
+                   hasCheck(r, "check.geom_clip_subject_contains"),
+               "the clip checks are reported");
+        expect(!hasWarning(r, "warning.geom_clip_degenerate"),
+               "a full intersection is not degenerate");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"subject", "0,0; 1,0; 1,1; 0,1"},
+                    {"window", "2,2; 4,2; 4,4; 2,4"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified &&
+                   hasWarning(r, "warning.geom_clip_degenerate"),
+               "a disjoint clip is a verified empty result");
+        expect(r.solution && toPlain(r.solution) == "area = 0" &&
+                   hasFn(r, "vertices = 0"),
+               "a disjoint clip has zero area and no vertices");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"subject", "0,0; 4,0; 2,4"},
+                    {"window", "1,1; 3,1; 3,3; 1,3"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the triangle clip verifies");
+        expect(r.solution && toPlain(r.solution) == "area = 7/2",
+               "the clipped triangle has area 7/2");
+        expect(hasFn(r, "vertices = 6") &&
+                   hasFn(r, "perimeter = sqrt(5) + 5"),
+               "the clipped triangle has six vertices and its perimeter");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"subject", "0,0; 4,0; 4,1; 1,1; 1,4; 0,4"},
+                    {"window", "0,0; 3,0; 3,3; 0,3"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the concave subject verifies");
+        expect(r.solution && toPlain(r.solution) == "area = 5" &&
+                   hasFn(r, "vertices = 6"),
+               "the clipped L-shape has area 5 and six vertices");
+    }
+
+    {
+        // A clockwise window and subject are normalized to the same result.
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"subject", "0,4; 4,4; 4,0; 0,0"},
+                    {"window", "3,3; 3,1; 1,1; 1,3"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "clockwise input verifies");
+        expect(r.solution && toPlain(r.solution) == "area = 4" &&
+                   hasFn(r, "C1 = (1, 3)"),
+               "clockwise input is normalized before clipping");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"subject", "0,0; 3/2,0; 0,3/2"},
+                    {"window", "0,0; 1,0; 1,1; 0,1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the rational clip verifies");
+        expect(r.solution && toPlain(r.solution) == "area = 7/8",
+               "the rational clip has area 7/8");
+        expect(hasFn(r, "area_ratio = 7/9") &&
+                   hasFn(r, "perimeter = (sqrt(2) + 6)/2"),
+               "the rational ratio and perimeter are exact");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"window", "0,0; 4,0; 4,4; 2,1; 0,4"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_nonconvex_window",
+               "a non-convex window is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"subject", "0,0; 4,4; 4,0; 0,4"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_self_intersecting_polygon",
+               "a self-intersecting subject is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"subject", "0,0; 1,0; 2,0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_degenerate_polygon",
+               "a zero-area subject is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"subject", "0,0; 1,0; 1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "an odd coordinate list is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"subject", "0,0; 1,0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "a two-vertex subject is refused");
+    }
+
     if (failures == 0) {
         std::cout << "geometry: all checks passed\n";
         return 0;

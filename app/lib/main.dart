@@ -58,9 +58,9 @@ import 'src/widgets.dart';
 /// explanations library, 126 is the Gauss/Cramer linear-system workbench,
 /// 127–130 are the linear-algebra workbenches, 131–136 are the
 /// vector-space workbenches, 171–205 are the geometry workbenches, 207–212
-/// are the geometry study articles and 213–215 are the 3D curve,
-/// parametric-surface and global-surface pages.
-const int _lastPageIndex = 215;
+/// are the geometry study articles and 213–216 are the 3D curve,
+/// parametric-surface, global-surface and polygon-clip pages.
+const int _lastPageIndex = 216;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -112,6 +112,7 @@ const int kImplicitSurfacePage = 206;
 const int kCurve3DPage = 213;
 const int kParamSurfacePage = 214;
 const int kGeomGlobalSurfacePage = 215;
+const int kGeomPolygonClipPage = 216;
 
 /// Curriculum slots that still render the shared coming-soon page.
 ///
@@ -254,6 +255,7 @@ const Map<int, String> _topicPages = <int, String>{
   204: 'geom_bezier_spline',
   205: 'geom_voronoi_delaunay',
   215: 'geom_global_surface',
+  216: 'geom_polygon_clip',
 };
 
 /// Reading pages for curriculum slots that are explained but not interactive.
@@ -529,6 +531,9 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == kGeomGlobalSurfacePage) {
       return l10n.t('topic.geom_global_surface.title');
     }
+    if (_index == kGeomPolygonClipPage) {
+      return l10n.t('topic.geom_polygon_clip.title');
+    }
     if (_index == 22) return l10n.t('ui.settings');
     if (_index == kHistoryPage) return l10n.t('ui.history');
     if (_index == kAboutPage) return l10n.t('ui.about');
@@ -791,6 +796,11 @@ class HomeScreenState extends State<HomeScreen> {
             kGeomVoronoiDelaunayPage,
             Icons.hub_rounded,
             'topic.geom_voronoi_delaunay.title',
+          ),
+          link(
+            kGeomPolygonClipPage,
+            Icons.crop_rounded,
+            'topic.geom_polygon_clip.title',
           ),
           link(
             kImplicitSurfacePage,

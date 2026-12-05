@@ -5450,4 +5450,25 @@ const kTopicCatalog = <String, TopicSpec>{
       'Euler formula T = 2n − 2 − h',
     ],
   ),
+  'geom_polygon_clip': TopicSpec(
+    id: 'geom_polygon_clip',
+    icon: Icons.crop_rounded,
+    fields: [
+      TopicField(
+        'subject',
+        labelKey: 'topic.geom_polygon_clip.field.subject.label',
+        initial: '0,0; 4,0; 4,4; 0,4',
+      ),
+      TopicField(
+        'window',
+        labelKey: 'topic.geom_polygon_clip.field.window.label',
+        initial: '1,1; 3,1; 3,3; 1,3',
+      ),
+    ],
+    examples: [
+      'clip a square to a smaller window',
+      'a triangle cut by a square window',
+      'a concave subject polygon',
+    ],
+  ),
 };

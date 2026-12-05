@@ -1048,3 +1048,48 @@ release build or packaging was run, and `core/src/linalg.cpp` remains untouched.
 
 **Open items.** The computational-geometry workbenches (convex hull, clipping,
 mesh simplification) remain.
+
+## Geometry campaign, polygon clipping (2026-12-06)
+
+**Scope.** The first Phase 6b computational-geometry workbench:
+`geom_polygon_clip`, Sutherland–Hodgman clipping of a simple subject polygon
+against a convex clip window, with exact intersection vertices.
+
+**Algorithm.** Both inputs are parsed as exact coordinate lists. The subject
+and window are checked for self-intersection first, then normalized to
+counter-clockwise order; the window must be strictly convex. Each window edge
+defines an inside half-plane and the subject is clipped edge by edge. Crossing
+points come from the exact line-line intersection
+`t = cross(a - s, d) / cross(e - s, d)`, and repeated vertices are dropped
+after every pass. A disjoint or lower-dimensional intersection is reported as
+`warning.geom_clip_degenerate` rather than an error.
+
+**Outputs and checks.** The result lists the clipped vertices `C1…Cn`, the
+clipped area, perimeter, the subject and window areas, the removed area and the
+area ratio. Three checks verify that every clipped vertex is inside or on the
+window, that `0 <= area(clipped) <= min(area(subject), area(window))`, and that
+every clipped vertex is inside or on the subject. Malformed lists raise
+`geom_bad_data`; zero-area inputs raise `geom_degenerate_polygon`;
+self-intersections raise `geom_self_intersecting_polygon`; a non-convex window
+raises `geom_nonconvex_window`.
+
+**Wiring.** `kGeomRoutes` grows to 37 routes; page 216 hosts the workbench and
+the geometry drawer links it after Delaunay/Voronoi. `en` and `fa` gain 15 keys
+and reach 5,533 keys each; the documented gap list grows from 1,432 to 1,447
+keys (5,788 strings over the four fallback catalogues).
+
+**Tests.** `core/test/test_geometry.cpp` pins the default square, the disjoint
+empty result, the clipped triangle, the concave L-shape, clockwise
+normalization, rational intersections, and every refusal. The SymPy oracle
+reimplements Sutherland–Hodgman in exact arithmetic and compares the vertex
+sets, areas and perimeters for the square, triangle, L-shape and rational
+cases, then repeats the error cases.
+
+**Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
+798 passed; all eight audit guards OK; `flutter analyze` 111 infos and no
+warnings or errors; `flutter test` 524 passed / 19 skipped;
+`./scripts/run_tests.sh` exited 0 with `All checks completed.` No release build
+or packaging was run, and `core/src/linalg.cpp` remains untouched.
+
+**Open items.** Convex hull as a standalone workbench and mesh simplification
+remain in Phase 6b.

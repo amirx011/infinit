@@ -5516,5 +5516,20 @@
   "ui.curve_points": "{n} نقطه",
   "ui.param_triangles": "{n} مثلث",
   "ui.the_native_engine_is_not_loaded_so_the_curve_c": "موتور بومی بارگذاری نشده است، بنابراین خم رسم نمی‌شود.",
-  "plot.empty_curve": "این خم در این بازه هیچ نقطهٔ متناهی ندارد."
+  "plot.empty_curve": "این خم در این بازه هیچ نقطهٔ متناهی ندارد.",
+  "topic.geom_polygon_clip.title": "برش چندضلعی",
+  "topic.geom_polygon_clip.blurb": "برش سادرلند–هاجمن یک چندضلعی ساده با پنجرهٔ محدب، همراه با رأس‌های تقاطع دقیق، مساحت، محیط و بررسی‌های دربرگیری.",
+  "topic.geom_polygon_clip.field.subject.label": "چندضلعی اصلی",
+  "topic.geom_polygon_clip.field.window.label": "پنجرهٔ برش محدب",
+  "ui.type.geom_polygon_clip": "برش چندضلعی",
+  "step.title.geom_clip_window": "پنجرهٔ برش محدب را بخوان",
+  "step.note.geom_clip_window": "پنجره پادساعتگرد نرمال می‌شود؛ هر یال جهت‌دار یک نیم‌صفحهٔ درونی تعریف می‌کند.",
+  "step.title.geom_clip_halfplanes": "در برابر هر نیم‌صفحه برش بزن",
+  "step.note.geom_clip_halfplanes": "سادرلند–هاجمن بخش درونی هر یال را نگه می‌دارد و نقطهٔ تقاطع دقیق را درج می‌کند.",
+  "step.title.geom_clip_result": "چندضلعی بریده‌شده را جمع کن",
+  "step.note.geom_clip_result": "رأس‌های تکراری حذف می‌شوند؛ نتیجه اشتراک چندضلعی اصلی با پنجره است.",
+  "check.geom_clip_inside_window": "هر رأس بریده‌شده درون یا روی پنجره است",
+  "check.geom_clip_area_bounds": "مساحت بریده‌شده بین صفر و کمینهٔ دو مساحت ورودی است",
+  "check.geom_clip_subject_contains": "هر رأس بریده‌شده درون یا روی چندضلعی اصلی است",
+  "warning.geom_clip_degenerate": "چندضلعی اصلی و پنجره هم‌پوشانی ندارند یا اشتراکشان تباهیده است."
 }
