@@ -54,5 +54,7 @@ Result geomResultantElimTopic(const TopicRequest& req);
 Result geomBezierSplineTopic(const TopicRequest& req);
 Result geomVoronoiDelaunayTopic(const TopicRequest& req);
 Result geomPolygonClipTopic(const TopicRequest& req);
+Result geomConvexHullTopic(const TopicRequest& req);
+Result geomMeshSimplifyTopic(const TopicRequest& req);
 
 }  // namespace ode

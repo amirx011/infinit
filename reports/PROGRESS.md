@@ -1093,3 +1093,52 @@ or packaging was run, and `core/src/linalg.cpp` remains untouched.
 
 **Open items.** Convex hull as a standalone workbench and mesh simplification
 remain in Phase 6b.
+
+## Geometry campaign, convex hull and mesh simplification (2026-12-06)
+
+**Scope.** The two remaining Phase 6b computational-geometry workbenches:
+`geom_convex_hull` and `geom_mesh_simplify`.
+
+**Convex hull.** The workbench runs Andrew's monotone chain over the input
+points, sorting numerically and using exact orientation signs to pop clockwise
+turns. Exact duplicates are removed first; the strict chain also drops
+collinear boundary points. The hull vertices, area (shoelace) and perimeter are
+exact. A collinear input returns a verified segment with zero area and
+`warning.geom_hull_collinear`; coincident points return one vertex with
+`warning.geom_hull_degenerate`. Four checks verify containment of every input
+point, counter-clockwise convexity, that each hull vertex comes from the input,
+and that the hull area is bounded by the bounding-box area.
+
+**Mesh simplification.** The workbench accepts a closed, consistently oriented
+triangle mesh (`vertices`, 1-based `faces`) and a target face count, then runs
+Garland–Heckbert quadric-error edge collapse. Each triangle contributes its
+plane quadric to its vertices; the cheapest edge is contracted at the best of
+the optimal, endpoint and midpoint candidates. A collapse is accepted only if
+the link condition holds, no incident face flips, and no duplicate face is
+created. The result is numeric (`closed_form=false`,
+`warning.geom_mesh_numeric`) and reports the simplified vertices and faces,
+the volume before and after, the volume change and the maximum collapse error.
+Checks verify that the output is still closed and consistently oriented, has no
+degenerate face, keeps the volume sign, stays inside the input bounding box,
+and reduced the face count; a target that cannot be reached adds
+`warning.geom_mesh_target_unreached`.
+
+**Wiring.** `kGeomRoutes` grows to 39 routes; pages 217 and 218 host the two
+workbenches and the geometry drawer links them after polygon clipping. `en`
+and `fa` gain 41 keys and reach 5,574 keys each; the documented gap list grows
+from 1,447 to 1,488 keys (5,952 strings over the four fallback catalogues).
+
+**Tests.** `core/test/test_geometry.cpp` pins the square, collinear, coincident
+and duplicate hulls, the symbolic `pi` hull, the cube and octahedron
+simplifications, and every refusal. The SymPy oracle reimplements the monotone
+chain in exact arithmetic and compares hull vertices, areas and perimeters; for
+the mesh it rebuilds the output edge map and volume independently, checks the
+target and bounding box, and repeats the open, inconsistent, non-manifold and
+bad-target refusals.
+
+**Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
+800 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards and
+the full route audit OK; `flutter analyze` no issues; `flutter test` 526 passed
+/ 19 skipped; `./scripts/run_tests.sh` exited 0 with `All checks completed.`
+No release build or packaging was run before this record, and
+`core/src/linalg.cpp` remains untouched.

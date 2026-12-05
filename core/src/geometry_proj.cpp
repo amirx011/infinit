@@ -4,6 +4,8 @@
 // Phase 5 workbenches: the projective plane, barycentric coordinates, the
 // resultant (Sylvester determinant) and its elimination role, arbitrary-degree
 // Bezier curves, and the Delaunay triangulation with its Voronoi dual.
+// Phase 6b adds the computational-geometry workbenches: polygon clipping, the
+// exact convex hull and quadric-error mesh simplification.
 #include "geometry.hpp"
 
 #include "geom_common.hpp"
@@ -14,6 +16,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
+#include <limits>
 #include <map>
 #include <numeric>
 #include <set>
@@ -2167,6 +2171,756 @@ Result geomPolygonClipTopicImpl(const TopicRequest& req) {
     return r;
 }
 
+// ---------------------------------------------------------- convex hull
+
+Ex hullPerimeter(const std::vector<Vec2>& hull) {
+    if (hull.size() < 2) return Num(0);
+    Ex total = Num(0);
+    for (size_t i = 0; i + 1 < hull.size(); ++i) {
+        total = Add(total, geom::norm2(geom::sub2(hull[i + 1], hull[i])));
+    }
+    if (hull.size() >= 3) {
+        total = Add(total, geom::norm2(geom::sub2(hull.front(), hull.back())));
+    }
+    return simplifyStrong(total);
+}
+
+bool pointInHull(const Vec2& p, const std::vector<Vec2>& hull) {
+    if (hull.empty()) return false;
+    if (hull.size() == 1) return samePoint(hull.front(), p);
+    if (hull.size() == 2) return onSegment(hull.front(), hull.back(), p);
+    for (size_t i = 0; i < hull.size(); ++i) {
+        if (signOf(orient2d(hull[i], hull[(i + 1) % hull.size()], p)) < 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+struct HullComputation {
+    std::vector<Vec2> hull;
+    bool duplicates = false;
+    bool ok = true;
+};
+
+HullComputation buildHull(const std::vector<Vec2>& points) {
+    HullComputation out;
+    std::vector<std::pair<double, double>> coords(points.size());
+    for (size_t i = 0; i < points.size(); ++i) {
+        bool ok = true;
+        const double x = geom::realValue(points[i].x, &ok);
+        const double y = geom::realValue(points[i].y, &ok);
+        if (!ok || !std::isfinite(x) || !std::isfinite(y)) {
+            out.ok = false;
+            return out;
+        }
+        coords[i] = {x, y};
+    }
+    std::vector<size_t> order(points.size());
+    std::iota(order.begin(), order.end(), size_t{0});
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        if (coords[a].first != coords[b].first) {
+            return coords[a].first < coords[b].first;
+        }
+        if (coords[a].second != coords[b].second) {
+            return coords[a].second < coords[b].second;
+        }
+        return a < b;
+    });
+    std::vector<Vec2> sorted;
+    for (size_t index : order) {
+        if (sorted.empty() || !samePoint(sorted.back(), points[index])) {
+            sorted.push_back(points[index]);
+        } else {
+            out.duplicates = true;
+        }
+    }
+    if (sorted.size() <= 1) {
+        out.hull = sorted;
+        return out;
+    }
+    std::vector<Vec2> lower;
+    for (const Vec2& p : sorted) {
+        while (lower.size() >= 2 &&
+               signOf(orient2d(lower[lower.size() - 2], lower.back(), p)) <= 0) {
+            lower.pop_back();
+        }
+        lower.push_back(p);
+    }
+    std::vector<Vec2> upper;
+    for (size_t i = sorted.size(); i-- > 0;) {
+        const Vec2& p = sorted[i];
+        while (upper.size() >= 2 &&
+               signOf(orient2d(upper[upper.size() - 2], upper.back(), p)) <= 0) {
+            upper.pop_back();
+        }
+        upper.push_back(p);
+    }
+    lower.pop_back();
+    upper.pop_back();
+    out.hull = lower;
+    out.hull.insert(out.hull.end(), upper.begin(), upper.end());
+    return out;
+}
+
+Result geomConvexHullTopicImpl(const TopicRequest& req) {
+    Result r;
+    geom::baseId(r, req.topic, "x");
+    const std::vector<Vec2> points =
+        parsePoints(req.text("points", "0,0; 4,0; 4,4; 0,4; 2,2"), "points");
+    if (points.size() < 3 || points.size() > 60) {
+        geom::failCode(r, "geom_bad_data",
+                       "the point set needs 3 to 60 points");
+        return r;
+    }
+    const HullComputation computed = buildHull(points);
+    if (!computed.ok) {
+        geom::failCode(r, "geom_degenerate_polygon", "points");
+        return r;
+    }
+    const std::vector<Vec2>& hull = computed.hull;
+    const Ex hullArea = simplifyStrong(
+        Mul(Num(Rational(1, 2)), polygonSignedTwice(hull)));
+    const Ex hullPerim = hullPerimeter(hull);
+    const bool degenerate = hull.size() < 3;
+
+    double minX = 0, maxX = 0, minY = 0, maxY = 0;
+    bool bboxOk = true;
+    for (size_t i = 0; i < points.size(); ++i) {
+        bool ok = true;
+        const double x = geom::realValue(points[i].x, &ok);
+        const double y = geom::realValue(points[i].y, &ok);
+        if (!ok || !std::isfinite(x) || !std::isfinite(y)) {
+            bboxOk = false;
+            break;
+        }
+        if (i == 0) {
+            minX = maxX = x;
+            minY = maxY = y;
+        } else {
+            minX = std::min(minX, x);
+            maxX = std::max(maxX, x);
+            minY = std::min(minY, y);
+            maxY = std::max(maxY, y);
+        }
+    }
+    const double bboxArea = bboxOk ? (maxX - minX) * (maxY - minY) : 0.0;
+
+    bool containsInput = true;
+    for (const Vec2& p : points) {
+        if (!pointInHull(p, hull)) {
+            containsInput = false;
+            break;
+        }
+    }
+    bool convex = true;
+    if (hull.size() >= 3) {
+        for (size_t i = 0; i < hull.size(); ++i) {
+            if (signOf(orient2d(hull[i], hull[(i + 1) % hull.size()],
+                                hull[(i + 2) % hull.size()])) < 0) {
+                convex = false;
+                break;
+            }
+        }
+    }
+    bool fromInput = true;
+    for (const Vec2& h : hull) {
+        bool found = false;
+        for (const Vec2& p : points) {
+            if (samePoint(h, p)) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            fromInput = false;
+            break;
+        }
+    }
+    bool areaOk = true;
+    if (bboxOk) {
+        bool ok = false;
+        const double areaValue = geom::realValue(hullArea, &ok);
+        areaOk = ok && std::isfinite(areaValue) &&
+                 areaValue >= -1e-9 && areaValue <= bboxArea + 1e-9;
+    }
+
+    geom::addStep(r, "step.title.geom_hull_sort",
+                  Sym("points = " + std::to_string(points.size())),
+                  "step.note.geom_hull_sort");
+    geom::addStep(r, "step.title.geom_hull_chain",
+                  Sym("hull = " + std::to_string(hull.size()) + " vertices"),
+                  "step.note.geom_hull_chain");
+    geom::addStep(r, "step.title.geom_hull_result",
+                  Sym("area = " + toPlain(hullArea)),
+                  "step.note.geom_hull_result");
+
+    r.solution = Sym("area = " + toPlain(hullArea));
+    r.functions.push_back("input_points = " + std::to_string(points.size()));
+    r.functions.push_back("hull_vertices = " + std::to_string(hull.size()));
+    r.functions.push_back("hull_area = " + toPlain(hullArea));
+    r.functions.push_back("hull_perimeter = " + toPlain(hullPerim));
+    for (size_t i = 0; i < hull.size(); ++i) {
+        r.functions.push_back("H" + std::to_string(i + 1) + " = " +
+                              geom::point2Text(hull[i].x, hull[i].y));
+    }
+    if (computed.duplicates) {
+        r.warnings.push_back("warning.geom_hull_duplicates");
+    }
+    if (degenerate) {
+        r.warnings.push_back(hull.size() < 2 ? "warning.geom_hull_degenerate"
+                                             : "warning.geom_hull_collinear");
+    }
+    addCheck(r, "check.geom_hull_contains_input", containsInput, "", "",
+             "P_i \\in \\operatorname{conv}(P)");
+    addCheck(r, "check.geom_hull_convex", convex, "", "",
+             "\\operatorname{cross}(H_i,H_{i+1},H_{i+2}) \\ge 0");
+    addCheck(r, "check.geom_hull_vertices_from_input", fromInput, "", "",
+             "H_i \\in \\{P_j\\}");
+    addCheck(r, "check.geom_hull_area_bound", areaOk, "", "",
+             "0 \\le \\operatorname{area}(H) \\le "
+             "\\operatorname{area}(\\mathrm{bbox})");
+    return r;
+}
+
+// ------------------------------------------------------ mesh simplification
+
+struct Vec3d {
+    double x = 0.0;
+    double y = 0.0;
+    double z = 0.0;
+};
+
+using Face3 = std::array<int, 3>;
+
+Vec3d sub3(const Vec3d& a, const Vec3d& b) {
+    return {a.x - b.x, a.y - b.y, a.z - b.z};
+}
+
+Vec3d cross3(const Vec3d& a, const Vec3d& b) {
+    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z,
+            a.x * b.y - a.y * b.x};
+}
+
+double dot3(const Vec3d& a, const Vec3d& b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+double norm3(const Vec3d& v) { return std::sqrt(dot3(v, v)); }
+
+struct MeshTopology {
+    bool closed = true;
+    bool consistent = true;
+    bool degenerate = false;
+    std::string code;
+};
+
+MeshTopology checkMeshTopology(const std::vector<Vec3d>& verts,
+                               const std::vector<Face3>& faces,
+                               double areaEps) {
+    MeshTopology out;
+    std::map<std::pair<int, int>, std::vector<int>> uses;
+    for (const Face3& f : faces) {
+        for (int k = 0; k < 3; ++k) {
+            const int a = f[static_cast<size_t>(k)];
+            const int b = f[static_cast<size_t>((k + 1) % 3)];
+            if (a < 0 || b < 0 || a >= static_cast<int>(verts.size()) ||
+                b >= static_cast<int>(verts.size()) || a == b) {
+                out.closed = false;
+                out.consistent = false;
+                out.code = "geom_bad_data";
+                return out;
+            }
+            if (a < b) {
+                uses[{a, b}].push_back(1);
+            } else {
+                uses[{b, a}].push_back(-1);
+            }
+        }
+    }
+    for (const auto& entry : uses) {
+        const std::vector<int>& dirs = entry.second;
+        if (dirs.size() == 1) {
+            out.closed = false;
+            if (out.code.empty()) out.code = "geom_open_mesh";
+        } else if (dirs.size() > 2) {
+            out.closed = false;
+            if (out.code.empty()) out.code = "geom_nonmanifold_mesh";
+        } else if (dirs[0] == dirs[1]) {
+            out.consistent = false;
+            if (out.code.empty()) out.code = "geom_inconsistent_mesh";
+        }
+    }
+    for (const Face3& f : faces) {
+        const Vec3d a = verts[static_cast<size_t>(f[0])];
+        const Vec3d b = verts[static_cast<size_t>(f[1])];
+        const Vec3d c = verts[static_cast<size_t>(f[2])];
+        if (0.5 * norm3(cross3(sub3(b, a), sub3(c, a))) <= areaEps) {
+            out.degenerate = true;
+            if (out.code.empty()) out.code = "geom_degenerate_face";
+        }
+    }
+    return out;
+}
+
+double meshVolume(const std::vector<Vec3d>& verts,
+                  const std::vector<Face3>& faces) {
+    double total = 0.0;
+    for (const Face3& f : faces) {
+        const Vec3d a = verts[static_cast<size_t>(f[0])];
+        const Vec3d b = verts[static_cast<size_t>(f[1])];
+        const Vec3d c = verts[static_cast<size_t>(f[2])];
+        total += dot3(a, cross3(b, c));
+    }
+    return total / 6.0;
+}
+
+struct Quadric {
+    std::array<double, 10> q{};
+};
+
+Quadric planeQuadric(const Vec3d& a, const Vec3d& b, const Vec3d& c) {
+    Quadric out;
+    Vec3d n = cross3(sub3(b, a), sub3(c, a));
+    const double length = norm3(n);
+    if (length <= 0.0) return out;
+    n.x /= length;
+    n.y /= length;
+    n.z /= length;
+    const double d = -dot3(n, a);
+    out.q = {n.x * n.x, n.x * n.y, n.x * n.z, n.x * d,
+             n.y * n.y, n.y * n.z, n.y * d,
+             n.z * n.z, n.z * d, d * d};
+    return out;
+}
+
+void addQuadric(Quadric* a, const Quadric& b) {
+    for (size_t i = 0; i < a->q.size(); ++i) a->q[i] += b.q[i];
+}
+
+double quadricError(const Quadric& q, const Vec3d& v) {
+    const double x = v.x, y = v.y, z = v.z;
+    const double value = q.q[0] * x * x + 2.0 * q.q[1] * x * y +
+                         2.0 * q.q[2] * x * z + 2.0 * q.q[3] * x +
+                         q.q[4] * y * y + 2.0 * q.q[5] * y * z +
+                         2.0 * q.q[6] * y + q.q[7] * z * z +
+                         2.0 * q.q[8] * z + q.q[9];
+    return value > 0.0 ? value : 0.0;
+}
+
+bool optimalPosition(const Quadric& q, Vec3d* out) {
+    const double m[3][3] = {{q.q[0], q.q[1], q.q[2]},
+                            {q.q[1], q.q[4], q.q[5]},
+                            {q.q[2], q.q[5], q.q[7]}};
+    const double rhs[3] = {-q.q[3], -q.q[6], -q.q[8]};
+    auto det3 = [](const double a[3][3]) {
+        return a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) -
+               a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+               a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+    };
+    const double det = det3(m);
+    double scale = 0.0;
+    for (const auto& row : m) {
+        for (double value : row) scale = std::max(scale, std::fabs(value));
+    }
+    if (!std::isfinite(det) || std::fabs(det) <= 1e-12 * scale * scale * scale) {
+        return false;
+    }
+    double result[3];
+    for (int col = 0; col < 3; ++col) {
+        double a[3][3];
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) a[i][j] = m[i][j];
+        }
+        for (int i = 0; i < 3; ++i) a[i][col] = rhs[i];
+        result[col] = det3(a) / det;
+        if (!std::isfinite(result[col])) return false;
+    }
+    out->x = result[0];
+    out->y = result[1];
+    out->z = result[2];
+    return true;
+}
+
+bool faceContains(const Face3& f, int v) {
+    return f[0] == v || f[1] == v || f[2] == v;
+}
+
+bool validCollapse(int i, int j, const Vec3d& pos,
+                   const std::vector<Vec3d>& verts,
+                   const std::vector<Face3>& faces,
+                   const std::vector<bool>& alive, double areaEps) {
+    std::set<int> ni;
+    std::set<int> nj;
+    std::set<int> expected;
+    for (size_t index = 0; index < faces.size(); ++index) {
+        if (!alive[index]) continue;
+        const Face3& f = faces[index];
+        const bool hasI = faceContains(f, i);
+        const bool hasJ = faceContains(f, j);
+        if (hasI) {
+            for (int v : f) {
+                if (v != i) ni.insert(v);
+            }
+        }
+        if (hasJ) {
+            for (int v : f) {
+                if (v != j) nj.insert(v);
+            }
+        }
+        if (hasI && hasJ) {
+            for (int v : f) {
+                if (v != i && v != j) expected.insert(v);
+            }
+        }
+    }
+    ni.erase(j);
+    nj.erase(i);
+    if (expected.size() != 2) return false;
+    std::set<int> intersection;
+    std::set_intersection(ni.begin(), ni.end(), nj.begin(), nj.end(),
+                          std::inserter(intersection, intersection.begin()));
+    if (intersection != expected) return false;
+
+    std::set<std::array<int, 3>> triples;
+    for (size_t index = 0; index < faces.size(); ++index) {
+        if (!alive[index]) continue;
+        const Face3& f = faces[index];
+        const bool hasI = faceContains(f, i);
+        const bool hasJ = faceContains(f, j);
+        if (!hasI && !hasJ) continue;
+        if (hasI && hasJ) continue;
+        Vec3d oldPoints[3];
+        Vec3d newPoints[3];
+        Face3 next{};
+        for (int k = 0; k < 3; ++k) {
+            const int v = f[static_cast<size_t>(k)];
+            oldPoints[k] = verts[static_cast<size_t>(v)];
+            if (v == i || v == j) {
+                newPoints[k] = pos;
+                next[static_cast<size_t>(k)] = i;
+            } else {
+                newPoints[k] = verts[static_cast<size_t>(v)];
+                next[static_cast<size_t>(k)] = v;
+            }
+        }
+        const Vec3d oldNormal =
+            cross3(sub3(oldPoints[1], oldPoints[0]),
+                   sub3(oldPoints[2], oldPoints[0]));
+        const Vec3d newNormal =
+            cross3(sub3(newPoints[1], newPoints[0]),
+                   sub3(newPoints[2], newPoints[0]));
+        const double newLength = norm3(newNormal);
+        if (newLength <= 2.0 * areaEps) return false;
+        if (dot3(oldNormal, newNormal) <=
+            1e-12 * norm3(oldNormal) * newLength) {
+            return false;
+        }
+        std::array<int, 3> sorted = next;
+        std::sort(sorted.begin(), sorted.end());
+        if (!triples.insert(sorted).second) return false;
+    }
+    return true;
+}
+
+Result geomMeshSimplifyTopicImpl(const TopicRequest& req) {
+    Result r;
+    geom::baseId(r, req.topic, "x");
+    const std::vector<Ex> vertexNumbers =
+        parseNumbers(req.text("vertices", "-1,-1,-1; 1,-1,-1; 1,1,-1; "
+                                          "-1,1,-1; -1,-1,1; 1,-1,1; "
+                                          "1,1,1; -1,1,1"),
+                     "vertices");
+    if (vertexNumbers.size() < 12 || vertexNumbers.size() % 3 != 0 ||
+        vertexNumbers.size() > 600) {
+        geom::failCode(r, "geom_bad_data",
+                       "the vertex list needs 4 to 200 points of three "
+                       "coordinates each");
+        return r;
+    }
+    const std::vector<Ex> faceNumbers =
+        parseNumbers(req.text("faces", "1,3,2; 1,4,3; 5,6,7; 5,7,8; 1,2,6; "
+                                       "1,6,5; 4,7,3; 4,8,7; 1,5,8; 1,8,4; "
+                                       "2,3,7; 2,7,6"),
+                     "faces");
+    if (faceNumbers.size() < 12 || faceNumbers.size() % 3 != 0 ||
+        faceNumbers.size() > 1200) {
+        geom::failCode(r, "geom_bad_data",
+                       "the face list needs 4 to 400 triangles of three "
+                       "vertex indices each");
+        return r;
+    }
+    std::vector<Vec3d> verts;
+    verts.reserve(vertexNumbers.size() / 3);
+    for (size_t i = 0; i + 2 < vertexNumbers.size(); i += 3) {
+        bool ok = true;
+        Vec3d v;
+        v.x = geom::realValue(vertexNumbers[i], &ok);
+        v.y = geom::realValue(vertexNumbers[i + 1], &ok);
+        v.z = geom::realValue(vertexNumbers[i + 2], &ok);
+        if (!ok || !std::isfinite(v.x) || !std::isfinite(v.y) ||
+            !std::isfinite(v.z)) {
+            geom::failCode(r, "geom_bad_data", "vertices");
+            return r;
+        }
+        verts.push_back(v);
+    }
+    std::vector<Face3> faces;
+    faces.reserve(faceNumbers.size() / 3);
+    for (size_t i = 0; i + 2 < faceNumbers.size(); i += 3) {
+        bool ok = true;
+        const int a = geom::integerValue(faceNumbers[i], &ok) - 1;
+        const int b = geom::integerValue(faceNumbers[i + 1], &ok) - 1;
+        const int c = geom::integerValue(faceNumbers[i + 2], &ok) - 1;
+        if (!ok || a < 0 || b < 0 || c < 0 ||
+            a >= static_cast<int>(verts.size()) ||
+            b >= static_cast<int>(verts.size()) ||
+            c >= static_cast<int>(verts.size()) || a == b || b == c ||
+            a == c) {
+            geom::failCode(r, "geom_bad_data", "faces");
+            return r;
+        }
+        faces.push_back({a, b, c});
+    }
+    bool targetOk = true;
+    const int target =
+        geom::integerValue(geom::parseCoord(req, "target", "8"), &targetOk);
+    if (!targetOk || target < 4 ||
+        target >= static_cast<int>(faces.size())) {
+        geom::failCode(r, "geom_bad_data",
+                       "the target must be a whole number between 4 and one "
+                       "less than the face count");
+        return r;
+    }
+
+    double minX = verts[0].x, maxX = verts[0].x;
+    double minY = verts[0].y, maxY = verts[0].y;
+    double minZ = verts[0].z, maxZ = verts[0].z;
+    for (const Vec3d& v : verts) {
+        minX = std::min(minX, v.x);
+        maxX = std::max(maxX, v.x);
+        minY = std::min(minY, v.y);
+        maxY = std::max(maxY, v.y);
+        minZ = std::min(minZ, v.z);
+        maxZ = std::max(maxZ, v.z);
+    }
+    const double diagonal = std::sqrt((maxX - minX) * (maxX - minX) +
+                                      (maxY - minY) * (maxY - minY) +
+                                      (maxZ - minZ) * (maxZ - minZ));
+    const double areaEps = 1e-12 * std::max(1.0, diagonal * diagonal);
+    const double volumeEps =
+        1e-12 * std::max(1.0, diagonal * diagonal * diagonal);
+    const MeshTopology inputTopology =
+        checkMeshTopology(verts, faces, areaEps);
+    if (!inputTopology.closed || !inputTopology.consistent ||
+        inputTopology.degenerate) {
+        geom::failCode(r, inputTopology.code.empty() ? "geom_bad_data"
+                                                     : inputTopology.code);
+        return r;
+    }
+
+    std::vector<Quadric> quadrics(verts.size());
+    for (const Face3& f : faces) {
+        const Quadric q =
+            planeQuadric(verts[static_cast<size_t>(f[0])],
+                         verts[static_cast<size_t>(f[1])],
+                         verts[static_cast<size_t>(f[2])]);
+        for (int v : f) addQuadric(&quadrics[static_cast<size_t>(v)], q);
+    }
+    const double volumeBefore = meshVolume(verts, faces);
+    const double padding = 0.25 * diagonal;
+    auto inBounds = [&](const Vec3d& v) {
+        return v.x >= minX - padding && v.x <= maxX + padding &&
+               v.y >= minY - padding && v.y <= maxY + padding &&
+               v.z >= minZ - padding && v.z <= maxZ + padding;
+    };
+
+    std::vector<bool> alive(faces.size(), true);
+    int aliveFaces = static_cast<int>(faces.size());
+    int collapses = 0;
+    double maxError = 0.0;
+    while (aliveFaces > target) {
+        std::set<std::pair<int, int>> edges;
+        for (size_t index = 0; index < faces.size(); ++index) {
+            if (!alive[index]) continue;
+            for (int k = 0; k < 3; ++k) {
+                const int a = faces[index][static_cast<size_t>(k)];
+                const int b = faces[index][static_cast<size_t>((k + 1) % 3)];
+                edges.insert({std::min(a, b), std::max(a, b)});
+            }
+        }
+        double bestCost = std::numeric_limits<double>::infinity();
+        int bestI = -1;
+        int bestJ = -1;
+        Vec3d bestPos;
+        for (const auto& edge : edges) {
+            const int i = edge.first;
+            const int j = edge.second;
+            Quadric combined = quadrics[static_cast<size_t>(i)];
+            addQuadric(&combined, quadrics[static_cast<size_t>(j)]);
+            std::vector<Vec3d> candidates;
+            Vec3d optimal;
+            if (optimalPosition(combined, &optimal) && inBounds(optimal)) {
+                candidates.push_back(optimal);
+            }
+            const Vec3d& a = verts[static_cast<size_t>(i)];
+            const Vec3d& b = verts[static_cast<size_t>(j)];
+            candidates.push_back({(a.x + b.x) / 2.0, (a.y + b.y) / 2.0,
+                                  (a.z + b.z) / 2.0});
+            candidates.push_back(a);
+            candidates.push_back(b);
+            double cost = std::numeric_limits<double>::infinity();
+            Vec3d position;
+            for (const Vec3d& candidate : candidates) {
+                const double value = quadricError(combined, candidate);
+                if (value < cost) {
+                    cost = value;
+                    position = candidate;
+                }
+            }
+            if (!std::isfinite(cost)) continue;
+            if (!validCollapse(i, j, position, verts, faces, alive,
+                               areaEps)) {
+                continue;
+            }
+            if (cost < bestCost) {
+                bestCost = cost;
+                bestI = i;
+                bestJ = j;
+                bestPos = position;
+            }
+        }
+        if (bestI < 0) break;
+        verts[static_cast<size_t>(bestI)] = bestPos;
+        for (size_t index = 0; index < faces.size(); ++index) {
+            if (!alive[index]) continue;
+            bool hadDrop = false;
+            for (int k = 0; k < 3; ++k) {
+                if (faces[index][static_cast<size_t>(k)] == bestJ) {
+                    faces[index][static_cast<size_t>(k)] = bestI;
+                    hadDrop = true;
+                }
+            }
+            if (hadDrop && (faces[index][0] == faces[index][1] ||
+                            faces[index][1] == faces[index][2] ||
+                            faces[index][0] == faces[index][2])) {
+                alive[index] = false;
+                --aliveFaces;
+            }
+        }
+        addQuadric(&quadrics[static_cast<size_t>(bestI)],
+                   quadrics[static_cast<size_t>(bestJ)]);
+        ++collapses;
+        maxError = std::max(maxError, bestCost);
+    }
+
+    std::vector<int> remap(verts.size(), -1);
+    std::vector<Vec3d> outVerts;
+    std::vector<Face3> outFaces;
+    for (size_t index = 0; index < faces.size(); ++index) {
+        if (!alive[index]) continue;
+        Face3 face{};
+        for (int k = 0; k < 3; ++k) {
+            const int v = faces[index][static_cast<size_t>(k)];
+            if (remap[static_cast<size_t>(v)] < 0) {
+                remap[static_cast<size_t>(v)] =
+                    static_cast<int>(outVerts.size());
+                outVerts.push_back(verts[static_cast<size_t>(v)]);
+            }
+            face[static_cast<size_t>(k)] = remap[static_cast<size_t>(v)];
+        }
+        outFaces.push_back(face);
+    }
+    const double volumeAfter = meshVolume(outVerts, outFaces);
+    const MeshTopology outputTopology =
+        checkMeshTopology(outVerts, outFaces, areaEps);
+    const bool volumeSignOk =
+        (std::fabs(volumeBefore) <= volumeEps &&
+         std::fabs(volumeAfter) <= volumeEps) ||
+        (volumeBefore > 0.0 && volumeAfter > 0.0) ||
+        (volumeBefore < 0.0 && volumeAfter < 0.0);
+    bool boundsOk = true;
+    for (const Vec3d& v : outVerts) {
+        if (!inBounds(v)) {
+            boundsOk = false;
+            break;
+        }
+    }
+
+    geom::addStep(r, "step.title.geom_mesh_validate",
+                  Sym("faces = " + std::to_string(faces.size())),
+                  "step.note.geom_mesh_validate");
+    geom::addStep(r, "step.title.geom_mesh_quadrics",
+                  Sym("quadrics = " + std::to_string(verts.size())),
+                  "step.note.geom_mesh_quadrics");
+    geom::addStep(r, "step.title.geom_mesh_collapse",
+                  Sym("collapses = " + std::to_string(collapses)),
+                  "step.note.geom_mesh_collapse");
+    geom::addStep(r, "step.title.geom_mesh_result",
+                  Sym("faces = " + std::to_string(outFaces.size())),
+                  "step.note.geom_mesh_result");
+
+    r.closedForm = false;
+    r.solution = Sym("faces = " + std::to_string(outFaces.size()));
+    r.functions.push_back("faces_before = " + std::to_string(faces.size()));
+    r.functions.push_back("faces_after = " +
+                          std::to_string(outFaces.size()));
+    r.functions.push_back("vertices_before = " +
+                          std::to_string(verts.size()));
+    r.functions.push_back("vertices_after = " +
+                          std::to_string(outVerts.size()));
+    r.functions.push_back("target_faces = " + std::to_string(target));
+    r.functions.push_back("collapses = " + std::to_string(collapses));
+    r.functions.push_back("volume_before ~ " +
+                          geom::decimalText(volumeBefore, 8));
+    r.functions.push_back("volume_after ~ " +
+                          geom::decimalText(volumeAfter, 8));
+    r.functions.push_back("volume_change ~ " +
+                          geom::decimalText(volumeAfter - volumeBefore, 8));
+    r.functions.push_back("max_collapse_error ~ " +
+                          geom::decimalText(maxError, 8));
+    for (size_t i = 0; i < outVerts.size(); ++i) {
+        const Vec3d& v = outVerts[i];
+        r.functions.push_back(
+            "V" + std::to_string(i + 1) + " ~ (" +
+            geom::decimalText(v.x, 6) + ", " + geom::decimalText(v.y, 6) +
+            ", " + geom::decimalText(v.z, 6) + ")");
+    }
+    for (size_t i = 0; i < outFaces.size(); ++i) {
+        const Face3& f = outFaces[i];
+        r.functions.push_back("F" + std::to_string(i + 1) + " = (" +
+                              std::to_string(f[0] + 1) + ", " +
+                              std::to_string(f[1] + 1) + ", " +
+                              std::to_string(f[2] + 1) + ")");
+    }
+    r.warnings.push_back("warning.geom_mesh_numeric");
+    if (outFaces.size() > static_cast<size_t>(target)) {
+        r.warnings.push_back("warning.geom_mesh_target_unreached");
+    }
+    if (collapses == 0) {
+        r.warnings.push_back("warning.geom_mesh_unchanged");
+    }
+    addCheck(r, "check.geom_mesh_closed", outputTopology.closed, "", "",
+             "\\text{every edge belongs to exactly two triangles}");
+    addCheck(r, "check.geom_mesh_consistent", outputTopology.consistent, "", "",
+             "\\text{shared edges run in opposite directions}");
+    addCheck(r, "check.geom_mesh_no_degenerate_faces",
+             !outputTopology.degenerate, "", "",
+             "\\operatorname{area}(F_i) > 0");
+    addCheck(r, "check.geom_mesh_volume_sign", volumeSignOk, "", "",
+             "\\operatorname{sign}(V_{\\mathrm{after}}) = "
+             "\\operatorname{sign}(V_{\\mathrm{before}})");
+    addCheck(r, "check.geom_mesh_bounds", boundsOk, "", "",
+             "V_i \\in \\mathrm{bbox}(M)");
+    addCheck(r, "check.geom_mesh_reduced", collapses > 0, "", "",
+             "\\#F_{\\mathrm{after}} < \\#F_{\\mathrm{before}}");
+    if (outFaces.size() <= static_cast<size_t>(target)) {
+        addCheck(r, "check.geom_mesh_target", true, "", "",
+                 "\\#F_{\\mathrm{after}} \\le \\mathrm{target}");
+    }
+    return r;
+}
+
 }  // namespace
 
 Result geomProjective2dTopic(const TopicRequest& req) {
@@ -2186,6 +2940,12 @@ Result geomVoronoiDelaunayTopic(const TopicRequest& req) {
 }
 Result geomPolygonClipTopic(const TopicRequest& req) {
     return geomPolygonClipTopicImpl(req);
+}
+Result geomConvexHullTopic(const TopicRequest& req) {
+    return geomConvexHullTopicImpl(req);
+}
+Result geomMeshSimplifyTopic(const TopicRequest& req) {
+    return geomMeshSimplifyTopicImpl(req);
 }
 
 }  // namespace ode

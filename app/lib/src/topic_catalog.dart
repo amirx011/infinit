@@ -5471,4 +5471,49 @@ const kTopicCatalog = <String, TopicSpec>{
       'a concave subject polygon',
     ],
   ),
+  'geom_convex_hull': TopicSpec(
+    id: 'geom_convex_hull',
+    icon: Icons.scatter_plot_rounded,
+    fields: [
+      TopicField(
+        'points',
+        labelKey: 'topic.geom_convex_hull.field.points.label',
+        initial: '0,0; 4,0; 4,4; 0,4; 2,2',
+      ),
+    ],
+    examples: [
+      'hull of a square with a centre point',
+      'collinear points give a segment',
+      'duplicate points are removed',
+    ],
+  ),
+  'geom_mesh_simplify': TopicSpec(
+    id: 'geom_mesh_simplify',
+    icon: Icons.deblur_rounded,
+    fields: [
+      TopicField(
+        'vertices',
+        labelKey: 'topic.geom_mesh_simplify.field.vertices.label',
+        initial: '-1,-1,-1; 1,-1,-1; 1,1,-1; -1,1,-1; '
+            '-1,-1,1; 1,-1,1; 1,1,1; -1,1,1',
+      ),
+      TopicField(
+        'faces',
+        labelKey: 'topic.geom_mesh_simplify.field.faces.label',
+        initial: '1,3,2; 1,4,3; 5,6,7; 5,7,8; 1,2,6; 1,6,5; '
+            '4,7,3; 4,8,7; 1,5,8; 1,8,4; 2,3,7; 2,7,6',
+      ),
+      TopicField(
+        'target',
+        labelKey: 'topic.geom_mesh_simplify.field.target.label',
+        initial: '8',
+        numeric: true,
+      ),
+    ],
+    examples: [
+      'simplify a triangulated cube',
+      'target face count eight',
+      'closed mesh with quadric error',
+    ],
+  ),
 };

@@ -58,9 +58,9 @@ import 'src/widgets.dart';
 /// explanations library, 126 is the Gauss/Cramer linear-system workbench,
 /// 127–130 are the linear-algebra workbenches, 131–136 are the
 /// vector-space workbenches, 171–205 are the geometry workbenches, 207–212
-/// are the geometry study articles and 213–216 are the 3D curve,
-/// parametric-surface, global-surface and polygon-clip pages.
-const int _lastPageIndex = 216;
+/// are the geometry study articles and 213–218 are the 3D curve,
+/// parametric-surface and computational-geometry pages.
+const int _lastPageIndex = 218;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -113,6 +113,8 @@ const int kCurve3DPage = 213;
 const int kParamSurfacePage = 214;
 const int kGeomGlobalSurfacePage = 215;
 const int kGeomPolygonClipPage = 216;
+const int kGeomConvexHullPage = 217;
+const int kGeomMeshSimplifyPage = 218;
 
 /// Curriculum slots that still render the shared coming-soon page.
 ///
@@ -256,6 +258,8 @@ const Map<int, String> _topicPages = <int, String>{
   205: 'geom_voronoi_delaunay',
   215: 'geom_global_surface',
   216: 'geom_polygon_clip',
+  217: 'geom_convex_hull',
+  218: 'geom_mesh_simplify',
 };
 
 /// Reading pages for curriculum slots that are explained but not interactive.
@@ -534,6 +538,12 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == kGeomPolygonClipPage) {
       return l10n.t('topic.geom_polygon_clip.title');
     }
+    if (_index == kGeomConvexHullPage) {
+      return l10n.t('topic.geom_convex_hull.title');
+    }
+    if (_index == kGeomMeshSimplifyPage) {
+      return l10n.t('topic.geom_mesh_simplify.title');
+    }
     if (_index == 22) return l10n.t('ui.settings');
     if (_index == kHistoryPage) return l10n.t('ui.history');
     if (_index == kAboutPage) return l10n.t('ui.about');
@@ -801,6 +811,16 @@ class HomeScreenState extends State<HomeScreen> {
             kGeomPolygonClipPage,
             Icons.crop_rounded,
             'topic.geom_polygon_clip.title',
+          ),
+          link(
+            kGeomConvexHullPage,
+            Icons.scatter_plot_rounded,
+            'topic.geom_convex_hull.title',
+          ),
+          link(
+            kGeomMeshSimplifyPage,
+            Icons.deblur_rounded,
+            'topic.geom_mesh_simplify.title',
           ),
           link(
             kImplicitSurfacePage,

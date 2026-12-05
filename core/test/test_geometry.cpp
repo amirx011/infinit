@@ -2868,6 +2868,268 @@ int main() {
                "a two-vertex subject is refused");
     }
 
+    // ------------------------------------------------- convex hull
+    {
+        TopicRequest req;
+        req.topic = "geom_convex_hull";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the default hull is exact and verified");
+        expect(r.solution && toPlain(r.solution) == "area = 16",
+               "the square with a centre has hull area 16");
+        expect(hasFn(r, "input_points = 5") &&
+                   hasFn(r, "hull_vertices = 4") &&
+                   hasFn(r, "hull_area = 16") &&
+                   hasFn(r, "hull_perimeter = 16"),
+               "the default hull counts and metrics are exact");
+        expect(hasFn(r, "H1 = (0, 0)") && hasFn(r, "H2 = (4, 0)") &&
+                   hasFn(r, "H3 = (4, 4)") && hasFn(r, "H4 = (0, 4)"),
+               "the default hull is reported counter-clockwise");
+        expect(hasCheck(r, "check.geom_hull_contains_input") &&
+                   hasCheck(r, "check.geom_hull_convex") &&
+                   hasCheck(r, "check.geom_hull_vertices_from_input") &&
+                   hasCheck(r, "check.geom_hull_area_bound"),
+               "the hull checks are reported");
+        expect(r.warnings.empty(), "a full hull has no warning");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_convex_hull";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 1,0; 2,0; 3,0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "a collinear hull verifies");
+        expect(r.solution && toPlain(r.solution) == "area = 0" &&
+                   hasFn(r, "hull_vertices = 2") &&
+                   hasFn(r, "hull_perimeter = 3"),
+               "collinear points give the endpoint segment");
+        expect(hasWarning(r, "warning.geom_hull_collinear"),
+               "a collinear hull warns");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_convex_hull";
+        req.lang = "en";
+        req.strs = {{"points", "1,1; 1,1; 1,1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "a single-point hull verifies");
+        expect(hasFn(r, "hull_vertices = 1") &&
+                   hasFn(r, "hull_perimeter = 0"),
+               "identical points give one hull vertex");
+        expect(hasWarning(r, "warning.geom_hull_degenerate") &&
+                   hasWarning(r, "warning.geom_hull_duplicates"),
+               "identical points warn about duplicates and degeneracy");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_convex_hull";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 4,0; 4,4; 0,4; 2,2; 4,0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && hasWarning(r, "warning.geom_hull_duplicates"),
+               "a repeated point is reported");
+        expect(hasFn(r, "hull_vertices = 4") && hasFn(r, "hull_area = 16"),
+               "duplicates do not change the hull");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_convex_hull";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; pi,0; 0,pi"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the symbolic hull is exact");
+        expect(r.solution && toPlain(r.solution) == "area = 1/2*pi^2",
+               "the symbolic hull has area pi^2/2");
+        expect(hasFn(r, "hull_perimeter = pi*(sqrt(2) + 2)"),
+               "the symbolic hull perimeter is exact");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_convex_hull";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 1,0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "two points are refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_convex_hull";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 1,0; 1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "an odd coordinate list is refused");
+    }
+
+    // ------------------------------------------------- mesh simplification
+    const std::string cubeVerts =
+        "-1,-1,-1; 1,-1,-1; 1,1,-1; -1,1,-1; -1,-1,1; 1,-1,1; 1,1,1; -1,1,1";
+    const std::string cubeFaces =
+        "1,3,2; 1,4,3; 5,6,7; 5,7,8; 1,2,6; 1,6,5; 4,7,3; 4,8,7; 1,5,8; "
+        "1,8,4; 2,3,7; 2,7,6";
+
+    {
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && !r.closedForm,
+               "the default simplification is a verified numeric result");
+        expect(hasFn(r, "faces_before = 12") &&
+                   hasFn(r, "faces_after = 8") &&
+                   hasFn(r, "vertices_before = 8") &&
+                   hasFn(r, "vertices_after = 6") &&
+                   hasFn(r, "target_faces = 8") &&
+                   hasFn(r, "collapses = 2"),
+               "the cube reaches the target face count");
+        expect(tildeValue(r, "volume_before") > 0.0 &&
+                   tildeValue(r, "volume_after") > 0.0,
+               "the simplified mesh keeps a positive volume");
+        expect(hasFnContaining(r, "V1 ~ (") && hasFnContaining(r, "F1 = ("),
+               "the simplified vertices and faces are reported");
+        expect(hasWarning(r, "warning.geom_mesh_numeric"),
+               "the mesh result is labelled numeric");
+        expect(hasCheck(r, "check.geom_mesh_closed") &&
+                   hasCheck(r, "check.geom_mesh_consistent") &&
+                   hasCheck(r, "check.geom_mesh_no_degenerate_faces") &&
+                   hasCheck(r, "check.geom_mesh_volume_sign") &&
+                   hasCheck(r, "check.geom_mesh_bounds") &&
+                   hasCheck(r, "check.geom_mesh_reduced") &&
+                   hasCheck(r, "check.geom_mesh_target"),
+               "the mesh checks are reported");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        req.strs = {{"vertices", cubeVerts},
+                    {"faces", cubeFaces},
+                    {"target", "10"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "a one-collapse target verifies");
+        expect(hasFn(r, "faces_after = 10") && hasFn(r, "collapses = 1"),
+               "target 10 removes exactly one edge");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        req.strs = {
+            {"vertices", "1,0,0; -1,0,0; 0,1,0; 0,-1,0; 0,0,1; 0,0,-1"},
+            {"faces", "1,3,5; 3,2,5; 2,4,5; 4,1,5; 3,1,6; 2,3,6; 4,2,6; "
+                      "1,4,6"},
+            {"target", "6"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the octahedron simplifies");
+        expect(hasFn(r, "faces_before = 8") &&
+                   hasFn(r, "faces_after = 6"),
+               "the octahedron loses one edge");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        req.strs = {{"faces", "1,3,2; 1,4,3; 5,6,7; 5,7,8; 1,2,6; 1,6,5; "
+                              "4,7,3; 4,8,7; 1,5,8; 1,8,4; 2,3,7"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_open_mesh",
+               "an open mesh is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        req.strs = {{"faces", "3,1,2; 1,4,3; 5,6,7; 5,7,8; 1,2,6; 1,6,5; "
+                              "4,7,3; 4,8,7; 1,5,8; 1,8,4; 2,3,7; 2,7,6"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_inconsistent_mesh",
+               "an inconsistently oriented mesh is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        req.strs = {{"faces", cubeFaces + "; 1,2,3"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_nonmanifold_mesh",
+               "a non-manifold edge is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        req.strs = {{"target", "2"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "a target below four is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        req.strs = {{"target", "12"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "a target at the face count is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        req.strs = {{"target", "7/2"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "a fractional target is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        req.strs = {{"faces", "1,3,2; 1,4,3; 5,6,7; 5,7,8; 1,2,6; 1,6,5; "
+                              "4,7,3; 4,8,7; 1,5,8; 1,8,4; 2,3,7; 2,7,9"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "an out-of-range face index is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        req.strs = {{"vertices", "0,0,0; 1,0,0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "a short vertex list is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        req.strs = {{"faces", "1,2,3"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "a short face list is refused");
+    }
+
     if (failures == 0) {
         std::cout << "geometry: all checks passed\n";
         return 0;

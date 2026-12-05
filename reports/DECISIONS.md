@@ -586,3 +586,17 @@ for rational input. A disjoint intersection is a verified empty polygon with
 `warning.geom_clip_degenerate`, not an error. The route table grows to 37
 entries, page 216 hosts the workbench, and `core/src/linalg.cpp` remains
 untouched.
+
+## D-072 — Convex hull and QEM mesh simplification close Phase 6b
+The last two computational-geometry workbenches ship as separate topics. The
+convex hull uses Andrew's monotone chain with exact orientation signs, removes
+duplicates and collinear boundary points, and treats a collinear or coincident
+input as a verified degenerate hull with a warning rather than an error. Mesh
+simplification uses Garland–Heckbert quadric-error edge collapse on a closed,
+consistently oriented triangle mesh with a target face count; every collapse
+must satisfy the link condition, preserve the orientation of incident faces and
+avoid duplicate faces. The mesh result is inherently numeric, so it sets
+`closed_form=false`, warns `warning.geom_mesh_numeric`, and reports the volume
+before and after and the maximum collapse error instead of claiming an exact
+shape. The route table grows to 39 entries, pages 217 and 218 host the two
+workbenches, and `core/src/linalg.cpp` remains untouched.

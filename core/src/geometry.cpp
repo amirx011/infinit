@@ -19,7 +19,7 @@ struct GeomRoute {
 };
 
 // Populated incrementally as each phase's workbenches are implemented.
-constexpr std::array<GeomRoute, 37> kGeomRoutes{{
+constexpr std::array<GeomRoute, 39> kGeomRoutes{{
     {"geom_line_2d", geomLine2dTopic},
     {"geom_triangle_solver", geomTriangleSolverTopic},
     {"geom_triangle_centers", geomTriangleCentersTopic},
@@ -57,6 +57,8 @@ constexpr std::array<GeomRoute, 37> kGeomRoutes{{
     {"geom_bezier_spline", geomBezierSplineTopic},
     {"geom_voronoi_delaunay", geomVoronoiDelaunayTopic},
     {"geom_polygon_clip", geomPolygonClipTopic},
+    {"geom_convex_hull", geomConvexHullTopic},
+    {"geom_mesh_simplify", geomMeshSimplifyTopic},
 }};
 
 }  // namespace

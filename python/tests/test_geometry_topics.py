@@ -2272,6 +2272,206 @@ def test_polygon_clip_matches_sutherland_hodgman(engine: Engine) -> None:
         assert bad["error_code"] == code
 
 
+def _oracle_hull(
+    points: list[tuple[sp.Expr, sp.Expr]],
+) -> list[tuple[sp.Expr, sp.Expr]]:
+    """Andrew's monotone chain in exact SymPy arithmetic."""
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    unique = sorted(set(points), key=lambda p: (float(p[0]), float(p[1])))
+    if len(unique) <= 1:
+        return unique
+    lower: list[tuple[sp.Expr, sp.Expr]] = []
+    for p in unique:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    upper: list[tuple[sp.Expr, sp.Expr]] = []
+    for p in reversed(unique):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def test_convex_hull_matches_monotone_chain(engine: Engine) -> None:
+    raw = [(0, 0), (4, 0), (4, 4), (0, 4), (2, 2)]
+    points = [(sp.Integer(x), sp.Integer(y)) for x, y in raw]
+    native = topic(engine, "geom_convex_hull")
+    assert_checks(native)
+    assert native["closed_form"]
+    f = functions(native)
+    expected = _oracle_hull(points)
+    got = [_parse_pairs(f[f"H{i + 1}"])[0] for i in range(len(expected))]
+    assert len(got) == len(expected) == 4
+    assert all(same_point(a, b) for a, b in zip(got, expected))
+    assert sp.simplify(
+        sp.sympify(f["hull_area"].split(" = ")[1].replace("^", "**")) - 16
+    ) == 0
+    assert sp.simplify(
+        sp.sympify(f["hull_perimeter"].split(" = ")[1].replace("^", "**")) - 16
+    ) == 0
+    assert f["input_points"] == "input_points = 5"
+    assert f["hull_vertices"] == "hull_vertices = 4"
+    assert native["warnings"] == []
+
+    symbolic = topic(engine, "geom_convex_hull", points="0,0; pi,0; 0,pi")
+    assert_checks(symbolic)
+    sf = functions(symbolic)
+    area = sp.sympify(
+        sf["hull_area"].split(" = ")[1].replace("^", "**"),
+        locals={"pi": sp.pi},
+    )
+    perimeter = sp.sympify(
+        sf["hull_perimeter"].split(" = ")[1].replace("^", "**"),
+        locals={"pi": sp.pi},
+    )
+    assert sp.simplify(area - sp.pi**2 / 2) == 0
+    assert sp.simplify(perimeter - (sp.pi * sp.sqrt(2) + 2 * sp.pi)) == 0
+
+    collinear = topic(
+        engine, "geom_convex_hull", points="0,0; 1,0; 2,0; 3,0",
+    )
+    assert collinear["ok"] and collinear["verified"]
+    assert "warning.geom_hull_collinear" in collinear["warnings"]
+    assert functions(collinear)["hull_vertices"] == "hull_vertices = 2"
+    assert functions(collinear)["hull_perimeter"] == "hull_perimeter = 3"
+
+    single = topic(engine, "geom_convex_hull", points="1,1; 1,1; 1,1")
+    assert single["ok"] and single["verified"]
+    assert "warning.geom_hull_degenerate" in single["warnings"]
+    assert "warning.geom_hull_duplicates" in single["warnings"]
+    assert functions(single)["hull_vertices"] == "hull_vertices = 1"
+
+    duplicate = topic(
+        engine, "geom_convex_hull",
+        points="0,0; 4,0; 4,4; 0,4; 2,2; 4,0",
+    )
+    assert duplicate["ok"] and duplicate["verified"]
+    assert "warning.geom_hull_duplicates" in duplicate["warnings"]
+    assert functions(duplicate)["hull_area"] == "hull_area = 16"
+
+    for params in ({"points": "0,0; 1,0"}, {"points": "0,0; 1,0; 1"}):
+        bad = topic(engine, "geom_convex_hull", **params)
+        assert not bad["ok"]
+        assert bad["error_code"] == "geom_bad_data"
+
+
+def _mesh_vertices(native: dict) -> list[tuple[float, float, float]]:
+    out = []
+    for entry in native["functions"]:
+        match = re.fullmatch(
+            r"V\d+ ~ \(([^,]+), ([^,]+), ([^,]+)\)", entry,
+        )
+        if match:
+            out.append(tuple(float(part) for part in match.groups()))
+    return out
+
+
+def _mesh_faces(native: dict) -> list[tuple[int, int, int]]:
+    out = []
+    for entry in native["functions"]:
+        match = re.fullmatch(r"F\d+ = \((\d+), (\d+), (\d+)\)", entry)
+        if match:
+            out.append(tuple(int(part) for part in match.groups()))
+    return out
+
+
+def _mesh_volume(
+    verts: list[tuple[float, float, float]],
+    faces: list[tuple[int, int, int]],
+) -> float:
+    total = 0.0
+    for a, b, c in faces:
+        p = verts[a - 1]
+        q = verts[b - 1]
+        r = verts[c - 1]
+        total += (
+            p[0] * (q[1] * r[2] - q[2] * r[1])
+            - p[1] * (q[0] * r[2] - q[2] * r[0])
+            + p[2] * (q[0] * r[1] - q[1] * r[0])
+        )
+    return total / 6.0
+
+
+def _mesh_edges(
+    faces: list[tuple[int, int, int]],
+) -> dict[tuple[int, int], list[int]]:
+    uses: dict[tuple[int, int], list[int]] = {}
+    for face in faces:
+        for k in range(3):
+            a = face[k]
+            b = face[(k + 1) % 3]
+            key = (min(a, b), max(a, b))
+            uses.setdefault(key, []).append(1 if a < b else -1)
+    return uses
+
+
+def test_mesh_simplification_preserves_a_closed_mesh(engine: Engine) -> None:
+    native = topic(engine, "geom_mesh_simplify")
+    assert native["ok"] and native["verified"]
+    assert not native["closed_form"]
+    assert "warning.geom_mesh_numeric" in native["warnings"]
+    f = functions(native)
+    assert f["faces_before"] == "faces_before = 12"
+    assert f["faces_after"] == "faces_after = 8"
+    assert f["vertices_before"] == "vertices_before = 8"
+    assert f["vertices_after"] == "vertices_after = 6"
+    assert f["target_faces"] == "target_faces = 8"
+    assert f["collapses"] == "collapses = 2"
+
+    verts = _mesh_vertices(native)
+    faces = _mesh_faces(native)
+    assert len(verts) == 6
+    assert len(faces) == 8
+    uses = _mesh_edges(faces)
+    assert all(len(dirs) == 2 and dirs[0] == -dirs[1]
+               for dirs in uses.values())
+    assert all(1 <= v <= len(verts) for face in faces for v in face)
+
+    volume_before = approximate(native, "volume_before")
+    volume_after = approximate(native, "volume_after")
+    assert abs(volume_before - 8.0) < 1e-9
+    assert abs(_mesh_volume(verts, faces) - volume_after) < 1e-6
+    assert volume_before * volume_after > 0
+    assert all(-1.0 - 1e-9 <= c <= 1.0 + 1e-9
+               for v in verts for c in v)
+
+    octahedron = topic(
+        engine, "geom_mesh_simplify",
+        vertices="1,0,0; -1,0,0; 0,1,0; 0,-1,0; 0,0,1; 0,0,-1",
+        faces="1,3,5; 3,2,5; 2,4,5; 4,1,5; 3,1,6; 2,3,6; 4,2,6; 1,4,6",
+        target="6",
+    )
+    assert octahedron["ok"] and octahedron["verified"]
+    assert functions(octahedron)["faces_after"] == "faces_after = 6"
+    assert abs(approximate(octahedron, "volume_before") - 4.0 / 3.0) < 1e-6
+
+    cube_faces = (
+        "1,3,2; 1,4,3; 5,6,7; 5,7,8; 1,2,6; 1,6,5; 4,7,3; 4,8,7; "
+        "1,5,8; 1,8,4; 2,3,7; 2,7,6"
+    )
+    cases = [
+        ({"faces": cube_faces.replace("2,7,6", "")}, "geom_open_mesh"),
+        ({"faces": "3,1,2; " + cube_faces[7:]},
+         "geom_inconsistent_mesh"),
+        ({"faces": cube_faces + "; 1,2,3"}, "geom_nonmanifold_mesh"),
+        ({"target": "2"}, "geom_bad_data"),
+        ({"target": "12"}, "geom_bad_data"),
+        ({"target": "7/2"}, "geom_bad_data"),
+        ({"faces": cube_faces.replace("2,7,6", "2,7,9")},
+         "geom_bad_data"),
+        ({"vertices": "0,0,0; 1,0,0"}, "geom_bad_data"),
+        ({"faces": "1,2,3"}, "geom_bad_data"),
+    ]
+    for params, code in cases:
+        bad = topic(engine, "geom_mesh_simplify", **params)
+        assert not bad["ok"], params
+        assert bad["error_code"] == code, (params, bad["error_code"])
+
+
 def test_scene_2d_curves_isoclines_and_phase(engine: Engine) -> None:
     curve = engine.call(
         {"mode": "geom_scene_2d", "scene": "curve", "form": "parametric",

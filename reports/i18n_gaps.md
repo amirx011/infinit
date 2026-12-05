@@ -5,7 +5,7 @@ catalogue carries the same keys, so the app never shows a raw key, but the four
 other catalogues lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,447 such keys today (5,788 strings over four
+   English value. There are 1,488 such keys today (5,952 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
    catalogues translate the main UI, but 2, 531 to 2, 572 sentences each are
@@ -28,10 +28,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 4, 086 | 1,447 | 2, 569 |
-| `es` | 4, 086 | 1,447 | 2, 543 |
-| `fr` | 4, 086 | 1,447 | 2, 572 |
-| `ru` | 4, 086 | 1,447 | 2, 531 |
+| `de` | 4, 086 | 1,488 | 2, 569 |
+| `es` | 4, 086 | 1,488 | 2, 543 |
+| `fr` | 4, 086 | 1,488 | 2, 572 |
+| `ru` | 4, 086 | 1,488 | 2, 531 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 study articles, UI descriptions, ODE notes, topic notes, error sentences,
@@ -40,7 +40,7 @@ smaller groups. The Phase 2 geometry workbenches and the global surface
 workbench add topic, field, choice, step, check, warning and error strings to
 the same groups.
 
-The 1,447 missing keys are the work of recent UI work: shell, input
+The 1,488 missing keys are the work of recent UI work: shell, input
 workbench, result actions, method names and reasons, curriculum topics,
 Persian numerals and the geometry campaign workbenches. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -761,3 +761,5 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `topic.geom_global_surface.title` `topic.geom_global_surface.blurb` `ui.type.geom_global_surface` `topic.geom_global_surface.field.case.label` `topic.geom_global_surface.case.gauss_bonnet` `topic.geom_global_surface.case.parallel_transport` `topic.geom_global_surface.case.minimal_surface` `topic.geom_global_surface.field.form.label` `topic.geom_global_surface.field.x.label` `topic.geom_global_surface.field.y.label` `topic.geom_global_surface.field.z.label` `topic.geom_global_surface.field.f.label` `topic.geom_global_surface.field.u1.label` `topic.geom_global_surface.field.u2.label` `topic.geom_global_surface.field.v1.label` `topic.geom_global_surface.field.v2.label` `topic.geom_global_surface.field.chi.label` `topic.geom_global_surface.field.samples.label` `topic.geom_global_surface.field.curve_u.label` `topic.geom_global_surface.field.curve_v.label` `topic.geom_global_surface.field.t0.label` `topic.geom_global_surface.field.t1.label` `topic.geom_global_surface.field.vector_u.label` `topic.geom_global_surface.field.vector_v.label` `topic.geom_global_surface.field.steps.label` `topic.geom_global_surface.form.parametric` `topic.geom_global_surface.form.graph` `step.title.geom_gauss_bonnet` `step.note.geom_gauss_bonnet` `step.title.geom_gauss_bonnet_integral` `step.note.geom_gauss_bonnet_integral` `step.title.geom_parallel_transport` `step.note.geom_parallel_transport` `step.title.geom_parallel_transport_path` `step.note.geom_parallel_transport_path` `step.title.geom_minimal_surface` `step.note.geom_minimal_surface` `step.title.geom_minimal_equation` `step.note.geom_minimal_equation` `check.geom_gauss_bonnet` `check.geom_transport_norm` `check.geom_transport_holonomy` `check.geom_minimal_classification` `check.geom_minimal_definition` `check.geom_minimal_equation` `warning.geom_gauss_bonnet_numeric` `warning.geom_transport_numeric` `warning.geom_minimal_numeric` `error.geom_gauss_bonnet_numeric_failure` `error.geom_transport_numeric_failure` `error.geom_minimal_numeric_failure` `error.geom_curve_parameter`
 
 `topic.geom_polygon_clip.title` `topic.geom_polygon_clip.blurb` `topic.geom_polygon_clip.field.subject.label` `topic.geom_polygon_clip.field.window.label` `ui.type.geom_polygon_clip` `step.title.geom_clip_window` `step.note.geom_clip_window` `step.title.geom_clip_halfplanes` `step.note.geom_clip_halfplanes` `step.title.geom_clip_result` `step.note.geom_clip_result` `check.geom_clip_inside_window` `check.geom_clip_area_bounds` `check.geom_clip_subject_contains` `warning.geom_clip_degenerate`
+
+`topic.geom_convex_hull.title` `topic.geom_convex_hull.blurb` `topic.geom_convex_hull.field.points.label` `ui.type.geom_convex_hull` `step.title.geom_hull_sort` `step.note.geom_hull_sort` `step.title.geom_hull_chain` `step.note.geom_hull_chain` `step.title.geom_hull_result` `step.note.geom_hull_result` `check.geom_hull_contains_input` `check.geom_hull_convex` `check.geom_hull_vertices_from_input` `check.geom_hull_area_bound` `warning.geom_hull_duplicates` `warning.geom_hull_collinear` `warning.geom_hull_degenerate` `topic.geom_mesh_simplify.title` `topic.geom_mesh_simplify.blurb` `topic.geom_mesh_simplify.field.vertices.label` `topic.geom_mesh_simplify.field.faces.label` `topic.geom_mesh_simplify.field.target.label` `ui.type.geom_mesh_simplify` `step.title.geom_mesh_validate` `step.note.geom_mesh_validate` `step.title.geom_mesh_quadrics` `step.note.geom_mesh_quadrics` `step.title.geom_mesh_collapse` `step.note.geom_mesh_collapse` `step.title.geom_mesh_result` `step.note.geom_mesh_result` `check.geom_mesh_closed` `check.geom_mesh_consistent` `check.geom_mesh_no_degenerate_faces` `check.geom_mesh_volume_sign` `check.geom_mesh_bounds` `check.geom_mesh_reduced` `check.geom_mesh_target` `warning.geom_mesh_numeric` `warning.geom_mesh_target_unreached` `warning.geom_mesh_unchanged`
