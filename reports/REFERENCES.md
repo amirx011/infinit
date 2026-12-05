@@ -49,6 +49,12 @@ lending page; no unauthorised copy was downloaded.
   ch. 3 (link), von zur Gathen & Gerhard; Bézier curves: Farin, de Casteljau;
   Delaunay/Voronoi: de Berg ch. 9 (link), Shewchuk's robust predicates and
   Bowyer–Watson.
+- **Phase 5.2/5.3 (done)** — implicit surfaces and marching tetrahedra:
+  Lorensen & Cline (1987) for the cube case and Guéziec & Hummel (1995) for the
+  six-tetrahedron decomposition, with Bloomenthal's implicit-surface survey for
+  normal orientation. The six study articles draw on the Phase 1–5 sources
+  above (Fuller, Shifrin, do Carmo, Cox–Little–O'Shea); no new copyrighted
+  book was downloaded, and the extraction sources are cited by link.
 - **Phase 6 (remaining)** — global surface theory (Gauss–Bonnet, parallel
   transport, minimal surfaces) from the Phase 4 sources, plus the remaining
   computational-geometry workbenches (convex hull, clipping, mesh

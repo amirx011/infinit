@@ -813,3 +813,69 @@ exited 0 with `All checks completed.`
 **Open items.** Global surface theory (Gauss-Bonnet, parallel transport,
 minimal surfaces) and the remaining computational-geometry workbenches
 (convex hull, clipping, mesh simplification) stay for later phases.
+
+## Geometry campaign, Phase 5.2/5.3 — implicit 3D surfaces and the geometry shelf (2026-12-05)
+
+**Scope.** The owner chose a software 3D viewer and a new Geometry study
+shelf, with fast gates only (no release builds). Phase 5.2 adds the
+`implicit_3d` graph mode and a zero-dependency viewer; Phase 5.3 adds four
+geometry study groups and six bilingual articles.
+
+**Core.** `core/src/numeric.hpp`/`numeric.cpp` now expose `RealProgram` and
+`compileReal`, so a parsed expression is compiled to RPN once and evaluated at
+every grid point instead of recompiling the AST per sample. `evalReal` keeps
+its old signature and delegates to the same path. `core/src/implicit_mesh.cpp`
+adds `buildImplicit3DMesh`: the box is sampled on an `(n+1)^3` grid with
+`n` clamped to `[8, 48]`, each cube is split into the six tetrahedra around the
+body diagonal, and the zero set is extracted with exact sign-change
+interpolation on the crossed edges. Per-vertex normals accumulate the
+gradient-oriented triangle normals, the winding is chosen outward from the
+inside-centre, and the output is capped at `maxTriangles` (default 16,000,
+hard ceiling 24,000) with an honest `capped` flag. Empty windows, unknown
+symbols and surfaces that miss the box are refused as `plot.empty_window`,
+`plot.unsupported_form` and `plot.empty_mesh`. `api.cpp` serialises the mesh
+as flat `vertices`/`normals` arrays plus `indices`, `bounds`, the grid size,
+`vertex_count` and `triangle_count`, and the mode is on the graph whitelist.
+
+**Flutter.** `ImplicitMeshResult` mirrors the JSON, `NativeEngine` gains
+`implicitSurfaceAsync`, and `app/lib/src/implicit_surface_plot.dart` paints the
+triangles with a fixed isometric camera: back-to-front depth sort, Lambertian
+shading from the per-vertex normals, and a box frame. Page 206
+(`ImplicitSurfacePage`) offers the expression, three variable fields, six window
+fields, four resolutions and five examples; it is linked from the Geometry home
+and the drawer, and `_lastPageIndex` moved from the stale 187 to 212 so every
+new page is resumable. The Geometry shelf is `StudySection.geometry` with four
+groups (`geomEuclidean`, `geomConics`, `geomCurvesSurfaces`,
+`geomProjective`) and six articles on pages 207–212: Euclidean geometry,
+conics, plane/space curves, surfaces and curvature, geodesics, and projective
+geometry. Each article carries two worked examples with three steps.
+
+**i18n.** `en` and `fa` gain 197 keys (11 page/plot strings and 186 article,
+group and section strings) and reach 5,386 keys. The ten fallback catalogues
+still hold 4,086 keys; `reports/i18n_gaps.md` grows from 1,103 to 1,300
+documented gaps and its counts are updated.
+
+**Tests.** `odetest_geometry` pins the implicit sphere (vertices on the
+surface, unit normals, index bounds, box containment), the plane (`2n^2`
+triangles at `z = 0`), the empty mesh, the unknown symbol, the empty window and
+the triangle cap. The SymPy oracle re-derives the sphere radius, radial-normal
+agreement and the plane, and checks the two refusals and the cap. The fuzz
+driver adds `implicit_3d` and `surface` mutations and the expanded geometry
+topic list. Flutter gains `geometry_articles_test.dart` (shelf membership,
+pages, and every sentence in `en`/`fa`) and `implicit_surface_test.dart` (the
+native mesh reaches the painter and the triangle count is shown). The existing
+math-catalogue test renders every new formula in both languages.
+
+**Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
+776 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
+ASan/UBSan fuzz 2,246 iterations with no finding; `flutter analyze` no errors or
+warnings; `flutter test` 517 passed / 19 skipped; `./scripts/run_tests.sh`
+exited 0 with `All checks completed.`
+
+**Open items.** The Phase 5 exit gate names four graph modes
+(`geom_scene_2d`, `curve_3d`, `param_surface_3d`, `implicit_3d`), but only
+`geom_scene_2d`, `surface` (a 2D heat map, not a 3D view) and the new
+`implicit_3d` exist; `curve_3d` and `param_surface_3d` were never built and are
+deferred. The Phase 5.1 extras (duality, homography from four correspondences,
+trilinear coordinates, implicitization, endpoint curvature) also stay deferred.
+No release build or packaging was run, per the owner's answer.

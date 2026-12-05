@@ -471,3 +471,23 @@ the sites are restricted to integer coordinates in `[-100, 100]` (at most 40
 sites) so every `Rational` operation stays inside int64; duplicate, collinear
 and non-integer sites are refused. No scene is emitted (`scene: false`); the
 five topics are text workbenches. `core/src/linalg.cpp` remains untouched.
+
+## D-066 — Phase 5.2/5.3: software 3D viewer and a geometry study shelf
+The owner chose a software 3D viewer over a native 3D dependency, a new
+Geometry shelf in the explanations library, and fast gates only (no release
+builds). `implicit_3d` is a graph mode, not a topic, so it does not enter
+`kTopicCatalog`. The core compiles the parsed expression once (`RealProgram`)
+and meshes the zero set with marching tetrahedra: six tetrahedra per cube
+around the body diagonal, sign-change interpolation on crossed edges, gradient-
+oriented triangle normals, outward winding from the inside-centre, and a hard
+triangle cap (`maxTriangles`, default 16,000, ceiling 24,000) with a truthful
+`capped` flag. The grid resolution is clamped to `[8, 48]`. Empty windows,
+unknown symbols and surfaces that miss the box are refused rather than drawn as
+empty pictures. The Flutter viewer is a `CustomPainter` with a fixed isometric
+camera, back-to-front depth sort and Lambertian shading; no 3D package is added.
+The six study articles are registered in `StudySection.geometry` under four
+groups and occupy pages 207–212; `_lastPageIndex` moves to 212. `en` and `fa`
+are authored, the ten fallback catalogues stay on the documented gap list, and
+`core/src/linalg.cpp` remains untouched. `curve_3d` and `param_surface_3d`,
+named in the Phase 5 exit gate but never built, are deferred and recorded as
+open items instead of being claimed as done.
