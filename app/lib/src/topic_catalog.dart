@@ -43,6 +43,8 @@ class TopicSpec {
     required this.fields,
     this.examples = const [],
     this.scene = false,
+    this.sceneMode,
+    this.profile = false,
     String? backendId,
     String? keyPrefix,
   }) : backendId = backendId ?? id,
@@ -62,6 +64,14 @@ class TopicSpec {
   /// When true the workbench also asks the engine for a `geom_scene_2d`
   /// drawing built from the same inputs and shows it on the Graph tab.
   final bool scene;
+
+  /// Which `geom_scene_2d` drawing to request (`curve`, `evolute`,
+  /// `isoclines`, `phase`).  Null keeps the Phase 1 key-based dispatch.
+  final String? sceneMode;
+
+  /// When true the result also draws the curvature/torsion profile that the
+  /// engine exposes as `kappa(t) = ...` and `tau(t) = ...`.
+  final bool profile;
 
   String get titleKey => 'topic.$keyPrefix.title';
   String get blurbKey => 'topic.$keyPrefix.blurb';
@@ -4061,6 +4071,257 @@ const kTopicCatalog = <String, TopicSpec>{
       'polar (r, θ)  →  (x, y) and back',
       'cylindrical (r, θ, z)  →  dV = r dr dθ dz',
       'spherical (ρ, θ, φ)  →  dV = ρ² sin φ dρ dθ dφ',
+    ],
+  ),
+  'geom_curve_2d_diff': TopicSpec(
+    id: 'geom_curve_2d_diff',
+    icon: Icons.timeline_rounded,
+    scene: true,
+    sceneMode: 'curve',
+    profile: true,
+    fields: [
+      TopicField(
+        'form',
+        labelKey: 'topic.geom_curve_2d_diff.field.form.label',
+        initial: 'parametric',
+        choices: [
+          TopicChoice(
+            'parametric',
+            'topic.geom_curve_2d_diff.form.parametric',
+          ),
+          TopicChoice('explicit', 'topic.geom_curve_2d_diff.form.explicit'),
+          TopicChoice('polar', 'topic.geom_curve_2d_diff.form.polar'),
+        ],
+      ),
+      TopicField(
+        'x',
+        labelKey: 'topic.geom_curve_2d_diff.field.x.label',
+        initial: 'cos(t)',
+      ),
+      TopicField(
+        'y',
+        labelKey: 'topic.geom_curve_2d_diff.field.y.label',
+        initial: 'sin(t)',
+      ),
+      TopicField(
+        'r',
+        labelKey: 'topic.geom_curve_2d_diff.field.r.label',
+        initial: '1+cos(t)',
+      ),
+      TopicField(
+        'var',
+        labelKey: 'topic.geom_curve_2d_diff.field.var.label',
+        initial: 't',
+      ),
+      TopicField(
+        'at',
+        labelKey: 'topic.geom_curve_2d_diff.field.at.label',
+        initial: '0',
+      ),
+    ],
+    examples: [
+      'circle r(t) = (cos t, sin t)  →  κ = 1',
+      'parabola y = x²  →  κ(1) = 2/5^{3/2}',
+      'cardioid r = 1 + cos θ  →  κ at θ = π/2',
+    ],
+  ),
+  'geom_osculating_evolute': TopicSpec(
+    id: 'geom_osculating_evolute',
+    icon: Icons.blur_circular_rounded,
+    scene: true,
+    sceneMode: 'evolute',
+    profile: true,
+    fields: [
+      TopicField(
+        'form',
+        labelKey: 'topic.geom_osculating_evolute.field.form.label',
+        initial: 'parametric',
+        choices: [
+          TopicChoice(
+            'parametric',
+            'topic.geom_osculating_evolute.form.parametric',
+          ),
+          TopicChoice(
+            'explicit',
+            'topic.geom_osculating_evolute.form.explicit',
+          ),
+          TopicChoice('polar', 'topic.geom_osculating_evolute.form.polar'),
+        ],
+      ),
+      TopicField(
+        'x',
+        labelKey: 'topic.geom_osculating_evolute.field.x.label',
+        initial: 'cos(t)',
+      ),
+      TopicField(
+        'y',
+        labelKey: 'topic.geom_osculating_evolute.field.y.label',
+        initial: 'sin(t)',
+      ),
+      TopicField(
+        'r',
+        labelKey: 'topic.geom_osculating_evolute.field.r.label',
+        initial: '1+cos(t)',
+      ),
+      TopicField(
+        'var',
+        labelKey: 'topic.geom_osculating_evolute.field.var.label',
+        initial: 't',
+      ),
+      TopicField(
+        'at',
+        labelKey: 'topic.geom_osculating_evolute.field.at.label',
+        initial: '0',
+      ),
+    ],
+    examples: [
+      'circle  →  evolute collapses to the centre',
+      'parabola y = x²  →  evolute and involute',
+      'cardioid  →  osculating circle at θ = π/2',
+    ],
+  ),
+  'geom_frenet_3d': TopicSpec(
+    id: 'geom_frenet_3d',
+    icon: Icons.threed_rotation_rounded,
+    profile: true,
+    fields: [
+      TopicField(
+        'x',
+        labelKey: 'topic.geom_frenet_3d.field.x.label',
+        initial: 'cos(t)',
+      ),
+      TopicField(
+        'y',
+        labelKey: 'topic.geom_frenet_3d.field.y.label',
+        initial: 'sin(t)',
+      ),
+      TopicField(
+        'z',
+        labelKey: 'topic.geom_frenet_3d.field.z.label',
+        initial: 't',
+      ),
+      TopicField(
+        'var',
+        labelKey: 'topic.geom_frenet_3d.field.var.label',
+        initial: 't',
+      ),
+      TopicField(
+        'at',
+        labelKey: 'topic.geom_frenet_3d.field.at.label',
+        initial: '0',
+      ),
+    ],
+    examples: [
+      'helix (cos t, sin t, t)  →  κ = τ = 1/2',
+      'straight line  →  κ = 0, frame undefined',
+      'planar curve  →  τ = 0',
+    ],
+  ),
+  'geom_arc_reparam': TopicSpec(
+    id: 'geom_arc_reparam',
+    icon: Icons.straighten_rounded,
+    fields: [
+      TopicField(
+        'x',
+        labelKey: 'topic.geom_arc_reparam.field.x.label',
+        initial: 'cos(t)',
+      ),
+      TopicField(
+        'y',
+        labelKey: 'topic.geom_arc_reparam.field.y.label',
+        initial: 'sin(t)',
+      ),
+      TopicField(
+        'z',
+        labelKey: 'topic.geom_arc_reparam.field.z.label',
+        initial: '0',
+      ),
+      TopicField(
+        'var',
+        labelKey: 'topic.geom_arc_reparam.field.var.label',
+        initial: 't',
+      ),
+      TopicField(
+        't0',
+        labelKey: 'topic.geom_arc_reparam.field.t0.label',
+        initial: '0',
+      ),
+      TopicField(
+        't1',
+        labelKey: 'topic.geom_arc_reparam.field.t1.label',
+        initial: '2*pi',
+      ),
+    ],
+    examples: [
+      'circle  →  s = t',
+      'helix  →  s = √2 t',
+      'parabola  →  s(t) with asinh, inversion numeric',
+    ],
+  ),
+  'geom_isoclines': TopicSpec(
+    id: 'geom_isoclines',
+    icon: Icons.grid_on_rounded,
+    scene: true,
+    sceneMode: 'isoclines',
+    fields: [
+      TopicField(
+        'p',
+        labelKey: 'topic.geom_isoclines.field.p.label',
+        initial: '1',
+      ),
+      TopicField(
+        'q',
+        labelKey: 'topic.geom_isoclines.field.q.label',
+        initial: 'y - x',
+      ),
+      TopicField(
+        'f',
+        labelKey: 'topic.geom_isoclines.field.f.label',
+        initial: '',
+      ),
+      TopicField(
+        'm',
+        labelKey: 'topic.geom_isoclines.field.m.label',
+        initial: '0,1,-1',
+      ),
+    ],
+    examples: [
+      'y′ = y − x  →  parallel isoclines',
+      'y′ = x² + y²  →  concentric circles',
+      'y′ = y² − x  →  parabolas',
+    ],
+  ),
+  'geom_phase_geometry': TopicSpec(
+    id: 'geom_phase_geometry',
+    icon: Icons.scatter_plot_rounded,
+    scene: true,
+    sceneMode: 'phase',
+    fields: [
+      TopicField(
+        'a',
+        labelKey: 'topic.geom_phase_geometry.field.a.label',
+        initial: '0',
+      ),
+      TopicField(
+        'b',
+        labelKey: 'topic.geom_phase_geometry.field.b.label',
+        initial: '1',
+      ),
+      TopicField(
+        'c',
+        labelKey: 'topic.geom_phase_geometry.field.c.label',
+        initial: '-1',
+      ),
+      TopicField(
+        'd',
+        labelKey: 'topic.geom_phase_geometry.field.d.label',
+        initial: '0',
+      ),
+    ],
+    examples: [
+      'A = [[0, 1], [−1, 0]]  →  centre',
+      'A = [[1, 0], [0, −1]]  →  saddle',
+      'A = [[−1, 1], [0, −2]]  →  stable node',
     ],
   ),
 };

@@ -2561,13 +2561,24 @@ class _GeomScenePainter extends CustomPainter {
         'c1' => colors.accent,
         'c2' => colors.accentAlt,
         'c3' => colors.info,
+        'curve' => colors.accent,
+        'evolute' => colors.accentAlt,
+        'osculating' => colors.info,
+        'tangent' => colors.success,
+        'normal' => colors.warning,
+        'isocline' => colors.info,
+        'field' => colors.muted.withValues(alpha: 0.55),
+        'nullcline_x' => colors.info,
+        'nullcline_y' => colors.warning,
+        'stable' => colors.success,
+        'unstable' => colors.warning,
         _ => colors.muted,
       };
-      final width = prim.role == 'tri' ||
-              prim.role == 'poly' ||
-              prim.role == 'hull'
-          ? 2.0
-          : 1.4;
+      final width = switch (prim.role) {
+        'tri' || 'poly' || 'hull' || 'curve' || 'evolute' => 2.0,
+        'field' => 1.0,
+        _ => 1.4,
+      };
       final paint = Paint()
         ..color = color
         ..strokeWidth = width
@@ -2599,6 +2610,7 @@ class _GeomScenePainter extends CustomPainter {
         'mid' => colors.warning,
         'angle_bisector' => colors.accentAlt,
         'radical' => colors.accentAlt,
+        'center' => colors.accentAlt,
         _ => colors.accent,
       };
       canvas.drawCircle(

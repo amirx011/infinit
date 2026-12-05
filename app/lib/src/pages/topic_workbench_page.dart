@@ -4,6 +4,8 @@
 // `mode: "topic"` request and a result that already contains the short answer,
 // the steps and the checks.  This page renders that contract without knowing
 // which topic it is showing.
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../calc_widgets.dart';
@@ -194,6 +196,32 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
   bool _wideField(TopicField field) =>
       field.matrix || (!field.numeric && _wideKeys.contains(field.key));
 
+  Widget? _visual(SolveResult r, L10n l) {
+    final children = <Widget>[];
+    if (widget.spec.scene) {
+      final params = <String, dynamic>{
+        ..._params,
+        if (widget.spec.sceneMode != null) 'scene': widget.spec.sceneMode,
+      };
+      children.add(
+        GeomScenePlot(engine: widget.engine, params: params, l10n: l),
+      );
+    }
+    if (widget.spec.profile) {
+      final profile = _curvatureProfile(context, r, widget.engine, l);
+      if (profile != null) children.add(profile);
+    }
+    if (children.isEmpty) return null;
+    if (children.length == 1) return children.first;
+    return Column(
+      children: [
+        children[0],
+        const SizedBox(height: 16),
+        children[1],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = widget.l10n;
@@ -350,13 +378,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
             child: ResultView(
               result: r,
               l10n: l,
-              visual: spec.scene
-                  ? GeomScenePlot(
-                      engine: widget.engine,
-                      params: _params,
-                      l10n: l,
-                    )
-                  : null,
+              visual: _visual(r, l),
             ),
           ),
         ],
@@ -371,4 +393,44 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       result: resultPane,
     );
   }
+}
+
+/// Draws the curvature/torsion profile the engine exposes as
+/// `kappa(t) = ...` and `tau(t) = ...`.  Sampling stays in the native
+/// `sample` mode, so the chart never re-derives the mathematics in Dart.
+Widget? _curvatureProfile(
+  BuildContext context,
+  SolveResult r,
+  NativeEngine? engine,
+  L10n l,
+) {
+  final colors = context.colors;
+  final curves = <PlotCurveSpec>[];
+  var variable = r.variable.isEmpty ? 't' : r.variable;
+  final pattern = RegExp(r'^(kappa|tau)\(([^)]+)\) = (.+)$');
+  for (final entry in r.functions) {
+    final match = pattern.firstMatch(entry);
+    if (match == null) continue;
+    final name = match.group(1)!;
+    variable = match.group(2)!;
+    curves.add(
+      PlotCurveSpec(
+        expression: match.group(3)!,
+        color: name == 'kappa' ? colors.accent : colors.accentAlt,
+        label: name == 'kappa' ? 'κ' : 'τ',
+      ),
+    );
+  }
+  if (curves.isEmpty) return null;
+  final isX = variable == 'x';
+  return MultiCurvePlot(
+    engine: engine,
+    l10n: l,
+    curves: curves,
+    xmin: isX ? -3 : -2 * math.pi,
+    xmax: isX ? 3 : 2 * math.pi,
+    variable: variable,
+    title: l.t('ui.geometry.curvature_profile'),
+    height: 260,
+  );
 }

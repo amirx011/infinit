@@ -62,4 +62,43 @@ void main() {
     await _waitFor(tester, find.byKey(const ValueKey('geom-scene-ready')));
     expect(find.byType(GeomScenePlot), findsOneWidget);
   });
+
+  testWidgets('geom_curve_2d_diff draws the scene and the curvature profile',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 2600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final spec = kTopicCatalog['geom_curve_2d_diff']!;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: true),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TopicWorkbenchPage(
+              spec: spec,
+              engine: NativeEngine.instance,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final solve = find.text('Show the answer and steps');
+    await tester.ensureVisible(solve);
+    await tester.pump();
+    await tester.tap(solve);
+    await _waitFor(tester, find.text('Simplest answer'));
+
+    final graph = find.text('Graph');
+    expect(graph, findsOneWidget);
+    await tester.tap(graph);
+    await tester.pump();
+    await _waitFor(tester, find.byKey(const ValueKey('geom-scene-ready')));
+    expect(find.byType(GeomScenePlot), findsOneWidget);
+    expect(find.byType(MultiCurvePlot), findsOneWidget);
+    expect(find.text('Curvature and torsion profile'), findsOneWidget);
+  });
+
 }

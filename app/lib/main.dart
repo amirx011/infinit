@@ -55,7 +55,7 @@ import 'src/widgets.dart';
 /// explanations library, 126 is the Gauss/Cramer linear-system workbench,
 /// 127–130 are the linear-algebra workbenches and 131–136 are the
 /// vector-space workbenches.
-const int _lastPageIndex = 181;
+const int _lastPageIndex = 187;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -79,6 +79,12 @@ const int kGeomVectors3dPage = 178;
 const int kGeomLinePlane3dPage = 179;
 const int kGeomSphere3dPage = 180;
 const int kGeomCoordsConvertPage = 181;
+const int kGeomCurve2dDiffPage = 182;
+const int kGeomOsculatingEvolutePage = 183;
+const int kGeomFrenet3dPage = 184;
+const int kGeomArcReparamPage = 185;
+const int kGeomIsoclinesPage = 186;
+const int kGeomPhaseGeometryPage = 187;
 
 /// Curriculum slots that still render the shared coming-soon page.
 ///
@@ -196,6 +202,12 @@ const Map<int, String> _topicPages = <int, String>{
   179: 'geom_line_plane_3d',
   180: 'geom_sphere_3d',
   181: 'geom_coords_convert',
+  182: 'geom_curve_2d_diff',
+  183: 'geom_osculating_evolute',
+  184: 'geom_frenet_3d',
+  185: 'geom_arc_reparam',
+  186: 'geom_isoclines',
+  187: 'geom_phase_geometry',
 };
 
 /// Reading pages for curriculum slots that are explained but not interactive.
@@ -464,7 +476,7 @@ class HomeScreenState extends State<HomeScreen> {
       return l10n.t('topic.geom_line_2d.title');
     }
     if (_index >= kGeomTriangleSolverPage &&
-        _index <= kGeomCoordsConvertPage) {
+        _index <= kGeomPhaseGeometryPage) {
       final topic = _topicPages[_index];
       if (topic != null) return l10n.t('topic.$topic.title');
     }
@@ -602,6 +614,36 @@ class HomeScreenState extends State<HomeScreen> {
             kGeomCoordsConvertPage,
             Icons.swap_horiz_rounded,
             'topic.geom_coords_convert.title',
+          ),
+          link(
+            kGeomCurve2dDiffPage,
+            Icons.timeline_rounded,
+            'topic.geom_curve_2d_diff.title',
+          ),
+          link(
+            kGeomOsculatingEvolutePage,
+            Icons.blur_circular_rounded,
+            'topic.geom_osculating_evolute.title',
+          ),
+          link(
+            kGeomFrenet3dPage,
+            Icons.threed_rotation_rounded,
+            'topic.geom_frenet_3d.title',
+          ),
+          link(
+            kGeomArcReparamPage,
+            Icons.straighten_rounded,
+            'topic.geom_arc_reparam.title',
+          ),
+          link(
+            kGeomIsoclinesPage,
+            Icons.grid_on_rounded,
+            'topic.geom_isoclines.title',
+          ),
+          link(
+            kGeomPhaseGeometryPage,
+            Icons.scatter_plot_rounded,
+            'topic.geom_phase_geometry.title',
           ),
           link(4, Icons.join_inner_rounded, 'ui.envelope'),
           link(20, Icons.swap_calls_rounded, 'ui.orthogonal_trajectories'),
