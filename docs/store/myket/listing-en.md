@@ -43,9 +43,9 @@ When a problem has no exact solution, the app says so instead of inventing one, 
 
 No internet connection is needed: no sign-up, no data sent anywhere, no ads and no in-app purchases. Settings stay on the device.
 
-### 12 languages, including right-to-left
+### 6 languages, including right-to-left
 
-English, Persian, Arabic, German, Spanish, French, Hindi, Japanese, Portuguese, Russian, Turkish and Chinese. Persian and Arabic flip the whole layout to right-to-left. Light, dark and system themes, six accent palettes and a high-contrast mode.
+English, Persian, German, Spanish, French and Russian. Persian flips the whole layout to right-to-left. Light, dark and system themes, six accent palettes and a high-contrast mode.
 
 ## What's new
 

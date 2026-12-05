@@ -49,7 +49,7 @@ void main() {
     final catalog = await I18n.load();
     expect(catalog.hasKey('error.singular'), isTrue);
     expect(catalog.hasKey('validation.match'), isTrue);
-    expect(catalog.languages.length, 12);
+    expect(catalog.languages.length, 6);
     for (final code in catalog.languages) {
       expect(catalog.value(code, '__meta.english_name'), isNotNull);
       expect(catalog.value(code, '__meta.rtl'), anyOf('true', 'false'));

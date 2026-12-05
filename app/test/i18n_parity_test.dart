@@ -6,16 +6,10 @@ import 'package:infinit/src/i18n/catalog.dart';
 const _allLanguages = [
   'en',
   'fa',
-  'ar',
   'de',
   'es',
   'fr',
-  'hi',
-  'ja',
-  'pt',
   'ru',
-  'tr',
-  'zh',
 ];
 
 /// Keys in `en.json`, the source catalogue.
@@ -37,7 +31,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => I18n.instance = await I18n.load());
 
-  test('all twelve catalogues load', () {
+  test('all six catalogues load', () {
     expect(I18n.instance.languages.toSet(), _allLanguages.toSet());
   });
 
@@ -92,10 +86,10 @@ void main() {
           '${stale.join('\n')}',
     );
 
-    // The ten non-base catalogues lag by exactly the same set.
-    final reference = missingByLanguage['ar']!;
+    // The four non-base catalogues lag by exactly the same set.
+    final reference = missingByLanguage['de']!;
     for (final entry in missingByLanguage.entries) {
-      expect(entry.value, reference, reason: '${entry.key} does not match ar');
+      expect(entry.value, reference, reason: '${entry.key} does not match de');
     }
     expect(reference.length, documented.length);
   });

@@ -202,7 +202,7 @@ void main() {
       ('en', false, 1.0, 'home-phone-en-light'),
       ('en', true, 1.0, 'home-phone-en-dark'),
       ('fa', false, 1.0, 'home-phone-fa-light'),
-      ('ar', false, 1.0, 'home-phone-ar-light'),
+      ('ru', false, 1.0, 'home-phone-ru-light'),
       ('de', false, 1.0, 'home-phone-de-light'),
       ('en', false, 1.5, 'home-phone-en-1.5x'),
     ]) {

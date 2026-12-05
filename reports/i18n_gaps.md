@@ -1,15 +1,15 @@
 # Translation gaps
 
 The source catalogue is `app/assets/i18n/en.json`; `fa.json` is complete. Every
-catalogue carries the same keys, so the app never shows a raw key, but the ten
+catalogue carries the same keys, so the app never shows a raw key, but the four
 other catalogues lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,380 such keys today (13,800 strings over ten
+   English value. There are 1,380 such keys today (5,520 strings over four
    catalogues); they are listed at the end of this file.
-2. **Older sentences are still English words in a translated file.** The ten
-   catalogues translate the main UI, but 2, 532 to 2, 572 sentences each are
-   byte-for-byte English: solver steps, study articles, theorem statements, check descriptions and many field descriptions. That is 25, 424 strings in
+2. **Older sentences are still English words in a translated file.** The four
+   catalogues translate the main UI, but 2, 531 to 2, 572 sentences each are
+   byte-for-byte English: solver steps, study articles, theorem statements, check descriptions and many field descriptions. That is 10, 215 strings in
    total, recorded per language in `i18n_english_fallback_baseline.txt`.
 
 Nothing is broken by (2): the sentence is correct English and the interface
@@ -28,16 +28,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `ar` | 4, 086 | 1,380 | 2, 532 |
 | `de` | 4, 086 | 1,380 | 2, 569 |
 | `es` | 4, 086 | 1,380 | 2, 543 |
 | `fr` | 4, 086 | 1,380 | 2, 572 |
-| `hi` | 4, 086 | 1,380 | 2, 532 |
-| `ja` | 4, 086 | 1,380 | 2, 532 |
-| `pt` | 4, 086 | 1,380 | 2, 540 |
 | `ru` | 4, 086 | 1,380 | 2, 531 |
-| `tr` | 4, 086 | 1,380 | 2, 540 |
-| `zh` | 4, 086 | 1,380 | 2, 533 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 study articles, UI descriptions, ODE notes, topic notes, error sentences,
@@ -54,7 +48,7 @@ key is not on this page, or if a key listed here is no longer missing.
 ## Complete list
 
 Every key below is present in `en.json` and `fa.json` and awaiting the other
-ten catalogues. The parity test (`app/test/i18n_parity_test.dart`) fails if a
+four catalogues. The parity test (`app/test/i18n_parity_test.dart`) fails if a
 missing key is not on this page, or if a key listed here is no longer missing.
 
 `scan.board_unreadable` `scan.low_confidence` `scan.matrix.paste`

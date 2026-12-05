@@ -1,6 +1,6 @@
 # Reserved curriculum slots — algorithms and implementation plan
 
-Status: **engine, UI and 12-language catalogue implemented and tested.** All 31
+Status: **engine, UI and 6-language catalogue implemented and tested.** All 31
 reserved ids are dispatched by the native engine, rendered by the shared
 `TopicWorkbenchPage`, reachable from the drawer and covered by C++/Python and
 Flutter tests. `kComingSoonIndices` is empty; section 1.3 records the delivered
@@ -146,7 +146,7 @@ checks the numerically reported values against SymPy/mpmath.
    entry with `topic(index, icon, 'topic.<id>.title')`. Do not reuse an index
    for a different topic and do not leave the slot in `kComingSoonIndices`.
 4. Add `topic.<id>.title`, `.blurb`, `.field.*.label` and every new `step.*` /
-   `check.*` key to all 12 catalogues in `app/assets/i18n/`. The parity test
+   `check.*` key to all 6 catalogues in `app/assets/i18n/`. The parity test
    must stay green.
 5. Add a widget test that renders the page and, for one representative per
    module family, runs the default example and waits for the result key; add
@@ -932,7 +932,7 @@ Every slot left `ComingSoonPage`:
    with the engine's input keys, defaults and worked examples.
 2. Slot 35 was added to the Series drawer and `_topicPages` maps all 31
    indices. `kComingSoonIndices` is now empty.
-3. All `topic.*`, `step.*` and `check.*` keys below exist in all 12 catalogues
+3. All `topic.*`, `step.*` and `check.*` keys below exist in all 6 catalogues
    (`app/assets/i18n/*.json`); `i18n_deferred_keys.txt` and the temporary
    guard exemption were removed.
 4. `ResultView` renders the topic answer (`solution`, falling back to `value`),
@@ -1154,7 +1154,7 @@ Implementation notes:
    `warning.singular_matrix`; an inconsistent system is still an error.
 5. The four new catalogue keys are `topic.linalg_{rank,det,inverse,lu}.*`,
    plus `nav.group.linalg`; every new `step.*`, `check.*`, `warning.*`,
-   `assumption.*` and `error.linalg_*` key exists in all 12 catalogues.
+   `assumption.*` and `error.linalg_*` key exists in all 6 catalogues.
 
 Tests: `core/test/test_linear.cpp` (native regressions) and
 `python/tests/test_linalg_topics.py` (SymPy oracle, including symbolic and
@@ -1441,7 +1441,7 @@ The groups are `study.group.la_foundations`, `study.group.la_structure` and
 `study.group.la_geometry`.  Each article carries a title, subtitle, short
 answer, theory paragraphs, two worked examples with three steps each, key
 ideas and a pitfalls paragraph, all as `study.la_<id>.*` keys.  The bodies are
-authored in Persian and English; the other ten catalogues carry the English
+authored in Persian and English; the other four catalogues carry the English
 text so the key-parity guard stays green, and translation can proceed per
 language without touching the article model.
 
@@ -1451,7 +1451,7 @@ Trefethen–Bau supplies the numerical algorithm design (QR iteration, power
 iteration, SVD, conditioning).  No page numbers are stored in the code, so the
 coverage is described by algorithm rather than claimed as a citation.
 
-Tests: `test_i18n_guard.py` asserts that all twelve catalogues have the same
+Tests: `test_i18n_guard.py` asserts that all six catalogues have the same
 3791 keys and that placeholders match; `widget_test.dart` opens the linear
 algebra section home and one article from the drawer; the article renderer is
 shared with the existing calculus and ODE articles, so `Math` rendering is

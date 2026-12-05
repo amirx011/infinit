@@ -8,13 +8,7 @@
 #
 # fa has three entries by design: LaTeX, Otsu and Sauvola are proper nouns.
 fa	3
-ar	2532
 de	2569
 es	2543
 fr	2572
-hi	2532
-ja	2532
-pt	2540
 ru	2531
-tr	2540
-zh	2533

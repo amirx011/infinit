@@ -536,3 +536,22 @@ a non-polynomial component is refused as `geom_bad_polynomial`, and a curve
 whose resultant vanishes identically is flagged with
 `warning.geom_implicitize_degenerate`. No new topic, page or dependency is
 introduced; `core/src/linalg.cpp` remains untouched.
+
+## D-069 — Six shipped catalogues; Arabic, Hindi, Japanese, Portuguese, Turkish and Chinese removed
+At the owner's request the interface ships six catalogues: `en`, `fa`, `de`,
+`es`, `fr` and `ru`. The `ar`, `hi`, `ja`, `pt`, `tr` and `zh` JSON files are
+deleted, and every place that enumerated twelve languages is reduced to the
+six that remain: the Dart parity list, the Python guard's `ALL_LANGUAGES`, the
+English-prose baseline, the UX golden matrix and the screenshot harness. The
+Arabic goldens and the two Arabic review images are removed; the matrix now
+covers English, Persian and German, and the opt-in screenshot harness uses
+Russian in place of Arabic.
+
+`I18n.load` already discovers languages from the asset manifest, so the
+settings picker drops the six catalogues without a Dart change. `l10n.dart`
+keeps the generic `{'fa', 'ar', 'he', 'ur'}` right-to-left fallback because it
+answers script direction for any locale code, not because Arabic ships.
+`reports/i18n_gaps.md` now documents 1,380 gaps across four fallback
+catalogues; the 30 November localisation audit keeps its historical table with
+an update note. No new dependency, API or JSON shape is introduced, and
+`core/src/linalg.cpp` remains untouched.

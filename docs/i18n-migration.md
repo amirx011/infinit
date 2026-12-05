@@ -90,8 +90,8 @@ math               ->  ExView / LaTeX, never inside a translated sentence
 | M5 RK4 / Heun | done | `topics.cpp` numerical ODE keyed |
 | M6 Fourier / optimisation | done | `topics.cpp` and `calculus_apps.cpp` keyed |
 | M7 UI chrome | done | main, pages, widgets, catalogues, theorems, articles |
-| X1 English proof | done | `en.json` complete; language switch; 12 catalogues |
-| Phase 4 one file per language | done | 12 JSON files; metadata inside them |
+| X1 English proof | done | `en.json` complete; language switch; 6 catalogues |
+| Phase 4 one file per language | done | 6 JSON files; metadata inside them |
 
 ## Persian/Arabic leak table (L0)
 

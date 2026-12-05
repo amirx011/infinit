@@ -1,5 +1,11 @@
 # Localisation audit
 
+> **Update (2026-12-06).** The app now ships six catalogues: `en`, `fa`, `de`,
+> `es`, `fr` and `ru`. The Arabic, Hindi, Japanese, Portuguese, Turkish and
+> Chinese catalogues were removed. The measurements below are the historical
+> 30 November snapshot and still list the removed files; current key and gap
+> counts are in `reports/i18n_gaps.md`.
+
 Phase 4 of `ANOMALY_AUDIT_PLAN.md`. Measured on 30 November 2026 from the
 shipped catalogues and the real native engine; every number below comes from a
 script that can be re-run.

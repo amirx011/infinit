@@ -2,13 +2,14 @@
 
 L0  no new Persian/Arabic text outside app/assets/i18n and the shrink-only allowlist
 L1  every translation file has the same keys (or an explicit gap), no empty
-    values, and the same placeholders as the English source
+    values, and the same placeholders as the English source; six catalogues
+    ship: en, fa, de, es, fr and ru
 L1b the English catalogue falls back to Persian for no sentence
 L1c English prose in the other catalogues is a measured, shrink-only baseline
 L2  every dotted key used in Dart or C++ exists in the translation catalogues
 L3  Python verification scripts contain no Persian/Arabic text
 
-The source catalogue is ``en.json``; ``fa.json`` must be complete.  The ten
+The source catalogue is ``en.json``; ``fa.json`` must be complete.  The four
 other catalogues may lag, but every missing key has to be on the complete list
 in ``reports/i18n_gaps.md`` and the count of English sentences they still carry
 has to match ``i18n_english_fallback_baseline.txt``.
@@ -90,16 +91,10 @@ DOTTED_KEY_CALL = re.compile(
 ALL_LANGUAGES = (
     "en",
     "fa",
-    "ar",
     "de",
     "es",
     "fr",
-    "hi",
-    "ja",
-    "pt",
     "ru",
-    "tr",
-    "zh",
 )
 
 
@@ -329,7 +324,7 @@ def test_l1b_english_catalogue_is_persian_free():
 
 
 def test_l1c_english_prose_in_fallback_catalogues_is_shrink_only():
-    """Count the sentences the ten other catalogues still carry in English.
+    """Count the sentences the four other catalogues still carry in English.
 
     Translating them is a translator's job, not a test's, but the count may not
     grow: a new English string in a translated catalogue is a regression.

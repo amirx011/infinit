@@ -957,3 +957,30 @@ and no warnings or errors; `flutter test` 522 passed / 19 skipped;
 transport, minimal surfaces) and the computational-geometry workbenches
 (convex hull, clipping, mesh simplification). No release build or packaging was
 run.
+
+## Catalogue reduction — six interface languages (2026-12-06)
+
+**Scope.** At the owner's request the app now ships six catalogues: `en`,
+`fa`, `de`, `es`, `fr` and `ru`. The `ar`, `hi`, `ja`, `pt`, `tr` and `zh`
+JSON files were deleted entirely, together with their tests, baseline entries,
+goldens and documentation references.
+
+**Changes.** `I18n.load` already discovers languages from the asset manifest,
+so the settings picker dropped the six catalogues without a Dart change. The
+Dart parity test and the Python guard now enumerate the six remaining
+catalogues; the English-prose baseline keeps `de`, `es`, `fr` and `ru`; the UX
+golden matrix covers English, Persian and German and the six Arabic home
+goldens and two Arabic review images are removed; the opt-in screenshot
+harness uses Russian in place of Arabic. `README.md`, the migration status, the
+coming-soon catalogue notes and both Myket listings now say six languages.
+`reports/i18n_gaps.md` documents 1,380 gaps across four fallback catalogues,
+and the 30 November localisation audit keeps its historical table with an
+update note. `l10n.dart` keeps the generic `{'fa', 'ar', 'he', 'ur'}` RTL
+fallback because it answers script direction for any locale code; it does not
+ship an Arabic catalogue.
+
+**Results.** `ctest` 270/270; `pytest` 796 passed; `compare_cpp.py` 68 passed /
+1 skipped; all eight audit guards OK; `flutter analyze` 111 infos and no
+warnings or errors; `flutter test` 522 passed / 19 skipped;
+`./scripts/run_tests.sh` exited 0 with `All checks completed.` No native or
+JSON change was needed, and `core/src/linalg.cpp` remains untouched.

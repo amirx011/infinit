@@ -75,7 +75,7 @@ Nineteen self-contained articles with key ideas, the full explanation, two worke
 
 ### Interface
 
-Dark, light and system themes with six accent palettes, high-contrast mode, reduced motion and four text sizes. Twelve languages, with Persian and Arabic switching the whole layout to right-to-left. On desktop the header carries a command palette (`Ctrl K`) and a side-by-side workbench that can be resized; on phones the same workbench stacks into one column. Keyboard shortcuts, a spreadsheet-style matrix editor and touch-first controls share the same screens.
+Dark, light and system themes with six accent palettes, high-contrast mode, reduced motion and four text sizes. Six languages (English, Persian, German, Spanish, French and Russian), with Persian switching the whole layout to right-to-left. On desktop the header carries a command palette (`Ctrl K`) and a side-by-side workbench that can be resized; on phones the same workbench stacks into one column. Keyboard shortcuts, a spreadsheet-style matrix editor and touch-first controls share the same screens.
 
 Navigation lives in the header and the hamburger drawer: **Lab**, **All modules**, **Study library**, **History**, **Search**, **Settings** and **About**, followed by quick links to the main areas. There is no bottom dock, no permanent sidebar and no first-run tour. Everything is offline: preferences stay on the device and nothing is sent anywhere.
 
@@ -86,7 +86,7 @@ Navigation lives in the header and the hamburger drawer: **Lab**, **All modules*
 - **Numerical fallback is limited.** Only non-linear second-order equations get the labelled RK4 path, with `numeric_only = true`; every other failed equation stays unsolved rather than switching silently to numbers.
 - **Parser limits.** The expression parser has a depth limit (200). Implicit multiplication is accepted (`2x` means `2*x`); unsupported functions return `unknown_function`.
 - **Scanner accuracy.** The classical scanner is heuristic: it is strongest on clear handwriting, printed formulas and the in-app handwriting board. A wrong reading is always shown for confirmation and can be edited or retyped before solving.
-- **Translations.** English and Persian are hand-written; the other ten catalogues still fall back to English for the keys listed in `reports/i18n_gaps.md`.
+- **Translations.** English and Persian are hand-written; the other four catalogues still fall back to English for the keys listed in `reports/i18n_gaps.md`.
 
 ## Install
 
