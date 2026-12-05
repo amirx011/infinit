@@ -655,3 +655,261 @@ def test_scene_2d_centre_circle_polygon_similarity(engine: Engine) -> None:
     )
     assert not collinear["ok"]
     assert collinear["error"]
+
+
+# --------------------------------------------------------------------------
+# Phase 2: curves, Frenet frames, arc length, isoclines and phase geometry.
+# --------------------------------------------------------------------------
+
+
+def _curvature(x: sp.Expr, y: sp.Expr, t: sp.Symbol) -> sp.Expr:
+    dx, dy = sp.diff(x, t), sp.diff(y, t)
+    ddx, ddy = sp.diff(dx, t), sp.diff(dy, t)
+    return sp.simplify((dx * ddy - dy * ddx) / (dx * dx + dy * dy) ** sp.Rational(3, 2))
+
+
+def test_curve_2d_diff_matches_sympy(engine: Engine) -> None:
+    t = sp.Symbol("t")
+
+    circle = topic(engine, "geom_curve_2d_diff")
+    assert_checks(circle)
+    assert plain(circle["solution"]) == "kappa = 1"
+    f = functions(circle)
+    assert sp.simplify(rhs(f["kappa(t)"]) - _curvature(sp.cos(t), sp.sin(t), t)) == 0
+    assert rhs(f["speed"]) == 1
+
+    parabola = topic(
+        engine, "geom_curve_2d_diff", form="explicit", y="x^2", var="x", at=1
+    )
+    assert_checks(parabola)
+    s = sp.Symbol("x")
+    expected = _curvature(s, s**2, s).subs(s, 1)
+    got = sp.sympify(plain(parabola["solution"]).split(" = ")[1].replace("^", "**"))
+    assert sp.simplify(got - expected) == 0
+    assert sp.simplify(rhs(functions(parabola)["kappa(x)"]) - _curvature(s, s**2, s)) == 0
+
+    cardioid = topic(
+        engine, "geom_curve_2d_diff", form="polar", r="1+cos(t)", at="pi/2"
+    )
+    assert_checks(cardioid)
+    radius = 1 + sp.cos(t)
+    expected = _curvature(radius * sp.cos(t), radius * sp.sin(t), t).subs(
+        t, sp.pi / 2
+    )
+    got = sp.sympify(
+        plain(cardioid["solution"]).split(" = ")[1].replace("^", "**")
+    )
+    assert sp.simplify(got - expected) == 0
+
+    unknown = topic(engine, "geom_curve_2d_diff", form="nope")
+    assert not unknown["ok"]
+    assert unknown["error_code"] == "geom_unknown_curve_form"
+
+    singular = topic(
+        engine, "geom_curve_2d_diff", form="parametric", x="t^2", y="t^3", at=0
+    )
+    assert not singular["ok"]
+    assert singular["error_code"] == "geom_non_regular_curve"
+
+
+def test_frenet_3d_matches_sympy(engine: Engine) -> None:
+    tr = sp.Symbol("t", real=True)
+    r = sp.Matrix([sp.cos(tr), sp.sin(tr), tr])
+    r1, r2, r3 = (sp.diff(r, tr, n) for n in (1, 2, 3))
+    cross = r1.cross(r2)
+    kappa = sp.simplify(cross.norm() / r1.norm() ** 3)
+    tau = sp.simplify(cross.dot(r3) / cross.dot(cross))
+
+    helix = topic(engine, "geom_frenet_3d")
+    assert_checks(helix)
+    f = functions(helix)
+    assert sp.simplify(rhs(f["kappa"]) - kappa) == 0
+    assert sp.simplify(rhs(f["tau"]) - tau) == 0
+    assert sp.simplify(rhs(f["kappa(t)"]) - kappa) == 0
+    assert sp.simplify(rhs(f["tau(t)"]) - tau) == 0
+    for key in ("T", "N", "B"):
+        vector = sp.Matrix(sp.sympify(f[key].split(" = ")[1]))
+        assert sp.simplify(vector.norm() - 1) == 0
+    assert sp.simplify(
+        sp.Matrix(sp.sympify(f["T"].split(" = ")[1])).dot(
+            sp.Matrix(sp.sympify(f["N"].split(" = ")[1]))
+        )
+    ) == 0
+
+    line = topic(engine, "geom_frenet_3d", x="t", y="2*t", z="3*t")
+    assert line["ok"] and line["verified"]
+    assert plain(line["solution"]) == "kappa = 0"
+    assert "warning.geom_straight_line_frame_undefined" in line["warnings"]
+
+    planar = topic(engine, "geom_frenet_3d", x="cos(t)", y="sin(t)", z="0")
+    assert_checks(planar)
+    assert rhs(functions(planar)["tau"]) == 0
+
+
+def test_osculating_evolute_matches_sympy(engine: Engine) -> None:
+    circle = topic(engine, "geom_osculating_evolute")
+    assert_checks(circle)
+    f = functions(circle)
+    assert same_point(point(f["C"]), sp.Tuple(0, 0))
+    assert same_point(point(f["E(t)"]), sp.Tuple(0, 0))
+    assert rhs(f["rho"]) == 1
+    assert sp.simplify(rhs(f["s(t)"]) - sp.Symbol("t")) == 0
+
+    parabola = topic(
+        engine, "geom_osculating_evolute", form="explicit", y="x^2", var="x", at=1
+    )
+    assert_checks(parabola)
+    s = sp.Symbol("x")
+    dx, dy = 1, 2 * s
+    speed = sp.sqrt(dx * dx + dy * dy)
+    kappa = 2 / (1 + 4 * s**2) ** sp.Rational(3, 2)
+    center = sp.Tuple(s - dy / (speed * kappa), s**2 + dx / (speed * kappa))
+    got = point(functions(parabola)["C"])
+    assert same_point(got, sp.Tuple(*(value.subs(s, 1) for value in center)))
+    assert sp.simplify(
+        rhs(functions(parabola)["s(x)"])
+        - (sp.asinh(2 * s) + 2 * s * sp.sqrt(1 + 4 * s**2)) / 4
+    ) == 0
+
+    flat = topic(
+        engine, "geom_osculating_evolute", form="explicit", y="0", var="x", at=0
+    )
+    assert not flat["ok"]
+    assert flat["error_code"] == "geom_zero_curvature"
+
+
+def test_arc_reparam_matches_sympy(engine: Engine) -> None:
+    t = sp.Symbol("t")
+
+    circle = topic(
+        engine, "geom_arc_reparam", x="cos(t)", y="sin(t)", z="0",
+        t0=0, t1="2*pi",
+    )
+    assert_checks(circle)
+    f = functions(circle)
+    assert sp.simplify(rhs(f["s(t)"]) - t) == 0
+    assert sp.simplify(rhs(f["t(s)"]) - sp.Symbol("s")) == 0
+
+    helix = topic(
+        engine, "geom_arc_reparam", x="cos(t)", y="sin(t)", z="t",
+        t0=0, t1="2*pi",
+    )
+    assert_checks(helix)
+    assert sp.simplify(rhs(functions(helix)["s(t)"]) - sp.sqrt(2) * t) == 0
+
+    parabola = topic(
+        engine, "geom_arc_reparam", x="t", y="t^2", z="0", t0=0, t1=1
+    )
+    assert_checks(parabola)
+    expected = (sp.asinh(2 * t) + 2 * t * sp.sqrt(1 + 4 * t**2)) / 4
+    assert sp.simplify(rhs(functions(parabola)["s(t)"]) - expected) == 0
+    assert "warning.geom_arc_inversion_numeric" in parabola["warnings"]
+
+
+def test_isoclines_match_sympy(engine: Engine) -> None:
+    x, y = sp.symbols("x y")
+    native = topic(engine, "geom_isoclines", f="x^2+y^2", m="0,1")
+    assert_checks(native)
+    assert plain(native["solution"]) == "dy/dx = x^2 + y^2"
+    f = functions(native)
+    assert set(f) == {"dy/dx", "isocline(0)", "isocline(1)"}
+    for m in (0, 1):
+        body = f[f"isocline({m})"].split(" = ", 1)[1].removesuffix(" = 0")
+        assert sp.simplify(sp.sympify(body.replace("^", "**")) - (x**2 + y**2 - m)) == 0
+
+    rational = topic(engine, "geom_isoclines", p="1", q="y-x", m="0")
+    assert_checks(rational)
+    assert sp.simplify(
+        sp.sympify(functions(rational)["dy/dx"].split(" = ")[1].replace("^", "**"))
+        - (y - x)
+    ) == 0
+
+    degenerate = topic(engine, "geom_isoclines", p="0", q="y")
+    assert not degenerate["ok"]
+    assert degenerate["error_code"] == "geom_degenerate_field"
+
+
+def test_phase_geometry_matches_sympy(engine: Engine) -> None:
+    centre = topic(engine, "geom_phase_geometry", a=0, b=1, c=-1, d=0)
+    assert_checks(centre)
+    assert plain(centre["solution"]) == "type = center"
+    f = functions(centre)
+    assert f["lambda"].endswith("+/- i 1")
+    assert sp.sympify(f["tr"].split(" = ")[1]) == 0
+    assert sp.sympify(f["det"].split(" = ")[1]) == 1
+
+    saddle = topic(engine, "geom_phase_geometry", a=1, b=0, c=0, d=-1)
+    assert_checks(saddle)
+    matrix = sp.Matrix([[1, 0], [0, -1]])
+    f = functions(saddle)
+    got = {sp.sympify(f["lambda_1"].split(" = ")[1]),
+           sp.sympify(f["lambda_2"].split(" = ")[1])}
+    assert got == set(matrix.eigenvals())
+    assert f["stable_subspace"] == "stable_subspace = span(v_2)"
+    assert f["unstable_subspace"] == "unstable_subspace = span(v_1)"
+
+    node = topic(engine, "geom_phase_geometry", a=-1, b=1, c=0, d=-2)
+    assert_checks(node)
+    assert plain(node["solution"]) == "type = stable_node"
+    matrix = sp.Matrix([[-1, 1], [0, -2]])
+    f = functions(node)
+    for key, eigenvalue in (("v_1", -1), ("v_2", -2)):
+        vector = sp.Matrix(sp.sympify(f[key].split(" = ")[1]))
+        assert sp.simplify(matrix * vector - eigenvalue * vector) == sp.zeros(2, 1)
+
+
+def test_scene_2d_curves_isoclines_and_phase(engine: Engine) -> None:
+    curve = engine.call(
+        {"mode": "geom_scene_2d", "scene": "curve", "form": "parametric",
+         "x": "cos(t)", "y": "sin(t)", "var": "t", "at": 0}
+    )
+    assert curve["ok"], curve.get("error")
+    roles = {prim["role"] for prim in curve["prims"]}
+    assert {"curve", "p", "tangent", "normal"} <= roles
+    assert curve["xmin"] < -1 and curve["xmax"] > 1
+
+    evolute = engine.call(
+        {"mode": "geom_scene_2d", "scene": "evolute", "form": "parametric",
+         "x": "cos(t)", "y": "sin(t)", "var": "t", "at": 0}
+    )
+    assert evolute["ok"], evolute.get("error")
+    roles = {prim["role"] for prim in evolute["prims"]}
+    assert {"curve", "evolute", "osculating", "center"} <= roles
+
+    isoclines = engine.call(
+        {"mode": "geom_scene_2d", "scene": "isoclines", "field_f": "x^2+y^2",
+         "m": "1", "x": "x", "y": "y"}
+    )
+    assert isoclines["ok"], isoclines.get("error")
+    roles = {prim["role"] for prim in isoclines["prims"]}
+    assert {"field", "isocline"} <= roles
+
+    # The workbench sends the catalogue fields (`f`, `p`, `q`, `m`), not the
+    # scene-prefixed aliases; both spellings must produce the same picture.
+    catalogue = engine.call(
+        {"mode": "geom_scene_2d", "scene": "isoclines", "f": "x^2+y^2",
+         "m": "0,1,-1", "p": "1", "q": "y - x"}
+    )
+    assert catalogue["ok"], catalogue.get("error")
+    roles = {prim["role"] for prim in catalogue["prims"]}
+    assert {"field", "isocline"} <= roles
+    assert sum(1 for prim in catalogue["prims"] if prim["role"] == "isocline") > 0
+
+    phase = engine.call(
+        {"mode": "geom_scene_2d", "scene": "phase", "a": 1, "b": 0,
+         "c": 0, "d": -1}
+    )
+    assert phase["ok"], phase.get("error")
+    roles = {prim["role"] for prim in phase["prims"]}
+    assert {"field", "nullcline_x", "nullcline_y", "stable", "unstable"} <= roles
+
+    for prim in phase["prims"]:
+        for key in ("x", "y", "x2", "y2", "a", "b", "c"):
+            if key in prim:
+                assert prim[key] is None or sp.Float(prim[key]).is_finite
+
+    bad = engine.call(
+        {"mode": "geom_scene_2d", "scene": "curve", "form": "nope"}
+    )
+    assert not bad["ok"]
+    assert bad["error"]

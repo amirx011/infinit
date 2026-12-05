@@ -117,8 +117,56 @@ std::string randomText(std::mt19937_64& rng) {
     return text;
 }
 
+std::string geomTopicRequest(std::mt19937_64& rng, const std::string& e) {
+    static const char* const topics[] = {
+        "geom_line_2d",       "geom_triangle_solver", "geom_curve_2d_diff",
+        "geom_osculating_evolute", "geom_frenet_3d",  "geom_arc_reparam",
+        "geom_isoclines",     "geom_phase_geometry"};
+    static const char* const keys[] = {"x",  "y",  "z",    "r",  "f", "p",
+                                       "q",  "m",  "a",    "b",  "c", "d",
+                                       "at", "t0", "t1",   "var", "n"};
+    std::string out = "{\"mode\":\"topic\",\"topic\":\"";
+    out += topics[rng() % (sizeof(topics) / sizeof(topics[0]))];
+    out += "\",\"lang\":\"en\"";
+    const int fields = 1 + static_cast<int>(rng() % 4);
+    for (int i = 0; i < fields; ++i) {
+        out += ",\"";
+        out += keys[rng() % (sizeof(keys) / sizeof(keys[0]))];
+        out += "\":\"";
+        out += e;
+        out += "\"";
+    }
+    out += "}";
+    return out;
+}
+
+std::string geomSceneRequest(std::mt19937_64& rng, const std::string& e) {
+    static const char* const scenes[] = {"curve", "evolute", "isoclines",
+                                         "phase", "nope"};
+    static const char* const forms[] = {"parametric", "explicit", "polar",
+                                        "nope"};
+    std::string out = "{\"mode\":\"geom_scene_2d\",\"scene\":\"";
+    out += scenes[rng() % (sizeof(scenes) / sizeof(scenes[0]))];
+    out += "\"";
+    if (rng() % 2) {
+        out += ",\"form\":\"";
+        out += forms[rng() % (sizeof(forms) / sizeof(forms[0]))];
+        out += "\"";
+    }
+    if (rng() % 2) out += ",\"x\":\"" + e + "\"";
+    if (rng() % 2) out += ",\"y\":\"" + e + "\"";
+    if (rng() % 3 == 0) out += ",\"r\":\"" + e + "\"";
+    if (rng() % 3 == 0) out += ",\"f\":\"" + e + "\"";
+    if (rng() % 3 == 0) out += ",\"p\":\"" + e + "\"";
+    if (rng() % 3 == 0) out += ",\"q\":\"" + e + "\"";
+    if (rng() % 3 == 0) out += ",\"m\":\"" + e + "\"";
+    out += ",\"samples\":" + std::to_string(rng() % 400);
+    out += "}";
+    return out;
+}
+
 std::string request(std::mt19937_64& rng, const std::string& input) {
-    std::uniform_int_distribution<int> modePick(0, 11);
+    std::uniform_int_distribution<int> modePick(0, 13);
     const int mode = modePick(rng);
     const std::string e = escape(input);
     switch (mode) {
@@ -150,6 +198,10 @@ std::string request(std::mt19937_64& rng, const std::string& input) {
         case 10:
             return "{\"mode\":\"behaviour\",\"input\":\"" + e +
                    "\",\"xmin\":-3,\"xmax\":3}";
+        case 12:
+            return geomTopicRequest(rng, e);
+        case 13:
+            return geomSceneRequest(rng, e);
         default: {
             // Deliberately broken JSON: missing quote, trailing comma, depth.
             std::string broken = "{\"mode\":\"ode\",\"input\":\"" + e;

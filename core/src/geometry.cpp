@@ -19,7 +19,7 @@ struct GeomRoute {
 };
 
 // Populated incrementally as each phase's workbenches are implemented.
-constexpr std::array<GeomRoute, 11> kGeomRoutes{{
+constexpr std::array<GeomRoute, 17> kGeomRoutes{{
     {"geom_line_2d", geomLine2dTopic},
     {"geom_triangle_solver", geomTriangleSolverTopic},
     {"geom_triangle_centers", geomTriangleCentersTopic},
@@ -31,6 +31,12 @@ constexpr std::array<GeomRoute, 11> kGeomRoutes{{
     {"geom_line_plane_3d", geomLinePlane3dTopic},
     {"geom_sphere_3d", geomSphere3dTopic},
     {"geom_coords_convert", geomCoordsConvertTopic},
+    {"geom_curve_2d_diff", geomCurve2dDiffTopic},
+    {"geom_osculating_evolute", geomOsculatingEvoluteTopic},
+    {"geom_frenet_3d", geomFrenet3dTopic},
+    {"geom_arc_reparam", geomArcReparamTopic},
+    {"geom_isoclines", geomIsoclinesTopic},
+    {"geom_phase_geometry", geomPhaseGeometryTopic},
 }};
 
 }  // namespace

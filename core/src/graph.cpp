@@ -7,10 +7,12 @@
 #include "poly.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <limits>
 #include <set>
 #include <utility>
+#include <vector>
 
 namespace ode {
 namespace {
@@ -1426,6 +1428,425 @@ GeomScene2DOutput buildGeomScene2D(const std::map<std::string, std::string>& val
         out.ymin = cy - half;
         out.ymax = cy + half;
     };
+
+    // ------------------------------------------------------- curve scenes
+    const auto sceneIt = values.find("scene");
+    std::string scene = sceneIt == values.end() ? "" : sceneIt->second;
+    if (scene.empty()) {
+        if (values.count("form")) {
+            scene = "curve";
+        } else if (values.count("field_f") || values.count("field_p") ||
+                   values.count("f")) {
+            scene = "isoclines";
+        }
+    }
+
+    if (scene == "curve" || scene == "evolute") {
+        const std::string form =
+            values.count("form") ? values.at("form") : "parametric";
+        const std::string var =
+            values.count("var") ? values.at("var") : "t";
+        Ex ex;
+        Ex ey;
+        try {
+            if (form == "explicit") {
+                ex = Sym(var);
+                ey = simplify(parseExpr(values.count("y")
+                                            ? values.at("y")
+                                            : "(" + var + ")^2"));
+            } else if (form == "polar") {
+                const Ex radius = simplify(parseExpr(
+                    values.count("r") ? values.at("r") : "1"));
+                ex = Mul(radius, Fn("cos", {Sym(var)}));
+                ey = Mul(radius, Fn("sin", {Sym(var)}));
+            } else if (form == "parametric") {
+                ex = simplify(parseExpr(values.count("x")
+                                            ? values.at("x")
+                                            : "cos(" + var + ")"));
+                ey = simplify(parseExpr(values.count("y")
+                                            ? values.at("y")
+                                            : "sin(" + var + ")"));
+            } else {
+                out.error = "unknown curve form";
+                return out;
+            }
+        } catch (...) {
+            out.error = "invalid curve expression";
+            return out;
+        }
+        if (!ex || !ey) {
+            out.error = "invalid curve expression";
+            return out;
+        }
+
+        const Ex dx = simplifyStrong(diff(ex, var));
+        const Ex dy = simplifyStrong(diff(ey, var));
+        const Ex ddx = simplifyStrong(diff(dx, var));
+        const Ex ddy = simplifyStrong(diff(dy, var));
+        const Ex speedSq = simplifyStrong(Add(Mul(dx, dx), Mul(dy, dy)));
+        const Ex speed = simplifyStrong(Sqrt(speedSq));
+        const Ex curvature = simplifyStrong(
+            Mul(Add(Mul(dx, ddy), Mul(Num(-1), Mul(dy, ddx))),
+                Pow(speed, Num(-3))));
+
+        double lo = form == "explicit" ? -3.0 : -6.283185307179586;
+        double hi = form == "explicit" ? 3.0 : 6.283185307179586;
+        lo = sceneValue(values, "t0", lo, &ok);
+        hi = sceneValue(values, "t1", hi, &ok);
+        if (!ok || !(lo < hi)) {
+            out.error = "invalid parameter range";
+            return out;
+        }
+        const double at = sceneValue(values, "at",
+                                     form == "explicit" ? 1.0 : 0.0, &ok);
+        if (!ok) {
+            out.error = "invalid parameter";
+            return out;
+        }
+
+        const int samples = std::max(
+            24, std::min(800, static_cast<int>(std::lround(
+                                  sceneValue(values, "samples", 240, &ok)))));
+        std::vector<std::pair<double, double>> points;
+        points.reserve(static_cast<size_t>(samples) + 1);
+        for (int i = 0; i <= samples; ++i) {
+            const double t = lo + (hi - lo) * static_cast<double>(i) / samples;
+            bool gx = false;
+            bool gy = false;
+            const double x = evalReal(ex, {{var, t}}, &gx);
+            const double y = evalReal(ey, {{var, t}}, &gy);
+            if (!gx || !gy || !std::isfinite(x) || !std::isfinite(y)) {
+                points.emplace_back(std::nan(""), std::nan(""));
+            } else {
+                points.emplace_back(x, y);
+                include(x, y);
+            }
+        }
+        for (size_t i = 1; i < points.size(); ++i) {
+            const auto& p = points[i - 1];
+            const auto& q = points[i];
+            if (std::isfinite(p.first) && std::isfinite(q.first)) {
+                addSegment(p.first, p.second, q.first, q.second, "curve", false);
+            }
+        }
+
+        double span = 4.0;
+        if (haveBounds) span = std::max(maxX - minX, maxY - minY);
+        const double arrow = std::max(0.2, 0.14 * span);
+
+        bool pxOk = false;
+        bool pyOk = false;
+        const double px = evalReal(ex, {{var, at}}, &pxOk);
+        const double py = evalReal(ey, {{var, at}}, &pyOk);
+        if (pxOk && pyOk && std::isfinite(px) && std::isfinite(py)) {
+            addPoint(px, py, "p");
+            bool sOk = false;
+            const double sp = evalReal(speed, {{var, at}}, &sOk);
+            if (sOk && std::isfinite(sp) && sp > 1e-12) {
+                bool txOk = false;
+                bool tyOk = false;
+                const double tx = evalReal(dx, {{var, at}}, &txOk) / sp;
+                const double ty = evalReal(dy, {{var, at}}, &tyOk) / sp;
+                if (txOk && tyOk) {
+                    addSegment(px, py, px + arrow * tx, py + arrow * ty,
+                               "tangent", false);
+                    addSegment(px, py, px - arrow * ty, py + arrow * tx,
+                               "normal", true);
+                }
+            }
+        }
+
+        if (scene == "evolute") {
+            bool kOk = false;
+            const double kappa = evalReal(curvature, {{var, at}}, &kOk);
+            if (kOk && std::isfinite(kappa) && std::fabs(kappa) > 1e-12) {
+                bool nxOk = false;
+                bool nyOk = false;
+                const double nx = -evalReal(dy, {{var, at}}, &nxOk) /
+                                  evalReal(speed, {{var, at}}, &nxOk);
+                const double ny = evalReal(dx, {{var, at}}, &nyOk) /
+                                  evalReal(speed, {{var, at}}, &nyOk);
+                if (nxOk && nyOk && std::isfinite(nx) && std::isfinite(ny)) {
+                    const double cx = px + nx / kappa;
+                    const double cy = py + ny / kappa;
+                    addCircle(cx, cy, std::fabs(1.0 / kappa), "osculating");
+                    addPoint(cx, cy, "center");
+                }
+            }
+            // The evolute is the locus of the centres of curvature.
+            std::vector<std::pair<double, double>> evolute;
+            evolute.reserve(static_cast<size_t>(samples) + 1);
+            for (int i = 0; i <= samples; ++i) {
+                const double t =
+                    lo + (hi - lo) * static_cast<double>(i) / samples;
+                bool sOk = false;
+                bool kOk2 = false;
+                const double sp = evalReal(speed, {{var, t}}, &sOk);
+                const double k = evalReal(curvature, {{var, t}}, &kOk2);
+                bool xOk = false;
+                bool yOk = false;
+                const double x = evalReal(ex, {{var, t}}, &xOk);
+                const double y = evalReal(ey, {{var, t}}, &yOk);
+                bool dxOk = false;
+                bool dyOk = false;
+                const double vx = evalReal(dx, {{var, t}}, &dxOk);
+                const double vy = evalReal(dy, {{var, t}}, &dyOk);
+                if (!sOk || !kOk2 || !xOk || !yOk || !dxOk || !dyOk ||
+                    !std::isfinite(sp) || !std::isfinite(k) ||
+                    std::fabs(sp) < 1e-12 || std::fabs(k) < 1e-12) {
+                    evolute.emplace_back(std::nan(""), std::nan(""));
+                    continue;
+                }
+                const double exv = x - vy / (sp * k);
+                const double eyv = y + vx / (sp * k);
+                evolute.emplace_back(exv, eyv);
+                include(exv, eyv);
+            }
+            for (size_t i = 1; i < evolute.size(); ++i) {
+                const auto& p = evolute[i - 1];
+                const auto& q = evolute[i];
+                if (std::isfinite(p.first) && std::isfinite(q.first)) {
+                    addSegment(p.first, p.second, q.first, q.second, "evolute",
+                               true);
+                }
+            }
+        }
+
+        finishBounds(40.0);
+        out.ok = true;
+        return out;
+    }
+
+    // --------------------------------------------------- isocline scenes
+    if (scene == "isoclines") {
+        const std::string xv = values.count("x") ? values.at("x") : "x";
+        const std::string yv = values.count("y") ? values.at("y") : "y";
+        const std::string rawF =
+            values.count("field_f") ? values.at("field_f")
+            : values.count("f")     ? values.at("f")
+                                    : "";
+        Ex slope;
+        Ex p;
+        Ex q;
+        std::vector<double> ms;
+        try {
+            if (values.count("m")) {
+                const std::string raw = values.at("m");
+                std::string piece;
+                for (size_t i = 0; i <= raw.size(); ++i) {
+                    if (i == raw.size() || raw[i] == ',') {
+                        if (!piece.empty()) {
+                            bool mok = true;
+                            const double m =
+                                sceneValue({{"m", piece}}, "m", 0.0, &mok);
+                            if (!mok) {
+                                out.error = "invalid isocline slope";
+                                return out;
+                            }
+                            ms.push_back(m);
+                        }
+                        piece.clear();
+                    } else if (!std::isspace(static_cast<unsigned char>(raw[i]))) {
+                        piece.push_back(raw[i]);
+                    }
+                }
+            }
+            if (ms.empty()) ms.push_back(0.0);
+            if (!rawF.empty()) {
+                slope = simplify(parseExpr(rawF));
+            } else {
+                p = simplify(parseExpr(
+                    values.count("field_p") ? values.at("field_p")
+                    : values.count("p")     ? values.at("p")
+                                            : "1"));
+                q = simplify(parseExpr(
+                    values.count("field_q") ? values.at("field_q")
+                    : values.count("q")     ? values.at("q")
+                                            : "y - x"));
+                slope = simplifyStrong(Mul(q, Pow(p, Num(-1))));
+            }
+        } catch (...) {
+            out.error = "invalid isocline field";
+            return out;
+        }
+        if (!slope) {
+            out.error = "invalid isocline field";
+            return out;
+        }
+
+        const double xmin = sceneValue(values, "xmin", -5.0, &ok);
+        const double xmax = sceneValue(values, "xmax", 5.0, &ok);
+        const double ymin = sceneValue(values, "ymin", -5.0, &ok);
+        const double ymax = sceneValue(values, "ymax", 5.0, &ok);
+        if (!ok || !(xmin < xmax) || !(ymin < ymax)) {
+            out.error = "invalid window";
+            return out;
+        }
+        const int grid = std::max(
+            5, std::min(41, static_cast<int>(std::lround(
+                                  sceneValue(values, "grid", 19, &ok)))));
+        const double cell = std::min((xmax - xmin) / grid, (ymax - ymin) / grid);
+        for (int i = 0; i <= grid; ++i) {
+            const double x = xmin + (xmax - xmin) * i / grid;
+            for (int j = 0; j <= grid; ++j) {
+                const double y = ymin + (ymax - ymin) * j / grid;
+                bool sok = false;
+                const double s = evalReal(slope, {{xv, x}, {yv, y}}, &sok);
+                if (!sok || !std::isfinite(s)) continue;
+                include(x, y);
+                const double norm = std::sqrt(1.0 + s * s);
+                const double ux = 1.0 / norm;
+                const double uy = s / norm;
+                const double half = 0.35 * cell;
+                addSegment(x - half * ux, y - half * uy, x + half * ux,
+                           y + half * uy, "field", false);
+            }
+        }
+
+        // Marching squares on each level set g(x, y) = 0.
+        const int ng = 70;
+        for (const double m : ms) {
+            const Ex level =
+                rawF.empty()
+                    ? simplifyStrong(Add(
+                          q, Mul(Num(-1),
+                                 Mul(Num(Rational::fromDouble(m)), p))))
+                    : simplifyStrong(Add(
+                          slope,
+                          Mul(Num(-1), Num(Rational::fromDouble(m)))));
+            bool drew = false;
+            auto sampleLevel = [&](double x, double y, bool* good) {
+                return evalReal(level, {{xv, x}, {yv, y}}, good);
+            };
+            for (int i = 0; i < ng; ++i) {
+                const double xa = xmin + (xmax - xmin) * i / ng;
+                const double xb = xmin + (xmax - xmin) * (i + 1) / ng;
+                for (int j = 0; j < ng; ++j) {
+                    const double ya = ymin + (ymax - ymin) * j / ng;
+                    const double yb = ymin + (ymax - ymin) * (j + 1) / ng;
+                    bool o00 = false, o10 = false, o11 = false, o01 = false;
+                    const double v00 = sampleLevel(xa, ya, &o00);
+                    const double v10 = sampleLevel(xb, ya, &o10);
+                    const double v11 = sampleLevel(xb, yb, &o11);
+                    const double v01 = sampleLevel(xa, yb, &o01);
+                    if (!o00 || !o10 || !o11 || !o01) continue;
+                    std::vector<std::pair<double, double>> hits;
+                    auto edge = [&](double x1, double y1, double v1, double x2,
+                                    double y2, double v2) {
+                        if ((v1 < 0.0) == (v2 < 0.0)) return;
+                        const double d = v1 - v2;
+                        if (std::fabs(d) < 1e-18) return;
+                        const double t = v1 / d;
+                        hits.emplace_back(x1 + t * (x2 - x1),
+                                          y1 + t * (y2 - y1));
+                    };
+                    edge(xa, ya, v00, xb, ya, v10);
+                    edge(xb, ya, v10, xb, yb, v11);
+                    edge(xb, yb, v11, xa, yb, v01);
+                    edge(xa, yb, v01, xa, ya, v00);
+                    if (hits.size() >= 2) {
+                        addSegment(hits[0].first, hits[0].second,
+                                   hits[1].first, hits[1].second, "isocline",
+                                   false);
+                        drew = true;
+                    }
+                }
+            }
+            // A level set that touches zero without crossing it, such as
+            // x^2 + y^2 = 0, has no sign change for marching squares; keep the
+            // single point so the picture still shows the isocline.
+            if (!drew) {
+                double best = std::numeric_limits<double>::infinity();
+                double bx = 0.0;
+                double by = 0.0;
+                for (int i = 0; i <= ng; ++i) {
+                    const double x = xmin + (xmax - xmin) * i / ng;
+                    for (int j = 0; j <= ng; ++j) {
+                        const double y = ymin + (ymax - ymin) * j / ng;
+                        bool vok = false;
+                        const double v = sampleLevel(x, y, &vok);
+                        if (vok && std::isfinite(v) && std::fabs(v) < best) {
+                            best = std::fabs(v);
+                            bx = x;
+                            by = y;
+                        }
+                    }
+                }
+                if (std::isfinite(best) && best < 1e-9 * (1.0 + std::fabs(m))) {
+                    addPoint(bx, by, "isocline");
+                }
+            }
+        }
+        finishBounds(30.0);
+        out.ok = true;
+        return out;
+    }
+
+    // ------------------------------------------------------ phase scenes
+    if (scene == "phase") {
+        const double a = sceneValue(values, "a", 0.0, &ok);
+        const double b = sceneValue(values, "b", 1.0, &ok);
+        const double c = sceneValue(values, "c", -1.0, &ok);
+        const double d = sceneValue(values, "d", 0.0, &ok);
+        const double xmin = sceneValue(values, "xmin", -5.0, &ok);
+        const double xmax = sceneValue(values, "xmax", 5.0, &ok);
+        const double ymin = sceneValue(values, "ymin", -5.0, &ok);
+        const double ymax = sceneValue(values, "ymax", 5.0, &ok);
+        if (!ok || !(xmin < xmax) || !(ymin < ymax)) {
+            out.error = "invalid window";
+            return out;
+        }
+        const int grid = std::max(
+            5, std::min(41, static_cast<int>(std::lround(
+                                  sceneValue(values, "grid", 19, &ok)))));
+        const double cell = std::min((xmax - xmin) / grid, (ymax - ymin) / grid);
+        for (int i = 0; i <= grid; ++i) {
+            const double x = xmin + (xmax - xmin) * i / grid;
+            for (int j = 0; j <= grid; ++j) {
+                const double y = ymin + (ymax - ymin) * j / grid;
+                const double vx = a * x + b * y;
+                const double vy = c * x + d * y;
+                const double norm = std::hypot(vx, vy);
+                if (!std::isfinite(norm) || norm < 1e-12) continue;
+                include(x, y);
+                const double half = 0.35 * cell;
+                addSegment(x - half * vx / norm, y - half * vy / norm,
+                           x + half * vx / norm, y + half * vy / norm, "field",
+                           false);
+            }
+        }
+        addLine(a, b, 0.0, "nullcline_x");
+        addLine(c, d, 0.0, "nullcline_y");
+
+        const double tr = a + d;
+        const double det = a * d - b * c;
+        const double disc = tr * tr - 4.0 * det;
+        if (disc >= 0.0) {
+            const double root = std::sqrt(std::max(0.0, disc));
+            const double l1 = 0.5 * (tr + root);
+            const double l2 = 0.5 * (tr - root);
+            auto eigenline = [&](double lam, const char* role) {
+                double vx = b;
+                double vy = lam - a;
+                if (std::fabs(vx) < 1e-12 && std::fabs(vy) < 1e-12) {
+                    vx = lam - d;
+                    vy = c;
+                }
+                if (std::fabs(vx) < 1e-12 && std::fabs(vy) < 1e-12) {
+                    vx = 1.0;
+                    vy = 0.0;
+                }
+                addLine(vy, -vx, 0.0, role);
+            };
+            eigenline(l1, l1 < 0.0 ? "stable" : "unstable");
+            if (std::fabs(l1 - l2) > 1e-12) {
+                eigenline(l2, l2 < 0.0 ? "stable" : "unstable");
+            }
+        }
+        finishBounds(30.0);
+        out.ok = true;
+        return out;
+    }
 
     // ------------------------------------------------------------ two lines
     const bool hasLine = values.count("a1") || values.count("b1") ||

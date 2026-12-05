@@ -7,6 +7,7 @@
 #include "solver.hpp"
 #include "topics.hpp"
 
+#include <algorithm>
 #include <climits>
 #include <iostream>
 #include <map>
@@ -26,6 +27,23 @@ static void expect(bool condition, const std::string& what) {
 
 static bool isNum(const Ex& e, long long n) {
     return e && geom::isZeroEx(Add(e, Num(-n)));
+}
+
+static bool hasFn(const Result& r, const std::string& entry) {
+    return std::find(r.functions.begin(), r.functions.end(), entry) !=
+           r.functions.end();
+}
+
+static bool hasWarning(const Result& r, const std::string& code) {
+    return std::find(r.warnings.begin(), r.warnings.end(), code) !=
+           r.warnings.end();
+}
+
+static bool hasCheck(const Result& r, const std::string& key) {
+    for (const auto& c : r.checks) {
+        if (c.nameKey == key) return true;
+    }
+    return false;
 }
 
 int main() {
@@ -621,6 +639,227 @@ int main() {
         const Result r = solveTopic(req);
         expect(!r.ok && r.errorCode == "geom_unknown_coordinate_system",
                "an unknown coordinate system is refused");
+    }
+
+    // ---------------------------------------------------------- Phase 2
+    {
+        // The unit circle has constant signed curvature 1 and an exact frame.
+        TopicRequest req;
+        req.topic = "geom_curve_2d_diff";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "geom_curve_2d_diff verifies the circle");
+        expect(r.solution && toPlain(r.solution) == "kappa = 1",
+               "the circle has kappa = 1");
+        expect(r.checks.size() == 5 && r.functions.size() == 8,
+               "geom_curve_2d_diff emits the frame, curvature and profile");
+        expect(hasFn(r, "kappa(t) = 1") && hasFn(r, "rho = 1"),
+               "the curvature profile and radius are reported");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_curve_2d_diff";
+        req.lang = "en";
+        req.strs = {{"form", "explicit"}, {"y", "x^2"}, {"var", "x"},
+                    {"at", "1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the parabola curvature verifies");
+        expect(r.solution && toPlain(r.solution) == "kappa = 2/5^(3/2)",
+               "y = x^2 has kappa(1) = 2/5^(3/2)");
+        expect(hasFn(r, "kappa(x) = 2/(4*x^2 + 1)^(3/2)"),
+               "the curvature profile uses the explicit variable");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_curve_2d_diff";
+        req.lang = "en";
+        req.strs = {{"form", "polar"}, {"r", "1+cos(t)"}, {"at", "pi/2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the cardioid curvature verifies");
+        expect(r.solution && toPlain(r.solution) == "kappa = 3/2^(3/2)",
+               "the cardioid has kappa(pi/2) = 3/2^(3/2)");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_curve_2d_diff";
+        req.lang = "en";
+        req.strs = {{"form", "nope"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_unknown_curve_form",
+               "an unknown curve form is refused");
+    }
+
+    {
+        // The helix (cos t, sin t, t) is the canonical kappa = tau = 1/2 case.
+        TopicRequest req;
+        req.topic = "geom_frenet_3d";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the Frenet frame of the helix verifies");
+        expect(r.solution && toPlain(r.solution) == "kappa = 1/2",
+               "the helix has kappa = 1/2");
+        expect(hasFn(r, "tau = 1/2") && hasFn(r, "tau(t) = 1/2"),
+               "the helix has tau = 1/2");
+        expect(r.checks.size() == 5, "all five Frenet identities are checked");
+        expect(hasCheck(r, "check.geom_frenet_equation"),
+               "the Frenet equation is machine-checked");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_frenet_3d";
+        req.lang = "en";
+        req.strs = {{"x", "t"}, {"y", "2*t"}, {"z", "3*t"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "a straight line is a valid answer");
+        expect(r.solution && toPlain(r.solution) == "kappa = 0",
+               "a straight line has kappa = 0");
+        expect(hasWarning(r, "warning.geom_straight_line_frame_undefined"),
+               "the missing Frenet frame is labelled");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_frenet_3d";
+        req.lang = "en";
+        req.strs = {{"x", "cos(t)"}, {"y", "sin(t)"}, {"z", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the planar circle verifies");
+        expect(hasFn(r, "tau = 0"), "a planar curve has zero torsion");
+    }
+
+    {
+        // The evolute of a circle collapses to its centre; the involute is exact.
+        TopicRequest req;
+        req.topic = "geom_osculating_evolute";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the osculating circle verifies");
+        expect(r.solution && toPlain(r.solution) == "C = (0, 0)",
+               "the circle centre is the origin");
+        expect(hasFn(r, "s(t) = t") && hasFn(r, "E(t) = (0, 0)"),
+               "the arc length and evolute are exact");
+        expect(r.checks.size() == 3 && r.steps.size() == 3,
+               "the centre, evolute and involute are all reported");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_osculating_evolute";
+        req.lang = "en";
+        req.strs = {{"form", "explicit"}, {"y", "0"}, {"var", "x"},
+                    {"at", "0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_zero_curvature",
+               "a flat curve has no osculating circle");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_arc_reparam";
+        req.lang = "en";
+        req.strs = {{"x", "cos(t)"}, {"y", "sin(t)"}, {"z", "0"},
+                    {"t0", "0"}, {"t1", "2*pi"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the circle arc length verifies");
+        expect(r.solution && toPlain(r.solution) == "s(t) = t",
+               "the unit circle is already arc-length parametrized");
+        expect(hasFn(r, "t(s) = s"), "the inverse reparametrization is exact");
+        expect(r.checks.size() == 2, "the speed derivative and quadrature agree");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_arc_reparam";
+        req.lang = "en";
+        req.strs = {{"x", "cos(t)"}, {"y", "sin(t)"}, {"z", "t"},
+                    {"t0", "0"}, {"t1", "2*pi"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the helix arc length verifies");
+        expect(r.solution && toPlain(r.solution) == "s(t) = t*sqrt(2)",
+               "the helix has s = sqrt(2) t");
+    }
+
+    {
+        // y = t^2 closes with asinh; the inverse is not affine and is labelled.
+        TopicRequest req;
+        req.topic = "geom_arc_reparam";
+        req.lang = "en";
+        req.strs = {{"x", "t"}, {"y", "t^2"}, {"z", "0"},
+                    {"t0", "0"}, {"t1", "1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the parabola arc length verifies");
+        expect(hasWarning(r, "warning.geom_arc_inversion_numeric"),
+               "a non-affine arc length is not inverted silently");
+        expect(r.checks.size() == 2, "the numeric quadrature matches");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_isoclines";
+        req.lang = "en";
+        req.strs = {{"f", "x^2+y^2"}, {"m", "0,1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the isoclines of a radial field verify");
+        expect(hasFn(r, "isocline(0) = x^2 + y^2 = 0") &&
+                   hasFn(r, "isocline(1) = x^2 + y^2 - 1 = 0"),
+               "both isocline equations are exact");
+        expect(hasCheck(r, "check.geom_isocline_slope"),
+               "a numeric witness confirms the slope on the isocline");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_isoclines";
+        req.lang = "en";
+        req.strs = {{"p", "0"}, {"q", "y"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_degenerate_field",
+               "a vertical field with p = 0 is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_phase_geometry";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the centre phase portrait verifies");
+        expect(r.solution && toPlain(r.solution) == "type = center",
+               "A = [[0, 1], [-1, 0]] is a centre");
+        expect(hasFn(r, "lambda = 0 +/- i 1"),
+               "the complex pair is reported exactly");
+        expect(r.checks.size() == 2, "trace and determinant identities hold");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_phase_geometry";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "0"}, {"d", "-1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the saddle verifies");
+        expect(r.solution && toPlain(r.solution) == "type = saddle",
+               "A = diag(1, -1) is a saddle");
+        expect(hasFn(r, "stable_subspace = span(v_2)") &&
+                   hasFn(r, "unstable_subspace = span(v_1)"),
+               "the stable and unstable eigenlines are identified");
+        expect(r.checks.size() == 4, "both eigenvectors are verified");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_phase_geometry";
+        req.lang = "en";
+        req.strs = {{"a", "-1"}, {"b", "1"}, {"c", "0"}, {"d", "-2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the stable node verifies");
+        expect(r.solution && toPlain(r.solution) == "type = stable_node",
+               "A = [[-1, 1], [0, -2]] is a stable node");
+        expect(hasFn(r, "lambda_1 = -1") && hasFn(r, "lambda_2 = -2"),
+               "the distinct real eigenvalues are exact");
     }
 
     if (failures == 0) {
