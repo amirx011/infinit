@@ -1,11 +1,26 @@
 // Infinit Lab — numeric certificates (RPN compiled in C++, evaluated in C)
 #pragma once
 #include "expr.hpp"
+#include "numeric_c.h"
 #include "solver.hpp"
 #include <map>
 #include <string>
+#include <vector>
 
 namespace ode {
+
+// A parsed expression compiled once into RPN.  Mesh and field sampling evaluate
+// the same program at thousands of points, so they must not recompile the AST
+// per point.  `vars` maps each free symbol to its slot in the values array.
+struct RealProgram {
+    std::vector<OdeInstr> code;
+    std::map<std::string, int> vars;
+    bool ok = false;
+
+    double eval(const double* values) const;
+};
+
+RealProgram compileReal(const Ex& e);
 
 double evalReal(const Ex& e, const std::map<std::string, double>& vars, bool* ok = nullptr);
 bool numericallyZero(const Ex& e, const std::vector<std::string>& syms, int samples = 8, double tol = 1e-7);

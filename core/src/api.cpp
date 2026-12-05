@@ -433,6 +433,32 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
         o << "]}";
         return o.str();
     }
+    if (mode == "implicit_3d") {
+        const auto mesh = ode::buildImplicit3DMesh(
+            req.str("input"), req.str("x", "x"), req.str("y", "y"), req.str("z", "z"),
+            numberArg(req, "xmin", -4.0), numberArg(req, "xmax", 4.0),
+            numberArg(req, "ymin", -4.0), numberArg(req, "ymax", 4.0),
+            numberArg(req, "zmin", -4.0), numberArg(req, "zmax", 4.0),
+            (int)numberArg(req, "n", 32), (int)numberArg(req, "max_triangles", 16000));
+        if (!mesh.ok) return graphError(mode, mesh.error);
+        std::ostringstream o;
+        o << "{\"ok\":true,\"mode\":\"implicit_3d\""
+          << ",\"xmin\":" << numJson(mesh.xmin) << ",\"xmax\":" << numJson(mesh.xmax)
+          << ",\"ymin\":" << numJson(mesh.ymin) << ",\"ymax\":" << numJson(mesh.ymax)
+          << ",\"zmin\":" << numJson(mesh.zmin) << ",\"zmax\":" << numJson(mesh.zmax)
+          << ",\"nx\":" << mesh.nx << ",\"ny\":" << mesh.ny << ",\"nz\":" << mesh.nz
+          << ",\"capped\":" << (mesh.capped ? "true" : "false")
+          << ",\"vertices\":" << numArrayJson(mesh.vertices)
+          << ",\"normals\":" << numArrayJson(mesh.normals)
+          << ",\"indices\":[";
+        for (size_t i = 0; i < mesh.indices.size(); ++i) {
+            if (i) o << ",";
+            o << mesh.indices[i];
+        }
+        o << "],\"vertex_count\":" << (mesh.vertices.size() / 3)
+          << ",\"triangle_count\":" << (mesh.indices.size() / 3) << "}";
+        return o.str();
+    }
     if (mode == "geom_scene_2d") {
         std::map<std::string, std::string> values;
         static const char* const kSceneKeys[] = {
@@ -1272,7 +1298,7 @@ ODE_API char* ode_solve(const char* request_json) {
         const std::string mode = req.str("mode", "ode");
         if (mode == "sample" || mode == "domain" || mode == "field" ||
             mode == "ode_trajectory" || mode == "surface" ||
-            mode == "geom_scene_2d") {
+            mode == "implicit_3d" || mode == "geom_scene_2d") {
             out = graphResultJson(req, mode);
         } else {
             out = resultJson(handle(req));

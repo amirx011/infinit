@@ -1690,3 +1690,71 @@ def test_scene_2d_curves_isoclines_and_phase(engine: Engine) -> None:
     )
     assert not bad["ok"]
     assert bad["error"]
+
+
+def test_implicit_3d_mesh_matches_the_sphere(engine: Engine) -> None:
+    """The implicit graph mode returns a mesh on F = 0 with unit normals."""
+    import math
+
+    mesh = engine.call(
+        {"mode": "implicit_3d", "input": "x^2 + y^2 + z^2 - 4",
+         "xmin": -3, "xmax": 3, "ymin": -3, "ymax": 3, "zmin": -3, "zmax": 3,
+         "n": 20}
+    )
+    assert mesh["ok"], mesh.get("error")
+    assert mesh["mode"] == "implicit_3d"
+    assert mesh["nx"] == mesh["ny"] == mesh["nz"] == 20
+    assert len(mesh["vertices"]) % 3 == 0
+    assert len(mesh["normals"]) == len(mesh["vertices"])
+    assert len(mesh["indices"]) % 3 == 0
+    assert mesh["vertex_count"] == len(mesh["vertices"]) // 3
+    assert mesh["triangle_count"] == len(mesh["indices"]) // 3
+    assert mesh["triangle_count"] > 0
+    assert not mesh["capped"]
+
+    vertex_count = mesh["vertex_count"]
+    worst_radius = 0.0
+    worst_normal = 0.0
+    for i in range(vertex_count):
+        x, y, z = (mesh["vertices"][3 * i + k] for k in range(3))
+        nx, ny, nz = (mesh["normals"][3 * i + k] for k in range(3))
+        radius = math.sqrt(x * x + y * y + z * z)
+        worst_radius = max(worst_radius, abs(radius - 2.0))
+        worst_normal = max(worst_normal, abs(math.sqrt(nx * nx + ny * ny + nz * nz) - 1))
+        assert -3 - 1e-9 <= x <= 3 + 1e-9
+        assert -3 - 1e-9 <= y <= 3 + 1e-9
+        assert -3 - 1e-9 <= z <= 3 + 1e-9
+        # The outward normal of a sphere is radial; the mesh must agree.
+        if radius > 1e-9:
+            dot = (x * nx + y * ny + z * nz) / radius
+            assert dot > 0.9
+    assert worst_radius < 0.06
+    assert worst_normal < 1e-9
+    for index in mesh["indices"]:
+        assert 0 <= index < vertex_count
+
+    plane = engine.call(
+        {"mode": "implicit_3d", "input": "z", "n": 12}
+    )
+    assert plane["ok"], plane.get("error")
+    assert plane["triangle_count"] == 2 * 12 * 12
+    assert all(abs(plane["vertices"][3 * i + 2]) < 1e-12
+               for i in range(plane["vertex_count"]))
+
+    empty = engine.call(
+        {"mode": "implicit_3d", "input": "x^2 + y^2 + z^2 + 1"}
+    )
+    assert not empty["ok"]
+    assert empty["error"] == "plot.empty_mesh"
+
+    bad = engine.call({"mode": "implicit_3d", "input": "sin(x) + q"})
+    assert not bad["ok"]
+    assert bad["error"] == "plot.unsupported_form"
+
+    capped = engine.call(
+        {"mode": "implicit_3d", "input": "x^2 + y^2 + z^2 - 4",
+         "n": 48, "max_triangles": 1000}
+    )
+    assert capped["ok"], capped.get("error")
+    assert capped["capped"]
+    assert capped["triangle_count"] == 1000

@@ -118,6 +118,29 @@ struct SurfaceOutput {
     std::vector<double> zs; // row-major; NaN marks an undefined sample
 };
 
+// A triangle mesh of the zero set F(x, y, z) = 0 over a bounded box.  Vertices
+// and normals are flat xyz triples; `indices` holds triangle corners.  The
+// mesh is a numeric sample, so it is capped instead of growing without bound.
+struct Implicit3DMeshOutput {
+    bool ok = false;
+    std::string error;
+    double xmin = -4, xmax = 4, ymin = -4, ymax = 4, zmin = -4, zmax = 4;
+    int nx = 0, ny = 0, nz = 0;
+    std::vector<double> vertices; // flat [x0, y0, z0, ...]
+    std::vector<double> normals;  // flat [nx0, ny0, nz0, ...]
+    std::vector<int> indices;     // triangle indices
+    bool capped = false;          // the triangle cap was reached
+};
+
+// Samples F on an (nx+1) x (ny+1) x (nz+1) grid and extracts the zero set with
+// marching tetrahedra.  `resolution` is clamped to [8, 48]; `maxTriangles`
+// bounds the output so the UI keeps its frame budget.
+Implicit3DMeshOutput buildImplicit3DMesh(const std::string& input, const std::string& x,
+                                         const std::string& y, const std::string& z,
+                                         double xmin, double xmax, double ymin, double ymax,
+                                         double zmin, double zmax, int resolution,
+                                         int maxTriangles = 24000);
+
 // Samples z = f(x, y) on a rectangular grid for a contour/heat map.
 SurfaceOutput sampleSurface(const std::string& input, const std::string& x,
                             const std::string& y, double xmin, double xmax, double ymin,

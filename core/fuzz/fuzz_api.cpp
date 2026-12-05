@@ -119,12 +119,23 @@ std::string randomText(std::mt19937_64& rng) {
 
 std::string geomTopicRequest(std::mt19937_64& rng, const std::string& e) {
     static const char* const topics[] = {
-        "geom_line_2d",       "geom_triangle_solver", "geom_curve_2d_diff",
-        "geom_osculating_evolute", "geom_frenet_3d",  "geom_arc_reparam",
-        "geom_isoclines",     "geom_phase_geometry"};
-    static const char* const keys[] = {"x",  "y",  "z",    "r",  "f", "p",
-                                       "q",  "m",  "a",    "b",  "c", "d",
-                                       "at", "t0", "t1",   "var", "n"};
+        "geom_line_2d",          "geom_triangle_solver",  "geom_triangle_centers",
+        "geom_circle_theorems",  "geom_polygon_metrics",  "geom_similarity_ratios",
+        "geom_solids_3d",        "geom_vectors_3d",       "geom_line_plane_3d",
+        "geom_sphere_3d",        "geom_coords_convert",   "geom_curve_2d_diff",
+        "geom_osculating_evolute", "geom_frenet_3d",      "geom_arc_reparam",
+        "geom_isoclines",        "geom_phase_geometry",   "geom_transform_2d",
+        "geom_transform_3d",     "geom_conic_classify",   "geom_quadric_classify",
+        "geom_quadratic_form",   "geom_least_squares_fit", "geom_surface_tangent",
+        "geom_first_fundamental", "geom_second_fundamental", "geom_surface_curvature",
+        "geom_surface_curves",   "geom_christoffel",      "geom_geodesics",
+        "geom_projective_2d",    "geom_barycentric",      "geom_resultant_elim",
+        "geom_bezier_spline",    "geom_voronoi_delaunay"};
+    static const char* const keys[] = {
+        "x",   "y",      "z",     "r",    "f",     "p",      "q",
+        "m",   "a",      "b",     "c",    "d",     "at",     "t0",
+        "t1",  "var",    "n",     "h",    "line",  "points", "weights",
+        "case", "givens", "solid", "system", "form", "steps"};
     std::string out = "{\"mode\":\"topic\",\"topic\":\"";
     out += topics[rng() % (sizeof(topics) / sizeof(topics[0]))];
     out += "\",\"lang\":\"en\"";
@@ -165,8 +176,37 @@ std::string geomSceneRequest(std::mt19937_64& rng, const std::string& e) {
     return out;
 }
 
+std::string implicitMeshRequest(std::mt19937_64& rng, const std::string& e) {
+    std::string out = "{\"mode\":\"implicit_3d\",\"input\":\"" + e + "\"";
+    if (rng() % 2) out += ",\"x\":\"x\"";
+    if (rng() % 2) out += ",\"y\":\"y\"";
+    if (rng() % 2) out += ",\"z\":\"z\"";
+    out += ",\"xmin\":" + std::to_string((int)(rng() % 9) - 4);
+    out += ",\"xmax\":" + std::to_string((int)(rng() % 9) + 1);
+    out += ",\"ymin\":" + std::to_string((int)(rng() % 9) - 4);
+    out += ",\"ymax\":" + std::to_string((int)(rng() % 9) + 1);
+    out += ",\"zmin\":" + std::to_string((int)(rng() % 9) - 4);
+    out += ",\"zmax\":" + std::to_string((int)(rng() % 9) + 1);
+    out += ",\"n\":" + std::to_string(rng() % 64);
+    out += ",\"max_triangles\":" + std::to_string(rng() % 30000);
+    out += "}";
+    return out;
+}
+
+std::string surfaceRequest(std::mt19937_64& rng, const std::string& e) {
+    std::string out = "{\"mode\":\"surface\",\"input\":\"" + e + "\"";
+    out += ",\"xmin\":" + std::to_string((int)(rng() % 9) - 4);
+    out += ",\"xmax\":" + std::to_string((int)(rng() % 9) + 1);
+    out += ",\"ymin\":" + std::to_string((int)(rng() % 9) - 4);
+    out += ",\"ymax\":" + std::to_string((int)(rng() % 9) + 1);
+    out += ",\"nx\":" + std::to_string(rng() % 200);
+    out += ",\"ny\":" + std::to_string(rng() % 200);
+    out += "}";
+    return out;
+}
+
 std::string request(std::mt19937_64& rng, const std::string& input) {
-    std::uniform_int_distribution<int> modePick(0, 13);
+    std::uniform_int_distribution<int> modePick(0, 15);
     const int mode = modePick(rng);
     const std::string e = escape(input);
     switch (mode) {
@@ -202,6 +242,10 @@ std::string request(std::mt19937_64& rng, const std::string& input) {
             return geomTopicRequest(rng, e);
         case 13:
             return geomSceneRequest(rng, e);
+        case 14:
+            return implicitMeshRequest(rng, e);
+        case 15:
+            return surfaceRequest(rng, e);
         default: {
             // Deliberately broken JSON: missing quote, trailing comma, depth.
             std::string broken = "{\"mode\":\"ode\",\"input\":\"" + e;

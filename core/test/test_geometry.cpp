@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <iostream>
 #include <map>
 #include <set>
@@ -1800,6 +1801,84 @@ int main() {
         const Result r = solveTopic(req);
         expect(!r.ok && r.errorCode == "geom_bad_data",
                "non-integer sites are refused to keep the exact arithmetic safe");
+    }
+
+    // ------------------------------------------------- implicit 3D surfaces
+    {
+        const auto mesh = buildImplicit3DMesh("x^2 + y^2 + z^2 - 4", "x", "y", "z", -3, 3,
+                                              -3, 3, -3, 3, 24);
+        expect(mesh.ok, "the implicit sphere meshes");
+        expect(mesh.nx == 24 && mesh.ny == 24 && mesh.nz == 24,
+               "the implicit mesh reports its grid");
+        expect(mesh.vertices.size() % 3 == 0 && mesh.normals.size() == mesh.vertices.size(),
+               "the implicit mesh keeps one normal per vertex");
+        expect(!mesh.indices.empty() && mesh.indices.size() % 3 == 0,
+               "the implicit mesh has whole triangles");
+        expect(!mesh.capped, "the default sphere stays below the triangle cap");
+        double maxRadius = 0;
+        double maxNormal = 0;
+        bool insideBox = true;
+        bool validIndex = true;
+        for (size_t i = 0; i < mesh.vertices.size() / 3; ++i) {
+            const double x = mesh.vertices[3 * i];
+            const double y = mesh.vertices[3 * i + 1];
+            const double z = mesh.vertices[3 * i + 2];
+            maxRadius = std::max(maxRadius, std::fabs(std::sqrt(x * x + y * y + z * z) - 2));
+            if (x < -3 - 1e-9 || x > 3 + 1e-9 || y < -3 - 1e-9 || y > 3 + 1e-9 ||
+                z < -3 - 1e-9 || z > 3 + 1e-9) {
+                insideBox = false;
+            }
+            const double nx = mesh.normals[3 * i];
+            const double ny = mesh.normals[3 * i + 1];
+            const double nz = mesh.normals[3 * i + 2];
+            maxNormal = std::max(
+                maxNormal, std::fabs(std::sqrt(nx * nx + ny * ny + nz * nz) - 1));
+        }
+        for (int index : mesh.indices) {
+            if (index < 0 || index >= (int)(mesh.vertices.size() / 3)) validIndex = false;
+        }
+        expect(maxRadius < 0.05, "every implicit vertex lies on the sphere");
+        expect(maxNormal < 1e-9, "every implicit normal is a unit vector");
+        expect(insideBox, "the implicit mesh stays inside the requested box");
+        expect(validIndex, "every implicit index names a vertex");
+    }
+
+    {
+        const auto mesh = buildImplicit3DMesh("z", "x", "y", "z", -2, 2, -2, 2, -2, 2, 12);
+        expect(mesh.ok && mesh.indices.size() / 3 == 288,
+               "the implicit plane gives two triangles per grid square");
+        bool onPlane = true;
+        for (size_t i = 0; i < mesh.vertices.size() / 3; ++i) {
+            if (std::fabs(mesh.vertices[3 * i + 2]) > 1e-12) onPlane = false;
+        }
+        expect(onPlane, "the implicit plane lies at z = 0");
+    }
+
+    {
+        const auto mesh = buildImplicit3DMesh("x^2 + y^2 + z^2 + 1", "x", "y", "z", -2, 2,
+                                              -2, 2, -2, 2, 12);
+        expect(!mesh.ok && mesh.error == "plot.empty_mesh",
+               "a surface that misses the box is reported honestly");
+    }
+
+    {
+        const auto mesh = buildImplicit3DMesh("sin(x) + q", "x", "y", "z", -2, 2, -2, 2,
+                                              -2, 2, 12);
+        expect(!mesh.ok && mesh.error == "plot.unsupported_form",
+               "an unknown symbol is refused");
+    }
+
+    {
+        const auto mesh = buildImplicit3DMesh("x", "x", "y", "z", 1, 1, -2, 2, -2, 2, 12);
+        expect(!mesh.ok && mesh.error == "plot.empty_window",
+               "an empty implicit window is refused");
+    }
+
+    {
+        const auto mesh = buildImplicit3DMesh("x^2 + y^2 + z^2 - 4", "x", "y", "z", -3, 3,
+                                              -3, 3, -3, 3, 48, 1000);
+        expect(mesh.ok && mesh.capped && mesh.indices.size() / 3 == 1000,
+               "the triangle cap stops a dense implicit mesh");
     }
 
     if (failures == 0) {

@@ -100,16 +100,30 @@ struct Compiler {
     }
 };
 
-double evalReal(const Ex& e, const std::map<std::string, double>& vars, bool* okp) {
+RealProgram compileReal(const Ex& e) {
     Compiler c;
     c.compile(e);
-    if (!c.ok) { if (okp) *okp = false; return std::nan(""); }
-    std::vector<double> vals(c.vars.size(), 0.0);
+    RealProgram program;
+    program.code = std::move(c.code);
+    program.vars = std::move(c.vars);
+    program.ok = c.ok;
+    return program;
+}
+
+double RealProgram::eval(const double* values) const {
+    if (!ok || code.empty()) return std::nan("");
+    return ode_eval_rpn(code.data(), (int)code.size(), values);
+}
+
+double evalReal(const Ex& e, const std::map<std::string, double>& vars, bool* okp) {
+    const RealProgram program = compileReal(e);
+    if (!program.ok) { if (okp) *okp = false; return std::nan(""); }
+    std::vector<double> vals(program.vars.size(), 0.0);
     for (auto& kv : vars) {
-        auto it = c.vars.find(kv.first);
-        if (it != c.vars.end()) vals[it->second] = kv.second;
+        auto it = program.vars.find(kv.first);
+        if (it != program.vars.end()) vals[it->second] = kv.second;
     }
-    double v = ode_eval_rpn(c.code.data(), (int)c.code.size(), vals.data());
+    double v = program.eval(vals.data());
     if (okp) *okp = std::isfinite(v);
     return v;
 }
