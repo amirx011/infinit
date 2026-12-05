@@ -35,6 +35,13 @@ static bool hasFn(const Result& r, const std::string& entry) {
            r.functions.end();
 }
 
+static bool hasFnContaining(const Result& r, const std::string& prefix) {
+    for (const auto& entry : r.functions) {
+        if (entry.rfind(prefix, 0) == 0) return true;
+    }
+    return false;
+}
+
 static bool hasWarning(const Result& r, const std::string& code) {
     return std::find(r.warnings.begin(), r.warnings.end(), code) !=
            r.warnings.end();
@@ -1027,6 +1034,63 @@ int main() {
     }
 
     {
+        // x^2/4 + y^2 = 1: the foci sit at +-sqrt(3) on the major axis.
+        TopicRequest req;
+        req.topic = "geom_conic_classify";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "4"},
+                    {"d", "0"}, {"e", "0"}, {"f", "-4"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the ellipse verifies");
+        expect(r.solution && toPlain(r.solution) == "type = ellipse",
+               "x^2/4 + y^2 = 1 is an ellipse");
+        expect(hasFnContaining(r, "focus_1 ~ ") &&
+                   hasFnContaining(r, "focus_2 ~ "),
+               "both foci are reported");
+        expect(hasFnContaining(r, "directrix_1 ~ ") &&
+                   hasFnContaining(r, "directrix_2 ~ "),
+               "both directrices are reported");
+        expect(hasCheck(r, "check.geom_conic_eccentricity"),
+               "the eccentricity lies in [0, 1)");
+        expect(hasWarning(r, "warning.geom_conic_numeric_elements"),
+               "the numeric presentation elements carry their warning");
+    }
+
+    {
+        // x^2 - y^2 = 1: foci at +-sqrt(2), asymptotes y = +-x.
+        TopicRequest req;
+        req.topic = "geom_conic_classify";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "-1"},
+                    {"d", "0"}, {"e", "0"}, {"f", "-1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the hyperbola verifies");
+        expect(hasFnContaining(r, "focus_1 ~ ") &&
+                   hasFnContaining(r, "asymptote_1 ~ ") &&
+                   hasFnContaining(r, "asymptote_2 ~ "),
+               "the foci and both asymptotes are reported");
+        expect(hasCheck(r, "check.geom_conic_asymptote") &&
+                   hasCheck(r, "check.geom_conic_eccentricity"),
+               "the asymptotes and the e > 1 invariant hold");
+    }
+
+    {
+        // y^2 = x: focus (1/4, 0) and directrix x = -1/4.
+        TopicRequest req;
+        req.topic = "geom_conic_classify";
+        req.lang = "en";
+        req.strs = {{"a", "0"}, {"b", "0"}, {"c", "1"},
+                    {"d", "-1"}, {"e", "0"}, {"f", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the parabola verifies");
+        expect(hasFnContaining(r, "focus_1 ~ ") &&
+                   hasFnContaining(r, "directrix_1 ~ "),
+               "the parabola focus and directrix are reported");
+        expect(hasCheck(r, "check.geom_conic_eccentricity"),
+               "the parabola has e = 1");
+    }
+
+    {
         // (x - 1)^2 = 0 is a double line, not a parabola.
         TopicRequest req;
         req.topic = "geom_conic_classify";
@@ -1259,7 +1323,8 @@ int main() {
                    hasFn(r, "area_element = 1 du dv"),
                "the line and area elements are exact");
         expect(hasCheck(r, "check.geom_surface_first_positive") &&
-                   hasCheck(r, "check.geom_surface_first_determinant"),
+                   hasCheck(r, "check.geom_surface_first_determinant") &&
+                   hasCheck(r, "check.geom_metric_positive_definite"),
                "the first form is positive definite");
     }
 
@@ -1296,6 +1361,9 @@ int main() {
         expect(hasCheck(r, "check.geom_surface_gauss") &&
                    hasCheck(r, "check.geom_surface_mean"),
                "the Gauss and mean curvature identities hold");
+        expect(hasFnContaining(r, "principal_direction_1 = ") &&
+                   hasCheck(r, "check.geom_surface_principal_direction"),
+               "the umbilic principal directions solve S v = k v");
     }
 
     {
@@ -1315,6 +1383,11 @@ int main() {
         expect(hasFn(r, "principal_1 = -2/5*sqrt(5)") &&
                    hasFn(r, "principal_2 = 2/25*sqrt(5)"),
                "the principal curvatures are exact surds");
+        expect(hasFn(r, "principal_direction_1 = (0, -12/25*sqrt(5))") &&
+                   hasFn(r, "principal_direction_2 = (12/25*sqrt(5), 0)"),
+               "the saddle principal directions are exact");
+        expect(hasCheck(r, "check.geom_surface_principal_direction"),
+               "the saddle principal directions satisfy S v = k v");
     }
 
     {
@@ -1380,6 +1453,10 @@ int main() {
         expect(hasCheck(r, "check.geom_christoffel_symmetry") &&
                    hasCheck(r, "check.geom_christoffel_metric"),
                "the symbols are symmetric and metric compatible");
+        expect(hasFn(r, "K_intrinsic = 1") &&
+                   hasFn(r, "K_extrinsic = 1") &&
+                   hasCheck(r, "check.geom_theorema_egregium"),
+               "the intrinsic and extrinsic curvatures agree");
     }
 
     {
@@ -1406,7 +1483,8 @@ int main() {
         expect(hasWarning(r, "warning.geom_geodesic_path_numeric"),
                "the numeric path carries its warning");
         expect(hasCheck(r, "check.geom_geodesic_initial") &&
-                   hasCheck(r, "check.geom_geodesic_speed"),
+                   hasCheck(r, "check.geom_geodesic_speed") &&
+                   hasCheck(r, "check.geom_geodesic_constant_speed"),
                "the initial state and constant speed are verified");
     }
 

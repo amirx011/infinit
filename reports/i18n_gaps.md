@@ -739,3 +739,8 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.param_surface_3d_subtitle` `ui.param_triangles` `ui.surface_x`
 `ui.surface_y` `ui.surface_z`
 `ui.the_native_engine_is_not_loaded_so_the_curve_c`
+
+`check.geom_conic_eccentricity` `check.geom_conic_asymptote`
+`warning.geom_conic_numeric_elements` `check.geom_metric_positive_definite`
+`check.geom_surface_principal_direction` `check.geom_theorema_egregium`
+`check.geom_geodesic_constant_speed`

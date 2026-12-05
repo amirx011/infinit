@@ -279,6 +279,92 @@ Principal principalCurvatures(const Local& L) {
     return p;
 }
 
+// The shape operator S = I^{-1} II in the (u, v) basis.  Its eigenvectors are
+// the principal directions.
+struct ShapeOperator {
+    Ex s00, s01, s10, s11;
+};
+
+ShapeOperator shapeOperator(const Local& L) {
+    const Ex inv = Pow(L.W, Num(-1));
+    ShapeOperator s;
+    s.s00 = simplifyStrong(Mul(
+        Add({Mul(L.G, L.e), Mul(Num(-1), Mul(L.F, L.f))}), inv));
+    s.s01 = simplifyStrong(Mul(
+        Add({Mul(L.G, L.f), Mul(Num(-1), Mul(L.F, L.g))}), inv));
+    s.s10 = simplifyStrong(Mul(
+        Add({Mul(L.E, L.f), Mul(Num(-1), Mul(L.F, L.e))}), inv));
+    s.s11 = simplifyStrong(Mul(
+        Add({Mul(L.E, L.g), Mul(Num(-1), Mul(L.F, L.f))}), inv));
+    return s;
+}
+
+struct PrincipalDirections {
+    Ex a1, b1, a2, b2;
+    bool exact = false;
+    double na1 = 0.0, nb1 = 0.0, na2 = 0.0, nb2 = 0.0;
+};
+
+PrincipalDirections principalDirections(const ShapeOperator& S,
+                                        const Principal& p) {
+    PrincipalDirections d;
+    if (p.exact) {
+        auto direction = [&](const Ex& k, Ex* a, Ex* b) {
+            // (S01, k - S00) is an eigenvector unless it vanishes; the second
+            // row then supplies (k - S11, S10).
+            const Ex c1a = S.s01;
+            const Ex c1b = simplifyStrong(Add({k, Mul(Num(-1), S.s00)}));
+            if (!(geom::isZeroEx(c1a) && geom::isZeroEx(c1b))) {
+                *a = c1a;
+                *b = c1b;
+                return;
+            }
+            const Ex c2a = simplifyStrong(Add({k, Mul(Num(-1), S.s11)}));
+            const Ex c2b = S.s10;
+            if (!(geom::isZeroEx(c2a) && geom::isZeroEx(c2b))) {
+                *a = c2a;
+                *b = c2b;
+                return;
+            }
+            // Umbilic point: the shape operator is a multiple of the
+            // identity, so every tangent direction is principal.
+            *a = Num(1);
+            *b = Num(0);
+        };
+        direction(p.k1, &d.a1, &d.b1);
+        direction(p.k2, &d.a2, &d.b2);
+        d.exact = true;
+        return d;
+    }
+
+    bool ok00 = false, ok01 = false, ok10 = false, ok11 = false;
+    const double s00 = geom::realValue(S.s00, &ok00);
+    const double s01 = geom::realValue(S.s01, &ok01);
+    const double s10 = geom::realValue(S.s10, &ok10);
+    const double s11 = geom::realValue(S.s11, &ok11);
+    if (!ok00 || !ok01 || !ok10 || !ok11) return d;
+    auto direction = [&](double k, double* a, double* b) {
+        if (std::fabs(s01) > 1e-14 || std::fabs(k - s00) > 1e-14) {
+            *a = s01;
+            *b = k - s00;
+        } else {
+            *a = k - s11;
+            *b = s10;
+        }
+        const double len = std::hypot(*a, *b);
+        if (len > 1e-14) {
+            *a /= len;
+            *b /= len;
+        } else {
+            *a = 1.0;
+            *b = 0.0;
+        }
+    };
+    direction(p.n1, &d.na1, &d.nb1);
+    direction(p.n2, &d.na2, &d.nb2);
+    return d;
+}
+
 std::string curvatureType(const Local& L) {
     const Ex K = gaussianCurvature(L);
     if (geom::isZeroEx(L.A) && geom::isZeroEx(L.B) && geom::isZeroEx(L.C))
@@ -414,6 +500,12 @@ Result geomFirstFundamentalTopicImpl(const TopicRequest& req) {
                                  Mul(Num(-1), Mul(L.E, L.G)),
                                  Mul(L.F, L.F)})),
              "", "", "EG - F^2 = W");
+    // The Phase 4 contract names this check explicitly; keep it as an alias
+    // of the two exact checks above.
+    addCheck(r, "check.geom_metric_positive_definite",
+             geom::positive(L.E) && geom::positive(L.G) &&
+                 geom::positive(L.W),
+             "", "", "E > 0, G > 0, EG - F^2 > 0");
     addRegularityChecks(r, L);
     return r;
 }
@@ -514,6 +606,70 @@ Result geomSurfaceCurvatureTopicImpl(const TopicRequest& req) {
         p.exact && geom::isZeroEx(Add({p.k1, Mul(Num(-1), p.k2)}));
     r.functions.push_back("umbilic = " +
                           std::string(umbilic ? "yes" : "no"));
+
+    // Principal directions are the eigenvectors of the shape operator.
+    const ShapeOperator S = shapeOperator(L);
+    const PrincipalDirections dirs = principalDirections(S, p);
+    if (p.exact && dirs.exact) {
+        auto dirText = [](const Ex& a, const Ex& b) {
+            return "(" + toPlain(a) + ", " + toPlain(b) + ")";
+        };
+        r.functions.push_back("principal_direction_1 = " +
+                              dirText(dirs.a1, dirs.b1));
+        r.functions.push_back("principal_direction_2 = " +
+                              dirText(dirs.a2, dirs.b2));
+        auto vectorText = [&](const Ex& a, const Ex& b) {
+            const Ex vx = simplifyStrong(
+                Add({Mul(a, L.ru[0]), Mul(b, L.rv[0])}));
+            const Ex vy = simplifyStrong(
+                Add({Mul(a, L.ru[1]), Mul(b, L.rv[1])}));
+            const Ex vz = simplifyStrong(
+                Add({Mul(a, L.ru[2]), Mul(b, L.rv[2])}));
+            return geom::point3Text(vx, vy, vz);
+        };
+        r.functions.push_back("principal_vector_1 = " +
+                              vectorText(dirs.a1, dirs.b1));
+        r.functions.push_back("principal_vector_2 = " +
+                              vectorText(dirs.a2, dirs.b2));
+        auto verifies = [&](const Ex& a, const Ex& b, const Ex& k) {
+            const Ex r0 = simplifyStrong(Add(
+                {Mul(S.s00, a), Mul(S.s01, b),
+                 Mul(Num(-1), Mul(k, a))}));
+            const Ex r1 = simplifyStrong(Add(
+                {Mul(S.s10, a), Mul(S.s11, b),
+                 Mul(Num(-1), Mul(k, b))}));
+            return geom::isZeroEx(r0) && geom::isZeroEx(r1);
+        };
+        addCheck(r, "check.geom_surface_principal_direction",
+                 verifies(dirs.a1, dirs.b1, p.k1) &&
+                     verifies(dirs.a2, dirs.b2, p.k2),
+                 "", "", "S v_i = k_i v_i");
+    } else if (!p.exact) {
+        auto dirText = [](double a, double b) {
+            return "(" + geom::decimalText(a, 6) + ", " +
+                   geom::decimalText(b, 6) + ")";
+        };
+        r.functions.push_back("principal_direction_1 ~ " +
+                              dirText(dirs.na1, dirs.nb1));
+        r.functions.push_back("principal_direction_2 ~ " +
+                              dirText(dirs.na2, dirs.nb2));
+        bool ok00 = false, ok01 = false, ok10 = false, ok11 = false;
+        const double s00 = geom::realValue(S.s00, &ok00);
+        const double s01 = geom::realValue(S.s01, &ok01);
+        const double s10 = geom::realValue(S.s10, &ok10);
+        const double s11 = geom::realValue(S.s11, &ok11);
+        bool directionOk = ok00 && ok01 && ok10 && ok11;
+        if (directionOk) {
+            auto verifies = [&](double a, double b, double k) {
+                return std::fabs(s00 * a + s01 * b - k * a) <= 1e-8 &&
+                       std::fabs(s10 * a + s11 * b - k * b) <= 1e-8;
+            };
+            directionOk = verifies(dirs.na1, dirs.nb1, p.n1) &&
+                          verifies(dirs.na2, dirs.nb2, p.n2);
+        }
+        addCheck(r, "check.geom_surface_principal_direction",
+                 directionOk, "", "", "S v_i ~ k_i v_i");
+    }
 
     if (p.exact) {
         addCheck(r, "check.geom_surface_gauss",
@@ -752,6 +908,50 @@ Result geomChristoffelTopicImpl(const TopicRequest& req) {
              "", "", "Gamma^k_ij = Gamma^k_ji");
     addCheck(r, "check.geom_christoffel_metric", compatibility, "", "",
              "d_k g_ij = Gamma^l_ki g_lj + Gamma^l_kj g_li");
+
+    // Theorema Egregium: the curvature built from the Christoffel symbols and
+    // the metric alone must equal the extrinsic K = (LN - M^2)/(EG - F^2).
+    Local L;
+    if (buildLocal(s, u0, v0, &L, r)) {
+        const Ex invW = Pow(m.W, Num(-1));
+        const Ex gInv[2][2] = {
+            {simplifyStrong(Mul(m.G, invW)),
+             simplifyStrong(Mul(Num(-1), Mul(m.F, invW)))},
+            {simplifyStrong(Mul(Num(-1), Mul(m.F, invW))),
+             simplifyStrong(Mul(m.E, invW))}};
+        const char* vars[2] = {kU, kV};
+        Ex Kint = Num(0);
+        for (int i = 0; i < 2; ++i) {
+            for (int l = 0; l < 2; ++l) {
+                Ex sum = Num(0);
+                for (int k = 0; k < 2; ++k) {
+                    sum = Add({sum, diff(m.gamma[k][i][l], vars[k]),
+                               Mul(Num(-1),
+                                   diff(m.gamma[k][i][k], vars[l]))});
+                }
+                for (int k = 0; k < 2; ++k) {
+                    for (int mm = 0; mm < 2; ++mm) {
+                        sum = Add(
+                            {sum,
+                             Mul(m.gamma[k][k][mm], m.gamma[mm][i][l]),
+                             Mul(Num(-1),
+                                 Mul(m.gamma[k][l][mm],
+                                     m.gamma[mm][i][k]))});
+                    }
+                }
+                Kint = Add({Kint, Mul(gInv[i][l], sum)});
+            }
+        }
+        Kint = simplifyStrong(Mul(Num(Rational(1, 2)), Kint));
+        const Ex Kext = gaussianCurvature(L);
+        const Ex KintAt = atPoint(Kint, u0, v0);
+        const Ex KextAt = atPoint(Kext, u0, v0);
+        r.functions.push_back("K_intrinsic = " + toPlain(KintAt));
+        r.functions.push_back("K_extrinsic = " + toPlain(KextAt));
+        addCheck(r, "check.geom_theorema_egregium",
+                 geom::nearEqual(KintAt, KextAt, 1e-9), "", "",
+                 "K_intrinsic = K_extrinsic");
+    }
     return r;
 }
 
@@ -998,6 +1198,11 @@ Result geomGeodesicsTopicImpl(const TopicRequest& req) {
              "", "", "initial state");
     addCheck(r, "check.geom_geodesic_speed", maxSpeedError <= 1e-4, "", "",
              "max relative speed drift = " +
+                 geom::decimalText(maxSpeedError, 3));
+    // Phase 4 contract name; same constant-speed invariant.
+    addCheck(r, "check.geom_geodesic_constant_speed",
+             maxSpeedError <= 1e-4, "", "",
+             "max |v^2(t) - v^2(0)| / v^2(0) = " +
                  geom::decimalText(maxSpeedError, 3));
     addCheck(r, "check.geom_geodesic_equations", eulerOk, "",
              "", "the geodesic equations are the Euler-Lagrange equations");
