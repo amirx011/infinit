@@ -908,6 +908,556 @@ int main() {
                "a non-equilibrium point is refused");
     }
 
+    // ---------------------------------------------------------- Phase 3
+    {
+        TopicRequest req;
+        req.topic = "geom_transform_2d";
+        req.lang = "en";
+        req.strs = {{"kind", "rotate"}, {"angle", "90"},
+                    {"px", "1"}, {"py", "2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the 90-degree rotation verifies");
+        expect(hasFn(r, "matrix = [[0, -1], [1, 0]]"),
+               "the rotation matrix is exact");
+        expect(hasFn(r, "det = 1") && hasFn(r, "orientation = direct"),
+               "the rotation has determinant one");
+        expect(hasFn(r, "image_point = (-2, 1)"),
+               "(1, 2) rotates to (-2, 1)");
+        expect(hasFn(r, "inverse = [[0, 1], [-1, 0]]"),
+               "the inverse rotation is exact");
+        expect(hasCheck(r, "check.geom_transform_inverse") &&
+                   hasCheck(r, "check.geom_transform_fixed"),
+               "the inverse and fixed point are verified");
+    }
+
+    {
+        // A singular shear keeps the warnings honest.
+        TopicRequest req;
+        req.topic = "geom_transform_2d";
+        req.lang = "en";
+        req.strs = {{"kind", "matrix"}, {"a", "1"}, {"b", "2"},
+                    {"c", "2"}, {"d", "4"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "a singular transform still reports");
+        expect(hasFn(r, "det = 0") && hasFn(r, "inverse = none"),
+               "a singular transform has no inverse");
+        expect(hasWarning(r, "warning.geom_singular_transform"),
+               "the singular transform is labelled");
+        expect(!hasCheck(r, "check.geom_transform_inverse"),
+               "there is no inverse check for a singular matrix");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_transform_3d";
+        req.lang = "en";
+        req.strs = {{"kind", "axis_angle"}, {"axis", "z"},
+                    {"angle", "90"}, {"px", "1"}, {"py", "2"}, {"pz", "3"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the 3D axis rotation verifies");
+        expect(hasFn(r, "matrix = [[0, -1, 0], [1, 0, 0], [0, 0, 1]]"),
+               "the z-axis rotation matrix is exact");
+        expect(hasFn(r, "image_point = (-2, 1, 3)"),
+               "the 3D image is correct");
+        expect(hasCheck(r, "check.geom_transform3_orthogonal") &&
+                   hasCheck(r, "check.geom_transform3_quaternion"),
+               "the rotation is orthogonal and its quaternion is unit");
+        expect(hasFn(r, "quaternion = (0.707107, 0, 0, 0.707107)"),
+               "the quaternion is reported numerically");
+    }
+
+    {
+        // A 3x4 row-major matrix carries the translation in its last column.
+        TopicRequest req;
+        req.topic = "geom_transform_3d";
+        req.lang = "en";
+        req.strs = {{"kind", "matrix"},
+                    {"m", "1 0 0 5; 0 1 0 6; 0 0 1 7"},
+                    {"px", "1"}, {"py", "2"}, {"pz", "3"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the affine 3D matrix verifies");
+        expect(hasFn(r, "image_origin = (5, 6, 7)") &&
+                   hasFn(r, "image_point = (6, 8, 10)"),
+               "the translation column is read correctly");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_conic_classify";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "1"},
+                    {"d", "-2"}, {"e", "0"}, {"f", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the circle verifies");
+        expect(r.solution && toPlain(r.solution) == "type = circle",
+               "x^2 + y^2 - 2x = 0 is a circle");
+        expect(hasFn(r, "discriminant = -4") && hasFn(r, "center = (1, 0)"),
+               "the discriminant and centre are exact");
+        expect(hasFn(r, "canonical = X^2 + Y^2 - 1 = 0"),
+               "the canonical form is translated and clean");
+        expect(hasCheck(r, "check.geom_conic_center"),
+               "the centre is verified by the vanishing gradient");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_conic_classify";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "-1"},
+                    {"d", "0"}, {"e", "0"}, {"f", "-1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the hyperbola verifies");
+        expect(r.solution && toPlain(r.solution) == "type = hyperbola",
+               "x^2 - y^2 = 1 is a hyperbola");
+        expect(hasFn(r, "canonical = X^2 - Y^2 - 1 = 0"),
+               "the hyperbola canonical form is exact");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_conic_classify";
+        req.lang = "en";
+        req.strs = {{"a", "0"}, {"b", "0"}, {"c", "1"},
+                    {"d", "-1"}, {"e", "0"}, {"f", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the parabola verifies");
+        expect(r.solution && toPlain(r.solution) == "type = parabola",
+               "y^2 - x = 0 is a parabola");
+    }
+
+    {
+        // (x - 1)^2 = 0 is a double line, not a parabola.
+        TopicRequest req;
+        req.topic = "geom_conic_classify";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "0"},
+                    {"d", "-2"}, {"e", "0"}, {"f", "1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the degenerate conic verifies");
+        expect(r.solution && toPlain(r.solution) == "type = one line",
+               "(x - 1)^2 = 0 is one line");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_conic_classify";
+        req.lang = "en";
+        req.strs = {{"a", "sqrt(2)"}, {"b", "0"}, {"c", "1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_nonrational_coefficient",
+               "an irrational conic coefficient is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_quadric_classify";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the unit sphere verifies");
+        expect(r.solution && toPlain(r.solution) == "type = ellipsoid",
+               "x^2 + y^2 + z^2 = 1 is an ellipsoid");
+        expect(hasFn(r, "signature = (3, 0, 0)") && hasFn(r, "r = 1"),
+               "the signature and reduced constant are exact");
+        expect(hasFn(r, "lambda_1 = 1") && hasFn(r, "lambda_2 = 1") &&
+                   hasFn(r, "lambda_3 = 1"),
+               "the repeated eigenvalue is listed with multiplicity");
+        expect(hasFn(r, "canonical = X^2 + Y^2 + Z^2 = 1"),
+               "the canonical ellipsoid is clean");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_quadric_classify";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "1"}, {"c", "-1"}, {"j", "-1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the one-sheet hyperboloid verifies");
+        expect(r.solution &&
+                   toPlain(r.solution) == "type = hyperboloid of one sheet",
+               "x^2 + y^2 - z^2 = 1 is a one-sheet hyperboloid");
+        expect(hasFn(r, "signature = (2, 1, 0)"),
+               "the indefinite signature is exact");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_quadric_classify";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "1"}, {"c", "-1"}, {"j", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the cone verifies");
+        expect(r.solution && toPlain(r.solution) == "type = elliptic cone",
+               "x^2 + y^2 - z^2 = 0 is an elliptic cone");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_quadric_classify";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "0"},
+                    {"i", "-1"}, {"j", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the parabolic cylinder verifies");
+        expect(r.solution &&
+                   toPlain(r.solution) == "type = parabolic cylinder",
+               "x^2 - z = 0 is a parabolic cylinder");
+        expect(hasCheck(r, "check.geom_quadric_class"),
+               "the class agrees with the rank");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_quadric_classify";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "0"},
+                    {"j", "-1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the pair of planes verifies");
+        expect(r.solution && toPlain(r.solution) == "type = two planes",
+               "x^2 - 1 = 0 is a pair of planes");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_quadric_classify";
+        req.lang = "en";
+        req.strs = {{"a", "sqrt(2)"}, {"b", "1"}, {"c", "1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_nonrational_coefficient",
+               "an irrational quadric coefficient is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_quadratic_form";
+        req.lang = "en";
+        req.strs = {{"n", "2"}, {"m", "1 2; 2 1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the indefinite form verifies");
+        expect(r.solution && toPlain(r.solution) == "definiteness = indefinite",
+               "[[1,2],[2,1]] is indefinite");
+        expect(hasFn(r, "signature = (1, 1, 0)") &&
+                   hasFn(r, "lambda_1 = -1") && hasFn(r, "lambda_2 = 3"),
+               "the eigenvalues are exact and sorted");
+        expect(hasCheck(r, "check.geom_quadratic_form_trace"),
+               "the trace identity holds");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_quadratic_form";
+        req.lang = "en";
+        req.strs = {{"n", "3"}, {"m", "1 0 0; 0 2 0; 0 0 3"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the positive-definite 3x3 verifies");
+        expect(r.solution &&
+                   toPlain(r.solution) == "definiteness = positive definite",
+               "diag(1,2,3) is positive definite");
+        expect(hasFn(r, "diagonal = y_1^2 + 2 y_2^2 + 3 y_3^2"),
+               "the diagonal form is exact");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_quadratic_form";
+        req.lang = "en";
+        req.strs = {{"n", "2"}, {"m", "1 2; 0 1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_not_symmetric",
+               "a non-symmetric matrix is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_quadratic_form";
+        req.lang = "en";
+        req.strs = {{"n", "4"}, {"m", "1 0 0 0; 0 1 0 0; 0 0 1 0; 0 0 0 1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_dimension",
+               "only dimensions two and three are supported");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_least_squares_fit";
+        req.lang = "en";
+        req.strs = {{"xs", "0, 1, 2, 3"}, {"ys", "1, 3, 2, 5"},
+                    {"degree", "1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the linear least-squares fit verifies");
+        expect(hasFn(r, "c_0 = 11/10") && hasFn(r, "c_1 = 11/10"),
+               "the normal equations give the exact line");
+        expect(hasFn(r, "sse = 27/10"), "the residual sum of squares is exact");
+        expect(hasCheck(r, "check.geom_fit_normal_equations") &&
+                   hasCheck(r, "check.geom_fit_orthogonal_residual") &&
+                   hasCheck(r, "check.geom_fit_sse"),
+               "all three least-squares checks are present");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_least_squares_fit";
+        req.lang = "en";
+        req.strs = {{"xs", "-1, 0, 1, 2"}, {"ys", "2, 1, 2, 5"},
+                    {"degree", "2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the exact quadratic fit verifies");
+        expect(hasFn(r, "p(x) = (1) x^0 + (0) x^1 + (1) x^2") &&
+                   hasFn(r, "sse = 0"),
+               "the data lie exactly on y = x^2 + 1");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_least_squares_fit";
+        req.lang = "en";
+        req.strs = {{"xs", "0, 1, 2"}, {"ys", "1, 2, 3"},
+                    {"degree", "3"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_underdetermined",
+               "too few points for the degree are refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_least_squares_fit";
+        req.lang = "en";
+        req.strs = {{"xs", "0, 1, 2"}, {"ys", "1, 2"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "mismatched data lengths are refused");
+    }
+
+    // ---------------------------------------------------------- Phase 4
+    {
+        TopicRequest req;
+        req.topic = "geom_surface_tangent";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the sphere tangent plane verifies");
+        expect(hasFn(r, "r = (1, 0, 0)") &&
+                   hasFn(r, "normal = (1, 0, 0)"),
+               "the equator point and normal are exact");
+        expect(hasFn(r, "plane = x = 1"),
+               "the tangent plane at the equator is x = 1");
+        expect(hasCheck(r, "check.geom_surface_tangent_normal") &&
+                   hasCheck(r, "check.geom_surface_unit_normal"),
+               "the normal is orthogonal to both tangents and is unit");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_first_fundamental";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the sphere first form verifies");
+        expect(hasFn(r, "E = 1") && hasFn(r, "F = 0") &&
+                   hasFn(r, "G = 1") && hasFn(r, "W = 1"),
+               "the equator metric is the Euclidean one");
+        expect(hasFn(r, "line_element = du^2 + dv^2") &&
+                   hasFn(r, "area_element = 1 du dv"),
+               "the line and area elements are exact");
+        expect(hasCheck(r, "check.geom_surface_first_positive") &&
+                   hasCheck(r, "check.geom_surface_first_determinant"),
+               "the first form is positive definite");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_second_fundamental";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the sphere second form verifies");
+        expect(hasFn(r, "e = -1") && hasFn(r, "f = 0") &&
+                   hasFn(r, "g = -1"),
+               "the equator second form is -I");
+        expect(hasFn(r, "weingarten = [[-1, 0], [0, -1]]"),
+               "the shape operator is -I at the equator");
+        expect(hasCheck(r, "check.geom_surface_mixed_partial"),
+               "the mixed partials agree");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_surface_curvature";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the sphere curvature is exact");
+        expect(r.solution && toPlain(r.solution) == "type = elliptic",
+               "the unit sphere is elliptic");
+        expect(hasFn(r, "K = 1") && hasFn(r, "H = -1"),
+               "the sphere has K = 1 and H = -1");
+        expect(hasFn(r, "principal_1 = -1") &&
+                   hasFn(r, "principal_2 = -1") &&
+                   hasFn(r, "umbilic = yes"),
+               "the sphere is umbilic with both principal curvatures -1");
+        expect(hasCheck(r, "check.geom_surface_gauss") &&
+                   hasCheck(r, "check.geom_surface_mean"),
+               "the Gauss and mean curvature identities hold");
+    }
+
+    {
+        // z = u^2 - v^2 at (1, 0): K = -4/25.
+        TopicRequest req;
+        req.topic = "geom_surface_curvature";
+        req.lang = "en";
+        req.strs = {{"form", "graph"}, {"f", "u^2 - v^2"},
+                    {"u0", "1"}, {"v0", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the saddle curvature is exact");
+        expect(r.solution && toPlain(r.solution) == "type = hyperbolic",
+               "the saddle is hyperbolic");
+        expect(hasFn(r, "K = -4/25"),
+               "the saddle has K = -4/25");
+        expect(hasFn(r, "principal_1 = -2/5*sqrt(5)") &&
+                   hasFn(r, "principal_2 = 2/25*sqrt(5)"),
+               "the principal curvatures are exact surds");
+    }
+
+    {
+        // A cylinder is parabolic: one principal curvature is zero.
+        TopicRequest req;
+        req.topic = "geom_surface_curvature";
+        req.lang = "en";
+        req.strs = {{"form", "parametric"}, {"x", "cos(u)"},
+                    {"y", "sin(u)"}, {"z", "v"}, {"u0", "0"},
+                    {"v0", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the cylinder curvature verifies");
+        expect(r.solution && toPlain(r.solution) == "type = parabolic",
+               "the cylinder is parabolic");
+        expect(hasFn(r, "K = 0") && hasFn(r, "principal_1 = -1") &&
+                   hasFn(r, "principal_2 = 0"),
+               "the cylinder has one vanishing principal curvature");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_surface_curvature";
+        req.lang = "en";
+        req.strs = {{"form", "graph"}, {"f", "0"},
+                    {"u0", "0"}, {"v0", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the plane curvature verifies");
+        expect(r.solution && toPlain(r.solution) == "type = planar",
+               "z = 0 is planar");
+        expect(hasFn(r, "K = 0") && hasFn(r, "H = 0"),
+               "the plane has zero curvature");
+    }
+
+    {
+        // On the saddle the asymptotic directions are 45 and 135 degrees.
+        TopicRequest req;
+        req.topic = "geom_surface_curves";
+        req.lang = "en";
+        req.strs = {{"form", "graph"}, {"f", "u^2 - v^2"},
+                    {"u0", "1"}, {"v0", "0"}, {"theta", "30"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the normal section is exact");
+        expect(hasFn(r, "principal_1 = -2/5*sqrt(5)") &&
+                   hasFn(r, "principal_2 = 2/25*sqrt(5)"),
+               "the principal curvatures match the curvature workbench");
+        expect(hasFn(r, "asymptotic_1 = 135 deg") &&
+                   hasFn(r, "asymptotic_2 = 45 deg"),
+               "the asymptotic directions are 45 and 135 degrees");
+        expect(hasCheck(r, "check.geom_surface_asymptotic"),
+               "the asymptotic directions have zero normal curvature");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_christoffel";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the sphere Christoffel symbols verify");
+        expect(hasFn(r, "Gamma^u_vv = -cos(u)*sin(u)") &&
+                   hasFn(r, "Gamma^v_uv = cos(u)/sin(u)"),
+               "the sphere symbols are exact");
+        expect(hasCheck(r, "check.geom_christoffel_symmetry") &&
+                   hasCheck(r, "check.geom_christoffel_metric"),
+               "the symbols are symmetric and metric compatible");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_christoffel";
+        req.lang = "en";
+        req.strs = {{"form", "graph"}, {"f", "u^2 + v^2"},
+                    {"u0", "1"}, {"v0", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the paraboloid symbols verify");
+        expect(hasFn(r, "Gamma^u_uu = 4*u/(4*u^2 + 4*v^2 + 1)"),
+               "the paraboloid symbol is exact");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_geodesics";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && !r.closedForm,
+               "the geodesic path is numeric and labelled");
+        expect(hasFn(r, "geodesic_u = u'' + (-cos(u)*sin(u)) v'^2 = 0"),
+               "the u equation is exact");
+        expect(hasWarning(r, "warning.geom_geodesic_path_numeric"),
+               "the numeric path carries its warning");
+        expect(hasCheck(r, "check.geom_geodesic_initial") &&
+                   hasCheck(r, "check.geom_geodesic_speed"),
+               "the initial state and constant speed are verified");
+    }
+
+    {
+        // On the flat cylinder the geodesic is a straight line in (u, v).
+        TopicRequest req;
+        req.topic = "geom_geodesics";
+        req.lang = "en";
+        req.strs = {{"form", "parametric"}, {"x", "cos(u)"},
+                    {"y", "sin(u)"}, {"z", "v"}, {"u0", "0"},
+                    {"v0", "0"}, {"theta", "45"}, {"steps", "80"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the cylinder geodesic verifies");
+        expect(hasFn(r, "geodesic_u = u'' = 0") &&
+                   hasFn(r, "geodesic_v = v'' = 0"),
+               "the cylinder geodesic equations are trivial");
+        expect(hasCheck(r, "check.geom_geodesic_speed"),
+               "the cylinder geodesic keeps constant speed");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_surface_tangent";
+        req.lang = "en";
+        req.strs = {{"form", "parametric"}, {"x", "0"}, {"y", "0"},
+                    {"z", "0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_singular_surface",
+               "a constant map is refused as singular");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_surface_tangent";
+        req.lang = "en";
+        req.strs = {{"form", "bogus"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_unknown_surface_form",
+               "an unknown surface form is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_geodesics";
+        req.lang = "en";
+        req.strs = {{"form", "graph"}, {"f", "u^2 + v^2"},
+                    {"steps", "2"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_parameter",
+               "too few integration steps are refused");
+    }
+
     if (failures == 0) {
         std::cout << "geometry: all checks passed\n";
         return 0;

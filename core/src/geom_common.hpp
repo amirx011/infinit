@@ -110,6 +110,40 @@ inline std::string line2Text(const Ex& a, const Ex& b, const Ex& c) {
     return toPlain(a) + " x + " + toPlain(b) + " y + " + toPlain(c) + " = 0";
 }
 
+// Formats sum_i c_i body_i with an explicit sign and without a redundant
+// coefficient of one.  An empty body is a constant term.  A symbolic
+// coefficient keeps its parentheses so the sum stays unambiguous.
+inline std::string sumTerms(
+    const std::vector<std::pair<Ex, std::string>>& terms) {
+    std::string out;
+    for (const auto& term : terms) {
+        const Ex& c = term.first;
+        if (!c || c->isZero()) continue;
+        bool negative = false;
+        Ex magnitude = c;
+        if (c->isNum() && c->num.n < 0) {
+            negative = true;
+            magnitude = Num(-c->num);
+        }
+        std::string piece;
+        if (term.second.empty()) {
+            piece = toPlain(magnitude);
+        } else if (magnitude->isOne()) {
+            piece = term.second;
+        } else if (magnitude->isNum()) {
+            piece = toPlain(magnitude) + " " + term.second;
+        } else {
+            piece = "(" + toPlain(magnitude) + ") " + term.second;
+        }
+        if (out.empty()) {
+            out = negative ? "-" + piece : piece;
+        } else {
+            out += negative ? " - " + piece : " + " + piece;
+        }
+    }
+    return out.empty() ? "0" : out;
+}
+
 constexpr double kPi = 3.14159265358979323846;
 
 inline Ex sq(const Ex& e) { return Mul(e, e); }

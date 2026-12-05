@@ -884,6 +884,496 @@ def test_phase_geometry_matches_sympy(engine: Engine) -> None:
     assert off_equilibrium["error_code"] == "geom_not_equilibrium"
 
 
+def matrix_entry(entry: str) -> sp.Matrix:
+    return sp.Matrix(sp.sympify(entry.split(" = ", 1)[1]))
+
+
+def eigenvalues_with_multiplicity(matrix: sp.Matrix) -> list[sp.Expr]:
+    values: list[sp.Expr] = []
+    for value, multiplicity in matrix.eigenvals().items():
+        values.extend([value] * multiplicity)
+    return sorted(values)
+
+
+def test_transform_2d_matches_sympy(engine: Engine) -> None:
+    native = topic(
+        engine, "geom_transform_2d",
+        kind="rotate", angle=90, px=1, py=2,
+    )
+    assert_checks(native)
+    f = functions(native)
+    rotation = sp.Matrix([[0, -1], [1, 0]])
+    assert matrix_entry(f["matrix"]) == rotation
+    assert matrix_entry(f["inverse"]) * rotation == sp.eye(2)
+    assert sp.sympify(f["det"].split(" = ")[1]) == 1
+    p = sp.Matrix([1, 2])
+    image = sp.Tuple(*list(rotation * p))
+    assert sp.sympify(f["image_point"].split(" = ")[1]) == image
+
+    singular = topic(
+        engine, "geom_transform_2d",
+        kind="matrix", a=1, b=2, c=2, d=4,
+    )
+    assert singular["ok"]
+    assert functions(singular)["inverse"] == "inverse = none"
+    assert sp.sympify(functions(singular)["det"].split(" = ")[1]) == 0
+
+
+def test_transform_3d_matches_sympy(engine: Engine) -> None:
+    native = topic(
+        engine, "geom_transform_3d",
+        kind="axis_angle", axis="z", angle=90, px=1, py=2, pz=3,
+    )
+    assert_checks(native)
+    f = functions(native)
+    rotation = matrix_entry(f["matrix"])
+    assert sp.simplify(rotation.T * rotation - sp.eye(3)) == sp.zeros(3, 3)
+    assert sp.simplify(rotation.det() - 1) == 0
+    p = sp.Matrix([1, 2, 3])
+    image = rotation * p
+    assert sp.sympify(f["image_point"].split(" = ")[1]) == sp.Tuple(
+        image[0], image[1], image[2]
+    )
+    # The quaternion has unit norm (printed with six decimals).
+    quaternion = sp.sympify(f["quaternion"].split(" = ")[1])
+    assert abs(float(sum(q * q for q in quaternion)) - 1.0) < 1e-5
+
+    affine = topic(
+        engine, "geom_transform_3d",
+        kind="matrix", m="1 0 0 5; 0 1 0 6; 0 0 1 7",
+        px=1, py=2, pz=3,
+    )
+    assert_checks(affine)
+    g = functions(affine)
+    assert g["image_origin"] == "image_origin = (5, 6, 7)"
+    assert g["image_point"] == "image_point = (6, 8, 10)"
+
+
+def test_conic_classification_matches_sympy(engine: Engine) -> None:
+    x, y = sp.symbols("x y", real=True)
+    circle = topic(
+        engine, "geom_conic_classify",
+        a=1, b=0, c=1, d=-2, e=0, f=0,
+    )
+    assert_checks(circle)
+    assert plain(circle["solution"]) == "type = circle"
+    f = functions(circle)
+    assert sp.sympify(f["discriminant"].split(" = ")[1]) == -4
+    expr = x**2 + y**2 - 2 * x
+    centre = sp.solve([sp.diff(expr, x), sp.diff(expr, y)], [x, y], dict=True)[0]
+    assert point(f["center"]) == sp.Tuple(centre[x], centre[y])
+    # Independent canonical form: eigenvalues of the quadratic part, with the
+    # constant evaluated at the centre.
+    quadratic = sp.Matrix([[1, 0], [0, 1]])
+    eigenvalues = eigenvalues_with_multiplicity(quadratic)
+    constant = expr.subs({x: centre[x], y: centre[y]})
+    canonical = sp.sympify(
+        f["canonical"].split(" = ")[1].replace("^", "**")
+    )
+    X, Y = sp.symbols("X Y")
+    expected = eigenvalues[0] * X**2 + eigenvalues[1] * Y**2 + constant
+    assert sp.simplify(canonical - expected) == 0
+
+    hyperbola = topic(
+        engine, "geom_conic_classify",
+        a=1, b=0, c=-1, d=0, e=0, f=-1,
+    )
+    assert_checks(hyperbola)
+    assert plain(hyperbola["solution"]) == "type = hyperbola"
+    assert functions(hyperbola)["canonical"] == "canonical = X^2 - Y^2 - 1 = 0"
+
+    parabola = topic(
+        engine, "geom_conic_classify",
+        a=0, b=0, c=1, d=-1, e=0, f=0,
+    )
+    assert_checks(parabola)
+    assert plain(parabola["solution"]) == "type = parabola"
+
+    double_line = topic(
+        engine, "geom_conic_classify",
+        a=1, b=0, c=0, d=-2, e=0, f=1,
+    )
+    assert_checks(double_line)
+    assert plain(double_line["solution"]) == "type = one line"
+
+    irrational = topic(
+        engine, "geom_conic_classify", a="sqrt(2)", b=0, c=1,
+    )
+    assert not irrational["ok"]
+    assert irrational["error_code"] == "geom_nonrational_coefficient"
+
+
+def _quadric_signature(matrix: sp.Matrix) -> tuple[int, int, int]:
+    values: list[sp.Expr] = []
+    for value, multiplicity in matrix.eigenvals().items():
+        values.extend([value] * multiplicity)
+    positive = sum(1 for value in values if value.is_positive)
+    negative = sum(1 for value in values if value.is_negative)
+    return positive, negative, len(values) - positive - negative
+
+
+def test_quadric_classification_matches_sympy(engine: Engine) -> None:
+    sphere = topic(engine, "geom_quadric_classify")
+    assert_checks(sphere)
+    assert plain(sphere["solution"]) == "type = ellipsoid"
+    f = functions(sphere)
+    matrix = sp.eye(3)
+    assert _quadric_signature(matrix) == (3, 0, 0)
+    assert f["signature"] == "signature = (3, 0, 0)"
+    b = sp.zeros(3, 1)
+    c = sp.Integer(-1)
+    reduced = (b.T * matrix.inv() * b)[0] / 4 - c
+    assert sp.sympify(f["r"].split(" = ")[1]) == reduced
+    eigenvalues = eigenvalues_with_multiplicity(matrix)
+    for index, value in enumerate(eigenvalues, start=1):
+        assert sp.sympify(f[f"lambda_{index}"].split(" = ")[1]) == value
+
+    one_sheet = topic(
+        engine, "geom_quadric_classify",
+        a=1, b=1, c=-1, j=-1,
+    )
+    assert_checks(one_sheet)
+    assert plain(one_sheet["solution"]) == "type = hyperboloid of one sheet"
+    assert functions(one_sheet)["signature"] == "signature = (2, 1, 0)"
+
+    cone = topic(
+        engine, "geom_quadric_classify",
+        a=1, b=1, c=-1, j=0,
+    )
+    assert_checks(cone)
+    assert plain(cone["solution"]) == "type = elliptic cone"
+
+    parabolic = topic(
+        engine, "geom_quadric_classify",
+        a=1, b=0, c=0, i=-1, j=0,
+    )
+    assert_checks(parabolic)
+    assert plain(parabolic["solution"]) == "type = parabolic cylinder"
+    assert functions(parabolic)["rank"] == "rank = 1"
+
+    planes = topic(
+        engine, "geom_quadric_classify",
+        a=1, b=0, c=0, j=-1,
+    )
+    assert_checks(planes)
+    assert plain(planes["solution"]) == "type = two planes"
+
+    irrational = topic(
+        engine, "geom_quadric_classify", a="sqrt(2)", b=1, c=1,
+    )
+    assert not irrational["ok"]
+    assert irrational["error_code"] == "geom_nonrational_coefficient"
+
+
+def test_quadratic_form_matches_sympy(engine: Engine) -> None:
+    indefinite = topic(engine, "geom_quadratic_form", n=2, m="1 2; 2 1")
+    assert_checks(indefinite)
+    assert plain(indefinite["solution"]) == "definiteness = indefinite"
+    matrix = sp.Matrix([[1, 2], [2, 1]])
+    f = functions(indefinite)
+    got = sorted(
+        sp.sympify(f[f"lambda_{index}"].split(" = ")[1]) for index in (1, 2)
+    )
+    assert got == eigenvalues_with_multiplicity(matrix)
+
+    definite = topic(
+        engine, "geom_quadratic_form", n=3, m="1 0 0; 0 2 0; 0 0 3",
+    )
+    assert_checks(definite)
+    assert plain(definite["solution"]) == "definiteness = positive definite"
+    assert functions(definite)["diagonal"] == "diagonal = y_1^2 + 2 y_2^2 + 3 y_3^2"
+
+    nonsymmetric = topic(engine, "geom_quadratic_form", n=2, m="1 2; 0 1")
+    assert not nonsymmetric["ok"]
+    assert nonsymmetric["error_code"] == "geom_not_symmetric"
+
+
+def test_least_squares_matches_sympy(engine: Engine) -> None:
+    xs = [0, 1, 2, 3]
+    ys = [1, 3, 2, 5]
+    native = topic(
+        engine, "geom_least_squares_fit",
+        xs="0, 1, 2, 3", ys="1, 3, 2, 5", degree=1,
+    )
+    assert_checks(native)
+    f = functions(native)
+    degree = 1
+    size = degree + 1
+    G = sp.Matrix(
+        size,
+        size,
+        lambda i, j: sum(sp.Integer(x) ** (i + j) for x in xs),
+    )
+    h = sp.Matrix(
+        size,
+        1,
+        lambda i, _: sum(sp.Integer(x) ** i * y for x, y in zip(xs, ys)),
+    )
+    coefficients = G.solve(h)
+    for index in range(size):
+        assert sp.sympify(f[f"c_{index}"].split(" = ")[1]) == coefficients[index]
+    sse = sum(
+        (sum(coefficients[i] * sp.Integer(x) ** i for i in range(size)) - y) ** 2
+        for x, y in zip(xs, ys)
+    )
+    assert sp.sympify(f["sse"].split(" = ")[1]) == sse
+
+    exact = topic(
+        engine, "geom_least_squares_fit",
+        xs="-1, 0, 1, 2", ys="2, 1, 2, 5", degree=2,
+    )
+    assert_checks(exact)
+    assert functions(exact)["sse"] == "sse = 0"
+
+    underdetermined = topic(
+        engine, "geom_least_squares_fit",
+        xs="0, 1, 2", ys="1, 2, 3", degree=3,
+    )
+    assert not underdetermined["ok"]
+    assert underdetermined["error_code"] == "geom_underdetermined"
+
+
+def _sphere_frame():
+    u, v = sp.symbols("u v")
+    r = sp.Matrix([
+        sp.sin(u) * sp.cos(v),
+        sp.sin(u) * sp.sin(v),
+        sp.cos(u),
+    ])
+    ru = r.diff(u)
+    rv = r.diff(v)
+    normal = ru.cross(rv)
+    unit = normal / sp.sqrt(normal.dot(normal))
+    return u, v, r, ru, rv, unit
+
+
+def _forms_at(r, ru, rv, unit, u, v, u0, v0):
+    point_map = {u: u0, v: v0}
+    ru0 = ru.subs(point_map)
+    rv0 = rv.subs(point_map)
+    E = sp.simplify(ru0.dot(ru0))
+    F = sp.simplify(ru0.dot(rv0))
+    G = sp.simplify(rv0.dot(rv0))
+    ruu = r.diff(u, 2).subs(point_map)
+    ruv = r.diff(u, v).subs(point_map)
+    rvv = r.diff(v, 2).subs(point_map)
+    n0 = unit.subs(point_map)
+    e = sp.simplify(n0.dot(ruu))
+    f = sp.simplify(n0.dot(ruv))
+    g = sp.simplify(n0.dot(rvv))
+    W = sp.simplify(E * G - F * F)
+    K = sp.simplify((e * g - f * f) / W)
+    H = sp.simplify((e * G - 2 * f * F + g * E) / (2 * W))
+    return E, F, G, e, f, g, W, K, H
+
+
+def _parse_path(entry: str) -> list[tuple[float, float]]:
+    body = entry.split(" = ", 1)[1]
+    return [
+        (float(pair[0]), float(pair[1]))
+        for pair in re.findall(r"\(([-0-9.eE+]+), ([-0-9.eE+]+)\)", body)
+    ]
+
+
+def test_surface_tangent_and_forms_match_sympy(engine: Engine) -> None:
+    u, v, r, ru, rv, unit = _sphere_frame()
+    u0, v0 = sp.pi / 2, 0
+    E, F, G, e, f, g, W, K, H = _forms_at(
+        r, ru, rv, unit, u, v, u0, v0
+    )
+
+    tangent = topic(engine, "geom_surface_tangent")
+    assert_checks(tangent)
+    tf = functions(tangent)
+    assert same_point(point(tf["normal"]), sp.Tuple(1, 0, 0))
+    assert tf["plane"] == "plane = x = 1"
+
+    first = topic(engine, "geom_first_fundamental")
+    assert_checks(first)
+    ff = functions(first)
+    for name, expected in (("E", E), ("F", F), ("G", G), ("W", W)):
+        assert sp.simplify(rhs(ff[name]) - expected) == 0
+
+    second = topic(engine, "geom_second_fundamental")
+    assert_checks(second)
+    sf = functions(second)
+    for name, expected in (("e", e), ("f", f), ("g", g)):
+        assert sp.simplify(rhs(sf[name]) - expected) == 0
+    assert sf["weingarten"] == "weingarten = [[-1, 0], [0, -1]]"
+
+    curvature = topic(engine, "geom_surface_curvature")
+    assert_checks(curvature)
+    assert curvature["closed_form"]
+    cf = functions(curvature)
+    assert sp.simplify(rhs(cf["K"]) - K) == 0
+    assert sp.simplify(rhs(cf["H"]) - H) == 0
+    assert cf["principal_1"] == "principal_1 = -1"
+    assert cf["principal_2"] == "principal_2 = -1"
+    assert cf["umbilic"] == "umbilic = yes"
+
+
+def test_surface_curvature_graph_and_cylinder(engine: Engine) -> None:
+    u, v = sp.symbols("u v")
+    f = u**2 - v**2
+    r = sp.Matrix([u, v, f])
+    ru = r.diff(u)
+    rv = r.diff(v)
+    normal = ru.cross(rv)
+    unit = normal / sp.sqrt(normal.dot(normal))
+    u0, v0 = sp.Integer(1), sp.Integer(0)
+    E, F, G, e, f2, g, W, K, H = _forms_at(
+        r, ru, rv, unit, u, v, u0, v0
+    )
+    native = topic(
+        engine, "geom_surface_curvature",
+        form="graph", f="u^2 - v^2", u0="1", v0="0",
+    )
+    assert_checks(native)
+    assert native["closed_form"]
+    got = functions(native)
+    assert sp.simplify(rhs(got["K"]) - K) == 0
+    assert sp.simplify(rhs(got["H"]) - H) == 0
+    assert plain(native["solution"]) == "type = hyperbolic"
+    assert sp.simplify(rhs(got["principal_1"]) - (H - sp.sqrt(H**2 - K))) == 0
+    assert sp.simplify(rhs(got["principal_2"]) - (H + sp.sqrt(H**2 - K))) == 0
+
+    cylinder = topic(
+        engine, "geom_surface_curvature",
+        form="parametric", x="cos(u)", y="sin(u)", z="v", u0="0", v0="0",
+    )
+    assert_checks(cylinder)
+    cg = functions(cylinder)
+    assert plain(cylinder["solution"]) == "type = parabolic"
+    assert cg["K"] == "K = 0"
+    assert cg["principal_1"] == "principal_1 = -1"
+    assert cg["principal_2"] == "principal_2 = 0"
+
+
+def test_surface_curves_asymptotic_directions(engine: Engine) -> None:
+    native = topic(
+        engine, "geom_surface_curves",
+        form="graph", f="u^2 - v^2", u0="1", v0="0", theta="30",
+    )
+    assert_checks(native)
+    f = functions(native)
+    assert f["asymptotic_1"] == "asymptotic_1 = 135 deg"
+    assert f["asymptotic_2"] == "asymptotic_2 = 45 deg"
+
+    u, v = sp.symbols("u v")
+    r = sp.Matrix([u, v, u**2 - v**2])
+    ru = r.diff(u).subs({u: 1, v: 0})
+    rv = r.diff(v).subs({u: 1, v: 0})
+    normal = ru.cross(rv)
+    unit = normal / sp.sqrt(normal.dot(normal))
+    ruu = r.diff(u, 2).subs({u: 1, v: 0})
+    ruv = r.diff(u, v).subs({u: 1, v: 0})
+    rvv = r.diff(v, 2).subs({u: 1, v: 0})
+    e = sp.simplify(unit.dot(ruu))
+    f2 = sp.simplify(unit.dot(ruv))
+    g = sp.simplify(unit.dot(rvv))
+    theta = sp.pi / 6
+    kn = (e * sp.cos(theta) ** 2 + 2 * f2 * sp.sin(theta) * sp.cos(theta)
+          + g * sp.sin(theta) ** 2) / (
+        ru.dot(ru) * sp.cos(theta) ** 2
+        + 2 * ru.dot(rv) * sp.sin(theta) * sp.cos(theta)
+        + rv.dot(rv) * sp.sin(theta) ** 2
+    )
+    assert sp.simplify(rhs(f["normal_curvature"]) - kn) == 0
+
+
+def test_christoffel_matches_sympy(engine: Engine) -> None:
+    u, v, r, ru, rv, unit = _sphere_frame()
+    E = sp.simplify(ru.dot(ru))
+    F = sp.simplify(ru.dot(rv))
+    G = sp.simplify(rv.dot(rv))
+    g = sp.Matrix([[E, F], [F, G]])
+    ginv = g.inv()
+    coords = [u, v]
+    native = topic(engine, "geom_christoffel")
+    assert_checks(native)
+    got = functions(native)
+    names = {
+        (0, 0, 0): "Gamma^u_uu",
+        (0, 0, 1): "Gamma^u_uv",
+        (0, 1, 1): "Gamma^u_vv",
+        (1, 0, 0): "Gamma^v_uu",
+        (1, 0, 1): "Gamma^v_uv",
+        (1, 1, 1): "Gamma^v_vv",
+    }
+    for (k, i, j), name in names.items():
+        expected = sp.Rational(1, 2) * sum(
+            ginv[k, l] * (
+                g[j, l].diff(coords[i])
+                + g[i, l].diff(coords[j])
+                - g[i, j].diff(coords[l])
+            )
+            for l in range(2)
+        )
+        expected = sp.simplify(expected)
+        assert sp.trigsimp(rhs(got[name]) - expected) == 0, name
+
+
+def test_geodesics_numeric_path(engine: Engine) -> None:
+    native = topic(engine, "geom_geodesics")
+    assert_checks(native)
+    assert not native["closed_form"]
+    assert "warning.geom_geodesic_path_numeric" in native["warnings"]
+    f = functions(native)
+    assert f["geodesic_u"] == (
+        "geodesic_u = u'' + (-cos(u)*sin(u)) v'^2 = 0"
+    )
+    path = _parse_path(f["path"])
+    assert path
+    assert abs(path[0][0] - sp.pi.evalf() / 2) < 1e-5
+    assert abs(path[0][1]) < 1e-9
+    for index, (pu, pv) in enumerate(path):
+        t = 0.5 * index
+        assert abs(pu - (sp.pi.evalf() / 2 + t)) < 1e-3
+        assert abs(pv) < 1e-6
+    speed_entry = next(
+        entry for entry in native["functions"] if entry.startswith("speed ~ ")
+    )
+    assert abs(float(speed_entry.split("~", 1)[1]) - 1.0) < 1e-5
+
+    cylinder = topic(
+        engine, "geom_geodesics",
+        form="parametric", x="cos(u)", y="sin(u)", z="v",
+        u0="0", v0="0", theta="45", steps="80",
+    )
+    assert_checks(cylinder)
+    cg = functions(cylinder)
+    assert cg["geodesic_u"] == "geodesic_u = u'' = 0"
+    assert cg["geodesic_v"] == "geodesic_v = v'' = 0"
+    cpath = _parse_path(cg["path"])
+    for pu, pv in cpath:
+        assert abs(pu - pv) < 1e-6
+        assert pu >= 0.0
+
+
+def test_surface_failures(engine: Engine) -> None:
+    singular = topic(
+        engine, "geom_surface_tangent",
+        form="parametric", x="0", y="0", z="0",
+    )
+    assert not singular["ok"]
+    assert singular["error_code"] == "geom_singular_surface"
+
+    unknown = topic(engine, "geom_surface_tangent", form="bogus")
+    assert not unknown["ok"]
+    assert unknown["error_code"] == "geom_unknown_surface_form"
+
+    bad = topic(engine, "geom_surface_tangent", form="graph", f="u^")
+    assert not bad["ok"]
+    assert bad["error_code"] == "geom_bad_expression"
+
+    steps = topic(
+        engine, "geom_geodesics",
+        form="graph", f="u^2 + v^2", steps="2",
+    )
+    assert not steps["ok"]
+    assert steps["error_code"] == "geom_bad_parameter"
+
+
 def test_scene_2d_curves_isoclines_and_phase(engine: Engine) -> None:
     curve = engine.call(
         {"mode": "geom_scene_2d", "scene": "curve", "form": "parametric",

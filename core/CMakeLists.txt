@@ -32,6 +32,8 @@ set(ODE_SOURCES
     src/geometry_basic.cpp
     src/geometry_3d.cpp
     src/geometry_diff.cpp
+    src/geometry_lin.cpp
+    src/geometry_surf.cpp
     src/series_solutions.cpp
     src/linear_systems.cpp
     src/linalg.cpp
