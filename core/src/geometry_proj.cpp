@@ -982,6 +982,21 @@ Vec2 bezierSecondDerivative(const std::vector<Vec2>& points, const Ex& t) {
             simplifyStrong(Mul(scale, out.y))};
 }
 
+// Signed curvature of a plane curve: kappa = (x' y'' - y' x'') / |r'|^3.
+// A vanishing tangent leaves it undefined rather than dividing by zero.
+Ex signedCurvature(const Vec2& d, const Vec2& dd, bool* ok) {
+    const Ex speed2 = simplifyStrong(Add({geom::sq(d.x), geom::sq(d.y)}));
+    if (geom::isZeroEx(speed2)) {
+        *ok = false;
+        return Num(0);
+    }
+    const Ex numerator = simplifyStrong(
+        Add({Mul(d.x, dd.y), Mul(Num(-1), Mul(d.y, dd.x))}));
+    const Ex denominator = simplifyStrong(Mul(Sqrt(speed2), speed2));
+    *ok = true;
+    return simplifyStrong(Mul(numerator, Pow(denominator, Num(-1))));
+}
+
 std::pair<std::vector<Vec2>, std::vector<Vec2>> deCasteljauSplit(
     const std::vector<Vec2>& points, const Ex& t) {
     const int n = static_cast<int>(points.size()) - 1;
@@ -1081,6 +1096,16 @@ Result geomBezierSplineTopicImpl(const TopicRequest& req) {
     const Vec2 point = bezierPoint(points, t);
     const Vec2 derivative = bezierDerivative(points, t);
     const Vec2 second = bezierSecondDerivative(points, t);
+    const Vec2 startDerivative = bezierDerivative(points, Num(0));
+    const Vec2 startSecond = bezierSecondDerivative(points, Num(0));
+    const Vec2 endDerivative = bezierDerivative(points, Num(1));
+    const Vec2 endSecond = bezierSecondDerivative(points, Num(1));
+    bool curvatureOk = true, startCurvatureOk = true, endCurvatureOk = true;
+    const Ex curvature = signedCurvature(derivative, second, &curvatureOk);
+    const Ex startCurvature =
+        signedCurvature(startDerivative, startSecond, &startCurvatureOk);
+    const Ex endCurvature =
+        signedCurvature(endDerivative, endSecond, &endCurvatureOk);
     const auto split = deCasteljauSplit(points, t);
     const Vec2 atZero = bezierPoint(points, Num(0));
     const Vec2 atOne = bezierPoint(points, Num(1));
@@ -1141,6 +1166,17 @@ Result geomBezierSplineTopicImpl(const TopicRequest& req) {
         "derivative = " + geom::point2Text(derivative.x, derivative.y));
     r.functions.push_back(
         "second_derivative = " + geom::point2Text(second.x, second.y));
+    r.functions.push_back(
+        "curvature = " + (curvatureOk ? toPlain(curvature)
+                                      : std::string("undefined")));
+    r.functions.push_back(
+        "curvature_start = " + (startCurvatureOk ? toPlain(startCurvature)
+                                                 : std::string("undefined")));
+    r.functions.push_back(
+        "curvature_end = " + (endCurvatureOk ? toPlain(endCurvature)
+                                             : std::string("undefined")));
+    if (!curvatureOk || !startCurvatureOk || !endCurvatureOk)
+        r.warnings.push_back("warning.geom_bezier_curvature_undefined");
     r.functions.push_back("left_control = " + leftText);
     r.functions.push_back("right_control = " + rightText);
     r.functions.push_back("start = " + geom::point2Text(atZero.x, atZero.y));
@@ -1187,6 +1223,22 @@ Result geomBezierSplineTopicImpl(const TopicRequest& req) {
                  geom::isZeroEx(Add({split.second.back().y,
                                      Mul(Num(-1), last.y)})),
              "", "", "the two control polygons meet at B(t)");
+    auto curvatureIdentity = [](const Ex& k, const Vec2& d, const Vec2& dd,
+                                bool ok) {
+        if (!ok) return true;
+        const Ex speed2 = simplifyStrong(Add({geom::sq(d.x), geom::sq(d.y)}));
+        const Ex numerator = simplifyStrong(
+            Add({Mul(d.x, dd.y), Mul(Num(-1), Mul(d.y, dd.x))}));
+        return geom::isZeroEx(Add(
+            {Mul(k, Mul(Sqrt(speed2), speed2)), Mul(Num(-1), numerator)}));
+    };
+    addCheck(r, "check.geom_bezier_curvature",
+             curvatureIdentity(curvature, derivative, second, curvatureOk) &&
+                 curvatureIdentity(startCurvature, startDerivative, startSecond,
+                                   startCurvatureOk) &&
+                 curvatureIdentity(endCurvature, endDerivative, endSecond,
+                                   endCurvatureOk),
+             "", "", "kappa |B'|^3 = x' y'' - y' x''");
     if (lengthOk && std::isfinite(chord) && std::isfinite(polygon)) {
         addCheck(r, "check.geom_bezier_length",
                  length >= chord - 1e-7 && length <= polygon + 1e-7, "", "",

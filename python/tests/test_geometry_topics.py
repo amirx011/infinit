@@ -1825,11 +1825,34 @@ def test_bezier_spline_matches_sympy(engine: Engine) -> None:
     expected_length = float(sp.Integral(speed, (t, 0, 1)).evalf())
     assert abs(got_length - expected_length) < 1e-4
 
+    def curvature_at(tt) -> sp.Expr:
+        dx = bx.diff(t).subs(t, tt)
+        dy = by.diff(t).subs(t, tt)
+        ddx = bx.diff(t, 2).subs(t, tt)
+        ddy = by.diff(t, 2).subs(t, tt)
+        return sp.simplify(
+            (dx * ddy - dy * ddx) / (dx**2 + dy**2) ** sp.Rational(3, 2)
+        )
+
+    for key, tt in (
+        ("curvature", half),
+        ("curvature_start", sp.Integer(0)),
+        ("curvature_end", sp.Integer(1)),
+    ):
+        assert sp.simplify(rhs(f[key]) - curvature_at(tt)) == 0
+
     line = topic(engine, "geom_bezier_spline", points="0,0; 3,4", t="1/2")
     assert_checks(line)
     lf = functions(line)
     assert lf["arc_length ~ 5"] == "arc_length ~ 5"
     assert lf["chord ~ 5"] == "chord ~ 5"
+
+    degenerate = topic(
+        engine, "geom_bezier_spline", points="0,0; 0,0; 1,1", t="1/2",
+    )
+    assert_checks(degenerate)
+    assert functions(degenerate)["curvature_start"] == "curvature_start = undefined"
+    assert "warning.geom_bezier_curvature_undefined" in degenerate["warnings"]
 
     bad = topic(engine, "geom_bezier_spline", points="0,0; 3,4", t="2")
     assert not bad["ok"]

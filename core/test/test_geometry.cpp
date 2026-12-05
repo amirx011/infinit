@@ -2067,10 +2067,15 @@ int main() {
                "the arbitrary-degree point and derivatives are exact");
         expect(hasFn(r, "start = (0, 0)") && hasFn(r, "end = (3, 0)"),
                "the endpoints interpolate the control polygon");
+        expect(hasFn(r, "curvature = -4/3") &&
+                   hasFn(r, "curvature_start = -4/75*sqrt(5)") &&
+                   hasFn(r, "curvature_end = -4/75*sqrt(5)"),
+               "the curvature is exact at the midpoint and both endpoints");
         expect(hasCheck(r, "check.geom_bezier_endpoints") &&
                    hasCheck(r, "check.geom_bezier_partition") &&
                    hasCheck(r, "check.geom_bezier_derivative") &&
                    hasCheck(r, "check.geom_bezier_subdivision") &&
+                   hasCheck(r, "check.geom_bezier_curvature") &&
                    hasCheck(r, "check.geom_bezier_length"),
                "the Bezier checks all pass");
         expect(hasWarning(r, "warning.geom_bezier_numeric_length"),
@@ -2096,6 +2101,22 @@ int main() {
         const Result r = solveTopic(req);
         expect(r.ok && hasFn(r, "arc_length ~ 3"),
                "a collinear Bezier has the straight length");
+    }
+
+    {
+        // A repeated control point kills the tangent at the start, so the
+        // endpoint curvature is reported as undefined instead of dividing by
+        // zero.
+        TopicRequest req;
+        req.topic = "geom_bezier_spline";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 0,0; 1,1"}, {"t", "1/2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "curvature_start = undefined") &&
+                   hasFn(r, "curvature_end = 0"),
+               "a vanishing endpoint tangent leaves the curvature undefined");
+        expect(hasWarning(r, "warning.geom_bezier_curvature_undefined"),
+               "the undefined curvature is labelled");
     }
 
     {
