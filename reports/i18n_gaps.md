@@ -5,7 +5,7 @@ catalogue carries the same keys, so the app never shows a raw key, but the ten
 other catalogues lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 733 such keys today (7, 330 strings over ten
+   English value. There are 744 such keys today (7, 440 strings over ten
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The ten
    catalogues translate the main UI, but 2, 532 to 2, 572 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (4, 700 keys).
+- `en.json` — source language (4, 830 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,16 +28,16 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `ar` | 4, 086 | 733 | 2, 532 |
-| `de` | 4, 086 | 733 | 2, 569 |
-| `es` | 4, 086 | 733 | 2, 543 |
-| `fr` | 4, 086 | 733 | 2, 572 |
-| `hi` | 4, 086 | 733 | 2, 532 |
-| `ja` | 4, 086 | 733 | 2, 532 |
-| `pt` | 4, 086 | 733 | 2, 540 |
-| `ru` | 4, 086 | 733 | 2, 531 |
-| `tr` | 4, 086 | 733 | 2, 540 |
-| `zh` | 4, 086 | 733 | 2, 533 |
+| `ar` | 4, 086 | 744 | 2, 532 |
+| `de` | 4, 086 | 744 | 2, 569 |
+| `es` | 4, 086 | 744 | 2, 543 |
+| `fr` | 4, 086 | 744 | 2, 572 |
+| `hi` | 4, 086 | 744 | 2, 532 |
+| `ja` | 4, 086 | 744 | 2, 532 |
+| `pt` | 4, 086 | 744 | 2, 540 |
+| `ru` | 4, 086 | 744 | 2, 531 |
+| `tr` | 4, 086 | 744 | 2, 540 |
+| `zh` | 4, 086 | 744 | 2, 533 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 study articles, UI descriptions, ODE notes, topic notes, error sentences,
@@ -230,3 +230,14 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `error.geom_zero_curvature`
 `error.geom_bad_expression`
 `error.geom_degenerate_field`
+`check.geom_phase_equilibrium`
+`check.geom_phase_jacobian`
+`error.geom_not_equilibrium`
+`step.note.geom_phase_jacobian`
+`step.note.geom_phase_nonlinear`
+`step.title.geom_phase_jacobian`
+`step.title.geom_phase_nonlinear`
+`topic.geom_phase_geometry.field.f.label`
+`topic.geom_phase_geometry.field.g.label`
+`topic.geom_phase_geometry.field.x0.label`
+`topic.geom_phase_geometry.field.y0.label`

@@ -372,3 +372,24 @@ scene-prefixed aliases (`field_f`, `field_p`, `field_q`) and the catalogue
 fields (`f`, `p`, `q`), because the workbench sends the latter. The curvature
 and torsion profiles are sampled through the existing `sample` mode rather than
 re-derived in Dart. `core/src/linalg.cpp` is untouched.
+
+## D-061 — A circle is a primitive, and the phase workbench linearises nonlinear fields
+`GeomPrim2D` now has a `Circle` kind that stores the centre and radius, and the
+JSON scene emits `{"kind":"circle","x":…,"y":…,"r":…}`. This is an additive
+schema change: the painter used to approximate every circle with 96 segments,
+which made the primitive count and the zoomed outline wrong. The Flutter model
+and painter follow; no existing primitive changed shape. `geom_phase_geometry`
+keeps the linear `a/b/c/d` request and adds an optional `f`/`g` + `x0`/`y0`
+branch. The point must satisfy `f = g = 0` (else `geom_not_equilibrium`), the
+Jacobian is differentiated symbolically and evaluated at that point, and two
+extra checks (equilibrium and central-difference Jacobian) run only in the
+nonlinear branch. The `phase` scene accepts the same keys and draws the
+equilibrium marker. `core/src/linalg.cpp` remains untouched.
+
+## D-062 — `run_tests.sh` re-resolves packages before the Flutter suite
+`app/.dart_tool` is not tracked. When the same checkout is tested with two
+Flutter SDKs, the stale `package_config.json` points at the other SDK's
+framework and the pinned engine fails on missing framework symbols. The script
+therefore runs `flutter pub get` with the selected `FLUTTER_BIN` before
+`flutter analyze`/`flutter test`. The alternative — committing `.dart_tool` —
+was rejected because it is generated state and would pin one machine's paths.

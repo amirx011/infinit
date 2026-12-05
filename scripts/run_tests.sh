@@ -58,6 +58,11 @@ if [[ -x "$FLUTTER_BIN/flutter" ]]; then
   echo
   echo "== Flutter analysis and widget tests =="
   export PATH="$FLUTTER_BIN:$PATH"
+  # Re-resolve the package graph with the selected SDK.  `.dart_tool` is not
+  # tracked, so a run under a different Flutter version (or a checkout that
+  # moved) would otherwise feed the pinned engine a package_config.json that
+  # points at another SDK's framework, and the framework fails to compile.
+  (cd "$ROOT/app" && flutter pub get)
   # `test/ux_matrix_test.dart` compares 36 golden screenshots (phone, tablet
   # and desktop; light and dark; EN, FA, AR and DE) and runs inside this suite
   # on Linux, where the goldens were generated.

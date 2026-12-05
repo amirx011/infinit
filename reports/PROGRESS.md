@@ -641,3 +641,28 @@ no sanitizer report.
 **Open items.** A dedicated circle primitive is still a later visual change.
 The phase workbench covers the linear 2x2 case; nonlinear linearisation and
 separatrix tracing stay in the existing dynamical-systems pages.
+
+## Follow-up — dedicated circles and nonlinear phase linearisation
+
+**Changes.** `GeomPrim2D` gained a `Circle` kind carrying its centre `(x, y)`
+and radius `r`; `api.cpp` emits `"kind":"circle"` with `x`, `y` and `r`, and
+`addCircle` now pushes one primitive instead of 96 segments. The Flutter model
+adds `GeomPrimKind.circle` and a `radius` field, and `_GeomScenePainter` draws
+them as an oval mapped through both axes. `geom_phase_geometry` accepts optional
+`f`/`g` with `x0`/`y0`: it differentiates the field, evaluates the Jacobian at
+the equilibrium, refuses a point that is not a zero (`geom_not_equilibrium`),
+reports the equilibrium and Jacobian, and adds the equilibrium and central-
+difference Jacobian checks. `geom_scene_2d`'s `phase` branch mirrors this and
+draws the nonlinear field, zero contours and the equilibrium point.
+
+**Tests.** The native geometry test pins the three circle primitives, the
+nonlinear saddle `f = x - xy`, `g = y - xy` at `(1, 1)` (Jacobian
+`[[0, -1], [-1, 0]]`, six checks), the non-equilibrium refusal, and the circle
+JSON fields. The SymPy oracle re-derives the Jacobian and checks the nonlinear
+scene roles and equilibrium marker; `plot_geometry_test.dart` parses a circle
+primitive. `./scripts/run_tests.sh` now runs `flutter pub get` first so a
+checkout resolved against another SDK cannot feed the pinned engine a stale
+`package_config.json`.
+
+**Open items.** Separatrix tracing and global nonlinear phase portraits stay
+in the dynamical-systems pages.
