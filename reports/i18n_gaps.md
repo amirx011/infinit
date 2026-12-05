@@ -5,7 +5,7 @@ catalogue carries the same keys, so the app never shows a raw key, but the ten
 other catalogues lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,300 such keys today (13,000 strings over ten
+   English value. There are 1,315 such keys today (13,150 strings over ten
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The ten
    catalogues translate the main UI, but 2, 532 to 2, 572 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,386 keys).
+- `en.json` — source language (5,401 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,16 +28,16 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `ar` | 4, 086 | 1,300 | 2, 532 |
-| `de` | 4, 086 | 1,300 | 2, 569 |
-| `es` | 4, 086 | 1,300 | 2, 543 |
-| `fr` | 4, 086 | 1,300 | 2, 572 |
-| `hi` | 4, 086 | 1,300 | 2, 532 |
-| `ja` | 4, 086 | 1,300 | 2, 532 |
-| `pt` | 4, 086 | 1,300 | 2, 540 |
-| `ru` | 4, 086 | 1,300 | 2, 531 |
-| `tr` | 4, 086 | 1,300 | 2, 540 |
-| `zh` | 4, 086 | 1,300 | 2, 533 |
+| `ar` | 4, 086 | 1,315 | 2, 532 |
+| `de` | 4, 086 | 1,315 | 2, 569 |
+| `es` | 4, 086 | 1,315 | 2, 543 |
+| `fr` | 4, 086 | 1,315 | 2, 572 |
+| `hi` | 4, 086 | 1,315 | 2, 532 |
+| `ja` | 4, 086 | 1,315 | 2, 532 |
+| `pt` | 4, 086 | 1,315 | 2, 540 |
+| `ru` | 4, 086 | 1,315 | 2, 531 |
+| `tr` | 4, 086 | 1,315 | 2, 540 |
+| `zh` | 4, 086 | 1,315 | 2, 533 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 study articles, UI descriptions, ODE notes, topic notes, error sentences,
@@ -734,3 +734,8 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.fine` `ui.implicit_mesh_capped` `ui.implicit_surface`
 `ui.implicit_surface_subtitle` `ui.implicit_triangles` `ui.resolution`
 `ui.ultra`
+`plot.empty_curve` `ui.curve_3d` `ui.curve_3d_subtitle` `ui.curve_points`
+`ui.curve_x` `ui.curve_y` `ui.curve_z` `ui.draw_curve` `ui.param_surface_3d`
+`ui.param_surface_3d_subtitle` `ui.param_triangles` `ui.surface_x`
+`ui.surface_y` `ui.surface_z`
+`ui.the_native_engine_is_not_loaded_so_the_curve_c`

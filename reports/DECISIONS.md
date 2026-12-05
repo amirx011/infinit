@@ -491,3 +491,24 @@ are authored, the ten fallback catalogues stay on the documented gap list, and
 `core/src/linalg.cpp` remains untouched. `curve_3d` and `param_surface_3d`,
 named in the Phase 5 exit gate but never built, are deferred and recorded as
 open items instead of being claimed as done.
+
+## D-067 — Phase 5 completion: parametric 3D curves and surfaces
+The owner chose to build the two graph modes that the Phase 5 exit gate named
+but the earlier slice had deferred. `curve_3d` takes `input` for `x(t)` and
+`y_expr`/`z_expr` for the other coordinates, with `var` (default `t`), `t0`,
+`t1` and `samples` (points, clamped to `[16, 2000]`). `param_surface_3d` takes
+`input` for `x(u, v)`, `y_expr`/`z_expr` for the other coordinates, `u`/`v`
+variable names, `u0`/`u1`/`v0`/`v1`, and `nu`/`nv` (clamped to `[4, 96]`).
+Both modes reuse the `plot.*` refusal codes and add `plot.empty_curve`.
+
+The curve keeps a NaN at every undefined sample so the painter breaks the
+polyline instead of drawing through a pole. The surface triangulates each quad
+whose four corners are finite and computes unit normals from central
+differences; a collapsed pole column borrows the average normal of the
+neighbouring ring, which recovers the true pole normal. `u_closed` and
+`v_closed` are measured by comparing the boundary columns/rows. The output
+reuses the implicit mesh shape (`vertices`, `normals`, `indices`, bounds and
+counts) so one painter serves both, and the shared `view3d.dart` camera keeps
+the curve and surface views aligned. Pages 213 and 214 are linked from the
+Geometry home and the relevant study articles; `_lastPageIndex` moves to 214.
+The ten fallback catalogues stay on the documented gap list.

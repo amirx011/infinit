@@ -52,9 +52,11 @@ lending page; no unauthorised copy was downloaded.
 - **Phase 5.2/5.3 (done)** — implicit surfaces and marching tetrahedra:
   Lorensen & Cline (1987) for the cube case and Guéziec & Hummel (1995) for the
   six-tetrahedron decomposition, with Bloomenthal's implicit-surface survey for
-  normal orientation. The six study articles draw on the Phase 1–5 sources
-  above (Fuller, Shifrin, do Carmo, Cox–Little–O'Shea); no new copyrighted
-  book was downloaded, and the extraction sources are cited by link.
+  normal orientation. The parametric curve and surface modes follow the
+  parameterisations in Shifrin ch. 1–2 and do Carmo ch. 1–3 (both linked
+  above), and the six study articles draw on the Phase 1–5 sources (Fuller,
+  Shifrin, do Carmo, Cox–Little–O'Shea); no new copyrighted book was
+  downloaded, and the extraction sources are cited by link.
 - **Phase 6 (remaining)** — global surface theory (Gauss–Bonnet, parallel
   transport, minimal surfaces) from the Phase 4 sources, plus the remaining
   computational-geometry workbenches (convex hull, clipping, mesh

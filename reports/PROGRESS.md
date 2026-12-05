@@ -866,16 +866,39 @@ pages, and every sentence in `en`/`fa`) and `implicit_surface_test.dart` (the
 native mesh reaches the painter and the triangle count is shown). The existing
 math-catalogue test renders every new formula in both languages.
 
+**Phase 5 completion — parametric curves and surfaces.** After the owner chose
+to close the scope gap, `curve_3d` and `param_surface_3d` were added.
+`core/src/curve_surface_3d.cpp` samples `(x(t), y(t), z(t))` on a uniform grid
+(`samples` clamped to `[16, 2000]`), stores a NaN for every undefined sample so
+the painter breaks the polyline at a pole, and reports the finite bounds with a
+five-percent margin. `param_surface_3d` samples `P(u, v)` on an
+`(nu + 1) × (nv + 1)` grid (`nu`, `nv` clamped to `[4, 96]`), triangulates each
+finite quad, and derives unit normals from central differences. A collapsed
+pole column borrows the average of the neighbouring ring, which restores the
+true pole normal; seam flags are computed by comparing the two boundary
+columns/rows. Empty windows, unknown symbols and surfaces with no finite quad
+are refused as `plot.empty_window`, `plot.unsupported_form` and
+`plot.empty_mesh`; a curve with no finite point is `plot.empty_curve`.
+
+`api.cpp` serialises the curve as one `curves` series with `ts/xs/ys/zs` and
+`point_count`, and the surface as flat `vertices`/`normals` plus `indices`,
+`nu`, `nv`, `u_closed` and `v_closed`. Flutter page 213 (`Curve3DPage`) draws
+the polyline and page 214 (`ParamSurfacePage`) draws the triangle mesh; both
+share the new `app/lib/src/view3d.dart` camera with the implicit viewer. The
+Geometry home and the curve/surface study articles link to them, and
+`_lastPageIndex` moves to 214.
+
+**i18n (completion).** `en` and `fa` gain 15 keys for the two pages and reach
+5,401 keys; `reports/i18n_gaps.md` grows from 1,300 to 1,315 documented gaps.
+
 **Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
-776 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
-ASan/UBSan fuzz 2,246 iterations with no finding; `flutter analyze` no errors or
-warnings; `flutter test` 517 passed / 19 skipped; `./scripts/run_tests.sh`
+778 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
+ASan/UBSan fuzz 2,192 iterations with no finding; `flutter analyze` no errors or
+warnings; `flutter test` 519 passed / 19 skipped; `./scripts/run_tests.sh`
 exited 0 with `All checks completed.`
 
-**Open items.** The Phase 5 exit gate names four graph modes
-(`geom_scene_2d`, `curve_3d`, `param_surface_3d`, `implicit_3d`), but only
-`geom_scene_2d`, `surface` (a 2D heat map, not a 3D view) and the new
-`implicit_3d` exist; `curve_3d` and `param_surface_3d` were never built and are
-deferred. The Phase 5.1 extras (duality, homography from four correspondences,
-trilinear coordinates, implicitization, endpoint curvature) also stay deferred.
-No release build or packaging was run, per the owner's answer.
+**Open items.** The Phase 5 exit gate now has all four graph modes
+(`geom_scene_2d`, `curve_3d`, `param_surface_3d`, `implicit_3d`). The Phase 5.1
+extras (duality, homography from four correspondences, trilinear coordinates,
+implicitization, endpoint curvature) stay deferred. No release build or
+packaging was run, per the owner's answer.
