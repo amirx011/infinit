@@ -1833,6 +1833,24 @@ def test_resultant_matches_sympy(engine: Engine) -> None:
         sp.resultant(x**2 + 1, x**2 - 1, x)
     )
 
+    t = sp.symbols("t")
+    cusp = topic(
+        engine, "geom_resultant_elim", case="implicitize",
+        x_expr="t^2", y_expr="t^3",
+    )
+    assert_checks(cusp)
+    cf = functions(cusp)
+    assert cf["case"] == "case = implicitize"
+    expected = sp.expand(sp.resultant(x - t**2, y - t**3, t))
+    assert sp.expand(rhs(cf["implicit"]) - expected) == 0
+
+    nonpolynomial = topic(
+        engine, "geom_resultant_elim", case="implicitize",
+        x_expr="sin(t)", y_expr="t^2",
+    )
+    assert not nonpolynomial["ok"]
+    assert nonpolynomial["error_code"] == "geom_bad_polynomial"
+
 
 def test_bezier_spline_matches_sympy(engine: Engine) -> None:
     points = [(0, 0), (1, 2), (2, 2), (3, 0)]

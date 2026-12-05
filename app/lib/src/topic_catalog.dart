@@ -5231,9 +5231,39 @@ const kTopicCatalog = <String, TopicSpec>{
     icon: Icons.functions_rounded,
     fields: [
       TopicField(
+        'case',
+        labelKey: 'topic.geom_resultant_elim.field.case.label',
+        initial: 'resultant',
+        choices: [
+          TopicChoice(
+            'resultant',
+            'topic.geom_resultant_elim.case.resultant',
+          ),
+          TopicChoice(
+            'implicitize',
+            'topic.geom_resultant_elim.case.implicitize',
+          ),
+        ],
+      ),
+      TopicField(
         'var',
         labelKey: 'topic.geom_resultant_elim.field.var.label',
         initial: 'x',
+      ),
+      TopicField(
+        'param',
+        labelKey: 'topic.geom_resultant_elim.field.param.label',
+        initial: 't',
+      ),
+      TopicField(
+        'x_expr',
+        labelKey: 'topic.geom_resultant_elim.field.x_expr.label',
+        initial: 't',
+      ),
+      TopicField(
+        'y_expr',
+        labelKey: 'topic.geom_resultant_elim.field.y_expr.label',
+        initial: 't^2',
       ),
       TopicField(
         'p',

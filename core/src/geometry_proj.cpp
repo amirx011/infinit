@@ -928,6 +928,88 @@ std::string polyText(const std::vector<Ex>& p, const std::string& var) {
 Result geomResultantElimTopicImpl(const TopicRequest& req) {
     Result r;
     geom::baseId(r, req.topic, "x");
+    const std::string mode = req.text("case", "resultant");
+    if (mode == "implicitize") {
+        const std::string param = req.text("param", "t");
+        const std::string xText = req.text("x_expr", "t");
+        const std::string yText = req.text("y_expr", "t^2");
+        Ex xExpr = simplify(expand(parseExpr(xText)));
+        Ex yExpr = simplify(expand(parseExpr(yText)));
+        if (!xExpr || !yExpr) {
+            geom::failCode(r, "geom_bad_polynomial", xText + "; " + yText);
+            return r;
+        }
+        const Ex xSym = Sym("x");
+        const Ex ySym = Sym("y");
+        Ex px = simplify(expand(Add({xSym, Mul(Num(-1), xExpr)})));
+        Ex py = simplify(expand(Add({ySym, Mul(Num(-1), yExpr)})));
+        std::vector<Ex> cp, cq;
+        if (!polyCoeffs(px, param, cp) || !polyCoeffs(py, param, cq)) {
+            geom::failCode(r, "geom_bad_polynomial",
+                           "the parametrisation must be polynomial in " +
+                               param);
+            return r;
+        }
+        cp = trimPoly(cp);
+        cq = trimPoly(cq);
+        if (cp.empty() || cq.empty()) {
+            geom::failCode(r, "geom_bad_polynomial",
+                           "a zero parametric component has no implicit form");
+            return r;
+        }
+        const int m = static_cast<int>(cp.size()) - 1;
+        const int n = static_cast<int>(cq.size()) - 1;
+        Ex implicit = Num(0);
+        if (m == 0 || n == 0) {
+            // A constant component fixes a line (or a point), so the
+            // resultant is the constant factor or zero.
+            if (m == 0 && n == 0)
+                implicit = geom::isZeroEx(cp[0]) || geom::isZeroEx(cq[0])
+                               ? Num(0)
+                               : Num(1);
+            else if (m == 0)
+                implicit = geom::isZeroEx(cp[0])
+                               ? Num(0)
+                               : simplifyStrong(Pow(cp[0], Num(n)));
+            else
+                implicit = geom::isZeroEx(cq[0])
+                               ? Num(0)
+                               : simplifyStrong(Pow(cq[0], Num(m)));
+        } else {
+            implicit = simplifyStrong(detEx(sylvesterMatrix(cp, cq)));
+        }
+        implicit = simplifyStrong(expand(implicit));
+        geom::addStep(r, "step.title.geom_implicitize",
+                      Sym("Res_t(x - x(t), y - y(t)) = F(x, y)"),
+                      "step.note.geom_implicitize");
+        r.solution = Sym("implicit = " + toPlain(implicit) + " = 0");
+        r.functions.push_back("case = implicitize");
+        r.functions.push_back("param = " + param);
+        r.functions.push_back("x_expr = " + toPlain(xExpr));
+        r.functions.push_back("y_expr = " + toPlain(yExpr));
+        r.functions.push_back("degree_x = " + std::to_string(m));
+        r.functions.push_back("degree_y = " + std::to_string(n));
+        r.functions.push_back("implicit = " + toPlain(implicit));
+        bool vanishes = true;
+        for (const Ex& sample : {Num(0), Num(1), Num(-1), Num(2)}) {
+            Ex value = substitute(implicit, "x", xExpr);
+            value = substitute(value, "y", yExpr);
+            value = substitute(value, param, sample);
+            if (!geom::isZeroEx(simplifyStrong(expand(value)))) {
+                vanishes = false;
+                break;
+            }
+        }
+        addCheck(r, "check.geom_implicitize_vanishing", vanishes, "", "",
+                 "F(x(t), y(t)) = 0 for every t");
+        if (geom::isZeroEx(implicit))
+            r.warnings.push_back("warning.geom_implicitize_degenerate");
+        return r;
+    }
+    if (mode != "resultant") {
+        geom::failCode(r, "geom_unknown_case", mode);
+        return r;
+    }
     const std::string var = req.text("var", "x");
     const std::string pText = req.text("p", "x^2 - 1");
     const std::string qText = req.text("q", "x - 2");

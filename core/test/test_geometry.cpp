@@ -2120,6 +2120,43 @@ int main() {
     }
 
     {
+        // The parabola (t, t^2) has implicit form y - x^2 = 0.
+        TopicRequest req;
+        req.topic = "geom_resultant_elim";
+        req.lang = "en";
+        req.strs = {{"case", "implicitize"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && hasFn(r, "case = implicitize"),
+               "the default implicitization verifies");
+        expect(hasFn(r, "implicit = -x^2 + y") &&
+                   hasCheck(r, "check.geom_implicitize_vanishing"),
+               "the parabola is y = x^2");
+    }
+
+    {
+        // The semicubical parabola (t^2, t^3) has implicit form y^2 = x^3.
+        TopicRequest req;
+        req.topic = "geom_resultant_elim";
+        req.lang = "en";
+        req.strs = {{"case", "implicitize"}, {"x_expr", "t^2"},
+                    {"y_expr", "t^3"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "implicit = x^3 - y^2"),
+               "the cusp has implicit form x^3 - y^2 = 0");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_resultant_elim";
+        req.lang = "en";
+        req.strs = {{"case", "implicitize"}, {"x_expr", "sin(t)"},
+                    {"y_expr", "t^2"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_polynomial",
+               "a non-polynomial parametrisation is refused");
+    }
+
+    {
         TopicRequest req;
         req.topic = "geom_bezier_spline";
         req.lang = "en";
