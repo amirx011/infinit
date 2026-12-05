@@ -16,6 +16,26 @@ class Vec3 {
   final double x;
   final double y;
   final double z;
+
+  Vec3 operator +(Vec3 other) => Vec3(x + other.x, y + other.y, z + other.z);
+  Vec3 operator -(Vec3 other) => Vec3(x - other.x, y - other.y, z - other.z);
+  Vec3 operator *(double scale) => Vec3(x * scale, y * scale, z * scale);
+
+  double dot(Vec3 other) => x * other.x + y * other.y + z * other.z;
+
+  Vec3 cross(Vec3 other) => Vec3(
+    y * other.z - z * other.y,
+    z * other.x - x * other.z,
+    x * other.y - y * other.x,
+  );
+
+  double get length => math.sqrt(x * x + y * y + z * z);
+
+  Vec3 get normalized {
+    final len = length;
+    if (!(len > 1e-12)) return const Vec3(0, 0, 1);
+    return Vec3(x / len, y / len, z / len);
+  }
 }
 
 class View3D {
@@ -91,13 +111,59 @@ class View3D {
   }
 }
 
-/// Paints a triangle mesh with back-to-front depth sorting and Lambertian
-/// shading from its per-vertex normals.  No 3D package is involved, so the
-/// same painter runs on every platform the app supports.
+/// The geometry the shared mesh painter needs, independent of where the mesh
+/// came from: an implicit surface, a parametric surface, or a solid preview.
+class Mesh3DData {
+  const Mesh3DData({
+    required this.xmin,
+    required this.xmax,
+    required this.ymin,
+    required this.ymax,
+    required this.zmin,
+    required this.zmax,
+    required this.vertices,
+    required this.normals,
+    required this.indices,
+    this.gaussianCurvature = const [],
+    this.meanCurvature = const [],
+  });
+
+  factory Mesh3DData.fromImplicit(ImplicitMeshResult mesh) => Mesh3DData(
+    xmin: mesh.xmin,
+    xmax: mesh.xmax,
+    ymin: mesh.ymin,
+    ymax: mesh.ymax,
+    zmin: mesh.zmin,
+    zmax: mesh.zmax,
+    vertices: mesh.vertices,
+    normals: mesh.normals,
+    indices: mesh.indices,
+    gaussianCurvature: mesh.gaussianCurvature,
+    meanCurvature: mesh.meanCurvature,
+  );
+
+  final double xmin;
+  final double xmax;
+  final double ymin;
+  final double ymax;
+  final double zmin;
+  final double zmax;
+  final List<double> vertices;
+  final List<double> normals;
+  final List<int> indices;
+  final List<double> gaussianCurvature;
+  final List<double> meanCurvature;
+
+  int get vertexCount => vertices.length ~/ 3;
+}
+
 /// Which numeric curvature field colours the mesh.  [none] keeps the plain
 /// shaded material.
 enum CurvatureMode { none, gaussian, mean }
 
+/// Paints a triangle mesh with back-to-front depth sorting and Lambertian
+/// shading from its per-vertex normals.  No 3D package is involved, so the
+/// same painter runs on every platform the app supports.
 class Mesh3DPainter extends CustomPainter {
   Mesh3DPainter({
     required this.mesh,
@@ -105,7 +171,7 @@ class Mesh3DPainter extends CustomPainter {
     this.curvatureMode = CurvatureMode.none,
   });
 
-  final ImplicitMeshResult mesh;
+  final Mesh3DData mesh;
   final OdeColors colors;
   final CurvatureMode curvatureMode;
 

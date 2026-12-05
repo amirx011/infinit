@@ -4243,6 +4243,7 @@
  "ui.keypad_letters": "حروف",
  "ui.steps": "گام‌ها",
  "ui.graph": "نمودار",
+ "ui.solid_preview": "پیش‌نمایش حجم",
  "ui.families": "خانواده‌ها",
  "ui.check_by_substitution": "بررسی با جایگذاری",
  "ui.approximate_rk4": "تقریبی (RK4)",

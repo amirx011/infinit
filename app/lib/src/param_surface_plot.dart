@@ -261,7 +261,7 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
                 child: CustomPaint(
                   key: const ValueKey('param-surface-ready'),
                   painter: Mesh3DPainter(
-                    mesh: mesh,
+                    mesh: Mesh3DData.fromImplicit(mesh),
                     colors: c,
                     curvatureMode: widget.curvatureMode,
                   ),

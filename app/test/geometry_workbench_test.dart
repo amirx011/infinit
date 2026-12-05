@@ -5,6 +5,7 @@ import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/l10n.dart';
 import 'package:infinit/src/native_engine.dart';
 import 'package:infinit/src/pages/topic_workbench_page.dart';
+import 'package:infinit/src/solid_preview.dart';
 import 'package:infinit/src/theme.dart';
 import 'package:infinit/src/topic_catalog.dart';
 
@@ -101,4 +102,79 @@ void main() {
     expect(find.text('Curvature and torsion profile'), findsOneWidget);
   });
 
+  test('solid preview builds a closed mesh for every solid', () {
+    const solids = [
+      'prism',
+      'pyramid',
+      'frustum',
+      'cylinder',
+      'cone',
+      'sphere',
+      'spherical_cap',
+      'spherical_sector',
+      'torus',
+      'tetrahedron',
+      'cube',
+      'octahedron',
+      'dodecahedron',
+      'icosahedron',
+    ];
+    for (final solid in solids) {
+      final mesh = SolidMesh.build({
+        'solid': solid,
+        'a': 3,
+        'b': 4,
+        'h': 5,
+        'r': 2,
+        'r1': 3,
+        'r2': 1,
+        'R': 5,
+      });
+      expect(mesh, isNotNull, reason: solid);
+      expect(mesh!.indices.length % 3, 0, reason: solid);
+      expect(mesh.indices.length, greaterThanOrEqualTo(3), reason: solid);
+      expect(mesh.normals.length, mesh.vertices.length, reason: solid);
+      for (final index in mesh.indices) {
+        expect(index, inInclusiveRange(0, mesh.vertexCount - 1));
+      }
+      expect(mesh.xmin, lessThan(mesh.xmax), reason: solid);
+      expect(mesh.ymin, lessThan(mesh.ymax), reason: solid);
+      expect(mesh.zmin, lessThan(mesh.zmax), reason: solid);
+    }
+  });
+
+  testWidgets('geom_solids_3d draws the schematic preview', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 2600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final spec = kTopicCatalog['geom_solids_3d']!;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: true),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TopicWorkbenchPage(
+              spec: spec,
+              engine: NativeEngine.instance,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final solve = find.text('Show the answer and steps');
+    await tester.ensureVisible(solve);
+    await tester.pump();
+    await tester.tap(solve);
+    await _waitFor(tester, find.text('Simplest answer'));
+
+    final graph = find.text('Graph');
+    expect(graph, findsOneWidget);
+    await tester.tap(graph);
+    await tester.pump();
+    await _waitFor(tester, find.byKey(const ValueKey('solid-preview-ready')));
+    expect(find.byType(SolidPreview), findsOneWidget);
+  });
 }

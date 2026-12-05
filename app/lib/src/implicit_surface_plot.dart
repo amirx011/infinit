@@ -213,7 +213,10 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
                 height: widget.height,
                 child: CustomPaint(
                   key: const ValueKey('implicit-surface-ready'),
-                  painter: Mesh3DPainter(mesh: mesh, colors: c),
+                  painter: Mesh3DPainter(
+                    mesh: Mesh3DData.fromImplicit(mesh),
+                    colors: c,
+                  ),
                   size: Size.infinite,
                 ),
               ),

@@ -14,6 +14,7 @@ import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
 import '../scanner/matrix_input.dart';
+import '../solid_preview.dart';
 import '../theme.dart';
 import '../topic_catalog.dart';
 import '../ux/solve_journal.dart';
@@ -210,6 +211,9 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
     if (widget.spec.profile) {
       final profile = _curvatureProfile(context, r, widget.engine, l);
       if (profile != null) children.add(profile);
+    }
+    if (widget.spec.solid) {
+      children.add(SolidPreview(params: _params, l10n: l));
     }
     if (children.isEmpty) return null;
     if (children.length == 1) return children.first;

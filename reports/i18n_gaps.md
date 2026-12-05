@@ -758,3 +758,4 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `check.geom_projective_correspondence` `error.geom_degenerate_correspondence`
 `check.geom_bezier_curvature` `warning.geom_bezier_curvature_undefined`
 `ui.reset_view`
+`ui.solid_preview`

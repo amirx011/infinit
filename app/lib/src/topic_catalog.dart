@@ -45,6 +45,7 @@ class TopicSpec {
     this.scene = false,
     this.sceneMode,
     this.profile = false,
+    this.solid = false,
     String? backendId,
     String? keyPrefix,
   }) : backendId = backendId ?? id,
@@ -72,6 +73,9 @@ class TopicSpec {
   /// When true the result also draws the curvature/torsion profile that the
   /// engine exposes as `kappa(t) = ...` and `tau(t) = ...`.
   final bool profile;
+
+  /// When true the result also draws a schematic 3D preview of the solid.
+  final bool solid;
 
   String get titleKey => 'topic.$keyPrefix.title';
   String get blurbKey => 'topic.$keyPrefix.blurb';
@@ -3489,6 +3493,7 @@ const kTopicCatalog = <String, TopicSpec>{
   'geom_solids_3d': TopicSpec(
     id: 'geom_solids_3d',
     icon: Icons.view_in_ar_rounded,
+    solid: true,
     fields: [
       TopicField(
         'solid',
