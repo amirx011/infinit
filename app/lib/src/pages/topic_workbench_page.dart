@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 
 import '../calc_widgets.dart';
+import '../charts.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
@@ -45,6 +46,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
   final _inputFocus = FocusNode();
   final _resultKey = GlobalKey();
   SolveResult? _result;
+  Map<String, dynamic> _params = const {};
   String? _error;
   bool _busy = false;
 
@@ -71,9 +73,11 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         _controllers[field.key] = TextEditingController(text: field.initial);
       }
       _result = null;
+      _params = const {};
       _error = null;
     } else if (oldWidget.l10n.isFa != widget.l10n.isFa) {
       _result = null;
+      _params = const {};
       _error = null;
     }
   }
@@ -130,6 +134,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       if (!mounted) return;
       setState(() {
         _result = r;
+        _params = params;
         _busy = false;
       });
       _record(r);
@@ -342,7 +347,17 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
           const SizedBox(height: 18),
           Container(
             key: _resultKey,
-            child: ResultView(result: r, l10n: l),
+            child: ResultView(
+              result: r,
+              l10n: l,
+              visual: spec.scene
+                  ? GeomScenePlot(
+                      engine: widget.engine,
+                      params: _params,
+                      l10n: l,
+                    )
+                  : null,
+            ),
           ),
         ],
       ],

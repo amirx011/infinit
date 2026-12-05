@@ -6,6 +6,8 @@
 #include "solver.hpp"
 #include "topics.hpp"
 
+#include <cmath>
+
 namespace ode::geom {
 
 inline void baseId(Result& r, const std::string& typeId,
@@ -42,9 +44,18 @@ inline void addStep(Result& r, const std::string& titleKey,
     r.steps.push_back(std::move(s));
 }
 
+// Reads a coordinate from the string map, or from the numeric map when the
+// client sent a plain number.  Exact text ("sqrt(2)", "pi/3") is preferred.
 inline Ex parseCoord(const TopicRequest& req, const std::string& key,
                      const std::string& fallback) {
-    const std::string raw = req.text(key, fallback);
+    const auto text = req.strs.find(key);
+    if (text == req.strs.end()) {
+        const auto number = req.nums.find(key);
+        if (number != req.nums.end() && std::isfinite(number->second)) {
+            return simplify(Num(Rational::fromDouble(number->second)));
+        }
+    }
+    const std::string raw = text == req.strs.end() ? fallback : text->second;
     Ex e = simplify(parseExpr(raw));
     if (!e) throw EngineError("bad_characters", "invalid coordinate", key);
     return e;

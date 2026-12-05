@@ -1,0 +1,65 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:infinit/src/charts.dart';
+import 'package:infinit/src/i18n/catalog.dart';
+import 'package:infinit/src/l10n.dart';
+import 'package:infinit/src/native_engine.dart';
+import 'package:infinit/src/pages/topic_workbench_page.dart';
+import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/topic_catalog.dart';
+
+Future<void> _waitFor(WidgetTester tester, Finder finder) async {
+  for (var attempt = 0; attempt < 60; attempt++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    if (finder.evaluate().isNotEmpty) return;
+  }
+  fail('The native engine did not finish within 6 seconds.');
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    I18n.instance = await I18n.load();
+  });
+
+  testWidgets('geom_line_2d solves and draws its scene', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 2600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final spec = kTopicCatalog['geom_line_2d']!;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: true),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TopicWorkbenchPage(
+              spec: spec,
+              engine: NativeEngine.instance,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final solve = find.text('Show the answer and steps');
+    await tester.ensureVisible(solve);
+    await tester.pump();
+    await tester.tap(solve);
+    await _waitFor(tester, find.text('Simplest answer'));
+    expect(find.text('Distance from the point to the first line'), findsOneWidget);
+    expect(find.text('Angle between the lines'), findsOneWidget);
+
+    final graph = find.text('Graph');
+    expect(graph, findsOneWidget);
+    await tester.tap(graph);
+    await tester.pump();
+    await _waitFor(tester, find.byKey(const ValueKey('geom-scene-ready')));
+    expect(find.byType(GeomScenePlot), findsOneWidget);
+  });
+}

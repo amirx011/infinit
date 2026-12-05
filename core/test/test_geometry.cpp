@@ -3,11 +3,14 @@
 // These cases are deliberately small: they pin the arithmetic primitives and
 // the result bookkeeping before any workbench is built on top of them.
 #include "geom_math.hpp"
+#include "graph.hpp"
 #include "solver.hpp"
 #include "topics.hpp"
 
 #include <climits>
 #include <iostream>
+#include <map>
+#include <set>
 #include <string>
 
 using namespace ode;
@@ -138,6 +141,96 @@ int main() {
         expect(!r.ok && !r.verified, "an unknown geom topic is refused");
         expect(r.errorCode == "unknown_topic",
                "an unknown geom topic reports unknown_topic");
+    }
+
+    {
+        // x - y = 0 and x + y - 2 = 0 meet at (1, 1); Q = (3, 0) reflects to
+        // (0, 3) across the first line.
+        TopicRequest req;
+        req.topic = "geom_line_2d";
+        req.lang = "en";
+        req.strs = {{"a1", "1"}, {"b1", "-1"}, {"c1", "0"},
+                    {"a2", "1"}, {"b2", "1"}, {"c2", "-2"},
+                    {"x0", "3"}, {"y0", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok, "geom_line_2d solves two intersecting lines");
+        expect(r.verified, "geom_line_2d keeps every check passing");
+        expect(r.solution && toPlain(r.solution) == "(1, 1)",
+               "geom_line_2d reports the intersection (1, 1)");
+        expect(r.functions.size() == 5,
+               "geom_line_2d reports point, distance, foot, reflection and angle");
+        expect(r.steps.size() == 7, "geom_line_2d emits the full step table");
+        expect(r.checks.size() == 6, "geom_line_2d verifies all six identities");
+    }
+
+    {
+        // The same point sent through the numeric map must be accepted.
+        TopicRequest req;
+        req.topic = "geom_line_2d";
+        req.lang = "en";
+        req.nums = {{"a1", 1}, {"b1", -1}, {"c1", 0},
+                    {"a2", 1}, {"b2", 1}, {"c2", -2},
+                    {"x0", 3}, {"y0", 0}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.solution && toPlain(r.solution) == "(1, 1)",
+               "geom_line_2d accepts numeric coordinates");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_line_2d";
+        req.lang = "en";
+        req.strs = {{"a1", "1"}, {"b1", "-1"}, {"c1", "0"},
+                    {"a2", "1"}, {"b2", "-1"}, {"c2", "1"},
+                    {"x0", "3"}, {"y0", "0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && !r.verified, "parallel lines are refused");
+        expect(r.errorCode == "geom_parallel_lines",
+               "parallel lines report geom_parallel_lines");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_line_2d";
+        req.lang = "en";
+        req.strs = {{"a1", "1"}, {"b1", "-1"}, {"c1", "0"},
+                    {"a2", "2"}, {"b2", "-2"}, {"c2", "0"},
+                    {"x0", "3"}, {"y0", "0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_coincident_lines",
+               "coincident lines report geom_coincident_lines");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_line_2d";
+        req.lang = "en";
+        req.strs = {{"a1", "0"}, {"b1", "0"}, {"c1", "0"},
+                    {"a2", "1"}, {"b2", "1"}, {"c2", "-2"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_degenerate_line",
+               "a zero normal is reported as a degenerate line");
+    }
+
+    {
+        const std::map<std::string, std::string> values{
+            {"a1", "1"}, {"b1", "-1"}, {"c1", "0"},
+            {"a2", "1"}, {"b2", "1"}, {"c2", "-2"},
+            {"x0", "3"}, {"y0", "0"}};
+        const GeomScene2DOutput scene = buildGeomScene2D(values);
+        expect(scene.ok, "geom_scene_2d builds a scene");
+        std::set<std::string> roles;
+        for (const auto& prim : scene.prims) roles.insert(prim.role);
+        for (const char* role : {"l1", "l2", "p", "q", "f", "r", "qf", "qr"})
+            expect(roles.count(role) == 1,
+                   std::string("geom_scene_2d contains role ") + role);
+        expect(scene.xmin < 0 && scene.xmax > 3 && scene.ymin < 0 &&
+                   scene.ymax > 3,
+               "geom_scene_2d bounds contain the query and the reflection");
+
+        const GeomScene2DOutput bad = buildGeomScene2D(
+            {{"a1", "sqrt("}, {"b1", "-1"}, {"c1", "0"}});
+        expect(!bad.ok, "geom_scene_2d refuses an unparseable coordinate");
     }
 
     if (failures == 0) {

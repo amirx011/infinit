@@ -517,3 +517,34 @@ generated and untracked.
 About route, and the dead page is a follow-up. Phase 1 workbenches, their locale
 keys, `kTopicCatalog` entries, navigation wiring and `geom_scene_2d` are not
 started.
+
+## Geometry campaign, Phase 1 vertical slice (2026-12-05)
+
+**Scope.** The owner confirmed the reference table for `geom_line_2d` (intersection,
+angle, point-to-line distance, foot, reflection, and explicit parallel/coincident
+failures), a separate `geom_scene_2d` drawing request, and a dedicated page
+index 171 under the Geometry section (D-058).
+
+**Changes.** `core/src/geometry_basic.cpp` implements the two-line workbench;
+`geometry.cpp` registers it in the route table and `CMakeLists.txt` builds it.
+`graph.hpp`/`graph.cpp` add `GeomPrim2D`, `GeomScene2DOutput` and
+`buildGeomScene2D`; `api.cpp` serialises `geom_scene_2d` and admits it to the
+graph whitelist. Native tests cover the exact intersection, symbolic
+coordinates, the numeric-coordinate path, all three refusal codes and the scene
+primitives. `python/tests/test_geometry_topics.py` checks the topic against
+SymPy and pins the scene JSON. The Flutter side gained `GeomPrimView`,
+`GeomScene2D`, `NativeEngine.geomScene2dAsync`, the `GeomScenePlot` painter,
+`TopicSpec.scene`, the `geom_line_2d` catalogue entry, workbench wiring, the
+drawer link at index 171, and `en`/`fa` catalogue keys with the other ten listed
+in `reports/i18n_gaps.md`. A widget test solves the default pair, opens the
+Graph tab and waits for the painted scene.
+
+**Results.** `odotest_geometry` all checks passed; `ctest` 270/270; `pytest`
+739 passed (five new geometry cases); `compare_cpp.py` 68 passed / 1 skipped;
+all audit guards OK; `flutter analyze --no-pub --no-fatal-infos` no issues;
+`flutter test --no-pub` 478 passed / 19 skipped; `./scripts/run_tests.sh`
+exited 0 with `All checks completed.`
+
+**Open items.** Phase 1's remaining Group 0/1 workbenches (triangles, circles,
+polygons, similarity, solids, 3D lines/planes, spheres, coordinate conversion)
+are not started; `geom_scene_2d` currently supports only the two-line scene.

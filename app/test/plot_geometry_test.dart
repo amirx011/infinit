@@ -6,6 +6,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/charts.dart';
+import 'package:infinit/src/models.dart';
+import 'package:infinit/src/topic_catalog.dart';
 
 const _ink = Color(0xFF000000);
 
@@ -161,6 +163,48 @@ void main() {
       expect(negative.exponent, isNull);
       expect(plotTickText(1.0).body, '1');
       expect(plotTickText(0).body, '0');
+    });
+  });
+
+  group('GeomScene2D', () {
+    test('parses lines, points and dashed segments', () {
+      final scene = GeomScene2D.fromJson({
+        'ok': true,
+        'xmin': -1.5,
+        'xmax': 4.5,
+        'ymin': -1.5,
+        'ymax': 4.5,
+        'prims': [
+          {'kind': 'line', 'role': 'l1', 'a': 1, 'b': -1, 'c': 0},
+          {'kind': 'segment', 'role': 'qf', 'dashed': true, 'x': 3, 'y': 0, 'x2': 1.5, 'y2': 1.5},
+          {'kind': 'point', 'role': 'p', 'x': 1, 'y': 1},
+        ],
+      });
+      expect(scene.ok, isTrue);
+      expect(scene.prims, hasLength(3));
+      expect(scene.prims[0].kind, GeomPrimKind.line);
+      expect(scene.prims[0].a, 1);
+      expect(scene.prims[1].kind, GeomPrimKind.segment);
+      expect(scene.prims[1].dashed, isTrue);
+      expect(scene.prims[1].x2, 1.5);
+      expect(scene.prims[2].kind, GeomPrimKind.point);
+      expect(scene.prims[2].x, 1);
+    });
+
+    test('the catalog marks the workbench as a scene', () {
+      final spec = kTopicCatalog['geom_line_2d'];
+      expect(spec, isNotNull);
+      expect(spec!.scene, isTrue);
+      expect(spec.fields.map((f) => f.key), [
+        'a1',
+        'b1',
+        'c1',
+        'a2',
+        'b2',
+        'c2',
+        'x0',
+        'y0',
+      ]);
     });
   });
 }

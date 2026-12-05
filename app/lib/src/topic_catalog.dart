@@ -42,6 +42,7 @@ class TopicSpec {
     required this.icon,
     required this.fields,
     this.examples = const [],
+    this.scene = false,
     String? backendId,
     String? keyPrefix,
   }) : backendId = backendId ?? id,
@@ -57,6 +58,10 @@ class TopicSpec {
   final IconData icon;
   final List<TopicField> fields;
   final List<String> examples;
+
+  /// When true the workbench also asks the engine for a `geom_scene_2d`
+  /// drawing built from the same inputs and shows it on the Graph tab.
+  final bool scene;
 
   String get titleKey => 'topic.$keyPrefix.title';
   String get blurbKey => 'topic.$keyPrefix.blurb';
@@ -3084,6 +3089,58 @@ const kTopicCatalog = <String, TopicSpec>{
     examples: [
       '∫ x eˣ dx  →  integration by parts',
       '∫ 1/(x² − 4) dx  →  partial fractions',
+    ],
+  ),
+  'geom_line_2d': TopicSpec(
+    id: 'geom_line_2d',
+    icon: Icons.straighten_rounded,
+    scene: true,
+    fields: [
+      TopicField(
+        'a1',
+        labelKey: 'topic.geom_line_2d.field.a1.label',
+        initial: '1',
+      ),
+      TopicField(
+        'b1',
+        labelKey: 'topic.geom_line_2d.field.b1.label',
+        initial: '-1',
+      ),
+      TopicField(
+        'c1',
+        labelKey: 'topic.geom_line_2d.field.c1.label',
+        initial: '0',
+      ),
+      TopicField(
+        'a2',
+        labelKey: 'topic.geom_line_2d.field.a2.label',
+        initial: '1',
+      ),
+      TopicField(
+        'b2',
+        labelKey: 'topic.geom_line_2d.field.b2.label',
+        initial: '1',
+      ),
+      TopicField(
+        'c2',
+        labelKey: 'topic.geom_line_2d.field.c2.label',
+        initial: '-2',
+      ),
+      TopicField(
+        'x0',
+        labelKey: 'topic.geom_line_2d.field.x0.label',
+        initial: '3',
+      ),
+      TopicField(
+        'y0',
+        labelKey: 'topic.geom_line_2d.field.y0.label',
+        initial: '0',
+      ),
+    ],
+    examples: [
+      'L₁: x − y = 0,  L₂: x + y = 2,  Q = (3, 0)',
+      'parallel lines  →  no intersection',
+      'coincident lines  →  infinitely many points',
     ],
   ),
 };

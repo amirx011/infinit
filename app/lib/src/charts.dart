@@ -2347,3 +2347,369 @@ class _SurfacePainter extends CustomPainter {
   bool shouldRepaint(covariant _SurfacePainter oldDelegate) =>
       oldDelegate.result != result || oldDelegate.colors != colors;
 }
+
+/// Draws the two-line geometry scene: the lines, the query point, its foot,
+/// the reflection and the dashed construction segments.
+class GeomScenePlot extends StatefulWidget {
+  const GeomScenePlot({
+    super.key,
+    required this.engine,
+    required this.params,
+    required this.l10n,
+    this.height = 320,
+    this.title,
+  });
+
+  final NativeEngine? engine;
+  final Map<String, dynamic> params;
+  final L10n l10n;
+  final double height;
+  final String? title;
+
+  @override
+  State<GeomScenePlot> createState() => _GeomScenePlotState();
+}
+
+class _GeomScenePlotState extends State<GeomScenePlot> {
+  GeomScene2D? _scene;
+  String? _error;
+  bool _busy = false;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant GeomScenePlot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.engine != widget.engine ||
+        !mapEquals(oldWidget.params, widget.params)) {
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final engine = widget.engine;
+    final generation = ++_generation;
+    if (engine == null) {
+      setState(() {
+        _scene = null;
+        _error = null;
+        _busy = false;
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final scene = await engine.geomScene2dAsync(widget.params);
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _busy = false;
+        if (!scene.ok) {
+          _scene = null;
+          _error = widget.l10n.t('ui.preview_unavailable');
+        } else {
+          _scene = scene;
+        }
+      });
+    } catch (e) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _busy = false;
+        _scene = null;
+        _error = _plotFailure(e, widget.l10n);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (SettingsScope.maybeOf(context)?.showGraphs == false) {
+      return const SizedBox.shrink();
+    }
+    final c = context.colors;
+    final scene = _scene;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: c.line),
+      ),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.title != null) ...[
+            Row(
+              children: [
+                Container(
+                  width: 3,
+                  height: 17,
+                  decoration: BoxDecoration(
+                    color: c.accent,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: MathText(
+                    widget.title!,
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontSize: 14),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (_busy)
+            SizedBox(
+              height: widget.height,
+              child: Center(
+                child: SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    color: c.accent,
+                  ),
+                ),
+              ),
+            )
+          else if (_error != null)
+            _PlotFailure(
+              message: _error!,
+              height: widget.height,
+              l10n: widget.l10n,
+              onRetry: _load,
+            )
+          else if (scene != null)
+            Semantics(
+              label: widget.l10n.t('ui.graph'),
+              child: SizedBox(
+                height: widget.height,
+                child: CustomPaint(
+                  key: const ValueKey('geom-scene-ready'),
+                  painter: _GeomScenePainter(scene: scene, colors: c),
+                  size: Size.infinite,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GeomScenePainter extends CustomPainter {
+  _GeomScenePainter({required this.scene, required this.colors});
+
+  final GeomScene2D scene;
+  final OdeColors colors;
+
+  static const double _eps = 1e-9;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = math.min(size.width, size.height);
+    if (side <= 0) return;
+    final ox = (size.width - side) / 2;
+    final oy = (size.height - side) / 2;
+    final rect = Rect.fromLTWH(ox, oy, side, side);
+    final spanX = scene.xmax - scene.xmin;
+    final spanY = scene.ymax - scene.ymin;
+    if (spanX.abs() < _eps || spanY.abs() < _eps) return;
+
+    double sx(double x) => ox + (x - scene.xmin) / spanX * side;
+    double sy(double y) => oy + side - (y - scene.ymin) / spanY * side;
+
+    canvas.save();
+    canvas.clipRect(rect);
+    _paintGrid(canvas, rect, sx, sy);
+    _paintAxes(canvas, rect, sx, sy);
+
+    for (final prim in scene.prims) {
+      if (prim.kind != GeomPrimKind.line) continue;
+      final points = _clipLine(prim.a, prim.b, prim.c);
+      if (points.length < 2) continue;
+      final paint = Paint()
+        ..color = prim.role == 'l2' ? colors.accentAlt : colors.accent
+        ..strokeWidth = 2.2
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(
+        Offset(sx(points[0].dx), sy(points[0].dy)),
+        Offset(sx(points[1].dx), sy(points[1].dy)),
+        paint,
+      );
+    }
+
+    for (final prim in scene.prims) {
+      if (prim.kind != GeomPrimKind.segment) continue;
+      final paint = Paint()
+        ..color = colors.muted
+        ..strokeWidth = 1.4
+        ..style = PaintingStyle.stroke;
+      final a = Offset(sx(prim.x), sy(prim.y));
+      final b = Offset(sx(prim.x2), sy(prim.y2));
+      if (prim.dashed) {
+        _dashedLine(canvas, a, b, paint);
+      } else {
+        canvas.drawLine(a, b, paint);
+      }
+    }
+
+    for (final prim in scene.prims) {
+      if (prim.kind != GeomPrimKind.point) continue;
+      final center = Offset(sx(prim.x), sy(prim.y));
+      final color = switch (prim.role) {
+        'p' => colors.success,
+        'q' => colors.text,
+        'f' => colors.warning,
+        'r' => colors.info,
+        _ => colors.accent,
+      };
+      canvas.drawCircle(
+        center,
+        5.5,
+        Paint()..color = colors.card,
+      );
+      canvas.drawCircle(
+        center,
+        4.2,
+        Paint()..color = color,
+      );
+      final label = switch (prim.role) {
+        'p' => 'P',
+        'q' => 'Q',
+        'f' => 'F',
+        'r' => 'R',
+        _ => '',
+      };
+      if (label.isNotEmpty) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final anchor = center + const Offset(7, -17);
+        painter.paint(canvas, anchor);
+      }
+    }
+    canvas.restore();
+  }
+
+  void _paintGrid(Canvas canvas, Rect rect, double Function(double) sx,
+      double Function(double) sy) {
+    final span = math.max(scene.xmax - scene.xmin, scene.ymax - scene.ymin);
+    final step = _niceStep(span / 6);
+    if (step <= 0) return;
+    final grid = Paint()
+      ..color = colors.line.withValues(alpha: 0.45)
+      ..strokeWidth = 1;
+    final firstX = (scene.xmin / step).ceil() * step;
+    for (var x = firstX; x <= scene.xmax + _eps; x += step) {
+      final px = sx(x);
+      canvas.drawLine(Offset(px, rect.top), Offset(px, rect.bottom), grid);
+    }
+    final firstY = (scene.ymin / step).ceil() * step;
+    for (var y = firstY; y <= scene.ymax + _eps; y += step) {
+      final py = sy(y);
+      canvas.drawLine(Offset(rect.left, py), Offset(rect.right, py), grid);
+    }
+  }
+
+  void _paintAxes(Canvas canvas, Rect rect, double Function(double) sx,
+      double Function(double) sy) {
+    final axis = Paint()
+      ..color = colors.muted.withValues(alpha: 0.7)
+      ..strokeWidth = 1.2;
+    if (scene.ymin <= 0 && 0 <= scene.ymax) {
+      final py = sy(0);
+      canvas.drawLine(Offset(rect.left, py), Offset(rect.right, py), axis);
+    }
+    if (scene.xmin <= 0 && 0 <= scene.xmax) {
+      final px = sx(0);
+      canvas.drawLine(Offset(px, rect.top), Offset(px, rect.bottom), axis);
+    }
+  }
+
+  static double _niceStep(double raw) {
+    if (!raw.isFinite || raw <= 0) return 1;
+    final magnitude = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
+    final normal = raw / magnitude;
+    final nice = normal <= 1
+        ? 1
+        : normal <= 2
+        ? 2
+        : normal <= 5
+        ? 5
+        : 10;
+    return nice * magnitude;
+  }
+
+  List<Offset> _clipLine(double a, double b, double c) {
+    final points = <Offset>[];
+    void add(double x, double y) {
+      if (!x.isFinite || !y.isFinite) return;
+      if (x < scene.xmin - _eps ||
+          x > scene.xmax + _eps ||
+          y < scene.ymin - _eps ||
+          y > scene.ymax + _eps) {
+        return;
+      }
+      final p = Offset(
+        x.clamp(scene.xmin, scene.xmax).toDouble(),
+        y.clamp(scene.ymin, scene.ymax).toDouble(),
+      );
+      for (final q in points) {
+        if ((q - p).distance < 1e-6) return;
+      }
+      points.add(p);
+    }
+
+    if (b.abs() > _eps) {
+      add(scene.xmin, -(a * scene.xmin + c) / b);
+      add(scene.xmax, -(a * scene.xmax + c) / b);
+    }
+    if (a.abs() > _eps) {
+      add(-(b * scene.ymin + c) / a, scene.ymin);
+      add(-(b * scene.ymax + c) / a, scene.ymax);
+    }
+    return points;
+  }
+
+  void _dashedLine(Canvas canvas, Offset a, Offset b, Paint paint) {
+    const dash = 6.0;
+    const gap = 4.0;
+    final total = (b - a).distance;
+    if (total <= 0) return;
+    final direction = (b - a) / total;
+    var travelled = 0.0;
+    while (travelled < total) {
+      final end = math.min(travelled + dash, total);
+      canvas.drawLine(
+        a + direction * travelled,
+        a + direction * end,
+        paint,
+      );
+      travelled = end + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GeomScenePainter oldDelegate) =>
+      oldDelegate.scene != scene || oldDelegate.colors != colors;
+}

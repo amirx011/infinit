@@ -19,7 +19,9 @@ struct GeomRoute {
 };
 
 // Populated incrementally as each phase's workbenches are implemented.
-constexpr std::array<GeomRoute, 0> kGeomRoutes{};
+constexpr std::array<GeomRoute, 1> kGeomRoutes{{
+    {"geom_line_2d", geomLine2dTopic},
+}};
 
 }  // namespace
 

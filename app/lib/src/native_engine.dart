@@ -1080,6 +1080,13 @@ class NativeEngine {
     }),
   );
 
+  /// The 2D drawing for a geometry workbench, using the same exact text the
+  /// topic request received.
+  Future<GeomScene2D> geomScene2dAsync(Map<String, dynamic> params) async =>
+      GeomScene2D.fromJson(
+        await _graphAsync({'mode': 'geom_scene_2d', ...params}),
+      );
+
   /// Samples z = f(x, y) for a contour/heat map.
   Future<SurfaceResult> surfaceAsync(
     String input, {

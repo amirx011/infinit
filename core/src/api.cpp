@@ -433,6 +433,52 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
         o << "]}";
         return o.str();
     }
+    if (mode == "geom_scene_2d") {
+        std::map<std::string, std::string> values;
+        for (const char* key : {"a1", "b1", "c1", "a2", "b2", "c2", "x0", "y0"}) {
+            const JVal* v = req.get(key);
+            if (!v) continue;
+            if (v->kind == JVal::Str) {
+                values[key] = v->s;
+            } else if (v->kind == JVal::Num) {
+                std::ostringstream num;
+                num << v->n;
+                values[key] = num.str();
+            }
+        }
+        const auto scene = ode::buildGeomScene2D(values);
+        if (!scene.ok) return graphError(mode, scene.error);
+        std::ostringstream o;
+        o << "{\"ok\":true,\"mode\":\"geom_scene_2d\""
+          << ",\"xmin\":" << numJson(scene.xmin)
+          << ",\"xmax\":" << numJson(scene.xmax)
+          << ",\"ymin\":" << numJson(scene.ymin)
+          << ",\"ymax\":" << numJson(scene.ymax)
+          << ",\"prims\":[";
+        for (size_t i = 0; i < scene.prims.size(); ++i) {
+            if (i) o << ",";
+            const auto& p = scene.prims[i];
+            const char* kind = p.kind == ode::GeomPrim2D::Kind::Line
+                                   ? "line"
+                                   : (p.kind == ode::GeomPrim2D::Kind::Segment
+                                          ? "segment"
+                                          : "point");
+            o << "{\"kind\":\"" << kind << "\",\"role\":" << q(p.role)
+              << ",\"dashed\":" << (p.dashed ? "true" : "false");
+            if (p.kind == ode::GeomPrim2D::Kind::Line) {
+                o << ",\"a\":" << numJson(p.a) << ",\"b\":" << numJson(p.b)
+                  << ",\"c\":" << numJson(p.c);
+            } else if (p.kind == ode::GeomPrim2D::Kind::Segment) {
+                o << ",\"x\":" << numJson(p.x) << ",\"y\":" << numJson(p.y)
+                  << ",\"x2\":" << numJson(p.x2) << ",\"y2\":" << numJson(p.y2);
+            } else {
+                o << ",\"x\":" << numJson(p.x) << ",\"y\":" << numJson(p.y);
+            }
+            o << "}";
+        }
+        o << "]}";
+        return o.str();
+    }
     return graphError(mode, "Unknown graph mode");
 }
 
@@ -1208,7 +1254,8 @@ ODE_API char* ode_solve(const char* request_json) {
         JVal req = parser.value();
         const std::string mode = req.str("mode", "ode");
         if (mode == "sample" || mode == "domain" || mode == "field" ||
-            mode == "ode_trajectory" || mode == "surface") {
+            mode == "ode_trajectory" || mode == "surface" ||
+            mode == "geom_scene_2d") {
             out = graphResultJson(req, mode);
         } else {
             out = resultJson(handle(req));

@@ -55,7 +55,7 @@ import 'src/widgets.dart';
 /// explanations library, 126 is the Gauss/Cramer linear-system workbench,
 /// 127–130 are the linear-algebra workbenches and 131–136 are the
 /// vector-space workbenches.
-const int _lastPageIndex = 170;
+const int _lastPageIndex = 171;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -68,6 +68,7 @@ const int kCalculusHomePage = 167;
 const int kApplicationsHomePage = 168;
 const int kSeriesHomePage = 169;
 const int kGeometryHomePage = 170;
+const int kGeometryLinePage = 171;
 
 /// Curriculum slots that still render the shared coming-soon page.
 ///
@@ -174,6 +175,7 @@ const Map<int, String> _topicPages = <int, String>{
   111: 'euler_equations',
   112: 'local_linearization',
   113: 'heat_other_bc',
+  171: 'geom_line_2d',
 };
 
 /// Reading pages for curriculum slots that are explained but not interactive.
@@ -438,6 +440,9 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == kApplicationsHomePage) return l10n.t('ui.area.applications');
     if (_index == kSeriesHomePage) return l10n.t('ui.series_convergence');
     if (_index == kGeometryHomePage) return l10n.t('ui.area.geometry');
+    if (_index == kGeometryLinePage) {
+      return l10n.t('topic.geom_line_2d.title');
+    }
     if (_index == 22) return l10n.t('ui.settings');
     if (_index == kHistoryPage) return l10n.t('ui.history');
     if (_index == kAboutPage) return l10n.t('ui.about');
@@ -518,6 +523,11 @@ class HomeScreenState extends State<HomeScreen> {
         label: l10n.t('ui.area.geometry'),
         hint: l10n.t('ui.area.geometry.blurb'),
         children: [
+          link(
+            kGeometryLinePage,
+            Icons.straighten_rounded,
+            'topic.geom_line_2d.title',
+          ),
           link(4, Icons.join_inner_rounded, 'ui.envelope'),
           link(20, Icons.swap_calls_rounded, 'ui.orthogonal_trajectories'),
           link(21, Icons.swap_horiz_rounded, 'ui.oblique_trajectories'),
@@ -643,7 +653,7 @@ class HomeScreenState extends State<HomeScreen> {
         initial: _odeSeed,
       );
     }
-    if (_index >= kDeHomePage && _index <= kGeometryHomePage) {
+    if (_index >= kDeHomePage && _index <= kGeometryLinePage) {
       return _sectionHome(_index, l10n);
     }
     switch (_index) {

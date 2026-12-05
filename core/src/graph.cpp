@@ -1312,4 +1312,139 @@ SurfaceOutput sampleSurface(const std::string& input, const std::string& x,
     return out;
 }
 
+namespace {
+
+// Reads one exact coordinate from the topic text and evaluates it.  The scene
+// is a drawing, so an unevaluable coordinate is a refusal, never a guess.
+double sceneValue(const std::map<std::string, std::string>& values,
+                  const std::string& key, double fallback, bool* ok) {
+    const auto it = values.find(key);
+    if (it == values.end() || it->second.empty()) return fallback;
+    try {
+        const Ex e = parseExpr(it->second);
+        bool good = false;
+        const double v = evalReal(e, {}, &good);
+        if (!good || !std::isfinite(v)) {
+            *ok = false;
+            return fallback;
+        }
+        return v;
+    } catch (...) {
+        *ok = false;
+        return fallback;
+    }
+}
+
+} // namespace
+
+GeomScene2DOutput buildGeomScene2D(const std::map<std::string, std::string>& values) {
+    GeomScene2DOutput out;
+    bool ok = true;
+    const double a1 = sceneValue(values, "a1", 1.0, &ok);
+    const double b1 = sceneValue(values, "b1", -1.0, &ok);
+    const double c1 = sceneValue(values, "c1", 0.0, &ok);
+    const double a2 = sceneValue(values, "a2", 1.0, &ok);
+    const double b2 = sceneValue(values, "b2", 1.0, &ok);
+    const double c2 = sceneValue(values, "c2", -2.0, &ok);
+    const double x0 = sceneValue(values, "x0", 3.0, &ok);
+    const double y0 = sceneValue(values, "y0", 0.0, &ok);
+    if (!ok) {
+        out.error = "invalid coordinate";
+        return out;
+    }
+
+    const double n1sq = a1 * a1 + b1 * b1;
+    const double n2sq = a2 * a2 + b2 * b2;
+    if (n1sq < 1e-24 || n2sq < 1e-24) {
+        out.error = "degenerate line";
+        return out;
+    }
+
+    const double det = a1 * b2 - a2 * b1;
+    const bool unique = std::fabs(det) > 1e-12;
+    double px = 0.0;
+    double py = 0.0;
+    if (unique) {
+        px = (-c1 * b2 + b1 * c2) / det;
+        py = (-a1 * c2 + c1 * a2) / det;
+    }
+
+    // The query point, its foot on the first line, and the reflection across it.
+    const double signedDist = a1 * x0 + b1 * y0 + c1;
+    const double fx = x0 - signedDist * a1 / n1sq;
+    const double fy = y0 - signedDist * b1 / n1sq;
+    const double rx = 2.0 * fx - x0;
+    const double ry = 2.0 * fy - y0;
+
+    double minX = x0;
+    double maxX = x0;
+    double minY = y0;
+    double maxY = y0;
+    const auto include = [&](double x, double y) {
+        if (!std::isfinite(x) || !std::isfinite(y)) return;
+        minX = std::min(minX, x);
+        maxX = std::max(maxX, x);
+        minY = std::min(minY, y);
+        maxY = std::max(maxY, y);
+    };
+    include(fx, fy);
+    include(rx, ry);
+    // A near-parallel pair can put the intersection far outside the useful
+    // picture; draw it, but do not let it shrink everything else to a dot.
+    const bool nearIntersection =
+        unique && std::hypot(px - x0, py - y0) < 40.0;
+    if (nearIntersection) include(px, py);
+
+    const double cx = (minX + maxX) / 2.0;
+    const double cy = (minY + maxY) / 2.0;
+    double half = std::max({3.0, 0.65 * (maxX - minX), 0.65 * (maxY - minY)});
+    half = std::min(half, 20.0);
+    out.xmin = cx - half;
+    out.xmax = cx + half;
+    out.ymin = cy - half;
+    out.ymax = cy + half;
+
+    const auto addLine = [&](double a, double b, double c, const char* role) {
+        GeomPrim2D p;
+        p.kind = GeomPrim2D::Kind::Line;
+        p.a = a;
+        p.b = b;
+        p.c = c;
+        p.role = role;
+        out.prims.push_back(p);
+    };
+    const auto addPoint = [&](double x, double y, const char* role) {
+        GeomPrim2D p;
+        p.kind = GeomPrim2D::Kind::Point;
+        p.x = x;
+        p.y = y;
+        p.role = role;
+        out.prims.push_back(p);
+    };
+    const auto addSegment = [&](double xa, double ya, double xb, double yb,
+                                const char* role, bool dashed) {
+        GeomPrim2D p;
+        p.kind = GeomPrim2D::Kind::Segment;
+        p.x = xa;
+        p.y = ya;
+        p.x2 = xb;
+        p.y2 = yb;
+        p.role = role;
+        p.dashed = dashed;
+        out.prims.push_back(p);
+    };
+
+    addLine(a1, b1, c1, "l1");
+    addLine(a2, b2, c2, "l2");
+    addSegment(x0, y0, fx, fy, "qf", true);
+    addSegment(x0, y0, rx, ry, "qr", true);
+    if (unique) addPoint(px, py, "p");
+    addPoint(x0, y0, "q");
+    addPoint(fx, fy, "f");
+    addPoint(rx, ry, "r");
+
+    out.ok = true;
+    return out;
+}
+
 } // namespace ode

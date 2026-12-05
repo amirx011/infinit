@@ -323,3 +323,14 @@ includes the app's own Apache-2.0 entry registered by `registerAppLicence()`.
 `LicencesPage` remains unused; it is recorded as a dead-UI follow-up rather
 than silently deleted. This was the owner's chosen route (fix the guard, not
 the Settings UI).
+
+## D-058 — Phase 1 starts with the two-line workbench and a separate scene
+`geom_line_2d` ships the full reference table (intersection, angle,
+point-to-line distance, foot of the perpendicular and reflection) and refuses
+parallel, coincident and degenerate lines with stable error codes. The drawing
+arrives through a second graph-mode request, `geom_scene_2d`, so the symbolic
+`Result` schema stays free of plotting data; the workbench renders it on
+`ResultView`'s Graph tab. The workbench gets its own page index 171 and a link
+in the Geometry section home. This was the owner's choice from the Phase 1
+options (full table vs intersection only; separate scene vs embedded; new index
+vs reused slot).

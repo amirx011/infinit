@@ -29,6 +29,7 @@ set(ODE_SOURCES
     src/limits.cpp
     src/topics.cpp
     src/geometry.cpp
+    src/geometry_basic.cpp
     src/series_solutions.cpp
     src/linear_systems.cpp
     src/linalg.cpp

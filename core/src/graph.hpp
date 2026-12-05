@@ -123,4 +123,39 @@ SurfaceOutput sampleSurface(const std::string& input, const std::string& x,
                             const std::string& y, double xmin, double xmax, double ymin,
                             double ymax, int nx, int ny);
 
+// ---------------------------------------------------------------- geometry 2D
+
+// One drawable primitive in a 2D geometry scene.  A line is stored by its
+// coefficients (a x + b y + c = 0) so the painter can clip it to the viewport;
+// points and segments carry their coordinates.  `role` is a stable tag the UI
+// uses for colour and labels ("l1", "l2", "p", "q", "f", "r", "qf", ...).
+struct GeomPrim2D {
+    enum class Kind { Line, Point, Segment };
+    Kind kind = Kind::Point;
+    double x = 0;
+    double y = 0;
+    double x2 = 0;
+    double y2 = 0;
+    double a = 0;
+    double b = 0;
+    double c = 0;
+    std::string role;
+    bool dashed = false;
+};
+
+struct GeomScene2DOutput {
+    bool ok = false;
+    std::string error;
+    double xmin = -10;
+    double xmax = 10;
+    double ymin = -10;
+    double ymax = 10;
+    std::vector<GeomPrim2D> prims;
+};
+
+// Builds the drawing for the two-line workbench from the same exact text the
+// topic receives.  The scene is numeric by nature; the symbolic answer stays
+// in the topic result.
+GeomScene2DOutput buildGeomScene2D(const std::map<std::string, std::string>& values);
+
 } // namespace ode
