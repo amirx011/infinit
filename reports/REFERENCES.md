@@ -1,0 +1,57 @@
+# Geometry reference library
+
+The plan's `Authoritative Mathematical & Algorithmic References` section is
+indexed outside the repository, next to the existing linear-algebra books:
+
+```
+../infinit-things/references/
+  README.md                 master index and copyright status
+  notes/phase-source-map.md workbench -> chapter/section map
+  notes/reading-log.md      what was opened and verified
+  notes/excerpts/           extracted passages used for cross-checks
+  geometry/                 Fuller 1954, Shifrin, EGMO solutions/errata
+  differential-geometry/    Keenan Crane's CMU notes
+  computational/            3D Math Primer, CGAL, CP-Algorithms, KACTL,
+                            Eberly, SymPy geometry
+  linear-algebra/           text extracts of the three local books
+```
+
+The three books already in `../infinit-things/linear algebra` are indexed for
+the Level-2 bridge: Strang (4th ed.), Hoffman & Kunze (2nd ed.) and
+Trefethen & Bau.
+
+## Copyright status
+
+Only freely offered material was downloaded: the public-domain 1954
+Fuller–Tarwater scan, Shifrin's free notes, Crane's free CMU notes, the free
+online edition of *3D Math Primer*, the CC-BY Geometric Tools PDFs, the
+official CGAL/CP-Algorithms/KACTL/SymPy documentation, and Evan Chen's free
+EGMO solutions and errata. The other books (Coxeter & Greitzer, the EGMO book
+itself, Audin, Kostrikin & Manin, Pressley, do Carmo, Arnold, Lee, de Berg,
+Cox–Little–O'Shea, Schaum's) are linked to their publisher or Internet Archive
+lending page; no unauthorised copy was downloaded.
+
+## Where the phases read
+
+- **Phase 1 (done)** — Fuller ch. 2–3, 5, 11–12; SymPy geometry docs; EGMO
+  solutions for the Euclidean steps; Coxeter & Greitzer for centres and the
+  radical axis (link).
+- **Phase 2 (curves and ODE geometry)** — Shifrin §1.1–1.2 and ch. 2; Crane
+  §3.3; Pressley ch. 1–4 (link); do Carmo ch. 1–3 (link); Arnold (link).
+- **Phase 3 (linear-algebra bridge)** — Fuller §4-2–4-4, §5-13, §11-5–11-6;
+  Strang ch. 5–6; Hoffman ch. 8–10; Trefethen; Audin (link); Kostrikin & Manin
+  (link); Dunn & Parberry; Eberly `ClassifyingQuadrics`.
+- **Phases 4–5 (surfaces, curvature, geodesics)** — Shifrin ch. 2–3; Crane
+  ch. 5–8; Pressley; do Carmo; Lee (link); Eberly curvature/geodesic PDFs.
+- **Phase 6 (computational/algebraic geometry)** — de Berg; CGAL;
+  CP-Algorithms; KACTL; Cox–Little–O'Shea; Eberly distance/intersection PDFs.
+
+The detailed workbench-by-workbench table is in
+`../infinit-things/references/notes/phase-source-map.md`.
+
+## Use rule
+
+The engine stays exact-first. The books supply derivations, standard forms and
+the degenerate-case catalogue; every reported expression still needs the native
+`check` identities and the SymPy oracle. A numeric recipe from a book never
+bypasses `simplifyStrong`, `verified`, or the exact-first gate.
