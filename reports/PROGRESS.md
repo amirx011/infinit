@@ -589,3 +589,55 @@ coordinate conversions, and pins the four new 2D scenes.
 and the remaining campaign phases) are not started. The 2D painter still draws
 circles as 96 segments; a dedicated circle primitive would be a visual change
 for a later pass.
+
+## Geometry campaign, Phase 2 complete (2026-12-05)
+
+**Scope.** The six Phase 2 workbenches from the reference plan:
+`geom_curve_2d_diff`, `geom_osculating_evolute`, `geom_frenet_3d`,
+`geom_arc_reparam`, `geom_isoclines` and `geom_phase_geometry`. The existing
+`envelope`, `orthogonal`/`oblique` trajectory and `wronskian` pages stay under
+the Geometry section home and keep their top-level JSON modes, as the plan
+asks.
+
+**Changes.** `core/src/geometry_diff.cpp` implements all six topics in the
+exact-first style: `simplifyStrong` derivatives, signed 2D curvature, the
+Frenet frame and planes, symbolic arc length with `integrate`, a labelled
+numeric fallback, isocline level sets with a numeric slope witness, and the
+2x2 spectral geometry (trace, determinant, eigenvalues, eigenvectors, stable
+and unstable subspaces, nullclines). `geometry.hpp`/`geometry.cpp` register the
+six routes and `CMakeLists.txt` builds the new translation unit.
+`buildGeomScene2D` gained `scene=curve|evolute|isoclines|phase`; curves,
+evolutes, isoclines and eigenlines are sampled as segment primitives, the
+isocline branch accepts both `field_f/field_p/field_q` and the catalogue
+`f/p/q`, and the painter colours the new roles. The Flutter catalogue gains six
+entries with `sceneMode` and `profile`, navigation uses pages 182-187 under
+Geometry, `_curvatureProfile` draws κ(t)/τ(t) through the existing `sample`
+mode, and `en`/`fa` carry 119 new topic, field, choice, step, check, warning and
+error keys; the other ten catalogues list them in `reports/i18n_gaps.md`.
+
+**Tests.** `core/test/test_geometry.cpp` pins the helix (κ = τ = 1/2), the
+straight line (κ = 0 with the labelled undefined frame), the planar curve
+(τ = 0), the circle evolute/involute, the circle and helix arc length, the
+non-affine parabola inversion warning, the isocline equations and slope
+witness, and the centre/saddle/stable-node phase portraits. The SymPy oracle in
+`python/tests/test_geometry_topics.py` re-derives curvature, torsion, the
+Frenet frame, the centre of curvature, arc length, the isocline level sets and
+the eigenvalues/eigenvectors, and pins the four new scene shapes. A Flutter
+widget test solves the default curve, opens the Graph tab and checks both the
+scene painter and the curvature profile.
+
+**Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
+758 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
+`flutter analyze --no-pub --no-fatal-infos` no errors or warnings (the
+pre-existing `material.dart` infos remain); `flutter test --no-pub` 495 passed
+/ 19 skipped; `./scripts/run_tests.sh` exited 0 with `All checks completed.`
+The suite was run with `FLUTTER_BIN=/home/RooTx/flutter/bin` because the
+`~/toolchains/flutter-sdk` copy (3.47.8) cannot compile its own framework on
+this machine; the PATH SDK (3.50.0) is healthy. The JSON ABI fuzz driver now
+also mutates `mode: "topic"` geometry requests and `geom_scene_2d` scenes; a
+60-second ASan+UBSan run on `core/build-asan` completed 3,498 iterations with
+no sanitizer report.
+
+**Open items.** A dedicated circle primitive is still a later visual change.
+The phase workbench covers the linear 2x2 case; nonlinear linearisation and
+separatrix tracing stay in the existing dynamical-systems pages.

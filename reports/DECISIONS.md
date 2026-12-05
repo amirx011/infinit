@@ -354,3 +354,21 @@ outlines are approximated with segment primitives until a circle primitive is
 approved. The i18n keys for the capital-letter fields `D`, `E`, `F`, `G` and `R`
 use lowercase slugs (`field.d`, `field.r_outer`, ...) because the gap guard only
 documents lowercase keys; the request fields keep their mathematical names.
+
+## D-060 — Phase 2 curves stay exact and the scenes stay segment-based
+The six Phase 2 workbenches follow the reference plan: `geom_curve_2d_diff`
+(parametric/explicit/polar), `geom_osculating_evolute`, `geom_frenet_3d`,
+`geom_arc_reparam`, `geom_isoclines` and `geom_phase_geometry`. Every reported
+quantity is exact where `simplifyStrong` and `integrate` close the form; when
+the arc-length integral has no elementary antiderivative the result sets
+`closedForm = false` and reports a labelled `quadratureAdaptive` value instead.
+The helix, the straight line and the planar curve are pinned by the exit gate.
+`geom_scene_2d` keeps the Phase 1 primitive set (`line`, `segment`, `point`):
+curves, evolutes, isoclines and eigenlines are sampled as segments with the
+roles `curve`, `evolute`, `isocline`, `field`, `tangent`, `normal`,
+`nullcline_x`, `nullcline_y`, `stable` and `unstable`, so the JSON schema and
+the painter's geometry stay unchanged. The isocline scene accepts both the
+scene-prefixed aliases (`field_f`, `field_p`, `field_q`) and the catalogue
+fields (`f`, `p`, `q`), because the workbench sends the latter. The curvature
+and torsion profiles are sampled through the existing `sample` mode rather than
+re-derived in Dart. `core/src/linalg.cpp` is untouched.

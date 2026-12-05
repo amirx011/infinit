@@ -36,8 +36,8 @@ lending page; no unauthorised copy was downloaded.
 - **Phase 1 (done)** — Fuller ch. 2–3, 5, 11–12; SymPy geometry docs; EGMO
   solutions for the Euclidean steps; Coxeter & Greitzer for centres and the
   radical axis (link).
-- **Phase 2 (curves and ODE geometry)** — Shifrin §1.1–1.2 and ch. 2; Crane
-  §3.3; Pressley ch. 1–4 (link); do Carmo ch. 1–3 (link); Arnold (link).
+- **Phase 2 (done)** — Shifrin §1.1–1.2 and ch. 2; Crane §3.3; Pressley
+  ch. 1–4 (link); do Carmo ch. 1–3 (link); Arnold (link) for the phase plane.
 - **Phase 3 (linear-algebra bridge)** — Fuller §4-2–4-4, §5-13, §11-5–11-6;
   Strang ch. 5–6; Hoffman ch. 8–10; Trefethen; Audin (link); Kostrikin & Manin
   (link); Dunn & Parberry; Eberly `ClassifyingQuadrics`.
