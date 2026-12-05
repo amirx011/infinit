@@ -85,6 +85,19 @@ const int kGeomFrenet3dPage = 184;
 const int kGeomArcReparamPage = 185;
 const int kGeomIsoclinesPage = 186;
 const int kGeomPhaseGeometryPage = 187;
+const int kGeomTransform2dPage = 188;
+const int kGeomTransform3dPage = 189;
+const int kGeomConicClassifyPage = 190;
+const int kGeomQuadricClassifyPage = 191;
+const int kGeomQuadraticFormPage = 192;
+const int kGeomLeastSquaresFitPage = 193;
+const int kGeomSurfaceTangentPage = 194;
+const int kGeomFirstFundamentalPage = 195;
+const int kGeomSecondFundamentalPage = 196;
+const int kGeomSurfaceCurvaturePage = 197;
+const int kGeomSurfaceCurvesPage = 198;
+const int kGeomChristoffelPage = 199;
+const int kGeomGeodesicsPage = 200;
 
 /// Curriculum slots that still render the shared coming-soon page.
 ///
@@ -208,6 +221,19 @@ const Map<int, String> _topicPages = <int, String>{
   185: 'geom_arc_reparam',
   186: 'geom_isoclines',
   187: 'geom_phase_geometry',
+  188: 'geom_transform_2d',
+  189: 'geom_transform_3d',
+  190: 'geom_conic_classify',
+  191: 'geom_quadric_classify',
+  192: 'geom_quadratic_form',
+  193: 'geom_least_squares_fit',
+  194: 'geom_surface_tangent',
+  195: 'geom_first_fundamental',
+  196: 'geom_second_fundamental',
+  197: 'geom_surface_curvature',
+  198: 'geom_surface_curves',
+  199: 'geom_christoffel',
+  200: 'geom_geodesics',
 };
 
 /// Reading pages for curriculum slots that are explained but not interactive.
@@ -476,7 +502,7 @@ class HomeScreenState extends State<HomeScreen> {
       return l10n.t('topic.geom_line_2d.title');
     }
     if (_index >= kGeomTriangleSolverPage &&
-        _index <= kGeomPhaseGeometryPage) {
+        _index <= kGeomGeodesicsPage) {
       final topic = _topicPages[_index];
       if (topic != null) return l10n.t('topic.$topic.title');
     }
@@ -644,6 +670,71 @@ class HomeScreenState extends State<HomeScreen> {
             kGeomPhaseGeometryPage,
             Icons.scatter_plot_rounded,
             'topic.geom_phase_geometry.title',
+          ),
+          link(
+            kGeomTransform2dPage,
+            Icons.transform_rounded,
+            'topic.geom_transform_2d.title',
+          ),
+          link(
+            kGeomTransform3dPage,
+            Icons.threed_rotation_rounded,
+            'topic.geom_transform_3d.title',
+          ),
+          link(
+            kGeomConicClassifyPage,
+            Icons.adjust_rounded,
+            'topic.geom_conic_classify.title',
+          ),
+          link(
+            kGeomQuadricClassifyPage,
+            Icons.blur_circular_rounded,
+            'topic.geom_quadric_classify.title',
+          ),
+          link(
+            kGeomQuadraticFormPage,
+            Icons.grid_4x4_rounded,
+            'topic.geom_quadratic_form.title',
+          ),
+          link(
+            kGeomLeastSquaresFitPage,
+            Icons.show_chart_rounded,
+            'topic.geom_least_squares_fit.title',
+          ),
+          link(
+            kGeomSurfaceTangentPage,
+            Icons.architecture_rounded,
+            'topic.geom_surface_tangent.title',
+          ),
+          link(
+            kGeomFirstFundamentalPage,
+            Icons.straighten_rounded,
+            'topic.geom_first_fundamental.title',
+          ),
+          link(
+            kGeomSecondFundamentalPage,
+            Icons.layers_rounded,
+            'topic.geom_second_fundamental.title',
+          ),
+          link(
+            kGeomSurfaceCurvaturePage,
+            Icons.blur_on_rounded,
+            'topic.geom_surface_curvature.title',
+          ),
+          link(
+            kGeomSurfaceCurvesPage,
+            Icons.gesture_rounded,
+            'topic.geom_surface_curves.title',
+          ),
+          link(
+            kGeomChristoffelPage,
+            Icons.grid_on_rounded,
+            'topic.geom_christoffel.title',
+          ),
+          link(
+            kGeomGeodesicsPage,
+            Icons.route_rounded,
+            'topic.geom_geodesics.title',
           ),
           link(4, Icons.join_inner_rounded, 'ui.envelope'),
           link(20, Icons.swap_calls_rounded, 'ui.orthogonal_trajectories'),

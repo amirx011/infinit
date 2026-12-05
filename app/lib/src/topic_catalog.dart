@@ -4344,4 +4344,758 @@ const kTopicCatalog = <String, TopicSpec>{
       'A = [[−1, 1], [0, −2]]  →  stable node',
     ],
   ),
+  'geom_transform_2d': TopicSpec(
+    id: 'geom_transform_2d',
+    icon: Icons.transform_rounded,
+    fields: [
+      TopicField(
+        'kind',
+        labelKey: 'topic.geom_transform_2d.field.kind.label',
+        initial: 'rotate',
+        choices: [
+          TopicChoice('matrix', 'topic.geom_transform_2d.kind.matrix'),
+          TopicChoice('rotate', 'topic.geom_transform_2d.kind.rotate'),
+          TopicChoice('scale', 'topic.geom_transform_2d.kind.scale'),
+          TopicChoice('shear', 'topic.geom_transform_2d.kind.shear'),
+          TopicChoice('translate', 'topic.geom_transform_2d.kind.translate'),
+          TopicChoice('reflect', 'topic.geom_transform_2d.kind.reflect'),
+        ],
+      ),
+      TopicField(
+        'angle',
+        labelKey: 'topic.geom_transform_2d.field.angle.label',
+        initial: '90',
+        numeric: true,
+      ),
+      TopicField(
+        'a',
+        labelKey: 'topic.geom_transform_2d.field.a.label',
+        initial: '',
+      ),
+      TopicField(
+        'b',
+        labelKey: 'topic.geom_transform_2d.field.b.label',
+        initial: '',
+      ),
+      TopicField(
+        'c',
+        labelKey: 'topic.geom_transform_2d.field.c.label',
+        initial: '',
+      ),
+      TopicField(
+        'd',
+        labelKey: 'topic.geom_transform_2d.field.d.label',
+        initial: '',
+      ),
+      TopicField(
+        'sx',
+        labelKey: 'topic.geom_transform_2d.field.sx.label',
+        initial: '',
+      ),
+      TopicField(
+        'sy',
+        labelKey: 'topic.geom_transform_2d.field.sy.label',
+        initial: '',
+      ),
+      TopicField(
+        'kx',
+        labelKey: 'topic.geom_transform_2d.field.kx.label',
+        initial: '',
+      ),
+      TopicField(
+        'ky',
+        labelKey: 'topic.geom_transform_2d.field.ky.label',
+        initial: '',
+      ),
+      TopicField(
+        'axis',
+        labelKey: 'topic.geom_transform_2d.field.axis.label',
+        initial: '',
+      ),
+      TopicField(
+        'tx',
+        labelKey: 'topic.geom_transform_2d.field.tx.label',
+        initial: '',
+      ),
+      TopicField(
+        'ty',
+        labelKey: 'topic.geom_transform_2d.field.ty.label',
+        initial: '',
+      ),
+      TopicField(
+        'px',
+        labelKey: 'topic.geom_transform_2d.field.px.label',
+        initial: '1',
+      ),
+      TopicField(
+        'py',
+        labelKey: 'topic.geom_transform_2d.field.py.label',
+        initial: '2',
+      ),
+    ],
+    examples: [
+      'rotate 90° about the origin',
+      'scale by (2, 3)',
+      'reflect in the line y = x',
+    ],
+  ),
+  'geom_transform_3d': TopicSpec(
+    id: 'geom_transform_3d',
+    icon: Icons.threed_rotation_rounded,
+    fields: [
+      TopicField(
+        'kind',
+        labelKey: 'topic.geom_transform_3d.field.kind.label',
+        initial: 'axis_angle',
+        choices: [
+          TopicChoice('matrix', 'topic.geom_transform_3d.kind.matrix'),
+          TopicChoice('axis_angle', 'topic.geom_transform_3d.kind.axis_angle'),
+          TopicChoice('euler', 'topic.geom_transform_3d.kind.euler'),
+          TopicChoice('quaternion', 'topic.geom_transform_3d.kind.quaternion'),
+          TopicChoice('scale', 'topic.geom_transform_3d.kind.scale'),
+          TopicChoice('reflect', 'topic.geom_transform_3d.kind.reflect'),
+          TopicChoice('translate', 'topic.geom_transform_3d.kind.translate'),
+        ],
+      ),
+      TopicField(
+        'axis',
+        labelKey: 'topic.geom_transform_3d.field.axis.label',
+        initial: 'z',
+      ),
+      TopicField(
+        'angle',
+        labelKey: 'topic.geom_transform_3d.field.angle.label',
+        initial: '90',
+        numeric: true,
+      ),
+      TopicField(
+        'm',
+        labelKey: 'topic.geom_transform_3d.field.m.label',
+        initial: '',
+        matrix: true,
+      ),
+      TopicField(
+        'order',
+        labelKey: 'topic.geom_transform_3d.field.order.label',
+        initial: '',
+      ),
+      TopicField(
+        'yaw',
+        labelKey: 'topic.geom_transform_3d.field.yaw.label',
+        initial: '',
+      ),
+      TopicField(
+        'pitch',
+        labelKey: 'topic.geom_transform_3d.field.pitch.label',
+        initial: '',
+      ),
+      TopicField(
+        'roll',
+        labelKey: 'topic.geom_transform_3d.field.roll.label',
+        initial: '',
+      ),
+      TopicField(
+        'qw',
+        labelKey: 'topic.geom_transform_3d.field.qw.label',
+        initial: '',
+      ),
+      TopicField(
+        'qx',
+        labelKey: 'topic.geom_transform_3d.field.qx.label',
+        initial: '',
+      ),
+      TopicField(
+        'qy',
+        labelKey: 'topic.geom_transform_3d.field.qy.label',
+        initial: '',
+      ),
+      TopicField(
+        'qz',
+        labelKey: 'topic.geom_transform_3d.field.qz.label',
+        initial: '',
+      ),
+      TopicField(
+        'sx',
+        labelKey: 'topic.geom_transform_3d.field.sx.label',
+        initial: '',
+      ),
+      TopicField(
+        'sy',
+        labelKey: 'topic.geom_transform_3d.field.sy.label',
+        initial: '',
+      ),
+      TopicField(
+        'sz',
+        labelKey: 'topic.geom_transform_3d.field.sz.label',
+        initial: '',
+      ),
+      TopicField(
+        'tx',
+        labelKey: 'topic.geom_transform_3d.field.tx.label',
+        initial: '',
+      ),
+      TopicField(
+        'ty',
+        labelKey: 'topic.geom_transform_3d.field.ty.label',
+        initial: '',
+      ),
+      TopicField(
+        'tz',
+        labelKey: 'topic.geom_transform_3d.field.tz.label',
+        initial: '',
+      ),
+      TopicField(
+        'px',
+        labelKey: 'topic.geom_transform_3d.field.px.label',
+        initial: '1',
+      ),
+      TopicField(
+        'py',
+        labelKey: 'topic.geom_transform_3d.field.py.label',
+        initial: '2',
+      ),
+      TopicField(
+        'pz',
+        labelKey: 'topic.geom_transform_3d.field.pz.label',
+        initial: '3',
+      ),
+    ],
+    examples: [
+      '90° about the z-axis',
+      'Euler angles yaw–pitch–roll',
+      'unit quaternion (w, x, y, z)',
+    ],
+  ),
+  'geom_conic_classify': TopicSpec(
+    id: 'geom_conic_classify',
+    icon: Icons.adjust_rounded,
+    fields: [
+      TopicField(
+        'a',
+        labelKey: 'topic.geom_conic_classify.field.a.label',
+        initial: '1',
+      ),
+      TopicField(
+        'b',
+        labelKey: 'topic.geom_conic_classify.field.b.label',
+        initial: '0',
+      ),
+      TopicField(
+        'c',
+        labelKey: 'topic.geom_conic_classify.field.c.label',
+        initial: '1',
+      ),
+      TopicField(
+        'd',
+        labelKey: 'topic.geom_conic_classify.field.d.label',
+        initial: '-2',
+      ),
+      TopicField(
+        'e',
+        labelKey: 'topic.geom_conic_classify.field.e.label',
+        initial: '0',
+      ),
+      TopicField(
+        'f',
+        labelKey: 'topic.geom_conic_classify.field.f.label',
+        initial: '0',
+      ),
+    ],
+    examples: [
+      'x² + y² − 2x = 0  →  circle',
+      'x² − y² = 1  →  hyperbola',
+      'y² − x = 0  →  parabola',
+    ],
+  ),
+  'geom_quadric_classify': TopicSpec(
+    id: 'geom_quadric_classify',
+    icon: Icons.blur_circular_rounded,
+    fields: [
+      TopicField(
+        'a',
+        labelKey: 'topic.geom_quadric_classify.field.a.label',
+        initial: '1',
+      ),
+      TopicField(
+        'b',
+        labelKey: 'topic.geom_quadric_classify.field.b.label',
+        initial: '1',
+      ),
+      TopicField(
+        'c',
+        labelKey: 'topic.geom_quadric_classify.field.c.label',
+        initial: '1',
+      ),
+      TopicField(
+        'd',
+        labelKey: 'topic.geom_quadric_classify.field.d.label',
+        initial: '0',
+      ),
+      TopicField(
+        'e',
+        labelKey: 'topic.geom_quadric_classify.field.e.label',
+        initial: '0',
+      ),
+      TopicField(
+        'f',
+        labelKey: 'topic.geom_quadric_classify.field.f.label',
+        initial: '0',
+      ),
+      TopicField(
+        'g',
+        labelKey: 'topic.geom_quadric_classify.field.g.label',
+        initial: '0',
+      ),
+      TopicField(
+        'h',
+        labelKey: 'topic.geom_quadric_classify.field.h.label',
+        initial: '0',
+      ),
+      TopicField(
+        'i',
+        labelKey: 'topic.geom_quadric_classify.field.i.label',
+        initial: '0',
+      ),
+      TopicField(
+        'j',
+        labelKey: 'topic.geom_quadric_classify.field.j.label',
+        initial: '-1',
+      ),
+    ],
+    examples: [
+      'x² + y² + z² = 1  →  ellipsoid',
+      'x² + y² − z² = 1  →  one sheet',
+      'x² + y² − z² = 0  →  cone',
+    ],
+  ),
+  'geom_quadratic_form': TopicSpec(
+    id: 'geom_quadratic_form',
+    icon: Icons.grid_4x4_rounded,
+    fields: [
+      TopicField(
+        'n',
+        labelKey: 'topic.geom_quadratic_form.field.n.label',
+        initial: '2',
+        numeric: true,
+      ),
+      TopicField(
+        'm',
+        labelKey: 'topic.geom_quadratic_form.field.m.label',
+        initial: '1 2; 2 1',
+        matrix: true,
+      ),
+    ],
+    examples: [
+      '[[1, 2], [2, 1]]  →  indefinite',
+      'diag(1, 2, 3)  →  positive definite',
+      '[[0, 1], [1, 0]]  →  indefinite',
+    ],
+  ),
+  'geom_least_squares_fit': TopicSpec(
+    id: 'geom_least_squares_fit',
+    icon: Icons.show_chart_rounded,
+    fields: [
+      TopicField(
+        'xs',
+        labelKey: 'topic.geom_least_squares_fit.field.xs.label',
+        initial: '0, 1, 2, 3',
+      ),
+      TopicField(
+        'ys',
+        labelKey: 'topic.geom_least_squares_fit.field.ys.label',
+        initial: '1, 3, 2, 5',
+      ),
+      TopicField(
+        'degree',
+        labelKey: 'topic.geom_least_squares_fit.field.degree.label',
+        initial: '1',
+        numeric: true,
+      ),
+    ],
+    examples: [
+      'line through (0, 1), (1, 3), (2, 2), (3, 5)',
+      'exact quadratic through four points',
+      'degree 3 with too few points  →  refused',
+    ],
+  ),
+  'geom_surface_tangent': TopicSpec(
+    id: 'geom_surface_tangent',
+    icon: Icons.architecture_rounded,
+    fields: [
+      TopicField(
+        'form',
+        labelKey: 'topic.geom_surface_tangent.field.form.label',
+        initial: 'parametric',
+        choices: [
+          TopicChoice('parametric', 'topic.geom_surface_tangent.form.parametric'),
+          TopicChoice('graph', 'topic.geom_surface_tangent.form.graph'),
+        ],
+      ),
+      TopicField(
+        'x',
+        labelKey: 'topic.geom_surface_tangent.field.x.label',
+        initial: 'sin(u)*cos(v)',
+      ),
+      TopicField(
+        'y',
+        labelKey: 'topic.geom_surface_tangent.field.y.label',
+        initial: 'sin(u)*sin(v)',
+      ),
+      TopicField(
+        'z',
+        labelKey: 'topic.geom_surface_tangent.field.z.label',
+        initial: 'cos(u)',
+      ),
+      TopicField(
+        'f',
+        labelKey: 'topic.geom_surface_tangent.field.f.label',
+        initial: 'x^2 + y^2',
+      ),
+      TopicField(
+        'u0',
+        labelKey: 'topic.geom_surface_tangent.field.u0.label',
+        initial: 'pi/2',
+      ),
+      TopicField(
+        'v0',
+        labelKey: 'topic.geom_surface_tangent.field.v0.label',
+        initial: '0',
+      ),
+    ],
+    examples: [
+      'unit sphere at (π/2, 0)',
+      'z = x² + y² at (1, 0)',
+      'normal and tangent plane',
+    ],
+  ),
+  'geom_first_fundamental': TopicSpec(
+    id: 'geom_first_fundamental',
+    icon: Icons.straighten_rounded,
+    fields: [
+      TopicField(
+        'form',
+        labelKey: 'topic.geom_first_fundamental.field.form.label',
+        initial: 'parametric',
+        choices: [
+          TopicChoice('parametric', 'topic.geom_first_fundamental.form.parametric'),
+          TopicChoice('graph', 'topic.geom_first_fundamental.form.graph'),
+        ],
+      ),
+      TopicField(
+        'x',
+        labelKey: 'topic.geom_first_fundamental.field.x.label',
+        initial: 'sin(u)*cos(v)',
+      ),
+      TopicField(
+        'y',
+        labelKey: 'topic.geom_first_fundamental.field.y.label',
+        initial: 'sin(u)*sin(v)',
+      ),
+      TopicField(
+        'z',
+        labelKey: 'topic.geom_first_fundamental.field.z.label',
+        initial: 'cos(u)',
+      ),
+      TopicField(
+        'f',
+        labelKey: 'topic.geom_first_fundamental.field.f.label',
+        initial: 'x^2 + y^2',
+      ),
+      TopicField(
+        'u0',
+        labelKey: 'topic.geom_first_fundamental.field.u0.label',
+        initial: 'pi/2',
+      ),
+      TopicField(
+        'v0',
+        labelKey: 'topic.geom_first_fundamental.field.v0.label',
+        initial: '0',
+      ),
+    ],
+    examples: [
+      'E, F, G of the unit sphere',
+      'line element and area element',
+      'angle between the parameter curves',
+    ],
+  ),
+  'geom_second_fundamental': TopicSpec(
+    id: 'geom_second_fundamental',
+    icon: Icons.layers_rounded,
+    fields: [
+      TopicField(
+        'form',
+        labelKey: 'topic.geom_second_fundamental.field.form.label',
+        initial: 'parametric',
+        choices: [
+          TopicChoice('parametric', 'topic.geom_second_fundamental.form.parametric'),
+          TopicChoice('graph', 'topic.geom_second_fundamental.form.graph'),
+        ],
+      ),
+      TopicField(
+        'x',
+        labelKey: 'topic.geom_second_fundamental.field.x.label',
+        initial: 'sin(u)*cos(v)',
+      ),
+      TopicField(
+        'y',
+        labelKey: 'topic.geom_second_fundamental.field.y.label',
+        initial: 'sin(u)*sin(v)',
+      ),
+      TopicField(
+        'z',
+        labelKey: 'topic.geom_second_fundamental.field.z.label',
+        initial: 'cos(u)',
+      ),
+      TopicField(
+        'f',
+        labelKey: 'topic.geom_second_fundamental.field.f.label',
+        initial: 'x^2 + y^2',
+      ),
+      TopicField(
+        'u0',
+        labelKey: 'topic.geom_second_fundamental.field.u0.label',
+        initial: 'pi/2',
+      ),
+      TopicField(
+        'v0',
+        labelKey: 'topic.geom_second_fundamental.field.v0.label',
+        initial: '0',
+      ),
+    ],
+    examples: [
+      'e, f, g of the unit sphere',
+      'Weingarten map',
+      'mixed partials agree',
+    ],
+  ),
+  'geom_surface_curvature': TopicSpec(
+    id: 'geom_surface_curvature',
+    icon: Icons.blur_on_rounded,
+    fields: [
+      TopicField(
+        'form',
+        labelKey: 'topic.geom_surface_curvature.field.form.label',
+        initial: 'parametric',
+        choices: [
+          TopicChoice('parametric', 'topic.geom_surface_curvature.form.parametric'),
+          TopicChoice('graph', 'topic.geom_surface_curvature.form.graph'),
+        ],
+      ),
+      TopicField(
+        'x',
+        labelKey: 'topic.geom_surface_curvature.field.x.label',
+        initial: 'sin(u)*cos(v)',
+      ),
+      TopicField(
+        'y',
+        labelKey: 'topic.geom_surface_curvature.field.y.label',
+        initial: 'sin(u)*sin(v)',
+      ),
+      TopicField(
+        'z',
+        labelKey: 'topic.geom_surface_curvature.field.z.label',
+        initial: 'cos(u)',
+      ),
+      TopicField(
+        'f',
+        labelKey: 'topic.geom_surface_curvature.field.f.label',
+        initial: 'x^2 + y^2',
+      ),
+      TopicField(
+        'u0',
+        labelKey: 'topic.geom_surface_curvature.field.u0.label',
+        initial: 'pi/2',
+      ),
+      TopicField(
+        'v0',
+        labelKey: 'topic.geom_surface_curvature.field.v0.label',
+        initial: '0',
+      ),
+    ],
+    examples: [
+      'unit sphere  →  K = 1, H = −1',
+      'saddle z = x² − y²  →  K < 0',
+      'cylinder  →  parabolic',
+    ],
+  ),
+  'geom_surface_curves': TopicSpec(
+    id: 'geom_surface_curves',
+    icon: Icons.gesture_rounded,
+    fields: [
+      TopicField(
+        'form',
+        labelKey: 'topic.geom_surface_curves.field.form.label',
+        initial: 'parametric',
+        choices: [
+          TopicChoice('parametric', 'topic.geom_surface_curves.form.parametric'),
+          TopicChoice('graph', 'topic.geom_surface_curves.form.graph'),
+        ],
+      ),
+      TopicField(
+        'x',
+        labelKey: 'topic.geom_surface_curves.field.x.label',
+        initial: 'sin(u)*cos(v)',
+      ),
+      TopicField(
+        'y',
+        labelKey: 'topic.geom_surface_curves.field.y.label',
+        initial: 'sin(u)*sin(v)',
+      ),
+      TopicField(
+        'z',
+        labelKey: 'topic.geom_surface_curves.field.z.label',
+        initial: 'cos(u)',
+      ),
+      TopicField(
+        'f',
+        labelKey: 'topic.geom_surface_curves.field.f.label',
+        initial: 'x^2 + y^2',
+      ),
+      TopicField(
+        'u0',
+        labelKey: 'topic.geom_surface_curves.field.u0.label',
+        initial: 'pi/2',
+      ),
+      TopicField(
+        'v0',
+        labelKey: 'topic.geom_surface_curves.field.v0.label',
+        initial: '0',
+      ),
+      TopicField(
+        'theta',
+        labelKey: 'topic.geom_surface_curves.field.theta.label',
+        initial: '0',
+        numeric: true,
+      ),
+    ],
+    examples: [
+      'normal section at 0°',
+      'principal curvatures',
+      'asymptotic directions of a saddle',
+    ],
+  ),
+  'geom_christoffel': TopicSpec(
+    id: 'geom_christoffel',
+    icon: Icons.grid_on_rounded,
+    fields: [
+      TopicField(
+        'form',
+        labelKey: 'topic.geom_christoffel.field.form.label',
+        initial: 'parametric',
+        choices: [
+          TopicChoice('parametric', 'topic.geom_christoffel.form.parametric'),
+          TopicChoice('graph', 'topic.geom_christoffel.form.graph'),
+        ],
+      ),
+      TopicField(
+        'x',
+        labelKey: 'topic.geom_christoffel.field.x.label',
+        initial: 'sin(u)*cos(v)',
+      ),
+      TopicField(
+        'y',
+        labelKey: 'topic.geom_christoffel.field.y.label',
+        initial: 'sin(u)*sin(v)',
+      ),
+      TopicField(
+        'z',
+        labelKey: 'topic.geom_christoffel.field.z.label',
+        initial: 'cos(u)',
+      ),
+      TopicField(
+        'f',
+        labelKey: 'topic.geom_christoffel.field.f.label',
+        initial: 'x^2 + y^2',
+      ),
+      TopicField(
+        'u0',
+        labelKey: 'topic.geom_christoffel.field.u0.label',
+        initial: 'pi/2',
+      ),
+      TopicField(
+        'v0',
+        labelKey: 'topic.geom_christoffel.field.v0.label',
+        initial: '0',
+      ),
+    ],
+    examples: [
+      'six symbols of the unit sphere',
+      'metric compatibility',
+      'paraboloid symbols',
+    ],
+  ),
+  'geom_geodesics': TopicSpec(
+    id: 'geom_geodesics',
+    icon: Icons.route_rounded,
+    fields: [
+      TopicField(
+        'form',
+        labelKey: 'topic.geom_geodesics.field.form.label',
+        initial: 'parametric',
+        choices: [
+          TopicChoice('parametric', 'topic.geom_geodesics.form.parametric'),
+          TopicChoice('graph', 'topic.geom_geodesics.form.graph'),
+        ],
+      ),
+      TopicField(
+        'x',
+        labelKey: 'topic.geom_geodesics.field.x.label',
+        initial: 'sin(u)*cos(v)',
+      ),
+      TopicField(
+        'y',
+        labelKey: 'topic.geom_geodesics.field.y.label',
+        initial: 'sin(u)*sin(v)',
+      ),
+      TopicField(
+        'z',
+        labelKey: 'topic.geom_geodesics.field.z.label',
+        initial: 'cos(u)',
+      ),
+      TopicField(
+        'f',
+        labelKey: 'topic.geom_geodesics.field.f.label',
+        initial: 'x^2 + y^2',
+      ),
+      TopicField(
+        'u0',
+        labelKey: 'topic.geom_geodesics.field.u0.label',
+        initial: 'pi/2',
+      ),
+      TopicField(
+        'v0',
+        labelKey: 'topic.geom_geodesics.field.v0.label',
+        initial: '0',
+      ),
+      TopicField(
+        'theta',
+        labelKey: 'topic.geom_geodesics.field.theta.label',
+        initial: '0',
+        numeric: true,
+      ),
+      TopicField(
+        'speed',
+        labelKey: 'topic.geom_geodesics.field.speed.label',
+        initial: '1',
+        numeric: true,
+      ),
+      TopicField(
+        'tmax',
+        labelKey: 'topic.geom_geodesics.field.tmax.label',
+        initial: '3',
+        numeric: true,
+      ),
+      TopicField(
+        'steps',
+        labelKey: 'topic.geom_geodesics.field.steps.label',
+        initial: '60',
+        numeric: true,
+      ),
+    ],
+    examples: [
+      'great circle on the sphere',
+      'helix on the cylinder',
+      'constant-speed numeric path',
+    ],
+  ),
 };
