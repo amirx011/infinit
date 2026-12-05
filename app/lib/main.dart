@@ -42,6 +42,7 @@ import 'src/pages/wronskian_page.dart';
 import 'src/study_articles.dart';
 import 'src/pages/taylor_page.dart';
 import 'src/pages/integral_apps_page.dart';
+import 'src/pages/implicit_surface_page.dart';
 import 'src/pages/partial_page.dart';
 import 'src/pages/series_page.dart';
 import 'src/theme.dart';
@@ -55,7 +56,7 @@ import 'src/widgets.dart';
 /// explanations library, 126 is the Gauss/Cramer linear-system workbench,
 /// 127–130 are the linear-algebra workbenches and 131–136 are the
 /// vector-space workbenches.
-const int _lastPageIndex = 187;
+const int _lastPageIndex = 212;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -103,6 +104,7 @@ const int kGeomBarycentricPage = 202;
 const int kGeomResultantElimPage = 203;
 const int kGeomBezierSplinePage = 204;
 const int kGeomVoronoiDelaunayPage = 205;
+const int kImplicitSurfacePage = 206;
 
 /// Curriculum slots that still render the shared coming-soon page.
 ///
@@ -520,6 +522,7 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == kHistoryPage) return l10n.t('ui.history');
     if (_index == kAboutPage) return l10n.t('ui.about');
     if (_index == kStudyLibraryPage) return l10n.t('ui.study_library');
+    if (_index == kImplicitSurfacePage) return l10n.t('ui.implicit_surface');
     return _navEntryFor(_index)?.label ?? l10n.t('ui.modules');
   }
 
@@ -771,6 +774,11 @@ class HomeScreenState extends State<HomeScreen> {
             Icons.hub_rounded,
             'topic.geom_voronoi_delaunay.title',
           ),
+          link(
+            kImplicitSurfacePage,
+            Icons.view_in_ar_rounded,
+            'ui.implicit_surface',
+          ),
           link(4, Icons.join_inner_rounded, 'ui.envelope'),
           link(20, Icons.swap_calls_rounded, 'ui.orthogonal_trajectories'),
           link(21, Icons.swap_horiz_rounded, 'ui.oblique_trajectories'),
@@ -849,6 +857,14 @@ class HomeScreenState extends State<HomeScreen> {
     }
     if (kComingSoonIndices.contains(_index)) {
       return ComingSoonPage(key: ValueKey('coming-soon-$_index'), l10n: l10n);
+    }
+    if (_index == kImplicitSurfacePage) {
+      return ImplicitSurfacePage(
+        key: const ValueKey('implicit-surface'),
+        engine: _engine,
+        engineError: _engineError,
+        l10n: l10n,
+      );
     }
     if (_index == kStudyLibraryPage) {
       return StudyLibraryPage(

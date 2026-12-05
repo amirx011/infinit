@@ -1074,6 +1074,74 @@ class SurfaceResult {
   );
 }
 
+/// The triangle mesh behind an implicit surface F(x, y, z) = 0.
+class ImplicitMeshResult {
+  const ImplicitMeshResult({
+    required this.ok,
+    required this.error,
+    required this.xmin,
+    required this.xmax,
+    required this.ymin,
+    required this.ymax,
+    required this.zmin,
+    required this.zmax,
+    required this.nx,
+    required this.ny,
+    required this.nz,
+    required this.capped,
+    required this.vertices,
+    required this.normals,
+    required this.indices,
+  });
+
+  final bool ok;
+  final String error;
+  final double xmin;
+  final double xmax;
+  final double ymin;
+  final double ymax;
+  final double zmin;
+  final double zmax;
+  final int nx;
+  final int ny;
+  final int nz;
+  final bool capped;
+
+  /// Flat xyz triples; [normals] has the same length.
+  final List<double> vertices;
+  final List<double> normals;
+
+  /// Triangle corners, three entries per triangle.
+  final List<int> indices;
+
+  int get vertexCount => vertices.length ~/ 3;
+  int get triangleCount => indices.length ~/ 3;
+
+  factory ImplicitMeshResult.fromJson(Map<String, dynamic> j) =>
+      ImplicitMeshResult(
+        ok: j['ok'] == true,
+        error: (j['error'] ?? '').toString(),
+        xmin: (j['xmin'] as num?)?.toDouble() ?? -4,
+        xmax: (j['xmax'] as num?)?.toDouble() ?? 4,
+        ymin: (j['ymin'] as num?)?.toDouble() ?? -4,
+        ymax: (j['ymax'] as num?)?.toDouble() ?? 4,
+        zmin: (j['zmin'] as num?)?.toDouble() ?? -4,
+        zmax: (j['zmax'] as num?)?.toDouble() ?? 4,
+        nx: (j['nx'] as num?)?.toInt() ?? 0,
+        ny: (j['ny'] as num?)?.toInt() ?? 0,
+        nz: (j['nz'] as num?)?.toInt() ?? 0,
+        capped: j['capped'] == true,
+        vertices: doubleList(j['vertices']),
+        normals: doubleList(j['normals']),
+        indices: j['indices'] is List
+            ? (j['indices'] as List)
+                  .whereType<num>()
+                  .map((e) => e.toInt())
+                  .toList(growable: false)
+            : const [],
+      );
+}
+
 enum GeomPrimKind { line, point, segment, circle }
 
 /// One drawable primitive of the 2D geometry canvas.  Lines keep their

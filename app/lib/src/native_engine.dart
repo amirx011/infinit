@@ -1112,4 +1112,36 @@ class NativeEngine {
       'ny': ny,
     }),
   );
+
+  /// Meshes the zero set F(x, y, z) = 0 with marching tetrahedra.
+  Future<ImplicitMeshResult> implicitSurfaceAsync(
+    String input, {
+    String x = 'x',
+    String y = 'y',
+    String z = 'z',
+    double xmin = -4,
+    double xmax = 4,
+    double ymin = -4,
+    double ymax = 4,
+    double zmin = -4,
+    double zmax = 4,
+    int n = 32,
+    int maxTriangles = 16000,
+  }) async => ImplicitMeshResult.fromJson(
+    await _graphAsync({
+      'mode': 'implicit_3d',
+      'input': input,
+      'x': x,
+      'y': y,
+      'z': z,
+      'xmin': xmin,
+      'xmax': xmax,
+      'ymin': ymin,
+      'ymax': ymax,
+      'zmin': zmin,
+      'zmax': zmax,
+      'n': n,
+      'max_triangles': maxTriangles,
+    }),
+  );
 }

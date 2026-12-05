@@ -5,7 +5,13 @@ import 'models.dart';
 import 'tool_links.dart';
 
 /// Top-level shelf in the explanations library.
-enum StudySection { differentialEquations, calculus, linearAlgebra, standalone }
+enum StudySection {
+  differentialEquations,
+  calculus,
+  linearAlgebra,
+  geometry,
+  standalone,
+}
 
 /// A thematic group inside a section.  The library shows one card grid per
 /// group and the drawer mirrors the same headings.
@@ -20,6 +26,10 @@ enum StudyGroup {
   laFoundations,
   laStructure,
   laGeometry,
+  geomEuclidean,
+  geomConics,
+  geomCurvesSurfaces,
+  geomProjective,
   standalone,
 }
 
@@ -102,6 +112,26 @@ const kStudyGroups = <StudyGroup, StudyGroupDef>{
     titleKey: 'study.group.la_geometry',
     icon: Icons.straighten_rounded,
   ),
+  StudyGroup.geomEuclidean: StudyGroupDef(
+    id: StudyGroup.geomEuclidean,
+    titleKey: 'study.group.geom_euclidean',
+    icon: Icons.architecture_rounded,
+  ),
+  StudyGroup.geomConics: StudyGroupDef(
+    id: StudyGroup.geomConics,
+    titleKey: 'study.group.geom_conics',
+    icon: Icons.adjust_rounded,
+  ),
+  StudyGroup.geomCurvesSurfaces: StudyGroupDef(
+    id: StudyGroup.geomCurvesSurfaces,
+    titleKey: 'study.group.geom_curves_surfaces',
+    icon: Icons.waves_rounded,
+  ),
+  StudyGroup.geomProjective: StudyGroupDef(
+    id: StudyGroup.geomProjective,
+    titleKey: 'study.group.geom_projective',
+    icon: Icons.filter_center_focus_rounded,
+  ),
   StudyGroup.standalone: StudyGroupDef(
     id: StudyGroup.standalone,
     titleKey: 'study.group.standalone',
@@ -145,6 +175,18 @@ const kStudySections = <StudySectionDef>[
     ],
   ),
   StudySectionDef(
+    id: StudySection.geometry,
+    titleKey: 'study.section.geometry',
+    subtitleKey: 'study.section.geometry.subtitle',
+    icon: Icons.architecture_rounded,
+    groups: [
+      StudyGroup.geomEuclidean,
+      StudyGroup.geomConics,
+      StudyGroup.geomCurvesSurfaces,
+      StudyGroup.geomProjective,
+    ],
+  ),
+  StudySectionDef(
     id: StudySection.standalone,
     titleKey: 'study.section.standalone',
     subtitleKey: 'study.section.standalone.subtitle',
@@ -178,6 +220,12 @@ const Map<String, int> kStudyArticlePages = <String, int>{
   'la_determinants': 160,
   'la_canonical': 161,
   'la_inner_products': 162,
+  'geom_euclidean': 207,
+  'geom_conics': 208,
+  'geom_curves': 209,
+  'geom_surfaces': 210,
+  'geom_geodesics': 211,
+  'geom_projective': 212,
 };
 
 StudyArticle? studyArticleForPage(int page) {
@@ -2218,6 +2266,536 @@ final kStudyArticles = <StudyArticle>[
               latex: r"Q=\tfrac{1}{\sqrt2}\begin{pmatrix}1&1\\1&-1\end{pmatrix}",
             ),
 
+          ),
+        ],
+      ),
+    ],
+  ),
+
+  // ------------------------------------------------------------- geometry
+  StudyArticle(
+    id: 'geom_euclidean',
+    icon: Icons.architecture_rounded,
+    section: StudySection.geometry,
+    group: StudyGroup.geomEuclidean,
+    shortMath: ExView(
+      plain: 'a/sin A = b/sin B = c/sin C = 2R',
+      pretty: 'a/sin A = b/sin B = c/sin C = 2R',
+      latex: r"\frac{a}{\sin A}=\frac{b}{\sin B}=\frac{c}{\sin C}=2R",
+    ),
+    links: [
+      ToolLink(labelKey: 'topic.geom_triangle_solver.title', page: 172),
+      ToolLink(labelKey: 'topic.geom_triangle_centers.title', page: 173),
+      ToolLink(labelKey: 'topic.geom_circle_theorems.title', page: 174),
+      ToolLink(labelKey: 'topic.geom_polygon_metrics.title', page: 175),
+      ToolLink(labelKey: 'topic.geom_similarity_ratios.title', page: 176),
+    ],
+    examples: [
+      StudyExample(
+        keyPrefix: 'study.geom_euclidean.example.0',
+        answerMath: ExView(
+          plain: 'area = 6, R = 5/2, r = 1',
+          pretty: 'area = 6, R = 5/2, r = 1',
+          latex: r"[ABC]=6,\qquad R=\tfrac52,\qquad r=1",
+        ),
+        steps: [
+          StudyStep(
+            'study.geom_euclidean.example.0.step.0',
+            math: ExView(
+              plain: 's = (3 + 4 + 5)/2 = 6',
+              pretty: 's = (3 + 4 + 5)/2 = 6',
+              latex: r"s=\frac{3+4+5}{2}=6",
+            ),
+          ),
+          StudyStep(
+            'study.geom_euclidean.example.0.step.1',
+            math: ExView(
+              plain: 'area = sqrt(6*3*2*1) = 6',
+              pretty: 'area = √(6·3·2·1) = 6',
+              latex: r"[ABC]=\sqrt{6\cdot 3\cdot 2\cdot 1}=6",
+            ),
+          ),
+          StudyStep(
+            'study.geom_euclidean.example.0.step.2',
+            math: ExView(
+              plain: 'R = abc/(4 area) = 60/24 = 5/2, r = area/s = 1',
+              pretty: 'R = abc/(4·area) = 60/24 = 5/2, r = area/s = 1',
+              latex: r"R=\frac{abc}{4[ABC]}=\frac{60}{24}=\frac52,\qquad r=\frac{[ABC]}{s}=1",
+            ),
+          ),
+        ],
+      ),
+      StudyExample(
+        keyPrefix: 'study.geom_euclidean.example.1',
+        answerMath: ExView(
+          plain: 'similarity ratio 2, so the area ratio is 4',
+          pretty: 'similarity ratio 2, so the area ratio is 4',
+          latex: r"\text{length ratio }2\Rightarrow\text{area ratio }2^2=4",
+        ),
+        steps: [
+          StudyStep(
+            'study.geom_euclidean.example.1.step.0',
+            math: ExView(
+              plain: "A = A', B = B', so C = C'",
+              pretty: "A = A′, B = B′, so C = C′",
+              latex: r"\angle A=\angle A',\quad\angle B=\angle B'\Rightarrow\angle C=\angle C'",
+            ),
+          ),
+          StudyStep(
+            'study.geom_euclidean.example.1.step.1',
+            math: ExView(
+              plain: "a'/a = b'/b = c'/c = 2",
+              pretty: "a′/a = b′/b = c′/c = 2",
+              latex: r"\frac{a'}{a}=\frac{b'}{b}=\frac{c'}{c}=2",
+            ),
+          ),
+          StudyStep(
+            'study.geom_euclidean.example.1.step.2',
+            math: ExView(
+              plain: "area'/area = 2^2 = 4",
+              pretty: "area′/area = 2² = 4",
+              latex: r"\frac{[A'B'C']}{[ABC]}=2^2=4",
+            ),
+          ),
+        ],
+      ),
+    ],
+  ),
+
+  StudyArticle(
+    id: 'geom_conics',
+    icon: Icons.adjust_rounded,
+    section: StudySection.geometry,
+    group: StudyGroup.geomConics,
+    shortMath: ExView(
+      plain: 'Ax^2 + Bxy + Cy^2 + Dx + Ey + F = 0',
+      pretty: 'Ax² + Bxy + Cy² + Dx + Ey + F = 0',
+      latex: r"Ax^2+Bxy+Cy^2+Dx+Ey+F=0",
+    ),
+    links: [
+      ToolLink(labelKey: 'topic.geom_conic_classify.title', page: 190),
+      ToolLink(labelKey: 'topic.geom_quadric_classify.title', page: 191),
+      ToolLink(labelKey: 'topic.geom_quadratic_form.title', page: 192),
+      ToolLink(labelKey: 'topic.geom_transform_2d.title', page: 188),
+    ],
+    examples: [
+      StudyExample(
+        keyPrefix: 'study.geom_conics.example.0',
+        answerMath: ExView(
+          plain: 'ellipse: a = 3, b = 2, c = sqrt(5), e = sqrt(5)/3',
+          pretty: 'ellipse: a = 3, b = 2, c = √5, e = √5/3',
+          latex: r"a=3,\ b=2,\ c=\sqrt5,\ e=\frac{\sqrt5}{3}",
+        ),
+        steps: [
+          StudyStep(
+            'study.geom_conics.example.0.step.0',
+            math: ExView(
+              plain: '4x^2 + 9y^2 = 36 becomes x^2/9 + y^2/4 = 1',
+              pretty: '4x² + 9y² = 36 becomes x²/9 + y²/4 = 1',
+              latex: r"4x^2+9y^2=36\ \Longrightarrow\ \frac{x^2}{9}+\frac{y^2}{4}=1",
+            ),
+          ),
+          StudyStep(
+            'study.geom_conics.example.0.step.1',
+            math: ExView(
+              plain: 'B^2 - 4AC = 0 - 4*4*9 < 0, so it is an ellipse',
+              pretty: 'B² − 4AC = 0 − 4·4·9 < 0, so it is an ellipse',
+              latex: r"B^2-4AC=-144<0\Rightarrow\text{ellipse}",
+            ),
+          ),
+          StudyStep(
+            'study.geom_conics.example.0.step.2',
+            math: ExView(
+              plain: 'c = sqrt(9 - 4) = sqrt(5), e = c/a = sqrt(5)/3',
+              pretty: 'c = √(9 − 4) = √5, e = c/a = √5/3',
+              latex: r"c=\sqrt{9-4}=\sqrt5,\qquad e=\frac{c}{a}=\frac{\sqrt5}{3}",
+            ),
+          ),
+        ],
+      ),
+      StudyExample(
+        keyPrefix: 'study.geom_conics.example.1',
+        answerMath: ExView(
+          plain: 'hyperbola: a = 1, b = 1, asymptotes y = ±x',
+          pretty: 'hyperbola: a = 1, b = 1, asymptotes y = ±x',
+          latex: r"a=1,\ b=1,\quad y=\pm x",
+        ),
+        steps: [
+          StudyStep(
+            'study.geom_conics.example.1.step.0',
+            math: ExView(
+              plain: 'x^2 - y^2 = 1 has A = 1, B = 0, C = -1',
+              pretty: 'x² − y² = 1 has A = 1, B = 0, C = −1',
+              latex: r"A=1,\ B=0,\ C=-1",
+            ),
+          ),
+          StudyStep(
+            'study.geom_conics.example.1.step.1',
+            math: ExView(
+              plain: 'B^2 - 4AC = 4 > 0, so it is a hyperbola',
+              pretty: 'B² − 4AC = 4 > 0, so it is a hyperbola',
+              latex: r"B^2-4AC=4>0\Rightarrow\text{hyperbola}",
+            ),
+          ),
+          StudyStep(
+            'study.geom_conics.example.1.step.2',
+            math: ExView(
+              plain: 'x^2 - y^2 = 0 factors as (x - y)(x + y) = 0',
+              pretty: 'x² − y² = 0 factors as (x − y)(x + y) = 0',
+              latex: r"x^2-y^2=0\Rightarrow y=\pm x",
+            ),
+          ),
+        ],
+      ),
+    ],
+  ),
+
+  StudyArticle(
+    id: 'geom_curves',
+    icon: Icons.timeline_rounded,
+    section: StudySection.geometry,
+    group: StudyGroup.geomCurvesSurfaces,
+    shortMath: ExView(
+      plain: "kappa = |x'y'' - y'x''| / (x'^2 + y'^2)^(3/2)",
+      pretty: "κ = |x′y″ − y′x″| / (x′² + y′²)^(3/2)",
+      latex: r"\kappa=\frac{|x'y''-y'x''|}{(x'^2+y'^2)^{3/2}}",
+    ),
+    links: [
+      ToolLink(labelKey: 'topic.geom_curve_2d_diff.title', page: 182),
+      ToolLink(labelKey: 'topic.geom_osculating_evolute.title', page: 183),
+      ToolLink(labelKey: 'topic.geom_frenet_3d.title', page: 184),
+      ToolLink(labelKey: 'topic.geom_arc_reparam.title', page: 185),
+    ],
+    examples: [
+      StudyExample(
+        keyPrefix: 'study.geom_curves.example.0',
+        answerMath: ExView(
+          plain: 'kappa(0) = 2',
+          pretty: 'κ(0) = 2',
+          latex: r"\kappa(0)=2",
+        ),
+        steps: [
+          StudyStep(
+            'study.geom_curves.example.0.step.0',
+            math: ExView(
+              plain: "r(t) = (t, t^2), r' = (1, 2t), r'' = (0, 2)",
+              pretty: 'r(t) = (t, t²), r′ = (1, 2t), r″ = (0, 2)',
+              latex: r"r(t)=(t,t^2),\quad r'=(1,2t),\quad r''=(0,2)",
+            ),
+          ),
+          StudyStep(
+            'study.geom_curves.example.0.step.1',
+            math: ExView(
+              plain: "x'y'' - y'x'' = 1*2 - 2t*0 = 2",
+              pretty: "x′y″ − y′x″ = 1·2 − 2t·0 = 2",
+              latex: r"x'y''-y'x''=2",
+            ),
+          ),
+          StudyStep(
+            'study.geom_curves.example.0.step.2',
+            math: ExView(
+              plain: 'kappa = 2 / (1 + 4t^2)^(3/2), so kappa(0) = 2',
+              pretty: 'κ = 2 / (1 + 4t²)^(3/2), so κ(0) = 2',
+              latex: r"\kappa=\frac{2}{(1+4t^2)^{3/2}},\qquad\kappa(0)=2",
+            ),
+          ),
+        ],
+      ),
+      StudyExample(
+        keyPrefix: 'study.geom_curves.example.1',
+        answerMath: ExView(
+          plain: 'kappa = 1/2, tau = 1/2',
+          pretty: 'κ = 1/2, τ = 1/2',
+          latex: r"\kappa=\tfrac12,\qquad\tau=\tfrac12",
+        ),
+        steps: [
+          StudyStep(
+            'study.geom_curves.example.1.step.0',
+            math: ExView(
+              plain: "r(t) = (cos t, sin t, t), |r'| = sqrt(2)",
+              pretty: "r(t) = (cos t, sin t, t), |r′| = √2",
+              latex: r"r(t)=(\cos t,\sin t,t),\quad |r'|=\sqrt2",
+            ),
+          ),
+          StudyStep(
+            'study.geom_curves.example.1.step.1',
+            math: ExView(
+              plain: "|r' x r''| = sqrt(2), so kappa = sqrt(2)/2 = 1/2",
+              pretty: "|r′ × r″| = √2, so κ = √2/2 = 1/2",
+              latex: r"|r'\times r''|=\sqrt2\Rightarrow\kappa=\tfrac{\sqrt2}{2}=\tfrac12",
+            ),
+          ),
+          StudyStep(
+            'study.geom_curves.example.1.step.2',
+            math: ExView(
+              plain: "tau = (r' x r'') . r''' / |r' x r''|^2 = 1/2",
+              pretty: "τ = (r′ × r″)·r‴ / |r′ × r″|² = 1/2",
+              latex: r"\tau=\frac{(r'\times r'')\cdot r'''}{|r'\times r''|^2}=\tfrac12",
+            ),
+          ),
+        ],
+      ),
+    ],
+  ),
+
+  StudyArticle(
+    id: 'geom_surfaces',
+    icon: Icons.layers_rounded,
+    section: StudySection.geometry,
+    group: StudyGroup.geomCurvesSurfaces,
+    shortMath: ExView(
+      plain: 'K = (LN - M^2) / (EG - F^2)',
+      pretty: 'K = (LN − M²) / (EG − F²)',
+      latex: r"K=\frac{LN-M^2}{EG-F^2}",
+    ),
+    links: [
+      ToolLink(labelKey: 'topic.geom_surface_tangent.title', page: 194),
+      ToolLink(labelKey: 'topic.geom_first_fundamental.title', page: 195),
+      ToolLink(labelKey: 'topic.geom_second_fundamental.title', page: 196),
+      ToolLink(labelKey: 'topic.geom_surface_curvature.title', page: 197),
+      ToolLink(labelKey: 'topic.geom_surface_curves.title', page: 198),
+    ],
+    examples: [
+      StudyExample(
+        keyPrefix: 'study.geom_surfaces.example.0',
+        answerMath: ExView(
+          plain: 'K = 1/R^2, H = 1/R',
+          pretty: 'K = 1/R², H = 1/R',
+          latex: r"K=\frac{1}{R^2},\qquad H=\frac{1}{R}",
+        ),
+        steps: [
+          StudyStep(
+            'study.geom_surfaces.example.0.step.0',
+            math: ExView(
+              plain: 'E = R^2, F = 0, G = R^2 sin^2(phi)',
+              pretty: 'E = R², F = 0, G = R² sin²φ',
+              latex: r"E=R^2,\quad F=0,\quad G=R^2\sin^2\varphi",
+            ),
+          ),
+          StudyStep(
+            'study.geom_surfaces.example.0.step.1',
+            math: ExView(
+              plain: 'L = R, M = 0, N = R sin^2(phi)',
+              pretty: 'L = R, M = 0, N = R sin²φ',
+              latex: r"L=R,\quad M=0,\quad N=R\sin^2\varphi",
+            ),
+          ),
+          StudyStep(
+            'study.geom_surfaces.example.0.step.2',
+            math: ExView(
+              plain: 'K = (R*R sin^2) / (R^2 * R^2 sin^2) = 1/R^2',
+              pretty: 'K = (R·R sin²φ) / (R²·R² sin²φ) = 1/R²',
+              latex: r"K=\frac{R^2\sin^2\varphi}{R^4\sin^2\varphi}=\frac{1}{R^2}",
+            ),
+          ),
+        ],
+      ),
+      StudyExample(
+        keyPrefix: 'study.geom_surfaces.example.1',
+        answerMath: ExView(
+          plain: 'K = 4, H = 2',
+          pretty: 'K = 4, H = 2',
+          latex: r"K=4,\qquad H=2",
+        ),
+        steps: [
+          StudyStep(
+            'study.geom_surfaces.example.1.step.0',
+            math: ExView(
+              plain: 'z = x^2 + y^2 has p = 2x, q = 2y',
+              pretty: 'z = x² + y² has p = 2x, q = 2y',
+              latex: r"z=x^2+y^2,\quad p=2x,\quad q=2y",
+            ),
+          ),
+          StudyStep(
+            'study.geom_surfaces.example.1.step.1',
+            math: ExView(
+              plain: 'at the origin, r = 2, s = 0, t = 2',
+              pretty: 'at the origin, r = 2, s = 0, t = 2',
+              latex: r"r=2,\quad s=0,\quad t=2",
+            ),
+          ),
+          StudyStep(
+            'study.geom_surfaces.example.1.step.2',
+            math: ExView(
+              plain: 'K = (rt - s^2)/(1+p^2+q^2)^2 = 4, H = (r+t)/2 = 2',
+              pretty: 'K = (rt − s²)/(1+p²+q²)² = 4, H = (r+t)/2 = 2',
+              latex: r"K=\frac{rt-s^2}{(1+p^2+q^2)^2}=4,\qquad H=\frac{r+t}{2}=2",
+            ),
+          ),
+        ],
+      ),
+    ],
+  ),
+
+  StudyArticle(
+    id: 'geom_geodesics',
+    icon: Icons.route_rounded,
+    section: StudySection.geometry,
+    group: StudyGroup.geomCurvesSurfaces,
+    shortMath: ExView(
+      plain: "x''^k + Gamma^k_ij x'^i x'^j = 0",
+      pretty: "x″ᵏ + Γᵏᵢⱼ x′ⁱ x′ʲ = 0",
+      latex: r"\ddot x^k+\Gamma^k_{ij}\dot x^i\dot x^j=0",
+    ),
+    links: [
+      ToolLink(labelKey: 'topic.geom_first_fundamental.title', page: 195),
+      ToolLink(labelKey: 'topic.geom_christoffel.title', page: 199),
+      ToolLink(labelKey: 'topic.geom_geodesics.title', page: 200),
+    ],
+    examples: [
+      StudyExample(
+        keyPrefix: 'study.geom_geodesics.example.0',
+        answerMath: ExView(
+          plain: 'Gamma^r_phiphi = -r, Gamma^phi_rphi = 1/r; geodesics are straight lines',
+          pretty: 'Γʳφφ = −r, Γᵠrφ = 1/r; geodesics are straight lines',
+          latex: r"\Gamma^r_{\varphi\varphi}=-r,\quad\Gamma^\varphi_{r\varphi}=\frac1r",
+        ),
+        steps: [
+          StudyStep(
+            'study.geom_geodesics.example.0.step.0',
+            math: ExView(
+              plain: 'ds^2 = dr^2 + r^2 dphi^2, so g_rr = 1, g_phiphi = r^2',
+              pretty: 'ds² = dr² + r² dφ², so g_rr = 1, gφφ = r²',
+              latex: r"ds^2=dr^2+r^2\,d\varphi^2\Rightarrow g_{rr}=1,\ g_{\varphi\varphi}=r^2",
+            ),
+          ),
+          StudyStep(
+            'study.geom_geodesics.example.0.step.1',
+            math: ExView(
+              plain: 'Gamma^r_phiphi = -(1/2) d_r(g_phiphi) = -r',
+              pretty: 'Γʳφφ = −(1/2) ∂ᵣ(gφφ) = −r',
+              latex: r"\Gamma^r_{\varphi\varphi}=-\tfrac12\,\partial_r g_{\varphi\varphi}=-r",
+            ),
+          ),
+          StudyStep(
+            'study.geom_geodesics.example.0.step.2',
+            math: ExView(
+              plain: 'Gamma^phi_rphi = (1/2) g^phiphi d_r(g_phiphi) = 1/r',
+              pretty: 'Γᵠrφ = (1/2) gᵠᵠ ∂ᵣ(gφφ) = 1/r',
+              latex: r"\Gamma^\varphi_{r\varphi}=\tfrac12\,g^{\varphi\varphi}\partial_r g_{\varphi\varphi}=\frac1r",
+            ),
+          ),
+        ],
+      ),
+      StudyExample(
+        keyPrefix: 'study.geom_geodesics.example.1',
+        answerMath: ExView(
+          plain: 'great circles: the intersection of the sphere with a plane through the centre',
+          pretty: 'great circles: the intersection of the sphere with a plane through the centre',
+          latex: r"\text{geodesics}=\{\text{planes through }O\}\cap S^2",
+        ),
+        steps: [
+          StudyStep(
+            'study.geom_geodesics.example.1.step.0',
+            math: ExView(
+              plain: "the geodesic equation conserves |x'|^2 = 1/R^2",
+              pretty: "the geodesic equation conserves |x′|² = 1/R²",
+              latex: r"|\dot x|^2=\frac{1}{R^2}",
+            ),
+          ),
+          StudyStep(
+            'study.geom_geodesics.example.1.step.1',
+            math: ExView(
+              plain: 'a great circle has constant curvature 1/R and zero geodesic curvature',
+              pretty: 'a great circle has constant curvature 1/R and zero geodesic curvature',
+              latex: r"\kappa=\frac1R,\qquad \kappa_g=0",
+            ),
+          ),
+          StudyStep(
+            'study.geom_geodesics.example.1.step.2',
+            math: ExView(
+              plain: 'so every great circle satisfies the geodesic equation',
+              pretty: 'so every great circle satisfies the geodesic equation',
+              latex: r"\text{every great circle solves }\ddot x^k+\Gamma^k_{ij}\dot x^i\dot x^j=0",
+            ),
+          ),
+        ],
+      ),
+    ],
+  ),
+
+  StudyArticle(
+    id: 'geom_projective',
+    icon: Icons.filter_center_focus_rounded,
+    section: StudySection.geometry,
+    group: StudyGroup.geomProjective,
+    shortMath: ExView(
+      plain: '(x : y : z),  cross ratio (A,B;C,D)',
+      pretty: '(x : y : z),  cross ratio (A,B;C,D)',
+      latex: r"(x:y:z),\qquad (A,B;C,D)=\frac{AC\cdot BD}{AD\cdot BC}",
+    ),
+    links: [
+      ToolLink(labelKey: 'topic.geom_projective_2d.title', page: 201),
+      ToolLink(labelKey: 'topic.geom_barycentric.title', page: 202),
+      ToolLink(labelKey: 'topic.geom_resultant_elim.title', page: 203),
+      ToolLink(labelKey: 'topic.geom_bezier_spline.title', page: 204),
+    ],
+    examples: [
+      StudyExample(
+        keyPrefix: 'study.geom_projective.example.0',
+        answerMath: ExView(
+          plain: 'x = 1 and x = 2 meet at (0 : 1 : 0)',
+          pretty: 'x = 1 and x = 2 meet at (0 : 1 : 0)',
+          latex: r"x=1,\ x=2\ \Rightarrow\ (0:1:0)",
+        ),
+        steps: [
+          StudyStep(
+            'study.geom_projective.example.0.step.0',
+            math: ExView(
+              plain: 'x = 1 becomes X - Z = 0, x = 2 becomes X - 2Z = 0',
+              pretty: 'x = 1 becomes X − Z = 0, x = 2 becomes X − 2Z = 0',
+              latex: r"X-Z=0,\qquad X-2Z=0",
+            ),
+          ),
+          StudyStep(
+            'study.geom_projective.example.0.step.1',
+            math: ExView(
+              plain: 'subtract: Z = 0, then X = 0',
+              pretty: 'subtract: Z = 0, then X = 0',
+              latex: r"Z=0\Rightarrow X=0",
+            ),
+          ),
+          StudyStep(
+            'study.geom_projective.example.0.step.2',
+            math: ExView(
+              plain: 'so the intersection is (X : Y : Z) = (0 : 1 : 0), a point at infinity',
+              pretty: 'so the intersection is (X : Y : Z) = (0 : 1 : 0), a point at infinity',
+              latex: r"(X:Y:Z)=(0:1:0)",
+            ),
+          ),
+        ],
+      ),
+      StudyExample(
+        keyPrefix: 'study.geom_projective.example.1',
+        answerMath: ExView(
+          plain: '(0, 1; 2, 3) = 4/3',
+          pretty: '(0, 1; 2, 3) = 4/3',
+          latex: r"(0,1;2,3)=\frac43",
+        ),
+        steps: [
+          StudyStep(
+            'study.geom_projective.example.1.step.0',
+            math: ExView(
+              plain: 'AC = 2 - 0 = 2, BD = 3 - 1 = 2',
+              pretty: 'AC = 2 − 0 = 2, BD = 3 − 1 = 2',
+              latex: r"AC=2,\quad BD=2",
+            ),
+          ),
+          StudyStep(
+            'study.geom_projective.example.1.step.1',
+            math: ExView(
+              plain: 'AD = 3 - 0 = 3, BC = 2 - 1 = 1',
+              pretty: 'AD = 3 − 0 = 3, BC = 2 − 1 = 1',
+              latex: r"AD=3,\quad BC=1",
+            ),
+          ),
+          StudyStep(
+            'study.geom_projective.example.1.step.2',
+            math: ExView(
+              plain: 'cross ratio = (2*2)/(3*1) = 4/3',
+              pretty: 'cross ratio = (2·2)/(3·1) = 4/3',
+              latex: r"(A,B;C,D)=\frac{2\cdot2}{3\cdot1}=\frac43",
+            ),
           ),
         ],
       ),
