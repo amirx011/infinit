@@ -5103,6 +5103,137 @@ const kTopicCatalog = <String, TopicSpec>{
       'constant-speed numeric path',
     ],
   ),
+  'geom_global_surface': TopicSpec(
+    id: 'geom_global_surface',
+    icon: Icons.travel_explore_rounded,
+    fields: [
+      TopicField(
+        'case',
+        labelKey: 'topic.geom_global_surface.field.case.label',
+        initial: 'gauss_bonnet',
+        choices: [
+          TopicChoice(
+            'gauss_bonnet',
+            'topic.geom_global_surface.case.gauss_bonnet',
+          ),
+          TopicChoice(
+            'parallel_transport',
+            'topic.geom_global_surface.case.parallel_transport',
+          ),
+          TopicChoice(
+            'minimal_surface',
+            'topic.geom_global_surface.case.minimal_surface',
+          ),
+        ],
+      ),
+      TopicField(
+        'form',
+        labelKey: 'topic.geom_global_surface.field.form.label',
+        initial: 'parametric',
+        choices: [
+          TopicChoice(
+            'parametric',
+            'topic.geom_global_surface.form.parametric',
+          ),
+          TopicChoice('graph', 'topic.geom_global_surface.form.graph'),
+        ],
+      ),
+      TopicField(
+        'x',
+        labelKey: 'topic.geom_global_surface.field.x.label',
+        initial: 'sin(u)*cos(v)',
+      ),
+      TopicField(
+        'y',
+        labelKey: 'topic.geom_global_surface.field.y.label',
+        initial: 'sin(u)*sin(v)',
+      ),
+      TopicField(
+        'z',
+        labelKey: 'topic.geom_global_surface.field.z.label',
+        initial: 'cos(u)',
+      ),
+      TopicField(
+        'f',
+        labelKey: 'topic.geom_global_surface.field.f.label',
+        initial: 'x^2 + y^2',
+      ),
+      TopicField(
+        'u1',
+        labelKey: 'topic.geom_global_surface.field.u1.label',
+        initial: '0',
+      ),
+      TopicField(
+        'u2',
+        labelKey: 'topic.geom_global_surface.field.u2.label',
+        initial: 'pi',
+      ),
+      TopicField(
+        'v1',
+        labelKey: 'topic.geom_global_surface.field.v1.label',
+        initial: '0',
+      ),
+      TopicField(
+        'v2',
+        labelKey: 'topic.geom_global_surface.field.v2.label',
+        initial: '2*pi',
+      ),
+      TopicField(
+        'chi',
+        labelKey: 'topic.geom_global_surface.field.chi.label',
+        initial: '2',
+        numeric: true,
+      ),
+      TopicField(
+        'samples',
+        labelKey: 'topic.geom_global_surface.field.samples.label',
+        initial: '64',
+        numeric: true,
+      ),
+      TopicField(
+        'curve_u',
+        labelKey: 'topic.geom_global_surface.field.curve_u.label',
+        initial: 'pi/3',
+      ),
+      TopicField(
+        'curve_v',
+        labelKey: 'topic.geom_global_surface.field.curve_v.label',
+        initial: 't',
+      ),
+      TopicField(
+        't0',
+        labelKey: 'topic.geom_global_surface.field.t0.label',
+        initial: '0',
+      ),
+      TopicField(
+        't1',
+        labelKey: 'topic.geom_global_surface.field.t1.label',
+        initial: '2*pi',
+      ),
+      TopicField(
+        'vector_u',
+        labelKey: 'topic.geom_global_surface.field.vector_u.label',
+        initial: '0',
+      ),
+      TopicField(
+        'vector_v',
+        labelKey: 'topic.geom_global_surface.field.vector_v.label',
+        initial: '1',
+      ),
+      TopicField(
+        'steps',
+        labelKey: 'topic.geom_global_surface.field.steps.label',
+        initial: '480',
+        numeric: true,
+      ),
+    ],
+    examples: [
+      'unit sphere  →  total curvature 4π',
+      'torus  →  total curvature 0',
+      'latitude circle  →  holonomy = solid angle',
+      'catenoid  →  H = 0',
+    ],
+  ),
   'geom_projective_2d': TopicSpec(
     id: 'geom_projective_2d',
     icon: Icons.filter_center_focus_rounded,

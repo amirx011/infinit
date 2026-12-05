@@ -62,10 +62,11 @@ lending page; no unauthorised copy was downloaded.
   above), and the six study articles draw on the Phase 1–5 sources (Fuller,
   Shifrin, do Carmo, Cox–Little–O'Shea); no new copyrighted book was
   downloaded, and the extraction sources are cited by link.
-- **Phase 6 (remaining)** — global surface theory (Gauss–Bonnet, parallel
-  transport, minimal surfaces) from the Phase 4 sources, plus the remaining
-  computational-geometry workbenches (convex hull, clipping, mesh
-  simplification) from de Berg and CGAL.
+- **Phase 6a (done)** — global surface theory: Gauss–Bonnet, parallel
+  transport and minimal surfaces from the Phase 4 sources (do Carmo, Shifrin,
+  Pressley), with Simpson quadrature and RK4 as the numeric certificates.
+- **Phase 6b (remaining)** — the computational-geometry workbenches (convex
+  hull, clipping, mesh simplification) from de Berg and CGAL.
 
 The detailed workbench-by-workbench table is in
 `../infinit-things/references/notes/phase-source-map.md`.

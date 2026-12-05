@@ -555,3 +555,21 @@ answers script direction for any locale code, not because Arabic ships.
 catalogues; the 30 November localisation audit keeps its historical table with
 an update note. No new dependency, API or JSON shape is introduced, and
 `core/src/linalg.cpp` remains untouched.
+
+## D-070 — Global surface theory is one workbench with three cases
+The remaining surface-theory work ships as a single `geom_global_surface`
+topic with `case=gauss_bonnet`, `case=parallel_transport` and
+`case=minimal_surface`, because all three share the same surface input
+(parametric or graph) and the same parameter rectangle. Gauss–Bonnet is
+restricted to closed surfaces and takes the Euler characteristic from the
+owner rather than guessing it from the parametrisation; the integral is
+two-dimensional Simpson quadrature, so the result is numeric and carries
+`warning.geom_gauss_bonnet_numeric`. Parallel transport uses classical RK4 on
+the covariant derivative, reports the norm drift and checks the holonomy with a
+second independent initial vector. Minimal surfaces keep `H` symbolic, classify
+exactly when the simplifier reaches zero, and fall back to an interior grid
+sample with `warning.geom_minimal_numeric` when an identity such as
+`cosh^2 - sinh^2 = 1` is needed. `buildLocal` keeps its point behaviour and a
+new `buildLocalAt`/`buildLocalSymbolic` pair exposes the symbolic coefficients.
+No new dependency, JSON shape or API change is introduced, the route table grows
+to 36 entries, and `core/src/linalg.cpp` remains untouched.

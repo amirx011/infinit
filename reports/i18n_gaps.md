@@ -5,7 +5,7 @@ catalogue carries the same keys, so the app never shows a raw key, but the four
 other catalogues lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,380 such keys today (5,520 strings over four
+   English value. There are 1,432 such keys today (5,728 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
    catalogues translate the main UI, but 2, 531 to 2, 572 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,466 keys).
+- `en.json` — source language (5,518 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,18 +28,19 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 4, 086 | 1,380 | 2, 569 |
-| `es` | 4, 086 | 1,380 | 2, 543 |
-| `fr` | 4, 086 | 1,380 | 2, 572 |
-| `ru` | 4, 086 | 1,380 | 2, 531 |
+| `de` | 4, 086 | 1,432 | 2, 569 |
+| `es` | 4, 086 | 1,432 | 2, 543 |
+| `fr` | 4, 086 | 1,432 | 2, 572 |
+| `ru` | 4, 086 | 1,432 | 2, 531 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 study articles, UI descriptions, ODE notes, topic notes, error sentences,
 theorem statements, check descriptions, scanner labels, curriculum notes and
-smaller groups. The Phase 2 geometry workbenches add topic, field, choice,
-step, check, warning and error strings to the same groups.
+smaller groups. The Phase 2 geometry workbenches and the global surface
+workbench add topic, field, choice, step, check, warning and error strings to
+the same groups.
 
-The 1,380 missing keys are the work of recent UI work: shell, input
+The 1,432 missing keys are the work of recent UI work: shell, input
 workbench, result actions, method names and reasons, curriculum topics,
 Persian numerals and the geometry campaign workbenches. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -756,3 +757,5 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `topic.geom_barycentric.case.trilinear` `topic.geom_barycentric.field.tri.label` `check.geom_trilinear_relation` `check.geom_trilinear_normalized`
 `topic.geom_projective_2d.field.case.label` `topic.geom_projective_2d.case.homography` `topic.geom_projective_2d.case.duality` `topic.geom_projective_2d.field.conic.label` `step.title.geom_projective_duality` `step.note.geom_projective_duality` `check.geom_duality_incidence` `check.geom_duality_adjugate` `check.geom_duality_pole`
 `topic.geom_resultant_elim.field.case.label` `topic.geom_resultant_elim.case.resultant` `topic.geom_resultant_elim.case.implicitize` `topic.geom_resultant_elim.field.param.label` `topic.geom_resultant_elim.field.x_expr.label` `topic.geom_resultant_elim.field.y_expr.label` `step.title.geom_implicitize` `step.note.geom_implicitize` `check.geom_implicitize_vanishing` `warning.geom_implicitize_degenerate`
+
+`topic.geom_global_surface.title` `topic.geom_global_surface.blurb` `ui.type.geom_global_surface` `topic.geom_global_surface.field.case.label` `topic.geom_global_surface.case.gauss_bonnet` `topic.geom_global_surface.case.parallel_transport` `topic.geom_global_surface.case.minimal_surface` `topic.geom_global_surface.field.form.label` `topic.geom_global_surface.field.x.label` `topic.geom_global_surface.field.y.label` `topic.geom_global_surface.field.z.label` `topic.geom_global_surface.field.f.label` `topic.geom_global_surface.field.u1.label` `topic.geom_global_surface.field.u2.label` `topic.geom_global_surface.field.v1.label` `topic.geom_global_surface.field.v2.label` `topic.geom_global_surface.field.chi.label` `topic.geom_global_surface.field.samples.label` `topic.geom_global_surface.field.curve_u.label` `topic.geom_global_surface.field.curve_v.label` `topic.geom_global_surface.field.t0.label` `topic.geom_global_surface.field.t1.label` `topic.geom_global_surface.field.vector_u.label` `topic.geom_global_surface.field.vector_v.label` `topic.geom_global_surface.field.steps.label` `topic.geom_global_surface.form.parametric` `topic.geom_global_surface.form.graph` `step.title.geom_gauss_bonnet` `step.note.geom_gauss_bonnet` `step.title.geom_gauss_bonnet_integral` `step.note.geom_gauss_bonnet_integral` `step.title.geom_parallel_transport` `step.note.geom_parallel_transport` `step.title.geom_parallel_transport_path` `step.note.geom_parallel_transport_path` `step.title.geom_minimal_surface` `step.note.geom_minimal_surface` `step.title.geom_minimal_equation` `step.note.geom_minimal_equation` `check.geom_gauss_bonnet` `check.geom_transport_norm` `check.geom_transport_holonomy` `check.geom_minimal_classification` `check.geom_minimal_definition` `check.geom_minimal_equation` `warning.geom_gauss_bonnet_numeric` `warning.geom_transport_numeric` `warning.geom_minimal_numeric` `error.geom_gauss_bonnet_numeric_failure` `error.geom_transport_numeric_failure` `error.geom_minimal_numeric_failure` `error.geom_curve_parameter`

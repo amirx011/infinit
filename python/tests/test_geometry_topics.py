@@ -228,6 +228,11 @@ def functions(native: dict) -> dict[str, str]:
     return {entry.split(" = ", 1)[0]: entry for entry in native["functions"]}
 
 
+def approximate(native: dict, prefix: str) -> float:
+    entry = next(e for e in native["functions"] if e.startswith(prefix))
+    return float(entry.split("~", 1)[1].split()[0])
+
+
 def degrees(entry: str) -> float:
     return float(entry.split(" = ", 1)[1][: -len(" deg")])
 
@@ -1553,6 +1558,124 @@ def test_geodesics_numeric_path(engine: Engine) -> None:
     for pu, pv in cpath:
         assert abs(pu - pv) < 1e-6
         assert pu >= 0.0
+
+
+def test_global_surface_theory(engine: Engine) -> None:
+    u, v = sp.symbols("u v", real=True)
+
+    # Gauss-Bonnet on the unit sphere: the integrand is sin(u).
+    sphere_expected = sp.integrate(
+        sp.sin(u), (u, 0, sp.pi), (v, 0, 2 * sp.pi)
+    )
+    assert sphere_expected == 4 * sp.pi
+    sphere = topic(engine, "geom_global_surface")
+    assert_checks(sphere)
+    assert not sphere["closed_form"]
+    assert "warning.geom_gauss_bonnet_numeric" in sphere["warnings"]
+    assert abs(approximate(sphere, "total_curvature ~ ")
+               - float(sphere_expected)) < 1e-4
+
+    # Gauss-Bonnet on the torus: K dA = cos(u) du dv, so the total is zero.
+    torus_expected = sp.integrate(
+        sp.cos(u), (u, 0, 2 * sp.pi), (v, 0, 2 * sp.pi)
+    )
+    assert torus_expected == 0
+    torus = topic(
+        engine, "geom_global_surface", case="gauss_bonnet",
+        form="parametric", x="(2+cos(u))*cos(v)",
+        y="(2+cos(u))*sin(v)", z="sin(u)",
+        u1="0", u2="2*pi", v1="0", v2="2*pi", chi="0",
+    )
+    assert_checks(torus)
+    assert abs(approximate(torus, "total_curvature ~ ")) < 1e-4
+
+    # Parallel transport around a latitude circle: the holonomy is the
+    # enclosed solid angle 2 pi (1 - cos(theta)).
+    theta = sp.pi / 3
+    solid_angle = 2 * sp.pi * (1 - sp.cos(theta))
+    transport = topic(
+        engine, "geom_global_surface", case="parallel_transport",
+        curve_u="pi/3", curve_v="t", t0="0", t1="2*pi",
+        vector_u="0", vector_v="1", steps="480",
+    )
+    assert_checks(transport)
+    assert not transport["closed_form"]
+    holonomy = abs(approximate(transport, "holonomy ~ "))
+    assert abs(holonomy - float(sp.deg(solid_angle))) < 1e-2
+    assert abs(approximate(transport, "norm_final ~ ")
+               - approximate(transport, "norm_initial ~ ")) < 1e-9
+
+    # The catenoid is minimal.  SymPy uses cosh^2 - sinh^2 = 1 to reduce the
+    # mean-curvature numerator to zero.
+    catenoid = sp.Matrix([
+        sp.cosh(v) * sp.cos(u), sp.cosh(v) * sp.sin(u), v
+    ])
+    cru, crv = catenoid.diff(u), catenoid.diff(v)
+    normal = cru.cross(crv)
+    cE, cF, cG = cru.dot(cru), cru.dot(crv), crv.dot(crv)
+    cA = normal.dot(cru.diff(u))
+    cB = normal.dot(cru.diff(v))
+    cC = normal.dot(crv.diff(v))
+    assert sp.simplify(cA * cG - 2 * cB * cF + cC * cE) == 0
+    minimal = topic(
+        engine, "geom_global_surface", case="minimal_surface",
+        form="parametric", x="cosh(v)*cos(u)", y="cosh(v)*sin(u)",
+        z="v", u1="0", u2="2*pi", v1="-1", v2="1",
+    )
+    assert_checks(minimal)
+    assert functions(minimal)["minimal"] == "minimal = yes"
+    assert "warning.geom_minimal_numeric" in minimal["warnings"]
+
+    # Scherk's graph satisfies the minimal-surface equation exactly.
+    x, y = sp.symbols("x y", real=True)
+    graph = sp.log(sp.cos(x) / sp.cos(y))
+    fx, fy = sp.diff(graph, x), sp.diff(graph, y)
+    pde = (
+        (1 + fy**2) * sp.diff(graph, x, 2)
+        - 2 * fx * fy * sp.diff(graph, x, y)
+        + (1 + fx**2) * sp.diff(graph, y, 2)
+    )
+    assert sp.simplify(pde) == 0
+    scherk = topic(
+        engine, "geom_global_surface", case="minimal_surface",
+        form="graph", f="log(cos(u)/cos(v))",
+        u1="-0.5", u2="0.5", v1="-0.5", v2="0.5",
+    )
+    assert_checks(scherk)
+    assert functions(scherk)["minimal"] == "minimal = yes"
+
+    # The sphere and the paraboloid are not minimal.
+    not_minimal = topic(
+        engine, "geom_global_surface", case="minimal_surface"
+    )
+    assert_checks(not_minimal)
+    assert functions(not_minimal)["minimal"] == "minimal = no"
+    assert functions(not_minimal)["H"] == "H = -1"
+
+    paraboloid = topic(
+        engine, "geom_global_surface", case="minimal_surface",
+        form="graph", f="x^2 + y^2", u1="-1", u2="1", v1="-1", v2="1",
+    )
+    assert_checks(paraboloid)
+    assert functions(paraboloid)["minimal"] == "minimal = no"
+
+    bad_curve = topic(
+        engine, "geom_global_surface", case="parallel_transport",
+        curve_u="u",
+    )
+    assert not bad_curve["ok"]
+    assert bad_curve["error_code"] == "geom_curve_parameter"
+
+    malformed_curve = topic(
+        engine, "geom_global_surface", case="parallel_transport",
+        curve_u="sin(",
+    )
+    assert not malformed_curve["ok"]
+    assert malformed_curve["error_code"] == "geom_bad_expression"
+
+    unknown = topic(engine, "geom_global_surface", case="bogus")
+    assert not unknown["ok"]
+    assert unknown["error_code"] == "geom_unknown_case"
 
 
 def test_implicit_surface_tangent_matches_sympy(engine: Engine) -> None:

@@ -54,6 +54,20 @@ static bool hasCheck(const Result& r, const std::string& key) {
     return false;
 }
 
+static double tildeValue(const Result& r, const std::string& prefix) {
+    for (const auto& entry : r.functions) {
+        if (entry.rfind(prefix, 0) != 0) continue;
+        const auto pos = entry.find('~');
+        if (pos == std::string::npos) return std::nan("");
+        try {
+            return std::stod(entry.substr(pos + 1));
+        } catch (...) {
+            return std::nan("");
+        }
+    }
+    return std::nan("");
+}
+
 int main() {
     {
         const geom::Vec2Ex a{Num(3), Num(4)};
@@ -1810,6 +1824,146 @@ int main() {
         const Result r = solveTopic(req);
         expect(!r.ok && r.errorCode == "geom_bad_parameter",
                "too few integration steps are refused");
+    }
+
+    // ------------------------------------------------- global surface theory
+    {
+        TopicRequest req;
+        req.topic = "geom_global_surface";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && !r.closedForm,
+               "the Gauss-Bonnet integral is numeric and labelled");
+        expect(hasWarning(r, "warning.geom_gauss_bonnet_numeric"),
+               "the Gauss-Bonnet integral carries its warning");
+        expect(hasCheck(r, "check.geom_gauss_bonnet") && r.verified,
+               "the unit sphere has total curvature 4 pi");
+        const double total = tildeValue(r, "total_curvature ~ ");
+        expect(std::fabs(total - 4.0 * 3.14159265358979323846) < 1e-4,
+               "the sphere total curvature is 4 pi");
+    }
+
+    {
+        // The torus has Euler characteristic 0, so its total curvature is 0.
+        TopicRequest req;
+        req.topic = "geom_global_surface";
+        req.lang = "en";
+        req.strs = {{"case", "gauss_bonnet"}, {"form", "parametric"},
+                    {"x", "(2+cos(u))*cos(v)"},
+                    {"y", "(2+cos(u))*sin(v)"}, {"z", "sin(u)"},
+                    {"u1", "0"}, {"u2", "2*pi"}, {"v1", "0"},
+                    {"v2", "2*pi"}, {"chi", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the torus Gauss-Bonnet check passes");
+        expect(std::fabs(tildeValue(r, "total_curvature ~ ")) < 1e-4,
+               "the torus total curvature is zero");
+    }
+
+    {
+        // A latitude circle on the unit sphere: the holonomy equals the
+        // enclosed solid angle 2 pi (1 - cos(pi/3)) = pi.
+        TopicRequest req;
+        req.topic = "geom_global_surface";
+        req.lang = "en";
+        req.strs = {{"case", "parallel_transport"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && !r.closedForm,
+               "the transported vector is numeric and verified");
+        expect(hasCheck(r, "check.geom_transport_norm") &&
+                   hasCheck(r, "check.geom_transport_holonomy"),
+               "transport preserves length and a unique holonomy");
+        const double holonomy = tildeValue(r, "holonomy ~ ");
+        expect(std::fabs(std::fabs(holonomy) - 180.0) < 1e-2,
+               "the pi/3 latitude has a half-turn holonomy");
+    }
+
+    {
+        // The catenoid is minimal; its mean curvature only vanishes after
+        // using cosh^2 - sinh^2 = 1, so the certificate is numeric.
+        TopicRequest req;
+        req.topic = "geom_global_surface";
+        req.lang = "en";
+        req.strs = {{"case", "minimal_surface"}, {"form", "parametric"},
+                    {"x", "cosh(v)*cos(u)"}, {"y", "cosh(v)*sin(u)"},
+                    {"z", "v"}, {"u1", "0"}, {"u2", "2*pi"},
+                    {"v1", "-1"}, {"v2", "1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the catenoid minimality verifies");
+        expect(hasFn(r, "minimal = yes"), "the catenoid is minimal");
+        expect(hasWarning(r, "warning.geom_minimal_numeric"),
+               "the catenoid certificate is numeric");
+        expect(hasCheck(r, "check.geom_minimal_definition"),
+               "the mean-curvature definition holds");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_global_surface";
+        req.lang = "en";
+        req.strs = {{"case", "minimal_surface"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "the sphere minimality is exact");
+        expect(hasFn(r, "minimal = no") && hasFn(r, "H = -1"),
+               "the unit sphere is not minimal");
+    }
+
+    {
+        // Scherk's graph is minimal; the paraboloid is not.
+        TopicRequest req;
+        req.topic = "geom_global_surface";
+        req.lang = "en";
+        req.strs = {{"case", "minimal_surface"}, {"form", "graph"},
+                    {"f", "log(cos(u)/cos(v))"}, {"u1", "-0.5"},
+                    {"u2", "0.5"}, {"v1", "-0.5"}, {"v2", "0.5"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "Scherk's graph verifies");
+        expect(hasFn(r, "minimal = yes") &&
+                   hasCheck(r, "check.geom_minimal_equation"),
+               "Scherk's graph is minimal and satisfies the PDE");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_global_surface";
+        req.lang = "en";
+        req.strs = {{"case", "minimal_surface"}, {"form", "graph"},
+                    {"f", "x^2 + y^2"}, {"u1", "-1"}, {"u2", "1"},
+                    {"v1", "-1"}, {"v2", "1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the paraboloid minimality verifies");
+        expect(hasFn(r, "minimal = no"),
+               "the paraboloid is not minimal");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_global_surface";
+        req.lang = "en";
+        req.strs = {{"case", "parallel_transport"}, {"curve_u", "u"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_curve_parameter",
+               "a curve may only use t");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_global_surface";
+        req.lang = "en";
+        req.strs = {{"case", "parallel_transport"}, {"curve_u", "sin("}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_expression",
+               "a malformed curve is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_global_surface";
+        req.lang = "en";
+        req.strs = {{"case", "bogus"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_unknown_case",
+               "an unknown global-surface case is refused");
     }
 
     // ---------------------------------------------------------- Phase 5

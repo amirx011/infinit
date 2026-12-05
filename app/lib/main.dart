@@ -56,9 +56,11 @@ import 'src/widgets.dart';
 /// articles, 65 is the Heun workbench, 66–115 are the curriculum
 /// placeholders, 116–124 are the new study articles, 125 is the
 /// explanations library, 126 is the Gauss/Cramer linear-system workbench,
-/// 127–130 are the linear-algebra workbenches and 131–136 are the
-/// vector-space workbenches.
-const int _lastPageIndex = 214;
+/// 127–130 are the linear-algebra workbenches, 131–136 are the
+/// vector-space workbenches, 171–205 are the geometry workbenches, 207–212
+/// are the geometry study articles and 213–215 are the 3D curve,
+/// parametric-surface and global-surface pages.
+const int _lastPageIndex = 215;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -109,6 +111,7 @@ const int kGeomVoronoiDelaunayPage = 205;
 const int kImplicitSurfacePage = 206;
 const int kCurve3DPage = 213;
 const int kParamSurfacePage = 214;
+const int kGeomGlobalSurfacePage = 215;
 
 /// Curriculum slots that still render the shared coming-soon page.
 ///
@@ -250,6 +253,7 @@ const Map<int, String> _topicPages = <int, String>{
   203: 'geom_resultant_elim',
   204: 'geom_bezier_spline',
   205: 'geom_voronoi_delaunay',
+  215: 'geom_global_surface',
 };
 
 /// Reading pages for curriculum slots that are explained but not interactive.
@@ -522,6 +526,9 @@ class HomeScreenState extends State<HomeScreen> {
       final topic = _topicPages[_index];
       if (topic != null) return l10n.t('topic.$topic.title');
     }
+    if (_index == kGeomGlobalSurfacePage) {
+      return l10n.t('topic.geom_global_surface.title');
+    }
     if (_index == 22) return l10n.t('ui.settings');
     if (_index == kHistoryPage) return l10n.t('ui.history');
     if (_index == kAboutPage) return l10n.t('ui.about');
@@ -754,6 +761,11 @@ class HomeScreenState extends State<HomeScreen> {
             kGeomGeodesicsPage,
             Icons.route_rounded,
             'topic.geom_geodesics.title',
+          ),
+          link(
+            kGeomGlobalSurfacePage,
+            Icons.travel_explore_rounded,
+            'topic.geom_global_surface.title',
           ),
           link(
             kGeomProjective2dPage,

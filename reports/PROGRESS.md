@@ -984,3 +984,67 @@ ship an Arabic catalogue.
 warnings or errors; `flutter test` 522 passed / 19 skipped;
 `./scripts/run_tests.sh` exited 0 with `All checks completed.` No native or
 JSON change was needed, and `core/src/linalg.cpp` remains untouched.
+
+## Geometry campaign — global surface theory (2026-12-06)
+
+**Scope.** The first half of the remaining geometry work is one workbench,
+`geom_global_surface`, with three `case` branches over the same surface form:
+`gauss_bonnet`, `parallel_transport` and `minimal_surface`. A surface is
+described either parametrically by `x(u, v)`, `y(u, v)`, `z(u, v)` or as the
+graph `z = f(u, v)`, with the parameter rectangle `[u1, u2] x [v1, v2]`.
+
+**Symbolic local data.** `buildLocal` keeps its point-substituting behaviour;
+the new `buildLocalAt` switch and `buildLocalSymbolic` wrapper return the same
+first and second fundamental coefficients as functions of `u` and `v`. A
+`CompiledUV` helper compiles each symbolic surface expression once for the
+quadrature grid or the transport loop; any free symbol other than `u`, `v` or
+the built-in `pi` is refused.
+
+**Gauss–Bonnet.** On a closed surface the workbench integrates
+`K sqrt(EG - F^2)` over the parameter rectangle with two-dimensional Simpson
+quadrature and compares the total with `2 pi chi`, where the owner supplies
+`chi`. The default unit sphere gives `4 pi` (difference `4.1e-7`); the torus
+with `chi = 0` gives zero. The result is numeric, sets `closed_form=false` and
+warns `warning.geom_gauss_bonnet_numeric`.
+
+**Parallel transport.** The six Christoffel symbols and the surface derivatives
+are compiled; classical RK4 integrates
+`dX^k/dt + Gamma^k_ij gamma'^i X^j = 0` along a user curve `(u(t), v(t))`.
+The workbench reports the initial and final vectors, the relative norm drift
+and, for a closed loop, the holonomy angle. A second initial vector rotated by
+90 degrees in coordinates must produce the same angle, which checks that the
+holonomy is independent of the chosen vector. The default latitude at
+colatitude `pi/3` closes with a half-turn holonomy, matching the enclosed solid
+angle `2 pi (1 - cos(pi/3)) = pi` up to orientation. The result is numeric and
+warns `warning.geom_transport_numeric`.
+
+**Minimal surfaces.** The symbolic mean curvature `H` is classified exactly
+when the simplifier reduces it to zero (helicoid, Enneper and Scherk's graph)
+and is otherwise sampled on an interior `9 x 9` grid. The catenoid is minimal
+only after `cosh^2 - sinh^2 = 1`, which the simplifier does not apply, so it is
+classified from the samples and warns `warning.geom_minimal_numeric`. For a
+graph the workbench also writes the minimal-surface PDE and checks
+`2 (1 + f_u^2 + f_v^2)^(3/2) H = (1 + f_v^2) f_uu - 2 f_u f_v f_uv + (1 + f_u^2) f_vv`;
+the unit sphere (`H = -1`) and the paraboloid are not minimal.
+
+**Wiring.** `kGeomRoutes` grows to 36 routes; the catalogue entry carries the
+three cases and their fields; page 215 hosts the workbench and the geometry
+drawer links it after geodesics. `en` and `fa` gain 52 keys and reach 5,518 keys
+each; the four fallback catalogues stay on the documented gap list, which grows
+from 1,380 to 1,432 keys. The prose counts in `reports/i18n_gaps.md` match.
+
+**Tests.** `core/test/test_geometry.cpp` pins the sphere and torus integrals,
+the latitude holonomy, the catenoid, sphere, Scherk and paraboloid
+classifications, the `t`-only curve refusal and the unknown-case refusal. The
+SymPy oracle re-derives `integral sin(u) du dv = 4 pi`, the torus integral zero,
+the solid angle `2 pi (1 - cos(pi/3))`, the catenoid numerator zero, Scherk's
+PDE zero, and the non-minimal sphere and paraboloid.
+
+**Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
+797 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
+`flutter analyze` 111 infos and no warnings or errors; `flutter test` 523 passed
+/ 19 skipped; `./scripts/run_tests.sh` exited 0 with `All checks completed.` No
+release build or packaging was run, and `core/src/linalg.cpp` remains untouched.
+
+**Open items.** The computational-geometry workbenches (convex hull, clipping,
+mesh simplification) remain.
