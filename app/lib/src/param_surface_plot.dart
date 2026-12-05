@@ -1,0 +1,239 @@
+// A zero-dependency 3D view for a parametric surface P(u, v).
+//
+// The native engine triangulates the patch; this widget projects it with the
+// shared fixed camera and paints the triangles back to front.
+import 'package:flutter/material.dart';
+
+import 'app_state.dart';
+import 'l10n.dart';
+import 'models.dart';
+import 'native_engine.dart';
+import 'theme.dart';
+import 'view3d.dart';
+import 'widgets.dart';
+
+class ParamSurfacePlot extends StatefulWidget {
+  const ParamSurfacePlot({
+    super.key,
+    required this.engine,
+    required this.xExpr,
+    required this.yExpr,
+    required this.zExpr,
+    required this.l10n,
+    this.u = 'u',
+    this.v = 'v',
+    this.u0 = 0,
+    this.u1 = 6.283185307179586,
+    this.v0 = 0,
+    this.v1 = 6.283185307179586,
+    this.nu = 32,
+    this.nv = 32,
+    this.height = 380,
+    this.title,
+  });
+
+  final NativeEngine? engine;
+  final String xExpr;
+  final String yExpr;
+  final String zExpr;
+  final L10n l10n;
+  final String u;
+  final String v;
+  final double u0;
+  final double u1;
+  final double v0;
+  final double v1;
+  final int nu;
+  final int nv;
+  final double height;
+  final String? title;
+
+  @override
+  State<ParamSurfacePlot> createState() => _ParamSurfacePlotState();
+}
+
+class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
+  ImplicitMeshResult? _mesh;
+  String? _error;
+  bool _busy = false;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant ParamSurfacePlot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.engine != widget.engine ||
+        oldWidget.xExpr != widget.xExpr ||
+        oldWidget.yExpr != widget.yExpr ||
+        oldWidget.zExpr != widget.zExpr ||
+        oldWidget.u != widget.u ||
+        oldWidget.v != widget.v ||
+        oldWidget.u0 != widget.u0 ||
+        oldWidget.u1 != widget.u1 ||
+        oldWidget.v0 != widget.v0 ||
+        oldWidget.v1 != widget.v1 ||
+        oldWidget.nu != widget.nu ||
+        oldWidget.nv != widget.nv) {
+      _load();
+    }
+  }
+
+  String _errorText(String code) {
+    return code.isNotEmpty && widget.l10n.has(code)
+        ? widget.l10n.t(code)
+        : widget.l10n.t('ui.plot_error');
+  }
+
+  Future<void> _load() async {
+    final engine = widget.engine;
+    final generation = ++_generation;
+    if (engine == null) {
+      setState(() {
+        _busy = false;
+        _mesh = null;
+        _error = widget.l10n.t(
+          'ui.the_native_engine_is_not_loaded_so_the_surface_c',
+        );
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final mesh = await engine.paramSurfaceAsync(
+        widget.xExpr,
+        yExpr: widget.yExpr,
+        zExpr: widget.zExpr,
+        u: widget.u.trim().isEmpty ? 'u' : widget.u.trim(),
+        v: widget.v.trim().isEmpty ? 'v' : widget.v.trim(),
+        u0: widget.u0,
+        u1: widget.u1,
+        v0: widget.v0,
+        v1: widget.v1,
+        nu: widget.nu,
+        nv: widget.nv,
+      );
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _busy = false;
+        _mesh = mesh.ok ? mesh : null;
+        _error = mesh.ok ? null : _errorText(mesh.error);
+      });
+    } catch (e) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _busy = false;
+        _mesh = null;
+        _error = engineFailureMessage(e, widget.l10n);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (SettingsScope.maybeOf(context)?.showGraphs == false) {
+      return const SizedBox.shrink();
+    }
+    final c = context.colors;
+    final mesh = _mesh;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: c.line),
+      ),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.title != null) ...[
+            Row(
+              children: [
+                Container(
+                  width: 3,
+                  height: 17,
+                  decoration: BoxDecoration(
+                    color: c.creative,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: MathText(
+                    widget.title!,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleMedium?.copyWith(fontSize: 14),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (_busy)
+            SizedBox(
+              height: widget.height,
+              child: Center(
+                child: SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    color: c.accent,
+                  ),
+                ),
+              ),
+            )
+          else if (_error != null)
+            SizedBox(
+              height: widget.height,
+              child: Center(
+                child: ErrorBanner(
+                  title: widget.l10n.t('ui.could_not_draw_the_plot'),
+                  message: _error!,
+                  hint: widget.l10n.t('ui.try_a_smaller_interval'),
+                  onRetry: _load,
+                  retryLabel: widget.l10n.t('ui.try_again'),
+                ),
+              ),
+            )
+          else if (mesh != null) ...[
+            Semantics(
+              label: widget.l10n.t('ui.graph'),
+              child: SizedBox(
+                height: widget.height,
+                child: CustomPaint(
+                  key: const ValueKey('param-surface-ready'),
+                  painter: Mesh3DPainter(mesh: mesh, colors: c),
+                  size: Size.infinite,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Icon(Icons.change_history_rounded, size: 15, color: c.muted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    widget.l10n.t('ui.param_triangles', {
+                      'n': '${mesh.triangleCount}',
+                    }),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

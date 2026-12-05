@@ -5384,5 +5384,20 @@
   "study.geom_projective.example.1.step.1.title": "Compute the second pair",
   "study.geom_projective.example.1.step.1.detail": "$AD=3-0=3$ and $BC=2-1=1$.",
   "study.geom_projective.example.1.step.2.title": "Form the ratio",
-  "study.geom_projective.example.1.step.2.detail": "$(A,B;C,D)=(2\\cdot2)/(3\\cdot1)=4/3$."
+  "study.geom_projective.example.1.step.2.detail": "$(A,B;C,D)=(2\\cdot2)/(3\\cdot1)=4/3$.",
+  "ui.curve_3d": "Space curve",
+  "ui.curve_3d_subtitle": "Draw a parametric curve (x(t), y(t), z(t)) in three dimensions.",
+  "ui.param_surface_3d": "Parametric surface",
+  "ui.param_surface_3d_subtitle": "Draw a surface from x(u, v), y(u, v) and z(u, v).",
+  "ui.curve_x": "x(t)",
+  "ui.curve_y": "y(t)",
+  "ui.curve_z": "z(t)",
+  "ui.surface_x": "x(u, v)",
+  "ui.surface_y": "y(u, v)",
+  "ui.surface_z": "z(u, v)",
+  "ui.draw_curve": "Draw curve",
+  "ui.curve_points": "{n} points",
+  "ui.param_triangles": "{n} triangles",
+  "ui.the_native_engine_is_not_loaded_so_the_curve_c": "The native engine is not loaded, so the curve cannot be drawn.",
+  "plot.empty_curve": "The curve has no finite points in this interval."
 }

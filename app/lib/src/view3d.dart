@@ -1,0 +1,231 @@
+// Shared fixed-camera projection for the 3D graph pages.
+//
+// The camera is deliberately simple: a yaw around z followed by a pitch around
+// the view x axis.  Both the mesh painter and the space-curve painter use it,
+// so a curve and a surface drawn side by side share the same orientation.
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import 'models.dart';
+import 'theme.dart';
+
+class Vec3 {
+  const Vec3(this.x, this.y, this.z);
+
+  final double x;
+  final double y;
+  final double z;
+}
+
+class View3D {
+  View3D({
+    required this.center,
+    required this.radius,
+    required this.size,
+  });
+
+  final Vec3 center;
+  final double radius;
+  final Size size;
+
+  static const double yaw = -0.62;
+  static const double pitch = 0.46;
+
+  double get scale => 0.40 * math.min(size.width, size.height) / radius;
+
+  Offset get origin => Offset(size.width / 2, size.height / 2);
+
+  /// Rotates a relative vector into view space: x is right, y is depth (into
+  /// the screen) and z is up.
+  Vec3 rotate(double x, double y, double z) {
+    final x1 = x * math.cos(yaw) - y * math.sin(yaw);
+    final y1 = x * math.sin(yaw) + y * math.cos(yaw);
+    final y2 = y1 * math.cos(pitch) - z * math.sin(pitch);
+    final z2 = y1 * math.sin(pitch) + z * math.cos(pitch);
+    return Vec3(x1, y2, z2);
+  }
+
+  Offset project(double x, double y, double z) {
+    final r = rotate(x - center.x, y - center.y, z - center.z);
+    return Offset(origin.dx + r.x * scale, origin.dy - r.z * scale);
+  }
+
+  double depth(double x, double y, double z) =>
+      rotate(x - center.x, y - center.y, z - center.z).y;
+
+  static Vec3 unit(double x, double y, double z) {
+    final len = math.sqrt(x * x + y * y + z * z);
+    if (!(len > 1e-12)) return const Vec3(0, 0, 1);
+    return Vec3(x / len, y / len, z / len);
+  }
+
+  static void drawBox(
+    Canvas canvas,
+    View3D view, {
+    required double xmin,
+    required double xmax,
+    required double ymin,
+    required double ymax,
+    required double zmin,
+    required double zmax,
+    required OdeColors colors,
+  }) {
+    final corners = <Offset>[
+      for (final z in [zmin, zmax])
+        for (final y in [ymin, ymax])
+          for (final x in [xmin, xmax]) view.project(x, y, z),
+    ];
+    const edges = <(int, int)>[
+      (0, 1), (2, 3), (4, 5), (6, 7),
+      (0, 2), (1, 3), (4, 6), (5, 7),
+      (0, 4), (1, 5), (2, 6), (3, 7),
+    ];
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = colors.line.withValues(alpha: 0.55);
+    for (final (a, b) in edges) {
+      canvas.drawLine(corners[a], corners[b], paint);
+    }
+  }
+}
+
+/// Paints a triangle mesh with back-to-front depth sorting and Lambertian
+/// shading from its per-vertex normals.  No 3D package is involved, so the
+/// same painter runs on every platform the app supports.
+class Mesh3DPainter extends CustomPainter {
+  Mesh3DPainter({required this.mesh, required this.colors});
+
+  final ImplicitMeshResult mesh;
+  final OdeColors colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final vertices = mesh.vertices;
+    final normals = mesh.normals;
+    final indices = mesh.indices;
+    if (vertices.length < 9 ||
+        normals.length < vertices.length ||
+        indices.length < 3) {
+      return;
+    }
+    final ex = (mesh.xmax - mesh.xmin) / 2;
+    final ey = (mesh.ymax - mesh.ymin) / 2;
+    final ez = (mesh.zmax - mesh.zmin) / 2;
+    final radius = math.sqrt(ex * ex + ey * ey + ez * ez);
+    if (!(radius > 0) || !radius.isFinite) return;
+    final view = View3D(
+      center: Vec3(
+        (mesh.xmin + mesh.xmax) / 2,
+        (mesh.ymin + mesh.ymax) / 2,
+        (mesh.zmin + mesh.zmax) / 2,
+      ),
+      radius: radius,
+      size: size,
+    );
+
+    final projected = List<Offset>.filled(mesh.vertexCount, Offset.zero);
+    final depths = List<double>.filled(mesh.vertexCount, 0);
+    for (var i = 0; i < mesh.vertexCount; i++) {
+      final x = vertices[3 * i];
+      final y = vertices[3 * i + 1];
+      final z = vertices[3 * i + 2];
+      projected[i] = view.project(x, y, z);
+      depths[i] = view.depth(x, y, z);
+    }
+
+    final light = View3D.unit(-0.38, -0.55, 0.74);
+    final triangles = <_Triangle>[];
+    for (var i = 0; i + 2 < indices.length; i += 3) {
+      final a = indices[i];
+      final b = indices[i + 1];
+      final c = indices[i + 2];
+      if (a < 0 ||
+          b < 0 ||
+          c < 0 ||
+          a >= projected.length ||
+          b >= projected.length ||
+          c >= projected.length) {
+        continue;
+      }
+      final pa = projected[a];
+      final pb = projected[b];
+      final pc = projected[c];
+      if (!pa.dx.isFinite || !pa.dy.isFinite ||
+          !pb.dx.isFinite || !pb.dy.isFinite ||
+          !pc.dx.isFinite || !pc.dy.isFinite) {
+        continue;
+      }
+      final nx = (normals[3 * a] + normals[3 * b] + normals[3 * c]) / 3;
+      final ny =
+          (normals[3 * a + 1] + normals[3 * b + 1] + normals[3 * c + 1]) / 3;
+      final nz =
+          (normals[3 * a + 2] + normals[3 * b + 2] + normals[3 * c + 2]) / 3;
+      final rotated = view.rotate(nx, ny, nz);
+      final normal = View3D.unit(rotated.x, rotated.y, rotated.z);
+      final intensity = math.max(
+        0.0,
+        normal.x * light.x + normal.y * light.y + normal.z * light.z,
+      );
+      triangles.add(
+        _Triangle(
+          a: pa,
+          b: pb,
+          c: pc,
+          depth: (depths[a] + depths[b] + depths[c]) / 3,
+          shade: 0.34 + 0.66 * intensity,
+        ),
+      );
+    }
+    if (triangles.isEmpty) return;
+
+    // The camera sits on the negative depth side, so larger depth is farther.
+    triangles.sort((a, b) => b.depth.compareTo(a.depth));
+    final base = Color.lerp(colors.accent, colors.creative, 0.35)!;
+    final path = Path();
+    final paint = Paint()..style = PaintingStyle.fill;
+    for (final t in triangles) {
+      path
+        ..reset()
+        ..moveTo(t.a.dx, t.a.dy)
+        ..lineTo(t.b.dx, t.b.dy)
+        ..lineTo(t.c.dx, t.c.dy)
+        ..close();
+      paint.color = Color.lerp(colors.card, base, t.shade.clamp(0.0, 1.0))!;
+      canvas.drawPath(path, paint);
+    }
+
+    View3D.drawBox(
+      canvas,
+      view,
+      xmin: mesh.xmin,
+      xmax: mesh.xmax,
+      ymin: mesh.ymin,
+      ymax: mesh.ymax,
+      zmin: mesh.zmin,
+      zmax: mesh.zmax,
+      colors: colors,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant Mesh3DPainter oldDelegate) =>
+      oldDelegate.mesh != mesh || oldDelegate.colors != colors;
+}
+
+class _Triangle {
+  const _Triangle({
+    required this.a,
+    required this.b,
+    required this.c,
+    required this.depth,
+    required this.shade,
+  });
+
+  final Offset a;
+  final Offset b;
+  final Offset c;
+  final double depth;
+  final double shade;
+}

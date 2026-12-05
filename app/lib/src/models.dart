@@ -1092,6 +1092,10 @@ class ImplicitMeshResult {
     required this.vertices,
     required this.normals,
     required this.indices,
+    this.nu = 0,
+    this.nv = 0,
+    this.uClosed = false,
+    this.vClosed = false,
   });
 
   final bool ok;
@@ -1106,6 +1110,13 @@ class ImplicitMeshResult {
   final int ny;
   final int nz;
   final bool capped;
+
+  /// Parametric grids report their own counts and seam flags; the implicit
+  /// mesher leaves them at zero.
+  final int nu;
+  final int nv;
+  final bool uClosed;
+  final bool vClosed;
 
   /// Flat xyz triples; [normals] has the same length.
   final List<double> vertices;
@@ -1139,7 +1150,83 @@ class ImplicitMeshResult {
                   .map((e) => e.toInt())
                   .toList(growable: false)
             : const [],
+        nu: (j['nu'] as num?)?.toInt() ?? 0,
+        nv: (j['nv'] as num?)?.toInt() ?? 0,
+        uClosed: j['u_closed'] == true,
+        vClosed: j['v_closed'] == true,
       );
+}
+
+/// One sampled parametric curve.  A NaN sample is a deliberate break: the
+/// painter must not connect across a pole.
+class Curve3DSeries {
+  const Curve3DSeries({
+    required this.role,
+    required this.numericOnly,
+    required this.ts,
+    required this.xs,
+    required this.ys,
+    required this.zs,
+  });
+
+  final String role;
+  final bool numericOnly;
+  final List<double> ts;
+  final List<double> xs;
+  final List<double> ys;
+  final List<double> zs;
+
+  int get pointCount => xs.length;
+
+  factory Curve3DSeries.fromJson(Map<String, dynamic> j) => Curve3DSeries(
+    role: (j['role'] ?? 'primary').toString(),
+    numericOnly: j['numeric_only'] == true,
+    ts: doubleList(j['ts']),
+    xs: doubleList(j['xs']),
+    ys: doubleList(j['ys']),
+    zs: doubleList(j['zs']),
+  );
+}
+
+class Curve3DResult {
+  const Curve3DResult({
+    required this.ok,
+    required this.error,
+    required this.xmin,
+    required this.xmax,
+    required this.ymin,
+    required this.ymax,
+    required this.zmin,
+    required this.zmax,
+    required this.curves,
+  });
+
+  final bool ok;
+  final String error;
+  final double xmin;
+  final double xmax;
+  final double ymin;
+  final double ymax;
+  final double zmin;
+  final double zmax;
+  final List<Curve3DSeries> curves;
+
+  factory Curve3DResult.fromJson(Map<String, dynamic> j) => Curve3DResult(
+    ok: j['ok'] == true,
+    error: (j['error'] ?? '').toString(),
+    xmin: (j['xmin'] as num?)?.toDouble() ?? -5,
+    xmax: (j['xmax'] as num?)?.toDouble() ?? 5,
+    ymin: (j['ymin'] as num?)?.toDouble() ?? -5,
+    ymax: (j['ymax'] as num?)?.toDouble() ?? 5,
+    zmin: (j['zmin'] as num?)?.toDouble() ?? -5,
+    zmax: (j['zmax'] as num?)?.toDouble() ?? 5,
+    curves: j['curves'] is List
+        ? (j['curves'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(Curve3DSeries.fromJson)
+              .toList(growable: false)
+        : const [],
+  );
 }
 
 enum GeomPrimKind { line, point, segment, circle }

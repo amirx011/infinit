@@ -1144,4 +1144,56 @@ class NativeEngine {
       'max_triangles': maxTriangles,
     }),
   );
+
+  /// Samples a parametric space curve (x(t), y(t), z(t)).
+  Future<Curve3DResult> curve3DAsync(
+    String xExpr, {
+    String yExpr = '0',
+    String zExpr = '0',
+    String varName = 't',
+    double t0 = 0,
+    double t1 = 6.283185307179586,
+    int samples = 240,
+  }) async => Curve3DResult.fromJson(
+    await _graphAsync({
+      'mode': 'curve_3d',
+      'input': xExpr,
+      'y_expr': yExpr,
+      'z_expr': zExpr,
+      'var': varName,
+      't0': t0,
+      't1': t1,
+      'samples': samples,
+    }),
+  );
+
+  /// Samples a parametric surface (x(u, v), y(u, v), z(u, v)).
+  Future<ImplicitMeshResult> paramSurfaceAsync(
+    String xExpr, {
+    String yExpr = '0',
+    String zExpr = '0',
+    String u = 'u',
+    String v = 'v',
+    double u0 = 0,
+    double u1 = 6.283185307179586,
+    double v0 = 0,
+    double v1 = 6.283185307179586,
+    int nu = 32,
+    int nv = 32,
+  }) async => ImplicitMeshResult.fromJson(
+    await _graphAsync({
+      'mode': 'param_surface_3d',
+      'input': xExpr,
+      'y_expr': yExpr,
+      'z_expr': zExpr,
+      'u': u,
+      'v': v,
+      'u0': u0,
+      'u1': u1,
+      'v0': v0,
+      'v1': v1,
+      'nu': nu,
+      'nv': nv,
+    }),
+  );
 }

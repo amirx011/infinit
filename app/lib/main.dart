@@ -43,6 +43,8 @@ import 'src/study_articles.dart';
 import 'src/pages/taylor_page.dart';
 import 'src/pages/integral_apps_page.dart';
 import 'src/pages/implicit_surface_page.dart';
+import 'src/pages/curve3d_page.dart';
+import 'src/pages/param_surface_page.dart';
 import 'src/pages/partial_page.dart';
 import 'src/pages/series_page.dart';
 import 'src/theme.dart';
@@ -56,7 +58,7 @@ import 'src/widgets.dart';
 /// explanations library, 126 is the Gauss/Cramer linear-system workbench,
 /// 127–130 are the linear-algebra workbenches and 131–136 are the
 /// vector-space workbenches.
-const int _lastPageIndex = 212;
+const int _lastPageIndex = 214;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -105,6 +107,8 @@ const int kGeomResultantElimPage = 203;
 const int kGeomBezierSplinePage = 204;
 const int kGeomVoronoiDelaunayPage = 205;
 const int kImplicitSurfacePage = 206;
+const int kCurve3DPage = 213;
+const int kParamSurfacePage = 214;
 
 /// Curriculum slots that still render the shared coming-soon page.
 ///
@@ -523,6 +527,8 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == kAboutPage) return l10n.t('ui.about');
     if (_index == kStudyLibraryPage) return l10n.t('ui.study_library');
     if (_index == kImplicitSurfacePage) return l10n.t('ui.implicit_surface');
+    if (_index == kCurve3DPage) return l10n.t('ui.curve_3d');
+    if (_index == kParamSurfacePage) return l10n.t('ui.param_surface_3d');
     return _navEntryFor(_index)?.label ?? l10n.t('ui.modules');
   }
 
@@ -779,6 +785,8 @@ class HomeScreenState extends State<HomeScreen> {
             Icons.view_in_ar_rounded,
             'ui.implicit_surface',
           ),
+          link(kCurve3DPage, Icons.timeline_rounded, 'ui.curve_3d'),
+          link(kParamSurfacePage, Icons.grid_3x3_rounded, 'ui.param_surface_3d'),
           link(4, Icons.join_inner_rounded, 'ui.envelope'),
           link(20, Icons.swap_calls_rounded, 'ui.orthogonal_trajectories'),
           link(21, Icons.swap_horiz_rounded, 'ui.oblique_trajectories'),
@@ -861,6 +869,22 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == kImplicitSurfacePage) {
       return ImplicitSurfacePage(
         key: const ValueKey('implicit-surface'),
+        engine: _engine,
+        engineError: _engineError,
+        l10n: l10n,
+      );
+    }
+    if (_index == kCurve3DPage) {
+      return Curve3DPage(
+        key: const ValueKey('curve3d'),
+        engine: _engine,
+        engineError: _engineError,
+        l10n: l10n,
+      );
+    }
+    if (_index == kParamSurfacePage) {
+      return ParamSurfacePage(
+        key: const ValueKey('param-surface'),
         engine: _engine,
         engineError: _engineError,
         l10n: l10n,

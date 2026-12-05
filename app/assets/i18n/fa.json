@@ -5384,5 +5384,20 @@
   "study.geom_projective.example.1.step.1.title": "دومین جفت را حساب کن",
   "study.geom_projective.example.1.step.1.detail": "$AD=3-0=3$ و $BC=2-1=1$.",
   "study.geom_projective.example.1.step.2.title": "نسبت را بساز",
-  "study.geom_projective.example.1.step.2.detail": "$(A,B;C,D)=(2\\cdot2)/(3\\cdot1)=4/3$."
+  "study.geom_projective.example.1.step.2.detail": "$(A,B;C,D)=(2\\cdot2)/(3\\cdot1)=4/3$.",
+  "ui.curve_3d": "خم فضایی",
+  "ui.curve_3d_subtitle": "یک خم پارامتری (x(t)، y(t)، z(t)) را در فضای سه‌بعدی رسم کنید.",
+  "ui.param_surface_3d": "سطح پارامتری",
+  "ui.param_surface_3d_subtitle": "یک سطح را از x(u, v)، y(u, v) و z(u, v) رسم کنید.",
+  "ui.curve_x": "x(t)",
+  "ui.curve_y": "y(t)",
+  "ui.curve_z": "z(t)",
+  "ui.surface_x": "x(u, v)",
+  "ui.surface_y": "y(u, v)",
+  "ui.surface_z": "z(u, v)",
+  "ui.draw_curve": "رسم خم",
+  "ui.curve_points": "{n} نقطه",
+  "ui.param_triangles": "{n} مثلث",
+  "ui.the_native_engine_is_not_loaded_so_the_curve_c": "موتور بومی بارگذاری نشده است، بنابراین خم رسم نمی‌شود.",
+  "plot.empty_curve": "این خم در این بازه هیچ نقطهٔ متناهی ندارد."
 }

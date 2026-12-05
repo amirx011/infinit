@@ -2465,6 +2465,7 @@ final kStudyArticles = <StudyArticle>[
       ToolLink(labelKey: 'topic.geom_osculating_evolute.title', page: 183),
       ToolLink(labelKey: 'topic.geom_frenet_3d.title', page: 184),
       ToolLink(labelKey: 'topic.geom_arc_reparam.title', page: 185),
+      ToolLink(labelKey: 'ui.curve_3d', page: 213),
     ],
     examples: [
       StudyExample(
@@ -2554,6 +2555,7 @@ final kStudyArticles = <StudyArticle>[
       ToolLink(labelKey: 'topic.geom_second_fundamental.title', page: 196),
       ToolLink(labelKey: 'topic.geom_surface_curvature.title', page: 197),
       ToolLink(labelKey: 'topic.geom_surface_curves.title', page: 198),
+      ToolLink(labelKey: 'ui.param_surface_3d', page: 214),
     ],
     examples: [
       StudyExample(
@@ -2641,6 +2643,7 @@ final kStudyArticles = <StudyArticle>[
       ToolLink(labelKey: 'topic.geom_first_fundamental.title', page: 195),
       ToolLink(labelKey: 'topic.geom_christoffel.title', page: 199),
       ToolLink(labelKey: 'topic.geom_geodesics.title', page: 200),
+      ToolLink(labelKey: 'ui.param_surface_3d', page: 214),
     ],
     examples: [
       StudyExample(
