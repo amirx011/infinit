@@ -1074,7 +1074,7 @@ class SurfaceResult {
   );
 }
 
-enum GeomPrimKind { line, point, segment }
+enum GeomPrimKind { line, point, segment, circle }
 
 /// One drawable primitive of the 2D geometry canvas.  Lines keep their
 /// coefficients so the painter can clip them to the viewport.
@@ -1090,6 +1090,7 @@ class GeomPrimView {
     required this.y,
     required this.x2,
     required this.y2,
+    this.radius = 0,
   });
 
   final GeomPrimKind kind;
@@ -1102,12 +1103,14 @@ class GeomPrimView {
   final double y;
   final double x2;
   final double y2;
+  final double radius;
 
   static GeomPrimView? fromJson(dynamic value) {
     if (value is! Map) return null;
     final kind = switch (value['kind']) {
       'line' => GeomPrimKind.line,
       'segment' => GeomPrimKind.segment,
+      'circle' => GeomPrimKind.circle,
       _ => GeomPrimKind.point,
     };
     return GeomPrimView(
@@ -1121,6 +1124,7 @@ class GeomPrimView {
       y: (value['y'] as num?)?.toDouble() ?? 0,
       x2: (value['x2'] as num?)?.toDouble() ?? 0,
       y2: (value['y2'] as num?)?.toDouble() ?? 0,
+      radius: (value['r'] as num?)?.toDouble() ?? 0,
     );
   }
 }

@@ -4748,6 +4748,10 @@
   "topic.geom_phase_geometry.field.b.label": "$b$",
   "topic.geom_phase_geometry.field.c.label": "$c$",
   "topic.geom_phase_geometry.field.d.label": "$d$",
+  "topic.geom_phase_geometry.field.f.label": "$\\dot x = f(x, y)$ (اختیاری)",
+  "topic.geom_phase_geometry.field.g.label": "$\\dot y = g(x, y)$ (اختیاری)",
+  "topic.geom_phase_geometry.field.x0.label": "$x_0$",
+  "topic.geom_phase_geometry.field.y0.label": "$y_0$",
   "ui.type.geom_curve_2d_diff": "خمیدگی خم مسطح",
   "ui.type.geom_osculating_evolute": "دایرهٔ بوسان، منحنی تحول و تراش",
   "ui.type.geom_frenet_3d": "قاب فرنه در فضا",
@@ -4787,6 +4791,10 @@
   "step.note.geom_phase_eigen": "مقدارهای ویژه در $\\lambda^2 - \\operatorname{tr} A\\,\\lambda + \\det A = 0$ صدق می‌کنند.",
   "step.title.geom_phase_subspaces": "شناسایی زیرفضاهای پایا",
   "step.note.geom_phase_subspaces": "خطوط ویژهٔ حقیقی پایا هستند؛ علامت آن‌ها پایداری را تعیین می‌کند.",
+  "step.title.geom_phase_nonlinear": "نوشتن دستگاه غیرخطی",
+  "step.note.geom_phase_nonlinear": "میدان برداری $X' = (f(x, y), g(x, y))$ است.",
+  "step.title.geom_phase_jacobian": "مشتق‌گیری از میدان برداری",
+  "step.note.geom_phase_jacobian": "ژاکوبین در نقطهٔ تعادل، خطی‌سازی را می‌دهد.",
   "check.geom_curve_regular": "خم در پارامتر انتخاب‌شده منظم است",
   "check.geom_tangent_unit": "بردار مماس یکه است",
   "check.geom_normal_unit": "بردار قائم یکه است",
@@ -4808,6 +4816,8 @@
   "check.geom_phase_determinant": "دترمینان برابر حاصل‌ضرب مقدارهای ویژه است",
   "check.geom_phase_eigenvector_1": "بردار ویژهٔ اول در $Av_1 = \\lambda_1 v_1$ صدق می‌کند",
   "check.geom_phase_eigenvector_2": "بردار ویژهٔ دوم در $Av_2 = \\lambda_2 v_2$ صدق می‌کند",
+  "check.geom_phase_equilibrium": "نقطهٔ انتخاب‌شده یک تعادل است",
+  "check.geom_phase_jacobian": "ژاکوبین با تفاضل مرکزی می‌خواند",
   "warning.geom_zero_curvature": "خمیدگی اینجا صفر است، پس شعاع و مرکز متناهی نیستند.",
   "warning.geom_straight_line_frame_undefined": "خط راست $\\kappa = 0$ دارد؛ قاب فرنه تعریف نشده است.",
   "warning.geom_arc_length_not_elementary": "انتگرال طول قوس فرم بستهٔ مقدماتی ندارد؛ کوادراتور عددی نمایش داده می‌شود.",
@@ -4817,5 +4827,6 @@
   "error.geom_non_regular_curve": "خم در این پارامتر تکین است (سرعت صفر).",
   "error.geom_zero_curvature": "خمیدگی صفر است، پس دایرهٔ بوسان وجود ندارد.",
   "error.geom_bad_expression": "عبارت تجزیه نشد.",
-  "error.geom_degenerate_field": "میدان جهت تباهیده است چون $p = 0$."
+  "error.geom_degenerate_field": "میدان جهت تباهیده است چون $p = 0$.",
+  "error.geom_not_equilibrium": "نقطهٔ انتخاب‌شده تعادل دستگاه نیست."
 }

@@ -4748,6 +4748,10 @@
   "topic.geom_phase_geometry.field.b.label": "$b$",
   "topic.geom_phase_geometry.field.c.label": "$c$",
   "topic.geom_phase_geometry.field.d.label": "$d$",
+  "topic.geom_phase_geometry.field.f.label": "$\\dot x = f(x, y)$ (optional)",
+  "topic.geom_phase_geometry.field.g.label": "$\\dot y = g(x, y)$ (optional)",
+  "topic.geom_phase_geometry.field.x0.label": "$x_0$",
+  "topic.geom_phase_geometry.field.y0.label": "$y_0$",
   "ui.type.geom_curve_2d_diff": "Curvature of a plane curve",
   "ui.type.geom_osculating_evolute": "Osculating circle, evolute and involute",
   "ui.type.geom_frenet_3d": "Frenet frame in space",
@@ -4787,6 +4791,10 @@
   "step.note.geom_phase_eigen": "The eigenvalues solve $\\lambda^2 - \\operatorname{tr} A\\,\\lambda + \\det A = 0$.",
   "step.title.geom_phase_subspaces": "Identify the invariant subspaces",
   "step.note.geom_phase_subspaces": "Real eigenlines are invariant; their sign decides stability.",
+  "step.title.geom_phase_nonlinear": "Write the nonlinear system",
+  "step.note.geom_phase_nonlinear": "The vector field is $X' = (f(x, y), g(x, y))$.",
+  "step.title.geom_phase_jacobian": "Differentiate the vector field",
+  "step.note.geom_phase_jacobian": "The Jacobian at the equilibrium gives the linearization.",
   "check.geom_curve_regular": "The curve is regular at the chosen parameter",
   "check.geom_tangent_unit": "The tangent is a unit vector",
   "check.geom_normal_unit": "The normal is a unit vector",
@@ -4808,6 +4816,8 @@
   "check.geom_phase_determinant": "The determinant equals the eigenvalue product",
   "check.geom_phase_eigenvector_1": "The first eigenvector satisfies $Av_1 = \\lambda_1 v_1$",
   "check.geom_phase_eigenvector_2": "The second eigenvector satisfies $Av_2 = \\lambda_2 v_2$",
+  "check.geom_phase_equilibrium": "The chosen point is an equilibrium",
+  "check.geom_phase_jacobian": "The Jacobian matches central differences",
   "warning.geom_zero_curvature": "The curvature vanishes here, so the radius and centre are not finite.",
   "warning.geom_straight_line_frame_undefined": "A straight line has $\\kappa = 0$; the Frenet frame is undefined.",
   "warning.geom_arc_length_not_elementary": "The arc-length integral has no elementary closed form; a numeric quadrature is shown.",
@@ -4817,5 +4827,6 @@
   "error.geom_non_regular_curve": "The curve is singular at this parameter (zero speed).",
   "error.geom_zero_curvature": "The curvature is zero, so there is no osculating circle.",
   "error.geom_bad_expression": "The expression could not be parsed.",
-  "error.geom_degenerate_field": "The direction field is degenerate because $p = 0$."
+  "error.geom_degenerate_field": "The direction field is degenerate because $p = 0$.",
+  "error.geom_not_equilibrium": "The chosen point is not an equilibrium of the system."
 }

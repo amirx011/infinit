@@ -2593,6 +2593,33 @@ class _GeomScenePainter extends CustomPainter {
     }
 
     for (final prim in scene.prims) {
+      if (prim.kind != GeomPrimKind.circle) continue;
+      final color = switch (prim.role) {
+        'c1' => colors.accent,
+        'c2' => colors.accentAlt,
+        'c3' => colors.info,
+        'osculating' => colors.info,
+        _ => colors.muted,
+      };
+      final paint = Paint()
+        ..color = color
+        ..strokeWidth = prim.role == 'osculating' ? 1.6 : 1.4
+        ..style = PaintingStyle.stroke;
+      // The axes can have different spans, so map the radius through each
+      // axis; on the square scene bounds this is a circle.
+      final rx = prim.radius * side / spanX;
+      final ry = prim.radius * side / spanY;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(sx(prim.x), sy(prim.y)),
+          width: 2 * rx,
+          height: 2 * ry,
+        ),
+        paint,
+      );
+    }
+
+    for (final prim in scene.prims) {
       if (prim.kind != GeomPrimKind.point) continue;
       final center = Offset(sx(prim.x), sy(prim.y));
       final color = switch (prim.role) {

@@ -167,7 +167,7 @@ void main() {
   });
 
   group('GeomScene2D', () {
-    test('parses lines, points and dashed segments', () {
+    test('parses lines, points, dashed segments and circles', () {
       final scene = GeomScene2D.fromJson({
         'ok': true,
         'xmin': -1.5,
@@ -178,10 +178,11 @@ void main() {
           {'kind': 'line', 'role': 'l1', 'a': 1, 'b': -1, 'c': 0},
           {'kind': 'segment', 'role': 'qf', 'dashed': true, 'x': 3, 'y': 0, 'x2': 1.5, 'y2': 1.5},
           {'kind': 'point', 'role': 'p', 'x': 1, 'y': 1},
+          {'kind': 'circle', 'role': 'c1', 'x': 0, 'y': 0, 'r': 5},
         ],
       });
       expect(scene.ok, isTrue);
-      expect(scene.prims, hasLength(3));
+      expect(scene.prims, hasLength(4));
       expect(scene.prims[0].kind, GeomPrimKind.line);
       expect(scene.prims[0].a, 1);
       expect(scene.prims[1].kind, GeomPrimKind.segment);
@@ -189,6 +190,8 @@ void main() {
       expect(scene.prims[1].x2, 1.5);
       expect(scene.prims[2].kind, GeomPrimKind.point);
       expect(scene.prims[2].x, 1);
+      expect(scene.prims[3].kind, GeomPrimKind.circle);
+      expect(scene.prims[3].radius, 5);
     });
 
     test('the catalog marks the workbench as a scene', () {

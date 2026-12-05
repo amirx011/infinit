@@ -4317,6 +4317,26 @@ const kTopicCatalog = <String, TopicSpec>{
         labelKey: 'topic.geom_phase_geometry.field.d.label',
         initial: '0',
       ),
+      TopicField(
+        'f',
+        labelKey: 'topic.geom_phase_geometry.field.f.label',
+        initial: '',
+      ),
+      TopicField(
+        'g',
+        labelKey: 'topic.geom_phase_geometry.field.g.label',
+        initial: '',
+      ),
+      TopicField(
+        'x0',
+        labelKey: 'topic.geom_phase_geometry.field.x0.label',
+        initial: '0',
+      ),
+      TopicField(
+        'y0',
+        labelKey: 'topic.geom_phase_geometry.field.y0.label',
+        initial: '0',
+      ),
     ],
     examples: [
       'A = [[0, 1], [−1, 0]]  →  centre',
