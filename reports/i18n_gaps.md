@@ -5,7 +5,7 @@ catalogue carries the same keys, so the app never shows a raw key, but the ten
 other catalogues lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1, 024 such keys today (10, 240 strings over ten
+   English value. There are 1, 103 such keys today (11, 030 strings over ten
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The ten
    catalogues translate the main UI, but 2, 532 to 2, 572 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5, 110 keys).
+- `en.json` — source language (5, 189 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,16 +28,16 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `ar` | 4, 086 | 1, 024 | 2, 532 |
-| `de` | 4, 086 | 1, 024 | 2, 569 |
-| `es` | 4, 086 | 1, 024 | 2, 543 |
-| `fr` | 4, 086 | 1, 024 | 2, 572 |
-| `hi` | 4, 086 | 1, 024 | 2, 532 |
-| `ja` | 4, 086 | 1, 024 | 2, 532 |
-| `pt` | 4, 086 | 1, 024 | 2, 540 |
-| `ru` | 4, 086 | 1, 024 | 2, 531 |
-| `tr` | 4, 086 | 1, 024 | 2, 540 |
-| `zh` | 4, 086 | 1, 024 | 2, 533 |
+| `ar` | 4, 086 | 1, 103 | 2, 532 |
+| `de` | 4, 086 | 1, 103 | 2, 569 |
+| `es` | 4, 086 | 1, 103 | 2, 543 |
+| `fr` | 4, 086 | 1, 103 | 2, 572 |
+| `hi` | 4, 086 | 1, 103 | 2, 532 |
+| `ja` | 4, 086 | 1, 103 | 2, 532 |
+| `pt` | 4, 086 | 1, 103 | 2, 540 |
+| `ru` | 4, 086 | 1, 103 | 2, 531 |
+| `tr` | 4, 086 | 1, 103 | 2, 540 |
+| `zh` | 4, 086 | 1, 103 | 2, 533 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 study articles, UI descriptions, ODE notes, topic notes, error sentences,
@@ -521,3 +521,82 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `warning.geom_geodesic_numeric_failure`
 `warning.geom_geodesic_path_numeric`
 `warning.geom_surface_numeric_curvature`
+`check.geom_barycentric_areas`
+`check.geom_barycentric_reconstruct`
+`check.geom_barycentric_sum`
+`check.geom_bezier_derivative`
+`check.geom_bezier_endpoints`
+`check.geom_bezier_length`
+`check.geom_bezier_partition`
+`check.geom_bezier_subdivision`
+`check.geom_delaunay_coverage`
+`check.geom_delaunay_euler`
+`check.geom_delaunay_incircle`
+`check.geom_delaunay_orientation`
+`check.geom_projective_cross_ratio`
+`check.geom_projective_incidence`
+`check.geom_projective_inverse`
+`check.geom_projective_line`
+`check.geom_resultant_antisymmetry`
+`check.geom_resultant_gcd`
+`check.geom_resultant_product`
+`check.geom_resultant_zero`
+`check.geom_voronoi_equidistant`
+`error.geom_bad_polynomial`
+`step.note.geom_barycentric_areas`
+`step.note.geom_barycentric_solve`
+`step.note.geom_bezier_bernstein`
+`step.note.geom_bezier_subdivision`
+`step.note.geom_delaunay_triangulation`
+`step.note.geom_projective_cross_ratio`
+`step.note.geom_projective_homography`
+`step.note.geom_resultant_elimination`
+`step.note.geom_resultant_sylvester`
+`step.note.geom_voronoi_dual`
+`step.title.geom_barycentric_areas`
+`step.title.geom_barycentric_solve`
+`step.title.geom_bezier_bernstein`
+`step.title.geom_bezier_subdivision`
+`step.title.geom_delaunay_triangulation`
+`step.title.geom_projective_cross_ratio`
+`step.title.geom_projective_homography`
+`step.title.geom_resultant_elimination`
+`step.title.geom_resultant_sylvester`
+`step.title.geom_voronoi_dual`
+`topic.geom_barycentric.blurb`
+`topic.geom_barycentric.case.point`
+`topic.geom_barycentric.case.weights`
+`topic.geom_barycentric.field.a.label`
+`topic.geom_barycentric.field.b.label`
+`topic.geom_barycentric.field.c.label`
+`topic.geom_barycentric.field.case.label`
+`topic.geom_barycentric.field.p.label`
+`topic.geom_barycentric.field.weights.label`
+`topic.geom_barycentric.title`
+`topic.geom_bezier_spline.blurb`
+`topic.geom_bezier_spline.field.points.label`
+`topic.geom_bezier_spline.field.t.label`
+`topic.geom_bezier_spline.title`
+`topic.geom_projective_2d.blurb`
+`topic.geom_projective_2d.field.h.label`
+`topic.geom_projective_2d.field.line.label`
+`topic.geom_projective_2d.field.p.label`
+`topic.geom_projective_2d.field.points.label`
+`topic.geom_projective_2d.title`
+`topic.geom_resultant_elim.blurb`
+`topic.geom_resultant_elim.field.p.label`
+`topic.geom_resultant_elim.field.q.label`
+`topic.geom_resultant_elim.field.var.label`
+`topic.geom_resultant_elim.title`
+`topic.geom_voronoi_delaunay.blurb`
+`topic.geom_voronoi_delaunay.field.points.label`
+`topic.geom_voronoi_delaunay.title`
+`ui.type.geom_barycentric`
+`ui.type.geom_bezier_spline`
+`ui.type.geom_projective_2d`
+`ui.type.geom_resultant_elim`
+`ui.type.geom_voronoi_delaunay`
+`warning.geom_bezier_length_unavailable`
+`warning.geom_bezier_numeric_length`
+`warning.geom_point_at_infinity`
+`warning.geom_weights_normalized`

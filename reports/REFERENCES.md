@@ -43,9 +43,16 @@ lending page; no unauthorised copy was downloaded.
   (link); Dunn & Parberry; Eberly `ClassifyingQuadrics`.
 - **Phase 4 (done)** — Shifrin ch. 2–3; Crane ch. 5–8; Pressley; do Carmo;
   Lee (link); Eberly curvature/geodesic PDFs.
-- **Phase 5 (remaining surfaces)** — the same sources for the global theory.
-- **Phase 6 (computational/algebraic geometry)** — de Berg; CGAL;
-  CP-Algorithms; KACTL; Cox–Little–O'Shea; Eberly distance/intersection PDFs.
+- **Phase 5 (done)** — projective plane and homographies: Coxeter
+  *Projective Geometry* (link), Fuller ch. 4; barycentric coordinates: Coxeter
+  & Greitzer, Fuller ch. 1; resultants and elimination: Cox–Little–O'Shea
+  ch. 3 (link), von zur Gathen & Gerhard; Bézier curves: Farin, de Casteljau;
+  Delaunay/Voronoi: de Berg ch. 9 (link), Shewchuk's robust predicates and
+  Bowyer–Watson.
+- **Phase 6 (remaining)** — global surface theory (Gauss–Bonnet, parallel
+  transport, minimal surfaces) from the Phase 4 sources, plus the remaining
+  computational-geometry workbenches (convex hull, clipping, mesh
+  simplification) from de Berg and CGAL.
 
 The detailed workbench-by-workbench table is in
 `../infinit-things/references/notes/phase-source-map.md`.

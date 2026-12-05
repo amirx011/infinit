@@ -441,3 +441,33 @@ numeric and labelled `closedForm = false` with
 1e-4 relative drift. A zero Gram determinant is refused as
 `geom_singular_surface`, an unknown form as `geom_unknown_surface_form`, and a
 bad integration parameter as `geom_bad_parameter`.
+
+## D-065 — Phase 5 is exact-first projective, algebraic and computational geometry
+`geom_projective_2d` treats a homography as an invertible 3×3 matrix over the
+exact field: the determinant and inverse are symbolic, points use `P' = H P`
+and lines use `l' = H^{-T} l`, and the four-point cross ratio is recomputed
+before and after the map. A singular matrix is refused as `geom_bad_matrix`; a
+point whose image has a zero third coordinate is reported as `at infinity` with
+`warning.geom_point_at_infinity` rather than as a failure. `geom_barycentric`
+solves the 2×2 system for `(beta, gamma)` and sets `alpha = 1 - beta - gamma`,
+so the coordinates sum to one by construction; the `case=weights` branch
+normalises non-unit weights with `warning.geom_weights_normalized`; the area
+ratios and the inside/edge/outside class are verified exactly, and a
+zero-area triangle is refused as `geom_degenerate_triangle`.
+`geom_resultant_elim` builds the Sylvester matrix from low-to-high
+`polyCoeffs`, evaluates its determinant with fraction-free Bareiss elimination,
+and checks both `Res(q,p) = (-1)^{mn} Res(p,q)` and the product formula when the
+roots are available; the gcd and common roots use exact polynomial Euclid. A
+zero polynomial returns a zero resultant and its own check.
+`geom_bezier_spline` is arbitrary-degree: the point
+and its first two derivatives come from the Bernstein form, subdivision from de
+Casteljau, and the arc length from adaptive Simpson on the exact derivative, so
+the length is numeric and the result is labelled `closedForm = false` with
+`warning.geom_bezier_numeric_length`. `geom_voronoi_delaunay` is exact-rational
+Bowyer–Watson: orientation and incircle are exact determinants, circumcentres
+are exact, and the Euler counts `T = 2n - 2 - h`, `E = 3n - 3 - h` are checked.
+Because the incircle determinant grows like the sixth power of the denominator,
+the sites are restricted to integer coordinates in `[-100, 100]` (at most 40
+sites) so every `Rational` operation stays inside int64; duplicate, collinear
+and non-integer sites are refused. No scene is emitted (`scene: false`); the
+five topics are text workbenches. `core/src/linalg.cpp` remains untouched.

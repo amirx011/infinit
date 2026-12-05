@@ -752,3 +752,64 @@ exited 0 with `All checks completed.`
 
 **Open items.** Global surface theory (Gauss-Bonnet, parallel transport,
 minimal surfaces) stays for the next phase.
+
+## Geometry campaign, Phase 5 complete — projective, algebraic and computational geometry (2026-12-05)
+
+**Scope.** Five workbenches: `geom_projective_2d`, `geom_barycentric`,
+`geom_resultant_elim`, `geom_bezier_spline` and `geom_voronoi_delaunay`. The
+owner chose all five, the exact-rational Bowyer–Watson triangulation, and
+arbitrary-degree Bézier curves.
+
+**Changes.** `core/src/geometry_proj.cpp` adds the five workbenches.
+`geom_projective_2d` treats a homography as an invertible exact 3×3 matrix:
+the determinant and inverse are symbolic, points map as `P' = H P`, lines as
+`l' = H^{-T} l`, and the four-point cross ratio is recomputed before and after
+the map. A singular matrix is refused as `geom_bad_matrix`; an image with a zero
+third coordinate is reported as `at infinity` with
+`warning.geom_point_at_infinity` instead of failing. `geom_barycentric` solves
+the 2×2 system for `(beta, gamma)` and sets `alpha = 1 - beta - gamma`, so the
+coordinates sum to one by construction; the `case=weights` branch normalises
+non-unit weights with `warning.geom_weights_normalized`; the signed-area ratios
+and the inside/edge/outside class are checked exactly. `geom_resultant_elim`
+builds the Sylvester matrix from low-to-high `polyCoeffs`, evaluates its
+determinant with fraction-free Bareiss elimination, and checks both
+`Res(q,p) = (-1)^{mn} Res(p,q)` and the product formula when the roots are
+available; the gcd and common roots use exact polynomial Euclid, so the
+symbolic elimination `x^2 + y`, `x + 1` returns `y + 1`. `geom_bezier_spline`
+is arbitrary-degree: the point and its first two derivatives come from the
+Bernstein form, subdivision from de Casteljau, and the arc length from adaptive
+Simpson on the exact derivative, so the length is numeric and the result is
+labelled `closedForm = false` with `warning.geom_bezier_numeric_length`.
+`geom_voronoi_delaunay` is exact-rational Bowyer–Watson: orientation and
+incircle are exact determinants, circumcentres are exact, and the Euler counts
+`T = 2n - 2 - h`, `E = 3n - 3 - h` are checked. Because the incircle
+determinant grows like the sixth power of the denominator, the sites are
+restricted to integer coordinates in `[-100, 100]` (at most 40 sites) so every
+`Rational` operation stays inside int64; duplicate, collinear and non-integer
+sites are refused. The route table grows from 30 to 35 entries. The Flutter
+catalogue gains five entries, navigation uses pages 201–205 under Geometry, and
+`en`/`fa` gain 79 keys (both catalogues reach 5,189 keys); the other ten
+catalogues fall back and the gap list grows to 1,103 keys.
+
+**Tests.** The native Phase 5 block pins the default homography, an
+affine homography with exact point/line images, the singular refusal and the
+point at infinity; barycentric coordinates inside, outside and on an edge, the
+weights branch and the degenerate-triangle refusal; the resultant `3` for
+`x^2 - 1`, `x - 2`, a shared root, the symbolic elimination `y + 1`, cubic
+versus quadratic, coprime quadratics and the zero polynomial; arbitrary-degree
+Bézier endpoints, derivative, second derivative, subdivision and the numeric
+length bounds; and the square, centre point, 3×3 grid, collinear, duplicate and
+non-integer Delaunay cases. Five SymPy oracle tests re-derive the homography,
+barycentric and area identities, the Sylvester resultant, the Bézier point and
+derivatives with a quadrature arc length, and the Delaunay incircle/circumcentre
+conditions.
+
+**Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
+775 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
+`flutter analyze` no errors or warnings (the pre-existing `material.dart` infos
+remain); `flutter test` 513 passed / 19 skipped; `./scripts/run_tests.sh`
+exited 0 with `All checks completed.`
+
+**Open items.** Global surface theory (Gauss-Bonnet, parallel transport,
+minimal surfaces) and the remaining computational-geometry workbenches
+(convex hull, clipping, mesh simplification) stay for later phases.
