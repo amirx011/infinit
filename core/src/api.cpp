@@ -459,6 +459,62 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
           << ",\"triangle_count\":" << (mesh.indices.size() / 3) << "}";
         return o.str();
     }
+    if (mode == "curve_3d") {
+        const auto curve = ode::buildCurve3D(
+            req.str("input"), req.str("y_expr"), req.str("z_expr"),
+            req.str("var", "t"), numberArg(req, "t0", 0.0),
+            numberArg(req, "t1", 2.0 * 3.14159265358979323846),
+            (int)numberArg(req, "samples", 240));
+        if (!curve.ok) return graphError(mode, curve.error);
+        std::ostringstream o;
+        o << "{\"ok\":true,\"mode\":\"curve_3d\""
+          << ",\"xmin\":" << numJson(curve.xmin) << ",\"xmax\":" << numJson(curve.xmax)
+          << ",\"ymin\":" << numJson(curve.ymin) << ",\"ymax\":" << numJson(curve.ymax)
+          << ",\"zmin\":" << numJson(curve.zmin) << ",\"zmax\":" << numJson(curve.zmax)
+          << ",\"curves\":[";
+        for (size_t i = 0; i < curve.curves.size(); ++i) {
+            if (i) o << ",";
+            const auto& series = curve.curves[i];
+            o << "{\"role\":" << q(series.role)
+              << ",\"numeric_only\":" << (series.numericOnly ? "true" : "false")
+              << ",\"ts\":" << numArrayJson(series.ts)
+              << ",\"xs\":" << numArrayJson(series.xs)
+              << ",\"ys\":" << numArrayJson(series.ys)
+              << ",\"zs\":" << numArrayJson(series.zs) << "}";
+        }
+        const size_t points = curve.curves.empty() ? 0 : curve.curves[0].xs.size();
+        o << "],\"point_count\":" << points << "}";
+        return o.str();
+    }
+    if (mode == "param_surface_3d") {
+        const auto mesh = ode::buildParamSurface3D(
+            req.str("input"), req.str("y_expr"), req.str("z_expr"),
+            req.str("u", "u"), req.str("v", "v"),
+            numberArg(req, "u0", 0.0),
+            numberArg(req, "u1", 2.0 * 3.14159265358979323846),
+            numberArg(req, "v0", 0.0),
+            numberArg(req, "v1", 2.0 * 3.14159265358979323846),
+            (int)numberArg(req, "nu", 32), (int)numberArg(req, "nv", 32));
+        if (!mesh.ok) return graphError(mode, mesh.error);
+        std::ostringstream o;
+        o << "{\"ok\":true,\"mode\":\"param_surface_3d\""
+          << ",\"xmin\":" << numJson(mesh.xmin) << ",\"xmax\":" << numJson(mesh.xmax)
+          << ",\"ymin\":" << numJson(mesh.ymin) << ",\"ymax\":" << numJson(mesh.ymax)
+          << ",\"zmin\":" << numJson(mesh.zmin) << ",\"zmax\":" << numJson(mesh.zmax)
+          << ",\"nu\":" << mesh.nu << ",\"nv\":" << mesh.nv
+          << ",\"u_closed\":" << (mesh.uClosed ? "true" : "false")
+          << ",\"v_closed\":" << (mesh.vClosed ? "true" : "false")
+          << ",\"vertices\":" << numArrayJson(mesh.vertices)
+          << ",\"normals\":" << numArrayJson(mesh.normals)
+          << ",\"indices\":[";
+        for (size_t i = 0; i < mesh.indices.size(); ++i) {
+            if (i) o << ",";
+            o << mesh.indices[i];
+        }
+        o << "],\"vertex_count\":" << (mesh.vertices.size() / 3)
+          << ",\"triangle_count\":" << (mesh.indices.size() / 3) << "}";
+        return o.str();
+    }
     if (mode == "geom_scene_2d") {
         std::map<std::string, std::string> values;
         static const char* const kSceneKeys[] = {
@@ -1298,7 +1354,8 @@ ODE_API char* ode_solve(const char* request_json) {
         const std::string mode = req.str("mode", "ode");
         if (mode == "sample" || mode == "domain" || mode == "field" ||
             mode == "ode_trajectory" || mode == "surface" ||
-            mode == "implicit_3d" || mode == "geom_scene_2d") {
+            mode == "implicit_3d" || mode == "curve_3d" ||
+            mode == "param_surface_3d" || mode == "geom_scene_2d") {
             out = graphResultJson(req, mode);
         } else {
             out = resultJson(handle(req));

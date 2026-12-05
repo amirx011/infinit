@@ -1758,3 +1758,134 @@ def test_implicit_3d_mesh_matches_the_sphere(engine: Engine) -> None:
     assert capped["ok"], capped.get("error")
     assert capped["capped"]
     assert capped["triangle_count"] == 1000
+
+
+def test_curve_3d_samples_the_helix(engine: Engine) -> None:
+    """The curve graph mode returns one numeric series on x^2 + y^2 = 1."""
+    import math
+
+    curve = engine.call(
+        {"mode": "curve_3d", "input": "cos(t)", "y_expr": "sin(t)",
+         "z_expr": "t", "var": "t", "t0": 0, "t1": 2 * math.pi,
+         "samples": 64}
+    )
+    assert curve["ok"], curve.get("error")
+    assert curve["mode"] == "curve_3d"
+    assert curve["point_count"] == 64
+    assert len(curve["curves"]) == 1
+    series = curve["curves"][0]
+    assert series["role"] == "primary"
+    assert series["numeric_only"] is True
+    assert len(series["ts"]) == len(series["xs"]) == len(series["ys"]) == len(series["zs"]) == 64
+    worst_radius = 0.0
+    worst_height = 0.0
+    for t, x, y, z in zip(series["ts"], series["xs"], series["ys"], series["zs"]):
+        worst_radius = max(worst_radius, abs(math.hypot(x, y) - 1.0))
+        worst_height = max(worst_height, abs(z - t))
+    assert worst_radius < 1e-9
+    assert worst_height < 1e-9
+    assert curve["zmin"] < 0 < 6.2 < curve["zmax"]
+
+    pole = engine.call(
+        {"mode": "curve_3d", "input": "1/t", "y_expr": "t", "z_expr": "0",
+         "t0": -1, "t1": 1, "samples": 33}
+    )
+    assert pole["ok"], pole.get("error")
+    xs = pole["curves"][0]["xs"]
+    assert any(value is None for value in xs)
+    assert any(value is not None for value in xs)
+
+    bad = engine.call(
+        {"mode": "curve_3d", "input": "sin(t) + q", "y_expr": "t",
+         "z_expr": "0"}
+    )
+    assert not bad["ok"]
+    assert bad["error"] == "plot.unsupported_form"
+
+    empty = engine.call(
+        {"mode": "curve_3d", "input": "t", "y_expr": "t", "z_expr": "t",
+         "t0": 1, "t1": 1}
+    )
+    assert not empty["ok"]
+    assert empty["error"] == "plot.empty_window"
+
+    none = engine.call(
+        {"mode": "curve_3d", "input": "sqrt(-1-t^2)", "y_expr": "t",
+         "z_expr": "0", "t0": 0, "t1": 1}
+    )
+    assert not none["ok"]
+    assert none["error"] == "plot.empty_curve"
+
+
+def test_param_surface_3d_matches_the_sphere(engine: Engine) -> None:
+    """The parametric mode returns a closed sphere with outward normals."""
+    import math
+
+    mesh = engine.call(
+        {"mode": "param_surface_3d", "input": "sin(u)*cos(v)",
+         "y_expr": "sin(u)*sin(v)", "z_expr": "cos(u)",
+         "u0": 0, "u1": math.pi, "v0": 0, "v1": 2 * math.pi,
+         "nu": 16, "nv": 24}
+    )
+    assert mesh["ok"], mesh.get("error")
+    assert mesh["mode"] == "param_surface_3d"
+    assert mesh["nu"] == 16 and mesh["nv"] == 24
+    assert mesh["vertex_count"] == 17 * 25
+    assert mesh["triangle_count"] == 2 * 16 * 24
+    assert not mesh["u_closed"]
+    assert mesh["v_closed"]
+    assert len(mesh["vertices"]) == 3 * mesh["vertex_count"]
+    assert len(mesh["normals"]) == len(mesh["vertices"])
+    assert len(mesh["indices"]) == 3 * mesh["triangle_count"]
+
+    worst_radius = 0.0
+    worst_normal = 0.0
+    min_radial = 1.0
+    for i in range(mesh["vertex_count"]):
+        x, y, z = (mesh["vertices"][3 * i + k] for k in range(3))
+        nx, ny, nz = (mesh["normals"][3 * i + k] for k in range(3))
+        if None in (x, y, z):
+            continue
+        radius = math.sqrt(x * x + y * y + z * z)
+        worst_radius = max(worst_radius, abs(radius - 1.0))
+        worst_normal = max(worst_normal, abs(math.sqrt(nx * nx + ny * ny + nz * nz) - 1.0))
+        if radius > 1e-9:
+            min_radial = min(min_radial, (x * nx + y * ny + z * nz) / radius)
+    assert worst_radius < 1e-9
+    assert worst_normal < 1e-9
+    assert min_radial > 0.98
+    for index in mesh["indices"]:
+        assert 0 <= index < mesh["vertex_count"]
+
+    plane = engine.call(
+        {"mode": "param_surface_3d", "input": "u", "y_expr": "v",
+         "z_expr": "0", "u0": 0, "u1": 1, "v0": 0, "v1": 1,
+         "nu": 4, "nv": 4}
+    )
+    assert plane["ok"], plane.get("error")
+    assert plane["triangle_count"] == 32
+    assert all(abs(plane["vertices"][3 * i + 2]) < 1e-12
+               for i in range(plane["vertex_count"]))
+    assert all(abs(plane["normals"][3 * i + 2] - 1) < 1e-12
+               for i in range(plane["vertex_count"]))
+
+    bad = engine.call(
+        {"mode": "param_surface_3d", "input": "sin(u) + q", "y_expr": "v",
+         "z_expr": "0"}
+    )
+    assert not bad["ok"]
+    assert bad["error"] == "plot.unsupported_form"
+
+    empty = engine.call(
+        {"mode": "param_surface_3d", "input": "sqrt(-1-u^2)", "y_expr": "v",
+         "z_expr": "0"}
+    )
+    assert not empty["ok"]
+    assert empty["error"] == "plot.empty_mesh"
+
+    window = engine.call(
+        {"mode": "param_surface_3d", "input": "u", "y_expr": "v",
+         "z_expr": "0", "u0": 1, "u1": 1}
+    )
+    assert not window["ok"]
+    assert window["error"] == "plot.empty_window"

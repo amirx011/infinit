@@ -22,6 +22,7 @@ set(ODE_SOURCES
     src/numeric.c
     src/graph.cpp
     src/implicit_mesh.cpp
+    src/curve_surface_3d.cpp
     src/api.cpp
     src/step_hints.cpp
     src/calculus_api.cpp

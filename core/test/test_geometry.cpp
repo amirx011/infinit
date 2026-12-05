@@ -1881,6 +1881,135 @@ int main() {
                "the triangle cap stops a dense implicit mesh");
     }
 
+    // ------------------------------------------------- 3D curves and surfaces
+    {
+        const auto curve = buildCurve3D("cos(t)", "sin(t)", "t", "t", 0,
+                                        6.283185307179586, 64);
+        expect(curve.ok && curve.curves.size() == 1, "the helix curve samples");
+        const auto& series = curve.curves[0];
+        expect(series.ts.size() == 64 && series.xs.size() == 64 &&
+                   series.ys.size() == 64 && series.zs.size() == 64,
+               "the curve keeps one t and one xyz triple per sample");
+        double maxRadius = 0;
+        double maxZ = 0;
+        for (size_t i = 0; i < series.xs.size(); ++i) {
+            const double x = series.xs[i];
+            const double y = series.ys[i];
+            const double z = series.zs[i];
+            maxRadius = std::max(maxRadius, std::fabs(std::sqrt(x * x + y * y) - 1));
+            maxZ = std::max(maxZ, std::fabs(z - series.ts[i]));
+        }
+        expect(maxRadius < 1e-9, "the helix stays on the unit cylinder");
+        expect(maxZ < 1e-9, "the helix height equals its parameter");
+        expect(curve.zmin < 0 && curve.zmax > 6.2,
+               "the curve bounds cover the sampled height");
+    }
+
+    {
+        const auto curve = buildCurve3D("1/t", "t", "0", "t", -1, 1, 33);
+        expect(curve.ok, "a curve with a pole still samples its finite points");
+        bool sawNaN = false;
+        bool sawFinite = false;
+        for (double x : curve.curves[0].xs) {
+            if (std::isnan(x)) sawNaN = true;
+            else sawFinite = true;
+        }
+        expect(sawNaN && sawFinite,
+               "the pole becomes a NaN break instead of a false line");
+    }
+
+    {
+        const auto curve = buildCurve3D("q", "t", "0", "t", 0, 1, 16);
+        expect(!curve.ok && curve.error == "plot.unsupported_form",
+               "an unknown curve symbol is refused");
+    }
+
+    {
+        const auto curve = buildCurve3D("t", "t", "t", "t", 1, 1, 16);
+        expect(!curve.ok && curve.error == "plot.empty_window",
+               "an empty curve interval is refused");
+    }
+
+    {
+        const auto curve = buildCurve3D("sqrt(-1-t^2)", "t", "0", "t", 0, 1, 16);
+        expect(!curve.ok && curve.error == "plot.empty_curve",
+               "a curve with no finite point is reported honestly");
+    }
+
+    {
+        const auto mesh = buildParamSurface3D(
+            "sin(u)*cos(v)", "sin(u)*sin(v)", "cos(u)", "u", "v", 0,
+            3.141592653589793, 0, 6.283185307179586, 16, 24);
+        expect(mesh.ok, "the parametric sphere meshes");
+        expect(mesh.nu == 16 && mesh.nv == 24, "the surface reports its grid");
+        expect(mesh.vertices.size() == (size_t)(17 * 25 * 3) &&
+                   mesh.normals.size() == mesh.vertices.size(),
+               "the surface keeps one normal per grid vertex");
+        expect(!mesh.indices.empty() && mesh.indices.size() % 3 == 0,
+               "the surface has whole triangles");
+        expect(!mesh.uClosed && mesh.vClosed,
+               "the sphere is open in u and closed in v");
+        double maxRadius = 0;
+        double maxNormal = 0;
+        double minRadial = 1;
+        for (size_t i = 0; i < mesh.vertices.size() / 3; ++i) {
+            const double x = mesh.vertices[3 * i];
+            const double y = mesh.vertices[3 * i + 1];
+            const double z = mesh.vertices[3 * i + 2];
+            const double nx = mesh.normals[3 * i];
+            const double ny = mesh.normals[3 * i + 1];
+            const double nz = mesh.normals[3 * i + 2];
+            if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) continue;
+            const double radius = std::sqrt(x * x + y * y + z * z);
+            maxRadius = std::max(maxRadius, std::fabs(radius - 1));
+            maxNormal = std::max(
+                maxNormal, std::fabs(std::sqrt(nx * nx + ny * ny + nz * nz) - 1));
+            if (radius > 1e-9) {
+                minRadial = std::min(minRadial, (x * nx + y * ny + z * nz) / radius);
+            }
+        }
+        expect(maxRadius < 1e-9, "every sphere vertex lies on the unit sphere");
+        expect(maxNormal < 1e-9, "every surface normal is a unit vector");
+        expect(minRadial > 0.98, "the surface normals point outward");
+    }
+
+    {
+        const auto mesh = buildParamSurface3D("u", "v", "0", "u", "v", 0, 1, 0, 1, 4,
+                                              4);
+        expect(mesh.ok && mesh.indices.size() / 3 == 32,
+               "a 4x4 parametric patch gives two triangles per cell");
+        bool onPlane = true;
+        bool up = true;
+        for (size_t i = 0; i < mesh.vertices.size() / 3; ++i) {
+            if (std::fabs(mesh.vertices[3 * i + 2]) > 1e-12) onPlane = false;
+            if (std::fabs(mesh.normals[3 * i + 2] - 1) > 1e-12) up = false;
+        }
+        expect(onPlane, "the parametric plane lies at z = 0");
+        expect(up, "the parametric plane normal is +z");
+        expect(!mesh.uClosed && !mesh.vClosed, "an open patch reports itself open");
+    }
+
+    {
+        const auto mesh = buildParamSurface3D("sin(u) + q", "v", "0", "u", "v", 0, 1,
+                                              0, 1, 8, 8);
+        expect(!mesh.ok && mesh.error == "plot.unsupported_form",
+               "an unknown surface symbol is refused");
+    }
+
+    {
+        const auto mesh = buildParamSurface3D("sqrt(-1-u^2)", "v", "0", "u", "v", 0, 1,
+                                              0, 1, 8, 8);
+        expect(!mesh.ok && mesh.error == "plot.empty_mesh",
+               "a surface with no finite quad is reported honestly");
+    }
+
+    {
+        const auto mesh = buildParamSurface3D("u", "v", "0", "u", "v", 1, 1, 0, 1, 8,
+                                              8);
+        expect(!mesh.ok && mesh.error == "plot.empty_window",
+               "an empty surface window is refused");
+    }
+
     if (failures == 0) {
         std::cout << "geometry: all checks passed\n";
         return 0;

@@ -141,6 +141,61 @@ Implicit3DMeshOutput buildImplicit3DMesh(const std::string& input, const std::st
                                          double zmin, double zmax, int resolution,
                                          int maxTriangles = 24000);
 
+// ---------------------------------------------------------------- 3D curves
+
+// One sampled parametric curve.  `xs`, `ys`, `zs` and `ts` share an index;
+// a non-finite sample is stored as NaN so the painter breaks the polyline
+// instead of drawing a line through a pole.
+struct Curve3DSeries {
+    std::string role = "primary";
+    bool numericOnly = true;
+    std::vector<double> ts;
+    std::vector<double> xs;
+    std::vector<double> ys;
+    std::vector<double> zs;
+};
+
+struct Curve3DOutput {
+    bool ok = false;
+    std::string error;
+    double xmin = -5, xmax = 5, ymin = -5, ymax = 5, zmin = -5, zmax = 5;
+    std::vector<Curve3DSeries> curves;
+};
+
+// Samples (x(t), y(t), z(t)) on a uniform grid.  `samples` is the number of
+// points and is clamped to [16, 2000]; the bounds are the finite samples with
+// a five-percent margin (a degenerate axis gets half a unit).
+Curve3DOutput buildCurve3D(const std::string& xExpr, const std::string& yExpr,
+                           const std::string& zExpr, const std::string& var,
+                           double t0, double t1, int samples);
+
+// ------------------------------------------------------- 3D parametric surfaces
+
+// A triangulated parametric surface P(u, v) = (x, y, z).  Vertices are stored
+// row-major, `(nu + 1) * (nv + 1)` of them; undefined grid points are NaN and
+// every quad that touches one is skipped.  Normals are unit vectors from the
+// finite-difference partials, with pole vertices borrowing a neighbour.
+struct ParamSurface3DOutput {
+    bool ok = false;
+    std::string error;
+    double xmin = -4, xmax = 4, ymin = -4, ymax = 4, zmin = -4, zmax = 4;
+    int nu = 0;
+    int nv = 0;
+    bool uClosed = false;
+    bool vClosed = false;
+    std::vector<double> vertices; // flat [x0, y0, z0, ...]
+    std::vector<double> normals;  // flat, same length as vertices
+    std::vector<int> indices;     // triangle corners
+};
+
+// Samples P(u, v) on an (nu+1) x (nv+1) grid.  Both counts are clamped to
+// [4, 96]; an empty window, an unknown symbol or a surface with no finite quad
+// is refused instead of being drawn as an empty picture.
+ParamSurface3DOutput buildParamSurface3D(
+    const std::string& xExpr, const std::string& yExpr, const std::string& zExpr,
+    const std::string& u, const std::string& v, double u0, double u1, double v0,
+    double v1, int nu, int nv);
+
 // Samples z = f(x, y) on a rectangular grid for a contour/heat map.
 SurfaceOutput sampleSurface(const std::string& input, const std::string& x,
                             const std::string& y, double xmin, double xmax, double ymin,

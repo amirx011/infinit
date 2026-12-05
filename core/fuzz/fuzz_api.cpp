@@ -205,8 +205,36 @@ std::string surfaceRequest(std::mt19937_64& rng, const std::string& e) {
     return out;
 }
 
+std::string curve3DRequest(std::mt19937_64& rng, const std::string& e) {
+    std::string out = "{\"mode\":\"curve_3d\",\"input\":\"" + e + "\"";
+    if (rng() % 2) out += ",\"y_expr\":\"" + e + "\"";
+    if (rng() % 2) out += ",\"z_expr\":\"" + e + "\"";
+    if (rng() % 2) out += ",\"var\":\"t\"";
+    out += ",\"t0\":" + std::to_string((int)(rng() % 9) - 4);
+    out += ",\"t1\":" + std::to_string((int)(rng() % 9) + 1);
+    out += ",\"samples\":" + std::to_string(rng() % 2500);
+    out += "}";
+    return out;
+}
+
+std::string paramSurfaceRequest(std::mt19937_64& rng, const std::string& e) {
+    std::string out = "{\"mode\":\"param_surface_3d\",\"input\":\"" + e + "\"";
+    if (rng() % 2) out += ",\"y_expr\":\"" + e + "\"";
+    if (rng() % 2) out += ",\"z_expr\":\"" + e + "\"";
+    if (rng() % 2) out += ",\"u\":\"u\"";
+    if (rng() % 2) out += ",\"v\":\"v\"";
+    out += ",\"u0\":" + std::to_string((int)(rng() % 9) - 4);
+    out += ",\"u1\":" + std::to_string((int)(rng() % 9) + 1);
+    out += ",\"v0\":" + std::to_string((int)(rng() % 9) - 4);
+    out += ",\"v1\":" + std::to_string((int)(rng() % 9) + 1);
+    out += ",\"nu\":" + std::to_string(rng() % 120);
+    out += ",\"nv\":" + std::to_string(rng() % 120);
+    out += "}";
+    return out;
+}
+
 std::string request(std::mt19937_64& rng, const std::string& input) {
-    std::uniform_int_distribution<int> modePick(0, 15);
+    std::uniform_int_distribution<int> modePick(0, 17);
     const int mode = modePick(rng);
     const std::string e = escape(input);
     switch (mode) {
@@ -246,6 +274,10 @@ std::string request(std::mt19937_64& rng, const std::string& input) {
             return implicitMeshRequest(rng, e);
         case 15:
             return surfaceRequest(rng, e);
+        case 16:
+            return curve3DRequest(rng, e);
+        case 17:
+            return paramSurfaceRequest(rng, e);
         default: {
             // Deliberately broken JSON: missing quote, trailing comma, depth.
             std::string broken = "{\"mode\":\"ode\",\"input\":\"" + e;
