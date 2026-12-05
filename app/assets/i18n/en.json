@@ -4974,6 +4974,8 @@
   "check.geom_quadric_class": "The class agrees with the rank and signature",
   "check.geom_quadratic_form_signature": "The signature counts the eigenvalue signs",
   "check.geom_quadratic_form_trace": "The eigenvalues sum to the trace",
+  "check.geom_quadratic_form_cholesky": "$Q = L L^T$",
+  "check.geom_quadratic_form_ellipsoid": "$\\lambda_i a_i^2 = 1$",
   "check.geom_fit_normal_equations": "The coefficients solve the normal equations",
   "check.geom_fit_orthogonal_residual": "The residual is orthogonal to the columns",
   "check.geom_fit_sse": "The sum of squares equals the residual norm",

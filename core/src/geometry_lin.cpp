@@ -1922,6 +1922,77 @@ Result geomQuadraticFormTopicImpl(const TopicRequest& req) {
                                          Mul(Num(-1), traceExpr)})),
                      "", "", "sum lambda = trace Q");
         }
+        // A positive-definite form is an ellipsoid x^T Q x = 1.  The Cholesky
+        // factor Q = L L^T maps it to the unit ball under y = L^T x, and the
+        // semi-axes are 1/sqrt(lambda_i).
+        if (definiteness == "positive definite") {
+            std::vector<std::vector<Ex>> L(n, std::vector<Ex>(n, Num(0)));
+            bool choleskyOk = true;
+            for (int j = 0; j < n && choleskyOk; ++j) {
+                Ex diag = q[j][j];
+                for (int k = 0; k < j; ++k)
+                    diag = Add(diag, Mul(Num(-1), geom::sq(L[j][k])));
+                diag = simplifyStrong(diag);
+                if (!geom::positive(diag)) {
+                    choleskyOk = false;
+                    break;
+                }
+                L[j][j] = simplifyStrong(Sqrt(diag));
+                for (int i = j + 1; i < n; ++i) {
+                    Ex s = q[i][j];
+                    for (int k = 0; k < j; ++k)
+                        s = Add(s, Mul(Num(-1), Mul(L[i][k], L[j][k])));
+                    L[i][j] = simplifyStrong(
+                        Mul(simplifyStrong(s), Pow(L[j][j], Num(-1))));
+                }
+            }
+            if (choleskyOk) {
+                std::string ltext = "[";
+                for (int i = 0; i < n; ++i) {
+                    if (i) ltext += ", ";
+                    ltext += "[";
+                    for (int j = 0; j < n; ++j) {
+                        if (j) ltext += ", ";
+                        ltext += toPlain(L[i][j]);
+                    }
+                    ltext += "]";
+                }
+                ltext += "]";
+                r.functions.push_back("cholesky = " + ltext);
+                r.functions.push_back("ellipsoid = x^T Q x = 1");
+                std::vector<Ex> semiAxis;
+                for (int i = 0; i < n; ++i) {
+                    const Ex axis = simplifyStrong(
+                        Pow(Sqrt(eigen[static_cast<size_t>(i)]), Num(-1)));
+                    semiAxis.push_back(axis);
+                    r.functions.push_back("semi_axis_" +
+                                          std::to_string(i + 1) + " = " +
+                                          toPlain(axis));
+                }
+                bool cholOk = true;
+                for (int i = 0; i < n; ++i)
+                    for (int j = 0; j < n; ++j) {
+                        Ex s = Num(0);
+                        for (int k = 0; k < n; ++k)
+                            s = Add(s, Mul(L[i][k], L[j][k]));
+                        if (!geom::isZeroEx(Add({simplifyStrong(s),
+                                                 Mul(Num(-1), q[i][j])})))
+                            cholOk = false;
+                    }
+                addCheck(r, "check.geom_quadratic_form_cholesky", cholOk, "",
+                         "", "Q = L L^T");
+                bool axisOk = true;
+                for (int i = 0; i < n; ++i) {
+                    const Ex lambda = eigen[static_cast<size_t>(i)];
+                    if (!geom::isZeroEx(Add(
+                            {Mul(lambda, geom::sq(semiAxis[i])),
+                             Mul(Num(-1), Num(1))})))
+                        axisOk = false;
+                }
+                addCheck(r, "check.geom_quadratic_form_ellipsoid", axisOk, "",
+                         "", "lambda_i a_i^2 = 1");
+            }
+        }
     } else {
         r.closedForm = false;
         r.warnings.push_back("warning.geom_quadratic_form_numeric_eigenvalues");

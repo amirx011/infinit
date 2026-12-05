@@ -4974,6 +4974,8 @@
   "check.geom_quadric_class": "رده با رتبه و امضا می‌خواند",
   "check.geom_quadratic_form_signature": "امضا علامت مقدارهای ویژه را می‌شمارد",
   "check.geom_quadratic_form_trace": "مجموع مقدارهای ویژه برابر رد ماتریس است",
+  "check.geom_quadratic_form_cholesky": "$Q = L L^T$",
+  "check.geom_quadratic_form_ellipsoid": "$\\lambda_i a_i^2 = 1$",
   "check.geom_fit_normal_equations": "ضریب‌ها معادله‌های نرمال را حل می‌کنند",
   "check.geom_fit_orthogonal_residual": "باقی‌مانده بر ستون‌ها عمود است",
   "check.geom_fit_sse": "مجموع مربع‌ها برابر نُرم باقی‌مانده است",

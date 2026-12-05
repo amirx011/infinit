@@ -1110,6 +1110,23 @@ def test_quadratic_form_matches_sympy(engine: Engine) -> None:
     assert not nonsymmetric["ok"]
     assert nonsymmetric["error_code"] == "geom_not_symmetric"
 
+    # A positive-definite form is an ellipsoid; its Cholesky factor maps it
+    # to the unit ball and the semi-axes are 1/sqrt(lambda).
+    ellipsoid = topic(
+        engine, "geom_quadratic_form", n=2, m="2 1; 1 2",
+    )
+    assert_checks(ellipsoid)
+    f = functions(ellipsoid)
+    q = sp.Matrix([[2, 1], [1, 2]])
+    lower = sp.Matrix(sp.sympify(f["cholesky"].split(" = ")[1]))
+    assert sp.simplify(lower * lower.T - q) == sp.zeros(2, 2)
+    axes = sorted(
+        sp.sympify(f[f"semi_axis_{index}"].split(" = ")[1])
+        for index in (1, 2)
+    )
+    expected = sorted(1 / sp.sqrt(value) for value in q.eigenvals())
+    assert all(sp.simplify(a - b) == 0 for a, b in zip(axes, expected))
+
 
 def test_least_squares_matches_sympy(engine: Engine) -> None:
     xs = [0, 1, 2, 3]

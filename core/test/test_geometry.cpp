@@ -1251,6 +1251,26 @@ int main() {
                "the eigenvalues are exact and sorted");
         expect(hasCheck(r, "check.geom_quadratic_form_trace"),
                "the trace identity holds");
+        expect(!hasFnContaining(r, "cholesky ="),
+               "an indefinite form has no ellipsoid factor");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_quadratic_form";
+        req.lang = "en";
+        req.strs = {{"n", "2"}, {"m", "4 0; 0 9"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the diagonal ellipsoid verifies");
+        expect(hasFn(r, "cholesky = [[2, 0], [0, 3]]") &&
+                   hasFn(r, "ellipsoid = x^T Q x = 1"),
+               "the Cholesky factor of diag(4,9) is diag(2,3)");
+        expect(hasFn(r, "semi_axis_1 = 1/2") &&
+                   hasFn(r, "semi_axis_2 = 1/3"),
+               "the semi-axes are 1/sqrt(lambda)");
+        expect(hasCheck(r, "check.geom_quadratic_form_cholesky") &&
+                   hasCheck(r, "check.geom_quadratic_form_ellipsoid"),
+               "Q = L L^T and lambda_i a_i^2 = 1");
     }
 
     {

@@ -750,3 +750,4 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `check.geom_fit_circle_center` `check.geom_fit_tls_eigen` `check.geom_fit_tls_centroid`
 `check.geom_fit_line_residual` `error.geom_unknown_fit_kind`
 `check.geom_transform3_svd` `warning.geom_transform_numeric_svd`
+`check.geom_quadratic_form_cholesky` `check.geom_quadratic_form_ellipsoid`
