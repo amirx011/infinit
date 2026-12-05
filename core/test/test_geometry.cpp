@@ -1924,8 +1924,30 @@ int main() {
                "the area ratios are exact");
         expect(hasCheck(r, "check.geom_barycentric_sum") &&
                    hasCheck(r, "check.geom_barycentric_reconstruct") &&
-                   hasCheck(r, "check.geom_barycentric_areas"),
-               "the barycentric checks all pass");
+                   hasCheck(r, "check.geom_barycentric_areas") &&
+                   hasCheck(r, "check.geom_trilinear_relation") &&
+                   hasCheck(r, "check.geom_trilinear_normalized"),
+               "the barycentric and trilinear checks all pass");
+        expect(hasFn(r, "side_a = sqrt(2)") &&
+                   hasFn(r, "trilinear = (1/4*sqrt(2) : 1/4 : 1/4)"),
+               "the trilinears divide the weights by the side lengths");
+    }
+
+    {
+        // Equal trilinears 1 : 1 : 1 give the incenter of the right
+        // isosceles triangle, at distance 1/(sqrt(2) + 2) from both legs.
+        TopicRequest req;
+        req.topic = "geom_barycentric";
+        req.lang = "en";
+        req.strs = {{"case", "trilinear"}, {"tri", "1:1:1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && hasFn(r, "case = trilinear"),
+               "the trilinear branch verifies");
+        expect(hasFn(r, "point = (1/(sqrt(2) + 2), 1/(sqrt(2) + 2))"),
+               "1 : 1 : 1 is the incenter");
+        expect(hasCheck(r, "check.geom_trilinear_relation") &&
+                   hasCheck(r, "check.geom_trilinear_normalized"),
+               "the trilinear identities hold");
     }
 
     {

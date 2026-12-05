@@ -1731,6 +1731,36 @@ def test_barycentric_matches_sympy(engine: Engine) -> None:
     assert sp.simplify(rhs(f["area_pca"]) * 2 / base - beta) == 0
     assert sp.simplify(rhs(f["area_pab"]) * 2 / base - gamma) == 0
 
+    # Trilinears are the barycentrics divided by the opposite side lengths.
+    side_a = sp.sqrt(2)
+    side_b = sp.Integer(1)
+    side_c = sp.Integer(1)
+    assert sp.simplify(rhs(f["side_a"]) - side_a) == 0
+    tri = [
+        sp.sympify(part)
+        for part in f["trilinear"].split(" = ", 1)[1].strip("()").split(" : ")
+    ]
+    assert sp.simplify(side_a * tri[0] - alpha) == 0
+    assert sp.simplify(side_b * tri[1] - beta) == 0
+    assert sp.simplify(side_c * tri[2] - gamma) == 0
+    assert sp.simplify(
+        side_a * tri[0] + side_b * tri[1] + side_c * tri[2] - 1
+    ) == 0
+
+    incenter = topic(
+        engine, "geom_barycentric", case="trilinear", tri="1:1:1",
+    )
+    assert_checks(incenter)
+    inf = functions(incenter)
+    assert inf["case"] == "case = trilinear"
+    assert same_point(
+        point(inf["point"]),
+        sp.Tuple(
+            1 / (side_a + side_b + side_c),
+            1 / (side_a + side_b + side_c),
+        ),
+    )
+
     outside = topic(engine, "geom_barycentric", p="2, 2")
     assert_checks(outside)
     assert functions(outside)["class"] == "class = outside"

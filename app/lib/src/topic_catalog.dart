@@ -5168,6 +5168,7 @@ const kTopicCatalog = <String, TopicSpec>{
         choices: [
           TopicChoice('point', 'topic.geom_barycentric.case.point'),
           TopicChoice('weights', 'topic.geom_barycentric.case.weights'),
+          TopicChoice('trilinear', 'topic.geom_barycentric.case.trilinear'),
         ],
       ),
       TopicField(
@@ -5195,11 +5196,16 @@ const kTopicCatalog = <String, TopicSpec>{
         labelKey: 'topic.geom_barycentric.field.weights.label',
         initial: '1/3, 1/3, 1/3',
       ),
+      TopicField(
+        'tri',
+        labelKey: 'topic.geom_barycentric.field.tri.label',
+        initial: '1, 1, 1',
+      ),
     ],
     examples: [
       'centroid of the reference triangle',
       'point on an edge',
-      'outside point has a negative weight',
+      'trilinears 1 : 1 : 1 give the incenter',
     ],
   ),
   'geom_resultant_elim': TopicSpec(

@@ -33,8 +33,8 @@ std::vector<Ex> parseNumbers(const std::string& raw, const std::string& key) {
     std::string text;
     text.reserve(raw.size());
     for (char ch : raw) {
-        if (ch == ',' || ch == ';' || ch == '[' || ch == ']' || ch == '(' ||
-            ch == ')') {
+        if (ch == ',' || ch == ';' || ch == ':' || ch == '[' || ch == ']' ||
+            ch == '(' || ch == ')') {
             text.push_back(' ');
         } else {
             text.push_back(ch);
@@ -536,10 +536,41 @@ Result geomBarycentricTopicImpl(const TopicRequest& req) {
         return r;
     }
 
+    // Side lengths opposite A, B and C.  Trilinear coordinates are the
+    // barycentric coordinates divided by these lengths.
+    const Ex sideA = simplifyStrong(Sqrt(Add({geom::sq(Add({c.x, Mul(Num(-1), b.x)})),
+                                              geom::sq(Add({c.y, Mul(Num(-1), b.y)}))})));
+    const Ex sideB = simplifyStrong(Sqrt(Add({geom::sq(Add({a.x, Mul(Num(-1), c.x)})),
+                                              geom::sq(Add({a.y, Mul(Num(-1), c.y)}))})));
+    const Ex sideC = simplifyStrong(Sqrt(Add({geom::sq(Add({b.x, Mul(Num(-1), a.x)})),
+                                              geom::sq(Add({b.y, Mul(Num(-1), a.y)}))})));
+
     const std::string mode = req.text("case", "point");
     Ex alpha = Num(0), beta = Num(0), gamma = Num(0);
     Vec2 point{Num(0), Num(0)};
-    if (mode == "weights") {
+    if (mode == "trilinear") {
+        const std::vector<Ex> tri =
+            parseNumbers(req.text("tri", "1, 1, 1"), "tri");
+        if (tri.size() != 3) {
+            geom::failCode(r, "geom_bad_data",
+                           "three trilinear coordinates are required");
+            return r;
+        }
+        const Ex scale = simplifyStrong(
+            Add({Mul(sideA, tri[0]), Mul(sideB, tri[1]), Mul(sideC, tri[2])}));
+        if (geom::isZeroEx(scale)) {
+            geom::failCode(r, "geom_bad_data",
+                           "the trilinear coordinates do not give a finite point");
+            return r;
+        }
+        alpha = simplifyStrong(Mul(sideA, tri[0], Pow(scale, Num(-1))));
+        beta = simplifyStrong(Mul(sideB, tri[1], Pow(scale, Num(-1))));
+        gamma = simplifyStrong(Mul(sideC, tri[2], Pow(scale, Num(-1))));
+        point = {simplifyStrong(Add({Mul(alpha, a.x), Mul(beta, b.x),
+                                     Mul(gamma, c.x)})),
+                 simplifyStrong(Add({Mul(alpha, a.y), Mul(beta, b.y),
+                                     Mul(gamma, c.y)}))};
+    } else if (mode == "weights") {
         const std::vector<Ex> w =
             parseNumbers(req.text("weights", "1/3, 1/3, 1/3"), "weights");
         if (w.size() != 3) {
@@ -635,9 +666,18 @@ Result geomBarycentricTopicImpl(const TopicRequest& req) {
 
     r.solution = Sym("alpha = " + toPlain(alpha) + ", beta = " +
                      toPlain(beta) + ", gamma = " + toPlain(gamma));
+    const Ex triX = simplifyStrong(Mul(alpha, Pow(sideA, Num(-1))));
+    const Ex triY = simplifyStrong(Mul(beta, Pow(sideB, Num(-1))));
+    const Ex triZ = simplifyStrong(Mul(gamma, Pow(sideC, Num(-1))));
+    r.functions.push_back("case = " + mode);
+    r.functions.push_back("side_a = " + toPlain(sideA));
+    r.functions.push_back("side_b = " + toPlain(sideB));
+    r.functions.push_back("side_c = " + toPlain(sideC));
     r.functions.push_back("alpha = " + toPlain(alpha));
     r.functions.push_back("beta = " + toPlain(beta));
     r.functions.push_back("gamma = " + toPlain(gamma));
+    r.functions.push_back("trilinear = (" + toPlain(triX) + " : " +
+                          toPlain(triY) + " : " + toPlain(triZ) + ")");
     r.functions.push_back(
         "sum = " + toPlain(simplifyStrong(Add({alpha, beta, gamma}))));
     r.functions.push_back("point = " + geom::point2Text(point.x, point.y));
@@ -675,6 +715,15 @@ Result geomBarycentricTopicImpl(const TopicRequest& req) {
                                                             Pow(area2, Num(-1))))})),
              "", "", "alpha = [PBC]/[ABC], beta = [PCA]/[ABC], "
                      "gamma = [PAB]/[ABC]");
+    addCheck(r, "check.geom_trilinear_relation",
+             geom::isZeroEx(Add({Mul(sideA, triX), Mul(Num(-1), alpha)})) &&
+                 geom::isZeroEx(Add({Mul(sideB, triY), Mul(Num(-1), beta)})) &&
+                 geom::isZeroEx(Add({Mul(sideC, triZ), Mul(Num(-1), gamma)})),
+             "", "", "alpha = a x, beta = b y, gamma = c z");
+    addCheck(r, "check.geom_trilinear_normalized",
+             geom::isZeroEx(Add({Mul(sideA, triX), Mul(sideB, triY),
+                                 Mul(sideC, triZ), Num(-1)})),
+             "", "", "a x + b y + c z = 1");
     return r;
 }
 
