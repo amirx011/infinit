@@ -1426,6 +1426,33 @@ def test_surface_curvature_graph_and_cylinder(engine: Engine) -> None:
     assert cg["principal_1"] == "principal_1 = -1"
     assert cg["principal_2"] == "principal_2 = 0"
 
+    # Torus exit gate: the Gaussian curvature changes sign across the top
+    # circle (K > 0 outside, K = 0 on the top, K < 0 inside).
+    u, v = sp.symbols("u v", real=True)
+    radius, tube = sp.Integer(2), sp.Integer(1)
+    torus = sp.Matrix([
+        (radius + tube * sp.cos(u)) * sp.cos(v),
+        (radius + tube * sp.cos(u)) * sp.sin(v),
+        tube * sp.sin(u),
+    ])
+    tru, trv = torus.diff(u), torus.diff(v)
+    tnormal = tru.cross(trv)
+    tunit = tnormal / sp.sqrt(tnormal.dot(tnormal))
+    for u0, text, kind in ((sp.Integer(0), "0", "elliptic"),
+                           (sp.pi / 2, "pi/2", "parabolic"),
+                           (sp.pi, "pi", "hyperbolic")):
+        *_, tK, tH = _forms_at(torus, tru, trv, tunit, u, v, u0, sp.Integer(0))
+        native_torus = topic(
+            engine, "geom_surface_curvature",
+            form="parametric", x="(2+cos(u))*cos(v)",
+            y="(2+cos(u))*sin(v)", z="sin(u)", u0=text, v0="0",
+        )
+        assert_checks(native_torus)
+        tf = functions(native_torus)
+        assert plain(native_torus["solution"]) == f"type = {kind}"
+        assert sp.simplify(rhs(tf["K"]) - tK) == 0
+        assert sp.simplify(rhs(tf["H"]) - tH) == 0
+
 
 def test_surface_curves_asymptotic_directions(engine: Engine) -> None:
     native = topic(

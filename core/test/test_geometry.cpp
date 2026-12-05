@@ -1660,6 +1660,43 @@ int main() {
     }
 
     {
+        // Torus exit gate: K > 0 outside, K = 0 on the top circle and K < 0
+        // on the inner equator.  R = 2, r = 1 gives K = cos(u)/(2 + cos(u)).
+        struct TorusCase {
+            const char* u0;
+            const char* type;
+            const char* K;
+            const char* H;
+        };
+        const TorusCase cases[] = {
+            {"0", "elliptic", "K = 1/3", "H = 2/3"},
+            {"pi/2", "parabolic", "K = 0", "H = 1/2"},
+            {"pi", "hyperbolic", "K = -1", "H = 0"},
+        };
+        for (const TorusCase& c : cases) {
+            TopicRequest req;
+            req.topic = "geom_surface_curvature";
+            req.lang = "en";
+            req.strs = {{"form", "parametric"},
+                        {"x", "(2+cos(u))*cos(v)"},
+                        {"y", "(2+cos(u))*sin(v)"},
+                        {"z", "sin(u)"},
+                        {"u0", c.u0},
+                        {"v0", "0"}};
+            const Result r = solveTopic(req);
+            expect(r.ok && r.verified,
+                   std::string("the torus verifies at u = ") + c.u0);
+            expect(r.solution &&
+                       toPlain(r.solution) ==
+                           std::string("type = ") + c.type,
+                   std::string("the torus is ") + c.type + " at u = " + c.u0);
+            expect(hasFn(r, c.K) && hasFn(r, c.H),
+                   std::string("the torus curvature is exact at u = ") +
+                       c.u0);
+        }
+    }
+
+    {
         // On the saddle the asymptotic directions are 45 and 135 degrees.
         TopicRequest req;
         req.topic = "geom_surface_curves";
