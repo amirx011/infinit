@@ -494,7 +494,8 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
             numberArg(req, "u1", 2.0 * 3.14159265358979323846),
             numberArg(req, "v0", 0.0),
             numberArg(req, "v1", 2.0 * 3.14159265358979323846),
-            (int)numberArg(req, "nu", 32), (int)numberArg(req, "nv", 32));
+            (int)numberArg(req, "nu", 32), (int)numberArg(req, "nv", 32),
+            req.boolean("curvature", false));
         if (!mesh.ok) return graphError(mode, mesh.error);
         std::ostringstream o;
         o << "{\"ok\":true,\"mode\":\"param_surface_3d\""
@@ -512,7 +513,15 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
             o << mesh.indices[i];
         }
         o << "],\"vertex_count\":" << (mesh.vertices.size() / 3)
-          << ",\"triangle_count\":" << (mesh.indices.size() / 3) << "}";
+          << ",\"triangle_count\":" << (mesh.indices.size() / 3);
+        if (mesh.curvatureNumeric) {
+            o << ",\"curvature_numeric\":true"
+              << ",\"gaussian_curvature\":"
+              << numArrayJson(mesh.gaussianCurvature)
+              << ",\"mean_curvature\":"
+              << numArrayJson(mesh.meanCurvature);
+        }
+        o << "}";
         return o.str();
     }
     if (mode == "geom_scene_2d") {

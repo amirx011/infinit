@@ -186,15 +186,23 @@ struct ParamSurface3DOutput {
     std::vector<double> vertices; // flat [x0, y0, z0, ...]
     std::vector<double> normals;  // flat, same length as vertices
     std::vector<int> indices;     // triangle corners
+    // Numeric Gaussian and mean curvature per vertex, filled only when asked
+    // for.  They are finite differences of the same parametrization, so they
+    // are a numeric presentation and never claim a closed form.  Undefined
+    // grid points stay NaN.
+    std::vector<double> gaussianCurvature;
+    std::vector<double> meanCurvature;
+    bool curvatureNumeric = false;
 };
 
 // Samples P(u, v) on an (nu+1) x (nv+1) grid.  Both counts are clamped to
 // [4, 96]; an empty window, an unknown symbol or a surface with no finite quad
-// is refused instead of being drawn as an empty picture.
+// is refused instead of being drawn as an empty picture.  With `curvature` set
+// the output also carries the numeric K/H arrays for a heat map.
 ParamSurface3DOutput buildParamSurface3D(
     const std::string& xExpr, const std::string& yExpr, const std::string& zExpr,
     const std::string& u, const std::string& v, double u0, double u1, double v0,
-    double v1, int nu, int nv);
+    double v1, int nu, int nv, bool curvature = false);
 
 // Samples z = f(x, y) on a rectangular grid for a contour/heat map.
 SurfaceOutput sampleSurface(const std::string& input, const std::string& x,

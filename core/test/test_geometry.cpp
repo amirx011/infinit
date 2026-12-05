@@ -2327,6 +2327,53 @@ int main() {
     }
 
     {
+        // The curvature arrays are numeric finite differences: on the unit
+        // sphere K = 1 and H = -1 up to the grid error.
+        const auto mesh = buildParamSurface3D(
+            "sin(u)*cos(v)", "sin(u)*sin(v)", "cos(u)", "u", "v", 0,
+            3.141592653589793, 0, 6.283185307179586, 32, 32, true);
+        expect(mesh.ok && mesh.curvatureNumeric,
+               "the curvature arrays are requested");
+        expect(mesh.gaussianCurvature.size() == mesh.vertices.size() / 3 &&
+                   mesh.meanCurvature.size() == mesh.gaussianCurvature.size(),
+               "there is one K and one H per grid vertex");
+        double maxK = 0, maxH = 0;
+        int counted = 0;
+        for (size_t i = 0; i < mesh.gaussianCurvature.size(); ++i) {
+            const double K = mesh.gaussianCurvature[i];
+            const double H = mesh.meanCurvature[i];
+            if (!std::isfinite(K) || !std::isfinite(H)) continue;
+            maxK = std::max(maxK, std::fabs(K - 1.0));
+            maxH = std::max(maxH, std::fabs(H + 1.0));
+            ++counted;
+        }
+        expect(counted > 800, "the interior grid carries curvature");
+        expect(maxK < 1e-2 && maxH < 1e-2,
+               "the sphere heat map matches K = 1 and H = -1");
+    }
+
+    {
+        // The torus changes sign: K > 0 outside, K = 0 on the top circle and
+        // K < 0 on the inner equator.
+        const auto mesh = buildParamSurface3D(
+            "(2+cos(u))*cos(v)", "(2+cos(u))*sin(v)", "sin(u)", "u", "v", 0,
+            6.283185307179586, 0, 6.283185307179586, 32, 32, true);
+        expect(mesh.ok && mesh.curvatureNumeric,
+               "the torus curvature is requested");
+        double minK = 1e9, maxK = -1e9, closestToZero = 1e9;
+        for (const double K : mesh.gaussianCurvature) {
+            if (!std::isfinite(K)) continue;
+            minK = std::min(minK, K);
+            maxK = std::max(maxK, K);
+            closestToZero = std::min(closestToZero, std::fabs(K));
+        }
+        expect(minK < -0.9 && maxK > 0.3,
+               "the torus has both negative and positive curvature");
+        expect(closestToZero < 1e-9,
+               "the top circle has zero Gaussian curvature");
+    }
+
+    {
         const auto mesh = buildParamSurface3D("u", "v", "0", "u", "v", 0, 1, 0, 1, 4,
                                               4);
         expect(mesh.ok && mesh.indices.size() / 3 == 32,

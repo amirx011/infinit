@@ -1180,6 +1180,7 @@ class NativeEngine {
     double v1 = 6.283185307179586,
     int nu = 32,
     int nv = 32,
+    bool curvature = false,
   }) async => ImplicitMeshResult.fromJson(
     await _graphAsync({
       'mode': 'param_surface_3d',
@@ -1194,6 +1195,7 @@ class NativeEngine {
       'v1': v1,
       'nu': nu,
       'nv': nv,
+      'curvature': curvature,
     }),
   );
 }

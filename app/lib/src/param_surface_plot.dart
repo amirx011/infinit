@@ -30,6 +30,7 @@ class ParamSurfacePlot extends StatefulWidget {
     this.nv = 32,
     this.height = 380,
     this.title,
+    this.curvatureMode = CurvatureMode.none,
   });
 
   final NativeEngine? engine;
@@ -47,6 +48,7 @@ class ParamSurfacePlot extends StatefulWidget {
   final int nv;
   final double height;
   final String? title;
+  final CurvatureMode curvatureMode;
 
   @override
   State<ParamSurfacePlot> createState() => _ParamSurfacePlotState();
@@ -78,7 +80,8 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
         oldWidget.v0 != widget.v0 ||
         oldWidget.v1 != widget.v1 ||
         oldWidget.nu != widget.nu ||
-        oldWidget.nv != widget.nv) {
+        oldWidget.nv != widget.nv ||
+        oldWidget.curvatureMode != widget.curvatureMode) {
       _load();
     }
   }
@@ -119,6 +122,7 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
         v1: widget.v1,
         nu: widget.nu,
         nv: widget.nv,
+        curvature: widget.curvatureMode != CurvatureMode.none,
       );
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -134,6 +138,51 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
         _error = engineFailureMessage(e, widget.l10n);
       });
     }
+  }
+
+  Widget _curvatureLegend(ImplicitMeshResult mesh) {
+    final c = context.colors;
+    final field = widget.curvatureMode == CurvatureMode.gaussian
+        ? mesh.gaussianCurvature
+        : mesh.meanCurvature;
+    var lo = double.infinity;
+    var hi = -double.infinity;
+    for (final value in field) {
+      if (!value.isFinite) continue;
+      if (value < lo) lo = value;
+      if (value > hi) hi = value;
+    }
+    if (!lo.isFinite || !hi.isFinite) return const SizedBox.shrink();
+    final scale = lo.abs() > hi.abs() ? lo.abs() : hi.abs();
+    final label = widget.curvatureMode == CurvatureMode.gaussian
+        ? widget.l10n.t('ui.gaussian_curvature')
+        : widget.l10n.t('ui.mean_curvature');
+    final neutral = Color.lerp(c.card, c.line, 0.45)!;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Container(
+              height: 8,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(4),
+                gradient: LinearGradient(
+                  colors: [c.info, neutral, c.warning],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            '-${scale.toStringAsFixed(3)} … ${scale.toStringAsFixed(3)}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -211,7 +260,11 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
                 height: widget.height,
                 child: CustomPaint(
                   key: const ValueKey('param-surface-ready'),
-                  painter: Mesh3DPainter(mesh: mesh, colors: c),
+                  painter: Mesh3DPainter(
+                    mesh: mesh,
+                    colors: c,
+                    curvatureMode: widget.curvatureMode,
+                  ),
                   size: Size.infinite,
                 ),
               ),
@@ -231,6 +284,7 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
                 ),
               ],
             ),
+            _curvatureLegend(mesh),
           ],
         ],
       ),

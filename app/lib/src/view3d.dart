@@ -94,11 +94,20 @@ class View3D {
 /// Paints a triangle mesh with back-to-front depth sorting and Lambertian
 /// shading from its per-vertex normals.  No 3D package is involved, so the
 /// same painter runs on every platform the app supports.
+/// Which numeric curvature field colours the mesh.  [none] keeps the plain
+/// shaded material.
+enum CurvatureMode { none, gaussian, mean }
+
 class Mesh3DPainter extends CustomPainter {
-  Mesh3DPainter({required this.mesh, required this.colors});
+  Mesh3DPainter({
+    required this.mesh,
+    required this.colors,
+    this.curvatureMode = CurvatureMode.none,
+  });
 
   final ImplicitMeshResult mesh;
   final OdeColors colors;
+  final CurvatureMode curvatureMode;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -136,6 +145,21 @@ class Mesh3DPainter extends CustomPainter {
     }
 
     final light = View3D.unit(-0.38, -0.55, 0.74);
+    final field = curvatureMode == CurvatureMode.gaussian
+        ? mesh.gaussianCurvature
+        : (curvatureMode == CurvatureMode.mean
+              ? mesh.meanCurvature
+              : const <double>[]);
+    final heatmap = field.length == mesh.vertexCount;
+    var heatScale = 0.0;
+    if (heatmap) {
+      for (final value in field) {
+        if (value.isFinite) {
+          heatScale = math.max(heatScale, value.abs());
+        }
+      }
+      if (!(heatScale > 1e-12)) heatScale = 0.0;
+    }
     final triangles = <_Triangle>[];
     for (var i = 0; i + 2 < indices.length; i += 3) {
       final a = indices[i];
@@ -168,6 +192,15 @@ class Mesh3DPainter extends CustomPainter {
         0.0,
         normal.x * light.x + normal.y * light.y + normal.z * light.z,
       );
+      double? curvature;
+      if (heatmap) {
+        final ka = field[a];
+        final kb = field[b];
+        final kc = field[c];
+        if (ka.isFinite && kb.isFinite && kc.isFinite) {
+          curvature = (ka + kb + kc) / 3;
+        }
+      }
       triangles.add(
         _Triangle(
           a: pa,
@@ -175,6 +208,7 @@ class Mesh3DPainter extends CustomPainter {
           c: pc,
           depth: (depths[a] + depths[b] + depths[c]) / 3,
           shade: 0.34 + 0.66 * intensity,
+          curvature: curvature,
         ),
       );
     }
@@ -185,6 +219,7 @@ class Mesh3DPainter extends CustomPainter {
     final base = Color.lerp(colors.accent, colors.creative, 0.35)!;
     final path = Path();
     final paint = Paint()..style = PaintingStyle.fill;
+    final neutral = Color.lerp(colors.card, colors.line, 0.45)!;
     for (final t in triangles) {
       path
         ..reset()
@@ -192,7 +227,16 @@ class Mesh3DPainter extends CustomPainter {
         ..lineTo(t.b.dx, t.b.dy)
         ..lineTo(t.c.dx, t.c.dy)
         ..close();
-      paint.color = Color.lerp(colors.card, base, t.shade.clamp(0.0, 1.0))!;
+      final curvature = t.curvature;
+      if (heatmap && heatScale > 0 && curvature != null) {
+        final ratio = (curvature / heatScale).clamp(-1.0, 1.0);
+        final tint = ratio < 0
+            ? Color.lerp(neutral, colors.info, -ratio)!
+            : Color.lerp(neutral, colors.warning, ratio)!;
+        paint.color = Color.lerp(colors.card, tint, 0.35 + 0.65 * t.shade)!;
+      } else {
+        paint.color = Color.lerp(colors.card, base, t.shade.clamp(0.0, 1.0))!;
+      }
       canvas.drawPath(path, paint);
     }
 
@@ -211,7 +255,9 @@ class Mesh3DPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant Mesh3DPainter oldDelegate) =>
-      oldDelegate.mesh != mesh || oldDelegate.colors != colors;
+      oldDelegate.mesh != mesh ||
+      oldDelegate.colors != colors ||
+      oldDelegate.curvatureMode != curvatureMode;
 }
 
 class _Triangle {
@@ -221,6 +267,7 @@ class _Triangle {
     required this.c,
     required this.depth,
     required this.shade,
+    this.curvature,
   });
 
   final Offset a;
@@ -228,4 +275,5 @@ class _Triangle {
   final Offset c;
   final double depth;
   final double shade;
+  final double? curvature;
 }

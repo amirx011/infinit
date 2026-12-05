@@ -1096,6 +1096,9 @@ class ImplicitMeshResult {
     this.nv = 0,
     this.uClosed = false,
     this.vClosed = false,
+    this.curvatureNumeric = false,
+    this.gaussianCurvature = const [],
+    this.meanCurvature = const [],
   });
 
   final bool ok;
@@ -1117,6 +1120,12 @@ class ImplicitMeshResult {
   final int nv;
   final bool uClosed;
   final bool vClosed;
+
+  /// Numeric K/H per vertex for a heat map.  Empty unless the caller asked
+  /// the engine for curvature; NaN marks an undefined grid point.
+  final bool curvatureNumeric;
+  final List<double> gaussianCurvature;
+  final List<double> meanCurvature;
 
   /// Flat xyz triples; [normals] has the same length.
   final List<double> vertices;
@@ -1154,6 +1163,9 @@ class ImplicitMeshResult {
         nv: (j['nv'] as num?)?.toInt() ?? 0,
         uClosed: j['u_closed'] == true,
         vClosed: j['v_closed'] == true,
+        curvatureNumeric: j['curvature_numeric'] == true,
+        gaussianCurvature: doubleList(j['gaussian_curvature']),
+        meanCurvature: doubleList(j['mean_curvature']),
       );
 }
 

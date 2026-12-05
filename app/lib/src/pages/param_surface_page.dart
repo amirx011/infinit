@@ -5,6 +5,7 @@ import '../l10n.dart';
 import '../native_engine.dart';
 import '../param_surface_plot.dart';
 import '../theme.dart';
+import '../view3d.dart';
 import '../widgets.dart';
 
 class ParamSurfacePage extends StatefulWidget {
@@ -35,6 +36,7 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
   final _v1 = TextEditingController(text: '6.283185');
 
   int _resolution = 32;
+  CurvatureMode _curvatureMode = CurvatureMode.none;
   _Drawing? _drawing;
   String? _error;
 
@@ -257,6 +259,33 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
               ),
               const SizedBox(height: 14),
               Text(
+                l.t('ui.curvature'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              SegmentedButton<CurvatureMode>(
+                segments: [
+                  ButtonSegment(
+                    value: CurvatureMode.none,
+                    label: Text(l.t('ui.curvature_none')),
+                  ),
+                  ButtonSegment(
+                    value: CurvatureMode.gaussian,
+                    label: Text(l.t('ui.gaussian_curvature')),
+                  ),
+                  ButtonSegment(
+                    value: CurvatureMode.mean,
+                    label: Text(l.t('ui.mean_curvature')),
+                  ),
+                ],
+                selected: {_curvatureMode},
+                showSelectedIcon: false,
+                onSelectionChanged: (value) {
+                  setState(() => _curvatureMode = value.first);
+                },
+              ),
+              const SizedBox(height: 14),
+              Text(
                 l.t('ui.examples'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -318,6 +347,7 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
             v1: drawing.v1,
             nu: drawing.nu,
             nv: drawing.nv,
+            curvatureMode: _curvatureMode,
             title:
                 'x = ${drawing.xExpr},  y = ${drawing.yExpr},  z = ${drawing.zExpr}',
           ),

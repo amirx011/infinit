@@ -175,7 +175,7 @@ Curve3DOutput buildCurve3D(const std::string& xExpr, const std::string& yExpr,
 ParamSurface3DOutput buildParamSurface3D(
     const std::string& xExpr, const std::string& yExpr, const std::string& zExpr,
     const std::string& u, const std::string& v, double u0, double u1, double v0,
-    double v1, int nu, int nv) {
+    double v1, int nu, int nv, bool curvature) {
     ParamSurface3DOutput out;
     if (!(u0 < u1) || !(v0 < v1)) {
         out.error = "plot.empty_window";
@@ -254,6 +254,85 @@ ParamSurface3DOutput buildParamSurface3D(
                 hi[k] = std::max(hi[k], values[k]);
             }
         }
+    }
+
+    if (curvature) {
+        // Numeric K and H from central differences of the parametrization.
+        // They are a presentation of the same surface, so they never claim a
+        // closed form and stay NaN where a partial is undefined.
+        out.gaussianCurvature.assign(vertexCount, kNaN);
+        out.meanCurvature.assign(vertexCount, kNaN);
+        auto evalCoord = [&](RealProgram& p, std::vector<double>& slots,
+                             double uArg, double vArg) {
+            const int iu = slotOf(p, vu);
+            const int iv = slotOf(p, vv);
+            if (iu >= 0) slots[(size_t)iu] = uArg;
+            if (iv >= 0) slots[(size_t)iv] = vArg;
+            return p.eval(slots.data());
+        };
+        auto samplePoint = [&](double uArg, double vArg, Vec3* p) -> bool {
+            const double x = evalCoord(px, slotsX, uArg, vArg);
+            const double y = evalCoord(py, slotsY, uArg, vArg);
+            const double z = evalCoord(pz, slotsZ, uArg, vArg);
+            if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+                return false;
+            *p = {x, y, z};
+            return true;
+        };
+        const double hu = std::max(1e-9, du * 0.5);
+        const double hv = std::max(1e-9, dv * 0.5);
+        for (int j = 1; j < nV; ++j) {
+            const double vVal = v0 + dv * (double)j;
+            for (int i = 1; i < nU; ++i) {
+                const double uVal = u0 + du * (double)i;
+                Vec3 p0, puPlus, pvPlus, puMinus, pvMinus, puPlusVPlus;
+                if (!samplePoint(uVal, vVal, &p0) ||
+                    !samplePoint(uVal + hu, vVal, &puPlus) ||
+                    !samplePoint(uVal - hu, vVal, &puMinus) ||
+                    !samplePoint(uVal, vVal + hv, &pvPlus) ||
+                    !samplePoint(uVal, vVal - hv, &pvMinus) ||
+                    !samplePoint(uVal + hu, vVal + hv, &puPlusVPlus))
+                    continue;
+                Vec3 puMinusVPlus, puPlusVMinus, puMinusVMinus;
+                if (!samplePoint(uVal - hu, vVal + hv, &puMinusVPlus) ||
+                    !samplePoint(uVal + hu, vVal - hv, &puPlusVMinus) ||
+                    !samplePoint(uVal - hu, vVal - hv, &puMinusVMinus))
+                    continue;
+                Vec3 ru, rv, ruu, rvv, ruv;
+                for (int k = 0; k < 3; ++k) {
+                    ru[k] = (puPlus[k] - puMinus[k]) / (2.0 * hu);
+                    rv[k] = (pvPlus[k] - pvMinus[k]) / (2.0 * hv);
+                    ruu[k] =
+                        (puPlus[k] - 2.0 * p0[k] + puMinus[k]) / (hu * hu);
+                    rvv[k] =
+                        (pvPlus[k] - 2.0 * p0[k] + pvMinus[k]) / (hv * hv);
+                    ruv[k] = (puPlusVPlus[k] - puPlusVMinus[k] -
+                              puMinusVPlus[k] + puMinusVMinus[k]) /
+                             (4.0 * hu * hv);
+                }
+                const double E = ru[0] * ru[0] + ru[1] * ru[1] + ru[2] * ru[2];
+                const double F = ru[0] * rv[0] + ru[1] * rv[1] + ru[2] * rv[2];
+                const double G = rv[0] * rv[0] + rv[1] * rv[1] + rv[2] * rv[2];
+                const double denom = E * G - F * F;
+                if (!(denom > 1e-18) || !std::isfinite(denom)) continue;
+                const double nx = ru[1] * rv[2] - ru[2] * rv[1];
+                const double ny = ru[2] * rv[0] - ru[0] * rv[2];
+                const double nz = ru[0] * rv[1] - ru[1] * rv[0];
+                const double len = std::sqrt(nx * nx + ny * ny + nz * nz);
+                if (!(len > 1e-12) || !std::isfinite(len)) continue;
+                const double ux = nx / len, uy = ny / len, uz = nz / len;
+                const double e = ux * ruu[0] + uy * ruu[1] + uz * ruu[2];
+                const double f = ux * ruv[0] + uy * ruv[1] + uz * ruv[2];
+                const double g = ux * rvv[0] + uy * rvv[1] + uz * rvv[2];
+                const double K = (e * g - f * f) / denom;
+                const double H = (e * G - 2.0 * f * F + g * E) / (2.0 * denom);
+                if (!std::isfinite(K) || !std::isfinite(H)) continue;
+                const size_t index = (size_t)j * (size_t)cols + (size_t)i;
+                out.gaussianCurvature[index] = K;
+                out.meanCurvature[index] = H;
+            }
+        }
+        out.curvatureNumeric = true;
     }
 
     auto point = [&](int i, int j) -> Vec3 {

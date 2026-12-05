@@ -2106,6 +2106,33 @@ def test_param_surface_3d_matches_the_sphere(engine: Engine) -> None:
     assert all(abs(plane["normals"][3 * i + 2] - 1) < 1e-12
                for i in range(plane["vertex_count"]))
 
+    curved = engine.call(
+        {"mode": "param_surface_3d", "input": "sin(u)*cos(v)",
+         "y_expr": "sin(u)*sin(v)", "z_expr": "cos(u)",
+         "u0": 0, "u1": math.pi, "v0": 0, "v1": 2 * math.pi,
+         "nu": 32, "nv": 32, "curvature": True}
+    )
+    assert curved["ok"], curved.get("error")
+    assert curved["curvature_numeric"]
+    assert len(curved["gaussian_curvature"]) == curved["vertex_count"]
+    assert len(curved["mean_curvature"]) == curved["vertex_count"]
+    ks = [v for v in curved["gaussian_curvature"] if v is not None]
+    hs = [v for v in curved["mean_curvature"] if v is not None]
+    assert len(ks) > 800
+    assert all(abs(v - 1.0) < 1e-2 for v in ks)
+    assert all(abs(v + 1.0) < 1e-2 for v in hs)
+
+    torus = engine.call(
+        {"mode": "param_surface_3d", "input": "(2+cos(u))*cos(v)",
+         "y_expr": "(2+cos(u))*sin(v)", "z_expr": "sin(u)",
+         "u0": 0, "u1": 2 * math.pi, "v0": 0, "v1": 2 * math.pi,
+         "nu": 32, "nv": 32, "curvature": True}
+    )
+    assert torus["ok"], torus.get("error")
+    tk = [v for v in torus["gaussian_curvature"] if v is not None]
+    assert min(tk) < -0.9 and max(tk) > 0.3
+    assert any(abs(v) < 1e-9 for v in tk)
+
     bad = engine.call(
         {"mode": "param_surface_3d", "input": "sin(u) + q", "y_expr": "v",
          "z_expr": "0"}
