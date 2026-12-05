@@ -254,20 +254,14 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
               ),
             )
           else if (mesh != null) ...[
-            Semantics(
-              label: widget.l10n.t('ui.graph'),
-              child: SizedBox(
-                height: widget.height,
-                child: CustomPaint(
-                  key: const ValueKey('param-surface-ready'),
-                  painter: Mesh3DPainter(
-                    mesh: Mesh3DData.fromImplicit(mesh),
-                    colors: c,
-                    curvatureMode: widget.curvatureMode,
-                  ),
-                  size: Size.infinite,
-                ),
-              ),
+            Mesh3DView(
+              mesh: Mesh3DData.fromImplicit(mesh),
+              colors: c,
+              height: widget.height,
+              graphLabel: widget.l10n.t('ui.graph'),
+              resetLabel: widget.l10n.t('ui.reset_view'),
+              curvatureMode: widget.curvatureMode,
+              readyKey: const ValueKey('param-surface-ready'),
             ),
             const SizedBox(height: 10),
             Row(

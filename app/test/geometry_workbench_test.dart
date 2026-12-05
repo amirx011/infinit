@@ -8,6 +8,7 @@ import 'package:infinit/src/pages/topic_workbench_page.dart';
 import 'package:infinit/src/solid_preview.dart';
 import 'package:infinit/src/theme.dart';
 import 'package:infinit/src/topic_catalog.dart';
+import 'package:infinit/src/view3d.dart';
 
 Future<void> _waitFor(WidgetTester tester, Finder finder) async {
   for (var attempt = 0; attempt < 60; attempt++) {
@@ -141,6 +142,39 @@ void main() {
       expect(mesh.ymin, lessThan(mesh.ymax), reason: solid);
       expect(mesh.zmin, lessThan(mesh.zmax), reason: solid);
     }
+  });
+
+  testWidgets('the mesh view orbits and resets', (tester) async {
+    final mesh = SolidMesh.build({'solid': 'sphere', 'r': 2})!;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: true),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Mesh3DView(
+              mesh: mesh,
+              colors: context.colors,
+              graphLabel: 'Graph',
+              resetLabel: 'Reset the view',
+              readyKey: const ValueKey('mesh-view'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byIcon(Icons.restart_alt_rounded), findsNothing);
+
+    await tester.drag(
+      find.byKey(const ValueKey('mesh-view')),
+      const Offset(60, 30),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.restart_alt_rounded), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.restart_alt_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.restart_alt_rounded), findsNothing);
   });
 
   testWidgets('geom_solids_3d draws the schematic preview', (tester) async {

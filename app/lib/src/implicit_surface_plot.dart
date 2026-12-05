@@ -207,19 +207,13 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
               ),
             )
           else if (mesh != null) ...[
-            Semantics(
-              label: widget.l10n.t('ui.graph'),
-              child: SizedBox(
-                height: widget.height,
-                child: CustomPaint(
-                  key: const ValueKey('implicit-surface-ready'),
-                  painter: Mesh3DPainter(
-                    mesh: Mesh3DData.fromImplicit(mesh),
-                    colors: c,
-                  ),
-                  size: Size.infinite,
-                ),
-              ),
+            Mesh3DView(
+              mesh: Mesh3DData.fromImplicit(mesh),
+              colors: c,
+              height: widget.height,
+              graphLabel: widget.l10n.t('ui.graph'),
+              resetLabel: widget.l10n.t('ui.reset_view'),
+              readyKey: const ValueKey('implicit-surface-ready'),
             ),
             const SizedBox(height: 10),
             Row(

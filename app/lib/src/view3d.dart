@@ -43,18 +43,28 @@ class View3D {
     required this.center,
     required this.radius,
     required this.size,
+    this.yaw = defaultYaw,
+    this.pitch = defaultPitch,
+    this.zoom = 1.0,
+    this.pan = Offset.zero,
   });
 
   final Vec3 center;
   final double radius;
   final Size size;
+  final double yaw;
+  final double pitch;
+  final double zoom;
+  final Offset pan;
 
-  static const double yaw = -0.62;
-  static const double pitch = 0.46;
+  static const double defaultYaw = -0.62;
+  static const double defaultPitch = 0.46;
 
-  double get scale => 0.40 * math.min(size.width, size.height) / radius;
+  double get scale =>
+      0.40 * math.min(size.width, size.height) / radius * zoom;
 
-  Offset get origin => Offset(size.width / 2, size.height / 2);
+  Offset get origin =>
+      Offset(size.width / 2 + pan.dx, size.height / 2 + pan.dy);
 
   /// Rotates a relative vector into view space: x is right, y is depth (into
   /// the screen) and z is up.
@@ -169,11 +179,19 @@ class Mesh3DPainter extends CustomPainter {
     required this.mesh,
     required this.colors,
     this.curvatureMode = CurvatureMode.none,
+    this.yaw = View3D.defaultYaw,
+    this.pitch = View3D.defaultPitch,
+    this.zoom = 1.0,
+    this.pan = Offset.zero,
   });
 
   final Mesh3DData mesh;
   final OdeColors colors;
   final CurvatureMode curvatureMode;
+  final double yaw;
+  final double pitch;
+  final double zoom;
+  final Offset pan;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -198,6 +216,10 @@ class Mesh3DPainter extends CustomPainter {
       ),
       radius: radius,
       size: size,
+      yaw: yaw,
+      pitch: pitch,
+      zoom: zoom,
+      pan: pan,
     );
 
     final projected = List<Offset>.filled(mesh.vertexCount, Offset.zero);
@@ -323,7 +345,135 @@ class Mesh3DPainter extends CustomPainter {
   bool shouldRepaint(covariant Mesh3DPainter oldDelegate) =>
       oldDelegate.mesh != mesh ||
       oldDelegate.colors != colors ||
-      oldDelegate.curvatureMode != curvatureMode;
+      oldDelegate.curvatureMode != curvatureMode ||
+      oldDelegate.yaw != yaw ||
+      oldDelegate.pitch != pitch ||
+      oldDelegate.zoom != zoom ||
+      oldDelegate.pan != pan;
+}
+
+/// An interactive wrapper around [Mesh3DPainter]: one-finger drag orbits,
+/// two-finger drag pans, pinch zooms, and a double tap (or the reset button)
+/// returns to the fitted isometric view.
+class Mesh3DView extends StatefulWidget {
+  const Mesh3DView({
+    super.key,
+    required this.mesh,
+    required this.colors,
+    required this.graphLabel,
+    required this.resetLabel,
+    this.curvatureMode = CurvatureMode.none,
+    this.height = 320,
+    this.readyKey,
+  });
+
+  final Mesh3DData mesh;
+  final OdeColors colors;
+  final String graphLabel;
+  final String resetLabel;
+  final CurvatureMode curvatureMode;
+  final double height;
+  final Key? readyKey;
+
+  @override
+  State<Mesh3DView> createState() => _Mesh3DViewState();
+}
+
+class _Mesh3DViewState extends State<Mesh3DView> {
+  double _yaw = View3D.defaultYaw;
+  double _pitch = View3D.defaultPitch;
+  double _zoom = 1.0;
+  Offset _pan = Offset.zero;
+  double _startYaw = View3D.defaultYaw;
+  double _startPitch = View3D.defaultPitch;
+  double _startZoom = 1.0;
+  Offset _startPan = Offset.zero;
+  Offset _startFocal = Offset.zero;
+
+  bool get _moved =>
+      _zoom != 1.0 ||
+      _pan != Offset.zero ||
+      _yaw != View3D.defaultYaw ||
+      _pitch != View3D.defaultPitch;
+
+  void _reset() {
+    setState(() {
+      _yaw = View3D.defaultYaw;
+      _pitch = View3D.defaultPitch;
+      _zoom = 1.0;
+      _pan = Offset.zero;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.colors;
+    return Semantics(
+      label: widget.graphLabel,
+      child: SizedBox(
+        height: widget.height,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onScaleStart: (details) {
+                  _startYaw = _yaw;
+                  _startPitch = _pitch;
+                  _startZoom = _zoom;
+                  _startPan = _pan;
+                  _startFocal = details.localFocalPoint;
+                },
+                onScaleUpdate: (details) {
+                  setState(() {
+                    if (details.pointerCount >= 2) {
+                      _zoom = (_startZoom * details.scale).clamp(0.45, 8.0);
+                      _pan =
+                          _startPan + (details.localFocalPoint - _startFocal);
+                    } else {
+                      final dx = details.localFocalPoint.dx - _startFocal.dx;
+                      final dy = details.localFocalPoint.dy - _startFocal.dy;
+                      _yaw = _startYaw + dx * 0.012;
+                      _pitch = (_startPitch - dy * 0.012).clamp(-1.45, 1.45);
+                    }
+                  });
+                },
+                onDoubleTap: _reset,
+                child: CustomPaint(
+                  key: widget.readyKey,
+                  painter: Mesh3DPainter(
+                    mesh: widget.mesh,
+                    colors: c,
+                    curvatureMode: widget.curvatureMode,
+                    yaw: _yaw,
+                    pitch: _pitch,
+                    zoom: _zoom,
+                    pan: _pan,
+                  ),
+                  size: Size.infinite,
+                ),
+              ),
+            ),
+            if (_moved)
+              Positioned(
+                top: 4,
+                right: 4,
+                child: Material(
+                  color: c.card.withValues(alpha: 0.88),
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: widget.resetLabel,
+                    iconSize: 18,
+                    onPressed: _reset,
+                    icon: const Icon(Icons.restart_alt_rounded),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Triangle {

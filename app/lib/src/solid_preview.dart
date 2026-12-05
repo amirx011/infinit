@@ -29,16 +29,13 @@ class SolidPreview extends StatelessWidget {
     final c = context.colors;
     final mesh = SolidMesh.build(params);
     if (mesh == null) return const SizedBox.shrink();
-    return Semantics(
-      label: l10n.t('ui.solid_preview'),
-      child: SizedBox(
-        height: height,
-        child: CustomPaint(
-          key: const ValueKey('solid-preview-ready'),
-          painter: Mesh3DPainter(mesh: mesh, colors: c),
-          size: Size.infinite,
-        ),
-      ),
+    return Mesh3DView(
+      mesh: mesh,
+      colors: c,
+      height: height,
+      graphLabel: l10n.t('ui.solid_preview'),
+      resetLabel: l10n.t('ui.reset_view'),
+      readyKey: const ValueKey('solid-preview-ready'),
     );
   }
 }
