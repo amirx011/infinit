@@ -1139,6 +1139,8 @@ bad-target refusals.
 **Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
 800 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards and
 the full route audit OK; `flutter analyze` no issues; `flutter test` 526 passed
-/ 19 skipped; `./scripts/run_tests.sh` exited 0 with `All checks completed.`
-No release build or packaging was run before this record, and
-`core/src/linalg.cpp` remains untouched.
+/ 19 skipped; `./scripts/run_tests.sh` exited 0 with `All checks completed.` The Linux
+release bundle was then built with `FLUTTER_BIN=/home/RooTx/flutter/bin
+./scripts/build_linux.sh` and produced
+`app/build/linux/x64/release/bundle/infinit`; `ldd` reports no missing
+libraries. No packaging was run, and `core/src/linalg.cpp` remains untouched.
