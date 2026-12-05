@@ -5,7 +5,7 @@ catalogue carries the same keys, so the app never shows a raw key, but the ten
 other catalogues lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,315 such keys today (13,150 strings over ten
+   English value. There are 1,380 such keys today (13,800 strings over ten
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The ten
    catalogues translate the main UI, but 2, 532 to 2, 572 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,401 keys).
+- `en.json` — source language (5,466 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,16 +28,16 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `ar` | 4, 086 | 1,315 | 2, 532 |
-| `de` | 4, 086 | 1,315 | 2, 569 |
-| `es` | 4, 086 | 1,315 | 2, 543 |
-| `fr` | 4, 086 | 1,315 | 2, 572 |
-| `hi` | 4, 086 | 1,315 | 2, 532 |
-| `ja` | 4, 086 | 1,315 | 2, 532 |
-| `pt` | 4, 086 | 1,315 | 2, 540 |
-| `ru` | 4, 086 | 1,315 | 2, 531 |
-| `tr` | 4, 086 | 1,315 | 2, 540 |
-| `zh` | 4, 086 | 1,315 | 2, 533 |
+| `ar` | 4, 086 | 1,380 | 2, 532 |
+| `de` | 4, 086 | 1,380 | 2, 569 |
+| `es` | 4, 086 | 1,380 | 2, 543 |
+| `fr` | 4, 086 | 1,380 | 2, 572 |
+| `hi` | 4, 086 | 1,380 | 2, 532 |
+| `ja` | 4, 086 | 1,380 | 2, 532 |
+| `pt` | 4, 086 | 1,380 | 2, 540 |
+| `ru` | 4, 086 | 1,380 | 2, 531 |
+| `tr` | 4, 086 | 1,380 | 2, 540 |
+| `zh` | 4, 086 | 1,380 | 2, 533 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 study articles, UI descriptions, ODE notes, topic notes, error sentences,
@@ -45,9 +45,9 @@ theorem statements, check descriptions, scanner labels, curriculum notes and
 smaller groups. The Phase 2 geometry workbenches add topic, field, choice,
 step, check, warning and error strings to the same groups.
 
-The 733 missing keys are the work of recent UI work: shell, input
+The 1,380 missing keys are the work of recent UI work: shell, input
 workbench, result actions, method names and reasons, curriculum topics,
-Persian numerals and the Phase 2 geometry workbenches. They are listed
+Persian numerals and the geometry campaign workbenches. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
 key is not on this page, or if a key listed here is no longer missing.
 

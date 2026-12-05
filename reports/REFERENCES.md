@@ -49,6 +49,11 @@ lending page; no unauthorised copy was downloaded.
   ch. 3 (link), von zur Gathen & Gerhard; Bézier curves: Farin, de Casteljau;
   Delaunay/Voronoi: de Berg ch. 9 (link), Shewchuk's robust predicates and
   Bowyer–Watson.
+- **Phase 5.1 extras (done)** — trilinear coordinates and the incenter:
+  Coxeter & Greitzer ch. 1 and Kimberling's *Encyclopedia of Triangle Centers*
+  (link); conic polarity, poles and dual conics: Coxeter *Projective Geometry*
+  ch. 5 and Samuel *Projective Geometry*; implicitization by elimination:
+  Cox–Little–O'Shea ch. 3 (link) and von zur Gathen & Gerhard ch. 6.
 - **Phase 5.2/5.3 (done)** — implicit surfaces and marching tetrahedra:
   Lorensen & Cline (1987) for the cube case and Guéziec & Hummel (1995) for the
   six-tetrahedron decomposition, with Bloomenthal's implicit-surface survey for

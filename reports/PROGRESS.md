@@ -902,3 +902,58 @@ exited 0 with `All checks completed.`
 extras (duality, homography from four correspondences, trilinear coordinates,
 implicitization, endpoint curvature) stay deferred. No release build or
 packaging was run, per the owner's answer.
+
+## Geometry campaign, Phase 5.1 extras complete — trilinears, duality and implicitization (2026-12-06)
+
+**Scope.** The last three Phase 5.1 extras, added as new `case` branches of the
+existing workbenches so the route table, navigation and page indices stay
+unchanged: trilinear coordinates in `geom_barycentric`, conic polarity/duality
+in `geom_projective_2d`, and implicitization in `geom_resultant_elim`. The
+earlier extras — homography from four correspondences and exact Bézier
+curvature at the midpoint and endpoints — were already committed.
+
+**Trilinears.** `geom_barycentric` now reports the opposite side lengths
+`a, b, c` and the trilinears `(\alpha/a : \beta/b : \gamma/c)` for every
+barycentric point. `case=trilinear` normalises homogeneous trilinears by
+`a x + b y + c z` and reconstructs the barycentrics and the Cartesian point;
+the identities `\alpha = a x`, `\beta = b y`, `\gamma = c z` and
+`a x + b y + c z = 1` are checked exactly. Equal trilinears `1 : 1 : 1` return
+the incenter `1/(\sqrt{2} + 2)` of the reference right isosceles triangle. The
+number parser also accepts `:` as a separator, matching the usual `x : y : z`
+notation.
+
+**Conic duality.** `geom_projective_2d` gains `case=duality`. The conic matrix
+is symmetrised, the polar of `P` is `C P`, the pole of `l` is `C^{-1} l`, and
+the dual conic is `adj(C)`. Three exact checks pin
+`(C P) \cdot (C^{-1} l) = P \cdot l`, `C^{*} C = \det(C) I` and `C P_l = l`;
+a singular conic is refused as `geom_bad_matrix`.
+
+**Implicitization.** `geom_resultant_elim` gains `case=implicitize`: the
+resultant of `x - x(t)` and `y - y(t)` with respect to the parameter is the
+implicit polynomial `F(x, y)`, checked by substituting the parametrisation at
+several parameter values. A non-polynomial component is refused as
+`geom_bad_polynomial`; a parametrisation whose resultant vanishes identically
+warns `warning.geom_implicitize_degenerate`. The default `(t, t^2)` returns
+`y - x^2`, and `(t^2, t^3)` returns `x^3 - y^2`.
+
+**Tests.** The native geometry block pins the incenter point, the side lengths,
+the unit-circle polarity (with the pole `(1, 0, 0)` on the line at infinity),
+the singular-conic refusal, the parabola and the cusp. The SymPy oracle
+re-derives the trilinear relations and incenter, the polar, pole and adjugate,
+and `resultant(x - t^2, y - t^3, t)`; it also asserts the non-polynomial
+refusal.
+
+**i18n.** `en` and `fa` gain 23 keys and reach 5,466 keys each; the ten
+fallback catalogues stay on the documented gap list, which grows from 1,315 to
+1,380 keys. The prose counts in `reports/i18n_gaps.md` are updated to match.
+
+**Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
+796 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
+ASan/UBSan fuzz 9,591 iterations with no finding; `flutter analyze` 111 infos
+and no warnings or errors; `flutter test` 522 passed / 19 skipped;
+`./scripts/run_tests.sh` exited 0 with `All checks completed.`
+
+**Open items.** Phase 6 remains: global surface theory (Gauss–Bonnet, parallel
+transport, minimal surfaces) and the computational-geometry workbenches
+(convex hull, clipping, mesh simplification). No release build or packaging was
+run.

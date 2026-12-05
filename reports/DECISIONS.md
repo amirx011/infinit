@@ -512,3 +512,27 @@ counts) so one painter serves both, and the shared `view3d.dart` camera keeps
 the curve and surface views aligned. Pages 213 and 214 are linked from the
 Geometry home and the relevant study articles; `_lastPageIndex` moves to 214.
 The ten fallback catalogues stay on the documented gap list.
+
+## D-068 — Phase 5.1 extras: trilinears, conic duality and implicitization
+The three remaining Phase 5.1 extras are added as new `case` branches of the
+existing workbenches rather than new topics, so the route table, navigation and
+page indices stay unchanged. `geom_barycentric` reports the opposite side
+lengths `a, b, c` and the trilinears `(\alpha/a : \beta/b : \gamma/c)` for any
+barycentric point; `case=trilinear` normalises homogeneous trilinears by
+`a x + b y + c z` and reconstructs the barycentrics and the Cartesian point.
+The two exact identities `\alpha = a x` and `a x + b y + c z = 1` are checked,
+and equal trilinears return the incenter.
+
+`geom_projective_2d` gains `case=duality`: the conic matrix is symmetrised,
+the polar is `C P`, the pole is `C^{-1} l`, and the dual conic is `adj(C)`.
+Incidence is checked by `(C P) \cdot (C^{-1} l) = P \cdot l`, the adjugate by
+`C^{*} C = \det(C) I`, and the pole by `C P_l = l`; a singular conic is refused
+as `geom_bad_matrix`.
+
+`geom_resultant_elim` gains `case=implicitize`: the resultant of `x - x(t)` and
+`y - y(t)` with respect to the parameter is the implicit polynomial `F(x, y)`.
+It is verified by substituting the parametrisation at several parameter values,
+a non-polynomial component is refused as `geom_bad_polynomial`, and a curve
+whose resultant vanishes identically is flagged with
+`warning.geom_implicitize_degenerate`. No new topic, page or dependency is
+introduced; `core/src/linalg.cpp` remains untouched.
