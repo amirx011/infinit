@@ -1397,18 +1397,15 @@ GeomScene2DOutput buildGeomScene2D(const std::map<std::string, std::string>& val
     const auto addCircle = [&](double cx, double cy, double radius,
                                const char* role) {
         if (!std::isfinite(radius) || radius <= 0.0) return;
-        constexpr int kSteps = 96;
-        double prevX = cx + radius;
-        double prevY = cy;
-        for (int i = 1; i <= kSteps; ++i) {
-            const double angle =
-                2.0 * 3.14159265358979323846 * static_cast<double>(i) / kSteps;
-            const double x = cx + radius * std::cos(angle);
-            const double y = cy + radius * std::sin(angle);
-            addSegment(prevX, prevY, x, y, role, false);
-            prevX = x;
-            prevY = y;
-        }
+        GeomPrim2D p;
+        p.kind = GeomPrim2D::Kind::Circle;
+        p.x = cx;
+        p.y = cy;
+        p.r = radius;
+        p.role = role;
+        out.prims.push_back(p);
+        include(cx - radius, cy - radius);
+        include(cx + radius, cy + radius);
     };
     const auto finishBounds = [&](double cap) {
         if (!haveBounds) {
@@ -1784,10 +1781,10 @@ GeomScene2DOutput buildGeomScene2D(const std::map<std::string, std::string>& val
 
     // ------------------------------------------------------ phase scenes
     if (scene == "phase") {
-        const double a = sceneValue(values, "a", 0.0, &ok);
-        const double b = sceneValue(values, "b", 1.0, &ok);
-        const double c = sceneValue(values, "c", -1.0, &ok);
-        const double d = sceneValue(values, "d", 0.0, &ok);
+        const std::string rawF = values.count("f") ? values.at("f") : "";
+        const std::string rawG = values.count("g") ? values.at("g") : "";
+        const bool nonlinear = !rawF.empty() || !rawG.empty();
+
         const double xmin = sceneValue(values, "xmin", -5.0, &ok);
         const double xmax = sceneValue(values, "xmax", 5.0, &ok);
         const double ymin = sceneValue(values, "ymin", -5.0, &ok);
@@ -1800,12 +1797,81 @@ GeomScene2DOutput buildGeomScene2D(const std::map<std::string, std::string>& val
             5, std::min(41, static_cast<int>(std::lround(
                                   sceneValue(values, "grid", 19, &ok)))));
         const double cell = std::min((xmax - xmin) / grid, (ymax - ymin) / grid);
+
+        double a = 0.0;
+        double b = 1.0;
+        double c = -1.0;
+        double d = 0.0;
+        double eqX = 0.0;
+        double eqY = 0.0;
+        Ex fieldX;
+        Ex fieldY;
+        if (nonlinear) {
+            try {
+                fieldX = simplify(parseExpr(rawF.empty() ? "0" : rawF));
+                fieldY = simplify(parseExpr(rawG.empty() ? "0" : rawG));
+            } catch (...) {
+                out.error = "invalid phase field";
+                return out;
+            }
+            if (!fieldX || !fieldY) {
+                out.error = "invalid phase field";
+                return out;
+            }
+            eqX = sceneValue(values, "x0", 0.0, &ok);
+            eqY = sceneValue(values, "y0", 0.0, &ok);
+            if (!ok || !std::isfinite(eqX) || !std::isfinite(eqY)) {
+                out.error = "invalid equilibrium";
+                return out;
+            }
+            const Ex fx = simplifyStrong(diff(fieldX, "x"));
+            const Ex fy = simplifyStrong(diff(fieldX, "y"));
+            const Ex gx = simplifyStrong(diff(fieldY, "x"));
+            const Ex gy = simplifyStrong(diff(fieldY, "y"));
+            bool aok = false;
+            bool bok = false;
+            bool cok = false;
+            bool dok = false;
+            a = evalReal(fx, {{"x", eqX}, {"y", eqY}}, &aok);
+            b = evalReal(fy, {{"x", eqX}, {"y", eqY}}, &bok);
+            c = evalReal(gx, {{"x", eqX}, {"y", eqY}}, &cok);
+            d = evalReal(gy, {{"x", eqX}, {"y", eqY}}, &dok);
+            if (!aok || !bok || !cok || !dok || !std::isfinite(a) ||
+                !std::isfinite(b) || !std::isfinite(c) || !std::isfinite(d)) {
+                out.error = "invalid phase field";
+                return out;
+            }
+        } else {
+            a = sceneValue(values, "a", 0.0, &ok);
+            b = sceneValue(values, "b", 1.0, &ok);
+            c = sceneValue(values, "c", -1.0, &ok);
+            d = sceneValue(values, "d", 0.0, &ok);
+            if (!ok) {
+                out.error = "invalid phase coefficients";
+                return out;
+            }
+        }
+
+        auto fieldAt = [&](double x, double y, double* vx, double* vy) {
+            if (!nonlinear) {
+                *vx = a * x + b * y;
+                *vy = c * x + d * y;
+                return true;
+            }
+            bool xok = false;
+            bool yok = false;
+            *vx = evalReal(fieldX, {{"x", x}, {"y", y}}, &xok);
+            *vy = evalReal(fieldY, {{"x", x}, {"y", y}}, &yok);
+            return xok && yok;
+        };
+
         for (int i = 0; i <= grid; ++i) {
             const double x = xmin + (xmax - xmin) * i / grid;
             for (int j = 0; j <= grid; ++j) {
                 const double y = ymin + (ymax - ymin) * j / grid;
-                const double vx = a * x + b * y;
-                const double vy = c * x + d * y;
+                double vx = 0.0;
+                double vy = 0.0;
+                if (!fieldAt(x, y, &vx, &vy)) continue;
                 const double norm = std::hypot(vx, vy);
                 if (!std::isfinite(norm) || norm < 1e-12) continue;
                 include(x, y);
@@ -1815,8 +1881,55 @@ GeomScene2DOutput buildGeomScene2D(const std::map<std::string, std::string>& val
                            false);
             }
         }
-        addLine(a, b, 0.0, "nullcline_x");
-        addLine(c, d, 0.0, "nullcline_y");
+
+        if (nonlinear) {
+            auto drawLevel = [&](const Ex& level, const char* role) {
+                const int ng = 70;
+                for (int i = 0; i < ng; ++i) {
+                    const double xa = xmin + (xmax - xmin) * i / ng;
+                    const double xb = xmin + (xmax - xmin) * (i + 1) / ng;
+                    for (int j = 0; j < ng; ++j) {
+                        const double ya = ymin + (ymax - ymin) * j / ng;
+                        const double yb = ymin + (ymax - ymin) * (j + 1) / ng;
+                        bool o00 = false, o10 = false, o11 = false, o01 = false;
+                        const double v00 =
+                            evalReal(level, {{"x", xa}, {"y", ya}}, &o00);
+                        const double v10 =
+                            evalReal(level, {{"x", xb}, {"y", ya}}, &o10);
+                        const double v11 =
+                            evalReal(level, {{"x", xb}, {"y", yb}}, &o11);
+                        const double v01 =
+                            evalReal(level, {{"x", xa}, {"y", yb}}, &o01);
+                        if (!o00 || !o10 || !o11 || !o01) continue;
+                        std::vector<std::pair<double, double>> hits;
+                        auto edge = [&](double x1, double y1, double v1,
+                                        double x2, double y2, double v2) {
+                            if ((v1 < 0.0) == (v2 < 0.0)) return;
+                            const double den = v1 - v2;
+                            if (std::fabs(den) < 1e-18) return;
+                            const double t = v1 / den;
+                            hits.emplace_back(x1 + t * (x2 - x1),
+                                              y1 + t * (y2 - y1));
+                        };
+                        edge(xa, ya, v00, xb, ya, v10);
+                        edge(xb, ya, v10, xb, yb, v11);
+                        edge(xb, yb, v11, xa, yb, v01);
+                        edge(xa, yb, v01, xa, ya, v00);
+                        if (hits.size() >= 2) {
+                            addSegment(hits[0].first, hits[0].second,
+                                       hits[1].first, hits[1].second, role,
+                                       false);
+                        }
+                    }
+                }
+            };
+            drawLevel(fieldX, "nullcline_x");
+            drawLevel(fieldY, "nullcline_y");
+            addPoint(eqX, eqY, "center");
+        } else {
+            addLine(a, b, 0.0, "nullcline_x");
+            addLine(c, d, 0.0, "nullcline_y");
+        }
 
         const double tr = a + d;
         const double det = a * d - b * c;
@@ -1825,6 +1938,8 @@ GeomScene2DOutput buildGeomScene2D(const std::map<std::string, std::string>& val
             const double root = std::sqrt(std::max(0.0, disc));
             const double l1 = 0.5 * (tr + root);
             const double l2 = 0.5 * (tr - root);
+            const double px = nonlinear ? eqX : 0.0;
+            const double py = nonlinear ? eqY : 0.0;
             auto eigenline = [&](double lam, const char* role) {
                 double vx = b;
                 double vy = lam - a;
@@ -1836,7 +1951,9 @@ GeomScene2DOutput buildGeomScene2D(const std::map<std::string, std::string>& val
                     vx = 1.0;
                     vy = 0.0;
                 }
-                addLine(vy, -vx, 0.0, role);
+                const double la = vy;
+                const double lb = -vx;
+                addLine(la, lb, -(la * px + lb * py), role);
             };
             eigenline(l1, l1 < 0.0 ? "stable" : "unstable");
             if (std::fabs(l1 - l2) > 1e-12) {

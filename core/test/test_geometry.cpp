@@ -276,7 +276,15 @@ int main() {
         const GeomScene2DOutput scene = buildGeomScene2D(values);
         expect(scene.ok, "the circle scene builds");
         std::set<std::string> roles;
-        for (const auto& prim : scene.prims) roles.insert(prim.role);
+        int circles = 0;
+        for (const auto& prim : scene.prims) {
+            roles.insert(prim.role);
+            if (prim.kind == GeomPrim2D::Kind::Circle) {
+                ++circles;
+                expect(prim.r > 0.0, "a circle primitive carries a radius");
+            }
+        }
+        expect(circles == 3, "each input circle is one circle primitive");
         for (const char* role : {"c1", "c2", "c3", "o1", "o2", "o3", "q",
                                  "radical", "i1", "i2"})
             expect(roles.count(role) >= 1,
@@ -860,6 +868,44 @@ int main() {
                "A = [[-1, 1], [0, -2]] is a stable node");
         expect(hasFn(r, "lambda_1 = -1") && hasFn(r, "lambda_2 = -2"),
                "the distinct real eigenvalues are exact");
+    }
+
+    {
+        // Nonlinear field with the equilibrium (1, 1): f = x - xy, g = y - xy.
+        TopicRequest req;
+        req.topic = "geom_phase_geometry";
+        req.lang = "en";
+        req.strs = {{"f", "x - x*y"},
+                    {"g", "y - x*y"},
+                    {"x0", "1"},
+                    {"y0", "1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the nonlinear saddle verifies");
+        expect(r.solution && toPlain(r.solution) == "type = saddle",
+               "the Lotka-Volterra equilibrium is a saddle");
+        expect(hasFn(r, "jacobian = [[0, -1], [-1, 0]]"),
+               "the Jacobian is exact at the equilibrium");
+        expect(hasFn(r, "equilibrium = (1, 1)"),
+               "the equilibrium is reported");
+        expect(r.checks.size() == 6,
+               "the nonlinear checks add the equilibrium and Jacobian");
+        expect(hasCheck(r, "check.geom_phase_equilibrium") &&
+                   hasCheck(r, "check.geom_phase_jacobian"),
+               "the equilibrium and Jacobian checks are present");
+    }
+
+    {
+        // (0, 1) is not a zero of both components, so the workbench refuses it.
+        TopicRequest req;
+        req.topic = "geom_phase_geometry";
+        req.lang = "en";
+        req.strs = {{"f", "x - x*y"},
+                    {"g", "y - x*y"},
+                    {"x0", "0"},
+                    {"y0", "1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_not_equilibrium",
+               "a non-equilibrium point is refused");
     }
 
     if (failures == 0) {

@@ -127,10 +127,11 @@ SurfaceOutput sampleSurface(const std::string& input, const std::string& x,
 
 // One drawable primitive in a 2D geometry scene.  A line is stored by its
 // coefficients (a x + b y + c = 0) so the painter can clip it to the viewport;
-// points and segments carry their coordinates.  `role` is a stable tag the UI
-// uses for colour and labels ("l1", "l2", "p", "q", "f", "r", "qf", ...).
+// points and segments carry their coordinates, and a circle carries its centre
+// (x, y) and radius r.  `role` is a stable tag the UI uses for colour and
+// labels ("l1", "l2", "p", "q", "f", "r", "qf", ...).
 struct GeomPrim2D {
-    enum class Kind { Line, Point, Segment };
+    enum class Kind { Line, Point, Segment, Circle };
     Kind kind = Kind::Point;
     double x = 0;
     double y = 0;
@@ -139,6 +140,7 @@ struct GeomPrim2D {
     double a = 0;
     double b = 0;
     double c = 0;
+    double r = 0;
     std::string role;
     bool dashed = false;
 };

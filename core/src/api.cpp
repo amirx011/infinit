@@ -437,7 +437,7 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
         std::map<std::string, std::string> values;
         static const char* const kSceneKeys[] = {
             "scene", "form", "x", "y", "z", "r", "var", "at", "t0", "t1",
-            "samples", "p", "q", "f", "a", "b", "c", "d",
+            "samples", "p", "q", "f", "g", "a", "b", "c", "d",
             "xmin", "xmax", "ymin", "ymax", "grid",
             "field_f", "field_p", "field_q",
             "a1", "b1", "c1", "a2", "b2", "c2", "x0", "y0",
@@ -473,7 +473,10 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
                                    ? "line"
                                    : (p.kind == ode::GeomPrim2D::Kind::Segment
                                           ? "segment"
-                                          : "point");
+                                          : (p.kind ==
+                                                     ode::GeomPrim2D::Kind::Circle
+                                                 ? "circle"
+                                                 : "point"));
             o << "{\"kind\":\"" << kind << "\",\"role\":" << q(p.role)
               << ",\"dashed\":" << (p.dashed ? "true" : "false");
             if (p.kind == ode::GeomPrim2D::Kind::Line) {
@@ -482,6 +485,9 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
             } else if (p.kind == ode::GeomPrim2D::Kind::Segment) {
                 o << ",\"x\":" << numJson(p.x) << ",\"y\":" << numJson(p.y)
                   << ",\"x2\":" << numJson(p.x2) << ",\"y2\":" << numJson(p.y2);
+            } else if (p.kind == ode::GeomPrim2D::Kind::Circle) {
+                o << ",\"x\":" << numJson(p.x) << ",\"y\":" << numJson(p.y)
+                  << ",\"r\":" << numJson(p.r);
             } else {
                 o << ",\"x\":" << numJson(p.x) << ",\"y\":" << numJson(p.y);
             }

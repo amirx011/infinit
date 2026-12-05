@@ -741,16 +741,90 @@ Result geomPhaseGeometryTopic(const TopicRequest& req) {
     Result r;
     geom::baseId(r, "geom_phase_geometry", "t");
 
-    const Ex a = geom::parseCoord(req, "a", "0");
-    const Ex b = geom::parseCoord(req, "b", "1");
-    const Ex c = geom::parseCoord(req, "c", "-1");
-    const Ex d = geom::parseCoord(req, "d", "0");
+    const std::string rawF = req.text("f", "");
+    const std::string rawG = req.text("g", "");
+    const bool nonlinear = !rawF.empty() || !rawG.empty();
+
+    Ex a;
+    Ex b;
+    Ex c;
+    Ex d;
+    Ex nonlinearF;
+    Ex nonlinearG;
+    Ex equilibriumF;
+    Ex equilibriumG;
+    double eqX = 0.0;
+    double eqY = 0.0;
+    std::string nullX;
+    std::string nullY;
+
+    if (nonlinear) {
+        nonlinearF = exprParam(req, "f", "0");
+        nonlinearG = exprParam(req, "g", "0");
+        const Ex x0 = geom::parseCoord(req, "x0", "0");
+        const Ex y0 = geom::parseCoord(req, "y0", "0");
+        bool xOk = false;
+        bool yOk = false;
+        eqX = geom::realValue(x0, &xOk);
+        eqY = geom::realValue(y0, &yOk);
+        if (!xOk || !yOk || !std::isfinite(eqX) || !std::isfinite(eqY)) {
+            geom::failCode(r, "geom_bad_parameter", toPlain(x0));
+            return r;
+        }
+        const Ex fx = simplifyStrong(diff(nonlinearF, "x"));
+        const Ex fy = simplifyStrong(diff(nonlinearF, "y"));
+        const Ex gx = simplifyStrong(diff(nonlinearG, "x"));
+        const Ex gy = simplifyStrong(diff(nonlinearG, "y"));
+        auto at2 = [&](const Ex& e) {
+            return simplifyStrong(
+                substitute(substitute(e, "x", x0), "y", y0));
+        };
+        equilibriumF = at2(nonlinearF);
+        equilibriumG = at2(nonlinearG);
+        if (!geom::nearZero(equilibriumF) ||
+            !geom::nearZero(equilibriumG)) {
+            geom::failCode(r, "geom_not_equilibrium",
+                           "(" + toPlain(x0) + ", " + toPlain(y0) + ")");
+            return r;
+        }
+        a = at2(fx);
+        b = at2(fy);
+        c = at2(gx);
+        d = at2(gy);
+        nullX = toPlain(nonlinearF) + " = 0";
+        nullY = toPlain(nonlinearG) + " = 0";
+        geom::addStep(
+            r, "step.title.geom_phase_nonlinear",
+            Sym("X' = (" + toPlain(nonlinearF) + ", " +
+                toPlain(nonlinearG) + ")"),
+            "step.note.geom_phase_nonlinear");
+        geom::addStep(
+            r, "step.title.geom_phase_jacobian",
+            Sym("J = [[" + toPlain(fx) + ", " + toPlain(fy) + "], [" +
+                toPlain(gx) + ", " + toPlain(gy) + "]]"),
+            "step.note.geom_phase_jacobian");
+        r.functions.push_back("f = " + toPlain(nonlinearF));
+        r.functions.push_back("g = " + toPlain(nonlinearG));
+        r.functions.push_back("equilibrium = (" + toPlain(x0) + ", " +
+                              toPlain(y0) + ")");
+        r.functions.push_back("jacobian = [[" + toPlain(a) + ", " +
+                              toPlain(b) + "], [" + toPlain(c) + ", " +
+                              toPlain(d) + "]]");
+    } else {
+        a = geom::parseCoord(req, "a", "0");
+        b = geom::parseCoord(req, "b", "1");
+        c = geom::parseCoord(req, "c", "-1");
+        d = geom::parseCoord(req, "d", "0");
+        nullX = geom::line2Text(a, b, Num(0));
+        nullY = geom::line2Text(c, d, Num(0));
+        geom::addStep(r, "step.title.geom_phase_matrix",
+                      Sym("A = [[" + toPlain(a) + ", " + toPlain(b) + "], [" +
+                          toPlain(c) + ", " + toPlain(d) + "]]"),
+                      "step.note.geom_phase_matrix");
+    }
+
     const Eigen2 e = eigen2(a, b, c, d);
 
-    geom::addStep(r, "step.title.geom_phase_matrix",
-                  Sym("A = [[" + toPlain(a) + ", " + toPlain(b) + "], [" +
-                      toPlain(c) + ", " + toPlain(d) + "]]"),
-                  "step.note.geom_phase_matrix");
     geom::addStep(r, "step.title.geom_phase_eigen",
                   Sym("tr = " + toPlain(e.tr) + ",  det = " +
                       toPlain(e.det) + ",  disc = " + toPlain(e.disc)),
@@ -770,10 +844,8 @@ Result geomPhaseGeometryTopic(const TopicRequest& req) {
                               toPlain(e.beta));
     }
     r.functions.push_back("type = " + e.kind);
-    r.functions.push_back("nullcline_x = " +
-                          geom::line2Text(a, b, Num(0)));
-    r.functions.push_back("nullcline_y = " +
-                          geom::line2Text(c, d, Num(0)));
+    r.functions.push_back("nullcline_x = " + nullX);
+    r.functions.push_back("nullcline_y = " + nullY);
 
     if (e.real) {
         std::string stable = "none";
@@ -845,6 +917,53 @@ Result geomPhaseGeometryTopic(const TopicRequest& req) {
                                    Mul(Num(-1), Add(geom::sq(e.alpha),
                                                     geom::sq(e.beta))))),
                  "", "", "det = alpha^2 + beta^2");
+    }
+
+    if (nonlinear) {
+        addCheck(r, "check.geom_phase_equilibrium",
+                 geom::nearZero(equilibriumF) &&
+                     geom::nearZero(equilibriumG),
+                 "", "",
+                 "f = " + toPlain(equilibriumF) + ", g = " +
+                     toPlain(equilibriumG));
+        const double h = 1e-6;
+        auto field = [&](const Ex& expr, double x, double y) {
+            bool fok = false;
+            const double v = evalReal(expr, {{"x", x}, {"y", y}}, &fok);
+            return fok ? v : std::numeric_limits<double>::quiet_NaN();
+        };
+        const double fxNum =
+            (field(nonlinearF, eqX + h, eqY) -
+             field(nonlinearF, eqX - h, eqY)) /
+            (2.0 * h);
+        const double fyNum =
+            (field(nonlinearF, eqX, eqY + h) -
+             field(nonlinearF, eqX, eqY - h)) /
+            (2.0 * h);
+        const double gxNum =
+            (field(nonlinearG, eqX + h, eqY) -
+             field(nonlinearG, eqX - h, eqY)) /
+            (2.0 * h);
+        const double gyNum =
+            (field(nonlinearG, eqX, eqY + h) -
+             field(nonlinearG, eqX, eqY - h)) /
+            (2.0 * h);
+        const double ax = geom::realValue(a);
+        const double bx = geom::realValue(b);
+        const double cx = geom::realValue(c);
+        const double dx = geom::realValue(d);
+        addCheck(r, "check.geom_phase_jacobian",
+                 std::isfinite(fxNum) && std::isfinite(fyNum) &&
+                     std::isfinite(gxNum) && std::isfinite(gyNum) &&
+                     std::fabs(fxNum - ax) < 1e-5 &&
+                     std::fabs(fyNum - bx) < 1e-5 &&
+                     std::fabs(gxNum - cx) < 1e-5 &&
+                     std::fabs(gyNum - dx) < 1e-5,
+                 "", "",
+                 "J = [[" + geom::decimalText(ax, 6) + ", " +
+                     geom::decimalText(bx, 6) + "], [" +
+                     geom::decimalText(cx, 6) + ", " +
+                     geom::decimalText(dx, 6) + "]]");
     }
 
     r.solution = Sym("type = " + e.kind);

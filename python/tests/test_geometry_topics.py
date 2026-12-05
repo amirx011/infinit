@@ -630,6 +630,12 @@ def test_scene_2d_centre_circle_polygon_similarity(engine: Engine) -> None:
     roles = {prim["role"] for prim in circle["prims"]}
     assert {"c1", "c2", "c3", "o1", "o2", "o3", "q", "radical",
             "i1", "i2"} <= roles
+    drawn = {prim["role"]: prim for prim in circle["prims"]
+             if prim["kind"] == "circle"}
+    assert set(drawn) == {"c1", "c2", "c3"}
+    assert drawn["c1"]["r"] == 5
+    assert (drawn["c2"]["x"], drawn["c2"]["y"], drawn["c2"]["r"]) == (4, 0, 3)
+    assert drawn["c3"]["r"] == 3
 
     polygon = engine.call(
         {"mode": "geom_scene_2d", "n": 4,
@@ -857,6 +863,26 @@ def test_phase_geometry_matches_sympy(engine: Engine) -> None:
         vector = sp.Matrix(sp.sympify(f[key].split(" = ")[1]))
         assert sp.simplify(matrix * vector - eigenvalue * vector) == sp.zeros(2, 1)
 
+    nonlinear = topic(
+        engine, "geom_phase_geometry",
+        f="x - x*y", g="y - x*y", x0="1", y0="1",
+    )
+    assert_checks(nonlinear)
+    assert plain(nonlinear["solution"]) == "type = saddle"
+    f = functions(nonlinear)
+    assert f["equilibrium"] == "equilibrium = (1, 1)"
+    jacobian = sp.Matrix(sp.sympify(f["jacobian"].split(" = ")[1]))
+    x, y = sp.symbols("x y")
+    expected = sp.Matrix([[x - x * y, y - x * y]]).jacobian([x, y]).subs({x: 1, y: 1})
+    assert sp.simplify(jacobian - expected) == sp.zeros(2, 2)
+
+    off_equilibrium = topic(
+        engine, "geom_phase_geometry",
+        f="x - x*y", g="y - x*y", x0="0", y0="1",
+    )
+    assert not off_equilibrium["ok"]
+    assert off_equilibrium["error_code"] == "geom_not_equilibrium"
+
 
 def test_scene_2d_curves_isoclines_and_phase(engine: Engine) -> None:
     curve = engine.call(
@@ -907,6 +933,18 @@ def test_scene_2d_curves_isoclines_and_phase(engine: Engine) -> None:
         for key in ("x", "y", "x2", "y2", "a", "b", "c"):
             if key in prim:
                 assert prim[key] is None or sp.Float(prim[key]).is_finite
+
+    nonlinear_phase = engine.call(
+        {"mode": "geom_scene_2d", "scene": "phase",
+         "f": "x - x*y", "g": "y - x*y", "x0": 1, "y0": 1}
+    )
+    assert nonlinear_phase["ok"], nonlinear_phase.get("error")
+    roles = {prim["role"] for prim in nonlinear_phase["prims"]}
+    assert {"field", "nullcline_x", "nullcline_y", "center",
+            "stable", "unstable"} <= roles
+    centre = [prim for prim in nonlinear_phase["prims"]
+              if prim["role"] == "center"][0]
+    assert (centre["x"], centre["y"]) == (1, 1)
 
     bad = engine.call(
         {"mode": "geom_scene_2d", "scene": "curve", "form": "nope"}
