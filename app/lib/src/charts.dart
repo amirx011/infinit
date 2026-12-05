@@ -2375,6 +2375,13 @@ class _GeomScenePlotState extends State<GeomScenePlot> {
   String? _error;
   bool _busy = false;
   int _generation = 0;
+  double _zoom = 1.0;
+  Offset _pan = Offset.zero;
+  double _startZoom = 1.0;
+  Offset _startPan = Offset.zero;
+  Offset _startFocal = Offset.zero;
+
+  static const double _maxZoom = 12.0;
 
   @override
   void initState() {
@@ -2490,14 +2497,61 @@ class _GeomScenePlotState extends State<GeomScenePlot> {
               onRetry: _load,
             )
           else if (scene != null)
-            Semantics(
-              label: widget.l10n.t('ui.graph'),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onScaleStart: (details) {
+                _startZoom = _zoom;
+                _startPan = _pan;
+                _startFocal = details.localFocalPoint;
+              },
+              onScaleUpdate: (details) {
+                setState(() {
+                  _zoom = (_startZoom * details.scale).clamp(1.0, _maxZoom);
+                  _pan = _startPan + (details.localFocalPoint - _startFocal);
+                });
+              },
+              onDoubleTap: () => setState(() {
+                _zoom = 1.0;
+                _pan = Offset.zero;
+              }),
               child: SizedBox(
                 height: widget.height,
-                child: CustomPaint(
-                  key: const ValueKey('geom-scene-ready'),
-                  painter: _GeomScenePainter(scene: scene, colors: c),
-                  size: Size.infinite,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Semantics(
+                        label: widget.l10n.t('ui.graph'),
+                        child: CustomPaint(
+                          key: const ValueKey('geom-scene-ready'),
+                          painter: _GeomScenePainter(
+                            scene: scene,
+                            colors: c,
+                            zoom: _zoom,
+                            pan: _pan,
+                          ),
+                          size: Size.infinite,
+                        ),
+                      ),
+                    ),
+                    if (_zoom > 1.0 || _pan != Offset.zero)
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: Material(
+                          color: c.card.withValues(alpha: 0.88),
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            tooltip: widget.l10n.t('ui.reset_view'),
+                            iconSize: 18,
+                            onPressed: () => setState(() {
+                              _zoom = 1.0;
+                              _pan = Offset.zero;
+                            }),
+                            icon: const Icon(Icons.restart_alt_rounded),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -2508,10 +2562,17 @@ class _GeomScenePlotState extends State<GeomScenePlot> {
 }
 
 class _GeomScenePainter extends CustomPainter {
-  _GeomScenePainter({required this.scene, required this.colors});
+  _GeomScenePainter({
+    required this.scene,
+    required this.colors,
+    this.zoom = 1.0,
+    this.pan = Offset.zero,
+  });
 
   final GeomScene2D scene;
   final OdeColors colors;
+  final double zoom;
+  final Offset pan;
 
   static const double _eps = 1e-9;
 
@@ -2531,6 +2592,11 @@ class _GeomScenePainter extends CustomPainter {
 
     canvas.save();
     canvas.clipRect(rect);
+    // Zoom about the plot centre and pan in screen pixels; every primitive is
+    // then drawn through the same scene-to-screen map.
+    canvas.translate(rect.center.dx + pan.dx, rect.center.dy + pan.dy);
+    canvas.scale(zoom);
+    canvas.translate(-rect.center.dx, -rect.center.dy);
     _paintGrid(canvas, rect, sx, sy);
     _paintAxes(canvas, rect, sx, sy);
 
@@ -2540,7 +2606,7 @@ class _GeomScenePainter extends CustomPainter {
       if (points.length < 2) continue;
       final paint = Paint()
         ..color = prim.role == 'l2' ? colors.accentAlt : colors.accent
-        ..strokeWidth = 2.2
+        ..strokeWidth = 2.2 / zoom
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(
@@ -2581,7 +2647,7 @@ class _GeomScenePainter extends CustomPainter {
       };
       final paint = Paint()
         ..color = color
-        ..strokeWidth = width
+        ..strokeWidth = width / zoom
         ..style = PaintingStyle.stroke;
       final a = Offset(sx(prim.x), sy(prim.y));
       final b = Offset(sx(prim.x2), sy(prim.y2));
@@ -2603,7 +2669,7 @@ class _GeomScenePainter extends CustomPainter {
       };
       final paint = Paint()
         ..color = color
-        ..strokeWidth = prim.role == 'osculating' ? 1.6 : 1.4
+        ..strokeWidth = (prim.role == 'osculating' ? 1.6 : 1.4) / zoom
         ..style = PaintingStyle.stroke;
       // The axes can have different spans, so map the radius through each
       // axis; on the square scene bounds this is a circle.
@@ -2642,12 +2708,12 @@ class _GeomScenePainter extends CustomPainter {
       };
       canvas.drawCircle(
         center,
-        5.5,
+        5.5 / zoom,
         Paint()..color = colors.card,
       );
       canvas.drawCircle(
         center,
-        4.2,
+        4.2 / zoom,
         Paint()..color = color,
       );
       final label = switch (prim.role) {
@@ -2681,13 +2747,13 @@ class _GeomScenePainter extends CustomPainter {
             text: label,
             style: TextStyle(
               color: color,
-              fontSize: 12,
+              fontSize: 12 / zoom,
               fontWeight: FontWeight.w700,
             ),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
-        final anchor = center + const Offset(7, -17);
+        final anchor = center + Offset(7 / zoom, -17 / zoom);
         painter.paint(canvas, anchor);
       }
     }
@@ -2697,11 +2763,11 @@ class _GeomScenePainter extends CustomPainter {
   void _paintGrid(Canvas canvas, Rect rect, double Function(double) sx,
       double Function(double) sy) {
     final span = math.max(scene.xmax - scene.xmin, scene.ymax - scene.ymin);
-    final step = _niceStep(span / 6);
+    final step = _niceStep(span / zoom / 6);
     if (step <= 0) return;
     final grid = Paint()
       ..color = colors.line.withValues(alpha: 0.45)
-      ..strokeWidth = 1;
+      ..strokeWidth = 1 / zoom;
     final firstX = (scene.xmin / step).ceil() * step;
     for (var x = firstX; x <= scene.xmax + _eps; x += step) {
       final px = sx(x);
@@ -2718,7 +2784,7 @@ class _GeomScenePainter extends CustomPainter {
       double Function(double) sy) {
     final axis = Paint()
       ..color = colors.muted.withValues(alpha: 0.7)
-      ..strokeWidth = 1.2;
+      ..strokeWidth = 1.2 / zoom;
     if (scene.ymin <= 0 && 0 <= scene.ymax) {
       final py = sy(0);
       canvas.drawLine(Offset(rect.left, py), Offset(rect.right, py), axis);
@@ -2794,5 +2860,8 @@ class _GeomScenePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GeomScenePainter oldDelegate) =>
-      oldDelegate.scene != scene || oldDelegate.colors != colors;
+      oldDelegate.scene != scene ||
+      oldDelegate.colors != colors ||
+      oldDelegate.zoom != zoom ||
+      oldDelegate.pan != pan;
 }

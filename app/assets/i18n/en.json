@@ -3183,6 +3183,7 @@
  "ui.key_formulas": "Key formulas",
  "ui.substitution": "Substitution",
  "ui.zoom_in": "Zoom in",
+ "ui.reset_view": "Reset the view",
  "ui.zoom_out": "Zoom out",
  "ui.fit_width": "Fit to width",
  "step.hint.apply_the_boundary_conditions": "Only modes that vanish at both ends survive; every other coefficient is forced to zero.",

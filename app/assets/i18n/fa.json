@@ -3183,6 +3183,7 @@
  "ui.key_formulas": "فرمول‌های کلیدی",
  "ui.substitution": "تغییر متغیر",
  "ui.zoom_in": "بزرگ‌نمایی",
+ "ui.reset_view": "بازنشانی نما",
  "ui.zoom_out": "کوچک‌نمایی",
  "ui.fit_width": "متناسب با عرض",
  "step.hint.apply_the_boundary_conditions": "فقط مودهایی می‌مانند که در هر دو سر صفر شوند؛ ضریب بقیهٔ مودها صفر می‌شود.",
