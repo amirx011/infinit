@@ -97,9 +97,10 @@ record the design choices.
 * `core/src/geometry_lin.cpp` — the same tokenizer for matrix and coordinate
   lists; numeric eigenvalue fallback for 2×2 and 3×3 quadratic forms with
   irrational entries, labelled `closed_form=false` and warned.
-* `python/tests/test_geometry_topics.py` — regression coverage for all five
+* `python/tests/test_geometry_topics.py` — regression coverage for all six
   bugs, including parenthesised points, `sqrt(2)`, near-equal rationals, the
-  perturbed-cube bounds case and the numeric quadratic form.
+  perturbed-cube bounds case, the numeric quadratic form and the refused free
+  symbols.
 * `python/bughunt/geometry_hunt.py` — the independent property harness.
 
 ## 6. Remaining and unverified
@@ -139,5 +140,5 @@ cd .. && FLUTTER_BIN=/tmp/opencode/flutterwrap INFINIT_FULL_AUDIT=1 ./scripts/ru
 ```
 
 The authoritative full-suite log for this report is
-`/tmp/opencode/full_suite_after.log`; the guard logs are
+`/tmp/opencode/full_suite_final2.log` (final HEAD, exit 0); the guard logs are
 `/tmp/opencode/check_*.log`.
