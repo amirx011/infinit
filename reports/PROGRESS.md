@@ -1222,3 +1222,79 @@ a wrong answer, and is recorded as an accepted limit. QEM remains numeric by
 design; the volume is diagnostic and not exactly preserved. `flutter analyze`
 on the local 3.50.0 still shows 111 info-only `deprecated_member_use` notices
 (AN-002); the pinned 3.47.8 is clean. No release build or packaging was run.
+
+## UI/UX bug-hunt and anomaly audit (2026-12-06)
+
+**Scope.** The same two reference campaigns were then run against the UI of
+`main` at `e37df74` (after the geometry campaign). The redesign report
+(`reports/UIUX_REDESIGN_REPORT.md`) and `reports/ux_audit.md` were read first,
+then every reachable page was built at the two contract sizes and the overflow
+stream was captured. No test was deleted, skipped or weakened;
+`core/src/linalg.cpp` was not touched and no release build or packaging was
+run.
+
+**Contract.** 320×568 dp at the largest in-app text size
+(`kTextScaleOptions.last = 1.25`), and 390×844 dp at 1.0, in the six shipped
+catalogues (`en`, `fa`, `de`, `es`, `fr`, `ru`). This is recorded as D-077.
+
+**Reconnaissance.** Read the navigation/flow/a11y/golden harnesses,
+`ux_harness.dart`, the page controllers' dispose and async paths, and the
+settings/locale plumbing. Two facts shaped the sweep: the app shell replaces
+the platform text scaler with the saved in-app value (so the old a11y test's
+“200%” was actually 1.25, AN-029), and Flutter 3.50 auto-scales a `WidgetSpan`
+child (`_AutoScaleInlineWidget`), which `MathText` also scaled explicitly
+(AN-030).
+
+**Before.** The first en/fa sweep at 320 dp recorded 106 overflow errors: 102
+inline-math `RenderLine` overflows at
+`flutter_math_fork-0.7.4/lib/src/ast/syntax_tree.dart:563` over 51 pages (the
+widest by 368 px), 2 Wronskian control rows and 2 study-library card footers.
+As the maths fix landed, the other catalogues were swept: `de`/`es`/`fr`/`ru`
+added 56 overflows (50 scan-button labels, 6 math-input suffix rows), and
+Russian at 390 dp at 1.0 still had 21 scan-button overflows. The
+theorem-pitfall header added 3 more in the en/fa sweep. Because fixes landed
+between sweeps, these are recorded per evidence source rather than as one
+additive total.
+
+**Fixed.**
+
+* BUG-030 / AN-030 — `MathText` scaled an inline formula twice (1.5625x at a
+  1.25 setting) and gave it no width bound. It now asks `Math.tex` for 1.0,
+  lets the `WidgetSpan` do the single scaling, and wraps the result in
+  `FittedBox(fit: scaleDown)`. 102 overflows → 0.
+* BUG-031 / AN-031 — the scan button always painted its localized word, which
+  did not fit the suffix slot in de/es/fr at 320 dp or ru at 390 dp. It now
+  measures the label under the inherited scaler and shows the icon alone when
+  the word does not fit; the tooltip still names the action. 50 + 21 → 0.
+* BUG-032 / AN-032 — the Wronskian add-function button and 96 dp variable
+  field sat in a fixed `Row`; now a `Wrap`.
+* BUG-033 / AN-033 — the theorem pitfall header was an unbounded `Text` in an
+  icon `Row`; now `Expanded`.
+* BUG-034 / AN-034 — the study-library card footer used `Text` + `Spacer` +
+  arrow; the text is now `Expanded` and the `Spacer` removed, and the `_Stat`
+  label is `Flexible`.
+* BUG-035 / AN-035 — the math-input `suffixIcon` row inserted the trailing
+  control unconstrained; it is now `Flexible`, so the scan button can drop its
+  word and the keypad button keeps its place. 6 → 0 at 320 dp.
+* AN-029 — the a11y test's 200% claim was corrected: it now asserts the real
+  in-app ceiling (1.25) and a separate test keeps a raw 2.0 `MediaQuery` on
+  `SettingsPage` alone. Raising the product ceiling is left open and is not
+  claimed.
+
+**Post-fix measurements.** A six-catalogue sweep of all 219 page indices at
+320×568 dp and 1.25 records **0 overflow errors**, and the same sweep at
+390×844 dp and 1.0 records **0**. A probe over 932 inline formulas found 30
+reduced by the `FittedBox` (minimum 0.426, median 0.590), all others at natural
+size. `app/test/narrow_layout_test.dart` (3 tests) is the permanent matrix;
+the existing math-text, localized-widget, a11y, navigation, user-flow and
+two-pane tests remain green (34/34), as do the UX matrix and design goldens
+(7/7). `flutter analyze --no-fatal-infos` reports 0 errors and 0 warnings, with
+only the tracked info-level `deprecated_member_use` notices (AN-002). The
+authoritative `scripts/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) result is
+recorded in `reports/FINAL_REPORT.md`.
+
+**Remaining and unverified.** The in-app ceiling is still 1.25; 200% remains a
+product follow-up (AN-029). The widest formula is reduced to ~43% of its
+natural width on a 320 dp phone (D-078); it is readable but small. The six
+catalogues still lag on prose keys listed in `reports/i18n_gaps.md`, unchanged
+by this campaign. Release builds and packaging were not run.

@@ -440,16 +440,27 @@ class MathText extends StatelessWidget {
               child: Semantics(
                 label: spokenMath(tex),
                 excludeSemantics: true,
-                child: Math.tex(
-                  display ? tex : inlineSafeMath(tex),
-                  mathStyle: display ? MathStyle.display : MathStyle.text,
-                  textStyle: base.copyWith(fontSize: display ? size + 2 : size),
-                  textScaleFactor: MediaQuery.textScalerOf(context).scale(1.0),
-                  onErrorFallback: (error) => Text(
-                    tex,
-                    style: base.copyWith(
-                      fontFamily: 'DejaVu Sans Mono',
-                      fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+                // A WidgetSpan is already scaled by the paragraph's text
+                // scaler, so the formula must ask for 1.0. Passing the
+                // inherited scale applied it twice and pushed formulas out
+                // of their line box. The FittedBox keeps a formula that is
+                // wider than the column inside it instead of overflowing.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Math.tex(
+                    display ? tex : inlineSafeMath(tex),
+                    mathStyle: display ? MathStyle.display : MathStyle.text,
+                    textStyle: base.copyWith(
+                      fontSize: display ? size + 2 : size,
+                    ),
+                    textScaleFactor: 1,
+                    onErrorFallback: (error) => Text(
+                      tex,
+                      style: base.copyWith(
+                        fontFamily: 'DejaVu Sans Mono',
+                        fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+                      ),
                     ),
                   ),
                 ),

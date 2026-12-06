@@ -211,7 +211,10 @@ class _WronskianPageState extends State<WronskianPage> {
                 const SizedBox(height: 9),
               ],
               const SizedBox(height: 2),
-              Row(
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
                   TextButton.icon(
                     onPressed: _functions.length >= 6
@@ -223,7 +226,6 @@ class _WronskianPageState extends State<WronskianPage> {
                     icon: const Icon(Icons.add_rounded, size: 18),
                     label: Text(l.t('ui.add_function')),
                   ),
-                  const SizedBox(width: 8),
                   SizedBox(
                     width: 96,
                     child: TextField(

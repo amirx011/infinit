@@ -257,12 +257,13 @@ class _ArticleCard extends StatelessWidget {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Text(
-                    l10n.t('study.card.examples', {'count': count}),
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: c.muted),
+                  Expanded(
+                    child: Text(
+                      l10n.t('study.card.examples', {'count': count}),
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: c.muted),
+                    ),
                   ),
-                  const Spacer(),
                   MirrorIcon(
                     Icons.arrow_forward_rounded,
                     size: 15,
@@ -300,10 +301,12 @@ class _Stat extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: tone),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: c.text),
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: c.text),
+            ),
           ),
         ],
       ),

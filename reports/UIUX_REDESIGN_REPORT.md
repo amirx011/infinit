@@ -12,6 +12,16 @@ result screen that explains itself, keyboard support on desktop, and an
 interface that passes automated contrast, tap-target, text-scale, locale and
 golden-layout checks.
 
+> **Correction (2026-12-06, AN-029).** The “200% text” claim in phase 7 and in
+> §7 below is not what the shell actually renders. `MaterialApp.builder`
+> replaces the platform text scaler with `TextScaler.linear(settings.textScale)`
+> and `setTextScale` clamps that value to `kTextScaleOptions.last = 1.25`; a
+> probe under a 200% system font measured an effective 1.25. The a11y test has
+> been corrected to assert 1.25, with a separate raw-2.0 test on `SettingsPage`
+> alone. Raising the in-app ceiling to 200% remains an open product decision;
+> no whole-screen 200% support is claimed. See `reports/anomalies.md` AN-029 and
+> `reports/DECISIONS.md` D-080.
+
 ## 1. What changed, phase by phase
 
 | Phase | Commit | What the reader gets |

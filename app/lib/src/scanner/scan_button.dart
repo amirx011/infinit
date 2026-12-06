@@ -41,17 +41,35 @@ class ScanFieldButton extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
-      icon: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.document_scanner_outlined, size: iconSize),
-          const SizedBox(width: 5),
-          Text(
-            l10n.t('scan.button.label'),
-            maxLines: 1,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-        ],
+      icon: LayoutBuilder(
+        builder: (context, constraints) {
+          const style = TextStyle(fontSize: 12, fontWeight: FontWeight.w600);
+          final label = l10n.t('scan.button.label');
+          // A field's suffix slot is narrower than the word in several
+          // languages ("Сканировать" on a 390 dp phone). Measure the label
+          // and drop it instead of letting the row paint past its box; the
+          // tooltip still names the action for the icon-only form.
+          final painter = TextPainter(
+            text: TextSpan(text: label, style: style),
+            textScaler: MediaQuery.textScalerOf(context),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          final labelWidth = painter.width;
+          painter.dispose();
+          final fits =
+              !constraints.maxWidth.isFinite ||
+              constraints.maxWidth >= iconSize + 5 + labelWidth;
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.document_scanner_outlined, size: iconSize),
+              if (fits) ...[
+                const SizedBox(width: 5),
+                Text(label, maxLines: 1, style: style),
+              ],
+            ],
+          );
+        },
       ),
       onPressed: () => _scan(context),
     );

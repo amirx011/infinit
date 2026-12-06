@@ -645,3 +645,48 @@ called a symbolic determinant "opposite"). The four geometry parsers now call
 is `pi` or `e`; those two are constants with a numeric value. Parametric
 curves and surfaces keep their own expression path (`parseCurveExpr`), which
 still accepts `t`, `u` and `v` where the workbench defines them.
+
+## D-077 — 320 dp at 1.25 is the tightest supported phone
+The layout contract for this campaign is 320×568 dp with the largest in-app
+text size, `kTextScaleOptions.last = 1.25`, in all six catalogues. A second
+matrix at 390×844 dp with 1.0 is also required, because Russian action labels
+(“Сканировать”) are wider than the German/Spanish/French ones and previously
+overflowed even on a normal phone. Any widget that cannot shrink to 320 dp is
+a defect, not an unsupported configuration, as long as the reader can reach it
+through navigation. The 200% text size is a separate product question
+(AN-029); the shell deliberately replaces the platform scaler with the in-app
+value, so 1.25 is what the app actually renders.
+
+## D-078 — Inline maths is scaled once, then fitted
+A `WidgetSpan` child is scaled by the paragraph's text scaler on Flutter 3.50.
+`MathText` therefore passes `textScaleFactor: 1` to `Math.tex` and lets the
+span do the scaling, which keeps formulas at the same size as the prose.
+Independently, every `Math.tex` result is wrapped in
+`FittedBox(fit: BoxFit.scaleDown)`: a formula that already fits renders at its
+natural size, and a formula wider than its column is reduced to the column
+instead of overflowing. The alternative — horizontal scrolling for formulas —
+was rejected because it hides part of the answer at rest and complicates RTL.
+The cost is that the widest formula (the convolution blurb at 320 dp) is drawn
+at about 43% of its natural width; this is visible but readable, and the same
+formula is shown at full size on wider phones. The reduction is measured and
+reported in BUG-030 rather than being hidden.
+
+## D-079 — A constrained action label degrades to its icon
+Localized verbs differ enough in width that a single label size cannot fit
+every suffix slot. `ScanFieldButton` measures its own label with a
+`TextPainter` under the inherited scaler and shows the word only when the
+bounded width can hold it; otherwise it renders the icon alone and relies on
+the existing tooltip and semantics label. The rule is width-based, not
+locale-based, so no catalogue is special-cased and a future translation is
+handled automatically. The trailing slot in `MathInputField` is `Flexible` so
+that the measurement receives a real bound.
+
+## D-080 — The 200% accessibility claim is corrected, not implemented
+The previous a11y test was named “every key screen survives 200% text” but the
+app shell replaces the platform text scaler with the saved in-app value, which
+is clamped to 1.25; a probe under a 200% system font measured 1.25. Rather
+than weaken the test silently, the test now asserts the actual ceiling and a
+second test keeps a raw 2.0 `MediaQuery` on `SettingsPage` alone. Raising the
+in-app ceiling to 150%/200% is a product decision with new labels and a full
+layout pass; it is recorded as open in AN-029. No screen is claimed to work at
+200% until that pass is done.

@@ -339,7 +339,12 @@ class _MathInputFieldState extends State<MathInputField> {
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (widget.trailing != null) widget.trailing!,
+                // The suffix row shares the field with the keypad button.
+                // A flexible slot gives the trailing control a bounded width,
+                // so a labelled scan button can drop its word instead of
+                // extending the row past the field.
+                if (widget.trailing != null)
+                  Flexible(child: widget.trailing!),
                 IconButton(
                   tooltip: _showPalette
                       ? l.t('ui.hide_keypad')

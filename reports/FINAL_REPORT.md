@@ -1,10 +1,12 @@
 # Bug-hunt and anomaly audit — final report
 
-**Date:** 6 December 2026. **Branch:** `main`. **Base commit:** `45197e6`
-(Phase 6b geometry complete). This report covers the bug-hunt and anomaly
-campaign run on the Phase 5/6 geometry workbenches. The earlier UI/UX redesign
-report is preserved as `reports/UIUX_REDESIGN_REPORT.md`; its evidence also
-remains in `reports/ux_audit.md`, `reports/PROGRESS.md` and the git history.
+**Date:** 6 December 2026. **Branch:** `main`. **Base commits:** `45197e6`
+(Phase 6b geometry complete) for Part I and `e37df74` for Part II. This report
+covers both campaigns: the bug-hunt and anomaly audit of the Phase 5/6
+geometry workbenches (Part I) and the UI/UX layout audit of the whole app
+(Part II). The earlier UI/UX redesign report is preserved as
+`reports/UIUX_REDESIGN_REPORT.md`; its evidence also remains in
+`reports/ux_audit.md`, `reports/PROGRESS.md` and the git history.
 
 ## 1. Method
 
@@ -37,9 +39,11 @@ build or packaging was run in this campaign.
 | `compare_latex.py --random 300` | 324/324 = 100.0% | 324/324 = 100.0% |
 | Geometry topics, default requests | 39/39 `ok` | 39/39 `ok` and `verified` |
 | Geometry property harness | not available | 399 clip + 400 hull + mesh + surface, 0 failures |
+| UI overflow sweep, 320 dp at 1.25, six catalogues | 106 overflows in en/fa alone, more in the other catalogues | 0 |
+| UI overflow sweep, 390 dp at 1.0, six catalogues | 21 (Russian scan labels) | 0 |
 | `scripts/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) | exit 0, `All checks completed.` | exit 0, `All checks completed.` |
-| Flutter `test` (local 3.50.0) | 526 passed / 19 skipped | 526 passed / 19 skipped |
-| Flutter `analyze` (local 3.50.0) | 0 errors / 0 warnings, 111 infos | 0 errors / 0 warnings, 111 infos |
+| Flutter `test` (local 3.50.0) | 526 passed / 19 skipped | 529 passed / 19 skipped |
+| Flutter `analyze` (local 3.50.0) | 0 errors / 0 warnings, 111 infos | 0 errors / 0 warnings, info-only notices |
 | Audit guards | all OK | all OK |
 
 The Flutter info notices are the tracked `deprecated_member_use` notices of
@@ -142,3 +146,101 @@ cd .. && FLUTTER_BIN=/tmp/opencode/flutterwrap INFINIT_FULL_AUDIT=1 ./scripts/ru
 The authoritative full-suite log for this report is
 `/tmp/opencode/full_suite_final2.log` (final HEAD, exit 0); the guard logs are
 `/tmp/opencode/check_*.log`.
+
+---
+
+# Part II — UI/UX bug hunt (2026-12-06)
+
+## 8. Method
+
+The engine campaign was followed by the same discipline on the interface. The
+redesign report and `reports/ux_audit.md` were read first, then every reachable
+page was built inside the real application shell and the Flutter error stream
+was captured. A finding was only called a UI bug when it reproduced from the
+app's own navigation at a supported size.
+
+The contract is **320×568 dp at the largest in-app text size
+(`kTextScaleOptions.last = 1.25`) and 390×844 dp at 1.0, in all six shipped
+catalogues** (`en`, `fa`, `de`, `es`, `fr`, `ru`). This is stricter than the
+previous audit, which tested 1.5x and 2.0x through the settings value even
+though the shell clamps that value to 1.25; the corrected claim is AN-029.
+Decisions D-077 … D-080 record the contract, the single-scale inline maths,
+the width-based label degradation and the 200% correction.
+
+The sweep is a throwaway harness; its permanent form is
+`app/test/narrow_layout_test.dart`. Screenshot regeneration remains opt-in
+(`INFINIT_UX_REPORTS=1`) and was not run, so no golden was changed.
+
+## 9. Per-screen result
+
+| Screen | Defect before | After |
+|---|---|---|
+| Home | scan label overflowed in `de`/`es`/`fr` at 320 dp and `ru` at 390 dp | 0 |
+| ODE workbench | same scan label; math-input suffix row overflowed in `ru` | 0 |
+| Wronskian | add-function row overflowed by 125 px (en) / 109 px (fa) | 0 |
+| Theorem catalogue | pitfall header text overflowed | 0 |
+| Topic workbenches (all) | 102 inline-formula `RenderLine` overflows over 51 pages, widest 368 px | 0 |
+| Curriculum / study articles | inline formulas double-scaled (1.5625x at 1.25) | single scale, over-wide formulas fitted |
+| Study library | card footer overflowed 101 px (en) / 18 px (fa); long stat labels did not wrap | 0 |
+| Settings | no overflow at 1.25 in any catalogue; the raw-2.0 test now covers it alone | 0 |
+| All other reachable pages | covered by the six-catalogue sweep | 0 |
+
+The “before” numbers come from successive sweeps as fixes landed, so they are
+not one additive total: the first en/fa sweep at 320 dp recorded 106, the
+`de`/`es`/`fr`/`ru` sweep added 56, and Russian at 390 dp added 21. The final
+sweep of all 219 page indices in all six catalogues records **0 at both
+sizes**. Logs: `/tmp/opencode/ui_sweep_320b.log`,
+`/tmp/opencode/ui_sweep_all6.log`, `/tmp/opencode/ui_sweep_390_all6.log`
+(before) and `/tmp/opencode/ui_sweep_320f.log`,
+`/tmp/opencode/ui_sweep_390_after.log` (after).
+
+## 10. Fixed bugs
+
+| BUG | Where | Defect | Evidence |
+|---|---|---|---|
+| BUG-030 | `app/lib/src/widgets.dart` | inline formulas were scaled twice by the `WidgetSpan` and `textScaleFactor` (1.5625x at 1.25) and had no width bound | 102 overflows → 0; formula height ratio asserted at 1.25 |
+| BUG-031 | `app/lib/src/scanner/scan_button.dart` | the localized scan label overflowed its suffix slot in four catalogues | 50 + 21 overflows → 0; icon-only form keeps the tooltip |
+| BUG-032 | `app/lib/src/pages/wronskian_page.dart` | fixed `Row` of add button + 96 dp field overflowed at 320 dp | 2 → 0 |
+| BUG-033 | `app/lib/src/pages/theorems_page.dart` | pitfall header `Text` was unbounded in an icon row | 3 → 0 |
+| BUG-034 | `app/lib/src/pages/study_library_page.dart` | card footer `Text` + `Spacer` + arrow overflowed; `_Stat` label did not wrap | 2 → 0 |
+| BUG-035 | `app/lib/src/ux/math_input.dart` | suffix `Row` inserted the trailing control unconstrained and pushed the keypad button out | 6 → 0 at 320 dp |
+
+Full write-ups are in `reports/bugs/BUG-030.md` … `BUG-035.md`; anomaly rows
+are AN-029 … AN-035. AN-029 is the corrected 200% claim (test/doc fixed, the
+product ceiling left open); the rest are the six layout defects.
+
+## 11. What changed in the interface
+
+* `app/lib/src/widgets.dart` — `MathText` passes `textScaleFactor: 1` to
+  `Math.tex` and wraps the result in `FittedBox(fit: BoxFit.scaleDown)`.
+* `app/lib/src/scanner/scan_button.dart` — `LayoutBuilder` + `TextPainter`
+  decide between the labelled and icon-only button from the measured width.
+* `app/lib/src/ux/math_input.dart` — the trailing suffix control is
+  `Flexible`.
+* `app/lib/src/pages/wronskian_page.dart` — the control row is a `Wrap`.
+* `app/lib/src/pages/theorems_page.dart` — the pitfall title is `Expanded`.
+* `app/lib/src/pages/study_library_page.dart` — the card footer count is
+  `Expanded` without a `Spacer`; the `_Stat` label is `Flexible`.
+* `app/test/narrow_layout_test.dart` — new permanent 3-test matrix: six
+  catalogues × eight key pages at 320 dp/1.25, Russian at 390 dp/1.0, and the
+  inline-maths scale ratio.
+* `app/test/a11y_test.dart` — the misleading “200%” test now asserts the real
+  in-app ceiling; a separate test keeps a raw 2.0 `MediaQuery` on
+  `SettingsPage` alone. No assertion was removed or weakened.
+
+## 12. Remaining and unverified
+
+* **The in-app text ceiling is still 1.25 (AN-029).** Raising it to 150%/200%
+  needs new option labels and a full six-catalogue layout pass. This report
+  does not claim any screen works at 200%.
+* **The widest formula is reduced to about 43% of its natural width** on a
+  320 dp phone (the convolution blurb, D-078). It stays inside the column and
+  is readable, but small; the same formula is full size on wider phones.
+* **Six catalogues still lag on prose keys** listed in
+  `reports/i18n_gaps.md`; this campaign did not change the catalogue content.
+* **Screenshots and goldens were not regenerated.** The opt-in UX report was
+  not run, so `reports/ux/` is unchanged and no golden was re-baselined.
+* **Not measured here:** physical-device rendering, system-level 200% text,
+  screen readers, Windows/Android builds and release packaging. The
+  accessibility semantics tests pass; the device-owner checks remain in
+  `HUMAN_CHECK_UX.md`.

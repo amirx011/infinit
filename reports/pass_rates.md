@@ -120,3 +120,27 @@ those corpora. The new exact property harness is
 | Quadratic forms | SymPy oracle | irrational 2×2 reported `(0,0,0)`, rank 0 (BUG-027) | numeric inertia `(1,1,0)`, rank 2, `closed_form=false` |
 | Global surfaces | `geometry_hunt.py` (Gauss–Bonnet, holonomy, minimal surface) | repo oracle tests only | 0 failures |
 | Geometry input contract | targeted symbolic-field cases | `verified=true` with `area=0` for a symbolic clip subject (BUG-029) | every field refuses `geom_bad_data`; `pi` still verifies |
+
+## UI/UX campaign (2026-12-06)
+
+The engine rates above are unchanged by the UI work. The UI harness is a
+full-shell overflow sweep, so its unit is a captured `RenderFlex`/`RenderLine`
+error, not a mathematical case.
+
+| screen group | before | after |
+|---|---|---|
+| Pages with inline formulas (51 pages, en) | 102 overflows, widest 368 px | 0 |
+| Wronskian workbench | 2 overflows (125 px en, 109 px fa) | 0 |
+| Study library | 2 card-footer overflows (101 px en, 18 px fa) | 0 |
+| Scan button, `de`/`es`/`fr` at 320 dp | 50 overflows | 0 |
+| Math-input suffix, Russian at 320 dp | 6 overflows | 0 |
+| Scan button, Russian at 390 dp, 1.0 | 21 overflows | 0 |
+| Theorem catalogue pitfall header | 3 overflows | 0 |
+| Six-catalogue sweep, all 219 indices, 320 dp/1.25 | see per-row evidence | 0 |
+| Six-catalogue sweep, all 219 indices, 390 dp/1.0 | see per-row evidence | 0 |
+| Inline formula scale ratio (1.25 vs 1.0) | 1.5625 | 1.25 |
+| Flutter suite | 526 passed / 19 skipped | 529 passed / 19 skipped |
+
+No widget test was deleted, skipped or weakened. The one test whose name
+claimed 200% now asserts the real in-app ceiling and is joined by a raw-2.0
+`SettingsPage` test (AN-029); the 200% product ceiling remains open.

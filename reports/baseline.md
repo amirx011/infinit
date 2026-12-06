@@ -44,3 +44,23 @@ near-equal rationals and duplicates), the cube and octahedron mesh
 simplifications at several targets, and the three global-surface cases; all
 pass with independent exact oracles. Its measured output is quoted in
 `reports/PROGRESS.md`.
+
+## UI/UX campaign baseline (2026-12-06, at `e37df74`)
+
+Measured on the app shell, not on isolated widgets, at the two contract sizes
+and in the six shipped catalogues.
+
+| Sweep | Before | After |
+|---|---|---|
+| All reachable pages, 320×568 dp at 1.25, `en`/`fa` | 106 overflows (102 inline maths, 2 Wronskian, 2 study library) | 0 |
+| All 219 page indices, 320×568 dp at 1.25, `de`/`es`/`fr`/`ru` | 56 overflows (50 scan labels, 6 math-input suffixes) | 0 |
+| All 219 page indices, 390×844 dp at 1.0, six catalogues | 21 overflows (Russian scan labels) | 0 |
+| Inline-formula scale ratio (1.25 / 1.0) | 1.5625 | 1.25 |
+| `flutter test` (local 3.50.0) | 526 passed / 19 skipped | 529 passed / 19 skipped |
+
+The “before” sweeps were taken as fixes landed, so the counts are per evidence
+source rather than one additive total. Evidence: `/tmp/opencode/ui_sweep_320b.log`,
+`/tmp/opencode/ui_sweep_all6.log`, `/tmp/opencode/ui_sweep_390_all6.log`,
+`/tmp/opencode/ui_sweep_320c.log`, `/tmp/opencode/ui_sweep_320e.log`; after:
+`/tmp/opencode/ui_sweep_320f.log`, `/tmp/opencode/ui_sweep_390_after.log`.
+The permanent matrix is `app/test/narrow_layout_test.dart`.

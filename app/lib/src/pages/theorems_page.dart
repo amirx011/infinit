@@ -766,9 +766,11 @@ class _TheoremsPageState extends State<TheoremsPage> {
                     color: c.accentAlt,
                   ),
                   const SizedBox(width: 9),
-                  Text(
-                    l.t('ui.the_mistakes_that_cost_marks'),
-                    style: Theme.of(context).textTheme.titleMedium,
+                  Expanded(
+                    child: Text(
+                      l.t('ui.the_mistakes_that_cost_marks'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
                 ],
               ),
