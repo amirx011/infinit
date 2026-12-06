@@ -1055,7 +1055,7 @@ bool isFunctionName(const std::string& text) {
          text == "tanh" || text == "ln" || text == "log" || text == "exp" ||
          text == "arcsin" || text == "arccos" || text == "arctan" ||
          text == "det" || text == "tr" || text == "rank" || text == "dim" ||
-         text == "min" || text == "max" || text == "gcd";
+         text == "min" || text == "max" || text == "gcd" || text == "sqrt";
 }
 
 std::string renderOperand(const Node& node) {
@@ -1244,6 +1244,7 @@ std::string latexAtom(const std::string& label) {
   if (label == "arrow") return "\\to";
   if (label == "sum") return "\\sum";
   if (label == "integral") return "\\int";
+  if (label == "sqrt") return "\\sqrt";
   if (label == "<") return "<";
   if (label == ">") return ">";
   if (label == "sin" || label == "cos" || label == "tan" || label == "cot" ||

@@ -755,3 +755,65 @@ shipped Apache-2.0 artifacts. The evaluation scripts live outside the repository
 and the shipped bank is built only from installed fonts. The local excerpt is
 also tiny (100 test expressions), so its numbers are reported as a direction,
 not as a product accuracy claim.
+
+## D-086 — Broken fragments rejoin by size disparity, and only short bars are division signs
+At phone resolution an italic glyph can break into a long stroke and a few
+small dots. The old fragment rule required touching boxes and comparable
+heights, which is exactly what a broken glyph does not have. A compact-fragment
+rule now requires vertical overlap of at least half the shorter box, a
+horizontal gap of at most 10 % of the page scale, a height ratio of at most
+0.60, both pieces under 0.75 of the page scale, and a union no wider than 1.30
+times the taller piece. The size disparity is the discriminator: the `s` and
+`i` of `sin` are two pieces of nearly equal height and must stay separate, while
+a 4 px dot beside a 14 px diagonal is a fragment. The page scale is the 90th
+percentile of component heights so the fragments cannot lower it. Separately,
+the division-sign rule now requires each dot to be at least 12 % of the bar's
+width; without that, a 214 px fraction bar with two 4 px pieces around it was
+merged as "÷" and the bar disappeared from the denominator.
+
+## D-087 — Context resolves the classifier's near-ties instead of adding templates
+An italic `f` and an integral sign are the same raster; `f'(x)` scored
+`integral 0.952` over `f 0.916`. A prime is never an integration bound, so the
+reader now prefers `f` when the runner-up is `f`, a prime sits at the sign's
+upper right, and an opening parenthesis follows it. Likewise a lone `l`
+(runner-up `1`) sitting above a short bar with a symbol below is the digit one:
+`1/x` is far more common than `l/x`, and the existing left/right rule had no
+neighbour to use. Both rules keep the rejected label in `alternatives` so the
+correction sheet can still offer it. The lesson is the same as with D-083: the
+16×16 raster is genuinely ambiguous for some pairs, and geometry around the
+glyph is stronger evidence than another template.
+
+## D-088 — The bank names the radical, but that does not yet recognise handwriting
+`sqrt` was added to the template bank (66 labels, four extra templates from the
+same permissive fonts) so a handwritten root has a class instead of being
+forced into `-`. The structure stage remains label-agnostic: a wide, shallow
+glyph that encloses its radicand is a root whether it is named `sqrt` or `√`.
+When the radicand sits beside the sign, the `sqrt` class makes the renderer
+emit `sqrt(x)` through the function-word rule. Measured on the five isolated
+MathWriting radical instances the class is 0/5 correct, so this is coverage and
+a fallback, not a claimed accuracy gain. Nothing derived from MathWriting is
+stored.
+
+## D-089 — The bank must contain the faces the renderer actually used
+The template bank rendered STIX Two Math, but matplotlib's `stix` and `stixsans`
+mathtext sets use STIXGeneral. The difference is not cosmetic: on the 72-image
+tuning set the STIXGeneral integral is much more slanted, and it scored
+`f 0.813` over `j 0.805`; STIXGeneral Italic `x` scored as `t 0.808` over
+`x`. Adding `STIXGeneral.ttf` to the upright fonts and
+`STIXGeneralItalic.ttf` to the italic fonts (495 templates total, still 66
+labels) fixed both with no new code rule: the same set went from 68/72 to 72/72
+exact and symbol top-1 from 0.990 to 0.994, while the committed 12-image set
+stayed 12/12. This is the same lesson as D-083: the classifier can only match
+what the bank contains. It is coverage, not a tuned weight, and the added fonts
+are permissively licensed OFL faces.
+
+## D-090 — A numerator one may be the third choice, not only the runner-up
+`fixFractionOne` first required `1` to be the runner-up of `l`/`I`/`|`. On a
+noisy STIX page `l` beat `]` (0.961 vs 0.928) and the digit sat third at 0.917,
+so the rule never saw it even though the geometry was unambiguous: a lone glyph
+centred above a short bar with a symbol below. The rule now accepts `1`
+anywhere in the classifier's top three, keeping the same bar/geometry gates and
+the `margin <= 0.30` cap. On the 72-image set this recovered
+`sum(1/(n^2), n=1, inf)`, and the committed 12-image set stayed 12/12. The
+lesson is that the rank order is evidence, not a gate, when the local geometry
+is stronger.

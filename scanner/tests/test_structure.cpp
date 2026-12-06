@@ -107,6 +107,11 @@ void testRadical() {
         build({{"(", {0, 0, 120, 100}}, {"x", {30, 30, 70, 80}},
                {")", {140, 0, 260, 100}}}),
         "(x)");
+  // A handwritten root is named by the classifier, but structure must not
+  // depend on the exact spelling of the sign: geometry decides.
+  check("named root sign", build({{"sqrt", {0, 0, 160, 80}},
+                                  {"x", {40, 40, 70, 68}}}),
+        "sqrt(x)");
 }
 
 void testSum() {

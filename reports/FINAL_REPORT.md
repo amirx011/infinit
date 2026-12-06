@@ -354,13 +354,15 @@ package was produced.
 
 The board was exercised at the two supported extremes (390×844 portrait,
 1280×720 landscape) and inspected in the regenerated store capture. The reader
-was measured on three corpora: the 12-image printed dataset with the committed
-manifest, 100 isolated MathWriting symbol inks, and 81 symbol instances rebuilt
-from MathWriting expression stroke annotations. MathWriting is CC-BY-NC-SA and
-is used for measurement only; no template, prototype or weight derived from it
-is written to the repository (D-085). The evaluation scripts are outside the
-tree. A change was kept only if symbol accuracy improved and the printed
-dataset did not regress.
+was measured on four corpora: the 12-image printed dataset with the committed
+manifest, the reproducible 72-image tuning set (every expression in four
+augmentations, `--variants 4 --seed 42`), 100 isolated MathWriting symbol inks,
+and 86 symbol instances rebuilt from MathWriting expression stroke annotations
+(81 before the radical class was added). MathWriting is CC-BY-NC-SA and is used
+for measurement only; no template, prototype or weight derived from it is
+written to the repository (D-085). The evaluation scripts are outside the tree.
+A change was kept only if symbol accuracy improved and the printed datasets did
+not regress.
 
 ## 19. Result per path
 
@@ -368,18 +370,29 @@ dataset did not regress.
 |---|---|---|---|
 | board, portrait phone | fixed 1600×900 canvas | canvas fills 390×844, resize keeps ink | `app/test/board_test.dart` 7/7 |
 | board, landscape | fixed 1600×900 canvas | canvas fills 1280×720 | `app/test/board_test.dart` 7/7 |
-| handwritten symbols in expressions | 8/81 top-1, 24/81 top-3 | **24/81 top-1, 36/81 top-3** | `/tmp/opencode/sym_base.log`, `sym_soft.log` |
-| isolated handwritten symbols (bank classes) | 5/34 | **8/34** | `/tmp/opencode/eval_symbols_supported.py` |
+| handwritten symbols in expressions | 8/81 top-1, 24/81 top-3 | **25/86 top-1, 36/86 top-3** | `/tmp/opencode/sym_base.log`, `sym_sg.log` |
+| isolated handwritten symbols (bank classes) | 5/34 | **8/34** | `eval_symbols_supported.py` |
 | handwritten expressions, exact | 0/100 | 1/100 | `eval_ink.py test 100` |
 | handwritten expressions, parser acceptance | 0/100 | 0/100 | `eval_ink.py test 100` |
-| printed symbols | 97.3% top-1 | 97.3% top-1 | `scanner/dataset/metrics.md` |
-| printed expressions | 10/12 exact, 90.9% parser | 10/12 exact, 90.9% parser | same |
+| printed 12-image segmentation F1 | 0.938 | **0.958** | `scanner/dataset/metrics.md` |
+| printed 12-image symbols | 97.3% top-1 | **100% top-1** (113) | same |
+| printed 12-image expressions | 10/12 exact, 90.9% parser | **12/12 exact, 100% parser** | same |
+| printed 72-image segmentation F1 | 0.989 | **0.993** | `/tmp/opencode/repom72/metrics.md` |
+| printed 72-image symbols | 99.0% top-1 | **99.4% top-1** (695) | same |
+| printed 72-image expressions | 68/72 exact | **72/72 exact** | same |
+
+The 72-image "before" row is commit `3a7ce6e` rebuilt and re-measured on the
+same generated manifest. The older plan document's 0.996 / 71-of-72 came from
+an earlier bank and was not reproducible at `3a7ce6e`; it is not used as the
+baseline. Its parser percentage is measured only on readings that took the
+repair path, because `parse_valid` is null when repair does not run.
 
 The printed samples still read `3x+5=2x-7`, `(x+1)/(x-3)=2`,
 `sqrt(x^2+9)=x-1`, `(dy)/(dx)=3x^2-2x`, `integral(x^2, x, 0, 1)`,
 `lim(sin(x)/x, x->0)`, `sum(1/(n^2), n=1, inf)`, the matrix, the nested
 fraction, `2^(x+1)=8`, `x^2-5x+6=0`, `2x+y=5,x-y=1` and
-`sin(2x)=cos(x)`.
+`sin(2x)=cos(x)`. The two dataset images that used to fail now read
+`(1/x+1)/(x^2-4)` and `f'(x)=2x`.
 
 ## 20. Fixed defects
 
@@ -388,18 +401,38 @@ fraction, `2^(x+1)=8`, `x^2-5x+6=0`, `2x+y=5,x-y=1` and
   wide and shallow as well as enclosing.
 - **BUG-041** — strokes merged on bounding-box proximity. A `/` and an `s`
   132 px apart became one glyph; grouping now measures the sampled polylines.
+- **BUG-042** — a small italic `x` broke into fragments at phone resolution
+  and read as punctuation, while a long fraction bar with two fragments above
+  and below was taken for `÷`. A compact-fragment rule joins pieces with a
+  size disparity, and a division sign's dots must be a real share of its bar.
+- **BUG-043** — `f'(x)` read as `integral((x)=2x, ')` because a prime was
+  accepted as an integration bound, and the numerator of `1/x` read as `l`.
+  Two context rules pick the classifier's alternative from the prime and the
+  fraction bar; the fraction rule accepts the one at any rank in the top three
+  (D-090).
+- **BUG-044** — the bank used STIX Two Math, but matplotlib's `stix` and
+  `stixsans` sets render with STIXGeneral. Its slanted `∫` read as `f` and its
+  italic `x` as `t`. The bank now also contains STIXGeneral and STIXGeneral
+  Italic (495 templates, 66 labels), which fixed both without another context
+  rule (D-089).
 - The matcher compares a blurred grid at nine one-pixel alignments (D-083);
-  the personal prototype path uses the same rule.
+  the personal prototype path uses the same rule. The bank also names the
+  radical (D-088).
 
 ## 21. Remaining and unverified
 
 - Full handwritten **expression** recognition is not solved: 0/100 parser
   acceptance on the MathWriting test split. 99 of those labels use classes the
-  65-label bank does not contain, and 40 contain a radical. The next honest
+  66-label bank does not contain, and 40 contain a radical. The next honest
   step is a larger class bank and permissively licensed handwriting training
   data; a neural model would need its own licence review and model card.
+- The five isolated MathWriting radicals are still 0/5 at 16×16. The `sqrt`
+  class is coverage and a renderer fallback, not a measured handwriting gain.
 - The local MathWriting excerpt has 100 test expressions, so the expression
-  numbers are directional. The symbol benchmark has 81 instances, and ±4
-  instances moves it by about 5 points.
+  numbers are directional. The symbol benchmark has 81 original instances
+  (86 with the radical class), and ±4 instances moves it by about 5 points.
+- The 72-image tuning set is synthetic and shares fonts with the bank. Its
+  72/72 is evidence that the pipeline is not losing correct readings on those
+  faces; it is not a photograph benchmark.
 - No release build, APK or installer was produced in this part. Screenshot
   regeneration stayed opt-in and no package was published.

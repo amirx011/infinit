@@ -224,6 +224,53 @@ void testDivisionSignMerges() {
   checkCount("division sign: symbols", seg.symbols.size(), 1);
 }
 
+void testLongBarIsNotDivisionSign() {
+  // A long fraction bar with a stray fragment above and below is not "÷": the
+  // dots of a division sign are a sizeable share of the bar's width, while
+  // these are 3 px under a 30 px bar. Merging them swallowed the bar into the
+  // denominator digit on a real page.
+  const Segmentation seg = segment(ascii({
+      "...###........................",
+      "...###........................",
+      "...###........................",
+      "..............................",
+      "##############################",
+      "..............................",
+      "...###........................",
+      "...###........................",
+      "...###........................",
+  }));
+  checkCount("long bar: components", seg.components.size(), 3);
+  checkCount("long bar: symbols", seg.symbols.size(), 3);
+}
+
+void testBrokenSmallGlyphRejoins() {
+  // At phone resolution the two strokes of an italic "x" break into a main
+  // diagonal and a dot at each end. The fragments overlap vertically, none is
+  // full-height, and their union is one glyph wide, so they are one symbol.
+  // The two full-height bars set the page scale; "si" must not join this way.
+  std::vector<std::string> rows(24, std::string(30, '.'));
+  const auto fill = [&rows](int x0, int y0, int x1, int y1) {
+    for (int y = y0; y <= y1; ++y) {
+      for (int x = x0; x <= x1; ++x) rows[y][x] = '#';
+    }
+  };
+  fill(0, 0, 2, 23);     // full-height bar
+  fill(27, 0, 29, 23);   // full-height bar
+  fill(10, 8, 15, 21);   // main diagonal
+  fill(5, 6, 8, 9);      // top dot: one column clear of the diagonal
+  fill(17, 18, 20, 21);  // bottom dot: one column clear, overlapping rows
+
+  const Segmentation seg = segment(ascii(rows));
+  checkCount("broken glyph: components", seg.components.size(), 5);
+  checkCount("broken glyph: symbols", seg.symbols.size(), 3);
+  int biggest = 0;
+  for (const Symbol& symbol : seg.symbols) {
+    biggest = std::max(biggest, static_cast<int>(symbol.components.size()));
+  }
+  checkCount("broken glyph: x has three pieces", biggest, 3);
+}
+
 void testTouchingPairSplits() {
   // Three upright strokes of one width, then two strokes fused by a bridge:
   // the fused pair is 2.1x wider than the median, which is what §4.3.1 asks
@@ -264,6 +311,8 @@ int main() {
   testSingleBar();
   testTouchingPairSplits();
   testDivisionSignMerges();
+  testLongBarIsNotDivisionSign();
+  testBrokenSmallGlyphRejoins();
   testEqualsMerges();
   testDottedI();
   testTwoGlyphsOneLine();

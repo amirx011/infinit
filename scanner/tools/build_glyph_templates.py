@@ -39,6 +39,11 @@ except Exception:  # pragma: no cover - the tool still runs without them
 # slot.
 FONTS = [
     ("stix", "/usr/share/fonts/stix-fonts/STIXTwoMath-Regular.otf"),
+    # matplotlib's `stix` and `stixsans` mathtext sets use STIXGeneral, whose
+    # integral is much more slanted than STIX Two Math's. The template file that
+    # ships with matplotlib is the face the synthetic pages are actually
+    # rendered with.
+    ("stix-general", str(CM_FONTS / "STIXGeneral.ttf")),
     ("liberation-serif", "/usr/share/fonts/liberation-serif-fonts/LiberationSerif-Regular.ttf"),
     ("liberation-sans", "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Regular.ttf"),
     ("free-serif", "/usr/share/fonts/gnu-free/FreeSerif.ttf"),
@@ -64,6 +69,7 @@ FONTS = [
 # included with narrow, explicit character sets rather than dropped.
 ITALIC_FONTS = [
     ("stix-italic", "/usr/share/fonts/stix-fonts/STIXTwoText-Italic.otf"),
+    ("stix-general-italic", str(CM_FONTS / "STIXGeneralItalic.ttf")),
     ("dejavu-italic", "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Oblique.ttf"),
     ("liberation-serif-italic", "/usr/share/fonts/liberation-serif-fonts/LiberationSerif-Italic.ttf"),
     ("free-serif-italic", "/usr/share/fonts/gnu-free/FreeSerifItalic.ttf"),
@@ -96,6 +102,10 @@ CLASSES = {
     # instead of passing the raw character to the expression.
     "sum": "\u2211", "integral": "\u222b",
     "inf": "\u221e", "pi": "\u03c0", "arrow": "\u2192",
+    # The radical sign. Structure decides whether a wide, shallow glyph that
+    # encloses its neighbours is a root; having the class means a handwritten
+    # root is at least named instead of being forced into "-".
+    "sqrt": "\u221a",
 }
 
 

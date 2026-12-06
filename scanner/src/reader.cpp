@@ -316,6 +316,108 @@ void fixTallLetter(const Segmentation& segmentation,
   }
 }
 
+/// `f'(x)` and `∫'(x)` are the same raster in many fonts: both are a tall hook
+/// with a small mark to the upper right. A prime is never an integration bound,
+/// and the classifier already keeps `f` as the runner-up, so the mark decides.
+void fixPrimedFunction(const Segmentation& segmentation,
+                       std::vector<GlyphMatch>* matches) {
+  for (size_t i = 0; i < segmentation.symbols.size(); ++i) {
+    GlyphMatch& match = (*matches)[i];
+    if (match.label != "integral") continue;
+    if (match.runnerUp != "f") continue;
+    const Box& fn = segmentation.symbols[i].box;
+    if (fn.height() <= 0) continue;
+    int prime = -1;
+    for (size_t j = 0; j < segmentation.symbols.size(); ++j) {
+      if (j == i) continue;
+      if ((*matches)[j].label != "'") continue;
+      const Box& mark = segmentation.symbols[j].box;
+      const bool upperRight = mark.x0 >= fn.x1 - 2 &&
+                              mark.x0 <= fn.x1 + 0.35 * fn.height() &&
+                              mark.y1 <= fn.y0 + 0.55 * fn.height();
+      if (!upperRight) continue;
+      prime = static_cast<int>(j);
+      break;
+    }
+    if (prime < 0) continue;
+    const Box& mark = segmentation.symbols[static_cast<size_t>(prime)].box;
+    int open = -1;
+    for (size_t j = 0; j < segmentation.symbols.size(); ++j) {
+      if (j == i || static_cast<int>(j) == prime) continue;
+      if ((*matches)[j].label != "(") continue;
+      const Box& box = segmentation.symbols[j].box;
+      const bool afterMark = box.x0 >= mark.x1 - 2 &&
+                             box.x0 <= mark.x1 + 0.50 * fn.height();
+      const int overlap = std::min(fn.y1, box.y1) - std::max(fn.y0, box.y0);
+      if (afterMark && overlap >= 0.5 * fn.height()) {
+        open = static_cast<int>(j);
+        break;
+      }
+    }
+    if (open < 0) continue;
+    match.runnerUp = "integral";
+    match.label = "f";
+    match.alternatives.clear();
+    match.alternatives.emplace_back("f", match.score);
+    match.alternatives.emplace_back("integral", match.score - match.margin);
+  }
+}
+
+/// A lone `l` sitting directly over a fraction bar is the numerator one. At
+/// 16x16 the serif `1` and the lowercase `l` are nearly the same raster, and
+/// `1/x` is far more common in a fraction than `l/x`. The bar and the symbol
+/// below it are the context that the left/right neighbours cannot supply.
+void fixFractionOne(const Segmentation& segmentation,
+                    std::vector<GlyphMatch>* matches) {
+  std::vector<int> heights;
+  for (const Symbol& symbol : segmentation.symbols) {
+    if (symbol.box.height() > 0) heights.push_back(symbol.box.height());
+  }
+  if (heights.size() < 3) return;
+  std::sort(heights.begin(), heights.end());
+  const double scale = heights[heights.size() / 2];
+  for (size_t i = 0; i < segmentation.symbols.size(); ++i) {
+    GlyphMatch& match = (*matches)[i];
+    if (match.label != "l" && match.label != "I" && match.label != "|") continue;
+    // The one can be second or third: on a noisy STIX page `l` beat `]`
+    // (0.961 vs 0.928) and the digit sat third at 0.917. Geometry, not the
+    // rank, decides here.
+    bool hasOne = false;
+    for (const auto& alt : match.alternatives) {
+      if (alt.first == "1") {
+        hasOne = true;
+        break;
+      }
+    }
+    if (!hasOne) continue;
+    if (match.margin > 0.30) continue;
+    const Box& glyph = segmentation.symbols[i].box;
+    int below = 0;
+    for (size_t b = 0; b < segmentation.symbols.size(); ++b) {
+      if (b == i) continue;
+      const Box& bar = segmentation.symbols[b].box;
+      if (bar.height() > 0.35 * bar.width()) continue;
+      if (bar.width() < 0.60 * scale) continue;
+      if (glyph.centerX() < bar.x0 || glyph.centerX() > bar.x1) continue;
+      if (glyph.y1 > bar.y0 + 2) continue;
+      for (size_t d = 0; d < segmentation.symbols.size(); ++d) {
+        if (d == i || d == b) continue;
+        const Box& part = segmentation.symbols[d].box;
+        if (part.y0 < bar.y1 - 2) continue;
+        if (part.centerX() < bar.x0 || part.centerX() > bar.x1) continue;
+        ++below;
+      }
+    }
+    if (below == 0) continue;
+    const std::string letter = match.label;
+    match.label = "1";
+    match.runnerUp = letter;
+    match.alternatives.clear();
+    match.alternatives.emplace_back("1", match.score);
+    match.alternatives.emplace_back(letter, match.score - match.margin);
+  }
+}
+
 /// A lowercase letter that merely edges out a digit by a hair, sitting alone in
 /// the bound column of a big operator, is that digit: the bound of an integral
 /// is a number far more often than a free letter.
@@ -585,6 +687,8 @@ std::vector<GlyphMatch> classifySymbols(
   fixAmbiguousOne(segmentation, &matches);
   fixDotlessI(segmentation, &matches);
   fixTallLetter(segmentation, &matches);
+  fixPrimedFunction(segmentation, &matches);
+  fixFractionOne(segmentation, &matches);
   fixOperatorBounds(segmentation, &matches);
   fixTwinGlyph(segmentation, &matches);
   fixMultiplicationDots(segmentation, &matches);

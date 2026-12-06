@@ -1402,7 +1402,7 @@ scripts/make_store_assets.py` (exit 0). `05-ink.png` now shows the board filling
 the phone.
 
 **3. Recognition: what was actually wrong.** The shipped reader is the classical
-OpenCV/template path. Three independent defects limited handwriting:
+OpenCV/template path. Six independent defects limited it:
 
 - The 16×16 correlation compared one sharp raster against one sharp template, so
   a stroke a pixel off scored as another letter. It now compares a blurred
@@ -1417,6 +1417,29 @@ OpenCV/template path. Three independent defects limited handwriting:
   so a parenthesis started a `sqrt(sqrt(...))` cascade. A radical must also be
   wide and shallow (`height <= 0.60 * width`); a parenthesis cannot pass
   (BUG-040).
+- At phone resolution an italic `x` broke into a main diagonal plus a dot at
+  each end. The fragment rule insisted on comparable heights and touching
+  boxes, so `x` read as `,` `.` or `-` `t`. A compact-fragment rule now joins
+  pieces with a size disparity, and the "÷" rule requires its dots to be a
+  real share of the bar width so a long fraction bar cannot swallow a digit
+  (BUG-042, D-086). Segmentation F1 rose 0.938 → 0.958.
+- `f'(x)` was read as `integral((x)=2x, ')`: an italic `f` and `∫` are the same
+  hook, and a prime is never an integration bound. `1/x` lost its numerator to
+  `l`, because the existing `l`/`1` rule only looked left and right. Two
+  context rules use the prime and the fraction bar to pick the classifier's
+  alternative (BUG-043, D-087). The fraction rule accepts the one at any rank
+  in the top three, because on a noisy STIX page `l` beat `]` while the digit
+  sat third (D-090).
+- The bank was built from STIX Two Math, but matplotlib's `stix` and `stixsans`
+  math sets use STIXGeneral: its slanted `∫` scored as `f 0.813` and its `x`
+  as `t 0.808`. The bank now also renders STIXGeneral and STIXGeneral Italic
+  (495 templates, still 66 labels), which fixed both without a code rule
+  (BUG-044, D-089).
+
+The bank also gained a `sqrt` class (66 labels), rendered from the same
+permissive fonts. It gives a handwritten radical a name and lets the renderer
+fall back to `sqrt(...)` when the radicand is beside the sign rather than under
+its bar; it did not by itself raise the measured handwriting score (D-088).
 
 **4. Measured result.** The only external handwriting corpus available locally
 is the MathWriting excerpt (CC-BY-NC-SA), so it is used for evaluation only and
@@ -1424,23 +1447,41 @@ nothing derived from it ships (D-085).
 
 | path | before | after |
 |---|---|---|
-| symbol instances rebuilt from expression annotations (81) | 8/81 top-1 (9.9%), 24/81 top-3 (29.6%) | **24/81 top-1 (29.6%), 36/81 top-3 (44.4%)** |
+| symbol instances rebuilt from expression annotations (86 with the radical) | 8/81 top-1 (9.9%), 24/81 top-3 (29.6%) | **25/86 top-1 (29.1%), 36/86 top-3 (41.9%)** |
 | isolated symbol inks whose class the bank has (34) | 5/34 top-1 (14.7%) | **8/34 top-1 (23.5%)** |
 | MathWriting test expressions, exact | 0/100 | 1/100 |
 | MathWriting test expressions, parser acceptance | 0/100 | 0/100 |
-| printed dataset, symbol top-1 | 0.973 | 0.973 |
-| printed dataset, exact / parser | 10/12, 90.9% | 10/12, 90.9% |
+| printed dataset, segmentation F1 | 0.938 | **0.958** |
+| printed dataset, symbol top-1 | 0.973 | **1.000** (113 symbols) |
+| printed dataset, exact / parser | 10/12, 90.9% | **12/12, 100%** |
+| 72-image tuning set, segmentation F1 | 0.989 | **0.993** |
+| 72-image tuning set, symbol top-1 | 0.990 | **0.994** (695 symbols) |
+| 72-image tuning set, exact / parser | 68/72, 98.0% | **72/72, 100% of 48 measured** |
+
+The 72-image "before" row is commit `3a7ce6e` re-measured today on the same
+generated set. The older plan document quoted 0.996 and 71/72 from an earlier
+bank and commit; that number was not reproducible at `3a7ce6e`, so it is not
+used as the baseline here.
+
+The 86-instance handwriting count includes the five radical samples, which are
+still 0/5 at 16×16; top-1 is 25/86 and top-3 36/86. They are reported, not
+hidden. The 72-image set is the reproducible tuning set
+(`make_dataset.py --variants 4 --seed 42`); its parser number is measured only
+on the 48 readings that took the repair path, because `parse_valid` is null
+when the repair does not run. Exact expression match, not that percentage, is
+the primary number.
 
 The expression number is the honest limit: 99 of the 100 test labels use
-classes outside the 65-label bank (`\frac`, `\sqrt`, Greek, upper case), so a
-perfect symbol matcher still cannot spell them. The local excerpt is also only
-100 expressions. The gain that is real is symbol recognition in handwriting:
-about 2.5× top-1, with the printed path unchanged. No 90–100% handwritten
-expression claim is made.
+classes outside the 66-label bank (`\frac`, Greek, upper case), so a perfect
+symbol matcher still cannot spell them. The local excerpt is also only 100
+expressions. The gains that are real are printed expression reading (12/12 on
+both printed sets) and handwriting symbol recognition (about three times
+top-1); no 90–100% handwritten expression claim is made.
 
 **5. Reproduce.** Build with `./scripts/build_core.sh` and
 `cmake --build scanner/build -j8`; run `ctest --test-dir scanner/build
---output-on-failure` (9/9) and `flutter test test/board_test.dart` (7/7).
-The evaluation harness scripts are throwaway under `/tmp/opencode/`
-(`eval_symbols_full.py`, `eval_symbols_supported.py`, `eval_ink.py`); the
-MathWriting excerpt stays in `mathrecog_research/` and is not packaged.
+--output-on-failure` (9/9), `flutter test test/board_test.dart` (7/7) and
+`flutter test test/scanner_engine_test.dart` (16/16). The evaluation harness
+scripts are throwaway under `/tmp/opencode/` (`eval_symbols_full.py`,
+`eval_symbols_supported.py`, `eval_ink.py`); the MathWriting excerpt stays in
+`mathrecog_research/` and is not packaged.

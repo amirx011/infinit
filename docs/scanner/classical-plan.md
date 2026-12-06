@@ -863,11 +863,12 @@ Suggested PR order: M1 → M2 → M3 → M4/M5 → M6/M7 → M8 (printed linear/
       paste; HEIC/HEIF via the platform codec; no temporary copy is written.
 - [~] Printed single-line expressions with fractions, powers, roots, standard
       functions and primes ride the correction path. Measured on the 12-image
-      synthetic set: top-1 **0.973**, exact match 10/12, parser acceptance
-      90.9 %. On the larger 72-image set (each expression in four
-      augmentations): top-1 **0.996**, top-3 0.999, exact match 71/72
-      (98.6 %), parser acceptance 97.9 %. The weak spots are named in the
-      generated `scanner/dataset/metrics.md` (gitignored).
+      synthetic set: top-1 **1.000**, exact match 12/12, parser acceptance
+      100 %. On the larger 72-image set (each expression in four
+      augmentations): top-1 **0.994**, top-3 0.994, exact match 72/72
+      (100 %), parser acceptance 100 % of the 48 readings that took the repair
+      path. The weak spots are named in the generated
+      `scanner/dataset/metrics.md` (gitignored).
 - [x] Both LaTeX and Infinit-syntax outputs are produced from the AST.
 - [x] Parser-guided repair active; results re-ranked by cost.
 - [x] Symbol-level correction UI works without re-running vision.
@@ -982,17 +983,15 @@ Deviations from the document, on purpose:
   before any pixel reaches the native side. The one temp file in the product is
   the camera capture, and it is deleted immediately after the bytes are read.
   Nothing is logged and nothing leaves the device.
-- **Remaining measured weaknesses.** On the 72-image set 71/72 read exactly.
-  The single miss is a nested fraction on ruled paper, where the rule cuts the
-  inner fraction bar and the outer numerator loses its grouping. The 12-image
-  set misses two deliberately harsh renders: a nested fraction under
-  rotation+blur+noise, and a `f'(x)` that blur+noise smear until the prime and
-  the parentheses merge. Symbol confusions that used to dominate the list are
-  gone: the derivative fraction pins `d?/dx` to `y`, an ascender-height prior
-  turns a tall `r` back into `f`, a big-operator bound column prefers a digit
-  over a free letter, and a rotated `inf` no longer merges into `sum`. The
-  `cm` fontset is no longer a weak spot (13/14 exact, up from 5/14), and ruled
-  paper is 13/14 (up from 5/14). These are recorded in the generated,
+- **Remaining measured weaknesses.** The printed sets now read 12/12 and
+  72/72 exactly, but they are synthetic. The 12-image segmentation F1 is 0.958:
+  the fragments that remain are mostly tiny punctuation and one rule. The
+  handwritten path is still the real ceiling (about 1/100 exact expressions).
+  Symbol confusions that used to dominate the printed list are gone: the
+  derivative fraction pins `d?/dx` to `y`, an ascender-height prior turns a tall
+  `r` back into `f`, a big-operator bound column prefers a digit over a free
+  letter, and the bank now includes the STIXGeneral faces the renderer uses.
+  These are recorded in the generated,
   gitignored `scanner/dataset/metrics.md` rather than papered over.
 - **Matrices** are entered as a grid in the app, but the core contract is still
   the documented `a, b; c, d` text. The grid only assembles that string, so the
@@ -1039,7 +1038,7 @@ build on Android); OpenCV is not used for classification or structure.
 
 ### Verification
 
-- `ctest` in `scanner/build`: 8/8 (segment, structure, pipeline, OpenCV
+- `ctest` in `scanner/build`: 9/9 (segment, structure, pipeline, OpenCV
   cross-check, repair, stroke tracing, ink DP grouping/relations/multi-line,
   plus the shared serializer checks).
 - `core/build` tests: 266/266, including a malformed-expression block: `sqrt()`
@@ -1064,11 +1063,18 @@ build on Android); OpenCV is not used for classification or structure.
 | stage | metric | 12 images | 72 images |
 |---|---|---|---|
 | preprocess | foreground F1 | 0.971 | 0.982 |
-| segmentation | recall / precision / F1 | 0.958 / 0.919 / 0.938 | 0.991 / 0.986 / 0.989 |
-| classification | top-1 / top-3 | 0.973 / 0.973 | **0.996** / 0.999 |
-| end-to-end | exact match | 10/12 (83.3 %) | 71/72 (98.6 %) |
-| end-to-end | parser acceptance | 90.9 % | 97.9 % |
-| resources | wall clock | 43 ms/image | 33 ms/image |
+| segmentation | recall / precision / F1 | 0.958 / 0.958 / 0.958 | 0.993 / 0.993 / 0.993 |
+| classification | top-1 / top-3 | **1.000** / 1.000 | **0.994** / 0.994 |
+| end-to-end | exact match | 12/12 (100 %) | 72/72 (100 %) |
+| end-to-end | parser acceptance | 100 % | 100 % of 48 measured |
+| resources | wall clock | 427 ms/image | 405 ms/image |
+
+The wall clock includes the per-image child process the metrics harness starts
+to survive a parser crash; the per-stage medians are about 32–33 ms/image. The
+quality table was re-measured on 2026-12-06 after the compact-fragment,
+context-rule and STIXGeneral template changes. The earlier 0.996 / 71-of-72
+line was not reproducible at commit `3a7ce6e`; the honest before/after is
+0.990 / 68-of-72 at that commit to 0.994 / 72-of-72 here.
 
 The instrument is what found the last rounds of bugs: a missing italic face for
 math variables (`x` read as `?`/`m`), a superscript gate that rejected every

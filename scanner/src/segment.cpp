@@ -330,6 +330,21 @@ Segmentation segment(const GrayImage& binary, const SegmentOptions& options) {
   if (seg.components.empty()) return seg;
   splitWideComponents(binary, options, &seg.components);
 
+  std::vector<int> heights;
+  heights.reserve(seg.components.size());
+  for (const Component& component : seg.components) {
+    if (component.box.height() > 2) heights.push_back(component.box.height());
+  }
+  std::sort(heights.begin(), heights.end());
+  // A glyph's own fragments must not lower the page scale: an italic "x" that
+  // broke into three pieces would otherwise contribute three small heights and
+  // make the intact diagonal look full-size. The 90th percentile tracks the
+  // full-height glyphs instead.
+  const int scaleHeight =
+      heights.empty()
+          ? 1
+          : heights[static_cast<size_t>(0.90 * (heights.size() - 1))];
+
   UnionFind uf(seg.components.size());
   const size_t count = seg.components.size();
   for (size_t i = 0; i < count; ++i) {
@@ -366,6 +381,23 @@ Segmentation segment(const GrayImage& binary, const SegmentOptions& options) {
         uf.unite(static_cast<int>(i), static_cast<int>(j));
         continue;
       }
+      // A small glyph rendered at phone resolution can break into pieces: the
+      // two strokes of an italic "x" become a long diagonal plus a dot at each
+      // end. The pieces overlap or nearly touch, none is a full-height glyph,
+      // and their union is still one glyph wide. The size disparity is what
+      // separates a broken glyph from two letters set close together: "si" in
+      // a trig function has two pieces of nearly equal height and must stay two
+      // symbols. Requiring both pieces to be small keeps a full-height
+      // parenthesis from swallowing a subscript beside it.
+      const double compactGap = 0.10 * scaleHeight;
+      if (hGap <= compactGap && vOverlapRatio >= 0.50 &&
+          heightRatio <= options.fragmentHeightRatio &&
+          a.height() < 0.75 * scaleHeight &&
+          b.height() < 0.75 * scaleHeight &&
+          combinedWidth <= options.fragmentWidthRatio * taller) {
+        uf.unite(static_cast<int>(i), static_cast<int>(j));
+        continue;
+      }
       // The two bars of '=': both thin, aligned, and close together.
       if (a.height() <= barLike * a.width() && b.height() <= barLike * b.width() &&
           widthRatio >= 0.70 && hOverlapRatio >= 0.70 &&
@@ -394,6 +426,10 @@ Segmentation segment(const GrayImage& binary, const SegmentOptions& options) {
       if (dot == bar) continue;
       const Box& dotBox = seg.components[dot].box;
       if (dotBox.width() > 0.45 * barBox.width()) continue;
+      // The dots of a division sign are a sizeable fraction of the bar. A
+      // fragment of a broken digit under a long fraction bar is not a dot;
+      // without this the dots it found merged the bar into the digit.
+      if (dotBox.width() < 0.12 * barBox.width()) continue;
       if (dotBox.height() > 0.9 * std::max(1, barBox.height()) + 3) continue;
       const int centerX = dotBox.centerX();
       if (centerX < barBox.x0 || centerX > barBox.x1) continue;
