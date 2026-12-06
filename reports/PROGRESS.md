@@ -1144,3 +1144,76 @@ release bundle was then built with `FLUTTER_BIN=/home/RooTx/flutter/bin
 ./scripts/build_linux.sh` and produced
 `app/build/linux/x64/release/bundle/infinit`; `ldd` reports no missing
 libraries. No packaging was run, and `core/src/linalg.cpp` remains untouched.
+
+## Bug-hunt and anomaly audit of the geometry workbenches (2026-12-06)
+
+**Scope.** The two reference campaigns — the bug-hunt plan and the anomaly
+audit plan — were run against `main` at `45197e6` (after the Phase 5/6
+geometry work). The audit re-ran every existing harness first, then added an
+independent geometry property harness with exact oracles. No test was deleted,
+skipped, weakened or special-cased. `core/src/linalg.cpp` was not touched, and
+no release build or packaging was run in this campaign.
+
+**Baseline.** `ctest` 270/270; `pytest` 800 passed; `compare_cpp.py` 68 passed /
+1 skipped; `classify_ode.py` 406/406 = 100.0%; `compare_latex.py --random 300`
+324/324 = 100.0%; Flutter 526 passed / 19 skipped; all eight audit guards and
+the quick route audit OK; `scripts/run_tests.sh` exit 0. The measured table is
+in `reports/baseline.md`.
+
+**Existing harnesses.** `linalg_hunt.py` exits 0 with 1,000/1,000 in every
+feature; `topic_hunt.py --cases 100` exits 0; `calculus_hunt.py` exits 1 with
+one range-limited `derivative` case (`integer_overflow`) and 1,000/1,000 in
+every other class. The calculus case is an accepted range limit, not a wrong
+answer. All 138 topic ids with their default requests return `ok=138`,
+`error=0`, no contract violations, no `nan`/`inf`, and every check passes; the
+`en`/`fa` catalogues agree on all 138 topics.
+
+**New property harness.** `python/bughunt/geometry_hunt.py` checks the Phase
+6b workbenches against independent exact oracles: Sutherland–Hodgman clipping
+in `Fraction` arithmetic for convex and concave simple subjects and convex
+windows (including collinear window points), Andrew's monotone chain in
+`Fraction` arithmetic for hulls (integer, duplicate-heavy, near-equal rational
+and collinear inputs), topology/volume/bounds invariants for QEM mesh
+simplification on the cube, octahedron and perturbed cubes, and three
+global-surface identities (Gauss–Bonnet on spheres, parallel-transport
+holonomy modulo a full turn, and the minimal-surface classification of the
+helicoid). Final run: 399 clip cases, 400 hull cases, mesh and global-surface
+suites, **0 failures**. The harness itself had two oracle bugs (SymPy hull
+vertex order, double-based hull sorting) which were fixed before it was used as
+evidence; those were harness bugs, not engine bugs.
+
+**Fixed.**
+
+* BUG-024 / AN-023 — the three list parsers destroyed function parentheses, so
+  `sqrt(2)` became `sqrt` and `2`. A shared `geom::listTokens` keeps balanced
+  parentheses and trims only unmatched enclosing ones.
+* BUG-025 / AN-024 — the convex hull sorted and measured its bounding box in
+  `double`, so distinct rationals within one ulp compared equal and a real
+  extreme point could be dropped; the exact area bound could also reject a
+  correct narrow hull. The order, box and bound are now exact.
+* BUG-026 / AN-025 — `check.geom_mesh_bounds` claimed every output vertex was
+  inside the input box but allowed 25 % padding. The unconstrained QEM optimum
+  is now clamped to the true box and the check tests the true box.
+* BUG-027 / AN-026 — an irrational quadratic form reported
+  `signature=(0,0,0)`, rank 0 and `indeterminate`. It now uses numeric
+  eigenvalues, reports the real inertia, and labels the answer
+  `closed_form=false` with `warning.geom_quadratic_form_numeric_eigenvalues`.
+* BUG-028 / AN-027 — a convex clip window with a collinear point was rejected
+  as `geom_nonconvex_window`; only reflex turns are rejected now.
+
+**Post-fix measurements.** `odetest_geometry` and the full `ctest` suite
+270/270 passed; `pytest` 800 passed (66 geometry tests); `compare_cpp.py` 68
+passed / 1 skipped; `classify_ode.py` 406/406; `compare_latex.py --random 300`
+324/324; all eight audit guards and the quick route audit OK; the 39 geometry
+topics with default requests are all `ok` and `verified`. The authoritative
+`scripts/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) run is recorded in
+`reports/FINAL_REPORT.md`.
+
+**Remaining and unverified.** The convex hull still refuses coordinate
+combinations whose exact numerator or denominator exceeds the checked
+`int64`/`__int128` range (`integer_overflow`); the smallest observed case is a
+denominator of `10^10` in a hull perimeter. This is a clean range refusal, not
+a wrong answer, and is recorded as an accepted limit. QEM remains numeric by
+design; the volume is diagnostic and not exactly preserved. `flutter analyze`
+on the local 3.50.0 still shows 111 info-only `deprecated_member_use` notices
+(AN-002); the pinned 3.47.8 is clean. No release build or packaging was run.

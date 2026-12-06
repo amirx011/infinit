@@ -103,3 +103,19 @@ python3 python/bughunt/robustness.py all --json reports/robustness.json
 
 `python/bughunt/linalg_hunt.py --help` lists `--lib`, `--cases`, `--seed` and
 `--json`; `calculus_hunt.py` adds `--limit` for a sanitizer run.
+
+## Geometry campaign (2026-12-06)
+
+The Phase 5/6 geometry work did not change the four corpus rates above; the
+campaign found contract and exactness defects whose failing cases were outside
+those corpora. The new exact property harness is
+`python/bughunt/geometry_hunt.py`.
+
+| module | harness | before | after |
+|---|---|---|---|
+| Geometry topics, default requests | 39 ids | 39/39 `ok` | 39/39 `ok` and `verified` |
+| Polygon clipping | `geometry_hunt.py` (exact `Fraction` oracle) | targeted cases failed (BUG-024, BUG-028) | 399 cases, 0 failures |
+| Convex hull | `geometry_hunt.py` (exact monotone chain) | targeted cases failed (BUG-024, BUG-025) | 400 cases, 0 failures |
+| Mesh simplification | `geometry_hunt.py` (topology, volume, bounds) | bounds claim false (BUG-026) | all targets, 0 failures |
+| Quadratic forms | SymPy oracle | irrational 2×2 reported `(0,0,0)`, rank 0 (BUG-027) | numeric inertia `(1,1,0)`, rank 2, `closed_form=false` |
+| Global surfaces | `geometry_hunt.py` (Gauss–Bonnet, holonomy, minimal surface) | not previously exercised | 0 failures |

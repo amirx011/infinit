@@ -600,3 +600,37 @@ avoid duplicate faces. The mesh result is inherently numeric, so it sets
 before and after and the maximum collapse error instead of claiming an exact
 shape. The route table grows to 39 entries, pages 217 and 218 host the two
 workbenches, and `core/src/linalg.cpp` remains untouched.
+
+## D-073 — One list tokenizer keeps exact entries intact
+The three list parsers used by the geometry workbenches now share
+`geom::listTokens` instead of replacing every parenthesis with a space. The
+tokenizer separates on `, ; : [ ]` and whitespace but keeps balanced
+parentheses inside a token; unmatched enclosing parentheses are trimmed so
+point notation such as `(1, 2)` still yields `1` and `2`. This is safe because
+the expression parser has unary functions only, so a comma inside parentheses
+is always a list separator in the current grammar. `sqrt(2)`, `pi/3`, `(1,2)`
+and `[1,2;3,4]` are covered by regression tests.
+
+## D-074 — Exact hull ordering and honest QEM bounds
+The convex hull keeps its exact orientation arithmetic end to end: the
+lexicographic sort compares coordinate differences with `signOf`, and the
+bounding box and area bound are exact expressions. Sorting by `double` could
+treat two distinct rationals as equal and drop an extreme point, and a
+double-precision box could reject a correct narrow hull. For mesh
+simplification, the workbench keeps its public promise that every simplified
+vertex lies in the input box: the unconstrained quadric optimum is clamped to
+the true box, and `check.geom_mesh_bounds` no longer allows 25 % padding.
+QEM remains a numeric method with `closed_form=false` and
+`warning.geom_mesh_numeric`.
+
+## D-075 — Numeric fallback for irrational quadratic forms and collinear windows
+A symmetric quadratic form with irrational entries now gets a numeric
+eigenvalue fallback instead of a fabricated empty signature: the 2×2 roots are
+closed-form doubles and the 3×3 case uses the existing trigonometric solver,
+with signs counted at a relative tolerance of `1e-9` and the result labelled
+`closed_form=false` with
+`warning.geom_quadratic_form_numeric_eigenvalues`. The exact rational path is
+untouched. Polygon clipping now accepts a convex window with collinear boundary
+points; only reflex turns are rejected, because a zero turn is harmless to the
+half-plane clipper and a zero-area or self-intersecting window is still refused
+before clipping.

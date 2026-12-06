@@ -34,20 +34,8 @@ using Vec2 = geom::Vec2Ex;
 // ---------------------------------------------------------------- parsing
 
 std::vector<Ex> parseNumbers(const std::string& raw, const std::string& key) {
-    std::string text;
-    text.reserve(raw.size());
-    for (char ch : raw) {
-        if (ch == ',' || ch == ';' || ch == ':' || ch == '[' || ch == ']' ||
-            ch == '(' || ch == ')') {
-            text.push_back(' ');
-        } else {
-            text.push_back(ch);
-        }
-    }
-    std::istringstream in(text);
     std::vector<Ex> out;
-    std::string token;
-    while (in >> token) {
+    for (const std::string& token : geom::listTokens(raw)) {
         Ex e = simplify(parseExpr(token));
         if (!e) throw EngineError("geom_bad_data", "invalid number", key);
         out.push_back(e);
@@ -1514,9 +1502,16 @@ Ex orient2d(const Site& a, const Site& b, const Site& c) {
 }
 
 int signOf(const Ex& e) {
-    if (geom::isZeroEx(e)) return 0;
+    const Ex s = simplifyStrong(e);
+    if (!s) return 0;
+    // Rational coordinates compare exactly; the double path would collapse
+    // values that differ by less than one ulp at their magnitude.
+    if (s->isNum()) {
+        return s->num.n > 0 ? 1 : (s->num.n < 0 ? -1 : 0);
+    }
+    if (geom::isZeroEx(s)) return 0;
     bool ok = false;
-    const double v = geom::realValue(e, &ok);
+    const double v = geom::realValue(s, &ok);
     if (!ok || !std::isfinite(v)) return 0;
     return v > 0.0 ? 1 : -1;
 }
@@ -1919,29 +1914,27 @@ bool orientCounterClockwise(std::vector<Vec2>* poly) {
     return true;
 }
 
-bool strictlyConvex(const std::vector<Vec2>& poly) {
+bool convexPolygon(const std::vector<Vec2>& poly) {
+    // A collinear boundary point keeps the polygon convex; the half-plane
+    // clipper handles its zero-turn vertex.  Only a right turn is a reflex
+    // corner.  The caller rejects a zero-area polygon before this point.
     for (size_t i = 0; i < poly.size(); ++i) {
         const Vec2& a = poly[i];
         const Vec2& b = poly[(i + 1) % poly.size()];
         const Vec2& c = poly[(i + 2) % poly.size()];
-        if (signOf(orient2d(a, b, c)) <= 0) return false;
+        if (signOf(orient2d(a, b, c)) < 0) return false;
     }
     return true;
 }
 
 bool onSegment(const Vec2& a, const Vec2& b, const Vec2& p) {
     if (signOf(orient2d(a, b, p)) != 0) return false;
-    bool ok = true;
-    const double ax = geom::realValue(a.x, &ok);
-    const double ay = geom::realValue(a.y, &ok);
-    const double bx = geom::realValue(b.x, &ok);
-    const double by = geom::realValue(b.y, &ok);
-    const double px = geom::realValue(p.x, &ok);
-    const double py = geom::realValue(p.y, &ok);
-    if (!ok) return false;
-    const double eps = 1e-12;
-    return px >= std::min(ax, bx) - eps && px <= std::max(ax, bx) + eps &&
-           py >= std::min(ay, by) - eps && py <= std::max(ay, by) + eps;
+    auto between = [](const Ex& value, const Ex& end1, const Ex& end2) {
+        const int s1 = signOf(Add({value, Mul(Num(-1), end1)}));
+        const int s2 = signOf(Add({value, Mul(Num(-1), end2)}));
+        return (s1 >= 0 && s2 <= 0) || (s1 <= 0 && s2 >= 0);
+    };
+    return between(p.x, a.x, b.x) && between(p.y, a.y, b.y);
 }
 
 bool segmentsCross(const Vec2& a, const Vec2& b, const Vec2& c,
@@ -2091,7 +2084,7 @@ Result geomPolygonClipTopicImpl(const TopicRequest& req) {
         geom::failCode(r, "geom_degenerate_polygon", "window");
         return r;
     }
-    if (!strictlyConvex(windowCcw)) {
+    if (!convexPolygon(windowCcw)) {
         geom::failCode(r, "geom_nonconvex_window", "window");
         return r;
     }
@@ -2205,26 +2198,27 @@ struct HullComputation {
 
 HullComputation buildHull(const std::vector<Vec2>& points) {
     HullComputation out;
-    std::vector<std::pair<double, double>> coords(points.size());
-    for (size_t i = 0; i < points.size(); ++i) {
+    for (const Vec2& p : points) {
         bool ok = true;
-        const double x = geom::realValue(points[i].x, &ok);
-        const double y = geom::realValue(points[i].y, &ok);
+        const double x = geom::realValue(p.x, &ok);
+        const double y = geom::realValue(p.y, &ok);
         if (!ok || !std::isfinite(x) || !std::isfinite(y)) {
             out.ok = false;
             return out;
         }
-        coords[i] = {x, y};
     }
     std::vector<size_t> order(points.size());
     std::iota(order.begin(), order.end(), size_t{0});
+    // Lexicographic order must agree with the exact orientation signs below.
+    // Sorting by double collapses coordinates that differ by less than one
+    // ulp at their magnitude and can then drop a real extreme point.
     std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
-        if (coords[a].first != coords[b].first) {
-            return coords[a].first < coords[b].first;
-        }
-        if (coords[a].second != coords[b].second) {
-            return coords[a].second < coords[b].second;
-        }
+        const int xCompare = signOf(
+            Add({points[a].x, Mul(Num(-1), points[b].x)}));
+        if (xCompare != 0) return xCompare < 0;
+        const int yCompare = signOf(
+            Add({points[a].y, Mul(Num(-1), points[b].y)}));
+        if (yCompare != 0) return yCompare < 0;
         return a < b;
     });
     std::vector<Vec2> sorted;
@@ -2284,27 +2278,22 @@ Result geomConvexHullTopicImpl(const TopicRequest& req) {
     const Ex hullPerim = hullPerimeter(hull);
     const bool degenerate = hull.size() < 3;
 
-    double minX = 0, maxX = 0, minY = 0, maxY = 0;
-    bool bboxOk = true;
-    for (size_t i = 0; i < points.size(); ++i) {
-        bool ok = true;
-        const double x = geom::realValue(points[i].x, &ok);
-        const double y = geom::realValue(points[i].y, &ok);
-        if (!ok || !std::isfinite(x) || !std::isfinite(y)) {
-            bboxOk = false;
-            break;
-        }
-        if (i == 0) {
-            minX = maxX = x;
-            minY = maxY = y;
-        } else {
-            minX = std::min(minX, x);
-            maxX = std::max(maxX, x);
-            minY = std::min(minY, y);
-            maxY = std::max(maxY, y);
-        }
+    // The bounding box is exact too: near-equal coordinates must not collapse
+    // to a zero-width box, which would reject the correct hull area.
+    Vec2 minP = points.front();
+    Vec2 maxP = points.front();
+    for (size_t i = 1; i < points.size(); ++i) {
+        const Vec2& p = points[i];
+        if (signOf(Add({p.x, Mul(Num(-1), minP.x)})) < 0) minP.x = p.x;
+        if (signOf(Add({p.x, Mul(Num(-1), maxP.x)})) > 0) maxP.x = p.x;
+        if (signOf(Add({p.y, Mul(Num(-1), minP.y)})) < 0) minP.y = p.y;
+        if (signOf(Add({p.y, Mul(Num(-1), maxP.y)})) > 0) maxP.y = p.y;
     }
-    const double bboxArea = bboxOk ? (maxX - minX) * (maxY - minY) : 0.0;
+    const Ex bboxWidth =
+        simplifyStrong(Add({maxP.x, Mul(Num(-1), minP.x)}));
+    const Ex bboxHeight =
+        simplifyStrong(Add({maxP.y, Mul(Num(-1), minP.y)}));
+    const Ex bboxArea = simplifyStrong(Mul(bboxWidth, bboxHeight));
 
     bool containsInput = true;
     for (const Vec2& p : points) {
@@ -2337,13 +2326,9 @@ Result geomConvexHullTopicImpl(const TopicRequest& req) {
             break;
         }
     }
-    bool areaOk = true;
-    if (bboxOk) {
-        bool ok = false;
-        const double areaValue = geom::realValue(hullArea, &ok);
-        areaOk = ok && std::isfinite(areaValue) &&
-                 areaValue >= -1e-9 && areaValue <= bboxArea + 1e-9;
-    }
+    const bool areaOk =
+        signOf(hullArea) >= 0 &&
+        signOf(Add({bboxArea, Mul(Num(-1), hullArea)})) >= 0;
 
     geom::addStep(r, "step.title.geom_hull_sort",
                   Sym("points = " + std::to_string(points.size())),
@@ -2728,11 +2713,18 @@ Result geomMeshSimplifyTopicImpl(const TopicRequest& req) {
         for (int v : f) addQuadric(&quadrics[static_cast<size_t>(v)], q);
     }
     const double volumeBefore = meshVolume(verts, faces);
-    const double padding = 0.25 * diagonal;
     auto inBounds = [&](const Vec3d& v) {
-        return v.x >= minX - padding && v.x <= maxX + padding &&
-               v.y >= minY - padding && v.y <= maxY + padding &&
-               v.z >= minZ - padding && v.z <= maxZ + padding;
+        return v.x >= minX && v.x <= maxX && v.y >= minY && v.y <= maxY &&
+               v.z >= minZ && v.z <= maxZ;
+    };
+    // The unconstrained quadric optimum can sit outside the input box; the
+    // workbench promises every simplified vertex stays inside it, so clamp
+    // before the position is scored and used.
+    auto clampToBounds = [&](Vec3d v) {
+        v.x = std::clamp(v.x, minX, maxX);
+        v.y = std::clamp(v.y, minY, maxY);
+        v.z = std::clamp(v.z, minZ, maxZ);
+        return v;
     };
 
     std::vector<bool> alive(faces.size(), true);
@@ -2760,8 +2752,9 @@ Result geomMeshSimplifyTopicImpl(const TopicRequest& req) {
             addQuadric(&combined, quadrics[static_cast<size_t>(j)]);
             std::vector<Vec3d> candidates;
             Vec3d optimal;
-            if (optimalPosition(combined, &optimal) && inBounds(optimal)) {
-                candidates.push_back(optimal);
+            if (optimalPosition(combined, &optimal)) {
+                const Vec3d clamped = clampToBounds(optimal);
+                if (inBounds(clamped)) candidates.push_back(clamped);
             }
             const Vec3d& a = verts[static_cast<size_t>(i)];
             const Vec3d& b = verts[static_cast<size_t>(j)];

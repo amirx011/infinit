@@ -13,6 +13,7 @@
 #include <iostream>
 #include <map>
 #include <set>
+#include <sstream>
 #include <string>
 
 using namespace ode;
@@ -1321,6 +1322,25 @@ int main() {
                "the trace identity holds");
         expect(!hasFnContaining(r, "cholesky ="),
                "an indefinite form has no ellipsoid factor");
+    }
+
+    {
+        // Irrational entries cannot use the exact rational sign path, but the
+        // numeric eigenvalues still decide the inertia.
+        TopicRequest req;
+        req.topic = "geom_quadratic_form";
+        req.lang = "en";
+        req.strs = {{"n", "2"}, {"m", "1 sqrt(2); sqrt(2) 1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && !r.closedForm,
+               "the irrational form is a labelled numeric result");
+        expect(r.solution &&
+                   toPlain(r.solution) == "definiteness = indefinite",
+               "[[1,sqrt2],[sqrt2,1]] is indefinite");
+        expect(hasFn(r, "signature = (1, 1, 0)") && hasFn(r, "rank = 2"),
+               "the irrational form has signature (1,1,0) and rank two");
+        expect(hasWarning(r, "warning.geom_quadratic_form_numeric_eigenvalues"),
+               "the numeric eigenvalues are labelled");
     }
 
     {
@@ -2819,6 +2839,36 @@ int main() {
     }
 
     {
+        // A collinear boundary point keeps a convex window convex.
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"subject", "0,0; 4,0; 4,4; 0,4"},
+                    {"window", "0,0; 2,0; 4,0; 4,4; 0,4"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "a collinear window point is accepted");
+        expect(r.solution && toPlain(r.solution) == "area = 16",
+               "the collinear window clips to the full square");
+    }
+
+    {
+        // Parenthesised points and exact function entries survive the list
+        // tokenizer; this used to split sqrt(2) into sqrt and 2.
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"subject", "(0,0); (sqrt(2),0); (0,sqrt(2))"},
+                    {"window", "(0,0); (1,0); (1,1); (0,1)"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm,
+               "parenthesised irrational points parse and verify");
+        expect(r.solution &&
+                   toPlain(r.solution).find("sqrt(2)") != std::string::npos,
+               "the clipped area is exact in sqrt(2)");
+    }
+
+    {
         TopicRequest req;
         req.topic = "geom_polygon_clip";
         req.lang = "en";
@@ -2937,6 +2987,49 @@ int main() {
     }
 
     {
+        // Coordinates one part in 1e8 apart must not collapse in the sort or
+        // in the bounding-box area.
+        TopicRequest req;
+        req.topic = "geom_convex_hull";
+        req.lang = "en";
+        req.strs = {{"points", "100000000+1/100000000,0; "
+                               "100000000,1; 100000000,-1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && hasFn(r, "hull_area = 1/100000000"),
+               "a narrow hull keeps its exact area");
+        expect(hasCheck(r, "check.geom_hull_area_bound"),
+               "the exact area bound accepts the narrow hull");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_convex_hull";
+        req.lang = "en";
+        req.strs = {{"points", "20000000000000001/200000000,0; "
+                               "100000000000000003/1000000000,0; "
+                               "99999999999999999/1000000000,0; "
+                               "49999999999999997/500000000,0; "
+                               "25000000000000001/250000000,0; "
+                               "100000000,0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && hasFn(r, "hull_vertices = 2"),
+               "near-equal collinear points keep both endpoints");
+        expect(hasFn(r, "hull_perimeter = 11/1000000000"),
+               "the near-equal collinear hull has an exact perimeter");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_convex_hull";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; sqrt(2),0; 0,sqrt(2)"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.closedForm &&
+                   hasFn(r, "hull_area = 1"),
+               "an exact sqrt(2) hull is accepted");
+    }
+
+    {
         TopicRequest req;
         req.topic = "geom_convex_hull";
         req.lang = "en";
@@ -3019,6 +3112,38 @@ int main() {
         expect(r.ok && r.verified, "a one-collapse target verifies");
         expect(hasFn(r, "faces_after = 10") && hasFn(r, "collapses = 1"),
                "target 10 removes exactly one edge");
+    }
+
+    {
+        // A free quadric optimum can fall outside the box; the output must
+        // still honour the advertised bound.
+        TopicRequest req;
+        req.topic = "geom_mesh_simplify";
+        req.lang = "en";
+        req.strs = {
+            {"vertices", "-1.05,-0.95,-0.95; 0.95,-1,-0.95; 1,1.05,-0.95; "
+                         "-1.05,1.05,-1.05; -1,-1,1.05; 0.95,-1.05,1.05; "
+                         "1,1.05,1.05; -1,1,1.05"},
+            {"faces", cubeFaces},
+            {"target", "5"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the perturbed cube simplifies");
+        bool inside = true;
+        for (const std::string& entry : r.functions) {
+            if (entry.rfind("V", 0) != 0 || entry.find(" ~ (") == std::string::npos)
+                continue;
+            const auto open = entry.find('(');
+            const auto close = entry.find(')');
+            std::istringstream in(
+                entry.substr(open + 1, close - open - 1));
+            std::string part;
+            while (std::getline(in, part, ',')) {
+                const double value = std::stod(part);
+                if (value < -1.05 - 1e-6 || value > 1.05 + 1e-6)
+                    inside = false;
+            }
+        }
+        expect(inside, "every simplified vertex stays inside the input box");
     }
 
     {

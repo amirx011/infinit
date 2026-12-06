@@ -13,6 +13,7 @@
 #include <iomanip>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace ode::geom {
 
@@ -65,6 +66,42 @@ inline Ex parseCoord(const TopicRequest& req, const std::string& key,
     Ex e = simplify(parseExpr(raw));
     if (!e) throw EngineError("bad_characters", "invalid coordinate", key);
     return e;
+}
+
+// Splits a coordinate/matrix list into expression tokens.  Commas,
+// semicolons, colons, brackets and whitespace separate tokens; parentheses
+// stay inside a token so exact entries such as sqrt(2) survive.  Point
+// notation like "(1, 2)" arrives as "(1" and "2)", so unmatched enclosing
+// parentheses are trimmed from each token.  The parser has unary functions
+// only, which is what makes a comma inside parentheses a list separator.
+inline std::vector<std::string> listTokens(const std::string& raw) {
+    std::string text;
+    text.reserve(raw.size());
+    for (char ch : raw) {
+        if (ch == ',' || ch == ';' || ch == ':' || ch == '[' || ch == ']') {
+            text.push_back(' ');
+        } else {
+            text.push_back(ch);
+        }
+    }
+    auto countChar = [](const std::string& token, char wanted) {
+        return static_cast<long>(std::count(token.begin(), token.end(), wanted));
+    };
+    std::istringstream in(text);
+    std::vector<std::string> out;
+    std::string token;
+    while (in >> token) {
+        while (!token.empty() && token.front() == '(' &&
+               countChar(token, '(') > countChar(token, ')')) {
+            token.erase(token.begin());
+        }
+        while (!token.empty() && token.back() == ')' &&
+               countChar(token, ')') > countChar(token, '(')) {
+            token.pop_back();
+        }
+        if (!token.empty()) out.push_back(token);
+    }
+    return out;
 }
 
 inline double realValue(const Ex& e, bool* ok = nullptr) {

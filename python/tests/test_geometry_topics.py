@@ -1042,6 +1042,16 @@ def test_transform_3d_matches_sympy(engine: Engine) -> None:
     assert g["image_origin"] == "image_origin = (5, 6, 7)"
     assert g["image_point"] == "image_point = (6, 8, 10)"
 
+    # Parenthesised matrix entries must keep their exact form: the list
+    # parser used to replace every parenthesis with a space and then split
+    # sqrt(2) into the tokens "sqrt" and "2".
+    irrational = topic(
+        engine, "geom_transform_3d",
+        kind="matrix", m="(sqrt(2) 0 0 0; 0 1 0 0; 0 0 1 0)",
+    )
+    assert_checks(irrational)
+    assert "sqrt(2)" in functions(irrational)["matrix"]
+
     # The geometric SVD of a diagonal scale has singular values (4, 3, 2).
     scaled = topic(
         engine, "geom_transform_3d",
@@ -1289,6 +1299,23 @@ def test_quadratic_form_matches_sympy(engine: Engine) -> None:
     )
     expected = sorted(1 / sp.sqrt(value) for value in q.eigenvals())
     assert all(sp.simplify(a - b) == 0 for a, b in zip(axes, expected))
+
+    # Irrational entries cannot take the exact rational path.  The signature
+    # must still come from numeric eigenvalues instead of collapsing to
+    # (0, 0, 0) with rank 0.
+    irrational = topic(
+        engine, "geom_quadratic_form", n=2, m="1 sqrt(2); sqrt(2) 1",
+    )
+    assert irrational["ok"] and irrational["verified"]
+    assert not irrational["closed_form"]
+    assert "warning.geom_quadratic_form_numeric_eigenvalues" in irrational["warnings"]
+    fi = functions(irrational)
+    assert fi["definiteness"] == "definiteness = indefinite"
+    assert fi["signature"] == "signature = (1, 1, 0)"
+    assert fi["rank"] == "rank = 2"
+    values = sorted(approximate(irrational, f"lambda_{index}") for index in (1, 2))
+    assert abs(values[0] - (1 - sp.sqrt(2))) < 1e-5
+    assert abs(values[1] - (1 + sp.sqrt(2))) < 1e-5
 
 
 def test_least_squares_matches_sympy(engine: Engine) -> None:
@@ -2251,6 +2278,29 @@ def test_polygon_clip_matches_sutherland_hodgman(engine: Engine) -> None:
         got_perimeter = sp.sympify(f["perimeter"].split(" = ", 1)[1])
         assert sp.simplify(got_perimeter - _polygon_perimeter(expected)) == 0
 
+    # A collinear point on a window edge is not a reflex corner; the clipper
+    # used to reject the whole window as non-convex.
+    collinear_window = topic(
+        engine, "geom_polygon_clip",
+        subject="0,0; 4,0; 4,4; 0,4",
+        window="0,0; 2,0; 4,0; 4,4; 0,4",
+    )
+    assert_checks(collinear_window)
+    assert functions(collinear_window)["area"] == "area = 16"
+
+    # Parenthesised points and exact irrational coordinates both have to
+    # survive the list tokenizer.
+    irrational = topic(
+        engine, "geom_polygon_clip",
+        subject="(0,0); (sqrt(2),0); (0,sqrt(2))",
+        window="(0,0); (1,0); (1,1); (0,1)",
+    )
+    assert_checks(irrational)
+    got_area = sp.sympify(
+        functions(irrational)["area"].split(" = ", 1)[1].replace("^", "**")
+    )
+    assert sp.simplify(got_area - (2 * sp.sqrt(2) - 2)) == 0
+
     disjoint = topic(
         engine, "geom_polygon_clip",
         subject="0,0; 1,0; 1,1; 0,1", window="2,2; 4,2; 4,4; 2,4",
@@ -2330,6 +2380,40 @@ def test_convex_hull_matches_monotone_chain(engine: Engine) -> None:
     )
     assert sp.simplify(area - sp.pi**2 / 2) == 0
     assert sp.simplify(perimeter - (sp.pi * sp.sqrt(2) + 2 * sp.pi)) == 0
+
+    # Coordinates that differ by less than one ulp of their magnitude must
+    # stay distinct: sorting or measuring the bounding box in double used to
+    # drop an extreme point or reject the correct area.
+    close = topic(
+        engine, "geom_convex_hull",
+        points="100000000+1/100000000,0; 100000000,1; 100000000,-1",
+    )
+    assert_checks(close)
+    assert functions(close)["hull_area"] == "hull_area = 1/100000000"
+
+    close_collinear = topic(
+        engine, "geom_convex_hull",
+        points=(
+            "20000000000000001/200000000,0; "
+            "100000000000000003/1000000000,0; "
+            "99999999999999999/1000000000,0; "
+            "49999999999999997/500000000,0; "
+            "25000000000000001/250000000,0; 100000000,0"
+        ),
+    )
+    assert_checks(close_collinear)
+    assert "warning.geom_hull_collinear" in close_collinear["warnings"]
+    assert functions(close_collinear)["hull_vertices"] == "hull_vertices = 2"
+    assert (
+        functions(close_collinear)["hull_perimeter"]
+        == "hull_perimeter = 11/1000000000"
+    )
+
+    irrational = topic(
+        engine, "geom_convex_hull", points="0,0; sqrt(2),0; 0,sqrt(2)",
+    )
+    assert_checks(irrational)
+    assert functions(irrational)["hull_area"] == "hull_area = 1"
 
     collinear = topic(
         engine, "geom_convex_hull", points="0,0; 1,0; 2,0; 3,0",
@@ -2453,6 +2537,29 @@ def test_mesh_simplification_preserves_a_closed_mesh(engine: Engine) -> None:
         "1,3,2; 1,4,3; 5,6,7; 5,7,8; 1,2,6; 1,6,5; 4,7,3; 4,8,7; "
         "1,5,8; 1,8,4; 2,3,7; 2,7,6"
     )
+
+    # The unconstrained QEM optimum can lie outside the input box.  The
+    # workbench promises the simplified vertices stay inside it, so the
+    # candidate is clamped instead of being accepted with 25 % padding.
+    perturbed = topic(
+        engine, "geom_mesh_simplify",
+        vertices=(
+            "-1.05,-0.95,-0.95; 0.95,-1,-0.95; 1,1.05,-0.95; "
+            "-1.05,1.05,-1.05; -1,-1,1.05; 0.95,-1.05,1.05; "
+            "1,1.05,1.05; -1,1,1.05"
+        ),
+        faces=cube_faces, target="5",
+    )
+    assert_checks(perturbed)
+    out_verts = _mesh_vertices(perturbed)
+    axes = list(zip(*out_verts))
+    limits = [
+        (-1.05, 1.0), (-1.05, 1.05), (-1.05, 1.05),
+    ]
+    for values, (low, high) in zip(axes, limits):
+        assert min(values) >= low - 1e-6
+        assert max(values) <= high + 1e-6
+
     cases = [
         ({"faces": cube_faces.replace("2,7,6", "")}, "geom_open_mesh"),
         ({"faces": "3,1,2; " + cube_faces[7:]},

@@ -64,20 +64,8 @@ Ex requireRational(const TopicRequest& req, const std::string& key,
 
 std::vector<Ex> parseScalarList(const std::string& raw,
                                 const std::string& key) {
-    std::string text;
-    text.reserve(raw.size());
-    for (char ch : raw) {
-        if (ch == ',' || ch == ';' || ch == '[' || ch == ']' || ch == '(' ||
-            ch == ')') {
-            text.push_back(' ');
-        } else {
-            text.push_back(ch);
-        }
-    }
-    std::istringstream in(text);
     std::vector<Ex> out;
-    std::string token;
-    while (in >> token) {
+    for (const std::string& token : geom::listTokens(raw)) {
         Ex e = simplify(parseExpr(token));
         if (!e) throw EngineError("bad_characters", "invalid matrix entry", key);
         out.push_back(e);
@@ -97,14 +85,8 @@ std::vector<Ex> parseCoordinateList(const TopicRequest& req,
                                     const std::string& key,
                                     const std::string& fallback) {
     const std::string raw = req.text(key, fallback);
-    std::string text;
-    for (char ch : raw) {
-        text.push_back(ch == ',' || ch == ';' ? ' ' : ch);
-    }
-    std::istringstream in(text);
     std::vector<Ex> out;
-    std::string token;
-    while (in >> token) {
+    for (const std::string& token : geom::listTokens(raw)) {
         Ex e = simplify(parseExpr(token));
         if (!e) throw EngineError("bad_characters", "invalid data point", key);
         out.push_back(e);
@@ -1467,10 +1449,7 @@ bool exactEigen3(const RM3& A, std::vector<Ex>* out) {
 }
 
 // Numeric presentation fallback for a symmetric 3x3 (never decides a class).
-std::vector<double> numericEigen3(const RM3& A) {
-    std::array<std::array<double, 3>, 3> m{};
-    for (int i = 0; i < 3; ++i)
-        for (int j = 0; j < 3; ++j) m[i][j] = A.m[i][j].toDouble();
+std::vector<double> numericEigen3d(const double m[3][3]) {
     const double p1 = m[0][1] * m[0][1] + m[0][2] * m[0][2] +
                       m[1][2] * m[1][2];
     if (p1 == 0.0) return {m[0][0], m[1][1], m[2][2]};
@@ -1497,6 +1476,13 @@ std::vector<double> numericEigen3(const RM3& A) {
     std::vector<double> v{e1, e2, e3};
     std::sort(v.begin(), v.end());
     return v;
+}
+
+std::vector<double> numericEigen3(const RM3& A) {
+    double m[3][3];
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) m[i][j] = A.m[i][j].toDouble();
+    return numericEigen3d(m);
 }
 
 std::string quadricClass(const RM3& A, const Rational b[3],
@@ -1816,6 +1802,8 @@ Result geomQuadraticFormTopicImpl(const TopicRequest& req) {
             rational = rationalOf(q[i][j], &qr[i][j]);
     int positive = 0, negative = 0, zero = 0;
     bool exactSigns = false;
+    bool numericSigns = false;
+    std::vector<double> numericEigen;
     if (rational) {
         if (n == 2) {
             // For a symmetric 2x2 the signs follow from the trace and the
@@ -1846,8 +1834,49 @@ Result geomQuadraticFormTopicImpl(const TopicRequest& req) {
         }
     }
 
+    // Irrational entries still have a well-defined signature.  The exact
+    // rational path above cannot see it, so fall back to the numeric
+    // eigenvalues and label the answer as a numeric result.
+    if (!exactSigns) {
+        if (n == 2) {
+            bool ok = true;
+            const double a = geom::realValue(q[0][0], &ok);
+            const double b = geom::realValue(q[0][1], &ok);
+            const double c = geom::realValue(q[1][1], &ok);
+            if (ok) {
+                const double tr = a + c;
+                const double det = a * c - b * b;
+                // A real symmetric 2x2 has a non-negative discriminant;
+                // rounding can still make the computed value slightly
+                // negative near a repeated eigenvalue.
+                const double disc = std::max(0.0, tr * tr - 4.0 * det);
+                const double root = std::sqrt(disc);
+                numericEigen = {(tr - root) / 2.0, (tr + root) / 2.0};
+            }
+        } else {
+            double m[3][3];
+            bool ok = true;
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j)
+                    m[i][j] = geom::realValue(q[i][j], &ok);
+            if (ok) numericEigen = numericEigen3d(m);
+        }
+        if (numericEigen.size() == static_cast<size_t>(n)) {
+            double scale = 1.0;
+            for (double v : numericEigen) scale = std::max(scale, std::abs(v));
+            const double tol = 1e-9 * scale;
+            positive = negative = zero = 0;
+            for (double v : numericEigen) {
+                if (v > tol) ++positive;
+                else if (v < -tol) ++negative;
+                else ++zero;
+            }
+            numericSigns = true;
+        }
+    }
+
     std::string definiteness = "indeterminate";
-    if (exactSigns) {
+    if (exactSigns || numericSigns) {
         if (positive == n) definiteness = "positive definite";
         else if (negative == n) definiteness = "negative definite";
         else if (positive > 0 && negative > 0) definiteness = "indefinite";
@@ -1862,7 +1891,6 @@ Result geomQuadraticFormTopicImpl(const TopicRequest& req) {
     // factor for 3x3; a labelled numeric fallback otherwise.
     std::vector<Ex> eigen;
     bool exactEigen = false;
-    std::vector<double> numericEigen;
     if (rational && n == 2) {
         const Rational trace = qr[0][0] + qr[1][1];
         const Rational det = qr[0][0] * qr[1][1] - qr[0][1] * qr[1][0];
