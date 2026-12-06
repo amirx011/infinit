@@ -1485,3 +1485,44 @@ top-1); no 90–100% handwritten expression claim is made.
 scripts are throwaway under `/tmp/opencode/` (`eval_symbols_full.py`,
 `eval_symbols_supported.py`, `eval_ink.py`); the MathWriting excerpt stays in
 `mathrecog_research/` and is not packaged.
+
+## Shell navigation history and rebuilt artifacts (2026-12-06)
+
+**Reported defect.** From an inner page, Back left the module and returned to
+the Lab home. Reproduced as Home → Calculus → Taylor & Maclaurin → header Back:
+the app showed `infinit` instead of `Differential & integral`. The same happened
+with the Android system gesture.
+
+**Root cause.** `HomeScreenState` does not push Navigator routes; it swaps
+`_index` in place. That kept the header and scroll controller persistent, but
+it also meant no page history existed. `_open` overwrote the current page, the
+`PopScope` handler called `setState(() => _index = 0)`, and the header arrow
+called `_open(0)` — three Home shortcuts rather than a stack (AN-045).
+
+**Fix.** A `_PageLocation` list stores the page index, ODE seed, scan fields and
+scroll offset. `_open` pushes the current location before moving; `_goBack`
+pops and restores it, including scroll position after layout; Home clears the
+stack. The header arrow and `PopScope` call the same `_goBack`, so the visible
+button and the system gesture cannot drift. Launch-time start/resume pages have
+an empty stack and still fall back to Home instead of exiting (BUG-045, D-091).
+
+**Regression tests.** New `app/test/navigation_history_test.dart` covers the
+header path Home → Calculus → Taylor, the system `handlePopRoute()` path
+through a four-level article stack, and clearing the stack via Home. Full
+`flutter test` is **539 passed, 19 skipped, 0 failed**; `flutter analyze
+--no-fatal-infos` has no warning or error, and the eight audit guards
+(`check_contract`, `check_i18n`, `check_todos`, `check_versions`, `check_docs`,
+`check_license`, `check_routes`, `check_artifacts`) exit 0.
+
+**Requested builds, rebuilt after the fix.**
+
+| artifact | size | sha256 |
+|---|---|---|
+| `release/infinit-lab-1.0.9-android.apk` | 105.3 MB | `7769443d0d0ab1a9b842dee4a3f00973c1153b222c79a555e23e21134a147355` |
+| `app/build/linux/x64/release/bundle` | 75 MB | — |
+
+The APK carries `libodecore.so` for `arm64-v8a`, `armeabi-v7a` and `x86_64`,
+and the release certificate is unchanged. The Linux bundle starts from
+`app/build/linux/x64/release/bundle/infinit`; `ldd` reports no missing library
+for the executable or `libodecore.so.0`. Nothing was packaged, published or
+uploaded, and `app/pubspec.lock` was not committed.

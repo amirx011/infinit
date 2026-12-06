@@ -368,9 +368,27 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => HomeScreenState();
 }
 
+/// Where the reader was before a forward navigation. The shell keeps its own
+/// stack instead of pushing Navigator routes, so Back has to restore the page,
+/// its seed and its scroll offset by hand.
+class _PageLocation {
+  const _PageLocation({
+    required this.index,
+    this.seed,
+    this.fields,
+    this.scrollOffset = 0,
+  });
+
+  final int index;
+  final String? seed;
+  final Map<String, String>? fields;
+  final double scrollOffset;
+}
+
 class HomeScreenState extends State<HomeScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _scroll = ScrollController();
+  final List<_PageLocation> _history = <_PageLocation>[];
   int _index = 0;
   String? _odeSeed;
 
@@ -393,11 +411,20 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   void _open(int index, {String? seed, Map<String, String>? fields}) {
+    final samePage = index == _index;
+    if (samePage && seed == _odeSeed && mapEquals(fields, _scanFields)) return;
     if (widget.settings.haptics && _isMobilePlatform) {
       HapticFeedback.selectionClick();
     }
+    final previous = _location();
     widget.settings.notePage(index);
     setState(() {
+      // Home is the root, not another stop on the stack.
+      if (index == 0) {
+        _history.clear();
+      } else {
+        _history.add(previous);
+      }
       _index = index;
       // A plain navigation must not keep an old scan in the next workbench.
       _odeSeed = seed;
@@ -405,6 +432,40 @@ class HomeScreenState extends State<HomeScreen> {
     });
     // A new page must start at its own top, never at the previous offset.
     if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  _PageLocation _location() {
+    return _PageLocation(
+      index: _index,
+      seed: _odeSeed,
+      fields: _scanFields,
+      scrollOffset: _scroll.hasClients ? _scroll.offset : 0,
+    );
+  }
+
+  /// Back walks the shell's own stack. A page opened at launch (resume/start
+  /// page) has an empty stack, so it still lands on Home instead of exiting.
+  void _goBack() {
+    if (_history.isEmpty) {
+      _open(0);
+      return;
+    }
+    final previous = _history.last;
+    if (widget.settings.haptics && _isMobilePlatform) {
+      HapticFeedback.selectionClick();
+    }
+    widget.settings.notePage(previous.index);
+    setState(() {
+      _history.removeLast();
+      _index = previous.index;
+      _odeSeed = previous.seed;
+      _scanFields = previous.fields;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _index != previous.index || !_scroll.hasClients) return;
+      final max = _scroll.position.maxScrollExtent;
+      _scroll.jumpTo(previous.scrollOffset.clamp(0.0, max).toDouble());
+    });
   }
 
   Future<void> _scanFromHome(ScanSource source) async {
@@ -1217,7 +1278,7 @@ class HomeScreenState extends State<HomeScreen> {
           child: PopScope(
             canPop: _index == 0,
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) setState(() => _index = 0);
+              if (!didPop) _goBack();
             },
             child: Scaffold(
               key: _scaffoldKey,
@@ -1264,9 +1325,7 @@ class HomeScreenState extends State<HomeScreen> {
                                       isHome: _index == 0,
                                       onMenu: () => _scaffoldKey.currentState
                                           ?.openDrawer(),
-                                      onHome: _index == 0
-                                          ? null
-                                          : () => _open(0),
+                                      onBack: _index == 0 ? null : _goBack,
                                       onSearch: _openSearch,
                                       onSettings: () => _open(22),
                                       onShortcuts: _isMobilePlatform
@@ -3036,7 +3095,7 @@ class _Header extends StatelessWidget {
     required this.title,
     required this.isHome,
     required this.onMenu,
-    required this.onHome,
+    required this.onBack,
     required this.onSearch,
     required this.onSettings,
     required this.onShortcuts,
@@ -3049,7 +3108,7 @@ class _Header extends StatelessWidget {
   final String title;
   final bool isHome;
   final VoidCallback onMenu;
-  final VoidCallback? onHome;
+  final VoidCallback? onBack;
   final VoidCallback onSearch;
   final VoidCallback onSettings;
   final VoidCallback? onShortcuts;
@@ -3069,12 +3128,12 @@ class _Header extends StatelessWidget {
                 icon: Icons.menu_rounded,
                 onPressed: onMenu,
               ),
-              if (onHome != null) ...[
+              if (onBack != null) ...[
                 const SizedBox(width: 4),
                 _RoundIconButton(
                   tooltip: l10n.t('ui.back'),
                   icon: Icons.arrow_back_rounded,
-                  onPressed: onHome!,
+                  onPressed: onBack!,
                 ),
               ],
               const SizedBox(width: 8),

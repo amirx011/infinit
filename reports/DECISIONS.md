@@ -817,3 +817,14 @@ the `margin <= 0.30` cap. On the 72-image set this recovered
 `sum(1/(n^2), n=1, inf)`, and the committed 12-image set stayed 12/12. The
 lesson is that the rank order is evidence, not a gate, when the local geometry
 is stronger.
+
+## D-091 — Back follows the pages the reader actually visited
+The shell swaps its body instead of pushing Navigator routes, so a page index
+alone is not enough state to go back. A small `_PageLocation` stack now records
+the index, seed, scan fields and scroll offset before each forward navigation;
+Back pops that stack, while Home clears it because Home is the root. This keeps
+the persistent header and the single scroll controller that the redesign
+depends on, without turning the header arrow and the system gesture into two
+different behaviours. A page opened directly at launch has an empty stack and
+falls back to Home, so Back never exits by surprise. The visible back control
+and `PopScope` both call the same method (BUG-045).
