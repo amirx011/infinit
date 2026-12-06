@@ -718,3 +718,40 @@ horizontal scrolling. The preview is honest
 because the semantics label reads the whole formula and the dialog is one tap
 away. The dialog is available at every text size, not only the largest, so the
 affordance does not appear and disappear with a setting.
+
+## D-083 — Glyph matching compares a softened grid at nine one-pixel alignments
+The printed template bank was compared to a hand-drawn symbol with a single
+mean-centred cosine over the 16×16 raster. A stroke that landed one pixel off,
+or that was a little thicker at one end, scored as a different letter even when
+the shape was right. The matcher now blurs both rasters with a 3×3 Gaussian
+(sigma 0.8) and takes the best cosine over the candidate shifted by −1, 0 or +1
+pixels in each direction. The other features (zoning, holes, aspect, profiles,
+crossings, Hu moments) keep their small tie-breaking weights. This is a
+matching rule, not training: no sample from MathWriting or any non-permissive
+corpus is stored or shipped. Measured on 81 MathWriting symbol instances built
+from their annotated stroke indices, top-1 rose from 9.9% to 29.6% and top-3
+from 29.6% to 44.4%; the printed dataset is unchanged at 97.3% symbol top-1 and
+10/12 exact. The cost is nine extra dot products per template, a few
+milliseconds on the shipped 396-template bank. The same rule applies to the
+personal prototype bank, because the board's samples are handwriting too.
+
+## D-084 — Stroke grouping measures the ink, not the bounding-box corners
+Two strokes were allowed to merge when their boxes nearly touched. Bounding
+boxes of diagonal strokes overlap at corners long before the polylines do, and
+a `/` and an `s` 132 px apart became one glyph. Grouping now also requires the
+sampled polylines to come within a pen width (`0.18 * medianHeight`). The stacked
+rules for the two bars of `=`, the dot of `i` and a prime keep using box
+geometry, because those strokes are intentionally separated. This is the
+general rule: a merge that claims two strokes are one symbol must be justified
+by the ink that would be continuous, not by a rectangle that happens to enclose
+both.
+
+## D-085 — MathWriting is an evaluation corpus, never a source of shipped data
+The local MathWriting excerpt is CC-BY-NC-SA. Its 100 symbol inks and 300
+expressions are useful because they have stroke-level labels and are the only
+honest external check on handwriting, but a template, prototype, augmentation
+or weight derived from them would carry the non-commercial licence into the
+shipped Apache-2.0 artifacts. The evaluation scripts live outside the repository
+and the shipped bank is built only from installed fonts. The local excerpt is
+also tiny (100 test expressions), so its numbers are reported as a direction,
+not as a product accuracy claim.

@@ -101,6 +101,12 @@ void testRadical() {
                                      {"+", {100, 44, 122, 56}},
                                      {"1", {126, 34, 146, 62}}}),
         "sqrt(x^2+1)");
+  // A tall, narrow glyph that happens to enclose a neighbour is a parenthesis,
+  // not a root sign. This was the false sqrt(sqrt(...)) cascade.
+  check("wide bracket is not a radical",
+        build({{"(", {0, 0, 120, 100}}, {"x", {30, 30, 70, 80}},
+               {")", {140, 0, 260, 100}}}),
+        "(x)");
 }
 
 void testSum() {

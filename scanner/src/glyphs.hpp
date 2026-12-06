@@ -21,6 +21,10 @@ struct GlyphTemplate {
   /// The same grid before centring, values in [0, 1]. Zoning, projections and
   /// hole counts are read from here.
   std::vector<float> raw;
+  /// A slightly blurred, mean-centred copy of `raw`. Handwritten strokes wobble
+  /// by a pixel; comparing against this softened form is what makes the matcher
+  /// tolerate that instead of scoring a near miss as a different symbol.
+  std::vector<float> soft;
   int holes = 0;
   double aspect = 1.0;
   /// 4x4 block means, computed once at load time.
@@ -86,6 +90,14 @@ std::vector<float> gridCrossings(const std::vector<float>& grid);
 /// [-30, 30]. Translation/scale/rotation invariants, so they carry shape
 /// information the raw raster only encodes implicitly.
 std::vector<float> gridHuMoments(const std::vector<float>& grid);
+
+/// 3x3 Gaussian blur (sigma 0.8) with edge clamping, same size as the input.
+/// Used to soften the comparison between printed templates and hand-drawn ink.
+std::vector<float> blurGrid(const std::vector<float>& grid, int side);
+
+/// Blur then mean-centre and L2-normalise, i.e. the tolerant form of the
+/// 16x16 feature used by the template matcher.
+std::vector<float> softFeature(const std::vector<float>& grid);
 
 /// Fills every cached grid feature (holes, aspect, zoning, profile, crossings,
 /// Hu). Call this once for every template and prototype after `raw` is known.

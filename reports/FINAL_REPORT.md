@@ -347,3 +347,59 @@ package was produced.
   not set), so no golden was re-baselined.
 * **Release builds and packaging were not run**, as required without explicit
   approval.
+
+# Part IV — handwriting board and expression recognition (2026-12-06)
+
+## 18. Method
+
+The board was exercised at the two supported extremes (390×844 portrait,
+1280×720 landscape) and inspected in the regenerated store capture. The reader
+was measured on three corpora: the 12-image printed dataset with the committed
+manifest, 100 isolated MathWriting symbol inks, and 81 symbol instances rebuilt
+from MathWriting expression stroke annotations. MathWriting is CC-BY-NC-SA and
+is used for measurement only; no template, prototype or weight derived from it
+is written to the repository (D-085). The evaluation scripts are outside the
+tree. A change was kept only if symbol accuracy improved and the printed
+dataset did not regress.
+
+## 19. Result per path
+
+| path | before | after | evidence |
+|---|---|---|---|
+| board, portrait phone | fixed 1600×900 canvas | canvas fills 390×844, resize keeps ink | `app/test/board_test.dart` 7/7 |
+| board, landscape | fixed 1600×900 canvas | canvas fills 1280×720 | `app/test/board_test.dart` 7/7 |
+| handwritten symbols in expressions | 8/81 top-1, 24/81 top-3 | **24/81 top-1, 36/81 top-3** | `/tmp/opencode/sym_base.log`, `sym_soft.log` |
+| isolated handwritten symbols (bank classes) | 5/34 | **8/34** | `/tmp/opencode/eval_symbols_supported.py` |
+| handwritten expressions, exact | 0/100 | 1/100 | `eval_ink.py test 100` |
+| handwritten expressions, parser acceptance | 0/100 | 0/100 | `eval_ink.py test 100` |
+| printed symbols | 97.3% top-1 | 97.3% top-1 | `scanner/dataset/metrics.md` |
+| printed expressions | 10/12 exact, 90.9% parser | 10/12 exact, 90.9% parser | same |
+
+The printed samples still read `3x+5=2x-7`, `(x+1)/(x-3)=2`,
+`sqrt(x^2+9)=x-1`, `(dy)/(dx)=3x^2-2x`, `integral(x^2, x, 0, 1)`,
+`lim(sin(x)/x, x->0)`, `sum(1/(n^2), n=1, inf)`, the matrix, the nested
+fraction, `2^(x+1)=8`, `x^2-5x+6=0`, `2x+y=5,x-y=1` and
+`sin(2x)=cos(x)`.
+
+## 20. Fixed defects
+
+- **BUG-040** — a tall parenthesis that enclosed a neighbour was consumed as a
+  radical, producing a `sqrt(sqrt(...))` cascade. Containers now have to be
+  wide and shallow as well as enclosing.
+- **BUG-041** — strokes merged on bounding-box proximity. A `/` and an `s`
+  132 px apart became one glyph; grouping now measures the sampled polylines.
+- The matcher compares a blurred grid at nine one-pixel alignments (D-083);
+  the personal prototype path uses the same rule.
+
+## 21. Remaining and unverified
+
+- Full handwritten **expression** recognition is not solved: 0/100 parser
+  acceptance on the MathWriting test split. 99 of those labels use classes the
+  65-label bank does not contain, and 40 contain a radical. The next honest
+  step is a larger class bank and permissively licensed handwriting training
+  data; a neural model would need its own licence review and model card.
+- The local MathWriting excerpt has 100 test expressions, so the expression
+  numbers are directional. The symbol benchmark has 81 instances, and ±4
+  instances moves it by about 5 points.
+- No release build, APK or installer was produced in this part. Screenshot
+  regeneration stayed opt-in and no package was published.

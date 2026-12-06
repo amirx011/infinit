@@ -1377,3 +1377,70 @@ passed / 1 skipped**, ODE classification **406/406 = 100%**, LaTeX round-trip
 `check_artifacts` (1.0.9) and `check_routes --full` all OK. `flutter analyze`
 reported 0 errors and 0 warnings. Screenshot regeneration stayed opt-in and
 was skipped. No release build or package was produced.
+
+## Handwriting board and recogniser campaign (2026-12-06)
+
+**1. The board was a fixed 1600×900 canvas.** `InkBoard` painted into a
+`CustomPaint` sized by a constant, so on a 390×844 phone the writable area was
+the top-left part of a landscape sheet: the rest of the screen swallowed the
+stroke, and a stroke that started outside the canvas vanished. The board now
+takes the real constraints from `LayoutBuilder`, owns `_boardWidth/_boardHeight`,
+and passes the visible size to the ink encoder. On a resize the existing strokes
+are scaled uniformly and re-centred instead of being clipped, and the size is
+persisted with the ink. `app/test/board_test.dart` adds a portrait (390×844)
+and a landscape (1280×720) case that assert the canvas fills the window and a
+stroke drawn at the bottom-right corner is recorded. 7/7 pass.
+
+**2. Screenshot harness.** `app/tool/ux_screenshots_test.dart` still looked for
+the pre-redesign drawer label "Browse all modules" and for a bare `FilledButton`
+text; both had changed. The finders now use "All modules" and
+`find.widgetWithText(FilledButton, …).first`. Regenerated
+`reports/ux/after/` with `UX_OUT=after flutter test tool/ux_screenshots_test.dart`
+(8/8) and the store set with `INFINIT_CAPTURE=1 flutter test --no-pub
+test/store_screens_test.dart` (19/19), then `python3
+scripts/make_store_assets.py` (exit 0). `05-ink.png` now shows the board filling
+the phone.
+
+**3. Recognition: what was actually wrong.** The shipped reader is the classical
+OpenCV/template path. Three independent defects limited handwriting:
+
+- The 16×16 correlation compared one sharp raster against one sharp template, so
+  a stroke a pixel off scored as another letter. It now compares a blurred
+  (sigma 0.8) grid at nine one-pixel alignments and takes the best cosine
+  (D-083).
+- Stroke grouping merged strokes when their *boxes* nearly touched. A `/` and
+  the following `s` 132 px apart became one glyph; the sample produced 9 symbols
+  for 11. The touching rule now requires the sampled polylines themselves to be
+  within a pen width (D-084, BUG-041). The same sample now yields 11 groups and
+  recovers `)` at 0.89.
+- `findContainer` accepted any tall glyph that enclosed a neighbour as a radical,
+  so a parenthesis started a `sqrt(sqrt(...))` cascade. A radical must also be
+  wide and shallow (`height <= 0.60 * width`); a parenthesis cannot pass
+  (BUG-040).
+
+**4. Measured result.** The only external handwriting corpus available locally
+is the MathWriting excerpt (CC-BY-NC-SA), so it is used for evaluation only and
+nothing derived from it ships (D-085).
+
+| path | before | after |
+|---|---|---|
+| symbol instances rebuilt from expression annotations (81) | 8/81 top-1 (9.9%), 24/81 top-3 (29.6%) | **24/81 top-1 (29.6%), 36/81 top-3 (44.4%)** |
+| isolated symbol inks whose class the bank has (34) | 5/34 top-1 (14.7%) | **8/34 top-1 (23.5%)** |
+| MathWriting test expressions, exact | 0/100 | 1/100 |
+| MathWriting test expressions, parser acceptance | 0/100 | 0/100 |
+| printed dataset, symbol top-1 | 0.973 | 0.973 |
+| printed dataset, exact / parser | 10/12, 90.9% | 10/12, 90.9% |
+
+The expression number is the honest limit: 99 of the 100 test labels use
+classes outside the 65-label bank (`\frac`, `\sqrt`, Greek, upper case), so a
+perfect symbol matcher still cannot spell them. The local excerpt is also only
+100 expressions. The gain that is real is symbol recognition in handwriting:
+about 2.5× top-1, with the printed path unchanged. No 90–100% handwritten
+expression claim is made.
+
+**5. Reproduce.** Build with `./scripts/build_core.sh` and
+`cmake --build scanner/build -j8`; run `ctest --test-dir scanner/build
+--output-on-failure` (9/9) and `flutter test test/board_test.dart` (7/7).
+The evaluation harness scripts are throwaway under `/tmp/opencode/`
+(`eval_symbols_full.py`, `eval_symbols_supported.py`, `eval_ink.py`); the
+MathWriting excerpt stays in `mathrecog_research/` and is not packaged.

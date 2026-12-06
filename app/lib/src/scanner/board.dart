@@ -44,8 +44,12 @@ class HandwritingBoardPage extends StatefulWidget {
 }
 
 class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
-  static const _boardWidth = 1600.0;
-  static const _boardHeight = 900.0;
+  /// The ink coordinate space. It starts at the old fixed canvas so an existing
+  /// saved board and the demo ink still map correctly, then adopts the visible
+  /// board area on the first layout. A fixed 16:9 canvas letterboxed itself into
+  /// a thin strip on a portrait phone, leaving most of the screen unwritable.
+  double _boardWidth = 1600.0;
+  double _boardHeight = 900.0;
 
   final _strokes = <List<Offset>>[];
   final _undo = <List<Offset>>[];
@@ -91,7 +95,9 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     _loadScanner();
     final ink = widget.debugInk;
     if (ink != null) {
-      _strokes.addAll(ink);
+      _strokes.addAll([
+        for (final stroke in ink) List<Offset>.of(stroke, growable: true),
+      ]);
       ++_revision;
     } else {
       _restore();
@@ -105,7 +111,18 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     if (!mounted || data == null) return;
     final strokes = data['strokes'];
     final typed = data['typed'];
+    // Old saves predate the size fields and used the 1600×900 canvas, which is
+    // the default the state already holds.
+    final savedWidth = (data['width'] as num?)?.toDouble();
+    final savedHeight = (data['height'] as num?)?.toDouble();
     setState(() {
+      if (savedWidth != null &&
+          savedHeight != null &&
+          savedWidth > 0 &&
+          savedHeight > 0) {
+        _boardWidth = savedWidth;
+        _boardHeight = savedHeight;
+      }
       _strokes.clear();
       if (strokes is List) {
         for (final stroke in strokes) {
@@ -149,6 +166,8 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 700), () {
       _store.save({
+        'width': _boardWidth,
+        'height': _boardHeight,
         'strokes': [
           for (final stroke in _strokes)
             [
@@ -202,7 +221,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       preview: false,
       guides: false,
     );
-    painter.paint(canvas, const Size(_boardWidth, _boardHeight));
+    painter.paint(canvas, Size(_boardWidth, _boardHeight));
     final picture = recorder.endRecording();
     final image = await picture.toImage(
       (_boardWidth * pixelRatio).round(),
@@ -278,6 +297,36 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         _recognizeError = l.t('scan.board_unreadable');
       });
     }
+  }
+
+  /// The board is the canvas: it takes the size of the visible area so the whole
+  /// screen is writable. When that area changes (rotation, window resize) the
+  /// ink follows at a uniform scale and stays centred; squashing it would
+  /// distort the handwriting the classifier has to read.
+  void _fitBoardTo(Size viewport) {
+    if (viewport.width < 1 || viewport.height < 1) return;
+    if ((_boardWidth - viewport.width).abs() < 0.5 &&
+        (_boardHeight - viewport.height).abs() < 0.5) {
+      return;
+    }
+    final scale = math.min(
+      viewport.width / _boardWidth,
+      viewport.height / _boardHeight,
+    );
+    final dx = (viewport.width - _boardWidth * scale) / 2;
+    final dy = (viewport.height - _boardHeight * scale) / 2;
+    for (final stroke in _strokes) {
+      for (var i = 0; i < stroke.length; i++) {
+        stroke[i] = stroke[i] * scale + Offset(dx, dy);
+      }
+    }
+    for (var i = 0; i < _typed.length; i++) {
+      final item = _typed[i];
+      _typed[i] = (text: item.text, at: item.at * scale + Offset(dx, dy));
+    }
+    _boardWidth = viewport.width;
+    _boardHeight = viewport.height;
+    _fitted = false;
   }
 
   /// Initial fit and the Fit button both land here: board pixels to the middle
@@ -567,6 +616,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       _viewport = constraints.biggest;
+                      _fitBoardTo(constraints.biggest);
                       _fitIfNeeded(constraints.biggest);
                       return Listener(
                         onPointerDown: (_) => _pointers++,
@@ -635,7 +685,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                                 _scheduleRecognition();
                               },
                               child: CustomPaint(
-                                size: const Size(_boardWidth, _boardHeight),
+                                size: Size(_boardWidth, _boardHeight),
                                 painter: _InkPainter(
                                   strokes: _strokes,
                                   typed: _typed,

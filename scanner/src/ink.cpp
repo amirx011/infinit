@@ -54,7 +54,30 @@ double ratio(int part, int whole) {
   return whole > 0 ? static_cast<double>(part) / whole : 0.0;
 }
 
-bool shouldMerge(const Box& a, const Box& b, double medianHeight) {
+double strokePointGap(const InkStroke& a, const InkStroke& b) {
+  // Bounding boxes touch at corners long before the ink does. Sampling both
+  // polylines and measuring the real minimum distance is what keeps "(" and a
+  // neighbouring "x" apart when their boxes overlap.
+  if (a.points.empty() || b.points.empty()) return 1e9;
+  const std::size_t cap = 64;
+  const std::size_t stepA = std::max<std::size_t>(1, a.points.size() / cap);
+  const std::size_t stepB = std::max<std::size_t>(1, b.points.size() / cap);
+  double best = 1e9;
+  for (std::size_t i = 0; i < a.points.size(); i += stepA) {
+    for (std::size_t j = 0; j < b.points.size(); j += stepB) {
+      const double dx = static_cast<double>(a.points[i].x) - b.points[j].x;
+      const double dy = static_cast<double>(a.points[i].y) - b.points[j].y;
+      const double distance = dx * dx + dy * dy;
+      if (distance < best) best = distance;
+    }
+  }
+  return std::sqrt(best);
+}
+
+bool shouldMerge(const InkStroke& left, const InkStroke& right,
+                 double medianHeight) {
+  const Box& a = left.box;
+  const Box& b = right.box;
   if (a.empty() || b.empty()) return false;
   const int gapX = std::max(0, std::max(a.x0, b.x0) - std::min(a.x1, b.x1));
   const int gapY = std::max(0, std::max(a.y0, b.y0) - std::min(a.y1, b.y1));
@@ -65,9 +88,12 @@ bool shouldMerge(const Box& a, const Box& b, double medianHeight) {
   const int sharedX = overlapX(a, b);
   const int sharedY = overlapY(a, b);
 
-  // Crossing or touching strokes: the arms of +, ×, ≤, or a cursive join.
+  // Crossing or touching strokes: the arms of +, ×, ≤, or a cursive join. The
+  // boxes may nearly touch while the ink is far apart, so require the strokes
+  // themselves to come within a pen width of each other.
   if (gapX <= std::max(2.0, 0.18 * medianHeight) &&
-      sharedY >= 0.35 * minH) {
+      sharedY >= 0.35 * minH &&
+      strokePointGap(left, right) <= 0.18 * medianHeight) {
     return true;
   }
 
@@ -100,8 +126,8 @@ bool plausibleGroup(const std::vector<InkStroke>& strokes,
                     const std::vector<int>& ids, double medianHeight) {
   for (size_t a = 0; a < ids.size(); ++a) {
     for (size_t b = a + 1; b < ids.size(); ++b) {
-      if (!shouldMerge(strokes[static_cast<size_t>(ids[a])].box,
-                       strokes[static_cast<size_t>(ids[b])].box,
+      if (!shouldMerge(strokes[static_cast<size_t>(ids[a])],
+                       strokes[static_cast<size_t>(ids[b])],
                        medianHeight)) {
         return false;
       }

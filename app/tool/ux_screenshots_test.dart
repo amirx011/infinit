@@ -240,7 +240,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(Drawer),
-        matching: find.text('Browse all modules'),
+        matching: find.text('All modules'),
       ),
     );
     await tester.pumpAndSettle();
@@ -285,9 +285,10 @@ void main() {
       final field = find.byType(TextField).first;
       await tester.enterText(field, "y'' - 3y' + 2y = exp(x)");
       await tester.pump(const Duration(milliseconds: 400));
-      final solve = find.text(
+      final solve = find.widgetWithText(
+        FilledButton,
         entry.$1 == 'fa' ? 'حل معادله' : 'Solve equation',
-      );
+      ).first;
       await tester.ensureVisible(solve);
       await tester.pumpAndSettle();
       await tester.tap(solve);
@@ -306,7 +307,7 @@ void main() {
     final field = find.byType(TextField).first;
     await tester.enterText(field, "y'' - 3y' + 2y = exp(x)");
     await tester.pump(const Duration(milliseconds: 400));
-    final solve = find.text('Solve equation');
+    final solve = find.widgetWithText(FilledButton, 'Solve equation').first;
     await tester.ensureVisible(solve);
     await tester.pumpAndSettle();
     await tester.tap(solve);
@@ -335,7 +336,7 @@ void main() {
     final field = find.byType(TextField).first;
     await tester.enterText(field, 'x*exp(x)');
     await tester.pump(const Duration(milliseconds: 400));
-    final solve = find.text('Compute integral');
+    final solve = find.widgetWithText(FilledButton, 'Compute integral').first;
     await tester.ensureVisible(solve);
     await tester.pumpAndSettle();
     await tester.tap(solve);

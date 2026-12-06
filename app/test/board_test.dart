@@ -99,4 +99,39 @@ void main() {
     await pumpBoard(tester, l10n);
     expect(find.text(l10n.t('scan.board_hint')), findsOneWidget);
   });
+
+  testWidgets('the writable canvas fills a portrait phone', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final l10n = const L10n(Locale('en'));
+    await pumpBoard(tester, l10n);
+    await tester.pump();
+
+    final canvas = tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .firstWhere((paint) => '${paint.painter.runtimeType}' == '_InkPainter');
+    // The old fixed 1600×900 surface was fitted into a ~390×220 strip on a
+    // portrait phone. The canvas now owns the whole visible board area.
+    expect(canvas.size.width, greaterThan(300));
+    expect(canvas.size.height, greaterThan(400));
+    expect(canvas.size.width, isNot(1600));
+  });
+
+  testWidgets('the writable canvas fills a landscape window', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final l10n = const L10n(Locale('en'));
+    await pumpBoard(tester, l10n);
+    await tester.pump();
+
+    final canvas = tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .firstWhere((paint) => '${paint.painter.runtimeType}' == '_InkPainter');
+    expect(canvas.size.width, greaterThan(1000));
+    expect(canvas.size.height, greaterThan(400));
+  });
 }

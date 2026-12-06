@@ -715,6 +715,11 @@ int findContainer(const Context& ctx, const std::vector<int>& ids) {
   for (int id : ids) {
     const Box box = ctx.box(id);
     if (box.height() < 1.2 * ctx.scale) continue;
+    // A radical is a wide, shallow glyph: the check mark plus the overbar that
+    // spans the radicand. A tall, narrow glyph that happens to enclose a small
+    // neighbour is a parenthesis or bracket, not a root sign. Without this
+    // gate a large "(" turned the whole row into sqrt(sqrt(...)).
+    if (box.height() > 0.60 * box.width()) continue;
     int inside = 0;
     for (int other : ids) {
       if (other == id) continue;

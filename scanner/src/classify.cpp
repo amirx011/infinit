@@ -86,6 +86,32 @@ bool readFloat(const uint8_t* data, float* value) {
   return true;
 }
 
+/// Mean-centred, unit-length 16x16 variants of `raw`, blurred and shifted by
+/// one pixel in every direction. Handwriting lands a pixel off the printed
+/// template; taking the best alignment stops that from deciding the label.
+std::vector<std::vector<float>> tolerantFeatures(const std::vector<float>& raw) {
+  std::vector<std::vector<float>> out;
+  const std::vector<float> soft = blurGrid(raw, kGlyphGrid);
+  if (soft.size() != static_cast<size_t>(kGlyphGrid) * kGlyphGrid) return out;
+  out.reserve(9);
+  for (int dy = -1; dy <= 1; ++dy) {
+    for (int dx = -1; dx <= 1; ++dx) {
+      std::vector<float> shifted(soft.size(), 0.0f);
+      for (int y = 0; y < kGlyphGrid; ++y) {
+        for (int x = 0; x < kGlyphGrid; ++x) {
+          const int sy = y + dy;
+          const int sx = x + dx;
+          if (sy < 0 || sy >= kGlyphGrid || sx < 0 || sx >= kGlyphGrid) continue;
+          shifted[static_cast<size_t>(y) * kGlyphGrid + x] =
+              soft[static_cast<size_t>(sy) * kGlyphGrid + sx];
+        }
+      }
+      out.push_back(centreFeature(shifted));
+    }
+  }
+  return out;
+}
+
 }  // namespace
 
 GlyphMatch classifyGlyph(const GrayImage& binary, const Box& box,
@@ -100,9 +126,12 @@ GlyphMatch classifyGlyph(const GrayImage& binary, const Box& box,
 
   // The 16x16 correlation is the primary signal; zoning, hole count and aspect
   // break close calls that a pure pixel correlation cannot separate (1 vs l,
-  // O vs 0, . vs ,).
+  // O vs 0, . vs ,). The correlation is taken over a blurred grid at nine
+  // one-pixel alignments, because a handwritten stroke rarely sits exactly
+  // where the printed template does.
   const std::vector<float> feature = centreFeature(raw);
   if (feature.empty()) return match;
+  const std::vector<std::vector<float>> candidates = tolerantFeatures(raw);
 
   const int holes = gridHoles(raw);
   const std::vector<float> zoning = gridZoning(raw, kZoning);
@@ -118,10 +147,17 @@ GlyphMatch classifyGlyph(const GrayImage& binary, const Box& box,
   std::map<std::string, Best> bestPerLabel;
   for (const GlyphTemplate& entry : bank.templates()) {
     if (entry.feature.size() != feature.size()) continue;
-    double dot = 0.0;
-    for (size_t i = 0; i < feature.size(); ++i) {
-      dot += static_cast<double>(feature[i]) * entry.feature[i];
+    const std::vector<float>& reference =
+        entry.soft.size() == feature.size() ? entry.soft : entry.feature;
+    double dot = -1.0;
+    for (const std::vector<float>& variant : candidates) {
+      double sum = 0.0;
+      for (size_t i = 0; i < variant.size(); ++i) {
+        sum += static_cast<double>(variant[i]) * reference[i];
+      }
+      if (sum > dot) dot = sum;
     }
+    if (dot < 0.0) dot = 0.0;
 
     const double zoningTerm = zoningDistance(zoning, entry.zoning);
     const double holeTerm = std::abs(holes - entry.holes);
@@ -246,6 +282,7 @@ bool PrototypeClassifier::loadFromMemory(const uint8_t* data, size_t size,
     offset += gridBytes;
     entry.feature = centreFeature(entry.raw);
     if (entry.feature.empty()) continue;
+    entry.soft = softFeature(entry.raw);
     entry.holes = gridHoles(entry.raw);
     entry.aspect = gridAspect(entry.raw);
     entry.profile = gridProfiles(entry.raw);
@@ -267,6 +304,7 @@ bool PrototypeClassifier::add(const std::string& label,
   entry.raw = grid;
   entry.feature = centreFeature(grid);
   if (entry.feature.empty()) return false;
+  entry.soft = softFeature(grid);
   entry.holes = gridHoles(grid);
   entry.aspect = gridAspect(grid);
   entry.profile = gridProfiles(grid);
@@ -341,6 +379,7 @@ GlyphMatch PrototypeClassifier::classify(const GrayImage& binary,
   if (!rasteriseGlyph(binary, box, &raw, &aspect)) return match;
   const std::vector<float> feature = centreFeature(raw);
   if (feature.empty()) return match;
+  const std::vector<std::vector<float>> candidates = tolerantFeatures(raw);
 
   const int holes = gridHoles(raw);
   const std::vector<float> profile = gridProfiles(raw);
@@ -358,10 +397,17 @@ GlyphMatch PrototypeClassifier::classify(const GrayImage& binary,
   for (size_t index = 0; index < prototypes_.size(); ++index) {
     const Prototype& entry = prototypes_[index];
     if (entry.feature.size() != feature.size()) continue;
-    double dot = 0.0;
-    for (size_t i = 0; i < feature.size(); ++i) {
-      dot += static_cast<double>(feature[i]) * entry.feature[i];
+    const std::vector<float>& reference =
+        entry.soft.size() == feature.size() ? entry.soft : entry.feature;
+    double dot = -1.0;
+    for (const std::vector<float>& variant : candidates) {
+      double sum = 0.0;
+      for (size_t i = 0; i < variant.size(); ++i) {
+        sum += static_cast<double>(variant[i]) * reference[i];
+      }
+      if (sum > dot) dot = sum;
     }
+    if (dot < 0.0) dot = 0.0;
     double distance = std::sqrt(std::max(0.0, 2.0 - 2.0 * dot));
     distance += 0.10 * std::abs(holes - entry.holes);
     distance += 0.05 * std::abs(

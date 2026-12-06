@@ -95,6 +95,7 @@ class PrototypeClassifier {
   struct Prototype {
     std::string label;
     std::vector<float> feature;  // unit-length, mean-centred 16x16
+    std::vector<float> soft;     // blurred, mean-centred 16x16
     std::vector<float> raw;      // uncentred raster, for the aspect term
     // Cached grid features, filled by cacheGridFeatures(). Kept on the
     // prototype so a classify call does not recompute them per neighbour.

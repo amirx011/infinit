@@ -325,9 +325,45 @@ std::vector<float> gridHuMoments(const std::vector<float>& grid) {
   return out;
 }
 
+std::vector<float> blurGrid(const std::vector<float>& grid, int side) {
+  std::vector<float> out;
+  if (side <= 2 || grid.size() < static_cast<size_t>(side) * side) return out;
+  const float kernel[3] = {0.197f, 0.607f, 0.197f};
+  std::vector<float> horizontal(grid.size(), 0.0f);
+  for (int y = 0; y < side; ++y) {
+    for (int x = 0; x < side; ++x) {
+      float sum = 0.0f;
+      for (int k = -1; k <= 1; ++k) {
+        const int sx = std::clamp(x + k, 0, side - 1);
+        sum += grid[static_cast<size_t>(y) * side + sx] * kernel[k + 1];
+      }
+      horizontal[static_cast<size_t>(y) * side + x] = sum;
+    }
+  }
+  out.assign(grid.size(), 0.0f);
+  for (int y = 0; y < side; ++y) {
+    for (int x = 0; x < side; ++x) {
+      float sum = 0.0f;
+      for (int k = -1; k <= 1; ++k) {
+        const int sy = std::clamp(y + k, 0, side - 1);
+        sum += horizontal[static_cast<size_t>(sy) * side + x] * kernel[k + 1];
+      }
+      out[static_cast<size_t>(y) * side + x] = sum;
+    }
+  }
+  return out;
+}
+
+std::vector<float> softFeature(const std::vector<float>& grid) {
+  std::vector<float> out = blurGrid(grid, kGlyphGrid);
+  normaliseInPlace(out);
+  return out;
+}
+
 void cacheGridFeatures(GlyphTemplate* entry) {
   if (entry == nullptr) return;
   if (entry->raw.size() != static_cast<size_t>(kGlyphGrid) * kGlyphGrid) return;
+  entry->soft = softFeature(entry->raw);
   entry->holes = gridHoles(entry->raw);
   entry->aspect = gridAspect(entry->raw);
   entry->zoning = gridZoning(entry->raw, 4);
