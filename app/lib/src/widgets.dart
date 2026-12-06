@@ -286,25 +286,139 @@ String spokenMath(String tex, {String? plain}) {
         .trim();
   }
   var text = tex;
-  text = text.replaceAll(RegExp(r'\\frac'), ' over ');
-  text = text.replaceAll(RegExp(r'\\sqrt'), ' root of ');
-  text = text.replaceAll(RegExp(r'\\cdot|\\times'), ' times ');
-  text = text.replaceAll(RegExp(r'\\div'), ' divided by ');
-  text = text.replaceAll(RegExp(r'\\pm'), ' plus or minus ');
-  text = text.replaceAll(RegExp(r'\\le|\\leq'), ' less or equal ');
-  text = text.replaceAll(RegExp(r'\\ge|\\geq'), ' greater or equal ');
-  text = text.replaceAll(RegExp(r'\\neq'), ' not equal ');
-  text = text.replaceAll(RegExp(r'\\infty'), ' infinity ');
-  text = text.replaceAll(RegExp(r'\\alpha'), ' alpha ');
-  text = text.replaceAll(RegExp(r'\\beta'), ' beta ');
-  text = text.replaceAll(RegExp(r'\\gamma'), ' gamma ');
-  text = text.replaceAll(RegExp(r'\\delta'), ' delta ');
-  text = text.replaceAll(RegExp(r'\\lambda'), ' lambda ');
-  text = text.replaceAll(RegExp(r'\\mu'), ' mu ');
-  text = text.replaceAll(RegExp(r'\\pi'), ' pi ');
-  text = text.replaceAll(RegExp(r'\\theta'), ' theta ');
-  text = text.replaceAll(RegExp(r'\\phi'), ' phi ');
-  text = text.replaceAll(RegExp(r'\\omega'), ' omega ');
+  // Read the arguments of a fraction and a root before the generic command
+  // stripper removes the command and leaves the operands side by side.
+  text = text.replaceAllMapped(
+    RegExp(r'\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}'),
+    (match) => ' ${match[1]} over ${match[2]} ',
+  );
+  text = text.replaceAllMapped(
+    RegExp(r'\\sqrt\s*\{([^{}]*)\}'),
+    (match) => ' root of ${match[1]} ',
+  );
+  // A superscript degree sign must not be read as "to the power of degrees".
+  text = text.replaceAll(r'^{\circ}', ' degrees ');
+  text = text.replaceAll(r'^\circ', ' degrees ');
+
+  void say(String command, String words) {
+    text = text.replaceAll(
+      RegExp('${RegExp.escape(command)}(?![A-Za-z])'),
+      words,
+    );
+  }
+
+  // Longer commands first where one is a prefix of another (`\leq` before
+  // `\le`, `\leftarrow` before `\le` is handled by the letter boundary).
+  say(r'\Leftrightarrow', ' if and only if ');
+  say(r'\Leftarrow', ' is implied by ');
+  say(r'\Rightarrow', ' implies ');
+  say(r'\longrightarrow', ' tends to ');
+  say(r'\rightarrow', ' tends to ');
+  say(r'\leftarrow', ' from ');
+  say(r'\to', ' tends to ');
+  say(r'\leq', ' less or equal ');
+  say(r'\le', ' less or equal ');
+  say(r'\geq', ' greater or equal ');
+  say(r'\ge', ' greater or equal ');
+  say(r'\neq', ' not equal ');
+  say(r'\ne', ' not equal ');
+  say(r'\approx', ' approximately ');
+  say(r'\equiv', ' is equivalent to ');
+  say(r'\propto', ' proportional to ');
+  say(r'\pm', ' plus or minus ');
+  say(r'\mp', ' minus or plus ');
+  say(r'\infty', ' infinity ');
+  say(r'\partial', ' partial ');
+  say(r'\nabla', ' del ');
+  say(r'\sum', ' sum ');
+  say(r'\prod', ' product ');
+  say(r'\int', ' integral ');
+  say(r'\oint', ' contour integral ');
+  say(r'\lim', ' limit ');
+  say(r'\forall', ' for all ');
+  say(r'\exists', ' there exists ');
+  say(r'\in', ' in ');
+  say(r'\notin', ' not in ');
+  say(r'\subset', ' subset of ');
+  say(r'\cup', ' union ');
+  say(r'\cap', ' intersection ');
+  say(r'\cdot', ' times ');
+  say(r'\times', ' times ');
+  say(r'\div', ' divided by ');
+  say(r'\circ', ' degrees ');
+  say(r'\degree', ' degrees ');
+  say(r'\cdots', ' and so on ');
+  say(r'\ldots', ' and so on ');
+  say(r'\dots', ' and so on ');
+  say(r'\log', ' log ');
+  say(r'\ln', ' natural log ');
+  say(r'\sin', ' sine ');
+  say(r'\cos', ' cosine ');
+  say(r'\tan', ' tangent ');
+  say(r'\cot', ' cotangent ');
+  say(r'\sec', ' secant ');
+  say(r'\csc', ' cosecant ');
+  say(r'\sinh', ' hyperbolic sine ');
+  say(r'\cosh', ' hyperbolic cosine ');
+  say(r'\tanh', ' hyperbolic tangent ');
+  say(r'\exp', ' exponential ');
+  say(r'\max', ' maximum ');
+  say(r'\min', ' minimum ');
+  say(r'\det', ' determinant ');
+  say(r'\alpha', ' alpha ');
+  say(r'\beta', ' beta ');
+  say(r'\gamma', ' gamma ');
+  say(r'\delta', ' delta ');
+  say(r'\epsilon', ' epsilon ');
+  say(r'\varepsilon', ' epsilon ');
+  say(r'\zeta', ' zeta ');
+  say(r'\eta', ' eta ');
+  say(r'\theta', ' theta ');
+  say(r'\kappa', ' kappa ');
+  say(r'\lambda', ' lambda ');
+  say(r'\mu', ' mu ');
+  say(r'\nu', ' nu ');
+  say(r'\xi', ' xi ');
+  say(r'\pi', ' pi ');
+  say(r'\rho', ' rho ');
+  say(r'\sigma', ' sigma ');
+  say(r'\tau', ' tau ');
+  say(r'\phi', ' phi ');
+  say(r'\varphi', ' phi ');
+  say(r'\chi', ' chi ');
+  say(r'\psi', ' psi ');
+  say(r'\omega', ' omega ');
+  say(r'\Gamma', ' capital gamma ');
+  say(r'\Delta', ' capital delta ');
+  say(r'\Theta', ' capital theta ');
+  say(r'\Lambda', ' capital lambda ');
+  say(r'\Pi', ' capital pi ');
+  say(r'\Sigma', ' capital sigma ');
+  say(r'\Phi', ' capital phi ');
+  say(r'\Psi', ' capital psi ');
+  say(r'\Omega', ' capital omega ');
+  // Spacing and delimiter commands carry no spoken meaning.
+  for (final command in const [
+    r'\{',
+    r'\}',
+    r'\|',
+    r'\%',
+    r'\&',
+    r'\_',
+    r'\#',
+  ]) {
+    text = text.replaceAll(command, ' ');
+  }
+  for (final command in const [
+    r'\,',
+    r'\;',
+    r'\:',
+    r'\!',
+    r'\quad',
+    r'\qquad',
+  ]) {
+    text = text.replaceAll(command, ' ');
+  }
   text = text.replaceAll(RegExp(r'\\[A-Za-z]+'), ' ');
   text = text.replaceAll(RegExp(r'[{}]'), '');
   text = text.replaceAll('^', ' to the power of ');
@@ -400,6 +514,92 @@ class MathText extends StatelessWidget {
 
   static final RegExp _pattern = RegExp(r'\$\$([\s\S]+?)\$\$|\$([\s\S]+?)\$');
 
+  /// Opens a formula at a readable display size. The fitted inline form keeps
+  /// the sentence together; on a 320 dp phone at the largest text size a long
+  /// formula can be reduced a great deal, so the reader can tap it and read
+  /// the same TeX in a scrollable dialog at a comfortable base size that still
+  /// follows the reader's text scale.
+  Future<void> _showEnlargedFormula(BuildContext context, String tex) {
+    final l = L10n(
+      Localizations.maybeLocaleOf(context) ?? const Locale('en'),
+    );
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final media = MediaQuery.sizeOf(dialogContext);
+        final color =
+            DefaultTextStyle.of(dialogContext).style.color ??
+            Theme.of(dialogContext).colorScheme.onSurface;
+        return Dialog(
+          insetPadding: const EdgeInsets.all(16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l.t('ui.enlarge_formula'),
+                          style: Theme.of(dialogContext).textTheme.titleSmall,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(
+                          dialogContext,
+                        ).closeButtonTooltip,
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    height: (media.height * 0.45)
+                        .clamp(120.0, 420.0)
+                        .toDouble(),
+                    child: SingleChildScrollView(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Math.tex(
+                            tex,
+                            mathStyle: MathStyle.display,
+                            // The dialog is scrollable in both axes, so it can
+                            // follow the reader's text scale instead of being
+                            // pinned; 22 px is the size at 100%.
+                            textStyle: TextStyle(fontSize: 22, color: color),
+                            onErrorFallback: (error) => Text(
+                              tex,
+                              style: TextStyle(
+                                fontFamily: 'DejaVu Sans Mono',
+                                fontFamilyFallback: const [
+                                  'monospace',
+                                  'Vazirmatn',
+                                ],
+                                fontSize: 16,
+                                color: color,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final base = style ?? DefaultTextStyle.of(context).style;
@@ -439,27 +639,42 @@ class MathText extends StatelessWidget {
               textDirection: TextDirection.ltr,
               child: Semantics(
                 label: spokenMath(tex),
+                hint: L10n(
+                  Localizations.maybeLocaleOf(context) ?? const Locale('en'),
+                ).t('ui.enlarge_formula'),
+                button: true,
+                onTap: () => _showEnlargedFormula(context, tex),
                 excludeSemantics: true,
                 // A WidgetSpan is already scaled by the paragraph's text
                 // scaler, so the formula must ask for 1.0. Passing the
                 // inherited scale applied it twice and pushed formulas out
                 // of their line box. The FittedBox keeps a formula that is
                 // wider than the column inside it instead of overflowing.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Math.tex(
-                    display ? tex : inlineSafeMath(tex),
-                    mathStyle: display ? MathStyle.display : MathStyle.text,
-                    textStyle: base.copyWith(
-                      fontSize: display ? size + 2 : size,
-                    ),
-                    textScaleFactor: 1,
-                    onErrorFallback: (error) => Text(
-                      tex,
-                      style: base.copyWith(
-                        fontFamily: 'DejaVu Sans Mono',
-                        fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _showEnlargedFormula(context, tex),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Math.tex(
+                        display ? tex : inlineSafeMath(tex),
+                        mathStyle: display ? MathStyle.display : MathStyle.text,
+                        textStyle: base.copyWith(
+                          fontSize: display ? size + 2 : size,
+                        ),
+                        textScaleFactor: 1,
+                        onErrorFallback: (error) => Text(
+                          tex,
+                          style: base.copyWith(
+                            fontFamily: 'DejaVu Sans Mono',
+                            fontFamilyFallback: const [
+                              'monospace',
+                              'Vazirmatn',
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),

@@ -9,7 +9,7 @@ import 'settings_store.dart';
 
 /// Text sizes offered by the settings page. Stored as a number so the list can
 /// grow without another migration.
-const kTextScaleOptions = <double>[0.9, 1.0, 1.12, 1.25];
+const kTextScaleOptions = <double>[0.9, 1.0, 1.12, 1.25, 1.5, 2.0];
 
 class AppSettings extends ChangeNotifier {
   AppSettings({SettingsPersistence? persistence})

@@ -13,14 +13,20 @@ interface that passes automated contrast, tap-target, text-scale, locale and
 golden-layout checks.
 
 > **Correction (2026-12-06, AN-029).** The “200% text” claim in phase 7 and in
-> §7 below is not what the shell actually renders. `MaterialApp.builder`
+> §7 below was not what the shell rendered at the time. `MaterialApp.builder`
 > replaces the platform text scaler with `TextScaler.linear(settings.textScale)`
-> and `setTextScale` clamps that value to `kTextScaleOptions.last = 1.25`; a
-> probe under a 200% system font measured an effective 1.25. The a11y test has
-> been corrected to assert 1.25, with a separate raw-2.0 test on `SettingsPage`
-> alone. Raising the in-app ceiling to 200% remains an open product decision;
-> no whole-screen 200% support is claimed. See `reports/anomalies.md` AN-029 and
-> `reports/DECISIONS.md` D-080.
+> and `setTextScale` then clamped that value to `kTextScaleOptions.last = 1.25`;
+> a probe under a 200% system font measured an effective 1.25. The a11y test
+> was corrected to assert the real ceiling.
+>
+> **Update (same day, D-081).** The ceiling has since been raised to 200%:
+> `kTextScaleOptions = [0.9, 1.0, 1.12, 1.25, 1.5, 2.0]`, and the permanent
+> six-catalogue matrix now runs every key screen at 1.25, 1.5 and 2.0. The
+> original 234 errors at 2.0 (228 matrix selectors, 6 settings `RangeError`s)
+> are fixed in BUG-036. The phase-7 sentence is accurate as a description of
+> the phase-7 state, and whole-shell 200% support is now measured rather than
+> claimed. See `reports/anomalies.md` AN-029/AN-036 and
+> `reports/DECISIONS.md` D-080/D-081.
 
 ## 1. What changed, phase by phase
 
@@ -185,11 +191,14 @@ in `reports/bugs/BUG-001.md` … `BUG-023.md`.
 | I — accessibility / plan gap | 1 | 0 | 1 |
 | **Total** | **19** | **15** | **4** |
 
-By severity: 6 High (5 fixed), 7 Medium (6 fixed), 6 Low (4 fixed). The four
-open items are:
+By severity: 6 High (5 fixed), 7 Medium (6 fixed), 6 Low (4 fixed). The table
+counts the anomalies raised by this redesign audit (AN-001 … AN-019); the two
+later campaigns add their own rows in `reports/anomalies.md`. The open items at
+the time of this report were:
 
-- AN-006 — the in-app text-size menu stops at 125%; 200% is covered at system
-  level, and the human checklist was corrected to stop claiming the option.
+- AN-006 — since closed: the text-size menu now reaches 200%
+  (`kTextScaleOptions`), with the matrix selectors and settings labels fixed in
+  BUG-036.
 - AN-007 — `image` 4.3.0 is not upgraded; its only consumer is the scanner being
   replaced.
 - AN-010 — the internal `mode:"latex"` diagnostic is English by design; the app
@@ -262,9 +271,8 @@ absence; the fixed corpora and the 269 sanitizer tests cover the rest.
 
 1. Stage `libmathrecog` and its model in the Linux/Windows/Android packaging
    scripts and add a smoke test that a bundled build can scan (AN-014).
-2. Decide the in-app text-size ceiling; either add 150%/200% with new labels
-   and per-screen checks, or keep 125% and record it as a product limit
-   (AN-006).
+2. ~~Decide the in-app text-size ceiling~~ — done: 200% is shipped and guarded
+   (D-081, BUG-036).
 3. Run `HUMAN_CHECK_UX.md` on one Android phone and one Linux desktop.
 4. Translate the 152 keys in `reports/i18n_gaps.md`.
 5. Before a release: delete or rebuild the stale 1.0.6 APK, run

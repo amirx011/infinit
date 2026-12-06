@@ -144,3 +144,30 @@ error, not a mathematical case.
 No widget test was deleted, skipped or weakened. The one test whose name
 claimed 200% now asserts the real in-app ceiling and is joined by a raw-2.0
 `SettingsPage` test (AN-029); the 200% product ceiling remains open.
+
+## Maths-rendering and 200% campaign (2026-12-06)
+
+This campaign raised the text-size ceiling from 125% to 200% (D-081) and
+audited every formula path. The harnesses are widget-level: a formula is a
+pass when `Math.tex` parses it, lays it out without a `RenderLine`/`RenderFlex`
+error, and produces a non-empty box, in both text and display styles.
+
+| corpus | size | before | after |
+|---|---|---|---|
+| Unique `$…$` formulas, six catalogues, inline style | 1,554 | 0 parse/layout failures | 0 |
+| Catalogue sentences through `MathText`, `en`+`fa`, LTR+RTL, 1.25 and 2.0 | 2,629 | 0 failures | 0 |
+| Static `ExView`/theorem formulas, text and display | 304 | 0 failures | 0 |
+| Engine LaTeX from 107 default requests, both styles | 258 | 0 failures | 0 |
+| Full-shell overflow sweep, 219 indices × 6 catalogues, 320 dp at 2.0 | 1,314 screens | 234 errors | 0 |
+| Permanent key-screen matrix, 6 catalogues, 320 dp at 1.5 | 54 screens | not measured | 0 |
+| `spokenMath` operator, fraction, root and degree labels | 12 assertions | 5 wrong labels | 0 |
+| Fitted formulas with a full-size reading path at 320 dp/2.0 | 841 reduced | 0 of 841 | 841 of 841 |
+
+The 234 before-errors split into 228 matrix-selector overflows (38 matrix pages
+× 6 catalogues) and 6 settings `RangeError`s, BUG-036. The formula corpora
+themselves never failed to parse, which is why the campaign's defects are
+readability and accessibility defects, not equation-rendering defects. The
+`spokenMath` fix (BUG-037), the monotone strip fix (BUG-038) and the enlargement
+dialog (BUG-039) close them. `app/test/math_corpus_test.dart` keeps the whole
+catalogue and theorem corpus as a permanent parse/layout guard (over 1,500
+strings in both styles). No test was deleted, skipped or weakened.

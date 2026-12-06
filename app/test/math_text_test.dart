@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/widgets.dart';
 
 Widget _host(Widget child, {bool rtl = false}) => MaterialApp(
@@ -11,6 +12,9 @@ Widget _host(Widget child, {bool rtl = false}) => MaterialApp(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async => I18n.instance = await I18n.load());
+
   testWidgets('plain prose stays a plain Text', (tester) async {
     await tester.pumpWidget(_host(const MathText('no mathematics here')));
     expect(find.text('no mathematics here'), findsOneWidget);
@@ -74,6 +78,24 @@ void main() {
     );
   });
 
+  test('spoken math expands comparisons without leaving command letters', () {
+    expect(spokenMath(r'x \leq 2'), 'x less or equal 2');
+    expect(spokenMath(r'x \le 2'), 'x less or equal 2');
+    expect(spokenMath(r'x \geq 2'), 'x greater or equal 2');
+    expect(spokenMath(r'x \ge 2'), 'x greater or equal 2');
+    expect(spokenMath(r'x \neq 2'), 'x not equal 2');
+    // `\left` and `\rightarrow` must not be read as `\le` + letters.
+    expect(spokenMath(r'\left\{x\right\}'), 'x');
+    expect(spokenMath(r'x \rightarrow \infty'), 'x tends to infinity');
+  });
+
+  test('spoken math reads the operands of fractions and roots', () {
+    expect(spokenMath(r'\frac{1}{2}'), '1 over 2');
+    expect(spokenMath(r'\sqrt{x+1}'), 'root of x+1');
+    expect(spokenMath(r'\sin x + \cos x'), 'sine x + cosine x');
+    expect(spokenMath(r'90^{\circ}'), '90 degrees');
+  });
+
   testWidgets('a bracketed fraction renders in the text style', (tester) async {
     await tester.pumpWidget(
       _host(
@@ -83,5 +105,21 @@ void main() {
     expect(tester.takeException(), isNull);
     final math = tester.widget<Math>(find.byType(Math));
     expect(math.mathStyle, MathStyle.text);
+  });
+
+  testWidgets('tapping an inline formula opens the enlarged view', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(const MathText(r'see $\frac{1}{2}$ here')),
+    );
+    await tester.tapAt(tester.getCenter(find.byType(Math)));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('Enlarge formula'), findsOneWidget);
+    // The dialog renders the same formula again at display size.
+    final maths = tester.widgetList<Math>(find.byType(Math)).toList();
+    expect(maths.length, 2);
+    expect(maths.last.mathStyle, MathStyle.display);
   });
 }

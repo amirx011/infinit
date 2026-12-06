@@ -1293,8 +1293,87 @@ only the tracked info-level `deprecated_member_use` notices (AN-002). The
 authoritative `scripts/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) result is
 recorded in `reports/FINAL_REPORT.md`.
 
-**Remaining and unverified.** The in-app ceiling is still 1.25; 200% remains a
-product follow-up (AN-029). The widest formula is reduced to ~43% of its
+**Remaining and unverified.** The in-app ceiling was still 1.25 at the end of
+this campaign; the next campaign raises it to 200% and measures it (D-081), so
+this paragraph is superseded. The widest formula is reduced to ~43% of its
 natural width on a 320 dp phone (D-078); it is readable but small. The six
 catalogues still lag on prose keys listed in `reports/i18n_gaps.md`, unchanged
 by this campaign. Release builds and packaging were not run.
+
+## Maths-rendering and 200% campaign (2026-12-06, at `d2a7cb2`)
+
+The UI/UX layout campaign closed at a 125% text ceiling and left AN-029 open.
+The reader asked for the remaining issues to be fixed, so this campaign raised
+the ceiling to 200% and audited every formula path.
+
+**1. Shell sweep at 200%.** All 219 page indices, six catalogues,
+320×568 dp, text scale 2.0. First run: 234 errors — 228 matrix-selector
+`RenderFlex` overflows at `scanner/matrix_input.dart:357` (38 matrix pages × 6
+languages, up to 29 px) and 6 `RangeError`s at
+`pages/settings_page.dart:484` (the `_typography` label list still had four
+entries while `kTextScaleOptions` had six). Fixed by making the Rows/Columns
+label+picker a `Wrap` and naming all six sizes, with a percentage fallback if
+the list and the names ever diverge, plus new `ui.text_huge` and
+`ui.text_largest` keys in all six catalogues. Re-run: **0**.
+
+**2. Permanent matrix at 150%.** Nine key screens × six catalogues, text scale
+1.5: **0** errors, measured after the fixes. The full 219-index sweep at 1.5
+was not run; 2.0 is the stricter case and it is the one swept in full.
+
+**3. Formula corpora.** Every unique `$…$` in six catalogues (1,554), every
+`en`/`fa` sentence containing maths (2,629), every static `ExView`/theorem
+formula (304) and every engine-returned LaTeX string from 107 default requests
+(258) was rendered in text and display style, at 320 dp, LTR and RTL, at 1.25
+and 2.0. **0** parse or layout failures in every corpus. The equations were
+never the problem; readability and announcement were.
+
+**4. Readability probe.** At 320 dp and 2.0, 841 of the 1,554 catalogue
+formulas were reduced by `FittedBox`: min 0.127, p10 0.294, median 0.589. The
+worst was a long Euler step, effectively a grey line. Decision D-082: the
+inline form stays a fitted preview and a tap opens the same TeX in a
+display-style, scrollable dialog at 22 px (BUG-039), available at every text
+size and announced through semantics.
+
+**5. Screen-reader labels.** `spokenMath` replaced `\le` before `\leq` and
+`\ge` before `\geq`, leaving a stray `q`; `\frac{1}{2}` became “over 1 2”;
+`90^{\circ}` became “to the power of degrees”; arrows, integrals and most
+Greek letters were stripped. The function now reads fraction/root operands
+first, handles the degree sign, matches commands with a letter boundary and
+names arrows, set relations, sums, integrals, limits, functions, all lower-case
+Greek letters and the capital Greek letters (BUG-037, 3 new unit tests).
+
+**6. Latent result-row defect.** `MonotoneStrip` placed a horizontal
+`MathInline` in a `Row` without a bounded width; a wide interval plus the trend
+label overflowed at 2.0. It is now a `Wrap` inside the existing `Expanded`
+(BUG-038, new widget test). The route sweep does not solve a problem, so this
+result-only row had been outside Part II's coverage.
+
+**7. Permanent guards.** `app/test/narrow_layout_test.dart` now runs six
+catalogues × nine key pages at 1.25, 1.5 and 2.0 (matrix and settings added),
+plus the monotone-strip test and the single-scale ratio. `a11y_test.dart`
+asserts `kTextScaleOptions.last = 2.0` inside the real shell.
+`math_text_test.dart` covers comparisons, fractions/roots, degrees and the
+enlargement dialog. `math_corpus_test.dart` renders every catalogue `$…$`
+fragment plus every theorem statement in both styles (over 1,500 strings) and
+fails on a parse or layout error. Throwaway probes were deleted.
+
+**8. Analysis.** `flutter analyze --no-fatal-infos`: 0 errors, 0
+warnings, only the tracked info-level `deprecated_member_use` notices (AN-002).
+The authoritative `scripts/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) result is
+recorded below and in `reports/FINAL_REPORT.md`.
+
+**Reports updated.** `reports/bugs/BUG-036.md` … `BUG-039.md`,
+`reports/anomalies.md` (AN-029 closed; AN-036 … AN-039 added),
+`reports/DECISIONS.md` (D-081, D-082), `reports/baseline.md`,
+`reports/pass_rates.md`, `reports/FINAL_REPORT.md` Part III.
+
+**Authoritative full suite** (`INFINIT_FULL_AUDIT=1`, log
+`/tmp/opencode/full_suite_math_final.log`, exit 0, `All checks completed.`):
+ctest **270/270**, pytest **801 passed**, native↔SymPy cross-check **68
+passed / 1 skipped**, ODE classification **406/406 = 100%**, LaTeX round-trip
+**324/324 = 100%**, Flutter **534 passed / 19 skipped**, audit guards
+`check_versions`, `check_license`, `check_i18n` (6), `check_todos`,
+`check_docs` (0 problems), `check_contract` (107 responses, 0 violations),
+`check_artifacts` (1.0.9) and `check_routes --full` all OK. `flutter analyze`
+reported 0 errors and 0 warnings. Screenshot regeneration stayed opt-in and
+was skipped. No release build or package was produced.

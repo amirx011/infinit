@@ -470,18 +470,23 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _typography(BuildContext context, AppSettings s, L10n l) {
-    final labels = [
-      l.t('ui.small'),
-      l.t('ui.normal'),
-      l.t('ui.large'),
-      l.t('ui.extra_large'),
-    ];
+    // Names are aligned with kTextScaleOptions by position; an option added
+    // without a name still gets a percentage label instead of a RangeError.
+    String labelFor(int index) => switch (index) {
+      0 => l.t('ui.small'),
+      1 => l.t('ui.normal'),
+      2 => l.t('ui.large'),
+      3 => l.t('ui.extra_large'),
+      4 => l.t('ui.text_huge'),
+      5 => l.t('ui.text_largest'),
+      _ => l.n('${(kTextScaleOptions[index] * 100).round()}%'),
+    };
     return _OptionGrid(
       children: [
         for (var i = 0; i < kTextScaleOptions.length; i++)
           _OptionTile(
             icon: Icons.format_size_rounded,
-            label: labels[i],
+            label: labelFor(i),
             subtitle: l.n('${(kTextScaleOptions[i] * 100).round()}%'),
             selected: (s.textScale - kTextScaleOptions[i]).abs() < 0.005,
             onTap: () => s.setTextScale(kTextScaleOptions[i]),

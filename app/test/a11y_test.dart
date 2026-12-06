@@ -94,11 +94,11 @@ void main() {
   testWidgets('every key screen survives the largest in-app text', (
     tester,
   ) async {
-    // The app's own ceiling is 1.25 (kTextScaleOptions). This check sits
-    // inside the real shell, which deliberately replaces the platform text
-    // scaler with that setting; 200% is a product follow-up (AN-029), not a
-    // claim this test can make. The test below exercises a raw 2.0 MediaQuery
-    // on the Settings widget alone.
+    // The app's own ceiling is now 200% (kTextScaleOptions.last). This check
+    // sits inside the real shell, which replaces the platform text scaler
+    // with that setting, so it exercises the largest size the reader can pick.
+    // A separate test below keeps a raw 2.0 MediaQuery on the Settings widget
+    // alone, which also covers a platform-level 200% request.
     for (final page in const [0, 1, 22]) {
       _phone(tester);
       final settings = await _settings(textScale: kTextScaleOptions.last);

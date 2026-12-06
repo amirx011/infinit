@@ -338,15 +338,16 @@ class _MatrixInputState extends State<MatrixInput> {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
                     l.t('scan.matrix.rows'),
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: c.muted),
                   ),
-                  const SizedBox(width: 6),
                   _SizePicker(
                     value: _rows,
                     l10n: l,
@@ -354,15 +355,16 @@ class _MatrixInputState extends State<MatrixInput> {
                   ),
                 ],
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
                     l.t('scan.matrix.columns'),
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: c.muted),
                   ),
-                  const SizedBox(width: 6),
                   _SizePicker(
                     value: _columns,
                     l10n: l,

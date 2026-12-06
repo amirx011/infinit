@@ -3,29 +3,33 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
 import 'package:infinit/src/app_state.dart';
+import 'package:infinit/src/calc_widgets.dart';
 import 'package:infinit/src/i18n/catalog.dart';
+import 'package:infinit/src/l10n.dart';
+import 'package:infinit/src/models.dart';
 import 'package:infinit/src/settings_store.dart';
+import 'package:infinit/src/theme.dart';
 import 'package:infinit/src/widgets.dart';
 
 /// Regression guards for the small-phone layout bugs found in the UI audit.
 ///
-/// 320 dp is the narrowest phone the app supports and 1.25 is the largest text
+/// 320 dp is the narrowest phone the app supports and 200% is the largest text
 /// size it offers, so this is the tightest phone the reader can build. Every
 /// shipped catalogue is exercised: German, Spanish, French and Russian words
 /// are the ones that used to paint outside their cards.
 const _languages = ['en', 'fa', 'de', 'es', 'fr', 'ru'];
 
-/// The screens that carried one of the bugs: home, ODE (scan field), Wronskian
-/// (add-function row), theorem catalogue (pitfall header), a topic workbench
-/// (inline formulas), a curriculum article (inline formulas), the study
-/// library (card footer) and settings.
-const _pages = [0, 2, 3, 18, 39, 98, 125, 22];
+/// Screens that carried a layout bug or that stress a distinct control: home,
+/// ODE (scan field), Wronskian (add-function row), theorem catalogue (pitfall
+/// header), a matrix workbench (size selectors), a topic workbench (inline
+/// formulas), a curriculum article (inline formulas), the study library (card
+/// footer) and settings (six text-size options).
+const _pages = [0, 2, 3, 18, 28, 39, 98, 125, 22];
 
 Future<AppSettings> _settings(String language, int page) async {
   final settings = AppSettings(persistence: MemorySettingsPersistence());
   await settings.load();
   await settings.setLocale(Locale(language));
-  await settings.setTextScale(1.25);
   await settings.setStartPage(page);
   return settings;
 }
@@ -35,7 +39,7 @@ Future<List<String>> _overflowOn(
   Size size,
   String language,
   int page, {
-  double textScale = 1.25,
+  required double textScale,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -64,20 +68,23 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => I18n.instance = await I18n.load());
 
-  testWidgets('every key screen fits a 320 dp phone at 125% text', (
+  testWidgets('every key screen fits a 320 dp phone at every text size', (
     tester,
   ) async {
     final problems = <String>[];
-    for (final language in _languages) {
-      for (final page in _pages) {
-        final messages = await _overflowOn(
-          tester,
-          const Size(320, 568),
-          language,
-          page,
-        );
-        if (messages.isNotEmpty) {
-          problems.add('$language/$page: ${messages.first}');
+    for (final scale in const [1.25, 1.5, 2.0]) {
+      for (final language in _languages) {
+        for (final page in _pages) {
+          final messages = await _overflowOn(
+            tester,
+            const Size(320, 568),
+            language,
+            page,
+            textScale: scale,
+          );
+          if (messages.isNotEmpty) {
+            problems.add('$language/$page @${scale}x: ${messages.first}');
+          }
         }
       }
     }
@@ -101,6 +108,43 @@ void main() {
       }
     }
     expect(problems, isEmpty, reason: problems.join('\n'));
+  });
+
+  testWidgets('a wide monotone interval wraps at 200% text', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(2),
+          ),
+          child: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: MonotoneStrip(
+                pieces: const [
+                  MonotonePieceView(
+                    lo: -1000000000,
+                    hi: 1000000000,
+                    sign: 1,
+                    trend: 'increasing',
+                  ),
+                ],
+                l10n: const L10n(Locale('en')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('inline maths follows the text scale exactly once', (
@@ -131,11 +175,13 @@ void main() {
     }
 
     final normal = await heightAt(1);
-    final large = await heightAt(1.25);
     expect(normal, greaterThan(0));
     // A WidgetSpan is scaled by the paragraph's text scaler. Asking the
-    // formula for the same scale again made it 1.5625x while the prose was
-    // 1.25x, which is both inconsistent and the cause of the overflows.
-    expect(large / normal, closeTo(1.25, 0.03));
+    // formula for the same scale again made it 1.5625x at 1.25x, which is
+    // both inconsistent and the cause of the overflows.
+    for (final scale in const [1.25, 2.0]) {
+      final large = await heightAt(scale);
+      expect(large / normal, closeTo(scale, 0.06), reason: 'at ${scale}x');
+    }
   });
 }

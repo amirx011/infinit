@@ -209,6 +209,9 @@ the developer machine. Changing them to 3.50 would contradict the release
 workflow and was rejected.
 
 ## D-044 — The in-app text-size menu stops at 125%
+> **Superseded by D-081.** The menu now reaches 200% and the labels exist in
+> all six catalogues; the text below records why the option was deferred.
+
 `kTextScaleOptions` is `[0.9, 1.0, 1.12, 1.25]`. A 200% in-app option needs
 two new labels in twelve catalogues and per-screen layout work; the plan's
 200% check is already covered at system level by `app/test/a11y_test.dart`.
@@ -690,3 +693,28 @@ second test keeps a raw 2.0 `MediaQuery` on `SettingsPage` alone. Raising the
 in-app ceiling to 150%/200% is a product decision with new labels and a full
 layout pass; it is recorded as open in AN-029. No screen is claimed to work at
 200% until that pass is done.
+
+## D-081 — The text-size ceiling is 200%, and every screen must fit it
+D-080 deferred the 200% option because it was a product decision with a layout
+cost. The reader asked for the remaining issues to be fixed, so the option is
+now shipped: `kTextScaleOptions = [0.9, 1.0, 1.12, 1.25, 1.5, 2.0]`. Adding an
+option is not a label change — the first six-catalogue sweep at 320 dp found
+228 matrix-selector overflows and six `RangeError`s (BUG-036). The rule for the
+future is that the permanent `app/test/narrow_layout_test.dart` matrix runs
+every key screen in every catalogue at 1.25, 1.5 and 2.0, so a new option
+cannot ship without a layout pass. 150% and 200% are additions to the menu, not
+replacements: the lower sizes remain because some readers want them.
+
+## D-082 — A fitted formula opens at full size instead of scrolling in place
+At 200% text the `FittedBox` that keeps a formula inside its sentence reduces
+841 of 1,554 catalogue formulas, with a minimum factor of 0.127 (BUG-039). The
+options were horizontal scrolling in the sentence, a larger inline budget, or
+an explicit enlargement. Scrolling in place hides part of the answer at rest
+and complicates RTL; widening the budget breaks the one-line sentence that
+makes steps readable. The chosen rule is that the inline formula stays a
+fitted preview and a tap opens the same TeX in a display-style dialog at a
+fixed 22 px at 100% (and following the reader's text scale) with vertical and
+horizontal scrolling. The preview is honest
+because the semantics label reads the whole formula and the dialog is one tap
+away. The dialog is available at every text size, not only the largest, so the
+affordance does not appear and disappear with a setting.

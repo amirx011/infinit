@@ -19,11 +19,13 @@ install). Everything below works offline.
 - [ ] **3. Settings → Language → رقم‌های فارسی.** The text-size percentages and
       the recent/saved counts switch to ۰۱۲۳۴۵۶۷۸۹. Type `x^2` in any field:
       the formula and the preview still use Latin digits.
-- [ ] **4. Settings → Text size → Extra large (125%).** Scroll every Settings
-      group: nothing is cut off, no yellow-and-black overflow stripes, and the
-      "Live preview" row wraps instead of spilling. System-level 200% text is
-      covered by `app/test/a11y_test.dart` and is not offered in the in-app
-      size menu (AN-006).
+- [ ] **4. Settings → Text size → Extra large (200%).** Scroll every Settings
+      group and every module: nothing is cut off, no yellow-and-black overflow
+      stripes, and the "Live preview" row wraps instead of spilling. Repeat at
+      **150%** and **125%**. The permanent matrix
+      (`app/test/narrow_layout_test.dart`) covers all six catalogues at 1.25,
+      1.5 and 2.0 (D-081). On a solved result, tap an inline formula: the
+      "Enlarge formula" dialog opens at full size and scrolls (D-082).
 
 ## Solving
 

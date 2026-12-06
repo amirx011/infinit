@@ -64,3 +64,27 @@ source rather than one additive total. Evidence: `/tmp/opencode/ui_sweep_320b.lo
 `/tmp/opencode/ui_sweep_320c.log`, `/tmp/opencode/ui_sweep_320e.log`; after:
 `/tmp/opencode/ui_sweep_320f.log`, `/tmp/opencode/ui_sweep_390_after.log`.
 The permanent matrix is `app/test/narrow_layout_test.dart`.
+
+## Maths-rendering and 200% campaign (2026-12-06, at `d2a7cb2`)
+
+The layout campaign stopped at a 125% ceiling. Raising the product ceiling to
+200% and auditing every formula the app can show produced these measurements.
+
+| Probe | Scope | Before | After |
+|---|---|---|---|
+| Six-catalogue shell sweep, 320×568 dp at 2.0 | all 219 page indices × 6 catalogues | 234 errors (228 matrix selectors, 6 settings `RangeError`) | 0 |
+| Six-catalogue shell sweep, 320×568 dp at 1.5 | 9 key screens × 6 catalogues (permanent matrix) | not measured (new size) | 0 |
+| Catalogue formulas, inline style, 320 dp at 1.25 | 1,554 unique `$…$` formulas across six catalogues | 0 parse/layout failures | 0 |
+| Catalogue sentences through `MathText`, LTR and RTL, at 1.25 and 2.0 | 2,629 `en`/`fa` strings containing maths | 0 failures | 0 |
+| Static `ExView`/theorem formulas, text and display styles | 304 formulas | 0 failures | 0 |
+| Engine-returned LaTeX, both styles | 258 unique strings from 107 default requests | 0 failures | 0 |
+| Fitted-formula readability at 320 dp and 2.0 | 1,554 catalogue formulas | 841 reduced, min 0.127, p10 0.294, median 0.589, no full-size view | same fitting, plus a tap-to-enlarge dialog at 22 px (100%, scaled with the reader) |
+| `spokenMath` operators | `\leq`, `\geq`, fractions, roots, degrees, arrows, Greek | stray `q`, lost operands, stripped symbols | named correctly |
+
+Evidence: `/tmp/opencode/ui_sweep_200.log` (234 errors before),
+`/tmp/opencode/ui_sweep_200b.log` (0 after), `/tmp/opencode/math_corpus_probe.log`,
+`/tmp/opencode/math_text_probe.log`, `/tmp/opencode/static_math_probe.log`,
+`/tmp/opencode/engine_math_probe.log`, `/tmp/opencode/math_shrink_probe.log`.
+Permanent guards: `app/test/narrow_layout_test.dart`,
+`app/test/math_text_test.dart`, `app/test/math_corpus_test.dart`,
+`app/test/a11y_test.dart`.

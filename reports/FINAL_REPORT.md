@@ -230,9 +230,9 @@ product ceiling left open); the rest are the six layout defects.
 
 ## 12. Remaining and unverified
 
-* **The in-app text ceiling is still 1.25 (AN-029).** Raising it to 150%/200%
-  needs new option labels and a full six-catalogue layout pass. This report
-  does not claim any screen works at 200%.
+* **The in-app text ceiling was 1.25 during Part II (AN-029).** Part III raises
+  it to 200% and measures it (D-081); the earlier paragraph describes the
+  state at the end of Part II, not the shipped product.
 * **The widest formula is reduced to about 43% of its natural width** on a
   320 dp phone (the convolution blurb, D-078). It stays inside the column and
   is readable, but small; the same formula is full size on wider phones.
@@ -244,3 +244,106 @@ product ceiling left open); the rest are the six layout defects.
   screen readers, Windows/Android builds and release packaging. The
   accessibility semantics tests pass; the device-owner checks remain in
   `HUMAN_CHECK_UX.md`.
+
+---
+
+# Part III — maths rendering and the 200% ceiling (2026-12-06)
+
+## 13. Method
+
+Part II left one product question open (AN-029): the interface offered at most
+125% text although the redesign report discussed 200%. The reader asked for the
+remaining problems to be fixed, so the ceiling was raised and every formula
+path was audited at the same time. The work had three independent harnesses.
+
+1. **Full-shell overflow sweep.** All 219 page indices were built inside the
+   real `InfinitApp` shell in each of the six catalogues at 320×568 dp with
+   text scale 2.0, and every `RenderFlex`/`RenderLine` error was captured.
+   The permanent matrix additionally runs nine key screens × six catalogues at
+   1.25, 1.5 and 2.0. This is the same harness that produced Part II.
+2. **Formula corpus.** Every unique `$…$` fragment in the six catalogues
+   (1,554), every `en`/`fa` sentence that contains one (2,629), every static
+   `ExView`/theorem formula (304) and every LaTeX string returned by the engine
+   for the 107 default corpus requests (258) was rendered with `Math.tex` in
+   text and display styles, at 320 dp, in LTR and RTL, at 1.25 and 2.0. A
+   failure is a parse error, a layout exception or an empty box.
+3. **Semantics and readability.** `spokenMath` labels were read directly, and
+   `RenderFittedBox` shrink factors were measured for every catalogue formula.
+
+The contract is now **320×568 dp at 1.25, 1.5 and 2.0, in all six catalogues**,
+plus 390×844 dp at 1.0. `app/test/narrow_layout_test.dart`,
+`app/test/math_text_test.dart`, `app/test/math_corpus_test.dart` and
+`app/test/a11y_test.dart` are the permanent guards; the probes above were
+throwaway and were deleted.
+
+## 14. Per-screen and per-path result
+
+| Screen or path | Defect before | After |
+|---|---|---|
+| Matrix workbenches (38 pages × 6 catalogues) | “Rows”/“Columns” label + picker overflowed by up to 29 px at 2.0, 228 errors | 0; label and picker wrap |
+| Settings → text size | only 90–125% offered; adding 150/200% threw `RangeError` from a four-entry label list at `settings_page.dart:484` | six sizes 90–200%, six labels, no exception |
+| All other page indices at 2.0 | covered by the sweep | 0 |
+| Inline maths in prose (topics, curriculum, theorems, ODE steps) | fitted correctly, but the widest step fell to 12.7% of natural width with no way to read it | same fit plus a tap-to-enlarge display dialog at 22 px (100%), scaling with the reader |
+| `MonotoneStrip` result row | wide interval + trend label overflowed a `Row` at 2.0 | wraps; formula scrolls |
+| Screen-reader formula labels | `\leq`/`\geq` left a stray `q`, fractions/roots lost operands, `90^{\circ}` read “to the power of degrees”, arrows/integrals/Greek stripped | named correctly; 70+ commands mapped |
+| Formula parsing, all corpora | 0 failures | 0 failures |
+| Engine LaTeX, both styles | 0 failures | 0 failures |
+
+The formula corpora never failed to parse, before or after. The defects were
+(i) two controls stuck at the old ceiling and (ii) accessibility/readability,
+not equation typesetting. That distinction matters for the honesty of the
+result: “every formula renders” was already true; “every formula is readable
+and correctly announced at every shipped text size” was not.
+
+## 15. Fixed bugs
+
+| BUG | Where | Defect | Evidence |
+|---|---|---|---|
+| BUG-036 | `app_state.dart`, `settings_page.dart`, `matrix_input.dart` | 200% not selectable; enabling it threw `RangeError` and overflowed 228 matrix headers | 234 errors → 0 |
+| BUG-037 | `app/lib/src/widgets.dart` | `spokenMath` short-command-prefix bug, lost operands, degree sign, missing symbols | 5 wrong labels → 0; 3 unit tests |
+| BUG-038 | `app/lib/src/calc_widgets.dart` | `MonotoneStrip` put an unconstrained `MathInline` in a `Row` | new widget test at 2.0 passes |
+| BUG-039 | `app/lib/src/widgets.dart` | 841 of 1,554 formulas reduced, min 0.127, no full-size path | tap opens a display dialog; test asserts it |
+
+Full write-ups are in `reports/bugs/BUG-036.md` … `BUG-039.md`; anomaly rows
+are AN-036 … AN-039; decisions are D-081 and D-082. AN-029 is now closed: the
+product ceiling it left open is 200%, measured and guarded.
+
+## 16. Full suite
+
+`scripts/run_tests.sh` with `INFINIT_FULL_AUDIT=1`, log
+`/tmp/opencode/full_suite_math_final.log`, exit 0 (`All checks completed.`):
+
+| Check | Result |
+|---|---|
+| ctest | 270/270 |
+| pytest | 801 passed |
+| native ↔ SymPy cross-check | 68 passed, 1 skipped, 0 failures |
+| ODE classification | 406/406 = 100% |
+| LaTeX → expression round-trip | 324/324 = 100% |
+| Flutter analyze | 0 errors, 0 warnings (info-only `deprecated_member_use`, AN-002) |
+| Flutter tests | 534 passed, 19 skipped |
+| Audit guards | versions, licence, i18n (6), todos, docs (0 problems), contract (107 responses, 0 violations), artifacts (1.0.9), routes (quick and full) all OK |
+
+The 19 skips are the opt-in UX screenshot/performance report
+(`INFINIT_UX_REPORTS=1`), unchanged by this campaign. No release build or
+package was produced.
+
+## 17. Remaining and unverified
+
+* **Physical devices, real screen readers and system-level 200% text were not
+  measured here.** The widget-level semantics tests pass and the shell renders
+  at 2.0 in the test environment; device-owner checks remain in
+  `HUMAN_CHECK_UX.md`.
+* **The inline preview of a very long formula is still small at 200%.** That is
+  now a deliberate two-level design (D-082): fitted preview in the sentence,
+  display-size copy one tap away. The preview is not the only reading path.
+  There is no visible icon on the preview; discoverability is the semantics
+  hint and the click cursor on desktop, so a first-time touch reader may not
+  find it without the hint. A future revision could add a small affordance.
+* **Six catalogues still lag on prose keys** in `reports/i18n_gaps.md`; only
+  the three new label keys (`ui.text_huge`, `ui.text_largest`,
+  `ui.enlarge_formula`) were added to all six.
+* **Screenshots and goldens were not regenerated** (`INFINIT_UX_REPORTS=1` was
+  not set), so no golden was re-baselined.
+* **Release builds and packaging were not run**, as required without explicit
+  approval.

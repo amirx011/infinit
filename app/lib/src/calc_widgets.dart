@@ -179,7 +179,10 @@ class MonotoneStrip extends StatelessWidget {
               ),
               const SizedBox(width: 9),
               Expanded(
-                child: Row(
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     MathInline(
                       math: ExView(
@@ -191,7 +194,6 @@ class MonotoneStrip extends StatelessWidget {
                       ),
                       size: 14,
                     ),
-                    const SizedBox(width: 10),
                     Text(
                       _trendLabel(pieces[i].trend),
                       textDirection: TextDirection.ltr,
