@@ -3,8 +3,8 @@
 **Date:** 6 December 2026. **Branch:** `main`. **Base commit:** `45197e6`
 (Phase 6b geometry complete). This report covers the bug-hunt and anomaly
 campaign run on the Phase 5/6 geometry workbenches. The earlier UI/UX redesign
-report is superseded by this file; its evidence remains in
-`reports/ux_audit.md`, `reports/PROGRESS.md` and the git history.
+report is preserved as `reports/UIUX_REDESIGN_REPORT.md`; its evidence also
+remains in `reports/ux_audit.md`, `reports/PROGRESS.md` and the git history.
 
 ## 1. Method
 
@@ -31,7 +31,7 @@ build or packaging was run in this campaign.
 | Gate | Baseline (`45197e6`) | Final |
 |---|---|---|
 | `ctest --test-dir core/build` | 270/270 | 270/270 |
-| `pytest -q` (from `python/`) | 800 passed | 800 passed |
+| `pytest -q` (from `python/`) | 800 passed | 801 passed |
 | `python/tests/compare_cpp.py` | 68 passed / 1 skipped | 68 passed / 1 skipped |
 | `classify_ode.py` | 406/406 = 100.0% | 406/406 = 100.0% |
 | `compare_latex.py --random 300` | 324/324 = 100.0% | 324/324 = 100.0% |
@@ -59,10 +59,11 @@ regressions.
 | Calculus | `calculus_hunt.py`, 1,000 per class | 1 range-limited case, rest 1,000/1,000 | same (unchanged) |
 | Topics | `topic_hunt.py --cases 100` | 100/100 per feature | 100/100 per feature |
 | Geometry topics | default-request sweep, 39 ids | 39/39 `ok` | 39/39 `ok` and `verified` |
+| Geometry input contract | targeted symbolic-field cases | verified wrong answers (BUG-029) | all six fields refuse `geom_bad_data`; `pi` still verifies |
 | Polygon clipping | new exact property harness | targeted cases failed | 399/399 cases, 0 failures |
 | Convex hull | new exact property harness | targeted cases failed | 400/400 cases, 0 failures |
 | Mesh simplification | new invariant harness | bounds claim false | all cube/octahedron/perturbed-cube targets, 0 failures |
-| Global surfaces | new identity harness | not previously exercised | Gauss–Bonnet, holonomy, minimal surface, 0 failures |
+| Global surfaces | new identity harness | repo oracle tests only | Gauss–Bonnet, holonomy, minimal surface, 0 failures |
 
 The geometry harness is committed as `python/bughunt/geometry_hunt.py`; it
 uses `Fraction` arithmetic for clipping and hulls and independent
@@ -77,16 +78,18 @@ topology/volume checks for meshes.
 | BUG-026 | mesh simplification | `check.geom_mesh_bounds` promised the true input box but allowed 25 % padding; an output vertex at `z=1.06618` passed with input `z_max=1.05` | perturbed cube, target 5 |
 | BUG-027 | quadratic forms | irrational symmetric matrix reported `signature=(0,0,0)`, rank 0 and `indeterminate`; `1,sqrt(2);sqrt(2),1` is indefinite with signature `(1,1,0)` | 2×2 and 3×3 irrational matrices |
 | BUG-028 | polygon clipping | a convex window with a collinear boundary point was rejected as non-convex | `0,0;2,0;4,0;4,4;0,4` clips to area 16 |
+| BUG-029 | geometry inputs | an unbound symbol was read as zero: `subject="0,0; a,0; 0,1"` returned a verified `area = 0`, and a symbolic 3D matrix mixed `det = a` with quaternion/SVD computed from `a = 0` | clip, hull, mesh, 2D/3D transform, quadratic form and least-squares regressions |
 
-Full write-ups are in `reports/bugs/BUG-024.md` … `BUG-028.md`; the anomaly
-rows are AN-023 … AN-027 in `reports/anomalies.md`. Decisions D-073 … D-075
+Full write-ups are in `reports/bugs/BUG-024.md` … `BUG-029.md`; the anomaly
+rows are AN-023 … AN-028 in `reports/anomalies.md`. Decisions D-073 … D-076
 record the design choices.
 
 ## 5. What changed in the engine
 
 * `core/src/geom_common.hpp` — one `geom::listTokens` tokenizer shared by the
   geometry parsers; balanced parentheses stay in a token, unmatched enclosing
-  parentheses are trimmed.
+  parentheses are trimmed. `geom::requireNumericEntry` refuses an unbound
+  symbol in a coordinate or list entry, while `pi` and `e` stay valid.
 * `core/src/geometry_proj.cpp` — exact `signOf` for rational expressions;
   exact `onSegment`; collinear turns allowed in a convex clip window; exact
   lexicographic hull ordering and exact bounding box; QEM optimal positions

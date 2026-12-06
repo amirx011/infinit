@@ -38,6 +38,7 @@ std::vector<Ex> parseNumbers(const std::string& raw, const std::string& key) {
     for (const std::string& token : geom::listTokens(raw)) {
         Ex e = simplify(parseExpr(token));
         if (!e) throw EngineError("geom_bad_data", "invalid number", key);
+        geom::requireNumericEntry(e, key);
         out.push_back(e);
     }
     return out;

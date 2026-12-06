@@ -1051,6 +1051,17 @@ int main() {
 
     {
         TopicRequest req;
+        req.topic = "geom_transform_3d";
+        req.lang = "en";
+        req.strs = {{"kind", "matrix"},
+                    {"m", "a 0 0 0; 0 1 0 0; 0 0 1 0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "a symbolic transform entry is refused");
+    }
+
+    {
+        TopicRequest req;
         req.topic = "geom_conic_classify";
         req.lang = "en";
         req.strs = {{"a", "1"}, {"b", "0"}, {"c", "1"},
@@ -1341,6 +1352,17 @@ int main() {
                "the irrational form has signature (1,1,0) and rank two");
         expect(hasWarning(r, "warning.geom_quadratic_form_numeric_eigenvalues"),
                "the numeric eigenvalues are labelled");
+    }
+
+    {
+        // A free symbol must not be read as zero by the numeric evaluator.
+        TopicRequest req;
+        req.topic = "geom_quadratic_form";
+        req.lang = "en";
+        req.strs = {{"n", "2"}, {"m", "a 0; 0 1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "a symbolic matrix entry is refused");
     }
 
     {
@@ -2836,6 +2858,18 @@ int main() {
         expect(hasFn(r, "area_ratio = 7/9") &&
                    hasFn(r, "perimeter = (sqrt(2) + 6)/2"),
                "the rational ratio and perimeter are exact");
+    }
+
+    {
+        // A free symbol has no value; the numeric evaluator would read it as
+        // zero and certify a degenerate clip.
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"subject", "0,0; a,0; 0,1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "a symbolic clip coordinate is refused");
     }
 
     {

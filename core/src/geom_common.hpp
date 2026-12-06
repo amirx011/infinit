@@ -51,6 +51,19 @@ inline void addStep(Result& r, const std::string& titleKey,
     r.steps.push_back(std::move(s));
 }
 
+// A geometry field holds a numeric value.  A free symbol has no value in a
+// request, and evalReal would silently read it as zero, which can turn an
+// invalid input into a verified but wrong answer.  pi and e are constants.
+inline void requireNumericEntry(const Ex& e, const std::string& key) {
+    std::vector<std::string> symbols;
+    collectSymbols(e, symbols);
+    for (const std::string& symbol : symbols) {
+        if (symbol != "pi" && symbol != "e")
+            throw EngineError("geom_bad_data", "the entries must be numeric",
+                              key);
+    }
+}
+
 // Reads a coordinate from the string map, or from the numeric map when the
 // client sent a plain number.  Exact text ("sqrt(2)", "pi/3") is preferred.
 inline Ex parseCoord(const TopicRequest& req, const std::string& key,
@@ -65,6 +78,7 @@ inline Ex parseCoord(const TopicRequest& req, const std::string& key,
     const std::string raw = text == req.strs.end() ? fallback : text->second;
     Ex e = simplify(parseExpr(raw));
     if (!e) throw EngineError("bad_characters", "invalid coordinate", key);
+    requireNumericEntry(e, key);
     return e;
 }
 

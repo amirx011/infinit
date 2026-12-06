@@ -118,4 +118,5 @@ those corpora. The new exact property harness is
 | Convex hull | `geometry_hunt.py` (exact monotone chain) | targeted cases failed (BUG-024, BUG-025) | 400 cases, 0 failures |
 | Mesh simplification | `geometry_hunt.py` (topology, volume, bounds) | bounds claim false (BUG-026) | all targets, 0 failures |
 | Quadratic forms | SymPy oracle | irrational 2×2 reported `(0,0,0)`, rank 0 (BUG-027) | numeric inertia `(1,1,0)`, rank 2, `closed_form=false` |
-| Global surfaces | `geometry_hunt.py` (Gauss–Bonnet, holonomy, minimal surface) | not previously exercised | 0 failures |
+| Global surfaces | `geometry_hunt.py` (Gauss–Bonnet, holonomy, minimal surface) | repo oracle tests only | 0 failures |
+| Geometry input contract | targeted symbolic-field cases | `verified=true` with `area=0` for a symbolic clip subject (BUG-029) | every field refuses `geom_bad_data`; `pi` still verifies |

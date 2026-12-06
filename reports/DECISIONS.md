@@ -634,3 +634,14 @@ untouched. Polygon clipping now accepts a convex window with collinear boundary
 points; only reflex turns are rejected, because a zero turn is harmless to the
 half-plane clipper and a zero-area or self-intersecting window is still refused
 before clipping.
+
+## D-076 — Geometry fields are numeric; unbound symbols are refused
+A `TopicRequest` has no way to bind a free variable, so a symbol in a
+coordinate, matrix entry or data point is always meaningless. The exact sign
+helpers and `evalReal` read it as zero, which produced verified but false
+answers (`geom_polygon_clip` with `a` returned area 0, `geom_transform_2d`
+called a symbolic determinant "opposite"). The four geometry parsers now call
+`geom::requireNumericEntry`, which refuses `geom_bad_data` unless every symbol
+is `pi` or `e`; those two are constants with a numeric value. Parametric
+curves and surfaces keep their own expression path (`parseCurveExpr`), which
+still accepts `t`, `u` and `v` where the workbench defines them.

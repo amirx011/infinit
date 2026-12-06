@@ -1308,7 +1308,10 @@ def test_quadratic_form_matches_sympy(engine: Engine) -> None:
     )
     assert irrational["ok"] and irrational["verified"]
     assert not irrational["closed_form"]
-    assert "warning.geom_quadratic_form_numeric_eigenvalues" in irrational["warnings"]
+    assert (
+        "warning.geom_quadratic_form_numeric_eigenvalues"
+        in irrational["warnings"]
+    )
     fi = functions(irrational)
     assert fi["definiteness"] == "definiteness = indefinite"
     assert fi["signature"] == "signature = (1, 1, 0)"
@@ -1316,6 +1319,12 @@ def test_quadratic_form_matches_sympy(engine: Engine) -> None:
     values = sorted(approximate(irrational, f"lambda_{index}") for index in (1, 2))
     assert abs(values[0] - (1 - sp.sqrt(2))) < 1e-5
     assert abs(values[1] - (1 + sp.sqrt(2))) < 1e-5
+
+    # A free symbol is not a number: the numeric evaluator would read it as
+    # zero and certify a false inertia.
+    symbolic = topic(engine, "geom_quadratic_form", n=2, m="a 0; 0 1")
+    assert not symbolic["ok"]
+    assert symbolic["error_code"] == "geom_bad_data"
 
 
 def test_least_squares_matches_sympy(engine: Engine) -> None:
@@ -2872,3 +2881,28 @@ def test_param_surface_3d_matches_the_sphere(engine: Engine) -> None:
     )
     assert not window["ok"]
     assert window["error"] == "plot.empty_window"
+
+
+def test_numeric_geometry_refuses_free_symbols(engine: Engine) -> None:
+    requests = [
+        ("geom_polygon_clip", {"subject": "0,0; a,0; 0,1"}),
+        ("geom_convex_hull", {"points": "0,0; a,0; 0,1"}),
+        (
+            "geom_mesh_simplify",
+            {
+                "vertices": "a,0,0; 0,1,0; 0,0,1; 0,0,0",
+                "faces": "1,2,3; 1,3,4; 1,4,2; 2,4,3",
+            },
+        ),
+        ("geom_transform_3d", {"kind": "matrix", "m": "a 0 0 0; 0 1 0 0; 0 0 1 0"}),
+        ("geom_transform_2d", {"kind": "matrix", "a": "a"}),
+        ("geom_quadratic_form", {"n": 2, "m": "a 0; 0 1"}),
+        ("geom_least_squares_fit", {"xs": "0,1,a", "ys": "1,2,3"}),
+    ]
+    for name, params in requests:
+        native = topic(engine, name, **params)
+        assert not native["ok"], name
+        assert native["error_code"] == "geom_bad_data", name
+    # pi is a numeric constant and stays accepted.
+    constant = topic(engine, "geom_convex_hull", points="0,0; pi,0; 0,pi")
+    assert_checks(constant)

@@ -422,7 +422,7 @@ honest numbers: asset loading inside `testWidgets` deadlocks on the fake clock
 fake clock is drained.
 
 **Hand-over.** `HUMAN_CHECK_UX.md` is a 15-task, ten-minute list for the owner
-(15 because three device-only checks cannot be automated). `reports/FINAL_REPORT.md`
+(15 because three device-only checks cannot be automated). `reports/UIUX_REDESIGN_REPORT.md`
 closes the audit's findings with the phase that fixed each, lists the test and
 performance numbers, and states what was not verified: physical devices,
 release raster, other platform builds, real screen readers and the 152
@@ -476,7 +476,7 @@ run in `scripts/run_tests.sh`; full route flows and fuzzing sit behind
 Apache-2.0 licence, and `NOTICE` / `THIRD_PARTY_NOTICES.md` list every bundled
 component. `reports/guards.md` documents each guard and its deliberate limits.
 
-**Phase 8 — closing report.** `reports/FINAL_REPORT.md` part II carries the
+**Phase 8 — closing report.** `reports/UIUX_REDESIGN_REPORT.md` part II carries the
 per-severity and per-category counts, the measurements, what could not be
 checked and the follow-ups.
 
@@ -1200,9 +1200,14 @@ evidence; those were harness bugs, not engine bugs.
   `closed_form=false` with `warning.geom_quadratic_form_numeric_eigenvalues`.
 * BUG-028 / AN-027 — a convex clip window with a collinear point was rejected
   as `geom_nonconvex_window`; only reflex turns are rejected now.
+* BUG-029 / AN-028 — an unbound symbol in a geometry field was silently read
+  as zero (`evalReal` fallback): the clipper returned a verified `area = 0` for
+  `subject="0,0; a,0; 0,1"`, and the 3D transform mixed a symbolic determinant
+  with numeric quaternion/SVD values computed from `a = 0`. All geometry
+  parsers now refuse free symbols except the constants `pi` and `e`.
 
 **Post-fix measurements.** `odetest_geometry` and the full `ctest` suite
-270/270 passed; `pytest` 800 passed (66 geometry tests); `compare_cpp.py` 68
+270/270 passed; `pytest` 801 passed (67 geometry tests); `compare_cpp.py` 68
 passed / 1 skipped; `classify_ode.py` 406/406; `compare_latex.py --random 300`
 324/324; all eight audit guards and the quick route audit OK; the 39 geometry
 topics with default requests are all `ok` and `verified`. The authoritative

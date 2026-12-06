@@ -68,6 +68,7 @@ std::vector<Ex> parseScalarList(const std::string& raw,
     for (const std::string& token : geom::listTokens(raw)) {
         Ex e = simplify(parseExpr(token));
         if (!e) throw EngineError("bad_characters", "invalid matrix entry", key);
+        geom::requireNumericEntry(e, key);
         out.push_back(e);
     }
     return out;
@@ -89,6 +90,7 @@ std::vector<Ex> parseCoordinateList(const TopicRequest& req,
     for (const std::string& token : geom::listTokens(raw)) {
         Ex e = simplify(parseExpr(token));
         if (!e) throw EngineError("bad_characters", "invalid data point", key);
+        geom::requireNumericEntry(e, key);
         out.push_back(e);
     }
     return out;
@@ -1836,7 +1838,9 @@ Result geomQuadraticFormTopicImpl(const TopicRequest& req) {
 
     // Irrational entries still have a well-defined signature.  The exact
     // rational path above cannot see it, so fall back to the numeric
-    // eigenvalues and label the answer as a numeric result.
+    // eigenvalues and label the answer as a numeric result.  Free symbols
+    // were already refused by parseScalarList, so evalReal never reads one as
+    // zero here.
     if (!exactSigns) {
         if (n == 2) {
             bool ok = true;
