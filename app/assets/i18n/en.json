@@ -3900,6 +3900,7 @@
  "scan.error.tiny": "The image is too small to read. Choose a larger photo.",
  "scan.source.camera": "Camera",
  "scan.source.gallery": "Gallery",
+ "scan.source.paste": "Paste",
  "scan.source.handwrite": "Handwrite",
  "scan.source.type": "Type",
  "scan.entry_title": "Where is the expression?",

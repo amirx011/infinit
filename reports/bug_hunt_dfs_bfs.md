@@ -77,11 +77,15 @@ No shallow finding was a bug on its own; the sweep only chose where to DFS.
 | BUG-050 | `app/lib/src/scanner/board.dart` | `dispose()` cancelled the 700 ms autosave timer without flushing; leaving the board immediately dropped the last stroke | S3 |
 | BUG-051 | `app/lib/src/scanner/perspective.dart` | a self-intersecting (bow-tie) crop was warped through the line at infinity into a folded image; the sampler had no non-finite guard | S3 |
 | BUG-052 | `scripts/install_linux.sh`, `scripts/verify_apk_signature.sh`, `docs/android-emulator.md` | four `infinit-lab-1.0.9` example names survived the 1.1.0 bump and made `check_versions.sh` fail | S3 guard |
+| BUG-053 | `app/lib/main.dart`, `app/lib/src/scanner/scan_flow.dart` | deleting the standalone scanner page removed the only `infinit/import` Dart handler, so the Linux/Windows runners' `drop` call had no listener and Ctrl+V never called `paste`; desktop import was silently dead | S2 feature regression |
 
 Regression tests: `app/test/scanner_persistence_test.dart` (3),
-`app/test/perspective_test.dart` (2), and one new case in
-`app/test/board_test.dart`. The board-dispose and perspective tests were run
-against the pre-fix code and fail there.
+`app/test/perspective_test.dart` (2), one new case in
+`app/test/board_test.dart`, six cases in `app/test/desktop_import_test.dart`,
+one desktop case in `app/test/scan_flow_test.dart`, and
+`app/test/desktop_import_flow_test.dart`. The board-dispose, perspective and
+full-app drop tests were run against the relevant pre-fix code and fail there
+(the drop test has no handler and no review route to find).
 
 ## 5. Deep oracle runs (no bug found)
 
@@ -102,7 +106,7 @@ against the engine's own text:
 
 ## 6. Verification of this change
 
-- `flutter test --no-pub` — **545 passed, 19 skipped, 0 failed**.
+- `flutter test --no-pub` — **553 passed, 19 skipped, 0 failed**.
 - `flutter analyze --no-pub` — no issues.
 - `gen_app_version.sh --check` — `1.1.0+113 is in sync`.
 - All eight audit guards exit 0, including `check_versions` after BUG-052.

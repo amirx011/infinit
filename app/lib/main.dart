@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +15,7 @@ import 'src/i18n/catalog.dart';
 import 'src/l10n.dart';
 import 'src/library.dart';
 import 'src/native_engine.dart';
+import 'src/scanner/desktop_import.dart';
 import 'src/scanner/scan_flow.dart';
 import 'src/pages/behaviour_page.dart';
 import 'src/pages/about_page.dart';
@@ -387,6 +390,7 @@ class _PageLocation {
 
 class HomeScreenState extends State<HomeScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
+  final _desktopImport = DesktopImageImport();
   final _scroll = ScrollController();
   final List<_PageLocation> _history = <_PageLocation>[];
   int _index = 0;
@@ -401,6 +405,10 @@ class HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // The desktop runners deliver OS drops here, outside any scan sheet, so a
+    // dropped image still reaches the modern review flow after the standalone
+    // scanner page was removed.
+    _desktopImport.start(_onDesktopDrop);
     _index = widget.settings.resumePage.clamp(0, _lastPageIndex);
     try {
       _engine = NativeEngine.instance;
@@ -475,6 +483,35 @@ class HomeScreenState extends State<HomeScreen> {
     // Both expressions and matrices go to the universal solver: it classifies
     // the reading and keeps the matrix grid intact instead of opening a
     // section overview with no problem in it.
+    _open(kUniversalSolverPage, seed: outcome.text);
+  }
+
+  /// A file dropped on the window is an immediate request to read it. Any open
+  /// source sheet or dialog is dismissed first so the review page is the only
+  /// thing in front of Home.
+  Future<void> _onDesktopDrop(String path) async {
+    final image = await _desktopImport.readPath(path);
+    if (!mounted) return;
+    if (image == null) {
+      final l10n = L10n(widget.settings.locale);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.t('scan.error.image'))));
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    // The native drop call is fire-and-forget: keep the review route running
+    // without holding the platform message open for the whole scan.
+    unawaited(_scanImported(image.bytes));
+  }
+
+  Future<void> _scanImported(Uint8List bytes) async {
+    final l10n = L10n(widget.settings.locale);
+    final outcome = await scanExpression(
+      context,
+      l10n: l10n,
+      initialBytes: bytes,
+    );
+    if (outcome == null || !mounted) return;
     _open(kUniversalSolverPage, seed: outcome.text);
   }
 
@@ -561,6 +598,7 @@ class HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _desktopImport.stop();
     _scroll.dispose();
     super.dispose();
   }

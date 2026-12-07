@@ -24,12 +24,13 @@ import '../scanner_engine.dart';
 import '../theme.dart';
 import 'board.dart';
 import 'camera_page.dart';
+import 'desktop_import.dart';
 import 'perspective.dart';
 import 'prototype_store.dart';
 
 /// Where the scan came from. Only "Type" never reaches the review screen: it
 /// closes the sheet so the caller can focus its own field.
-enum ScanSource { camera, gallery, ink, type }
+enum ScanSource { camera, gallery, paste, ink, type }
 
 class ScanOutcome {
   const ScanOutcome({
@@ -84,8 +85,29 @@ Future<ScanOutcome?> scanExpression(
   BuildContext context, {
   L10n? l10n,
   ScanSource? source,
+  Uint8List? initialBytes,
 }) async {
   final text = l10n ?? L10n(Localizations.localeOf(context));
+
+  // A desktop drop already has its image, so it skips the source sheet. A
+  // retake asks for another file the same way the gallery does.
+  if (initialBytes != null && initialBytes.isNotEmpty) {
+    var bytes = initialBytes;
+    while (true) {
+      if (!context.mounted) return null;
+      final outcome = await Navigator.of(context).push<ScanOutcome>(
+        MaterialPageRoute(
+          builder: (_) => ScanFlowPage(l10n: text, bytes: bytes),
+        ),
+      );
+      if (outcome == null || !outcome.retake) return outcome;
+      if (!context.mounted) return null;
+      final acquired = await _acquire(context, ScanSource.gallery, text);
+      if (acquired == null || acquired.bytes.isEmpty) return null;
+      bytes = acquired.bytes;
+    }
+  }
+
   // A caller that already knows the source (the Ask bar's camera and pen
   // buttons) skips the chooser; the field button still shows it.
   final picked =
@@ -160,6 +182,23 @@ Future<({Uint8List bytes, ScanResult? reading})?> _acquire(
         );
         return null;
       }
+    case ScanSource.paste:
+      final import = DesktopImageImport();
+      final path = await import.clipboardPath();
+      if (path == null) {
+        if (!context.mounted) return null;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(text.t('scan.import.empty'))));
+        return null;
+      }
+      final image = await import.readPath(path);
+      if (image == null) {
+        if (!context.mounted) return null;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(text.t('scan.error.image'))));
+        return null;
+      }
+      return (bytes: image.bytes, reading: null);
     case ScanSource.ink:
       final capture = await Navigator.of(context).push<BoardCapture>(
         MaterialPageRoute(builder: (_) => HandwritingBoardPage(l10n: text)),
@@ -179,6 +218,7 @@ class _SourceSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final desktop = DesktopImageImport.isDesktop;
     final options = <(ScanSource, IconData, String)>[
       (
         ScanSource.camera,
@@ -190,10 +230,16 @@ class _SourceSheet extends StatelessWidget {
         Icons.photo_library_outlined,
         l10n.t('scan.source.gallery'),
       ),
+      if (desktop)
+        (
+          ScanSource.paste,
+          Icons.content_paste_rounded,
+          l10n.t('scan.source.paste'),
+        ),
       (ScanSource.ink, Icons.draw_outlined, l10n.t('scan.source.handwrite')),
       (ScanSource.type, Icons.keyboard_outlined, l10n.t('scan.source.type')),
     ];
-    return SafeArea(
+    final content = SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
         child: Column(
@@ -212,6 +258,15 @@ class _SourceSheet extends StatelessWidget {
                   ?.copyWith(color: c.muted),
               textAlign: TextAlign.center,
             ),
+            if (desktop) ...[
+              const SizedBox(height: 6),
+              Text(
+                l10n.t('scan.import.drop_hint'),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: c.muted),
+                textAlign: TextAlign.center,
+              ),
+            ],
             const SizedBox(height: 16),
             Wrap(
               spacing: 10,
@@ -232,6 +287,16 @@ class _SourceSheet extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (!desktop) return content;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyV, control: true): () =>
+            Navigator.of(context).pop(ScanSource.paste),
+        const SingleActivator(LogicalKeyboardKey.keyV, meta: true): () =>
+            Navigator.of(context).pop(ScanSource.paste),
+      },
+      child: Focus(autofocus: true, child: content),
     );
   }
 }

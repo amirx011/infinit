@@ -1563,7 +1563,7 @@ import cycles and nine test-unnamed leaves. A literal token sweep
 (`stoi`/`stod`, `.value()`, `reinterpret_cast`, raw `new`, `assert`, division,
 `sqrt`, `catch (...)`) was read hit by hit; none was a bug by itself.
 
-The DFS leaves produced five real defects, all fixed with regression tests:
+The DFS leaves produced six real defects, all fixed with regression tests:
 
 - BUG-048 / AN-049: Android never handled `load_board`/`save_board`/`clear_board`,
   so the handwriting board was blank after every restart.
@@ -1575,11 +1575,15 @@ The DFS leaves produced five real defects, all fixed with regression tests:
   corner-sign guard now returns the upright original.
 - BUG-052 / AN-053: four `1.0.9` example filenames survived the 1.1.0 bump and
   failed `check_versions.sh`.
+- BUG-053 / AN-054: removing the standalone scanner page left the desktop
+  `infinit/import` channel with no Dart handler, so Linux/Windows drag-and-drop
+  and Ctrl+V paste silently did nothing; the scan flow now owns the channel,
+  accepts a dropped image directly, and offers Paste and Ctrl+V again.
 
 The oracle harnesses found no new math defect: linalg 200/200 per workbench and
 25/25 edge cases, geometry clip 79/79 and hull 80/80, calculus all features at
 1000/1000 except the documented integer-overflow range limit, topics 200/200,
 ODE 406 cases, determinism/parity 127/127 with zero differences, timeouts 25/25,
 and a 30 s fuzz with 1400 iterations and no crash. Full `flutter test --no-pub`
-is **545 passed, 19 skipped, 0 failed**; `flutter analyze --no-pub` is clean and
+is **553 passed, 19 skipped, 0 failed**; `flutter analyze --no-pub` is clean and
 all eight audit guards exit 0.

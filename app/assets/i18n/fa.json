@@ -3900,6 +3900,7 @@
  "scan.error.tiny": "تصویر برای خواندن خیلی کوچک است. عکس بزرگ‌تری انتخاب کن.",
  "scan.source.camera": "دوربین",
  "scan.source.gallery": "گالری",
+ "scan.source.paste": "چسباندن",
  "scan.source.handwrite": "دست‌نویس",
  "scan.source.type": "تایپ",
  "scan.entry_title": "عبارت کجاست؟",
