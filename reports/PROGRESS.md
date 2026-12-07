@@ -1552,3 +1552,34 @@ hardcoded `1.0.x`, so the correct `1.1.0` screen failed it. The test now reads
 goldens still differ only on the CI runner (0.08–0.27% of pixels) and pass
 locally with the pinned 3.47.8; that pre-dates this release and is not a
 release blocker.
+
+## DFS/BFS bug hunt (2026-12-07)
+
+The owner asked for a shallow-then-deep bug hunt driven by graph traversal.
+A graph builder (output `reports/bug_hunt_graph.json`, write-up
+`reports/bug_hunt_dfs_bfs.md`) walked 407 source files from the API, scanner,
+app and script entry points: 109 reachable, BFS depth 3, DFS depth 8, five Dart
+import cycles and nine test-unnamed leaves. A literal token sweep
+(`stoi`/`stod`, `.value()`, `reinterpret_cast`, raw `new`, `assert`, division,
+`sqrt`, `catch (...)`) was read hit by hit; none was a bug by itself.
+
+The DFS leaves produced five real defects, all fixed with regression tests:
+
+- BUG-048 / AN-049: Android never handled `load_board`/`save_board`/`clear_board`,
+  so the handwriting board was blank after every restart.
+- BUG-049 / AN-050: the ink prototype bank used `ink_samples` instead of the
+  native `load_ink_samples`/`save_ink_samples`/`clear_ink_samples`, so personal
+  calibration was lost on Android.
+- BUG-050 / AN-051: `dispose()` cancelled the 700 ms autosave without flushing.
+- BUG-051 / AN-052: a bow-tie crop was folded through the line at infinity; the
+  corner-sign guard now returns the upright original.
+- BUG-052 / AN-053: four `1.0.9` example filenames survived the 1.1.0 bump and
+  failed `check_versions.sh`.
+
+The oracle harnesses found no new math defect: linalg 200/200 per workbench and
+25/25 edge cases, geometry clip 79/79 and hull 80/80, calculus all features at
+1000/1000 except the documented integer-overflow range limit, topics 200/200,
+ODE 406 cases, determinism/parity 127/127 with zero differences, timeouts 25/25,
+and a 30 s fuzz with 1400 iterations and no crash. Full `flutter test --no-pub`
+is **545 passed, 19 skipped, 0 failed**; `flutter analyze --no-pub` is clean and
+all eight audit guards exit 0.

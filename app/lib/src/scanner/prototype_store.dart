@@ -8,21 +8,27 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 class PrototypeStore {
-  static const _channel = MethodChannel('ir.infinit/settings');
+  PrototypeStore({MethodChannel? channel, bool? android})
+    : _channel = channel ?? const MethodChannel('ir.infinit/settings'),
+      _android = android ?? Platform.isAndroid;
+
+  final MethodChannel _channel;
+  final bool _android;
 
   /// The stroke bank lives next to the raster bank. Two files, not one: the
   /// photo path and the handwriting path are separate formats (§12A.5).
-  Future<Uint8List?> loadInk() => _load('ink_samples', 'ink_prototypes.bin');
+  Future<Uint8List?> loadInk() =>
+      _load('load_ink_samples', 'ink_prototypes.bin');
 
   Future<void> saveInk(Uint8List bytes) =>
-      _save('ink_samples', 'ink_prototypes.bin', bytes);
+      _save('save_ink_samples', 'ink_prototypes.bin', bytes);
 
-  Future<void> clearInk() => _clear('ink_samples', 'ink_prototypes.bin');
+  Future<void> clearInk() => _clear('clear_ink_samples', 'ink_prototypes.bin');
 
   Future<Uint8List?> load() => _load('load_samples', 'prototypes.bin');
 
   Future<Uint8List?> _load(String channelKey, String fileName) async {
-    if (Platform.isAndroid) {
+    if (_android) {
       try {
         final text = await _channel.invokeMethod<String>(channelKey);
         if (text == null || text.isEmpty) return null;
@@ -45,7 +51,7 @@ class PrototypeStore {
 
   Future<void> _save(String channelKey, String fileName, Uint8List bytes) async {
     if (bytes.isEmpty) return;
-    if (Platform.isAndroid) {
+    if (_android) {
       try {
         await _channel.invokeMethod<void>(channelKey, {
           'data': base64Encode(bytes),
@@ -67,7 +73,7 @@ class PrototypeStore {
   Future<void> clear() => _clear('clear_samples', 'prototypes.bin');
 
   Future<void> _clear(String channelKey, String fileName) async {
-    if (Platform.isAndroid) {
+    if (_android) {
       try {
         await _channel.invokeMethod<void>(channelKey);
       } catch (_) {}

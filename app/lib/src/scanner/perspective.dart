@@ -310,6 +310,22 @@ CroppedImage _warp(Uint8List bytes, List<double> flatCorners, int maxSide) {
   }
 
   final h = _homography(corners);
+  // The projective denominator is affine in (u, v), so its extrema on the unit
+  // square are at the corners. If the four corner values do not share a sign,
+  // the quad is self-intersecting (or otherwise degenerate) and the map has a
+  // pole inside: sampling would divide by zero and crash. Keep the uncropped
+  // image instead of returning a broken one.
+  const us = [0.0, 1.0, 1.0, 0.0];
+  const vs = [0.0, 0.0, 1.0, 1.0];
+  final denominators = [
+    for (var i = 0; i < 4; i++) h[6] * us[i] + h[7] * vs[i] + 1.0,
+  ];
+  final positive = denominators.every((w) => w.isFinite && w > 1e-9);
+  final negative = denominators.every((w) => w.isFinite && w < -1e-9);
+  if (!positive && !negative) {
+    final png = img.encodePng(image);
+    return CroppedImage(png, image.width, image.height);
+  }
   final out = img.Image(width: width, height: height);
   for (var y = 0; y < height; y++) {
     final v = height == 1 ? 0.0 : y / (height - 1);
@@ -333,6 +349,9 @@ CroppedImage _warp(Uint8List bytes, List<double> flatCorners, int maxSide) {
 }
 
 int _sample(img.Image image, double x, double y, int channel) {
+  // A pole in the homography (or a NaN from a degenerate solve) must not reach
+  // int conversion: `double.nan.floor()` throws. White keeps the pixel defined.
+  if (!x.isFinite || !y.isFinite) return 255;
   final x0 = x.floor();
   final y0 = y.floor();
   final fx = x - x0;

@@ -31,13 +31,21 @@ class BoardCapture {
 }
 
 class HandwritingBoardPage extends StatefulWidget {
-  const HandwritingBoardPage({super.key, required this.l10n, this.debugInk});
+  const HandwritingBoardPage({
+    super.key,
+    required this.l10n,
+    this.debugInk,
+    this.store,
+  });
 
   final L10n l10n;
 
   /// Strokes in board coordinates, for screenshot capture and tests. When set,
   /// the saved board is not restored.
   final List<List<Offset>>? debugInk;
+
+  /// Storage override for tests; production uses the platform store.
+  final BoardStore? store;
 
   @override
   State<HandwritingBoardPage> createState() => _HandwritingBoardPageState();
@@ -58,7 +66,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   final _typedUndo = <({String text, Offset at})>[];
   final _typedRedo = <({String text, Offset at})>[];
   final _paintKey = GlobalKey();
-  final _store = BoardStore();
+  late final BoardStore _store = widget.store ?? BoardStore();
   Timer? _debounce;
   Timer? _saveTimer;
   ScannerEngine? _scanner;
@@ -164,23 +172,29 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   /// keeps the file small without a visible difference when it comes back.
   void _scheduleSave() {
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 700), () {
-      _store.save({
-        'width': _boardWidth,
-        'height': _boardHeight,
-        'strokes': [
-          for (final stroke in _strokes)
-            [
-              for (final point in stroke) [point.dx.round(), point.dy.round()],
-            ],
-        ],
-        'typed': [
-          for (final entry in _typed)
-            {'text': entry.text, 'x': entry.at.dx, 'y': entry.at.dy},
-        ],
-      });
-    });
+    _saveTimer = Timer(const Duration(milliseconds: 700), _saveNow);
   }
+
+  void _saveNow() {
+    _saveTimer?.cancel();
+    _saveTimer = null;
+    _store.save(_snapshot());
+  }
+
+  Map<String, dynamic> _snapshot() => {
+    'width': _boardWidth,
+    'height': _boardHeight,
+    'strokes': [
+      for (final stroke in _strokes)
+        [
+          for (final point in stroke) [point.dx.round(), point.dy.round()],
+        ],
+    ],
+    'typed': [
+      for (final entry in _typed)
+        {'text': entry.text, 'x': entry.at.dx, 'y': entry.at.dy},
+    ],
+  };
 
   Future<void> _loadScanner() async {
     try {
@@ -198,7 +212,13 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   @override
   void dispose() {
     _debounce?.cancel();
-    _saveTimer?.cancel();
+    // The autosave timer is a 700 ms debounce; leaving the board before it
+    // fires used to drop the last edits. Flush them once, synchronously.
+    if (_saveTimer?.isActive ?? false) {
+      _saveNow();
+    } else {
+      _saveTimer?.cancel();
+    }
     super.dispose();
   }
 

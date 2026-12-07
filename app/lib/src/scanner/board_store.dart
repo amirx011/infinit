@@ -7,12 +7,17 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 class BoardStore {
-  static const _channel = MethodChannel('ir.infinit/settings');
+  BoardStore({MethodChannel? channel, bool? android})
+    : _channel = channel ?? const MethodChannel('ir.infinit/settings'),
+      _android = android ?? Platform.isAndroid;
+
+  final MethodChannel _channel;
+  final bool _android;
 
   Future<Map<String, dynamic>?> load() async {
     try {
       final String? text;
-      if (Platform.isAndroid) {
+      if (_android) {
         text = await _channel.invokeMethod<String>('load_board');
       } else {
         final file = _file();
@@ -29,7 +34,7 @@ class BoardStore {
   Future<void> save(Map<String, dynamic> ink) async {
     try {
       final text = jsonEncode(ink);
-      if (Platform.isAndroid) {
+      if (_android) {
         await _channel.invokeMethod<void>('save_board', {'data': text});
         return;
       }
@@ -43,7 +48,7 @@ class BoardStore {
 
   Future<void> clear() async {
     try {
-      if (Platform.isAndroid) {
+      if (_android) {
         await _channel.invokeMethod<void>('clear_board');
         return;
       }

@@ -8,7 +8,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/l10n.dart';
 import 'package:infinit/src/scanner/board.dart';
+import 'package:infinit/src/scanner/board_store.dart';
 import 'package:infinit/src/theme.dart';
+
+class _RecordingBoardStore extends BoardStore {
+  _RecordingBoardStore() : super(android: true);
+
+  final saves = <Map<String, dynamic>>[];
+
+  @override
+  Future<Map<String, dynamic>?> load() async => null;
+
+  @override
+  Future<void> save(Map<String, dynamic> ink) async => saves.add(ink);
+
+  @override
+  Future<void> clear() async {}
+}
 
 void main() {
   setUpAll(() async {
@@ -133,5 +149,37 @@ void main() {
         .firstWhere((paint) => '${paint.painter.runtimeType}' == '_InkPainter');
     expect(canvas.size.width, greaterThan(1000));
     expect(canvas.size.height, greaterThan(400));
+  });
+
+  testWidgets('leaving the board flushes the pending autosave', (tester) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final l10n = const L10n(Locale('en'));
+    final store = _RecordingBoardStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: HandwritingBoardPage(l10n: l10n, store: store),
+      ),
+    );
+    await tester.pump();
+
+    final canvas = find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          '${widget.painter.runtimeType}' == '_InkPainter',
+    );
+    await tester.drag(canvas, const Offset(60, 60));
+    await tester.pump();
+    // The 700 ms debounce has not fired yet.
+    expect(store.saves, isEmpty);
+
+    // Disposing the page must not drop the last stroke.
+    await tester.pumpWidget(const SizedBox());
+    expect(store.saves, isNotEmpty);
+    final saved = store.saves.last;
+    expect(saved['strokes'], isA<List<dynamic>>());
   });
 }

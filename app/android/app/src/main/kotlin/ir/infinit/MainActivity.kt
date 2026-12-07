@@ -16,6 +16,7 @@ class MainActivity : FlutterActivity() {
     private val samplesKey = "scanner_samples"
 
     private val inkSamplesKey = "ink_samples"
+    private val boardKey = "board_ink"
     private var cameraPreview: CameraPreviewController? = null
 
     // LauncherIndigo is the only alias enabled in the manifest so a fresh
@@ -101,6 +102,25 @@ class MainActivity : FlutterActivity() {
                     }
                     "clear_ink_samples" -> {
                         prefs.edit().remove(inkSamplesKey).apply()
+                        result.success(null)
+                    }
+                    // The handwriting board's autosave. A separate key from
+                    // the sample banks: it is a whole JSON snapshot, not a
+                    // trained prototype export.
+                    "load_board" -> {
+                        result.success(prefs.getString(boardKey, null))
+                    }
+                    "save_board" -> {
+                        val data = (call.arguments as? Map<*, *>)?.get("data") as? String
+                        if (data == null) {
+                            result.error("bad_args", "Expected board data", null)
+                        } else {
+                            prefs.edit().putString(boardKey, data).apply()
+                            result.success(null)
+                        }
+                    }
+                    "clear_board" -> {
+                        prefs.edit().remove(boardKey).apply()
                         result.success(null)
                     }
                     "set_desktop_mode" -> {
