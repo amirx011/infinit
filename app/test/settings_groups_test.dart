@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/app_state.dart';
+import 'package:infinit/src/app_version.dart';
 import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/l10n.dart';
 import 'package:infinit/src/pages/settings_page.dart';
@@ -53,7 +54,9 @@ void main() {
     }
 
     // The footer keeps only the version and the way back to the defaults.
-    expect(find.textContaining(RegExp(r'1\.0\.\d+')), findsWidgets);
+    // The expected value comes from the generated single source, so a release
+    // bump cannot leave a stale literal behind.
+    expect(find.textContaining(kAppVersion), findsWidgets);
     expect(find.text('Recognition'), findsNothing);
     expect(find.text('About'), findsNothing);
     expect(find.text('Template scanner'), findsNothing);

@@ -1545,3 +1545,10 @@ the version, pushed a commit whose message contained both lines, and then
 failed to create the tag. The confirmation now goes to stderr, stdout is one
 version line, and a temporary-tree test pins that contract (BUG-047, AN-047).
 The pushed `1.1.0+113` commit is retained and tagged for the corrected run.
+
+CI on the release commit caught one stale assertion: the Settings footer test
+hardcoded `1.0.x`, so the correct `1.1.0` screen failed it. The test now reads
+`kAppVersion` from the generated single source (AN-048). The six workbench
+goldens still differ only on the CI runner (0.08–0.27% of pixels) and pass
+locally with the pinned 3.47.8; that pre-dates this release and is not a
+release blocker.
