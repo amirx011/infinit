@@ -6,8 +6,11 @@ major count 0 to 9 and carry, so a release sequence runs
 
     1.0.9 -> 1.1.0 -> 1.1.9 -> 1.2.0 ... 1.9.9 -> 2.0.0 -> 2.0.1
 
-The build number mirrors the same three fields (major * 100 + minor * 10 +
-patch), so Android always receives a larger versionCode than the release before.
+The build number normally mirrors the same three fields (major * 100 + minor *
+10 + patch).  A hand-raised build number, such as the 1.0.9+112 hotfix, must
+still be followed by a larger one, so the next release uses whichever is
+greater: the formula or the current build plus one.  Android therefore always
+receives an installable update.
 
     python3 scripts/bump_version.py            # write the next version
     python3 scripts/bump_version.py --dry-run  # print it, change nothing
@@ -52,6 +55,15 @@ def build_number(major: int, minor: int, patch: int) -> int:
     return major * 100 + minor * 10 + patch
 
 
+def next_release(
+    major: int, minor: int, patch: int, build: int
+) -> tuple[int, int, int, int]:
+    """Return the next version and a build number that is strictly larger."""
+    new_major, new_minor, new_patch = bump(major, minor, patch)
+    code = max(build_number(new_major, new_minor, new_patch), build + 1)
+    return new_major, new_minor, new_patch, code
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="print, do not write")
@@ -59,13 +71,14 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv[1:])
 
     text = PUBSPEC.read_text(encoding="utf-8")
-    major, minor, patch, _build = read_version(text)
+    major, minor, patch, build = read_version(text)
     if args.show:
         print(f"{major}.{minor}.{patch}")
         return 0
 
-    new_major, new_minor, new_patch = bump(major, minor, patch)
-    code = build_number(new_major, new_minor, new_patch)
+    new_major, new_minor, new_patch, code = next_release(
+        major, minor, patch, build
+    )
     version = f"{new_major}.{new_minor}.{new_patch}"
 
     if not args.dry_run:

@@ -62,6 +62,17 @@ def test_build_number_grows_with_every_release():
     assert len(set(numbers)) == len(numbers)
 
 
+def test_a_hand_raised_build_number_is_followed_by_a_larger_one():
+    # 1.0.9 was renumbered to +112 without changing the name. The formula for
+    # 1.1.0 is 110, which Android would reject as a downgrade.
+    assert bump_version.next_release(1, 0, 9, 112) == (1, 1, 0, 113)
+
+
+def test_the_formula_still_wins_when_it_is_ahead():
+    assert bump_version.next_release(1, 0, 0, 100) == (1, 0, 1, 101)
+    assert bump_version.next_release(1, 0, 8, 108) == (1, 0, 9, 109)
+
+
 def test_pubspec_is_readable_and_in_the_expected_shape():
     text = (ROOT / "app" / "pubspec.yaml").read_text(encoding="utf-8")
     major, minor, patch, build = bump_version.read_version(text)

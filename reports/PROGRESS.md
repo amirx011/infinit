@@ -1526,3 +1526,15 @@ and the release certificate is unchanged. The Linux bundle starts from
 `app/build/linux/x64/release/bundle/infinit`; `ldd` reports no missing library
 for the executable or `libodecore.so.0`. Nothing was packaged, published or
 uploaded, and `app/pubspec.lock` was not committed.
+
+## Release workflow guarantee (2026-12-07)
+
+The 1.0.9 hotfix raised the build number by hand to `1.0.9+112`. Dispatching
+the release workflow would then have bumped the name to `1.1.0` with the
+formula's build `110`, which Android treats as a downgrade. The prepare step
+also committed only `pubspec.yaml` even though the bump regenerates
+`app_version.dart`, so the built package would have named `1.0.9` on its About
+screen. `scripts/bump_version.py` now takes
+`max(formula, current_build + 1)`; the workflow commits both version files.
+`test_version_bump.py` covers `1.0.9+112 → 1.1.0+113` and the unchanged
+formula-ahead path (BUG-046, AN-046).
