@@ -6,8 +6,11 @@ Each part after the major counts 0 to 9 and carries, so the sequence is
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import pathlib
+import shutil
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "bump_version.py"
@@ -71,6 +74,31 @@ def test_a_hand_raised_build_number_is_followed_by_a_larger_one():
 def test_the_formula_still_wins_when_it_is_ahead():
     assert bump_version.next_release(1, 0, 0, 100) == (1, 0, 1, 101)
     assert bump_version.next_release(1, 0, 8, 108) == (1, 0, 9, 109)
+
+
+def test_main_prints_only_the_version(tmp_path, monkeypatch):
+    """The release workflow captures stdout as the tag name."""
+    (tmp_path / "app" / "lib" / "src").mkdir(parents=True)
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(
+        ROOT / "scripts" / "gen_app_version.sh",
+        tmp_path / "scripts" / "gen_app_version.sh",
+    )
+    pubspec = tmp_path / "app" / "pubspec.yaml"
+    pubspec.write_text("version: 1.0.9+112\n", encoding="utf-8")
+    monkeypatch.setattr(bump_version, "ROOT", tmp_path)
+    monkeypatch.setattr(bump_version, "PUBSPEC", pubspec)
+
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert bump_version.main(["bump_version.py"]) == 0
+
+    assert out.getvalue() == "1.1.0\n"
+    generated = (tmp_path / "app" / "lib" / "src" / "app_version.dart").read_text(
+        encoding="utf-8"
+    )
+    assert "kAppVersion = '1.1.0'" in generated
+    assert "kAppBuildNumber = 113" in generated
 
 
 def test_pubspec_is_readable_and_in_the_expected_shape():

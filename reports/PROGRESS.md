@@ -1538,3 +1538,10 @@ screen. `scripts/bump_version.py` now takes
 `max(formula, current_build + 1)`; the workflow commits both version files.
 `test_version_bump.py` covers `1.0.9+112 → 1.1.0+113` and the unchanged
 formula-ahead path (BUG-046, AN-046).
+
+The first dispatch after that fix exposed a second automation defect: the
+version bump captured `gen_app_version.sh`'s stdout confirmation together with
+the version, pushed a commit whose message contained both lines, and then
+failed to create the tag. The confirmation now goes to stderr, stdout is one
+version line, and a temporary-tree test pins that contract (BUG-047, AN-047).
+The pushed `1.1.0+113` commit is retained and tagged for the corrected run.

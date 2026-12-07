@@ -85,10 +85,13 @@ def main(argv: list[str]) -> int:
         updated = VERSION_RE.sub(f"version: {version}+{code}", text, count=1)
         PUBSPEC.write_text(updated, encoding="utf-8")
         # app/lib/src/app_version.dart mirrors the pubspec; regenerate it in the
-        # same step so the About screen cannot drift from the package.
+        # same step so the About screen cannot drift from the package.  The
+        # generator's confirmation goes to stderr: callers capture this
+        # script's stdout as the version string.
         subprocess.run(
             ["bash", str(ROOT / "scripts" / "gen_app_version.sh")],
             check=True,
+            stdout=sys.stderr,
         )
 
     print(version)
