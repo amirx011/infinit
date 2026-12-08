@@ -61,7 +61,16 @@ Linear systems and phase portraits, critical points and stability, Lotka–Volte
 
 ### Geometry
 
-Wronskians, envelopes, and orthogonal and oblique trajectories.
+A geometry section of 39 workbenches, each with a worked example and a drawing or numeric report, grouped by subject:
+
+- **Plane geometry:** lines, the triangle solver and its centres, circle theorems, polygon metrics, similarity ratios, 2D transformations, and conic classification.
+- **Solids and coordinates:** solids, 3D vectors, line–plane intersections, the sphere, coordinate conversion, quadric classification, and quadratic forms.
+- **Curves:** curvature and torsion, the osculating circle and evolute, the Frenet frame, arc-length reparametrisation, isoclines, and the geometry of a phase plane.
+- **Surfaces:** tangent plane, first and second fundamental forms, Gaussian and mean curvature, surface curves, Christoffel symbols, geodesics, and global surface properties.
+- **Computational geometry:** least-squares fitting, barycentric coordinates, resultants and elimination, Bézier and spline curves, Voronoi/Delaunay diagrams, Sutherland–Hodgman polygon clipping, convex hulls, mesh simplification, and 2D projective geometry.
+- **ODE geometry:** Wronskians, envelopes, and orthogonal and oblique trajectories.
+
+The **3D engine** meshes an implicit surface `F(x, y, z) = 0` into triangles, samples space curves and parametric surfaces, and draws them in an interactive view: one-finger drag orbits, two-finger drag pans, and pinch zooms. A capped mesh is reported instead of silently truncating the surface.
 
 ### Math scanner
 
