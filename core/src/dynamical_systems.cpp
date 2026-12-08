@@ -123,17 +123,27 @@ struct Point2 { double x, y, t; };
 bool rk4Planar(const Ex& f, const Ex& g, double x0, double y0, double t0,
                double tEnd, double h, std::vector<Point2>& out) {
     out.clear();
+    // Compile once: the loop below runs up to 400 000 steps.
+    PreparedReal fr(f), gr(g);
+    auto at = [](PreparedReal& p, double x, double y, double t) {
+        p.set("x", x);
+        p.set("y", y);
+        p.set("t", t);
+        bool ok = false;
+        const double v = p.eval(&ok);
+        return ok ? v : std::numeric_limits<double>::quiet_NaN();
+    };
     double x = x0, y = y0, t = t0;
     out.push_back({x, y, t});
     const int steps = clampedInt((tEnd - t0) / h, 0, 400000);
     for (int i = 0; i < steps; ++i) {
-        const double k1x = eval2(f, x, y), k1y = eval2(g, x, y);
-        const double k2x = eval2(f, x + h / 2 * k1x, y + h / 2 * k1y);
-        const double k2y = eval2(g, x + h / 2 * k1x, y + h / 2 * k1y);
-        const double k3x = eval2(f, x + h / 2 * k2x, y + h / 2 * k2y);
-        const double k3y = eval2(g, x + h / 2 * k2x, y + h / 2 * k2y);
-        const double k4x = eval2(f, x + h * k3x, y + h * k3y);
-        const double k4y = eval2(g, x + h * k3x, y + h * k3y);
+        const double k1x = at(fr, x, y, t), k1y = at(gr, x, y, t);
+        const double k2x = at(fr, x + h / 2 * k1x, y + h / 2 * k1y, t + h / 2);
+        const double k2y = at(gr, x + h / 2 * k1x, y + h / 2 * k1y, t + h / 2);
+        const double k3x = at(fr, x + h / 2 * k2x, y + h / 2 * k2y, t + h / 2);
+        const double k3y = at(gr, x + h / 2 * k2x, y + h / 2 * k2y, t + h / 2);
+        const double k4x = at(fr, x + h * k3x, y + h * k3y, t + h);
+        const double k4y = at(gr, x + h * k3x, y + h * k3y, t + h);
         if (!std::isfinite(k1x) || !std::isfinite(k1y) || !std::isfinite(k2x) ||
             !std::isfinite(k2y) || !std::isfinite(k3x) || !std::isfinite(k3y) ||
             !std::isfinite(k4x) || !std::isfinite(k4y))
@@ -715,15 +725,21 @@ Result chaosAttractor(const TopicRequest& req) {
         return r;
     }
 
+    // Compile once: the integrator evaluates each field four times per step.
+    PreparedReal fxReal(Fx), fyReal(Fy), fzReal(Fz);
     auto rhs = [&](double t, double x, double y, double z,
                    double& fx, double& fy, double& fz) {
-        std::map<std::string, double> vars{{"x", x}, {"y", y}, {"z", z}, {"t", t}};
+        for (PreparedReal* p : {&fxReal, &fyReal, &fzReal}) {
+            p->set("x", x);
+            p->set("y", y);
+            p->set("z", z);
+            p->set("t", t);
+        }
         bool okx = false, oky = false, okz = false;
-        fx = evalReal(Fx, vars, &okx);
-        fy = evalReal(Fy, vars, &oky);
-        fz = evalReal(Fz, vars, &okz);
-        return okx && oky && okz && std::isfinite(fx) && std::isfinite(fy) &&
-               std::isfinite(fz);
+        fx = fxReal.eval(&okx);
+        fy = fyReal.eval(&oky);
+        fz = fzReal.eval(&okz);
+        return okx && oky && okz;
     };
 
     auto integrate = [&](double sx, double sy, double sz, double step,

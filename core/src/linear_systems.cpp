@@ -1232,12 +1232,16 @@ Result systemRk4(const TopicRequest& req) {
     const int steps = std::max(1, clampedInt((T - t0) / h, 1, 20000));
     h = (T - t0) / steps;
 
+    // Compile once: RK4 evaluates both fields four times per step, twice (h
+    // and h/2).
+    PreparedReal fr(f), gr(g);
     auto rhs = [&](double t, double x, double y, double& fx, double& fy) {
-        std::map<std::string, double> vars{{"t", t}, {"x", x}, {"y", y}};
+        fr.set("t", t); fr.set("x", x); fr.set("y", y);
+        gr.set("t", t); gr.set("x", x); gr.set("y", y);
         bool okf = false, okg = false;
-        fx = evalReal(f, vars, &okf);
-        fy = evalReal(g, vars, &okg);
-        return okf && okg && std::isfinite(fx) && std::isfinite(fy);
+        fx = fr.eval(&okf);
+        fy = gr.eval(&okg);
+        return okf && okg;
     };
 
     auto run = [&](double step, std::vector<double>* xs, std::vector<double>* ys) {
