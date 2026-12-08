@@ -4602,9 +4602,8 @@ Result fourierTransform(const TopicRequest& req, bool en) {
 
 
 // ---------------------------------------------------------------- linear ODE
-// C++ fallback for the Julia sidecar.  It supports constant-coefficient linear
-// equations of any order that the Durand-Kerner root finder can handle and
-// applies initial conditions when they are supplied.
+// Constant-coefficient linear equations of any order that the Durand-Kerner
+// root finder can handle, with initial conditions applied when supplied.
 std::vector<double> parseList(const std::string& text) {
     std::vector<double> out;
     std::string token;

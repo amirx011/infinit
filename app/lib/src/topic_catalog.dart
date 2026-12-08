@@ -35,7 +35,7 @@ class TopicField {
   final bool matrix;
 }
 
-/// A curriculum topic that the shared C++/Julia workbench can solve.
+/// A curriculum topic that the shared C++ workbench can solve.
 class TopicSpec {
   const TopicSpec({
     required this.id,

@@ -226,7 +226,7 @@ void main() {
   });
 
   test(
-    'async topic routing returns the same answer with or without Julia',
+    'async topic routing returns the same answer as the sync path',
     () async {
       final result = await engine.topicAsync(
         'ode_linear',

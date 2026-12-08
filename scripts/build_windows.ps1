@@ -263,14 +263,6 @@ try {
             'but the in-app camera will report that it is unavailable.')
     }
 
-    $juliaSource = Join-Path $Root 'julia'
-    if (Test-Path $juliaSource) {
-        $juliaTarget = Join-Path $bundle 'julia'
-        New-Item -ItemType Directory -Force -Path (Join-Path $juliaTarget 'src') | Out-Null
-        Copy-Item (Join-Path $juliaSource 'Project.toml') $juliaTarget -Force
-        Copy-Item (Join-Path $juliaSource 'src\*.jl') (Join-Path $juliaTarget 'src') -Force
-    }
-
     Write-Step "App bundle ready: $bundle"
     if ($SkipInstaller) { return }
 

@@ -8,7 +8,6 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 
-import 'julia_bridge.dart';
 import 'l10n.dart';
 import 'models.dart';
 
@@ -264,13 +263,7 @@ class NativeEngine {
   }
 
   /// Solves on a background isolate so the Flutter UI thread stays responsive.
-  ///
-  /// On desktop the optional Julia sidecar is tried first for the heavy linear
-  /// and stiff ODE topics.  Any failure silently falls through to the C++ core,
-  /// which is the only backend on Android.
   Future<SolveResult> solveAsync(Map<String, dynamic> request) async {
-    final julia = await _tryJulia(request);
-    if (julia != null) return julia;
     final payload = <String, String>{
       'library': libraryPath,
       'request': jsonEncode(request),
@@ -286,67 +279,6 @@ class NativeEngine {
     } finally {
       _cancellations.remove(cancel);
     }
-  }
-
-  /// Returns null unless the request is one of the Julia topics and the
-  /// sidecar produced a usable answer.
-  Future<SolveResult?> _tryJulia(Map<String, dynamic> request) async {
-    if (request['mode'] != 'topic') return null;
-    final topic = request['topic']?.toString() ?? '';
-    Map<String, dynamic> params;
-    if (topic == 'ode_linear') {
-      final coeffs = _numberList(request['coeffs']);
-      if (coeffs.length < 2) return null;
-      params = {'coeffs': coeffs};
-      final ics = _numberList(request['ics']);
-      if (ics.isNotEmpty) params['ics'] = ics;
-    } else if (topic == 'ode_stiff') {
-      params = {
-        'f': (request['f'] ?? 'x + y').toString(),
-        'x0': _num(request['x0'], 0),
-        'y0': _num(request['y0'], 1),
-        'xend': _num(request['xend'], 10),
-        'h': _num(request['h'], 0.1),
-      };
-    } else {
-      return null;
-    }
-    final result = await JuliaBridge.instance.call(topic, params);
-    if (result == null || result['ok'] == false) return null;
-    final merged = <String, dynamic>{
-      'mode': 'topic',
-      'closed_form': true,
-      ...result,
-    };
-    merged['ok'] = result['ok'] != false;
-    try {
-      return SolveResult.fromJson(merged);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static double _num(dynamic value, double fallback) {
-    if (value is num) return value.toDouble();
-    if (value is String) return double.tryParse(value) ?? fallback;
-    return fallback;
-  }
-
-  static List<double> _numberList(dynamic value) {
-    if (value is List) {
-      return value
-          .map((e) => e is num ? e.toDouble() : double.tryParse('$e'))
-          .whereType<double>()
-          .toList();
-    }
-    if (value is String) {
-      return value
-          .split(',')
-          .map((e) => double.tryParse(e.trim()))
-          .whereType<double>()
-          .toList();
-    }
-    return const [];
   }
 
   /// Runs a curriculum topic through the shared topic workbench.
