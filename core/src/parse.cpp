@@ -3,6 +3,8 @@
 #include "expr.hpp"
 #include <cctype>
 #include <cstring>
+#include <map>
+#include <mutex>
 #include <regex>
 #include <sstream>
 
@@ -430,7 +432,9 @@ std::string rewriteReciprocalHyperbolics(std::string s) {
 std::string preprocessDerivativePowers(const std::string& in, const std::string& indep) {
     std::string s = in;
     try {
-        std::regex re(R"(([A-Za-z_][A-Za-z0-9_]*)\s*\^\s*\(\s*(\d+)\s*\))");
+        // Compiled once: building a std::regex per request dominated the
+        // preprocessing time for short inputs.
+        static const std::regex re(R"(([A-Za-z_][A-Za-z0-9_]*)\s*\^\s*\(\s*(\d+)\s*\))");
         std::string out;
         size_t last = 0;
         for (auto it = std::sregex_iterator(s.begin(), s.end(), re);
@@ -460,13 +464,13 @@ std::string preprocessDerivativePowers(const std::string& in, const std::string&
 std::string preprocessDifferentials(const std::string& in, const std::string& indep) {
     std::string s = in;
     try {
-        std::regex d2(R"(d\s*\^\s*(\d+)\s*([A-Za-z_][A-Za-z0-9_]*)\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*)\s*\^\s*\d+)");
+        static const std::regex d2(R"(d\s*\^\s*(\d+)\s*([A-Za-z_][A-Za-z0-9_]*)\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*)\s*\^\s*\d+)");
         s = std::regex_replace(s, d2, "Deriv($2,$3,$1)");
-        std::regex d2op(R"(d\s*\^\s*(\d+)\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*)\s*\^\s*\d+\s*\(([^()]*)\))");
+        static const std::regex d2op(R"(d\s*\^\s*(\d+)\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*)\s*\^\s*\d+\s*\(([^()]*)\))");
         s = std::regex_replace(s, d2op, "Deriv($3,$2,$1)");
-        std::regex d1(R"(d\s*([A-Za-z_][A-Za-z0-9_]*)\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*))");
+        static const std::regex d1(R"(d\s*([A-Za-z_][A-Za-z0-9_]*)\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*))");
         s = std::regex_replace(s, d1, "Deriv($1,$2,1)");
-        std::regex d1op(R"(d\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\))");
+        static const std::regex d1op(R"(d\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\))");
         s = std::regex_replace(s, d1op, "Deriv($2,$1,1)");
     } catch (const std::regex_error&) {
         // leave as-is
@@ -695,6 +699,44 @@ std::string splitImplicitRuns(const std::string& s, const std::vector<std::strin
     return out;
 }
 
+namespace {
+
+// The implicit-multiplication patterns depend on the variable class "[xyz...]"
+// but only a handful of classes ever occur, so each set is compiled once per
+// class instead of once per request.
+struct ImplicitRegexes {
+    std::regex beforeFn;
+    std::regex fnPowParen;
+    std::regex fnPowVar;
+    std::regex fnArg;
+};
+
+const ImplicitRegexes& implicitRegexesFor(const std::string& cls) {
+    static std::mutex mu;
+    static std::map<std::string, ImplicitRegexes> cache;
+    std::lock_guard<std::mutex> lock(mu);
+    auto it = cache.find(cls);
+    if (it != cache.end()) return it->second;
+    ImplicitRegexes built{
+        std::regex(
+            "(^|[^A-Za-z_])(?!(?:" + std::string(kFunctionNames) + "))(" + cls +
+                ")('*)\\s*(?=(" + kFunctionNames + "))",
+            std::regex::icase),
+        std::regex("(^|[^A-Za-z_])(" + std::string(kFunctionNames) +
+                       ")\\s*\\^\\s*(-?[0-9]+)\\s*\\(([^()]*)\\)",
+                   std::regex::icase),
+        std::regex("(^|[^A-Za-z_])(" + std::string(kFunctionNames) +
+                       ")\\s*\\^\\s*(-?[0-9]+)\\s*(" + cls + "+)('*)",
+                   std::regex::icase),
+        std::regex("(^|[^A-Za-z_])(" + std::string(kFunctionNames) +
+                       ")\\s*(" + cls + "+)('*)",
+                   std::regex::icase)};
+    // Map nodes are stable, so the returned reference outlives the lock.
+    return cache.emplace(cls, std::move(built)).first->second;
+}
+
+} // namespace
+
 static std::string naturalizeImplicit(std::string s, const std::vector<std::string>& vars) {
     s = separateGluedFunctions(s);
     std::vector<std::string> effective = vars;
@@ -708,28 +750,20 @@ static std::string naturalizeImplicit(std::string s, const std::vector<std::stri
         if (v.size() == 1 && std::isalpha((unsigned char)v[0])) vc += v[0];
     }
     if (!vc.empty()) {
-        std::string cls = "[" + vc + "]";
+        const std::string cls = "[" + vc + "]";
         try {
+            const ImplicitRegexes& re = implicitRegexesFor(cls);
             // x sin y / x siny  ->  x*sin y / x*siny. The lookahead keeps the
             // leading letter of atan/asin/acos/... from becoming a factor.
-            std::regex beforeFn("(^|[^A-Za-z_])(?!(?:" + std::string(kFunctionNames) + "))(" +
-                                    cls + ")('*)\\s*(?=(" + kFunctionNames + "))",
-                                std::regex::icase);
-            s = std::regex_replace(s, beforeFn, "$1$2$3*");
+            s = std::regex_replace(s, re.beforeFn, "$1$2$3*");
             for (int pass = 0; pass < 4; ++pass) {
                 std::string prev = s;
                 // cos^2(x)  ->  (cos(x))^2
-                std::regex fnPowParen("(^|[^A-Za-z_])(" + std::string(kFunctionNames) +
-                                      ")\\s*\\^\\s*(-?[0-9]+)\\s*\\(([^()]*)\\)", std::regex::icase);
-                s = std::regex_replace(s, fnPowParen, "$1$2($4)^$3");
+                s = std::regex_replace(s, re.fnPowParen, "$1$2($4)^$3");
                 // cos^2x / sin^2 x  ->  (cos(x))^2
-                std::regex fnPowVar("(^|[^A-Za-z_])(" + std::string(kFunctionNames) +
-                                    ")\\s*\\^\\s*(-?[0-9]+)\\s*(" + cls + "+)('*)", std::regex::icase);
-                s = std::regex_replace(s, fnPowVar, "$1$2($4$5)^$3");
+                s = std::regex_replace(s, re.fnPowVar, "$1$2($4$5)^$3");
                 // sinx / sin x / ln y'  ->  sin(x) / ln(y')
-                std::regex fnArg("(^|[^A-Za-z_])(" + std::string(kFunctionNames) +
-                                 ")\\s*(" + cls + "+)('*)", std::regex::icase);
-                s = std::regex_replace(s, fnArg, "$1$2($3$4)");
+                s = std::regex_replace(s, re.fnArg, "$1$2($3$4)");
                 if (s == prev) break;
             }
         } catch (const std::regex_error&) {

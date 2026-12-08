@@ -219,8 +219,10 @@ double baselineSkew(const GrayImage& image, double maxDegrees) {
       }
     }
   }
-  // rotate(+θ) tilts the content counter-clockwise, so the correction for a
-  // baseline whose y grows with x is the negative slope.
+  // Image coordinates put y downwards, so a baseline whose y grows with x
+  // slopes down to the right. rotate(+theta) turns the content
+  // counter-clockwise, which levels exactly that, so the correction is
+  // +atan(slope) and not its negative.
   const double angle = std::atan(bestSlope) * 180.0 / kPi;
   return std::abs(angle) <= maxDegrees ? angle : 0.0;
 }
@@ -618,7 +620,6 @@ PreprocessResult preprocess(const GrayImage& input,
     GrayImage probe = downscaleToLongSide(result.binary, 420);
     const double baseline = baselineSkew(probe, options.maxDeskewDegrees);
     const double hough = houghSkew(probe, options.maxDeskewDegrees);
-    const SkewEstimate full = bestSkew(probe, options.maxDeskewDegrees);
     const SkewEstimate stable =
         bestSkew(withoutTallSymbols(probe), options.maxDeskewDegrees);
     const double projection = stable.ratio >= 1.03 ? stable.degrees : 0.0;
@@ -684,7 +685,13 @@ PreprocessResult preprocess(const GrayImage& input,
       const double againOtsu = binaryScore(result.binaryOtsu);
       const double againSauvola = binaryScore(result.binarySauvola);
       const double againAdaptive = binaryScore(result.binaryAdaptive);
-      if (againSauvola > againOtsu + 1.0 && againSauvola >= againAdaptive) {
+      if (cleanDigital) {
+        // A rendered page has no lighting gradient for Sauvola to fix, and the
+        // score differences after a deskew are noise; keep the pre-deskew
+        // choice so one profile does not switch binarizers mid-pipeline.
+        result.chosen = "otsu";
+        result.binary = result.binaryOtsu;
+      } else if (againSauvola > againOtsu + 1.0 && againSauvola >= againAdaptive) {
         result.chosen = "sauvola";
         result.binary = result.binarySauvola;
       } else if (againAdaptive > againOtsu + 1.0 &&

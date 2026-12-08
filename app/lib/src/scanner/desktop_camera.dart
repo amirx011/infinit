@@ -27,6 +27,8 @@ typedef _FrameNative = Int32 Function(Pointer<Uint8> out, Int32 capacity);
 typedef _FrameDart = int Function(Pointer<Uint8> out, int capacity);
 typedef _ErrorNative = Pointer<Utf8> Function();
 typedef _ErrorDart = Pointer<Utf8> Function();
+typedef _FreeNative = Void Function(Pointer<Utf8> text);
+typedef _FreeDart = void Function(Pointer<Utf8> text);
 
 /// A camera the app owns, not the phone's camera application.
 class DesktopCamera {
@@ -39,6 +41,7 @@ class DesktopCamera {
     this._frame,
     this._capacity,
     this._error,
+    this._free,
   );
 
   final _StartDart _start;
@@ -49,6 +52,7 @@ class DesktopCamera {
   final _FrameDart _frame;
   final _SizeDart _capacity;
   final _ErrorDart _error;
+  final _FreeDart _free;
 
   Pointer<Uint8>? _buffer;
   int _bufferSize = 0;
@@ -87,6 +91,7 @@ class DesktopCamera {
         library.lookupFunction<_ErrorNative, _ErrorDart>(
           'scanner_camera_error',
         ),
+        library.lookupFunction<_FreeNative, _FreeDart>('scanner_free'),
       );
     } catch (_) {
       // An older library without the camera symbols: behave like a build
@@ -119,6 +124,10 @@ class DesktopCamera {
   int get height => _height();
 
   /// The newest frame as JPEG bytes, or null before the first frame arrives.
+  ///
+  /// `scanner_camera_frame` answers with the byte count, or with one of these
+  /// sentinels: `-1` the buffer is too small, `-2` no camera has been started
+  /// (or no frame is queued yet). Both mean "nothing to draw this tick".
   Uint8List? frame() {
     try {
       var buffer = _buffer;
@@ -128,12 +137,17 @@ class DesktopCamera {
         // The frame outgrew the buffer allocated at start, which happens when
         // the driver switches to a larger resolution than it first announced.
         final needed = _capacity();
-        if (needed > _bufferSize) {
-          _resizeBuffer(needed);
-          buffer = _buffer;
-          if (buffer == null) return null;
-          length = _frame(buffer, _bufferSize);
-        }
+        if (needed <= _bufferSize) return null;
+        _resizeBuffer(needed);
+        buffer = _buffer;
+        if (buffer == null) return null;
+        length = _frame(buffer, _bufferSize);
+        if (length == -1) return null;
+      }
+      if (length == -2) {
+        // No grab thread, or it has not produced its first frame yet. The
+        // preview page keeps polling; a later tick picks the frame up.
+        return null;
       }
       if (length <= 0) return null;
       return Uint8List.fromList(buffer.asTypedList(length));
@@ -142,9 +156,17 @@ class DesktopCamera {
     }
   }
 
+  /// Last start/grab failure. The native side hands out a fresh copy, so it is
+  /// released here instead of leaking one string per failed tick.
   String get lastError {
     try {
-      return _error().toDartString();
+      final message = _error();
+      if (message == nullptr) return '';
+      try {
+        return message.toDartString();
+      } finally {
+        _free(message);
+      }
     } catch (_) {
       return '';
     }

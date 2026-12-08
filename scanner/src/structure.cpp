@@ -250,6 +250,7 @@ bool parseLimit(const Context& ctx, const std::vector<int>& ids,
                 std::vector<int>* consumed, Node* out) {
   std::vector<int> word;
   if (!findLimitWord(ctx, ids, &word)) return false;
+  if (word.empty()) return false;  // nothing to anchor "lim" on
 
   Box frame;
   for (int id : word) frame.include(ctx.box(id));
@@ -309,7 +310,6 @@ bool parseLimit(const Context& ctx, const std::vector<int>& ids,
   node.children.push_back(std::move(variable));
   node.children.push_back(std::move(point));
 
-  consumed->push_back(word.front());
   consumed->insert(consumed->end(), word.begin(), word.end());
   consumed->insert(consumed->end(), subscript.begin(), subscript.end());
   consumed->insert(consumed->end(), body.begin(), body.end());
@@ -646,9 +646,15 @@ void attachScripts(const Context& ctx, std::vector<Item>* items) {
           first && firstId >= 0 ? ctx.options.overrides.scriptFor(firstId)
                                 : ScriptRelation::Auto;
       if (first && choice == ScriptRelation::Inline) break;
-      bool raised =
-          first ? isRaisedAbove(ctx, base.node.box, box)
-                : continuesScript(ctx, base.node.box, group, box);
+      // A user-forced superscript is not re-tested geometrically; the gap
+      // check below decides whether it sits close enough to be attached.
+      bool raised = false;
+      if (first) {
+        raised = choice == ScriptRelation::Superscript ||
+                 isRaisedAbove(ctx, base.node.box, box);
+      } else {
+        raised = continuesScript(ctx, base.node.box, group, box);
+      }
       if (first && choice == ScriptRelation::Superscript) {
         // The user said this glyph belongs to the base; accept it unless it is
         // clearly a separate token far to the right.
@@ -701,7 +707,11 @@ void attachScripts(const Context& ctx, std::vector<Item>* items) {
     power.confidence = std::min(base.node.confidence, exponent.confidence);
     power.children.push_back(std::move(base.node));
     power.children.push_back(std::move(exponent));
-    out.push_back(Item{std::move(power), std::move(scriptIds)});
+    // The power covers the base glyphs as well as its exponent; dropping the
+    // base ids would make a merge or a relabel lose them.
+    std::vector<int> ids = base.ids;
+    ids.insert(ids.end(), scriptIds.begin(), scriptIds.end());
+    out.push_back(Item{std::move(power), std::move(ids)});
     i = j;
   }
   *items = std::move(out);
@@ -1058,6 +1068,12 @@ bool isFunctionName(const std::string& text) {
          text == "min" || text == "max" || text == "gcd" || text == "sqrt";
 }
 
+/// Every builder pushes a fixed number of children per kind; a truncated
+/// reading or a hand-built node must never index past the end of the vector.
+bool hasChildren(const Node& node, std::size_t count) {
+  return node.children.size() >= count;
+}
+
 std::string renderOperand(const Node& node) {
   if (node.isAtom()) return node.text;
   if (node.kind == NodeKind::Row && node.children.size() == 1) {
@@ -1095,9 +1111,11 @@ std::string renderBare(const Node& node) {
       return out + "]";
     }
     case NodeKind::Fraction:
+      if (!hasChildren(node, 2)) return node.text;
       return renderOperand(node.children[0]) + "/" +
              renderOperand(node.children[1]);
     case NodeKind::Power: {
+      if (!hasChildren(node, 2)) return node.text;
       const Node& base = node.children[0];
       const Node& exponent = node.children[1];
       const std::string baseText = base.isAtom() ? base.text : renderOperand(base);
@@ -1106,8 +1124,10 @@ std::string renderBare(const Node& node) {
       return baseText + "^" + exponentText;
     }
     case NodeKind::Radical:
+      if (!hasChildren(node, 1)) return node.text;
       return "sqrt(" + renderBare(node.children[0]) + ")";
     case NodeKind::Sum: {
+      if (!hasChildren(node, 4)) return node.text;
       const Node& body = node.children[0];
       const Node& index = node.children[1];
       const Node& start = node.children[2];
@@ -1121,6 +1141,7 @@ std::string renderBare(const Node& node) {
       return out + ")";
     }
     case NodeKind::Integral: {
+      if (!hasChildren(node, 4)) return node.text;
       const Node& body = node.children[0];
       const Node& variable = node.children[1];
       const Node& lower = node.children[2];
@@ -1132,6 +1153,7 @@ std::string renderBare(const Node& node) {
       return out + ")";
     }
     case NodeKind::Limit: {
+      if (!hasChildren(node, 3)) return node.text;
       const Node& body = node.children[0];
       const Node& variable = node.children[1];
       const Node& point = node.children[2];
@@ -1277,17 +1299,21 @@ std::string latexNode(const Node& node) {
     case NodeKind::Atom:
       return latexAtom(node.text);
     case NodeKind::Fraction:
+      if (!hasChildren(node, 2)) return latexAtom(node.text);
       return "\\frac{" + latexNode(node.children[0]) + "}{" +
              latexNode(node.children[1]) + "}";
     case NodeKind::Power: {
+      if (!hasChildren(node, 2)) return latexAtom(node.text);
       const Node& exponent = node.children[1];
       const std::string exp = exponent.isAtom() ? latexAtom(exponent.text)
                                                 : "{" + latexNode(exponent) + "}";
       return latexOperand(node.children[0]) + "^{" + exp + "}";
     }
     case NodeKind::Radical:
+      if (!hasChildren(node, 1)) return latexAtom(node.text);
       return "\\sqrt{" + latexNode(node.children[0]) + "}";
     case NodeKind::Sum: {
+      if (!hasChildren(node, 4)) return latexAtom(node.text);
       const Node& index = node.children[1];
       const Node& start = node.children[2];
       const Node& upper = node.children[3];
@@ -1301,6 +1327,7 @@ std::string latexNode(const Node& node) {
       return out + " " + latexNode(node.children[0]);
     }
     case NodeKind::Integral: {
+      if (!hasChildren(node, 4)) return latexAtom(node.text);
       const Node& variable = node.children[1];
       const Node& lower = node.children[2];
       const Node& upper = node.children[3];
@@ -1312,6 +1339,7 @@ std::string latexNode(const Node& node) {
       return out;
     }
     case NodeKind::Limit: {
+      if (!hasChildren(node, 3)) return latexAtom(node.text);
       const Node& variable = node.children[1];
       const Node& point = node.children[2];
       std::string out = "\\lim";

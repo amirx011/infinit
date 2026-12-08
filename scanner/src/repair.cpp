@@ -168,19 +168,23 @@ RepairResult repairReading(const Segmentation& segmentation,
                                    withChanges(matches, winner.changes),
                                    options.structure);
 
-  // Alternatives for the UI: distinct texts, best first, without the winner.
+  // Alternatives for the UI, rebuilt from scratch: the winner is index 0 and
+  // the rest are up to three distinct readings. Appending to the list left the
+  // untouched baseline first, so a repaired reading appeared as an alternative
+  // to itself.
   std::vector<RepairCandidate> ranked;
+  ranked.push_back(RepairCandidate{result.best.text, result.best.latex,
+                                   result.bestCost, result.valid});
   for (const Scored& entry : evaluated) {
+    if (ranked.size() >= 4) break;
     if (entry.candidate.text == result.best.text) continue;
     const bool seen = std::any_of(
         ranked.begin(), ranked.end(), [&entry](const RepairCandidate& other) {
           return other.text == entry.candidate.text;
         });
     if (!seen) ranked.push_back(entry.candidate);
-    if (ranked.size() >= 3) break;
   }
-  result.candidates.insert(result.candidates.end(), ranked.begin(),
-                           ranked.end());
+  result.candidates = std::move(ranked);
   return result;
 }
 

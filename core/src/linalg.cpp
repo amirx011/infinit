@@ -12,6 +12,7 @@
 #include "expr.hpp"
 #include "numeric.hpp"
 #include "poly.hpp"
+#include "topic_common.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -26,23 +27,6 @@ namespace {
 
 using SMat = std::vector<std::vector<Ex>>;
 
-// ---------------------------------------------------------------- response
-void baseId(Result& r, const std::string& typeId, const std::string& variable) {
-    r.ok = true;
-    r.mode = "topic";
-    r.typeId = typeId;
-    r.variable = variable;
-    r.engine = "native";
-    r.closedForm = true;
-    r.verified = true;
-}
-
-void failCode(Result& r, const std::string& code) {
-    r.ok = false;
-    r.errorCode = code;
-    r.verified = false;
-    r.error.clear();
-}
 
 // Every linear-algebra step carries a prose explanation, so the worked solution
 // reads as a lesson rather than a list of operations.  The note key is derived
@@ -54,28 +38,17 @@ std::string noteKeyFor(const std::string& titleKey) {
     return "step.note." + titleKey.substr(prefix.size());
 }
 
+// Linear-algebra steps default to the prose note derived from the title
+// key, so a lesson never renders an unexplained operation.
 void addStep(Result& r, const std::string& titleKey, const Ex& math = nullptr,
              const std::string& noteKey = "", const std::string& params = "") {
-    Step s;
-    s.titleKey = titleKey;
-    s.math = math;
-    s.noteKey = noteKey.empty() ? noteKeyFor(titleKey) : noteKey;
-    s.params = params;
-    r.steps.push_back(std::move(s));
+    ::addStep(r, titleKey, math, noteKey.empty() ? noteKeyFor(titleKey) : noteKey, params);
 }
 
+// Zero-snapping threshold for this workbench; the formatter itself lives in
+// topic_common.hpp so the rule is stated once.
 std::string numStr(double v, int digits = 8) {
-    if (std::isnan(v)) return "nan";
-    if (!std::isfinite(v)) return v < 0 ? "-inf" : "inf";
-    if (std::fabs(v) < 1e-13) return "0";
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.*g", digits, v);
-    std::string s(buf);
-    if (s.find('.') != std::string::npos && s.find('e') == std::string::npos) {
-        while (!s.empty() && s.back() == '0') s.pop_back();
-        if (!s.empty() && s.back() == '.') s.pop_back();
-    }
-    return s;
+    return formatNumber(v, digits, 1e-13);
 }
 
 // ---------------------------------------------------------------- exact helpers

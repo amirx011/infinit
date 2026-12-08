@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -12,15 +13,9 @@
 
 #include "cv_bridge.hpp"
 
-#define STB_IMAGE_IMPLEMENTATION
-#define STBI_ONLY_JPEG
-#define STBI_ONLY_PNG
-#define STBI_ONLY_BMP
-#define STBI_ONLY_TGA
-#define STBI_ONLY_GIF
+// Decoder and writer definitions live in stb_impl.cpp, which is the only file
+// built with -w; this one keeps -Wall -Wextra.
 #include "../third_party/stb_image.h"
-
-#define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "../third_party/stb_image_write.h"
 
 namespace infinit::scan {
@@ -110,11 +105,14 @@ int exifOrientation(const uint8_t* data, size_t size) {
       const bool little = tiff[0] == 'I' && tiff[1] == 'I';
       if (!little && !(tiff[0] == 'M' && tiff[1] == 'M')) return 1;
       const uint32_t ifdOffset = read32(tiff + 4, little);
-      if (ifdOffset + 2 > tiffSize) return 1;
+      // Subtraction form: ifdOffset + 2 wraps for a hostile 0xFFFFFFFF offset.
+      if (ifdOffset > tiffSize || tiffSize - ifdOffset < 2) return 1;
       const uint16_t entries = read16(tiff + ifdOffset, little);
+      const size_t entriesBytes = tiffSize - ifdOffset - 2;
       for (uint16_t i = 0; i < entries; ++i) {
+        // i <= 65535, so i * 12 + 12 cannot overflow; the entry itself must fit.
+        if (static_cast<size_t>(i) * 12 + 12 > entriesBytes) break;
         const size_t entry = ifdOffset + 2 + static_cast<size_t>(i) * 12;
-        if (entry + 12 > tiffSize) break;
         const uint16_t tag = read16(tiff + entry, little);
         if (tag != 0x0112) continue;
         const uint16_t type = read16(tiff + entry + 2, little);
@@ -181,6 +179,11 @@ GrayImage loadImage(const std::string& path) {
 }
 
 GrayImage decodeImage(const uint8_t* data, size_t size) {
+  // stbi takes an int length, and a null or empty buffer would be read anyway.
+  if (data == nullptr || size == 0 ||
+      size > static_cast<size_t>(std::numeric_limits<int>::max())) {
+    throw std::runtime_error("cannot decode image from memory");
+  }
   int w = 0;
   int h = 0;
   int channels = 0;
@@ -188,6 +191,12 @@ GrayImage decodeImage(const uint8_t* data, size_t size) {
                                           &channels, 1);
   if (pixels == nullptr) {
     throw std::runtime_error("cannot decode image from memory");
+  }
+  // A decoder that reports a non-positive size decoded nothing; returning an
+  // empty image is honest, where GrayImage(-1, -1) would wrap to a huge size.
+  if (w <= 0 || h <= 0) {
+    stbi_image_free(pixels);
+    return GrayImage();
   }
   GrayImage image(w, h);
   std::copy(pixels, pixels + static_cast<size_t>(w) * h, image.pixels.begin());

@@ -24,6 +24,9 @@ namespace {
 #if defined(INFINIT_SCANNER_VIDEO) && INFINIT_SCANNER_VIDEO
 
 struct CameraState {
+  /// Serialises start and stop. The grab thread never takes it, so joining the
+  /// worker can always finish instead of waiting on the caller's own lock.
+  std::mutex lifecycleMutex;
   std::mutex mutex;
   std::thread worker;
   std::atomic<bool> running{false};
@@ -36,6 +39,13 @@ struct CameraState {
 CameraState& state() {
   static CameraState instance;
   return instance;
+}
+
+/// Stops the grab thread. The caller holds `lifecycleMutex`, so two starts or a
+/// start racing a stop cannot both try to join the same std::thread.
+void cameraStopLocked(CameraState& s) {
+  s.running.store(false, std::memory_order_relaxed);
+  if (s.worker.joinable()) s.worker.join();
 }
 
 /// The grab thread owns the capture object; the static guard stops it before
@@ -106,8 +116,9 @@ bool deviceNodeExists(int index) {
 bool cameraSupported() { return true; }
 
 bool cameraStart(int maxLongSide, std::string* error) {
-  cameraStop();
   CameraState& s = state();
+  std::lock_guard<std::mutex> lifecycle(s.lifecycleMutex);
+  cameraStopLocked(s);
   {
     std::lock_guard<std::mutex> lock(s.mutex);
     s.error.clear();
@@ -150,11 +161,8 @@ bool cameraStart(int maxLongSide, std::string* error) {
 
 void cameraStop() {
   CameraState& s = state();
-  if (!s.running.exchange(false, std::memory_order_relaxed)) {
-    if (s.worker.joinable()) s.worker.join();
-    return;
-  }
-  if (s.worker.joinable()) s.worker.join();
+  std::lock_guard<std::mutex> lifecycle(s.lifecycleMutex);
+  cameraStopLocked(s);
 }
 
 bool cameraRunning() { return state().running.load(std::memory_order_relaxed); }

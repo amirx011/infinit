@@ -5,6 +5,7 @@
 #include "expr.hpp"
 #include "numeric.hpp"
 #include "special_functions.hpp"
+#include "topic_common.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,6 +13,8 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <mutex>
+#include <shared_mutex>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -19,63 +22,13 @@
 namespace ode {
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
 
-// ---------------------------------------------------------------- response
-void baseId(Result& r, const std::string& typeId, const std::string& variable) {
-    r.ok = true;
-    r.mode = "topic";
-    r.typeId = typeId;
-    r.variable = variable;
-    r.engine = "native";
-    r.closedForm = true;
-    r.verified = true;
-}
-
-void failCode(Result& r, const std::string& code) {
-    r.ok = false;
-    r.errorCode = code;
-    r.verified = false;
-    r.error.clear();
-}
-
-void addStep(Result& r, const std::string& titleKey, const Ex& math = nullptr,
-             const std::string& noteKey = "", const std::string& params = "") {
-    Step s;
-    s.titleKey = titleKey;
-    s.math = math;
-    s.noteKey = noteKey;
-    s.params = params;
-    r.steps.push_back(std::move(s));
-}
-
-void addStepRaw(Result& r, const std::string& titleKey, const Ex& math,
-                const std::string& rawNote) {
-    Step s;
-    s.titleKey = titleKey;
-    s.math = math;
-    s.note = rawNote;
-    r.steps.push_back(std::move(s));
-}
-
+// Zero-snapping threshold for this workbench; the formatter itself lives in
+// topic_common.hpp so the rule is stated once.
 std::string numStr(double v, int digits = 8) {
-    if (std::isnan(v)) return "nan";
-    if (!std::isfinite(v)) return v < 0 ? "-inf" : "inf";
-    if (std::fabs(v) < 1e-13) return "0";
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.*g", digits, v);
-    std::string s(buf);
-    if (s.find('.') != std::string::npos && s.find('e') == std::string::npos) {
-        while (!s.empty() && s.back() == '0') s.pop_back();
-        if (!s.empty() && s.back() == '.') s.pop_back();
-    }
-    return s;
+    return formatNumber(v, digits, 1e-13);
 }
 
-Ex numEx(double v) {
-    if (!std::isfinite(v)) return nullptr;
-    return Num(Rational::fromDouble(v));
-}
 
 std::string rat(Rational q) { return rationalToString(q); }
 
@@ -86,6 +39,29 @@ double eval1(const Ex& e, double x) {
     return ok && std::isfinite(v) ? v : std::numeric_limits<double>::quiet_NaN();
 }
 
+// Compile an expression in x once and evaluate it many times.  eval1() rebuilds
+// the whole RPN program on every call, and the quadratures below call it
+// thousands of times per series term.
+struct ScalarEvaluator {
+    RealProgram prog;
+    int slot = -1;
+    mutable std::vector<double> vals;
+
+    explicit ScalarEvaluator(const Ex& e) {
+        prog = compileReal(e);
+        vals.assign(prog.vars.size(), 0.0);
+        auto it = prog.vars.find("x");
+        if (it != prog.vars.end()) slot = it->second;
+    }
+    bool ok() const { return prog.ok; }
+    double operator()(double x) const {
+        if (!prog.ok) return std::numeric_limits<double>::quiet_NaN();
+        if (slot >= 0) vals[static_cast<size_t>(slot)] = x;
+        const double v = prog.eval(vals.data());
+        return std::isfinite(v) ? v : std::numeric_limits<double>::quiet_NaN();
+    }
+};
+
 // ---------------------------------------------------------------- quadrature
 struct QuadRule {
     std::vector<double> nodes;
@@ -93,12 +69,34 @@ struct QuadRule {
 };
 
 const QuadRule& legendreRule(int n) {
+    // Two fixed orders cover almost every call and need no cache at all, so the
+    // hot path stays lock-free and allocation-free.
+    auto build = [](int order) {
+        QuadRule rule;
+        gaussLegendre(order, rule.nodes, rule.weights);
+        return rule;
+    };
+    if (n == 64) {
+        static const QuadRule kRule64 = build(64);
+        return kRule64;
+    }
+    if (n == 96) {
+        static const QuadRule kRule96 = build(96);
+        return kRule96;
+    }
+    // Any other order is rare; the map used to be mutated by concurrent
+    // ode_solve() calls without a lock.
+    static std::shared_mutex mu;
     static std::map<int, QuadRule> cache;
-    auto it = cache.find(n);
-    if (it != cache.end()) return it->second;
-    QuadRule rule;
-    gaussLegendre(n, rule.nodes, rule.weights);
-    return cache.emplace(n, rule).first->second;
+    {
+        std::shared_lock<std::shared_mutex> lock(mu);
+        auto it = cache.find(n);
+        if (it != cache.end()) return it->second;
+    }
+    QuadRule rule = build(n);
+    std::unique_lock<std::shared_mutex> lock(mu);
+    auto res = cache.emplace(n, std::move(rule));
+    return res.first->second;
 }
 
 double integrateGL(const std::function<double(double)>& g, double a, double b,
@@ -288,8 +286,13 @@ bool buildCustomSingular(const Ex& pExp, const Ex& qExp, const Ex& wExp,
     p.family = "custom";
     p.equationText = "-(p y')' + q y = lambda w y on (a, b)";
     p.weightText = "w(x)";
-    const double pa = eval1(pExp, a);
-    const double pb = eval1(pExp, b);
+    const ScalarEvaluator pe(pExp), qe(qExp), we(wExp);
+    if (!pe.ok() || !qe.ok() || !we.ok()) {
+        code = "evaluation_failed";
+        return false;
+    }
+    const double pa = pe(a);
+    const double pb = pe(b);
     if (!std::isfinite(pa) || !std::isfinite(pb)) {
         code = "evaluation_failed";
         return false;
@@ -315,9 +318,9 @@ bool buildCustomSingular(const Ex& pExp, const Ex& qExp, const Ex& wExp,
     for (int k = 0; k < m; ++k) {
         const double x = a + (k + 0.5) * h;
         nodes[k] = x;
-        const double pl = eval1(pExp, a + k * h);
-        const double pr = eval1(pExp, a + (k + 1) * h);
-        const double qi = eval1(qExp, x), wi = eval1(wExp, x);
+        const double pl = pe(a + k * h);
+        const double pr = pe(a + (k + 1) * h);
+        const double qi = qe(x), wi = we(x);
         if (!std::isfinite(pl) || !std::isfinite(pr) || !std::isfinite(qi) ||
             !std::isfinite(wi) || wi <= 0 || pl < 0 || pr < 0) {
             code = "coefficient_not_admissible";
@@ -508,6 +511,7 @@ bool buildBesselExpansion(const Ex& f, double nu, double a, double L, int N,
     out.alpha.assign(N, 0.0);
     out.coeff.assign(N, 0.0);
     out.norm2.assign(N, 0.0);
+    const ScalarEvaluator fe(f);
     for (int n = 0; n < N; ++n) {
         const double alpha = besselZero(n + 1, nu);
         if (!std::isfinite(alpha)) {
@@ -524,7 +528,7 @@ bool buildBesselExpansion(const Ex& f, double nu, double a, double L, int N,
         out.norm2[n] = norm;
         const double integral = integrateGL(
             [&](double x) {
-                return (x - a) * eval1(f, x) * besselJ(nu, alpha * (x - a) / L);
+                return (x - a) * fe(x) * besselJ(nu, alpha * (x - a) / L);
             },
             a, a + L, 96);
         out.coeff[n] = integral / norm;
@@ -568,24 +572,25 @@ Result besselSeries(const TopicRequest& req) {
         failCode(r, code);
         return r;
     }
+    const ScalarEvaluator fe(f);
 
     auto errors = [&](int terms, double& maxErr, double& l2Err) {
         maxErr = 0.0;
         for (int j = 0; j < 200; ++j) {
             const double x = (j + 0.5) * L / 200.0;
-            const double fv = eval1(f, x);
+            const double fv = fe(x);
             if (!std::isfinite(fv)) continue;
             maxErr = std::max(maxErr, std::fabs(fv - besselSum(e, x, terms)));
         }
         const double num = integrateGL(
             [&](double x) {
-                const double diff = eval1(f, x) - besselSum(e, x, terms);
+                const double diff = fe(x) - besselSum(e, x, terms);
                 return x * diff * diff;
             },
             0.0, L, 96);
         const double energy = integrateGL(
             [&](double x) {
-                const double fv = eval1(f, x);
+                const double fv = fe(x);
                 return x * fv * fv;
             },
             0.0, L, 96);
@@ -705,6 +710,7 @@ Result orthogonalSeries(const TopicRequest& req) {
     const double L = b - a;
     auto xOf = [&](double xi) { return 0.5 * (a + b) + 0.5 * L * xi; };
     auto xiOf = [&](double x) { return 2.0 * (x - a) / L - 1.0; };
+    const ScalarEvaluator fe(f);
 
     BasisSeries series;
     std::string familyText;
@@ -724,7 +730,7 @@ Result orthogonalSeries(const TopicRequest& req) {
         series.phi = [&](int n, double x) { return legendreP(n, xiOf(x)); };
         for (int n = 0; n <= N; ++n) {
             const double integral = integrateGL(
-                [&](double xi) { return eval1(f, xOf(xi)) * legendreP(n, xi); },
+                [&](double xi) { return fe(xOf(xi)) * legendreP(n, xi); },
                 -1.0, 1.0, 64);
             series.coeff[n] = 0.5 * (2 * n + 1) * integral;
             series.norm2[n] = L / (2.0 * n + 1.0);
@@ -747,7 +753,7 @@ Result orthogonalSeries(const TopicRequest& req) {
         for (int n = 0; n <= N; ++n) {
             double integral = 0.0;
             for (size_t i = 0; i < nodes.size(); ++i)
-                integral += weights[i] * eval1(f, xOf(nodes[i])) *
+                integral += weights[i] * fe(xOf(nodes[i])) *
                             chebyshevT(n, nodes[i]);
             series.coeff[n] = (n == 0 ? 1.0 : 2.0) * integral / kPi;
             series.norm2[n] = n == 0 ? 0.5 * kPi * L : 0.25 * kPi * L;
@@ -765,7 +771,7 @@ Result orthogonalSeries(const TopicRequest& req) {
         };
         for (int n = 1; n <= N; ++n) {
             const double integral = integrateGL(
-                [&](double x) { return eval1(f, x) * std::sin(n * kPi * (x - a) / L); },
+                [&](double x) { return fe(x) * std::sin(n * kPi * (x - a) / L); },
                 a, b, 64);
             series.coeff[n - 1] = 2.0 * integral / L;
             series.norm2[n - 1] = 0.5 * L;
@@ -785,7 +791,7 @@ Result orthogonalSeries(const TopicRequest& req) {
             const double integral = integrateGL(
                 [&](double x) {
                     const double ph = n == 0 ? 1.0 : std::cos(n * kPi * (x - a) / L);
-                    return eval1(f, x) * ph;
+                    return fe(x) * ph;
                 },
                 a, b, 64);
             series.coeff[n] = (n == 0 ? 1.0 : 2.0) * integral / L;
@@ -839,25 +845,28 @@ Result orthogonalSeries(const TopicRequest& req) {
         maxErr = 0.0;
         for (int j = 0; j < 200; ++j) {
             const double x = a + (j + 0.5) * L / 200.0;
-            const double fv = eval1(f, x);
+            const double fv = fe(x);
             if (!std::isfinite(fv)) continue;
             maxErr = std::max(maxErr, std::fabs(fv - series.value(x, terms)));
         }
         tailEnergy = quadWeighted([&](double x) {
-            const double diff = eval1(f, x) - series.value(x, terms);
+            const double diff = fe(x) - series.value(x, terms);
             return diff * diff;
         });
         const double energy = quadWeighted([&](double x) {
-            const double fv = eval1(f, x);
+            const double fv = fe(x);
             return fv * fv;
         });
         l2Err = std::sqrt(std::max(0.0, tailEnergy) / std::max(energy, 1e-300));
         return energy;
     };
     double maxErr = 0.0, l2Err = 0.0, tailEnergy = 0.0;
-    const double energy = errors(N, maxErr, l2Err, tailEnergy);
+    // The coefficient vector holds N + 1 terms (n = 0..N); using N here dropped
+    // the last term and broke the Parseval defect.
+    const int fullTerms = static_cast<int>(series.coeff.size());
+    const double energy = errors(fullTerms, maxErr, l2Err, tailEnergy);
     double maxHalf = 0.0, l2Half = 0.0, tailHalf = 0.0;
-    errors(std::max(1, N / 2), maxHalf, l2Half, tailHalf);
+    errors(std::max(1, fullTerms / 2), maxHalf, l2Half, tailHalf);
 
     double parsevalSum = 0.0;
     for (size_t k = 0; k < series.coeff.size(); ++k)
@@ -893,7 +902,7 @@ Result orthogonalSeries(const TopicRequest& req) {
     samples << "x\tf(x)\tS_N(x)\n";
     for (int j = 1; j <= 5; ++j) {
         const double x = a + j * L / 6.0;
-        samples << numStr(x) << "\t" << numStr(eval1(f, x)) << "\t"
+        samples << numStr(x) << "\t" << numStr(fe(x)) << "\t"
                 << numStr(series.value(x, (int)series.coeff.size())) << "\n";
     }
     const double mid = series.value(x0, (int)series.coeff.size());

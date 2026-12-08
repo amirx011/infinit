@@ -256,14 +256,21 @@ inline Rational operator/(Rational a, Rational b) {
 inline bool operator==(Rational a, Rational b) { return a.n == b.n && a.d == b.d; }
 inline bool operator!=(Rational a, Rational b) { return !(a == b); }
 inline bool operator<(Rational a, Rational b) {
+#if defined(__SIZEOF_INT128__)
+    // Cross-multiply in 128 bits: each factor is a normalised int64, so both
+    // products fit (|n|, d <= 2^63-1  =>  |n*d| <= ~2^126).  This is exact,
+    // unlike a floating-point comparison.
+    return (WideInt)a.n * (WideInt)b.d < (WideInt)b.n * (WideInt)a.d;
+#else
     long long l = 0, r = 0;
     if (mulOverflows(a.n, b.d, &l) || mulOverflows(b.n, a.d, &r)) {
-        // Extreme magnitudes: fall back to a long-double comparison.  The
-        // rationals are always normalised, so this is a last-resort path.
+        // 32-bit targets have no 128-bit product; long double is the only
+        // remaining fallback for extreme magnitudes.
         return (long double)a.n * (long double)b.d <
                (long double)b.n * (long double)a.d;
     }
     return l < r;
+#endif
 }
 
 std::string rationalToString(Rational r); // "3", "-1/2"

@@ -251,6 +251,13 @@ bool PrototypeClassifier::loadFromMemory(const uint8_t* data, size_t size,
   size_t offset = 12;
   const size_t gridBytes =
       static_cast<size_t>(kGlyphGrid) * kGlyphGrid * sizeof(float);
+  const size_t perEntry = 1 + gridBytes;
+  // A corrupt header can declare four billion entries; check it against the
+  // bytes actually present before reserve() tries to allocate for it.
+  if (count > (size - offset) / perEntry) {
+    if (error) *error = "prototype set declares more entries than it holds";
+    return false;
+  }
   prototypes_.reserve(count);
   for (uint32_t i = 0; i < count; ++i) {
     if (offset >= size) {
@@ -259,7 +266,8 @@ bool PrototypeClassifier::loadFromMemory(const uint8_t* data, size_t size,
       return false;
     }
     const uint8_t labelLength = data[offset++];
-    if (offset + labelLength > size) {
+    // Subtraction form: offset + labelLength can wrap, size - offset cannot.
+    if (labelLength > size - offset) {
       if (error) *error = "truncated prototype label";
       prototypes_.clear();
       return false;
@@ -268,16 +276,26 @@ bool PrototypeClassifier::loadFromMemory(const uint8_t* data, size_t size,
     entry.label.assign(reinterpret_cast<const char*>(data + offset),
                        labelLength);
     offset += labelLength;
-    if (offset + gridBytes > size) {
+    if (gridBytes > size - offset) {
       if (error) *error = "truncated prototype raster";
       prototypes_.clear();
       return false;
     }
     entry.raw.resize(static_cast<size_t>(kGlyphGrid) * kGlyphGrid);
+    bool finiteRaster = true;
     for (size_t p = 0; p < entry.raw.size(); ++p) {
       float value = 0.0f;
       readFloat(data + offset + p * sizeof(float), &value);
+      if (!std::isfinite(value)) {
+        finiteRaster = false;
+        break;
+      }
       entry.raw[p] = value;
+    }
+    if (!finiteRaster) {
+      if (error) *error = "prototype raster has a non-finite value";
+      prototypes_.clear();
+      return false;
     }
     offset += gridBytes;
     entry.feature = centreFeature(entry.raw);

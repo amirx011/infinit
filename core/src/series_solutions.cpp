@@ -10,6 +10,7 @@
 #include "numeric.hpp"
 #include "poly.hpp"
 #include "special_functions.hpp"
+#include "topic_common.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -25,63 +26,13 @@
 namespace ode {
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
 
-// ---------------------------------------------------------------- response
-void baseId(Result& r, const std::string& typeId, const std::string& variable) {
-    r.ok = true;
-    r.mode = "topic";
-    r.typeId = typeId;
-    r.variable = variable;
-    r.engine = "native";
-    r.closedForm = true;
-    r.verified = true;
-}
-
-void failCode(Result& r, const std::string& code) {
-    r.ok = false;
-    r.errorCode = code;
-    r.verified = false;
-    r.error.clear();
-}
-
-void addStep(Result& r, const std::string& titleKey, const Ex& math = nullptr,
-             const std::string& noteKey = "", const std::string& params = "") {
-    Step s;
-    s.titleKey = titleKey;
-    s.math = math;
-    s.noteKey = noteKey;
-    s.params = params;
-    r.steps.push_back(std::move(s));
-}
-
-void addStepRaw(Result& r, const std::string& titleKey, const Ex& math,
-                const std::string& rawNote) {
-    Step s;
-    s.titleKey = titleKey;
-    s.math = math;
-    s.note = rawNote;
-    r.steps.push_back(std::move(s));
-}
-
+// Zero-snapping threshold for this workbench; the formatter itself lives in
+// topic_common.hpp so the rule is stated once.
 std::string numStr(double v, int digits = 8) {
-    if (std::isnan(v)) return "nan";
-    if (!std::isfinite(v)) return v < 0 ? "-inf" : "inf";
-    if (std::fabs(v) < 1e-14) return "0";
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.*g", digits, v);
-    std::string s(buf);
-    if (s.find('.') != std::string::npos && s.find('e') == std::string::npos) {
-        while (!s.empty() && s.back() == '0') s.pop_back();
-        if (!s.empty() && s.back() == '.') s.pop_back();
-    }
-    return s;
+    return formatNumber(v, digits, 1e-14);
 }
 
-Ex numEx(double v) {
-    if (!std::isfinite(v)) return nullptr;
-    return Num(Rational::fromDouble(v));
-}
 
 std::string rat(Rational r) { return rationalToString(r); }
 

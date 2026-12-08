@@ -19,20 +19,26 @@ constexpr int kMaxHeight = 4096;
 constexpr int kMaxStrokes = 600;
 constexpr int kMaxPointsPerStroke = 4096;
 
-std::uint32_t readU32(const uint8_t*& cursor, const uint8_t* end) {
-  if (cursor + 4 > end) return 0;
-  std::uint32_t value = 0;
-  std::memcpy(&value, cursor, sizeof(value));
+/// Reads one little-endian word. Returns false on a short buffer instead of
+/// yielding 0, so a truncated stream is rejected rather than decoded as zeros.
+bool readU32(const uint8_t*& cursor, const uint8_t* end, std::uint32_t* value) {
+  if (cursor == nullptr || end == nullptr || cursor > end ||
+      static_cast<std::size_t>(end - cursor) < 4) {
+    return false;
+  }
+  std::memcpy(value, cursor, sizeof(*value));
   cursor += 4;
-  return value;
+  return true;
 }
 
-float readF32(const uint8_t*& cursor, const uint8_t* end) {
-  if (cursor + 4 > end) return 0.0f;
-  float value = 0.0f;
-  std::memcpy(&value, cursor, sizeof(value));
+bool readF32(const uint8_t*& cursor, const uint8_t* end, float* value) {
+  if (cursor == nullptr || end == nullptr || cursor > end ||
+      static_cast<std::size_t>(end - cursor) < 4) {
+    return false;
+  }
+  std::memcpy(value, cursor, sizeof(*value));
   cursor += 4;
-  return value;
+  return true;
 }
 
 double medianOf(std::vector<double> values) {
@@ -249,9 +255,13 @@ InkDocument decodeInk(const uint8_t* data, std::size_t size) {
   if (data == nullptr || size < 12) return document;
   const uint8_t* cursor = data;
   const uint8_t* end = data + size;
-  const std::uint32_t width = readU32(cursor, end);
-  const std::uint32_t height = readU32(cursor, end);
-  const std::uint32_t strokeCount = readU32(cursor, end);
+  std::uint32_t width = 0;
+  std::uint32_t height = 0;
+  std::uint32_t strokeCount = 0;
+  if (!readU32(cursor, end, &width) || !readU32(cursor, end, &height) ||
+      !readU32(cursor, end, &strokeCount)) {
+    return InkDocument{};
+  }
   if (width == 0 || height == 0 || width > kMaxWidth || height > kMaxHeight ||
       strokeCount > kMaxStrokes) {
     return document;
@@ -260,14 +270,16 @@ InkDocument decodeInk(const uint8_t* data, std::size_t size) {
   document.height = static_cast<int>(height);
   document.strokes.reserve(strokeCount);
   for (std::uint32_t s = 0; s < strokeCount; ++s) {
-    const std::uint32_t pointCount = readU32(cursor, end);
+    std::uint32_t pointCount = 0;
+    if (!readU32(cursor, end, &pointCount)) return InkDocument{};
     if (pointCount > kMaxPointsPerStroke) return InkDocument{};
     InkStroke stroke;
     stroke.points.reserve(pointCount);
     for (std::uint32_t p = 0; p < pointCount; ++p) {
       InkPoint point;
-      point.x = readF32(cursor, end);
-      point.y = readF32(cursor, end);
+      if (!readF32(cursor, end, &point.x) || !readF32(cursor, end, &point.y)) {
+        return InkDocument{};
+      }
       if (!std::isfinite(point.x) || !std::isfinite(point.y)) {
         return InkDocument{};
       }
@@ -472,7 +484,16 @@ InkSegmentation segmentInk(const InkDocument& document,
               return a.box.x0 < b.box.x0;
             });
   for (size_t l = 0; l < result.segmentation.lines.size(); ++l) {
-    result.segmentation.lines[l].id = static_cast<int>(l);
+    TextLine& line = result.segmentation.lines[l];
+    line.id = static_cast<int>(l);
+    // The sort above moved whole lines; every symbol's cached index has to move
+    // with them, or symbol.line points at a different line afterwards.
+    for (int id : line.symbols) {
+      if (id >= 0 && id < static_cast<int>(result.segmentation.symbols.size())) {
+        result.segmentation.symbols[static_cast<size_t>(id)].line =
+            static_cast<int>(l);
+      }
+    }
   }
   return result;
 }

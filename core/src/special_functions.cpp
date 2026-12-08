@@ -1,6 +1,7 @@
 // Infinit Lab — shared special functions and quadrature.
 // SPDX-License-Identifier: Apache-2.0
 #include "special_functions.hpp"
+#include "topic_common.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +10,6 @@
 namespace ode {
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
 
 double harmonic(int m) {
     if (m <= 0) return 0.0;

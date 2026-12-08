@@ -89,21 +89,30 @@ double numericIntegral(const Ex& f, const std::vector<std::string>& vars,
                        const std::vector<double>& lower, const std::vector<double>& upper) {
     if (vars.size() != lower.size() || vars.size() != upper.size() || vars.empty())
         return std::nan("");
-    std::map<std::string, double> env;
+    // Compile the AST once: the nested adaptive quadrature below can evaluate
+    // the integrand a couple of million times, and recompiling per point was
+    // the dominant cost of 2D/3D numeric integrals.
+    const RealProgram prog = compileReal(f);
+    if (!prog.ok) return std::nan("");
+    std::vector<double> values(prog.vars.size(), 0.0);
+    std::vector<int> slots(vars.size(), -1);
+    for (size_t i = 0; i < vars.size(); ++i) {
+        auto it = prog.vars.find(vars[i]);
+        if (it != prog.vars.end()) slots[i] = it->second;
+    }
     // Safety net: a pathological integrand must not freeze the UI.
     size_t evaluations = 0;
     const size_t maxEvaluations = 2000000;
     std::function<double(size_t)> layer = [&](size_t k) -> double {
         if (k == vars.size()) {
             if (++evaluations > maxEvaluations) return std::nan("");
-            bool ok = false;
-            const double v = evalReal(f, env, &ok);
-            return ok ? v : std::nan("");
+            const double v = prog.eval(values.data());
+            return std::isfinite(v) ? v : std::nan("");
         }
         const double lo = lower[k];
         const double hi = upper[k];
         auto inner = [&](double t) -> double {
-            env[vars[k]] = t;
+            if (slots[k] >= 0) values[static_cast<size_t>(slots[k])] = t;
             return layer(k + 1);
         };
         // Every layer is adaptive so the whole nest is error-controlled.

@@ -87,13 +87,19 @@ struct JsonParser {
                     case 'r': out += '\r'; break;
                     case 't': out += '\t'; break;
                     case 'u': {
+                        // Exactly four hex digits: a short or non-hex escape is a
+                        // malformed request, not a zero-filled code point.
+                        if (s.size() - i < 4)
+                            throw std::runtime_error("truncated \\u escape in JSON");
                         unsigned code = 0;
-                        for (int k = 0; k < 4 && i < s.size(); ++k) {
-                            char h = s[i++];
-                            code <<= 4;
-                            if (h >= '0' && h <= '9') code |= (unsigned)(h - '0');
-                            else if (h >= 'a' && h <= 'f') code |= (unsigned)(h - 'a' + 10);
-                            else if (h >= 'A' && h <= 'F') code |= (unsigned)(h - 'A' + 10);
+                        for (int k = 0; k < 4; ++k) {
+                            const char h = s[i++];
+                            int digit = 0;
+                            if (h >= '0' && h <= '9') digit = h - '0';
+                            else if (h >= 'a' && h <= 'f') digit = h - 'a' + 10;
+                            else if (h >= 'A' && h <= 'F') digit = h - 'A' + 10;
+                            else throw std::runtime_error("invalid \\u escape in JSON");
+                            code = (code << 4) | (unsigned)digit;
                         }
                         // encode as UTF-8 (surrogate pairs are passed through as-is;
                         // the UI sends complete code points).
@@ -158,11 +164,32 @@ struct JsonParser {
         if (s[i] == '-' || s[i] == '+') ++i;
         while (i < s.size() && (std::isdigit((unsigned char)s[i]) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) ++i;
         if (i == start) throw std::runtime_error("invalid JSON value");
+        const std::string token = s.substr(start, i - start);
+        // strtod accepts a valid prefix, so "1--2" and "---" must be rejected
+        // by requiring the whole token to be consumed.
+        char* end = nullptr;
+        const double parsed = std::strtod(token.c_str(), &end);
+        if (end == token.c_str() || (end && *end != '\0'))
+            throw std::runtime_error("invalid JSON number");
         v.kind = JVal::Num;
-        v.n = std::strtod(s.substr(start, i - start).c_str(), nullptr);
+        v.n = parsed;
         return v;
     }
 };
+
+// Spliced *Params strings are inserted verbatim, so they must be complete
+// JSON objects.  Anything else is dropped instead of corrupting the response.
+bool isJsonObjectText(const std::string& text) {
+    if (text.size() < 2 || text.front() != '{' || text.back() != '}') return false;
+    try {
+        JsonParser p(text);
+        const JVal v = p.value();
+        p.ws();
+        return p.i == text.size() && v.kind == JVal::Obj;
+    } catch (...) {
+        return false;
+    }
+}
 
 std::string esc(const std::string& s) {
     std::string o;
@@ -295,6 +322,19 @@ double numberArg(const JVal& req, const char* key, double fallback) {
     return fallback;
 }
 
+// JSON numbers are doubles and may be NaN, infinite or far outside int range;
+// a raw (int) cast on those is undefined behaviour (UBSan flags it).
+int intArg(const JVal& req, const char* key, int fallback, int lo, int hi) {
+    if (const JVal* v = req.get(key)) {
+        if (v->kind == JVal::Num && std::isfinite(v->n)) {
+            const double clamped = std::clamp(
+                v->n, static_cast<double>(lo), static_cast<double>(hi));
+            return static_cast<int>(clamped);
+        }
+    }
+    return fallback;
+}
+
 std::string graphError(const std::string& mode, const std::string& error) {
     return "{\"ok\":false,\"mode\":" + q(mode) + ",\"error\":" + q(error) + "}";
 }
@@ -303,7 +343,7 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
     if (mode == "sample") {
         const auto sample = ode::sampleFunction(
             req.str("input"), req.str("x", "x"), numberArg(req, "xmin", -10.0),
-            numberArg(req, "xmax", 10.0), (int)numberArg(req, "samples", 600),
+            numberArg(req, "xmax", 10.0), intArg(req, "samples", 600, 2, 20000),
             constantsFrom(req));
         if (!sample.ok) return graphError(mode, sample.error);
         return "{\"ok\":true,\"mode\":\"sample\",\"xs\":" + numArrayJson(sample.xs) +
@@ -312,7 +352,7 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
     if (mode == "domain") {
         const auto report = ode::analyseDomain(
             req.str("input"), req.str("x", "x"), numberArg(req, "xmin", -10.0),
-            numberArg(req, "xmax", 10.0), (int)numberArg(req, "samples", 2401));
+            numberArg(req, "xmax", 10.0), intArg(req, "samples", 2401, 2, 20000));
         if (!report.ok) return graphError(mode, report.error);
         std::ostringstream o;
         o << "{\"ok\":true,\"mode\":\"domain\",\"kind\":" << q(report.kind)
@@ -346,8 +386,8 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
             req.str("input"), req.str("x", "x"), req.str("y", "y"),
             numberArg(req, "xmin", -6.0), numberArg(req, "xmax", 6.0),
             numberArg(req, "ymin", -6.0), numberArg(req, "ymax", 6.0),
-            (int)numberArg(req, "cols", 21), (int)numberArg(req, "rows", 21),
-            (int)numberArg(req, "curves", 6), ics);
+            intArg(req, "cols", 21, 1, 200), intArg(req, "rows", 21, 1, 200),
+            intArg(req, "curves", 6, 0, 50), ics);
         if (!field.ok) return graphError(mode, field.error);
         std::ostringstream o;
         o << "{\"ok\":true,\"mode\":\"field\",\"rhs\":" << q(field.rhs)
@@ -391,7 +431,7 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
         const auto traj = ode::analyseTrajectory(
             req.str("input"), req.str("x", "x"), req.str("y", "y"),
             numberArg(req, "xmin", -6.0), numberArg(req, "xmax", 6.0),
-            (int)numberArg(req, "curves", 6), seeds);
+            intArg(req, "curves", 6, 0, 50), seeds);
         if (!traj.ok) return graphError(mode, traj.error);
         std::ostringstream o;
         o << "{\"ok\":true,\"mode\":\"ode_trajectory\",\"rhs\":" << q(traj.rhs)
@@ -414,7 +454,7 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
             req.str("input"), req.str("x", "x"), req.str("y", "y"),
             numberArg(req, "xmin", -4.0), numberArg(req, "xmax", 4.0),
             numberArg(req, "ymin", -4.0), numberArg(req, "ymax", 4.0),
-            (int)numberArg(req, "nx", 48), (int)numberArg(req, "ny", 48));
+            intArg(req, "nx", 48, 1, 200), intArg(req, "ny", 48, 1, 200));
         if (!surf.ok) return graphError(mode, surf.error);
         std::ostringstream o;
         o << "{\"ok\":true,\"mode\":\"surface\",\"xmin\":" << numJson(surf.xmin)
@@ -439,7 +479,7 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
             numberArg(req, "xmin", -4.0), numberArg(req, "xmax", 4.0),
             numberArg(req, "ymin", -4.0), numberArg(req, "ymax", 4.0),
             numberArg(req, "zmin", -4.0), numberArg(req, "zmax", 4.0),
-            (int)numberArg(req, "n", 32), (int)numberArg(req, "max_triangles", 16000));
+            intArg(req, "n", 32, 1, 200), intArg(req, "max_triangles", 16000, 1, 200000));
         if (!mesh.ok) return graphError(mode, mesh.error);
         std::ostringstream o;
         o << "{\"ok\":true,\"mode\":\"implicit_3d\""
@@ -464,7 +504,7 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
             req.str("input"), req.str("y_expr"), req.str("z_expr"),
             req.str("var", "t"), numberArg(req, "t0", 0.0),
             numberArg(req, "t1", 2.0 * 3.14159265358979323846),
-            (int)numberArg(req, "samples", 240));
+            intArg(req, "samples", 240, 2, 20000));
         if (!curve.ok) return graphError(mode, curve.error);
         std::ostringstream o;
         o << "{\"ok\":true,\"mode\":\"curve_3d\""
@@ -494,7 +534,7 @@ std::string graphResultJson(const JVal& req, const std::string& mode) {
             numberArg(req, "u1", 2.0 * 3.14159265358979323846),
             numberArg(req, "v0", 0.0),
             numberArg(req, "v1", 2.0 * 3.14159265358979323846),
-            (int)numberArg(req, "nu", 32), (int)numberArg(req, "nv", 32),
+            intArg(req, "nu", 32, 1, 200), intArg(req, "nv", 32, 1, 200),
             req.boolean("curvature", false));
         if (!mesh.ok) return graphError(mode, mesh.error);
         std::ostringstream o;
@@ -630,105 +670,146 @@ std::string mathArrayLatexJson(const std::vector<std::string>& v) {
     return out;
 }
 
+// The result of one workbench run, as JSON.
+//
+// Every top-level key is always present, even when the run left it empty or
+// null.  The app and the SymPy oracle address these keys directly, and the
+// public contract in reports/ documents them: dropping `solution`,
+// `error_code` or `has_numeric` to save a few bytes changes how a caller reads
+// an answer.  Only nested step/check extras that were already conditional stay
+// conditional.
 std::string resultJson(const ode::Result& r) {
     std::ostringstream o;
     o << "{";
-    o << "\"ok\":" << (r.ok ? "true" : "false");
-    o << ",\"mode\":" << q(r.mode);
-    o << ",\"type_id\":" << q(r.typeId);
-    o << ",\"type_fa\":" << q(r.typeFa.empty() && !r.typeId.empty() ? ode::typeNameFa(r.typeId) : r.typeFa);
-    o << ",\"type_en\":" << q(ode::typeNameEn(r.typeId));
-    o << ",\"also_forms\":" << strArrayJson(r.alsoForms);
-    o << ",\"method\":" << q(r.method);
-    o << ",\"variable\":" << q(r.variable);
-    o << ",\"order\":" << r.order;
-    o << ",\"engine\":" << q(r.engine);
-    o << ",\"error\":" << q(r.error);
-    o << ",\"error_code\":" << q(r.errorCode);
-    if (!r.errorParams.empty()) o << ",\"error_params\":" << r.errorParams;
-    o << ",\"error_detail\":" << q(r.errorDetail);
-    o << ",\"error_point\":"
-      << (r.hasErrorPoint ? numJson(r.errorPoint) : "null");
-    o << ",\"interpreted_as\":" << q(r.interpretedAs);
-    o << ",\"interpreted_as_latex\":"
-      << q(r.interpretedAs.empty() ? std::string()
-                                   : ode::toLatexText(r.interpretedAs));
-    o << ",\"expr\":" << q(r.expr);
-    o << ",\"note\":" << q(r.note);
-    o << ",\"closed_form\":" << (r.closedForm ? "true" : "false");
-    o << ",\"time_ms\":" << r.timeMs;
-    o << ",\"normalized\":" << exJson(r.normalized);
-    o << ",\"solution\":" << exJson(r.solution);
-    o << ",\"roots\":" << exArrayJson(r.roots);
-    o << ",\"is_explicit\":" << (r.isExplicit ? "true" : "false");
-    o << ",\"explicit_y\":" << exJson(r.explicitY);
-    o << ",\"param_x\":" << exJson(r.paramX);
-    o << ",\"param_y\":" << exJson(r.paramY);
-    o << ",\"param_name\":" << q(r.paramName);
-    o << ",\"param_singular\":" << (r.paramSingular ? "true" : "false");
-    o << ",\"singular\":" << exArrayJson(r.singular);
-    o << ",\"wronskian\":" << exJson(r.wronskian);
-    o << ",\"independent\":" << (r.independent ? "true" : "false");
-    o << ",\"envelope\":" << exArrayJson(r.envelope);
-    o << ",\"orthogonal\":" << exJson(r.orthogonal);
-    o << ",\"orthogonal_explicit\":" << (r.orthogonalExplicit ? "true" : "false");
-    o << ",\"orthogonal_slope\":" << exJson(r.orthogonalSlope);
-    o << ",\"trajectory\":" << exJson(r.trajectory);
-    o << ",\"trajectory_explicit\":" << (r.trajectoryExplicit ? "true" : "false");
-    o << ",\"trajectory_slope\":" << exJson(r.trajectorySlope);
-    o << ",\"trajectory_angle\":" << numJson(r.trajectoryAngle);
-    o << ",\"trajectory_mode\":" << q(r.trajectoryMode);
-    o << ",\"family_branches\":" << exArrayJson(r.familyBranches);
-    o << ",\"functions\":" << strArrayJson(r.functions);
-    o << ",\"functions_latex\":" << mathArrayLatexJson(r.functions);
-    o << ",\"family\":" << q(r.family);
+    bool first = true;
+    auto put = [&](const char* key, const std::string& json) {
+        if (!first) o << ",";
+        first = false;
+        o << q(key) << ":" << json;
+    };
+    auto text = [&](const char* key, const std::string& value) {
+        put(key, q(value));
+    };
+    auto expr = [&](const char* key, const ode::Ex& value) {
+        put(key, value ? exJson(value) : "null");
+    };
+    auto exprs = [&](const char* key, const std::vector<ode::Ex>& values) {
+        put(key, exArrayJson(values));
+    };
+    auto texts = [&](const char* key, const std::vector<std::string>& values) {
+        put(key, strArrayJson(values));
+    };
+    auto flag = [&](const char* key, bool value) {
+        put(key, value ? "true" : "false");
+    };
+
+    flag("ok", r.ok);
+    text("mode", r.mode);
+    text("type_id", r.typeId);
+    text("type_fa", r.typeFa.empty() && !r.typeId.empty() ? ode::typeNameFa(r.typeId)
+                                                         : r.typeFa);
+    text("type_en", ode::typeNameEn(r.typeId));
+    texts("also_forms", r.alsoForms);
+    text("method", r.method);
+    put("variable", q(r.variable));
+    put("order", std::to_string(r.order));
+    put("engine", q(r.engine));
+    text("error", r.error);
+    text("error_code", r.errorCode);
+    if (isJsonObjectText(r.errorParams)) put("error_params", r.errorParams);
+    text("error_detail", r.errorDetail);
+    if (r.hasErrorPoint) put("error_point", numJson(r.errorPoint));
+    else put("error_point", "null");
+    text("interpreted_as", r.interpretedAs);
+    text("interpreted_as_latex", r.interpretedAs.empty()
+                                     ? std::string()
+                                     : ode::toLatexText(r.interpretedAs));
+    text("expr", r.expr);
+    text("note", r.note);
+    flag("closed_form", r.closedForm);
+    put("time_ms", std::to_string(r.timeMs));
+    expr("normalized", r.normalized);
+    // `solution` is part of the wire contract even when a run has none: the
+    // app and the Python oracle read it directly and expect null, not a
+    // missing key.
+    put("solution", r.solution ? exJson(r.solution) : "null");
+    exprs("roots", r.roots);
+    flag("is_explicit", r.isExplicit);
+    expr("explicit_y", r.explicitY);
+    expr("param_x", r.paramX);
+    expr("param_y", r.paramY);
+    put("param_name", q(r.paramName));
+    flag("param_singular", r.paramSingular);
+    exprs("singular", r.singular);
+    expr("wronskian", r.wronskian);
+    flag("independent", r.independent);
+    exprs("envelope", r.envelope);
+    expr("orthogonal", r.orthogonal);
+    flag("orthogonal_explicit", r.orthogonalExplicit);
+    expr("orthogonal_slope", r.orthogonalSlope);
+    expr("trajectory", r.trajectory);
+    flag("trajectory_explicit", r.trajectoryExplicit);
+    expr("trajectory_slope", r.trajectorySlope);
+    put("trajectory_angle", numJson(r.trajectoryAngle));
+    text("trajectory_mode", r.trajectoryMode);
+    exprs("family_branches", r.familyBranches);
+    // The two arrays are parallel, and clients index them together, so they
+    // are always present; an empty family is an empty pair, not a missing key.
+    put("functions", strArrayJson(r.functions));
+    put("functions_latex", mathArrayLatexJson(r.functions));
+    text("family", r.family);
 
     // limits and continuity
-    o << ",\"point\":" << q(r.point);
-    o << ",\"point_latex\":"
-      << q(r.point.empty() ? std::string() : ode::toLatexText(r.point));
-    o << ",\"side\":" << q(r.side);
-    o << ",\"limit_exists\":" << (r.limitExists ? "true" : "false");
-    o << ",\"limit_infinite\":" << (r.limitInfinite ? "true" : "false");
-    o << ",\"limit_sign\":" << r.limitSign;
-    o << ",\"left_exists\":" << (r.leftExists ? "true" : "false");
-    o << ",\"right_exists\":" << (r.rightExists ? "true" : "false");
-    o << ",\"left_infinite\":" << (r.leftInfinite ? "true" : "false");
-    o << ",\"right_infinite\":" << (r.rightInfinite ? "true" : "false");
-    o << ",\"left_sign\":" << r.leftSign;
-    o << ",\"right_sign\":" << r.rightSign;
-    o << ",\"left_value\":" << exJson(r.leftValue);
-    o << ",\"right_value\":" << exJson(r.rightValue);
-    o << ",\"value_defined\":" << (r.valueDefined ? "true" : "false");
-    o << ",\"value_at\":" << exJson(r.valueAt);
-    o << ",\"continuous\":" << (r.continuous ? "true" : "false");
-    o << ",\"discontinuity\":" << q(r.discontinuity);
-    o << ",\"laws\":" << strArrayJson(r.laws);
+    text("point", r.point);
+    if (!r.point.empty()) text("point_latex", ode::toLatexText(r.point));
+    else text("point_latex", std::string());
+    put("side", q(r.side));
+    flag("limit_exists", r.limitExists);
+    flag("limit_infinite", r.limitInfinite);
+    put("limit_sign", std::to_string(r.limitSign));
+    flag("left_exists", r.leftExists);
+    flag("right_exists", r.rightExists);
+    flag("left_infinite", r.leftInfinite);
+    flag("right_infinite", r.rightInfinite);
+    put("left_sign", std::to_string(r.leftSign));
+    put("right_sign", std::to_string(r.rightSign));
+    expr("left_value", r.leftValue);
+    expr("right_value", r.rightValue);
+    flag("value_defined", r.valueDefined);
+    expr("value_at", r.valueAt);
+    flag("continuous", r.continuous);
+    text("discontinuity", r.discontinuity);
+    texts("laws", r.laws);
 
     // calculus extras
-    o << ",\"dimension\":" << r.dimension;
-    o << ",\"definite\":" << (r.definite ? "true" : "false");
-    o << ",\"implicit\":" << (r.implicit ? "true" : "false");
-    o << ",\"improper\":" << (r.improper ? "true" : "false");
-    o << ",\"divergent\":" << (r.divergent ? "true" : "false");
-    o << ",\"singularities\":" << strArrayJson(r.singularities);
+    put("dimension", std::to_string(r.dimension));
+    flag("definite", r.definite);
+    flag("implicit", r.implicit);
+    flag("improper", r.improper);
+    flag("divergent", r.divergent);
+    texts("singularities", r.singularities);
     bool verified = r.ok && r.verified;
-    for (const auto& c : r.checks) if (!c.ok) verified = false;
-    o << ",\"verified\":" << (verified ? "true" : "false");
-    // A non-finite numeric value would serialise as a bare `inf`/`nan` token
-    // and break every consumer's JSON parser, so advertise it as absent.
+    for (const auto& c : r.checks)
+        if (!c.ok) verified = false;
+    flag("verified", verified);
+    // A non-finite numeric value would serialise as a bare inf/nan token and
+    // break every consumer's JSON parser, so it is advertised as absent.
     const bool finiteNumeric = r.hasNumeric && std::isfinite(r.numericValue);
-    o << ",\"has_numeric\":" << (finiteNumeric ? "true" : "false");
-    o << ",\"numeric_value\":"
-      << (finiteNumeric ? numJson(r.numericValue) : "null");
-    o << ",\"vars\":" << strArrayJson(r.vars);
-    o << ",\"lower\":" << strArrayJson(r.lower);
-    o << ",\"upper\":" << strArrayJson(r.upper);
+    // `has_numeric: false` is meaningful (the answer has no numeric value);
+    // omitting the key would make a reader fall back to a different default.
+    put("has_numeric", finiteNumeric ? "true" : "false");
+    put("numeric_value", finiteNumeric ? numJson(r.numericValue) : "null");
+    texts("vars", r.vars);
+    texts("lower", r.lower);
+    texts("upper", r.upper);
 
-    o << ",\"steps\":[";
+    std::string stepsJson = "[";
     for (size_t i = 0; i < r.steps.size(); ++i) {
-        if (i) o << ",";
+        if (i) stepsJson += ",";
         const auto& s = r.steps[i];
+        std::ostringstream so;
+        so << "{\"title\":" << q(s.title) << ",\"note\":" << q(s.note)
+           << ",\"math\":" << exJson(s.math);
         std::string noteMath = s.noteMath;
         if (noteMath.empty() && !s.note.empty() && ode::isMathLine(s.note))
             noteMath = ode::toLatexLine(s.note);
@@ -738,17 +819,15 @@ std::string resultJson(const ode::Result& r) {
         if (noteKey.empty() && s.note.empty() && noteMath.empty()) {
             if (const char* hint = ode::stepHintKey(s.titleKey)) noteKey = hint;
         }
-        o << "{\"title\":" << q(s.title) << ",\"note\":" << q(s.note)
-          << ",\"math\":" << exJson(s.math);
-        if (!s.titleKey.empty()) o << ",\"title_key\":" << q(s.titleKey);
-        if (!noteKey.empty()) o << ",\"note_key\":" << q(noteKey);
-        if (!s.params.empty()) o << ",\"params\":" << s.params;
-        if (!noteMath.empty()) o << ",\"note_math\":" << q(noteMath);
+        if (!s.titleKey.empty()) so << ",\"title_key\":" << q(s.titleKey);
+        if (!noteKey.empty()) so << ",\"note_key\":" << q(noteKey);
+        if (isJsonObjectText(s.params)) so << ",\"params\":" << s.params;
+        if (!noteMath.empty()) so << ",\"note_math\":" << q(noteMath);
         if (noteMath.empty() && s.note.find('\n') != std::string::npos) {
             // A mixed note (prose next to formulas) cannot live in one LaTeX
-            // block, so hand the UI every line with its own formula when the
+            // block, so the UI gets every line with its own formula when the
             // line has one.
-            o << ",\"note_lines\":[";
+            so << ",\"note_lines\":[";
             size_t start = 0;
             bool firstLine = true;
             while (start <= s.note.size()) {
@@ -756,65 +835,71 @@ std::string resultJson(const ode::Result& r) {
                 if (end == std::string::npos) end = s.note.size();
                 std::string line = s.note.substr(start, end - start);
                 if (!line.empty() && line.back() == '\r') line.pop_back();
-                if (!firstLine) o << ",";
+                if (!firstLine) so << ",";
                 firstLine = false;
                 std::string latex =
                     ode::isMathLine(line) ? ode::toLatexLine(line) : std::string();
-                o << "{\"text\":" << q(line) << ",\"latex\":" << q(latex) << "}";
+                so << "{\"text\":" << q(line) << ",\"latex\":" << q(latex) << "}";
                 if (end == s.note.size()) break;
                 start = end + 1;
             }
-            o << "]";
+            so << "]";
         }
-        o << "}";
+        so << "}";
+        stepsJson += so.str();
     }
-    o << "]";
+    stepsJson += "]";
+    put("steps", stepsJson);
 
-    o << ",\"checks\":[";
+    std::string checksJson = "[";
     for (size_t i = 0; i < r.checks.size(); ++i) {
-        if (i) o << ",";
+        if (i) checksJson += ",";
         const auto& c = r.checks[i];
+        std::ostringstream co;
+        co << "{\"name\":" << q(c.name) << ",\"ok\":" << (c.ok ? "true" : "false")
+           << ",\"detail\":" << q(c.detail);
         std::string detailMath = c.detailMath;
         if (detailMath.empty() && !c.detail.empty() && ode::isMathLine(c.detail))
             detailMath = ode::toLatexLine(c.detail);
-        o << "{\"name\":" << q(c.name) << ",\"ok\":"
-          << (c.ok ? "true" : "false") << ",\"detail\":" << q(c.detail);
-        if (!c.nameKey.empty()) o << ",\"name_key\":" << q(c.nameKey);
-        if (!c.detailKey.empty()) o << ",\"detail_key\":" << q(c.detailKey);
-        if (!c.params.empty()) o << ",\"params\":" << c.params;
-        if (!detailMath.empty()) o << ",\"detail_math\":" << q(detailMath);
-        o << "}";
+        if (!c.nameKey.empty()) co << ",\"name_key\":" << q(c.nameKey);
+        if (!c.detailKey.empty()) co << ",\"detail_key\":" << q(c.detailKey);
+        if (isJsonObjectText(c.params)) co << ",\"params\":" << c.params;
+        if (!detailMath.empty()) co << ",\"detail_math\":" << q(detailMath);
+        co << "}";
+        checksJson += co.str();
     }
-    o << "]";
+    checksJson += "]";
+    put("checks", checksJson);
 
-    o << ",\"warnings\":" << strArrayJson(r.warnings);
-    o << ",\"assumptions\":" << strArrayJson(r.assumptions);
+    // Warnings are part of the contract (callers assert on an empty list), so
+    // the key stays even when there is nothing to report.
+    put("warnings", strArrayJson(r.warnings));
+    texts("assumptions", r.assumptions);
 
     // applications of the derivative
-    o << ",\"derivative\":" << exJson(r.derivative);
-    o << ",\"second_derivative\":" << exJson(r.secondDerivative);
-    o << ",\"value\":" << exJson(r.value);
-    o << ",\"slope\":" << exJson(r.slope);
-    o << ",\"tangent\":" << exJson(r.tangent);
-    o << ",\"normal\":" << exJson(r.normal);
-    o << ",\"tangent_slope\":" << exJson(r.tangentSlope);
-    o << ",\"normal_slope\":" << exJson(r.normalSlope);
-    o << ",\"value_a\":" << exJson(r.valueA);
-    o << ",\"value_b\":" << exJson(r.valueB);
-    o << ",\"maximum\":" << exJson(r.maximum);
-    o << ",\"minimum\":" << exJson(r.minimum);
-    o << ",\"maximum_at\":" << exJson(r.maximumAt);
-    o << ",\"minimum_at\":" << exJson(r.minimumAt);
-    o << ",\"function_f\":" << exJson(r.functionF);
-    o << ",\"function_g\":" << exJson(r.functionG);
-    o << ",\"hypotheses_continuous\":" << (r.hypothesesContinuous ? "true" : "false");
-    o << ",\"hypotheses_differentiable\":"
-      << (r.hypothesesDifferentiable ? "true" : "false");
-    o << ",\"rolle_applies\":" << (r.rolleApplies ? "true" : "false");
-    o << ",\"points\":" << exArrayJson(r.points);
-    o << ",\"point_values\":" << exArrayJson(r.pointValues);
-    o << ",\"function_value_a\":" << exJson(r.functionValueA);
-    o << ",\"function_value_b\":" << exJson(r.functionValueB);
+    expr("derivative", r.derivative);
+    expr("second_derivative", r.secondDerivative);
+    expr("value", r.value);
+    expr("slope", r.slope);
+    expr("tangent", r.tangent);
+    expr("normal", r.normal);
+    expr("tangent_slope", r.tangentSlope);
+    expr("normal_slope", r.normalSlope);
+    expr("value_a", r.valueA);
+    expr("value_b", r.valueB);
+    expr("maximum", r.maximum);
+    expr("minimum", r.minimum);
+    expr("maximum_at", r.maximumAt);
+    expr("minimum_at", r.minimumAt);
+    expr("function_f", r.functionF);
+    expr("function_g", r.functionG);
+    flag("hypotheses_continuous", r.hypothesesContinuous);
+    flag("hypotheses_differentiable", r.hypothesesDifferentiable);
+    flag("rolle_applies", r.rolleApplies);
+    exprs("points", r.points);
+    exprs("point_values", r.pointValues);
+    expr("function_value_a", r.functionValueA);
+    expr("function_value_b", r.functionValueB);
 
     auto pointsJson = [](const std::vector<ode::CriticalPointView>& pts) {
         std::string out = "[";
@@ -826,66 +911,74 @@ std::string resultJson(const ode::Result& r) {
         out += "]";
         return out;
     };
-    o << ",\"critical\":" << pointsJson(r.critical);
-    o << ",\"candidates\":" << pointsJson(r.candidates);
-    o << ",\"inflections\":" << pointsJson(r.inflections);
+    put("critical", pointsJson(r.critical));
+    put("candidates", pointsJson(r.candidates));
+    put("inflections", pointsJson(r.inflections));
 
-    o << ",\"pieces\":[";
-    for (size_t i = 0; i < r.pieces.size(); ++i) {
-        if (i) o << ",";
-        const auto& p = r.pieces[i];
-        o << "{\"lo\":" << numJson(p.lo) << ",\"hi\":" << numJson(p.hi)
-          << ",\"lo_inf\":" << (p.loInfinite ? "true" : "false")
-          << ",\"hi_inf\":" << (p.hiInfinite ? "true" : "false") << ",\"sign\":" << p.sign
-          << ",\"trend\":" << q(p.trend) << "}";
+    {
+        std::string piecesJson = "[";
+        for (size_t i = 0; i < r.pieces.size(); ++i) {
+            if (i) piecesJson += ",";
+            const auto& p = r.pieces[i];
+            std::ostringstream po;
+            po << "{\"lo\":" << numJson(p.lo) << ",\"hi\":" << numJson(p.hi)
+               << ",\"lo_inf\":" << (p.loInfinite ? "true" : "false")
+               << ",\"hi_inf\":" << (p.hiInfinite ? "true" : "false")
+               << ",\"sign\":" << p.sign << ",\"trend\":" << q(p.trend) << "}";
+            piecesJson += po.str();
+        }
+        piecesJson += "]";
+        put("pieces", piecesJson);
     }
-    o << "]";
 
     // asymptotes and curve sketching
-    o << ",\"asymptotes\":" << strArrayJson(r.asymptotes);
-    o << ",\"x_intercepts\":" << exArrayJson(r.xIntercepts);
-    o << ",\"y_intercept\":" << exJson(r.yIntercept);
-    o << ",\"has_y_intercept\":" << (r.hasYIntercept ? "true" : "false");
-    o << ",\"sketch\":" << strArrayJson(r.sketch);
+    texts("asymptotes", r.asymptotes);
+    exprs("x_intercepts", r.xIntercepts);
+    expr("y_intercept", r.yIntercept);
+    flag("has_y_intercept", r.hasYIntercept);
+    texts("sketch", r.sketch);
 
     // Taylor / Maclaurin
-    o << ",\"polynomial\":" << exJson(r.polynomial);
-    o << ",\"remainder\":" << exJson(r.remainder);
-    o << ",\"coefficients\":" << exArrayJson(r.coefficients);
+    expr("polynomial", r.polynomial);
+    expr("remainder", r.remainder);
+    exprs("coefficients", r.coefficients);
 
     // definite-integral applications
-    o << ",\"integrand\":" << exJson(r.integrand);
-    o << ",\"application\":" << q(r.application);
+    expr("integrand", r.integrand);
+    text("application", r.application);
 
     // partial derivatives
-    o << ",\"partials\":[";
-    for (size_t i = 0; i < r.partials.size(); ++i) {
-        if (i) o << ",";
-        o << "{\"label\":" << q(r.partials[i].label)
-          << ",\"value\":" << exJson(r.partials[i].value) << "}";
+    {
+        std::string partialsJson = "[";
+        for (size_t i = 0; i < r.partials.size(); ++i) {
+            if (i) partialsJson += ",";
+            partialsJson += "{\"label\":" + q(r.partials[i].label) +
+                            ",\"value\":" + exJson(r.partials[i].value) + "}";
+        }
+        partialsJson += "]";
+        put("partials", partialsJson);
     }
-    o << "]";
-    o << ",\"gradient\":" << exArrayJson(r.gradient);
-    o << ",\"laplacian\":" << exJson(r.laplacian);
-    o << ",\"directional\":" << exJson(r.directional);
-    o << ",\"function_value\":" << exJson(r.functionValue);
-    o << ",\"point_label\":" << q(r.pointLabel);
+    exprs("gradient", r.gradient);
+    expr("laplacian", r.laplacian);
+    expr("directional", r.directional);
+    expr("function_value", r.functionValue);
+    text("point_label", r.pointLabel);
 
     // series convergence
-    o << ",\"series_verdict\":" << q(r.seriesVerdict);
-    o << ",\"series_test\":" << q(r.seriesTest);
-    o << ",\"converges\":" << (r.converges ? "true" : "false");
-    o << ",\"series_sum\":" << exJson(r.seriesSum);
-    o << ",\"partial_sum\":" << numJson(r.partialSum);
-    o << ",\"partial_sums\":" << numArrayJson(r.partialSums);
+    text("series_verdict", r.seriesVerdict);
+    text("series_test", r.seriesTest);
+    flag("converges", r.converges);
+    expr("series_sum", r.seriesSum);
+    put("partial_sum", numJson(r.partialSum));
+    put("partial_sums", numArrayJson(r.partialSums));
 
-    o << ",\"numeric_only\":" << (r.numericOnly ? "true" : "false");
-    o << ",\"numeric_rhs\":" << q(r.numericRhs);
-    o << ",\"numeric_rhs_latex\":"
-      << q(r.numericRhs.empty() ? std::string()
-                                : ode::toLatexText(r.numericRhs));
-    o << ",\"numeric_note\":" << q(r.numericNote);
-    if (!r.numericNoteParams.empty()) o << ",\"numeric_note_params\":" << r.numericNoteParams;
+    flag("numeric_only", r.numericOnly);
+    text("numeric_rhs", r.numericRhs);
+    text("numeric_rhs_latex", r.numericRhs.empty()
+                                  ? std::string()
+                                  : ode::toLatexText(r.numericRhs));
+    text("numeric_note", r.numericNote);
+    if (isJsonObjectText(r.numericNoteParams)) put("numeric_note_params", r.numericNoteParams);
 
     o << "}";
     return o.str();
@@ -944,7 +1037,10 @@ std::vector<ode::Ex> solveAlgebraic(const ode::Ex& expr,
             auto roots = solveAlgebraic(equation, var, depth + 1);
             if (!roots.empty()) return roots;
         } else if (term->name == "exp") {
-            if (!rhs->isNum() || !rhs->num.isNeg()) {
+            // exp(u) = rhs has no solution for rhs <= 0.  Checking only the
+            // negative case returned x = ln(0) for exp(x) = 0.
+            if (!rhs->isNum() ||
+                (!rhs->num.isNeg() && !rhs->num.isZero())) {
                 Ex equation = Add(inner, Mul(Num(-1), Fn("ln", {rhs})));
                 auto roots = solveAlgebraic(equation, var, depth + 1);
                 if (!roots.empty()) return roots;
@@ -972,7 +1068,13 @@ std::vector<ode::Ex> solveAlgebraic(const ode::Ex& expr,
             } else if (term->name == "cos" && rhs->isMinusOne()) {
                 root = Add(pi, twoPiN);
             }
-            if (root) return {root};
+            // The root above is a value for the *whole* argument, not for var.
+            // Solving `inner = root` keeps sin(2x) = 1 from answering x = pi/2.
+            if (root) {
+                Ex equation = Add(inner, Mul(Num(-1), root));
+                auto roots = solveAlgebraic(equation, var, depth + 1);
+                if (!roots.empty()) return roots;
+            }
         }
     }
     return {};
@@ -1080,11 +1182,7 @@ ode::Result handleRaw(const JVal& req) {
         };
         std::vector<std::string> vars = strList("vars");
         if (vars.empty()) {
-            int dim = 1;
-            if (const JVal* d = req.get("dimension"))
-                if (d->kind == JVal::Num) dim = (int)d->n;
-            if (dim < 1) dim = 1;
-            if (dim > 3) dim = 3;
+            const int dim = intArg(req, "dimension", 1, 1, 3);
             static const char* defaults[] = {"x", "y", "z"};
             for (int i = 0; i < dim; ++i) vars.push_back(defaults[i]);
         }
@@ -1104,10 +1202,12 @@ ode::Result handleRaw(const JVal& req) {
                                          req.str("point", "0"), req.str("lang", "en"));
     }
     if (mode == "derivative") {
-        int order = 1;
-        if (const JVal* v = req.get("order")) {
-            if (v->kind == JVal::Num) order = (int)v->n;
-        }
+        // Bounds are enforced by the engine, which answers with the
+        // `derivative_order` code.  Clamping here would silently turn
+        // order 11 into order 10 and report a success.
+        const int order = intArg(req, "order", 1,
+                                 std::numeric_limits<int>::min(),
+                                 std::numeric_limits<int>::max());
         return ode::derivativeExpression(req.str("input"), req.str("x", "x"), order,
                                          req.str("lang", "en"));
     }
@@ -1129,10 +1229,7 @@ ode::Result handleRaw(const JVal& req) {
     }
     // ------------------------------------------- calculus extensions
     if (mode == "taylor") {
-        int order = 4;
-        if (const JVal* v = req.get("order")) {
-            if (v->kind == JVal::Num) order = (int)v->n;
-        }
+        const int order = intArg(req, "order", 4, 0, 30);
         return ode::taylorSeries(req.str("input"), req.str("x", "x"), numberArg(req, "a", 0.0),
                                  order, req.str("lang", "en"));
     }
@@ -1179,10 +1276,7 @@ ode::Result handleRaw(const JVal& req) {
                                        numberList("direction"), req.str("lang", "en"));
     }
     if (mode == "series") {
-        int start = 1;
-        if (const JVal* v = req.get("start")) {
-            if (v->kind == JVal::Num) start = (int)v->n;
-        }
+        const int start = intArg(req, "start", 1, 0, 100000);
         return ode::seriesAnalysis(req.str("input"), req.str("n", "n"), start,
                                    req.str("lang", "en"));
     }
@@ -1360,6 +1454,11 @@ ODE_API char* ode_solve(const char* request_json) {
         const std::string body(request_json);
         JsonParser parser(body);
         JVal req = parser.value();
+        // A request must be exactly one JSON value; trailing bytes are a
+        // malformed request, not silently ignored.
+        parser.ws();
+        if (parser.i != body.size())
+            throw ode::EngineError("bad_request", "trailing characters after JSON request");
         const std::string mode = req.str("mode", "ode");
         if (mode == "sample" || mode == "domain" || mode == "field" ||
             mode == "ode_trajectory" || mode == "surface" ||

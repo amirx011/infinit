@@ -7,6 +7,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 set(SCANNER_SOURCES
     src/image.cpp
+    src/stb_impl.cpp
     src/ink.cpp
     src/inkproto.cpp
     src/trace.cpp
@@ -55,9 +56,11 @@ if(INFINIT_SCANNER_VIDEO)
 endif()
 
 # stb_image is third-party and noisy under -Wall; keep the warning budget for
-# our own code.
+# our own code. Only the isolated STB translation unit is silenced, so the EXIF
+# parser and the OpenCV glue in image.cpp still report their own warnings.
 if(NOT MSVC)
-  set_source_files_properties(src/image.cpp PROPERTIES COMPILE_OPTIONS "-w")
+  set_source_files_properties(src/stb_impl.cpp PROPERTIES COMPILE_OPTIONS "-w")
+  set_source_files_properties(src/image.cpp PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
 endif()
 
 add_executable(scan_debug tools/scan_debug.cpp)

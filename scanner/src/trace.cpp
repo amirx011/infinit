@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <queue>
 
 namespace infinit::scan {
@@ -19,14 +20,6 @@ inline bool ink(const GrayImage& image, int x, int y) {
 /// Eight neighbours, clockwise from north. Zhang-Suen needs this exact order.
 constexpr int kDx[8] = {0, 1, 1, 1, 0, -1, -1, -1};
 constexpr int kDy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
-
-int neighbours(const GrayImage& image, int x, int y) {
-  int count = 0;
-  for (int k = 0; k < 8; ++k) {
-    if (ink(image, x + kDx[k], y + kDy[k])) ++count;
-  }
-  return count;
-}
 
 /// Crossing number of the 8-neighbourhood: how many separate ink arms meet at
 /// this pixel. A thick staircase has three neighbours but only two arms, so
@@ -157,7 +150,16 @@ std::vector<InkStroke> traceStrokes(const GrayImage& binary,
 
   // Connected components of the cut skeleton, each traced in order.
   std::vector<std::vector<std::pair<int, int>>> branches;
-  std::vector<uint8_t> seen(static_cast<std::size_t>(cut.width) * cut.height, 0);
+  const std::size_t pixelCount =
+      static_cast<std::size_t>(cut.width) * cut.height;
+  std::vector<uint8_t> seen(pixelCount, 0);
+  // Membership and walk tables, allocated once for the whole page. A monotonic
+  // mark id makes "reset for the next blob" a single increment instead of a
+  // full-image memset per blob, and replaces the O(|blob|) linear search that
+  // every neighbour probe used to pay.
+  std::vector<int> blobMark(pixelCount, 0);
+  std::vector<int> walkMark(pixelCount, 0);
+  int markId = 0;
   for (int y = 0; y < cut.height; ++y) {
     for (int x = 0; x < cut.width; ++x) {
       if (cut.at(x, y) <= 127) continue;
@@ -182,6 +184,24 @@ std::vector<InkStroke> traceStrokes(const GrayImage& binary,
           queue.emplace(nx, ny);
         }
       }
+      if (++markId == std::numeric_limits<int>::max()) {
+        std::fill(blobMark.begin(), blobMark.end(), 0);
+        std::fill(walkMark.begin(), walkMark.end(), 0);
+        markId = 1;
+      }
+      for (const auto& point : blob) {
+        blobMark[static_cast<std::size_t>(point.second) * cut.width +
+                 point.first] = markId;
+      }
+      const auto inBlob = [&](const std::pair<int, int>& point) {
+        if (point.first < 0 || point.second < 0 || point.first >= cut.width ||
+            point.second >= cut.height) {
+          return false;
+        }
+        return blobMark[static_cast<std::size_t>(point.second) * cut.width +
+                        point.first] == markId;
+      };
+
       int bx0 = blob.front().first, bx1 = bx0;
       int by0 = blob.front().second, by1 = by0;
       for (const auto& point : blob) {
@@ -206,28 +226,28 @@ std::vector<InkStroke> traceStrokes(const GrayImage& binary,
         for (int k = 0; k < 8; ++k) {
           const auto probe = std::make_pair(point.first + kDx[k],
                                             point.second + kDy[k]);
-          if (std::find(blob.begin(), blob.end(), probe) != blob.end()) ++degree;
+          if (inBlob(probe)) ++degree;
         }
         if (degree < bestDegree) {
           bestDegree = degree;
           start = point;
         }
       }
-      std::vector<uint8_t> visited(static_cast<std::size_t>(cut.width) * cut.height, 0);
       std::pair<int, int> current = start;
       ordered.push_back(current);
-      visited[static_cast<std::size_t>(current.second) * cut.width + current.first] = 1;
+      walkMark[static_cast<std::size_t>(current.second) * cut.width +
+               current.first] = markId;
       bool moved = true;
       while (moved) {
         moved = false;
         for (int k = 0; k < 8; ++k) {
           const std::pair<int, int> next{current.first + kDx[k],
                                          current.second + kDy[k]};
-          if (std::find(blob.begin(), blob.end(), next) == blob.end()) continue;
+          if (!inBlob(next)) continue;
           const std::size_t ni =
               static_cast<std::size_t>(next.second) * cut.width + next.first;
-          if (visited[ni]) continue;
-          visited[ni] = 1;
+          if (walkMark[ni] == markId) continue;
+          walkMark[ni] = markId;
           ordered.push_back(next);
           current = next;
           moved = true;
@@ -362,9 +382,11 @@ std::vector<InkStroke> traceStrokes(const GrayImage& binary,
     if (best.aEnd) {
       a.points.insert(a.points.end(), tail.begin(), tail.end());
     } else {
-      std::vector<std::pair<int, int>> head(tail.rbegin(), tail.rend());
-      head.insert(head.end(), a.points.begin(), a.points.end());
-      a.points = std::move(head);
+      // `tail` is already oriented by the reverse above. Reversing it again
+      // through rbegin/rend flipped the joined stroke, so a branch that merged
+      // at its front end came back mirrored.
+      tail.insert(tail.end(), a.points.begin(), a.points.end());
+      a.points = std::move(tail);
     }
     b.points.clear();
     b.merged = true;

@@ -17,6 +17,7 @@
 #include "expr.hpp"
 #include "numeric.hpp"
 #include "poly.hpp"
+#include "topic_common.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -34,22 +35,11 @@
 namespace ode {
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
 
+// Zero-snapping threshold for this workbench; the formatter itself lives in
+// topic_common.hpp so the rule is stated once.
 std::string numStr(double v, int digits = 6) {
-    if (std::isnan(v)) return "nan";
-    if (!std::isfinite(v)) return v < 0 ? "-inf" : "inf";
-    // Numerical integration leaves ~1e-16 noise on coefficients that are
-    // mathematically zero; show those as an honest zero.
-    if (std::fabs(v) < 1e-10) return "0";
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.*g", digits, v);
-    std::string s(buf);
-    if (s.find('.') != std::string::npos && s.find('e') == std::string::npos) {
-        while (!s.empty() && s.back() == '0') s.pop_back();
-        if (!s.empty() && s.back() == '.') s.pop_back();
-    }
-    return s;
+    return formatNumber(v, digits, 1e-10);
 }
 
 // Like numStr, but never rounds a small positive value down to zero.  Used
@@ -67,10 +57,6 @@ std::string rawNumStr(double v, int digits = 6) {
     return s;
 }
 
-Ex numEx(double v) {
-    if (!std::isfinite(v)) return nullptr;
-    return Num(Rational::fromDouble(v));
-}
 
 // n·π/L as a symbolic multiple of π.  Keeping π symbolic avoids printing a
 // huge rational approximation of π, and the usual L = π cancels to n exactly.
@@ -148,29 +134,6 @@ double evalF(const Ex& f, const std::string& x, double xv, const std::string& y 
     return local ? v : std::numeric_limits<double>::quiet_NaN();
 }
 
-void addStep(Result& r, const std::string& titleKey, const Ex& math = nullptr,
-             const std::string& noteKey = "", const std::string& params = "",
-             const std::string& noteMath = "") {
-    Step s;
-    s.titleKey = titleKey;
-    s.math = math;
-    s.noteKey = noteKey;
-    s.params = params;
-    s.noteMath = noteMath;
-    r.steps.push_back(std::move(s));
-}
-
-// A step whose note is engine data (a table or a symbolic rule), not prose.
-void addStepRaw(Result& r, const std::string& titleKey, const Ex& math,
-                const std::string& rawNote) {
-    Step s;
-    s.titleKey = titleKey;
-    s.math = math;
-    s.note = rawNote;
-    r.steps.push_back(std::move(s));
-}
-
-
 
 void baseId(Result& r, const std::string& mode, const std::string& typeId,
             const std::string& variable = "") {
@@ -183,12 +146,6 @@ void baseId(Result& r, const std::string& mode, const std::string& typeId,
     r.verified = true;
 }
 
-void failCode(Result& r, const std::string& code) {
-    r.ok = false;
-    r.errorCode = code;
-    r.verified = false;
-    r.error.clear();
-}
 
 void failFrom(Result& r, const std::exception& e, const char* where) {
     if (const auto* coded = dynamic_cast<const EngineError*>(&e)) {

@@ -267,9 +267,17 @@ inline std::string englishForEngineError(const EngineError& e) {
     if (e.code == "singular") return "The function is undefined at a singular point.";
     if (e.code == "not_integrable") return "This function is not integrable on the interval.";
     if (e.code == "unknown_function") {
-        return e.detail.empty() ? "Unknown function." : ("Unknown function: " +
-               e.detail.substr(e.detail.find(':') == std::string::npos
-                                   ? 0 : e.detail.find(':') + 2));
+        // detail looks like "fn: name".  Never index past the end when the
+        // colon is missing or is the very last character.
+        std::string name = e.detail;
+        const std::size_t colon = e.detail.find(':');
+        if (colon != std::string::npos) {
+            std::size_t start = colon + 1;
+            while (start < e.detail.size() && e.detail[start] == ' ') ++start;
+            name = e.detail.substr(start);
+        }
+        while (!name.empty() && name.back() == ' ') name.pop_back();
+        return name.empty() ? "Unknown function." : ("Unknown function: " + name);
     }
     return localizeError(e.what(), true);
 }
@@ -297,9 +305,9 @@ inline void setCodedFailure(Result& r, const std::exception& e,
 // response.  EngineError carries its own user-facing sentence.
 inline void setFailure(Result& r, bool en, const std::exception& e,
                        const std::string& enPrefix = "", const std::string& faPrefix = "") {
-    (void)en;
-    (void)enPrefix;
-    (void)faPrefix;
+    // A failure is never a success and never verified.
+    r.ok = false;
+    r.verified = false;
     if (const auto* coded = dynamic_cast<const EngineError*>(&e)) {
         r.errorCode = coded->code;
         r.errorDetail = coded->detail;

@@ -88,6 +88,7 @@ if(OpenCV_FOUND)
   set(INFINIT_SCANNER_OPENCV ON)
   list(APPEND ODE_SOURCES
       ${INFINIT_SCANNER_DIR}/src/image.cpp
+      ${INFINIT_SCANNER_DIR}/src/stb_impl.cpp
       ${INFINIT_SCANNER_DIR}/src/ink.cpp
       ${INFINIT_SCANNER_DIR}/src/inkproto.cpp
       ${INFINIT_SCANNER_DIR}/src/trace.cpp
@@ -124,8 +125,18 @@ if(MSVC)
   add_compile_options(/utf-8)
 endif()
 
-if(EXISTS ${INFINIT_SCANNER_DIR}/src/image.cpp AND NOT MSVC)
-  set_source_files_properties(${INFINIT_SCANNER_DIR}/src/image.cpp PROPERTIES COMPILE_OPTIONS "-w")
+# Third-party code keeps its warning suppression in its own translation unit,
+# so the scanner glue (image.cpp, the EXIF parser) is still checked by
+# -Wall -Wextra.
+if(NOT MSVC)
+  if(EXISTS ${INFINIT_SCANNER_DIR}/src/stb_impl.cpp)
+    set_source_files_properties(${INFINIT_SCANNER_DIR}/src/stb_impl.cpp
+        PROPERTIES COMPILE_OPTIONS "-w")
+  endif()
+  if(EXISTS ${INFINIT_SCANNER_DIR}/src/image.cpp)
+    set_source_files_properties(${INFINIT_SCANNER_DIR}/src/image.cpp
+        PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
+  endif()
 endif()
 
 if(ODE_BUILD_STATIC)

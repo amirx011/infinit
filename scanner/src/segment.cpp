@@ -283,16 +283,26 @@ void splitWideComponents(const GrayImage& binary,
     Component right;
     left.box = Box{box.x0, box.y0, box.x0 + best, box.y1};
     right.box = Box{box.x0 + best, box.y0, box.x1, box.y1};
+    // Second pass over the same pixels: the seam is only known now, and the
+    // halves need real centroids. Summing columns cannot give sumY.
     int leftInk = 0;
     int rightInk = 0;
-    for (auto value : columns) {
-      (void)value;
-    }
-    for (int x = 0; x < box.width(); ++x) {
-      if (x < best) {
-        leftInk += columns[static_cast<size_t>(x)];
-      } else {
-        rightInk += columns[static_cast<size_t>(x)];
+    double leftSumX = 0.0;
+    double leftSumY = 0.0;
+    double rightSumX = 0.0;
+    double rightSumY = 0.0;
+    for (int y = std::max(0, box.y0); y < std::min(binary.height, box.y1); ++y) {
+      for (int x = std::max(0, box.x0); x < std::min(binary.width, box.x1); ++x) {
+        if (binary.at(x, y) <= 127) continue;
+        if (x - box.x0 < best) {
+          ++leftInk;
+          leftSumX += x;
+          leftSumY += y;
+        } else {
+          ++rightInk;
+          rightSumX += x;
+          rightSumY += y;
+        }
       }
     }
     // Both halves must carry real ink and look like glyphs, otherwise this was
@@ -316,10 +326,17 @@ void splitWideComponents(const GrayImage& binary,
     }
     left.pixels = leftInk;
     right.pixels = rightInk;
-    left.id = static_cast<int>(out.size());
+    left.sumX = leftSumX;
+    left.sumY = leftSumY;
+    right.sumX = rightSumX;
+    right.sumY = rightSumY;
     out.push_back(left);
-    right.id = static_cast<int>(out.size());
     out.push_back(right);
+  }
+  // Ids must match positions: a split inserted two components, so the ids of
+  // everything after it are stale until this re-index.
+  for (std::size_t i = 0; i < out.size(); ++i) {
+    out[i].id = static_cast<int>(i);
   }
   *components = std::move(out);
 }

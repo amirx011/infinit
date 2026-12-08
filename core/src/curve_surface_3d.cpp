@@ -4,6 +4,7 @@
 
 #include "expr.hpp"
 #include "numeric.hpp"
+#include "topic_common.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,7 +17,6 @@ namespace ode {
 namespace {
 
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
-constexpr double kPi = 3.14159265358979323846;
 
 // Parses one coordinate expression, rejects any symbol outside the declared
 // variables (plus the constants the evaluator understands) and compiles it to

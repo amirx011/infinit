@@ -5,8 +5,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <sstream>
-#include <unordered_map>
 
 namespace ode {
 
@@ -106,13 +106,45 @@ Ex Num(Rational r) {
 }
 Ex Int(long long v) { return Num(v); }
 Ex Sym(const std::string& s) {
-    static std::unordered_map<std::string, Ex> cache;
-    auto it = cache.find(s);
-    if (it != cache.end()) return it->second;
-    auto e = std::make_shared<Expr>();
-    e->kind = Kind::Sym; e->name = s;
-    cache.emplace(s, e);
-    return e;
+    // Symbols are immutable nodes, so the common ones live as function-local
+    // static singletons.  A shared mutable cache here used to be read and
+    // rehashed concurrently by every ode_solve() call, and it pinned arbitrary
+    // caller strings (whole formulas) in RAM for the life of the process.
+    auto make = [](const char* name) {
+        auto e = std::make_shared<Expr>();
+        e->kind = Kind::Sym;
+        e->name = name;
+        return e;
+    };
+    switch (s.size()) {
+        case 1:
+            if (s == "x") { static const Ex k = make("x"); return k; }
+            if (s == "y") { static const Ex k = make("y"); return k; }
+            if (s == "z") { static const Ex k = make("z"); return k; }
+            if (s == "t") { static const Ex k = make("t"); return k; }
+            if (s == "u") { static const Ex k = make("u"); return k; }
+            if (s == "v") { static const Ex k = make("v"); return k; }
+            if (s == "s") { static const Ex k = make("s"); return k; }
+            if (s == "n") { static const Ex k = make("n"); return k; }
+            if (s == "e") { static const Ex k = make("e"); return k; }
+            if (s == "c") { static const Ex k = make("c"); return k; }
+            if (s == "C") { static const Ex k = make("C"); return k; }
+            break;
+        case 2:
+            if (s == "pi") { static const Ex k = make("pi"); return k; }
+            if (s == "C1") { static const Ex k = make("C1"); return k; }
+            if (s == "C2") { static const Ex k = make("C2"); return k; }
+            break;
+        case 3:
+            if (s == "inf") { static const Ex k = make("inf"); return k; }
+            if (s == "C3") { static const Ex k = make("C3"); return k; }
+            break;
+        default:
+            break;
+    }
+    // Anything else (user variables, parameter names) is a fresh node, so the
+    // caller's string is released with the expression that owns it.
+    return make(s.c_str());
 }
 
 bool equals(const Ex& a, const Ex& b) {
@@ -427,7 +459,6 @@ Ex Mul(const std::vector<Ex>& factors) {
     if (coeff.isZero()) return Num(0);
     if (out.empty()) return Num(coeff);
     if (out.size() == 1 && coeff.isOne()) return out[0];
-    if (coeff.isOne() && out.size() == 1) return out[0];
     std::sort(out.begin(), out.end(), [](const Ex& a, const Ex& b) { return compareExpr(a, b) < 0; });
     auto e = std::make_shared<Expr>();
     e->kind = Kind::Mul;
@@ -455,7 +486,8 @@ static bool piMultiple(const Ex& a, Rational& k) {
 }
 
 static void reducePi(Rational& k) {
-    // reduce to [0,2)
+    // reduce to [0,2); skip the wrap when 2 * den would overflow int64.
+    if (k.d <= 0 || k.d > std::numeric_limits<long long>::max() / 2) return;
     long long den = k.d;
     long long num = k.n % (2 * den);
     if (num < 0) num += 2 * den;
@@ -487,9 +519,13 @@ static bool exactTrig(const std::string& fn, const Rational& k0, Rational& out) 
         if (k.n == 0) { out = 0; return true; }
         // sin(pi - a) = sin(a), sin(pi + a) = -sin(a)
         if (k.n == 3 && k.d == 2) { out = -1; return true; }
-        if (k.n * 6 % k.d == 0) {
+        // Rational values only exist for denominators 1, 2, 3 and 6; the guard
+        // keeps the multiplication below from overflowing on a huge rational.
+        if (k.d > 0 && k.d <= 6 && 6 % k.d == 0) {
             Rational t = k;
-            if (t.n > t.d) t = Rational(t.n - 2 * t.d, t.d);
+            // k in (1, 2): sin(k*pi) = -sin((k-1)*pi).  Subtracting 1 (not 2)
+            // keeps t inside (0, 1), which is where the table below lives.
+            if (t.n > t.d) t = Rational(t.n - t.d, t.d);
             Rational s;
             if (sinVal(t, s)) {
                 if (k.n > k.d) s = -s;
@@ -540,7 +576,6 @@ Ex Fn(const std::string& name, const std::vector<Ex>& args) {
     if (name == "ln" || name == "log") {
         if (args[0]->isOne()) return Num(0);
         if (args[0]->isSym("e")) return Num(1);
-        if (args[0]->isSym("pi")) return Sym("ln(pi)"); // keep symbolic
         if (args[0]->isFunc("exp")) return args[0]->args[0];
         if (args[0]->isPow() && args[0]->args[0]->isSym("e")) return args[0]->args[1];
     }
@@ -611,7 +646,10 @@ Ex Fn(const std::string& name, const std::vector<Ex>& args) {
     }
     if (name == "gamma" && args[0]->isNum()) {
         const Rational& q = args[0]->num;
-        if (q.isInt() && q.n > 0) {
+        // gamma(n) = (n-1)!; 20! is the largest factorial that fits in int64.
+        // Above that the loop would overflow signed arithmetic (UB) and a huge
+        // argument would spin the CPU, so keep it symbolic instead.
+        if (q.isInt() && q.n > 0 && q.n <= 21) {
             long long r = 1;
             for (long long i = 2; i <= q.n - 1; ++i) r *= i;
             return Num(r);

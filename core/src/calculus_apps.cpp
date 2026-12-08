@@ -6,6 +6,7 @@
 #include "limits.hpp"
 #include "numeric.hpp"
 #include "poles.hpp"
+#include "topic_common.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -17,16 +18,10 @@
 namespace ode {
 namespace {
 
+// Zero-snapping threshold for this workbench; the formatter itself lives in
+// topic_common.hpp so the rule is stated once.
 std::string numStr(double v, int digits = 6) {
-    if (!std::isfinite(v)) return v < 0 ? "-inf" : "inf";
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.*g", digits, v);
-    std::string s(buf);
-    if (s.find('.') != std::string::npos && s.find('e') == std::string::npos) {
-        while (!s.empty() && s.back() == '0') s.pop_back();
-        if (!s.empty() && s.back() == '.') s.pop_back();
-    }
-    return s;
+    return formatNumber(v, digits, 0.0);
 }
 
 // Students type the function in whatever shape they have, so the analytic
@@ -52,12 +47,6 @@ double evalConst(const Ex& e, bool* ok) {
     return evalReal(e, vars, ok);
 }
 
-// Num(double) would silently truncate through the Num(long long) overload, so
-// every real value has to travel through Rational::fromDouble.
-Ex numEx(double v) {
-    if (!std::isfinite(v)) return nullptr;
-    return Num(Rational::fromDouble(v));
-}
 
 // Snap a numerical value to a nearby simple rational so the answer prints as an
 // exact fraction when it really is one, and as a decimal otherwise.
@@ -256,17 +245,6 @@ std::string trendCode(int sign, bool zero) {
     return zero ? "constant" : "undecided";
 }
 
-void addStep(Result& r, const std::string& titleKey, const Ex& math = nullptr,
-             const std::string& noteKey = "", const std::string& params = "",
-             const std::string& noteMath = "") {
-    Step s;
-    s.titleKey = titleKey;
-    s.math = math;
-    s.noteKey = noteKey;
-    s.params = params;
-    s.noteMath = noteMath;
-    r.steps.push_back(std::move(s));
-}
 
 void setAppFailure(Result& r, const std::exception& e, const char* where) {
     if (const auto* coded = dynamic_cast<const EngineError*>(&e)) {

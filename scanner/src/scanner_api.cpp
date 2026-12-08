@@ -15,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <vector>
 
@@ -36,15 +37,28 @@ namespace {
 /// it and never frees it.
 using ScannerValidator = int (*)(const char* expression, const char** error);
 
-std::mutex gMutex;
-/// Personal stroke prototypes. Separate from the raster prototypes because the
-/// ink path can use information the bitmap lost (§12A.5).
-infinit::scan::InkPrototypeBank gInkBank;
-infinit::scan::TemplateBank gBank;
-std::unique_ptr<infinit::scan::HybridClassifier> gClassifier;
-ScannerValidator gValidator = nullptr;
+/// The recognition engine. Printed templates, the two-tier classifier built on
+/// them and the personal stroke bank live behind shared_ptr, so a read is a
+/// cheap snapshot: the decode/classify/structure pipeline then runs with no
+/// lock held, and a writer clones the object it changes and republishes it. A
+/// reader never observes a half-mutated bank.
+struct EngineState {
+  std::shared_ptr<const infinit::scan::TemplateBank> bank;
+  std::shared_ptr<infinit::scan::HybridClassifier> classifier;
+  std::shared_ptr<infinit::scan::InkPrototypeBank> inkBank =
+      std::make_shared<infinit::scan::InkPrototypeBank>();
+  bool bankLoaded = false;
+};
+
+std::shared_mutex gEngineMutex;
+EngineState gEngine;
+
+/// The correction sheet edits one session at a time. Holds are short: the
+/// reading pipeline never runs under this lock.
+std::mutex gSessionMutex;
+
+std::atomic<ScannerValidator> gValidator{nullptr};
 std::atomic<bool> gCancelled{false};
-bool gBankLoaded = false;
 
 /// Which stage the current read is inside, so the UI can name the running
 /// stage instead of showing a spinner that hides it. 0 means idle.
@@ -54,6 +68,36 @@ std::atomic<int> gStage{0};
 bool cancelled() { return gCancelled.load(std::memory_order_relaxed); }
 
 void setStage(int stage) { gStage.store(stage, std::memory_order_relaxed); }
+
+EngineState engineSnapshot() {
+  std::shared_lock<std::shared_mutex> lock(gEngineMutex);
+  return gEngine;
+}
+
+/// Publish a clone. Writers build it outside the lock, so copying a large
+/// prototype set never blocks a concurrent reading thread.
+void publishClassifier(std::shared_ptr<infinit::scan::HybridClassifier> next) {
+  std::unique_lock<std::shared_mutex> lock(gEngineMutex);
+  gEngine.classifier = std::move(next);
+}
+
+void publishInkBank(std::shared_ptr<infinit::scan::InkPrototypeBank> next) {
+  std::unique_lock<std::shared_mutex> lock(gEngineMutex);
+  gEngine.inkBank = std::move(next);
+}
+
+/// Guarantees stage 0 (idle) on every early return, cancellation or exception.
+/// A successful read sets `keep` so the final stage stays visible until the
+/// next read starts.
+struct StageGuard {
+  bool keep = false;
+  StageGuard() = default;
+  StageGuard(const StageGuard&) = delete;
+  StageGuard& operator=(const StageGuard&) = delete;
+  ~StageGuard() {
+    if (!keep) setStage(0);
+  }
+};
 
 /// A scanned image kept between calls so the correction sheet can rebuild the
 /// reading without decoding, binarising or segmenting again. Only the newest
@@ -161,7 +205,12 @@ std::map<int, std::string> parseOverrides(const char* json) {
     ++i;
     bool digits = !key.empty();
     for (char c : key) digits = digits && std::isdigit(static_cast<unsigned char>(c));
-    if (digits) out[std::stoi(key)] = value;
+    if (!digits) continue;
+    try {
+      out[std::stoi(key)] = value;
+    } catch (const std::exception&) {
+      // A key that does not fit an int names no symbol.
+    }
   }
   return out;
 }
@@ -504,12 +553,13 @@ ReadingOutcome readOutcome(const infinit::scan::GrayImage& binary,
                            const infinit::scan::Segmentation& segmentation,
                            const std::vector<std::string>* labels,
                            const infinit::scan::StructureOptions& structure,
+                           const infinit::scan::HybridClassifier& classifier,
                            const PostClassify& postClassify = {}) {
   using namespace infinit::scan;
   ReadingOutcome out;
   double start = nowMs();
   std::vector<GlyphMatch> matches =
-      classifySymbols(binary, segmentation, *gClassifier, labels);
+      classifySymbols(binary, segmentation, classifier, labels);
   out.timing.classifyMs = nowMs() - start;
   if (postClassify) postClassify(segmentation, &matches);
 
@@ -518,12 +568,14 @@ ReadingOutcome readOutcome(const infinit::scan::GrayImage& binary,
   out.reading = buildReading(segmentation, matches, structure);
   out.timing.structureMs = nowMs() - start;
 
-  if (gValidator != nullptr && out.reading.kind == "expression") {
+  const ScannerValidator validatorFn =
+      gValidator.load(std::memory_order_acquire);
+  if (validatorFn != nullptr && out.reading.kind == "expression") {
     setStage(5);
-    const Validator validator = [](const std::string& expression,
-                                   std::string* error) {
+    const Validator validator = [validatorFn](const std::string& expression,
+                                              std::string* error) {
       const char* raw = nullptr;
-      const int ok = gValidator(expression.c_str(), &raw);
+      const int ok = validatorFn(expression.c_str(), &raw);
       if (ok == 0 && error != nullptr && raw != nullptr) *error = raw;
       return ok != 0;
     };
@@ -544,39 +596,57 @@ ReadingOutcome readOutcome(const infinit::scan::GrayImage& binary,
   return out;
 }
 
-char* readJson(const uint8_t* data, std::size_t size,
-               const std::vector<std::string>* labels) {
+/// Decodes, binarises and segments once. Returns nullptr on success, or the
+/// ready-to-return error document when the photo cannot be read. Shared by the
+/// plain and the override path so an override read never decodes the same JPEG
+/// twice.
+char* preparePhoto(const uint8_t* data, std::size_t size,
+                   infinit::scan::PreprocessResult* pre,
+                   infinit::scan::Segmentation* segmentation,
+                   ReadingTiming* timing) {
   using namespace infinit::scan;
   if (cancelled()) {
     return duplicate(errorJson("cancelled: before preprocessing", "cancelled"));
   }
-  ReadingTiming timing;
   setStage(1);
   double start = nowMs();
-  const PreprocessResult pre =
-      preprocess(decodeImage(data, size), PreprocessOptions{});
-  timing.preprocessMs = nowMs() - start;
+  const infinit::scan::GrayImage source = decodeImage(data, size);
+  if (source.empty()) {
+    return duplicate(errorJson("decoded image is empty"));
+  }
+  *pre = preprocess(source, PreprocessOptions{});
+  timing->preprocessMs = nowMs() - start;
   if (cancelled()) {
     return duplicate(errorJson("cancelled: after preprocessing", "cancelled"));
   }
 
   setStage(2);
   start = nowMs();
-  const Segmentation segmentation = segment(pre.binary, SegmentOptions{});
-  timing.segmentMs = nowMs() - start;
+  *segmentation = segment(pre->binary, SegmentOptions{});
+  timing->segmentMs = nowMs() - start;
   if (cancelled()) {
     return duplicate(errorJson("cancelled: after segmentation", "cancelled"));
   }
-  if (segmentation.symbols.empty()) {
+  if (segmentation->symbols.empty()) {
     return duplicate(errorJson("no_components: no symbols found"));
   }
-  if (segmentation.overSegmented) {
+  if (segmentation->overSegmented) {
     return duplicate(errorJson("over_segmented: too many symbols; crop closer"));
   }
+  return nullptr;
+}
 
+/// Stages 3-6 over an already decoded and segmented photo.
+char* readPreprocessed(const infinit::scan::PreprocessResult& pre,
+                       const infinit::scan::Segmentation& segmentation,
+                       ReadingTiming timing,
+                       const std::vector<std::string>* labels,
+                       const infinit::scan::HybridClassifier& classifier) {
+  using namespace infinit::scan;
   setStage(3);
-  ReadingOutcome outcome =
-      readOutcome(pre.binary, segmentation, labels, infinit::scan::StructureOptions{});
+  ReadingOutcome outcome = readOutcome(
+      pre.binary, segmentation, labels, infinit::scan::StructureOptions{},
+      classifier);
   if (cancelled()) {
     return duplicate(errorJson("cancelled: after recognition", "cancelled"));
   }
@@ -614,10 +684,15 @@ char* sessionJson(std::uint64_t id, const std::vector<std::string>* labels) {
   if (!gSession || gSession->id != id) {
     return duplicate(errorJson("the scan session has expired"));
   }
+  const EngineState engine = engineSnapshot();
+  if (!engine.classifier) {
+    return duplicate(errorJson("template bank is not loaded"));
+  }
   infinit::scan::StructureOptions structure;
   structure.overrides = gSession->structureOverrides;
   const ReadingOutcome outcome =
-      readOutcome(gSession->binary, gSession->segmentation, labels, structure);
+      readOutcome(gSession->binary, gSession->segmentation, labels, structure,
+                  *engine.classifier);
   ReadingTiming timing = outcome.timing;
   timing.preprocessMs = gSession->preprocessMs;
   timing.segmentMs = gSession->segmentMs;
@@ -635,8 +710,7 @@ extern "C" {
 /// Injects the Core parser. Call once before reading; pass nullptr to disable
 /// repair. The callback runs on the reading thread and must be fast.
 void scanner_set_validator(ScannerValidator validate) {
-  std::lock_guard<std::mutex> lock(gMutex);
-  gValidator = validate;
+  gValidator.store(validate, std::memory_order_release);
 }
 
 /// Requests cancellation of the running recognition. Safe to call from another
@@ -652,30 +726,42 @@ int scanner_stage() { return gStage.load(std::memory_order_relaxed); }
 /// call this before loading, so a second scan never rebuilds the classifier
 /// and never drops the personal prototypes attached to it.
 int scanner_bank_loaded() {
-  std::lock_guard<std::mutex> lock(gMutex);
-  return gBankLoaded ? 1 : 0;
+  std::shared_lock<std::shared_mutex> lock(gEngineMutex);
+  return gEngine.bankLoaded ? 1 : 0;
 }
 
 /// Loads the template bank from the bytes of glyph_templates.bin. Returns 1 on
 /// success. Safe to call more than once.
-int scanner_load_templates(const uint8_t* data, std::size_t size) {  if (data == nullptr || size == 0) return 0;
-  std::lock_guard<std::mutex> lock(gMutex);
+int scanner_load_templates(const uint8_t* data, std::size_t size) {
+  if (data == nullptr || size == 0) return 0;
+  // Build the bank and its classifier outside the lock: a read that is already
+  // running keeps the old snapshot alive instead of stalling behind the build.
+  auto bank = std::make_shared<infinit::scan::TemplateBank>();
   std::string error;
-  gBankLoaded = gBank.loadFromMemory(data, size, &error);
-  if (gBankLoaded) {
-    gClassifier = std::make_unique<infinit::scan::HybridClassifier>(gBank);
+  const bool loaded = bank->loadFromMemory(data, size, &error);
+  std::shared_ptr<infinit::scan::HybridClassifier> classifier;
+  if (loaded) classifier = std::make_shared<infinit::scan::HybridClassifier>(*bank);
+  {
+    std::unique_lock<std::shared_mutex> lock(gEngineMutex);
+    gEngine.bank = std::move(bank);
+    gEngine.classifier = std::move(classifier);
+    gEngine.bankLoaded = loaded;
   }
-  return gBankLoaded ? 1 : 0;
+  return loaded ? 1 : 0;
 }
 
 /// Loads a prototype set (Tier B, kNN). Plain data, not a model: the app can
 /// ship a bundled set and merge the user's own samples. Returns 1 on success.
 int scanner_load_prototypes(const uint8_t* data, std::size_t size) {
   if (data == nullptr || size == 0) return 0;
-  std::lock_guard<std::mutex> lock(gMutex);
-  if (!gBankLoaded || !gClassifier) return 0;
+  const EngineState engine = engineSnapshot();
+  if (!engine.bankLoaded || !engine.classifier) return 0;
+  // Copy-on-write: the running read keeps classifying against the old set.
+  auto next = std::make_shared<infinit::scan::HybridClassifier>(*engine.classifier);
   std::string error;
-  return gClassifier->prototypes().loadFromMemory(data, size, &error) ? 1 : 0;
+  if (!next->prototypes().loadFromMemory(data, size, &error)) return 0;
+  publishClassifier(std::move(next));
+  return 1;
 }
 
 /// Adds one labelled sample from a PNG that contains a single symbol. Used by
@@ -683,12 +769,15 @@ int scanner_load_prototypes(const uint8_t* data, std::size_t size) {
 int scanner_add_prototype(const char* label, const uint8_t* png,
                           std::size_t size) {
   if (label == nullptr || png == nullptr || size == 0) return 0;
-  std::lock_guard<std::mutex> lock(gMutex);
-  if (!gBankLoaded || !gClassifier) return 0;
+  const EngineState engine = engineSnapshot();
+  if (!engine.bankLoaded || !engine.classifier) return 0;
   try {
     const infinit::scan::GrayImage image =
         infinit::scan::decodeImage(png, size);
-    return gClassifier->prototypes().addFromImage(image, label) ? 1 : 0;
+    auto next = std::make_shared<infinit::scan::HybridClassifier>(*engine.classifier);
+    if (!next->prototypes().addFromImage(image, label)) return 0;
+    publishClassifier(std::move(next));
+    return 1;
   } catch (const std::exception&) {
     return 0;
   }
@@ -696,17 +785,19 @@ int scanner_add_prototype(const char* label, const uint8_t* png,
 
 /// Number of loaded prototypes, so the app can show "personal samples: N".
 std::size_t scanner_prototype_count() {
-  std::lock_guard<std::mutex> lock(gMutex);
-  if (!gClassifier) return 0;
-  return gClassifier->prototypes().size();
+  const EngineState engine = engineSnapshot();
+  if (!engine.classifier) return 0;
+  return engine.classifier->prototypes().size();
 }
 
 /// Handwriting mode: the personal prototypes answer before the printed
 /// templates. Returns 1 on success.
 int scanner_set_handwriting_mode(int enabled) {
-  std::lock_guard<std::mutex> lock(gMutex);
-  if (!gClassifier) return 0;
-  gClassifier->setPreferPrototypes(enabled != 0);
+  const EngineState engine = engineSnapshot();
+  if (!engine.classifier) return 0;
+  auto next = std::make_shared<infinit::scan::HybridClassifier>(*engine.classifier);
+  next->setPreferPrototypes(enabled != 0);
+  publishClassifier(std::move(next));
   return 1;
 }
 
@@ -715,10 +806,10 @@ int scanner_set_handwriting_mode(int enabled) {
 uint8_t* scanner_export_prototypes(std::size_t* out_size) {
   if (out_size == nullptr) return nullptr;
   *out_size = 0;
-  std::lock_guard<std::mutex> lock(gMutex);
-  if (!gClassifier) return nullptr;
+  const EngineState engine = engineSnapshot();
+  if (!engine.classifier) return nullptr;
   std::vector<uint8_t> bytes;
-  if (!gClassifier->prototypes().serialize(&bytes) || bytes.empty()) {
+  if (!engine.classifier->prototypes().serialize(&bytes) || bytes.empty()) {
     return nullptr;
   }
   auto* out = static_cast<uint8_t*>(std::malloc(bytes.size()));
@@ -736,13 +827,23 @@ char* scanner_read(const uint8_t* data, std::size_t size) {
   if (data == nullptr || size == 0) {
     return duplicate(errorJson("empty image"));
   }
-  std::lock_guard<std::mutex> lock(gMutex);
-  if (!gBankLoaded) {
+  const EngineState engine = engineSnapshot();
+  if (!engine.bankLoaded || !engine.classifier) {
     return duplicate(errorJson("template bank is not loaded"));
   }
   gCancelled.store(false, std::memory_order_relaxed);
+  StageGuard guard;
   try {
-    return readJson(data, size, nullptr);
+    infinit::scan::PreprocessResult pre;
+    infinit::scan::Segmentation segmentation;
+    ReadingTiming timing;
+    if (char* failure = preparePhoto(data, size, &pre, &segmentation, &timing)) {
+      return failure;
+    }
+    char* out =
+        readPreprocessed(pre, segmentation, timing, nullptr, *engine.classifier);
+    guard.keep = true;
+    return out;
   } catch (const std::exception& error) {
     return duplicate(errorJson(error.what()));
   }
@@ -756,20 +857,27 @@ char* scanner_read_with_overrides(const uint8_t* data, std::size_t size,
   if (data == nullptr || size == 0) {
     return duplicate(errorJson("empty image"));
   }
-  std::lock_guard<std::mutex> lock(gMutex);
-  if (!gBankLoaded) {
+  const EngineState engine = engineSnapshot();
+  if (!engine.bankLoaded || !engine.classifier) {
     return duplicate(errorJson("template bank is not loaded"));
   }
   gCancelled.store(false, std::memory_order_relaxed);
+  StageGuard guard;
   try {
-    GrayImage source = decodeImage(data, size);
-    if (source.empty()) return duplicate(errorJson("decoded image is empty"));
-    // Symbol ids come from a segmentation pass; labels are indexed by id.
-    const PreprocessResult pre = preprocess(source, PreprocessOptions{});
-    const Segmentation segmentation = segment(pre.binary, SegmentOptions{});
+    PreprocessResult pre;
+    Segmentation segmentation;
+    ReadingTiming timing;
+    if (char* failure = preparePhoto(data, size, &pre, &segmentation, &timing)) {
+      return failure;
+    }
+    // Symbol ids come from the same segmentation pass, so labels are indexed
+    // by id and the photo is decoded exactly once.
     const std::vector<std::string> labels =
         labelsFor(segmentation.symbols.size(), overrides_json);
-    return readJson(data, size, &labels);
+    char* out = readPreprocessed(pre, segmentation, timing, &labels,
+                                 *engine.classifier);
+    guard.keep = true;
+    return out;
   } catch (const std::exception& error) {
     return duplicate(errorJson(error.what()));
   }
@@ -791,8 +899,9 @@ struct InkOutcome {
 };
 
 InkOutcome runInkDocument(const infinit::scan::InkDocument& document,
-                          const char* overrides_json,
-                          const char* profile) {
+                          const char* overrides_json, const char* profile,
+                          const infinit::scan::HybridClassifier& classifier,
+                          const infinit::scan::InkPrototypeBank& inkBank) {
   using namespace infinit::scan;
   InkOutcome out;
   out.profile = profile != nullptr ? profile : "ink";
@@ -806,7 +915,7 @@ InkOutcome runInkDocument(const infinit::scan::InkDocument& document,
   }
   // `document` is a parameter now; the rest of the function is unchanged.
   double start = nowMs();
-  out.ink = segmentInk(document, gClassifier.get());
+  out.ink = segmentInk(document, &classifier);
   out.timing.preprocessMs = nowMs() - start;
   if (out.ink.segmentation.symbols.empty()) {
     out.error = "no_components: no ink groups found";
@@ -821,10 +930,10 @@ InkOutcome runInkDocument(const infinit::scan::InkDocument& document,
   // bank gets a real vote. A raster prototype cannot tell a two-stroke "x"
   // from a one-stroke blob; a point cloud can.
   PostClassify strokeVote;
-  if (!gInkBank.empty()) {
+  if (!inkBank.empty()) {
     const InkDocument* documentPtr = &document;
     const InkSegmentation* inkPtr = &out.ink;
-    strokeVote = [documentPtr, inkPtr, hasOverrides, &labels](
+    strokeVote = [documentPtr, inkPtr, &inkBank, hasOverrides, &labels](
                      const infinit::scan::Segmentation& segmentation,
                      std::vector<infinit::scan::GlyphMatch>* matches) {
       for (std::size_t i = 0; i < matches->size() &&
@@ -832,7 +941,8 @@ InkOutcome runInkDocument(const infinit::scan::InkDocument& document,
                               i < segmentation.symbols.size();
            ++i) {
         if (hasOverrides && i < labels.size() && !labels[i].empty()) continue;
-        const CloudMatch vote = gInkBank.match(documentPtr->strokes, inkPtr->groups[i]);
+        const CloudMatch vote =
+            inkBank.match(documentPtr->strokes, inkPtr->groups[i]);
         if (vote.label.empty() || !vote.confident) continue;
         if (vote.score < 0.60) continue;
         GlyphMatch& match = (*matches)[i];
@@ -849,7 +959,7 @@ InkOutcome runInkDocument(const infinit::scan::InkDocument& document,
   ReadingOutcome reading =
       readOutcome(out.ink.binary, out.ink.segmentation,
                   hasOverrides ? &labels : nullptr,
-                  infinit::scan::StructureOptions{}, strokeVote);
+                  infinit::scan::StructureOptions{}, classifier, strokeVote);
   reading.timing.preprocessMs = out.timing.preprocessMs;
   out.timing = reading.timing;
   out.reading = std::move(reading.reading);
@@ -869,28 +979,33 @@ std::string inkJson(const InkOutcome& out) {
 
 /// Board strokes: decode the ink buffer, then hand it to the shared path.
 InkOutcome runInk(const uint8_t* data, std::size_t size,
-                  const char* overrides_json) {
+                  const char* overrides_json,
+                  const infinit::scan::HybridClassifier& classifier,
+                  const infinit::scan::InkPrototypeBank& inkBank) {
   InkOutcome out;
   if (data == nullptr || size == 0) {
     out.error = "empty ink";
     return out;
   }
   return runInkDocument(infinit::scan::decodeInk(data, size), overrides_json,
-                        "ink");
+                        "ink", classifier, inkBank);
 }
 
 /// Reads stroke input. The JSON is the same contract as a photo read.
 char* scanner_read_ink(const uint8_t* data, std::size_t size) {
-  std::lock_guard<std::mutex> lock(gMutex);
-  if (!gBankLoaded) {
+  const EngineState engine = engineSnapshot();
+  if (!engine.bankLoaded || !engine.classifier) {
     return duplicate(errorJson("template bank is not loaded"));
   }
   gCancelled.store(false, std::memory_order_relaxed);
+  StageGuard stage;
   setStage(1);
   try {
-    const InkOutcome out = runInk(data, size, nullptr);
+    const InkOutcome out =
+        runInk(data, size, nullptr, *engine.classifier, *engine.inkBank);
     if (!out.ok) return duplicate(errorJson(out.error));
     setStage(6);
+    stage.keep = true;
     return duplicate(inkJson(out));
   } catch (const std::exception& error) {
     return duplicate(errorJson(error.what()));
@@ -900,14 +1015,18 @@ char* scanner_read_ink(const uint8_t* data, std::size_t size) {
 /// Reads stroke input with manual labels, indexed by ink symbol id.
 char* scanner_read_ink_with_overrides(const uint8_t* data, std::size_t size,
                                       const char* overrides_json) {
-  std::lock_guard<std::mutex> lock(gMutex);
-  if (!gBankLoaded) {
+  const EngineState engine = engineSnapshot();
+  if (!engine.bankLoaded || !engine.classifier) {
     return duplicate(errorJson("template bank is not loaded"));
   }
   gCancelled.store(false, std::memory_order_relaxed);
+  StageGuard stage;
   try {
-    const InkOutcome out = runInk(data, size, overrides_json);
+    const InkOutcome out = runInk(data, size, overrides_json,
+                                  *engine.classifier, *engine.inkBank);
     if (!out.ok) return duplicate(errorJson(out.error));
+    setStage(6);
+    stage.keep = true;
     return duplicate(inkJson(out));
   } catch (const std::exception& error) {
     return duplicate(errorJson(error.what()));
@@ -917,15 +1036,21 @@ char* scanner_read_ink_with_overrides(const uint8_t* data, std::size_t size,
 /// Opens a correction session for stroke input. The rendered bitmap and the
 /// ink grouping are kept, so relabelling a symbol never re-runs the front end.
 std::uint64_t scanner_open_ink_session(const uint8_t* data, std::size_t size) {
-  std::lock_guard<std::mutex> lock(gMutex);
-  gSession.reset();
-  if (!gBankLoaded) return 0;
+  const EngineState engine = engineSnapshot();
+  {
+    std::lock_guard<std::mutex> lock(gSessionMutex);
+    gSession.reset();
+  }
+  if (!engine.bankLoaded || !engine.classifier) return 0;
   gCancelled.store(false, std::memory_order_relaxed);
+  StageGuard stage;
   try {
-    InkOutcome out = runInk(data, size, nullptr);
+    setStage(1);
+    InkOutcome out =
+        runInk(data, size, nullptr, *engine.classifier, *engine.inkBank);
     if (!out.ok) return 0;
+    setStage(2);
     auto session = std::make_unique<Session>();
-    session->id = gNextSession++;
     session->binary = std::move(out.ink.binary);
     session->segmentation = std::move(out.ink.segmentation);
     session->skewDegrees = 0.0;
@@ -935,8 +1060,12 @@ std::uint64_t scanner_open_ink_session(const uint8_t* data, std::size_t size) {
     session->height = session->binary.height;
     session->preprocessMs = out.timing.preprocessMs;
     session->segmentMs = 0.0;
+    std::lock_guard<std::mutex> lock(gSessionMutex);
+    session->id = gNextSession++;
     gSession = std::move(session);
-    return gSession->id;
+    const std::uint64_t id = gSession->id;
+    stage.keep = true;
+    return id;
   } catch (const std::exception&) {
     return 0;
   }
@@ -948,42 +1077,45 @@ std::uint64_t scanner_open_ink_session(const uint8_t* data, std::size_t size) {
 /// the detailed error in that case.
 std::uint64_t scanner_open_session(const uint8_t* data, std::size_t size) {
   if (data == nullptr || size == 0) return 0;
-  std::lock_guard<std::mutex> lock(gMutex);
-  gSession.reset();
-  if (!gBankLoaded) return 0;
+  const EngineState engine = engineSnapshot();
+  {
+    std::lock_guard<std::mutex> lock(gSessionMutex);
+    gSession.reset();
+  }
+  if (!engine.bankLoaded || !engine.classifier) return 0;
   gCancelled.store(false, std::memory_order_relaxed);
+  StageGuard stage;
   try {
-    double start = nowMs();
-    const infinit::scan::PreprocessResult pre =
-        infinit::scan::preprocess(infinit::scan::decodeImage(data, size),
-                                  infinit::scan::PreprocessOptions{});
-    const double preprocessMs = nowMs() - start;
-    if (cancelled()) return 0;
-    start = nowMs();
-    const infinit::scan::Segmentation segmentation = infinit::scan::segment(
-        pre.binary, infinit::scan::SegmentOptions{});
-    const double segmentMs = nowMs() - start;
-    if (cancelled() || segmentation.overSegmented) return 0;
+    infinit::scan::PreprocessResult pre;
+    infinit::scan::Segmentation segmentation;
+    ReadingTiming timing;
+    if (char* failure = preparePhoto(data, size, &pre, &segmentation, &timing)) {
+      std::free(failure);
+      return 0;
+    }
     auto session = std::make_unique<Session>();
-    session->id = gNextSession++;
-    session->binary = pre.binary;
-    session->segmentation = segmentation;
+    session->binary = std::move(pre.binary);
+    session->segmentation = std::move(segmentation);
     session->skewDegrees = pre.skewDegrees;
     session->binarization = pre.chosen;
     session->profile = pre.profile;
     session->width = pre.gray.width;
     session->height = pre.gray.height;
-    session->preprocessMs = preprocessMs;
-    session->segmentMs = segmentMs;
+    session->preprocessMs = timing.preprocessMs;
+    session->segmentMs = timing.segmentMs;
+    std::lock_guard<std::mutex> lock(gSessionMutex);
+    session->id = gNextSession++;
     gSession = std::move(session);
-    return gSession->id;
+    const std::uint64_t id = gSession->id;
+    stage.keep = true;
+    return id;
   } catch (const std::exception&) {
     return 0;
   }
 }
 
 char* scanner_session_read(std::uint64_t id) {
-  std::lock_guard<std::mutex> lock(gMutex);
+  std::lock_guard<std::mutex> lock(gSessionMutex);
   try {
     return sessionJson(id, nullptr);
   } catch (const std::exception& error) {
@@ -992,7 +1124,7 @@ char* scanner_session_read(std::uint64_t id) {
 }
 
 char* scanner_session_relabel(std::uint64_t id, const char* overrides_json) {
-  std::lock_guard<std::mutex> lock(gMutex);
+  std::lock_guard<std::mutex> lock(gSessionMutex);
   try {
     if (!gSession || gSession->id != id) {
       return duplicate(errorJson("the scan session has expired"));
@@ -1011,7 +1143,7 @@ char* scanner_session_relabel(std::uint64_t id, const char* overrides_json) {
 /// rebuilt reading so the review screen can redraw in one round trip.
 char* scanner_session_relation(std::uint64_t id, int symbol, const char* kind,
                                const char* value) {
-  std::lock_guard<std::mutex> lock(gMutex);
+  std::lock_guard<std::mutex> lock(gSessionMutex);
   try {
     if (!gSession || gSession->id != id) {
       return duplicate(errorJson("the scan session has expired"));
@@ -1052,7 +1184,7 @@ char* scanner_session_relation(std::uint64_t id, int symbol, const char* kind,
 /// Joins two neighbouring symbols into one. The component unions are regrouped
 /// and the reading is rebuilt; overrides are dropped because ids change.
 char* scanner_session_merge(std::uint64_t id, int first, int second) {
-  std::lock_guard<std::mutex> lock(gMutex);
+  std::lock_guard<std::mutex> lock(gSessionMutex);
   try {
     if (!gSession || gSession->id != id) {
       return duplicate(errorJson("the scan session has expired"));
@@ -1080,7 +1212,7 @@ char* scanner_session_merge(std::uint64_t id, int first, int second) {
 /// Splits a symbol into one symbol per connected component. This is the escape
 /// hatch for touching glyphs that the merge rules glued together.
 char* scanner_session_split(std::uint64_t id, int symbol) {
-  std::lock_guard<std::mutex> lock(gMutex);
+  std::lock_guard<std::mutex> lock(gSessionMutex);
   try {
     if (!gSession || gSession->id != id) {
       return duplicate(errorJson("the scan session has expired"));
@@ -1110,9 +1242,30 @@ char* scanner_session_split(std::uint64_t id, int symbol) {
 }
 
 void scanner_close_session(std::uint64_t id) {
+  {
+    std::lock_guard<std::mutex> lock(gSessionMutex);
+    if (gSession && gSession->id == id) gSession.reset();
+  }
   setStage(0);
-  std::lock_guard<std::mutex> lock(gMutex);
+}
+
+/// Releases the bitmap and segmentation kept for this id, without touching the
+/// stage indicator. A stale id, from an older reading the review screen has
+/// already replaced, is ignored, so a late call can never tear down a newer
+/// scan. Safe from any thread, including a Dart finalizer.
+void scanner_release_session(std::uint64_t id) {
+  std::lock_guard<std::mutex> lock(gSessionMutex);
   if (gSession && gSession->id == id) gSession.reset();
+}
+
+/// Backstop for Dart's NativeFinalizer. The wrapper hands over a heap token
+/// holding the session id, so the id outlives the Dart object that named it;
+/// the token is freed here, exactly once, because the finalizer runs once.
+void scanner_finalize_session(void* token) {
+  if (token == nullptr) return;
+  const std::uint64_t id = *static_cast<const std::uint64_t*>(token);
+  std::free(token);
+  scanner_release_session(id);
 }
 
 void scanner_free(char* text) { std::free(text); }
@@ -1126,7 +1279,6 @@ uint8_t* scanner_debug_stage(const uint8_t* data, std::size_t size,
                             const char* stage, std::size_t* outLength) {
   if (outLength != nullptr) *outLength = 0;
   if (data == nullptr || size == 0 || stage == nullptr) return nullptr;
-  std::lock_guard<std::mutex> lock(gMutex);
   try {
     using namespace infinit::scan;
     const GrayImage input = decodeImage(data, size);
@@ -1170,11 +1322,16 @@ uint8_t* scanner_debug_stage(const uint8_t* data, std::size_t size,
 int scanner_add_ink_prototype(const char* label, const uint8_t* data,
                               std::size_t size) {
   if (label == nullptr || data == nullptr || size == 0) return 0;
-  std::lock_guard<std::mutex> lock(gMutex);
   try {
     const infinit::scan::InkDocument document = infinit::scan::decodeInk(data, size);
     if (document.strokes.empty()) return 0;
-    return gInkBank.add(std::string(label), document.strokes) ? 1 : 0;
+    const EngineState engine = engineSnapshot();
+    if (!engine.inkBank) return 0;
+    // Copy-on-write: a read that is already matching keeps the old bank alive.
+    auto next = std::make_shared<infinit::scan::InkPrototypeBank>(*engine.inkBank);
+    if (!next->add(std::string(label), document.strokes)) return 0;
+    publishInkBank(std::move(next));
+    return 1;
   } catch (const std::exception&) {
     return 0;
   }
@@ -1183,20 +1340,36 @@ int scanner_add_ink_prototype(const char* label, const uint8_t* data,
 /// Replaces the personal stroke bank with a previously exported set.
 int scanner_load_ink_prototypes(const uint8_t* data, std::size_t size) {
   if (data == nullptr || size == 0) return 0;
-  std::lock_guard<std::mutex> lock(gMutex);
+  const EngineState engine = engineSnapshot();
+  if (!engine.inkBank) return 0;
+  // Build outside the lock and publish only a valid set: a failed load leaves
+  // the current bank untouched instead of clearing it.
+  auto next = std::make_shared<infinit::scan::InkPrototypeBank>(*engine.inkBank);
   std::string error;
-  return gInkBank.loadFromMemory(data, size, &error) ? 1 : 0;
+  if (!next->loadFromMemory(data, size, &error)) return 0;
+  publishInkBank(std::move(next));
+  return 1;
 }
 
-std::size_t scanner_ink_prototype_count() { return gInkBank.size(); }
+std::size_t scanner_ink_prototype_count() {
+  const EngineState engine = engineSnapshot();
+  return engine.inkBank ? engine.inkBank->size() : 0;
+}
 
-void scanner_clear_ink_prototypes() { gInkBank.clear(); }
+void scanner_clear_ink_prototypes() {
+  const EngineState engine = engineSnapshot();
+  if (!engine.inkBank || engine.inkBank->empty()) return;
+  auto next = std::make_shared<infinit::scan::InkPrototypeBank>(*engine.inkBank);
+  next->clear();
+  publishInkBank(std::move(next));
+}
 
 /// The personal stroke bank in its wire format, for export and backup.
 uint8_t* scanner_export_ink_prototypes(std::size_t* outLength) {
   if (outLength != nullptr) *outLength = 0;
-  std::lock_guard<std::mutex> lock(gMutex);
-  const std::vector<uint8_t> bytes = gInkBank.serialize();
+  const EngineState engine = engineSnapshot();
+  if (!engine.inkBank) return nullptr;
+  const std::vector<uint8_t> bytes = engine.inkBank->serialize();
   if (bytes.empty()) return nullptr;
   auto* out = static_cast<uint8_t*>(std::malloc(bytes.size()));
   if (out == nullptr) return nullptr;
@@ -1213,14 +1386,15 @@ uint8_t* scanner_export_ink_prototypes(std::size_t* outLength) {
 /// so the reading is labelled `handwriting` and the app shows it as
 /// experimental.
 char* scanner_read_handwriting(const uint8_t* data, std::size_t size) {
-  std::lock_guard<std::mutex> lock(gMutex);
-  if (!gBankLoaded) {
+  const EngineState engine = engineSnapshot();
+  if (!engine.bankLoaded || !engine.classifier) {
     return duplicate(errorJson("template bank is not loaded"));
   }
   if (data == nullptr || size == 0) {
     return duplicate(errorJson("cancelled: empty image", "cancelled"));
   }
   gCancelled.store(false, std::memory_order_relaxed);
+  StageGuard stage;
   setStage(1);
   try {
     using namespace infinit::scan;
@@ -1244,9 +1418,11 @@ char* scanner_read_handwriting(const uint8_t* data, std::size_t size) {
       return duplicate(errorJson("no_components: no strokes found"));
     }
     setStage(3);
-    InkOutcome out = runInkDocument(document, nullptr, "handwriting");
+    InkOutcome out = runInkDocument(document, nullptr, "handwriting",
+                                    *engine.classifier, *engine.inkBank);
     if (!out.ok) return duplicate(errorJson(out.error));
     setStage(6);
+    stage.keep = true;
     return duplicate(inkJson(out));
   } catch (const std::exception& error) {
     return duplicate(errorJson(error.what()));

@@ -5,6 +5,7 @@
 #include "expr.hpp"
 #include "numeric.hpp"
 #include "poly.hpp"
+#include "topic_common.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -18,59 +19,14 @@
 namespace ode {
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
 
 using QMat = std::vector<std::vector<Rational>>;
 
-// ---------------------------------------------------------------- response
-void baseId(Result& r, const std::string& typeId, const std::string& variable) {
-    r.ok = true;
-    r.mode = "topic";
-    r.typeId = typeId;
-    r.variable = variable;
-    r.engine = "native";
-    r.closedForm = true;
-    r.verified = true;
-}
 
-void failCode(Result& r, const std::string& code) {
-    r.ok = false;
-    r.errorCode = code;
-    r.verified = false;
-    r.error.clear();
-}
-
-void addStep(Result& r, const std::string& titleKey, const Ex& math = nullptr,
-             const std::string& noteKey = "", const std::string& params = "") {
-    Step s;
-    s.titleKey = titleKey;
-    s.math = math;
-    s.noteKey = noteKey;
-    s.params = params;
-    r.steps.push_back(std::move(s));
-}
-
-void addStepRaw(Result& r, const std::string& titleKey, const Ex& math,
-                const std::string& rawNote) {
-    Step s;
-    s.titleKey = titleKey;
-    s.math = math;
-    s.note = rawNote;
-    r.steps.push_back(std::move(s));
-}
-
+// Zero-snapping threshold for this workbench; the formatter itself lives in
+// topic_common.hpp so the rule is stated once.
 std::string numStr(double v, int digits = 8) {
-    if (std::isnan(v)) return "nan";
-    if (!std::isfinite(v)) return v < 0 ? "-inf" : "inf";
-    if (std::fabs(v) < 1e-13) return "0";
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.*g", digits, v);
-    std::string s(buf);
-    if (s.find('.') != std::string::npos && s.find('e') == std::string::npos) {
-        while (!s.empty() && s.back() == '0') s.pop_back();
-        if (!s.empty() && s.back() == '.') s.pop_back();
-    }
-    return s;
+    return formatNumber(v, digits, 1e-13);
 }
 
 std::string rat(Rational q) { return rationalToString(q); }
@@ -130,10 +86,14 @@ Classification classify2(const double J[2][2]) {
             c.kind = "saddle";
             c.stability = "unstable";
         } else if (c.re1 < -1e-10) {
-            c.kind = std::fabs(c.re1 - c.re2) < 1e-10 ? "stable_node" : "stable_node";
+            // Equal real eigenvalues give a defective (degenerate) node, not a
+            // plain node: the phase portrait has a single eigendirection.
+            c.kind = std::fabs(c.re1 - c.re2) < 1e-10 ? "stable_degenerate_node"
+                                                     : "stable_node";
             c.stability = "asymptotically_stable";
         } else if (c.re2 > 1e-10) {
-            c.kind = "unstable_node";
+            c.kind = std::fabs(c.re1 - c.re2) < 1e-10 ? "unstable_degenerate_node"
+                                                     : "unstable_node";
             c.stability = "unstable";
         } else {
             c.kind = "degenerate";

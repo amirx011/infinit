@@ -53,7 +53,10 @@ typedef _SessionMergeDart = Pointer<Utf8> Function(
   int first,
   int second,
 );
-typedef _SessionSplitNative = Pointer<Utf8> Function(Uint64 session, Int32 symbol);
+typedef _SessionSplitNative = Pointer<Utf8> Function(
+  Uint64 session,
+  Int32 symbol,
+);
 typedef _SessionSplitDart = Pointer<Utf8> Function(int session, int symbol);
 typedef _SessionRelationNative = Pointer<Utf8> Function(
   Uint64 session,
@@ -71,12 +74,16 @@ typedef _SolveNative = Pointer<Utf8> Function(Pointer<Utf8> request);
 typedef _SolveDart = Pointer<Utf8> Function(Pointer<Utf8> request);
 typedef _FreeNative = Void Function(Pointer<Utf8> text);
 typedef _FreeDart = void Function(Pointer<Utf8> text);
-typedef _SetValidatorNative =
-    Void Function(Pointer<NativeFunction<_ValidateNative>> callback);
-typedef _SetValidatorDart =
-    void Function(Pointer<NativeFunction<_ValidateNative>> callback);
-typedef _ValidateNative =
-    Int32 Function(Pointer<Utf8> expression, Pointer<Pointer<Utf8>> error);
+typedef _SetValidatorNative = Void Function(
+  Pointer<NativeFunction<_ValidateNative>> callback,
+);
+typedef _SetValidatorDart = void Function(
+  Pointer<NativeFunction<_ValidateNative>> callback,
+);
+typedef _ValidateNative = Int32 Function(
+  Pointer<Utf8> expression,
+  Pointer<Pointer<Utf8>> error,
+);
 typedef _CancelNative = Void Function();
 typedef _CancelDart = void Function();
 typedef _StageNative = Int32 Function();
@@ -239,7 +246,8 @@ class ScanReading {
   final bool valid;
 
   factory ScanReading.fromJson(Map<String, dynamic> json) => ScanReading(
-    expression: json['infinit'] as String? ?? json['expression'] as String? ?? '',
+    expression:
+        json['infinit'] as String? ?? json['expression'] as String? ?? '',
     latex: json['latex'] as String? ?? '',
     cost: (json['cost'] as num?)?.toDouble() ?? 0.0,
     valid: json['valid'] == true,
@@ -272,12 +280,12 @@ class ScanLineReading {
         parseValid: json['parse_valid'] as bool?,
         confidence: (json['confidence'] as num?)?.toDouble() ?? 0.0,
         warnings: [
-          for (final warning in (json['warnings'] as List<dynamic>? ?? const []))
+          for (final warning
+              in (json['warnings'] as List<dynamic>? ?? const []))
             '$warning',
         ],
         glyphs: [
-          for (final glyph
-              in (json['symbols'] as List<dynamic>? ?? const []))
+          for (final glyph in (json['symbols'] as List<dynamic>? ?? const []))
             if (glyph is Map<String, dynamic>) ScanGlyph.fromJson(glyph),
         ],
       );
@@ -436,7 +444,8 @@ class ScanResult {
           '$warning',
       ],
       alternatives: [
-        for (final entry in (json['alternatives'] as List<dynamic>? ?? const []))
+        for (final entry
+            in (json['alternatives'] as List<dynamic>? ?? const []))
           if (entry is Map<String, dynamic>) ScanReading.fromJson(entry),
       ],
       lineDetails: [
@@ -483,7 +492,8 @@ String _handwritingInIsolate((String, Uint8List) request) {
   try {
     dataPtr.asTypedList(image.length).setAll(0, image);
     final out = read(dataPtr, image.length);
-    if (out == nullptr) return '{"status":"failed","error":"handwriting read failed"}';
+    if (out == nullptr)
+      return '{"status":"failed","error":"handwriting read failed"}';
     try {
       return out.toDartString();
     } finally {
@@ -586,8 +596,12 @@ Uint8List? _stageInIsolate((String, Uint8List, String) request) {
       final jsonPtr = jsonEncode({
         for (final entry in labels.entries) '${entry.key}': entry.value,
       }).toNativeUtf8();
-      final ptr = readOverride(imagePtr, image.length, jsonPtr);
-      malloc.free(jsonPtr);
+      final Pointer<Utf8> ptr;
+      try {
+        ptr = readOverride(imagePtr, image.length, jsonPtr);
+      } finally {
+        malloc.free(jsonPtr);
+      }
       if (ptr == nullptr) return '';
       try {
         return ptr.toDartString();
@@ -600,8 +614,12 @@ Uint8List? _stageInIsolate((String, Uint8List, String) request) {
       final jsonPtr = jsonEncode({
         for (final entry in labels.entries) '${entry.key}': entry.value,
       }).toNativeUtf8();
-      final ptr = sessionRelabel(session, jsonPtr);
-      malloc.free(jsonPtr);
+      final Pointer<Utf8> ptr;
+      try {
+        ptr = sessionRelabel(session, jsonPtr);
+      } finally {
+        malloc.free(jsonPtr);
+      }
       if (ptr == nullptr) return '';
       try {
         return ptr.toDartString();
@@ -653,11 +671,7 @@ Uint8List? _stageInIsolate((String, Uint8List, String) request) {
   }
 }
 
-String _readOnce(
-  _SessionReadDart read,
-  _FreeDart free,
-  int session,
-) {
+String _readOnce(_SessionReadDart read, _FreeDart free, int session) {
   final ptr = read(session);
   if (ptr == nullptr) return '';
   try {
@@ -705,7 +719,9 @@ Uint8List _encodeInk(List<List<Offset>> strokes, int width, int height) {
 
 /// Runs in a background isolate: the ink front end groups strokes into symbols
 /// in C++ and the shared classifier, structure and repair stages take over.
-(String, int) _readInkInIsolate((String, Uint8List, Uint8List, Map<int, String>?) request) {
+(String, int) _readInkInIsolate(
+  (String, Uint8List, Uint8List, Map<int, String>?) request,
+) {
   final (libraryPath, bank, ink, overrides) = request;
   final library = DynamicLibrary.open(libraryPath);
   final bankLoaded = library.lookupFunction<_BankLoadedNative, _BankLoadedDart>(
@@ -851,7 +867,9 @@ String _editSessionInIsolate((String, String, int, int, int) request) {
   );
   setValidator(callable.nativeFunction);
   try {
-    final ptr = op == 'merge' ? merge(session, first, second) : split(session, first);
+    final ptr = op == 'merge'
+        ? merge(session, first, second)
+        : split(session, first);
     if (ptr == nullptr) return '';
     try {
       return ptr.toDartString();
@@ -1026,11 +1044,7 @@ class ScannerEngine {
 
   /// Joins two symbols of an open session into one. Symbol ids come from the
   /// last [ScanResult.glyphs]. The reading is rebuilt in C++.
-  Future<ScanResult> mergeSymbols(
-    int session,
-    int first,
-    int second,
-  ) async {
+  Future<ScanResult> mergeSymbols(int session, int first, int second) async {
     if (session == 0) {
       throw ScannerUnavailable('the scan session has expired');
     }
@@ -1098,10 +1112,9 @@ class ScannerEngine {
     }
     final ink = _encodeInk(strokes, width, height);
     final library = DynamicLibrary.open(libraryPath);
-    final add = library
-        .lookupFunction<_InkProtoAddNative, _InkProtoAddDart>(
-          'scanner_add_ink_prototype',
-        );
+    final add = library.lookupFunction<_InkProtoAddNative, _InkProtoAddDart>(
+      'scanner_add_ink_prototype',
+    );
     final labelPtr = label.toNativeUtf8();
     final dataPtr = malloc<Uint8>(ink.length);
     try {
@@ -1116,9 +1129,10 @@ class ScannerEngine {
   /// Number of personal stroke prototypes currently loaded.
   int get inkPrototypeCount {
     final library = DynamicLibrary.open(libraryPath);
-    final count = library.lookupFunction<_PrototypeCountNative, _PrototypeCountDart>(
-      'scanner_ink_prototype_count',
-    );
+    final count = library
+        .lookupFunction<_PrototypeCountNative, _PrototypeCountDart>(
+          'scanner_ink_prototype_count',
+        );
     return count();
   }
 
@@ -1264,10 +1278,9 @@ class ScannerEngine {
   /// templates. Returns false when the bank is not loaded.
   bool setHandwritingMode(bool enabled) {
     final library = DynamicLibrary.open(libraryPath);
-    final set = library
-        .lookupFunction<_HandwritingNative, _HandwritingDart>(
-          'scanner_set_handwriting_mode',
-        );
+    final set = library.lookupFunction<_HandwritingNative, _HandwritingDart>(
+      'scanner_set_handwriting_mode',
+    );
     return set(enabled ? 1 : 0) == 1;
   }
 

@@ -7,6 +7,7 @@
 #include "calculus_ext.hpp"
 #include "limits.hpp"
 #include "numeric.hpp"
+#include "topic_common.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -18,22 +19,12 @@
 namespace ode {
 namespace {
 
+// Zero-snapping threshold for this workbench; the formatter itself lives in
+// topic_common.hpp so the rule is stated once.
 std::string numStr(double v, int digits = 6) {
-    if (!std::isfinite(v)) return v < 0 ? "-inf" : "inf";
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.*g", digits, v);
-    std::string s(buf);
-    if (s.find('.') != std::string::npos && s.find('e') == std::string::npos) {
-        while (!s.empty() && s.back() == '0') s.pop_back();
-        if (!s.empty() && s.back() == '.') s.pop_back();
-    }
-    return s;
+    return formatNumber(v, digits, 0.0);
 }
 
-Ex numEx(double v) {
-    if (!std::isfinite(v)) return nullptr;
-    return Num(Rational::fromDouble(v));
-}
 
 // The API receives the Taylor centre as a double.  Recover the exact value
 // behind common inputs (0, 1/2, 2/3, pi/4, pi/2, 2*pi, ...) so the polynomial
@@ -122,26 +113,6 @@ Ex atPoint(const Ex& e, const std::vector<std::string>& vars,
     return simplify(substituteMany(e, m));
 }
 
-void addStep(Result& r, const std::string& titleKey, const Ex& math = nullptr,
-             const std::string& noteKey = "", const std::string& params = "",
-             const std::string& noteMath = "") {
-    Step s;
-    s.titleKey = titleKey;
-    s.math = math;
-    s.noteKey = noteKey;
-    s.params = params;
-    s.noteMath = noteMath;
-    r.steps.push_back(std::move(s));
-}
-
-void addStepRaw(Result& r, const std::string& titleKey, const Ex& math,
-                const std::string& rawNote) {
-    Step s;
-    s.titleKey = titleKey;
-    s.math = math;
-    s.note = rawNote;
-    r.steps.push_back(std::move(s));
-}
 
 long long factorialLL(int n) {
     long long f = 1;
