@@ -906,7 +906,8 @@ Result legendre(const TopicRequest& req) {
     if (req.number("q", 0.0) != 0.0) {
         // Q_n = 1/2 P_n ln((1+x)/(1-x)) - sum_{k=1..n} P_{k-1} P_{n-k} / k
         Ex logTerm = Fn("ln", {Mul(Add(Num(1), Sym("x")),
-                                   Pow(Add(Num(1), Num(-1), Sym("x")), Num(-1)))});
+                                   Pow(Add(Num(1), Mul(Num(-1), Sym("x"))),
+                                       Num(-1)))});
         Ex series = Num(0);
         for (int k = 1; k <= n; ++k) {
             series = Add(series, Mul(Num(Rational(1, k)),

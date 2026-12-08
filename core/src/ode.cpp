@@ -3628,7 +3628,8 @@ static bool solveSpecialCanonical(Builder& b, const Ex& F, const std::vector<Ex>
 
     // Hermite: y'' - 2 x y' + 2 n y = 0  (P = -2x).
     if (zero(Add(P, Mul(Num(2), X)))) {
-        if (constant(Q) && Q->num.n % 2 == 0 && Q->num.n >= 0) {
+        if (constant(Q) && Q->num.isInt() && Q->num.n % 2 == 0 &&
+            Q->num.n >= 0) {
             const int nn = (int)(Q->num.n / 2);
             if (nn <= 12) {
                 Ex y1 = hermitePoly(nn, X);
@@ -3732,7 +3733,7 @@ static bool solveSpecialCanonical(Builder& b, const Ex& F, const std::vector<Ex>
         Ex target = Mul(X, Pow(base, Num(-1)));
         if (zero(Add(P, target))) {
             Ex nn2 = simplify(Mul(Q, base));
-            if (constant(nn2) && nn2->num.n >= 0) {
+            if (constant(nn2) && nn2->num.isInt() && nn2->num.n >= 0) {
                 const long long s =
                     (long long)std::llround(std::sqrt(nn2->num.toDouble()));
                 if ((long long)s * s == nn2->num.n && s <= 12) {
@@ -3966,9 +3967,10 @@ bool parseInitialCondition(const std::string& raw, const std::string& y,
         size_t close = head.find(')', pos);
         if (close == std::string::npos) return false;
         const std::string digits = head.substr(pos + 1, close - pos - 1);
-        if (digits.empty()) return false;
+        if (digits.empty() || digits.size() > 2) return false;
         for (char c : digits) if (!std::isdigit((unsigned char)c)) return false;
         order = std::stoi(digits);
+        if (order > 10) return false;
         pos = close + 1;
     }
     if (pos != head.size()) return false;
@@ -4949,8 +4951,13 @@ static std::vector<Ex> quadraticBranches(const Ex& F, const std::string& var) {
         if (a[0]->isNum() && a[1]->isNum() && a[2]->isNum())
             return solveQuadraticExact(a[2]->num, a[1]->num, a[0]->num);
         Ex disc = simplify(Add(Pow(a[1], Num(2)), Mul(Num(-4), a[2], a[0])));
-        Ex sq = Sqrt(disc);
         Ex den = Mul(Num(2), a[2]);
+        if (disc->isZero()) {
+            // A repeated root: sqrt(0) has no inverse to divide by.
+            out.push_back(simplify(Mul(Num(-1), a[1], Pow(den, Num(-1)))));
+            return out;
+        }
+        Ex sq = Sqrt(disc);
         Ex linear = Mul(Num(-1), a[1], Pow(den, Num(-1)));
         Ex coeff = Mul(sq, Pow(den, Num(-1)));
         Ex shift = simplify(Mul(linear, Pow(coeff, Num(-1))));

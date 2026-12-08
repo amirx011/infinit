@@ -33,7 +33,17 @@ struct Lexer {
         char c = s[i];
         if (std::isdigit((unsigned char)c) || (c == '.' && i + 1 < s.size() && std::isdigit((unsigned char)s[i + 1]))) {
             size_t b = i;
-            while (i < s.size() && (std::isdigit((unsigned char)s[i]) || s[i] == '.')) ++i;
+            bool seenDot = false;
+            while (i < s.size() && (std::isdigit((unsigned char)s[i]) || s[i] == '.')) {
+                if (s[i] == '.') {
+                    // `1.2.3` used to be read as 1.002 because stoll stopped
+                    // at the second dot.
+                    if (seenDot) throw EngineError("invalid_number", "malformed number",
+                                                   "malformed number: " + s.substr(b, i - b + 1));
+                    seenDot = true;
+                }
+                ++i;
+            }
             std::string num = s.substr(b, i - b);
             size_t dot = num.find('.');
             if (dot == std::string::npos) {
@@ -44,7 +54,9 @@ struct Lexer {
                 catch (...) { throw EngineError("number_too_large", "number too large", "number too large: " + num); }
             } else {
                 std::string ip = num.substr(0, dot), fp = num.substr(dot + 1);
-                if (ip.size() > 18 || fp.size() > 18)
+                // intpart * 10^len(fp) must stay inside int64.  Bounding the
+                // combined digit count is enough and cannot wrap.
+                if (ip.size() + fp.size() > 18)
                     throw EngineError("number_too_large", "number too large", "number too large: " + num);
                 long long denom = 1;
                 for (size_t k = 0; k < fp.size(); ++k) denom *= 10;
@@ -271,6 +283,11 @@ struct Parser {
                 }
                 if (lower == "sqrt") out = Sqrt(args[0]);
                 else if (lower == "log") out = Fn("ln", args);
+                // Keep the reciprocal hyperbolic functions as the same
+                // primitive the tables already know, without a textual
+                // rewrite that would turn 1/sech(x) into 1/1/cosh(x).
+                else if (lower == "sech") out = Pow(Fn("cosh", args), Num(-1));
+                else if (lower == "csch") out = Pow(Fn("sinh", args), Num(-1));
                 else if (lower == "deriv" && args.size() == 3) {
                     // produced by preprocessDifferentials for dy/dx, d^2y/dx^2
                     std::string v = args[1]->isSym() ? args[1]->name : indep;
@@ -399,32 +416,6 @@ std::string normalizeInput(std::string s) {
     return out;
 }
 
-// sech and csch are not primitive tokens.  Rewriting them to reciprocals
-// before parsing keeps the derivative/integral tables unchanged and makes
-// inputs such as y' + y tanh(x) = sech(x) solvable.
-std::string rewriteReciprocalHyperbolics(std::string s) {
-    struct Rule { const char* from; const char* to; };
-    static const Rule rules[] = {{"sech", "1/cosh"}, {"csch", "1/sinh"}};
-    for (const auto& rule : rules) {
-        const size_t len = std::strlen(rule.from);
-        size_t pos = 0;
-        while ((pos = s.find(rule.from, pos)) != std::string::npos) {
-            const bool leftOk = pos == 0 || !(std::isalnum((unsigned char)s[pos - 1]) ||
-                                              s[pos - 1] == '_');
-            size_t after = pos + len;
-            while (after < s.size() && std::isspace((unsigned char)s[after])) ++after;
-            const bool rightOk = after < s.size() && s[after] == '(';
-            if (leftOk && rightOk) {
-                s.replace(pos, len, rule.to);
-                pos += std::strlen(rule.to);
-            } else {
-                pos += len;
-            }
-        }
-    }
-    return s;
-}
-
 // `y^(4)` is the fourth derivative, not a power: textbooks print the order in
 // parentheses so it is not confused with an exponent.  Rewrite it to primes
 // before tokenising.  The independent variable and the constants e/pi keep
@@ -446,8 +437,11 @@ std::string preprocessDerivativePowers(const std::string& in, const std::string&
             const size_t pos = (size_t)m.position();
             if (pos > 0 && (std::isalnum((unsigned char)s[pos - 1]) || s[pos - 1] == '_'))
                 continue;
-            const int order = std::stoi(m[2].str());
-            if (order <= 0) continue;
+            const std::string digits = m[2].str();
+            // y^(999999999) would otherwise build a gigabyte of primes.
+            if (digits.size() > 2) continue;
+            const int order = std::stoi(digits);
+            if (order <= 0 || order > 10) continue;
             out += s.substr(last, pos - last);
             out += name;
             out += std::string((size_t)order, '\'');
@@ -803,9 +797,7 @@ Ex parseWith(const std::string& raw, const std::string& indep, std::string* depO
     // not be exposed to arbitrarily large or adversarial strings.
     if (raw.size() > 1000) throw EngineError("too_long", "expression too long");
     std::string s = preprocessDifferentials(
-        rewriteReciprocalHyperbolics(
-            normalizeInput(preprocessDerivativePowers(raw, indep))),
-        indep);
+        normalizeInput(preprocessDerivativePowers(raw, indep)), indep);
     s = naturalizeImplicit(s, implicitVars);
     s = replaceAll(s, "==", "=");
     // split on top-level '='

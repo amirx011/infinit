@@ -577,6 +577,22 @@ Result integrateDefiniteSingle(const std::string& input, const std::string& x,
         const double hiNum = evalReal(hi, {}, &okHi);
         const bool finiteBounds = !loInf && !hiInf && okLo && okHi;
 
+        // A reversed interval is the negative of the forward one.  Swapping
+        // through a recursive call keeps pole detection on the real interval;
+        // scanning [lo, hi] with lo > hi used to find no poles at all.
+        if (finiteBounds && loNum > hiNum) {
+            Result flipped = integrateDefiniteSingle(input, x, hiText, loText, lang);
+            if (flipped.ok) {
+                if (flipped.solution)
+                    flipped.solution = simplify(Mul(Num(-1), flipped.solution));
+                if (flipped.hasNumeric && std::isfinite(flipped.numericValue))
+                    flipped.numericValue = -flipped.numericValue;
+            }
+            flipped.lower = {loText};
+            flipped.upper = {hiText};
+            return flipped;
+        }
+
         bool closed = false;
         std::string method;
         Ex F = integrate(f, x, &closed, &method);

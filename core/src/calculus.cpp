@@ -622,7 +622,8 @@ struct Integrator {
 
         // quadratic denominator with linear numerator handled by rational
         // sin^2 / cos^2 / tan^2
-        if (f->isPow() && f->args[1]->isNum() && f->args[1]->num.n == 2) {
+        if (f->isPow() && f->args[1]->isNum() && f->args[1]->num.isInt() &&
+            f->args[1]->num.n == 2) {
             Ex a, b;
             const Ex& base = f->args[0];
             if (base->isFunc() && linearIn(base->args[0], x, a, b) && a->isNum()) {
@@ -643,7 +644,8 @@ struct Integrator {
             }
         }
         // ∫ sec³u du and ∫ csc³u du: the standard reduction formulas.
-        if (f->isPow() && f->args[1]->isNum() && f->args[1]->num.n == 3) {
+        if (f->isPow() && f->args[1]->isNum() && f->args[1]->num.isInt() &&
+            f->args[1]->num.n == 3) {
             const Ex& base = f->args[0];
             Ex a, b;
             if (base->isFunc() && linearIn(base->args[0], x, a, b) && a->isNum()) {
@@ -864,10 +866,11 @@ struct Integrator {
             if (dependsOn(a, "__u") || dependsOn(b, "__u")) continue;
             Ex u = Sym("__u");
             Ex f1 = substituteExpr(f, root, u);
-            Ex xrep = Mul(Add(Pow(u, Num(2)), Mul(Num(-1), a)), Pow(b, Num(-1)));
+            // radicand = a*x + b, so x = (u^2 - b)/a and dx = 2u/a du.
+            Ex xrep = Mul(Add(Pow(u, Num(2)), Mul(Num(-1), b)), Pow(a, Num(-1)));
             Ex f2 = substituteExpr(f1, Sym(x), xrep);
             if (dependsOn(f2, x)) continue;
-            Ex q = simplify(Mul(f2, Num(2), u, Pow(b, Num(-1))));
+            Ex q = simplify(Mul(f2, Num(2), u, Pow(a, Num(-1))));
             if (!q || sizeOf(q) > 1200) continue;
             Ex F = Integrator{"__u", depth + 1}.run(q);
             if (hasIntegral(F)) continue;
@@ -1024,8 +1027,17 @@ struct Integrator {
             if (fct->isPow()) { base = fct->args[0]; e = fct->args[1]; }
             if (!base->isFunc() || (base->name != "sin" && base->name != "cos")) return false;
             if (!e->isNum() || !e->num.isInt()) return false;
-            if (base->name == "sin") { sinPart = base; m = e; }
-            else { cosPart = base; n = e; }
+            // Two sine factors (or two cosine factors) need the product-to-sum
+            // identity; overwriting the first one silently dropped a factor.
+            if (base->name == "sin") {
+                if (sinPart) return false;
+                sinPart = base;
+                m = e;
+            } else {
+                if (cosPart) return false;
+                cosPart = base;
+                n = e;
+            }
         }
         if (sinPart && cosPart) return true;
         if (sinPart) { n = Num(0); cosPart = nullptr; return true; }

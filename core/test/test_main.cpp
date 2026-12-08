@@ -140,6 +140,18 @@ int main() {
     check("quadratic pretty keeps one fraction",
           toPretty(solvePoly(parseExpr("x^2 - x - 1"), "x")[0]), "(√5 + 1)/2");
 
+    {
+        // (x^2+1)^2 must come back as one factor with multiplicity two.
+        Poly p;
+        std::vector<Factor> facs;
+        const bool ok = toPoly(parseExpr("(x^2+1)^2"), "x", p) &&
+                        factorPolynomial(p, facs);
+        check("factor merges repeated factors",
+              ok ? std::to_string(facs.size()) : "no", "1");
+        check("factor keeps the multiplicity",
+              ok && !facs.empty() ? std::to_string(facs[0].mult) : "no", "2");
+    }
+
     std::cout << (failures ? "FAILURES: " + std::to_string(failures) : "ALL OK") << "\n";
     return failures ? 1 : 0;
 }

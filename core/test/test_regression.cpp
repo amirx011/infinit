@@ -2280,6 +2280,74 @@ int main() {
                    "the invalid byte became U+FFFD");
         }
     }
+    {
+        // Legendre Q_1 carries ln((1+x)/(1-x)); the denominator used to
+        // collapse to x, giving ln((1+x)/x).
+        Result r = solve("(1 - x^2)*y'' - 2*x*y' + 2*y = 0");
+        expect(r.ok && r.verified, "Legendre Q_1 solves and verifies");
+        if (r.solution) {
+            const std::string p = toPlain(r.solution);
+            expect(p.find("(x + 1)") != std::string::npos &&
+                       p.find("(-x + 1)") != std::string::npos,
+                   "Legendre Q_1 uses the (1+x)/(1-x) logarithm");
+        }
+    }
+    {
+        // A non-integer coefficient must not enter the Hermite/Chebyshev
+        // polynomials just because its numerator is even or a square.
+        const char* equations[] = {
+            "y'' - 2*x*y' + (2/3)*y = 0",
+            "(1 - x^2)*y'' - x*y' + (9/4)*y = 0",
+        };
+        for (const char* equation : equations) {
+            Result r = solve(equation);
+            const bool accepted = r.ok &&
+                                  !r.checks.empty() && r.checks.back().ok;
+            expect(!accepted,
+                   std::string("non-integer special coefficient is not accepted: ") +
+                       equation);
+        }
+    }
+    {
+        // A repeated root of the parameter derivative has no square root to
+        // divide by, but the envelope y = 0 is still well defined.
+        Result r = solveEnvelope("y = (c - x)^3");
+        expect(r.ok && r.envelope.size() == 1,
+               "a zero-discriminant family has one envelope");
+        if (!r.envelope.empty())
+            expect(toPlain(r.envelope[0]) == "y",
+                   "the zero-discriminant envelope is y = 0");
+    }
+    {
+        // 1/sech(x) is cosh(x); the old textual rewrite produced 1/1/cosh(x).
+        expect(toPlain(parseExpr("1/sech(x)")) == "cosh(x)",
+               "1/sech(x) is cosh(x)");
+        bool rejected = false;
+        try {
+            parseExpr("1.2.3");
+        } catch (const std::exception&) {
+            rejected = true;
+        }
+        expect(rejected, "a number with two decimal points is rejected");
+        const std::string tenth = toPlain(parseExpr("y^(10)"));
+        expect(std::count(tenth.begin(), tenth.end(), '\'') == 10,
+               "y^(10) is ten primes");
+        expect(toPlain(parseExpr("y^(11)")) == "y^11",
+               "a derivative order above the cap stays a power");
+        expect(toPlain(parseExpr("y^(999999999)")) == "y^999999999",
+               "a huge derivative order is not expanded");
+        Result ic = solve("y' = y, y^(20)(0) = 1");
+        expect(!ic.ok, "an initial condition above the order cap is refused");
+    }
+    {
+        // The display converter is recursive; a long run of parentheses must
+        // be refused, not overflow the stack.
+        std::string deep(400, '(');
+        deep += "x";
+        deep += std::string(400, ')');
+        expect(toLatexText(deep).empty(),
+               "deeply nested display text is refused without crashing");
+    }
     if (failures == 0) {
         std::cout << "All ODE regression tests passed.\n";
         return 0;

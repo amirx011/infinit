@@ -17,6 +17,7 @@
 #include <cctype>
 #include <map>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -295,6 +296,18 @@ private:
     std::vector<Tok> toks_;
     size_t p_ = 0;
     int scriptDepth_ = 0;
+    int depth_ = 0;
+    static constexpr int kMaxDepth = 128;
+
+    struct DepthGuard {
+        int& depth;
+        explicit DepthGuard(int& d) : depth(d) {
+            if (++depth > kMaxDepth) throw std::runtime_error("text nesting too deep");
+        }
+        ~DepthGuard() { --depth; }
+        DepthGuard(const DepthGuard&) = delete;
+        DepthGuard& operator=(const DepthGuard&) = delete;
+    };
 
     const Tok& peek(size_t k = 0) const {
         static const Tok end;
@@ -336,6 +349,7 @@ private:
     }
 
     std::string expression(const std::set<std::string>& stops) {
+        DepthGuard guard(depth_);
         std::string out;
         bool first = true;
         while (true) {
@@ -751,8 +765,13 @@ private:
 }  // namespace
 
 std::string toLatexText(const std::string& text) {
-    TextToLatex conv(text);
-    return conv.run();
+    try {
+        TextToLatex conv(text);
+        return conv.run();
+    } catch (const std::exception&) {
+        // A pathologically nested string must not take the response down.
+        return "";
+    }
 }
 
 bool isMathText(const std::string& text) {

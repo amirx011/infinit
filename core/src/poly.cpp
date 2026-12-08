@@ -198,10 +198,15 @@ static bool factorMonic(const Poly& p0, std::vector<Factor>& facs, int depth = 0
     return false;
 }
 
+static void mergeFactors(std::vector<Factor>& facs);
+
 bool factorPolynomial(const Poly& p, std::vector<Factor>& out) {
     out.clear();
     if (p.deg() < 1) return true;
-    return factorMonic(p.monic(), out);
+    if (!factorMonic(p.monic(), out)) return false;
+    // The recursive splitter can return the same irreducible factor twice.
+    mergeFactors(out);
+    return true;
 }
 
 static bool samePoly(const Poly& a, const Poly& b) {
@@ -296,7 +301,8 @@ static Ex integrateQuadraticPower(Rational A, Rational B, Rational p, Rational q
         // Q = (x+p/2)^2
         Ex U = Add(X, Num(p * half));
         int e = 2 * k;
-        out = Add(out, Mul(Num(C * Rational(2, -1)), Pow(U, Num(1 - e))));
+        // ∫ U^-e dU = U^(1-e)/(1-e), not -2 U^(1-e).
+        out = Add(out, Mul(Num(C * Rational(1, 1 - e)), Pow(U, Num(1 - e))));
         return out;
     }
     if (k == 1) {

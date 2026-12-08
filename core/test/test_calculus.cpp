@@ -193,6 +193,56 @@ int main() {
                "sin(x)/x over [0,1] is about 0.946083");
     }
 
+    {
+        // sqrt(a*x + b) is x = (u^2 - b)/a and dx = 2u/a du.  The swapped
+        // form rejected sqrt(2*x) and produced wrong antiderivatives.
+        Result r = integrateExpression("sqrt(2*x)", "x", "en");
+        expect(r.ok && r.closedForm, "sqrt(2*x) integrates in closed form");
+        if (r.ok && r.solution) {
+            Ex back = diff(r.solution, "x");
+            expect(numericallyZero(Add(back, Mul(Num(-1), parseExpr("sqrt(2*x)"))),
+                                   {"x"}, 8, 1e-7),
+                   "the sqrt(2*x) antiderivative differentiates back");
+        } else {
+            expect(false, "sqrt(2*x) has a usable antiderivative");
+        }
+    }
+    {
+        // A fractional exponent must not be read as the integer power.
+        Result a = integrateExpression("sin(x)^(2/3)", "x", "en");
+        Result b = integrateExpression("sec(x)^(3/2)", "x", "en");
+        expect(!a.closedForm, "sin(x)^(2/3) is not integrated as sin(x)^2");
+        expect(!b.closedForm, "sec(x)^(3/2) is not integrated as sec(x)^3");
+        // Two sine factors need product-to-sum; overwriting the first one
+        // silently dropped a factor.
+        Result c = integrateExpression("sin(x)*sin(3*x)", "x", "en");
+        expect(!c.closedForm, "sin(x)*sin(3*x) is not integrated with a dropped factor");
+    }
+    {
+        // A repeated quadratic factor: ∫ dx/(x+1)^2 = -1/(x+1).
+        Result r = integrateExpression("1/(x^2+2*x+1)", "x", "en");
+        expect(r.ok && r.closedForm, "a repeated quadratic denominator integrates");
+        if (r.ok && r.solution) {
+            Ex back = diff(r.solution, "x");
+            expect(numericallyZero(
+                       Add(back, Mul(Num(-1), parseExpr("1/(x^2+2*x+1)"))),
+                       {"x"}, 8, 1e-7),
+                   "the repeated-quadratic antiderivative differentiates back");
+        }
+        Result d = definite("1/(x^2+2*x+1)", "0", "1");
+        expect(d.ok && closeTo(d.solution, 0.5),
+               "the repeated-quadratic definite integral is 1/2");
+    }
+    {
+        // Reversing the bounds must not hide a pole between them.
+        Result divergent = definite("1/(x-1.5)^2", "2", "1");
+        expect(divergent.ok && divergent.divergent,
+               "a reversed interval still finds its interior pole");
+        Result negated = definite("1/x", "2", "1");
+        expect(negated.ok && closeTo(negated.solution, -std::log(2.0)),
+               "reversing the bounds negates the integral");
+    }
+
     if (failures) {
         std::cout << failures << " calculus test(s) failed\n";
         return 1;
