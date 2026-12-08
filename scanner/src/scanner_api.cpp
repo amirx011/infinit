@@ -50,55 +50,6 @@ struct EngineState {
   bool bankLoaded = false;
 };
 
-std::shared_mutex gEngineMutex;
-EngineState gEngine;
-
-/// The correction sheet edits one session at a time. Holds are short: the
-/// reading pipeline never runs under this lock.
-std::mutex gSessionMutex;
-
-std::atomic<ScannerValidator> gValidator{nullptr};
-std::atomic<bool> gCancelled{false};
-
-/// Which stage the current read is inside, so the UI can name the running
-/// stage instead of showing a spinner that hides it. 0 means idle.
-/// 1 prepare, 2 find symbols, 3 recognize, 4 structure, 5 check, 6 done.
-std::atomic<int> gStage{0};
-
-bool cancelled() { return gCancelled.load(std::memory_order_relaxed); }
-
-void setStage(int stage) { gStage.store(stage, std::memory_order_relaxed); }
-
-EngineState engineSnapshot() {
-  std::shared_lock<std::shared_mutex> lock(gEngineMutex);
-  return gEngine;
-}
-
-/// Publish a clone. Writers build it outside the lock, so copying a large
-/// prototype set never blocks a concurrent reading thread.
-void publishClassifier(std::shared_ptr<infinit::scan::HybridClassifier> next) {
-  std::unique_lock<std::shared_mutex> lock(gEngineMutex);
-  gEngine.classifier = std::move(next);
-}
-
-void publishInkBank(std::shared_ptr<infinit::scan::InkPrototypeBank> next) {
-  std::unique_lock<std::shared_mutex> lock(gEngineMutex);
-  gEngine.inkBank = std::move(next);
-}
-
-/// Guarantees stage 0 (idle) on every early return, cancellation or exception.
-/// A successful read sets `keep` so the final stage stays visible until the
-/// next read starts.
-struct StageGuard {
-  bool keep = false;
-  StageGuard() = default;
-  StageGuard(const StageGuard&) = delete;
-  StageGuard& operator=(const StageGuard&) = delete;
-  ~StageGuard() {
-    if (!keep) setStage(0);
-  }
-};
-
 /// A scanned image kept between calls so the correction sheet can rebuild the
 /// reading without decoding, binarising or segmenting again. Only the newest
 /// session is kept: the app has one review screen at a time, and the id stops
@@ -119,8 +70,69 @@ struct Session {
   infinit::scan::StructureOverrides structureOverrides;
 };
 
-std::unique_ptr<Session> gSession;
-std::uint64_t gNextSession = 1;
+/// Every piece of mutable scanner state. A host that embeds the reader can own
+/// one context through `scanner_create`, while the legacy C entry points below
+/// are thin wrappers over `defaultContext()`.
+struct ScannerContext {
+  std::shared_mutex engineMutex;
+  EngineState engine;
+  /// The correction sheet edits one session at a time. Holds are short: the
+  /// reading pipeline never runs under this lock.
+  std::mutex sessionMutex;
+  std::unique_ptr<Session> session;
+  std::uint64_t nextSession = 1;
+  std::atomic<ScannerValidator> validator{nullptr};
+  std::atomic<bool> cancelled{false};
+  /// Which stage the current read is inside, so the UI can name the running
+  /// stage instead of showing a spinner that hides it. 0 means idle.
+  /// 1 prepare, 2 find symbols, 3 recognize, 4 structure, 5 check, 6 done.
+  std::atomic<int> stage{0};
+};
+
+/// Leaked on purpose: a detached camera thread may still query the stage while
+/// the process is shutting down, and a static object would already be gone.
+ScannerContext& defaultContext() {
+  static ScannerContext* context = new ScannerContext();
+  return *context;
+}
+
+bool cancelled() {
+  return defaultContext().cancelled.load(std::memory_order_relaxed);
+}
+
+void setStage(int stage) {
+  defaultContext().stage.store(stage, std::memory_order_relaxed);
+}
+
+EngineState engineSnapshot() {
+  std::shared_lock<std::shared_mutex> lock(defaultContext().engineMutex);
+  return defaultContext().engine;
+}
+
+/// Publish a clone. Writers build it outside the lock, so copying a large
+/// prototype set never blocks a concurrent reading thread.
+void publishClassifier(std::shared_ptr<infinit::scan::HybridClassifier> next) {
+  std::unique_lock<std::shared_mutex> lock(defaultContext().engineMutex);
+  defaultContext().engine.classifier = std::move(next);
+}
+
+void publishInkBank(std::shared_ptr<infinit::scan::InkPrototypeBank> next) {
+  std::unique_lock<std::shared_mutex> lock(defaultContext().engineMutex);
+  defaultContext().engine.inkBank = std::move(next);
+}
+
+/// Guarantees stage 0 (idle) on every early return, cancellation or exception.
+/// A successful read sets `keep` so the final stage stays visible until the
+/// next read starts.
+struct StageGuard {
+  bool keep = false;
+  StageGuard() = default;
+  StageGuard(const StageGuard&) = delete;
+  StageGuard& operator=(const StageGuard&) = delete;
+  ~StageGuard() {
+    if (!keep) setStage(0);
+  }
+};
 
 std::string escape(const std::string& text) {
   std::string out;
@@ -506,7 +518,7 @@ std::string readingJson(const infinit::scan::ExpressionReading& reading,
       json += ",\"latex\":\"" + escape(lineReading.latex) + "\"";
       json += ",\"parse_valid\":";
       const ScannerValidator validatorFn =
-          gValidator.load(std::memory_order_acquire);
+          defaultContext().validator.load(std::memory_order_acquire);
       if (validatorFn == nullptr) {
         json += "null";
       } else {
@@ -571,7 +583,7 @@ ReadingOutcome readOutcome(const infinit::scan::GrayImage& binary,
   out.timing.structureMs = nowMs() - start;
 
   const ScannerValidator validatorFn =
-      gValidator.load(std::memory_order_acquire);
+      defaultContext().validator.load(std::memory_order_acquire);
   if (validatorFn != nullptr && out.reading.kind == "expression") {
     setStage(5);
     const Validator validator = [validatorFn](const std::string& expression,
@@ -683,53 +695,71 @@ std::vector<std::vector<int>> componentGroups(
 }
 
 char* sessionJson(std::uint64_t id, const std::vector<std::string>* labels) {
-  if (!gSession || gSession->id != id) {
+  ScannerContext& context = defaultContext();
+  if (!context.session || context.session->id != id) {
     return duplicate(errorJson("the scan session has expired"));
   }
   const EngineState engine = engineSnapshot();
   if (!engine.classifier) {
     return duplicate(errorJson("template bank is not loaded"));
   }
+  const Session& session = *context.session;
   infinit::scan::StructureOptions structure;
-  structure.overrides = gSession->structureOverrides;
+  structure.overrides = session.structureOverrides;
   const ReadingOutcome outcome =
-      readOutcome(gSession->binary, gSession->segmentation, labels, structure,
+      readOutcome(session.binary, session.segmentation, labels, structure,
                   *engine.classifier);
   ReadingTiming timing = outcome.timing;
-  timing.preprocessMs = gSession->preprocessMs;
-  timing.segmentMs = gSession->segmentMs;
+  timing.preprocessMs = session.preprocessMs;
+  timing.segmentMs = session.segmentMs;
   return duplicate(readingJson(
-      outcome.reading, gSession->segmentation, gSession->skewDegrees,
-      gSession->binarization, gSession->width, gSession->height, gSession->id,
-      outcome.hasRepair ? &outcome.repair : nullptr, &timing,
-      gSession->profile, &gSession->structureOverrides));
+      outcome.reading, session.segmentation, session.skewDegrees,
+      session.binarization, session.width, session.height, session.id,
+      outcome.hasRepair ? &outcome.repair : nullptr, &timing, session.profile,
+      &session.structureOverrides));
 }
 
 }  // namespace
 
 extern "C" {
 
+/// Creates an independent scanner context. The returned handle is opaque; pass
+/// it to `scanner_destroy` when the host is done. The process-wide default
+/// context keeps serving the legacy functions until a context-aware entry
+/// point is added.
+void* scanner_create() {
+  return new (std::nothrow) ScannerContext();
+}
+
+/// Frees a context returned by `scanner_create`. The default context is owned
+/// by the process and is never freed.
+void scanner_destroy(void* handle) {
+  auto* context = static_cast<ScannerContext*>(handle);
+  if (context == nullptr || context == &defaultContext()) return;
+  delete context;
+}
+
 /// Injects the Core parser. Call once before reading; pass nullptr to disable
 /// repair. The callback runs on the reading thread and must be fast.
 void scanner_set_validator(ScannerValidator validate) {
-  gValidator.store(validate, std::memory_order_release);
+  defaultContext().validator.store(validate, std::memory_order_release);
 }
 
 /// Requests cancellation of the running recognition. Safe to call from another
 /// thread without blocking; the flag is checked between stages. The next read
 /// resets it.
-void scanner_cancel() { gCancelled.store(true, std::memory_order_relaxed); }
+void scanner_cancel() { defaultContext().cancelled.store(true, std::memory_order_relaxed); }
 
 /// Stage of the read that is running right now, so the app can name it.
 /// Read from another isolate while the worker runs; the value is an atomic.
-int scanner_stage() { return gStage.load(std::memory_order_relaxed); }
+int scanner_stage() { return defaultContext().stage.load(std::memory_order_relaxed); }
 
 /// Whether the template bank is already in memory. The isolates in the app
 /// call this before loading, so a second scan never rebuilds the classifier
 /// and never drops the personal prototypes attached to it.
 int scanner_bank_loaded() {
-  std::shared_lock<std::shared_mutex> lock(gEngineMutex);
-  return gEngine.bankLoaded ? 1 : 0;
+  std::shared_lock<std::shared_mutex> lock(defaultContext().engineMutex);
+  return defaultContext().engine.bankLoaded ? 1 : 0;
 }
 
 /// Loads the template bank from the bytes of glyph_templates.bin. Returns 1 on
@@ -744,10 +774,10 @@ int scanner_load_templates(const uint8_t* data, std::size_t size) {
   std::shared_ptr<infinit::scan::HybridClassifier> classifier;
   if (loaded) classifier = std::make_shared<infinit::scan::HybridClassifier>(*bank);
   {
-    std::unique_lock<std::shared_mutex> lock(gEngineMutex);
-    gEngine.bank = std::move(bank);
-    gEngine.classifier = std::move(classifier);
-    gEngine.bankLoaded = loaded;
+    std::unique_lock<std::shared_mutex> lock(defaultContext().engineMutex);
+    defaultContext().engine.bank = std::move(bank);
+    defaultContext().engine.classifier = std::move(classifier);
+    defaultContext().engine.bankLoaded = loaded;
   }
   return loaded ? 1 : 0;
 }
@@ -833,7 +863,7 @@ char* scanner_read(const uint8_t* data, std::size_t size) {
   if (!engine.bankLoaded || !engine.classifier) {
     return duplicate(errorJson("template bank is not loaded"));
   }
-  gCancelled.store(false, std::memory_order_relaxed);
+  defaultContext().cancelled.store(false, std::memory_order_relaxed);
   StageGuard guard;
   try {
     infinit::scan::PreprocessResult pre;
@@ -863,7 +893,7 @@ char* scanner_read_with_overrides(const uint8_t* data, std::size_t size,
   if (!engine.bankLoaded || !engine.classifier) {
     return duplicate(errorJson("template bank is not loaded"));
   }
-  gCancelled.store(false, std::memory_order_relaxed);
+  defaultContext().cancelled.store(false, std::memory_order_relaxed);
   StageGuard guard;
   try {
     PreprocessResult pre;
@@ -999,7 +1029,7 @@ char* scanner_read_ink(const uint8_t* data, std::size_t size) {
   if (!engine.bankLoaded || !engine.classifier) {
     return duplicate(errorJson("template bank is not loaded"));
   }
-  gCancelled.store(false, std::memory_order_relaxed);
+  defaultContext().cancelled.store(false, std::memory_order_relaxed);
   StageGuard stage;
   setStage(1);
   try {
@@ -1021,7 +1051,7 @@ char* scanner_read_ink_with_overrides(const uint8_t* data, std::size_t size,
   if (!engine.bankLoaded || !engine.classifier) {
     return duplicate(errorJson("template bank is not loaded"));
   }
-  gCancelled.store(false, std::memory_order_relaxed);
+  defaultContext().cancelled.store(false, std::memory_order_relaxed);
   StageGuard stage;
   try {
     const InkOutcome out = runInk(data, size, overrides_json,
@@ -1040,11 +1070,11 @@ char* scanner_read_ink_with_overrides(const uint8_t* data, std::size_t size,
 std::uint64_t scanner_open_ink_session(const uint8_t* data, std::size_t size) {
   const EngineState engine = engineSnapshot();
   {
-    std::lock_guard<std::mutex> lock(gSessionMutex);
-    gSession.reset();
+    std::lock_guard<std::mutex> lock(defaultContext().sessionMutex);
+    defaultContext().session.reset();
   }
   if (!engine.bankLoaded || !engine.classifier) return 0;
-  gCancelled.store(false, std::memory_order_relaxed);
+  defaultContext().cancelled.store(false, std::memory_order_relaxed);
   StageGuard stage;
   try {
     setStage(1);
@@ -1062,10 +1092,10 @@ std::uint64_t scanner_open_ink_session(const uint8_t* data, std::size_t size) {
     session->height = session->binary.height;
     session->preprocessMs = out.timing.preprocessMs;
     session->segmentMs = 0.0;
-    std::lock_guard<std::mutex> lock(gSessionMutex);
-    session->id = gNextSession++;
-    gSession = std::move(session);
-    const std::uint64_t id = gSession->id;
+    std::lock_guard<std::mutex> lock(defaultContext().sessionMutex);
+    session->id = defaultContext().nextSession++;
+    defaultContext().session = std::move(session);
+    const std::uint64_t id = defaultContext().session->id;
     stage.keep = true;
     return id;
   } catch (const std::exception&) {
@@ -1081,11 +1111,11 @@ std::uint64_t scanner_open_session(const uint8_t* data, std::size_t size) {
   if (data == nullptr || size == 0) return 0;
   const EngineState engine = engineSnapshot();
   {
-    std::lock_guard<std::mutex> lock(gSessionMutex);
-    gSession.reset();
+    std::lock_guard<std::mutex> lock(defaultContext().sessionMutex);
+    defaultContext().session.reset();
   }
   if (!engine.bankLoaded || !engine.classifier) return 0;
-  gCancelled.store(false, std::memory_order_relaxed);
+  defaultContext().cancelled.store(false, std::memory_order_relaxed);
   StageGuard stage;
   try {
     infinit::scan::PreprocessResult pre;
@@ -1105,10 +1135,10 @@ std::uint64_t scanner_open_session(const uint8_t* data, std::size_t size) {
     session->height = pre.gray.height;
     session->preprocessMs = timing.preprocessMs;
     session->segmentMs = timing.segmentMs;
-    std::lock_guard<std::mutex> lock(gSessionMutex);
-    session->id = gNextSession++;
-    gSession = std::move(session);
-    const std::uint64_t id = gSession->id;
+    std::lock_guard<std::mutex> lock(defaultContext().sessionMutex);
+    session->id = defaultContext().nextSession++;
+    defaultContext().session = std::move(session);
+    const std::uint64_t id = defaultContext().session->id;
     stage.keep = true;
     return id;
   } catch (const std::exception&) {
@@ -1117,7 +1147,7 @@ std::uint64_t scanner_open_session(const uint8_t* data, std::size_t size) {
 }
 
 char* scanner_session_read(std::uint64_t id) {
-  std::lock_guard<std::mutex> lock(gSessionMutex);
+  std::lock_guard<std::mutex> lock(defaultContext().sessionMutex);
   try {
     return sessionJson(id, nullptr);
   } catch (const std::exception& error) {
@@ -1126,13 +1156,13 @@ char* scanner_session_read(std::uint64_t id) {
 }
 
 char* scanner_session_relabel(std::uint64_t id, const char* overrides_json) {
-  std::lock_guard<std::mutex> lock(gSessionMutex);
+  std::lock_guard<std::mutex> lock(defaultContext().sessionMutex);
   try {
-    if (!gSession || gSession->id != id) {
+    if (!defaultContext().session || defaultContext().session->id != id) {
       return duplicate(errorJson("the scan session has expired"));
     }
     const std::vector<std::string> labels =
-        labelsFor(gSession->segmentation.symbols.size(), overrides_json);
+        labelsFor(defaultContext().session->segmentation.symbols.size(), overrides_json);
     return sessionJson(id, &labels);
   } catch (const std::exception& error) {
     return duplicate(errorJson(error.what()));
@@ -1145,19 +1175,19 @@ char* scanner_session_relabel(std::uint64_t id, const char* overrides_json) {
 /// rebuilt reading so the review screen can redraw in one round trip.
 char* scanner_session_relation(std::uint64_t id, int symbol, const char* kind,
                                const char* value) {
-  std::lock_guard<std::mutex> lock(gSessionMutex);
+  std::lock_guard<std::mutex> lock(defaultContext().sessionMutex);
   try {
-    if (!gSession || gSession->id != id) {
+    if (!defaultContext().session || defaultContext().session->id != id) {
       return duplicate(errorJson("the scan session has expired"));
     }
     const std::string what = kind != nullptr ? kind : "";
     const std::string choice = value != nullptr ? value : "auto";
     if (symbol < 0 ||
-        symbol >= static_cast<int>(gSession->segmentation.symbols.size())) {
+        symbol >= static_cast<int>(defaultContext().session->segmentation.symbols.size())) {
       return duplicate(errorJson("relation needs an existing symbol"));
     }
     if (what == "script") {
-      auto& slot = gSession->structureOverrides.scripts[symbol];
+      auto& slot = defaultContext().session->structureOverrides.scripts[symbol];
       if (choice == "superscript") {
         slot = infinit::scan::ScriptRelation::Superscript;
       } else if (choice == "inline") {
@@ -1166,7 +1196,7 @@ char* scanner_session_relation(std::uint64_t id, int symbol, const char* kind,
         slot = infinit::scan::ScriptRelation::Auto;
       }
     } else if (what == "bar") {
-      auto& slot = gSession->structureOverrides.bars[symbol];
+      auto& slot = defaultContext().session->structureOverrides.bars[symbol];
       if (choice == "fraction") {
         slot = infinit::scan::BarRelation::Fraction;
       } else if (choice == "minus") {
@@ -1186,13 +1216,13 @@ char* scanner_session_relation(std::uint64_t id, int symbol, const char* kind,
 /// Joins two neighbouring symbols into one. The component unions are regrouped
 /// and the reading is rebuilt; overrides are dropped because ids change.
 char* scanner_session_merge(std::uint64_t id, int first, int second) {
-  std::lock_guard<std::mutex> lock(gSessionMutex);
+  std::lock_guard<std::mutex> lock(defaultContext().sessionMutex);
   try {
-    if (!gSession || gSession->id != id) {
+    if (!defaultContext().session || defaultContext().session->id != id) {
       return duplicate(errorJson("the scan session has expired"));
     }
     std::vector<std::vector<int>> groups =
-        componentGroups(gSession->segmentation);
+        componentGroups(defaultContext().session->segmentation);
     const int count = static_cast<int>(groups.size());
     if (first == second || first < 0 || second < 0 || first >= count ||
         second >= count) {
@@ -1203,8 +1233,8 @@ char* scanner_session_merge(std::uint64_t id, int first, int second) {
         groups[static_cast<size_t>(second)].begin(),
         groups[static_cast<size_t>(second)].end());
     groups.erase(groups.begin() + second);
-    gSession->segmentation =
-        infinit::scan::regroup(gSession->segmentation, groups);
+    defaultContext().session->segmentation =
+        infinit::scan::regroup(defaultContext().session->segmentation, groups);
     return sessionJson(id, nullptr);
   } catch (const std::exception& error) {
     return duplicate(errorJson(error.what()));
@@ -1214,13 +1244,13 @@ char* scanner_session_merge(std::uint64_t id, int first, int second) {
 /// Splits a symbol into one symbol per connected component. This is the escape
 /// hatch for touching glyphs that the merge rules glued together.
 char* scanner_session_split(std::uint64_t id, int symbol) {
-  std::lock_guard<std::mutex> lock(gSessionMutex);
+  std::lock_guard<std::mutex> lock(defaultContext().sessionMutex);
   try {
-    if (!gSession || gSession->id != id) {
+    if (!defaultContext().session || defaultContext().session->id != id) {
       return duplicate(errorJson("the scan session has expired"));
     }
     std::vector<std::vector<int>> groups =
-        componentGroups(gSession->segmentation);
+        componentGroups(defaultContext().session->segmentation);
     const int count = static_cast<int>(groups.size());
     if (symbol < 0 || symbol >= count) {
       return duplicate(errorJson("split needs an existing symbol"));
@@ -1235,8 +1265,8 @@ char* scanner_session_split(std::uint64_t id, int symbol) {
     }
     groups.erase(groups.begin() + symbol);
     groups.insert(groups.begin() + symbol, pieces.begin(), pieces.end());
-    gSession->segmentation =
-        infinit::scan::regroup(gSession->segmentation, groups);
+    defaultContext().session->segmentation =
+        infinit::scan::regroup(defaultContext().session->segmentation, groups);
     return sessionJson(id, nullptr);
   } catch (const std::exception& error) {
     return duplicate(errorJson(error.what()));
@@ -1245,8 +1275,9 @@ char* scanner_session_split(std::uint64_t id, int symbol) {
 
 void scanner_close_session(std::uint64_t id) {
   {
-    std::lock_guard<std::mutex> lock(gSessionMutex);
-    if (gSession && gSession->id == id) gSession.reset();
+    std::lock_guard<std::mutex> lock(defaultContext().sessionMutex);
+    if (defaultContext().session && defaultContext().session->id == id)
+      defaultContext().session.reset();
   }
   setStage(0);
 }
@@ -1256,8 +1287,9 @@ void scanner_close_session(std::uint64_t id) {
 /// already replaced, is ignored, so a late call can never tear down a newer
 /// scan. Safe from any thread, including a Dart finalizer.
 void scanner_release_session(std::uint64_t id) {
-  std::lock_guard<std::mutex> lock(gSessionMutex);
-  if (gSession && gSession->id == id) gSession.reset();
+  std::lock_guard<std::mutex> lock(defaultContext().sessionMutex);
+  if (defaultContext().session && defaultContext().session->id == id)
+    defaultContext().session.reset();
 }
 
 /// Backstop for Dart's NativeFinalizer. The wrapper hands over a heap token
@@ -1395,7 +1427,7 @@ char* scanner_read_handwriting(const uint8_t* data, std::size_t size) {
   if (data == nullptr || size == 0) {
     return duplicate(errorJson("cancelled: empty image", "cancelled"));
   }
-  gCancelled.store(false, std::memory_order_relaxed);
+  defaultContext().cancelled.store(false, std::memory_order_relaxed);
   StageGuard stage;
   setStage(1);
   try {

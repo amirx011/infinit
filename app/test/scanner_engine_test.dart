@@ -1,7 +1,9 @@
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:infinit/src/native_engine.dart';
 import 'package:infinit/src/scanner_engine.dart';
 
 /// Serves the template bank from the scanner checkout, so the test does not
@@ -24,6 +26,19 @@ Future<Uint8List> _sample(String name) =>
 void main() {
   _relationContractTests();
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('an opaque scanner context can be created and destroyed', () {
+    final library = DynamicLibrary.open(NativeEngine.instance.libraryPath);
+    final create = library.lookupFunction<Pointer<Void> Function(),
+        Pointer<Void> Function()>('scanner_create');
+    final destroy = library.lookupFunction<Void Function(Pointer<Void>),
+        void Function(Pointer<Void>)>('scanner_destroy');
+    final context = create();
+    expect(context, isNot(nullptr));
+    destroy(context);
+    // A null handle is ignored rather than crashing a shutdown path.
+    destroy(nullptr);
+  });
 
   test('releasing a stale or empty scan session is harmless', () async {
     final scanner = await ScannerEngine.load(bundle: _CheckoutBundle());
