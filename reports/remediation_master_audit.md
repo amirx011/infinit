@@ -13,7 +13,7 @@ that are deliberately left open.
 | 2 | complete | 8/8 performance and parser-hardening items. |
 | 3 | complete | 3/3 items; the C++ translation-unit split remains gradual. |
 | 4 | complete | Fuzz modes, threads, TSan, oracle variables and the local audit. |
-| 5 | 2/3 | README and `.gitignore` done; GitHub About is blocked by network. |
+| 5 | complete | 3/3 items. |
 
 ## Phase 0
 
@@ -96,18 +96,16 @@ nested step/check extras remain conditional.
 
 ## Phase 5
 
+- **P5-01** Repository metadata is set: description
+  "Offline-first symbolic ODE, calculus and geometry workbench for Android,
+  Linux and Windows", homepage pointing at
+  `https://github.com/amirx011/infinit/releases/latest`, and topics
+  `cpp17`, `flutter`, `symbolic-math`, `computer-algebra`,
+  `differential-equations`, `opencv`, `offline-first`.
 - **P5-02** README geometry section rewritten: 39 workbenches by subject plus
   the implicit-surface, curve and parametric-surface viewer.
-- **P5-03** `.gitignore` covers `scanner/build/` and `__pycache__/`; nothing is
-  tracked.
-- **P5-01 blocked:** `api.github.com` is unreachable from this host
-  (`TLS handshake timeout`). Run once connectivity returns:
-
-  ```bash
-  gh repo edit amirx011/infinit \
-    --description "Offline-first symbolic ODE, calculus and geometry workbench for Android, Linux and Windows" \
-    --add-topic cpp17,flutter,symbolic-math,computer-algebra,differential-equations,opencv,offline-first
-  ```
+- **P5-03** `.gitignore` covers `scanner/build/` and `__pycache__/`; both are
+  absent from `git ls-files`.
 
 ## Verification (2026-12-08)
 
