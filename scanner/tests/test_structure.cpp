@@ -262,6 +262,26 @@ void testLexing() {
         "sinx");
 }
 
+void testEmptyAtomLatex() {
+  // A failed glyph match can leave an atom with empty text.  The Row renderer
+  // used to call .back()/.front() on that empty string when deciding whether
+  // to insert a thin space.
+  Node row;
+  row.kind = NodeKind::Row;
+  Node empty;
+  empty.kind = NodeKind::Atom;
+  empty.text = "";
+  Node letter;
+  letter.kind = NodeKind::Atom;
+  letter.text = "x";
+  row.children = {empty, letter, empty, letter};
+  const std::string out = renderLatex(row);
+  const bool ok = out.find('x') != std::string::npos;
+  std::cout << (ok ? "PASS " : "FAIL ") << "empty atom latex  got: " << out
+            << "\n";
+  if (!ok) ++failures;
+}
+
 }  // namespace
 
 int main() {
@@ -278,6 +298,7 @@ int main() {
   testMatrix();
   testPrecedence();
   testLexing();
+  testEmptyAtomLatex();
 
   if (failures > 0) {
     std::cout << failures << " failure(s)\n";

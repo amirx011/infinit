@@ -1372,8 +1372,10 @@ std::string latexNode(const Node& node) {
     if (i) {
       const Node& previous = node.children[i - 1];
       const Node& current = node.children[i];
-      // Keep digits and letters from colliding with the next atom.
-      if (previous.isAtom() && current.isAtom()) {
+      // Keep digits and letters from colliding with the next atom.  An atom
+      // can carry empty text after a failed match, so both ends are checked.
+      if (previous.isAtom() && current.isAtom() && !previous.text.empty() &&
+          !current.text.empty()) {
         const bool leftWord = std::isalnum(
             static_cast<unsigned char>(previous.text.back()));
         const bool rightWord = std::isalnum(

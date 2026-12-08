@@ -89,6 +89,23 @@ int main() {
   check("bank has labels", bank.labels().size() >= 50,
         std::to_string(bank.labels().size()) + " labels");
 
+  // A decoder failure can hand back a negative size. The constructors clamp it
+  // to an empty raster instead of casting through size_t and allocating ~2^64
+  // bytes.
+  {
+    const GrayImage badGray(-4, -7);
+    check("negative gray dimensions are empty",
+          badGray.empty() && badGray.width == 0 && badGray.height == 0 &&
+              badGray.pixels.empty());
+    const RgbImage badRgb(-2, 9);
+    check("negative rgb dimensions are empty",
+          badRgb.width == 0 && badRgb.height == 9 && badRgb.pixels.empty());
+    // A non-negative but zero dimension is equally empty.
+    const GrayImage zeroGray(0, 8);
+    check("zero gray dimension is empty",
+          zeroGray.empty() && zeroGray.pixels.empty());
+  }
+
   struct Case {
     const char* sample;
     const char* expected;

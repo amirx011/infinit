@@ -20,11 +20,20 @@
 
 namespace infinit::scan {
 
+// A negative dimension is a decode failure, not a request for a huge raster.
+// Clamping to zero keeps width/height consistent with the empty pixel vector;
+// the alternative wrapped through size_t and tried to allocate ~2^64 bytes.
+static int clampDimension(int v) { return v > 0 ? v : 0; }
+
 GrayImage::GrayImage(int w, int h, uint8_t fill)
-    : width(w), height(h), pixels(static_cast<size_t>(w) * h, fill) {}
+    : width(clampDimension(w)),
+      height(clampDimension(h)),
+      pixels(static_cast<size_t>(width) * height, fill) {}
 
 RgbImage::RgbImage(int w, int h, uint8_t r, uint8_t g, uint8_t b)
-    : width(w), height(h), pixels(static_cast<size_t>(w) * h * 3) {
+    : width(clampDimension(w)),
+      height(clampDimension(h)),
+      pixels(static_cast<size_t>(width) * height * 3) {
   for (size_t i = 0; i < pixels.size(); i += 3) {
     pixels[i] = r;
     pixels[i + 1] = g;
