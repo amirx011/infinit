@@ -44,7 +44,15 @@ String withoutExp(String text) {
     out.write(text.substring(i, start));
     final inner = withoutExp(text.substring(start + 4, end));
     final atom = RegExp(r'^(?:[A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?)$');
-    out.write(atom.hasMatch(inner) ? 'e^$inner' : 'e^($inner)');
+    final rewritten = atom.hasMatch(inner) ? 'e^$inner' : 'e^($inner)';
+    // `exp(x)^2` means (e^x)^2.  Without parentheses the right-associative
+    // `^` would turn it into e^(x^2), which is a different function.
+    var next = end + 1;
+    while (next < text.length && text[next] == ' ') {
+      next++;
+    }
+    final raised = next < text.length && text[next] == '^';
+    out.write(raised ? '($rewritten)' : rewritten);
     i = end + 1;
   }
   return out.toString();
@@ -71,6 +79,9 @@ class ExView {
     }
     if (value is! Map) return null;
     return ExView(
+      // `plain` is fed back into plots and solver calls.  `withoutExp` keeps
+      // the rewrite unambiguous by parenthesising a rewritten term that is
+      // raised to a power, so (e^x)^2 cannot collapse into e^(x^2).
       plain: withoutExp((value['plain'] ?? '').toString()),
       pretty: withoutExp((value['pretty'] ?? '').toString()),
       latex: (value['latex'] ?? '').toString(),

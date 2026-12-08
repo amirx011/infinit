@@ -13,10 +13,14 @@ class Curve3DPage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled expression from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   @override
@@ -24,7 +28,9 @@ class Curve3DPage extends StatefulWidget {
 }
 
 class _Curve3DPageState extends State<Curve3DPage> {
-  final _xExpr = TextEditingController(text: 'cos(t)');
+  late final _xExpr = TextEditingController(
+    text: widget.initial ?? 'cos(t)',
+  );
   final _yExpr = TextEditingController(text: 'sin(t)');
   final _zExpr = TextEditingController(text: 't/4');
   final _var = TextEditingController(text: 't');

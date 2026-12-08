@@ -188,7 +188,8 @@ void main() {
     final fixedPoint = tester.widget<MathText>(
       find.byKey(const ValueKey('difference-fixed-point')),
     );
-    expect(fixedPoint.text, contains('6'));
+    // y* = b / (1 - a) = 3 / 0.5 = 6.  The old b / (a - 1) showed -6.
+    expect(fixedPoint.text, r'$y^{*} = 6$');
   });
 
   testWidgets('draws the direction field for the section example', (

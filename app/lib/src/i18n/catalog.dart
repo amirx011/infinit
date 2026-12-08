@@ -115,17 +115,29 @@ class I18n {
     return template.replaceAllMapped(_placeholder, (match) {
       final value = params[match[1]];
       if (value == null) return match[0]!;
-      // A value of the form `@key` is another catalogue key (for example a
-      // translated method name); resolve it instead of showing the id.
-      if (value is String && value.startsWith('@') && depth < 4) {
+      String resolve(Object? item) {
+        final text = item.toString();
+        // A value of the form `@key` is another catalogue key (for example a
+        // translated method name); resolve it instead of showing the id.
+        if (!text.startsWith('@') || depth >= 4) return text;
         final nested =
-            _catalogues[language]?[value.substring(1)] ??
-            _catalogues[defaultLanguage]?[value.substring(1)];
-        if (nested != null) {
-          return _fill(language, nested, params, depth + 1);
-        }
+            _catalogues[language]?[text.substring(1)] ??
+            _catalogues[defaultLanguage]?[text.substring(1)];
+        if (nested == null) return text;
+        return _fill(language, nested, params, depth + 1);
       }
-      return value.toString();
+
+      // The engine sends list-valued notes (for example the limit laws) as a
+      // JSON array of `@key` strings.  Printed raw they reached the reader as
+      // `[@ui.law.sum, ...]`.
+      if (value is List) {
+        final separator =
+            _catalogues[language]?['ui.list_separator'] ??
+            _catalogues[defaultLanguage]?['ui.list_separator'] ??
+            ', ';
+        return value.map(resolve).join(separator);
+      }
+      return resolve(value);
     });
   }
 }

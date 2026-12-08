@@ -22,10 +22,14 @@ class IntegralAppsPage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled expression from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   @override
@@ -33,7 +37,7 @@ class IntegralAppsPage extends StatefulWidget {
 }
 
 class _IntegralAppsPageState extends State<IntegralAppsPage> {
-  final _f = TextEditingController(text: 'x');
+  late final _f = TextEditingController(text: widget.initial ?? 'x');
   final _g = TextEditingController(text: 'x^2');
   final _a = TextEditingController(text: '0');
   final _b = TextEditingController(text: '1');

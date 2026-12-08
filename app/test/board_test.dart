@@ -151,6 +151,39 @@ void main() {
     expect(canvas.size.height, greaterThan(400));
   });
 
+  testWidgets('undo followed by redo restores the stroke', (tester) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final l10n = const L10n(Locale('en'));
+    final store = _RecordingBoardStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: HandwritingBoardPage(l10n: l10n, store: store),
+      ),
+    );
+    await tester.pump();
+
+    final canvas = find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          '${widget.painter.runtimeType}' == '_InkPainter',
+    );
+    await tester.drag(canvas, const Offset(60, 60));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip(l10n.t('scan.board_undo')));
+    await tester.pump();
+    await tester.tap(find.byTooltip(l10n.t('scan.board_redo')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+
+    expect(store.saves, isNotEmpty);
+    expect(store.saves.last['strokes'], hasLength(1));
+  });
+
   testWidgets('leaving the board flushes the pending autosave', (tester) async {
     tester.view.physicalSize = const Size(800, 800);
     tester.view.devicePixelRatio = 1.0;

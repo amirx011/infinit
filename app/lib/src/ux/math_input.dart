@@ -15,16 +15,21 @@ import '../widgets.dart';
 String? mathInputProblem(String text, L10n l10n) {
   final value = text.trim();
   if (value.isEmpty) return null;
-  var depth = 0;
+  // Parentheses, square brackets and braces all nest.  Checking only `(`
+  // let `[x+1` and `{x` reach the engine without a warning.
+  final open = <String>[];
   for (final rune in value.runes) {
     final ch = String.fromCharCode(rune);
-    if (ch == '(') depth++;
-    if (ch == ')') {
-      depth--;
-      if (depth < 0) return l10n.t('ui.input_problem_extra');
+    if (ch == '(' || ch == '[' || ch == '{') {
+      open.add(ch);
+    } else if (ch == ')' || ch == ']' || ch == '}') {
+      final expected = ch == ')' ? '(' : ch == ']' ? '[' : '{';
+      if (open.isEmpty || open.removeLast() != expected) {
+        return l10n.t('ui.input_problem_extra');
+      }
     }
   }
-  if (depth > 0) return l10n.t('ui.input_problem_unclosed');
+  if (open.isNotEmpty) return l10n.t('ui.input_problem_unclosed');
   if (RegExp(r'[+\-*/^=,(]$').hasMatch(value)) {
     return l10n.t('ui.input_problem_trailing');
   }
@@ -217,6 +222,10 @@ class _MathInputFieldState extends State<MathInputField> {
   bool _showPalette = false;
   String? _problem;
 
+  /// Incremented for every preview request so a slow parse cannot overwrite a
+  /// newer keystroke's result.
+  int _generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -230,6 +239,14 @@ class _MathInputFieldState extends State<MathInputField> {
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_changed);
       widget.controller.addListener(_changed);
+      _schedule();
+    }
+    if (oldWidget.l10n.code != widget.l10n.code) {
+      setState(
+        () => _problem = mathInputProblem(widget.controller.text, widget.l10n),
+      );
+      // The preview carries a localized rendering as well; refresh it in the
+      // new language instead of leaving the old one on screen.
       _schedule();
     }
   }
@@ -252,6 +269,8 @@ class _MathInputFieldState extends State<MathInputField> {
     _debounce?.cancel();
     final text = widget.controller.text.trim();
     if (text.isEmpty || widget.engine == null) {
+      // Drop any parse still in flight so its result cannot reappear.
+      ++_generation;
       setState(() {
         _preview = null;
         _previewText = null;
@@ -263,34 +282,49 @@ class _MathInputFieldState extends State<MathInputField> {
     _debounce = Timer(const Duration(milliseconds: 320), _refresh);
   }
 
-  void _refresh() {
+  Future<void> _refresh() async {
     final engine = widget.engine;
     final text = widget.controller.text.trim();
     if (!mounted || engine == null || text.isEmpty) return;
     if (mathInputProblem(text, widget.l10n) != null) return;
+    final generation = ++_generation;
+    final request = {
+      'mode': 'parse',
+      'input': text,
+      'x': widget.variable,
+      'lang': widget.l10n.isFa ? 'fa' : 'en',
+    };
     ExView? preview;
     try {
-      // Parsing a single expression is a few microseconds: run it on the UI
-      // thread.  An isolate round-trip per keystroke would cost more than the
-      // parse itself and would leave a timeout timer behind on every call.
-      final result = engine.solve({
-        'mode': 'parse',
-        'input': text,
-        'x': widget.variable,
-        'lang': widget.l10n.isFa ? 'fa' : 'en',
-      });
-      preview = result.ok ? result.solution : null;
+      if (text.length <= _inlineParseLimit) {
+        // A short expression parses in microseconds; keeping it inline avoids
+        // an isolate round-trip and a spinner on every keystroke.
+        preview = _previewOf(engine.solve(request));
+      } else {
+        // Long inputs are the ones that can stall the UI thread, so only they
+        // take the isolate path.
+        final result = await engine.solveAsync(request);
+        if (generation != _generation) return;
+        preview = _previewOf(result);
+      }
     } catch (_) {
       // A preview is an aid, never a blocker: a failed parse simply leaves the
       // typed text visible.
+      if (generation != _generation) return;
       preview = null;
     }
-    if (!mounted || widget.controller.text.trim() != text) return;
+    if (!mounted || generation != _generation) return;
+    if (widget.controller.text.trim() != text) return;
     setState(() {
       _preview = preview;
       _previewText = text;
     });
   }
+
+  static const int _inlineParseLimit = 100;
+
+  static ExView? _previewOf(SolveResult result) =>
+      result.ok ? result.solution : null;
 
   void _insert(_Symbol symbol) {
     final value = widget.controller.value;

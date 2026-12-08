@@ -20,10 +20,14 @@ class TaylorPage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled expression from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   @override
@@ -31,7 +35,7 @@ class TaylorPage extends StatefulWidget {
 }
 
 class _TaylorPageState extends State<TaylorPage> {
-  final _input = TextEditingController(text: 'e^x');
+  late final _input = TextEditingController(text: widget.initial ?? 'e^x');
   final _xv = TextEditingController(text: 'x');
   final _center = TextEditingController(text: '0');
   final _resultKey = GlobalKey();

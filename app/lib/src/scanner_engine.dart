@@ -935,6 +935,20 @@ class ScannerEngine {
   static ScannerEngine? _instance;
   static Future<ScannerEngine>? _loading;
 
+  // Every isolate scan installs its own isolate-local validator callback in
+  // the process-global native scanner.  Two callbacks alive at once let C++
+  // invoke the wrong isolate and crash, so the isolate work is queued.
+  static Future<void> _isolateQueue = Future<void>.value();
+
+  static Future<T> _serialized<T>(Future<T> Function() work) {
+    final result = _isolateQueue.then((_) => work());
+    _isolateQueue = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
+  }
+
   // The native scanner keeps one session. A page that is discarded without an
   // explicit release still returns its bitmap when the last result is garbage
   // collected: the wrapper boxes the session id in a native token and lets a
@@ -1025,8 +1039,10 @@ class ScannerEngine {
     if (image.isEmpty) {
       throw ScannerUnavailable('the selected image is empty');
     }
-    final (raw, session) = await Isolate.run(
-      () => _readInIsolate((libraryPath, _bank, image, overrides)),
+    final (raw, session) = await _serialized(
+      () => Isolate.run(
+        () => _readInIsolate((libraryPath, _bank, image, overrides)),
+      ),
     );
     return _decode(raw, session);
   }
@@ -1045,8 +1061,10 @@ class ScannerEngine {
       throw ScannerUnavailable('the writing area is empty');
     }
     final ink = _encodeInk(strokes, width, height);
-    final (raw, session) = await Isolate.run(
-      () => _readInkInIsolate((libraryPath, _bank, ink, overrides)),
+    final (raw, session) = await _serialized(
+      () => Isolate.run(
+        () => _readInkInIsolate((libraryPath, _bank, ink, overrides)),
+      ),
     );
     return _decode(raw, session);
   }
@@ -1058,8 +1076,10 @@ class ScannerEngine {
     if (session == 0) {
       throw ScannerUnavailable('the scan session has expired');
     }
-    final raw = await Isolate.run(
-      () => _relabelInIsolate((libraryPath, session, overrides)),
+    final raw = await _serialized(
+      () => Isolate.run(
+        () => _relabelInIsolate((libraryPath, session, overrides)),
+      ),
     );
     return _decode(raw, session);
   }
@@ -1070,9 +1090,16 @@ class ScannerEngine {
     if (session == 0) {
       throw ScannerUnavailable('the scan session has expired');
     }
-    final raw = await Isolate.run(
-      () =>
-          _editSessionInIsolate((libraryPath, 'merge', session, first, second)),
+    final raw = await _serialized(
+      () => Isolate.run(
+        () => _editSessionInIsolate((
+          libraryPath,
+          'merge',
+          session,
+          first,
+          second,
+        )),
+      ),
     );
     return _decode(raw, session);
   }
@@ -1083,8 +1110,10 @@ class ScannerEngine {
     if (session == 0) {
       throw ScannerUnavailable('the scan session has expired');
     }
-    final raw = await Isolate.run(
-      () => _editSessionInIsolate((libraryPath, 'split', session, symbol, 0)),
+    final raw = await _serialized(
+      () => Isolate.run(
+        () => _editSessionInIsolate((libraryPath, 'split', session, symbol, 0)),
+      ),
     );
     return _decode(raw, session);
   }
@@ -1101,8 +1130,10 @@ class ScannerEngine {
     if (session == 0) {
       throw ScannerUnavailable('the scan session has expired');
     }
-    final raw = await Isolate.run(
-      () => _relationInIsolate((libraryPath, session, symbol, kind, value)),
+    final raw = await _serialized(
+      () => Isolate.run(
+        () => _relationInIsolate((libraryPath, session, symbol, kind, value)),
+      ),
     );
     return _decode(raw, session);
   }
@@ -1215,8 +1246,10 @@ class ScannerEngine {
     if (image.isEmpty) {
       throw ScannerUnavailable('the selected image is empty');
     }
-    final raw = await Isolate.run(
-      () => _handwritingInIsolate((libraryPath, image)),
+    final raw = await _serialized(
+      () => Isolate.run(
+        () => _handwritingInIsolate((libraryPath, image)),
+      ),
     );
     return _decode(raw, 0);
   }
@@ -1225,7 +1258,9 @@ class ScannerEngine {
   /// isolate so the stage viewer never blocks drawing or scrolling.
   Future<Uint8List?> debugStage(Uint8List image, String stage) {
     if (image.isEmpty) return Future.value(null);
-    return Isolate.run(() => _stageInIsolate((libraryPath, image, stage)));
+    return _serialized(
+      () => Isolate.run(() => _stageInIsolate((libraryPath, image, stage))),
+    );
   }
 
   /// Stage of the read that is running in the worker isolate right now.

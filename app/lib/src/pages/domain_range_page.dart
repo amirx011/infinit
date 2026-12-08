@@ -17,10 +17,14 @@ class DomainRangePage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled expression from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   @override
@@ -28,7 +32,9 @@ class DomainRangePage extends StatefulWidget {
 }
 
 class _DomainRangePageState extends State<DomainRangePage> {
-  final _input = TextEditingController(text: '1/(x^2-1)');
+  late final _input = TextEditingController(
+    text: widget.initial ?? '1/(x^2-1)',
+  );
   final _xv = TextEditingController(text: 'x');
   final _xmin = TextEditingController(text: '-12');
   final _xmax = TextEditingController(text: '12');

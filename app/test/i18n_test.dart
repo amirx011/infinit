@@ -45,6 +45,23 @@ void main() {
     );
   });
 
+  test('list-valued params resolve every @key', () {
+    I18n.instance = I18n.fromMaps({
+      'en': {
+        'note.laws': 'Applied: {laws}',
+        'ui.law.sum': 'the sum rule',
+        'ui.law.power': 'the power rule',
+        'ui.list_separator': ' · ',
+      },
+    });
+    expect(
+      const L10n(Locale('en')).t('note.laws', {
+        'laws': ['@ui.law.sum', 3, '@ui.law.power'],
+      }),
+      'Applied: the sum rule · 3 · the power rule',
+    );
+  });
+
   test('ships every language catalogue with its metadata', () async {
     final catalog = await I18n.load();
     expect(catalog.hasKey('error.singular'), isTrue);

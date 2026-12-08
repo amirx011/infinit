@@ -27,6 +27,13 @@ void main() {
     expect(indices, contains(4));
     expect(indices, contains(20));
     expect(indices, contains(35));
+    // Search, All Modules and History read the same flat list, so the geometry
+    // topics and the 3D pages must be in it rather than only on the section
+    // home.
+    expect(indices, contains(kGeomTriangleSolverPage));
+    expect(indices, contains(kImplicitSurfacePage));
+    expect(indices, contains(kCurve3DPage));
+    expect(indices, contains(kParamSurfacePage));
   });
 
   test('every drawer label resolves in the English catalogue', () {

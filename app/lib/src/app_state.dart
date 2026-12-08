@@ -136,7 +136,7 @@ class AppSettings extends ChangeNotifier {
       _copyLatex = values[_copyLatexKey] == 'true';
       _desktopMode = values[_desktopModeKey] == 'true';
       _persianDigits = values[_persianDigitsKey] == 'true';
-      _readLibrary(values[_recentKey], _recent);
+      _readLibrary(values[_recentKey], _recent, maxItems: maxRecent);
       _readLibrary(values[_favoritesKey], _favorites);
     } catch (_) {
       _resetFields();
@@ -408,7 +408,11 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
-  static void _readLibrary(String? raw, List<LibraryEntry> target) {
+  static void _readLibrary(
+    String? raw,
+    List<LibraryEntry> target, {
+    int? maxItems,
+  }) {
     target.clear();
     if (raw == null || raw.isEmpty) return;
     try {
@@ -418,8 +422,8 @@ class AppSettings extends ChangeNotifier {
         final entry = LibraryEntry.fromJson(row);
         if (entry != null) target.add(entry);
       }
-      if (target.length > maxRecent) {
-        target.removeRange(maxRecent, target.length);
+      if (maxItems != null && target.length > maxItems) {
+        target.removeRange(maxItems, target.length);
       }
     } catch (_) {
       // A damaged row is dropped; the rest of the preferences still load.

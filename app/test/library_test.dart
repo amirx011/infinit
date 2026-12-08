@@ -80,6 +80,21 @@ void main() {
       expect(settings.favorites, isEmpty);
     });
 
+    test('favorites are not capped like the history', () async {
+      final persistence = MemorySettingsPersistence();
+      final first = await _settings(persistence);
+      final total = AppSettings.maxRecent + 4;
+      for (var i = 0; i < total; i++) {
+        await first.recordSolve(page: 5, input: 'x^$i', answer: 'a');
+        await first.toggleFavorite(first.recent.first);
+      }
+      // The history keeps only the newest maxRecent entries; older favorites
+      // must survive the reload.
+      final second = await _settings(persistence);
+      expect(second.favorites.length, total);
+      expect(second.favorites.last.input, 'x^0');
+    });
+
     test('a damaged row is ignored without failing the load', () async {
       final persistence = MemorySettingsPersistence({
         'library_recent':

@@ -296,7 +296,8 @@ class _MatrixInputState extends State<MatrixInput> {
       ];
       for (final row in _focus) {
         for (final node in row) {
-          node.dispose();
+          // Never dispose the page's own FocusNode.
+          if (node != widget.focusNode) node.dispose();
         }
       }
       _focus.clear();

@@ -20,10 +20,14 @@ class TangentPage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled expression from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   @override
@@ -31,7 +35,7 @@ class TangentPage extends StatefulWidget {
 }
 
 class _TangentPageState extends State<TangentPage> {
-  final _input = TextEditingController(text: 'x^2');
+  late final _input = TextEditingController(text: widget.initial ?? 'x^2');
   final _xv = TextEditingController(text: 'x');
   final _at = TextEditingController(text: '1');
   final _resultKey = GlobalKey();

@@ -152,8 +152,12 @@ class _IntegralPageState extends State<IntegralPage> {
     final upper = <String>[];
     if (_definite) {
       for (final v in vars) {
-        final lo = _lo[v]!.text.trim();
-        final hi = _hi[v]!.text.trim();
+        // A 1-D integral has one variable, but the bound controllers are
+        // keyed by the fixed x/y/z slots.  Reading _lo[v]! crashed when the
+        // reader renamed the variable to t or u.
+        final slot = _dimension == 1 ? 'x' : v;
+        final lo = _lo[slot]!.text.trim();
+        final hi = _hi[slot]!.text.trim();
         if (lo.isEmpty || hi.isEmpty) {
           setState(
             () => _error = l.t('ui.enter_both_bounds_for_every_variable'),
@@ -201,6 +205,7 @@ class _IntegralPageState extends State<IntegralPage> {
   Widget build(BuildContext context) {
     final l = widget.l10n;
     final c = context.colors;
+    final singleLabel = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
     final showGraphs = SettingsScope.maybeOf(context)?.showGraphs ?? true;
     final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -279,11 +284,13 @@ class _IntegralPageState extends State<IntegralPage> {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    for (final v in _vars)
+                    for (final v in (_dimension == 1
+                        ? <String>[singleLabel]
+                        : _vars))
                       _BoundPair(
                         variable: v,
-                        lower: _lo[v]!,
-                        upper: _hi[v]!,
+                        lower: _lo[_dimension == 1 ? 'x' : v]!,
+                        upper: _hi[_dimension == 1 ? 'x' : v]!,
                         l10n: l,
                       ),
                   ],

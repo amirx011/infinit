@@ -17,12 +17,16 @@ class EnvelopePage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
     this.orthogonalOnly = false,
     this.obliqueOnly = false,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled family from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   /// Dedicated orthogonal-trajectory entry: the family still has a parameter,
@@ -39,7 +43,9 @@ class EnvelopePage extends StatefulWidget {
 }
 
 class _EnvelopePageState extends State<EnvelopePage> {
-  final _input = TextEditingController(text: 'y = c*x + c^2');
+  late final _input = TextEditingController(
+    text: widget.initial ?? 'y = c*x + c^2',
+  );
   final _cv = TextEditingController(text: 'c');
   final _xv = TextEditingController(text: 'x');
   final _yv = TextEditingController(text: 'y');

@@ -14,10 +14,14 @@ class ParamSurfacePage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled expression from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   @override
@@ -25,7 +29,9 @@ class ParamSurfacePage extends StatefulWidget {
 }
 
 class _ParamSurfacePageState extends State<ParamSurfacePage> {
-  final _xExpr = TextEditingController(text: 'sin(u)*cos(v)');
+  late final _xExpr = TextEditingController(
+    text: widget.initial ?? 'sin(u)*cos(v)',
+  );
   final _yExpr = TextEditingController(text: 'sin(u)*sin(v)');
   final _zExpr = TextEditingController(text: 'cos(u)');
   final _uVar = TextEditingController(text: 'u');

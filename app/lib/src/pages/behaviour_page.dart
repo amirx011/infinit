@@ -20,10 +20,14 @@ class BehaviourPage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled expression from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   @override
@@ -31,7 +35,9 @@ class BehaviourPage extends StatefulWidget {
 }
 
 class _BehaviourPageState extends State<BehaviourPage> {
-  final _input = TextEditingController(text: 'x^3 - 3*x');
+  late final _input = TextEditingController(
+    text: widget.initial ?? 'x^3 - 3*x',
+  );
   final _xv = TextEditingController(text: 'x');
   final _xmin = TextEditingController(text: '-3');
   final _xmax = TextEditingController(text: '3');

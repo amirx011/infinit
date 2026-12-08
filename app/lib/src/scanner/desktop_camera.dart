@@ -131,7 +131,15 @@ class DesktopCamera {
   Uint8List? frame() {
     try {
       var buffer = _buffer;
-      if (buffer == null || _bufferSize <= 0) return null;
+      if (buffer == null || _bufferSize <= 0) {
+        // start() can run before the first frame announces its size; allocate
+        // on the first tick instead of returning null forever.
+        final initial = _capacity();
+        if (initial <= 0) return null;
+        _resizeBuffer(initial);
+        buffer = _buffer;
+        if (buffer == null || _bufferSize <= 0) return null;
+      }
       var length = _frame(buffer, _bufferSize);
       if (length == -1) {
         // The frame outgrew the buffer allocated at start, which happens when
@@ -175,6 +183,10 @@ class DesktopCamera {
   void _resizeBuffer(int size) {
     if (size <= 0 || size == _bufferSize) return;
     final previous = _buffer;
+    // Drop the pointer before freeing: if malloc throws, dispose() must not
+    // free the old block a second time.
+    _buffer = null;
+    _bufferSize = 0;
     if (previous != null) malloc.free(previous);
     _buffer = malloc<Uint8>(size);
     _bufferSize = size;

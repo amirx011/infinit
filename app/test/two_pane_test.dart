@@ -16,21 +16,31 @@ void _size(WidgetTester tester, double width) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-Widget _host() => MaterialApp(
+Widget _host({
+  String storageKey = 'workbench',
+  TextDirection direction = TextDirection.ltr,
+  VoidCallback? onClear,
+}) => MaterialApp(
   theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
-  home: Scaffold(
-    body: TwoPaneWorkbench(
-      dividerLabel: 'Resize the panes',
-      onSolve: () => solveCalls++,
-      onFocusInput: () => focusCalls++,
-      onClear: () => clearCalls++,
-      input: const Padding(
-        padding: EdgeInsets.all(12),
-        child: TextField(decoration: InputDecoration(labelText: 'input side')),
-      ),
-      result: const Padding(
-        padding: EdgeInsets.all(12),
-        child: Text('result side'),
+  home: Directionality(
+    textDirection: direction,
+    child: Scaffold(
+      body: TwoPaneWorkbench(
+        storageKey: storageKey,
+        dividerLabel: 'Resize the panes',
+        onSolve: () => solveCalls++,
+        onFocusInput: () => focusCalls++,
+        onClear: onClear ?? () => clearCalls++,
+        input: const Padding(
+          padding: EdgeInsets.all(12),
+          child: TextField(
+            decoration: InputDecoration(labelText: 'input side'),
+          ),
+        ),
+        result: const Padding(
+          padding: EdgeInsets.all(12),
+          child: Text('result side'),
+        ),
       ),
     ),
   ),
@@ -99,6 +109,48 @@ void main() {
     final afterKey = tester.getTopLeft(find.text('result side')).dx;
     expect(afterKey, greaterThan(afterDrag));
     semantics.dispose();
+  });
+
+  testWidgets('a rightward drag shrinks the first pane in RTL', (
+    tester,
+  ) async {
+    _size(tester, 1200);
+    await tester.pumpWidget(_host(direction: TextDirection.rtl));
+    await tester.pumpAndSettle();
+
+    final divider = find.byKey(const ValueKey('two-pane-divider'));
+    final before = tester.getTopLeft(divider).dx;
+    await tester.drag(divider, const Offset(80, 0));
+    await tester.pumpAndSettle();
+    final after = tester.getTopLeft(divider).dx;
+    // In RTL the input pane sits on the right, so dragging right makes it
+    // narrower and moves the divider right.
+    expect(after, greaterThan(before + 20));
+  });
+
+  testWidgets('switching workbench restores its own divider position', (
+    tester,
+  ) async {
+    _size(tester, 1200);
+    await tester.pumpWidget(_host(storageKey: 'first'));
+    await tester.pumpAndSettle();
+    final defaultX = tester.getTopLeft(find.text('result side')).dx;
+
+    await tester.drag(
+      find.byKey(const ValueKey('two-pane-divider')),
+      const Offset(-80, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('result side')).dx, lessThan(defaultX));
+
+    // The shell reuses the state when the module changes; the divider must
+    // read the new workbench's stored value instead of keeping the old split.
+    await tester.pumpWidget(_host(storageKey: 'second'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('result side')).dx,
+      closeTo(defaultX, 1),
+    );
   });
 
   testWidgets('keyboard shortcuts reach the page while the field has focus', (

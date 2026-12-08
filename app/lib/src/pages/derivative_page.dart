@@ -19,10 +19,14 @@ class DerivativePage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled expression from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   @override
@@ -30,7 +34,9 @@ class DerivativePage extends StatefulWidget {
 }
 
 class _DerivativePageState extends State<DerivativePage> {
-  final _input = TextEditingController(text: 'x^3*sin(x)');
+  late final _input = TextEditingController(
+    text: widget.initial ?? 'x^3*sin(x)',
+  );
   final _xv = TextEditingController(text: 'x');
   final _inputFocus = FocusNode();
   final _firstKey = GlobalKey();

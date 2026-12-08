@@ -16,10 +16,14 @@ class PartialPage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled expression from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   @override
@@ -27,7 +31,9 @@ class PartialPage extends StatefulWidget {
 }
 
 class _PartialPageState extends State<PartialPage> {
-  final _input = TextEditingController(text: 'x^2*y + y^3');
+  late final _input = TextEditingController(
+    text: widget.initial ?? 'x^2*y + y^3',
+  );
   final _vars = TextEditingController(text: 'x, y');
   final _point = TextEditingController(text: '1, 2');
   final _direction = TextEditingController(text: '1, 1');

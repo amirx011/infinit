@@ -13,10 +13,14 @@ class ImplicitSurfacePage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled expression from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   @override
@@ -24,7 +28,9 @@ class ImplicitSurfacePage extends StatefulWidget {
 }
 
 class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
-  final _input = TextEditingController(text: 'x^2 + y^2 + z^2 - 4');
+  late final _input = TextEditingController(
+    text: widget.initial ?? 'x^2 + y^2 + z^2 - 4',
+  );
   final _xv = TextEditingController(text: 'x');
   final _yv = TextEditingController(text: 'y');
   final _zv = TextEditingController(text: 'z');

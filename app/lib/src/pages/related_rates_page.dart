@@ -20,10 +20,14 @@ class RelatedRatesPage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled expression from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   @override
@@ -31,7 +35,9 @@ class RelatedRatesPage extends StatefulWidget {
 }
 
 class _RelatedRatesPageState extends State<RelatedRatesPage> {
-  final _relation = TextEditingController(text: 'x^2 + y^2 = 25');
+  late final _relation = TextEditingController(
+    text: widget.initial ?? 'x^2 + y^2 = 25',
+  );
   final _varQ = TextEditingController(text: 'x');
   final _varW = TextEditingController(text: 'y');
   final _time = TextEditingController(text: 't');

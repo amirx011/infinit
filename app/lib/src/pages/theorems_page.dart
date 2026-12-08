@@ -25,12 +25,16 @@ class TheoremsPage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
     this.onOpenCauchy,
   });
 
   final TheoremMode mode;
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled first function from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   /// Secondary route from the mean value theorem to Cauchy's theorem. The
@@ -42,7 +46,7 @@ class TheoremsPage extends StatefulWidget {
 }
 
 class _TheoremsPageState extends State<TheoremsPage> {
-  final _f = TextEditingController();
+  late final _f = TextEditingController(text: widget.initial ?? '');
   final _g = TextEditingController();
   final _xv = TextEditingController(text: 'x');
   final _a = TextEditingController(text: '0');

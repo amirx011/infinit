@@ -269,6 +269,41 @@ void main() {
     expect(find.byType(TextField), findsNWidgets(6));
   });
 
+  testWidgets('resizing keeps the page focus node alive', (tester) async {
+    final controller = TextEditingController(text: '1, 2; 3, 4');
+    final focus = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MatrixInput(
+              controller: controller,
+              focusNode: focus,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final rows = tester.widget<DropdownButton<int>>(
+      find.byType(DropdownButton<int>).first,
+    );
+    rows.onChanged!(3);
+    await tester.pump();
+    expect(find.byType(TextField), findsNWidgets(6));
+
+    // `_resize` used to dispose every FocusNode it held, including the page's
+    // own node.  A disposed node throws as soon as it is used again.
+    void listener() {}
+    expect(() => focus.addListener(listener), returnsNormally);
+    focus.removeListener(listener);
+  });
+
   testWidgets('expression fields expose the scanner, numeric ones do not', (
     tester,
   ) async {

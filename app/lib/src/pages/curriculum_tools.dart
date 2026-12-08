@@ -508,8 +508,20 @@ class _DifferenceState extends State<_Difference> {
     final c = context.colors;
     final a = double.tryParse(_a.text.trim());
     final b = double.tryParse(_b.text.trim());
+    final y0 = double.tryParse(_y0.text.trim());
     final values = _values;
-    final hasFixedPoint = a != null && b != null && (a - 1).abs() > 1e-12;
+    // The fixed point of y_{n+1} = a y_n + b is b / (1 - a).
+    final fixedPoint = a != null && b != null && (a - 1).abs() > 1e-12
+        ? b / (1 - a)
+        : null;
+    // a == 1 with b == 0 is a constant sequence, not a divergent one.
+    final constantFamily =
+        a != null && b != null && (a - 1).abs() <= 1e-12 && b.abs() <= 1e-12;
+    final startsAtFixedPoint =
+        fixedPoint != null && y0 != null && (y0 - fixedPoint).abs() <= 1e-9;
+    final converges =
+        a != null &&
+        (a.abs() < 1 - 1e-12 || constantFamily || startsAtFixedPoint);
     return SoftCard(
       color: c.cardAlt,
       child: Column(
@@ -575,22 +587,20 @@ class _DifferenceState extends State<_Difference> {
                   TableRow(children: [_cell('$n'), _cell(_number(values[n]))]),
               ],
             ),
-            if (hasFixedPoint) ...[
+            if (fixedPoint != null) ...[
               const SizedBox(height: 10),
               MathText(
-                '\$y^{*} = ${_number(b / (a - 1))}\$',
+                '\$y^{*} = ${_number(fixedPoint)}\$',
                 key: const ValueKey('difference-fixed-point'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
             const SizedBox(height: 10),
             Text(
-              a != null && a.abs() < 1
-                  ? l.t('ui.converges')
-                  : l.t('ui.diverges_2'),
+              converges ? l.t('ui.converges') : l.t('ui.diverges_2'),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: a != null && a.abs() < 1 ? c.accent : c.warning,
+                color: converges ? c.accent : c.warning,
               ),
             ),
           ],

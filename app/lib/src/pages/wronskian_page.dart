@@ -16,10 +16,14 @@ class WronskianPage extends StatefulWidget {
     required this.engine,
     required this.l10n,
     this.engineError,
+    this.initial,
   });
 
   final NativeEngine? engine;
   final String? engineError;
+
+  /// Prefilled first function from the scanner or a home card.
+  final String? initial;
   final L10n l10n;
 
   @override
@@ -27,8 +31,8 @@ class WronskianPage extends StatefulWidget {
 }
 
 class _WronskianPageState extends State<WronskianPage> {
-  final List<TextEditingController> _functions = [
-    TextEditingController(text: 'sin(x)'),
+  late final List<TextEditingController> _functions = [
+    TextEditingController(text: widget.initial ?? 'sin(x)'),
     TextEditingController(text: 'cos(x)'),
   ];
   final _xv = TextEditingController(text: 'x');

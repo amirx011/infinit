@@ -56,6 +56,16 @@ class _TwoPaneWorkbenchState extends State<TwoPaneWorkbench> {
 
   late double _split = _splits[widget.storageKey] ?? 0.44;
 
+  @override
+  void didUpdateWidget(covariant TwoPaneWorkbench oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Switching modules reuses the shell widget; the divider must follow the
+    // new workbench's stored position rather than keeping the old one.
+    if (oldWidget.storageKey != widget.storageKey) {
+      setState(() => _split = _splits[widget.storageKey] ?? 0.44);
+    }
+  }
+
   void _setSplit(double value) {
     final next = value.clamp(0.26, 0.64);
     if (next == _split) return;
@@ -87,6 +97,11 @@ class _TwoPaneWorkbenchState extends State<TwoPaneWorkbench> {
         final left = (constraints.maxWidth * _split)
             .clamp(320.0, math.max(320.0, constraints.maxWidth - 360))
             .toDouble();
+        // Row lays its children out from the start edge, so in RTL the first
+        // pane sits on the right and a rightward drag must shrink it.
+        final direction = Directionality.of(context) == TextDirection.rtl
+            ? -1.0
+            : 1.0;
         return SizedBox(
           height: height,
           child: Row(
@@ -98,9 +113,11 @@ class _TwoPaneWorkbenchState extends State<TwoPaneWorkbench> {
               ),
               _Divider(
                 label: widget.dividerLabel,
-                onDrag: (dx) => _setSplit(_split + dx / constraints.maxWidth),
-                onStep: (delta) =>
-                    _setSplit(_split + delta / constraints.maxWidth),
+                onDrag: (dx) =>
+                    _setSplit(_split + direction * dx / constraints.maxWidth),
+                onStep: (delta) => _setSplit(
+                  _split + direction * delta / constraints.maxWidth,
+                ),
               ),
               Expanded(child: _Pane(child: widget.result)),
             ],
@@ -124,16 +141,20 @@ class _TwoPaneWorkbenchState extends State<TwoPaneWorkbench> {
           widget.onFocusInput ?? () {},
       const SingleActivator(LogicalKeyboardKey.keyL, meta: true):
           widget.onFocusInput ?? () {},
-      const SingleActivator(
-        LogicalKeyboardKey.backspace,
-        control: true,
-        shift: true,
-      ): widget.onClear ?? () {},
-      const SingleActivator(
-        LogicalKeyboardKey.backspace,
-        meta: true,
-        shift: true,
-      ): widget.onClear ?? () {},
+      // Binding a no-op would swallow the conventional clear shortcut even on
+      // pages that have nothing to clear.
+      if (widget.onClear != null) ...{
+        const SingleActivator(
+          LogicalKeyboardKey.backspace,
+          control: true,
+          shift: true,
+        ): widget.onClear!,
+        const SingleActivator(
+          LogicalKeyboardKey.backspace,
+          meta: true,
+          shift: true,
+        ): widget.onClear!,
+      },
     };
     return CallbackShortcuts(
       bindings: shortcuts,
@@ -142,17 +163,34 @@ class _TwoPaneWorkbenchState extends State<TwoPaneWorkbench> {
   }
 }
 
-class _Pane extends StatelessWidget {
+class _Pane extends StatefulWidget {
   const _Pane({required this.child});
 
   final Widget child;
 
   @override
+  State<_Pane> createState() => _PaneState();
+}
+
+class _PaneState extends State<_Pane> {
+  /// Each pane owns its controller.  Leaving primary: null made both panes
+  /// attach to the shell's PrimaryScrollController and assert on mobile.
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scrollbar(
+      controller: _controller,
       child: SingleChildScrollView(
+        controller: _controller,
         padding: const EdgeInsets.only(bottom: OdeSpace.xxl),
-        child: child,
+        child: widget.child,
       ),
     );
   }

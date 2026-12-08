@@ -513,219 +513,7 @@ class HomeScreenState extends State<HomeScreen> {
           link(96, Icons.show_chart_rounded, 'topic.transcendental.title'),
         ],
       ),
-      kGeometryHomePage => _DrawerEntry.group(
-        icon: Icons.join_inner_rounded,
-        label: l10n.t('ui.area.geometry'),
-        hint: l10n.t('ui.area.geometry.blurb'),
-        children: [
-          link(
-            kGeometryLinePage,
-            Icons.straighten_rounded,
-            'topic.geom_line_2d.title',
-          ),
-          link(
-            kGeomTriangleSolverPage,
-            Icons.change_history_rounded,
-            'topic.geom_triangle_solver.title',
-          ),
-          link(
-            kGeomTriangleCentersPage,
-            Icons.scatter_plot_rounded,
-            'topic.geom_triangle_centers.title',
-          ),
-          link(
-            kGeomCircleTheoremsPage,
-            Icons.circle_outlined,
-            'topic.geom_circle_theorems.title',
-          ),
-          link(
-            kGeomPolygonMetricsPage,
-            Icons.hexagon_outlined,
-            'topic.geom_polygon_metrics.title',
-          ),
-          link(
-            kGeomSimilarityRatiosPage,
-            Icons.percent_rounded,
-            'topic.geom_similarity_ratios.title',
-          ),
-          link(
-            kGeomSolids3dPage,
-            Icons.view_in_ar_rounded,
-            'topic.geom_solids_3d.title',
-          ),
-          link(
-            kGeomVectors3dPage,
-            Icons.threed_rotation_rounded,
-            'topic.geom_vectors_3d.title',
-          ),
-          link(
-            kGeomLinePlane3dPage,
-            Icons.linear_scale_rounded,
-            'topic.geom_line_plane_3d.title',
-          ),
-          link(
-            kGeomSphere3dPage,
-            Icons.public_rounded,
-            'topic.geom_sphere_3d.title',
-          ),
-          link(
-            kGeomCoordsConvertPage,
-            Icons.swap_horiz_rounded,
-            'topic.geom_coords_convert.title',
-          ),
-          link(
-            kGeomCurve2dDiffPage,
-            Icons.timeline_rounded,
-            'topic.geom_curve_2d_diff.title',
-          ),
-          link(
-            kGeomOsculatingEvolutePage,
-            Icons.blur_circular_rounded,
-            'topic.geom_osculating_evolute.title',
-          ),
-          link(
-            kGeomFrenet3dPage,
-            Icons.threed_rotation_rounded,
-            'topic.geom_frenet_3d.title',
-          ),
-          link(
-            kGeomArcReparamPage,
-            Icons.straighten_rounded,
-            'topic.geom_arc_reparam.title',
-          ),
-          link(
-            kGeomIsoclinesPage,
-            Icons.grid_on_rounded,
-            'topic.geom_isoclines.title',
-          ),
-          link(
-            kGeomPhaseGeometryPage,
-            Icons.scatter_plot_rounded,
-            'topic.geom_phase_geometry.title',
-          ),
-          link(
-            kGeomTransform2dPage,
-            Icons.transform_rounded,
-            'topic.geom_transform_2d.title',
-          ),
-          link(
-            kGeomTransform3dPage,
-            Icons.threed_rotation_rounded,
-            'topic.geom_transform_3d.title',
-          ),
-          link(
-            kGeomConicClassifyPage,
-            Icons.adjust_rounded,
-            'topic.geom_conic_classify.title',
-          ),
-          link(
-            kGeomQuadricClassifyPage,
-            Icons.blur_circular_rounded,
-            'topic.geom_quadric_classify.title',
-          ),
-          link(
-            kGeomQuadraticFormPage,
-            Icons.grid_4x4_rounded,
-            'topic.geom_quadratic_form.title',
-          ),
-          link(
-            kGeomLeastSquaresFitPage,
-            Icons.show_chart_rounded,
-            'topic.geom_least_squares_fit.title',
-          ),
-          link(
-            kGeomSurfaceTangentPage,
-            Icons.architecture_rounded,
-            'topic.geom_surface_tangent.title',
-          ),
-          link(
-            kGeomFirstFundamentalPage,
-            Icons.straighten_rounded,
-            'topic.geom_first_fundamental.title',
-          ),
-          link(
-            kGeomSecondFundamentalPage,
-            Icons.layers_rounded,
-            'topic.geom_second_fundamental.title',
-          ),
-          link(
-            kGeomSurfaceCurvaturePage,
-            Icons.blur_on_rounded,
-            'topic.geom_surface_curvature.title',
-          ),
-          link(
-            kGeomSurfaceCurvesPage,
-            Icons.gesture_rounded,
-            'topic.geom_surface_curves.title',
-          ),
-          link(
-            kGeomChristoffelPage,
-            Icons.grid_on_rounded,
-            'topic.geom_christoffel.title',
-          ),
-          link(
-            kGeomGeodesicsPage,
-            Icons.route_rounded,
-            'topic.geom_geodesics.title',
-          ),
-          link(
-            kGeomGlobalSurfacePage,
-            Icons.travel_explore_rounded,
-            'topic.geom_global_surface.title',
-          ),
-          link(
-            kGeomProjective2dPage,
-            Icons.filter_center_focus_rounded,
-            'topic.geom_projective_2d.title',
-          ),
-          link(
-            kGeomBarycentricPage,
-            Icons.pie_chart_outline_rounded,
-            'topic.geom_barycentric.title',
-          ),
-          link(
-            kGeomResultantElimPage,
-            Icons.functions_rounded,
-            'topic.geom_resultant_elim.title',
-          ),
-          link(
-            kGeomBezierSplinePage,
-            Icons.draw_rounded,
-            'topic.geom_bezier_spline.title',
-          ),
-          link(
-            kGeomVoronoiDelaunayPage,
-            Icons.hub_rounded,
-            'topic.geom_voronoi_delaunay.title',
-          ),
-          link(
-            kGeomPolygonClipPage,
-            Icons.crop_rounded,
-            'topic.geom_polygon_clip.title',
-          ),
-          link(
-            kGeomConvexHullPage,
-            Icons.scatter_plot_rounded,
-            'topic.geom_convex_hull.title',
-          ),
-          link(
-            kGeomMeshSimplifyPage,
-            Icons.deblur_rounded,
-            'topic.geom_mesh_simplify.title',
-          ),
-          link(
-            kImplicitSurfacePage,
-            Icons.view_in_ar_rounded,
-            'ui.implicit_surface',
-          ),
-          link(kCurve3DPage, Icons.timeline_rounded, 'ui.curve_3d'),
-          link(kParamSurfacePage, Icons.grid_3x3_rounded, 'ui.param_surface_3d'),
-          link(4, Icons.join_inner_rounded, 'ui.envelope'),
-          link(20, Icons.swap_calls_rounded, 'ui.orthogonal_trajectories'),
-          link(21, Icons.swap_horiz_rounded, 'ui.oblique_trajectories'),
-          link(3, Icons.grid_on_rounded, 'ui.wronskian'),
-        ],
-      ),
+      kGeometryHomePage => _geometryGroup(l10n),
       _ => null,
     };
     if (group == null) {
@@ -773,6 +561,28 @@ class HomeScreenState extends State<HomeScreen> {
 
   void openSettings() => _open(22);
 
+  /// Expression to prefill into a workbench opened from the scanner or a home
+  /// card.  The scanner map uses different keys per tool; the first non-empty
+  /// one is the best general answer.
+  String? get _seedExpression {
+    final seed = _odeSeed?.trim();
+    if (seed != null && seed.isNotEmpty) return seed;
+    final fields = _scanFields;
+    if (fields == null) return null;
+    for (final key in const [
+      'input',
+      'expression',
+      'equation',
+      'integrand',
+      'relation',
+      'f',
+    ]) {
+      final value = fields[key]?.trim();
+      if (value != null && value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
   Widget _page(L10n l10n) {
     final topicId = kTopicPages[_index];
     if (topicId != null) {
@@ -801,26 +611,29 @@ class HomeScreenState extends State<HomeScreen> {
     }
     if (_index == kImplicitSurfacePage) {
       return ImplicitSurfacePage(
-        key: const ValueKey('implicit-surface'),
+        key: ValueKey('implicit-surface-${_seedExpression ?? ''}'),
         engine: _engine,
         engineError: _engineError,
         l10n: l10n,
+        initial: _seedExpression,
       );
     }
     if (_index == kCurve3DPage) {
       return Curve3DPage(
-        key: const ValueKey('curve3d'),
+        key: ValueKey('curve3d-${_seedExpression ?? ''}'),
         engine: _engine,
         engineError: _engineError,
         l10n: l10n,
+        initial: _seedExpression,
       );
     }
     if (_index == kParamSurfacePage) {
       return ParamSurfacePage(
-        key: const ValueKey('param-surface'),
+        key: ValueKey('param-surface-${_seedExpression ?? ''}'),
         engine: _engine,
         engineError: _engineError,
         l10n: l10n,
+        initial: _seedExpression,
       );
     }
     if (_index == kStudyLibraryPage) {
@@ -869,7 +682,7 @@ class HomeScreenState extends State<HomeScreen> {
         initial: _odeSeed,
       );
     }
-    if (_index >= kDeHomePage && _index <= kGeometryLinePage) {
+    if (_index >= kDeHomePage && _index <= kGeometryHomePage) {
       return _sectionHome(_index, l10n);
     }
     switch (_index) {
@@ -889,24 +702,27 @@ class HomeScreenState extends State<HomeScreen> {
         );
       case 3:
         return WronskianPage(
-          key: const ValueKey('wronskian'),
+          key: ValueKey('wronskian-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 4:
         return EnvelopePage(
-          key: const ValueKey('envelope'),
+          key: ValueKey('envelope-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 5:
         return DerivativePage(
-          key: const ValueKey('derivative'),
+          key: ValueKey('derivative-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 6:
         return IntegralPage(
@@ -926,86 +742,97 @@ class HomeScreenState extends State<HomeScreen> {
         );
       case 8:
         return ContinuityPage(
-          key: const ValueKey('continuity'),
+          key: ValueKey('continuity-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 9:
         return DomainRangePage(
-          key: const ValueKey('domain-range'),
+          key: ValueKey('domain-range-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 10:
         return BehaviourPage(
-          key: const ValueKey('behaviour'),
+          key: ValueKey('behaviour-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 11:
         return TangentPage(
-          key: const ValueKey('tangent'),
+          key: ValueKey('tangent-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 12:
         return OptimizePage(
-          key: const ValueKey('optimize'),
+          key: ValueKey('optimize-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 13:
         return RelatedRatesPage(
-          key: const ValueKey('related-rates'),
+          key: ValueKey('related-rates-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 14:
         return TheoremsPage(
-          key: const ValueKey('lhopital'),
+          key: ValueKey('lhopital-${_seedExpression ?? ''}'),
           mode: TheoremMode.lhopital,
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 15:
         return TheoremsPage(
-          key: const ValueKey('mvt'),
+          key: ValueKey('mvt-${_seedExpression ?? ''}'),
           mode: TheoremMode.mvt,
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
           onOpenCauchy: () => _open(17),
+          initial: _seedExpression,
         );
       case 16:
         return TheoremsPage(
-          key: const ValueKey('rolle'),
+          key: ValueKey('rolle-${_seedExpression ?? ''}'),
           mode: TheoremMode.rolle,
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 17:
         return TheoremsPage(
-          key: const ValueKey('cauchy'),
+          key: ValueKey('cauchy-${_seedExpression ?? ''}'),
           mode: TheoremMode.cauchy,
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 18:
         return TheoremsPage(
-          key: const ValueKey('theorem-catalogue'),
+          key: ValueKey('theorem-catalogue-${_seedExpression ?? ''}'),
           mode: TheoremMode.catalogue,
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 19:
         return EducationalPage(
@@ -1016,19 +843,21 @@ class HomeScreenState extends State<HomeScreen> {
         );
       case 20:
         return EnvelopePage(
-          key: const ValueKey('orthogonal'),
+          key: ValueKey('orthogonal-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
           orthogonalOnly: true,
+          initial: _seedExpression,
         );
       case 21:
         return EnvelopePage(
-          key: const ValueKey('oblique'),
+          key: ValueKey('oblique-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
           obliqueOnly: true,
+          initial: _seedExpression,
         );
       case 22:
         return SettingsPage(
@@ -1038,24 +867,27 @@ class HomeScreenState extends State<HomeScreen> {
         );
       case 23:
         return TaylorPage(
-          key: const ValueKey('taylor'),
+          key: ValueKey('taylor-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 24:
         return IntegralAppsPage(
-          key: const ValueKey('integral-apps'),
+          key: ValueKey('integral-apps-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 25:
         return PartialPage(
-          key: const ValueKey('partial'),
+          key: ValueKey('partial-${_seedExpression ?? ''}'),
           engine: _engine,
           engineError: _engineError,
           l10n: l10n,
+          initial: _seedExpression,
         );
       case 26:
         return SeriesPage(
@@ -1268,11 +1100,15 @@ class SolveStatusBar extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: OdeSpace.md),
-                    Text(
-                      l10n.t('ui.solving'),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: c.text,
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        l10n.t('ui.solving'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: c.text,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     const SizedBox(width: OdeSpace.xs),
@@ -2240,6 +2076,233 @@ List<_DrawerEntry> _collapseSingleChildGroups(List<_DrawerEntry> entries) {
   return result;
 }
 
+_DrawerEntry _geometryGroup(
+  L10n l10n, {
+  bool includeTrajectoryLinks = true,
+}) {
+  _DrawerEntry link(int page, IconData icon, String labelKey) =>
+      _DrawerEntry.link(index: page, icon: icon, label: l10n.t(labelKey));
+
+  return _DrawerEntry.group(
+    icon: Icons.join_inner_rounded,
+    label: l10n.t('ui.area.geometry'),
+    hint: l10n.t('ui.area.geometry.blurb'),
+    children: [
+      link(
+        kGeometryLinePage,
+        Icons.straighten_rounded,
+        'topic.geom_line_2d.title',
+      ),
+      link(
+        kGeomTriangleSolverPage,
+        Icons.change_history_rounded,
+        'topic.geom_triangle_solver.title',
+      ),
+      link(
+        kGeomTriangleCentersPage,
+        Icons.scatter_plot_rounded,
+        'topic.geom_triangle_centers.title',
+      ),
+      link(
+        kGeomCircleTheoremsPage,
+        Icons.circle_outlined,
+        'topic.geom_circle_theorems.title',
+      ),
+      link(
+        kGeomPolygonMetricsPage,
+        Icons.hexagon_outlined,
+        'topic.geom_polygon_metrics.title',
+      ),
+      link(
+        kGeomSimilarityRatiosPage,
+        Icons.percent_rounded,
+        'topic.geom_similarity_ratios.title',
+      ),
+      link(
+        kGeomSolids3dPage,
+        Icons.view_in_ar_rounded,
+        'topic.geom_solids_3d.title',
+      ),
+      link(
+        kGeomVectors3dPage,
+        Icons.threed_rotation_rounded,
+        'topic.geom_vectors_3d.title',
+      ),
+      link(
+        kGeomLinePlane3dPage,
+        Icons.linear_scale_rounded,
+        'topic.geom_line_plane_3d.title',
+      ),
+      link(
+        kGeomSphere3dPage,
+        Icons.public_rounded,
+        'topic.geom_sphere_3d.title',
+      ),
+      link(
+        kGeomCoordsConvertPage,
+        Icons.swap_horiz_rounded,
+        'topic.geom_coords_convert.title',
+      ),
+      link(
+        kGeomCurve2dDiffPage,
+        Icons.timeline_rounded,
+        'topic.geom_curve_2d_diff.title',
+      ),
+      link(
+        kGeomOsculatingEvolutePage,
+        Icons.blur_circular_rounded,
+        'topic.geom_osculating_evolute.title',
+      ),
+      link(
+        kGeomFrenet3dPage,
+        Icons.threed_rotation_rounded,
+        'topic.geom_frenet_3d.title',
+      ),
+      link(
+        kGeomArcReparamPage,
+        Icons.straighten_rounded,
+        'topic.geom_arc_reparam.title',
+      ),
+      link(
+        kGeomIsoclinesPage,
+        Icons.grid_on_rounded,
+        'topic.geom_isoclines.title',
+      ),
+      link(
+        kGeomPhaseGeometryPage,
+        Icons.scatter_plot_rounded,
+        'topic.geom_phase_geometry.title',
+      ),
+      link(
+        kGeomTransform2dPage,
+        Icons.transform_rounded,
+        'topic.geom_transform_2d.title',
+      ),
+      link(
+        kGeomTransform3dPage,
+        Icons.threed_rotation_rounded,
+        'topic.geom_transform_3d.title',
+      ),
+      link(
+        kGeomConicClassifyPage,
+        Icons.adjust_rounded,
+        'topic.geom_conic_classify.title',
+      ),
+      link(
+        kGeomQuadricClassifyPage,
+        Icons.blur_circular_rounded,
+        'topic.geom_quadric_classify.title',
+      ),
+      link(
+        kGeomQuadraticFormPage,
+        Icons.grid_4x4_rounded,
+        'topic.geom_quadratic_form.title',
+      ),
+      link(
+        kGeomLeastSquaresFitPage,
+        Icons.show_chart_rounded,
+        'topic.geom_least_squares_fit.title',
+      ),
+      link(
+        kGeomSurfaceTangentPage,
+        Icons.architecture_rounded,
+        'topic.geom_surface_tangent.title',
+      ),
+      link(
+        kGeomFirstFundamentalPage,
+        Icons.straighten_rounded,
+        'topic.geom_first_fundamental.title',
+      ),
+      link(
+        kGeomSecondFundamentalPage,
+        Icons.layers_rounded,
+        'topic.geom_second_fundamental.title',
+      ),
+      link(
+        kGeomSurfaceCurvaturePage,
+        Icons.blur_on_rounded,
+        'topic.geom_surface_curvature.title',
+      ),
+      link(
+        kGeomSurfaceCurvesPage,
+        Icons.gesture_rounded,
+        'topic.geom_surface_curves.title',
+      ),
+      link(
+        kGeomChristoffelPage,
+        Icons.grid_on_rounded,
+        'topic.geom_christoffel.title',
+      ),
+      link(
+        kGeomGeodesicsPage,
+        Icons.route_rounded,
+        'topic.geom_geodesics.title',
+      ),
+      link(
+        kGeomGlobalSurfacePage,
+        Icons.travel_explore_rounded,
+        'topic.geom_global_surface.title',
+      ),
+      link(
+        kGeomProjective2dPage,
+        Icons.filter_center_focus_rounded,
+        'topic.geom_projective_2d.title',
+      ),
+      link(
+        kGeomBarycentricPage,
+        Icons.pie_chart_outline_rounded,
+        'topic.geom_barycentric.title',
+      ),
+      link(
+        kGeomResultantElimPage,
+        Icons.functions_rounded,
+        'topic.geom_resultant_elim.title',
+      ),
+      link(
+        kGeomBezierSplinePage,
+        Icons.draw_rounded,
+        'topic.geom_bezier_spline.title',
+      ),
+      link(
+        kGeomVoronoiDelaunayPage,
+        Icons.hub_rounded,
+        'topic.geom_voronoi_delaunay.title',
+      ),
+      link(
+        kGeomPolygonClipPage,
+        Icons.crop_rounded,
+        'topic.geom_polygon_clip.title',
+      ),
+      link(
+        kGeomConvexHullPage,
+        Icons.scatter_plot_rounded,
+        'topic.geom_convex_hull.title',
+      ),
+      link(
+        kGeomMeshSimplifyPage,
+        Icons.deblur_rounded,
+        'topic.geom_mesh_simplify.title',
+      ),
+      link(
+        kImplicitSurfacePage,
+        Icons.view_in_ar_rounded,
+        'ui.implicit_surface',
+      ),
+      link(kCurve3DPage, Icons.timeline_rounded, 'ui.curve_3d'),
+      link(kParamSurfacePage, Icons.grid_3x3_rounded, 'ui.param_surface_3d'),
+      // The drawer lists these four workbenches under their own chapters, so
+      // repeating them here would duplicate search and history entries.
+      if (includeTrajectoryLinks) ...[
+        link(4, Icons.join_inner_rounded, 'ui.envelope'),
+        link(20, Icons.swap_calls_rounded, 'ui.orthogonal_trajectories'),
+        // Oblique trajectories are a secondary route from the envelope page.
+        link(21, Icons.swap_horiz_rounded, 'ui.oblique_trajectories'),
+        link(3, Icons.grid_on_rounded, 'ui.wronskian'),
+      ],
+    ],
+  );
+}
+
 List<_DrawerEntry> _navSections(L10n l10n) {
   _DrawerEntry soon(int index, IconData icon, String labelKey) =>
       _DrawerEntry.link(index: index, icon: icon, label: l10n.t(labelKey));
@@ -2800,6 +2863,7 @@ List<_DrawerEntry> _navSections(L10n l10n) {
         ),
       ],
     ),
+    _geometryGroup(l10n, includeTrajectoryLinks: false),
     _DrawerEntry.group(
       icon: Icons.auto_stories_rounded,
       label: l10n.t('ui.educational_explanations'),

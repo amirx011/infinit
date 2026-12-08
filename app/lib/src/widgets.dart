@@ -920,6 +920,16 @@ class ResultView extends StatelessWidget {
     return '${label.substring(0, underscore)}_{${label.substring(underscore + 1)}}';
   }
 
+  /// Resolve the engine's numeric-note key with its parameters.  Printing the
+  /// raw key showed `ode.n.numeric_second_order` to the reader.
+  String _numericNoteText() {
+    final note = result.numericNote;
+    if (note.isEmpty) return '';
+    return l10n.has(note)
+        ? l10n.t(note, result.numericNoteParams)
+        : note;
+  }
+
   String _lawName(String id) {
     switch (id) {
       case 'constant':
@@ -1247,9 +1257,9 @@ class ResultView extends StatelessWidget {
       children.add(const SizedBox(height: 12));
       children.add(
         MathText(
-          result.numericNote.isEmpty
+          _numericNoteText().isEmpty
               ? l10n.t('ui.no_closed_form_was_found_the_curves_below_are_ap')
-              : result.numericNote,
+              : _numericNoteText(),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
       );
@@ -1965,7 +1975,7 @@ class ResultView extends StatelessWidget {
           children.add(const SizedBox(height: 8));
           children.add(
             MathText(
-              result.numericNote,
+              _numericNoteText(),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(height: 1.6, color: c.muted),
             ),

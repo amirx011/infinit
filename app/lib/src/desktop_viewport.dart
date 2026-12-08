@@ -177,6 +177,9 @@ class _DesktopViewportState extends State<DesktopViewport>
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
+        // A minimized window or the first zero-size layout pass would make
+        // fit = 0 and height = size.height / 0 = Infinity.
+        if (size.width <= 0 || size.height <= 0) return widget.child;
         final enabled = widget.enabled;
         final width = enabled
             ? math.max(widget.designWidth, size.width)

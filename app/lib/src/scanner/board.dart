@@ -212,6 +212,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _transform.dispose();
     // The autosave timer is a 700 ms debounce; leaving the board before it
     // fires used to drop the last edits. Flush them once, synchronously.
     if (_saveTimer?.isActive ?? false) {
@@ -501,13 +502,17 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     if (_strokes.isEmpty && _typed.isEmpty) return;
     setState(() {
       if (_typed.isNotEmpty && _undo.isEmpty) {
-        _typedUndo.add(_typed.removeLast());
+        final item = _typed.removeLast();
+        _typedUndo.add(item);
+        _typedRedo.add(item);
       } else if (_strokes.isNotEmpty) {
         final stroke = _strokes.removeLast();
         _undo.add(stroke);
+        _redo.add(stroke);
       }
       ++_revision;
     });
+    _scheduleSave();
     _scheduleRecognition();
   }
 
@@ -545,17 +550,21 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
           IconButton(
             tooltip: l.t('scan.board_clear'),
             icon: const Icon(Icons.delete_outline_rounded),
-            onPressed: () => setState(() {
-              _strokes.clear();
-              _typed.clear();
-              _undo.clear();
-              _redo.clear();
-              _typedUndo.clear();
-              _typedRedo.clear();
-              _previewLatex = null;
-              _result = null;
-              ++_revision;
-            }),
+            onPressed: () {
+              _saveTimer?.cancel();
+              setState(() {
+                _strokes.clear();
+                _typed.clear();
+                _undo.clear();
+                _redo.clear();
+                _typedUndo.clear();
+                _typedRedo.clear();
+                _previewLatex = null;
+                _result = null;
+                ++_revision;
+              });
+              _store.clear();
+            },
           ),
           IconButton(
             tooltip: l.t('scan.board.fit'),
