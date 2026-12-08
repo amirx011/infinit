@@ -346,7 +346,9 @@ class _DomainRangePageState extends State<DomainRangePage> {
                               xs: result.xs,
                               ys: result.ys,
                               color: c.accent,
-                              label: 'f(${_xv.text.trim()})',
+                              // The label follows the solved variable, not
+                              // the field, which may have been edited since.
+                              label: 'f($_windowVariable)',
                             ),
                           ],
                           bands: [
