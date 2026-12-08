@@ -58,6 +58,8 @@ typedef _SessionSplitNative = Pointer<Utf8> Function(
   Int32 symbol,
 );
 typedef _SessionSplitDart = Pointer<Utf8> Function(int session, int symbol);
+typedef _SessionReleaseNative = Void Function(Uint64 session);
+typedef _SessionReleaseDart = void Function(int session);
 typedef _SessionRelationNative = Pointer<Utf8> Function(
   Uint64 session,
   Int32 symbol,
@@ -315,7 +317,7 @@ class ScanRelation {
 /// A scanner reading. [kind] is "expression", "sum", "integral", "limit",
 /// "system" or "matrix"; [parts] carries the named fields the matching
 /// workbench expects.
-class ScanResult {
+class ScanResult implements Finalizable {
   const ScanResult({
     required this.expression,
     required this.latex,
@@ -492,8 +494,9 @@ String _handwritingInIsolate((String, Uint8List) request) {
   try {
     dataPtr.asTypedList(image.length).setAll(0, image);
     final out = read(dataPtr, image.length);
-    if (out == nullptr)
+    if (out == nullptr) {
       return '{"status":"failed","error":"handwriting read failed"}';
+    }
     try {
       return out.toDartString();
     } finally {
@@ -932,6 +935,25 @@ class ScannerEngine {
   static ScannerEngine? _instance;
   static Future<ScannerEngine>? _loading;
 
+  // The native scanner keeps one session. A page that is discarded without an
+  // explicit release still returns its bitmap when the last result is garbage
+  // collected: the wrapper boxes the session id in a native token and lets a
+  // NativeFinalizer call `scanner_finalize_session`, which frees the token and
+  // drops the bitmap. `scanner_release_session` ignores an id that a newer scan
+  // has already replaced, so a late finalizer can never tear down a live scan.
+  static final NativeFinalizer _sessionFinalizer = NativeFinalizer(
+    DynamicLibrary.open(NativeEngine.instance.libraryPath)
+        .lookup<NativeFunction<Void Function(Pointer<Void>)>>(
+          'scanner_finalize_session',
+        ),
+  );
+
+  void _trackSession(ScanResult result) {
+    if (result.session == 0) return;
+    final token = malloc<Uint64>()..value = result.session;
+    _sessionFinalizer.attach(result, token.cast(), detach: result);
+  }
+
   /// Loads the template bank once. Throws [ScannerUnavailable] when the native
   /// library or the bank asset is missing.
   static Future<ScannerEngine> load({AssetBundle? bundle}) {
@@ -1308,6 +1330,22 @@ class ScannerEngine {
     }
   }
 
+  /// Releases a scan session without decoding it. A stale id is ignored by the
+  /// native side, so this is safe from a finalizer.
+  void releaseSession(int session) {
+    if (session == 0) return;
+    try {
+      final library = DynamicLibrary.open(libraryPath);
+      final release = library
+          .lookupFunction<_SessionReleaseNative, _SessionReleaseDart>(
+            'scanner_release_session',
+          );
+      release(session);
+    } catch (_) {
+      // The library is gone, and the process-owned session with it.
+    }
+  }
+
   ScanResult _decode(String raw, int session) {
     final decoded = jsonDecode(raw);
     if (decoded is! Map<String, dynamic>) {
@@ -1318,10 +1356,12 @@ class ScannerEngine {
         decoded['error'] as String? ?? 'the scanner could not read the image',
       );
     }
-    return ScanResult.fromJson(
+    final result = ScanResult.fromJson(
       decoded,
       repaired: decoded['repaired'] == true,
       session: session,
     );
+    _trackSession(result);
+    return result;
   }
 }

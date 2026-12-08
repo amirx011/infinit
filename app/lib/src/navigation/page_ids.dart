@@ -1,0 +1,215 @@
+// Page indices and the curriculum-slot to workbench map.
+//
+// The shell, the drawer and the router all address pages by integer index, so
+// the numbering lives in one file instead of inside the widget tree.
+
+/// Highest index in the navigation tree. Indices 27–60 are the
+/// differential-equations curriculum slots, 61–64 are the four original study
+/// articles, 65 is the Heun workbench, 66–115 are the curriculum
+/// placeholders, 116–124 are the new study articles, 125 is the
+/// explanations library, 126 is the Gauss/Cramer linear-system workbench,
+/// 127–130 are the linear-algebra workbenches, 131–136 are the
+/// vector-space workbenches, 171–205 are the geometry workbenches, 207–212
+/// are the geometry study articles and 213–218 are the 3D curve,
+/// parametric-surface and computational-geometry pages.
+const int kLastPageIndex = 218;
+
+/// Destinations that are not part of the module tree. They sit above the
+/// catalog in the drawer, so they get fixed indices instead of slots in
+/// `_navSections`.
+const int kHistoryPage = 163;
+const int kAboutPage = 164;
+const int kUniversalSolverPage = 165;
+const int kDeHomePage = 166;
+const int kCalculusHomePage = 167;
+const int kApplicationsHomePage = 168;
+const int kSeriesHomePage = 169;
+const int kGeometryHomePage = 170;
+const int kGeometryLinePage = 171;
+const int kGeomTriangleSolverPage = 172;
+const int kGeomTriangleCentersPage = 173;
+const int kGeomCircleTheoremsPage = 174;
+const int kGeomPolygonMetricsPage = 175;
+const int kGeomSimilarityRatiosPage = 176;
+const int kGeomSolids3dPage = 177;
+const int kGeomVectors3dPage = 178;
+const int kGeomLinePlane3dPage = 179;
+const int kGeomSphere3dPage = 180;
+const int kGeomCoordsConvertPage = 181;
+const int kGeomCurve2dDiffPage = 182;
+const int kGeomOsculatingEvolutePage = 183;
+const int kGeomFrenet3dPage = 184;
+const int kGeomArcReparamPage = 185;
+const int kGeomIsoclinesPage = 186;
+const int kGeomPhaseGeometryPage = 187;
+const int kGeomTransform2dPage = 188;
+const int kGeomTransform3dPage = 189;
+const int kGeomConicClassifyPage = 190;
+const int kGeomQuadricClassifyPage = 191;
+const int kGeomQuadraticFormPage = 192;
+const int kGeomLeastSquaresFitPage = 193;
+const int kGeomSurfaceTangentPage = 194;
+const int kGeomFirstFundamentalPage = 195;
+const int kGeomSecondFundamentalPage = 196;
+const int kGeomSurfaceCurvaturePage = 197;
+const int kGeomSurfaceCurvesPage = 198;
+const int kGeomChristoffelPage = 199;
+const int kGeomGeodesicsPage = 200;
+const int kGeomProjective2dPage = 201;
+const int kGeomBarycentricPage = 202;
+const int kGeomResultantElimPage = 203;
+const int kGeomBezierSplinePage = 204;
+const int kGeomVoronoiDelaunayPage = 205;
+const int kImplicitSurfacePage = 206;
+const int kCurve3DPage = 213;
+const int kParamSurfacePage = 214;
+const int kGeomGlobalSurfacePage = 215;
+const int kGeomPolygonClipPage = 216;
+const int kGeomConvexHullPage = 217;
+const int kGeomMeshSimplifyPage = 218;
+
+/// Curriculum slots that still render the shared coming-soon page.
+///
+/// The set is explicit instead of a numeric range so that removing a menu
+/// entry never changes routing for a persisted `start_page` value.
+const Set<int> kComingSoonIndices = <int>{};
+
+/// Curriculum slots that are backed by the shared topic workbench.
+const Map<int, String> kTopicPages = <int, String>{
+  27: 'linear_system',
+  28: 'matrix_eigen',
+  126: 'linear_solve',
+  127: 'linalg_rank',
+  128: 'linalg_det',
+  129: 'linalg_inverse',
+  130: 'linalg_lu',
+  131: 'linalg_span',
+  132: 'linalg_independence',
+  133: 'linalg_basis',
+  134: 'linalg_coordinates',
+  135: 'linalg_change_basis',
+  136: 'linalg_subspace',
+  137: 'linalg_projection',
+  138: 'linalg_gram_schmidt',
+  139: 'linalg_qr',
+  140: 'linalg_least_squares',
+  141: 'linalg_diagonalize',
+  142: 'linalg_power',
+  143: 'linalg_orthogonal_complement',
+  144: 'linalg_graph',
+  145: 'linalg_fft',
+  146: 'linalg_similarity',
+  147: 'linalg_matrix_exp',
+  148: 'linalg_positive_definite',
+  149: 'linalg_svd',
+  150: 'linalg_norm',
+  151: 'linalg_power_iteration',
+  152: 'linalg_qr_algorithm',
+  153: 'linalg_iterative',
+  154: 'linalg_lp',
+  155: 'linalg_game',
+  156: 'linalg_symmetric',
+  29: 'phase_portrait',
+  30: 'critical_points',
+  31: 'predator_prey',
+  37: 'laplace',
+  38: 'inverse_laplace',
+  39: 'convolution',
+  72: 'step_functions',
+  73: 'discontinuous_forcing',
+  74: 'impulse',
+  114: 'transform_derivatives',
+  115: 'laplace_ivp',
+  40: 'fourier_series',
+  41: 'fourier_transform',
+  42: 'euler',
+  43: 'rk4',
+  44: 'multistep',
+  45: 'error_convergence',
+  65: 'heun',
+  46: 'growth_decay',
+  47: 'cooling',
+  48: 'logistic',
+  49: 'mixing',
+  50: 'spring_mass',
+  51: 'damped_oscillation',
+  52: 'circuit',
+  53: 'falling_body',
+  54: 'pde_first_order',
+  55: 'pde_classify',
+  56: 'pde_characteristics',
+  57: 'pde_separation',
+  58: 'heat',
+  59: 'wave',
+  60: 'laplace_pde',
+  32: 'series_power',
+  33: 'series_singular_points',
+  34: 'series_frobenius',
+  35: 'special_legendre',
+  36: 'special_bessel',
+  75: 'system_theory',
+  76: 'system_complex_eigen',
+  77: 'system_fundamental',
+  78: 'system_repeated',
+  79: 'system_nonhomogeneous',
+  80: 'system_rk4',
+  81: 'competing_species',
+  82: 'liapunov',
+  83: 'limit_cycle',
+  84: 'chaos_attractor',
+  85: 'bvp_two_point',
+  86: 'fourier_convergence',
+  87: 'fourier_even_odd',
+  88: 'heat_derivation',
+  89: 'wave_derivation',
+  90: 'bvp_occurrence',
+  91: 'sturm_liouville',
+  92: 'bvp_nonhomogeneous',
+  93: 'sturm_liouville_singular',
+  94: 'bessel_series',
+  95: 'orthogonal_series',
+  96: 'transcendental',
+  97: 'integration_techniques',
+  111: 'euler_equations',
+  112: 'local_linearization',
+  113: 'heat_other_bc',
+  171: 'geom_line_2d',
+  172: 'geom_triangle_solver',
+  173: 'geom_triangle_centers',
+  174: 'geom_circle_theorems',
+  175: 'geom_polygon_metrics',
+  176: 'geom_similarity_ratios',
+  177: 'geom_solids_3d',
+  178: 'geom_vectors_3d',
+  179: 'geom_line_plane_3d',
+  180: 'geom_sphere_3d',
+  181: 'geom_coords_convert',
+  182: 'geom_curve_2d_diff',
+  183: 'geom_osculating_evolute',
+  184: 'geom_frenet_3d',
+  185: 'geom_arc_reparam',
+  186: 'geom_isoclines',
+  187: 'geom_phase_geometry',
+  188: 'geom_transform_2d',
+  189: 'geom_transform_3d',
+  190: 'geom_conic_classify',
+  191: 'geom_quadric_classify',
+  192: 'geom_quadratic_form',
+  193: 'geom_least_squares_fit',
+  194: 'geom_surface_tangent',
+  195: 'geom_first_fundamental',
+  196: 'geom_second_fundamental',
+  197: 'geom_surface_curvature',
+  198: 'geom_surface_curves',
+  199: 'geom_christoffel',
+  200: 'geom_geodesics',
+  201: 'geom_projective_2d',
+  202: 'geom_barycentric',
+  203: 'geom_resultant_elim',
+  204: 'geom_bezier_spline',
+  205: 'geom_voronoi_delaunay',
+  215: 'geom_global_surface',
+  216: 'geom_polygon_clip',
+  217: 'geom_convex_hull',
+  218: 'geom_mesh_simplify',
+};

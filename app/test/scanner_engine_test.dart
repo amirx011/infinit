@@ -25,6 +25,23 @@ void main() {
   _relationContractTests();
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('releasing a stale or empty scan session is harmless', () async {
+    final scanner = await ScannerEngine.load(bundle: _CheckoutBundle());
+    expect(() => scanner.releaseSession(0), returnsNormally);
+    expect(() => scanner.releaseSession(0x7fffffff), returnsNormally);
+  });
+
+  test('a released session no longer answers edits', () async {
+    final scanner = await ScannerEngine.load(bundle: _CheckoutBundle());
+    final result = await scanner.read(await _sample('plain_linear.png'));
+    expect(result.session, isNot(0));
+    scanner.releaseSession(result.session);
+    await expectLater(
+      scanner.relabel(result.session, const {}),
+      throwsA(isA<ScannerUnavailable>()),
+    );
+  });
+
   test('reads a printed equation end to end', () async {
     final scanner = await ScannerEngine.load(bundle: _CheckoutBundle());
     final result = await scanner.read(await _sample('plain_linear.png'));
@@ -185,11 +202,7 @@ void main() {
         const Offset(275, 95),
       ],
     ];
-    final result = await scanner.readInk(
-      strokes,
-      width: 420,
-      height: 140,
-    );
+    final result = await scanner.readInk(strokes, width: 420, height: 140);
     expect(result.status, anyOf('ok', 'partial'));
     expect(result.binarization, 'ink');
     expect(result.session, greaterThan(0));
