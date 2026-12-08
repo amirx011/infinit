@@ -186,6 +186,23 @@ int main() {
         }
     }
 
+    {
+        // Pulling a common factor out of a sum used to read the numerator of a
+        // rational exponent, so x^(1/2) + x^(3/2) produced a negative power
+        // x^(-1/2).  Only integer exponents may be factored now.
+        Ex in = parseExpr("x^(1/2) + x^(3/2)");
+        Ex out = simplifyStrong(in);
+        const std::string plain = toPlain(out);
+        const bool equal =
+            numericallyZero(Add(in, Mul(Num(-1), out)), {"x"}, 12, 1e-7);
+        const bool noNegativeFrac = plain.find("x^-") == std::string::npos;
+        if (!equal || !noNegativeFrac) {
+            ++failures;
+            std::cout << "FAIL: fractional-exponent factoring\n  got:  "
+                      << plain << "\n";
+        }
+    }
+
     if (failures) {
         std::cout << failures << " simplification check(s) failed\n";
         return 1;

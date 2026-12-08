@@ -224,6 +224,25 @@ static void seriesCases() {
         expect(r.ok, "(-1)^n n succeeds");
         expect(!r.converges, "(-1)^n n diverges");
     }
+    // A term that settles at a small positive limit keeps its sign pattern and
+    // decreases toward that limit, but it does not tend to zero.  The limit is
+    // below the old 0.05 threshold, so the alternating test must reject it.
+    {
+        Result r = seriesAnalysis("(-1)^n*(1/100 + 1/n)", "n", 1, "en");
+        expect(r.ok, "(-1)^n (1/100 + 1/n) succeeds");
+        expect(!r.converges, "a series whose term settles at 1/100 diverges");
+        expect(r.seriesTest != "alternating",
+               "the alternating test rejects a settling term");
+    }
+    // The Basel sum pi^2/6 is the sum from n = 1 only.  Starting at n = 2
+    // leaves out the first term, so the exact-sum step must not fire.
+    {
+        Result r = seriesAnalysis("1/n^2", "n", 2, "en");
+        expect(r.ok, "1/n^2 from n = 2 succeeds");
+        expect(r.seriesTest == "p-series", "1/n^2 from n = 2 is still a p-series");
+        expect(!r.seriesSum || toPlain(r.seriesSum) != "1/6*pi^2",
+               "the Basel identity is not claimed for a shifted start");
+    }
     // A constant exponent such as pi is still a p-series.
     {
         Result r = seriesAnalysis("1/n^pi", "n", 1, "en");
@@ -351,6 +370,16 @@ static void behaviourCases() {
         expect(contains(all, "x = 1"), "1/(x-1) has the vertical asymptote x = 1");
         expect(contains(all, "y = 0"), "1/(x-1) has the horizontal asymptote y = 0");
         expect(!r.sketch.empty(), "behaviour produces a sketch summary");
+    }
+    // exp(1/x) has a finite left limit but blows up on the right; one finite
+    // side must not get it classified as a removable hole.
+    {
+        Result r = analyseFunction("exp(1/x)", "x", -2.0, 2.0, "en");
+        expect(r.ok, "behaviour exp(1/x) succeeds");
+        std::string all;
+        for (const auto& a : r.asymptotes) all += a + "|";
+        expect(contains(all, "x = 0"),
+               "exp(1/x) keeps its one-sided pole at x = 0");
     }
     // An oblique asymptote y = x for (x^2+1)/x.
     {

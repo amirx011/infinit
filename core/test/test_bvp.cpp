@@ -137,6 +137,16 @@ static void testSturmLiouville() {
         expect(allFunctions(r).find("10.86") != std::string::npos,
                "lambda_1 is about pi^2 + 1");
     }
+    {
+        // p = (x - 1/2)^2 - 1/100 is positive at both endpoints but negative
+        // near the middle.  The regular solver requires p > 0 everywhere, so
+        // an interior sign change must be refused instead of integrated.
+        Result r = solve("sturm_liouville",
+                         {{"a", 0.0}, {"b", 1.0}, {"N", 40.0}, {"K", 2.0}},
+                         {{"p", "(x - 1/2)^2 - 1/100"}, {"q", "0"}, {"w", "1"}});
+        expect(!r.ok && r.errorCode == "coefficient_not_admissible",
+               "a p that changes sign inside the interval is refused");
+    }
 }
 
 static void testNonhomogeneousExpansion() {

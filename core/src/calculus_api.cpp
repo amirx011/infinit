@@ -566,8 +566,8 @@ Result integrateDefiniteSingle(const std::string& input, const std::string& x,
         addStep(r, "step.title.integrand", f, "step.note.integrate_with_respect_to",
                 "{\"var\":\"" + x + "\"}");
         addStep(r, "step.title.bounds", nullptr, "step.note.from_to",
-                "{\"lo\":\"" + boundText(lo) + "\",\"hi\":\"" +
-                    boundText(hi) + "\"}");
+                "{\"lo\":\"" + jsonEscapeStr(boundText(lo)) + "\",\"hi\":\"" +
+                    jsonEscapeStr(boundText(hi)) + "\"}");
 
         int loSign = 1, hiSign = 1;
         const bool loInf = isInfinityPoint(lo, &loSign);
@@ -985,9 +985,10 @@ Result integrateMulti(const std::string& input, const std::vector<std::string>& 
             Ex hi = parseExpr(upper[i]);
             g = simplify(Add(substitute(G, vars[i], hi), Mul(Num(-1), substitute(G, vars[i], lo))));
             addStep(r, "step.title.integrate_over", g, "step.note.from_to_method",
-                    "{\"var\":\"" + vars[i] + "\",\"lo\":\"" + boundText(lo) +
-                        "\",\"hi\":\"" + boundText(hi) + "\",\"method\":\"@ui.method." +
-                        method + "\"}");
+                    "{\"var\":\"" + jsonEscapeStr(vars[i]) + "\",\"lo\":\"" +
+                        jsonEscapeStr(boundText(lo)) + "\",\"hi\":\"" +
+                        jsonEscapeStr(boundText(hi)) + "\",\"method\":\"@ui.method." +
+                        jsonEscapeStr(method) + "\"}");
         }
 
         double value = std::nan("");
@@ -1167,7 +1168,7 @@ Result derivativeExpression(const std::string& input, const std::string& x, int 
         addStep(r, "step.title.differentiation_rules", f,
                 rules.empty() ? "step.note.differentiate_node_by_node"
                               : "step.note.differentiation_rules",
-                "{\"rules\":\"" + rules + "\"}");
+                "{\"rules\":\"" + jsonEscapeStr(rules) + "\"}");
         if (derivatives.size() >= 1)
             addStep(r, "step.title.first_derivative", derivatives[0]);
         if (derivatives.size() >= 2)
@@ -1416,8 +1417,16 @@ Result continuityExpression(const std::string& input, const std::string& x,
         r.valueAt = c.value;
         r.continuous = c.continuous;
         r.discontinuity = c.kind;
-        r.limitExists = c.left.kind == LimitOutcome::Finite && c.right.kind == LimitOutcome::Finite &&
-                        r.continuous;
+        // A removable hole is still a two-sided limit: existence does not
+        // require the value at the point to match it.
+        bool twoSided = c.left.kind == LimitOutcome::Finite &&
+                        c.right.kind == LimitOutcome::Finite && c.left.value &&
+                        c.right.value;
+        if (twoSided) {
+            Ex gap = simplify(Add(c.left.value, Mul(Num(-1), c.right.value)));
+            twoSided = gap->isZero() || numericallyZero(gap, {x}, 8, 1e-6);
+        }
+        r.limitExists = twoSided;
         r.limitSign = c.left.kind == LimitOutcome::NegInf ? -1 : 1;
         if (r.continuous && c.value) {
             r.solution = c.value;

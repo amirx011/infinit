@@ -38,7 +38,10 @@ enum OdeOp {
     ODE_ERFC = 28,
     ODE_FACT = 29,
     ODE_STEP = 30,
-    ODE_DELTA = 31
+    ODE_DELTA = 31,
+    ODE_GAMMA = 32,
+    ODE_SECH = 33,
+    ODE_CSCH = 34
 };
 
 typedef struct {

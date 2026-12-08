@@ -145,7 +145,7 @@ Ex together(const Ex& a) {
             auto it = dmap.find(kv.first);
             if (it == dmap.end()) dmap.emplace(kv.first, kv.second);
             else if (kv.second->isNum() && it->second->isNum() &&
-                     kv.second->num.n > it->second->num.n)
+                     it->second->num < kv.second->num)
                 it->second = kv.second;
         }
     }
@@ -193,6 +193,12 @@ static Ex fromFactorMap(const std::map<Ex, Ex, ExCmp2>& m, Ex coeff) {
 }
 
 // try to pull a common multiplicative factor out of a sum
+static bool checkedLcm(long long a, long long b, long long& out) {
+    if (a == 0 || b == 0) { out = 0; return true; }
+    const long long g = std::gcd(a, b);
+    return !mulOverflows(a / g, b, &out);
+}
+
 static Ex factorOutCommon(const Ex& a) {
     if (!a->isAdd() || a->args.size() < 2 || a->args.size() > 24) return a;
     std::vector<std::map<Ex, Ex, ExCmp2>> maps(a->args.size());
@@ -205,7 +211,8 @@ static Ex factorOutCommon(const Ex& a) {
             auto it = maps[i].find(kv.first);
             if (it == maps[i].end()) continue;
             // minimal exponent for integer exponents only
-            if (kv.second->isNum() && it->second->isNum()) {
+            if (kv.second->isNum() && kv.second->num.isInt() &&
+                it->second->isNum() && it->second->num.isInt()) {
                 long long e = std::min(kv.second->num.n, it->second->num.n);
                 if (e != 0) next.emplace(kv.first, Num(e));
             }
@@ -248,7 +255,8 @@ static Rational ratGcd(Rational a, Rational b) {
     if (a.isZero()) return b;
     if (b.isZero()) return a;
     long long n = std::gcd(a.n, b.n);
-    long long d = std::lcm(a.d, b.d);
+    long long d = 0;
+    if (!checkedLcm(a.d, b.d, d)) throw OverflowError("integer coefficient too large");
     return Rational(n, d);
 }
 
@@ -724,7 +732,9 @@ std::vector<Ex> solvePoly(const Ex& eq, const std::string& v, int maxDeg) {
     for (auto& x : c) if (!x->isNum()) return out;
     // clear denominators
     long long L = 1;
-    for (auto& x : c) L = std::lcm(L, x->num.d);
+    for (auto& x : c) {
+        if (!checkedLcm(L, x->num.d, L)) return out;
+    }
     std::vector<long long> ic;
     for (auto& x : c) ic.push_back(x->num.n * (L / x->num.d));
     // rational roots, deflate

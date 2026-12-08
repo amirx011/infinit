@@ -65,6 +65,21 @@ static void testCompetingSpecies() {
         expect(allFunctions(r).find("(1, 2)") != std::string::npos,
                "the interior equilibrium is (1, 2)");
     }
+    {
+        // A zero self-interaction coefficient makes the a/b and d/e ratio
+        // meaningless.  It must be reported as degenerate, not evaluated as a
+        // division by zero.
+        Result r = solve("competing_species",
+                         {{"a", 1.0}, {"b", 0.0}, {"c", 0.2},
+                          {"d", 0.8}, {"e", 0.4}, {"f", 0.3}});
+        expect(r.ok, "the degenerate competition is analysed");
+        const std::string all = allFunctions(r);
+        expect(all.find("degenerate") != std::string::npos,
+               "a zero coefficient is reported as degenerate");
+        expect(all.find("nan") == std::string::npos &&
+                   all.find("inf") == std::string::npos,
+               "no non-finite value leaks into the report");
+    }
 }
 
 static void testLiapunov() {
@@ -92,6 +107,18 @@ static void testLiapunov() {
         expect(r.ok, "a user-supplied candidate is analysed");
         expect(allFunctions(r).find("V'(x,y)") != std::string::npos,
                "V' is reported");
+    }
+    {
+        // V = x^4 + y^4 has a vanishing Hessian at the origin.  The numerical
+        // second-difference fit reads a scale artifact there, so it must fall
+        // back to circle sampling rather than call the form indefinite.
+        Result r = solve("liapunov", {{"x0", 0.0}, {"y0", 0.0}},
+                         {{"f", "-x^3"}, {"g", "-y^3"},
+                          {"V", "x^4 + y^4"}});
+        expect(r.ok, "the quartic candidate is analysed");
+        expect(allChecksOk(r), "the quartic-candidate checks pass");
+        expect(allFunctions(r).find("asymptotically stable") != std::string::npos,
+               "the quartic candidate proves stability on the sampled circle");
     }
 }
 

@@ -740,13 +740,11 @@ private:
             if (gr != greekLatex().end()) return "\\mathrm{d}" + gr->second;
             if (rest.size() == 1) return "\\mathrm{d}" + rest;
         }
-        if (inScript) return name;
-        if (name.size() == 1) return name;
-        // Inside an exponent two letters are a product, not an English word:
-        // e^{at} is e raised to a·t, never e to the word "at".
         if (inScript && name.size() == 2) {
             return std::string(1, name[0]) + "\\," + std::string(1, name[1]);
         }
+        if (inScript) return name;
+        if (name.size() == 1) return name;
         static const std::set<std::string> shortText = {
             "no", "on", "is", "in", "of", "to", "at", "by", "an", "or",
             "as", "be", "do", "if", "it", "so", "we", "us", "my", "up"};

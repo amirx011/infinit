@@ -286,13 +286,16 @@ Result competingSpecies(const TopicRequest& req) {
 
     r.functions.push_back("x' = x(a - b x - c y),  y' = y(d - e x - f y)");
     r.functions.push_back("equilibria:\n" + equilibriumText(eqs));
-    std::string coexistence =
-        (a / b > d / e && d / f > a / c)
-            ? "coexistence is possible: both species survive"
-            : "competitive exclusion: one species drives the other out";
-    if (std::fabs(b) < 1e-14 || std::fabs(e) < 1e-14 || std::fabs(c) < 1e-14 ||
-        std::fabs(f) < 1e-14)
+    const bool degenerate =
+        std::fabs(b) < 1e-14 || std::fabs(e) < 1e-14 || std::fabs(c) < 1e-14 ||
+        std::fabs(f) < 1e-14;
+    std::string coexistence;
+    if (degenerate)
         coexistence = "coexistence condition is degenerate (a coefficient is zero)";
+    else
+        coexistence = (a / b > d / e && d / f > a / c)
+                          ? "coexistence is possible: both species survive"
+                          : "competitive exclusion: one species drives the other out";
     r.functions.push_back(coexistence);
 
     // Nullclines.
@@ -443,6 +446,11 @@ Result liapunov(const TopicRequest& req) {
             p22 = (vyp - 2 * vAtPoint + vym) / (h * h);
             p12 = (vpp - vxp - vyp + vAtPoint) / (h * h);
             quadratic = true;
+            // A vanished Hessian (x^4 + y^4 at the origin) has second
+            // differences of order h^2 that the Sylvester test misreads as a
+            // degenerate form.  Fall back to circle sampling instead.
+            if (std::fabs(p11) + std::fabs(p22) + std::fabs(p12) < 1e-6)
+                quadratic = false;
         }
         (void)cx; (void)cy;
     }
@@ -463,14 +471,19 @@ Result liapunov(const TopicRequest& req) {
     }
 
     double vdMin = 0, vdMax = 0;
+    bool firstVd = true;
     for (int k = 0; k < 64; ++k) {
         const double a = 2 * kPi * k / 64.0;
         const double v = eval2(Vdot, x0 + 0.1 * std::cos(a), y0 + 0.1 * std::sin(a));
         if (!std::isfinite(v)) continue;
-        if (k == 0) { vdMin = vdMax = v; }
+        if (firstVd) { vdMin = vdMax = v; firstVd = false; }
         vdMin = std::min(vdMin, v);
         vdMax = std::max(vdMax, v);
     }
+    // No finite sample on the circle: report the range as undefined rather
+    // than a fabricated [0, 0].
+    if (firstVd) { vdMin = std::numeric_limits<double>::quiet_NaN();
+                   vdMax = std::numeric_limits<double>::quiet_NaN(); }
     std::string conclusion;
     if (positiveDefinite && vdMax <= 1e-8 && vdMin < -1e-8)
         conclusion = "asymptotically stable (evidence on a sampled circle)";
@@ -562,16 +575,22 @@ Result limitCycle(const TopicRequest& req) {
         return r;
     }
 
-    // Poincare section: upward crossings of y = 0 with x > 0.
+    // Poincare section: downward crossings of y = 0 with x > 0.  For the
+    // Van der Pol cycle the positive-x return is where y turns from positive
+    // to negative; its mirror at x < 0 is a different branch.
     std::vector<double> crossT, crossX;
     for (size_t i = 1; i < orbit.size(); ++i) {
         const Point2& p = orbit[i - 1];
         const Point2& q = orbit[i];
-        if (p.y < 0.0 && q.y >= 0.0) {
+        if (p.y > 0.0 && q.y <= 0.0) {
             const double w = q.y - p.y;
             const double frac = std::fabs(w) < 1e-15 ? 0.0 : (-p.y) / w;
+            const double cx = p.x + frac * (q.x - p.x);
+            // The section is the right half of y = 0; a return in x <= 0 is a
+            // different branch and must not be mixed in.
+            if (cx <= 0.0) continue;
             crossT.push_back(p.t + frac * h);
-            crossX.push_back(p.x + frac * (q.x - p.x));
+            crossX.push_back(cx);
         }
     }
     // Drop the transient: keep the last half of the crossings.
@@ -612,8 +631,13 @@ Result limitCycle(const TopicRequest& req) {
     if (rk4Planar(f, g, x0 + 1e-3, y0, 0.0, tmax, h, near)) {
         std::vector<double> nearCross;
         for (size_t i = 1; i < near.size(); ++i) {
-            if (near[i - 1].y < 0.0 && near[i].y >= 0.0)
-                nearCross.push_back(near[i].x);
+            if (near[i - 1].y > 0.0 && near[i].y <= 0.0) {
+                const double w = near[i].y - near[i - 1].y;
+                const double frac =
+                    std::fabs(w) < 1e-15 ? 0.0 : (-near[i - 1].y) / w;
+                const double cx = near[i - 1].x + frac * (near[i].x - near[i - 1].x);
+                if (cx > 0.0) nearCross.push_back(cx);
+            }
         }
         if (!nearCross.empty())
             attraction = std::fabs(nearCross.back() - keptX.back());
@@ -706,7 +730,9 @@ Result chaosAttractor(const TopicRequest& req) {
                          std::vector<std::vector<double>>& out) {
         out.clear();
         double x = sx, y = sy, z = sz, t = 0.0;
-        const int steps = clampedInt(tmax / step, 0, 400000);
+        // The refinement run halves the step, so its step count can exceed the
+        // nominal budget; give it the doubled cap.
+        const int steps = clampedInt(tmax / step, 0, 800000);
         out.push_back({t, x, y, z});
         for (int i = 0; i < steps; ++i) {
             double k1x, k1y, k1z, k2x, k2y, k2z, k3x, k3y, k3z, k4x, k4y, k4z;

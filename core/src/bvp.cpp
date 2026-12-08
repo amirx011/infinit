@@ -343,7 +343,7 @@ Result sturmLiouville(const TopicRequest& req) {
         const double pl = eval1(p, xl), pr = eval1(p, xr);
         const double qi = eval1(q, x), wi = eval1(w, x);
         if (!std::isfinite(pl) || !std::isfinite(pr) || !std::isfinite(qi) ||
-            !std::isfinite(wi) || wi <= 0) {
+            !std::isfinite(wi) || wi <= 0 || pl <= 0 || pr <= 0) {
             failCode(r, "coefficient_not_admissible");
             return r;
         }

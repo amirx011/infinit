@@ -17,7 +17,7 @@ double ode_eval_rpn(const OdeInstr* code, int n, const double* vars) {
         } else if (op == ODE_NEG) {
             if (sp < 1) return NAN;
             st[sp - 1] = -st[sp - 1];
-        } else if (op >= ODE_SIN && op <= ODE_DELTA) {
+        } else if (op >= ODE_SIN && op <= ODE_CSCH) {
             double u;
             if (sp < 1) return NAN;
             u = st[sp - 1];
@@ -56,6 +56,9 @@ double ode_eval_rpn(const OdeInstr* code, int n, const double* vars) {
                     /* sampling is deliberately away from the impulse */
                     st[sp - 1] = 0.0;
                     break;
+                case ODE_GAMMA: st[sp - 1] = tgamma(u); break;
+                case ODE_SECH: st[sp - 1] = 1.0 / cosh(u); break;
+                case ODE_CSCH: st[sp - 1] = 1.0 / sinh(u); break;
                 default: break;
             }
         } else {

@@ -2,6 +2,7 @@
 #include "expr.hpp"
 #include "numeric.hpp"
 #include "solver.hpp"
+#include "special_functions.hpp"
 #include "topics.hpp"
 
 #include <cmath>
@@ -187,10 +188,35 @@ static void testOrthogonalSeries() {
     }
 }
 
+static void testSpecialFunctionEdges() {
+    // A zero or negative node count must not allocate a huge vector or run
+    // the root search.
+    {
+        std::vector<double> nodes, weights;
+        gaussLegendre(-1, nodes, weights);
+        expect(nodes.empty() && weights.empty(), "Gauss-Legendre(-1) is empty");
+        gaussChebyshev(-1, nodes, weights);
+        expect(nodes.empty() && weights.empty(), "Gauss-Chebyshev(-1) is empty");
+        gaussLaguerre(-1, nodes, weights);
+        expect(nodes.empty() && weights.empty(), "Gauss-Laguerre(-1) is empty");
+    }
+    // J_0'(x) = -J_1(x); the generic difference would need J_{-1}, which the
+    // series does not provide directly.
+    {
+        const double direct = besselJPrime(0.0, 1.0);
+        expect(std::fabs(direct + besselJ(1.0, 1.0)) < 1e-12,
+               "J_0'(1) equals -J_1(1)");
+        // The analytic value J_0'(1) = -J_1(1) with J_1(1) ~ 0.4400505857.
+        expect(std::fabs(direct + 0.4400505857) < 1e-6,
+               "J_0'(1) matches the reference value");
+    }
+}
+
 int main() {
     testSingularSl();
     testBesselSeries();
     testOrthogonalSeries();
+    testSpecialFunctionEdges();
     if (failures == 0) {
         std::cout << "all special series tests passed\n";
         return 0;

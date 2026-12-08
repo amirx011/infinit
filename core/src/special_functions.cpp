@@ -85,6 +85,9 @@ double besselY(double nu, double x, int terms) {
 
 double besselJPrime(double nu, double x) {
     if (x <= 0 || !std::isfinite(x)) return std::numeric_limits<double>::quiet_NaN();
+    // J_0'(x) = -J_1(x); the generic difference needs J_{-1}, which the
+    // series only defines for integer order through the recurrence.
+    if (nu == 0.0) return -besselJ(1.0, x);
     return 0.5 * (besselJ(nu - 1.0, x) - besselJ(nu + 1.0, x));
 }
 
@@ -175,9 +178,9 @@ double chebyshevT(int n, double x) {
 }
 
 void gaussLegendre(int n, std::vector<double>& nodes, std::vector<double>& weights) {
+    if (n < 1) { nodes.clear(); weights.clear(); return; }
     nodes.assign(n, 0.0);
     weights.assign(n, 0.0);
-    if (n < 1) return;
     for (int i = 0; i < n; ++i) {
         // Initial guess: the Chebyshev-like distribution of the roots.
         double x = std::cos(kPi * (i + 0.75) / (n + 0.5));
@@ -201,6 +204,7 @@ void gaussLegendre(int n, std::vector<double>& nodes, std::vector<double>& weigh
 }
 
 void gaussChebyshev(int n, std::vector<double>& nodes, std::vector<double>& weights) {
+    if (n < 1) { nodes.clear(); weights.clear(); return; }
     nodes.assign(n, 0.0);
     weights.assign(n, kPi / n);
     for (int i = 0; i < n; ++i)
@@ -209,9 +213,9 @@ void gaussChebyshev(int n, std::vector<double>& nodes, std::vector<double>& weig
 
 // Cyclic Jacobi eigenvalues of a symmetric matrix.
 void gaussLaguerre(int n, std::vector<double>& nodes, std::vector<double>& weights) {
+    if (n < 1) { nodes.clear(); weights.clear(); return; }
     nodes.assign(n, 0.0);
     weights.assign(n, 0.0);
-    if (n < 1) return;
     // Bracket every root of L_n on [0, 200] and bisect.
     std::vector<double> roots;
     double x = 0.0;

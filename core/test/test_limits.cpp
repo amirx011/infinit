@@ -150,11 +150,15 @@ int main() {
         expect(r.ok, "continuity of a rational function succeeds");
         expect(!r.continuous, "the rational function is undefined at 1");
         expect(r.discontinuity == "removable", "the discontinuity is removable");
+        // The hole is removable: both one-sided limits agree, so the two-sided
+        // limit exists even though f(1) is undefined.
+        expect(r.limitExists, "the removable hole still has a two-sided limit");
     }
     {
         Result r = continuityExpression("sin(x)/x", "x", "0", "en");
         expect(r.ok, "continuity of sin(x)/x at 0 succeeds");
         expect(r.discontinuity == "removable", "sin(x)/x has a removable discontinuity at 0");
+        expect(r.limitExists, "sin(x)/x has a two-sided limit at the hole");
     }
 
     if (failures) {

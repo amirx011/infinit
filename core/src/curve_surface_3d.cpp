@@ -449,6 +449,45 @@ ParamSurface3DOutput buildParamSurface3D(
     if (collapsedColumn(0)) averageColumnInto(1, 0);
     if (collapsedColumn(nU)) averageColumnInto(nU - 1, nU);
 
+    // The same collapse can happen along v instead of u: a parameterisation
+    // that turns one whole row into a pole has zero-area triangles there.  The
+    // ring is symmetric, so average the neighbouring row.
+    auto collapsedRow = [&](int j) -> bool {
+        if (!valid(0, j)) return false;
+        const Vec3 first = point(0, j);
+        for (int i = 1; i <= nU; ++i) {
+            if (!valid(i, j)) return false;
+            const Vec3 p = point(i, j);
+            const double dx = p[0] - first[0];
+            const double dy = p[1] - first[1];
+            const double dz = p[2] - first[2];
+            if (std::sqrt(dx * dx + dy * dy + dz * dz) > poleTol) return false;
+        }
+        return true;
+    };
+    auto averageRowInto = [&](int source, int target) {
+        Vec3 sum = {0, 0, 0};
+        int used = 0;
+        for (int i = 0; i <= nU; ++i) {
+            if (!valid(i, source)) continue;
+            const size_t k = ((size_t)source * (size_t)cols + (size_t)i) * 3;
+            sum[0] += normals[k];
+            sum[1] += normals[k + 1];
+            sum[2] += normals[k + 2];
+            ++used;
+        }
+        if (used == 0 || !normalize3(&sum)) return;
+        for (int i = 0; i <= nU; ++i) {
+            if (!valid(i, target)) continue;
+            const size_t k = ((size_t)target * (size_t)cols + (size_t)i) * 3;
+            normals[k] = sum[0];
+            normals[k + 1] = sum[1];
+            normals[k + 2] = sum[2];
+        }
+    };
+    if (nV >= 1 && collapsedRow(0)) averageRowInto(1, 0);
+    if (nV >= 1 && collapsedRow(nV)) averageRowInto(nV - 1, nV);
+
     for (size_t k = 0; k < finite.size(); ++k) {
         if (!finite[k]) continue;
         if (normals[k * 3] == 0 && normals[k * 3 + 1] == 0 &&

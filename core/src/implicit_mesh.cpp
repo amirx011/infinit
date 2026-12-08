@@ -193,17 +193,18 @@ Implicit3DMeshOutput buildImplicit3DMesh(const std::string& input, const std::st
             bool haveGradient = false;
             const double h = 0.25 * std::min({std::fabs(dx), std::fabs(dy), std::fabs(dz)});
             if (h > 0) {
-                bool ok = true;
-                const double gx = (evalAt(centre[0] + h, centre[1], centre[2], &ok) -
-                                   evalAt(centre[0] - h, centre[1], centre[2], &ok)) /
+                bool okx = true, oky = true, okz = true;
+                const double gx = (evalAt(centre[0] + h, centre[1], centre[2], &okx) -
+                                   evalAt(centre[0] - h, centre[1], centre[2], &okx)) /
                                   (2 * h);
-                const double gy = (evalAt(centre[0], centre[1] + h, centre[2], &ok) -
-                                   evalAt(centre[0], centre[1] - h, centre[2], &ok)) /
+                const double gy = (evalAt(centre[0], centre[1] + h, centre[2], &oky) -
+                                   evalAt(centre[0], centre[1] - h, centre[2], &oky)) /
                                   (2 * h);
-                const double gz = (evalAt(centre[0], centre[1], centre[2] + h, &ok) -
-                                   evalAt(centre[0], centre[1], centre[2] - h, &ok)) /
+                const double gz = (evalAt(centre[0], centre[1], centre[2] + h, &okz) -
+                                   evalAt(centre[0], centre[1], centre[2] - h, &okz)) /
                                   (2 * h);
-                if (ok && std::isfinite(gx) && std::isfinite(gy) && std::isfinite(gz)) {
+                if (okx && oky && okz && std::isfinite(gx) && std::isfinite(gy) &&
+                    std::isfinite(gz)) {
                     gradient = {gx, gy, gz};
                     haveGradient = normalize3(gradient);
                 }

@@ -315,9 +315,12 @@ Result analyseFunction(const std::string& input, const std::string& x, double xm
             if (!std::isfinite(p.numericAt)) continue;
             if (p.numericAt < xmin - 1e-9 || p.numericAt > xmax + 1e-9) continue;
             if (p.exact && p.at) {
-                // A symbolic candidate is a genuine pole unless the function
-                // has a finite one-sided limit there (a removable hole).
-                if (hasFiniteLimitAt(f, x, p.at, -1) || hasFiniteLimitAt(f, x, p.at, +1))
+                // A genuine pole has at least one side that grows without
+                // bound.  Only a hole whose two one-sided limits are both
+                // finite (sin(x)/x at 0) is not a pole; exp(1/x) has a finite
+                // left limit but must still keep its pole.
+                if (hasFiniteLimitAt(f, x, p.at, -1) &&
+                    hasFiniteLimitAt(f, x, p.at, +1))
                     continue;
             } else if (!growsNear(p.numericAt, -1) && !growsNear(p.numericAt, +1)) {
                 continue;

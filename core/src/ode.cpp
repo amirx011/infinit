@@ -1183,7 +1183,7 @@ static bool tryAffineHomogeneous(Builder& b, const Ex& yp) {
     // (a x + b y)/(d x + e y) and shift its answer back afterwards.
     Ex rhs = simplify(Mul(Add(Mul(a, Sym(b.x)), Mul(bb, Sym(b.y))),
                           Pow(Add(Mul(d, Sym(b.x)), Mul(e, Sym(b.y))), Num(-1))));
-    Result rr = solveODE("y' = " + toPlain(rhs), b.opt);
+    Result rr = solveODE(b.y + "' = " + toPlain(rhs), b.opt);
     if (!rr.ok) return false;
     auto back = [&](const Ex& ex) {
         if (!ex) return ex;
@@ -1444,8 +1444,10 @@ static bool tryLinearSub(Builder& b, const Ex& yp0) {
     Ex fu = simplify(substitute(yp, b.y, Add(Sym("u"), Mul(Num(-1), Mul(a, Sym(b.x))))));
     fu = simplify(expand(fu));
     if (dependsOn(fu, b.x) || dependsOn(fu, b.y)) return false;
-    // u' = a + f(u)
+    // u' = a + f(u).  A zero right-hand side makes 1/u' a division by zero;
+    // u is constant, which this substitution cannot express as x + C.
     Ex rhs = simplify(Add(a, fu));
+    if (rhs->isZero()) return false;
     Ex Ig = integrate(Pow(rhs, Num(-1)), "u");
     Ex solU = Add(Ig, Mul(Num(-1), Sym(b.x)));
     Ex sol = substituteSubexpr(solU, Sym("u"), u);
@@ -4325,7 +4327,7 @@ Result solveODE(const std::string& input, const OdeOptions& opt) {
             // (separable → linear → Bernoulli → homogeneous → integrating
             // factor → Riccati → substitution).
             try {
-                Result rr = solveODE("y' = " + toPlain(yp), opt);
+                Result rr = solveODE(b.y + "' = " + toPlain(yp), opt);
                 if (rr.ok) {
                     Step form;
                     form.titleKey = "ode.t.differential_form";
@@ -4441,7 +4443,7 @@ Result solveODE(const std::string& input, const OdeOptions& opt) {
                 for (auto& br : {root1, root2}) {
                     OdeOptions o2 = opt;
                     o2.steps = opt.steps;
-                    Result rr = solveODE("y' = " + toPlain(br), o2);
+                    Result rr = solveODE(b.y + "' = " + toPlain(br), o2);
                     if (rr.ok) { best = rr; break; }
                 }
                 if (best.ok) {
@@ -4912,7 +4914,7 @@ Result solveEnvelope(const std::string& input, const std::string& c, bool orthog
                     addStepKey(r, "ode.t.orthogonal_eq", nullptr, "", "",
                                "y' = " + toPretty(ortho));
                     OdeOptions o; o.x = x; o.y = y; o.lang = lang;
-                    Result rr = solveODE("y' = " + toPlain(ortho), o);
+                    Result rr = solveODE(y + "' = " + toPlain(ortho), o);
                     if (rr.ok) {
                         r.orthogonal = rr.isExplicit && rr.explicitY ? rr.explicitY : rr.solution;
                         r.orthogonalExplicit = rr.isExplicit;
@@ -5102,7 +5104,7 @@ static Result solveTrajectory(const std::string& input, const std::string& c,
             o.x = x;
             o.y = y;
             o.lang = lang;
-            Result rr = solveODE("y' = " + toPlain(cot), o);
+            Result rr = solveODE(y + "' = " + toPlain(cot), o);
             if (!rr.ok) {
                 // Do not report a successful triangle with no trajectory: the
                 // answer would be blank.  Surface the inner failure instead.
@@ -5232,7 +5234,7 @@ static Result solveTrajectory(const std::string& input, const std::string& c,
         o.x = x;
         o.y = y;
         o.lang = lang;
-        Result rr = solveODE("y' = " + toPlain(trajSlope), o);
+        Result rr = solveODE(y + "' = " + toPlain(trajSlope), o);
         if (!rr.ok) {
             // An unsolved trajectory must not masquerade as a finished answer.
             r.warnings.push_back("ode.w12");

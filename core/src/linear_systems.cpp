@@ -1243,7 +1243,7 @@ Result systemRk4(const TopicRequest& req) {
     auto run = [&](double step, std::vector<double>* xs, std::vector<double>* ys) {
         double t = t0, x = x0, y = y0;
         if (xs) { xs->clear(); ys->clear(); xs->push_back(x); ys->push_back(y); }
-        const int count = clampedInt((T - t0) / step, 0, 20000);
+        const int count = clampedInt((T - t0) / step, 0, 40000);
         for (int i = 0; i < count; ++i) {
             double k1x, k1y, k2x, k2y, k3x, k3y, k4x, k4y;
             if (!rhs(t, x, y, k1x, k1y)) return false;

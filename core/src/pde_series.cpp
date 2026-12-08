@@ -246,8 +246,8 @@ Result fourierConvergence(const TopicRequest& req) {
     // Pointwise limit at x0: average the two one-sided values when they differ.
     const double eps = 1e-7 * std::max(1.0, L);
     const double xw = wrapPeriodic(x0, L);
-    const double fLeft = eval1(f, xw - eps);
-    const double fRight = eval1(f, xw + eps);
+    const double fLeft = eval1(f, wrapPeriodic(xw - eps, L));
+    const double fRight = eval1(f, wrapPeriodic(xw + eps, L));
     const bool pointIsJump = std::isfinite(fLeft) && std::isfinite(fRight) &&
                              std::fabs(fRight - fLeft) >
                                  1e-5 * (1.0 + std::fabs(fLeft) + std::fabs(fRight));
@@ -269,7 +269,7 @@ Result fourierConvergence(const TopicRequest& req) {
     const double cHalf = std::fabs(e.an[halfN - 1]) + std::fabs(e.bn[halfN - 1]);
     const double cLast = std::fabs(e.an[N - 1]) + std::fabs(e.bn[N - 1]);
     double decay = std::numeric_limits<double>::quiet_NaN();
-    if (cHalf > 1e-14 && cLast > 1e-14)
+    if (N > 1 && cHalf > 1e-14 && cLast > 1e-14)
         decay = std::log(cHalf / cLast) / std::log((double)N / halfN);
 
     const double gibbs = jumps.empty()
@@ -585,8 +585,8 @@ Result heatDerivation(const TopicRequest& req) {
         double worst = 0.0;
         for (int j = 1; j < 400; ++j) {
             const double x = L * j / 400.0;
-            worst = std::max(
-                worst, std::fabs(h.value(x, 0.0, terms) - eval1(f, x)));
+            const double v = std::fabs(h.value(x, 0.0, terms) - eval1(f, x));
+            if (std::isfinite(v)) worst = std::max(worst, v);
         }
         return worst;
     };
@@ -1141,8 +1141,8 @@ Result heatOtherBc(const TopicRequest& req) {
         double worst = 0.0;
         for (int j = 1; j < 400; ++j) {
             const double x = L * j / 400.0;
-            worst = std::max(worst,
-                             std::fabs(uTerms(x, 0.0, terms) - eval1(f, x)));
+            const double v = std::fabs(uTerms(x, 0.0, terms) - eval1(f, x));
+            if (std::isfinite(v)) worst = std::max(worst, v);
         }
         return worst;
     };

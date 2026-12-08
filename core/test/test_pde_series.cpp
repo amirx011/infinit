@@ -84,6 +84,21 @@ static void testFourierConvergence() {
         expect(r.ok, "a different half-period is accepted");
         expect(allChecksOk(r), "the short-period checks pass");
     }
+    {
+        // x0 = L is a period boundary: the one-sided probes must wrap so the
+        // jump test compares f(-L^+) rather than f(L^+).  N = 1 also exercises
+        // the coefficient-decay guard (log(1) = 0).
+        Result r = solve("fourier_convergence",
+                         {{"L", 3.141592653589793}, {"N", 1.0},
+                          {"x0", 3.141592653589793}},
+                         {{"f", "x"}});
+        expect(r.ok, "the boundary point with N = 1 is analysed");
+        std::string params;
+        for (const auto& s : r.steps) params += s.params;
+        expect(params.find("nan") == std::string::npos &&
+                   params.find("inf") == std::string::npos,
+               "the boundary probe and decay estimate stay finite");
+    }
 }
 
 static void testFourierEvenOdd() {

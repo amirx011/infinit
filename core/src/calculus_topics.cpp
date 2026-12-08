@@ -227,6 +227,14 @@ const std::vector<Technique>& techniques() {
          "sqrt(1 - x^2)"},
         {"table", "the integrand matches a standard elementary antiderivative",
          "cos(x)*e^x"},
+        {"sum", "the integrand is a sum, so each term integrates on its own",
+         "x + sin(x)"},
+        {"expand", "the integrand expands into a polynomial or a simpler sum",
+         "(x + 1)^2"},
+        {"constant", "the integrand is constant",
+         "5"},
+        {"rewrite", "an identity rewrites the integrand into an integrable form",
+         "sin(x)^2"},
     };
     return list;
 }
@@ -346,7 +354,8 @@ Result integrationTechniquesTopic(const TopicRequest& req) {
         addCheck(r, "check.differentiate_result",
                  std::isfinite(derivativeResidual) &&
                      derivativeResidual < 1e-6 *
-                                             (1.0 + std::fabs(eval1(integ.normalized, x, 0.5))),
+                                             (1.0 + std::fabs(eval1(integ.normalized, x,
+                                                                  0.5 * (a + b)))),
                  "check.derivative_matches", "",
                  "max residual = " + numStr(derivativeResidual, 3));
     if (std::isfinite(exactValue) && std::isfinite(numeric))

@@ -85,6 +85,7 @@ struct Compiler {
                     {"atan", ODE_ATAN}, {"exp", ODE_EXP}, {"ln", ODE_LN}, {"log", ODE_LN},
                     {"sqrt", ODE_SQRT}, {"abs", ODE_ABS}, {"sinh", ODE_SINH}, {"cosh", ODE_COSH},
                     {"tanh", ODE_TANH}, {"asinh", ODE_ASINH}, {"acosh", ODE_ACOSH}, {"atanh", ODE_ATANH},
+                    {"sech", ODE_SECH}, {"csch", ODE_CSCH}, {"gamma", ODE_GAMMA},
                     {"erf", ODE_ERF}, {"erfc", ODE_ERFC}, {"fact", ODE_FACT},
                     {"u", ODE_STEP}, {"delta", ODE_DELTA}
                 };
@@ -192,7 +193,7 @@ bool evalAbs(const Ex& f, const std::string& var, double xv,
 void collectDenominators(const Ex& e, std::vector<Ex>& out) {
     if (!e) return;
     if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
-        e->args[1]->num.isInt() && e->args[1]->num.n < 0) {
+        e->args[1]->num.n < 0) {
         out.push_back(e->args[0]);
     }
     if (e->isFunc() && e->args.size() == 1) {

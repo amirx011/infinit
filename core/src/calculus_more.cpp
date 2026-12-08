@@ -25,6 +25,13 @@ std::string numStr(double v, int digits = 6) {
     return formatNumber(v, digits, 0.0);
 }
 
+// Params are embedded in hand-built JSON.  `inf`/`nan` are not JSON numbers,
+// so a non-finite value becomes null instead of corrupting the response.
+std::string jnum(double v, int digits = 6) {
+    if (!std::isfinite(v)) return "null";
+    return numStr(v, digits);
+}
+
 
 // The API receives the Taylor centre as a double.  Recover the exact value
 // behind common inputs (0, 1/2, 2/3, pi/4, pi/2, 2*pi, ...) so the polynomial
@@ -75,7 +82,8 @@ Ex snap(double v) {
     for (int den = 1; den <= 64; ++den) {
         const double scaled = v * den;
         const double rounded = std::round(scaled);
-        if (std::fabs(scaled - rounded) < 1e-9) {
+        if (std::fabs(rounded) < 9.0e18 &&
+            std::fabs(scaled - rounded) < 1e-9) {
             const long long n = (long long)std::llround(rounded);
             if (std::llabs(n) <= 1000000) return Num(Rational(n, den));
         }
@@ -118,15 +126,6 @@ long long factorialLL(int n) {
     long long f = 1;
     for (int i = 2; i <= n; ++i) f *= i;
     return f;
-}
-
-bool sameNumber(const Ex& a, const Ex& b) {
-    bool ok = false;
-    const double av = evalConst(a, &ok);
-    if (!ok || !std::isfinite(av)) return false;
-    const double bv = evalConst(b, &ok);
-    if (!ok || !std::isfinite(bv)) return false;
-    return std::fabs(av - bv) < 1e-9 * (1.0 + std::fabs(av) + std::fabs(bv));
 }
 
 // ---------------------------------------------------------------- Taylor series
@@ -308,7 +307,7 @@ Result taylorSeriesImpl(const std::string& input, const std::string& x, double a
             const double err = std::fabs(fv - pv);
             const bool ok = err < 0.05 * (1.0 + std::fabs(fv));
             addCheck(r, "check.polynomial_match", ok, "",
-                     "{\"x\":" + numStr(probe) + "}",
+                     "{\"x\":" + jnum(probe) + "}",
                      "f = " + numStr(fv) + ", P = " + numStr(pv) +
                          ", |error| = " + numStr(err));
             if (firstProbe) {
@@ -424,11 +423,11 @@ Result integralApplicationImpl(const std::string& kind, const std::string& fIn,
             r.value = exactOk ? antiderivative : snap(numeric);
             addStep(r, "step.title.evaluate_the_integral", nullptr,
                 exactOk ? "step.note.arc_length_exact" : "step.note.arc_length_approx",
-                "{\"value\":" + numStr(numeric) + "}");
+                "{\"value\":" + jnum(numeric) + "}");
             if (std::isfinite(numeric)) {
                 addCheck(r, "check.numeric_quadrature", true,
                          "check.quadrature_adaptive",
-                         "{\"value\":" + numStr(numeric) + "}");
+                         "{\"value\":" + jnum(numeric) + "}");
             }
             r.ok = true;
             return r;
@@ -469,11 +468,11 @@ Result integralApplicationImpl(const std::string& kind, const std::string& fIn,
             r.value = exactOk ? antiderivative : snap(numeric);
             addStep(r, "step.title.volume", nullptr,
                 exactOk ? "step.note.volume_exact" : "step.note.volume_approx",
-                "{\"value\":" + numStr(numeric) + "}");
+                "{\"value\":" + jnum(numeric) + "}");
             if (std::isfinite(numeric)) {
                 addCheck(r, "check.numeric_quadrature", true,
                          "check.quadrature_adaptive",
-                         "{\"value\":" + numStr(numeric) + "}");
+                         "{\"value\":" + jnum(numeric) + "}");
             }
             r.ok = true;
             return r;
@@ -512,8 +511,8 @@ Result integralApplicationImpl(const std::string& kind, const std::string& fIn,
             else allExact = false;
             addStep(r, "step.title.piece_interval", nullptr,
                 sign >= 0 ? "step.note.f_above_g" : "step.note.g_above_f",
-                "{\"n\":" + std::to_string(i + 1) + ",\"lo\":" + numStr(lo) +
-                ",\"hi\":" + numStr(hi) + ",\"value\":" + numStr(numeric) + "}");
+                "{\"n\":" + std::to_string(i + 1) + ",\"lo\":" + jnum(lo) +
+                ",\"hi\":" + jnum(hi) + ",\"value\":" + jnum(numeric) + "}");
         }
         r.hasNumeric = std::isfinite(total);
         r.numericValue = total;
@@ -521,11 +520,11 @@ Result integralApplicationImpl(const std::string& kind, const std::string& fIn,
         r.solution = r.value;
         addStep(r, "step.title.total_area", nullptr,
             allExact ? "step.note.area_exact" : "step.note.area_approx",
-            "{\"value\":" + numStr(total) + "}");
+            "{\"value\":" + jnum(total) + "}");
         if (std::isfinite(total)) {
             addCheck(r, "check.numeric_quadrature", true,
                      "check.quadrature_adaptive",
-                     "{\"value\":" + numStr(total) + "}");
+                     "{\"value\":" + jnum(total) + "}");
         }
         r.ok = true;
     } catch (const std::exception& e) {
@@ -603,8 +602,13 @@ Result partialDerivativesImpl(const std::string& input, const std::vector<std::s
                     "{\"a\":\"" + vars[i] + "\",\"b\":\"" + vars[j] + "\"}",
                     "f_" + vars[i] + vars[j] + " = " + toPlain(mixed) + ", f_" +
                     vars[j] + vars[i] + " = " + toPlain(mixedOther));
-                const bool equal = sameNumber(
-                    simplify(Add({mixed, Mul(Num(-1), mixedOther)})), Num(0));
+                const Ex residual =
+                    simplify(Add({mixed, Mul(Num(-1), mixedOther)}));
+                // A symbolic residual still depends on the variables, so
+                // evalConst cannot decide it; sample it instead.
+                const bool equal =
+                    residual->isZero() ||
+                    numericallyZero(residual, vars, 8, 1e-6);
                 addCheck(r, "check.clairaut_symmetry", equal,
                          equal ? "check.mixed_partials_agree"
                                : "check.mixed_partials_differ",
@@ -905,7 +909,7 @@ Result seriesAnalysisImpl(const std::string& input, const std::string& n, int st
         r.hasNumeric = numericOk;
         r.numericValue = sum;
         addStep(r, "step.title.partial_sums", nullptr, "step.note.partial_sum_after_400",
-            "{\"sum\":" + numStr(sum) + ",\"last\":" + numStr(last) + "}");
+            "{\"sum\":" + jnum(sum) + ",\"last\":" + jnum(last) + "}");
 
         // Geometric test: a_(n+1)/a_n is a constant independent of n.
         Ex ratio = simplify(Mul(substitute(a, n, Add(Sym(n), Num(1))), Pow(a, Num(-1))));
@@ -923,24 +927,33 @@ Result seriesAnalysisImpl(const std::string& input, const std::string& n, int st
                 r.seriesSum = simplify(Mul(firstTerm, Pow(Add(Num(1), Mul(Num(-1), snap(rv))), Num(-1))));
             }
             addStep(r, "step.title.geometric_ratio", nullptr, "step.note.geometric_ratio",
-                "{\"r\":" + numStr(rv) + "}");
+                "{\"r\":" + jnum(rv) + "}");
         }
 
         // Alternating series test.  A sign pattern alone is not enough: the
         // magnitudes must decrease to zero, which is checked numerically.
         if (!decided && containsAlternating(a)) {
             double previous = std::numeric_limits<double>::infinity();
+            double midMagnitude = -1;
             bool decreasing = true;
             bool sampled = true;
+            const int mid = start + 2500;
             for (int k = start; k < start + 5000; ++k) {
                 bool ok = false;
                 const double v = evalAt(a, n, (double)k, &ok);
                 if (!ok || !std::isfinite(v)) { sampled = false; break; }
                 const double magnitude = std::fabs(v);
+                if (k == mid) midMagnitude = magnitude;
                 if (magnitude > previous + 1e-12) decreasing = false;
                 previous = magnitude;
             }
-            const bool tendsToZero = sampled && previous < 0.05;
+            // The tail must be small and must still be shrinking from the
+            // middle of the window.  A term that settles at a positive limit
+            // also decreases and can end below 0.05, but its second half is
+            // nearly flat; that is what the mid-window ratio rejects.
+            const bool tendsToZero = sampled && midMagnitude >= 0 &&
+                                     previous < 0.05 &&
+                                     previous < 0.9 * midMagnitude;
             if (decreasing && tendsToZero) {
                 r.seriesTest = "alternating";
                 r.converges = true;
@@ -960,8 +973,8 @@ Result seriesAnalysisImpl(const std::string& input, const std::string& n, int st
                 r.converges = p > 1.0;
                 decided = true;
                 addStep(r, "step.title.p_series", nullptr, "step.note.p_series",
-                    "{\"p\":" + numStr(p) + "}");
-                if (pure && r.converges && std::fabs(p - 2.0) < 1e-9) {
+                    "{\"p\":" + jnum(p) + "}");
+                if (pure && start == 1 && r.converges && std::fabs(p - 2.0) < 1e-9) {
                     Ex known = simplify(Mul(Sym("pi"), Sym("pi"), Num(Rational(1, 6))));
                     bool cok = false;
                     const double cv = evalConst(coeff, &cok);
@@ -1002,7 +1015,7 @@ Result seriesAnalysisImpl(const std::string& input, const std::string& n, int st
                     decided ? (r.converges ? "step.note.ratio_below_one"
                     : "step.note.ratio_above_one")
                     : "step.note.ratio_equal_one",
-                    "{\"value\":" + numStr(lv) + "}");
+                    "{\"value\":" + jnum(lv) + "}");
             }
         }
 
@@ -1027,7 +1040,7 @@ Result seriesAnalysisImpl(const std::string& input, const std::string& n, int st
                     decided ? (r.converges ? "step.note.root_below_one"
                     : "step.note.root_above_one")
                     : "step.note.root_equal_one",
-                    "{\"value\":" + numStr(lv) + "}");
+                    "{\"value\":" + jnum(lv) + "}");
             }
         }
 
@@ -1043,7 +1056,7 @@ Result seriesAnalysisImpl(const std::string& input, const std::string& n, int st
                 decided = true;
                 addStep(r, "step.title.bertrand_series", nullptr,
                     "step.note.bertrand_series",
-                    "{\"p\":" + numStr(powerExp) + ",\"q\":" + numStr(logExp) + "}");
+                    "{\"p\":" + jnum(powerExp) + ",\"q\":" + jnum(logExp) + "}");
             }
         }
 
@@ -1058,13 +1071,13 @@ Result seriesAnalysisImpl(const std::string& input, const std::string& n, int st
                 r.seriesTest = "nth-term";
                 r.converges = false;
                 addStep(r, "step.title.nth_term_test", nullptr, "step.note.terms_not_zero",
-                    "{\"last\":" + numStr(last) + "}");
+                    "{\"last\":" + jnum(last) + "}");
             } else {
                 r.seriesTest = "numeric";
                 r.converges = numericOk && std::fabs(last) < 1e-3 &&
                               std::isfinite(sum);
                 addStep(r, "step.title.numeric_evidence", nullptr, "step.note.numeric_evidence",
-                    "{\"last\":" + numStr(last) + ",\"sum\":" + numStr(sum) + "}");
+                    "{\"last\":" + jnum(last) + ",\"sum\":" + jnum(sum) + "}");
             }
         }
 
@@ -1080,8 +1093,8 @@ Result seriesAnalysisImpl(const std::string& input, const std::string& n, int st
         }
         if (r.seriesSum) {
             r.solution = r.seriesSum;
-            addStep(r, "step.title.exact_sum", nullptr, "step.note.basel_sum", "",
-                "sum 1/n^2 = pi^2/6");
+            // The exact-sum step was recorded by the test that found the sum;
+            // repeating the Basel identity here mislabelled geometric sums.
         }
         r.ok = true;
     } catch (const std::exception& e) {

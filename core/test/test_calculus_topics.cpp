@@ -143,9 +143,26 @@ static void testIntegrationTechniques() {
     }
 }
 
+static void testNumericOps() {
+    {
+        bool ok = false;
+        const double v = evalReal(parseExpr("sech(0) + csch(1)"), {}, &ok);
+        const double want = 1.0 + 1.0 / std::sinh(1.0);
+        expect(ok && std::fabs(v - want) < 1e-9,
+               "sech and csch evaluate in the numeric backend");
+    }
+    {
+        bool ok = false;
+        const double v = evalReal(parseExpr("sech(1)^2 + tanh(1)^2 - 1"), {}, &ok);
+        expect(ok && std::fabs(v) < 1e-12,
+               "sech(x)^2 + tanh(x)^2 = 1 evaluates to zero");
+    }
+}
+
 int main() {
     testTranscendental();
     testIntegrationTechniques();
+    testNumericOps();
     if (failures == 0) {
         std::cout << "all calculus topic tests passed\n";
         return 0;

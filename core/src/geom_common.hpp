@@ -259,6 +259,11 @@ inline int integerValue(const Ex& e, bool* ok) {
     bool* valid = ok == nullptr ? &local : ok;
     const double value = realValue(e, valid);
     if (!*valid || !std::isfinite(value)) return 0;
+    // llround and the cast to int are undefined outside their ranges.
+    if (value < -2147483648.0 || value > 2147483647.0) {
+        *valid = false;
+        return 0;
+    }
     const int n = static_cast<int>(std::llround(value));
     if (std::fabs(value - static_cast<double>(n)) > 1e-9) *valid = false;
     return n;
