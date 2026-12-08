@@ -124,6 +124,36 @@ were rather than re-applied.
 | Flutter 5 (P1) | `bc8411a` | re-entrancy, plot snapshots, scanner boxes/lifecycle, solution plans, i18n key split |
 | Flutter 6 (P2) | `5cfdddd` | write ordering, empty `ExView`, default language, tick mantissa, spoken math, reduce motion |
 
+### Item-by-item audit (2026-12-09)
+
+Both plans were re-read and every item checked against the tree, not against
+the commit log. Part 1 (phases 0–3) is complete; the items already fixed on
+HEAD by `03d0e0b`/`c7a2b42` were left alone, and the rest are in `39f332e`,
+`75f8949` and `089bdbe`. Part 2 (phases 4–6) is complete except the four deviations
+below. The audit also caught one Part 1 item that had been reported done but
+was not: the RK4 loops still called `evalReal()` per sample. It is fixed in
+`7b56e6f` (`PreparedReal`), with the numeric suites and the oracle unchanged.
+
+Documented deviations:
+
+1. **Flutter item 15 (navigation).** The Geometry/3D group and the range check
+   (`_index <= kGeometryHomePage`) are in place. Cauchy (`17`) and Oblique
+   (`21`) stay out of `_navSections`: `curriculum_nav_test` forbids them there.
+   Both remain reachable from other pages (the Cauchy button and the envelope
+   page's oblique trajectory) but not from Search or All Modules.
+2. **Flutter item 41 (MathBlock delimiters).** `\left`/`\right` are still
+   normalised in display blocks. Removing the normalisation makes
+   flutter_math_fork 0.7.4 throw a layout assertion on `\left` inside a
+   script-style fraction; the upstream bug is worse than the current spacing.
+   The spoken-math half of the item (nested `\frac`, `\sqrt[n]{x}`) is done.
+3. **Flutter item 4 (math input).** The preview parses inputs up to 100
+   characters synchronously and sends longer ones through `solveAsync`. The
+   reported freeze came from heavy inputs; short ones stay instant, and the
+   `generation` counter, bracket balance and locale refresh are in place.
+4. **Flutter item 28 (dependent variable).** N/A: the engine's dependent
+   variable is always `y`; `result.variable` is the independent variable, so
+   the hardcoded `y = ...` is already correct.
+
 Deliberate decisions recorded during the second review:
 
 - `curriculum_nav_test` still forbids the Cauchy and Oblique pages in
@@ -170,6 +200,9 @@ Deliberate decisions recorded during the second review:
 - `089bdbe` Gemini core/scanner phase 3
 - `bc8411a` Gemini Flutter phase 5 (P1)
 - `5cfdddd` Gemini Flutter phase 6 (P2)
+- `7b56e6f` precompiled RK4 fields (Part 1 Phase 2)
+- `8339237` domain plot label follows the solved variable
+- `25ce092` English-prose budget after the integral title split
 
 ## Note on `core/src/linalg.cpp`
 
