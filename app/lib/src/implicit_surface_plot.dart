@@ -63,7 +63,11 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
   @override
   void initState() {
     super.initState();
-    _load();
+    // Inherited settings are not readable in initState; wait one frame, then
+    // skip the isolate entirely when graphs are switched off.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
@@ -92,6 +96,9 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
   }
 
   Future<void> _load() async {
+    if (!mounted || SettingsScope.maybeOf(context)?.showGraphs == false) {
+      return;
+    }
     final engine = widget.engine;
     final generation = ++_generation;
     if (engine == null) {

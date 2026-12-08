@@ -390,8 +390,14 @@ PlotTickText plotTickText(double v) {
   if (v == 0) return const PlotTickText('0');
   final a = v.abs();
   if (a >= 1e6 || a < 1e-4) {
-    final exp = (math.log(a) / math.ln10).floor();
-    final mant = v / math.pow(10, exp);
+    var exp = (math.log(a) / math.ln10).floor();
+    var mant = v / math.pow(10, exp);
+    // A mantissa rounded to four decimals must not print as 10×10ⁿ; carry it
+    // into the exponent instead.
+    if (mant.abs() >= 9.99995) {
+      mant /= 10;
+      exp += 1;
+    }
     final m = mant.abs() < 1e-9 ? '0' : _trim(mant);
     return PlotTickText(m.replaceAll('-', '−'), exp);
   }
@@ -1074,7 +1080,11 @@ class _CurvePlotState extends State<CurvePlot> {
   @override
   void initState() {
     super.initState();
-    _load();
+    // Inherited settings are not readable in initState; wait one frame, then
+    // skip the isolate entirely when graphs are switched off.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
@@ -1091,6 +1101,9 @@ class _CurvePlotState extends State<CurvePlot> {
   }
 
   Future<void> _load() async {
+    if (!mounted || SettingsScope.maybeOf(context)?.showGraphs == false) {
+      return;
+    }
     final engine = widget.engine;
     final generation = ++_generation;
     final expression = widget.expression.trim();
@@ -1287,7 +1300,11 @@ class _FieldPlotState extends State<FieldPlot> {
   @override
   void initState() {
     super.initState();
-    _load();
+    // Inherited settings are not readable in initState; wait one frame, then
+    // skip the isolate entirely when graphs are switched off.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
@@ -1321,6 +1338,9 @@ class _FieldPlotState extends State<FieldPlot> {
   }
 
   Future<void> _load() async {
+    if (!mounted || SettingsScope.maybeOf(context)?.showGraphs == false) {
+      return;
+    }
     final engine = widget.engine;
     final generation = ++_generation;
     final expression = widget.expression.trim();
@@ -1646,7 +1666,11 @@ class _MultiCurvePlotState extends State<MultiCurvePlot> {
   @override
   void initState() {
     super.initState();
-    _load();
+    // Inherited settings are not readable in initState; wait one frame, then
+    // skip the isolate entirely when graphs are switched off.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
@@ -1677,6 +1701,9 @@ class _MultiCurvePlotState extends State<MultiCurvePlot> {
   }
 
   Future<void> _load() async {
+    if (!mounted || SettingsScope.maybeOf(context)?.showGraphs == false) {
+      return;
+    }
     final engine = widget.engine;
     final generation = ++_generation;
     if (engine == null) {
@@ -1872,7 +1899,11 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
   @override
   void initState() {
     super.initState();
-    _load();
+    // Inherited settings are not readable in initState; wait one frame, then
+    // skip the isolate entirely when graphs are switched off.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
@@ -1890,6 +1921,9 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
   }
 
   Future<void> _load() async {
+    if (!mounted || SettingsScope.maybeOf(context)?.showGraphs == false) {
+      return;
+    }
     final engine = widget.engine;
     final generation = ++_generation;
     if (engine == null) {
@@ -2127,7 +2161,11 @@ class _SurfacePlotState extends State<SurfacePlot> {
   @override
   void initState() {
     super.initState();
-    _load();
+    // Inherited settings are not readable in initState; wait one frame, then
+    // skip the isolate entirely when graphs are switched off.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
@@ -2146,6 +2184,9 @@ class _SurfacePlotState extends State<SurfacePlot> {
   }
 
   Future<void> _load() async {
+    if (!mounted || SettingsScope.maybeOf(context)?.showGraphs == false) {
+      return;
+    }
     final engine = widget.engine;
     final generation = ++_generation;
     if (engine == null) {
@@ -2406,7 +2447,11 @@ class _GeomScenePlotState extends State<GeomScenePlot> {
   @override
   void initState() {
     super.initState();
-    _load();
+    // Inherited settings are not readable in initState; wait one frame, then
+    // skip the isolate entirely when graphs are switched off.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
@@ -2423,6 +2468,9 @@ class _GeomScenePlotState extends State<GeomScenePlot> {
   }
 
   Future<void> _load() async {
+    if (!mounted || SettingsScope.maybeOf(context)?.showGraphs == false) {
+      return;
+    }
     final engine = widget.engine;
     final generation = ++_generation;
     if (engine == null) {

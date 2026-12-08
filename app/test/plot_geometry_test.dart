@@ -164,6 +164,17 @@ void main() {
       expect(plotTickText(1.0).body, '1');
       expect(plotTickText(0).body, '0');
     });
+
+    test('carries a mantissa that rounds to ten into the exponent', () {
+      // 9.99999e-5 would print as 10×10⁻⁵ without the carry.
+      final justBelow = plotTickText(0.0000999999);
+      expect(justBelow.body, '1');
+      expect(justBelow.exponent, -4);
+
+      final large = plotTickText(9999999);
+      expect(large.body, '1');
+      expect(large.exponent, 7);
+    });
   });
 
   group('GeomScene2D', () {

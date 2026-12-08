@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 /// release build never crashes; the L1/L2 guard tests keep the files in parity
 /// and catch keys that code uses but the catalogue lacks.
 class I18n {
-  I18n(this._catalogues, {this.defaultLanguage = 'fa'});
+  I18n(this._catalogues, {this.defaultLanguage = 'en'});
 
   final Map<String, Map<String, String>> _catalogues;
   final String defaultLanguage;
@@ -23,7 +23,7 @@ class I18n {
 
   static I18n fromMaps(
     Map<String, Map<String, String>> catalogues, {
-    String defaultLanguage = 'fa',
+    String defaultLanguage = 'en',
   }) => I18n(catalogues, defaultLanguage: defaultLanguage);
 
   static Future<I18n> load({AssetBundle? bundle}) async {

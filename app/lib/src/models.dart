@@ -78,13 +78,19 @@ class ExView {
       return ExView(plain: value, pretty: value, latex: value);
     }
     if (value is! Map) return null;
+    final plain = withoutExp((value['plain'] ?? '').toString());
+    final pretty = withoutExp((value['pretty'] ?? '').toString());
+    final latex = (value['latex'] ?? '').toString();
+    // An all-empty map is the same as no math at all; callers rely on null to
+    // hide a block instead of rendering a blank one.
+    if (plain.isEmpty && pretty.isEmpty && latex.isEmpty) return null;
     return ExView(
       // `plain` is fed back into plots and solver calls.  `withoutExp` keeps
       // the rewrite unambiguous by parenthesising a rewritten term that is
       // raised to a power, so (e^x)^2 cannot collapse into e^(x^2).
-      plain: withoutExp((value['plain'] ?? '').toString()),
-      pretty: withoutExp((value['pretty'] ?? '').toString()),
-      latex: (value['latex'] ?? '').toString(),
+      plain: plain,
+      pretty: pretty,
+      latex: latex,
     );
   }
 }

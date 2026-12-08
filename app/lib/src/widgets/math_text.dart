@@ -281,14 +281,7 @@ String spokenMath(String tex, {String? plain}) {
   var text = tex;
   // Read the arguments of a fraction and a root before the generic command
   // stripper removes the command and leaves the operands side by side.
-  text = text.replaceAllMapped(
-    RegExp(r'\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}'),
-    (match) => ' ${match[1]} over ${match[2]} ',
-  );
-  text = text.replaceAllMapped(
-    RegExp(r'\\sqrt\s*\{([^{}]*)\}'),
-    (match) => ' root of ${match[1]} ',
-  );
+  text = _speakGroups(text);
   // A superscript degree sign must not be read as "to the power of degrees".
   text = text.replaceAll(r'^{\circ}', ' degrees ');
   text = text.replaceAll(r'^\circ', ' degrees ');
@@ -418,6 +411,93 @@ String spokenMath(String tex, {String? plain}) {
   text = text.replaceAll('_', ' sub ');
   text = text.replaceAll('=', ' equals ');
   return text.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+/// Rewrites `\frac` and `\sqrt` arguments to spoken words.
+///
+/// A regular expression only reaches one level of braces, which fails on
+/// nested fractions such as `\frac{\frac{a}{b}}{c}` and drops the index of
+/// `\sqrt[3]{x}`. This walks balanced groups instead.
+String _speakGroups(String tex) {
+  final out = StringBuffer();
+  var i = 0;
+  while (i < tex.length) {
+    if (tex.startsWith(r'\frac', i)) {
+      final numerator = _readGroup(tex, i + 5);
+      final denominator = numerator == null
+          ? null
+          : _readGroup(tex, numerator.end);
+      if (numerator != null && denominator != null) {
+        out.write(
+          ' ${_speakGroups(numerator.text)} over '
+          '${_speakGroups(denominator.text)} ',
+        );
+        i = denominator.end;
+        continue;
+      }
+    }
+    if (tex.startsWith(r'\sqrt', i)) {
+      var j = i + 5;
+      String? index;
+      if (j < tex.length && tex[j] == '[') {
+        final close = tex.indexOf(']', j);
+        if (close != -1) {
+          index = tex.substring(j + 1, close);
+          j = close + 1;
+        }
+      }
+      final argument = _readGroup(tex, j);
+      if (argument != null) {
+        out.write(
+          index == null
+              ? ' root of ${_speakGroups(argument.text)} '
+              : ' ${_speakGroups(index)} root of '
+                    '${_speakGroups(argument.text)} ',
+        );
+        i = argument.end;
+        continue;
+      }
+    }
+    out.write(tex[i]);
+    i++;
+  }
+  return out.toString();
+}
+
+class _TeXGroup {
+  const _TeXGroup(this.text, this.end);
+
+  final String text;
+  final int end;
+}
+
+/// Reads one balanced `{...}` group, or a single command/token.
+_TeXGroup? _readGroup(String tex, int start) {
+  var i = start;
+  while (i < tex.length && tex[i].trim().isEmpty) {
+    i++;
+  }
+  if (i >= tex.length) return null;
+  if (tex[i] == '{') {
+    var depth = 0;
+    for (var j = i; j < tex.length; j++) {
+      if (tex[j] == '{') {
+        depth++;
+      } else if (tex[j] == '}') {
+        depth--;
+        if (depth == 0) return _TeXGroup(tex.substring(i + 1, j), j + 1);
+      }
+    }
+    return null;
+  }
+  if (tex[i] == r'\') {
+    var j = i + 1;
+    while (j < tex.length && RegExp(r'[A-Za-z]').hasMatch(tex[j])) {
+      j++;
+    }
+    return _TeXGroup(tex.substring(i, j), j);
+  }
+  return _TeXGroup(tex[i], i + 1);
 }
 
 /// An icon that points the way the text reads.

@@ -463,40 +463,50 @@ class AppSettings extends ChangeNotifier {
 
   void toggleTheme() => setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
 
-  Future<void> _persist() async {
-    try {
-      await _persistence.save({
-        _themeKey: switch (_themeMode) {
-          ThemeMode.light => 'light',
-          ThemeMode.system => 'system',
-          ThemeMode.dark => 'dark',
-        },
-        _localeKey: _locale.languageCode,
-        _textScaleKey: _textScale.toStringAsFixed(2),
-        _reduceMotionKey: _reduceMotion ? 'true' : 'false',
-        _paletteKey: _palette,
-        _highContrastKey: _highContrast ? 'true' : 'false',
-        _compactKey: _compact ? 'true' : 'false',
-        _startPageKey: '$_startPage',
-        _showStepsKey: _showSteps ? 'true' : 'false',
-        _showChecksKey: _showChecks ? 'true' : 'false',
-        _showGraphsKey: _showGraphs ? 'true' : 'false',
-        _decimalPlacesKey: '$_decimalPlaces',
-        _restoreSessionKey: _restoreSession ? 'true' : 'false',
-        _lastPageKey: '$_lastPage',
-        _hapticsKey: _haptics ? 'true' : 'false',
-        _showTheoryKey: _showTheory ? 'true' : 'false',
-        _copyLatexKey: _copyLatex ? 'true' : 'false',
-        _desktopModeKey: _desktopMode ? 'true' : 'false',
-        _persianDigitsKey: _persianDigits ? 'true' : 'false',
-        _recentKey: jsonEncode([for (final entry in _recent) entry.toJson()]),
-        _favoritesKey: jsonEncode([
-          for (final entry in _favorites) entry.toJson(),
-        ]),
-      });
-    } catch (_) {
-      // Preferences are best-effort only.
-    }
+  /// Serializes preference writes.
+  ///
+  /// Rapid note/record calls each start a write; without a queue their
+  /// completion order is not guaranteed and an older map can land last.
+  Future<void> _persistChain = Future<void>.value();
+
+  Future<void> _persist() {
+    final snapshot = <String, String>{
+      _themeKey: switch (_themeMode) {
+        ThemeMode.light => 'light',
+        ThemeMode.system => 'system',
+        ThemeMode.dark => 'dark',
+      },
+      _localeKey: _locale.languageCode,
+      _textScaleKey: _textScale.toStringAsFixed(2),
+      _reduceMotionKey: _reduceMotion ? 'true' : 'false',
+      _paletteKey: _palette,
+      _highContrastKey: _highContrast ? 'true' : 'false',
+      _compactKey: _compact ? 'true' : 'false',
+      _startPageKey: '$_startPage',
+      _showStepsKey: _showSteps ? 'true' : 'false',
+      _showChecksKey: _showChecks ? 'true' : 'false',
+      _showGraphsKey: _showGraphs ? 'true' : 'false',
+      _decimalPlacesKey: '$_decimalPlaces',
+      _restoreSessionKey: _restoreSession ? 'true' : 'false',
+      _lastPageKey: '$_lastPage',
+      _hapticsKey: _haptics ? 'true' : 'false',
+      _showTheoryKey: _showTheory ? 'true' : 'false',
+      _copyLatexKey: _copyLatex ? 'true' : 'false',
+      _desktopModeKey: _desktopMode ? 'true' : 'false',
+      _persianDigitsKey: _persianDigits ? 'true' : 'false',
+      _recentKey: jsonEncode([for (final entry in _recent) entry.toJson()]),
+      _favoritesKey: jsonEncode([
+        for (final entry in _favorites) entry.toJson(),
+      ]),
+    };
+    _persistChain = _persistChain.then((_) async {
+      try {
+        await _persistence.save(snapshot);
+      } catch (_) {
+        // Preferences are best-effort only.
+      }
+    });
+    return _persistChain;
   }
 }
 

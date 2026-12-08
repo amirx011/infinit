@@ -41,7 +41,7 @@ void main() {
   test('untranslated languages fall back to the default catalogue', () {
     expect(
       const L10n(Locale('de')).t('error.singular', {'point': 1}),
-      'at x = 1',
+      'undefined at x = 1',
     );
   });
 

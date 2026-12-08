@@ -33,4 +33,12 @@ void main() {
     expect(view?.plain, '(e^x)^2');
     expect(view?.pretty, '(e^x)^2');
   });
+
+  test('an all-empty ExView is no math at all', () {
+    expect(
+      ExView.fromJson({'plain': '', 'pretty': '', 'latex': ''}),
+      isNull,
+    );
+    expect(ExView.fromJson(''), isNull);
+  });
 }

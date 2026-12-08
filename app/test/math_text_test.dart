@@ -96,6 +96,17 @@ void main() {
     expect(spokenMath(r'90^{\circ}'), '90 degrees');
   });
 
+  test('spoken math recurses into nested fractions', () {
+    expect(
+      spokenMath(r'\frac{\frac{a}{b}}{c}'),
+      'a over b over c',
+    );
+  });
+
+  test('spoken math keeps the index of an n-th root', () {
+    expect(spokenMath(r'\sqrt[3]{x}'), '3 root of x');
+  });
+
   testWidgets('a bracketed fraction renders in the text style', (tester) async {
     await tester.pumpWidget(
       _host(

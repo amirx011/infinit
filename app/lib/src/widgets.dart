@@ -120,7 +120,10 @@ class _LearningCardState extends State<LearningCard> {
           ),
           if (_hasMore) ...[
             AnimatedCrossFade(
-              duration: const Duration(milliseconds: 200),
+              duration: OdeMotion.of(
+                context,
+                const Duration(milliseconds: 200),
+              ),
               sizeCurve: Curves.easeOutCubic,
               crossFadeState: _expanded
                   ? CrossFadeState.showSecond
@@ -2893,7 +2896,7 @@ void revealWidget(GlobalKey key) {
         final position = scrollable.position;
         position.animateTo(
           offset.clamp(position.minScrollExtent, position.maxScrollExtent),
-          duration: const Duration(milliseconds: 220),
+          duration: OdeMotion.of(ctx, const Duration(milliseconds: 220)),
           curve: Curves.easeOutCubic,
         );
       });

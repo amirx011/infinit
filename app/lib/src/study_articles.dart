@@ -2196,8 +2196,8 @@ final kStudyArticles = <StudyArticle>[
       StudyExample(
         keyPrefix: 'study.la_inner_products.example.0',
         answerMath: ExView(
-          plain: "q_1=(frac35,frac45), q_2=(frac45,-frac35)",
-          pretty: "q_1=(frac35,frac45), q_2=(frac45,-frac35)",
+          plain: "q_1=(3/5,4/5), q_2=(4/5,-3/5)",
+          pretty: "q_1=(3/5,4/5), q_2=(4/5,-3/5)",
           latex: r"q_1=\left(\tfrac35,\tfrac45\right),\quad q_2=\left(\tfrac45,-\tfrac35\right)",
         ),
 
@@ -2223,8 +2223,8 @@ final kStudyArticles = <StudyArticle>[
           StudyStep(
             'study.la_inner_products.example.0.step.2',
             math: ExView(
-              plain: "q_2=(frac45,-frac35)",
-              pretty: "q_2=(frac45,-frac35)",
+              plain: "q_2=(4/5,-3/5)",
+              pretty: "q_2=(4/5,-3/5)",
               latex: r"q_2=\left(\tfrac45,-\tfrac35\right)",
             ),
 

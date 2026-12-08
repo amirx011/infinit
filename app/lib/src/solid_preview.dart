@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'l10n.dart';
+import 'app_state.dart';
 import 'theme.dart';
 import 'view3d.dart';
 
@@ -26,6 +27,9 @@ class SolidPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (SettingsScope.maybeOf(context)?.showGraphs == false) {
+      return const SizedBox.shrink();
+    }
     final c = context.colors;
     final mesh = SolidMesh.build(params);
     if (mesh == null) return const SizedBox.shrink();
@@ -346,7 +350,8 @@ class SolidMesh {
   }
 
   static void _sphericalCap(_MeshBuilder b, double radius, double h) {
-    if (h >= 2 * radius) return;
+    // h = 2R is the whole sphere (phiMax = pi), not an invalid cap.
+    if (h <= 0 || h > 2 * radius) return;
     final phiMax = math.acos((radius - h) / radius);
     b.grid(
       40,
@@ -373,7 +378,8 @@ class SolidMesh {
   }
 
   static void _sphericalSector(_MeshBuilder b, double radius, double h) {
-    if (h >= 2 * radius) return;
+    // h = 2R is the whole sphere (phiMax = pi), not an invalid sector.
+    if (h <= 0 || h > 2 * radius) return;
     final phiMax = math.acos((radius - h) / radius);
     b.grid(
       40,
