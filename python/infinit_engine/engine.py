@@ -18,6 +18,7 @@ from __future__ import annotations
 import contextlib
 import re
 import signal
+import threading
 from dataclasses import dataclass, field
 from typing import Iterable
 
@@ -31,6 +32,7 @@ __all__ = [
     "verify_parametric",
     "wronskian",
     "envelope",
+    "oblique",
 ]
 
 
@@ -82,7 +84,14 @@ _MAX_VERIFY_SAMPLES = [
 @contextlib.contextmanager
 def _time_limit(seconds: float | None):
     """Abort a SymPy call that runs too long (Unix only, best effort)."""
-    if seconds is None or not hasattr(signal, "SIGALRM"):
+    # SIGALRM only exists on the main thread of the main interpreter.  A test
+    # runner that invokes the oracle from a worker would otherwise raise
+    # ValueError before the first SymPy call.
+    if (
+        seconds is None
+        or not hasattr(signal, "SIGALRM")
+        or threading.current_thread() is not threading.main_thread()
+    ):
         yield
         return
 
@@ -111,7 +120,11 @@ def _normalize(text: str) -> str:
 
 
 def _insert_implicit_multiplication(
-    text: str, *, differentials: bool = False, variables: str = "xyc"
+    text: str,
+    *,
+    differentials: bool = False,
+    variables: str = "xyc",
+    differential_names: tuple[str, str] = ("x", "y"),
 ) -> str:
     """Turn ``2x``, ``3(x+1)``, ``(x+1)(x-1)``, ``xy`` and ``x sin(x)`` into products.
 
@@ -145,8 +158,14 @@ def _insert_implicit_multiplication(
         # xsin(x) -> x*sin(x), yet sin(x) stays a call
         text = re.sub(r"(?<=[" + cls + r"])(?=(?:" + names + r")\s*\()", "*", text)
     if differentials:
-        # 2x dx, y dy, (x+y) dx
-        text = re.sub(r"(?<=[A-Za-z0-9_)])\s*(?=d[xy](?![A-Za-z_]))", "*", text)
+        # 2x dx, y dy, (x+y) dx.  A custom variable name such as t/u changes
+        # which differentials are recognised.
+        dx, dy = (re.escape(name) for name in differential_names)
+        text = re.sub(
+            r"(?<=[A-Za-z0-9_)])\s*(?=d(?:" + dx + "|" + dy + r")(?![A-Za-z_]))",
+            "*",
+            text,
+        )
     return text
 
 
@@ -173,10 +192,15 @@ def _derivative_powers(text: str, y: str, x: str) -> str:
     return re.sub(r"\b([A-Za-z_]\w*)\s*(?:\^|\*\*)\s*\(\s*(\d+)\s*\)", repl, text)
 
 
-def _strip_derivative_notation(text: str) -> str:
+def _strip_derivative_notation(text: str, x: str = "x", y: str = "y") -> str:
     """Rewrite d²y/dx², dy/dx and d y / d x as y'' and y'."""
-    text = re.sub(r"d\s*\^?\s*2\s*y\s*/\s*d\s*x\s*\^?\s*2", "y''", text)
-    text = re.sub(r"d\s*y\s*/\s*d\s*x", "y'", text)
+    xe, ye = re.escape(x), re.escape(y)
+    text = re.sub(
+        r"d\s*\^?\s*2\s*" + ye + r"\s*/\s*d\s*" + xe + r"\s*\^?\s*2",
+        ye + "''",
+        text,
+    )
+    text = re.sub(r"d\s*" + ye + r"\s*/\s*d\s*" + xe, ye + "'", text)
     return text
 
 
@@ -229,13 +253,14 @@ def _parse_expr_in(text: str, names: Iterable[str]) -> sp.Expr:
 
 
 # --------------------------------------------------------- differential forms
-def _is_differential_form(text: str) -> bool:
-    stripped = _strip_derivative_notation(text)
-    return bool(re.search(r"(?<![A-Za-z_])d[xy](?![A-Za-z_])", stripped))
+def _is_differential_form(text: str, x: str = "x", y: str = "y") -> bool:
+    stripped = _strip_derivative_notation(text, x, y)
+    names = re.escape(x) + "|" + re.escape(y)
+    return bool(re.search(r"(?<![A-Za-z_])d(?:" + names + r")(?![A-Za-z_])", stripped))
 
 
-def _split_equation(text: str) -> tuple[str, str]:
-    stripped = _strip_derivative_notation(text)
+def _split_equation(text: str, x: str = "x", y: str = "y") -> tuple[str, str]:
+    stripped = _strip_derivative_notation(text, x, y)
     if stripped.count("=") == 1:
         lhs, rhs = stripped.split("=", 1)
         return lhs.strip(), rhs.strip()
@@ -244,14 +269,19 @@ def _split_equation(text: str) -> tuple[str, str]:
 
 def _differential_form(text: str, x: str, y: str):
     """Return ``(M, N)`` for ``M dx + N dy = 0`` or ``(None, error)``."""
-    lhs, rhs = _split_equation(text)
+    lhs, rhs = _split_equation(text, x, y)
     X, Ysym = _symbols(x, y)
     dx, dy = sp.Symbol("_dx"), sp.Symbol("_dy")
-    local = _base_locals(x, y, y_function=False, extra={"dx": dx, "dy": dy})
+    local = _base_locals(
+        x, y, y_function=False, extra={"dx": dx, "dy": dy, "d" + x: dx, "d" + y: dy}
+    )
     try:
         expr = sp.sympify(
             _insert_implicit_multiplication(
-                _normalize(f"({lhs})-({rhs})"), differentials=True, variables=x + y + "c"
+                _normalize(f"({lhs})-({rhs})"),
+                differentials=True,
+                variables=x + y + "c",
+                differential_names=(x, y),
             ),
             locals=local,
         )
@@ -274,7 +304,7 @@ def _differential_form(text: str, x: str, y: str):
 def _rhs_expression(text: str, x: str, y: str) -> tuple[sp.Expr, bool]:
     """Return ``(dy/dx, is_differential_form)``."""
     X, Ysym = _symbols(x, y)
-    if _is_differential_form(text):
+    if _is_differential_form(text, x, y):
         mn, error = _differential_form(text, x, y)
         if mn is None:
             raise ValueError(error or "invalid differential form")
@@ -282,7 +312,7 @@ def _rhs_expression(text: str, x: str, y: str) -> tuple[sp.Expr, bool]:
         if N == 0:
             raise ValueError("N = 0: the differential form cannot be solved for y'")
         return sp.simplify(-M / N), True
-    lhs, rhs = _split_equation(text)
+    lhs, rhs = _split_equation(text, x, y)
     eq = parse_expression(f"({lhs})-({rhs})", x, y)
     dydx = sp.Derivative(sp.Function(y)(X), X)
     sol = sp.solve(sp.Eq(eq, 0), dydx)
@@ -295,7 +325,7 @@ def _ode_equation(text: str, x: str, y: str):
     """Return ``(equation, F, is_differential_form)``."""
     X = sp.Symbol(x, real=True)
     Y = sp.Function(y)
-    if _is_differential_form(text):
+    if _is_differential_form(text, x, y):
         mn, error = _differential_form(text, x, y)
         if mn is None:
             raise ValueError(error or "invalid differential form")
@@ -308,7 +338,7 @@ def _ode_equation(text: str, x: str, y: str):
         F = sp.simplify(Mx + Nx * sp.Derivative(Y(X), X))
         return sp.Eq(sp.Derivative(Y(X), X), sp.simplify(-Mx / Nx)), F, True
 
-    lhs, rhs = _split_equation(text)
+    lhs, rhs = _split_equation(text, x, y)
     F = parse_expression(f"({lhs})-({rhs})", x, y)
     return sp.Eq(F, 0), F, False
 
@@ -815,7 +845,7 @@ def envelope(
     orthogonal: bool = False,
 ) -> dict:
     X, Y, C = sp.Symbol(x, real=True), sp.Symbol(y, real=True), sp.Symbol(c, real=True)
-    lhs, rhs = _split_equation(family)
+    lhs, rhs = _split_equation(family, x, y)
     F = sp.sympify(
         _insert_implicit_multiplication(
             _normalize(f"({lhs})-({rhs})"), variables=x + y + c
@@ -879,7 +909,7 @@ def envelope(
             solutions = sol if isinstance(sol, list) else [sol]
             verified = None
             for candidate in solutions:
-                if _verify_orthogonal(ortho_y, candidate, X):
+                if _verify_orthogonal(ortho_y, candidate, X, y):
                     sol = candidate
                     verified = True
                     break
@@ -911,7 +941,7 @@ def oblique(
     check a native solution against it.
     """
     X, Y, C = sp.Symbol(x, real=True), sp.Symbol(y, real=True), sp.Symbol(c, real=True)
-    lhs, rhs = _split_equation(family)
+    lhs, rhs = _split_equation(family, x, y)
     F = sp.sympify(
         _insert_implicit_multiplication(
             _normalize(f"({lhs})-({rhs})"), variables=x + y + c
@@ -972,15 +1002,16 @@ def oblique(
     return payload
 
 
-def _verify_orthogonal(ortho: sp.Expr, solution: sp.Eq, X) -> bool:
+def _verify_orthogonal(ortho: sp.Expr, solution: sp.Eq, X, y: str = "y") -> bool:
+    Yfun = sp.Function(y)
     try:
-        if not isinstance(solution, sp.Eq) or solution.lhs != sp.Function("y")(X):
+        if not isinstance(solution, sp.Eq) or solution.lhs != Yfun(X):
             return False
         rhs = solution.rhs
-        if rhs.has(sp.Symbol("y", real=True)):
+        if rhs.has(sp.Symbol(y, real=True)):
             return False  # not solved explicitly for y
         yp = sp.diff(rhs, X)
-        residual = sp.simplify(ortho.subs(sp.Function("y")(X), rhs) - yp)
-        return _numerically_zero(residual, str(X), "y")
+        residual = sp.simplify(ortho.subs(Yfun(X), rhs) - yp)
+        return _numerically_zero(residual, str(X), y)
     except Exception:
         return False

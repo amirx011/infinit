@@ -505,12 +505,14 @@ std::string readingJson(const infinit::scan::ExpressionReading& reading,
       json += ",\"infinit\":\"" + escape(lineReading.text) + "\"";
       json += ",\"latex\":\"" + escape(lineReading.latex) + "\"";
       json += ",\"parse_valid\":";
-      if (gValidator == nullptr) {
+      const ScannerValidator validatorFn =
+          gValidator.load(std::memory_order_acquire);
+      if (validatorFn == nullptr) {
         json += "null";
       } else {
         const char* raw = nullptr;
-        json += gValidator(lineReading.text.c_str(), &raw) != 0 ? "true"
-                                                               : "false";
+        json += validatorFn(lineReading.text.c_str(), &raw) != 0 ? "true"
+                                                                 : "false";
       }
       json += ",\"confidence\":" + std::to_string(lineReading.confidence);
       json += ",\"symbols\":[";

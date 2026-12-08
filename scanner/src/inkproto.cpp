@@ -65,6 +65,14 @@ bool InkPrototypeBank::loadFromMemory(const uint8_t* data, std::size_t size,
   }
   const uint32_t count = readU32(data + 8);
   std::size_t offset = 12;
+  // Every entry needs a label byte, a stroke count and at least one byte of
+  // payload, so a count that cannot fit in the remaining bytes is truncated.
+  // The division also keeps the bound safe on 32-bit Android, where
+  // `count * width` would wrap.
+  if (count > (size - offset) / 5) {
+    if (error) *error = "truncated ink prototype set";
+    return false;
+  }
   entries_.reserve(count);
   for (uint32_t i = 0; i < count; ++i) {
     if (offset >= size) {
@@ -83,6 +91,11 @@ bool InkPrototypeBank::loadFromMemory(const uint8_t* data, std::size_t size,
     offset += labelLength;
     const uint32_t strokeCount = readU32(data + offset);
     offset += 4;
+    if (strokeCount > (size - offset) / 4) {
+      if (error) *error = "truncated ink prototype stroke";
+      entries_.clear();
+      return false;
+    }
     entry.strokes.reserve(strokeCount);
     for (uint32_t s = 0; s < strokeCount; ++s) {
       if (offset + 4 > size) {
@@ -92,7 +105,7 @@ bool InkPrototypeBank::loadFromMemory(const uint8_t* data, std::size_t size,
       }
       const uint32_t pointCount = readU32(data + offset);
       offset += 4;
-      if (offset + static_cast<std::size_t>(pointCount) * 8 > size) {
+      if (pointCount > (size - offset) / 8) {
         if (error) *error = "truncated ink prototype points";
         entries_.clear();
         return false;

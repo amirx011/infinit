@@ -419,6 +419,22 @@ int main() {
           !(eqVote.label == "x" && eqVote.score > 0.95),
           eqVote.label + " @ " + std::to_string(eqVote.score));
 
+    // A crafted header can claim 2^32-1 points in a 22-byte file.  The bound
+    // must be computed without a width overflow, or 32-bit Android would read
+    // past the buffer.
+    const std::vector<uint8_t> hugePoints = {
+        'I', 'I', 'N', 'K', 1, 0, 0, 0,  // magic, version
+        1, 0, 0, 0,                      // one entry
+        1, 'x',                          // label "x"
+        1, 0, 0, 0,                      // one stroke
+        0xFF, 0xFF, 0xFF, 0xFF};         // ~4 billion points
+    InkPrototypeBank crafted;
+    std::string craftedError;
+    check("rejects an overflowing point count",
+          !crafted.loadFromMemory(hugePoints.data(), hugePoints.size(),
+                                  &craftedError),
+          craftedError);
+
     for (std::size_t i = 0; i < kInkPrototypesPerClass * 4; ++i) {
       bank.add("x", xStrokes);
     }

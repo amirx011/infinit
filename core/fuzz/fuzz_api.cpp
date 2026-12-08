@@ -14,6 +14,7 @@
 #include <fstream>
 #include <random>
 #include <string>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -233,6 +234,91 @@ std::string paramSurfaceRequest(std::mt19937_64& rng, const std::string& e) {
     return out;
 }
 
+std::string topicRequest(std::mt19937_64& rng, const std::string& e) {
+    // Every topic family: ODE application, linear algebra, geometry, series and
+    // the curriculum workbenches.  Topic requests are the widest ABI surface,
+    // so the fuzzer spends a whole mode on them.
+    static const char* const topics[] = {
+        "growth_decay",   "cooling",          "logistic",
+        "mixing",         "spring_mass",      "damped_oscillation",
+        "circuit",        "falling_body",     "pde_first_order",
+        "pde_classify",   "pde_characteristics", "pde_separation",
+        "heat",           "wave",             "laplace_pde",
+        "series_power",   "series_frobenius", "special_legendre",
+        "special_bessel", "special_series",   "laplace",
+        "inverse_laplace", "convolution",     "fourier_series",
+        "fourier_transform", "euler",         "rk4",
+        "multistep",      "heun",             "phase_portrait",
+        "critical_points", "predator_prey",   "linear_system",
+        "matrix_eigen",   "system_theory",    "bvp_two_point",
+        "sturm_liouville", "geom_line_2d",    "geom_triangle_solver",
+        "geom_solids_3d", "geom_conic_classify", "geom_surface_curvature",
+        "linalg_rank",    "linalg_eigen",     "linalg_svd",
+        "linalg_lp",      "special_series",   "nope"};
+    static const char* const fields[] = {
+        "x", "y", "t", "t0", "t1", "k", "room", "r", "n", "a", "b", "c",
+        "var", "point", "points", "matrix", "matrix_b", "m", "g", "input"};
+    std::string out = "{\"mode\":\"topic\",\"topic\":\"";
+    out += topics[rng() % (sizeof(topics) / sizeof(topics[0]))];
+    out += "\",\"lang\":\"";
+    out += (rng() % 2) ? "en" : "fa";
+    out += "\"";
+    if (rng() % 2) out += ",\"x\":\"x\",\"y\":\"y\"";
+    const int fieldsCount = 1 + static_cast<int>(rng() % 5);
+    for (int i = 0; i < fieldsCount; ++i) {
+        out += ",\"";
+        out += fields[rng() % (sizeof(fields) / sizeof(fields[0]))];
+        out += "\":\"";
+        out += e;
+        out += "\"";
+    }
+    out += "}";
+    return out;
+}
+
+// Modes that the fuzzer reaches through case 11: the symbolic and calculus
+// entry points that the ODE corpus never touches.  Each one gets only its
+// required keys, so the parser's own defaults are exercised too.
+std::string calculusRequest(std::mt19937_64& rng, const std::string& e) {
+    static const int kinds = 12;
+    const int order = static_cast<int>(rng() % 31);
+    switch (rng() % kinds) {
+        case 0:
+            return "{\"mode\":\"solve\",\"input\":\"" + e + "\",\"x\":\"x\"}";
+        case 1:
+            return "{\"mode\":\"limit\",\"input\":\"" + e +
+                   "\",\"point\":\"" + std::to_string((int)(rng() % 9) - 4) +
+                   "\",\"side\":\"" + ((rng() % 2) ? "both" : "left") + "\"}";
+        case 2:
+            return "{\"mode\":\"continuity\",\"input\":\"" + e +
+                   "\",\"point\":\"0\"}";
+        case 3:
+            return "{\"mode\":\"series\",\"input\":\"" + e + "\",\"n\":\"n\"}";
+        case 4:
+            return "{\"mode\":\"partial\",\"input\":\"" + e +
+                   "\",\"vars\":[\"x\",\"y\"],\"point\":[1,2]}";
+        case 5:
+            return "{\"mode\":\"taylor\",\"input\":\"" + e +
+                   "\",\"order\":" + std::to_string(order) + "}";
+        case 6:
+            return "{\"mode\":\"mvt\",\"input\":\"" + e + "\",\"a\":0,\"b\":1}";
+        case 7:
+            return "{\"mode\":\"cauchy\",\"input\":\"" + e +
+                   "\",\"g\":\"x^2\",\"a\":0,\"b\":1}";
+        case 8:
+            return "{\"mode\":\"lhopital\",\"input\":\"" + e + "\",\"g\":\"x\"}";
+        case 9:
+            return "{\"mode\":\"orthogonal\",\"input\":\"" + e +
+                   "\",\"c\":\"c\"}";
+        case 10:
+            return "{\"mode\":\"oblique\",\"input\":\"" + e +
+                   "\",\"angle\":" + std::to_string(rng() % 180) + "}";
+        default:
+            return "{\"mode\":\"ode_trajectory\",\"input\":\"" + e +
+                   "\",\"curves\":" + std::to_string(rng() % 50) + "}";
+    }
+}
+
 std::string request(std::mt19937_64& rng, const std::string& input) {
     std::uniform_int_distribution<int> modePick(0, 17);
     const int mode = modePick(rng);
@@ -266,6 +352,8 @@ std::string request(std::mt19937_64& rng, const std::string& input) {
         case 10:
             return "{\"mode\":\"behaviour\",\"input\":\"" + e +
                    "\",\"xmin\":-3,\"xmax\":3}";
+        case 11:
+            return calculusRequest(rng, e);
         case 12:
             return geomTopicRequest(rng, e);
         case 13:
@@ -288,26 +376,14 @@ std::string request(std::mt19937_64& rng, const std::string& input) {
     }
 }
 
-}  // namespace
-
-int main(int argc, char** argv) {
-    long seconds = 60;
-    long callTimeout = 30;
-    uint64_t seed = 0x9e3779b97f4a7c15ULL;
-    for (int i = 1; i < argc; ++i) {
-        const std::string arg = argv[i];
-        if (arg == "--seconds" && i + 1 < argc) seconds = std::atol(argv[++i]);
-        else if (arg == "--seed" && i + 1 < argc)
-            seed = std::strtoull(argv[++i], nullptr, 0);
-        else if (arg == "--call-timeout" && i + 1 < argc)
-            callTimeout = std::atol(argv[++i]);
-    }
-    std::signal(SIGALRM, onCallTimeout);
-
+// One worker's loop. Each thread owns its RNG, its output file and its
+// iteration count, so the only shared state is the engine itself, which is
+// exactly what the threaded run is meant to stress.
+int worker(long seconds, long callTimeout, bool useAlarm, uint64_t seed,
+           const std::string& lastPath, long long* iterations) {
     std::mt19937_64 rng(seed);
     const auto start = std::chrono::steady_clock::now();
-    long long iterations = 0;
-    std::ofstream last("/tmp/infinit-fuzz-last.txt", std::ios::trunc);
+    std::ofstream last(lastPath, std::ios::trunc);
 
     while (true) {
         const double elapsed =
@@ -323,30 +399,94 @@ int main(int argc, char** argv) {
         // Leave the exact input on disk before the call, so a sanitizer abort
         // is reproducible from the log plus this file.
         last.seekp(0);
-        last << "iter " << iterations << "\n" << payload << "\n";
+        last << "iter " << *iterations << "\n" << payload << "\n";
         last.flush();
 
-        alarm(static_cast<unsigned>(callTimeout));
+        if (useAlarm) alarm(static_cast<unsigned>(callTimeout));
         char* response = ode_solve(payload.c_str());
-        alarm(0);
+        if (useAlarm) alarm(0);
         if (!response) {
-            std::fprintf(stderr, "null response at iteration %lld\n", iterations);
+            std::fprintf(stderr, "null response at iteration %lld\n", *iterations);
             return 2;
         }
         if (response[0] != '{') {
             std::fprintf(stderr, "non-object response at iteration %lld: %.80s\n",
-                         iterations, response);
+                         *iterations, response);
             ode_free(response);
             return 3;
         }
         ode_free(response);
-        ++iterations;
+        ++*iterations;
     }
+    return 0;
+}
 
-    std::printf("fuzz: %lld iterations, seed %llu, %.1fs\n", iterations,
-                static_cast<unsigned long long>(seed),
+int run(long seconds, long callTimeout, long threads, uint64_t seed,
+        const std::string& lastFile) {
+    const auto start = std::chrono::steady_clock::now();
+    std::vector<long long> counts(static_cast<size_t>(threads), 0);
+    std::vector<int> codes(static_cast<size_t>(threads), 0);
+    std::vector<std::thread> pool;
+    pool.reserve(static_cast<size_t>(threads));
+    for (long i = 0; i < threads; ++i) {
+        const std::string path =
+            threads == 1 ? lastFile : lastFile + "." + std::to_string(i);
+        // A distinct seed per worker keeps the streams independent while the
+        // run stays reproducible from one --seed value.
+        const uint64_t workerSeed = seed + static_cast<uint64_t>(i) * 0x9e3779b9ULL;
+        pool.emplace_back([&, i, path, workerSeed] {
+            codes[static_cast<size_t>(i)] =
+                worker(seconds, callTimeout, threads == 1, workerSeed, path,
+                       &counts[static_cast<size_t>(i)]);
+        });
+    }
+    for (auto& t : pool) t.join();
+
+    long long iterations = 0;
+    int code = 0;
+    for (long i = 0; i < threads; ++i) {
+        iterations += counts[static_cast<size_t>(i)];
+        if (codes[static_cast<size_t>(i)] != 0 && code == 0)
+            code = codes[static_cast<size_t>(i)];
+    }
+    std::printf("fuzz: %lld iterations, seed %llu, %ld thread(s), %.1fs\n",
+                iterations, static_cast<unsigned long long>(seed), threads,
                 std::chrono::duration<double>(std::chrono::steady_clock::now() -
                                               start)
                     .count());
-    return 0;
+    return code;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    long seconds = 60;
+    long callTimeout = 30;
+    long threads = 1;
+    uint64_t seed = 0x9e3779b97f4a7c15ULL;
+    std::string lastFile;
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--seconds" && i + 1 < argc) seconds = std::atol(argv[++i]);
+        else if (arg == "--seed" && i + 1 < argc)
+            seed = std::strtoull(argv[++i], nullptr, 0);
+        else if (arg == "--call-timeout" && i + 1 < argc)
+            callTimeout = std::atol(argv[++i]);
+        else if (arg == "--threads" && i + 1 < argc) {
+            threads = std::atol(argv[++i]);
+            if (threads < 1) threads = 1;
+        } else if (arg == "--last-file" && i + 1 < argc)
+            lastFile = argv[++i];
+    }
+    if (lastFile.empty()) {
+        // A pid-scoped default lets two fuzz runs share /tmp without one
+        // truncating the other's reproduction file.
+        lastFile = "/tmp/infinit-fuzz-last." + std::to_string(getpid()) + ".txt";
+    }
+    if (threads == 1) {
+        // SIGALRM is process-wide, so it can only time a single worker.
+        std::signal(SIGALRM, onCallTimeout);
+    }
+
+    return run(seconds, callTimeout, threads, seed, lastFile);
 }

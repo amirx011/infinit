@@ -176,3 +176,45 @@ def test_oblique_slopes():
 def test_oblique_60_degrees_uses_sqrt_three():
     result = oblique("y = c*x", angle=60)
     assert "sqrt(3)" in result["trajectory_slope"]
+
+
+def test_custom_variables_in_differential_form():
+    # The oracle used to hardcode dy/dx, so a t/u form failed with a remainder.
+    result = solve_ode("(t+u)dt + (t+2u)du = 0", x="t", y="u")
+    assert result.ok, result.error
+    assert result.verified, result.hints
+
+
+@pytest.mark.parametrize("text", ["du/dt = u", "d u / d t = u", "d2u/dt2 + u = 0"])
+def test_custom_variables_in_derivative_notation(text):
+    result = solve_ode(text, x="t", y="u")
+    assert result.ok, result.error
+    assert result.solution
+    assert result.verified, result.hints
+
+
+def test_time_limit_off_the_main_thread_does_not_raise():
+    # signal only works on the main thread; a threaded oracle call must fall
+    # back to no alarm instead of raising ValueError from signal.signal.
+    import threading
+
+    outcome: dict = {}
+
+    def run():
+        try:
+            outcome["result"] = solve_ode("y' = y", timeout=5)
+        except Exception as exc:  # pragma: no cover - the failure under test
+            outcome["error"] = exc
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    thread.join(timeout=30)
+    assert not thread.is_alive()
+    assert "error" not in outcome, outcome.get("error")
+    assert outcome["result"].ok
+
+
+def test_oblique_is_exported():
+    from infinit_engine.engine import __all__ as exported
+
+    assert "oblique" in exported
