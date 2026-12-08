@@ -88,6 +88,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
   }
 
   Future<void> _run() async {
+    if (_busy) return;
     final engine = widget.engine;
     // A previous answer must not stay on screen once a new run starts.
     if (_result != null) setState(() => _result = null);
@@ -311,10 +312,14 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
     final wv = _number(_wValue);
     final coefficient = exToDouble(r.slope);
 
+    // The engine reports dq/dw. The plot puts q on the x-axis and w on the
+    // y-axis, so the level curve's slope there is dw/dq = 1 / (dq/dw).
+    final plotSlope =
+        coefficient == null || coefficient == 0 ? null : 1 / coefficient;
+
     // When the instant is known the relation becomes a local straight-line
-    // model: the tangent to the level curve at that point. Its slope is the
-    // coefficient itself, which is exactly the rate ratio.
-    if (coefficient == null || qv == null || wv == null) {
+    // model: the tangent to the level curve at that point.
+    if (plotSlope == null || qv == null || wv == null) {
       return SoftCard(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,12 +339,12 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
 
     final window = plotWindowAround([qv], fallback: 5);
     final localLine = sampleLine(
-      slope: coefficient,
-      intercept: wv - coefficient * qv,
+      slope: plotSlope,
+      intercept: wv - plotSlope * qv,
       xmin: window.$1,
       xmax: window.$2,
       color: c.accent,
-      label: l.t('ui.slope_label', {'slope': formatReal(coefficient)}),
+      label: l.t('ui.slope_label', {'slope': formatReal(plotSlope)}),
     );
 
     return MathPlot(

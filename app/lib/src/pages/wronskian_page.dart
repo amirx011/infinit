@@ -70,6 +70,7 @@ class _WronskianPageState extends State<WronskianPage> {
   }
 
   Future<void> _solve() async {
+    if (_busy) return;
     final engine = widget.engine;
     final l = widget.l10n;
     if (engine == null) {

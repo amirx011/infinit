@@ -50,6 +50,14 @@ class _ScannerLabPageState extends State<ScannerLabPage> {
   String? _error;
   bool _busy = false;
 
+  /// Bumped whenever the source image changes, so a late stage/read answer
+  /// from the previous image is dropped instead of overwriting the new one.
+  int _generation = 0;
+
+  /// Bumped on every read request: toggling handwriting while a read is in
+  /// flight must let the newest answer win.
+  int _readRequest = 0;
+
   @override
   void initState() {
     super.initState();
@@ -73,6 +81,7 @@ class _ScannerLabPageState extends State<ScannerLabPage> {
       _stageImages.clear();
       _result = null;
       _error = null;
+      _generation++;
     });
     await _loadStage(_stage);
     await _read();
@@ -83,13 +92,14 @@ class _ScannerLabPageState extends State<ScannerLabPage> {
     if (image == null) return;
     setState(() => _stage = stage);
     if (_stageImages.containsKey(stage)) return;
+    final generation = _generation;
     try {
       final engine = await ScannerEngine.load();
       final bytes = await engine.debugStage(image, stage);
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() => _stageImages[stage] = bytes);
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() => _error = '$error');
     }
   }
@@ -97,6 +107,8 @@ class _ScannerLabPageState extends State<ScannerLabPage> {
   Future<void> _read() async {
     final image = _image;
     if (image == null) return;
+    final generation = _generation;
+    final request = ++_readRequest;
     setState(() => _busy = true);
     try {
       final engine = await ScannerEngine.load();
@@ -105,14 +117,18 @@ class _ScannerLabPageState extends State<ScannerLabPage> {
       final result = _handwriting
           ? await engine.readHandwriting(image)
           : await engine.read(image);
-      if (!mounted) return;
+      if (!mounted || generation != _generation || request != _readRequest) {
+        return;
+      }
       setState(() {
         _result = result;
         _busy = false;
         _error = null;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation || request != _readRequest) {
+        return;
+      }
       setState(() {
         _busy = false;
         _error = '$error';
@@ -307,7 +323,7 @@ class _ScannerLabPageState extends State<ScannerLabPage> {
                 '#${glyph.id}  ${glyph.label}'
                 '  ${glyph.score.toStringAsFixed(2)}'
                 '  [${glyph.box.length >= 4 ? '${glyph.box[0]},${glyph.box[1]},'
-                    '${glyph.box[2]}×${glyph.box[3]}' : '?'}]',
+                    '${glyph.box[2] - glyph.box[0]}×${glyph.box[3] - glyph.box[1]}' : '?'}]',
                 style: const TextStyle(
                   fontFamily: 'DejaVu Sans Mono',
                   fontFamilyFallback: ['monospace'],

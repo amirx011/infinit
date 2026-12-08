@@ -952,7 +952,12 @@ class HomeScreenState extends State<HomeScreen> {
                   _open(i);
                   Navigator.of(context).pop();
                 },
-                onBrowse: _openModuleDirectory,
+                onBrowse: () {
+                  // Close the drawer first: the module directory is a pushed
+                  // page, and leaving the drawer underneath it looks broken.
+                  Navigator.of(context).pop();
+                  _openModuleDirectory();
+                },
                 onSearch: _openSearch,
               ),
               body: Stack(

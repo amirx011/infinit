@@ -215,21 +215,33 @@ class ScanGlyph {
   final List<int> box;
   final List<ScanAlternative> alternatives;
 
-  factory ScanGlyph.fromJson(Map<String, dynamic> json) => ScanGlyph(
-    id: (json['id'] as num?)?.toInt() ?? -1,
-    label: json['label'] as String? ?? json['glyph'] as String? ?? '?',
-    score: (json['score'] as num?)?.toDouble() ?? 0.0,
-    margin: (json['margin'] as num?)?.toDouble() ?? 0.0,
-    box: [
-      for (final value
-          in (json['box'] ?? json['bbox'] as List<dynamic>? ?? const []))
-        (value as num).toInt(),
-    ],
-    alternatives: [
-      for (final entry in (json['alternatives'] as List<dynamic>? ?? const []))
-        if (entry is Map<String, dynamic>) ScanAlternative.fromJson(entry),
-    ],
-  );
+  factory ScanGlyph.fromJson(Map<String, dynamic> json) {
+    // `box` is already [x0, y0, x1, y1]. A legacy `bbox` is [x, y, w, h], so
+    // convert it to the same corner form before anything draws a rectangle.
+    final rawBox = json['box'] as List<dynamic>?;
+    final List<int> box;
+    if (rawBox != null) {
+      box = [for (final value in rawBox) (value as num).toInt()];
+    } else {
+      final bbox = json['bbox'] as List<dynamic>? ?? const [];
+      final values = [for (final value in bbox) (value as num).toInt()];
+      box = values.length >= 4
+          ? [values[0], values[1], values[0] + values[2], values[1] + values[3]]
+          : values;
+    }
+    return ScanGlyph(
+      id: (json['id'] as num?)?.toInt() ?? -1,
+      label: json['label'] as String? ?? json['glyph'] as String? ?? '?',
+      score: (json['score'] as num?)?.toDouble() ?? 0.0,
+      margin: (json['margin'] as num?)?.toDouble() ?? 0.0,
+      box: box,
+      alternatives: [
+        for (final entry
+            in (json['alternatives'] as List<dynamic>? ?? const []))
+          if (entry is Map<String, dynamic>) ScanAlternative.fromJson(entry),
+      ],
+    );
+  }
 }
 
 /// One repair alternative: a complete expression the search considered, with
@@ -1081,7 +1093,7 @@ class ScannerEngine {
         () => _relabelInIsolate((libraryPath, session, overrides)),
       ),
     );
-    return _decode(raw, session);
+    return _decode(_withUserOverrides(raw, overrides), session);
   }
 
   /// Joins two symbols of an open session into one. Symbol ids come from the
@@ -1379,6 +1391,31 @@ class ScannerEngine {
     } catch (_) {
       // The library is gone, and the process-owned session with it.
     }
+  }
+
+  /// Merges the user's own corrections into the scanner's override map so the
+  /// review screen keeps both after a relabel.
+  String _withUserOverrides(String raw, Map<int, String> overrides) {
+    if (overrides.isEmpty) return raw;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic> && decoded['ok'] == true) {
+        final merged = <String, String>{
+          for (final entry in overrides.entries) '${entry.key}': entry.value,
+        };
+        final automatic = decoded['overrides'];
+        if (automatic is Map) {
+          for (final entry in automatic.entries) {
+            merged.putIfAbsent('${entry.key}', () => '${entry.value}');
+          }
+        }
+        decoded['overrides'] = merged;
+        return jsonEncode(decoded);
+      }
+    } catch (_) {
+      // The raw reading is still usable; the merge is best-effort.
+    }
+    return raw;
   }
 
   ScanResult _decode(String raw, int session) {

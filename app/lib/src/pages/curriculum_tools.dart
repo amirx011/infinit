@@ -6,6 +6,7 @@
 // a classification, an existence check and a difference-equation table.
 import 'package:flutter/material.dart';
 
+import '../calc_widgets.dart';
 import '../charts.dart';
 import '../curriculum_articles.dart';
 import '../l10n.dart';
@@ -168,6 +169,7 @@ class _ClassificationState extends State<_Classification> {
   }
 
   Future<void> _classify() async {
+    if (_busy) return;
     final engine = widget.engine;
     if (engine == null) {
       setState(
@@ -298,6 +300,7 @@ class _ExistenceState extends State<_Existence> {
   }
 
   Future<void> _check() async {
+    if (_busy) return;
     final engine = widget.engine;
     if (engine == null) {
       setState(
@@ -421,12 +424,19 @@ class _ExistenceState extends State<_Existence> {
               const SizedBox(height: 6),
               MathBlock(math: result.gradient[1]),
             ],
-            const SizedBox(height: 12),
-            MathText(
-              l.t('ui.a_unique_solution_passes_through_this_point'),
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(height: 1.6),
-            ),
+            // The existence conclusion is only valid when both the value and
+            // the partial derivative at the point are defined numbers.
+            if (value != null &&
+                parseScalar(value.plain) != null &&
+                result.gradient.length > 1 &&
+                parseScalar(result.gradient[1].plain) != null) ...[
+              const SizedBox(height: 12),
+              MathText(
+                l.t('ui.a_unique_solution_passes_through_this_point'),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(height: 1.6),
+              ),
+            ],
           ],
         ],
       ),

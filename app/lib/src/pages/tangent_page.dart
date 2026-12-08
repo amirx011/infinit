@@ -75,6 +75,7 @@ class _TangentPageState extends State<TangentPage> {
   }
 
   Future<void> _run() async {
+    if (_busy) return;
     final engine = widget.engine;
     final l = widget.l10n;
     if (engine == null) {
@@ -97,7 +98,7 @@ class _TangentPageState extends State<TangentPage> {
       _error = null;
       _fieldExpression = text;
       _fieldVariable = xVar;
-      _fieldAt = double.tryParse(at.replaceAll('−', '-')) ?? 0;
+      _fieldAt = parseScalar(at) ?? 0;
     });
     try {
       final r = await engine.tangentAsync(

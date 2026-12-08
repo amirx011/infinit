@@ -129,6 +129,7 @@ class _IntegralPageState extends State<IntegralPage> {
   }
 
   Future<void> _solve() async {
+    if (_busy) return;
     final engine = widget.engine;
     // A previous answer must not stay on screen once a new run starts.
     if (_result != null) setState(() => _result = null);

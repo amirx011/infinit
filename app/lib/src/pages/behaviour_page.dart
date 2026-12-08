@@ -83,6 +83,7 @@ class _BehaviourPageState extends State<BehaviourPage> {
       double.tryParse(c.text.trim().replaceAll('−', '-')) ?? fallback;
 
   Future<void> _run() async {
+    if (_busy) return;
     final engine = widget.engine;
     // A previous answer must not stay on screen once a new run starts.
     if (_result != null) setState(() => _result = null);

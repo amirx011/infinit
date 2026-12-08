@@ -49,6 +49,13 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
   _IntegralApp _kind = _IntegralApp.area;
   String _axis = 'x';
 
+  // The expression and bounds actually solved. Freezing them keeps the plot
+  // tied to its data when the fields are edited afterwards.
+  String _plotF = '';
+  String _plotG = '';
+  double _plotA = 0;
+  double _plotB = 1;
+
   static const _areaExamples = <String>[
     'x|x^2',
     'sin(x)|0',
@@ -107,6 +114,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
   }
 
   Future<void> _run() async {
+    if (_busy) return;
     final engine = widget.engine;
     // A previous answer must not stay on screen once a new run starts.
     if (_result != null) setState(() => _result = null);
@@ -120,6 +128,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
       return;
     }
     final f = _f.text.trim();
+    final g = _kind == _IntegralApp.arcLength ? '' : _g.text.trim();
     final a = double.tryParse(_a.text.trim().replaceAll('−', '-'));
     final b = double.tryParse(_b.text.trim().replaceAll('−', '-'));
     if (f.isEmpty || a == null || b == null) {
@@ -136,7 +145,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
       final r = await engine.integralApplicationAsync(
         _engineKind,
         f,
-        g: _kind == _IntegralApp.arcLength ? '' : _g.text.trim(),
+        g: g,
         a: a,
         b: b,
         axis: _axis,
@@ -145,6 +154,10 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
       if (!mounted) return;
       setState(() {
         _result = r;
+        _plotF = f;
+        _plotG = g;
+        _plotA = a;
+        _plotB = b;
         _busy = false;
       });
       revealWidget(_resultKey);
@@ -339,13 +352,13 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                             l10n: l,
                             curves: [
                               PlotCurveSpec(
-                                expression: _f.text.trim(),
+                                expression: _plotF,
                                 color: c.accent,
                                 label: 'f(x)',
                               ),
-                              if (_g.text.trim().isNotEmpty)
+                              if (_plotG.isNotEmpty)
                                 PlotCurveSpec(
-                                  expression: _g.text.trim(),
+                                  expression: _plotG,
                                   color: c.accentAlt,
                                   label: 'g(x)',
                                 ),
@@ -360,7 +373,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                         : CurvePlot(
                             engine: widget.engine,
                             l10n: l,
-                            expression: _f.text.trim(),
+                            expression: _plotF,
                             xmin: _plotLo(),
                             xmax: _plotHi(),
                             title: _kind == _IntegralApp.volume
@@ -391,19 +404,15 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
   }
 
   double _plotLo() {
-    final a = double.tryParse(_a.text.trim()) ?? 0;
-    final b = double.tryParse(_b.text.trim()) ?? 1;
-    final lo = math.min(a, b);
-    final hi = math.max(a, b);
+    final lo = math.min(_plotA, _plotB);
+    final hi = math.max(_plotA, _plotB);
     final pad = math.max((hi - lo) * 0.25, 0.5);
     return lo - pad;
   }
 
   double _plotHi() {
-    final a = double.tryParse(_a.text.trim()) ?? 0;
-    final b = double.tryParse(_b.text.trim()) ?? 1;
-    final lo = math.min(a, b);
-    final hi = math.max(a, b);
+    final lo = math.min(_plotA, _plotB);
+    final hi = math.max(_plotA, _plotB);
     final pad = math.max((hi - lo) * 0.25, 0.5);
     return hi + pad;
   }

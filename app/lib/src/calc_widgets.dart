@@ -196,8 +196,7 @@ class MonotoneStrip extends StatelessWidget {
                     ),
                     Text(
                       _trendLabel(pieces[i].trend),
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.left,
+                      textAlign: TextAlign.start,
                       style: TextStyle(fontSize: 12.5, color: c.text),
                     ),
                   ],
@@ -468,10 +467,159 @@ String formatReal(double v) {
   return s.replaceAll('-', '−');
 }
 
-/// Convert an [ExView] to a double when it is a plain number, else null.
+/// Convert an [ExView] to a double when it is a plain scalar, else null.
 double? exToDouble(ExView? e) {
   if (e == null) return null;
-  return double.tryParse(e.plain.replaceAll('−', '-'));
+  return parseScalar(e.plain);
+}
+
+/// Parses a plain scalar as the input fields accept it: a decimal, a simple
+/// fraction (`3/4`), the constants `pi`/`e`, and products, quotients, powers and
+/// parentheses over those (`pi/4`, `2*pi/3`, `-e^(1/2)`). Symbolic input
+/// returns null so callers can fall back to the engine.
+double? parseScalar(String raw) {
+  final parser = _ScalarParser(raw);
+  final value = parser.parse();
+  return value != null && value.isFinite ? value : null;
+}
+
+class _ScalarParser {
+  _ScalarParser(String text)
+    : _text = text.replaceAll('−', '-').replaceAll('π', 'pi');
+
+  final String _text;
+  int _pos = 0;
+
+  double? parse() {
+    final value = _sum();
+    _skipSpaces();
+    return _pos == _text.length ? value : null;
+  }
+
+  double? _sum() {
+    var left = _product();
+    while (left != null) {
+      _skipSpaces();
+      if (_eat('+')) {
+        final right = _product();
+        if (right == null) return null;
+        left = left + right;
+      } else if (_eat('-')) {
+        final right = _product();
+        if (right == null) return null;
+        left = left - right;
+      } else {
+        break;
+      }
+    }
+    return left;
+  }
+
+  double? _product() {
+    var left = _power();
+    while (left != null) {
+      _skipSpaces();
+      if (_eat('*')) {
+        final right = _power();
+        if (right == null) return null;
+        left = left * right;
+      } else if (_eat('/')) {
+        final right = _power();
+        if (right == null || right == 0) return null;
+        left = left / right;
+      } else {
+        break;
+      }
+    }
+    return left;
+  }
+
+  double? _power() {
+    final base = _unary();
+    if (base == null) return null;
+    _skipSpaces();
+    if (_eat('^')) {
+      final exponent = _power();
+      if (exponent == null) return null;
+      return math.pow(base, exponent).toDouble();
+    }
+    return base;
+  }
+
+  double? _unary() {
+    _skipSpaces();
+    if (_eat('+')) return _unary();
+    if (_eat('-')) {
+      final value = _unary();
+      return value == null ? null : -value;
+    }
+    return _atom();
+  }
+
+  double? _atom() {
+    _skipSpaces();
+    if (_eat('(')) {
+      final value = _sum();
+      _skipSpaces();
+      if (!_eat(')')) return null;
+      return value;
+    }
+    if (_pos >= _text.length) return null;
+    final start = _pos;
+    if (_isDigit(_text[_pos]) || _text[_pos] == '.') {
+      while (_pos < _text.length &&
+          (_isDigit(_text[_pos]) || _text[_pos] == '.')) {
+        _pos++;
+      }
+      // Scientific notation: 1e-3.
+      if (_pos < _text.length && (_text[_pos] == 'e' || _text[_pos] == 'E')) {
+        final save = _pos;
+        _pos++;
+        if (_pos < _text.length && (_text[_pos] == '+' || _text[_pos] == '-')) {
+          _pos++;
+        }
+        if (_pos < _text.length && _isDigit(_text[_pos])) {
+          while (_pos < _text.length && _isDigit(_text[_pos])) {
+            _pos++;
+          }
+        } else {
+          _pos = save;
+        }
+      }
+      return double.tryParse(_text.substring(start, _pos));
+    }
+    if (_isLetter(_text[_pos])) {
+      while (_pos < _text.length && _isLetter(_text[_pos])) {
+        _pos++;
+      }
+      final name = _text.substring(start, _pos).toLowerCase();
+      if (name == 'pi') return math.pi;
+      if (name == 'e') return math.e;
+      return null;
+    }
+    return null;
+  }
+
+  void _skipSpaces() {
+    while (_pos < _text.length && _text[_pos].trim().isEmpty) {
+      _pos++;
+    }
+  }
+
+  bool _eat(String ch) {
+    if (_pos < _text.length && _text[_pos] == ch) {
+      _pos++;
+      return true;
+    }
+    return false;
+  }
+
+  static bool _isDigit(String ch) => ch.codeUnitAt(0) >= 48 && ch.codeUnitAt(0) <= 57;
+
+  static bool _isLetter(String ch) {
+    final code = ch.codeUnitAt(0);
+    return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+  }
 }
 
 /// Chooses a symmetric plot window around the values a page cares about.

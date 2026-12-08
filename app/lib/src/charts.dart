@@ -655,11 +655,17 @@ class _PlotPainter extends CustomPainter {
       final x = series.xs[i];
       final y = series.ys[i];
       if (!x.isFinite || !y.isFinite) {
-        penDown = false;
+        // A hole ends the area at the last real x instead of dragging it to
+        // the next finite sample across the gap.
+        if (penDown) {
+          fill.lineTo(lastX, baseline);
+          penDown = false;
+        }
         lastY = double.nan;
         continue;
       }
       final p = Offset(px(x), py(y));
+      final prevX = lastX;
       lastX = p.dx;
       if (!penDown) {
         path.moveTo(p.dx, p.dy);
@@ -669,8 +675,10 @@ class _PlotPainter extends CustomPainter {
       } else {
         final jump = (y - lastY).abs();
         if (jump > jumpLimit) {
+          // Close the previous slice at its own x before starting the next,
+          // otherwise the fill spans the asymptote as a solid block.
+          fill.lineTo(prevX, baseline);
           path.moveTo(p.dx, p.dy);
-          fill.lineTo(p.dx, baseline);
           fill.moveTo(p.dx, baseline);
           fill.lineTo(p.dx, p.dy);
         } else {
@@ -964,11 +972,16 @@ class _PlotPainter extends CustomPainter {
 
 /// The sentence under a failed plot. A timeout names its own cause; every
 /// other failure keeps the generic message.
-String _plotFailure(Object error, L10n l10n) => error is EngineTimeout
-    ? l10n.t('ui.plot_timed_out', {
-        'seconds': '${NativeEngine.timeout.inSeconds}',
-      })
-    : l10n.t('ui.plot_error');
+String? _plotFailure(Object error, L10n l10n) {
+  // Cancel is not a failure: the caller clears its busy flag and shows no
+  // banner, exactly like the solve path.
+  if (error is EngineCancelled) return null;
+  return error is EngineTimeout
+      ? l10n.t('ui.plot_timed_out', {
+          'seconds': '${NativeEngine.timeout.inSeconds}',
+        })
+      : l10n.t('ui.plot_error');
+}
 
 /// A failed plot with the one action that usually helps: sample again.
 class _PlotFailure extends StatelessWidget {
@@ -1701,15 +1714,22 @@ class _MultiCurvePlotState extends State<MultiCurvePlot> {
         }
       } catch (e) {
         if (!mounted || generation != _generation) return;
+        if (e is EngineCancelled) {
+          out.add(null);
+          continue;
+        }
         failure ??= widget.l10n.t('ui.plot_error');
         out.add(null);
       }
     }
     if (!mounted || generation != _generation) return;
+    // Only cover the card with a failure banner when every curve failed; a
+    // single bad family member must not hide the curves that did sample.
+    final allFailed = out.isNotEmpty && out.every((sample) => sample == null);
     setState(() {
       _busy = false;
       _samples = out;
-      _error = failure;
+      _error = allFailed ? failure : null;
     });
   }
 
@@ -2394,6 +2414,10 @@ class _GeomScenePlotState extends State<GeomScenePlot> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.engine != widget.engine ||
         !mapEquals(oldWidget.params, widget.params)) {
+      // A new figure starts at the default view; keeping the old pan/zoom
+      // would show a different region of the new scene.
+      _zoom = 1.0;
+      _pan = Offset.zero;
       _load();
     }
   }

@@ -289,6 +289,8 @@ void _relationContractTests() {
     expect(result.lineDetails, hasLength(2));
     expect(result.lineDetails.first.glyphs, hasLength(1));
     expect(result.lineDetails.first.glyphs.first.label, 'x');
+    // The engine sends [x, y, w, h]; every consumer expects corners.
+    expect(result.lineDetails.first.glyphs.first.box, [1, 2, 11, 14]);
     expect(result.lineDetails.last.parseValid, isFalse);
   });
 }

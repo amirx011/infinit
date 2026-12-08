@@ -149,10 +149,13 @@ class _MatrixInputState extends State<MatrixInput> {
         [
           for (var c = 0; c < _columns; c++)
             TextEditingController(
-              text: r < old.length && c < old[r].length
-                  ? old[r][c]
-                  : r < parsed.length && c < parsed[r].length
+              // The parsed text is the external source of truth: a scanned or
+              // pasted matrix must overwrite the grid, not lose to the cells
+              // that happened to be there before.
+              text: r < parsed.length && c < parsed[r].length
                   ? parsed[r][c]
+                  : r < old.length && c < old[r].length
+                  ? old[r][c]
                   : '',
             ),
         ],

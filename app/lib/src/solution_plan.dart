@@ -27,6 +27,12 @@ class SolutionPlan {
 SolutionPlan? solutionPlanFor(SolveResult result) {
   if (!result.ok) return null;
   final type = result.typeId;
+  // Every higher-order variable-coefficient solution reports `linear_higher`;
+  // the method distinguishes Cauchy–Euler from the named special functions.
+  // Showing the Cauchy–Euler form for a Bessel or Airy equation is wrong.
+  if (type == 'linear_higher' && result.method == 'special_function') {
+    return _specialFunctionPlan(result);
+  }
   final byType = _plans[type];
   if (byType != null) return byType;
 
@@ -59,6 +65,19 @@ const Set<String> _portraitTypes = <String>{
 
 SolutionPlan _integralPlan(String method) =>
     _plans['integral:$method'] ?? _plans['integral']!;
+
+/// Picks the plan that matches the named special function in [result].
+///
+/// The engine reports one `linear_higher` type for Bessel, Airy, Legendre and
+/// the classical orthogonal polynomials. The closed form names the family for
+/// Bessel and Airy; polynomial families fall back to the generic special
+/// function plan rather than being mislabelled as Cauchy–Euler.
+SolutionPlan _specialFunctionPlan(SolveResult result) {
+  final plain = result.solution?.plain.toLowerCase() ?? '';
+  if (plain.contains('bessel')) return _plans['special_bessel']!;
+  if (plain.contains('airy')) return _plans['special_airy']!;
+  return _plans['special_function']!;
+}
 
 const Map<String, SolutionPlan> _plans = <String, SolutionPlan>{
   // ---------------------------------------------------------------- first order
@@ -108,9 +127,12 @@ const Map<String, SolutionPlan> _plans = <String, SolutionPlan>{
     ],
   ),
   'riccati': SolutionPlan(
-    form: r"y' = P(x) + Q(x)\,y + R(x)\,y^{2}",
+    form: r"y' = P(x)\,y^{2} + Q(x)\,y + R(x)",
     substitution: r"y = y_1 + \frac{1}{z}",
-    steps: [r"z' + (Q + 2R\,y_1)\,z + R = 0", r"y = y_1 + \frac{1}{z}"],
+    steps: [
+      r"z' + (Q + 2P\,y_1)\,z + P = 0",
+      r"y = y_1 + \frac{1}{z}",
+    ],
   ),
   'clairaut': SolutionPlan(
     form: r"y = x\,y' + f(y')",
@@ -533,6 +555,20 @@ const Map<String, SolutionPlan> _plans = <String, SolutionPlan>{
     form: r"x^{2}y'' + xy' + (x^{2} - \nu^{2})y = 0",
     steps: [
       r"J_\nu(x) = \sum_{m\ge0}\frac{(-1)^{m}}{m!\,\Gamma(m+\nu+1)}\left(\frac{x}{2}\right)^{2m+\nu}",
+    ],
+  ),
+  'special_airy': SolutionPlan(
+    form: r"y'' - x\,y = 0",
+    steps: [
+      r"\mathrm{Ai}(x) = \frac{1}{\pi}\int_0^\infty \cos\!\left(\tfrac{t^{3}}{3} + xt\right)dt",
+      r"y = C_1\,\mathrm{Ai}(x) + C_2\,\mathrm{Bi}(x)",
+    ],
+  ),
+  'special_function': SolutionPlan(
+    form: r"a_2(x)\,y'' + a_1(x)\,y' + a_0(x)\,y = 0",
+    steps: [
+      r"\text{a named special function solves the equation}",
+      r"y = C_1\,y_1(x) + C_2\,y_2(x)",
     ],
   ),
   'bessel_series': SolutionPlan(

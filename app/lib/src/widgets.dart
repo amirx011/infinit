@@ -601,7 +601,7 @@ class ResultView extends StatelessWidget {
             ?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
       ),
       expanded: true,
-      onToggle: () {},
+      onToggle: null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1333,7 +1333,7 @@ class ResultView extends StatelessWidget {
         children.add(
           _NoteRow(
             icon: Icons.warning_amber_rounded,
-            text: l10n.t('ui.improper_integral', {
+            text: l10n.t('ui.improper_integral_points', {
               'points': result.singularities.join(', '),
             }),
             color: c.muted,
@@ -1897,12 +1897,13 @@ class ResultView extends StatelessWidget {
         ),
       );
       if (result.typeEn.isNotEmpty && result.typeEn != 'topic') {
+        final typeKey = 'ui.type.${result.typeId}';
+        final typeLabel = l10n.has(typeKey)
+            ? l10n.t(typeKey)
+            : (l10n.isFa ? result.typeFa : result.typeEn);
         children.add(const SizedBox(height: 8));
         children.add(
-          TypeBadge(
-            l10n.isFa ? result.typeFa : result.typeEn,
-            icon: Icons.sell_outlined,
-          ),
+          TypeBadge(typeLabel, icon: Icons.sell_outlined),
         );
       }
       children.add(const SizedBox(height: 10));
@@ -2160,6 +2161,7 @@ class ResultView extends StatelessWidget {
             'maximum': l10n.t('ui.maximum'),
             'minimum': l10n.t('ui.minimum'),
             'inflection': l10n.t('ui.flat_point'),
+            'singular': l10n.t('ui.undefined'),
             'undecided': l10n.t('ui.undecided'),
           },
         ),
@@ -2887,7 +2889,7 @@ void revealWidget(GlobalKey key) {
         final viewport = RenderAbstractViewport.of(box);
         final offset = viewport.getOffsetToReveal(box, 0.0).offset;
         final scrollable = Scrollable.maybeOf(ctx);
-        if (scrollable == null) return;
+        if (scrollable == null || !scrollable.mounted) return;
         final position = scrollable.position;
         position.animateTo(
           offset.clamp(position.minScrollExtent, position.maxScrollExtent),
@@ -3172,7 +3174,9 @@ class StepCard extends StatelessWidget {
 
   final Widget child;
   final bool expanded;
-  final VoidCallback onToggle;
+
+  /// Null when the card is a fixed report rather than an expandable step.
+  final VoidCallback? onToggle;
 
   /// Optional one-line hint, shown in the header when the step is closed.
   final Widget? subtitle;
@@ -3196,7 +3200,7 @@ class StepCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Semantics(
-              button: true,
+              button: onToggle != null,
               expanded: expanded,
               child: InkWell(
                 borderRadius: radius,
@@ -3246,15 +3250,16 @@ class StepCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: OdeSpace.sm),
-                        AnimatedRotation(
-                          turns: expanded ? 0.5 : 0,
-                          duration: OdeMotion.of(context, OdeMotion.fast),
-                          child: Icon(
-                            Icons.expand_more_rounded,
-                            size: 20,
-                            color: c.muted,
+                        if (onToggle != null)
+                          AnimatedRotation(
+                            turns: expanded ? 0.5 : 0,
+                            duration: OdeMotion.of(context, OdeMotion.fast),
+                            child: Icon(
+                              Icons.expand_more_rounded,
+                              size: 20,
+                              color: c.muted,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

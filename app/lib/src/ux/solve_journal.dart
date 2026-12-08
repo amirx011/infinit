@@ -38,9 +38,16 @@ extension SolveReporting on BuildContext {
     Map<String, String> fields = const {},
   ]) {
     final text = input.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || !result.ok) return;
+    // Prefer the closed form, then the explicit branch, then the first root or
+    // the reported value. A numeric-only solve still deserves a journal entry.
     final answer =
-        result.solution?.plain ?? result.explicitY?.plain ?? result.error;
+        result.solution?.plain ??
+        result.explicitY?.plain ??
+        (result.roots.isNotEmpty ? result.roots.first.plain : null) ??
+        result.value?.plain ??
+        (result.hasNumeric ? result.numericValue.toString() : null) ??
+        result.error;
     SolveJournal.maybeOf(this)?.record(text, answer, fields);
   }
 }

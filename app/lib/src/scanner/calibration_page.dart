@@ -48,6 +48,7 @@ class _CalibrationPageState extends State<CalibrationPage> {
   Future<void> _save() async {
     if (_strokes.isEmpty || _busy) return;
     setState(() => _busy = true);
+    var stored = false;
     try {
       final engine = await ScannerEngine.load();
       final ok = engine.addInkPrototype(
@@ -62,16 +63,29 @@ class _CalibrationPageState extends State<CalibrationPage> {
           await PrototypeStore().saveInk(bytes);
         }
         _saved++;
+        stored = true;
       }
+    } catch (_) {
+      stored = false;
     } finally {
       if (mounted) {
         setState(() {
           _busy = false;
-          _strokes.clear();
-          _advance();
+          // A failed write keeps the strokes and the same target so the
+          // reader can retry; only a stored sample advances the list.
+          if (stored) {
+            _strokes.clear();
+            _advance();
+          }
         });
       }
     }
+    if (!mounted || stored) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(l.t('scan.calib.save_failed'))),
+      );
   }
 
   void _advance() {

@@ -4686,7 +4686,7 @@ const kTopicCatalog = <String, TopicSpec>{
       TopicField(
         'm',
         labelKey: 'topic.geom_quadratic_form.field.m.label',
-        initial: '1 2; 2 1',
+        initial: '1, 2; 2, 1',
         matrix: true,
       ),
     ],

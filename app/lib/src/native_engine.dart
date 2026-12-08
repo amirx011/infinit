@@ -7,6 +7,7 @@ import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 
 import 'l10n.dart';
 import 'models.dart';
@@ -228,8 +229,7 @@ class NativeEngine {
     Completer<void> cancel, {
     Duration limit = timeout,
   }) async {
-    _running++;
-    running.value = _running;
+    _setRunning(_running + 1);
     // A cancelled or timed-out call must not surface the abandoned isolate's
     // error later as an unhandled exception.
     work.ignore();
@@ -240,12 +240,45 @@ class NativeEngine {
       ]).timeout(limit);
     } on TimeoutException {
       throw EngineTimeout(
-        'The computation took longer than ${timeout.inSeconds}s and was stopped.',
+        'The computation took longer than ${limit.inSeconds}s and was stopped.',
       );
     } finally {
       _cancellations.remove(cancel);
-      _running--;
-      running.value = _running;
+      _setRunning(_running - 1);
+    }
+  }
+
+  /// Publishes the running count one microtask later.
+  ///
+  /// A chart starts sampling in `initState`, so the count changes while the
+  /// framework is building. Marking the shell's progress bar dirty inside a
+  /// build throws; a microtask runs right after the build pass instead.
+  /// Publishes the running count, staying out of the build phase.
+  ///
+  /// A chart starts sampling in `initState`, so the count changes while the
+  /// framework is building. Marking the shell's progress bar dirty inside a
+  /// build throws; that one notification waits for the build pass to end.
+  static void _setRunning(int value) {
+    _running = value;
+    if (_inBuildPhase()) {
+      scheduleMicrotask(() {
+        if (running.value != _running) running.value = _running;
+      });
+    } else {
+      running.value = value;
+    }
+  }
+
+  /// True while the framework is building, laying out or painting.
+  ///
+  /// Headless callers (CLI tests, the isolate probe) run without a binding;
+  /// there is no build phase to stay out of, so they take the direct path.
+  static bool _inBuildPhase() {
+    try {
+      return SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -907,18 +940,23 @@ class NativeEngine {
       'library': libraryPath,
       'request': jsonEncode(request),
     };
+    final cancel = Completer<void>();
+    _cancellations.add(cancel);
     try {
-      final raw = await Isolate.run(() => _solveInIsolate(payload))
-          .timeout(timeout);
+      // Graphs share the solve guard: Cancel must stop a plot wait just like a
+      // solve, and a timeout has to surface as EngineTimeout, not a generic
+      // EngineUnavailable that the chart banner cannot classify.
+      final raw = await _guard(
+        Isolate.run(() => _solveInIsolate(payload)),
+        cancel,
+      );
       final decoded = jsonDecode(raw);
       if (decoded is! Map<String, dynamic>) {
         throw const FormatException('invalid graph response');
       }
       return decoded;
-    } on TimeoutException {
-      throw EngineUnavailable(
-        'Plotting took longer than ${timeout.inSeconds}s and was stopped.',
-      );
+    } finally {
+      _cancellations.remove(cancel);
     }
   }
 

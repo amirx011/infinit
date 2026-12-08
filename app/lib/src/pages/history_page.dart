@@ -171,7 +171,10 @@ class _HistoryPageState extends State<HistoryPage> {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     final l = widget.l10n;
-    if (_favoritesOnly) {
+    // Capture the list the row came from: the Undo action must restore it
+    // even if the user switches tabs before tapping.
+    final fromFavorites = _favoritesOnly;
+    if (fromFavorites) {
       await settings.removeFavorite(entry);
     } else {
       await settings.removeRecent(entry);
@@ -185,7 +188,7 @@ class _HistoryPageState extends State<HistoryPage> {
           action: SnackBarAction(
             label: l.t('ui.undo'),
             onPressed: () {
-              if (_favoritesOnly) {
+              if (fromFavorites) {
                 settings.restoreFavorite(entry);
               } else {
                 settings.restoreRecent(entry);

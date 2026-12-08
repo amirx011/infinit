@@ -45,6 +45,10 @@ class _SeriesPageState extends State<SeriesPage> {
   String? _error;
   bool _busy = false;
 
+  // The term and start index actually solved, frozen for the partial-sum plot.
+  String _plotProblem = '';
+  int _plotStart = 1;
+
   @override
   void initState() {
     super.initState();
@@ -82,6 +86,7 @@ class _SeriesPageState extends State<SeriesPage> {
   }
 
   Future<void> _run() async {
+    if (_busy) return;
     final engine = widget.engine;
     // A previous answer must not stay on screen once a new run starts.
     if (_result != null) setState(() => _result = null);
@@ -117,6 +122,8 @@ class _SeriesPageState extends State<SeriesPage> {
       if (!mounted) return;
       setState(() {
         _result = r;
+        _plotProblem = text;
+        _plotStart = start;
         _busy = false;
       });
       context.recordSolve(text, r);
@@ -238,12 +245,12 @@ class _SeriesPageState extends State<SeriesPage> {
             child: ResultView(
               result: r,
               l10n: l,
-              problem: _input.text,
+              problem: _plotProblem,
               onEditInput: () => _inputFocus.requestFocus(),
               visual: showGraphs && r.ok && r.partialSums.length > 1
                   ? _PartialSumPlot(
                       sums: r.partialSums,
-                      start: int.tryParse(_start.text.trim()) ?? 1,
+                      start: _plotStart,
                       color: c.accent,
                       limitColor: c.accentAlt,
                       l10n: l,

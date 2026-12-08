@@ -45,6 +45,9 @@ class _TaylorPageState extends State<TaylorPage> {
   bool _busy = false;
   int _order = 4;
 
+  // The centre actually solved, frozen for the plot window.
+  double _plotCenter = 0;
+
   static const _examples = <String>[
     'e^x',
     'sin(x)',
@@ -73,6 +76,7 @@ class _TaylorPageState extends State<TaylorPage> {
   }
 
   Future<void> _run() async {
+    if (_busy) return;
     final engine = widget.engine;
     final l = widget.l10n;
     if (engine == null) {
@@ -107,6 +111,7 @@ class _TaylorPageState extends State<TaylorPage> {
       if (!mounted) return;
       setState(() {
         _result = r;
+        _plotCenter = center;
         _busy = false;
       });
       context.recordSolve(text, r);
@@ -268,8 +273,8 @@ class _TaylorPageState extends State<TaylorPage> {
                           label: l.t('ui.taylor_polynomial'),
                         ),
                       ],
-                      xmin: _plotCentre() - 5,
-                      xmax: _plotCentre() + 5,
+                      xmin: _plotCenter - 5,
+                      xmax: _plotCenter + 5,
                       title: l.t('ui.function_and_taylor_polynomial'),
                       caption: l.t(
                         'ui.the_polynomial_agrees_with_f_at_the_centre_and_m',
@@ -298,6 +303,4 @@ class _TaylorPageState extends State<TaylorPage> {
     });
     _inputFocus.requestFocus();
   }
-
-  double _plotCentre() => double.tryParse(_center.text.trim()) ?? 0;
 }

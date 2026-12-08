@@ -95,6 +95,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
   }
 
   Future<void> _run() async {
+    if (_busy) return;
     final engine = widget.engine;
     final l = widget.l10n;
     if (engine == null) {
@@ -110,16 +111,26 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       final text = _controllers[field.key]?.text.trim() ?? '';
       if (text.isEmpty) continue;
       if (field.numeric) {
-        final value = double.tryParse(text.replaceAll('−', '-'));
-        if (value == null) {
-          setState(
-            () => _error = l.t('ui.field_must_be_a_number', {
-              'field': l.t(field.labelKey),
-            }),
-          );
-          return;
+        final geometryField = widget.spec.scene ||
+            widget.spec.solid ||
+            widget.spec.backendId.startsWith('geom_');
+        if (geometryField) {
+          // Geometry coordinates accept exact text such as sqrt(2) or pi/3;
+          // the engine's parseCoord keeps the exact form. Sending the string
+          // is what preserves it instead of rounding through a double.
+          params[field.key] = text.replaceAll('−', '-');
+        } else {
+          final value = parseScalar(text);
+          if (value == null) {
+            setState(
+              () => _error = l.t('ui.field_must_be_a_number', {
+                'field': l.t(field.labelKey),
+              }),
+            );
+            return;
+          }
+          params[field.key] = value;
         }
-        params[field.key] = value;
       } else {
         params[field.key] = text;
       }
@@ -140,7 +151,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         _params = params;
         _busy = false;
       });
-      _record(r);
+      if (r.ok) _record(r);
       revealWidget(_resultKey);
     } on EngineCancelled {
       if (mounted) setState(() => _busy = false);
@@ -219,9 +230,10 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
     if (children.length == 1) return children.first;
     return Column(
       children: [
-        children[0],
-        const SizedBox(height: 16),
-        children[1],
+        for (var i = 0; i < children.length; i++) ...[
+          children[i],
+          if (i != children.length - 1) const SizedBox(height: 16),
+        ],
       ],
     );
   }

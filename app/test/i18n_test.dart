@@ -72,4 +72,26 @@ void main() {
       expect(catalog.value(code, '__meta.rtl'), anyOf('true', 'false'));
     }
   });
+
+  test('the improper-integral title and the point note are distinct', () async {
+    final catalog = await I18n.load();
+    for (final code in catalog.languages) {
+      final title = catalog.value(code, 'ui.improper_integral')!;
+      final note = catalog.value(code, 'ui.improper_integral_points')!;
+      expect(title, isNot(contains('{points}')), reason: code);
+      expect(note, contains('{points}'), reason: code);
+      expect(title, isNot(note), reason: code);
+    }
+  });
+
+  test('the calibration save failure has a message in every language', () async {
+    final catalog = await I18n.load();
+    for (final code in catalog.languages) {
+      expect(
+        catalog.value(code, 'scan.calib.save_failed'),
+        isNotNull,
+        reason: code,
+      );
+    }
+  });
 }

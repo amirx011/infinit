@@ -70,6 +70,28 @@ void main() {
     expect(NativeEngine.running.value, 0);
   });
 
+  testWidgets('a chart may start a guarded computation during build', (
+    tester,
+  ) async {
+    late Future<int> pending;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            // This is what a plot's initState does: start sampling before the
+            // frame is finished. Marking the progress bar dirty then throws.
+            pending = _engine().guardForTesting(
+              Future<int>.value(3),
+              limit: const Duration(seconds: 5),
+            );
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    await expectLater(pending, completion(3));
+  });
+
   testWidgets('the status bar offers one cancel for any running solve', (
     tester,
   ) async {

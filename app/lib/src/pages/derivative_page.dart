@@ -89,6 +89,7 @@ class _DerivativePageState extends State<DerivativePage> {
       : _higherKey;
 
   Future<void> _compute(int order) async {
+    if (_busy) return;
     final engine = widget.engine;
     final l = widget.l10n;
     if (engine == null) {

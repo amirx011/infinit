@@ -391,6 +391,10 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   /// The image the recognizer sees: EXIF-rotated upright by Flutter's decoder
   /// and capped at 1600 px, so the preview and the boxes share one space.
   Uint8List? _upright;
+
+  /// The upright image before any brightness/contrast adjustment. Every
+  /// adjustment starts here, so applying it twice does not compound.
+  Uint8List? _originalUpright;
   String? _error;
   bool _busy = false;
   bool _overlay = true;
@@ -445,68 +449,89 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   /// the memory stays bounded.
   Future<ui.Image> _decodePreview(Uint8List bytes) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    final descriptor = await ui.ImageDescriptor.encoded(buffer);
-    final longest = math.max(descriptor.width, descriptor.height);
-    final scale = longest > 1400 ? 1400 / longest : 1.0;
-    final codec = await descriptor.instantiateCodec(
-      targetWidth: math.max(1, (descriptor.width * scale).round()),
-      targetHeight: math.max(1, (descriptor.height * scale).round()),
-    );
-    final frame = await codec.getNextFrame();
-    return frame.image;
+    ui.ImageDescriptor? descriptor;
+    ui.Codec? codec;
+    try {
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
+      final longest = math.max(descriptor.width, descriptor.height);
+      final scale = longest > 1400 ? 1400 / longest : 1.0;
+      codec = await descriptor.instantiateCodec(
+        targetWidth: math.max(1, (descriptor.width * scale).round()),
+        targetHeight: math.max(1, (descriptor.height * scale).round()),
+      );
+      final frame = await codec.getNextFrame();
+      return frame.image;
+    } finally {
+      // The returned ui.Image owns its pixels; the codec, descriptor and
+      // buffer are only a decoding path and must not leak on every preview.
+      codec?.dispose();
+      descriptor?.dispose();
+      buffer.dispose();
+    }
   }
 
   Future<void> _prepare() async {
     try {
       final buffer = await ui.ImmutableBuffer.fromUint8List(widget.bytes);
-      final descriptor = await ui.ImageDescriptor.encoded(buffer);
-      _sourceWidth = descriptor.width;
-      _sourceHeight = descriptor.height;
-      if (_sourceWidth < 80 || _sourceHeight < 80) {
-        setState(() {
-          _error = l.t('scan.error.tiny');
-          _stage = _Stage.failed;
-        });
-        return;
-      }
-      // The preview never needs the full sensor resolution; 1600 px is the
-      // same cap the recognizer uses.
-      final longest = math.max(_sourceWidth, _sourceHeight);
-      final scale = longest > 1600 ? 1600 / longest : 1.0;
-      final codec = await descriptor.instantiateCodec(
-        targetWidth: math.max(1, (_sourceWidth * scale).round()),
-        targetHeight: math.max(1, (_sourceHeight * scale).round()),
-      );
-      final frame = await codec.getNextFrame();
-      // stb_image on the native side ignores EXIF, while Flutter's decoder
-      // applies it. Re-encoding the upright frame keeps the preview, the
-      // corner handles and the recognizer on the same pixels.
-      final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
-      final upright = png?.buffer.asUint8List();
-      final bytes = upright != null && upright.isNotEmpty
-          ? upright
-          : widget.bytes;
-      _upright = bytes;
-      _quality = await measureImage(bytes);
-      if (!mounted) return;
-      _previews.add(frame.image);
-      final seed = widget.debugResult ?? widget.initialReading;
-      setState(() {
-        _preview = frame.image;
-        _stage = widget.allowCrop ? _Stage.crop : _Stage.processing;
-        if (seed != null) {
-          // The review screen shows a reading that was handed in instead of
-          // one produced by the native scanner. The board uses this to keep
-          // its per-symbol fixes; the widget tests use it to pin every state.
-          _result = seed;
-          _cropped = bytes;
-          _editor.text = seed.expression;
-          _resetLines(seed);
-          _stage = _Stage.result;
+      ui.ImageDescriptor? descriptor;
+      ui.Codec? codec;
+      try {
+        descriptor = await ui.ImageDescriptor.encoded(buffer);
+        _sourceWidth = descriptor.width;
+        _sourceHeight = descriptor.height;
+        if (_sourceWidth < 80 || _sourceHeight < 80) {
+          setState(() {
+            _error = l.t('scan.error.tiny');
+            _stage = _Stage.failed;
+          });
+          return;
         }
-      });
-      if (!widget.allowCrop && seed == null) {
-        await _recognize(bytes);
+        // The preview never needs the full sensor resolution; 1600 px is the
+        // same cap the recognizer uses.
+        final longest = math.max(_sourceWidth, _sourceHeight);
+        final scale = longest > 1600 ? 1600 / longest : 1.0;
+        codec = await descriptor.instantiateCodec(
+          targetWidth: math.max(1, (_sourceWidth * scale).round()),
+          targetHeight: math.max(1, (_sourceHeight * scale).round()),
+        );
+        final frame = await codec.getNextFrame();
+        // stb_image on the native side ignores EXIF, while Flutter's decoder
+        // applies it. Re-encoding the upright frame keeps the preview, the
+        // corner handles and the recognizer on the same pixels.
+        final png = await frame.image.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        final upright = png?.buffer.asUint8List();
+        final bytes = upright != null && upright.isNotEmpty
+            ? upright
+            : widget.bytes;
+        _upright = bytes;
+        _originalUpright = bytes;
+        _quality = await measureImage(bytes);
+        if (!mounted) return;
+        _previews.add(frame.image);
+        final seed = widget.debugResult ?? widget.initialReading;
+        setState(() {
+          _preview = frame.image;
+          _stage = widget.allowCrop ? _Stage.crop : _Stage.processing;
+          if (seed != null) {
+            // The review screen shows a reading that was handed in instead of
+            // one produced by the native scanner. The board uses this to keep
+            // its per-symbol fixes; the widget tests use it to pin every state.
+            _result = seed;
+            _cropped = bytes;
+            _editor.text = seed.expression;
+            _resetLines(seed);
+            _stage = _Stage.result;
+          }
+        });
+        if (!widget.allowCrop && seed == null) {
+          await _recognize(bytes);
+        }
+      } finally {
+        codec?.dispose();
+        descriptor?.dispose();
+        buffer.dispose();
       }
     } catch (error) {
       if (!mounted) return;
@@ -781,7 +806,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
     if (result == null || !mounted) return;
     _brightness = result.$1;
     _contrast = result.$2;
-    final source = _upright ?? widget.bytes;
+    final source = _originalUpright ?? widget.bytes;
     setState(() => _busy = true);
     try {
       final adjusted = _brightness == 0 && _contrast == 1
@@ -825,6 +850,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       _previews.add(preview);
       setState(() {
         _upright = decoded;
+        _originalUpright = decoded;
         _preview = preview;
         _cropTurns = (_cropTurns + 1) % 4;
         _busy = false;
@@ -894,6 +920,10 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
     if (_parseError != null) return false;
     final result = _result;
     if (result == null) return true;
+    // Once the editor text changed, the per-line parse verdicts describe the
+    // old reading. `_parseError` is the fresh verdict for the current text, so
+    // do not let a stale `parseValid == false` keep Solve disabled.
+    if (_edited) return true;
     for (final index in _selectedLines) {
       if (index < 0 || index >= result.lineDetails.length) continue;
       if (result.lineDetails[index].parseValid == false) return false;
@@ -1009,7 +1039,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       Navigator.of(context).maybePop();
     },
     const SingleActivator(LogicalKeyboardKey.enter, control: true): () {
-      if (_stage == _Stage.result && !_busy && _editor.text.trim().isNotEmpty) {
+      if (_stage == _Stage.result && _canUse) {
         _use();
       }
     },

@@ -26,15 +26,21 @@ Future<Uint8List> normalizeForScanner(
         targetWidth: math.max(1, (descriptor.width * scale).round()),
         targetHeight: math.max(1, (descriptor.height * scale).round()),
       );
-      final frame = await codec.getNextFrame();
       try {
-        final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
-        if (png == null) {
-          throw const FormatException('the image could not be converted');
+        final frame = await codec.getNextFrame();
+        try {
+          final png = await frame.image.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
+          if (png == null) {
+            throw const FormatException('the image could not be converted');
+          }
+          return png.buffer.asUint8List();
+        } finally {
+          frame.image.dispose();
         }
-        return png.buffer.asUint8List();
       } finally {
-        frame.image.dispose();
+        codec.dispose();
       }
     } finally {
       descriptor.dispose();

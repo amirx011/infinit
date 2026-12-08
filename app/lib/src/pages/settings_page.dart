@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../app_version.dart';
+import '../design.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -995,7 +996,7 @@ class _QuickChip extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(100),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: OdeMotion.of(context, const Duration(milliseconds: 160)),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: selected ? c.accentSoft : Colors.transparent,
@@ -1153,7 +1154,7 @@ class _SettingsIndexItem extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(11),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: OdeMotion.of(context, const Duration(milliseconds: 160)),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
           decoration: BoxDecoration(
             color: selected ? c.accentSoft : Colors.transparent,
@@ -1244,7 +1245,7 @@ class _OptionTile extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(14),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 170),
+            duration: OdeMotion.of(context, const Duration(milliseconds: 170)),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
               color: selected ? c.accentSoft : c.cardAlt,
@@ -1330,7 +1331,7 @@ class _PaletteTile extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(14),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 170),
+            duration: OdeMotion.of(context, const Duration(milliseconds: 170)),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
             decoration: BoxDecoration(
               color: selected ? c.accentSoft : c.cardAlt,

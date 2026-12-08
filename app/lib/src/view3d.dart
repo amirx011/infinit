@@ -302,6 +302,11 @@ class Mesh3DPainter extends CustomPainter {
     }
     if (triangles.isEmpty) return;
 
+    // The projected mesh can extend past the widget while rotated or zoomed;
+    // clip it so it never paints over neighbouring widgets.
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+
     // The camera sits on the negative depth side, so larger depth is farther.
     triangles.sort((a, b) => b.depth.compareTo(a.depth));
     final base = Color.lerp(colors.accent, colors.creative, 0.35)!;
@@ -339,6 +344,7 @@ class Mesh3DPainter extends CustomPainter {
       zmax: mesh.zmax,
       colors: colors,
     );
+    canvas.restore();
   }
 
   @override
@@ -389,6 +395,7 @@ class _Mesh3DViewState extends State<Mesh3DView> {
   double _startZoom = 1.0;
   Offset _startPan = Offset.zero;
   Offset _startFocal = Offset.zero;
+  int _pointerCount = 0;
 
   bool get _moved =>
       _zoom != 1.0 ||
@@ -418,6 +425,7 @@ class _Mesh3DViewState extends State<Mesh3DView> {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onScaleStart: (details) {
+                  _pointerCount = details.pointerCount;
                   _startYaw = _yaw;
                   _startPitch = _pitch;
                   _startZoom = _zoom;
@@ -425,6 +433,17 @@ class _Mesh3DViewState extends State<Mesh3DView> {
                   _startFocal = details.localFocalPoint;
                 },
                 onScaleUpdate: (details) {
+                  if (details.pointerCount != _pointerCount) {
+                    // A finger was added or lifted mid-gesture. Re-anchor to
+                    // the current pose so the view does not jump when the
+                    // gesture switches between rotate and zoom.
+                    _pointerCount = details.pointerCount;
+                    _startYaw = _yaw;
+                    _startPitch = _pitch;
+                    _startZoom = _zoom;
+                    _startPan = _pan;
+                    _startFocal = details.localFocalPoint;
+                  }
                   setState(() {
                     if (details.pointerCount >= 2) {
                       _zoom = (_startZoom * details.scale).clamp(0.45, 8.0);
@@ -438,6 +457,7 @@ class _Mesh3DViewState extends State<Mesh3DView> {
                     }
                   });
                 },
+                onScaleEnd: (_) => _pointerCount = 0,
                 onDoubleTap: _reset,
                 child: CustomPaint(
                   key: widget.readyKey,

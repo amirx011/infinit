@@ -134,6 +134,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
       double.tryParse(c.text.trim().replaceAll('−', '-')) ?? fallback;
 
   Future<void> _run() async {
+    if (_busy) return;
     final engine = widget.engine;
     final l = widget.l10n;
     if (engine == null) {
@@ -152,6 +153,10 @@ class _TheoremsPageState extends State<TheoremsPage> {
     final xVar = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
     final a = _bound(_a, 0);
     final b = _bound(_b, 1);
+    if (widget.mode == TheoremMode.cauchy && a >= b) {
+      setState(() => _error = l.t('error.bad_interval'));
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -587,8 +592,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
           Expanded(
             child: Text(
               value,
-              textDirection: TextDirection.ltr,
-              textAlign: TextAlign.left,
+              textAlign: TextAlign.start,
               style: TextStyle(
                 fontFamily: 'DejaVu Sans Mono',
                 fontFamilyFallback: const ['monospace', 'Vazirmatn'],
@@ -716,7 +720,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
       height: 330,
       title: l.t('ui.curve_secant_and_the_promised_point'),
       curves: curves,
-      extraSeries: tangents,
+      extraSeries: [...series, ...tangents],
       markers: markers,
       guides: [a, b],
       caption: l.t('ui.the_dashed_line_joins_the_two_endpoints_the_poin'),

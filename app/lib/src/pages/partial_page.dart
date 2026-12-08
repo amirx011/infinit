@@ -43,6 +43,10 @@ class _PartialPageState extends State<PartialPage> {
   String? _error;
   bool _busy = false;
 
+  // The expression and variables actually solved, frozen for the contour map.
+  String _plotText = '';
+  List<String> _plotVars = const [];
+
   static const _examples = <String>[
     'x^2*y + y^3',
     'x^2 + y^2',
@@ -72,6 +76,7 @@ class _PartialPageState extends State<PartialPage> {
   }
 
   Future<void> _run() async {
+    if (_busy) return;
     final engine = widget.engine;
     // A previous answer must not stay on screen once a new run starts.
     if (_result != null) setState(() => _result = null);
@@ -85,6 +90,12 @@ class _PartialPageState extends State<PartialPage> {
       return;
     }
     final text = _input.text.trim();
+    final vars = _vars.text
+        .trim()
+        .split(',')
+        .map((v) => v.trim())
+        .where((v) => v.isNotEmpty)
+        .toList();
     if (text.isEmpty) {
       setState(() => _error = l.t('ui.enter_a_function'));
       return;
@@ -104,6 +115,8 @@ class _PartialPageState extends State<PartialPage> {
       if (!mounted) return;
       setState(() {
         _result = r;
+        _plotText = text;
+        _plotVars = vars;
         _busy = false;
       });
       revealWidget(_resultKey);
@@ -123,11 +136,6 @@ class _PartialPageState extends State<PartialPage> {
     final l = widget.l10n;
     final r = _result;
     final showGraphs = SettingsScope.maybeOf(context)?.showGraphs ?? true;
-    final vars = _vars.text
-        .split(',')
-        .map((v) => v.trim())
-        .where((v) => v.isNotEmpty)
-        .toList();
     final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -236,13 +244,13 @@ class _PartialPageState extends State<PartialPage> {
             child: ResultView(
               result: r,
               l10n: l,
-              visual: showGraphs && r.ok && vars.length >= 2
+              visual: showGraphs && r.ok && _plotVars.length >= 2
                   ? SurfacePlot(
                       engine: widget.engine,
-                      expression: _input.text.trim(),
+                      expression: _plotText,
                       l10n: l,
-                      xVariable: vars[0],
-                      yVariable: vars[1],
+                      xVariable: _plotVars[0],
+                      yVariable: _plotVars[1],
                       title: l.t('ui.contour_map_of_the_surface'),
                       caption: l.t(
                         'ui.colour_shows_the_value_of_f_x_y_warm_regions_are',

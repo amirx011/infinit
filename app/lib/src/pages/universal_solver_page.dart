@@ -99,13 +99,35 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
 
   String _trimBrackets(String text) {
     var value = text.trim();
-    while (value.startsWith('(') && value.endsWith(')')) {
-      value = value.substring(1, value.length - 1).trim();
-    }
-    while (value.startsWith('[') && value.endsWith(']')) {
+    while (value.length >= 2) {
+      final open = value[0];
+      final close = value[value.length - 1];
+      final pair = (open == '(' && close == ')') ||
+          (open == '[' && close == ']');
+      // `(x+1)*(x-1)` begins with "(" and ends with ")", but the first bracket
+      // closes long before the end. Stripping would corrupt the expression, so
+      // only remove a pair that encloses the whole string.
+      if (!pair || !_outerPairEncloses(value)) break;
       value = value.substring(1, value.length - 1).trim();
     }
     return value;
+  }
+
+  /// True when the first bracket of [value] closes at its final character.
+  bool _outerPairEncloses(String value) {
+    final open = value[0];
+    final close = value[value.length - 1];
+    var depth = 0;
+    for (var i = 0; i < value.length; ++i) {
+      final c = value[i];
+      if (c == open) depth++;
+      if (c == close) {
+        depth--;
+        if (depth < 0) return false;
+        if (depth == 0 && i != value.length - 1) return false;
+      }
+    }
+    return depth == 0;
   }
 
   bool _looksLikeMatrix(String text) {
@@ -136,6 +158,14 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
   }
 
   String _matrixText(String text) {
+    final lower = text.trim().toLowerCase();
+    // `det(` / `inverse(` / `rank(` open a parenthesis that the prefix strip
+    // leaves behind. Note whether we removed one so exactly one matching close
+    // is dropped afterwards; a bare `det [[..]]` has nothing to strip.
+    final hadOpenParen =
+        lower.startsWith('det(') ||
+        lower.startsWith('inverse(') ||
+        lower.startsWith('rank(');
     var value = _stripPrefix(text, const [
       'determinant of ',
       'inverse of ',
@@ -149,6 +179,9 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
       'inverse(',
       'rank(',
     ]);
+    if (hadOpenParen && value.endsWith(')')) {
+      value = value.substring(0, value.length - 1).trim();
+    }
     value = value.replaceAll('[[', '').replaceAll(']]', '');
     value = value
         .replaceAll('],[', ';')
@@ -166,6 +199,7 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
   }
 
   Future<void> _solve() async {
+    if (_busy) return;
     final engine = widget.engine;
     final l = widget.l10n;
     if (engine == null) {
@@ -195,7 +229,7 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
           params: {'matrix': _matrixText(raw)},
           lang: lang,
         );
-      } else if (RegExp(r"y\s*'|y\s*[″‴]|y''|dy\s*/\s*d[xy]|d\^?\d*y")
+      } else if (RegExp(r"y\s*'|y\s*[″‴]|y''|dy\s*/\s*d[xy]|d\^?\d*y\s*/\s*d[xy]\^?\d*")
           .hasMatch(raw)) {
         result = await engine.solveOdeAsync(raw, lang: lang);
       } else if (raw.toLowerCase().startsWith('lim')) {

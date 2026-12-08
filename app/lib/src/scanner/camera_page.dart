@@ -189,6 +189,16 @@ class _CameraScanPageState extends State<CameraScanPage>
             : l.t('scan.camera.unavailable'),
       );
       return;
+    } catch (_) {
+      // Reading the captured file or grabbing a desktop frame can fail with a
+      // FileSystemException or another I/O error; the spinner must still stop.
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _detecting = false;
+      });
+      _snack(l.t('scan.camera.unavailable'));
+      return;
     }
     if (!mounted) return;
     if (bytes == null || bytes.isEmpty) {
@@ -510,14 +520,21 @@ class _DesktopPreview extends StatefulWidget {
   State<_DesktopPreview> createState() => _DesktopPreviewState();
 }
 
-class _DesktopPreviewState extends State<_DesktopPreview> {
+class _DesktopPreviewState extends State<_DesktopPreview>
+    with WidgetsBindingObserver {
   Timer? _poll;
   Uint8List? _frame;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _frame = widget.camera.frame();
+    _startPolling();
+  }
+
+  void _startPolling() {
+    _poll?.cancel();
     _poll = Timer.periodic(const Duration(milliseconds: 66), (_) {
       final next = widget.camera.frame();
       if (next == null || !mounted) return;
@@ -526,7 +543,20 @@ class _DesktopPreviewState extends State<_DesktopPreview> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The grab thread keeps producing frames while the app is in the
+    // background; polling them would only wake the UI for nothing.
+    if (state == AppLifecycleState.resumed) {
+      _startPolling();
+    } else {
+      _poll?.cancel();
+      _poll = null;
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
     super.dispose();
   }
