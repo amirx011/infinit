@@ -107,7 +107,37 @@ nested step/check extras remain conditional.
 - **P5-03** `.gitignore` covers `scanner/build/` and `__pycache__/`; both are
   absent from `git ls-files`.
 
-## Verification (2026-12-08)
+## Second review: Gemini remediation plans
+
+Two follow-up reviews (core/scanner and Flutter) were applied item by item.
+Every item was verified against HEAD before it was changed, and each fix landed
+with a regression test that fails on the previous revision. Both plans were
+written against an older snapshot, so items already present were left as they
+were rather than re-applied.
+
+| Plan phase | Commit | Scope |
+|---|---|---|
+| core/scanner 1 | `39f332e` | calculus branch cuts, parser precedence, factorisation, LaTeX text and ODE linearity |
+| core/scanner 2 | `75f8949` | analysis windows, systems, numeric fallbacks, 3D curve/surface and implicit mesh |
+| core/scanner 3 | `089bdbe` | image dimension guards, empty atom LaTeX, fuzz driver |
+| Flutter 4 (P0) | `b147903` | scanner flow, matrix input, navigation and page routing |
+| Flutter 5 (P1) | `bc8411a` | re-entrancy, plot snapshots, scanner boxes/lifecycle, solution plans, i18n key split |
+| Flutter 6 (P2) | `5cfdddd` | write ordering, empty `ExView`, default language, tick mantissa, spoken math, reduce motion |
+
+Deliberate decisions recorded during the second review:
+
+- `curriculum_nav_test` still forbids the Cauchy and Oblique pages in
+  `_navSections`; both stay reachable as secondary routes.
+- `withoutExp` still rewrites `exp(x)^2` to `(e^x)^2` so a plot cannot read it
+  as `e^(x^2)`.
+- Charts now skip their isolate when graphs are switched off, which required
+  reading settings after the first frame instead of in `initState`.
+- The German matrix goldens moved with the English fallback: an untranslated
+  language now shows English, not Persian.
+- The optional Julia sidecar was removed; `ode_linear` and `ode_stiff` route
+  only to the C++ core (`58db0df`).
+
+## Verification (2026-12-09)
 
 | Check | Result |
 |---|---|
@@ -121,7 +151,7 @@ nested step/check extras remain conditional.
 | `PYTHONPATH=python pytest -q python/tests` | 810 passed |
 | `python3 python/tests/compare_cpp.py` | 68 pass, 1 skip, 0 fail |
 | `flutter analyze --no-pub` | clean |
-| `flutter test --no-pub` | 556 pass, 19 skip, 0 fail |
+| `flutter test --no-pub` | 587 pass, 19 skip, 0 fail |
 | Audit guards | all OK; `check_artifacts` warns about a stale local 1.0.9 APK |
 
 ## Commits
@@ -131,6 +161,15 @@ nested step/check extras remain conditional.
 - `507dae3` fuzz and oracle gaps (phase 4)
 - `6ad11dd` README geometry and 3D engine
 - `c7a2b42` opaque scanner context (P0-06)
+- `d820ef2` linalg dedup confirmation note
+- `1b2919f` drop the university framing from the Myket keywords
+- `58db0df` remove the optional Julia sidecar
+- `39f332e` Gemini core/scanner phase 1
+- `b147903` Gemini Flutter phase 4 (P0)
+- `75f8949` Gemini core/scanner phase 2
+- `089bdbe` Gemini core/scanner phase 3
+- `bc8411a` Gemini Flutter phase 5 (P1)
+- `5cfdddd` Gemini Flutter phase 6 (P2)
 
 ## Note on `core/src/linalg.cpp`
 
