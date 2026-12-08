@@ -134,9 +134,9 @@ nested step/check extras remain conditional.
 - `6ad11dd` README geometry and 3D engine
 - `c7a2b42` opaque scanner context (P0-06)
 
-## Open decision
+## Note on `core/src/linalg.cpp`
 
-`core/src/linalg.cpp` was modified by the P3-01 dedup even though an earlier
-rule said not to touch it. The change only removes the duplicated helpers in
-favour of `topic_common.hpp` and keeps behaviour; revert it only if that rule
-still stands.
+`core/src/linalg.cpp` is part of the P3-01 dedup: it now includes
+`topic_common.hpp` and drops its local copies of `baseId`/`failCode`. The
+owner confirmed the older "do not touch" note no longer applies, so the change
+stays. Behaviour is unchanged and both the Release and ASan+UBSan cores pass.
