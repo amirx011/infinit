@@ -195,9 +195,12 @@ the compact converter has never claimed unknown-function application.
   standalone bench.  No phone was attached to this machine, so only the APK
   sizes in that report were measured after packaging.  The local x86_64
   emulators crash during startup (qemu SIGSEGV), so they could not stand in.
-- Packaging exists for Android and Linux.  `scripts/build_windows.ps1` neither
-  stages ONNX Runtime nor passes `INFINIT_NEURAL_SCANNER`, so a Windows build
-  keeps the template reader until a Windows runtime is staged and wired.
+- Packaging exists for Android, Linux and Windows.  `scripts/build_windows.ps1`
+  stages the win-x64 runtime and the weights, passes `INFINIT_NEURAL_SCANNER`
+  and bundles `onnxruntime.dll` when `INFINIT_RECOGNIZER=1`; the release
+  workflow still builds Windows classical, so that path has not been run on a
+  Windows runner yet.  The Android release job now builds the per-ABI splits
+  with the recognizer and leaves the universal APK classical.
 - The universal APK grows by three copies of the runtime if all ABIs are built
   with `INFINIT_RECOGNIZER=1`; the approved budget is per-split, so a release
   that ships the recognizer should prefer `--split-per-abi`.

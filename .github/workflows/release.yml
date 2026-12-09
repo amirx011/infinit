@@ -3,6 +3,8 @@ name: Release builds
 # Builds every shipping file on GitHub-hosted runners and publishes a release:
 # the Linux tarball, .deb, RPM and AppImage, the universal Android APK plus one APK
 # per phone architecture, and the Windows installer with its portable zip.
+# The per-architecture Android APKs carry the ONNX formula recognizer; the
+# universal APK and the desktop bundles stay on the classical reader.
 #
 # Run it from the Actions tab and it moves app/pubspec.yaml to the next version
 # (1.0.1, 1.0.2, ... 1.0.9, 1.1.0, ... 1.9.9, 2.0.0), commits that, tags it and
@@ -230,6 +232,12 @@ jobs:
           fi
 
       - name: Build one APK per phone architecture
+        # The per-ABI splits are the recognizer artifact: each carries one
+        # ONNX Runtime instead of three, and the weights are fetched here.  The
+        # universal APK above stays the classical fallback.
+        env:
+          INFINIT_RECOGNIZER: "1"
+          INFINIT_NEURAL_REVIEW: "1"
         run: ./scripts/build_android_apks.sh
 
       - name: Write the checksums

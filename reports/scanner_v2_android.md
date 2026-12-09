@@ -203,3 +203,11 @@ beam alternatives in the background; the user never waits 3.8x longer for the
 reading itself. The next on-device run should
 confirm the packaged model still loads with 2 threads and re-check the 0.5–1.0 s
 reading; the numbers above came from the standalone bench.
+
+The emulator route was tried again for the packaged path and is still closed:
+`infinit30` and `infinit_test2` reach `adb` and then kill qemu with SIGSEGV,
+including the software-only combination (`-accel off -gpu off`) and TCG with
+SwiftShader.  A bootable x86_64 guest would not answer the arm64 timing
+question anyway.  The release workflow now builds the per-ABI splits with
+`INFINIT_RECOGNIZER=1` and `INFINIT_NEURAL_REVIEW=1`, so the next tagged
+release produces the recognizer artifacts without a manual switch.

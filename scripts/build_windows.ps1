@@ -9,6 +9,15 @@
 #   -SkipInstaller   build the app bundle only
 #   -Clean           remove previous build folders first
 #   -NoBootstrap     never download or install tools; build dependencies still download
+#
+# The formula recognizer is opt-in, matching Android and Linux:
+#
+#   $env:INFINIT_RECOGNIZER = '1'
+#   powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
+#
+# That fetches ONNX Runtime and the INT8 weights, builds odecore.dll against
+# the runtime and bundles onnxruntime.dll next to it.  INFINIT_NEURAL_REVIEW=1
+# additionally turns on the beam alternatives in the review sheet.
 
 [CmdletBinding()]
 param(
@@ -31,6 +40,22 @@ $VersionLine = Select-String -Path (Join-Path $AppDir 'pubspec.yaml') -Pattern '
 if (-not $VersionLine) { throw 'Could not read the version from app\pubspec.yaml.' }
 $Version = ($VersionLine.Line -replace '^version:\s*', '' -replace '\+.*$', '').Trim()
 if (-not $Version) { throw 'The version in app\pubspec.yaml is empty.' }
+
+# The recognizer is opt-in on Windows for the same reason as on Android and
+# Linux: the runtime and the weights add about 36 MB.  INFINIT_RECOGNIZER=1
+# stages both, builds odecore.dll against the runtime and passes the Dart
+# defines that turn the neural reader on.
+$Recognizer = ($env:INFINIT_RECOGNIZER -eq '1')
+$OnnxVersion = if ($env:ONNXRUNTIME_VERSION) { $env:ONNXRUNTIME_VERSION } else { '1.32.0' }
+$OrtRoot = Join-Path $Root 'scanner\third_party\onnxruntime'
+$ModelSource = Join-Path $Root 'scanner\data\model_v2'
+$ModelAssets = Join-Path $AppDir 'assets\scanner\model_v2'
+$ModelFiles = @('encoder_model.onnx', 'decoder_model.onnx', 'vocab.txt')
+$ModelHashes = @{
+    'encoder_model.onnx' = 'bc981519ead2f17d9fac2b001cf525928f58fe86ba423dc607cfa068df9540d5'
+    'decoder_model.onnx' = '5dabf5feb176279b68839ab21988cd9919aa3ea9281e2764765f494d2e8e1868'
+    'vocab.txt'          = 'aa4f0f8d239b239f2f4119ac71c0d5974a569e44d412ac97fad247a1e08358e4'
+}
 
 function Write-Step([string]$Text) {
     Write-Host ""
@@ -164,6 +189,92 @@ function Find-InnoSetup {
     return $found | Sort-Object -Descending | Select-Object -First 1
 }
 
+function Get-Sha256([string]$Path) {
+    return (Get-FileHash -Path $Path -Algorithm SHA256).Hash.ToLower()
+}
+
+function Ensure-OnnxRuntime {
+    $include = Join-Path $OrtRoot 'include\onnxruntime_cxx_api.h'
+    $dll = Join-Path $OrtRoot 'lib\onnxruntime.dll'
+    $importLib = Join-Path $OrtRoot 'lib\onnxruntime.lib'
+    if ((Test-Path $include) -and (Test-Path $dll) -and (Test-Path $importLib)) {
+        Write-Host "    ONNX Runtime already staged in $OrtRoot"
+        return
+    }
+    if ($NoBootstrap) {
+        throw "ONNX Runtime is not staged in $OrtRoot and -NoBootstrap was used."
+    }
+    Write-Step "Staging ONNX Runtime $OnnxVersion (win-x64)"
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("infinit-ort-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $OrtRoot 'include') | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $OrtRoot 'lib') | Out-Null
+    try {
+        $zip = Join-Path $tmp 'ort.zip'
+        $url = "https://github.com/microsoft/onnxruntime/releases/download/v$OnnxVersion/onnxruntime-win-x64-$OnnxVersion.zip"
+        try {
+            Save-File $url $zip
+            Expand-Archive -Path $zip -DestinationPath $tmp -Force
+            $extracted = Join-Path $tmp "onnxruntime-win-x64-$OnnxVersion"
+            Copy-Item (Join-Path $extracted 'include\*.h') (Join-Path $OrtRoot 'include') -Force
+            Copy-Item (Join-Path $extracted 'lib\onnxruntime.dll') (Join-Path $OrtRoot 'lib') -Force
+            Copy-Item (Join-Path $extracted 'lib\onnxruntime.lib') (Join-Path $OrtRoot 'lib') -Force
+        }
+        catch {
+            Write-Warning "The release zip failed ($($_.Exception.Message)); trying NuGet."
+            $nupkg = Join-Path $tmp 'ort.nupkg'
+            Save-File "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$OnnxVersion/microsoft.ml.onnxruntime.$OnnxVersion.nupkg" $nupkg
+            $nupkgZip = Join-Path $tmp 'ort-nupkg.zip'
+            Copy-Item $nupkg $nupkgZip -Force
+            $nuget = Join-Path $tmp 'nuget'
+            Expand-Archive -Path $nupkgZip -DestinationPath $nuget -Force
+            Copy-Item (Join-Path $nuget 'build\native\include\*.h') (Join-Path $OrtRoot 'include') -Force
+            Copy-Item (Join-Path $nuget 'runtimes\win-x64\native\onnxruntime.dll') (Join-Path $OrtRoot 'lib') -Force
+            Copy-Item (Join-Path $nuget 'runtimes\win-x64\native\onnxruntime.lib') (Join-Path $OrtRoot 'lib') -Force
+        }
+    }
+    finally {
+        Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+    }
+    if (-not (Test-Path $include) -or -not (Test-Path $dll) -or -not (Test-Path $importLib)) {
+        throw "ONNX Runtime staging failed; $OrtRoot is incomplete."
+    }
+}
+
+function Clear-ScannerModel {
+    foreach ($name in $ModelFiles) {
+        Remove-Item (Join-Path $ModelAssets $name) -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Ensure-ScannerModel {
+    $missing = @($ModelFiles | Where-Object {
+        $path = Join-Path $ModelSource $_
+        -not (Test-Path $path) -or (Get-Item $path).Length -eq 0
+    })
+    if ($missing.Count -gt 0) {
+        if ($NoBootstrap) {
+            throw "Formula weights are missing from $ModelSource and -NoBootstrap was used."
+        }
+        Write-Step 'Fetching the INT8 formula weights'
+        $base = 'https://github.com/amirx011/infinit/releases/download/scanner-model-v2-int8'
+        foreach ($name in $missing) {
+            Save-File "$base/$name" (Join-Path $ModelSource $name)
+        }
+    }
+    foreach ($name in $ModelFiles) {
+        $actual = Get-Sha256 (Join-Path $ModelSource $name)
+        if ($actual -ne $ModelHashes[$name]) {
+            throw "$name does not match the measured weights (expected $($ModelHashes[$name]), got $actual)."
+        }
+    }
+    New-Item -ItemType Directory -Force -Path $ModelAssets | Out-Null
+    foreach ($name in $ModelFiles) {
+        Copy-Item (Join-Path $ModelSource $name) (Join-Path $ModelAssets $name) -Force
+    }
+    Write-Host "    Formula weights staged in $ModelAssets"
+}
+
 if ($Clean) {
     Write-Step 'Cleaning previous builds'
     Remove-Item -Recurse -Force (Join-Path $AppDir 'build\windows') -ErrorAction SilentlyContinue
@@ -193,9 +304,26 @@ try {
     & $flutter config --enable-windows-desktop | Out-Null
 
     Write-Step 'Building the native engine (odecore.dll)'
+    $onnxOption = '-DODE_SCANNER_ONNX=OFF'
+    if ($Recognizer) {
+        Ensure-OnnxRuntime
+        Ensure-ScannerModel
+        $env:ONNXRUNTIME_ROOT = $OrtRoot
+        $onnxOption = '-DODE_SCANNER_ONNX=ON'
+    }
+    else {
+        Clear-ScannerModel
+    }
     & $cmake -S $CoreDir -B $CoreBuild -A x64 `
-        -DODE_BUILD_TESTS=OFF -DODE_BUILD_STATIC=OFF
+        -DODE_BUILD_TESTS=OFF -DODE_BUILD_STATIC=OFF $onnxOption
     if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed.' }
+    if ($Recognizer) {
+        $cache = Join-Path $CoreBuild 'CMakeCache.txt'
+        $found = Select-String -Path $cache -Pattern '^ONNXRUNTIME_LIBRARY:FILEPATH=(.+)$'
+        if (-not $found -or $found.Matches[0].Groups[1].Value -match 'NOTFOUND') {
+            throw 'The recognizer was requested but CMake did not find ONNX Runtime.'
+        }
+    }
     & $cmake --build $CoreBuild --config Release --parallel
     if ($LASTEXITCODE -ne 0) { throw 'Native engine build failed.' }
     $dll = Join-Path $CoreBuild 'lib\Release\odecore.dll'
@@ -214,7 +342,14 @@ try {
             & $flutter pub get
         }
         Write-Step 'Building the Flutter app'
-        & $flutter build windows --release
+        $dartDefines = @()
+        if ($Recognizer) {
+            $dartDefines += '--dart-define=INFINIT_NEURAL_SCANNER=true'
+            if ($env:INFINIT_NEURAL_REVIEW -eq '1') {
+                $dartDefines += '--dart-define=INFINIT_NEURAL_REVIEW=true'
+            }
+        }
+        & $flutter build windows --release --no-pub @dartDefines
         if ($LASTEXITCODE -ne 0) { throw 'flutter build windows failed.' }
     }
     finally {
@@ -227,6 +362,10 @@ try {
         throw 'infinit.exe was not produced.'
     }
     Copy-Item $dll (Join-Path $bundle 'odecore.dll') -Force
+    if ($Recognizer) {
+        Write-Step 'Bundling ONNX Runtime'
+        Copy-Item (Join-Path $OrtRoot 'lib\onnxruntime.dll') (Join-Path $bundle 'onnxruntime.dll') -Force
+    }
 
     # libodecore.dll links OpenCV when it is present, so its runtime DLLs must
     # travel with the bundle. Without them the engine cannot load at all, which

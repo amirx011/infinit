@@ -887,3 +887,26 @@ reuses an already staged runtime unless `FORCE_FETCH=1`.  Verified with a full
 `INFINIT_RECOGNIZER=1 INFINIT_NEURAL_REVIEW=1 ./scripts/build_linux.sh`:
 `ldd` resolves the runtime from the bundle and the weights are in
 `data/flutter_assets/assets/scanner/model_v2/`.
+
+## D-096 — Windows can build the recognizer, but its release job stays classical
+`scripts/build_windows.ps1` now mirrors the other build scripts when
+`INFINIT_RECOGNIZER=1`: it stages ONNX Runtime for win-x64 (GitHub release zip,
+NuGet fallback), verifies and stages the INT8 weights, configures the core with
+`ODE_SCANNER_ONNX=ON`, passes `INFINIT_NEURAL_SCANNER`, bundles
+`onnxruntime.dll` and fails when CMake did not find the runtime.  The GitHub
+release workflow flips only the Android per-ABI job; the Windows runner has not
+executed this path, and a failed runtime or weight download there would take
+the installer down with it, so Windows stays classical in CI until the script
+has run on a real Windows machine.  This is deliberate, not an accidental
+platform gap.
+
+## D-097 — The classical scanner is not deleted without measured parity
+The proposal deletes the classical sources, `glyph_templates.bin` and the old
+scanner tests, and routes ink through the same model.  The shipped code keeps
+them: the ink path still uses `segmentInk`/`readOutcome`, no handwriting corpus
+has been measured against the recognizer, and the photo comparison is 34/36
+identical expressions on a synthetic corpus, not parity on camera input.
+Deleting the old tests to prove the migration would also break the rule that a
+passing test is never removed for a change.  `reports/scanner_v2_completion.md`
+lists each requirement as done, partial or deferred, so this stays an explicit
+deviation rather than an implied completion.

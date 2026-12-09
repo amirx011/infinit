@@ -173,6 +173,13 @@ alternatives in the review sheet. Use the per-ABI script for Android: a
 recognizer universal APK would carry three runtimes, while each split carries
 one. The universal `./scripts/build_android.sh` stays available and classical.
 
+Windows uses the same switch and stages the win-x64 runtime itself:
+
+```powershell
+$env:INFINIT_RECOGNIZER = '1'
+powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
+```
+
 Without that switch the build is byte-for-byte the classical reader: no ONNX
 Runtime, no weights, and the same tests.
 
