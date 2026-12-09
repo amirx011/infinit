@@ -38,12 +38,13 @@ class ScannerModelAssets {
       return null;
     }
 
-    final dir = Directory('$root${Platform.pathSeparator}model_v2');
+    final dir = Directory('$base${Platform.pathSeparator}model_v2');
     try {
       var current = true;
       for (final name in files) {
         final file = File('${dir.path}${Platform.pathSeparator}$name');
-        if (!await file.exists() || await file.length() != payload[name]!.length) {
+        if (!await file.exists() ||
+            await file.length() != payload[name]!.length) {
           current = false;
           break;
         }
@@ -59,6 +60,13 @@ class ScannerModelAssets {
       return dir.path;
     } catch (_) {
       return null;
+    } finally {
+      // rootBundle caches every byte it loads; without this the 31 MB pair
+      // stays in the Dart heap for the life of the process even though the
+      // native session owns the files now.
+      for (final name in files) {
+        source.evict('$assetPrefix$name');
+      }
     }
   }
 

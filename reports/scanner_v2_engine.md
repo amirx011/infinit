@@ -112,7 +112,10 @@ The recognizer is additive in the app too:
   stale weights otherwise. Missing weights fail the build when the switch is on.
 - `ScannerModelAssets` stages the bundled files once per install into the app's
   private directory (Android `filesDir` through the settings channel, XDG data
-  on desktop) and `ScannerEngine.loadNeural` calls `scanner_model_load`.
+  on desktop) and `ScannerEngine.loadNeural` calls `scanner_model_load`.  It
+  compares lengths so a current copy is not rewritten on every launch, and it
+  evicts rootBundle's cached bytes afterwards; otherwise the 31 MB pair would
+  stay in the Dart heap for the life of the process.
 - `INFINIT_NEURAL_SCANNER=true` routes `read()` through `scanner_read_neural`;
   any failure falls back to the template reader, so a photo is never lost.
 - `INFINIT_NEURAL_REVIEW=true` also runs the beam (`top_n=4`) for the review
