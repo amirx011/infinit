@@ -14,8 +14,12 @@
 # checked, not just the timing.
 set -euo pipefail
 
-ORT_DIR=${1:?ort lib dir}
-MODEL_DIR=${2:?model dir}
+ORT_DIR=${1:-${ORT_DIR:-}}
+MODEL_DIR=${2:-${MODEL_DIR:-}}
+if [ -z "$ORT_DIR" ] || [ -z "$MODEL_DIR" ]; then
+  echo "usage: $0 <ort-lib-dir> <model-dir> [serial]" >&2
+  exit 2
+fi
 SERIAL=${3:-}
 ADB=(adb)
 [ -n "$SERIAL" ] && ADB=(adb -s "$SERIAL")
@@ -28,17 +32,35 @@ PY=${PY:-/tmp/opencode/spike-venv/bin/python}
 REMOTE=/data/local/tmp/mfr
 THREADS=${THREADS:-"1 2 4"}
 RUNS=${RUNS:-3}
+MODEL_EXT=${MODEL_EXT:-onnx}
+
+# Accept either the extracted AAR root (headers/ + jni/arm64-v8a/) or the
+# directory holding libonnxruntime.so next to a sibling headers/ dir.
+if [ -d "$ORT_DIR/jni/arm64-v8a" ]; then
+  ORT_LIB=$ORT_DIR/jni/arm64-v8a
+  ORT_INC=$ORT_DIR/headers
+else
+  ORT_LIB=$ORT_DIR
+  ORT_INC=$(cd "$ORT_DIR/.." && pwd)/headers
+fi
 
 if [ ! -x "$BENCH" ]; then
   "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++" \
-    -std=c++17 -O2 -I "$ORT_DIR/../headers" "$HERE/android_bench.cpp" \
-    -o "$BENCH" -L "$ORT_DIR" -lonnxruntime
+    -std=c++17 -O2 -I "$ORT_INC" "$HERE/android_bench.cpp" \
+    -o "$BENCH" -L "$ORT_LIB" -lonnxruntime
 fi
 
 "${ADB[@]}" shell rm -rf "$REMOTE"
 "${ADB[@]}" shell mkdir -p "$REMOTE"
-"${ADB[@]}" push "$BENCH" "$ORT_DIR/libonnxruntime.so" \
-  "$MODEL_DIR/encoder_model.onnx" "$MODEL_DIR/decoder_model.onnx" "$REMOTE/" >/dev/null
+"${ADB[@]}" push "$BENCH" "$REMOTE/mfr_bench" >/dev/null
+"${ADB[@]}" push "$ORT_LIB/libonnxruntime.so" \
+  "$MODEL_DIR/encoder_model.$MODEL_EXT" "$MODEL_DIR/decoder_model.$MODEL_EXT" "$REMOTE/" >/dev/null
+"${ADB[@]}" shell chmod 755 "$REMOTE/mfr_bench"
+# onnxruntime-android links the shared C++ runtime the same way the AAR does.
+STL_LIB=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so
+if [ -f "$STL_LIB" ]; then
+  "${ADB[@]}" push "$STL_LIB" "$REMOTE/" >/dev/null
+fi
 for f in "$RGB_DIR"/*.rgb; do
   "${ADB[@]}" push "$f" "$REMOTE/" >/dev/null
 done
@@ -50,7 +72,7 @@ echo "cores:  $("${ADB[@]}" shell nproc | tr -d '\r')"
 for rgb in "$RGB_DIR"/*.rgb; do
   name=$(basename "$rgb" .rgb)
   for t in $THREADS; do
-    line=$("${ADB[@]}" shell "cd $REMOTE && LD_LIBRARY_PATH=. ./mfr_bench encoder_model.onnx decoder_model.onnx $(basename "$rgb") $t $RUNS" | tr -d '\r')
+    line=$("${ADB[@]}" shell "cd $REMOTE && LD_LIBRARY_PATH=. ./mfr_bench encoder_model.$MODEL_EXT decoder_model.$MODEL_EXT $(basename "$rgb") $t $RUNS" | tr -d '\r')
     echo "$name threads=$t $line"
   done
 done | tee /tmp/mfr_android.out

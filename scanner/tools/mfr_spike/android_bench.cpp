@@ -14,6 +14,7 @@
 #include <onnxruntime_cxx_api.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -22,6 +23,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace {
@@ -73,11 +75,17 @@ int main(int argc, char** argv) {
   }
   const int threads = argc > 4 ? std::atoi(argv[4]) : 4;
   const int runs = argc > 5 ? std::atoi(argv[5]) : 2;
+  const std::string ep = argc > 6 ? argv[6] : "cpu";
 
   Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "mfr_bench");
   Ort::SessionOptions opts;
   opts.SetIntraOpNumThreads(std::max(1, threads));
   opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+  // Provider names, not the legacy C helpers: the 1.32 shared library no
+  // longer exports those, and this Android build ships XNNPACK but not NNAPI.
+  if (ep == "xnnpack") {
+    opts.AppendExecutionProvider("XNNPACK");
+  }
 
   const double t0 = nowMs();
   Ort::Session encoder(env, argv[1], opts);
@@ -139,8 +147,8 @@ int main(int argc, char** argv) {
     decodeMs = nowMs() - td;
   }
 
-  std::printf("{\"threads\":%d,\"runs\":%d,\"load_encoder_ms\":%.1f,\"load_decoder_ms\":%.1f,",
-              threads, std::max(1, runs), loadEncoderMs, loadDecoderMs);
+  std::printf("{\"threads\":%d,\"runs\":%d,\"ep\":\"%s\",\"load_encoder_ms\":%.1f,\"load_decoder_ms\":%.1f,",
+              threads, std::max(1, runs), ep.c_str(), loadEncoderMs, loadDecoderMs);
   std::printf("\"encode_ms\":%.1f,\"decode_ms\":%.1f,\"tokens\":%d,\"ids\":[", encodeMs, decodeMs,
               tokens);
   for (size_t i = 0; i < ids.size(); ++i) {

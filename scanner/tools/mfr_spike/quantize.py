@@ -34,10 +34,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default="breezedeus/pix2text-mfr")
     ap.add_argument("--per-channel", action="store_true")
+    ap.add_argument("--ops", default="",
+                    help="comma-separated op types to quantize; empty means onnxruntime's default")
+    ap.add_argument("--suffix", default="-int8", help="directory suffix for the output")
     args = ap.parse_args()
 
     src = cache_root() / args.repo.replace("/", "--")
-    dst = src.with_name(src.name + "-int8")
+    dst = src.with_name(src.name + args.suffix)
     dst.mkdir(parents=True, exist_ok=True)
     if not (src / "encoder_model.onnx").exists():
         print(f"missing fp32 weights in {src}; run fetch_model.py", file=sys.stderr)
@@ -50,6 +53,7 @@ def main() -> int:
             model_output=str(dst / name),
             weight_type=QuantType.QInt8,
             per_channel=args.per_channel,
+            op_types_to_quantize=args.ops.split(",") if args.ops else None,
         )
         before = (src / name).stat().st_size
         after = (dst / name).stat().st_size

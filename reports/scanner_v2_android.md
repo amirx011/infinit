@@ -58,6 +58,62 @@ mobile package carries those kernels is a device test, not something to assume.
 If it does not, the remaining option is a trimmed ORT built from source, which
 this sandbox cannot fetch.
 
+## Device measurement (Samsung SM-A175F, MediaTek MT6789, 8 cores, Android 17)
+
+Full `onnxruntime-android` 1.32, INT8 weights, CPU provider, greedy decoding,
+two runs per case after one warm-up:
+
+| Case | Tokens | Encode | Decode | Total |
+|---|---|---|---|---|
+| `0000` (linear) | 9 | 360 ms | 134 ms | 494 ms |
+| `integral` | 19 | 382 ms | 301 ms | 683 ms |
+| `0008` (trig) | 22 | 368 ms | 340 ms | 708 ms |
+| `0003` (nested fraction) | 23 | 439 ms | 441 ms | 880 ms |
+| `matrix` | 38 | 367 ms | 639 ms | 1 006 ms |
+
+Threads matter less than on desktop and the sweet spot is 2, not 4: this SoC is
+2×Cortex-A76 + 6×A55, and 4 or 6 intra-op threads are slower than 2 (e.g.
+`0003` 791 ms at 4 threads but 1 281 ms at 6). One thread costs about 1.7× on
+the encoder (663 ms) but the decoder degrades less.
+
+Model load from the pushed files is 250 ms (encoder) + 220 ms (decoder) once,
+so the engine must stay resident after the first scan — it cannot be built per
+recognition.
+
+All five readings decoded to the same LaTeX the desktop produced, so INT8 on
+arm64 is numerically sound on this device.
+
+`XNNPACK` crashes this quantized graph, and this build exposes no `NNAPI`
+provider at all (its provider list is DML/QNN/OpenVINO/SNPE/XNNPACK/WebNN/
+WebGPU/CoreML/MIGraphX), so there is no accelerator path to try.
+
+## `onnxruntime-mobile` is a dead end for this model
+
+The 3.7 MB mobile runtime rejects the graph twice over:
+
+1. plain `.onnx` input: "ONNX format model is not supported in this build" — it
+   only loads ORT-format models, so the weight pair has to be converted with
+   `convert_onnx_models_to_ort`;
+2. after conversion: missing `ConvInteger` (quantized convolution), then, with
+   `MatMul`-only quantization, missing `Where`.
+
+`Where` is not an artefact of quantization: it is in the original fp32 encoder
+(`/embeddings/Where_0`, `/embeddings/Where_1`, from the ViT position-embedding
+interpolation branch). The mobile package's op set simply does not include it,
+so the only ways past it are a model re-export without that branch (we do not
+have the PyTorch weights) or a custom ORT build with that op added.
+
+## Size decision this forces
+
+| Packing | Growth on the arm64 split |
+|---|---|
+| model + full ORT, native libs uncompressed (AGP default) | ≈ 67 MB → the split lands near 105 MB |
+| model + full ORT, native libs compressed (`extractNativeLibs`) | ≈ 36 MB (31.1 MB model is 22.5 MB gzipped, 36.3 MB lib is 13.7 MB gzipped) |
+| model + mobile ORT | ≈ 35 MB, but the runtime cannot load the model |
+
+So the realistic options are full ORT with compressed native libraries, or a
+trimmed custom ORT build (needs the source, which this sandbox cannot fetch).
+
 ## What blocked the device number
 
 - No phone is attached (`adb devices` empty).
@@ -82,9 +138,12 @@ with the real tokenizer to confirm the reading is still correct on device.
 
 ## Decisions taken from this pass
 
-1. Ship INT8, greedy, 4 threads as the candidate default.
-2. Do not adopt full `onnxruntime-android`; it breaks the size budget.
-3. Treat `onnxruntime-mobile` 1.18.0 as the leading candidate and make "does it
-   run this INT8 graph" the first device check.
-4. Keep the classical pipeline as default until the device run and the
-   LaTeX→Infinit converter both exist.
+1. Ship INT8, greedy, 2 threads on Android (4 on desktop).
+2. `onnxruntime-mobile` cannot run this graph; drop it unless a model re-export
+   without the position-embedding `Where` ever appears.
+3. Full `onnxruntime-android` is acceptable only with compressed native
+   libraries (~36 MB growth); uncompressed it grows the split by ~67 MB.
+4. One reading costs 0.5–1.0 s on a mid-range phone, so the UI needs a progress
+   state and `scanner_cancel()` from the first day the engine is wired in.
+5. Keep the classical pipeline as default until the LaTeX→Infinit converter
+   exists and this engine is opt-in.
