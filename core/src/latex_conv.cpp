@@ -115,8 +115,64 @@ void replaceAll(std::string& s, const std::string& from, const std::string& to) 
     }
 }
 
+// The recognizer writes `\mathrm { x }` and `\operatorname* { l i m }`; the
+// tokenizer wants the group glued to its command.  Only control words are
+// touched, so `\ ` (control space) and `\\` keep their meaning.
+std::string squeezeControlSpaces(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    size_t i = 0;
+    while (i < s.size()) {
+        if (s[i] != '\\' || i + 1 >= s.size() ||
+            !std::isalpha(static_cast<unsigned char>(s[i + 1]))) {
+            out += s[i++];
+            continue;
+        }
+        size_t nameEnd = i + 1;
+        while (nameEnd < s.size() &&
+               std::isalpha(static_cast<unsigned char>(s[nameEnd]))) {
+            ++nameEnd;
+        }
+        out.append(s, i, nameEnd - i);
+        size_t after = nameEnd;
+        while (after < s.size() &&
+               std::isspace(static_cast<unsigned char>(s[after]))) {
+            ++after;
+        }
+        if (after < s.size() && s[after] == '{') {
+            i = after;
+        } else {
+            out.append(s, nameEnd, after - nameEnd);
+            i = after;
+        }
+    }
+    return out;
+}
+
+// `\operatorname*` is the subscripted form; the star is layout, not a factor,
+// and the tokenizer would read it as a multiplication.
+void eraseOperatorStar(std::string& s) {
+    const std::string name = "\\operatorname";
+    size_t pos = 0;
+    while ((pos = s.find(name, pos)) != std::string::npos) {
+        size_t star = pos + name.size();
+        while (star < s.size() &&
+               std::isspace(static_cast<unsigned char>(s[star]))) {
+            ++star;
+        }
+        if (star < s.size() && s[star] == '*') {
+            s.erase(star, 1);
+            pos = star;
+        } else {
+            pos += name.size();
+        }
+    }
+}
+
 std::string normalize(const std::string& raw) {
     std::string s = mapUnicode(raw);
+    s = squeezeControlSpaces(s);
+    eraseOperatorStar(s);
     // Font/switch commands whose braces are only decoration.
     for (const char* cmd : {"\\mathrm{", "\\mathit{", "\\mathbf{", "\\mathsf{",
                             "\\mathtt{", "\\boldsymbol{"}) {
@@ -580,6 +636,9 @@ struct Parser {
         switch (tk.k) {
             case Tk::Num: ++i; return mk(Nk::Num, tk.s);
             case Tk::Ident: ++i; return mk(Nk::Sym, tk.s);
+            // A prime inside a group is still a derivative: f^{'} is how the
+            // recognizer writes f'.
+            case Tk::Prime: ++i; return mk(Nk::Sym, "'");
             case Tk::LParen: ++i; { Node e = parseExpr(); expect(Tk::RParen, "')'"); return e; }
             case Tk::LBrace: ++i; { Node e = parseExpr(); expect(Tk::RBrace, "'}'"); return e; }
             case Tk::LBracket: ++i; { Node e = parseExpr(); expect(Tk::RBracket, "']'"); return e; }

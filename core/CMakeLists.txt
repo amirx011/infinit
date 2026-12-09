@@ -10,6 +10,7 @@ set(ODE_SOURCES
     src/expr.cpp
     src/latex_text.cpp
     src/latex_conv.cpp
+    src/latex_doc.cpp
     src/parse.cpp
     src/algebra.cpp
     src/simplify_strong.cpp
@@ -244,6 +245,9 @@ if(ODE_BUILD_TESTS)
   add_executable(odetest_latex_conv test/test_latex_conv.cpp)
   target_link_libraries(odetest_latex_conv PRIVATE odecore)
 
+  add_executable(odetest_latex_doc test/test_latex_doc.cpp)
+  target_link_libraries(odetest_latex_doc PRIVATE odecore)
+
   add_executable(odetest_calculus_topics test/test_calculus_topics.cpp)
   target_link_libraries(odetest_calculus_topics PRIVATE odecore)
 
@@ -280,6 +284,7 @@ if(ODE_BUILD_TESTS)
   add_test(NAME topic_regressions COMMAND odetest_topic_regressions)
   add_test(NAME geometry COMMAND odetest_geometry)
   add_test(NAME latex_conv COMMAND odetest_latex_conv)
+  add_test(NAME latex_doc COMMAND odetest_latex_doc)
   add_test(NAME ode_policy COMMAND odetest_policy)
 
   # 250 independent sweep cases, registered one by one so a regression names
