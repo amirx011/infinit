@@ -155,6 +155,24 @@ INFINIT_LIB=<build>/lib/libodecore.so LD_LIBRARY_PATH=<ort>/lib \
   flutter test test/scanner_neural_read_test.dart
 ```
 
+## Bundled corpus through the app path
+
+The same test reads all 36 `scanner/samples` images (18 renders and their
+photo variants) with INT8 and greedy decoding.  All 36 return `status:"ok"`,
+convert to a document, and keep the expected expression: integral, limit, sum,
+system, matrix, derivative, the fraction/root/power/log/trig families, and the
+plain-text variants.  The type is right as well -- `integral`, `limit`, `sum`,
+`system`, `matrix`, `expression` -- so the review screen's parts and the
+workbench fields receive the right shape for every sample.
+
+One limitation is visible in that sweep: `f(x)` becomes `fx` in the compact
+form, because the expression converter reads an unknown name followed by a
+group as an implicit product (`f*x`), and a parenthesis around a single symbol
+is transparent.  The core parser splits short letter runs, so `fx` parses back
+as `f*x`; the reading is consistent, but a user who meant function application
+sees a product.  Known functions (`sin`, `ln`, `sqrt`, ...) are unaffected, and
+the compact converter has never claimed unknown-function application.
+
 ## Still open
 
 - The first on-device app run with the packaged model should re-measure load,

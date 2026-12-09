@@ -129,6 +129,60 @@ void main() {
     }
   }, skip: _unavailable());
 
+  test('every bundled sample reads and converts as before', () async {
+    final engine = await ScannerEngine.load(bundle: _CheckoutBundle());
+    final staging = await Directory.systemTemp.createTemp('infinit-neural-');
+    addTearDown(() => staging.delete(recursive: true));
+    expect(
+      await engine.loadNeural(bundle: _CheckoutBundle(), stageRoot: staging.path),
+      isTrue,
+    );
+
+    // The corpus is the measured reference for the whole path: decode, ONNX,
+    // LaTeX, conversion.  A change here means a sample was lost, not merely
+    // spelled differently: the comparison is the expression the app hands on.
+    const expected = <String, (String, String)>{
+      'derivative': ('expression', '(dy)/(dx)=3x^2-2x'),
+      'fraction': ('expression', '(x+1)/(x-3)=2'),
+      'integral': ('integral', 'integral(x^2, x, 0, 1)'),
+      'limit': ('limit', 'lim(sin(x)/x, x->0)'),
+      'linear': ('expression', '3x+5=2x-7'),
+      'log': ('expression', 'ln(x+1)+ln(x-1)=0'),
+      'matrix': ('matrix', '[[1,2],[3,4]]'),
+      'mixed': ('expression', 'fx=(x^2-1)/(x+2)'),
+      'nested_fraction': ('expression', '(1/x+1)/(x^2-4)'),
+      'plain_frac_like': ('expression', 'x+1=2(x-3)'),
+      'plain_linear': ('expression', '3x+5=2x-7'),
+      'plain_trig': ('expression', 'sin(2x)=cos(x)'),
+      'power': ('expression', '2^(x+1)=8'),
+      'quadratic': ('expression', 'x^2-5x+6=0'),
+      'root': ('expression', 'sqrt(x^2+9)=x-1'),
+      'sum': ('sum', 'sum(1/(n^2), n=1, inf)'),
+      'system': ('system', '2x+y=5,x-y=1'),
+      'trig': ('expression', 'sin(2x)=cos(x)'),
+    };
+    final samples = Directory('../scanner/samples')
+        .listSync()
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.png'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    expect(samples, hasLength(expected.length * 2), reason: 'png + photo');
+
+    for (final file in samples) {
+      final name = file.uri.pathSegments.last;
+      final stem = name.replaceFirst('.png', '').replaceFirst('_photo', '');
+      final want = expected[stem];
+      expect(want, isNotNull, reason: name);
+      final result = await engine.readNeural(file.readAsBytesSync());
+      expect(result.status, 'ok', reason: name);
+      expect(result.engine, 'onnx', reason: name);
+      expect(result.kind, want!.$1, reason: name);
+      expect(result.expression, want.$2, reason: name);
+      expect(result.latex, isNotEmpty, reason: name);
+    }
+  }, skip: _unavailable(), timeout: const Timeout(Duration(minutes: 5)));
+
   test('read() routes through the loader once the model is loaded', () async {
     final engine = await ScannerEngine.load(bundle: _CheckoutBundle());
     final staging = await Directory.systemTemp.createTemp('infinit-neural-');
