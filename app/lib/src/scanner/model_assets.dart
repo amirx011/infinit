@@ -16,11 +16,13 @@ class ScannerModelAssets {
   static const String assetPrefix = 'assets/scanner/model_v2/';
 
   /// Copies the bundled model next to the app's data and returns its directory,
-  /// or null when the assets are absent, partial or unreadable.
-  static Future<String?> stage({AssetBundle? bundle}) async {
+  /// or null when the assets are absent, partial or unreadable.  [root] lets a
+  /// caller that provisions its own copy (desktop, tests) choose the directory;
+  /// the app uses the private per-install one.
+  static Future<String?> stage({AssetBundle? bundle, String? root}) async {
     final source = bundle ?? rootBundle;
-    final root = await _dataRoot();
-    if (root == null) return null;
+    final base = root ?? await _dataRoot();
+    if (base == null) return null;
 
     final payload = <String, Uint8List>{};
     try {

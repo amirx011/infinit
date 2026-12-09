@@ -122,15 +122,27 @@ The recognizer is additive in the app too:
   keeps the session-owning result alive when an alternative replaces the view.
 
 Android packages `libonnxruntime.so` beside `libodecore.so` per ABI and turns on
-`useLegacyPackaging`, the measured ~36 MB compressed growth. ONNX Runtime and
-the weights remain outside git; `scripts/fetch_onnxruntime*.sh` and the
-quantize step recreate them.
+`useLegacyPackaging`, matching the measured 36.4 MB growth. ONNX Runtime and
+the weights remain outside git; `scripts/fetch_onnxruntime*.sh`,
+`scripts/fetch_scanner_model.sh` and the quantize step recreate them.
+
+`app/test/scanner_neural_read_test.dart` exercises the path the app uses --
+Dart, `scanner_model_load`, ONNX Runtime, the converter, `ScanResult` -- with
+the checkout weights staged into a temporary directory.  It skips when the
+native core reports `built without ONNX Runtime` (the classical CI build) and
+runs locally against a build made with `INFINIT_RECOGNIZER=1`:
+
+```sh
+INFINIT_LIB=<build>/lib/libodecore.so LD_LIBRARY_PATH=<ort>/lib \
+  flutter test test/scanner_neural_read_test.dart
+```
 
 ## Still open
 
 - The first on-device app run with the packaged model should re-measure load,
   greedy and beam latency; the numbers in `scanner_v2_android.md` come from the
-  standalone bench.
+  standalone bench.  No phone was attached to this machine, so only the APK
+  sizes in that report were measured after packaging.
 - The universal APK grows by three copies of the runtime if all ABIs are built
   with `INFINIT_RECOGNIZER=1`; the approved budget is per-split, so a release
   that ships the recognizer should prefer `--split-per-abi`.

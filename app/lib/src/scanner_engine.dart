@@ -1141,10 +1141,17 @@ class ScannerEngine {
   /// Provisions the bundled weights and loads them into the native scanner.
   /// Returns false when the build carries no model; every caller can then keep
   /// using the template reader without handling an exception.
-  Future<bool> loadNeural({int threads = 0}) async {
+  Future<bool> loadNeural({
+    int threads = 0,
+    AssetBundle? bundle,
+    String? stageRoot,
+  }) async {
     if (_neural) return true;
     try {
-      final dir = await ScannerModelAssets.stage();
+      final dir = await ScannerModelAssets.stage(
+        bundle: bundle,
+        root: stageRoot,
+      );
       if (dir == null) return false;
       final library = DynamicLibrary.open(libraryPath);
       final load = library.lookupFunction<_ModelLoadNative, _ModelLoadDart>(
