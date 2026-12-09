@@ -61,7 +61,9 @@ is what document/structured readings use.
 
 A conversion that cannot be expressed faithfully fails the reading: the C ABI
 returns `status:"partial"`, the raw LaTeX, and the converter's error, instead of
-a look-alike expression.
+a look-alike expression.  The review screen keeps the empty editor (Use stays
+disabled), says why, and offers the raw LaTeX on the clipboard; it never puts
+the converter's error or a look-alike into the expression field.
 
 ## C ABI
 

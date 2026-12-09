@@ -3955,6 +3955,7 @@
  "scan.result.failed": "Could not read this",
  "scan.result.valid": "Looks valid",
  "scan.result.review": "Needs review",
+ "scan.result.partial": "Распознаватель прочитал это, но не смог преобразовать в выражение. Скопируйте LaTeX или сделайте фото заново.",
  "scan.result.warning": "Check the expression before solving. Recognition can be wrong.",
  "scan.result.other_readings": "Другие прочтения",
  "scan.read_by.neural": "Распознано нейросетевой моделью",

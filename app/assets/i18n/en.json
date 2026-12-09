@@ -3956,6 +3956,7 @@
  "scan.result.failed": "Could not read this",
  "scan.result.valid": "Looks valid",
  "scan.result.review": "Needs review",
+ "scan.result.partial": "The recognizer read this, but it could not be turned into an expression. Copy the LaTeX, or retake the photo.",
  "scan.result.warning": "Check the expression before solving. Recognition can be wrong.",
  "scan.result.other_readings": "Other readings",
  "scan.result.editor_hint": "Edit the expression here",

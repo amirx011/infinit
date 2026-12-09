@@ -5,6 +5,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:infinit/src/i18n/catalog.dart';
@@ -48,9 +49,10 @@ ScanResult result({
   List<ScanReading> alternatives = const [],
   List<ScanGlyph>? glyphs,
   String engine = 'classical',
+  String? latex,
 }) => ScanResult(
   expression: expression,
-  latex: expression,
+  latex: latex ?? expression,
   kind: kind,
   parts: const {},
   confidence: confidence,
@@ -322,6 +324,54 @@ void main() {
       find.widgetWithText(OutlinedButton, r'\bigoplus_{x}'),
     );
     expect(button.onPressed, isNull);
+  });
+
+  testWidgets('a partial reading explains why the editor is empty', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    await pumpFlow(
+      tester,
+      l10n,
+      result(
+        expression: '',
+        latex: r'\bigoplus_{x}',
+        status: 'partial',
+        engine: 'onnx',
+      ),
+    );
+    expect(find.text(l10n.t('scan.result.partial')), findsOneWidget);
+    final use = tester.widget<FilledButton>(
+      find.ancestor(
+        of: find.text(l10n.t('scan.action.use')),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    // The raw LaTeX is in the preview and on the clipboard; it must not become
+    // sample text that a solver would parse as an empty expression.
+    expect(use.onPressed, isNull);
+  });
+
+  testWidgets('copy LaTeX hands over the source, not the printed form', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await pumpFlow(tester, l10n, result(latex: r'x^{2}-5x+6=0'));
+    await tester.ensureVisible(find.text(l10n.t('ui.copy_latex')));
+    await tester.tap(find.text(l10n.t('ui.copy_latex')));
+    await tester.pump();
+    expect(copied, r'x^{2}-5x+6=0');
   });
 
   testWidgets('a warning from the reader is shown, not swallowed', (

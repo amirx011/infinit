@@ -3956,6 +3956,7 @@
  "scan.result.failed": "خواندن این تصویر ممکن نشد",
  "scan.result.valid": "درست به نظر می‌رسد",
  "scan.result.review": "نیاز به بازبینی",
+ "scan.result.partial": "بازشناس این را خواند، اما نتوانست آن را به عبارت تبدیل کند. LaTeX را کپی کن یا دوباره عکس بگیر.",
  "scan.result.warning": "قبل از حل، عبارت را بررسی کن؛ تشخیص ممکن است اشتباه باشد.",
  "scan.result.other_readings": "خوانش‌های دیگر",
  "scan.result.editor_hint": "عبارت را اینجا ویرایش کن",

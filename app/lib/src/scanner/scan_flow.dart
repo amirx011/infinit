@@ -2209,6 +2209,17 @@ class _ResultView extends StatelessWidget {
                   ?.copyWith(color: c.muted),
             ),
           ),
+          if (previewLatex.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => _copyLatex(context),
+              icon: const Icon(Icons.code_rounded, size: 16),
+              label: Text(l10n.t('ui.copy_latex')),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                textStyle: const TextStyle(fontSize: 12.5),
+              ),
+            ),
         ],
       ),
       if (multiLine) ...[
@@ -2317,6 +2328,28 @@ class _ResultView extends StatelessWidget {
                 ?.copyWith(color: c.warning),
           ),
         ),
+      if (result.status == 'partial')
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.error_outline_rounded,
+                size: 15,
+                color: c.warning,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  l10n.t('scan.result.partial'),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: c.warning),
+                ),
+              ),
+            ],
+          ),
+        ),
       const SizedBox(height: 8),
       Row(
         children: [
@@ -2343,6 +2376,16 @@ class _ResultView extends StatelessWidget {
         ),
       ],
     ];
+  }
+
+  /// A partial reading has no expression to edit, so the LaTeX is the only
+  /// faithful artifact the user can take away.
+  Future<void> _copyLatex(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: previewLatex));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
   }
 
   String _relationLabel(ScanRelation relation) {

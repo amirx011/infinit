@@ -3955,6 +3955,7 @@
  "scan.result.failed": "Could not read this",
  "scan.result.valid": "Looks valid",
  "scan.result.review": "Needs review",
+ "scan.result.partial": "Der Erkenner hat dies gelesen, konnte es aber nicht in einen Ausdruck umwandeln. Kopiere das LaTeX oder fotografiere erneut.",
  "scan.result.warning": "Check the expression before solving. Recognition can be wrong.",
  "scan.result.other_readings": "Andere Lesarten",
  "scan.read_by.neural": "Vom neuronalen Erkennungsmodell gelesen",
