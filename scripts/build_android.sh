@@ -47,22 +47,12 @@ fi
 
 echo "Using NDK: $NDK"
 
-# opencv-mobile 4.14 references libomp symbols (`__kmpc_dispatch_deinit`) that
-# only NDK 29 (clang 21) exports; NDK 27 fails at link time. The release
-# workflow pins 29, and this note saves the next person the same hunt.
-
-OPENCV_MOBILE="$ROOT/third_party/opencv-mobile/sdk/native/jni"
-if [[ ! -f "$OPENCV_MOBILE/OpenCVConfig.cmake" ]]; then
-  echo "OpenCV mobile not found; fetching it..."
-  "$ROOT/scripts/fetch_opencv_mobile.sh"
-fi
-
 ABIS=(${ABIS:-arm64-v8a armeabi-v7a x86_64})
 API="${ANDROID_API:-21}"
 
-# The formula recognizer is the default build.  Size is not capped: a universal
-# APK carries one ONNX Runtime per ABI and that is accepted.  Set
-# INFINIT_RECOGNIZER=0 for the smaller classical reader.
+# The formula recognizer is the default build and the only reader.  Size is not
+# capped: a universal APK carries one ONNX Runtime per ABI and that is accepted.
+# Set INFINIT_RECOGNIZER=0 for an engine without a scanner.
 RECOGNIZER="${INFINIT_RECOGNIZER:-1}"
 # Gradle re-enters build_android.sh --core-only without our shell variables, so
 # the switch has to be exported or the native engine and the Dart defines drift.
@@ -109,7 +99,6 @@ for abi in "${ABIS[@]}"; do
     -DANDROID_PLATFORM="android-$API" \
     -DANDROID_STL=c++_static \
     -DCMAKE_BUILD_TYPE=Release \
-    -DOpenCV_DIR="$OPENCV_MOBILE" \
     -DODE_BUILD_TESTS=OFF \
     -DODE_BUILD_STATIC=OFF \
     "${ort_args[@]}"
@@ -123,8 +112,7 @@ for abi in "${ABIS[@]}"; do
   else
     rm -f "$dest/libonnxruntime.so"
   fi
-  # OpenCV's static archives carry debug info. Strip locals but keep the
-  # dynamic scanner/ODE exports the FFI bridge needs.
+  # Strip locals but keep the dynamic scanner/ODE exports the FFI bridge needs.
   STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
   if [[ -x "$STRIP" ]]; then
     "$STRIP" --strip-unneeded "$dest/libodecore.so"

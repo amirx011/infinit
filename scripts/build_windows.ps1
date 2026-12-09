@@ -10,7 +10,7 @@
 #   -Clean           remove previous build folders first
 #   -NoBootstrap     never download or install tools; build dependencies still download
 #
-# The formula recognizer is opt-in, matching Android and Linux:
+# The formula recognizer is opt-in on Windows:
 #
 #   $env:INFINIT_RECOGNIZER = '1'
 #   powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
@@ -18,6 +18,11 @@
 # That fetches ONNX Runtime and the INT8 weights, builds odecore.dll against
 # the runtime and bundles onnxruntime.dll next to it.  INFINIT_NEURAL_REVIEW=1
 # additionally turns on the beam alternatives in the review sheet.
+#
+# The classical template reader no longer exists, so a Windows build without
+# this switch ships no scanner at all: the photo and handwriting entry points
+# report that the recognizer is unavailable.  The release workflow still builds
+# Windows this way until the Windows runtime staging is exercised on a runner.
 
 [CmdletBinding()]
 param(
@@ -41,11 +46,15 @@ if (-not $VersionLine) { throw 'Could not read the version from app\pubspec.yaml
 $Version = ($VersionLine.Line -replace '^version:\s*', '' -replace '\+.*$', '').Trim()
 if (-not $Version) { throw 'The version in app\pubspec.yaml is empty.' }
 
-# The recognizer is opt-in on Windows for the same reason as on Android and
-# Linux: the runtime and the weights add about 36 MB.  INFINIT_RECOGNIZER=1
-# stages both, builds odecore.dll against the runtime and passes the Dart
-# defines that turn the neural reader on.
+# The recognizer is opt-in on Windows: the runtime and the weights add about
+# 36 MB.  INFINIT_RECOGNIZER=1 stages both, builds odecore.dll against the
+# runtime and passes the Dart defines that turn the neural reader on.  Leaving
+# it off produces an app without any reader, because there is no fallback.
 $Recognizer = ($env:INFINIT_RECOGNIZER -eq '1')
+if (-not $Recognizer) {
+    Write-Warning ('INFINIT_RECOGNIZER is not 1: this build has no formula ' +
+        'reader. Set $env:INFINIT_RECOGNIZER = ''1'' to include it.')
+}
 $OnnxVersion = if ($env:ONNXRUNTIME_VERSION) { $env:ONNXRUNTIME_VERSION } else { '1.32.0' }
 $OrtRoot = Join-Path $Root 'scanner\third_party\onnxruntime'
 $ModelSource = Join-Path $Root 'scanner\data\model_v2'

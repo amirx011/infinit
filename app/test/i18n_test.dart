@@ -84,11 +84,11 @@ void main() {
     }
   });
 
-  test('the calibration save failure has a message in every language', () async {
+  test('the neural reader label exists in every language', () async {
     final catalog = await I18n.load();
     for (final code in catalog.languages) {
       expect(
-        catalog.value(code, 'scan.calib.save_failed'),
+        catalog.value(code, 'scan.read_by.neural'),
         isNotNull,
         reason: code,
       );

@@ -48,7 +48,7 @@ class ImageQuality {
 
   bool get isDark => brightness < 0.22;
 
-  /// Under about 20 px a glyph loses the details the template matcher needs
+  /// Under about 20 px a glyph loses the details the recognizer needs
   /// (dots, primes, thin fraction bars), so the plan asks for a hint.
   bool get isSmall => symbolHeight > 0 && symbolHeight < 20;
 }

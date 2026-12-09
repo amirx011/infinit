@@ -8,11 +8,6 @@
 #include <stdexcept>
 #include <vector>
 
-#include <opencv2/core.hpp>
-#include <opencv2/imgproc.hpp>
-
-#include "cv_bridge.hpp"
-
 // Decoder and writer definitions live in stb_impl.cpp, which is the only file
 // built with -w; this one keeps -Wall -Wextra.
 #include "../third_party/stb_image.h"
@@ -139,37 +134,48 @@ int exifOrientation(const uint8_t* data, size_t size) {
 
 GrayImage applyOrientation(const GrayImage& image, int orientation) {
   if (image.empty() || orientation <= 1 || orientation > 8) return image;
-  cv::Mat source = view(image);
-  cv::Mat out;
-  switch (orientation) {
-    case 2:
-      cv::flip(source, out, 1);
-      break;
-    case 3:
-      cv::rotate(source, out, cv::ROTATE_180);
-      break;
-    case 4:
-      cv::flip(source, out, 0);
-      break;
-    case 5:
-      cv::transpose(source, out);
-      break;
-    case 6:
-      cv::rotate(source, out, cv::ROTATE_90_CLOCKWISE);
-      break;
-    case 7: {
-      cv::Mat flipped;
-      cv::flip(source, flipped, -1);
-      cv::transpose(flipped, out);
-      break;
+  const int w = image.width;
+  const int h = image.height;
+  const bool swap = orientation >= 5;
+  GrayImage out(swap ? h : w, swap ? w : h, 255);
+  for (int y = 0; y < out.height; ++y) {
+    for (int x = 0; x < out.width; ++x) {
+      int sx = x;
+      int sy = y;
+      switch (orientation) {
+        case 2:
+          sx = w - 1 - x;
+          break;
+        case 3:
+          sx = w - 1 - x;
+          sy = h - 1 - y;
+          break;
+        case 4:
+          sy = h - 1 - y;
+          break;
+        case 5:
+          sx = y;
+          sy = x;
+          break;
+        case 6:
+          sx = y;
+          sy = h - 1 - x;
+          break;
+        case 7:
+          sx = w - 1 - y;
+          sy = h - 1 - x;
+          break;
+        case 8:
+          sx = w - 1 - y;
+          sy = x;
+          break;
+        default:
+          break;
+      }
+      out.at(x, y) = image.at(sx, sy);
     }
-    case 8:
-      cv::rotate(source, out, cv::ROTATE_90_COUNTERCLOCKWISE);
-      break;
-    default:
-      return image;
   }
-  return copyOf(out);
+  return out;
 }
 
 }  // namespace
@@ -258,9 +264,30 @@ GrayImage downscaleToLongSide(const GrayImage& image, int longSide) {
   const double scale = static_cast<double>(longSide) / longest;
   const int w = std::max(1, static_cast<int>(std::lround(image.width * scale)));
   const int h = std::max(1, static_cast<int>(std::lround(image.height * scale)));
-  cv::Mat out;
-  cv::resize(view(image), out, cv::Size(w, h), 0.0, 0.0, cv::INTER_AREA);
-  return copyOf(out);
+  GrayImage out(w, h, 255);
+  // Area average: every destination pixel covers the source rectangle it
+  // replaces, which avoids the aliasing a point sample would add to thin
+  // strokes.
+  for (int y = 0; y < h; ++y) {
+    const int sy0 = y * image.height / h;
+    const int sy1 = std::max(sy0 + 1, (y + 1) * image.height / h);
+    for (int x = 0; x < w; ++x) {
+      const int sx0 = x * image.width / w;
+      const int sx1 = std::max(sx0 + 1, (x + 1) * image.width / w);
+      double sum = 0.0;
+      int count = 0;
+      for (int sy = sy0; sy < sy1; ++sy) {
+        for (int sx = sx0; sx < sx1; ++sx) {
+          sum += image.at(sx, sy);
+          ++count;
+        }
+      }
+      out.at(x, y) = count > 0
+                         ? static_cast<uint8_t>(std::lround(sum / count))
+                         : image.at(sx0, sy0);
+    }
+  }
+  return out;
 }
 
 }  // namespace infinit::scan

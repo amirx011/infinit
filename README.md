@@ -74,9 +74,9 @@ The **3D engine** meshes an implicit surface `F(x, y, z) = 0` into triangles, sa
 
 ### Math scanner
 
-Handwriting and photos are read on the device by the classical template scanner: OpenCV preprocessing, glyph templates and structural analysis for fractions, roots, powers, sums, integrals and limits. Per-symbol correction and whole-expression alternatives are part of the same reader, so the reading can be fixed before solving.
+Handwriting and photos are read on the device by one neural formula recognizer: the page is decoded to grayscale without binarization, an INT8 ONNX vision encoder reads it, and a greedy decoder emits LaTeX that a deterministic converter turns into the app's expression syntax, `kind` and workbench fields. The in-app handwriting board renders strokes onto a clean page and sends it through the same model. Whole-expression alternatives come from an optional second beam request on the review screen.
 
-Nothing is uploaded and no image leaves the device. The scanner needs no model download and works offline from the first launch.
+Nothing is uploaded and no image leaves the device. The runtime and the INT8 weights ship with the app, so it works offline from the first launch.
 
 ### Study library
 
@@ -94,7 +94,7 @@ Navigation lives in the header and the hamburger drawer: **Lab**, **All modules*
 - **Unsupported forms fail explicitly.** A first-order equation outside the supported families returns `ode.f16` with the list of forms that were tried; a higher-order form outside the linear, direct-integration and missing-variable classes returns `ode.f14`. The engine does not guess.
 - **Numerical fallback is limited.** Only non-linear second-order equations get the labelled RK4 path, with `numeric_only = true`; every other failed equation stays unsolved rather than switching silently to numbers.
 - **Parser limits.** The expression parser has a depth limit (200). Implicit multiplication is accepted (`2x` means `2*x`); unsupported functions return `unknown_function`.
-- **Scanner accuracy.** The classical scanner is heuristic: it is strongest on clear handwriting, printed formulas and the in-app handwriting board. A wrong reading is always shown for confirmation and can be edited or retyped before solving.
+- **Scanner accuracy.** The recognizer is a small INT8 model. It is strongest on clear printed formulas and the in-app handwriting board, and it is not claimed to reach 90–100% on arbitrary handwritten pages. Every reading is shown for confirmation and can be edited, re-picked from its alternatives, or retyped before solving.
 - **Translations.** English and Persian are hand-written; the other four catalogues still fall back to English for the keys listed in `reports/i18n_gaps.md`.
 
 ## Install
@@ -112,7 +112,7 @@ sudo dnf install infinit-lab-<version>-1.x86_64.rpm   # Fedora, RHEL, openSUSE
 chmod +x infinit-lab-<version>-x86_64.AppImage && ./infinit-lab-<version>-x86_64.AppImage
 ```
 
-The tarball is self-contained apart from the GTK 3 runtime; the scanner's OpenCV core and image-processing libraries travel inside it. The bundled Linux build leaves the desktop camera feed out, so scan from a photo or the handwriting board. The `.deb` and RPM add `/usr/bin/infinit`, a menu entry and a desktop icon, so the app starts from the application menu; `apt` also pulls in the GTK runtime. The AppImage is a single file that needs no installation.
+The tarball is self-contained apart from the GTK 3 runtime; ONNX Runtime and the INT8 recognizer weights travel inside it. The bundled Linux build leaves the desktop camera feed out, so scan from a photo or the handwriting board. The `.deb` and RPM add `/usr/bin/infinit`, a menu entry and a desktop icon, so the app starts from the application menu; `apt` also pulls in the GTK runtime. The AppImage is a single file that needs no installation.
 
 Install the runtime once if it is missing: `sudo apt install libgtk-3-0` on Debian or Ubuntu, `sudo dnf install gtk3` on Fedora.
 
@@ -128,11 +128,13 @@ This writes `~/.local/bin/infinit` and an **Infinit Lab** entry. Remove it with 
 
 Run `InfinitLab-<version>-Setup.exe` and follow the wizard. It does not need administrator rights and adds Start menu and optional desktop shortcuts.
 
-The portable zip needs no installation: unpack it anywhere and keep `odecore.dll` and the `opencv_*.dll` files next to `infinit.exe`. Settings live in `%APPDATA%\infinit\settings.json`.
+The portable zip needs no installation: unpack it anywhere and keep `odecore.dll` next to `infinit.exe`, together with the runtime DLLs the zip ships (`onnxruntime.dll` when the recognizer is included, and `opencv_*.dll` for the desktop camera). Settings live in `%APPDATA%\infinit\settings.json`.
+
+The published Windows build does not include the recognizer yet, because the Windows runtime staging has not been exercised on a release runner. That build has no scanner: photo and handwriting entry points report that the reader is unavailable. Build one with `$env:INFINIT_RECOGNIZER = '1'` before running `scripts\build_windows.ps1`.
 
 ### Android
 
-Open `infinit-lab-<version>-android.apk` on the phone and allow the installation when the file manager asks. It is a universal build: the native engine and the classical scanner for 64-bit ARM, 32-bit ARM and x86_64 travel inside, so the same file installs on phones, tablets, Chromebooks and emulators. The per-architecture files below are the smaller choice. With a connected device:
+Open `infinit-lab-<version>-android.apk` on the phone and allow the installation when the file manager asks. It is a universal build: the native engine, ONNX Runtime and the recognizer for 64-bit ARM, 32-bit ARM and x86_64 travel inside, so the same file installs on phones, tablets, Chromebooks and emulators. The per-architecture files below are the smaller choice. With a connected device:
 
 ```bash
 adb install -r infinit-lab-<version>-android.apk
@@ -166,27 +168,25 @@ universal APK carries one runtime per ABI and is simply larger.
 scripts/fetch_scanner_model.sh                          # verified INT8 pair, ~31 MB
 ./scripts/build_android_apks.sh                         # one APK per CPU
 INFINIT_NEURAL_REVIEW=1 ./scripts/build_android_apks.sh # + beam alternatives
-INFINIT_RECOGNIZER=0 ./scripts/build_android.sh         # classical reader
 ```
 
-`INFINIT_RECOGNIZER=1` (Android default) fetches ONNX Runtime, stages the
-weights and passes `INFINIT_NEURAL_SCANNER=true` to Dart; add
+`INFINIT_RECOGNIZER=1` is the default on Android and Linux: it fetches ONNX
+Runtime, stages the weights and builds the engine against the runtime. Add
 `INFINIT_NEURAL_REVIEW=1` for beam alternatives in the review sheet.
-`INFINIT_RECOGNIZER=0` produces the smaller classical build.
-
-Linux and Windows keep the switch opt-in, and both stage their own runtime:
+`INFINIT_RECOGNIZER=0` builds an engine without the recognizer; the scanner is
+then unavailable in that build (useful only for CI that exercises the rest of
+the app).
 
 ```bash
-INFINIT_RECOGNIZER=1 INFINIT_NEURAL_REVIEW=1 ./scripts/build_linux.sh
+INFINIT_NEURAL_REVIEW=1 ./scripts/build_linux.sh
 ```
+
+Windows keeps the recognizer opt-in for now:
 
 ```powershell
 $env:INFINIT_RECOGNIZER = '1'
 powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
 ```
-
-Without that switch those builds are byte-for-byte the classical reader: no
-ONNX Runtime, no weights, and the same tests.
 
 Linux needs a local GTK sysroot when the distribution ships only the runtime: `./scripts/setup_gtk_sysroot.sh` builds one without root access. Android release APKs are signed with `app/android/infinit-release.jks` through `app/android/key.properties`; both files are ignored by Git, and `scripts/verify_apk_signature.sh` checks the result.
 

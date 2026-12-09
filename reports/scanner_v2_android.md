@@ -190,13 +190,13 @@ The per-ABI release build (`INFINIT_RECOGNIZER=1
 
 | Split | APK | `libonnxruntime.so` |
 |---|---|---|
-| arm64-v8a | 54.9 MB | 36.3 MB |
-| armeabi-v7a | 52.4 MB | 25.8 MB |
-| x86_64 | 58.6 MB | 45.0 MB |
+| arm64-v8a | 52.7 MB (52,661,910 B) | 36.3 MB |
+| armeabi-v7a | 50.9 MB (50,901,963 B) | 25.8 MB |
+| x86_64 | 55.8 MB (55,767,180 B) | 45.0 MB |
 
-Each carries its own runtime, the INT8 pair and `vocab.txt`, and all three
-`SHA-256` values differ.  A universal APK instead carries all three runtimes
-and is correspondingly larger; that is accepted now.
+These are the final artifacts, rebuilt after the classical sources and the
+glyph bank were deleted; that is about 2 MB smaller per split than the
+recognizer build compared above, which still carried the template scanner.
 
 The scan flow shows a progress state while the model runs.  The review sheet
 reads greedily first and only then, when `INFINIT_NEURAL_REVIEW=1`, asks for
@@ -212,3 +212,29 @@ SwiftShader.  A bootable x86_64 guest would not answer the arm64 timing
 question anyway.  The release workflow now builds the per-ABI splits with
 `INFINIT_RECOGNIZER=1` and `INFINIT_NEURAL_REVIEW=1`, so the next tagged
 release produces the recognizer artifacts without a manual switch.
+
+## Update, 2026-12-09: packaged app measured on a phone
+
+The arm64 phone path is now measured with the installed app, not the standalone
+bench. On `SM_A175F` (arm64-v8a, Android 17/SDK 37) the bundled engine read all
+36 corpus cases exactly at about 0.77 s per reading. The APKs were installed
+from `release/` after signature verification, and the recognizer was the only
+reader in the APK. This closes the "next on-device run" note above.
+
+The classical reader has been removed, so the split/universal APKs now contain
+one reader only: ONNX Runtime, the INT8 pair and `vocab.txt`. There is no
+classical build to compare against or fall back to. The final universal APK
+rebuilt from this tree is 106,610,346 B (106.6 MB; 101.7 MiB on disk) and holds
+three `libodecore.so`, three `libonnxruntime.so`, the INT8 pair and `vocab.txt`,
+with no `glyph_templates.bin`.
+
+The same universal APK was installed and driven through the UI as a smoke
+check: the review sheet labelled the read "Read by the neural recognizer",
+showed the beam alternatives and a parseable expression. That run used a
+screenshot whose right edge was cut mid-character, so it produced a trailing
+`(z)` from the crop; it checks the packaged path and the review surface, not
+accuracy, which the 36-case sweep above measures.
+
+Windows still builds without the recognizer by default. Because no classical
+reader remains, that release has no scanner until the Windows job is flipped to
+`INFINIT_RECOGNIZER=1`; see `scanner_v2_completion.md`.

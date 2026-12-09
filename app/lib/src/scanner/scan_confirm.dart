@@ -224,11 +224,7 @@ class ScanConfirmSheet extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      l10n.t(
-                        result.engine == 'onnx'
-                            ? 'scan.read_by.neural'
-                            : 'scan.read_by.template',
-                      ),
+                      l10n.t('scan.read_by.neural'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.muted,
                       ),

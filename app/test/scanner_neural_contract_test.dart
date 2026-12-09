@@ -1,7 +1,6 @@
-// The neural reader shares the output contract with the template reader, but
-// adds a document kind and its fields to each alternative.  These tests pin the
-// JSON -> object direction and the copy that picking an alternative performs,
-// without touching FFI or the model.
+// The scanner output contract: kind and workload fields on every alternative.
+// These tests pin the JSON -> object direction and the copy that picking an
+// alternative performs, without touching FFI or the model.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/scanner_engine.dart';
 
@@ -75,10 +74,9 @@ void main() {
     expect(updated.expression, 'integral(x^2, x, 0, 1)');
     expect(updated.kind, 'integral');
     expect(updated.parts['integrand'], 'x^2');
-    // The image-side data the correction screen needs is unchanged.
+    // The image-side data the review screen needs is unchanged.
     expect(updated.width, result.width);
     expect(updated.height, result.height);
-    expect(updated.session, result.session);
     expect(updated.engine, 'onnx');
   });
 

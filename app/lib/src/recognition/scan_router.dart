@@ -1,9 +1,7 @@
-// One entry point for a read, backed by the template scanner or, when the
-// build carries it, the ONNX reader.
+// One entry point for a read, backed by the ONNX recognizer.
 //
-// Photos go through ScannerEngine.read (template, or neural when loaded); ink
-// strokes use the template pipeline, since they need the stroke geometry.
-// Both land on the same review screen.
+// Photos go through ScannerEngine.read; ink strokes are rendered and sent
+// through the same model by readInk. Both land on the same review screen.
 import 'dart:typed_data';
 import 'dart:ui';
 

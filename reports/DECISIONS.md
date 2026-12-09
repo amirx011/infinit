@@ -830,6 +830,8 @@ falls back to Home, so Back never exits by surprise. The visible back control
 and `PopScope` both call the same method (BUG-045).
 
 ## D-092 — The neural reader is additive, and its text is the classical compact form
+> Superseded by D-099: `scanner_read` is now the neural read, and the compact
+> output spelling is unchanged.
 The ONNX recognizer ships as new entry points (`scanner_model_load`,
 `scanner_read_neural`) beside the template reader; `scanner_read` and its tests
 are untouched, so a build without ONNX Runtime behaves exactly as 1.1.1 did.
@@ -842,6 +844,8 @@ strings they already take. A candidate that cannot be expressed faithfully is
 reported as `partial` with its error; it is never replaced by a look-alike.
 
 ## D-093 — The recognizer is opt-in end to end, and an alternative carries its structure
+> Amended by D-098/D-099: Android and Linux build the recognizer by default;
+> the weights are still fetched, never committed.
 `INFINIT_RECOGNIZER=1` is the single switch that fetches ONNX Runtime, stages
 the INT8 weights and compiles the neural entries into the app; without it the
 binary and the APK are the classical reader of 1.1.1 and no weights ship.  The
@@ -901,6 +905,8 @@ has run on a real Windows machine.  This is deliberate, not an accidental
 platform gap.
 
 ## D-097 — The classical scanner is not deleted without measured parity
+> Superseded by D-099. The device sweep and the ink path are measured, and the
+> classical reader has been deleted.
 The proposal deletes the classical sources, `glyph_templates.bin` and the old
 scanner tests, and routes ink through the same model.  The shipped code keeps
 them: the ink path still uses `segmentInk`/`readOutcome`, no handwriting corpus
@@ -912,6 +918,8 @@ lists each requirement as done, partial or deferred, so this stays an explicit
 deviation rather than an implied completion.
 
 ## D-098 — APK size is not gated, and Android builds the recognizer by default
+> Amended by D-099: with the classical reader gone, Linux builds the recognizer
+> by default too; Windows remains opt-in and therefore has no scanner.
 The recognizer was opt-in because of the ~36 MB runtime and the ~22 MB
 compressed weights, and a recognizer release was restricted to per-ABI splits so
 a universal APK would not carry three runtimes.  Size is no longer a
@@ -923,3 +931,30 @@ exported before Gradle re-enters `build_android.sh --core-only`, so the native
 engine and the Dart defines cannot disagree when the default is overridden.
 Linux and Windows stay opt-in so their offline builds do not start downloading a
 runtime unasked.
+
+## D-099 — Delete the classical scanner and route every input through the model
+The classical pipeline has been deleted, not kept as a fallback.  The
+condition D-097 set is met: the installed app read the 36-case corpus 36/36
+exactly on an arm64 phone at about 0.77 s per read, and ink now renders its
+strokes onto a clean page and goes through the same ONNX model.  The deleted
+surface is the 14 classical sources, `cv_bridge.hpp`, `ndk_compat.cpp`, the
+template bank and its generator, `scan_debug`, and the tests that only covered
+them.  Those tests were deleted with the feature by explicit request, not to
+make a failing change pass; `scanner_neural_read_test.dart` remains the
+end-to-end corpus test.
+
+The new ABI is neural-only: `scanner_read`, `scanner_read_neural`,
+`scanner_read_ink` and `scanner_model_*`.  Old session, prototype, override and
+debug-stage names stay as safe stubs so a stale caller cannot crash.  Dart loses
+`ScanGlyph`, `ScanRelation`, `ScanAlternative`, session and override handling,
+the glyph sheet, the symbol overlay, Merge/Split, Bar/Script, calibration and
+the prototype store; the review screen keeps the image, the expression, the
+per-line cards and the beam alternatives.
+
+OpenCV is no longer a scanner dependency.  It is optional and camera-only
+(`ODE_SCANNER_VIDEO`), and the Android build neither fetches nor links it.
+`scripts/fetch_opencv_mobile.sh` is deleted.  Linux defaults the recognizer on;
+`INFINIT_RECOGNIZER=0` now means "no scanner" rather than "classical reader".
+Windows stays opt-in as D-096 recorded, so the current Windows release has no
+reader; README, the completion report and the Windows script warn about it, and
+flipping that job is a separate, runner-verified change.

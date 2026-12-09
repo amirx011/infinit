@@ -204,3 +204,28 @@ the compact converter has never claimed unknown-function application.
 - The recognizer is the default Android build (`INFINIT_RECOGNIZER=0` opts out).
   A universal APK carries one runtime per ABI and is correspondingly larger;
   that is accepted rather than treated as a budget violation.
+
+## Update, 2026-12-09: the classical reader is gone
+
+The sections above describe the migration while both readers coexisted. The
+classical pipeline has now been deleted, so the following statements have
+changed:
+
+- `scanner_read` is the neural read. `scanner_read_ink` renders the strokes and
+  calls the same model. `scanner_read_handwriting` is an alias. There is no
+  template fallback; a build without ONNX Runtime returns
+  `built without ONNX Runtime` and the app shows the reader as unavailable.
+- `scanner/CMakeLists.txt` builds only `image`, `stb_impl`, `ink`, `camera` and
+  `scanner_api`, plus `tokenizer`/`onnx_engine` when the runtime is staged.
+  OpenCV is optional and camera-only.
+- The session, prototype, override, debug-stage and merge/split entry points
+  remain as ABI stubs returning `0`, an empty error or "unavailable", so an old
+  caller cannot crash. Dart no longer calls them.
+- `app/test/scanner_neural_read_test.dart` is the app-path corpus test;
+  `scanner_engine_test.dart` pins the FFI surface and skips the model tests when
+  the native build has no runtime. The old classical tests were deleted with
+  the code they covered, by explicit decision after the 36/36 device sweep.
+
+Windows is the one platform where the release workflow still builds without
+`INFINIT_RECOGNIZER=1`; that build now has no reader at all, which README and
+`scanner_v2_completion.md` state as an open item.

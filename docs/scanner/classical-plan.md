@@ -1,5 +1,9 @@
 # Infinit Math Scanner — Classical (No-ML) Implementation Plan
 
+> **Historical.** This classical pipeline was deleted in favour of the neural
+> recognizer; see `scanner/README.md` and `reports/scanner_v2_completion.md`.
+> The plan and its measurements are kept for context, not as shipped code.
+>
 > Revision of `infinit_math_scanner_implementation_plan.md`.
 > Goal: photo of a math problem → editable, parser-valid expression → existing C++ Core.
 > Constraint: **no neural/AI model**. Only OpenCV, classical computer vision, and hand-written C++ logic.

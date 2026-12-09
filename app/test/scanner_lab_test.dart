@@ -1,7 +1,7 @@
 // The Scanner Lab is a debug surface, but it is also the only place a user can
-// see why a scan failed. These tests pin its contract: every pipeline stage is
-// offered, the empty state explains itself, and the wide layout stays
-// two-pane without overflowing.
+// see the raw LaTeX behind a reading. These tests pin its contract: the empty
+// state explains itself, it is localized, and the wide layout stays two-pane
+// without overflowing.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/i18n/catalog.dart';
@@ -14,7 +14,7 @@ void main() {
     I18n.instance = await I18n.load();
   });
 
-  testWidgets('the lab offers every pipeline stage', (tester) async {
+  testWidgets('the lab explains its empty state', (tester) async {
     final l10n = const L10n(Locale('en'));
     await tester.pumpWidget(
       MaterialApp(
@@ -24,14 +24,8 @@ void main() {
     );
     await tester.pump();
 
-    for (final stage in labStages) {
-      expect(
-        find.text(l10n.t('scan.lab.stage.$stage')),
-        findsOneWidget,
-        reason: 'stage chip $stage',
-      );
-    }
     expect(find.text(l10n.t('scan.lab.pick')), findsOneWidget);
+    expect(find.text(l10n.t('scan.lab.reading')), findsOneWidget);
   });
 
   testWidgets('the lab is localized in Persian and keeps math LTR', (
@@ -47,7 +41,6 @@ void main() {
     await tester.pump();
 
     expect(find.text(l10n.t('scan.lab.title')), findsOneWidget);
-    expect(find.text(l10n.t('scan.lab.stage.symbols')), findsOneWidget);
   });
 
   testWidgets('a wide window keeps the two-pane layout', (tester) async {

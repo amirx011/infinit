@@ -4,11 +4,22 @@
 #include <cstdint>
 #include <vector>
 
-#include "classify.hpp"
 #include "image.hpp"
-#include "segment.hpp"
 
 namespace infinit::scan {
+
+/// Axis-aligned box in pixel coordinates; x1/y1 are exclusive.
+struct Box {
+  int x0 = 0;
+  int y0 = 0;
+  int x1 = 0;
+  int y1 = 0;
+
+  int width() const { return x1 - x0; }
+  int height() const { return y1 - y0; }
+  int area() const { return width() * height(); }
+  bool empty() const { return x1 <= x0 || y1 <= y0; }
+};
 
 /// One pen point in board pixels. Time is preserved implicitly by stroke order
 /// and by the stroke's position in the document.
@@ -37,25 +48,9 @@ struct InkDocument {
 /// Returns an empty document on malformed input.
 InkDocument decodeInk(const uint8_t* data, std::size_t size);
 
-/// Draws the ink as white strokes on a black background, the same convention
-/// the segmentation stage uses for photos (ink = 255).
-GrayImage renderInk(const InkDocument& document);
-
-struct InkSegmentation {
-  GrayImage binary;
-  Segmentation segmentation;
-  /// Joints of the stroke groups, for the merge/split UI.
-  std::vector<std::vector<int>> groups;
-};
-
-/// Groups strokes into symbols and lines. A dynamic program over the stroke
-/// sequence considers one-to-four-stroke symbols, only allowing a group when
-/// every pair is geometrically plausible; small late strokes (a dot, a prime)
-/// are then moved to the nearest symbol by position. Passing a classifier adds
-/// its score to the lattice cost, so a three-stroke blob that resembles no
-/// glyph is less likely to win. `classifier` may be null for tests and debug.
-InkSegmentation segmentInk(const InkDocument& document);
-InkSegmentation segmentInk(const InkDocument& document,
-                           const ISymbolClassifier* classifier);
+/// Renders the strokes as dark ink on a white page, ready for the recognizer.
+/// Stroke width follows the writing size, so a small board and a large board
+/// reach the model with comparable pen weight.
+GrayImage renderInkClean(const InkDocument& document);
 
 }  // namespace infinit::scan

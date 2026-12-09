@@ -11,14 +11,19 @@ MODE="${MODE:-release}"
 # bundle, which is exactly how a release ends up needing an Ubuntu-only
 # libjpeg.so.8 on Fedora.
 export ODE_SCANNER_VIDEO="${ODE_SCANNER_VIDEO:-OFF}"
+# The recognizer is the only reader; keep the native build in sync with the
+# Dart defines below.
+export INFINIT_RECOGNIZER="${INFINIT_RECOGNIZER:-1}"
 
-# 1. Native engine.  Linux keeps the recognizer opt-in so an offline build does
-#    not start downloading a runtime and weights.
-if [[ "${INFINIT_RECOGNIZER:-0}" == 1 ]]; then
+# 1. Native engine.  The recognizer is the only scanner now, so the desktop
+#    bundle builds it in by default.  INFINIT_RECOGNIZER=0 gives an engine
+#    without a reader, which is only useful for CI that exercises the rest of
+#    the app.
+if [[ "$INFINIT_RECOGNIZER" == 1 ]]; then
   "$ROOT/scripts/fetch_onnxruntime.sh"
-  "$ROOT/scripts/stage_scanner_model.sh"
+  INFINIT_RECOGNIZER=1 "$ROOT/scripts/stage_scanner_model.sh"
 else
-  "$ROOT/scripts/stage_scanner_model.sh"
+  INFINIT_RECOGNIZER=0 "$ROOT/scripts/stage_scanner_model.sh"
 fi
 "$ROOT/scripts/build_core.sh"
 
@@ -49,7 +54,7 @@ if ! flutter pub get --offline; then
   flutter pub get
 fi
 dart_defines=()
-if [[ "${INFINIT_RECOGNIZER:-0}" == 1 ]]; then
+if [[ "$INFINIT_RECOGNIZER" == 1 ]]; then
   dart_defines+=("--dart-define=INFINIT_NEURAL_SCANNER=true")
   if [[ "${INFINIT_NEURAL_REVIEW:-0}" == 1 ]]; then
     dart_defines+=("--dart-define=INFINIT_NEURAL_REVIEW=true")
@@ -59,9 +64,9 @@ flutter build linux "--$MODE" --no-pub "${dart_defines[@]}"
 
 BUNDLE="$ROOT/app/build/linux/x64/$MODE/bundle"
 
-# libodecore links the classical scanner against OpenCV. Release bundles turn
-# the camera components off and carry OpenCV core+imgproc plus their non-base
-# runtime dependencies, because distro SONAMEs differ (Fedora ships .413,
+# libodecore links OpenCV only when ODE_SCANNER_VIDEO builds the desktop
+# camera; release bundles turn it off.  When it is on, its runtime dependencies
+# travel with the bundle, because distro SONAMEs differ (Fedora ships .413,
 # Ubuntu 22.04 .4.5d) and linking one distro's copy makes the engine unloadable
 # on every other one.
 mkdir -p "$BUNDLE/lib"
@@ -72,7 +77,7 @@ ln -sf libodecore.so.0 "$BUNDLE/lib/libodecore.so"
 # libodecore needs `libonnxruntime.so.1` when the recognizer is compiled in.
 # It is not on the host search path (only the build's $ORIGIN rpath finds it),
 # so ldd below cannot discover it and the bundle would miss its runtime.
-if [[ "${INFINIT_RECOGNIZER:-0}" == 1 ]]; then
+if [[ "$INFINIT_RECOGNIZER" == 1 ]]; then
   ort_lib="$ROOT/scanner/third_party/onnxruntime/lib"
   if [[ ! -e "$ort_lib/libonnxruntime.so" ]]; then
     echo "ONNX Runtime library missing from $ort_lib" >&2
@@ -150,8 +155,8 @@ if [[ -e "$BUNDLE/lib/libflexiblas.so.3" ]]; then
   fi
 fi
 
-# The Flutter runner and the OpenCV libraries must keep using the distro GTK
-# and image stack. Catching a bundled system library here prevents the
+# The Flutter runner and any OpenCV camera libraries must keep using the distro
+# GTK and image stack. Catching a bundled system library here prevents the
 # Ubuntu-only soname failure from reaching a release.
 for forbidden in libgtk-3.so* libglib-2.0.so* libgdk-3.so* \
                  libgdk_pixbuf-2.0.so* libjpeg.so* libpng*.so* \
@@ -188,7 +193,7 @@ for needed in libodecore.so.0 libodecore.so; do
   fi
 done
 if ! nm -D "$BUNDLE/lib/libodecore.so.0" | grep ' T scanner_read' > /dev/null; then
-  echo "the bundle has no classical scanner (is libopencv-dev installed?)" >&2
+  echo "the bundle has no scanner" >&2
   exit 1
 fi
 

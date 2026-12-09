@@ -4,8 +4,8 @@
 // the APK.  This class copies the three files once per install into the app's
 // private data directory and returns that path; the native side then owns them.
 //
-// Nothing here is required for the classical reader: a build without the model
-// assets simply returns null and the scanner stays on the template path.
+// A build without the model assets (INFINIT_RECOGNIZER=0) simply returns null;
+// the scanner is then unavailable, because there is no classical fallback.
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -34,7 +34,7 @@ class ScannerModelAssets {
         );
       }
     } catch (_) {
-      // A classical build ships no model assets; that is not an error.
+      // A recognizer-free build ships no model assets; that is not an error.
       return null;
     }
 

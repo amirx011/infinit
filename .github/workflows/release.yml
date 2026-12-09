@@ -106,8 +106,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev rpm \
-            libopencv-dev
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev rpm
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -116,10 +115,9 @@ jobs:
           channel: stable
           cache: true
 
-      # The bundle carries OpenCV core+imgproc so the scanner works on a
-      # distro whose OpenCV SONAME differs from the runner's. The desktop
-      # camera needs videoio/imgcodecs, which pull in FFmpeg and GStreamer, so
-      # the release build leaves them out and the camera reports unavailable.
+      # The desktop camera needs videoio/imgcodecs, which pull in FFmpeg and
+      # GStreamer, so the release build leaves OpenCV out entirely and the
+      # camera reports unavailable. The scanner itself needs no image library.
       - name: Build the bundle
         env:
           ODE_SCANNER_VIDEO: "OFF"
@@ -179,11 +177,9 @@ jobs:
           channel: stable
           cache: true
 
-      # opencv-mobile 4.14 links libomp symbols that only exist in NDK 29
-      # (`__kmpc_dispatch_deinit`, added with clang 21). The runner's NDK 27
-      # has clang 18 and fails at link time, so install the matching NDK and
-      # point scripts/build_android.sh at it instead of picking the newest one.
-      - name: Install the NDK the prebuilt OpenCV expects
+      # Pin the NDK so the native engine and the prebuilt ONNX Runtime are
+      # compiled against the same toolchain on every release.
+      - name: Install the pinned NDK
         run: |
           sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           ndk="$sdk/ndk/29.0.14206865"
@@ -285,9 +281,9 @@ jobs:
         shell: pwsh
         run: choco install innosetup --no-progress -y
 
-      # Best effort: the scanner needs OpenCV, and the engine builds without it.
-      # A failed install degrades the Windows build to "no scanner" instead of
-      # killing the release, so the installer still ships.
+      # Best effort: OpenCV only powers the optional desktop camera. The
+      # scanner itself needs no image library, so a failed install only makes
+      # the camera report unavailable.
       - name: Install OpenCV (optional)
         shell: pwsh
         continue-on-error: true

@@ -2,9 +2,9 @@
 //
 // The entry point is a single sheet with the four input paths from the plan:
 // camera, gallery, handwriting board and the keyboard. Whatever the source,
-// the user gets the same review screen: the picture with per-symbol boxes, a
-// rendered LaTeX preview, an editable expression and a "Use" button. Nothing
-// is solved here; the caller only receives the confirmed text.
+// the user gets the same review screen: the picture, a rendered LaTeX preview,
+// an editable expression and a "Use" button. Nothing is solved here; the
+// caller only receives the confirmed text.
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -26,7 +26,6 @@ import 'board.dart';
 import 'camera_page.dart';
 import 'desktop_import.dart';
 import 'perspective.dart';
-import 'prototype_store.dart';
 
 /// Where the scan came from. Only "Type" never reaches the review screen: it
 /// closes the sheet so the caller can focus its own field.
@@ -387,11 +386,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   _Stage _stage = _Stage.loading;
   ScanResult? _result;
 
-  /// Keeps the result that owns the native session alive after a review
-  /// alternative replaces [_result].  The session finalizer is attached to
-  /// that object, so dropping it would free a session the correction screen
-  /// can still use.
-  ScanResult? _sessionAnchor;
   Uint8List? _cropped;
 
   /// The image the recognizer sees: EXIF-rotated upright by Flutter's decoder
@@ -403,7 +397,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   Uint8List? _originalUpright;
   String? _error;
   bool _busy = false;
-  bool _overlay = true;
   bool _edited = false;
 
   /// LaTeX of the alternative the user picked, if any. The native reading is
@@ -426,11 +419,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
 
   /// Where the manual editor goes back to when the user cancels it.
   _Stage _manualReturn = _Stage.processing;
-
-  /// Every symbol fix the user has made for the current crop. Keeping the map
-  /// means a second correction does not undo the first one: each read sends the
-  /// complete set, and the native side re-labels all of them in one pass.
-  final _overrides = <int, String>{};
 
   L10n get l => widget.l10n;
 
@@ -572,9 +560,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       _editor.text = result.kind == 'matrix' && result.matrix.isNotEmpty
           ? result.matrix
           : result.expression;
-      _overrides
-        ..clear()
-        ..addAll(result.overrides);
       _resetLines(result);
       _parseError = null;
       _validating = false;
@@ -583,7 +568,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         _preview = preview;
         _cropped = bytes;
         _result = result;
-        _sessionAnchor = null;
         _edited = false;
         _pickedLatex = null;
         _stage = _Stage.result;
@@ -617,127 +601,15 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         bytes,
         scanner: scanner,
       );
-      if (!mounted || !identical(_result, shown) || alternatives.isEmpty) return;
+      if (!mounted || !identical(_result, shown) || alternatives.isEmpty) {
+        return;
+      }
       setState(() {
         _result = shown.copyWith(alternatives: alternatives);
       });
     } catch (_) {
       // The reading is already on screen; alternatives are a convenience.
     }
-  }
-
-  Future<void> _correct(ScanGlyph glyph, String label) async {
-    final bytes = _cropped;
-    final scanner = _scanner;
-    final current = _result;
-    if (bytes == null || scanner == null || label.isEmpty) return;
-    setState(() => _busy = true);
-    _overrides[glyph.id] = label;
-    try {
-      final fixes = Map<int, String>.of(_overrides);
-      // A live session rebuilds the reading from the cached pixels; the
-      // stateless fallback repeats the vision stages but keeps the same API.
-      final session = _sessionAnchor?.session ?? current?.session ?? 0;
-      final result = session != 0
-          ? await scanner.relabel(session, fixes)
-          : await scanner.read(bytes, overrides: fixes);
-      if (!mounted) return;
-      _editor.text = result.kind == 'matrix' && result.matrix.isNotEmpty
-          ? result.matrix
-          : result.expression;
-      setState(() {
-        _result = result;
-        _sessionAnchor = null;
-        _edited = false;
-        _busy = false;
-      });
-      // A correction is also a labelled sample: keep the user's own glyph so
-      // handwriting improves without a separate calibration screen.
-      await _learnGlyph(glyph, label);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = l.t('ui.scanner_failed', {'error': '$error'});
-      });
-    }
-  }
-
-  /// Stores the corrected symbol as a personal prototype and exports the set.
-  Future<void> _learnGlyph(ScanGlyph glyph, String label) async {
-    final scanner = _scanner;
-    final image = _preview;
-    if (scanner == null || image == null || glyph.box.length < 4) return;
-    try {
-      final png = await _cropGlyphPng(image, glyph.box);
-      if (png == null) return;
-      if (!scanner.addPrototype(label, png)) return;
-      final bytes = scanner.exportPrototypes();
-      if (bytes != null && bytes.isNotEmpty) {
-        await PrototypeStore().save(bytes);
-      }
-    } catch (_) {
-      // The correction already applied; learning is a bonus.
-    }
-  }
-
-  /// Crops one symbol with a little padding, exactly the pixels the classifier
-  /// scored, and encodes it as PNG for `scanner_add_prototype`.
-  Future<Uint8List?> _cropGlyphPng(ui.Image image, List<int> box) async {
-    final full = Rect.fromLTWH(
-      0,
-      0,
-      image.width.toDouble(),
-      image.height.toDouble(),
-    );
-    final rect = Rect.fromLTRB(
-      box[0].toDouble(),
-      box[1].toDouble(),
-      box[2].toDouble(),
-      box[3].toDouble(),
-    ).intersect(full);
-    if (rect.width < 3 || rect.height < 3) return null;
-    final padded = rect
-        .inflate(math.max(2.0, rect.shortestSide * 0.08))
-        .intersect(full);
-    final width = padded.width.round().clamp(4, 512);
-    final height = padded.height.round().clamp(4, 512);
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    canvas.drawImageRect(
-      image,
-      padded,
-      Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-      Paint()..filterQuality = FilterQuality.medium,
-    );
-    final cropped = await recorder.endRecording().toImage(width, height);
-    try {
-      final data = await cropped.toByteData(format: ui.ImageByteFormat.png);
-      return data?.buffer.asUint8List();
-    } finally {
-      cropped.dispose();
-    }
-  }
-
-  /// Replaces the shown result after a native session edit. Symbol ids change
-  /// when the segmentation is rebuilt, so the correction map is dropped.
-  void _applyResult(ScanResult result) {
-    _overrides.clear();
-    _resetLines(result);
-    _parseError = null;
-    _validating = false;
-    _validateTimer?.cancel();
-    _editor.text = result.kind == 'matrix' && result.matrix.isNotEmpty
-        ? result.matrix
-        : result.expression;
-    setState(() {
-      _result = result;
-      _sessionAnchor = null;
-      _edited = false;
-      _pickedLatex = null;
-      _busy = false;
-    });
-    _announce(result);
   }
 
   /// Screen readers get the plain Infinit expression, not LaTeX source.
@@ -748,42 +620,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       scanAnnouncement(l, result),
       Directionality.of(context),
     );
-  }
-
-  Future<void> _merge(int first, int second) async {
-    final scanner = _scanner;
-    final current = _result;
-    if (scanner == null || current == null || current.session == 0) return;
-    setState(() => _busy = true);
-    try {
-      final result = await scanner.mergeSymbols(current.session, first, second);
-      if (!mounted) return;
-      _applyResult(result);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = l.t('ui.scanner_failed', {'error': '$error'});
-      });
-    }
-  }
-
-  Future<void> _split(int symbol) async {
-    final scanner = _scanner;
-    final current = _result;
-    if (scanner == null || current == null || current.session == 0) return;
-    setState(() => _busy = true);
-    try {
-      final result = await scanner.splitSymbol(current.session, symbol);
-      if (!mounted) return;
-      _applyResult(result);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = l.t('ui.scanner_failed', {'error': '$error'});
-      });
-    }
   }
 
   /// Turns the crop image a quarter clockwise. Rotation is applied to the
@@ -900,7 +736,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
 
   Future<void> _cropAgain() async {
     if (!widget.allowCrop || _preview == null) return;
-    _overrides.clear();
     _lineOrder = const [];
     _selectedLines = {};
     setState(() {
@@ -1011,29 +846,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
     if (details == null || index < 0 || index >= details.length) return;
     _editor.text = details[index].expression;
     setState(() => _edited = true);
-  }
-
-  Future<void> _setRelation(ScanRelation relation, String value) async {
-    final scanner = _scanner;
-    final current = _result;
-    if (scanner == null || current == null || current.session == 0) return;
-    setState(() => _busy = true);
-    try {
-      final result = await scanner.setRelation(
-        current.session,
-        relation.symbol,
-        relation.kind,
-        value,
-      );
-      if (!mounted) return;
-      _applyResult(result);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = l.t('ui.scanner_failed', {'error': '$error'});
-      });
-    }
   }
 
   void _retake() {
@@ -1219,13 +1031,8 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
             result: _result!,
             editor: _editor,
             busy: _busy,
-            overlay: _overlay,
             edited: _edited,
-            onToggleOverlay: () => setState(() => _overlay = !_overlay),
             onEdited: _onEdited,
-            onCorrect: _correct,
-            onMerge: _merge,
-            onSplit: _split,
             previewLatex: _pickedLatex ?? _result!.latex,
             onPickAlternative: (alternative) {
               if (alternative.expression.isEmpty) return;
@@ -1239,7 +1046,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
               final matrix = parts?['matrix'] ?? '';
               setState(() {
                 if (current != null) {
-                  _sessionAnchor = current;
                   _result = current.copyWith(
                     expression: alternative.expression,
                     latex: alternative.latex,
@@ -1254,7 +1060,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
                 _edited = true;
               });
             },
-            onRelation: _setRelation,
             lineOrder: _lineOrder,
             selectedLines: _selectedLines,
             onLineToggle: _lineToggle,
@@ -1342,13 +1147,11 @@ class _ProcessingViewState extends State<_ProcessingView> {
     final l = widget.l10n;
     final stages = [
       l.t('scan.stage.prepare'),
-      l.t('scan.stage.symbols'),
       l.t('scan.stage.recognize'),
       l.t('scan.stage.check'),
     ];
-    // Native stages 1..6 map onto the four labels the plan names; the repair
-    // pass is part of checking the expression, structure is part of reading it.
-    const stageOf = [0, 0, 1, 2, 2, 3, 4];
+    // Native stages are 1 (decode), 3 (encode/decode) and 6 (converted).
+    const stageOf = [0, 0, 0, 1, 1, 1, 2];
     final active = _stage >= 0 && _stage < stageOf.length ? stageOf[_stage] : 0;
     return Center(
       child: ConstrainedBox(
@@ -1983,16 +1786,10 @@ class _ResultView extends StatelessWidget {
     required this.result,
     required this.editor,
     required this.busy,
-    required this.overlay,
     required this.edited,
-    required this.onToggleOverlay,
     required this.onEdited,
-    required this.onCorrect,
-    required this.onMerge,
-    required this.onSplit,
     required this.previewLatex,
     required this.onPickAlternative,
-    required this.onRelation,
     required this.lineOrder,
     required this.selectedLines,
     required this.onLineToggle,
@@ -2006,16 +1803,10 @@ class _ResultView extends StatelessWidget {
   final ScanResult result;
   final TextEditingController editor;
   final bool busy;
-  final bool overlay;
   final bool edited;
-  final VoidCallback onToggleOverlay;
   final VoidCallback onEdited;
-  final Future<void> Function(ScanGlyph glyph, String label) onCorrect;
-  final void Function(int first, int second) onMerge;
-  final void Function(int symbol) onSplit;
   final String previewLatex;
   final void Function(ScanReading alternative) onPickAlternative;
-  final Future<void> Function(ScanRelation relation, String value) onRelation;
   final List<int> lineOrder;
   final Set<int> selectedLines;
   final void Function(int index, bool selected) onLineToggle;
@@ -2050,7 +1841,7 @@ class _ResultView extends StatelessWidget {
         final source = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _statusRow(context, status, tone, overlay, busy),
+            _statusRow(context, status, tone, busy),
             const SizedBox(height: 8),
             if (wide)
               Expanded(child: _imageBlock(context))
@@ -2098,19 +1889,12 @@ class _ResultView extends StatelessWidget {
     BuildContext context,
     String status,
     Color tone,
-    bool overlay,
     bool busy,
   ) {
     return Row(
       children: [
         _StatusChip(text: status, tone: tone),
         const Spacer(),
-        IconButton(
-          tooltip: l10n.t('scan.action.overlay'),
-          isSelected: overlay,
-          icon: const Icon(Icons.select_all_rounded),
-          onPressed: onToggleOverlay,
-        ),
         if (busy)
           const SizedBox(
             width: 18,
@@ -2121,43 +1905,41 @@ class _ResultView extends StatelessWidget {
     );
   }
 
-  /// The cropped source with the symbol overlay, fitted to whatever box the
-  /// layout gives it.
+  /// The cropped source, fitted to whatever box the layout gives it.
   Widget _imageBlock(BuildContext context) {
-    return _OverlayImage(
-      l10n: l10n,
-      result: result,
-      showOverlay: overlay,
-      onGlyph: (glyph) => _showGlyphSheet(context, glyph),
-      onGlyphMenu: (glyph) => _showGlyphMenu(context, glyph),
+    final image = _ResultImageScope.of(context);
+    if (image == null) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final aspect = result.width > 0 && result.height > 0
+            ? result.width / result.height
+            : 1.0;
+        var width = constraints.maxWidth;
+        var height = width / aspect;
+        final maxHeight = MediaQuery.sizeOf(context).height * 0.32;
+        if (height > maxHeight) {
+          height = maxHeight;
+          width = height * aspect;
+        }
+        return Center(
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: RawImage(image: image, fit: BoxFit.fill),
+            ),
+          ),
+        );
+      },
     );
   }
 
-  /// Everything below the source image: relations, rendered math, the editor,
-  /// the per-line cards and the alternative readings.
+  /// Everything below the source image: rendered math, the editor, the
+  /// per-line cards and the alternative readings.
   List<Widget> _details(BuildContext context, bool multiLine) {
     final c = context.colors;
     return [
-      if (result.relations.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final relation in result.relations)
-              ActionChip(
-                avatar: Icon(
-                  relation.kind == 'bar'
-                      ? Icons.horizontal_rule_rounded
-                      : Icons.superscript_rounded,
-                  size: 16,
-                ),
-                label: Text(_relationLabel(relation)),
-                onPressed: () => _showRelationMenu(context, relation),
-              ),
-          ],
-        ),
-      ],
       const SizedBox(height: 14),
       if (!multiLine && previewLatex.isNotEmpty)
         Container(
@@ -2190,19 +1972,11 @@ class _ResultView extends StatelessWidget {
       const SizedBox(height: 10),
       Row(
         children: [
-          Icon(
-            Icons.grid_on_rounded,
-            size: 15,
-            color: c.muted,
-          ),
+          Icon(Icons.grid_on_rounded, size: 15, color: c.muted),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              l10n.t(
-                result.engine == 'onnx'
-                    ? 'scan.read_by.neural'
-                    : 'scan.read_by.template',
-              ),
+              l10n.t('scan.read_by.neural'),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: c.muted),
             ),
@@ -2299,13 +2073,6 @@ class _ResultView extends StatelessWidget {
           labelText: l10n.t('ui.expression'),
           hintText: l10n.t('scan.result.editor_hint'),
           prefixIcon: Icon(Icons.edit_outlined, size: 20, color: c.muted),
-          suffixIcon: IconButton(
-            tooltip: l10n.t('scan.action.fix_symbols'),
-            icon: const Icon(Icons.spellcheck_rounded, size: 20),
-            onPressed: result.glyphs.isEmpty
-                ? null
-                : () => _showGlyphList(context),
-          ),
         ),
       ),
       if (validating)
@@ -2334,11 +2101,7 @@ class _ResultView extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.error_outline_rounded,
-                size: 15,
-                color: c.warning,
-              ),
+              Icon(Icons.error_outline_rounded, size: 15, color: c.warning),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -2383,69 +2146,8 @@ class _ResultView extends StatelessWidget {
   Future<void> _copyLatex(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: previewLatex));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
-  }
-
-  String _relationLabel(ScanRelation relation) {
-    final value = switch (relation.value) {
-      'fraction' => l10n.t('scan.relation.fraction'),
-      'minus' => l10n.t('scan.relation.minus'),
-      'superscript' => l10n.t('scan.relation.superscript'),
-      'inline' => l10n.t('scan.relation.inline'),
-      _ => l10n.t('scan.relation.auto'),
-    };
-    return '${l10n.t(relation.kind == 'bar' ? 'scan.relation.bar' : 'scan.relation.script')}: $value';
-  }
-
-  Future<void> _showRelationMenu(
-    BuildContext context,
-    ScanRelation relation,
-  ) async {
-    final options = relation.kind == 'bar'
-        ? const ['auto', 'fraction', 'minus']
-        : const ['auto', 'superscript', 'inline'];
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(l10n.t('scan.relation.title')),
-              subtitle: Text(
-                l10n.t('scan.semantics.symbol', {
-                  'glyph': '${relation.symbol}',
-                }),
-              ),
-            ),
-            for (final value in options)
-              ListTile(
-                leading: Icon(
-                  value == relation.value
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                ),
-                title: Text(
-                  _relationLabel(
-                    ScanRelation(
-                      symbol: relation.symbol,
-                      kind: relation.kind,
-                      value: value,
-                    ),
-                  ).split(': ').last,
-                ),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  onRelation(relation, value);
-                },
-              ),
-          ],
-        ),
-      ),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
   }
 
   Widget _lineCard(BuildContext context, int index) {
@@ -2542,106 +2244,6 @@ class _ResultView extends StatelessWidget {
       ),
     );
   }
-
-  Future<void> _showGlyphList(BuildContext context) {
-    return showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => _GlyphSheet(
-        l10n: l10n,
-        glyphs: result.glyphs,
-        selected: null,
-        onPick: (glyph, label) {
-          Navigator.of(context).pop();
-          onCorrect(glyph, label);
-        },
-      ),
-    );
-  }
-
-  Future<void> _showGlyphSheet(BuildContext context, ScanGlyph glyph) {
-    return showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => _GlyphSheet(
-        l10n: l10n,
-        glyphs: [glyph],
-        selected: glyph.id,
-        onPick: (glyph, label) {
-          Navigator.of(context).pop();
-          onCorrect(glyph, label);
-        },
-      ),
-    );
-  }
-
-  /// Nearest glyph to the right on the same line, used by Merge. Two symbols
-  /// belong to one line when their vertical overlap covers half of the shorter
-  /// box.
-  ScanGlyph? _rightNeighbour(ScanGlyph glyph) {
-    if (glyph.box.length < 4) return null;
-    final glyphY0 = glyph.box[1];
-    final glyphY1 = glyph.box[3];
-    final glyphX0 = glyph.box[0];
-    ScanGlyph? best;
-    for (final other in result.glyphs) {
-      if (other.id == glyph.id || other.box.length < 4) continue;
-      if (other.box[0] <= glyphX0) continue;
-      final overlap =
-          (glyphY1 < other.box[3] ? glyphY1 : other.box[3]) -
-          (glyphY0 > other.box[1] ? glyphY0 : other.box[1]);
-      final shorter = (glyphY1 - glyphY0) < (other.box[3] - other.box[1])
-          ? glyphY1 - glyphY0
-          : other.box[3] - other.box[1];
-      if (shorter <= 0 || overlap < 0.5 * shorter) continue;
-      if (best == null || other.box[0] < best.box[0]) best = other;
-    }
-    return best;
-  }
-
-  Future<void> _showGlyphMenu(BuildContext context, ScanGlyph glyph) async {
-    final neighbour = _rightNeighbour(glyph);
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.merge_rounded),
-              title: Text(l10n.t('scan.action.merge')),
-              enabled: neighbour != null,
-              onTap: neighbour == null
-                  ? null
-                  : () {
-                      Navigator.of(sheetContext).pop();
-                      onMerge(glyph.id, neighbour.id);
-                    },
-            ),
-            ListTile(
-              leading: const Icon(Icons.call_split_rounded),
-              title: Text(l10n.t('scan.action.split')),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                onSplit(glyph.id);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_rounded),
-              title: Text(l10n.t('scan.action.replace')),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                _showGlyphSheet(context, glyph);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _StatusChip extends StatelessWidget {
@@ -2670,173 +2272,6 @@ class _StatusChip extends StatelessWidget {
 
 /// The crop with the per-symbol boxes drawn on top, scaled the same way the
 /// image is scaled. Tapping a box opens its alternatives.
-class _OverlayImage extends StatelessWidget {
-  const _OverlayImage({
-    required this.l10n,
-    required this.result,
-    required this.showOverlay,
-    required this.onGlyph,
-    required this.onGlyphMenu,
-  });
-
-  final L10n l10n;
-  final ScanResult result;
-  final bool showOverlay;
-  final void Function(ScanGlyph glyph) onGlyph;
-  final void Function(ScanGlyph glyph) onGlyphMenu;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final image = _ResultImageScope.of(context);
-    if (image == null) return const SizedBox.shrink();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final aspect = result.width > 0 && result.height > 0
-            ? result.width / result.height
-            : 1.0;
-        var width = constraints.maxWidth;
-        var height = width / aspect;
-        final maxHeight = MediaQuery.sizeOf(context).height * 0.32;
-        if (height > maxHeight) {
-          height = maxHeight;
-          width = height * aspect;
-        }
-        final scaleX = result.width == 0 ? 1.0 : width / result.width;
-        final scaleY = result.height == 0 ? 1.0 : height / result.height;
-        return Center(
-          child: SizedBox(
-            width: width,
-            height: height,
-            child: GestureDetector(
-              onTapUp: (details) {
-                if (!showOverlay) return;
-                final glyph = _hitGlyph(details.localPosition, scaleX, scaleY);
-                if (glyph != null) onGlyph(glyph);
-              },
-              onLongPressStart: (details) {
-                if (!showOverlay) return;
-                final glyph = _hitGlyph(details.localPosition, scaleX, scaleY);
-                if (glyph != null) onGlyphMenu(glyph);
-              },
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: RawImage(image: image, fit: BoxFit.fill),
-                  ),
-                  if (showOverlay)
-                    for (final glyph in result.glyphs)
-                      Positioned.fromRect(
-                        rect: _glyphRect(glyph, scaleX, scaleY),
-                        child: IgnorePointer(
-                          child: Semantics(
-                            label: glyph.score >= 0.8 && glyph.label != '?'
-                                ? l10n.t('scan.semantics.symbol', {
-                                    'glyph': glyph.label,
-                                  })
-                                : l10n.t('scan.low_confidence', {
-                                    'glyph': glyph.label,
-                                  }),
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Positioned.fill(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      border: Border.all(
-                                        color: _tone(
-                                          c,
-                                          glyph,
-                                        ).withValues(alpha: 0.9),
-                                        width: glyph.score >= 0.8 ? 1.2 : 2,
-                                      ),
-                                      borderRadius: BorderRadius.circular(3),
-                                    ),
-                                  ),
-                                ),
-                                if (glyph.score < 0.8 || glyph.label == '?')
-                                  Positioned(
-                                    right: -7,
-                                    top: -8,
-                                    child: ExcludeSemantics(
-                                      child: Container(
-                                        padding: const EdgeInsets.all(1.5),
-                                        decoration: BoxDecoration(
-                                          color: _tone(c, glyph),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(
-                                          Icons.priority_high_rounded,
-                                          size: 9,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  /// Hit-testing uses a 48 dp minimum target; when two enlarged rects overlap,
-  /// the glyph whose box centre is closest wins, so a small dot does not steal
-  /// its neighbour's tap.
-  ScanGlyph? _hitGlyph(Offset position, double scaleX, double scaleY) {
-    ScanGlyph? best;
-    var bestDistance = double.infinity;
-    for (final glyph in result.glyphs) {
-      final rect = _glyphRect(glyph, scaleX, scaleY);
-      if (!_hitRect(rect).contains(position)) continue;
-      final distance = (position - rect.center).distanceSquared;
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = glyph;
-      }
-    }
-    return best;
-  }
-
-  Rect _hitRect(Rect rect) {
-    var out = rect.inflate(6);
-    if (out.width < 48 || out.height < 48) {
-      final padX = out.width < 48 ? (48 - out.width) / 2 : 0.0;
-      final padY = out.height < 48 ? (48 - out.height) / 2 : 0.0;
-      out = out.inflate(padX > padY ? padX : padY);
-    }
-    return out;
-  }
-
-  Rect _glyphRect(ScanGlyph glyph, double scaleX, double scaleY) {
-    final box = glyph.box;
-    if (box.length < 4) return Rect.zero;
-    return Rect.fromLTRB(
-      box[0] * scaleX,
-      box[1] * scaleY,
-      box[2] * scaleX,
-      box[3] * scaleY,
-    );
-  }
-
-  Color _tone(OdeColors c, ScanGlyph glyph) {
-    if (glyph.label == '?') return c.warning;
-    if (glyph.score >= 0.80) return c.success;
-    return c.accentAlt;
-  }
-}
-
-/// Carries the recognized image down to the overlay without threading it
-/// through every constructor.
 class _ResultImageScope extends InheritedWidget {
   const _ResultImageScope({required this.image, required super.child});
 
@@ -2850,171 +2285,6 @@ class _ResultImageScope extends InheritedWidget {
       oldWidget.image != image;
 }
 
-class _GlyphSheet extends StatefulWidget {
-  const _GlyphSheet({
-    required this.l10n,
-    required this.glyphs,
-    required this.selected,
-    required this.onPick,
-  });
-
-  final L10n l10n;
-  final List<ScanGlyph> glyphs;
-  final int? selected;
-  final void Function(ScanGlyph glyph, String label) onPick;
-
-  @override
-  State<_GlyphSheet> createState() => _GlyphSheetState();
-}
-
-class _GlyphSheetState extends State<_GlyphSheet> {
-  final _custom = TextEditingController();
-  int? _active;
-
-  @override
-  void initState() {
-    super.initState();
-    _active = widget.selected;
-  }
-
-  @override
-  void dispose() {
-    _custom.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final glyphs = widget.glyphs;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          4,
-          16,
-          MediaQuery.viewInsetsOf(context).bottom + 16,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.l10n.t('scan.fix.title'),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              widget.l10n.t('scan.fix.hint'),
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: c.muted),
-            ),
-            const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 220),
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: glyphs.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final glyph = glyphs[index];
-                  final active = _active == null || _active == glyph.id;
-                  return Opacity(
-                    opacity: active ? 1 : 0.45,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => setState(() => _active = glyph.id),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: c.cardAlt,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: c.line),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: c.card,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: c.line),
-                              ),
-                              child: Text(
-                                glyph.label,
-                                textDirection: TextDirection.ltr,
-                                style: const TextStyle(
-                                  fontFamily: 'DejaVu Sans Mono',
-                                  fontFamilyFallback: ['monospace'],
-                                  fontSize: 20,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: [
-                                  for (final alternative in glyph.alternatives)
-                                    ActionChip(
-                                      label: Text(alternative.glyph),
-                                      onPressed: () => widget.onPick(
-                                        glyph,
-                                        alternative.glyph,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _custom,
-              textDirection: TextDirection.ltr,
-              decoration: InputDecoration(
-                labelText: widget.l10n.t('scan.fix.type_symbol'),
-                hintText: widget.l10n.t('scan.fix.type_hint'),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.check_rounded),
-                  onPressed: () {
-                    final text = _custom.text.trim();
-                    if (text.isEmpty) return;
-                    final glyph = glyphs.firstWhere(
-                      (glyph) => glyph.id == _active,
-                      orElse: () => glyphs.first,
-                    );
-                    widget.onPick(glyph, text);
-                  },
-                ),
-              ),
-              onSubmitted: (text) {
-                if (text.trim().isEmpty) return;
-                final glyph = glyphs.firstWhere(
-                  (glyph) => glyph.id == _active,
-                  orElse: () => glyphs.first,
-                );
-                widget.onPick(glyph, text.trim());
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// What a screen reader should say for a result.  A reading with no expression
-/// is described by what happened to it instead of spelling out converter LaTeX.
 String scanAnnouncement(L10n l, ScanResult result) {
   if (result.expression.isNotEmpty) {
     return l.t('scan.semantics.recognized', {'expression': result.expression});

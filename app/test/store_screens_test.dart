@@ -147,47 +147,18 @@ const _demoInk = <List<Offset>>[
 ];
 
 ScanResult _sampleReading() {
-  const boxes = <List<int>>[
-    [35, 60, 150, 205],
-    [160, 35, 230, 100],
-    [245, 110, 325, 145],
-    [380, 65, 495, 190],
-    [500, 75, 600, 205],
-    [615, 95, 695, 150],
-    [730, 60, 845, 190],
-    [865, 105, 945, 150],
-    [965, 55, 1030, 205],
-  ];
-  const labels = ['x', '2', '-', '5', 'x', '+', '6', '=', '0'];
   final reading = ScanResult(
     expression: 'x^2-5x+6=0',
     latex: r'x^{2}-5x+6=0',
     kind: 'expression',
     parts: const {},
     confidence: 0.91,
-    skewDegrees: 0.0,
-    binarization: 'sauvola',
     width: 1031,
     height: 221,
-    symbols: boxes.length,
     lines: const ['x^2-5x+6=0'],
-    glyphs: [
-      for (var i = 0; i < boxes.length; i++)
-        ScanGlyph(
-          id: i,
-          label: labels[i],
-          score: 0.91,
-          margin: 0.4,
-          box: boxes[i],
-          alternatives: const [],
-        ),
-    ],
-    repaired: false,
-    session: 0,
-    overrides: const {},
     status: 'ok',
     parseValid: true,
-    timing: const {'preprocess': 7.2, 'segment': 0.3},
+    timing: const {'preprocess': 7.2, 'encode': 410.0, 'decode': 340.0},
     alternatives: const [
       ScanReading(
         expression: 'x^2-5x+5=0',
@@ -202,7 +173,7 @@ ScanResult _sampleReading() {
         valid: true,
       ),
     ],
-    engine: 'classical',
+    engine: 'onnx',
   );
   return reading;
 }

@@ -12,7 +12,7 @@ import 'package:infinit/src/scanner/model_assets.dart';
 class _FakeBundle extends CachingAssetBundle {
   _FakeBundle({this.drop = '', this.padding = ''});
 
-  /// Key whose load throws, standing in for a classical build with no model.
+  /// Key whose load throws, standing in for a recognizer-free build with no model.
   final String drop;
 
   /// Appended to every payload, so a second staging can differ in length.
@@ -62,9 +62,7 @@ void main() {
     );
     expect(dir, isNull);
     expect(
-      Directory(
-        '${temp.path}${Platform.pathSeparator}model_v2',
-      ).existsSync(),
+      Directory('${temp.path}${Platform.pathSeparator}model_v2').existsSync(),
       isFalse,
     );
   });

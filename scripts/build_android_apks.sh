@@ -7,8 +7,8 @@
 # Each APK carries just its own libodecore.so, so it is smaller than the
 # universal APK, but someone has to pick the right one: arm64-v8a for current
 # phones, armeabi-v7a for older 32-bit devices, x86_64 for emulators and
-# ChromeOS.  The recognizer is built in by default; INFINIT_RECOGNIZER=0
-# produces the classical splits.
+# ChromeOS.  The recognizer is built in by default and is the only reader;
+# INFINIT_RECOGNIZER=0 produces splits without a scanner.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

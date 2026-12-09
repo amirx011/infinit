@@ -94,18 +94,11 @@ ScanResult reading({
     kind: 'expression',
     parts: const {},
     confidence: confidence,
-    skewDegrees: 0,
-    binarization: 'adaptive',
     width: 100,
     height: 60,
-    symbols: 5,
     lines: [expression],
-    glyphs: const [],
-    repaired: false,
     status: status,
     parseValid: parseValid,
-    session: 0,
-    overrides: const {},
   );
 }
 
@@ -138,17 +131,10 @@ void main() {
       kind: 'matrix',
       parts: const {'matrix': '1 2\n3 4'},
       confidence: 0.9,
-      skewDegrees: 0,
-      binarization: 'local',
       width: 100,
       height: 60,
-      symbols: 4,
       lines: const [],
-      glyphs: const [],
-      repaired: false,
       parseValid: true,
-      session: 0,
-      overrides: const {},
     );
     expect(readingText(matrix), '1 2\n3 4');
   });

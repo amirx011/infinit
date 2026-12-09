@@ -6,9 +6,9 @@
 # number here is lowered in the same commit.  Math, placeholder-only templates
 # and labels such as f(x) are not counted.
 #
-# fa has three entries by design: LaTeX, Otsu and Sauvola are proper nouns.
-fa	3
-de	2568
-es	2542
-fr	2571
-ru	2530
+# fa has one entry by design: LaTeX is a proper noun.
+fa	1
+de	2553
+es	2530
+fr	2557
+ru	2518

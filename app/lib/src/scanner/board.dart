@@ -1,7 +1,7 @@
 // In-app handwriting board. Strokes stay on the device and go straight to the
-// classical scanner, which returns the reading plus whole-expression
-// alternatives. Recognition runs on a short debounce for a live preview; the
-// user confirms before anything is solved.
+// recognizer, which returns the reading plus whole-expression alternatives.
+// Recognition runs on a short debounce for a live preview; the user confirms
+// before anything is solved.
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -18,11 +18,10 @@ import '../recognition/scan_router.dart';
 import '../scanner_engine.dart';
 import '../theme.dart';
 import 'board_store.dart';
-import 'calibration_page.dart';
 
 /// The board's result: the ink as pixels plus the reading that belongs to
-/// those pixels. Passing the reading along lets the review screen keep the
-/// per-symbol fixes instead of recognising the same strokes a second time.
+/// those pixels. Passing the reading along skips a second recognition of the
+/// same strokes on the review screen.
 class BoardCapture {
   const BoardCapture({required this.bytes, this.reading});
 
@@ -407,7 +406,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     final bounds = _pathBounds(stroke);
     if (bounds.width < 40) return false;
     // A zigzag reverses horizontal direction several times inside a short
-    // vertical band; a normal glyph does not.
+    // vertical band; a normal character does not.
     var reversals = 0;
     var direction = 0.0;
     for (var i = 1; i < stroke.length; i++) {
@@ -426,7 +425,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     if ((first - last).distance > 90) return false;
     final bounds = _pathBounds(stroke);
     if (bounds.width < 60 || bounds.height < 40) return false;
-    // A loop covers its own bounding box far more than a glyph does.
+    // A loop covers its own bounding box far more than a character does.
     final path = Path()..moveTo(first.dx, first.dy);
     for (final point in stroke.skip(1)) {
       path.lineTo(point.dx, point.dy);
@@ -534,13 +533,6 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
             onPressed: _redoStroke,
           ),
           IconButton(
-            tooltip: l.t('scan.action.fix_symbols'),
-            icon: const Icon(Icons.touch_app_rounded),
-            onPressed: (_result?.glyphs.isEmpty ?? true)
-                ? null
-                : _openGlyphSheet,
-          ),
-          IconButton(
             tooltip: l.t('scan.result.other_readings'),
             icon: const Icon(Icons.spellcheck_rounded),
             onPressed: (_result?.alternatives.isEmpty ?? true)
@@ -575,14 +567,6 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
             tooltip: l.t('scan.board.settings'),
             icon: const Icon(Icons.tune_rounded),
             onSelected: (value) {
-              if (value == 'calibrate') {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => CalibrationPage(l10n: l),
-                  ),
-                );
-                return;
-              }
               setState(() {
                 if (value == 'stylus') _stylusOnly = !_stylusOnly;
                 if (value == 'guides') _guideLines = !_guideLines;
@@ -598,10 +582,6 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                 value: 'guides',
                 checked: _guideLines,
                 child: Text(l.t('scan.board.guides')),
-              ),
-              PopupMenuItem<String>(
-                value: 'calibrate',
-                child: Text(l.t('scan.calib.title')),
               ),
             ],
           ),
@@ -882,153 +862,6 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         ),
       ),
     );
-  }
-
-  /// Symbols the user can fix, one row each.
-  Future<void> _openGlyphSheet() async {
-    final result = _result;
-    if (result == null || result.glyphs.isEmpty) return;
-    final picked = await showModalBottomSheet<ScanGlyph>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: Text(
-                l.t('scan.fix.title'),
-                style: Theme.of(sheetContext).textTheme.titleSmall,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                l.t('scan.fix.hint'),
-                style: Theme.of(sheetContext).textTheme.bodySmall,
-              ),
-            ),
-            for (final glyph in result.glyphs)
-              ListTile(
-                dense: true,
-                title: Text(
-                  glyph.label,
-                  style: const TextStyle(
-                    fontFamily: 'DejaVu Sans Mono',
-                    fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                    fontSize: 20,
-                  ),
-                ),
-                subtitle: glyph.alternatives.isEmpty
-                    ? null
-                    : Text(
-                        glyph.alternatives
-                            .map((alternative) => alternative.glyph)
-                            .join(' · '),
-                        style: const TextStyle(
-                          fontFamily: 'DejaVu Sans Mono',
-                          fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                        ),
-                      ),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                onTap: () => Navigator.of(sheetContext).pop(glyph),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (picked == null || !mounted) return;
-    await _pickReplacement(picked);
-  }
-
-  Future<void> _pickReplacement(ScanGlyph glyph) async {
-    final controller = TextEditingController();
-    controller.text = glyph.label;
-    final replacement = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l.t('scan.fix.title')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (glyph.alternatives.isNotEmpty)
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final alternative in glyph.alternatives)
-                    ActionChip(
-                      label: Math.tex(
-                        alternative.glyph,
-                        onErrorFallback: (_) => Text(alternative.glyph),
-                      ),
-                      onPressed: () =>
-                          Navigator.of(dialogContext).pop(alternative.glyph),
-                    ),
-                ],
-              ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              textDirection: TextDirection.ltr,
-              decoration: InputDecoration(
-                labelText: l.t('scan.fix.type_symbol'),
-                hintText: l.t('scan.fix.type_hint'),
-              ),
-              onSubmitted: (value) =>
-                  Navigator.of(dialogContext).pop(value.trim()),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l.t('ui.cancel')),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: Text(l.t('scan.action.use')),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (replacement == null || replacement.isEmpty || !mounted) return;
-    await _correctGlyph(glyph, replacement);
-  }
-
-  /// Rebuilds the reading from the cached session with one label changed, so a
-  /// fix keeps the boxes, the confidence and the rest of the expression.
-  Future<void> _correctGlyph(ScanGlyph glyph, String label) async {
-    final scanner = _scanner;
-    final current = _result;
-    if (scanner == null || current == null || current.session == 0) return;
-    final fixes = Map<int, String>.of(current.overrides)..[glyph.id] = label;
-    setState(() {
-      _recognizing = true;
-      _recognizeError = null;
-    });
-    try {
-      final next = await scanner.relabel(current.session, fixes);
-      if (!mounted) return;
-      setState(() {
-        _result = next;
-        _previewLatex = next.latex.isEmpty ? next.expression : next.latex;
-        _recognizedRevision = _revision;
-        _recognizing = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _recognizing = false;
-        _recognizeError = l.t('scan.board_unreadable');
-      });
-    }
   }
 
   /// Whole-expression alternatives from the scanner. Picking one only changes

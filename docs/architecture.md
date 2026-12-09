@@ -124,7 +124,7 @@ const char* ode_core_version(void);
 
 - Flutter، Material 3، فونت Vazirmatn
 - **چندزبانه**: ۱۲ زبان رابط (انگلیسی پیش‌فرض) با چیدمان RTL/LTR خودکار؛ متن حل‌های هسته فقط انگلیسی یا فارسی است
-- **صفحهٔ اسکنر**: دوربین، گالری، تختهٔ دست‌نویس و صفحه‌کلید؛ خواندن با بازشناس قالبی، یا بازشناس عصبی در ساختِ اختیاری، نمایش کادر هر نماد، ویرایش عبارت و باز کردن کارگاه سری/انتگرال/حد با فیلدهای پرشده (`app/lib/src/scanner/scan_flow.dart`)
+- **صفحهٔ اسکنر**: دوربین، گالری، تختهٔ دست‌نویس و صفحه‌کلید؛ خواندن با بازشناس عصبی، نمایش تصویر منبع، ویرایش عبارت، خوانش‌های جایگزین و باز کردن کارگاه سری/انتگرال/حد با فیلدهای پرشده (`app/lib/src/scanner/scan_flow.dart`)
 - **صفحهٔ تنظیمات**: ظاهر یکپارچه (تم، پالت، کنتراست، کاهش حرکت)، زبان، اندازهٔ متن، خواندن (توضیحات بلند و قالب کپی)، حل مرحله‌به‌مرحله، بررسی اعتبار، نمودارها، رقم‌های اعشار، صفحهٔ شروع، رفتار دستگاه (بازخورد لرزشی و ادامه از آخرین صفحه) و بازگردانی پیش‌فرض‌ها (`settings_page.dart`)، با ذخیرهٔ انتخاب کاربر (`settings_store.dart`: فایل JSON در لینوکس و `%APPDATA%` در ویندوز، `SharedPreferences` در اندروید)
 - **۲۷ صفحهٔ ابزار**: مشتق، انتگرال، کاربردهای انتگرال، تیلور، مشتق جزئی، سری، معادلات دیفرانسیل، رونسکی، پوش/مسیرهای قائم و مایل، و کاربردهای مشتق
 - داشبورد خانه برای مشتق/انتگرال/ODE؛ رونسکی، پوش و مسیرها در منوی کناری
@@ -137,21 +137,22 @@ const char* ode_core_version(void);
 
 یک ماژول، درون `libodecore`:
 
-- **اسکنر کلاسیک (`libodecore/scanner`)**: پیش‌پردازش با OpenCV، دو آستانهٔ Otsu/Sauvola، مؤلفه‌های ۸-همسایه، بانک الگو و تحلیل ساختار کسر/رادیکال/توان/سیگما/انتگرال/حد. خروجی، متن سازگار با پارسر هسته به‌همراه `kind` و `parts` است. این خواننده پیش‌فرض و همیشه در دسترس است.
-- **بازشناس عصبی (اختیاری، `INFINIT_RECOGNIZER=1`)**: رمزگذار/رمزگشای ONNX روی همان `libodecore`؛ ورودی عکس ۳۸۴×۳۸۴ بدون باینری‌سازی، خروجی LaTeX که در هسته با `latexToDocument` به همان `kind` و `parts` تبدیل می‌شود. حالت پیش‌فرض greedy است؛ `top_n > 1` فقط برای نوار «خوانش‌های دیگر» پرتوی جست‌وجو می‌زند. اگر بارگذاری مدل یا خواندن شکست بخورد، اسکنر قالبی جای آن را می‌گیرد. ONNX Runtime و وزن‌های INT8 در git نیستند و با اسکریپت‌های `scripts/fetch_onnxruntime*.sh` و `scripts/fetch_scanner_model.sh` آماده می‌شوند.
+- **بازشناس عصبی (`libodecore/scanner`)**: یک خوانندهٔ ONNX روی همان `libodecore`. عکس با `stb_image` رمزگشایی و بدون باینری‌سازی به ورودی ۳۸۴×۳۸۴ تبدیل می‌شود؛ رمزگذار بینایی، رمزگشای greedy و در صورت نیاز `top_n > 1` برای نوار «خوانش‌های دیگر». خروجی LaTeX است که در هسته با `latexToDocument` به متن سازگار با پارسر، `kind` و `parts` تبدیل می‌شود. تختهٔ دست‌نویس، ضربه‌ها را با `renderInkClean` روی یک صفحهٔ تمیز می‌کشد و از همان مدل می‌خواند. ONNX Runtime و وزن‌های INT8 در git نیستند و با `scripts/fetch_onnxruntime*.sh` و `scripts/fetch_scanner_model.sh` آماده می‌شوند.
 
 ```c
-int         scanner_load_templates(const unsigned char* data, size_t size);
 char*       scanner_read(const unsigned char* data, size_t size);
-int         scanner_model_load(const char* dir, int threads);   /* opt-in */
 char*       scanner_read_neural(const unsigned char* data, size_t size, int top_n);
+char*       scanner_read_ink(const unsigned char* data, size_t size);
+int         scanner_model_load(const char* dir, int threads);
+char*       scanner_model_info(void);
+void        scanner_cancel(void);
 void        scanner_free(char* text);
 const char* scanner_version(void);
 ```
 
-بانک الگو در `app/assets/scanner/glyph_templates.bin` بسته‌بندی می‌شود و با `scanner/data/glyph_templates.bin` یکی است. سمت Flutter، `scanner_engine.dart` بانک را یک بار بار می‌کند و خواندن هر عکس را در یک isolate پس‌زمینه انجام می‌دهد. پارسر هسته `sum` و `lim` را نمی‌شناسد؛ برای همین اپ از `parts` برای پر کردن فیلدهای کارگاه استفاده می‌کند، نه از متن خام.
+سمت Flutter، `scanner_engine.dart` وزن‌ها را یک بار در `load()` آماده می‌کند و خواندن هر عکس یا بافر جوهر را در یک isolate پس‌زمینه انجام می‌دهد. پارسر هسته `sum` و `lim` را نمی‌شناسد؛ برای همین اپ از `parts` برای پر کردن فیلدهای کارگاه استفاده می‌کند، نه از متن خام. OpenCV دیگر وابستگی اسکنر نیست و فقط دوربین دسکتاپ (`ODE_SCANNER_VIDEO`) از آن استفاده می‌کند.
 
-آزمون‌ها: `ctest` در `core/build` و `scanner/build` (قطعه‌بندی، خط لوله روی نمونه‌ها، ساختار دستی) و `app/test/scanner_engine_test.dart`.
+آزمون‌ها: `ctest` در `core/build` و `scanner/build` (جوهر، دوربین، توکنایزر) و `app/test/scanner_neural_read_test.dart` روی پیکرهٔ ۳۶ موردی.
 
 ### ۲.۸. اوراکل پایتون
 
@@ -201,5 +202,5 @@ UI (Dart)
 ## ۵. مستندات مرتبط
 
 - [`docs/coming_soon_algorithms.md`](coming_soon_algorithms.md) — الگوریتم پیشنهادی، طرح ماژول‌های C++، ورودی/خروجی، بررسی‌ها و چک‌لیست اتصال برای ۳۰ بخش رزروشدهٔ «به زودی». (انگلیسی)
-- [`docs/scanner/classical-plan.md`](scanner/classical-plan.md) — طرح کامل اسکنر کلاسیک، مرحله‌به‌مرحله و بدون یادگیری ماشین. (انگلیسی)
-- [`scanner/README.md`](../scanner/README.md) — وضعیت، دقت، دستورهای ساخت و آزمون و قالب بانک الگو.
+- [`docs/scanner/classical-plan.md`](scanner/classical-plan.md) — طرح تاریخی اسکنر کلاسیک، پیش از جایگزینی با بازشناس عصبی. (انگلیسی)
+- [`scanner/README.md`](../scanner/README.md) — وضعیت، دقت، قرارداد خروجی، دستورهای ساخت و آزمون.

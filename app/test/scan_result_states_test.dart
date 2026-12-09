@@ -2,8 +2,6 @@
 // place a wrong reading can slip through, so every state it can show is pinned
 // here: valid, needs review, could not read, multi-line with one bad line, and
 // the disabled Solve gate. Persian and English, light and dark.
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,21 +19,11 @@ Uint8List whitePage() {
   return Uint8List.fromList(img.encodePng(image));
 }
 
-ScanGlyph glyph(int id, String label, double score) => ScanGlyph(
-  id: id,
-  label: label,
-  score: score,
-  margin: 0.3,
-  box: [20 + id * 30, 40, 24, 40],
-  alternatives: [ScanAlternative('l', score - 0.1)],
-);
-
 ScanLineReading line(String text, {bool? parseValid}) => ScanLineReading(
   expression: text,
   latex: text,
   parseValid: parseValid,
   confidence: 0.9,
-  glyphs: const [],
   warnings: const [],
 );
 
@@ -47,8 +35,7 @@ ScanResult result({
   List<ScanLineReading> lineDetails = const [],
   List<String> warnings = const [],
   List<ScanReading> alternatives = const [],
-  List<ScanGlyph>? glyphs,
-  String engine = 'classical',
+  String engine = 'onnx',
   String? latex,
 }) => ScanResult(
   expression: expression,
@@ -56,19 +43,12 @@ ScanResult result({
   kind: kind,
   parts: const {},
   confidence: confidence,
-  skewDegrees: 0.0,
-  binarization: 'otsu',
   width: 240,
   height: 160,
-  symbols: 3,
   lines: [expression],
-  glyphs: glyphs ?? [glyph(0, 'x', 0.9), glyph(1, '2', 0.8)],
-  repaired: false,
-  session: 0,
-  overrides: const {},
   status: status,
   parseValid: true,
-  timing: const {'preprocess': 8.0, 'segment': 0.2},
+  timing: const {'preprocess': 8.0, 'encode': 420.0, 'decode': 350.0},
   warnings: warnings,
   lineDetails: lineDetails,
   alternatives: alternatives,
@@ -224,24 +204,12 @@ void main() {
     expect(find.byType(Slider), findsNWidgets(2));
   });
 
-  testWidgets('the review screen names the reader that produced the text', (
+  testWidgets('the review screen names the recognizer as the reader', (
     tester,
   ) async {
     final l10n = const L10n(Locale('en'));
     await pumpFlow(tester, l10n, result());
-    expect(find.text(l10n.t('scan.read_by.template')), findsOneWidget);
-  });
-
-  testWidgets('a low-confidence symbol carries an icon, not only a colour', (
-    tester,
-  ) async {
-    final l10n = const L10n(Locale('en'));
-    await pumpFlow(
-      tester,
-      l10n,
-      result(glyphs: [glyph(0, 'x', 0.92), glyph(1, '7', 0.41)]),
-    );
-    expect(find.byIcon(Icons.priority_high_rounded), findsOneWidget);
+    expect(find.text(l10n.t('scan.read_by.neural')), findsOneWidget);
   });
 
   testWidgets('other readings are a horizontal strip above the editor', (
@@ -272,13 +240,6 @@ void main() {
     expect(find.text('x^2-5x+5=0'), findsOneWidget);
     final strip = tester.widget<ListView>(find.byType(ListView));
     expect(strip.scrollDirection, Axis.horizontal);
-  });
-
-  testWidgets('a neural reading names the neural reader', (tester) async {
-    final l10n = const L10n(Locale('en'));
-    await pumpFlow(tester, l10n, result(engine: 'onnx'));
-    expect(find.text(l10n.t('scan.read_by.neural')), findsOneWidget);
-    expect(find.text(l10n.t('scan.read_by.template')), findsNothing);
   });
 
   testWidgets('picking an alternative keeps its kind and fields', (

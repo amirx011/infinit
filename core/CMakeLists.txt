@@ -49,75 +49,46 @@ set(ODE_SOURCES
     src/calculus_topics.cpp
 )
 
-# The classical math scanner ships inside the same shared library, so the app
-# loads one .so and one set of symbols. Its sources are dependency-free C++17.
+# The math scanner ships inside the same shared library, so the app loads one
+# .so and one set of symbols. Its sources are dependency-free C++17 plus the
+# optional ONNX Runtime used by the recognizer.
 option(ODE_SCANNER
-    "Compile the classical scanner (needs OpenCV) into libodecore" ON)
+    "Compile the formula scanner into libodecore" ON)
 # videoio and imgcodecs power the desktop camera feed. Release Linux bundles
-# turn them off so only OpenCV core and imgproc have to travel with the app.
+# turn them off so OpenCV does not have to travel with the app.
 option(ODE_SCANNER_VIDEO
     "Build the OpenCV videoio/imgcodecs camera feed into the scanner" ON)
 set(INFINIT_SCANNER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../scanner)
 set(ODE_SCANNER_INCLUDE "")
-set(INFINIT_SCANNER_OPENCV OFF)
 set(INFINIT_SCANNER_VIDEO OFF)
-# OpenCV is optional so every platform can still build the engine. Linux and
-# Android install it (libopencv-dev / opencv-mobile) and get the scanner; a
-# toolchain without it builds the same engine without the scanner, and the app
-# reports "scanner unavailable" instead of failing to start.
+set(INFINIT_SCANNER_ON OFF)
 if(NOT ODE_SCANNER)
-  set(OpenCV_FOUND OFF)
   message(STATUS "Scanner: OFF (ODE_SCANNER=OFF)")
 elseif(EXISTS ${INFINIT_SCANNER_DIR}/src/scanner_api.cpp)
-  if(ANDROID)
-    find_package(OpenCV QUIET COMPONENTS core imgproc)
-  elseif(ODE_SCANNER_VIDEO)
-    # videoio and imgcodecs power the in-app desktop camera feed. Asking for
-    # them together keeps OpenCV_LIBS complete; the fallback keeps the scanner
-    # buildable on a toolchain that has only core+imgproc.
-    find_package(OpenCV QUIET COMPONENTS core imgproc videoio imgcodecs)
-    if(OpenCV_FOUND)
-      set(INFINIT_SCANNER_VIDEO ON)
-    else()
-      find_package(OpenCV QUIET COMPONENTS core imgproc)
-    endif()
-  else()
-    find_package(OpenCV QUIET COMPONENTS core imgproc)
-  endif()
-endif()
-if(OpenCV_FOUND)
-  set(INFINIT_SCANNER_OPENCV ON)
+  set(INFINIT_SCANNER_ON ON)
   list(APPEND ODE_SOURCES
       ${INFINIT_SCANNER_DIR}/src/image.cpp
       ${INFINIT_SCANNER_DIR}/src/stb_impl.cpp
       ${INFINIT_SCANNER_DIR}/src/ink.cpp
-      ${INFINIT_SCANNER_DIR}/src/inkproto.cpp
-      ${INFINIT_SCANNER_DIR}/src/trace.cpp
-      ${INFINIT_SCANNER_DIR}/src/preprocess.cpp
-      ${INFINIT_SCANNER_DIR}/src/segment.cpp
-      ${INFINIT_SCANNER_DIR}/src/glyphs.cpp
-      ${INFINIT_SCANNER_DIR}/src/classify.cpp
-      ${INFINIT_SCANNER_DIR}/src/cloud.cpp
-      ${INFINIT_SCANNER_DIR}/src/structure.cpp
-      ${INFINIT_SCANNER_DIR}/src/reader.cpp
-      ${INFINIT_SCANNER_DIR}/src/repair.cpp
       ${INFINIT_SCANNER_DIR}/src/camera.cpp
       ${INFINIT_SCANNER_DIR}/src/scanner_api.cpp
-      ${INFINIT_SCANNER_DIR}/src/ndk_compat.cpp
   )
   set(ODE_SCANNER_INCLUDE ${INFINIT_SCANNER_DIR}/src)
   find_package(Threads QUIET)
-  message(STATUS "Scanner: ON (OpenCV ${OpenCV_VERSION})")
-  if(INFINIT_SCANNER_VIDEO)
-    message(STATUS "Scanner camera: ON (videoio)")
+  message(STATUS "Scanner: ON")
+  # OpenCV only drives the desktop camera preview and is never required.
+  if(NOT ANDROID AND ODE_SCANNER_VIDEO)
+    find_package(OpenCV QUIET COMPONENTS core imgproc videoio imgcodecs)
+    if(OpenCV_FOUND)
+      set(INFINIT_SCANNER_VIDEO ON)
+      message(STATUS "Scanner camera: ON (OpenCV ${OpenCV_VERSION})")
+    endif()
   endif()
 
-  # The ONNX formula recognizer is optional: it needs ONNX Runtime headers and
-  # a shared library, which the release scripts stage per platform.  Without
-  # them the classical scanner still builds, so a toolchain cannot lose the
-  # app's reader merely because the model runtime is absent.  The build scripts
-  # pass ODE_SCANNER_ONNX=OFF when the recognizer is off, because a cached
-  # ONNXRUNTIME_* path from an earlier build would otherwise keep it linked.
+  # ONNX Runtime is optional at compile time: without it the scanner builds and
+  # reports a recognizer error instead of taking the app down.  The release
+  # scripts stage it and pass ODE_SCANNER_ONNX=OFF for a build that must not
+  # pick up a cached runtime path.
   option(ODE_SCANNER_ONNX
       "Build the ONNX formula recognizer when ONNX Runtime is available" ON)
   if(ODE_SCANNER_ONNX)
@@ -146,10 +117,8 @@ if(OpenCV_FOUND)
       message(STATUS "Scanner recognizer: OFF (ODE_SCANNER_ONNX=OFF)")
     endif()
   endif()
-elseif(EXISTS ${INFINIT_SCANNER_DIR}/src/scanner_api.cpp)
-  message(WARNING
-      "Scanner: OFF (OpenCV core+imgproc not found). Install libopencv-dev, or "
-      "set OpenCV_DIR, to build the math scanner into the engine.")
+else()
+  unset(INFINIT_SCANNER_ON)
 endif()
 
 option(ODE_BUILD_TESTS "Build native test executables" ON)
@@ -178,38 +147,38 @@ endif()
 if(ODE_BUILD_STATIC)
   add_library(odecore STATIC ${ODE_SOURCES})
   target_include_directories(odecore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${ODE_SCANNER_INCLUDE})
-  if(INFINIT_SCANNER_OPENCV)
+  if(INFINIT_SCANNER_ON)
+    target_compile_definitions(odecore PRIVATE INFINIT_SCANNER_HAS_ODECORE=1)
+    target_link_libraries(odecore PUBLIC Threads::Threads)
+  endif()
+  if(INFINIT_SCANNER_VIDEO)
     target_include_directories(odecore PUBLIC ${OpenCV_INCLUDE_DIRS})
     target_link_libraries(odecore PUBLIC ${OpenCV_LIBS})
-    target_compile_definitions(odecore PRIVATE INFINIT_SCANNER_HAS_ODECORE=1)
+    target_compile_definitions(odecore PUBLIC INFINIT_SCANNER_VIDEO=1)
   endif()
   if(INFINIT_SCANNER_ONNX)
     target_include_directories(odecore PRIVATE ${ONNXRUNTIME_INCLUDE_DIR})
     target_link_libraries(odecore PUBLIC ${ONNXRUNTIME_LIBRARY})
     target_compile_definitions(odecore PRIVATE INFINIT_WITH_ONNX=1)
   endif()
-  if(INFINIT_SCANNER_VIDEO)
-    target_compile_definitions(odecore PUBLIC INFINIT_SCANNER_VIDEO=1)
-    target_link_libraries(odecore PUBLIC Threads::Threads)
-  endif()
 endif()
 
 add_library(odecore_shared SHARED ${ODE_SOURCES})
 set_target_properties(odecore_shared PROPERTIES OUTPUT_NAME odecore)
 target_include_directories(odecore_shared PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${ODE_SCANNER_INCLUDE})
-if(INFINIT_SCANNER_OPENCV)
+if(INFINIT_SCANNER_ON)
+  target_compile_definitions(odecore_shared PRIVATE INFINIT_SCANNER_HAS_ODECORE=1)
+  target_link_libraries(odecore_shared PUBLIC Threads::Threads)
+endif()
+if(INFINIT_SCANNER_VIDEO)
   target_include_directories(odecore_shared PUBLIC ${OpenCV_INCLUDE_DIRS})
   target_link_libraries(odecore_shared PUBLIC ${OpenCV_LIBS})
-  target_compile_definitions(odecore_shared PRIVATE INFINIT_SCANNER_HAS_ODECORE=1)
+  target_compile_definitions(odecore_shared PRIVATE INFINIT_SCANNER_VIDEO=1)
 endif()
 if(INFINIT_SCANNER_ONNX)
   target_include_directories(odecore_shared PRIVATE ${ONNXRUNTIME_INCLUDE_DIR})
   target_link_libraries(odecore_shared PUBLIC ${ONNXRUNTIME_LIBRARY})
   target_compile_definitions(odecore_shared PRIVATE INFINIT_WITH_ONNX=1)
-endif()
-if(INFINIT_SCANNER_VIDEO)
-  target_compile_definitions(odecore_shared PRIVATE INFINIT_SCANNER_VIDEO=1)
-  target_link_libraries(odecore_shared PUBLIC Threads::Threads)
 endif()
 set_target_properties(odecore_shared PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib
