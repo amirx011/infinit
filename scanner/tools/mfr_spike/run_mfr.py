@@ -135,7 +135,8 @@ class MfrRunner:
                 continue
             mean_logp = score / max(1, len(toks) - 1)
             out.append(
-                {"latex": text, "score": score, "confidence": float(math.exp(min(0.0, mean_logp)))}
+                {"latex": text, "score": score, "tokens": len(toks) - 1,
+                 "confidence": float(math.exp(min(0.0, mean_logp)))}
             )
         return out
 
@@ -271,6 +272,7 @@ def main() -> int:
                 "match": ok,
                 "cer": round(cer, 4),
                 "ms": ms,
+                "tokens": hyps[0].get("tokens", 0) if hyps else 0,
                 "alternatives": [h["latex"] for h in hyps[1:]],
             }
         )

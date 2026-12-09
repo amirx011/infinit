@@ -41,6 +41,17 @@ Cases come from two places:
 - `scanner/samples` scored against `samples_truth.json`, which mirrors the
   `EXPRESSIONS` tables in `make_samples.py` and `make_plain_samples.py`.
 
+## Android
+
+`android_bench.cpp` is the device bench: it normalises a pre-resized 384×384
+RGB dump, runs the encoder once, then greedy decode until EOS, and prints
+per-stage milliseconds plus the token ids. Weights go to the cache, never to
+git; the build and `adb` commands are in `reports/scanner_v2_android.md`.
+
+```sh
+python3 scanner/tools/mfr_spike/quantize.py     # INT8 pair, 118 MB -> 31 MB
+```
+
 ## What `normalise()` does
 
 Two readings that differ only in visual spelling score as equal, so the metric
