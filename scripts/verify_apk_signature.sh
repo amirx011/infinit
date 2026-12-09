@@ -36,4 +36,4 @@ if [[ "$DN" == *"CN=Android Debug"* ]]; then
 fi
 
 echo "  signed by $DN"
-echo "  sha256 $SHA"
+echo "  certificate sha256 $SHA"
