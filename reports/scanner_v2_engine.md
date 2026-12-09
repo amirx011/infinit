@@ -171,6 +171,15 @@ plain-text variants.  The type is right as well -- `integral`, `limit`, `sum`,
 `system`, `matrix`, `expression` -- so the review screen's parts and the
 workbench fields receive the right shape for every sample.
 
+Running the classical reader (`scanner_read` through `libodecore`) on the same
+36 images gives the same expression on 34; the two differences are `mixed.png`
+and `mixed_photo.png`, where the template reader returns `hx)` and
+`6x)=x*(2-1)/(x+2)` and the recognizer returns `fx=...`.  On this corpus the
+recognizer is therefore not worse, and the only shared caveat is the `f(x)`
+spelling below.  The corpus is synthetic (rendered TeX and its photo
+variants), so this is not parity on arbitrary camera photos; the classical
+reader remains the default.
+
 One limitation is visible in that sweep: `f(x)` becomes `fx` in the compact
 form, because the expression converter reads an unknown name followed by a
 group as an implicit product (`f*x`), and a parenthesis around a single symbol
