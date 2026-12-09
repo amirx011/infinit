@@ -1,7 +1,7 @@
 // The handwriting board is the recommended input path, so its controls are part
-// of the contract: undo/redo, a fix-symbols action that only lights up after a
-// reading, the personal-sample menu, and the board settings (stylus-only, guide
-// lines) plus Fit.
+// of the contract: undo/redo, a confirmed clear, the guide-lines toggle and the
+// eraser. The board reads ink through the recognizer and has no alternative
+// sheet of its own; those live on the review screen.
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,15 +45,18 @@ void main() {
     final l10n = const L10n(Locale('en'));
     await pumpBoard(tester, l10n);
 
+    expect(find.text(l10n.t('scan.handwrite')), findsOneWidget);
     expect(find.byTooltip(l10n.t('scan.board_undo')), findsOneWidget);
     expect(find.byTooltip(l10n.t('scan.board_redo')), findsOneWidget);
-    expect(find.byTooltip(l10n.t('scan.board_clear')), findsOneWidget);
-    expect(find.byTooltip(l10n.t('scan.board.fit')), findsOneWidget);
-    expect(find.byTooltip(l10n.t('scan.board.settings')), findsOneWidget);
-    expect(
-      find.byTooltip(l10n.t('scan.result.other_readings')),
-      findsOneWidget,
-    );
+    expect(find.byTooltip(l10n.t('scan.board_eraser')), findsOneWidget);
+    expect(find.byIcon(Icons.spellcheck_rounded), findsNothing);
+    expect(find.byIcon(Icons.fit_screen_rounded), findsNothing);
+    expect(find.text(l10n.t('scan.board.empty_reading')), findsOneWidget);
+
+    await tester.tap(find.byTooltip(l10n.t('scan.board.more')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.t('scan.board_clear')), findsOneWidget);
+    expect(find.text(l10n.t('scan.board.guides')), findsOneWidget);
   });
 
   testWidgets('every palette symbol typesets, including the radical', (
@@ -70,44 +73,40 @@ void main() {
     expect(find.byType(Math), findsNWidgets(14));
   });
 
-  testWidgets('fixing a symbol needs a reading first', (tester) async {
+  testWidgets('the guide-lines toggle flips the board style', (tester) async {
     final l10n = const L10n(Locale('en'));
     await pumpBoard(tester, l10n);
 
-    final button = tester.widget<IconButton>(
-      find
-          .ancestor(
-            of: find.byIcon(Icons.spellcheck_rounded),
-            matching: find.byType(IconButton),
-          )
-          .first,
-    );
-    expect(button.onPressed, isNull);
+    Future<CheckedPopupMenuItem<String>> openMenu() async {
+      await tester.tap(find.byTooltip(l10n.t('scan.board.more')));
+      await tester.pumpAndSettle();
+      return tester.widget<CheckedPopupMenuItem<String>>(
+        find.widgetWithText(
+          CheckedPopupMenuItem<String>,
+          l10n.t('scan.board.guides'),
+        ),
+      );
+    }
+
+    expect((await openMenu()).checked, isTrue);
+    await tester.tap(find.text(l10n.t('scan.board.guides')));
+    await tester.pumpAndSettle();
+    expect((await openMenu()).checked, isFalse);
   });
 
-  testWidgets('board settings toggle stylus-only and guide lines', (
-    tester,
-  ) async {
+  testWidgets('clearing the board asks for confirmation first', (tester) async {
     final l10n = const L10n(Locale('en'));
     await pumpBoard(tester, l10n);
 
-    await tester.tap(find.byTooltip(l10n.t('scan.board.settings')));
+    await tester.tap(find.byTooltip(l10n.t('scan.board.more')));
     await tester.pumpAndSettle();
-    expect(find.text(l10n.t('scan.board.stylus_only')), findsOneWidget);
-    expect(find.text(l10n.t('scan.board.guides')), findsOneWidget);
+    await tester.tap(find.text(l10n.t('scan.board_clear')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.t('scan.board_clear_confirm')), findsOneWidget);
 
-    await tester.tap(find.text(l10n.t('scan.board.stylus_only')));
+    await tester.tap(find.widgetWithText(TextButton, l10n.t('ui.cancel')));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip(l10n.t('scan.board.settings')));
-    await tester.pumpAndSettle();
-    final stylus = tester.widget<CheckedPopupMenuItem<String>>(
-      find.widgetWithText(
-        CheckedPopupMenuItem<String>,
-        l10n.t('scan.board.stylus_only'),
-      ),
-    );
-    expect(stylus.checked, isTrue);
+    expect(find.text(l10n.t('scan.board_clear_confirm')), findsNothing);
   });
 
   testWidgets('the board is localized in Persian', (tester) async {

@@ -1,13 +1,11 @@
 // In-app handwriting board. Strokes stay on the device and go straight to the
-// recognizer, which returns the reading plus whole-expression alternatives.
-// Recognition runs on a short debounce for a live preview; the user confirms
-// before anything is solved.
+// recognizer, which returns the reading. Recognition runs on a short debounce
+// for a live preview; the user confirms before anything is solved.
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
@@ -73,20 +71,16 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   String? _recognizeError;
   String? _previewLatex;
 
-  /// The last reading, kept so the alternatives sheet does not re-run the
-  /// scanner.
+  /// The last reading, kept so the confirmation can carry it without a second
+  /// recognition.
   ScanResult? _result;
   bool _recognizing = false;
   bool _eraser = false;
 
-  /// Stylus-only mode: a finger pans instead of drawing, which is how the plan
-  /// asks for palm rejection without a settings dance.
-  bool _stylusOnly = false;
   bool _guideLines = true;
   final _transform = TransformationController();
   int _pointers = 0;
   bool _fitted = false;
-  Size _viewport = Size.zero;
 
   /// True while the current drag belongs to the pen, not to a pan.
   bool _drawing = false;
@@ -515,6 +509,49 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     _scheduleRecognition();
   }
 
+  Future<void> _confirmClear() async {
+    final clear = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l.t('scan.board_clear')),
+        content: Text(l.t('scan.board_clear_confirm')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l.t('ui.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l.t('ui.clear')),
+          ),
+        ],
+      ),
+    );
+    if (clear != true || !mounted) return;
+    _clearBoard();
+  }
+
+  void _clearBoard() {
+    _saveTimer?.cancel();
+    _debounce?.cancel();
+    ++_request;
+    setState(() {
+      _strokes.clear();
+      _typed.clear();
+      _undo.clear();
+      _redo.clear();
+      _typedUndo.clear();
+      _typedRedo.clear();
+      _previewLatex = null;
+      _result = null;
+      _recognizing = false;
+      _recognizeError = null;
+      _recognizedRevision = null;
+      ++_revision;
+    });
+    _store.clear();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -533,63 +570,34 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
             onPressed: _redoStroke,
           ),
           IconButton(
-            tooltip: l.t('scan.result.other_readings'),
-            icon: const Icon(Icons.spellcheck_rounded),
-            onPressed: (_result?.alternatives.isEmpty ?? true)
-                ? null
-                : _openAlternativesSheet,
-          ),
-          IconButton(
-            tooltip: l.t('scan.board_clear'),
-            icon: const Icon(Icons.delete_outline_rounded),
-            onPressed: () {
-              _saveTimer?.cancel();
-              setState(() {
-                _strokes.clear();
-                _typed.clear();
-                _undo.clear();
-                _redo.clear();
-                _typedUndo.clear();
-                _typedRedo.clear();
-                _previewLatex = null;
-                _result = null;
-                ++_revision;
-              });
-              _store.clear();
-            },
-          ),
-          IconButton(
-            tooltip: l.t('scan.board.fit'),
-            icon: const Icon(Icons.fit_screen_rounded),
-            onPressed: () => _fitTo(_viewport),
+            tooltip: _eraser ? l.t('scan.board_pen') : l.t('scan.board_eraser'),
+            isSelected: _eraser,
+            icon: Icon(
+              _eraser ? Icons.cleaning_services_rounded : Icons.edit_rounded,
+            ),
+            onPressed: () => setState(() => _eraser = !_eraser),
           ),
           PopupMenuButton<String>(
-            tooltip: l.t('scan.board.settings'),
-            icon: const Icon(Icons.tune_rounded),
+            tooltip: l.t('scan.board.more'),
+            icon: const Icon(Icons.more_vert_rounded),
             onSelected: (value) {
-              setState(() {
-                if (value == 'stylus') _stylusOnly = !_stylusOnly;
-                if (value == 'guides') _guideLines = !_guideLines;
-              });
+              if (value == 'guides') {
+                setState(() => _guideLines = !_guideLines);
+              } else if (value == 'clear') {
+                _confirmClear();
+              }
             },
             itemBuilder: (context) => [
-              CheckedPopupMenuItem<String>(
-                value: 'stylus',
-                checked: _stylusOnly,
-                child: Text(l.t('scan.board.stylus_only')),
-              ),
               CheckedPopupMenuItem<String>(
                 value: 'guides',
                 checked: _guideLines,
                 child: Text(l.t('scan.board.guides')),
               ),
+              PopupMenuItem<String>(
+                value: 'clear',
+                child: Text(l.t('scan.board_clear')),
+              ),
             ],
-          ),
-          IconButton(
-            tooltip: _eraser ? l.t('scan.board_pen') : l.t('scan.board_eraser'),
-            isSelected: _eraser,
-            icon: Icon(_eraser ? Icons.auto_fix_normal : Icons.edit_rounded),
-            onPressed: () => setState(() => _eraser = !_eraser),
           ),
         ],
       ),
@@ -624,7 +632,6 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                   clipBehavior: Clip.antiAlias,
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      _viewport = constraints.biggest;
                       _fitBoardTo(constraints.biggest);
                       _fitIfNeeded(constraints.biggest);
                       return Listener(
@@ -652,12 +659,9 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                               key: _paintKey,
                               behavior: HitTestBehavior.opaque,
                               onPanStart: (details) {
-                                // A finger is a pan gesture in stylus-only mode,
-                                // and a second pointer always pans.
-                                final finger =
-                                    details.kind != null &&
-                                    details.kind != PointerDeviceKind.stylus;
-                                if (_pointers >= 2 || (_stylusOnly && finger)) {
+                                // One pointer draws; a second pointer always
+                                // pans.
+                                if (_pointers >= 2) {
                                   _drawing = false;
                                   return;
                                 }
@@ -711,78 +715,82 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                 ),
               ),
             ),
-            if (_recognizing ||
-                _previewLatex != null ||
-                _recognizeError != null)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: c.cardAlt,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: c.line),
-                ),
-                child: Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: _recognizing
-                      ? Row(
-                          children: [
-                            const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              l.t('scan.processing'),
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        )
-                      : _recognizeError != null
-                      ? Row(
-                          children: [
-                            Icon(
-                              Icons.error_outline_rounded,
-                              size: 16,
-                              color: c.warning,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _recognizeError!,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: c.warning),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _recognize,
-                              child: Text(l.t('scan.action.recognize')),
-                            ),
-                          ],
-                        )
-                      : Math.tex(
-                          _previewLatex!,
-                          textStyle: TextStyle(
-                            fontFamily: 'Vazirmatn',
-                            fontSize: 20,
-                            color: c.text,
-                          ),
-                          onErrorFallback: (_) => Text(
-                            _previewLatex!,
-                            style: TextStyle(fontSize: 16, color: c.text),
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: c.cardAlt,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: c.line),
+              ),
+              child: _recognizing
+                  ? Row(
+                      children: [
+                        const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          l.t('scan.processing'),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    )
+                  : _recognizeError != null
+                  ? Row(
+                      children: [
+                        Icon(
+                          Icons.error_outline_rounded,
+                          size: 16,
+                          color: c.warning,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _recognizeError!,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: c.warning),
                           ),
                         ),
-                ),
-              ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+                        TextButton(
+                          onPressed: _recognize,
+                          child: Text(l.t('scan.action.recognize')),
+                        ),
+                      ],
+                    )
+                  : _previewLatex != null
+                  ? Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Math.tex(
+                        _previewLatex!,
+                        textStyle: TextStyle(
+                          fontFamily: 'Vazirmatn',
+                          fontSize: 20,
+                          color: c.text,
+                        ),
+                        onErrorFallback: (_) => Text(
+                          (_result?.expression.isNotEmpty ?? false)
+                              ? _result!.expression
+                              : l.t('scan.board_unreadable'),
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(fontSize: 16, color: c.text),
+                        ),
+                      ),
+                    )
+                  : Text(
+                      l.t('scan.board.empty_reading'),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: c.muted),
+                    ),
+            ),
+            Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-              child: Row(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: [
                   for (final symbol in const [
                     (latex: '\\int', ink: '∫'),
@@ -800,14 +808,15 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                     (latex: ']', ink: ']'),
                     (latex: '|', ink: '|'),
                   ])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(44, 40),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                        ),
-                        onPressed: () => _insertSymbol(symbol.ink),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(44, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      onPressed: () => _insertSymbol(symbol.ink),
+                      child: Semantics(
+                        label: symbol.ink,
+                        excludeSemantics: true,
                         child: Math.tex(
                           symbol.latex,
                           onErrorFallback: (_) => Text(symbol.ink),
@@ -862,58 +871,6 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         ),
       ),
     );
-  }
-
-  /// Whole-expression alternatives from the scanner. Picking one only changes
-  /// the preview: the confirmed board is rasterised and read again by the scan
-  /// flow, so the choice never silently replaces the final result.
-  Future<void> _openAlternativesSheet() async {
-    final result = _result;
-    if (result == null || result.alternatives.isEmpty) return;
-    final picked = await showModalBottomSheet<ScanReading>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Text(
-                l.t('scan.result.other_readings'),
-                style: Theme.of(sheetContext).textTheme.titleSmall,
-              ),
-            ),
-            for (final alternative in result.alternatives)
-              ListTile(
-                dense: true,
-                title: Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(alternative.expression),
-                ),
-                subtitle: Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(
-                    alternative.latex,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: 'DejaVu Sans Mono',
-                      fontFamilyFallback: ['monospace'],
-                    ),
-                  ),
-                ),
-                trailing: Text((1.0 - alternative.cost).toStringAsFixed(2)),
-                onTap: () => Navigator.of(sheetContext).pop(alternative),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      _previewLatex = picked.latex.isEmpty ? picked.expression : picked.latex;
-    });
   }
 
   void _eraseAt(Offset at) {

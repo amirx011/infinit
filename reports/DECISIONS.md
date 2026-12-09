@@ -958,3 +958,19 @@ OpenCV is no longer a scanner dependency.  It is optional and camera-only
 Windows stays opt-in as D-096 recorded, so the current Windows release has no
 reader; README, the completion report and the Windows script warn about it, and
 flipping that job is a separate, runner-verified change.
+
+## D-100 — The handwriting board keeps only controls that work
+The board's toolbar was larger than its behaviour: "other readings" was always
+disabled because the ink path never asked for top-N alternatives, "fit all"
+repeated the fit that already happens on open, and "stylus only" silently
+turned finger drawing off, which looked like a broken canvas. They are removed
+rather than wired up. The remaining surface is undo, redo, pen/eraser, guide
+lines and a confirmed clear in an overflow menu; one finger draws and two
+fingers pan. The reading card is always present so empty, busy, error and
+reading states do not move the symbol row, and a failed read shows the
+human-readable "couldn't read the writing" message instead of the model's raw
+LaTeX. The 14 quick symbols wrap instead of scrolling with half-cut edges.
+Beam alternatives stay on the review screen, where they already work, so this
+does not remove a working feature. The classical plan's 12B.8 toolbar list
+(stylus-only, fit-all, settings) is superseded; it described the deleted
+classical board.

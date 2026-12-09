@@ -190,9 +190,9 @@ The per-ABI release build (`INFINIT_RECOGNIZER=1
 
 | Split | APK | `libonnxruntime.so` |
 |---|---|---|
-| arm64-v8a | 52.7 MB (52,661,910 B) | 36.3 MB |
-| armeabi-v7a | 50.9 MB (50,901,963 B) | 25.8 MB |
-| x86_64 | 55.8 MB (55,767,180 B) | 45.0 MB |
+| arm64-v8a | 52.7 MB (52,663,112 B) | 36.3 MB |
+| armeabi-v7a | 50.9 MB (50,901,589 B) | 25.8 MB |
+| x86_64 | 55.8 MB (55,767,170 B) | 45.0 MB |
 
 These are the final artifacts, rebuilt after the classical sources and the
 glyph bank were deleted; that is about 2 MB smaller per split than the
@@ -205,11 +205,14 @@ reading itself. The next on-device run should
 confirm the packaged model still loads with 2 threads and re-check the 0.5–1.0 s
 reading; the numbers above came from the standalone bench.
 
-The emulator route was tried again for the packaged path and is still closed:
-`infinit30` and `infinit_test2` reach `adb` and then kill qemu with SIGSEGV,
-including the software-only combination (`-accel off -gpu off`) and TCG with
-SwiftShader.  A bootable x86_64 guest would not answer the arm64 timing
-question anyway.  The release workflow now builds the per-ABI splits with
+The emulator route is open, but only with the host GPU. `infinit30` reaches
+`adb` and then kills qemu with SIGSEGV when it uses SwiftShader or lavapipe; the
+crash is in the render thread, not in KVM. `-gpu host` boots the same API 30
+image on this machine, and the AVD was set to 1080x2400 at 420 dpi so the phone
+layout is exercised. That guest runs the x86_64 split and the whole board path
+(a drawn `x`, a typed symbol, undo/redo, clear confirmation, the reading card
+and the review sheet). It is still not an arm64 timing device, so the 0.77 s
+figure above remains the phone measurement.  The release workflow now builds the per-ABI splits with
 `INFINIT_RECOGNIZER=1` and `INFINIT_NEURAL_REVIEW=1`, so the next tagged
 release produces the recognizer artifacts without a manual switch.
 
@@ -224,7 +227,7 @@ reader in the APK. This closes the "next on-device run" note above.
 The classical reader has been removed, so the split/universal APKs now contain
 one reader only: ONNX Runtime, the INT8 pair and `vocab.txt`. There is no
 classical build to compare against or fall back to. The final universal APK
-rebuilt from this tree is 106,610,346 B (106.6 MB; 101.7 MiB on disk) and holds
+rebuilt from this tree is 106,611,222 B (106.6 MB; 101.7 MiB on disk) and holds
 three `libodecore.so`, three `libonnxruntime.so`, the INT8 pair and `vocab.txt`,
 with no `glyph_templates.bin`.
 
@@ -238,3 +241,26 @@ accuracy, which the 36-case sweep above measures.
 Windows still builds without the recognizer by default. Because no classical
 reader remains, that release has no scanner until the Windows job is flipped to
 `INFINIT_RECOGNIZER=1`; see `scanner_v2_completion.md`.
+
+## Update, 2026-12-10: board cleanup and the working emulator route
+
+The handwriting board was reduced to the controls that do something. The dead
+"other readings" action and the "fit all" button are gone; the ink path never
+asked for top-N alternatives and the board already fits itself on open. "Stylus
+only" is gone too, because it silently turned finger drawing off; one finger
+draws and two fingers pan, with no hidden mode. The toolbar is now undo, redo,
+pen/eraser and an overflow menu with guide lines and a confirmed clear. The
+title fits at 393 dp, the reading card is always present (empty, reading,
+busy or error) so the symbol row and the buttons no longer jump, a failed read
+shows "couldn't read the writing" instead of raw LaTeX, and the 14 symbol keys
+wrap instead of being clipped at the edges. Clear asks for confirmation and
+cancels the pending recognition and autosave.
+
+The emulator is usable for this work: `-gpu host` with the API 30 AVD set to
+1080x2400 at 420 dpi boots and stays up, while SwiftShader and lavapipe crash
+in the render thread. On that guest the x86_64 split read a drawn `x`, a typed
+`π`, undo/redo, guide lines, clear-confirmation and the review hand-off without
+a layout overflow. The final artifacts rebuilt from this tree are the universal
+106,611,222 B APK and the arm64 52,663,112 B, armeabi-v7a 50,901,589 B and
+x86_64 55,767,170 B splits, all signed with the same `CN=Infinit Lab`
+certificate.
