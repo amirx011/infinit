@@ -154,9 +154,35 @@ with the real tokenizer to confirm the reading is still correct on device.
 `libonnxruntime.so` beside `libodecore.so` for each ABI, copies the INT8 model
 into Flutter assets (downloaded from the verified model release, never git) and
 passes `INFINIT_NEURAL_SCANNER=true` to Dart.
-`useLegacyPackaging` is on, matching the compressed 36 MB row above. The
-classical reader is still what `INFINIT_RECOGNIZER=0` builds, so the size and
-timing of that APK are unchanged.
+`useLegacyPackaging` is on, matching the compressed 36 MB row above.
+
+Two packaging traps here fail silently and are now closed:
+
+- Gradle's native task did not declare `INFINIT_RECOGNIZER` or the weights as
+  inputs.  Turning the recognizer on after a classical build therefore skipped
+  the task and reused a classical `libodecore.so` with a neural Dart snapshot.
+- Flutter's bundle task only tracks the assets named in its depfile.  The
+  weights land inside an asset directory that `pubspec.yaml` already declares,
+  so without declaring them as inputs the bundle was reused and the APK
+  shipped ONNX Runtime with no model.
+
+Both tasks now take the switch and the model files as inputs, and the bundle
+also depends on the native task, so staging always happens first.
+
+## Measured size of the packaged app (arm64-v8a)
+
+Both APKs come from the same tree and command; only `INFINIT_RECOGNIZER` and
+the Dart defines differ.
+
+| Build | APK | Contents |
+|---|---|---|
+| classical | 18.5 MB (18,461,544 B) | `libodecore.so` only |
+| recognizer | 54.9 MB (54,871,086 B) | + `libonnxruntime.so`, INT8 pair, vocab |
+
+That is 36.4 MB growth, matching the compressed estimate: weights 22.6 MB
+gzipped and runtime 13.7 MB gzipped.  The classical APK contains neither
+`libonnxruntime.so` nor any model file, and its `libodecore.so` has no
+`DT_NEEDED` entry for the runtime.
 
 The scan flow shows a progress state while the model runs, and the review sheet
 runs the beam only when `INFINIT_NEURAL_REVIEW=1`. The next on-device run should

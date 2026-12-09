@@ -1143,18 +1143,25 @@ class ScannerEngine {
   /// using the template reader without handling an exception.
   Future<bool> loadNeural({int threads = 0}) async {
     if (_neural) return true;
-    final dir = await ScannerModelAssets.stage();
-    if (dir == null) return false;
-    final library = DynamicLibrary.open(libraryPath);
-    final load = library.lookupFunction<_ModelLoadNative, _ModelLoadDart>(
-      'scanner_model_load',
-    );
-    final dirPtr = dir.toNativeUtf8();
     try {
-      _neural = load(dirPtr, threads) == 1;
-      return _neural;
-    } finally {
-      malloc.free(dirPtr);
+      final dir = await ScannerModelAssets.stage();
+      if (dir == null) return false;
+      final library = DynamicLibrary.open(libraryPath);
+      final load = library.lookupFunction<_ModelLoadNative, _ModelLoadDart>(
+        'scanner_model_load',
+      );
+      final dirPtr = dir.toNativeUtf8();
+      try {
+        _neural = load(dirPtr, threads) == 1;
+        return _neural;
+      } finally {
+        malloc.free(dirPtr);
+      }
+    } catch (_) {
+      // A build without the native recognizer has no `scanner_model_load`
+      // symbol, and an unreadable directory is equally fatal here.  Either way
+      // the template reader still works, so this is not an error.
+      return false;
     }
   }
 
@@ -1190,7 +1197,10 @@ class ScannerEngine {
     }
     if (_neural) {
       try {
-        return await readNeural(image);
+        final result = await readNeural(image);
+        // `partial` still carries the LaTeX the user can copy, so it is a
+        // reading.  `failed` is not, and the template reader may still see it.
+        if (result.status != 'failed') return result;
       } on ScannerUnavailable catch (error) {
         // A cancelled scan must stay cancelled; every other failure falls back
         // to the template reader so the photo is still read.

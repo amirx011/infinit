@@ -8,7 +8,12 @@ BUILD_TYPE="${BUILD_TYPE:-Release}"
 
 CMAKE_ARGS=()
 if [[ "${INFINIT_RECOGNIZER:-0}" == 1 ]]; then
-  CMAKE_ARGS+=(-DONNXRUNTIME_ROOT="${ONNXRUNTIME_ROOT:-$ROOT/scanner/third_party/onnxruntime}")
+  CMAKE_ARGS+=(-DODE_SCANNER_ONNX=ON
+               -DONNXRUNTIME_ROOT="${ONNXRUNTIME_ROOT:-$ROOT/scanner/third_party/onnxruntime}")
+else
+  # Without this, a build directory configured once with the recognizer keeps
+  # its cached ONNXRUNTIME_* paths and links the engine even when it is off.
+  CMAKE_ARGS+=(-DODE_SCANNER_ONNX=OFF)
 fi
 
 cmake -S "$ROOT/core" -B "$BUILD_DIR" -G Ninja \

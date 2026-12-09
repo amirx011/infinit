@@ -858,3 +858,19 @@ carries `kind` and `parts`; picking it updates the document fields as well as
 the text. The result that owns the native session stays referenced after such
 a pick, so the session finalizer cannot free a session the correction screen
 still uses.
+
+## D-094 — The recognizer switch is a build input, and the neural release ships per ABI
+`INFINIT_RECOGNIZER` changes the staged native library and the bundled weights
+without changing any tracked source, so it is now an explicit input of both the
+Gradle native task and the Flutter bundle task, and the bundle depends on the
+native task.  Without that, switching the recognizer on after a classical build
+silently reused a classical `libodecore.so` and, separately, a bundle with no
+model.  `ODE_SCANNER_ONNX` is an explicit CMake option because a build
+directory configured once with ONNX Runtime keeps the cached
+`ONNXRUNTIME_INCLUDE_DIR`/`ONNXRUNTIME_LIBRARY`, and the scripts now pass it OFF
+when the switch is off; `scripts/build_core.sh` and the Android script both do
+this.  Measured on arm64-v8a from the same tree: classical 18.5 MB, recognizer
+54.9 MB, +36.4 MB (weights 22.6 MB gzipped, runtime 13.7 MB gzipped), and the
+classical APK carries neither the runtime nor a model.  Because a universal APK
+would carry one runtime per ABI, a recognizer release ships the per-ABI splits
+as its primary Android artifact; the universal build remains the classical one.

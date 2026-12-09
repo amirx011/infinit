@@ -115,18 +115,24 @@ if(OpenCV_FOUND)
   # The ONNX formula recognizer is optional: it needs ONNX Runtime headers and
   # a shared library, which the release scripts stage per platform.  Without
   # them the classical scanner still builds, so a toolchain cannot lose the
-  # app's reader merely because the model runtime is absent.
-  set(ONNXRUNTIME_ROOT "" CACHE PATH "ONNX Runtime headers and library")
-  find_path(ONNXRUNTIME_INCLUDE_DIR onnxruntime_cxx_api.h
-      HINTS "${ONNXRUNTIME_ROOT}/include" "$ENV{ONNXRUNTIME_ROOT}/include"
-            "$ENV{ONNXRUNTIME_DIR}/include"
-            "${INFINIT_SCANNER_DIR}/third_party/onnxruntime/include")
-  find_library(ONNXRUNTIME_LIBRARY NAMES onnxruntime
-      HINTS "${ONNXRUNTIME_ROOT}/lib" "$ENV{ONNXRUNTIME_ROOT}/lib"
-            "$ENV{ONNXRUNTIME_DIR}/lib"
-            "${INFINIT_SCANNER_DIR}/third_party/onnxruntime/lib"
-            "${INFINIT_SCANNER_DIR}/third_party/onnxruntime/android/${ANDROID_ABI}")
-  if(ONNXRUNTIME_INCLUDE_DIR AND ONNXRUNTIME_LIBRARY)
+  # app's reader merely because the model runtime is absent.  The build scripts
+  # pass ODE_SCANNER_ONNX=OFF when the recognizer is off, because a cached
+  # ONNXRUNTIME_* path from an earlier build would otherwise keep it linked.
+  option(ODE_SCANNER_ONNX
+      "Build the ONNX formula recognizer when ONNX Runtime is available" ON)
+  if(ODE_SCANNER_ONNX)
+    set(ONNXRUNTIME_ROOT "" CACHE PATH "ONNX Runtime headers and library")
+    find_path(ONNXRUNTIME_INCLUDE_DIR onnxruntime_cxx_api.h
+        HINTS "${ONNXRUNTIME_ROOT}/include" "$ENV{ONNXRUNTIME_ROOT}/include"
+              "$ENV{ONNXRUNTIME_DIR}/include"
+              "${INFINIT_SCANNER_DIR}/third_party/onnxruntime/include")
+    find_library(ONNXRUNTIME_LIBRARY NAMES onnxruntime
+        HINTS "${ONNXRUNTIME_ROOT}/lib" "$ENV{ONNXRUNTIME_ROOT}/lib"
+              "$ENV{ONNXRUNTIME_DIR}/lib"
+              "${INFINIT_SCANNER_DIR}/third_party/onnxruntime/lib"
+              "${INFINIT_SCANNER_DIR}/third_party/onnxruntime/android/${ANDROID_ABI}")
+  endif()
+  if(ODE_SCANNER_ONNX AND ONNXRUNTIME_INCLUDE_DIR AND ONNXRUNTIME_LIBRARY)
     set(INFINIT_SCANNER_ONNX ON)
     list(APPEND ODE_SOURCES
         ${INFINIT_SCANNER_DIR}/src/tokenizer.cpp
@@ -134,7 +140,11 @@ if(OpenCV_FOUND)
     message(STATUS "Scanner recognizer: ON (ONNX Runtime)")
   else()
     set(INFINIT_SCANNER_ONNX OFF)
-    message(STATUS "Scanner recognizer: OFF (ONNX Runtime not found)")
+    if(ODE_SCANNER_ONNX)
+      message(STATUS "Scanner recognizer: OFF (ONNX Runtime not found)")
+    else()
+      message(STATUS "Scanner recognizer: OFF (ODE_SCANNER_ONNX=OFF)")
+    endif()
   endif()
 elseif(EXISTS ${INFINIT_SCANNER_DIR}/src/scanner_api.cpp)
   message(WARNING

@@ -143,6 +143,17 @@ val buildOdeCoreAndroid by tasks.registering {
         include("src/**")
     })
     inputs.property("abis", odeCoreAbis)
+    // The recognizer switch changes what the script stages (ONNX Runtime next
+    // to libodecore.so, INT8 weights into the asset folder) but no source file
+    // changes, so without these inputs Gradle skips the task and a neural
+    // build silently reuses a classical library.
+    inputs.property("recognizer", System.getenv("INFINIT_RECOGNIZER") ?: "0")
+    inputs.files(fileTree(rootProject.file("../../scanner/data/model_v2")) {
+        include("*.onnx", "vocab.txt")
+    })
+    inputs.files(fileTree(rootProject.file("../../scanner/third_party/onnxruntime")) {
+        include("include/**")
+    })
     outputs.dir(jniDir)
 
     doLast {
@@ -174,4 +185,20 @@ val buildOdeCoreAndroid by tasks.registering {
 }
 
 tasks.named("preBuild").configure { dependsOn(buildOdeCoreAndroid) }
+
+// The Flutter bundle task tracks only the assets named by its depfiles.  The
+// weights are staged into a directory that pubspec already declares, so the
+// classical bundle's depfile never mentions them; switching the recognizer on
+// would then reuse that bundle and ship a runtime without a model.  Make the
+// switch and the weights inputs of the bundle, and stage before it runs.
+val scannerModelDir = rootProject.file("../../scanner/data/model_v2")
+tasks.configureEach {
+    if (name.startsWith("compileFlutterBuild")) {
+        inputs.property("infinitRecognizer", System.getenv("INFINIT_RECOGNIZER") ?: "0")
+        inputs.files(rootProject.fileTree(scannerModelDir) {
+            include("*.onnx", "vocab.txt")
+        })
+        dependsOn(buildOdeCoreAndroid)
+    }
+}
 

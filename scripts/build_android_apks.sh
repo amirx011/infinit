@@ -4,9 +4,10 @@
 #   scripts/build_android_apks.sh            # arm64-v8a, armeabi-v7a, x86_64
 #   scripts/build_android_apks.sh --clean    # remove build/ and jniLibs first
 #
-# Releases ship the universal APK from build_android.sh; this script only helps
-# when download size matters more than a single file.  Each APK carries just its
-# own libodecore.so, so it is smaller, but someone has to pick the right one:
+# Releases ship the universal APK from build_android.sh for the classical
+# reader; a recognizer release uses these splits, because a universal APK would
+# carry one ONNX Runtime per ABI.  Each APK carries just its own
+# libodecore.so, so it is smaller, but someone has to pick the right one:
 # arm64-v8a for current phones, armeabi-v7a for older 32-bit devices, x86_64 for
 # emulators and ChromeOS.
 set -euo pipefail

@@ -92,8 +92,13 @@ for abi in "${ABIS[@]}"; do
   build="$ROOT/core/build-android/$abi"
   ort_args=()
   if [[ "$RECOGNIZER" == 1 ]]; then
-    ort_args+=(-DONNXRUNTIME_INCLUDE_DIR="$ORT_ROOT/include"
+    ort_args+=(-DODE_SCANNER_ONNX=ON
+               -DONNXRUNTIME_INCLUDE_DIR="$ORT_ROOT/include"
                -DONNXRUNTIME_LIBRARY="$ORT_ROOT/android/$abi/libonnxruntime.so")
+  else
+    # Explicit OFF: the build directory caches ONNXRUNTIME_* from an earlier
+    # recognizer build, and CMake would otherwise keep linking the engine.
+    ort_args+=(-DODE_SCANNER_ONNX=OFF)
   fi
   cmake -S "$ROOT/core" -B "$build" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
@@ -150,6 +155,8 @@ if [[ "$RECOGNIZER" == 1 ]]; then
   if [[ "${INFINIT_NEURAL_REVIEW:-0}" == 1 ]]; then
     dart_defines+=("--dart-define=INFINIT_NEURAL_REVIEW=true")
   fi
+  echo "Note: a universal APK carries one ONNX Runtime per ABI (~36 MB each)." >&2
+  echo "For a recognizer release use scripts/build_android_apks.sh." >&2
 fi
 
 flutter build apk --release --target-platform android-arm64,android-arm,android-x64 \

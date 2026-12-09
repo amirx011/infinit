@@ -16,7 +16,7 @@ DEST="$ROOT/app/assets/scanner/model_v2"
 mkdir -p "$DEST"
 
 if [[ "${INFINIT_RECOGNIZER:-0}" != 1 ]]; then
-  rm -f "$DEST"/*.onnx
+  rm -f "$DEST"/*.onnx "$DEST"/vocab.txt
   echo "Formula model: not staged (INFINIT_RECOGNIZER is off)"
   exit 0
 fi

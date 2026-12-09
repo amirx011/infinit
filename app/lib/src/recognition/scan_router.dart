@@ -20,11 +20,13 @@ class ScanRouter {
     final engine = scanner ?? await ScannerEngine.load();
     if (review && engine.neuralReady) {
       try {
-        return await engine.readNeural(bytes, topN: 4);
+        final result = await engine.readNeural(bytes, topN: 4);
+        if (result.status != 'failed') return result;
+        // The beam failed outright; the greedy neural read would repeat the
+        // same work, so use the template reader instead.
+        return engine.readClassical(bytes);
       } on ScannerUnavailable catch (error) {
         if (error.message.startsWith('cancelled')) rethrow;
-        // The beam is a convenience; a failure still leaves the template
-        // reader, and the greedy neural reading would just repeat the work.
         return engine.readClassical(bytes);
       }
     }

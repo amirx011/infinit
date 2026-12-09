@@ -159,14 +159,19 @@ powershell -File scripts\build_windows.ps1   # Windows app and installer
 ```
 
 The ONNX formula recognizer is opt-in because its runtime and weights add about
-36 MB per Android split:
+36 MB to an Android APK:
 
 ```bash
-scripts/fetch_scanner_model.sh                   # verified INT8 pair, ~31 MB
-INFINIT_RECOGNIZER=1 ./scripts/build_android.sh  # fetch ORT, stage weights
-# add --dart-define=INFINIT_NEURAL_SCANNER=true to Flutter builds
-# and INFINIT_NEURAL_REVIEW=true for beam alternatives in the review sheet
+scripts/fetch_scanner_model.sh                          # verified INT8 pair, ~31 MB
+INFINIT_RECOGNIZER=1 ./scripts/build_android_apks.sh    # one APK per CPU
+INFINIT_RECOGNIZER=1 INFINIT_NEURAL_REVIEW=1 ./scripts/build_linux.sh
 ```
+
+`INFINIT_RECOGNIZER=1` fetches ONNX Runtime, stages the weights and passes
+`INFINIT_NEURAL_SCANNER=true` to Dart; add `INFINIT_NEURAL_REVIEW=1` for beam
+alternatives in the review sheet. Use the per-ABI script for Android: a
+recognizer universal APK would carry three runtimes, while each split carries
+one. The universal `./scripts/build_android.sh` stays available and classical.
 
 Without that switch the build is byte-for-byte the classical reader: no ONNX
 Runtime, no weights, and the same tests.
