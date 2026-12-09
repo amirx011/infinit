@@ -389,6 +389,23 @@ void main() {
     expect(use.onPressed, isNotNull);
   });
 
+  test('screen readers hear the expression, never converter LaTeX', () {
+    final l10n = const L10n(Locale('en'));
+    expect(
+      scanAnnouncement(l10n, result(expression: 'x^2-5x+6=0')),
+      contains('x^2-5x+6=0'),
+    );
+    final partial = result(
+      expression: '',
+      latex: r'\bigoplus_{x}',
+      status: 'partial',
+    );
+    expect(scanAnnouncement(l10n, partial), l10n.t('scan.result.partial'));
+    expect(scanAnnouncement(l10n, partial), isNot(contains('bigoplus')));
+    final failed = result(expression: '', status: 'failed');
+    expect(scanAnnouncement(l10n, failed), l10n.t('scan.result.failed'));
+  });
+
   testWidgets('copy LaTeX hands over the source, not the printed form', (
     tester,
   ) async {

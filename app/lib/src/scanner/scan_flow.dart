@@ -743,11 +743,9 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   /// Screen readers get the plain Infinit expression, not LaTeX source.
   void _announce(ScanResult result) {
     if (!mounted) return;
-    final spoken = result.expression.isEmpty ? result.latex : result.expression;
-    if (spoken.isEmpty) return;
     SemanticsService.sendAnnouncement(
       View.of(context),
-      l.t('scan.semantics.recognized', {'expression': spoken}),
+      scanAnnouncement(l, result),
       Directionality.of(context),
     );
   }
@@ -3013,4 +3011,15 @@ class _GlyphSheetState extends State<_GlyphSheet> {
       ),
     );
   }
+}
+
+/// What a screen reader should say for a result.  A reading with no expression
+/// is described by what happened to it instead of spelling out converter LaTeX.
+String scanAnnouncement(L10n l, ScanResult result) {
+  if (result.expression.isNotEmpty) {
+    return l.t('scan.semantics.recognized', {'expression': result.expression});
+  }
+  return l.t(
+    result.status == 'partial' ? 'scan.result.partial' : 'scan.result.failed',
+  );
 }
