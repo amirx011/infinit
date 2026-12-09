@@ -2,10 +2,12 @@
 
 Photo of a printed math problem → text → the existing C++ core.
 
-This module is the classical (no machine learning) half of the plan in
+This module is the classical (no machine learning) reader from the plan in
 `docs/scanner/classical-plan.md`. It is a standalone CMake project with no
 Flutter, no font and no image-library dependency at runtime: `stb_image` decodes
-the input, everything else is hand-written.
+the input, everything else is hand-written.  The optional ONNX recognizer
+(`onnx_engine.cpp`) is compiled in only when ONNX Runtime is staged; without it
+the module is exactly the classical reader and needs no extra library.
 
 ## Status
 
@@ -26,7 +28,7 @@ the input, everything else is hand-written.
 | Matrix grid for every matrix field in the app | done |
 | Symbol overlay, correction sheet, merge/split, relation toggles | done |
 | Per-line review cards for multi-line pages | done |
-| ONNX formula recognizer (opt-in, greedy + review beam) | done |
+| ONNX formula recognizer (opt-in, greedy + review beam) | done; on-device timing pending |
 
 Accuracy on the committed samples, clean and rotated/blurred/noisy alike: 28 of
 28 expressions read exactly, at 0.54–0.98 confidence. Covered inputs:

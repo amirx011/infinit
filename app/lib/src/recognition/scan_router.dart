@@ -1,8 +1,9 @@
 // One entry point for a read, backed by the template scanner or, when the
 // build carries it, the ONNX reader.
 //
-// The scanner is the only reader in the build: OpenCV vision for photos, ink
-// strokes for the board, and the same review screen for both.
+// Photos go through ScannerEngine.read (template, or neural when loaded); ink
+// strokes use the template pipeline, since they need the stroke geometry.
+// Both land on the same review screen.
 import 'dart:typed_data';
 import 'dart:ui';
 

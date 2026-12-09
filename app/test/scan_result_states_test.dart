@@ -187,6 +187,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('large Persian text does not overflow with the copy action', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('fa'));
+    await pumpFlow(tester, l10n, result(latex: 'x^2'), scale: 1.8);
+    expect(find.text(l10n.t('ui.copy_latex')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the crop screen offers rotate, adjust and reset', (
     tester,
   ) async {
