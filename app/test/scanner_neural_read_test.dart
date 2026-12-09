@@ -183,6 +183,24 @@ void main() {
     }
   }, skip: _unavailable(), timeout: const Timeout(Duration(minutes: 5)));
 
+  test('rootBundle stages the weights the release declares', () async {
+    final staging = await Directory.systemTemp.createTemp('infinit-roots-');
+    addTearDown(() => staging.delete(recursive: true));
+    final dir = await ScannerModelAssets.stage(root: staging.path);
+    expect(dir, isNotNull);
+    for (final name in ScannerModelAssets.files) {
+      final staged = File('$dir${Platform.pathSeparator}$name');
+      expect(staged.existsSync(), isTrue, reason: name);
+      expect(
+        staged.lengthSync(),
+        File('../scanner/data/model_v2/$name').lengthSync(),
+        reason: name,
+      );
+    }
+  }, skip: File('assets/scanner/model_v2/encoder_model.onnx').existsSync()
+      ? null
+      : 'run INFINIT_RECOGNIZER=1 scripts/stage_scanner_model.sh first');
+
   test('read() routes through the loader once the model is loaded', () async {
     final engine = await ScannerEngine.load(bundle: _CheckoutBundle());
     final staging = await Directory.systemTemp.createTemp('infinit-neural-');

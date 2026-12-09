@@ -157,6 +157,12 @@ INFINIT_LIB=<build>/lib/libodecore.so LD_LIBRARY_PATH=<ort>/lib \
 
 ## Bundled corpus through the app path
 
+A separate case stages the weights through the real `rootBundle` (not a
+checkout bundle) and compares every staged length with the source file, which
+pins the `assets/scanner/model_v2/` declaration that decides whether a release
+APK can find the model at all.  It skips unless the weights are staged with
+`INFINIT_RECOGNIZER=1`.
+
 The same test reads all 36 `scanner/samples` images (18 renders and their
 photo variants) with INT8 and greedy decoding.  All 36 return `status:"ok"`,
 convert to a document, and keep the expected expression: integral, limit, sum,
