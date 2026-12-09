@@ -26,6 +26,7 @@ the input, everything else is hand-written.
 | Matrix grid for every matrix field in the app | done |
 | Symbol overlay, correction sheet, merge/split, relation toggles | done |
 | Per-line review cards for multi-line pages | done |
+| ONNX formula recognizer (opt-in, greedy + review beam) | done |
 
 Accuracy on the committed samples, clean and rotated/blurred/noisy alike: 28 of
 28 expressions read exactly, at 0.54–0.98 confidence. Covered inputs:
@@ -75,6 +76,11 @@ char*    scanner_session_relation(uint64_t session, int symbol,
 void     scanner_close_session(uint64_t session);
 void     scanner_free(char* text);
 
+/* Optional ONNX recognizer.  Compiled only when ONNX Runtime is staged. */
+int      scanner_model_load(const char* dir, int threads);
+char*    scanner_model_info(void);                     /* caller frees */
+char*    scanner_read_neural(const unsigned char* data, size_t size, int top_n);
+
 /* Handwriting, lab and personal stroke prototypes. */
 char*    scanner_read_handwriting(const unsigned char* data, size_t size);
 uint8_t* scanner_debug_stage(const unsigned char* data, size_t size,
@@ -93,6 +99,16 @@ const char* scanner_version(void);
 `superscript` or `inline`, or `kind = "bar"` with `auto`, `fraction` or
 `minus`. It rebuilds only structure/emit/repair and returns the same contract,
 which is what the review chips call.
+
+`scanner_model_load` points the recognizer at a directory holding
+`encoder_model.onnx`, `decoder_model.onnx` and `vocab.txt`; the app stages the
+bundled weights into its private directory first.  `top_n = 1` is greedy, the
+measured default; above 1 runs a beam for the review sheet and returns the
+extra readings in `alternatives`, each with its own `expression`, `latex`,
+`kind`, `parts` and `valid`.  The result uses the same keys as `scanner_read`
+plus `"engine":"onnx"` and `"session":0` (there is no per-glyph session).
+`scanner_model_info` reports `built without ONNX Runtime` when the build has no
+engine, which is what a classical build returns.
 
 `scanner_open_session` decodes, binarises and segments once and keeps the result
 under a session id. `scanner_session_read` builds the full reading from that

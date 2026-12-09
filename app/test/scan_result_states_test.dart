@@ -263,6 +263,67 @@ void main() {
     expect(strip.scrollDirection, Axis.horizontal);
   });
 
+  testWidgets('a neural reading names the neural reader', (tester) async {
+    final l10n = const L10n(Locale('en'));
+    await pumpFlow(tester, l10n, result(engine: 'onnx'));
+    expect(find.text(l10n.t('scan.read_by.neural')), findsOneWidget);
+    expect(find.text(l10n.t('scan.read_by.template')), findsNothing);
+  });
+
+  testWidgets('picking an alternative keeps its kind and fields', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    await pumpFlow(
+      tester,
+      l10n,
+      result(
+        alternatives: const [
+          ScanReading(
+            expression: '1, 2; 3, 4',
+            latex: r'\begin{bmatrix}1&2\\3&4\end{bmatrix}',
+            cost: 0.1,
+            valid: true,
+            kind: 'matrix',
+            parts: {'matrix': '1, 2; 3, 4', 'rows': '2', 'columns': '2'},
+          ),
+        ],
+      ),
+    );
+    await tester.tap(find.text('1, 2; 3, 4'));
+    await tester.pump();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    // A matrix alternative edits the cells, which is what the solver reads.
+    expect(field.controller!.text, '1, 2; 3, 4');
+  });
+
+  testWidgets('an alternative the converter could not express is disabled', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    await pumpFlow(
+      tester,
+      l10n,
+      result(
+        alternatives: const [
+          ScanReading(
+            expression: '',
+            latex: r'\bigoplus_{x}',
+            cost: 0.3,
+            valid: false,
+          ),
+        ],
+      ),
+    );
+    // The raw LaTeX is visible so the user can see what was read, but the
+    // button cannot replace a valid expression with nothing.
+    expect(find.text(r'\bigoplus_{x}'), findsOneWidget);
+    final button = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, r'\bigoplus_{x}'),
+    );
+    expect(button.onPressed, isNull);
+  });
+
   testWidgets('a warning from the reader is shown, not swallowed', (
     tester,
   ) async {
