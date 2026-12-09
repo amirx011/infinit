@@ -162,9 +162,7 @@ The ONNX formula recognizer is opt-in because its runtime and weights add about
 36 MB per Android split:
 
 ```bash
-python3 scanner/tools/mfr_spike/fetch_model.py   # fp32 from Hugging Face
-python3 scanner/tools/mfr_spike/quantize.py      # INT8 pair the app ships
-
+scripts/fetch_scanner_model.sh                   # verified INT8 pair, ~31 MB
 INFINIT_RECOGNIZER=1 ./scripts/build_android.sh  # fetch ORT, stage weights
 # add --dart-define=INFINIT_NEURAL_SCANNER=true to Flutter builds
 # and INFINIT_NEURAL_REVIEW=true for beam alternatives in the review sheet

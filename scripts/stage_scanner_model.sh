@@ -23,12 +23,21 @@ fi
 
 for name in encoder_model.onnx decoder_model.onnx vocab.txt; do
   if [[ ! -s "$SRC/$name" ]]; then
+    echo "Formula weights missing; fetching them (one time, ~31 MB)..." >&2
+    "$ROOT/scripts/fetch_scanner_model.sh"
+    break
+  fi
+done
+
+for name in encoder_model.onnx decoder_model.onnx vocab.txt; do
+  if [[ ! -s "$SRC/$name" ]]; then
     cat >&2 <<EOF
 Missing $SRC/$name.
 
-Fetch and quantize the model first:
-  python3 scanner/tools/mfr_spike/fetch_model.py
-  python3 scanner/tools/mfr_spike/quantize.py
+The release asset is at:
+  https://github.com/amirx011/infinit/releases/tag/scanner-model-v2-int8
+or run:
+  scripts/fetch_scanner_model.sh
 EOF
     exit 1
   fi

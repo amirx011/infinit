@@ -18,7 +18,10 @@ exactly what the existing workbenches take?
 | `scanner/data/model_v2/model_meta.json` | Image size, special ids and the measured thread counts (committed). |
 
 The weights (`encoder_model.onnx`, `decoder_model.onnx`, 31.1 MB together with
-INT8) stay out of git and are fetched by `scanner/tools/mfr_spike/fetch_model.py`.
+INT8) stay out of git.  `scripts/fetch_scanner_model.sh` downloads them from
+the `scanner-model-v2-int8` release asset and verifies each SHA-256; if that
+asset is unreachable it falls back to `scanner/tools/mfr_spike/fetch_model.py`
+plus `quantize.py`, which needs a Python with `onnxruntime`.
 
 ## Parity with the Python spike
 

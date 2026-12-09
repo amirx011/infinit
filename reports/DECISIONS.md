@@ -844,7 +844,10 @@ reported as `partial` with its error; it is never replaced by a look-alike.
 ## D-093 — The recognizer is opt-in end to end, and an alternative carries its structure
 `INFINIT_RECOGNIZER=1` is the single switch that fetches ONNX Runtime, stages
 the INT8 weights and compiles the neural entries into the app; without it the
-binary and the APK are the classical reader of 1.1.1 and no weights ship.
+binary and the APK are the classical reader of 1.1.1 and no weights ship.  The
+weights come from the `scanner-model-v2-int8` release asset with per-file
+SHA-256 checks; they are build inputs like OpenCV, not source, so a clean
+checkout fetches 31 MB instead of committing it.
 `INFINIT_NEURAL_SCANNER=true` then routes a photo through `scanner_read_neural`
 and falls back to the template reader on any failure, so the model can never
 make the scan button stop working. `INFINIT_NEURAL_REVIEW=true` adds the beam

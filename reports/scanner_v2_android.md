@@ -152,7 +152,8 @@ with the real tokenizer to confirm the reading is still correct on device.
 
 `INFINIT_RECOGNIZER=1` now fetches the Android AAR, stages
 `libonnxruntime.so` beside `libodecore.so` for each ABI, copies the INT8 model
-into Flutter assets and passes `INFINIT_NEURAL_SCANNER=true` to Dart.
+into Flutter assets (downloaded from the verified model release, never git) and
+passes `INFINIT_NEURAL_SCANNER=true` to Dart.
 `useLegacyPackaging` is on, matching the compressed 36 MB row above. The
 classical reader is still what `INFINIT_RECOGNIZER=0` builds, so the size and
 timing of that APK are unchanged.
