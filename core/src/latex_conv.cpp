@@ -321,8 +321,112 @@ int prec(const Node& n) {
 }
 
 std::string print(const Node& n);
+std::string printBare(const Node& n);
 bool rawLetters(const Node& n, std::string& out);
 bool startsWithD(const std::string& s);
+
+bool bareAtom(const Node& n) { return n.k == Nk::Num || n.k == Nk::Sym; }
+
+std::string printBareKid(const Node& n, int minPrec) {
+    std::string s = printBare(n);
+    if (prec(n) < minPrec) return "(" + s + ")";
+    return s;
+}
+
+/// An operand in the compact form: atoms stand alone, a call keeps its
+/// parentheses, and everything else is bracketed so precedence survives.
+std::string printBareOperand(const Node& n) {
+    if (bareAtom(n)) return n.text;
+    if (n.k == Nk::Call) return printBare(n);
+    return "(" + printBare(n) + ")";
+}
+
+bool isOperatorChar(char c) {
+    return c == '+' || c == '-' || c == '*' || c == '/' || c == '=' || c == '(' ||
+           c == '[' || c == '{' || c == ',' || c == '^' || c == '<' || c == '>';
+}
+
+std::string printBare(const Node& n) {
+    switch (n.k) {
+        case Nk::Num:
+        case Nk::Sym: return n.text;
+        case Nk::Add: {
+            std::string s;
+            for (size_t i = 0; i < n.kid.size(); ++i) {
+                const Node& k = n.kid[i];
+                if (i == 0) {
+                    s += printBare(k);
+                } else if (k.k == Nk::Neg) {
+                    s += "-" + printBareKid(k.kid[0], 2);
+                } else {
+                    s += "+" + printBare(k);
+                }
+            }
+            return s;
+        }
+        case Nk::Mul: {
+            std::string s;
+            for (size_t i = 0; i < n.kid.size(); ++i) {
+                const Node& k = n.kid[i];
+                if (i && !n.implicit) s += "*";
+                if (n.implicit && k.k == Nk::Sym && k.text == "d" &&
+                    i + 1 < n.kid.size() && n.kid[i + 1].k == Nk::Sym &&
+                    n.kid[i + 1].text.size() == 1 &&
+                    std::isalpha(static_cast<unsigned char>(n.kid[i + 1].text[0]))) {
+                    s += "d" + n.kid[i + 1].text;
+                    ++i;
+                    continue;
+                }
+                // A nullary factor of lower precedence keeps its brackets; the
+                // sum `x^2-5x` must not become `x^2-(5x)`.
+                std::string piece = printBareKid(k, 2);
+                // A quotient written next to a symbol would read as one
+                // fraction of the whole product, so bracket it instead.
+                if (n.implicit && (k.k == Nk::Div || k.k == Nk::Abs)) {
+                    piece = "(" + piece + ")";
+                }
+                s += piece;
+            }
+            return s;
+        }
+        case Nk::Div: {
+            std::string a, b;
+            // The classical reader brackets a differential quotient:
+            // (dy)/(dx), not dy/dx, so a product such as x*dy/dx cannot be
+            // mistaken for (x*dy)/dx.
+            if (rawLetters(n.kid[0], a) && rawLetters(n.kid[1], b) &&
+                startsWithD(a) && startsWithD(b) && a != "d" && a != "\xE2\x88\x82") {
+                return "(" + a + ")/(" + b + ")";
+            }
+            return printBareOperand(n.kid[0]) + "/" + printBareOperand(n.kid[1]);
+        }
+        case Nk::Pow: {
+            const Node& e = n.kid[1];
+            std::string base = bareAtom(n.kid[0]) ? n.kid[0].text
+                                                  : printBareOperand(n.kid[0]);
+            std::string exponent = bareAtom(e) ? e.text : "(" + printBare(e) + ")";
+            return base + "^" + exponent;
+        }
+        case Nk::Neg:
+            return "-" + printBareKid(n.kid[0], 3);
+        case Nk::Call: {
+            std::string s = n.text + "(";
+            for (size_t i = 0; i < n.kid.size(); ++i) {
+                if (i) s += ",";
+                s += printBare(n.kid[i]);
+            }
+            return s + ")";
+        }
+        case Nk::Abs: return "abs(" + printBare(n.kid[0]) + ")";
+        case Nk::Deriv:
+            return printBareOperand(n.kid[0]) +
+                   std::string(static_cast<size_t>(n.order), '\'');
+        case Nk::Sub: return printBareOperand(n.kid[0]) + "_" + printBare(n.kid[1]);
+        case Nk::Eq: return printBare(n.kid[0]) + "=" + printBare(n.kid[1]);
+        case Nk::OpD: return "";
+    }
+    return {};
+}
 
 std::string printKid(const Node& n, int minPrec) {
     std::string s = print(n);
@@ -912,6 +1016,7 @@ LatexConv latexToExpr(const std::string& latex) {
         std::vector<Tok> toks = tokenize(text);
         Converted c = convertSeq(std::move(toks));
         r.expr = print(c.node);
+        r.bare = printBare(c.node);
         r.note = c.note;
         r.variable = c.variable;
         if (r.variable.empty()) {

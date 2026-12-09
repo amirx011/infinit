@@ -111,6 +111,30 @@ if(OpenCV_FOUND)
   if(INFINIT_SCANNER_VIDEO)
     message(STATUS "Scanner camera: ON (videoio)")
   endif()
+
+  # The ONNX formula recognizer is optional: it needs ONNX Runtime headers and
+  # a shared library, which the release scripts stage per platform.  Without
+  # them the classical scanner still builds, so a toolchain cannot lose the
+  # app's reader merely because the model runtime is absent.
+  set(ONNXRUNTIME_ROOT "" CACHE PATH "ONNX Runtime headers and library")
+  find_path(ONNXRUNTIME_INCLUDE_DIR onnxruntime_cxx_api.h
+      HINTS "${ONNXRUNTIME_ROOT}/include" "$ENV{ONNXRUNTIME_ROOT}/include"
+            "$ENV{ONNXRUNTIME_DIR}/include"
+            "${INFINIT_SCANNER_DIR}/third_party/onnxruntime/include")
+  find_library(ONNXRUNTIME_LIBRARY NAMES onnxruntime
+      HINTS "${ONNXRUNTIME_ROOT}/lib" "$ENV{ONNXRUNTIME_ROOT}/lib"
+            "$ENV{ONNXRUNTIME_DIR}/lib"
+            "${INFINIT_SCANNER_DIR}/third_party/onnxruntime/lib")
+  if(ONNXRUNTIME_INCLUDE_DIR AND ONNXRUNTIME_LIBRARY)
+    set(INFINIT_SCANNER_ONNX ON)
+    list(APPEND ODE_SOURCES
+        ${INFINIT_SCANNER_DIR}/src/tokenizer.cpp
+        ${INFINIT_SCANNER_DIR}/src/onnx_engine.cpp)
+    message(STATUS "Scanner recognizer: ON (ONNX Runtime)")
+  else()
+    set(INFINIT_SCANNER_ONNX OFF)
+    message(STATUS "Scanner recognizer: OFF (ONNX Runtime not found)")
+  endif()
 elseif(EXISTS ${INFINIT_SCANNER_DIR}/src/scanner_api.cpp)
   message(WARNING
       "Scanner: OFF (OpenCV core+imgproc not found). Install libopencv-dev, or "
@@ -146,6 +170,12 @@ if(ODE_BUILD_STATIC)
   if(INFINIT_SCANNER_OPENCV)
     target_include_directories(odecore PUBLIC ${OpenCV_INCLUDE_DIRS})
     target_link_libraries(odecore PUBLIC ${OpenCV_LIBS})
+    target_compile_definitions(odecore PRIVATE INFINIT_SCANNER_HAS_ODECORE=1)
+  endif()
+  if(INFINIT_SCANNER_ONNX)
+    target_include_directories(odecore PRIVATE ${ONNXRUNTIME_INCLUDE_DIR})
+    target_link_libraries(odecore PUBLIC ${ONNXRUNTIME_LIBRARY})
+    target_compile_definitions(odecore PRIVATE INFINIT_WITH_ONNX=1)
   endif()
   if(INFINIT_SCANNER_VIDEO)
     target_compile_definitions(odecore PUBLIC INFINIT_SCANNER_VIDEO=1)
@@ -159,6 +189,12 @@ target_include_directories(odecore_shared PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/inc
 if(INFINIT_SCANNER_OPENCV)
   target_include_directories(odecore_shared PUBLIC ${OpenCV_INCLUDE_DIRS})
   target_link_libraries(odecore_shared PUBLIC ${OpenCV_LIBS})
+  target_compile_definitions(odecore_shared PRIVATE INFINIT_SCANNER_HAS_ODECORE=1)
+endif()
+if(INFINIT_SCANNER_ONNX)
+  target_include_directories(odecore_shared PRIVATE ${ONNXRUNTIME_INCLUDE_DIR})
+  target_link_libraries(odecore_shared PUBLIC ${ONNXRUNTIME_LIBRARY})
+  target_compile_definitions(odecore_shared PRIVATE INFINIT_WITH_ONNX=1)
 endif()
 if(INFINIT_SCANNER_VIDEO)
   target_compile_definitions(odecore_shared PRIVATE INFINIT_SCANNER_VIDEO=1)
@@ -248,6 +284,13 @@ if(ODE_BUILD_TESTS)
   add_executable(odetest_latex_doc test/test_latex_doc.cpp)
   target_link_libraries(odetest_latex_doc PRIVATE odecore)
 
+  if(INFINIT_SCANNER_ONNX)
+    add_executable(odetest_tokenizer ${INFINIT_SCANNER_DIR}/tests/test_tokenizer.cpp)
+    target_link_libraries(odetest_tokenizer PRIVATE odecore)
+    target_compile_definitions(odetest_tokenizer PRIVATE
+        SCANNER_MODEL_DIR="${INFINIT_SCANNER_DIR}/data/model_v2")
+  endif()
+
   add_executable(odetest_calculus_topics test/test_calculus_topics.cpp)
   target_link_libraries(odetest_calculus_topics PRIVATE odecore)
 
@@ -285,6 +328,9 @@ if(ODE_BUILD_TESTS)
   add_test(NAME geometry COMMAND odetest_geometry)
   add_test(NAME latex_conv COMMAND odetest_latex_conv)
   add_test(NAME latex_doc COMMAND odetest_latex_doc)
+  if(INFINIT_SCANNER_ONNX)
+    add_test(NAME tokenizer COMMAND odetest_tokenizer)
+  endif()
   add_test(NAME ode_policy COMMAND odetest_policy)
 
   # 250 independent sweep cases, registered one by one so a regression names

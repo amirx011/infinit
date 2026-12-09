@@ -1,0 +1,12 @@
+{
+  "encoder": "encoder_model.onnx",
+  "decoder": "decoder_model.onnx",
+  "vocab": "vocab.txt",
+  "image_height": 384,
+  "image_width": 384,
+  "max_length": 192,
+  "start_id": 2,
+  "eos_id": 2,
+  "threads_android": 2,
+  "threads_desktop": 4
+}

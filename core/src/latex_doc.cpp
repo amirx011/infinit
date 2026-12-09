@@ -257,7 +257,7 @@ bool convertExpr(const std::string& text, std::string* out, std::string* error) 
         *error = c.error;
         return false;
     }
-    *out = c.expr;
+    *out = c.bare;
     return true;
 }
 
@@ -275,7 +275,7 @@ bool convertPoint(const std::string& raw, std::string* out) {
     }
     LatexConv c = latexToExpr(t);
     if (!c.ok) return false;
-    *out = c.expr;
+    *out = c.bare;
     return true;
 }
 
@@ -819,10 +819,10 @@ LatexDocument latexToDocument(const std::string& latex) {
             return doc;
         }
         doc.ok = true;
-        doc.expression = conv.expr;
+        doc.expression = conv.bare;
         doc.variable = conv.variable;
         doc.note = conv.note;
-        doc.lines = {conv.expr};
+        doc.lines = {conv.bare};
         return doc;
     } catch (const std::exception& e) {
         doc.ok = false;

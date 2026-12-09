@@ -1,0 +1,106 @@
+# Scanner v2 — the C++ recognizer path
+
+The Python spike (`scanner_v2_spike.md`) answered whether the model can read our
+samples. This report answers the next question: does the C++ path that ships in
+the app produce the same readings, and does the deterministic converter emit
+exactly what the existing workbenches take?
+
+## What was added
+
+| File | Role |
+|---|---|
+| `scanner/src/tokenizer.{hpp,cpp}` | Byte-level detokenizer for `vocab.txt` (id → UTF-8), total on malformed ids. |
+| `scanner/src/onnx_engine.{hpp,cpp}` | ONNX Runtime encoder/decoder, cubic 384×384 preprocessing, greedy and beam decoding, cancellation. |
+| `scanner/tools/mfr_engine.cpp` | Runs the engine on image files outside the app. |
+| `core/src/latex_doc.{hpp,cpp}` | LaTeX document → project syntax, `kind` and `parts`. |
+| `core/src/latex_conv.cpp` | Added the compact `bare` spelling beside the existing strict `expr`. |
+| `scanner/data/model_v2/vocab.txt` | 1 200-entry vocabulary (10 897 bytes, committed). |
+| `scanner/data/model_v2/model_meta.json` | Image size, special ids and the measured thread counts (committed). |
+
+The weights (`encoder_model.onnx`, `decoder_model.onnx`, 31.1 MB together with
+INT8) stay out of git and are fetched by `scanner/tools/mfr_spike/fetch_model.py`.
+
+## Parity with the Python spike
+
+The engine was run over the same 48 rows as `mfr_all_greedy.json` (26 dataset
+images plus 22 committed samples), 4 threads, greedy, INT8:
+
+- Visually normalised LaTeX agrees with Python on **47/48**. The one difference
+  is `plain_frac_like.png`: Python read the minus as `\cdot`, the C++ path read
+  it as `-`. Against the sample's ground truth the C++ path is therefore
+  **48/48**, not a regression.
+- The remaining raw-string differences are layout only: a dropped outer brace
+  in `0010`, and `x \, + \, 1` versus `x + 1`. Normalisation treats both as the
+  same reading.
+- Mean preprocess + encode + decode over the 48 images: **107.5 ms** on the
+  development host at 4 threads. The earlier Python median was 115 ms at 20
+  tokens; this set includes longer documents, so the comparison is directional,
+  not a benchmark.
+
+## Exactness of the converted text
+
+The C++ outputs were converted with `latexToDocument` and compared with the 26
+expected strings in `scanner/tests/test_pipeline.cpp`:
+
+- **48/48** candidates convert to a kind and fields the core accepts.
+- **0** differences on the 26 pipeline samples, including:
+  - `sum(1/(n^2), n=1, inf)` with `term=1/(n^2)`, `index=n`, `start=1`, `end=inf`
+  - `lim(sin(x)/x, x->0)` with `expression=sin(x)/x`, `variable=x`, `point=0`
+  - `integral(x^2, x, 0, 1)` with `integrand/x/0/1`
+  - `[[1,2],[3,4]]` with `rows=2`, `columns=2`, `matrix=1, 2; 3, 4`
+  - `2x+y=5,x-y=1` with `equation1` and `equation2`
+  - `(dy)/(dx)=3x^2-2x`, not `dy/dx=...`
+
+The compact spelling is produced from the same AST as the strict converter, not
+by rewriting its output. `LatexConv::expr` is unchanged, so every existing
+strict-converter test still passes; `LatexConv::bare` is the classical form and
+is what document/structured readings use.
+
+A conversion that cannot be expressed faithfully fails the reading: the C ABI
+returns `status:"partial"`, the raw LaTeX, and the converter's error, instead of
+a look-alike expression.
+
+## C ABI
+
+Three additive entry points; the classical reader is untouched:
+
+```c
+int   scanner_model_load(const char* dir, int threads);  // 1 = ready
+char* scanner_model_info(void);                          // {loaded, dir, error}
+char* scanner_read_neural(const uint8_t* data, size_t size, int top_n);
+```
+
+`scanner_read_neural` returns the same keys as `scanner_read` (`expression`,
+`latex`, `kind`, `parts`, `lines`, `status`, `confidence`, `alternatives`,
+`timing_ms`) plus `engine:"onnx"`. It returns `session:0` because the neural
+reader has no per-glyph correction session.
+
+## Build selection
+
+ONNX Runtime is optional in both builds:
+
+```
+cmake -S core -B build -DONNXRUNTIME_ROOT=/path/to/ort   # headers + lib
+```
+
+`ONNXRUNTIME_ROOT/include/onnxruntime_cxx_api.h` and
+`ONNXRUNTIME_ROOT/lib/libonnxruntime.so` are enough. Without them the core
+builds exactly as before (271 tests) and the neural entries report
+`built without ONNX Runtime`; with them the same build compiles the engine and
+runs 272 tests, including the tokenizer test.
+
+Threads: 2 on Android and 4 on desktop, the measured optima from
+`scanner_v2_android.md`. Greedy is the default; `top_n > 1` runs a beam for the
+review alternatives only.
+
+## Still open
+
+- Flutter packaging: copy the three model files from assets once, call
+  `scanner_model_load`, and expose `scanner_read_neural` behind the review flag.
+- Android staging of `libonnxruntime.so` and ABI splits (the size decision is
+  full ORT + compressed native libraries).
+- Top-K review UI: alternatives now carry `expression`, `latex`, `cost`, `valid`
+  and `kind`; selecting one must also carry its `parts`.
+- The Android timings in `scanner_v2_android.md` come from the standalone bench,
+  not from this library; the first on-device app run should re-measure after
+  packaging.

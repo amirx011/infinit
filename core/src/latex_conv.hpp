@@ -14,6 +14,11 @@ namespace ode {
 struct LatexConv {
     bool ok = false;
     std::string expr;      // project syntax, e.g. "(x+1)/(x-1)"
+    // Same tree in the compact spelling the classical reader prints:
+    // implicit multiplication, no spaces around operators and parentheses only
+    // where they carry meaning.  Structured readings use this form because the
+    // app's workbenches and the scanner's own tests take it verbatim.
+    std::string bare;
     std::string variable;  // independent variable when the input names one
     std::string note;      // what was dropped or reinterpreted
     std::string error;     // "unsupported: \oint" or "malformed: ..."

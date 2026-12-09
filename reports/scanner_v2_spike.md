@@ -88,3 +88,9 @@ extrapolation.
 4. Only then remove `trace.cpp`/`cloud.cpp`/`inkproto.cpp` and the old tests,
    with the removal recorded as an explicit deviation from the
    "never delete tests" rule.
+
+Steps 1–3 are done: the C++ engine and the converter are described in
+`scanner_v2_engine.md`. The model reads all 48 rows against ground truth on the
+C++ path, the converted text matches the classical pipeline's 26 expected
+strings exactly, and the Android choices are in `scanner_v2_android.md`. Step 4
+(deletion) is still deliberately not started.

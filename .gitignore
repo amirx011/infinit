@@ -43,6 +43,13 @@ app/windows/flutter/ephemeral/
 # CTest scratch
 core/Testing/
 
+# Formula-recognition weights (31 MB) are fetched, never committed; the small
+# vocabulary and metadata beside them are.
+scanner/data/model_v2/*.onnx
+scanner/third_party/onnxruntime/
+recognizer/third_party/onnxruntime/
+
+
 # Persian-default Myket build: local only, never in the repository.
 scripts/build_android_fa.sh
 

@@ -126,15 +126,15 @@ static void expectError(const std::string& latex, const std::string& needle) {
 
 int main() {
     // Plain expressions, in the recognizer's spacing.
-    expect("3 x + 5 = 2 x - 7", "expression", "3*x + 5 = 2*x - 7");
-    expect("x ^ { 2 } - 5 x + 6 = 0", "expression", "x^2 - 5*x + 6 = 0");
-    expect("2 ^ { x \\, + \\, 1 } = 8", "expression", "2^(x + 1) = 8");
+    expect("3 x + 5 = 2 x - 7", "expression", "3x+5=2x-7");
+    expect("x ^ { 2 } - 5 x + 6 = 0", "expression", "x^2-5x+6=0");
+    expect("2 ^ { x \\, + \\, 1 } = 8", "expression", "2^(x+1)=8");
     expect("\\mathrm { x } + 1 = 2 \\, ( \\mathrm { x } - 3 )", "expression",
-           "x + 1 = 2*(x - 3)");
+           "x+1=2(x-3)");
     expect("\\operatorname { s i n } ( 2 x ) = \\operatorname { c o s } x",
-           "expression", "sin(2*x) = cos(x)");
-    expect("y ^ { ' } = y", "expression", "y' = y");
-    expect("y ^ { \\prime } = y", "expression", "y' = y");
+           "expression", "sin(2x)=cos(x)");
+    expect("y ^ { ' } = y", "expression", "y'=y");
+    expect("y ^ { \\prime } = y", "expression", "y'=y");
 
     // Definite integral, exactly as the model printed it.
     expectParts(
@@ -150,23 +150,23 @@ int main() {
     // Series with an infinite upper bound.
     expectParts("\\sum _ { n = 1 } ^ { \\infty } \\frac { 1 } { n ^ { 2 } }",
                 "sum",
-                {{"term", "(1)/(n^2)"}, {"index", "n"}, {"start", "1"},
+                {{"term", "1/(n^2)"}, {"index", "n"}, {"start", "1"},
                  {"end", "inf"}});
     expect("\\sum _ { n = 1 } ^ { \\infty } \\frac { 1 } { n ^ { 2 } }",
-           "sum", "sum((1)/(n^2), n=1, inf)");
+           "sum", "sum(1/(n^2), n=1, inf)");
     // A series without bounds keeps only its term.
     expectParts("\\sum \\frac { 1 } { n ^ { 2 } }", "sum",
-                {{"term", "(1)/(n^2)"}});
+                {{"term", "1/(n^2)"}});
 
     // Limit, including the `\operatorname*` spelling.
     expectParts(
         "\\operatorname* { l i m } _ { x \\to 0 } \\frac { \\operatorname { s i n } x } { x }",
-        "limit", {{"expression", "(sin(x))/(x)"}, {"variable", "x"},
+        "limit", {{"expression", "sin(x)/x"}, {"variable", "x"},
                   {"point", "0"}});
     expect("\\operatorname* { l i m } _ { x \\to 0 } \\frac { \\operatorname { s i n } x } { x }",
-           "limit", "lim((sin(x))/(x), x->0)");
+           "limit", "lim(sin(x)/x, x->0)");
     expect("\\lim _ { x \\to \\infty } \\frac { 1 } { x }", "limit",
-           "lim((1)/(x), x->inf)");
+           "lim(1/x, x->inf)");
 
     // Matrices: the braced `array` the model emits, the bracketed variant, and
     // a plain environment.  All three must agree.
@@ -186,11 +186,11 @@ int main() {
 
     // Systems: the comma-separated spelling the model uses, and `cases`.
     expectParts("2 x + y = 5 , ~ x - y = 1", "system",
-                {{"equation1", "2*x + y = 5"}, {"equation2", "x - y = 1"}});
-    expect("2 x + y = 5 , ~ x - y = 1", "system", "2*x + y = 5,x - y = 1");
+                {{"equation1", "2x+y=5"}, {"equation2", "x-y=1"}});
+    expect("2 x + y = 5 , ~ x - y = 1", "system", "2x+y=5,x-y=1");
     expectParts(
         "\\begin{cases} 2 x + y = 5 \\\\ x - y = 1 \\end{cases}", "system",
-        {{"equation1", "2*x + y = 5"}, {"equation2", "x - y = 1"}});
+        {{"equation1", "2x+y=5"}, {"equation2", "x-y=1"}});
 
     // The converter is strict: a field it cannot express fails the document.
     expectError("\\int x", "integral without");

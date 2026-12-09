@@ -30,6 +30,13 @@
 #include "segment.hpp"
 #include "trace.hpp"
 
+#ifdef INFINIT_WITH_ONNX
+#include "onnx_engine.hpp"
+#endif
+#ifdef INFINIT_SCANNER_HAS_ODECORE
+#include "latex_doc.hpp"
+#endif
+
 namespace {
 
 /// Parser callback injected by the host. Returns 1 when `expression` parses,
@@ -87,6 +94,13 @@ struct ScannerContext {
   /// stage instead of showing a spinner that hides it. 0 means idle.
   /// 1 prepare, 2 find symbols, 3 recognize, 4 structure, 5 check, 6 done.
   std::atomic<int> stage{0};
+#ifdef INFINIT_WITH_ONNX
+  /// The ONNX recognizer is loaded once and shared by every read.  The lock
+  /// only guards load/replace; a read takes a snapshot and runs without it.
+  std::mutex formulaMutex;
+  std::shared_ptr<infinit::scan::OnnxFormulaEngine> formulaEngine;
+  std::string formulaError;
+#endif
 };
 
 /// Leaked on purpose: a detached camera thread may still query the stage while
@@ -1508,6 +1522,242 @@ int32_t scanner_camera_frame_capacity() {
 const char* scanner_camera_error() {
   const std::string message = infinit::scan::cameraError();
   return duplicate(message);
+}
+
+
+// -------------------------------------------------------- ONNX recognizer ---
+//
+// The neural path is additive: the template reader above stays the default,
+// and this entry point is what a caller uses when it has the model and wants
+// the recognizer's LaTeX.  Conversion is deterministic and shared with the
+// core, so a candidate is either exactly representable or reported as an
+// error; it is never rewritten into a look-alike expression.
+
+#ifdef INFINIT_WITH_ONNX
+namespace {
+
+void setFormulaError(const std::string& message) {
+  std::lock_guard<std::mutex> lock(defaultContext().formulaMutex);
+  defaultContext().formulaError = message;
+}
+
+std::shared_ptr<infinit::scan::OnnxFormulaEngine> formulaSnapshot() {
+  std::lock_guard<std::mutex> lock(defaultContext().formulaMutex);
+  return defaultContext().formulaEngine;
+}
+
+std::string formulaError() {
+  std::lock_guard<std::mutex> lock(defaultContext().formulaMutex);
+  return defaultContext().formulaError;
+}
+
+}  // namespace
+#endif
+
+/// Loads the recognizer from `dir` (encoder_model.onnx, decoder_model.onnx,
+/// vocab.txt).  Returns 1 on success.  `threads` 0 means the platform default:
+/// 2 on Android, 4 elsewhere.  Loading is explicit so a scan never pays the
+/// 0.4-0.6 s model load on its first photo.
+int scanner_model_load(const char* dir, int threads) {
+#ifdef INFINIT_WITH_ONNX
+  const std::string path =
+      dir != nullptr && *dir != '\0'
+          ? std::string(dir)
+          : infinit::scan::findFormulaModelDir();
+  if (path.empty()) {
+    setFormulaError("no model directory found");
+    return 0;
+  }
+#if defined(__ANDROID__)
+  const int defaultThreads = 2;
+#else
+  const int defaultThreads = 4;
+#endif
+  auto engine = std::make_shared<infinit::scan::OnnxFormulaEngine>();
+  std::string error;
+  if (!engine->load(path, threads > 0 ? threads : defaultThreads, error)) {
+    setFormulaError(error.empty() ? "cannot load the model" : error);
+    return 0;
+  }
+  {
+    std::lock_guard<std::mutex> lock(defaultContext().formulaMutex);
+    defaultContext().formulaEngine = std::move(engine);
+    defaultContext().formulaError.clear();
+  }
+  return 1;
+#else
+  (void)dir;
+  (void)threads;
+  return 0;
+#endif
+}
+
+/// State of the recognizer as JSON: {"loaded":bool,"dir":...,"error":...}.
+/// The app uses `error` to explain a failed load instead of showing a dead
+/// scan button.  Release with scanner_free.
+char* scanner_model_info() {
+#ifdef INFINIT_WITH_ONNX
+  auto engine = formulaSnapshot();
+  std::string json = "{\"loaded\":";
+  json += engine && engine->ready() ? "true" : "false";
+  json += ",\"dir\":\"";
+  json += escape(engine ? engine->dir() : std::string());
+  json += "\",\"error\":\"";
+  json += escape(formulaError());
+  json += "\"}";
+  return duplicate(json);
+#else
+  return duplicate(
+      "{\"loaded\":false,\"dir\":\"\",\"error\":\"built without ONNX Runtime\"}");
+#endif
+}
+
+/// One neural reading.  `data` is a PNG/JPEG photo; `top_n` 1 is greedy (the
+/// measured default), above 1 adds beam alternatives for the review sheet.
+/// The result uses the same keys as scanner_read, plus `engine`.
+char* scanner_read_neural(const uint8_t* data, std::size_t size, int top_n) {
+  StageGuard stage;
+#ifdef INFINIT_WITH_ONNX
+#ifndef INFINIT_SCANNER_HAS_ODECORE
+  return duplicate(errorJson("this build has no LaTeX document converter"));
+#else
+  if (data == nullptr || size == 0) {
+    return duplicate(errorJson("no image bytes were given"));
+  }
+  if (cancelled()) {
+    return duplicate(errorJson("cancelled: before preprocessing", "cancelled"));
+  }
+  auto engine = formulaSnapshot();
+  if (!engine || !engine->ready()) {
+    const std::string loadError = formulaError();
+    return duplicate(errorJson(loadError.empty() ? "model_unavailable: load the recognizer first"
+                                                 : loadError));
+  }
+  try {
+    setStage(3);
+    const infinit::scan::GrayImage image = infinit::scan::decodeImage(data, size);
+    if (image.empty()) return duplicate(errorJson("decoded image is empty"));
+
+    infinit::scan::FormulaOptions options;
+    options.topN = top_n > 0 ? top_n : 1;
+    infinit::scan::FormulaTiming timing;
+    const std::vector<infinit::scan::FormulaCandidate> candidates =
+        engine->recognize(image, options, &timing, &defaultContext().cancelled);
+    if (cancelled()) {
+      return duplicate(errorJson("cancelled: after recognition", "cancelled"));
+    }
+    if (candidates.empty()) {
+      return duplicate(errorJson("no_reading: the recognizer returned no tokens"));
+    }
+
+    struct Converted {
+      infinit::scan::FormulaCandidate candidate;
+      ode::LatexDocument document;
+    };
+    std::vector<Converted> converted;
+    converted.reserve(candidates.size());
+    for (const auto& candidate : candidates) {
+      Converted entry;
+      entry.candidate = candidate;
+      entry.document = ode::latexToDocument(candidate.latex);
+      converted.push_back(std::move(entry));
+    }
+    const Converted& first = converted.front();
+
+    std::string json;
+    json.reserve(2048 + first.candidate.latex.size());
+    json += "{\"ok\":true";
+    json += first.document.ok ? ",\"status\":\"ok\"" : ",\"status\":\"partial\"";
+    json += ",\"session\":0";
+    json += ",\"expression\":\"";
+    json += escape(first.document.ok ? first.document.expression : std::string());
+    json += "\",\"latex\":\"";
+    json += escape(first.document.latex.empty() ? first.candidate.latex
+                                                : first.document.latex);
+    json += "\",\"kind\":\"";
+    json += escape(first.document.ok ? first.document.kind : std::string("expression"));
+    json += "\",\"parse_valid\":";
+    json += first.document.ok ? "true" : "false";
+    json += ",\"repaired\":false,\"overrides\":{},\"error\":";
+    if (first.document.ok) {
+      json += "null";
+    } else {
+      json += "\"" + escape(first.document.error) + "\"";
+    }
+    json += ",\"parts\":{";
+    if (first.document.ok) {
+      for (size_t i = 0; i < first.document.parts.size(); ++i) {
+        if (i) json += ',';
+        json += "\"" + escape(first.document.parts[i].first) + "\":\"" +
+                escape(first.document.parts[i].second) + "\"";
+      }
+    }
+    json += "},\"confidence\":";
+    json += std::to_string(first.candidate.confidence);
+    json += ",\"engine\":\"onnx\"";
+    json += ",\"skewDegrees\":0,\"binarization\":\"none\",\"profile\":\"photo\"";
+    json += ",\"width\":" + std::to_string(image.width);
+    json += ",\"height\":" + std::to_string(image.height);
+    json += ",\"symbols\":0,\"glyphs\":[],\"relations\":[]";
+
+    json += ",\"lines\":[";
+    if (first.document.ok) {
+      for (size_t i = 0; i < first.document.lines.size(); ++i) {
+        if (i) json += ',';
+        json += "\"" + escape(first.document.lines[i]) + "\"";
+      }
+    }
+    json += "]";
+
+    json += ",\"warnings\":[";
+    if (!first.document.ok) {
+      json += "\"" + escape(first.document.error) + "\"";
+    }
+    json += "]";
+
+    json += ",\"alternatives\":[";
+    bool firstAlternative = true;
+    for (size_t i = 1; i < converted.size(); ++i) {
+      const Converted& entry = converted[i];
+      if (!firstAlternative) json += ',';
+      firstAlternative = false;
+      json += "{\"expression\":\"" +
+              escape(entry.document.ok ? entry.document.expression : std::string()) +
+              "\",\"latex\":\"" + escape(entry.candidate.latex) +
+              "\",\"cost\":" + std::to_string(1.0 - entry.candidate.confidence) +
+              ",\"valid\":" + (entry.document.ok ? "true" : "false");
+      if (entry.document.ok) {
+        json += ",\"kind\":\"" + escape(entry.document.kind) + "\"";
+      }
+      json += ",\"error\":";
+      json += entry.document.ok ? "null" : "\"" + escape(entry.document.error) + "\"";
+      json += "}";
+    }
+    json += "]";
+
+    json += ",\"timing_ms\":{\"preprocess\":";
+    json += std::to_string(timing.preprocessMs);
+    json += ",\"segment\":0,\"classify\":";
+    json += std::to_string(timing.encodeMs);
+    json += ",\"structure\":0,\"repair\":0,\"encode\":";
+    json += std::to_string(timing.encodeMs);
+    json += ",\"decode\":";
+    json += std::to_string(timing.decodeMs);
+    json += "}}";
+
+    setStage(6);
+    stage.keep = true;
+    return duplicate(json);
+  } catch (const std::exception& error) {
+    return duplicate(errorJson(error.what()));
+  }
+#endif  // INFINIT_SCANNER_HAS_ODECORE
+#else
+  (void)data;
+  (void)size;
+  (void)top_n;
+  return duplicate(errorJson("built without ONNX Runtime"));
+#endif  // INFINIT_WITH_ONNX
 }
 
 const char* scanner_version() { return "infinit-scanner 0.1.0"; }

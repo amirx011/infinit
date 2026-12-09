@@ -828,3 +828,15 @@ depends on, without turning the header arrow and the system gesture into two
 different behaviours. A page opened directly at launch has an empty stack and
 falls back to Home, so Back never exits by surprise. The visible back control
 and `PopScope` both call the same method (BUG-045).
+
+## D-092 — The neural reader is additive, and its text is the classical compact form
+The ONNX recognizer ships as new entry points (`scanner_model_load`,
+`scanner_read_neural`) beside the template reader; `scanner_read` and its tests
+are untouched, so a build without ONNX Runtime behaves exactly as 1.1.1 did.
+LaTeX becomes project syntax only through `latexToDocument`, which reuses the
+strict converter for every sub-expression. Structured readings use the compact
+spelling the classical reader prints (`sum(1/(n^2), n=1, inf)`,
+`lim(sin(x)/x, x->0)`, `(dy)/(dx)`), produced from the same AST rather than by
+rewriting the strict output, so the existing workbenches receive the same
+strings they already take. A candidate that cannot be expressed faithfully is
+reported as `partial` with its error; it is never replaced by a look-alike.
