@@ -76,6 +76,11 @@ README_MUST_NOT_SAY = (
     "236-template",
 )
 
+# The recognizer is opt-in, and its build instructions name the runtime honestly.
+# A forbidden phrase is allowed only inside the section that turns it on; every
+# claim elsewhere still has to describe the classical release.
+OPT_IN_MARKER = "INFINIT_RECOGNIZER=1"
+
 
 def _doc_files():
     for path in DOCS:
@@ -224,14 +229,28 @@ def _limitation_claims(engine: Engine, problems: list[str]) -> int:
     return len(LIMITATION_CLAIMS)
 
 
+def _readme_sections(text: str) -> list[str]:
+    sections: list[list[str]] = [[]]
+    for line in text.splitlines(keepends=True):
+        if line.startswith("## ") and sections[-1]:
+            sections.append([])
+        sections[-1].append(line)
+    return ["".join(lines) for lines in sections]
+
+
 def _readme_claims(problems: list[str]) -> int:
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     for phrase in README_MUST_SAY:
         if phrase.lower() not in text.lower():
             problems.append(f"README.md: must mention {phrase!r}")
-    for phrase in README_MUST_NOT_SAY:
-        if phrase.lower() in text.lower():
-            problems.append(f"README.md: still says {phrase!r}")
+    # Each phrase is checked per section, so the opt-in build notes can name the
+    # runtime they fetch without letting a shipped-feature claim into the README.
+    for section in _readme_sections(text):
+        if OPT_IN_MARKER in section:
+            continue
+        for phrase in README_MUST_NOT_SAY:
+            if phrase.lower() in section.lower():
+                problems.append(f"README.md: still says {phrase!r}")
     return len(README_MUST_SAY) + len(README_MUST_NOT_SAY)
 
 
