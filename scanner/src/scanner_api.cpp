@@ -733,6 +733,25 @@ char* sessionJson(std::uint64_t id, const std::vector<std::string>* labels) {
       &session.structureOverrides));
 }
 
+#ifdef INFINIT_WITH_ONNX
+
+void setFormulaError(const std::string& message) {
+  std::lock_guard<std::mutex> lock(defaultContext().formulaMutex);
+  defaultContext().formulaError = message;
+}
+
+std::shared_ptr<infinit::scan::OnnxFormulaEngine> formulaSnapshot() {
+  std::lock_guard<std::mutex> lock(defaultContext().formulaMutex);
+  return defaultContext().formulaEngine;
+}
+
+std::string formulaError() {
+  std::lock_guard<std::mutex> lock(defaultContext().formulaMutex);
+  return defaultContext().formulaError;
+}
+
+#endif
+
 }  // namespace
 
 extern "C" {
@@ -1532,27 +1551,6 @@ const char* scanner_camera_error() {
 // the recognizer's LaTeX.  Conversion is deterministic and shared with the
 // core, so a candidate is either exactly representable or reported as an
 // error; it is never rewritten into a look-alike expression.
-
-#ifdef INFINIT_WITH_ONNX
-namespace {
-
-void setFormulaError(const std::string& message) {
-  std::lock_guard<std::mutex> lock(defaultContext().formulaMutex);
-  defaultContext().formulaError = message;
-}
-
-std::shared_ptr<infinit::scan::OnnxFormulaEngine> formulaSnapshot() {
-  std::lock_guard<std::mutex> lock(defaultContext().formulaMutex);
-  return defaultContext().formulaEngine;
-}
-
-std::string formulaError() {
-  std::lock_guard<std::mutex> lock(defaultContext().formulaMutex);
-  return defaultContext().formulaError;
-}
-
-}  // namespace
-#endif
 
 /// Loads the recognizer from `dir` (encoder_model.onnx, decoder_model.onnx,
 /// vocab.txt).  Returns 1 on success.  `threads` 0 means the platform default:

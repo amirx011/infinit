@@ -12,7 +12,14 @@ MODE="${MODE:-release}"
 # libjpeg.so.8 on Fedora.
 export ODE_SCANNER_VIDEO="${ODE_SCANNER_VIDEO:-OFF}"
 
-# 1. Native engine
+# 1. Native engine.  The recognizer is opt-in for the same size reason as on
+#    Android, and its runtime is fetched rather than committed.
+if [[ "${INFINIT_RECOGNIZER:-0}" == 1 ]]; then
+  "$ROOT/scripts/fetch_onnxruntime.sh"
+  "$ROOT/scripts/stage_scanner_model.sh"
+else
+  "$ROOT/scripts/stage_scanner_model.sh"
+fi
 "$ROOT/scripts/build_core.sh"
 
 # 2. GTK development files.

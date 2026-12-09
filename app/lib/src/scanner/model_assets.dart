@@ -1,0 +1,85 @@
+// Provisioning for the formula-recognition weights.
+//
+// ONNX Runtime loads models from real files, while Flutter assets live inside
+// the APK.  This class copies the three files once per install into the app's
+// private data directory and returns that path; the native side then owns them.
+//
+// Nothing here is required for the classical reader: a build without the model
+// assets simply returns null and the scanner stays on the template path.
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+class ScannerModelAssets {
+  static const files = ['encoder_model.onnx', 'decoder_model.onnx', 'vocab.txt'];
+
+  static const String assetPrefix = 'assets/scanner/model_v2/';
+
+  /// Copies the bundled model next to the app's data and returns its directory,
+  /// or null when the assets are absent, partial or unreadable.
+  static Future<String?> stage({AssetBundle? bundle}) async {
+    final source = bundle ?? rootBundle;
+    final root = await _dataRoot();
+    if (root == null) return null;
+
+    final payload = <String, Uint8List>{};
+    try {
+      for (final name in files) {
+        final data = await source.load('$assetPrefix$name');
+        payload[name] = data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        );
+      }
+    } catch (_) {
+      // A classical build ships no model assets; that is not an error.
+      return null;
+    }
+
+    final dir = Directory('$root${Platform.pathSeparator}model_v2');
+    try {
+      var current = true;
+      for (final name in files) {
+        final file = File('${dir.path}${Platform.pathSeparator}$name');
+        if (!await file.exists() || await file.length() != payload[name]!.length) {
+          current = false;
+          break;
+        }
+      }
+      if (!current) {
+        await dir.create(recursive: true);
+        for (final name in files) {
+          await File(
+            '${dir.path}${Platform.pathSeparator}$name',
+          ).writeAsBytes(payload[name]!, flush: true);
+        }
+      }
+      return dir.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<String?> _dataRoot() async {
+    if (Platform.isAndroid) {
+      try {
+        return await const MethodChannel(
+          'ir.infinit/settings',
+        ).invokeMethod<String>('files_dir');
+      } catch (_) {
+        return null;
+      }
+    }
+    final environment = Platform.environment;
+    if (Platform.isWindows) {
+      final appData = environment['APPDATA'];
+      if (appData == null || appData.isEmpty) return null;
+      return '$appData\\infinit';
+    }
+    final xdg = environment['XDG_DATA_HOME'];
+    if (xdg != null && xdg.isNotEmpty) return '$xdg/infinit';
+    final home = environment['HOME'];
+    if (home == null || home.isEmpty) return null;
+    return '$home/.local/share/infinit';
+  }
+}

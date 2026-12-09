@@ -60,10 +60,27 @@ fi
 ABIS=(${ABIS:-arm64-v8a armeabi-v7a x86_64})
 API="${ANDROID_API:-21}"
 
+# The formula recognizer is opt-in: ONNX Runtime is another 36 MB per ABI and
+# the weights another 22 MB compressed, so a classical build stays the default
+# until the switch is deliberately flipped for a release.
+RECOGNIZER="${INFINIT_RECOGNIZER:-0}"
+ORT_ROOT="$ROOT/scanner/third_party/onnxruntime"
+if [[ "$RECOGNIZER" == 1 ]]; then
+  "$ROOT/scripts/fetch_onnxruntime_android.sh"
+  "$ROOT/scripts/stage_scanner_model.sh"
+else
+  "$ROOT/scripts/stage_scanner_model.sh"
+fi
+
 for abi in "${ABIS[@]}"; do
   echo
   echo "== building libodecore.so for $abi =="
   build="$ROOT/core/build-android/$abi"
+  ort_args=()
+  if [[ "$RECOGNIZER" == 1 ]]; then
+    ort_args+=(-DONNXRUNTIME_INCLUDE_DIR="$ORT_ROOT/include"
+               -DONNXRUNTIME_LIBRARY="$ORT_ROOT/android/$abi/libonnxruntime.so")
+  fi
   cmake -S "$ROOT/core" -B "$build" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$abi" \
@@ -72,12 +89,18 @@ for abi in "${ABIS[@]}"; do
     -DCMAKE_BUILD_TYPE=Release \
     -DOpenCV_DIR="$OPENCV_MOBILE" \
     -DODE_BUILD_TESTS=OFF \
-    -DODE_BUILD_STATIC=OFF
+    -DODE_BUILD_STATIC=OFF \
+    "${ort_args[@]}"
   cmake --build "$build" -j "${JOBS:-$(nproc)}"
 
   dest="$ROOT/app/android/app/src/main/jniLibs/$abi"
   mkdir -p "$dest"
   cp "$build/lib/libodecore.so" "$dest/libodecore.so"
+  if [[ "$RECOGNIZER" == 1 ]]; then
+    cp "$ORT_ROOT/android/$abi/libonnxruntime.so" "$dest/libonnxruntime.so"
+  else
+    rm -f "$dest/libonnxruntime.so"
+  fi
   # OpenCV's static archives carry debug info. Strip locals but keep the
   # dynamic scanner/ODE exports the FFI bridge needs.
   STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"

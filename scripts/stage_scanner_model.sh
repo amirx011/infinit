@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Stage the formula-recognition weights as Flutter assets.
+#
+# The weights are fetched, never committed: 31 MB of INT8 ONNX is a build input
+# like OpenCV, not source.  With INFINIT_RECOGNIZER=1 this fails loudly when the
+# model is missing, so a release cannot silently ship without the reader it was
+# asked to include.  With the switch off it removes any stale copy, keeping the
+# APK at its classical size.
+#
+#   INFINIT_RECOGNIZER=1 scripts/stage_scanner_model.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SRC="$ROOT/scanner/data/model_v2"
+DEST="$ROOT/app/assets/scanner/model_v2"
+
+mkdir -p "$DEST"
+
+if [[ "${INFINIT_RECOGNIZER:-0}" != 1 ]]; then
+  rm -f "$DEST"/*.onnx
+  echo "Formula model: not staged (INFINIT_RECOGNIZER is off)"
+  exit 0
+fi
+
+for name in encoder_model.onnx decoder_model.onnx vocab.txt; do
+  if [[ ! -s "$SRC/$name" ]]; then
+    cat >&2 <<EOF
+Missing $SRC/$name.
+
+Fetch and quantize the model first:
+  python3 scanner/tools/mfr_spike/fetch_model.py
+  python3 scanner/tools/mfr_spike/quantize.py
+EOF
+    exit 1
+  fi
+done
+
+cp "$SRC/encoder_model.onnx" "$SRC/decoder_model.onnx" "$SRC/vocab.txt" "$DEST/"
+printf 'Formula model staged: %s\n' "$(du -sh "$DEST" | cut -f1)"

@@ -46,6 +46,8 @@ core/Testing/
 # Formula-recognition weights (31 MB) are fetched, never committed; the small
 # vocabulary and metadata beside them are.
 scanner/data/model_v2/*.onnx
+app/assets/scanner/model_v2/*.onnx
+app/assets/scanner/model_v2/vocab.txt
 scanner/third_party/onnxruntime/
 recognizer/third_party/onnxruntime/
 

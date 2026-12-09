@@ -50,6 +50,10 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
                 when (call.method) {
+                    // The formula-recognition weights are bundled as Flutter
+                    // assets, which live inside the APK.  ONNX Runtime needs
+                    // real files, so Dart stages them here once per install.
+                    "files_dir" -> result.success(filesDir.absolutePath)
                     "load" -> {
                         val values = HashMap<String, String>()
                         for ((key, value) in prefs.all) {

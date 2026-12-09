@@ -44,6 +44,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The recognizer needs a 36 MB ONNX Runtime per ABI and a 31 MB model.
+    // Compressed native libraries keep the download near the approved ~36 MB
+    // growth; uncompressed they would add ~67 MB per split.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "ir.infinit"

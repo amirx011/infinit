@@ -57,7 +57,8 @@ find_path(ONNXRUNTIME_INCLUDE_DIR onnxruntime_cxx_api.h
 find_library(ONNXRUNTIME_LIBRARY NAMES onnxruntime
     HINTS "${ONNXRUNTIME_ROOT}/lib" "$ENV{ONNXRUNTIME_ROOT}/lib"
           "$ENV{ONNXRUNTIME_DIR}/lib"
-          "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/lib")
+          "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/lib"
+          "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/android/${ANDROID_ABI}")
 if(ONNXRUNTIME_INCLUDE_DIR AND ONNXRUNTIME_LIBRARY)
   list(APPEND SCANNER_SOURCES src/tokenizer.cpp src/onnx_engine.cpp)
   message(STATUS "Formula recognizer: ON (ONNX Runtime)")

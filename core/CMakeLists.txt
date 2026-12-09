@@ -124,7 +124,8 @@ if(OpenCV_FOUND)
   find_library(ONNXRUNTIME_LIBRARY NAMES onnxruntime
       HINTS "${ONNXRUNTIME_ROOT}/lib" "$ENV{ONNXRUNTIME_ROOT}/lib"
             "$ENV{ONNXRUNTIME_DIR}/lib"
-            "${INFINIT_SCANNER_DIR}/third_party/onnxruntime/lib")
+            "${INFINIT_SCANNER_DIR}/third_party/onnxruntime/lib"
+            "${INFINIT_SCANNER_DIR}/third_party/onnxruntime/android/${ANDROID_ABI}")
   if(ONNXRUNTIME_INCLUDE_DIR AND ONNXRUNTIME_LIBRARY)
     set(INFINIT_SCANNER_ONNX ON)
     list(APPEND ODE_SOURCES

@@ -15,6 +15,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/services.dart' hide Size;
 
 import 'native_engine.dart';
+import 'scanner/model_assets.dart';
 import 'scanner/prototype_store.dart';
 
 typedef _LoadNative = Int32 Function(Pointer<Uint8> data, Size size);
@@ -71,6 +72,18 @@ typedef _SessionRelationDart = Pointer<Utf8> Function(
   int symbol,
   Pointer<Utf8> kind,
   Pointer<Utf8> value,
+);
+typedef _ModelLoadNative = Int32 Function(Pointer<Utf8> dir, Int32 threads);
+typedef _ModelLoadDart = int Function(Pointer<Utf8> dir, int threads);
+typedef _NeuralReadNative = Pointer<Utf8> Function(
+  Pointer<Uint8> data,
+  Size size,
+  Int32 topN,
+);
+typedef _NeuralReadDart = Pointer<Utf8> Function(
+  Pointer<Uint8> data,
+  int size,
+  int topN,
 );
 typedef _SolveNative = Pointer<Utf8> Function(Pointer<Utf8> request);
 typedef _SolveDart = Pointer<Utf8> Function(Pointer<Utf8> request);
@@ -734,6 +747,33 @@ Uint8List _encodeInk(List<List<Offset>> strokes, int width, int height) {
 
 /// Runs in a background isolate: the ink front end groups strokes into symbols
 /// in C++ and the shared classifier, structure and repair stages take over.
+/// Runs the ONNX recognizer in a background isolate.  The model is loaded on
+/// the main isolate before the first read, so this only opens the library and
+/// passes the image through.
+String _readNeuralInIsolate((String, Uint8List, int) request) {
+  final (libraryPath, image, topN) = request;
+  final library = DynamicLibrary.open(libraryPath);
+  final read = library.lookupFunction<_NeuralReadNative, _NeuralReadDart>(
+    'scanner_read_neural',
+  );
+  final free = library.lookupFunction<_FreeNative, _FreeDart>('scanner_free');
+  final dataPtr = malloc<Uint8>(image.length);
+  try {
+    dataPtr.asTypedList(image.length).setAll(0, image);
+    final out = read(dataPtr, image.length, topN);
+    if (out == nullptr) {
+      return '{"ok":false,"error":"the recognizer returned no reading"}';
+    }
+    try {
+      return out.toDartString();
+    } finally {
+      free(out);
+    }
+  } finally {
+    malloc.free(dataPtr);
+  }
+}
+
 (String, int) _readInkInIsolate(
   (String, Uint8List, Uint8List, Map<int, String>?) request,
 ) {
@@ -947,6 +987,17 @@ class ScannerEngine {
   static ScannerEngine? _instance;
   static Future<ScannerEngine>? _loading;
 
+  /// The neural reader is opt-in while the classical template reader remains
+  /// the measured default: enable it with
+  /// `flutter build --dart-define=INFINIT_NEURAL_SCANNER=true`.
+  static const bool neuralByDefault = bool.fromEnvironment(
+    'INFINIT_NEURAL_SCANNER',
+  );
+  bool _neural = false;
+
+  /// True once [loadNeural] has loaded a usable model.
+  bool get neuralReady => _neural;
+
   // Every isolate scan installs its own isolate-local validator callback in
   // the process-global native scanner.  Two callbacks alive at once let C++
   // invoke the wrong isolate and crash, so the isolate work is queued.
@@ -1018,7 +1069,31 @@ class ScannerEngine {
     final engine = ScannerEngine._(native.libraryPath, bank);
     _instance = engine;
     await _restoreSamples(engine);
+    if (neuralByDefault) {
+      // A missing or unreadable model must not stop the classical reader.
+      await engine.loadNeural();
+    }
     return engine;
+  }
+
+  /// Provisions the bundled weights and loads them into the native scanner.
+  /// Returns false when the build carries no model; every caller can then keep
+  /// using the template reader without handling an exception.
+  Future<bool> loadNeural({int threads = 0}) async {
+    if (_neural) return true;
+    final dir = await ScannerModelAssets.stage();
+    if (dir == null) return false;
+    final library = DynamicLibrary.open(libraryPath);
+    final load = library.lookupFunction<_ModelLoadNative, _ModelLoadDart>(
+      'scanner_model_load',
+    );
+    final dirPtr = dir.toNativeUtf8();
+    try {
+      _neural = load(dirPtr, threads) == 1;
+      return _neural;
+    } finally {
+      malloc.free(dirPtr);
+    }
   }
 
   static bool _samplesRestored = false;
@@ -1051,12 +1126,37 @@ class ScannerEngine {
     if (image.isEmpty) {
       throw ScannerUnavailable('the selected image is empty');
     }
+    if (_neural) {
+      try {
+        return await readNeural(image);
+      } on ScannerUnavailable {
+        // A recognizer failure must not lose the photo: the template reader
+        // below still runs, exactly as it did before the model existed.
+      }
+    }
     final (raw, session) = await _serialized(
       () => Isolate.run(
         () => _readInIsolate((libraryPath, _bank, image, overrides)),
       ),
     );
     return _decode(raw, session);
+  }
+
+  /// Reads one image with the neural recognizer. [topN] above 1 returns beam
+  /// alternatives for the review sheet; greedy remains the default.
+  Future<ScanResult> readNeural(Uint8List image, {int topN = 1}) async {
+    if (image.isEmpty) {
+      throw ScannerUnavailable('the selected image is empty');
+    }
+    if (!_neural) {
+      throw ScannerUnavailable('the recognizer model is not loaded');
+    }
+    final raw = await _serialized(
+      () => Isolate.run(
+        () => _readNeuralInIsolate((libraryPath, image, topN)),
+      ),
+    );
+    return _decode(raw, 0);
   }
 
   /// Reads stroke input from the handwriting board. Grouping happens in C++,

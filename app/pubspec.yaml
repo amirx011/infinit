@@ -29,6 +29,9 @@ flutter:
     - assets/i18n/
     - assets/legal/
     - assets/scanner/
+    # Weights are staged here by scripts/stage_scanner_model.sh; the directory
+    # and its committed README keep the asset entry valid in a classical build.
+    - assets/scanner/model_v2/
   fonts:
     - family: Vazirmatn
       fonts:
