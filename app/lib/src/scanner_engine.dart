@@ -258,27 +258,44 @@ class ScanGlyph {
 }
 
 /// One repair alternative: a complete expression the search considered, with
-/// its cost. Lower is better; `valid` means the Core parser accepted it.
+/// its cost. Lower is better; `valid` means the Core parser accepted it.  The
+/// neural recogniser also reports the document kind and its fields, so picking
+/// an alternative can carry its structure, not just its text.
 class ScanReading {
   const ScanReading({
     required this.expression,
     required this.latex,
     required this.cost,
     required this.valid,
+    this.kind = '',
+    this.parts = const {},
   });
 
   final String expression;
   final String latex;
   final double cost;
   final bool valid;
+  final String kind;
+  final Map<String, String> parts;
 
-  factory ScanReading.fromJson(Map<String, dynamic> json) => ScanReading(
-    expression:
-        json['infinit'] as String? ?? json['expression'] as String? ?? '',
-    latex: json['latex'] as String? ?? '',
-    cost: (json['cost'] as num?)?.toDouble() ?? 0.0,
-    valid: json['valid'] == true,
-  );
+  factory ScanReading.fromJson(Map<String, dynamic> json) {
+    final parts = <String, String>{};
+    final raw = json['parts'];
+    if (raw is Map) {
+      for (final entry in raw.entries) {
+        parts['${entry.key}'] = '${entry.value}';
+      }
+    }
+    return ScanReading(
+      expression:
+          json['infinit'] as String? ?? json['expression'] as String? ?? '',
+      latex: json['latex'] as String? ?? '',
+      cost: (json['cost'] as num?)?.toDouble() ?? 0.0,
+      valid: json['valid'] == true,
+      kind: json['kind'] as String? ?? '',
+      parts: parts,
+    );
+  }
 }
 
 /// One structured line from the output contract, used by the per-line review
@@ -382,6 +399,44 @@ class ScanResult implements Finalizable {
   final List<String> lines;
   final List<ScanGlyph> glyphs;
 
+  /// Applies a review alternative without losing the image metadata, glyphs
+  /// and session that the correction screen still needs.
+  ScanResult copyWith({
+    String? expression,
+    String? latex,
+    String? kind,
+    Map<String, String>? parts,
+    List<String>? lines,
+    double? confidence,
+    List<ScanReading>? alternatives,
+  }) {
+    return ScanResult(
+      expression: expression ?? this.expression,
+      latex: latex ?? this.latex,
+      kind: kind ?? this.kind,
+      parts: parts ?? this.parts,
+      confidence: confidence ?? this.confidence,
+      skewDegrees: skewDegrees,
+      binarization: binarization,
+      width: width,
+      height: height,
+      symbols: symbols,
+      lines: lines ?? this.lines,
+      glyphs: glyphs,
+      repaired: repaired,
+      session: session,
+      overrides: overrides,
+      status: status,
+      parseValid: parseValid,
+      timing: timing,
+      warnings: warnings,
+      alternatives: alternatives ?? this.alternatives,
+      lineDetails: lineDetails,
+      relations: relations,
+      engine: engine,
+    );
+  }
+
   /// True when the parser-guided repair replaced the first reading.
   final bool repaired;
 
@@ -465,6 +520,7 @@ class ScanResult implements Finalizable {
       overrides: overrides,
       status: json['status'] as String? ?? 'ok',
       parseValid: json['parse_valid'] as bool?,
+      engine: json['engine'] as String? ?? 'classical',
       timing: timing,
       warnings: [
         for (final warning in (json['warnings'] as List<dynamic>? ?? const []))
@@ -993,6 +1049,12 @@ class ScannerEngine {
   static const bool neuralByDefault = bool.fromEnvironment(
     'INFINIT_NEURAL_SCANNER',
   );
+
+  /// Runs the beam for review alternatives.  Greedy remains the reading; this
+  /// only fills the "other readings" strip, which costs 3.8x the decode time.
+  static const bool neuralReview = bool.fromEnvironment(
+    'INFINIT_NEURAL_REVIEW',
+  );
   bool _neural = false;
 
   /// True once [loadNeural] has loaded a usable model.
@@ -1129,10 +1191,23 @@ class ScannerEngine {
     if (_neural) {
       try {
         return await readNeural(image);
-      } on ScannerUnavailable {
-        // A recognizer failure must not lose the photo: the template reader
-        // below still runs, exactly as it did before the model existed.
+      } on ScannerUnavailable catch (error) {
+        // A cancelled scan must stay cancelled; every other failure falls back
+        // to the template reader so the photo is still read.
+        if (error.message.startsWith('cancelled')) rethrow;
       }
+    }
+    return readClassical(image, overrides: overrides);
+  }
+
+  /// The template reader, never the neural one. Used as the fallback when the
+  /// model returns an error and by callers that deliberately avoid it.
+  Future<ScanResult> readClassical(
+    Uint8List image, {
+    Map<int, String>? overrides,
+  }) async {
+    if (image.isEmpty) {
+      throw ScannerUnavailable('the selected image is empty');
     }
     final (raw, session) = await _serialized(
       () => Isolate.run(

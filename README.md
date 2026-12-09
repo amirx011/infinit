@@ -158,6 +158,21 @@ You need Flutter 3.47.8 or newer with Dart 3.13.7 or newer, CMake 3.16 or newer,
 powershell -File scripts\build_windows.ps1   # Windows app and installer
 ```
 
+The ONNX formula recognizer is opt-in because its runtime and weights add about
+36 MB per Android split:
+
+```bash
+python3 scanner/tools/mfr_spike/fetch_model.py   # fp32 from Hugging Face
+python3 scanner/tools/mfr_spike/quantize.py      # INT8 pair the app ships
+
+INFINIT_RECOGNIZER=1 ./scripts/build_android.sh  # fetch ORT, stage weights
+# add --dart-define=INFINIT_NEURAL_SCANNER=true to Flutter builds
+# and INFINIT_NEURAL_REVIEW=true for beam alternatives in the review sheet
+```
+
+Without that switch the build is byte-for-byte the classical reader: no ONNX
+Runtime, no weights, and the same tests.
+
 Linux needs a local GTK sysroot when the distribution ships only the runtime: `./scripts/setup_gtk_sysroot.sh` builds one without root access. Android release APKs are signed with `app/android/infinit-release.jks` through `app/android/key.properties`; both files are ignored by Git, and `scripts/verify_apk_signature.sh` checks the result.
 
 Run the whole test suite with `./scripts/run_tests.sh`. The store screenshots are regenerated from the real widget tree:

@@ -72,6 +72,20 @@ else
   "$ROOT/scripts/stage_scanner_model.sh"
 fi
 
+# Flutter packages every directory under jniLibs, not only the ABIs in
+# --target-platform.  A previous multi-ABI build would otherwise leave a runtime
+# for one ABI and a stale engine for another in the same APK.
+if [[ -d "$ROOT/app/android/app/src/main/jniLibs" ]]; then
+  for stale in "$ROOT/app/android/app/src/main/jniLibs"/*; do
+    [[ -d "$stale" ]] || continue
+    keep=0
+    for abi in "${ABIS[@]}"; do
+      [[ "$(basename "$stale")" == "$abi" ]] && keep=1
+    done
+    (( keep )) || rm -rf "$stale"
+  done
+fi
+
 for abi in "${ABIS[@]}"; do
   echo
   echo "== building libodecore.so for $abi =="
@@ -130,7 +144,16 @@ if ! flutter pub get --offline; then
   flutter pub get
 fi
 
-flutter build apk --release --target-platform android-arm64,android-arm,android-x64 --no-pub "$@"
+dart_defines=()
+if [[ "$RECOGNIZER" == 1 ]]; then
+  dart_defines+=("--dart-define=INFINIT_NEURAL_SCANNER=true")
+  if [[ "${INFINIT_NEURAL_REVIEW:-0}" == 1 ]]; then
+    dart_defines+=("--dart-define=INFINIT_NEURAL_REVIEW=true")
+  fi
+fi
+
+flutter build apk --release --target-platform android-arm64,android-arm,android-x64 \
+  --no-pub "${dart_defines[@]}" "$@"
 
 VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' "$ROOT/app/pubspec.yaml")"
 APK="$ROOT/app/build/app/outputs/flutter-apk/app-release.apk"

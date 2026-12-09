@@ -386,6 +386,12 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   double _contrast = 1;
   _Stage _stage = _Stage.loading;
   ScanResult? _result;
+
+  /// Keeps the result that owns the native session alive after a review
+  /// alternative replaces [_result].  The session finalizer is attached to
+  /// that object, so dropping it would free a session the correction screen
+  /// can still use.
+  ScanResult? _sessionAnchor;
   Uint8List? _cropped;
 
   /// The image the recognizer sees: EXIF-rotated upright by Flutter's decoder
@@ -560,6 +566,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         width: preview.width,
         height: preview.height,
         scanner: scanner,
+        review: ScannerEngine.neuralReview,
       );
       if (!mounted) return;
       _previews.add(preview);
@@ -577,6 +584,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         _preview = preview;
         _cropped = bytes;
         _result = result;
+        _sessionAnchor = null;
         _edited = false;
         _pickedLatex = null;
         _stage = _Stage.result;
@@ -604,8 +612,9 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       final fixes = Map<int, String>.of(_overrides);
       // A live session rebuilds the reading from the cached pixels; the
       // stateless fallback repeats the vision stages but keeps the same API.
-      final result = current != null && current.session != 0
-          ? await scanner.relabel(current.session, fixes)
+      final session = _sessionAnchor?.session ?? current?.session ?? 0;
+      final result = session != 0
+          ? await scanner.relabel(session, fixes)
           : await scanner.read(bytes, overrides: fixes);
       if (!mounted) return;
       _editor.text = result.kind == 'matrix' && result.matrix.isNotEmpty
@@ -613,6 +622,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
           : result.expression;
       setState(() {
         _result = result;
+        _sessionAnchor = null;
         _edited = false;
         _busy = false;
       });
@@ -697,6 +707,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         : result.expression;
     setState(() {
       _result = result;
+      _sessionAnchor = null;
       _edited = false;
       _pickedLatex = null;
       _busy = false;
@@ -1193,11 +1204,33 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
             onMerge: _merge,
             onSplit: _split,
             previewLatex: _pickedLatex ?? _result!.latex,
-            onPickAlternative: (alternative) => setState(() {
-              _editor.text = alternative.expression;
-              _pickedLatex = alternative.latex;
-              _edited = true;
-            }),
+            onPickAlternative: (alternative) {
+              if (alternative.expression.isEmpty) return;
+              final current = _result;
+              final kind = alternative.kind.isNotEmpty
+                  ? alternative.kind
+                  : current?.kind;
+              final parts = alternative.parts.isNotEmpty
+                  ? alternative.parts
+                  : current?.parts;
+              final matrix = parts?['matrix'] ?? '';
+              setState(() {
+                if (current != null) {
+                  _sessionAnchor = current;
+                  _result = current.copyWith(
+                    expression: alternative.expression,
+                    latex: alternative.latex,
+                    kind: kind,
+                    parts: parts,
+                  );
+                }
+                _editor.text = kind == 'matrix' && matrix.isNotEmpty
+                    ? matrix
+                    : alternative.expression;
+                _pickedLatex = alternative.latex;
+                _edited = true;
+              });
+            },
             onRelation: _setRelation,
             lineOrder: _lineOrder,
             selectedLines: _selectedLines,
@@ -2142,7 +2175,11 @@ class _ResultView extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              l10n.t('scan.read_by.template'),
+              l10n.t(
+                result.engine == 'onnx'
+                    ? 'scan.read_by.neural'
+                    : 'scan.read_by.template',
+              ),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: c.muted),
             ),
@@ -2179,7 +2216,9 @@ class _ResultView extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 220),
                   child: OutlinedButton.icon(
-                    onPressed: () => onPickAlternative(alternative),
+                    onPressed: alternative.expression.isEmpty
+                        ? null
+                        : () => onPickAlternative(alternative),
                     icon: alternative.valid
                         ? Icon(
                             Icons.check_circle_outline_rounded,
@@ -2190,7 +2229,9 @@ class _ResultView extends StatelessWidget {
                     label: Directionality(
                       textDirection: TextDirection.ltr,
                       child: Text(
-                        alternative.expression,
+                        alternative.expression.isNotEmpty
+                            ? alternative.expression
+                            : alternative.latex,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

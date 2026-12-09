@@ -147,3 +147,17 @@ with the real tokenizer to confirm the reading is still correct on device.
    state and `scanner_cancel()` from the first day the engine is wired in.
 5. Keep the classical pipeline as default until the LaTeX→Infinit converter
    exists and this engine is opt-in.
+
+## Wired into the app
+
+`INFINIT_RECOGNIZER=1` now fetches the Android AAR, stages
+`libonnxruntime.so` beside `libodecore.so` for each ABI, copies the INT8 model
+into Flutter assets and passes `INFINIT_NEURAL_SCANNER=true` to Dart.
+`useLegacyPackaging` is on, matching the compressed 36 MB row above. The
+classical reader is still what `INFINIT_RECOGNIZER=0` builds, so the size and
+timing of that APK are unchanged.
+
+The scan flow shows a progress state while the model runs, and the review sheet
+runs the beam only when `INFINIT_NEURAL_REVIEW=1`. The next on-device run should
+confirm the packaged model still loads with 2 threads and re-check the 0.5–1.0 s
+reading; the numbers above came from the standalone bench.

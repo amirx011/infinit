@@ -15,8 +15,19 @@ class ScanRouter {
     required int width,
     required int height,
     ScannerEngine? scanner,
+    bool review = false,
   }) async {
     final engine = scanner ?? await ScannerEngine.load();
+    if (review && engine.neuralReady) {
+      try {
+        return await engine.readNeural(bytes, topN: 4);
+      } on ScannerUnavailable catch (error) {
+        if (error.message.startsWith('cancelled')) rethrow;
+        // The beam is a convenience; a failure still leaves the template
+        // reader, and the greedy neural reading would just repeat the work.
+        return engine.readClassical(bytes);
+      }
+    }
     return engine.read(bytes);
   }
 

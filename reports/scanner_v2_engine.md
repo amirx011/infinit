@@ -75,6 +75,13 @@ char* scanner_read_neural(const uint8_t* data, size_t size, int top_n);
 `timing_ms`) plus `engine:"onnx"`. It returns `session:0` because the neural
 reader has no per-glyph correction session.
 
+A beam explores branches that decode to the same expression, often with
+different spacing. Alternatives are deduplicated by converted `kind` and
+`expression`, not by raw LaTeX, and each valid one carries its `kind` and
+`parts`, so picking it in the review sheet keeps the structure that the
+workbench needs. An alternative the converter cannot express stays `valid:false`
+and has an empty expression; the sheet shows its raw LaTeX but disables it.
+
 ## Build selection
 
 ONNX Runtime is optional in both builds:
@@ -93,14 +100,34 @@ Threads: 2 on Android and 4 on desktop, the measured optima from
 `scanner_v2_android.md`. Greedy is the default; `top_n > 1` runs a beam for the
 review alternatives only.
 
+## Flutter integration
+
+The recognizer is additive in the app too:
+
+- `scripts/stage_scanner_model.sh` copies `vocab.txt` and the two INT8 graphs
+  into `app/assets/scanner/model_v2/` when `INFINIT_RECOGNIZER=1`, and removes
+  stale weights otherwise. Missing weights fail the build when the switch is on.
+- `ScannerModelAssets` stages the bundled files once per install into the app's
+  private directory (Android `filesDir` through the settings channel, XDG data
+  on desktop) and `ScannerEngine.loadNeural` calls `scanner_model_load`.
+- `INFINIT_NEURAL_SCANNER=true` routes `read()` through `scanner_read_neural`;
+  any failure falls back to the template reader, so a photo is never lost.
+- `INFINIT_NEURAL_REVIEW=true` also runs the beam (`top_n=4`) for the review
+  sheet. Greedy stays the reading; the beam only fills "other readings".
+- The sheet shows the engine label from `engine`, maps an alternative's
+  `kind`/`parts` onto the result and uses `parts["matrix"]` for a matrix, and
+  keeps the session-owning result alive when an alternative replaces the view.
+
+Android packages `libonnxruntime.so` beside `libodecore.so` per ABI and turns on
+`useLegacyPackaging`, the measured ~36 MB compressed growth. ONNX Runtime and
+the weights remain outside git; `scripts/fetch_onnxruntime*.sh` and the
+quantize step recreate them.
+
 ## Still open
 
-- Flutter packaging: copy the three model files from assets once, call
-  `scanner_model_load`, and expose `scanner_read_neural` behind the review flag.
-- Android staging of `libonnxruntime.so` and ABI splits (the size decision is
-  full ORT + compressed native libraries).
-- Top-K review UI: alternatives now carry `expression`, `latex`, `cost`, `valid`
-  and `kind`; selecting one must also carry its `parts`.
-- The Android timings in `scanner_v2_android.md` come from the standalone bench,
-  not from this library; the first on-device app run should re-measure after
-  packaging.
+- The first on-device app run with the packaged model should re-measure load,
+  greedy and beam latency; the numbers in `scanner_v2_android.md` come from the
+  standalone bench.
+- The universal APK grows by three copies of the runtime if all ABIs are built
+  with `INFINIT_RECOGNIZER=1`; the approved budget is per-split, so a release
+  that ships the recognizer should prefer `--split-per-abi`.

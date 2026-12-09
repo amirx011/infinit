@@ -48,7 +48,14 @@ if ! flutter pub get --offline; then
   echo "Offline pub get failed; retrying online..." >&2
   flutter pub get
 fi
-flutter build linux "--$MODE" --no-pub
+dart_defines=()
+if [[ "${INFINIT_RECOGNIZER:-0}" == 1 ]]; then
+  dart_defines+=("--dart-define=INFINIT_NEURAL_SCANNER=true")
+  if [[ "${INFINIT_NEURAL_REVIEW:-0}" == 1 ]]; then
+    dart_defines+=("--dart-define=INFINIT_NEURAL_REVIEW=true")
+  fi
+fi
+flutter build linux "--$MODE" --no-pub "${dart_defines[@]}"
 
 BUNDLE="$ROOT/app/build/linux/x64/$MODE/bundle"
 

@@ -840,3 +840,18 @@ spelling the classical reader prints (`sum(1/(n^2), n=1, inf)`,
 rewriting the strict output, so the existing workbenches receive the same
 strings they already take. A candidate that cannot be expressed faithfully is
 reported as `partial` with its error; it is never replaced by a look-alike.
+
+## D-093 — The recognizer is opt-in end to end, and an alternative carries its structure
+`INFINIT_RECOGNIZER=1` is the single switch that fetches ONNX Runtime, stages
+the INT8 weights and compiles the neural entries into the app; without it the
+binary and the APK are the classical reader of 1.1.1 and no weights ship.
+`INFINIT_NEURAL_SCANNER=true` then routes a photo through `scanner_read_neural`
+and falls back to the template reader on any failure, so the model can never
+make the scan button stop working. `INFINIT_NEURAL_REVIEW=true` adds the beam
+only for the "other readings" strip; greedy remains the reading because beam 4
+matched its accuracy at 3.8x the cost. Review alternatives are deduplicated by
+their converted kind and expression, not their raw LaTeX, and each valid one
+carries `kind` and `parts`; picking it updates the document fields as well as
+the text. The result that owns the native session stays referenced after such
+a pick, so the session finalizer cannot free a session the correction screen
+still uses.

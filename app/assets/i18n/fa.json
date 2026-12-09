@@ -4257,6 +4257,7 @@
  "scan.matrix.paste": "جای‌گذاری ماتریس",
  "ui.type_a_problem_and_solve": "یک مسئله بنویس و دکمهٔ حل را بزن.",
  "scan.read_by.template": "خوانده‌شده با اسکنر قالبی",
+ "scan.read_by.neural": "خوانده‌شده با بازشناس عصبی",
  "scan.result.not_found": "عبارتی پیدا نشد. نور بیشتر یا عکس نزدیک‌تر را امتحان کن.",
  "scan.low_confidence": "اطمینان کم: {glyph}. برای اصلاح لمس کن.",
  "scan.board_unreadable": "نوشته خوانده نشد. هر نماد را جدا و با فاصلهٔ کم بنویس.",

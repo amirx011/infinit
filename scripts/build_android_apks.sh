@@ -50,10 +50,18 @@ echo
 echo "== building $VERSION for ${ABIS[*]} =="
 # Gradle's preBuild task cross-compiles libodecore.so for every ABI in
 # INFINIT_ANDROID_ABIS, so the APKs stay self-contained.
+dart_defines=()
+if [[ "${INFINIT_RECOGNIZER:-0}" == 1 ]]; then
+  dart_defines+=("--dart-define=INFINIT_NEURAL_SCANNER=true")
+  if [[ "${INFINIT_NEURAL_REVIEW:-0}" == 1 ]]; then
+    dart_defines+=("--dart-define=INFINIT_NEURAL_REVIEW=true")
+  fi
+fi
+
 flutter build apk --release \
   --split-per-abi \
   --target-platform android-arm64,android-arm,android-x64 \
-  --no-pub
+  --no-pub "${dart_defines[@]}"
 
 mkdir -p "$RELEASE"
 for abi in "${ABIS[@]}"; do

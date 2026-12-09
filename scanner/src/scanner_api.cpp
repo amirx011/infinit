@@ -1714,9 +1714,24 @@ char* scanner_read_neural(const uint8_t* data, std::size_t size, int top_n) {
     json += "]";
 
     json += ",\"alternatives\":[";
+    // A beam often explores branches that decode to the same reading, sometimes
+    // with different spacing.  Compare the converted result, not the raw
+    // LaTeX, so the review strip never shows two identical buttons.
+    auto candidateKey = [](const Converted& entry) {
+      if (!entry.document.ok) return std::string("\x1finvalid:") + entry.candidate.latex;
+      return std::string("\x1f") + entry.document.kind + "\x1f" +
+             entry.document.expression;
+    };
+    std::vector<std::string> seen;
+    seen.push_back(candidateKey(first));
     bool firstAlternative = true;
     for (size_t i = 1; i < converted.size(); ++i) {
       const Converted& entry = converted[i];
+      const std::string key = candidateKey(entry);
+      if (std::find(seen.begin(), seen.end(), key) != seen.end()) {
+        continue;
+      }
+      seen.push_back(key);
       if (!firstAlternative) json += ',';
       firstAlternative = false;
       json += "{\"expression\":\"" +
@@ -1726,6 +1741,13 @@ char* scanner_read_neural(const uint8_t* data, std::size_t size, int top_n) {
               ",\"valid\":" + (entry.document.ok ? "true" : "false");
       if (entry.document.ok) {
         json += ",\"kind\":\"" + escape(entry.document.kind) + "\"";
+        json += ",\"parts\":{";
+        for (size_t p = 0; p < entry.document.parts.size(); ++p) {
+          if (p) json += ',';
+          json += "\"" + escape(entry.document.parts[p].first) + "\":\"" +
+                  escape(entry.document.parts[p].second) + "\"";
+        }
+        json += "}";
       }
       json += ",\"error\":";
       json += entry.document.ok ? "null" : "\"" + escape(entry.document.error) + "\"";

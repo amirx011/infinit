@@ -3957,6 +3957,7 @@
  "scan.result.review": "Needs review",
  "scan.result.warning": "Check the expression before solving. Recognition can be wrong.",
  "scan.result.other_readings": "Otras lecturas",
+ "scan.read_by.neural": "Leído por el reconocedor neuronal",
  "scan.result.editor_hint": "Edit the expression here",
  "scan.result.matrix_shape": "Matrix {rows}×{columns}",
  "scan.fix.title": "Fix a symbol",

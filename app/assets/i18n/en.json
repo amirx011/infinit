@@ -4257,6 +4257,7 @@
  "scan.matrix.paste": "Paste a matrix",
  "ui.type_a_problem_and_solve": "Type a problem and press Solve.",
  "scan.read_by.template": "Read by the template scanner",
+ "scan.read_by.neural": "Read by the neural recognizer",
  "scan.result.not_found": "We couldn't find an expression. Try more light or a closer shot.",
  "scan.low_confidence": "Low confidence: {glyph}. Tap to correct.",
  "scan.board_unreadable": "Couldn't read the writing. Try one symbol at a time, with a small gap.",
