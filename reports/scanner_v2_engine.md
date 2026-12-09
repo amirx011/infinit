@@ -126,6 +126,16 @@ Android packages `libonnxruntime.so` beside `libodecore.so` per ABI and turns on
 the weights remain outside git; `scripts/fetch_onnxruntime*.sh`,
 `scripts/fetch_scanner_model.sh` and the quantize step recreate them.
 
+The Linux bundle copies `libonnxruntime.so.1` beside `libodecore.so` and links
+the SONAME with relative symlinks.  Following `ldd` alone would miss it: the
+host has no search path for the runtime, only the build's `$ORIGIN` rpath, so
+the dependency looked resolved-to-nothing and the bundle shipped without it.
+A full `INFINIT_RECOGNIZER=1 ./scripts/build_linux.sh` build was checked: the
+bundle contains the INT8 pair and `vocab.txt` under `data/flutter_assets`, and
+`ldd lib/libodecore.so.0` resolves `libonnxruntime.so.1` from the bundle.
+`scripts/fetch_onnxruntime.sh` now reuses an already staged runtime instead of
+re-downloading 34 MB.
+
 `app/test/scanner_neural_read_test.dart` exercises the path the app uses --
 Dart, `scanner_model_load`, ONNX Runtime, the converter, `ScanResult` -- with
 the checkout weights staged into a temporary directory.  It skips when the

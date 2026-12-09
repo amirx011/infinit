@@ -18,6 +18,16 @@ DEST="$ROOT/scanner/third_party/onnxruntime"
 
 mkdir -p "$DEST/include" "$DEST/lib"
 
+# A machine that already staged the runtime (or a checkout warmed by CI) should
+# not hit the network again; a failed download here would abort the build for no
+# reason.  FORCE_FETCH=1 replaces the staged copy.
+if [[ -e "$DEST/lib/libonnxruntime.so" &&
+      -e "$DEST/include/onnxruntime_cxx_api.h" &&
+      "${FORCE_FETCH:-0}" != 1 ]]; then
+  echo "ONNX Runtime already staged in $DEST (FORCE_FETCH=1 to replace)"
+  exit 0
+fi
+
 echo "== ONNX Runtime $VERSION ($PLATFORM) =="
 
 fetch_tarball() {

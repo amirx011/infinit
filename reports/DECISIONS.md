@@ -874,3 +874,14 @@ this.  Measured on arm64-v8a from the same tree: classical 18.5 MB, recognizer
 classical APK carries neither the runtime nor a model.  Because a universal APK
 would carry one runtime per ABI, a recognizer release ships the per-ABI splits
 as its primary Android artifact; the universal build remains the classical one.
+
+## D-095 — A desktop recognizer bundle copies its runtime explicitly
+`libodecore.so` needs `libonnxruntime.so.1`, but the host has no search path for
+it (only the build's `$ORIGIN` rpath), so `ldd` reports it as missing and the
+dependency walker cannot copy it.  `scripts/build_linux.sh` now copies the real
+runtime and recreates the `.so.1`/`.so` symlinks before that walk, and fails
+loudly when the staged library is absent.  `scripts/fetch_onnxruntime.sh`
+reuses an already staged runtime unless `FORCE_FETCH=1`.  Verified with a full
+`INFINIT_RECOGNIZER=1 INFINIT_NEURAL_REVIEW=1 ./scripts/build_linux.sh`:
+`ldd` resolves the runtime from the bundle and the weights are in
+`data/flutter_assets/assets/scanner/model_v2/`.

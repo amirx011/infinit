@@ -69,6 +69,22 @@ cp -L "$(readlink -f "$ROOT/core/build/lib/libodecore.so")" \
   "$BUNDLE/lib/libodecore.so.0"
 ln -sf libodecore.so.0 "$BUNDLE/lib/libodecore.so"
 
+# libodecore needs `libonnxruntime.so.1` when the recognizer is compiled in.
+# It is not on the host search path (only the build's $ORIGIN rpath finds it),
+# so ldd below cannot discover it and the bundle would miss its runtime.
+if [[ "${INFINIT_RECOGNIZER:-0}" == 1 ]]; then
+  ort_lib="$ROOT/scanner/third_party/onnxruntime/lib"
+  if [[ ! -e "$ort_lib/libonnxruntime.so" ]]; then
+    echo "ONNX Runtime library missing from $ort_lib" >&2
+    echo "Run scripts/fetch_onnxruntime.sh or point ONNXRUNTIME_ROOT at it." >&2
+    exit 1
+  fi
+  ort_real="$(readlink -f "$ort_lib/libonnxruntime.so")"
+  cp -L "$ort_real" "$BUNDLE/lib/$(basename "$ort_real")"
+  ln -sf "$(basename "$ort_real")" "$BUNDLE/lib/libonnxruntime.so.1"
+  ln -sf libonnxruntime.so.1 "$BUNDLE/lib/libonnxruntime.so"
+fi
+
 # FlexiBLAS loads its backend plugins from <dir of libflexiblas>/flexiblas,
 # relative to the wrapper itself. Resolve that directory from the freshly
 # built engine, which still points at the host copy instead of the bundle.
