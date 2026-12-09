@@ -2328,7 +2328,9 @@ class _ResultView extends StatelessWidget {
                 ?.copyWith(color: c.warning),
           ),
         ),
-      if (result.status == 'partial')
+      // Once the user edits or picks another reading, the untouched partial
+      // result no longer describes what the editor holds.
+      if (result.status == 'partial' && !edited)
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Row(

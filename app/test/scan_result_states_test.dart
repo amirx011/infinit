@@ -352,6 +352,43 @@ void main() {
     expect(use.onPressed, isNull);
   });
 
+  testWidgets('picking a valid alternative clears the partial notice', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    await pumpFlow(
+      tester,
+      l10n,
+      result(
+        expression: '',
+        latex: r'\bigoplus_{x}',
+        status: 'partial',
+        engine: 'onnx',
+        alternatives: const [
+          ScanReading(
+            expression: 'x^2',
+            latex: 'x^2',
+            cost: 0.2,
+            valid: true,
+            kind: 'expression',
+          ),
+        ],
+      ),
+    );
+    await tester.tap(find.text('x^2'));
+    await tester.pump();
+    expect(find.text(l10n.t('scan.result.partial')), findsNothing);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, 'x^2');
+    final use = tester.widget<FilledButton>(
+      find.ancestor(
+        of: find.text(l10n.t('scan.action.use')),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(use.onPressed, isNotNull);
+  });
+
   testWidgets('copy LaTeX hands over the source, not the printed form', (
     tester,
   ) async {
