@@ -184,7 +184,11 @@ the compact converter has never claimed unknown-function application.
 - The first on-device app run with the packaged model should re-measure load,
   greedy and beam latency; the numbers in `scanner_v2_android.md` come from the
   standalone bench.  No phone was attached to this machine, so only the APK
-  sizes in that report were measured after packaging.
+  sizes in that report were measured after packaging.  The local x86_64
+  emulators crash during startup (qemu SIGSEGV), so they could not stand in.
+- Packaging exists for Android and Linux.  `scripts/build_windows.ps1` neither
+  stages ONNX Runtime nor passes `INFINIT_NEURAL_SCANNER`, so a Windows build
+  keeps the template reader until a Windows runtime is staged and wired.
 - The universal APK grows by three copies of the runtime if all ABIs are built
   with `INFINIT_RECOGNIZER=1`; the approved budget is per-split, so a release
   that ships the recognizer should prefer `--split-per-abi`.
