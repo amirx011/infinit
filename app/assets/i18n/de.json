@@ -3952,6 +3952,7 @@
  "scan.board.empty_reading": "Die Lesung erscheint hier.",
  "scan.board.guides": "Hilfslinien",
  "scan.board.more": "Weitere Tafelaktionen",
+ "scan.board.resumed": "Der Entwurf der letzten Sitzung wurde wiederhergestellt.",
  "scan.processing": "Recognizing…",
  "scan.processing.slow": "Das dauert länger als üblich.",
  "scan.button.tooltip": "Scan an expression",

@@ -3952,6 +3952,7 @@
  "scan.board.empty_reading": "La lectura aparece aquí.",
  "scan.board.guides": "Líneas guía",
  "scan.board.more": "Más acciones de la pizarra",
+ "scan.board.resumed": "Se restauró el borrador de la sesión anterior.",
  "scan.processing": "Recognizing…",
  "scan.processing.slow": "Está tardando más de lo habitual.",
  "scan.button.tooltip": "Scan an expression",

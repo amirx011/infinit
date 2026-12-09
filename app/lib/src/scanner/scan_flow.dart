@@ -238,8 +238,11 @@ class _SourceSheet extends StatelessWidget {
       (ScanSource.ink, Icons.draw_outlined, l10n.t('scan.source.handwrite')),
       (ScanSource.type, Icons.keyboard_outlined, l10n.t('scan.source.type')),
     ];
+    // The sheet lists up to five sources; at 200% text on a small phone they
+    // are taller than the screen, so the list scrolls instead of clipping the
+    // last option below the edge.
     final content = SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,

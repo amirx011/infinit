@@ -3952,6 +3952,7 @@
  "scan.board.empty_reading": "Распознанный текст появится здесь.",
  "scan.board.guides": "Направляющие",
  "scan.board.more": "Другие действия доски",
+ "scan.board.resumed": "Черновик прошлого сеанса восстановлен.",
  "scan.processing": "Recognizing…",
  "scan.processing.slow": "Это занимает больше времени, чем обычно.",
  "scan.button.tooltip": "Scan an expression",

@@ -3952,6 +3952,7 @@
  "scan.board.empty_reading": "The reading appears here.",
  "scan.board.guides": "Guide lines",
  "scan.board.more": "More board actions",
+ "scan.board.resumed": "Restored the draft from the previous session.",
  "scan.processing": "Recognizing…",
  "scan.processing.slow": "This is taking longer than usual.",
  "scan.button.tooltip": "Scan an expression",

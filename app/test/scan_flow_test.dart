@@ -45,6 +45,58 @@ void main() {
     expect(find.text(l10n.t('scan.entry_title')), findsNothing);
   });
 
+  testWidgets('the source sheet fits a 320 dp phone at 200 percent text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final problems = <String>[];
+    final previous = FlutterError.onError;
+    FlutterError.onError = (details) =>
+        problems.add(details.exceptionAsString());
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildOdeTheme(dark: false),
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 568),
+              textScaler: TextScaler.linear(2),
+            ),
+            child: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => scanExpression(context),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      // The last sources sit below the fold at this size; the sheet must
+      // scroll to them instead of clipping them at the screen edge.
+      final l10n = const L10n(Locale('en'));
+      await tester.scrollUntilVisible(
+        find.text(l10n.t('scan.source.type')),
+        120,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text(l10n.t('scan.source.handwrite')), findsOneWidget);
+      expect(find.text(l10n.t('scan.source.type')), findsOneWidget);
+    } finally {
+      FlutterError.onError = previous;
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(problems, isEmpty, reason: problems.join('\n'));
+  });
+
   testWidgets('desktop offers paste and reports an empty clipboard', (
     tester,
   ) async {

@@ -190,9 +190,9 @@ The per-ABI release build (`INFINIT_RECOGNIZER=1
 
 | Split | APK | `libonnxruntime.so` |
 |---|---|---|
-| arm64-v8a | 52.7 MB (52,663,112 B) | 36.3 MB |
-| armeabi-v7a | 50.9 MB (50,901,589 B) | 25.8 MB |
-| x86_64 | 55.8 MB (55,767,170 B) | 45.0 MB |
+| arm64-v8a | 52.7 MB (52,666,914 B) | 36.3 MB |
+| armeabi-v7a | 50.9 MB (50,906,106 B) | 25.8 MB |
+| x86_64 | 55.8 MB (55,771,114 B) | 45.0 MB |
 
 These are the final artifacts, rebuilt after the classical sources and the
 glyph bank were deleted; that is about 2 MB smaller per split than the
@@ -227,7 +227,7 @@ reader in the APK. This closes the "next on-device run" note above.
 The classical reader has been removed, so the split/universal APKs now contain
 one reader only: ONNX Runtime, the INT8 pair and `vocab.txt`. There is no
 classical build to compare against or fall back to. The final universal APK
-rebuilt from this tree is 106,611,222 B (106.6 MB; 101.7 MiB on disk) and holds
+rebuilt from this tree is 106,623,086 B (106.6 MB; 101.7 MiB on disk) and holds
 three `libodecore.so`, three `libonnxruntime.so`, the INT8 pair and `vocab.txt`,
 with no `glyph_templates.bin`.
 
@@ -261,6 +261,30 @@ The emulator is usable for this work: `-gpu host` with the API 30 AVD set to
 in the render thread. On that guest the x86_64 split read a drawn `x`, a typed
 `π`, undo/redo, guide lines, clear-confirmation and the review hand-off without
 a layout overflow. The final artifacts rebuilt from this tree are the universal
-106,611,222 B APK and the arm64 52,663,112 B, armeabi-v7a 50,901,589 B and
-x86_64 55,767,170 B splits, all signed with the same `CN=Infinit Lab`
+106,623,086 B APK and the arm64 52,666,914 B, armeabi-v7a 50,906,106 B and
+x86_64 55,771,114 B splits, all signed with the same `CN=Infinit Lab`
 certificate.
+
+A second pass finished the two board gaps left by the first. A draft restored
+from an earlier app session now says so in a banner with "Clear" and "Close";
+a draft saved moments ago in the same session reopens silently, because a
+banner on every reopen would be noise. Typed quick symbols no longer land in a
+fixed corner: they join the ink at the right of the last stroke (or at the
+centre of the visible board when it is empty), so a tapped `π` appears next to
+what the user just wrote; a full row wraps under the expression instead of
+stacking on the right edge. The reading strip keeps one height for empty,
+busy, error and simple readings and scrolls a long typeset expression
+sideways instead of overflowing. The control panel below the canvas is capped
+at 45% of the page height and scrolls within that cap, so the board still has
+room on a 320 dp phone at 200% text (checked in every shipped language) instead
+of overflowing the page. The same pass fixed two neighbours of that layout: the
+resume notice moves its action under the message at large text, and the
+scan-source sheet scrolls instead of clipping its last option. The app-bar
+title is clamped to 1.3x so it stays readable rather than collapsing to a bare
+ellipsis. On the API 30 guest shrunk to 840x1491 px (320 dp at 420 dpi) with
+the in-app text size at 200%, the board, the resume notice, the clear
+confirmation, the canvas and the symbol palette all rendered without a layout
+overflow, and the scan-source sheet scrolled to its handwriting and type
+options; the same pass ran in all six shipped languages as a widget test. Verified on the same API 30 guest in Persian: the
+resume banner after a reinstall, a typed `π` beside the drawn ink, the
+confirmed clear, and the reading strip at 1080x2400.

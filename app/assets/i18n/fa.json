@@ -3952,6 +3952,7 @@
  "scan.board.empty_reading": "خوانش اینجا نمایش داده می‌شود.",
  "scan.board.guides": "خطوط راهنما",
  "scan.board.more": "کارهای بیشتر تخته",
+ "scan.board.resumed": "پیش‌نویس نشست قبل بازیابی شد.",
  "scan.processing": "در حال تشخیص…",
  "scan.processing.slow": "این بار بیشتر از حد معمول طول می‌کشد.",
  "scan.button.tooltip": "اسکن عبارت",

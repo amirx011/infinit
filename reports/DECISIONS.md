@@ -974,3 +974,23 @@ Beam alternatives stay on the review screen, where they already work, so this
 does not remove a working feature. The classical plan's 12B.8 toolbar list
 (stylus-only, fit-all, settings) is superseded; it described the deleted
 classical board.
+
+## D-101 — A restored board announces itself once, and typed symbols join the ink
+A board draft now carries a save timestamp. Ink saved before the current app
+launch shows a compact "previous session restored" banner with Clear and
+Close; a draft saved during the same session reopens without it, so leaving
+and re-entering the board does not nag. Quick symbols are placed after the
+last stroke (or at the centre of the visible board when there is no ink)
+instead of a fixed 40 px corner; a full row wraps under the expression instead
+of piling symbols on the right edge, and later symbols follow the wrapped row
+sideways. The reading strip scrolls long LaTeX sideways instead of overflowing
+its card. The strip keeps a 36 dp content box so empty and simple readings do
+not move the palette; tall fractions still grow into the space they need. The
+canvas owns the top of the page and the controls sit in a panel under it that
+never takes more than 45% of the height and scrolls inside that cap, so a
+320 dp phone at 200% text keeps a usable board instead of overflowing the page;
+at normal sizes the panel shows its whole content and the canvas fills the
+remaining height. The resume notice stacks its action under the message at
+large text, the app-bar title is clamped to 1.3x so it does not vanish, and the
+scan-source sheet scrolls instead of clipping its last option on a small
+phone.

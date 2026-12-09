@@ -14,6 +14,10 @@ class BoardStore {
   final MethodChannel _channel;
   final bool _android;
 
+  /// App-launch timestamp, so a draft restored within the same session is not
+  /// announced as "from the previous session".
+  static final int sessionStart = DateTime.now().millisecondsSinceEpoch;
+
   Future<Map<String, dynamic>?> load() async {
     try {
       final String? text;

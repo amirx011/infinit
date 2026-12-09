@@ -3952,6 +3952,7 @@
  "scan.board.empty_reading": "La lecture apparaît ici.",
  "scan.board.guides": "Lignes guides",
  "scan.board.more": "Plus d’actions du tableau",
+ "scan.board.resumed": "Le brouillon de la session précédente a été restauré.",
  "scan.processing": "Recognizing…",
  "scan.processing.slow": "Cela prend plus de temps que d'habitude.",
  "scan.button.tooltip": "Scan an expression",

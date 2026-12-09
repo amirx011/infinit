@@ -12,12 +12,13 @@ import 'package:infinit/src/scanner/board_store.dart';
 import 'package:infinit/src/theme.dart';
 
 class _RecordingBoardStore extends BoardStore {
-  _RecordingBoardStore() : super(android: true);
+  _RecordingBoardStore({this.initial}) : super(android: true);
 
+  final Map<String, dynamic>? initial;
   final saves = <Map<String, dynamic>>[];
 
   @override
-  Future<Map<String, dynamic>?> load() async => null;
+  Future<Map<String, dynamic>?> load() async => initial;
 
   @override
   Future<void> save(Map<String, dynamic> ink) async => saves.add(ink);
@@ -89,7 +90,12 @@ void main() {
     }
 
     expect((await openMenu()).checked, isTrue);
-    await tester.tap(find.text(l10n.t('scan.board.guides')));
+    await tester.tap(
+      find.widgetWithText(
+        CheckedPopupMenuItem<String>,
+        l10n.t('scan.board.guides'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect((await openMenu()).checked, isFalse);
   });
@@ -100,13 +106,157 @@ void main() {
 
     await tester.tap(find.byTooltip(l10n.t('scan.board.more')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.t('scan.board_clear')));
+    await tester.tap(
+      find.widgetWithText(PopupMenuItem<String>, l10n.t('scan.board_clear')),
+    );
     await tester.pumpAndSettle();
     expect(find.text(l10n.t('scan.board_clear_confirm')), findsOneWidget);
 
     await tester.tap(find.widgetWithText(TextButton, l10n.t('ui.cancel')));
     await tester.pumpAndSettle();
     expect(find.text(l10n.t('scan.board_clear_confirm')), findsNothing);
+  });
+
+  testWidgets('a draft from an earlier session is announced', (tester) async {
+    final l10n = const L10n(Locale('en'));
+    Map<String, dynamic> draft(int savedAt) => {
+      'width': 390.0,
+      'height': 500.0,
+      'savedAt': savedAt,
+      'strokes': [
+        [
+          [100.0, 100.0],
+          [150.0, 150.0],
+        ],
+      ],
+      'typed': <dynamic>[],
+    };
+
+    Future<void> pumpWith(Map<String, dynamic> data) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildOdeTheme(dark: false),
+          home: HandwritingBoardPage(
+            key: UniqueKey(),
+            l10n: l10n,
+            store: _RecordingBoardStore(initial: data),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await pumpWith(draft(1));
+    expect(find.text(l10n.t('scan.board.resumed')), findsOneWidget);
+
+    await tester.tap(find.byTooltip(l10n.t('ui.close')));
+    await tester.pump();
+    expect(find.text(l10n.t('scan.board.resumed')), findsNothing);
+
+    // A draft saved moments ago belongs to this session and needs no banner.
+    await pumpWith(draft(DateTime.now().millisecondsSinceEpoch));
+    expect(find.text(l10n.t('scan.board.resumed')), findsNothing);
+  });
+
+  testWidgets('a typed symbol joins the ink instead of a fixed corner', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final l10n = const L10n(Locale('en'));
+    final store = _RecordingBoardStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: HandwritingBoardPage(l10n: l10n, store: store),
+      ),
+    );
+    await tester.pump();
+
+    final canvas = find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          '${widget.painter.runtimeType}' == '_InkPainter',
+    );
+    await tester.drag(canvas, const Offset(60, 60));
+    await tester.pump();
+    // The fourth palette key is π; the palette starts with ∫ ∑ √.
+    await tester.tap(find.byType(OutlinedButton).at(3));
+    await tester.pump(const Duration(milliseconds: 800));
+
+    expect(store.saves, isNotEmpty);
+    final saved = store.saves.last;
+    final stroke = (saved['strokes'] as List).first as List;
+    final maxX = stroke
+        .map((point) => (point[0] as num).toDouble())
+        .reduce((a, b) => a > b ? a : b);
+    final typed = (saved['typed'] as List).single as Map;
+    expect(typed['text'], 'π');
+    expect((typed['x'] as num).toDouble(), greaterThan(maxX));
+  });
+
+  testWidgets('typed symbols start a new line at the right edge', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final l10n = const L10n(Locale('en'));
+    final store = _RecordingBoardStore(
+      initial: {
+        'width': 800.0,
+        'height': 800.0,
+        'savedAt': DateTime.now().millisecondsSinceEpoch,
+        'strokes': [
+          [
+            [200.0, 300.0],
+            [700.0, 300.0],
+          ],
+        ],
+        'typed': <dynamic>[],
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: HandwritingBoardPage(l10n: l10n, store: store),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    // The stroke reaches the right side of the board; once the row fills, the
+    // next symbol starts a new line and the ones after it follow that line
+    // sideways instead of stacking in the same spot.
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(find.byType(OutlinedButton).at(3));
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 800));
+
+    final saved = store.saves.last;
+    final typed = ((saved['typed'] as List).cast<Map>());
+    expect(typed, hasLength(6));
+    final firstY = (typed.first['y'] as num).toDouble();
+    final wrapped = typed
+        .where((item) => (item['y'] as num).toDouble() > firstY)
+        .toList();
+    expect(wrapped.length, greaterThan(1), reason: 'the row never wrapped');
+    expect(
+      (wrapped.first['y'] as num).toDouble(),
+      (wrapped.last['y'] as num).toDouble(),
+      reason: 'the wrapped symbols should share one line',
+    );
+    for (var i = 1; i < wrapped.length; i++) {
+      expect(
+        (wrapped[i]['x'] as num).toDouble(),
+        greaterThan((wrapped[i - 1]['x'] as num).toDouble()),
+      );
+    }
   });
 
   testWidgets('the board is localized in Persian', (tester) async {
@@ -148,6 +298,52 @@ void main() {
         .firstWhere((paint) => '${paint.painter.runtimeType}' == '_InkPainter');
     expect(canvas.size.width, greaterThan(1000));
     expect(canvas.size.height, greaterThan(400));
+  });
+
+  testWidgets('the board fits a 320 dp phone at 200% text', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    // The controls panel scrolls inside a capped share of the page, so the
+    // tightest phone at the largest text size must not overflow and must keep
+    // a usable canvas. Every shipped catalogue is exercised because the hint,
+    // the warning and the button labels have different lengths.
+    final problems = <String>[];
+    final previous = FlutterError.onError;
+    FlutterError.onError = (details) =>
+        problems.add(details.exceptionAsString());
+    try {
+      for (final language in const ['en', 'fa', 'de', 'es', 'fr', 'ru']) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildOdeTheme(dark: false),
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 568),
+                textScaler: TextScaler.linear(2),
+              ),
+              child: HandwritingBoardPage(l10n: L10n(Locale(language))),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        final canvas = tester
+            .widgetList<CustomPaint>(find.byType(CustomPaint))
+            .firstWhere(
+              (paint) => '${paint.painter.runtimeType}' == '_InkPainter',
+            );
+        expect(canvas.size.width, greaterThan(250), reason: language);
+        expect(canvas.size.height, greaterThan(140), reason: language);
+      }
+    } finally {
+      FlutterError.onError = previous;
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(problems, isEmpty, reason: problems.join('\n'));
   });
 
   testWidgets('undo followed by redo restores the stroke', (tester) async {

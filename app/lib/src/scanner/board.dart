@@ -77,8 +77,13 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   bool _recognizing = false;
   bool _eraser = false;
 
+  /// True when the restored ink was saved in an earlier app session, so the
+  /// board explains why it is not empty and offers to start over.
+  bool _resumeBanner = false;
+
   bool _guideLines = true;
   final _transform = TransformationController();
+  Size _viewport = Size.zero;
   int _pointers = 0;
   bool _fitted = false;
 
@@ -116,6 +121,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     // the default the state already holds.
     final savedWidth = (data['width'] as num?)?.toDouble();
     final savedHeight = (data['height'] as num?)?.toDouble();
+    final savedAt = (data['savedAt'] as num?)?.toInt();
     setState(() {
       if (savedWidth != null &&
           savedHeight != null &&
@@ -157,6 +163,9 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         }
       }
       ++_revision;
+      _resumeBanner =
+          (_strokes.isNotEmpty || _typed.isNotEmpty) &&
+          (savedAt == null || savedAt < BoardStore.sessionStart);
     });
     if (_strokes.isNotEmpty || _typed.isNotEmpty) _scheduleRecognition();
   }
@@ -177,6 +186,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   Map<String, dynamic> _snapshot() => {
     'width': _boardWidth,
     'height': _boardHeight,
+    'savedAt': DateTime.now().millisecondsSinceEpoch,
     'strokes': [
       for (final stroke in _strokes)
         [
@@ -465,10 +475,95 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     _scheduleRecognition();
   }
 
+  /// Where a tapped symbol should appear. Typed symbols join the expression
+  /// instead of landing in a fixed corner: after the last ink (or symbol) when
+  /// the board has content, and at the centre of the visible board when it is
+  /// empty, so the token is where the user is looking.
+  Offset _typedAnchor(String text) {
+    final extent = _typedExtent(text);
+    double x;
+    double y;
+    if (_typed.isEmpty) {
+      final bounds = _contentBounds();
+      if (bounds == null) {
+        final centre = _visibleCentreInBoard();
+        x = centre.dx - extent.width / 2;
+        y = centre.dy - extent.height / 2;
+      } else {
+        final nextX = bounds.right + 16;
+        if (nextX + extent.width <= _boardWidth - 12) {
+          x = nextX;
+          y = _pathBounds(_strokes.last).center.dy - extent.height / 2;
+        } else {
+          // The writing reaches the right edge: start a second line under it
+          // instead of stacking the symbol on top of the ink.
+          x = bounds.left;
+          y = bounds.bottom + 12;
+        }
+      }
+    } else {
+      // Follow the symbol that was just placed, so a wrapped row grows
+      // sideways instead of dropping every further symbol onto a new line.
+      final last = _typed.last;
+      final lastExtent = _typedExtent(last.text);
+      final nextX = last.at.dx + lastExtent.width + 16;
+      if (nextX + extent.width <= _boardWidth - 12) {
+        x = nextX;
+        y = last.at.dy;
+      } else {
+        x = _contentBounds()?.left ?? 12;
+        y = last.at.dy + lastExtent.height + 12;
+      }
+    }
+    final maxX = math.max(12.0, _boardWidth - extent.width - 12);
+    final maxY = math.max(12.0, _boardHeight - extent.height - 12);
+    return Offset(x.clamp(12.0, maxX), y.clamp(12.0, maxY));
+  }
+
+  Rect? _contentBounds() {
+    Rect? bounds;
+    void include(Rect rect) {
+      bounds = bounds == null ? rect : bounds!.expandToInclude(rect);
+    }
+
+    for (final stroke in _strokes) {
+      for (final point in stroke) {
+        include(Rect.fromLTWH(point.dx, point.dy, 0, 0));
+      }
+    }
+    for (final item in _typed) {
+      final extent = _typedExtent(item.text);
+      include(
+        Rect.fromLTWH(item.at.dx, item.at.dy, extent.width, extent.height),
+      );
+    }
+    return bounds;
+  }
+
+  Size _typedExtent(String text) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: _typedStyle),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    return Size(painter.width, painter.height);
+  }
+
+  /// The centre of the currently visible part of the board, in board units.
+  Offset _visibleCentreInBoard() {
+    if (_viewport == Size.zero) {
+      return Offset(_boardWidth / 2, _boardHeight / 2);
+    }
+    final point = MatrixUtils.transformPoint(
+      Matrix4.tryInvert(_transform.value) ?? Matrix4.identity(),
+      Offset(_viewport.width / 2, _viewport.height / 2),
+    );
+    return point;
+  }
+
   void _insertSymbol(String text) {
     setState(() {
-      final x = 40.0 + _typed.length * 58.0;
-      _typed.add((text: text, at: Offset(x, _boardHeight * 0.55)));
+      _resumeBanner = false;
+      _typed.add((text: text, at: _typedAnchor(text)));
       _typedRedo.clear();
       _redo.clear();
       _scheduleSave();
@@ -536,6 +631,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     _debounce?.cancel();
     ++_request;
     setState(() {
+      _resumeBanner = false;
       _strokes.clear();
       _typed.clear();
       _undo.clear();
@@ -552,12 +648,146 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     _store.clear();
   }
 
+  /// The restored-draft notice. At large text the action and the close button
+  /// move under the sentence so it gets the full width instead of wrapping
+  /// into a tall column beside them and filling the whole control panel.
+  Widget _resumeNotice(BuildContext context) {
+    final icon = Icon(
+      Icons.history_rounded,
+      size: 18,
+      color: context.colors.muted,
+    );
+    final label = Text(
+      l.t('scan.board.resumed'),
+      style: Theme.of(context).textTheme.bodySmall,
+    );
+    final clear = TextButton(
+      onPressed: _confirmClear,
+      child: Text(l.t('scan.board_clear')),
+    );
+    final close = IconButton(
+      tooltip: l.t('ui.close'),
+      visualDensity: VisualDensity.compact,
+      onPressed: () => setState(() => _resumeBanner = false),
+      icon: const Icon(Icons.close_rounded, size: 18),
+    );
+    if (MediaQuery.textScalerOf(context).scale(1) < 1.3) {
+      return Row(
+        children: [
+          icon,
+          const SizedBox(width: 8),
+          Expanded(child: label),
+          clear,
+          close,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            icon,
+            const SizedBox(width: 8),
+            Expanded(child: label),
+            close,
+          ],
+        ),
+        Align(alignment: AlignmentDirectional.centerEnd, child: clear),
+      ],
+    );
+  }
+
+  /// The reading strip's four states share one box: empty, busy, error and the
+  /// typeset reading. The reading scrolls sideways instead of overflowing a
+  /// long expression, and starts at the left because the math is LTR even in an
+  /// RTL interface.
+  Widget _readingContent(BuildContext context) {
+    final c = context.colors;
+    if (_recognizing) {
+      return Row(
+        children: [
+          const SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            l.t('scan.processing'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      );
+    }
+    if (_recognizeError != null) {
+      return Row(
+        children: [
+          Icon(Icons.error_outline_rounded, size: 16, color: c.warning),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _recognizeError!,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: c.warning),
+            ),
+          ),
+          TextButton(
+            onPressed: _recognize,
+            child: Text(l.t('scan.action.recognize')),
+          ),
+        ],
+      );
+    }
+    final latex = _previewLatex;
+    if (latex == null) {
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          l.t('scan.board.empty_reading'),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: c.muted),
+        ),
+      );
+    }
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Math.tex(
+            latex,
+            textStyle: TextStyle(
+              fontFamily: 'Vazirmatn',
+              fontSize: 20,
+              color: c.text,
+            ),
+            onErrorFallback: (_) => Text(
+              (_result?.expression.isNotEmpty ?? false)
+                  ? _result!.expression
+                  : l.t('scan.board_unreadable'),
+              textDirection: TextDirection.ltr,
+              style: TextStyle(fontSize: 16, color: c.text),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l.t('scan.handwrite')),
+        // At 200% text on a 320 dp phone four actions leave too little room
+        // for the title; clamp it so it stays readable instead of collapsing
+        // to a bare ellipsis. The semantic label is unchanged.
+        title: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: Text(l.t('scan.handwrite')),
+        ),
         actions: [
           IconButton(
             tooltip: l.t('scan.board_undo'),
@@ -602,272 +832,270 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Text(
-                l.t('scan.board_hint'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-            if (_scannerError != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(
-                  l.t('ui.scanner_unavailable', {'error': _scannerError!}),
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: c.warning),
-                ),
-              ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: c.line),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      _fitBoardTo(constraints.biggest);
-                      _fitIfNeeded(constraints.biggest);
-                      return Listener(
-                        onPointerDown: (_) => _pointers++,
-                        onPointerUp: (_) {
-                          if (_pointers > 0) _pointers--;
-                        },
-                        onPointerCancel: (_) {
-                          if (_pointers > 0) _pointers--;
-                        },
-                        child: InteractiveViewer(
-                          transformationController: _transform,
-                          constrained: false,
-                          minScale: 0.2,
-                          maxScale: 4.0,
-                          // One finger draws; two fingers move the board. That
-                          // is the plan's rule, and it needs no mode switch.
-                          panEnabled: _pointers >= 2,
-                          scaleEnabled: _pointers >= 2,
-                          boundaryMargin: const EdgeInsets.all(400),
-                          child: SizedBox(
-                            width: _boardWidth,
-                            height: _boardHeight,
-                            child: GestureDetector(
-                              key: _paintKey,
-                              behavior: HitTestBehavior.opaque,
-                              onPanStart: (details) {
-                                // One pointer draws; a second pointer always
-                                // pans.
-                                if (_pointers >= 2) {
-                                  _drawing = false;
-                                  return;
-                                }
-                                _drawing = true;
-                                if (_eraser) {
-                                  _eraseAt(details.localPosition);
-                                } else {
-                                  setState(() {
-                                    _strokes.add([details.localPosition]);
-                                    _undo.clear();
-                                    _redo.clear();
-                                    ++_revision;
-                                  });
-                                  _scheduleSave();
-                                }
-                              },
-                              onPanUpdate: (details) {
-                                if (!_drawing) return;
-                                if (_eraser) {
-                                  _eraseAt(details.localPosition);
-                                } else if (_strokes.isNotEmpty) {
-                                  setState(
-                                    () => _strokes.last.add(
-                                      details.localPosition,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // The canvas owns the top of the page and the controls form a
+            // panel under it. The panel never takes more than 45% of the
+            // height and scrolls inside that cap, so a 320 dp phone at 200%
+            // text keeps a usable board instead of overflowing the page.
+            return Column(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: c.line),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          _viewport = constraints.biggest;
+                          _fitBoardTo(constraints.biggest);
+                          _fitIfNeeded(constraints.biggest);
+                          return Listener(
+                            onPointerDown: (_) => _pointers++,
+                            onPointerUp: (_) {
+                              if (_pointers > 0) _pointers--;
+                            },
+                            onPointerCancel: (_) {
+                              if (_pointers > 0) _pointers--;
+                            },
+                            child: InteractiveViewer(
+                              transformationController: _transform,
+                              constrained: false,
+                              minScale: 0.2,
+                              maxScale: 4.0,
+                              // One finger draws; two fingers move the board. That
+                              // is the plan's rule, and it needs no mode switch.
+                              panEnabled: _pointers >= 2,
+                              scaleEnabled: _pointers >= 2,
+                              boundaryMargin: const EdgeInsets.all(400),
+                              child: SizedBox(
+                                width: _boardWidth,
+                                height: _boardHeight,
+                                child: GestureDetector(
+                                  key: _paintKey,
+                                  behavior: HitTestBehavior.opaque,
+                                  onPanStart: (details) {
+                                    // One pointer draws; a second pointer always
+                                    // pans.
+                                    if (_pointers >= 2) {
+                                      _drawing = false;
+                                      return;
+                                    }
+                                    _drawing = true;
+                                    if (_eraser) {
+                                      _eraseAt(details.localPosition);
+                                    } else {
+                                      setState(() {
+                                        _resumeBanner = false;
+                                        _strokes.add([details.localPosition]);
+                                        _undo.clear();
+                                        _redo.clear();
+                                        ++_revision;
+                                      });
+                                      _scheduleSave();
+                                    }
+                                  },
+                                  onPanUpdate: (details) {
+                                    if (!_drawing) return;
+                                    if (_eraser) {
+                                      _eraseAt(details.localPosition);
+                                    } else if (_strokes.isNotEmpty) {
+                                      setState(
+                                        () => _strokes.last.add(
+                                          details.localPosition,
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  onPanEnd: (_) {
+                                    if (!_drawing) return;
+                                    _drawing = false;
+                                    _finishGesture();
+                                    _scheduleSave();
+                                    _scheduleRecognition();
+                                  },
+                                  child: CustomPaint(
+                                    size: Size(_boardWidth, _boardHeight),
+                                    painter: _InkPainter(
+                                      strokes: _strokes,
+                                      typed: _typed,
+                                      preview: false,
+                                      guides: _guideLines,
                                     ),
-                                  );
-                                }
-                              },
-                              onPanEnd: (_) {
-                                if (!_drawing) return;
-                                _drawing = false;
-                                _finishGesture();
-                                _scheduleSave();
-                                _scheduleRecognition();
-                              },
-                              child: CustomPaint(
-                                size: Size(_boardWidth, _boardHeight),
-                                painter: _InkPainter(
-                                  strokes: _strokes,
-                                  typed: _typed,
-                                  preview: false,
-                                  guides: _guideLines,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                      );
-                    },
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: c.cardAlt,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: c.line),
-              ),
-              child: _recognizing
-                  ? Row(
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: constraints.maxHeight * 0.45,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          l.t('scan.processing'),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    )
-                  : _recognizeError != null
-                  ? Row(
-                      children: [
-                        Icon(
-                          Icons.error_outline_rounded,
-                          size: 16,
-                          color: c.warning,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
+                        if (_resumeBanner)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                            child: Material(
+                              color: c.cardAlt,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(color: c.line),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.fromSTEB(
+                                  12,
+                                  2,
+                                  2,
+                                  2,
+                                ),
+                                child: _resumeNotice(context),
+                              ),
+                            ),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                           child: Text(
-                            _recognizeError!,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: c.warning),
+                            l.t('scan.board_hint'),
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ),
-                        TextButton(
-                          onPressed: _recognize,
-                          child: Text(l.t('scan.action.recognize')),
+                        if (_scannerError != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            child: Text(
+                              l.t('ui.scanner_unavailable', {
+                                'error': _scannerError!,
+                              }),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: c.warning),
+                            ),
+                          ),
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.cardAlt,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: c.line),
+                          ),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 36),
+                            child: _readingContent(context),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final symbol in const [
+                                (latex: '\\int', ink: '∫'),
+                                (latex: '\\sum', ink: '∑'),
+                                (latex: '\\sqrt{\\ }', ink: '√'),
+                                (latex: '\\pi', ink: 'π'),
+                                (latex: '\\theta', ink: 'θ'),
+                                (latex: '\\le', ink: '≤'),
+                                (latex: '\\ge', ink: '≥'),
+                                (latex: '\\ne', ink: '≠'),
+                                (latex: '\\pm', ink: '±'),
+                                (latex: '(', ink: '('),
+                                (latex: ')', ink: ')'),
+                                (latex: '[', ink: '['),
+                                (latex: ']', ink: ']'),
+                                (latex: '|', ink: '|'),
+                              ])
+                                OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(44, 40),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                  ),
+                                  onPressed: () => _insertSymbol(symbol.ink),
+                                  child: Semantics(
+                                    label: symbol.ink,
+                                    excludeSemantics: true,
+                                    child: Math.tex(
+                                      symbol.latex,
+                                      onErrorFallback: (_) => Text(symbol.ink),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () => Navigator.of(context).pop(),
+                                  child: Text(l.t('ui.cancel')),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                flex: 2,
+                                child: FilledButton.icon(
+                                  onPressed: _strokes.isEmpty && _typed.isEmpty
+                                      ? null
+                                      : () async {
+                                          final png = await _rasterize(
+                                            pixelRatio: 1.0,
+                                          );
+                                          if (!context.mounted) return;
+                                          // Only carry the reading when it belongs to the
+                                          // same strokes; a stale reading would put the
+                                          // boxes over the wrong pixels.
+                                          final reading =
+                                              _result != null &&
+                                                  _recognizedRevision ==
+                                                      _revision
+                                              ? _result
+                                              : null;
+                                          Navigator.of(context).pop(
+                                            BoardCapture(
+                                              bytes: png,
+                                              reading: reading,
+                                            ),
+                                          );
+                                        },
+                                  icon: const MirrorIcon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(l.t('scan.board_use')),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
-                    )
-                  : _previewLatex != null
-                  ? Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Math.tex(
-                        _previewLatex!,
-                        textStyle: TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontSize: 20,
-                          color: c.text,
-                        ),
-                        onErrorFallback: (_) => Text(
-                          (_result?.expression.isNotEmpty ?? false)
-                              ? _result!.expression
-                              : l.t('scan.board_unreadable'),
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(fontSize: 16, color: c.text),
-                        ),
-                      ),
-                    )
-                  : Text(
-                      l.t('scan.board.empty_reading'),
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: c.muted),
-                    ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final symbol in const [
-                    (latex: '\\int', ink: '∫'),
-                    (latex: '\\sum', ink: '∑'),
-                    (latex: '\\sqrt{\\ }', ink: '√'),
-                    (latex: '\\pi', ink: 'π'),
-                    (latex: '\\theta', ink: 'θ'),
-                    (latex: '\\le', ink: '≤'),
-                    (latex: '\\ge', ink: '≥'),
-                    (latex: '\\ne', ink: '≠'),
-                    (latex: '\\pm', ink: '±'),
-                    (latex: '(', ink: '('),
-                    (latex: ')', ink: ')'),
-                    (latex: '[', ink: '['),
-                    (latex: ']', ink: ']'),
-                    (latex: '|', ink: '|'),
-                  ])
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(44, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      onPressed: () => _insertSymbol(symbol.ink),
-                      child: Semantics(
-                        label: symbol.ink,
-                        excludeSemantics: true,
-                        child: Math.tex(
-                          symbol.latex,
-                          onErrorFallback: (_) => Text(symbol.ink),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(l.t('ui.cancel')),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton.icon(
-                      onPressed: _strokes.isEmpty && _typed.isEmpty
-                          ? null
-                          : () async {
-                              final png = await _rasterize(pixelRatio: 1.0);
-                              if (!context.mounted) return;
-                              // Only carry the reading when it belongs to the
-                              // same strokes; a stale reading would put the
-                              // boxes over the wrong pixels.
-                              final reading =
-                                  _result != null &&
-                                      _recognizedRevision == _revision
-                                  ? _result
-                                  : null;
-                              Navigator.of(
-                                context,
-                              ).pop(BoardCapture(bytes: png, reading: reading));
-                            },
-                      icon: const MirrorIcon(
-                        Icons.arrow_forward_rounded,
-                        size: 18,
-                      ),
-                      label: Text(l.t('scan.board_use')),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -894,6 +1122,17 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     _scheduleRecognition();
   }
 }
+
+/// Quick-symbol keys are painted as text, so the recognizer sees the same
+/// glyph the user tapped. The board and its inset use one size.
+const double _typedFontSize = 44;
+
+const _typedStyle = TextStyle(
+  fontFamily: 'Vazirmatn',
+  fontFamilyFallback: ['DejaVu Sans', 'Noto Sans Math', 'STIX Two Math'],
+  fontSize: _typedFontSize,
+  color: Colors.black,
+);
 
 class _InkPainter extends CustomPainter {
   _InkPainter({
@@ -940,19 +1179,7 @@ class _InkPainter extends CustomPainter {
     }
     for (final item in typed) {
       final text = TextPainter(
-        text: TextSpan(
-          text: item.text,
-          style: const TextStyle(
-            fontFamily: 'Vazirmatn',
-            fontFamilyFallback: [
-              'DejaVu Sans',
-              'Noto Sans Math',
-              'STIX Two Math',
-            ],
-            fontSize: 44,
-            color: Colors.black,
-          ),
-        ),
+        text: TextSpan(text: item.text, style: _typedStyle),
         textDirection: TextDirection.ltr,
       )..layout();
       text.paint(canvas, item.at);
