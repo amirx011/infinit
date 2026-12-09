@@ -42,13 +42,24 @@ Future<void> loadUxFonts() async {
   // Expression fields ask for a monospace family. The test host has no such
   // family registered, so map it to the system Noto Sans Mono; the real app
   // resolves it from the platform.
-  final mono = File('/usr/share/fonts/google-noto/NotoSansMono-Regular.ttf');
-  if (mono.existsSync()) {
+  //
+  // The package path differs per distribution (Fedora keeps it under
+  // google-noto, Debian/Ubuntu under truetype/noto). Without a found file the
+  // host picked its own fallback and the workbench goldens drifted by a whole
+  // text line between a desktop and the CI runner.
+  for (final path in const [
+    '/usr/share/fonts/google-noto/NotoSansMono-Regular.ttf',
+    '/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf',
+    '/usr/share/fonts/noto/NotoSansMono-Regular.ttf',
+  ]) {
+    final mono = File(path);
+    if (!mono.existsSync()) continue;
     for (final family in const ['DejaVu Sans Mono', 'monospace']) {
       final loader = FontLoader(family);
       loader.addFont(mono.readAsBytes().then(ByteData.sublistView));
       await loader.load();
     }
+    break;
   }
 
   final flutterRoot = Platform.environment['FLUTTER_ROOT'];

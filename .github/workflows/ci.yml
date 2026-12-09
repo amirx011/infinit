@@ -95,6 +95,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libopencv-dev
 
+      # The golden suite registers Noto Sans Mono as the monospace family.
+      # Ubuntu keeps it out of the desktop image; without it the host picks a
+      # different fallback and the workbench goldens shift by one text line.
+      - name: Install the monospace golden font
+        run: sudo apt-get install -y --no-install-recommends fonts-noto-core
+
       - name: Build native core for FFI tests
         run: |
           cmake -S core -B core/build -DODE_BUILD_TESTS=OFF -DODE_BUILD_STATIC=ON
