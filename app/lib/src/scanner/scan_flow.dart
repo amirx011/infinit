@@ -566,7 +566,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         width: preview.width,
         height: preview.height,
         scanner: scanner,
-        review: ScannerEngine.neuralReview,
       );
       if (!mounted) return;
       _previews.add(preview);
@@ -590,6 +589,9 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         _stage = _Stage.result;
       });
       _announce(result);
+      if (ScannerEngine.neuralReview && result.engine == 'onnx') {
+        unawaited(_loadAlternatives(bytes, scanner, result));
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -598,6 +600,29 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
             : l.t('ui.scanner_failed', {'error': '$error'});
         _stage = _Stage.failed;
       });
+    }
+  }
+
+  /// Runs the beam after the greedy reading is already visible, so the review
+  /// screen never waits 3.8x longer just to fill "other readings".  It only
+  /// touches the exact result it was started for: a retake, an edit or a pick
+  /// has replaced [_result] by then and must not lose its own state.
+  Future<void> _loadAlternatives(
+    Uint8List bytes,
+    ScannerEngine scanner,
+    ScanResult shown,
+  ) async {
+    try {
+      final alternatives = await ScanRouter.readAlternatives(
+        bytes,
+        scanner: scanner,
+      );
+      if (!mounted || !identical(_result, shown) || alternatives.isEmpty) return;
+      setState(() {
+        _result = shown.copyWith(alternatives: alternatives);
+      });
+    } catch (_) {
+      // The reading is already on screen; alternatives are a convenience.
     }
   }
 

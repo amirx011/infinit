@@ -1050,8 +1050,9 @@ class ScannerEngine {
     'INFINIT_NEURAL_SCANNER',
   );
 
-  /// Runs the beam for review alternatives.  Greedy remains the reading; this
-  /// only fills the "other readings" strip, which costs 3.8x the decode time.
+  /// Fills the "other readings" strip with beam alternatives.  Greedy is
+  /// already the reading; this second request costs 3.8x the decode time and
+  /// runs after the result is on screen.
   static const bool neuralReview = bool.fromEnvironment(
     'INFINIT_NEURAL_REVIEW',
   );

@@ -10,6 +10,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/native_engine.dart';
+import 'package:infinit/src/recognition/scan_router.dart';
 import 'package:infinit/src/scanner/model_assets.dart';
 import 'package:infinit/src/scanner_engine.dart';
 
@@ -98,6 +99,32 @@ void main() {
     // Every offered alternative is a complete reading; a branch the converter
     // cannot express still carries its LaTeX for the sheet to show.
     for (final alternative in result.alternatives) {
+      expect(alternative.latex, isNotEmpty);
+    }
+  }, skip: _unavailable());
+
+  test('review alternatives are a second request, not the reading', () async {
+    final engine = await ScannerEngine.load(bundle: _CheckoutBundle());
+    final staging = await Directory.systemTemp.createTemp('infinit-neural-');
+    addTearDown(() => staging.delete(recursive: true));
+    expect(
+      await engine.loadNeural(bundle: _CheckoutBundle(), stageRoot: staging.path),
+      isTrue,
+    );
+    final bytes = await _sample('integral.png');
+
+    final greedy = await engine.read(bytes);
+    expect(greedy.engine, 'onnx');
+    final alternatives = await ScanRouter.readAlternatives(
+      bytes,
+      scanner: engine,
+    );
+    expect(
+      alternatives,
+      isNotEmpty,
+      reason: 'the beam should offer at least one other reading',
+    );
+    for (final alternative in alternatives) {
       expect(alternative.latex, isNotEmpty);
     }
   }, skip: _unavailable());

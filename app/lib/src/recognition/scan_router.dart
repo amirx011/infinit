@@ -1,4 +1,5 @@
-// One entry point for a read, backed by the classical template scanner.
+// One entry point for a read, backed by the template scanner or, when the
+// build carries it, the ONNX reader.
 //
 // The scanner is the only reader in the build: OpenCV vision for photos, ink
 // strokes for the board, and the same review screen for both.
@@ -10,27 +11,33 @@ import '../scanner_engine.dart';
 class ScanRouter {
   ScanRouter._();
 
+  /// One reading. Greedy is the default because it matched the beam's accuracy
+  /// at a quarter of the latency; alternatives are a separate, later request.
   static Future<ScanResult> readImage(
     Uint8List bytes, {
     required int width,
     required int height,
     ScannerEngine? scanner,
-    bool review = false,
   }) async {
     final engine = scanner ?? await ScannerEngine.load();
-    if (review && engine.neuralReady) {
-      try {
-        final result = await engine.readNeural(bytes, topN: 4);
-        if (result.status != 'failed') return result;
-        // The beam failed outright; the greedy neural read would repeat the
-        // same work, so use the template reader instead.
-        return engine.readClassical(bytes);
-      } on ScannerUnavailable catch (error) {
-        if (error.message.startsWith('cancelled')) rethrow;
-        return engine.readClassical(bytes);
-      }
-    }
     return engine.read(bytes);
+  }
+
+  /// Beam alternatives for the review strip, after the reading is on screen.
+  /// Returns an empty list for a build without the recognizer and never
+  /// replaces the greedy expression.
+  static Future<List<ScanReading>> readAlternatives(
+    Uint8List bytes, {
+    ScannerEngine? scanner,
+  }) async {
+    final engine = scanner ?? await ScannerEngine.load();
+    if (!engine.neuralReady) return const [];
+    try {
+      final beam = await engine.readNeural(bytes, topN: 4);
+      return beam.status == 'failed' ? const [] : beam.alternatives;
+    } on ScannerUnavailable {
+      return const [];
+    }
   }
 
   static Future<ScanResult> readStrokes(

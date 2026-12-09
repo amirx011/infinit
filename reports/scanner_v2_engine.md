@@ -118,8 +118,11 @@ The recognizer is additive in the app too:
   stay in the Dart heap for the life of the process.
 - `INFINIT_NEURAL_SCANNER=true` routes `read()` through `scanner_read_neural`;
   any failure falls back to the template reader, so a photo is never lost.
-- `INFINIT_NEURAL_REVIEW=true` also runs the beam (`top_n=4`) for the review
-  sheet. Greedy stays the reading; the beam only fills "other readings".
+- `INFINIT_NEURAL_REVIEW=true` runs the beam (`top_n=4`) for the review sheet
+  as a second request, after the greedy reading is already on screen, and
+  merges only its `alternatives`.  Greedy stays the reading; a retake, edit or
+  pick replaces the result, so the late alternatives are discarded rather than
+  applied to a different image.
 - The sheet shows the engine label from `engine`, maps an alternative's
   `kind`/`parts` onto the result and uses `parts["matrix"]` for a matrix, and
   keeps the session-owning result alive when an alternative replaces the view.

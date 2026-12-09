@@ -184,7 +184,22 @@ gzipped and runtime 13.7 MB gzipped.  The classical APK contains neither
 `libonnxruntime.so` nor any model file, and its `libodecore.so` has no
 `DT_NEEDED` entry for the runtime.
 
-The scan flow shows a progress state while the model runs, and the review sheet
-runs the beam only when `INFINIT_NEURAL_REVIEW=1`. The next on-device run should
+The per-ABI release build (`INFINIT_RECOGNIZER=1
+./scripts/build_android_apks.sh`) was checked end to end:
+
+| Split | APK | `libonnxruntime.so` |
+|---|---|---|
+| arm64-v8a | 54.9 MB | 36.3 MB |
+| armeabi-v7a | 52.4 MB | 25.8 MB |
+| x86_64 | 58.6 MB | 45.0 MB |
+
+Each carries its own runtime, the INT8 pair and `vocab.txt`, and all three
+`SHA-256` values differ.  This is the artifact set a recognizer release ships;
+a universal APK would triple the runtime.
+
+The scan flow shows a progress state while the model runs.  The review sheet
+reads greedily first and only then, when `INFINIT_NEURAL_REVIEW=1`, asks for
+beam alternatives in the background; the user never waits 3.8x longer for the
+reading itself. The next on-device run should
 confirm the packaged model still loads with 2 threads and re-check the 0.5–1.0 s
 reading; the numbers above came from the standalone bench.

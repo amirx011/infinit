@@ -852,7 +852,9 @@ checkout fetches 31 MB instead of committing it.
 and falls back to the template reader on any failure, so the model can never
 make the scan button stop working. `INFINIT_NEURAL_REVIEW=true` adds the beam
 only for the "other readings" strip; greedy remains the reading because beam 4
-matched its accuracy at 3.8x the cost. Review alternatives are deduplicated by
+matched its accuracy at 3.8x the cost.  The beam is a second request after the
+greedy result is visible, not the read itself, and its alternatives are applied
+only when the same result is still on screen. Review alternatives are deduplicated by
 their converted kind and expression, not their raw LaTeX, and each valid one
 carries `kind` and `parts`; picking it updates the document fields as well as
 the text. The result that owns the native session stays referenced after such
