@@ -183,6 +183,45 @@ Deliberate decisions recorded during the second review:
 | `flutter analyze --no-pub` | clean |
 | `flutter test --no-pub` | 587 pass, 19 skip, 0 fail |
 | Audit guards | all OK; `check_artifacts` warns about a stale local 1.0.9 APK |
+| CI run `48254220090` (`1d88a72`) | all three jobs pass |
+
+## CI golden drift (fixed)
+
+CI had been red since 2026-12-02 only on the Flutter job. The golden harness
+registered Noto Sans Mono from the Fedora package path
+(`/usr/share/fonts/google-noto/...`); the Ubuntu runner has no such file, so
+the monospace family fell through to a host fallback, every workbench golden
+shifted by one text line (~905 px) and the matrix tests failed. The harness
+now probes the Fedora, Debian/Ubuntu and generic Noto paths, and the Flutter
+job installs `fonts-noto-core` so one of them exists. The goldens themselves
+are untouched, so the local desktop still renders them byte for byte.
+
+## Release 1.1.1 (2026-12-09)
+
+`release.yml` was dispatched on `25b243b..ead0ccd`; the prepare job bumped the
+version to `1.1.1+114`, committed `d66a079 Release 1.1.1` and tagged `v1.1.1`.
+Run `48253693904` finished with all five jobs green (version and tag, Linux
+bundle, Android APKs, Windows installer, publish).
+
+Published assets on <https://github.com/amirx011/infinit/releases/tag/v1.1.1>:
+
+| Asset | Size |
+|---|---|
+| `infinit-lab_1.1.1-1_amd64.deb` | 17.0 MB |
+| `infinit-lab-1.1.1-1.x86_64.rpm` | 21.2 MB |
+| `infinit-lab-1.1.1-linux-x64.tar.gz` | 21.3 MB |
+| `infinit-lab-1.1.1-x86_64.AppImage` | 20.4 MB |
+| `InfinitLab-1.1.1-Setup.exe` | 40.1 MB |
+| `InfinitLab-windows-portable.zip` | 56.8 MB |
+| `infinit-lab-1.1.1-android.apk` (universal) | 105.5 MB |
+| `infinit-lab-1.1.1-android-arm64-v8a.apk` | 38.1 MB |
+| `infinit-lab-1.1.1-android-armeabi-v7a.apk` | 32.4 MB |
+| `infinit-lab-1.1.1-android-x86_64.apk` | 42.6 MB |
+| `SHA256SUMS` | 917 B |
+
+The tag sits on the release commit; `1d88a72` (test-harness only) follows it on
+`main`. Shipping artifacts are unaffected by that commit, so no rebuild was
+needed.
 
 ## Commits
 
@@ -203,6 +242,9 @@ Deliberate decisions recorded during the second review:
 - `7b56e6f` precompiled RK4 fields (Part 1 Phase 2)
 - `8339237` domain plot label follows the solved variable
 - `25ce092` English-prose budget after the integral title split
+- `44c1016` second-review phase status
+- `ead0ccd` item-by-item audit and its four deviations
+- `1d88a72` mono golden font from any distro path (CI fix)
 
 ## Note on `core/src/linalg.cpp`
 
