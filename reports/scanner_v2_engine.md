@@ -199,8 +199,8 @@ the compact converter has never claimed unknown-function application.
   stages the win-x64 runtime and the weights, passes `INFINIT_NEURAL_SCANNER`
   and bundles `onnxruntime.dll` when `INFINIT_RECOGNIZER=1`; the release
   workflow still builds Windows classical, so that path has not been run on a
-  Windows runner yet.  The Android release job now builds the per-ABI splits
-  with the recognizer and leaves the universal APK classical.
-- The universal APK grows by three copies of the runtime if all ABIs are built
-  with `INFINIT_RECOGNIZER=1`; the approved budget is per-split, so a release
-  that ships the recognizer should prefer `--split-per-abi`.
+  Windows runner yet.  Both the Android universal APK and the per-ABI splits
+  now build with the recognizer; APK size is not capped.
+- The recognizer is the default Android build (`INFINIT_RECOGNIZER=0` opts out).
+  A universal APK carries one runtime per ABI and is correspondingly larger;
+  that is accepted rather than treated as a budget violation.

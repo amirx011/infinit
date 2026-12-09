@@ -4,12 +4,11 @@
 #   scripts/build_android_apks.sh            # arm64-v8a, armeabi-v7a, x86_64
 #   scripts/build_android_apks.sh --clean    # remove build/ and jniLibs first
 #
-# Releases ship the universal APK from build_android.sh for the classical
-# reader; a recognizer release uses these splits, because a universal APK would
-# carry one ONNX Runtime per ABI.  Each APK carries just its own
-# libodecore.so, so it is smaller, but someone has to pick the right one:
-# arm64-v8a for current phones, armeabi-v7a for older 32-bit devices, x86_64 for
-# emulators and ChromeOS.
+# Each APK carries just its own libodecore.so, so it is smaller than the
+# universal APK, but someone has to pick the right one: arm64-v8a for current
+# phones, armeabi-v7a for older 32-bit devices, x86_64 for emulators and
+# ChromeOS.  The recognizer is built in by default; INFINIT_RECOGNIZER=0
+# produces the classical splits.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -52,7 +51,9 @@ echo "== building $VERSION for ${ABIS[*]} =="
 # Gradle's preBuild task cross-compiles libodecore.so for every ABI in
 # INFINIT_ANDROID_ABIS, so the APKs stay self-contained.
 dart_defines=()
-if [[ "${INFINIT_RECOGNIZER:-0}" == 1 ]]; then
+RECOGNIZER="${INFINIT_RECOGNIZER:-1}"
+export INFINIT_RECOGNIZER="$RECOGNIZER"
+if [[ "$RECOGNIZER" == 1 ]]; then
   dart_defines+=("--dart-define=INFINIT_NEURAL_SCANNER=true")
   if [[ "${INFINIT_NEURAL_REVIEW:-0}" == 1 ]]; then
     dart_defines+=("--dart-define=INFINIT_NEURAL_REVIEW=true")

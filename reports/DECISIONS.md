@@ -910,3 +910,16 @@ Deleting the old tests to prove the migration would also break the rule that a
 passing test is never removed for a change.  `reports/scanner_v2_completion.md`
 lists each requirement as done, partial or deferred, so this stays an explicit
 deviation rather than an implied completion.
+
+## D-098 — APK size is not gated, and Android builds the recognizer by default
+The recognizer was opt-in because of the ~36 MB runtime and the ~22 MB
+compressed weights, and a recognizer release was restricted to per-ABI splits so
+a universal APK would not carry three runtimes.  Size is no longer a
+constraint: `scripts/build_android.sh` and `scripts/build_android_apks.sh`
+default `INFINIT_RECOGNIZER` to 1, the release workflow builds the universal APK
+with the recognizer too, and the scripts no longer warn about the per-ABI cost.
+`INFINIT_RECOGNIZER=0` still produces the classical build.  The switch is
+exported before Gradle re-enters `build_android.sh --core-only`, so the native
+engine and the Dart defines cannot disagree when the default is overridden.
+Linux and Windows stay opt-in so their offline builds do not start downloading a
+runtime unasked.

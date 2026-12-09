@@ -60,16 +60,19 @@ fi
 ABIS=(${ABIS:-arm64-v8a armeabi-v7a x86_64})
 API="${ANDROID_API:-21}"
 
-# The formula recognizer is opt-in: ONNX Runtime is another 36 MB per ABI and
-# the weights another 22 MB compressed, so a classical build stays the default
-# until the switch is deliberately flipped for a release.
-RECOGNIZER="${INFINIT_RECOGNIZER:-0}"
+# The formula recognizer is the default build.  Size is not capped: a universal
+# APK carries one ONNX Runtime per ABI and that is accepted.  Set
+# INFINIT_RECOGNIZER=0 for the smaller classical reader.
+RECOGNIZER="${INFINIT_RECOGNIZER:-1}"
+# Gradle re-enters build_android.sh --core-only without our shell variables, so
+# the switch has to be exported or the native engine and the Dart defines drift.
+export INFINIT_RECOGNIZER="$RECOGNIZER"
 ORT_ROOT="$ROOT/scanner/third_party/onnxruntime"
 if [[ "$RECOGNIZER" == 1 ]]; then
   "$ROOT/scripts/fetch_onnxruntime_android.sh"
-  "$ROOT/scripts/stage_scanner_model.sh"
+  INFINIT_RECOGNIZER=1 "$ROOT/scripts/stage_scanner_model.sh"
 else
-  "$ROOT/scripts/stage_scanner_model.sh"
+  INFINIT_RECOGNIZER=0 "$ROOT/scripts/stage_scanner_model.sh"
 fi
 
 # Flutter packages every directory under jniLibs, not only the ABIs in
@@ -155,8 +158,6 @@ if [[ "$RECOGNIZER" == 1 ]]; then
   if [[ "${INFINIT_NEURAL_REVIEW:-0}" == 1 ]]; then
     dart_defines+=("--dart-define=INFINIT_NEURAL_REVIEW=true")
   fi
-  echo "Note: a universal APK carries one ONNX Runtime per ABI (~36 MB each)." >&2
-  echo "For a recognizer release use scripts/build_android_apks.sh." >&2
 fi
 
 flutter build apk --release --target-platform android-arm64,android-arm,android-x64 \

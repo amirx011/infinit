@@ -33,10 +33,9 @@ Thread scaling on the same set (INT8, median per reading, 20 tokens median):
 The decoder is the cost: every token re-runs the whole prefix on
 `decoder_model.onnx`, which has no `past_key_values`. Encoder alone is one pass.
 
-## Size budget
+## Size
 
-The proposal approved 40–60 MB of growth. The model is fine; the runtime is the
-problem:
+APK size is not capped. These are the measured parts:
 
 | Component | Size |
 |---|---|
@@ -47,9 +46,10 @@ problem:
 
 So:
 
-- full ORT: 31.1 + 36.3 ≈ **67 MB** on top of the current 38 MB arm64 split —
-  over the approved budget and over Play's 100 MB APK ceiling for that split;
-- mobile ORT: 31.1 + 3.7 ≈ **35 MB** — inside the budget.
+- full ORT with uncompressed native libraries: 31.1 + 36.3 ≈ **67 MB** on top
+  of the classical arm64 split;
+- full ORT with compressed native libraries: ≈ **36 MB** growth;
+- mobile ORT: 31.1 + 3.7 ≈ **35 MB**, but it cannot load the graph.
 
 `onnxruntime-mobile` stops at 1.18.0 (no 1.32 release), so the cheaper runtime is
 also an older one. The graph only needs opset 11 and standard quantized ops
@@ -103,7 +103,7 @@ interpolation branch). The mobile package's op set simply does not include it,
 so the only ways past it are a model re-export without that branch (we do not
 have the PyTorch weights) or a custom ORT build with that op added.
 
-## Size decision this forces
+## Size measurements
 
 | Packing | Growth on the arm64 split |
 |---|---|
@@ -141,12 +141,13 @@ with the real tokenizer to confirm the reading is still correct on device.
 1. Ship INT8, greedy, 2 threads on Android (4 on desktop).
 2. `onnxruntime-mobile` cannot run this graph; drop it unless a model re-export
    without the position-embedding `Where` ever appears.
-3. Full `onnxruntime-android` is acceptable only with compressed native
-   libraries (~36 MB growth); uncompressed it grows the split by ~67 MB.
+3. Full `onnxruntime-android` with compressed native libraries is the shipped
+   choice (~36 MB growth); uncompressed would grow the split by ~67 MB, which is
+   also fine if a build chooses it.
 4. One reading costs 0.5–1.0 s on a mid-range phone, so the UI needs a progress
    state and `scanner_cancel()` from the first day the engine is wired in.
-5. Keep the classical pipeline as default until the LaTeX→Infinit converter
-   exists and this engine is opt-in.
+5. Keep the classical pipeline until the LaTeX→Infinit converter exists.  The
+   recognizer later became the Android default build (D-098).
 
 ## Wired into the app
 
@@ -194,8 +195,8 @@ The per-ABI release build (`INFINIT_RECOGNIZER=1
 | x86_64 | 58.6 MB | 45.0 MB |
 
 Each carries its own runtime, the INT8 pair and `vocab.txt`, and all three
-`SHA-256` values differ.  This is the artifact set a recognizer release ships;
-a universal APK would triple the runtime.
+`SHA-256` values differ.  A universal APK instead carries all three runtimes
+and is correspondingly larger; that is accepted now.
 
 The scan flow shows a progress state while the model runs.  The review sheet
 reads greedily first and only then, when `INFINIT_NEURAL_REVIEW=1`, asks for

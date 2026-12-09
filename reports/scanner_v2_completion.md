@@ -20,7 +20,7 @@ requirement instead of claiming a percentage.
 | §1 | One engine for photo and ink, strokes rendered to a clean canvas | not done | `scanner_read_handwriting` still calls `runInkDocument`, the classical ink pipeline (`scanner/src/scanner_api.cpp:1455`); `readInk` in Dart still loads `glyph_templates.bin` |
 | §1 | Structure from the model: subscripts, nested fractions, matrices, systems, big operators | done | `latexToDocument` produces `matrix`, `system`, `integral`, `sum`, `limit`; 36/36 bundled samples assert kind and expression |
 | §1 | No OpenCV needed for image processing | not done | `scanner/CMakeLists.txt` still has `find_package(OpenCV REQUIRED)` for Android; `ndk_compat.cpp` and the OpenCV glue are still compiled |
-| §1 | 100% offline, Linux x86_64 and Android arm64 | done (opt-in) | ONNX Runtime and INT8 weights are bundled by `build_linux.sh` and `build_android_apks.sh`; measured on arm64 in `scanner_v2_android.md` |
+| §1 | 100% offline, Linux x86_64 and Android arm64 | done | ONNX Runtime and INT8 weights are bundled by `build_linux.sh` and both Android scripts; Android builds the recognizer by default; measured on arm64 in `scanner_v2_android.md` |
 | §2 | Delete the 14 classical sources, `glyph_templates.bin` and 8 old tests | not done | all files still exist; deletion is blocked by the ink gap and the absent parity measurement |
 | §2 | Keep `image`, `camera`; simplify `ink` to `decodeInk` + clean render | partial | `image` and `camera` are intact; `ink.cpp` still contains segmentation, grouping and the prototype vote |
 | §2 | New `tokenizer`, `onnx_engine`, `latex_to_infinit`, new `scanner_api` | partial | `tokenizer.cpp` and `onnx_engine.cpp` exist; the converter lives in `core/src/latex_doc.cpp` instead of `scanner/src/latex_to_infinit.cpp`; the new C ABI is additive, not a replacement |
@@ -59,8 +59,9 @@ requirement instead of claiming a percentage.
    builds Windows classical, so a failed Windows runtime download cannot break
    a release. Not built on Windows in this environment.
 3. **Release CI flip.** Closed for Android: the per-ABI job now sets
-   `INFINIT_RECOGNIZER=1` and `INFINIT_NEURAL_REVIEW=1`, so the splits are the
-   recognizer artifact while the universal APK stays classical. Linux and
+   `INFINIT_RECOGNIZER=1` and `INFINIT_NEURAL_REVIEW=1`, and the universal APK
+   step carries the same switches.  Android builds default to the recognizer,
+   and APK size is not capped.  Linux and
    Windows release jobs are unchanged.
 4. **Classical deletion and ink unification.** Not done, on purpose. The
    proposal's ink claim has no measured handwriting corpus here, and the

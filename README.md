@@ -158,30 +158,35 @@ You need Flutter 3.47.8 or newer with Dart 3.13.7 or newer, CMake 3.16 or newer,
 powershell -File scripts\build_windows.ps1   # Windows app and installer
 ```
 
-The ONNX formula recognizer is opt-in because its runtime and weights add about
-36 MB to an Android APK:
+The Android builds ship the ONNX formula recognizer by default: the runtime and
+the INT8 weights are fetched, verified and bundled.  Size is not capped; the
+universal APK carries one runtime per ABI and is simply larger.
 
 ```bash
 scripts/fetch_scanner_model.sh                          # verified INT8 pair, ~31 MB
-INFINIT_RECOGNIZER=1 ./scripts/build_android_apks.sh    # one APK per CPU
-INFINIT_RECOGNIZER=1 INFINIT_NEURAL_REVIEW=1 ./scripts/build_linux.sh
+./scripts/build_android_apks.sh                         # one APK per CPU
+INFINIT_NEURAL_REVIEW=1 ./scripts/build_android_apks.sh # + beam alternatives
+INFINIT_RECOGNIZER=0 ./scripts/build_android.sh         # classical reader
 ```
 
-`INFINIT_RECOGNIZER=1` fetches ONNX Runtime, stages the weights and passes
-`INFINIT_NEURAL_SCANNER=true` to Dart; add `INFINIT_NEURAL_REVIEW=1` for beam
-alternatives in the review sheet. Use the per-ABI script for Android: a
-recognizer universal APK would carry three runtimes, while each split carries
-one. The universal `./scripts/build_android.sh` stays available and classical.
+`INFINIT_RECOGNIZER=1` (Android default) fetches ONNX Runtime, stages the
+weights and passes `INFINIT_NEURAL_SCANNER=true` to Dart; add
+`INFINIT_NEURAL_REVIEW=1` for beam alternatives in the review sheet.
+`INFINIT_RECOGNIZER=0` produces the smaller classical build.
 
-Windows uses the same switch and stages the win-x64 runtime itself:
+Linux and Windows keep the switch opt-in, and both stage their own runtime:
+
+```bash
+INFINIT_RECOGNIZER=1 INFINIT_NEURAL_REVIEW=1 ./scripts/build_linux.sh
+```
 
 ```powershell
 $env:INFINIT_RECOGNIZER = '1'
 powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
 ```
 
-Without that switch the build is byte-for-byte the classical reader: no ONNX
-Runtime, no weights, and the same tests.
+Without that switch those builds are byte-for-byte the classical reader: no
+ONNX Runtime, no weights, and the same tests.
 
 Linux needs a local GTK sysroot when the distribution ships only the runtime: `./scripts/setup_gtk_sysroot.sh` builds one without root access. Android release APKs are signed with `app/android/infinit-release.jks` through `app/android/key.properties`; both files are ignored by Git, and `scripts/verify_apk_signature.sh` checks the result.
 
