@@ -84,6 +84,10 @@ struct Result {
     // anything that was dropped (a d/dx operator, integral bounds, ...).
     std::string expr;
     std::string note;
+    // Plain text rendered as display LaTeX (mode "format").  Unlike `parse`,
+    // this never canonicalises: "2+3" stays "2 + 3" because the caller wants
+    // the label of the text it confirmed, not a simplified value.
+    std::string latex;
     std::string engine = "native";
     std::string method;        // integration method, e.g. substitution / parts
     std::string variable;      // calculus variable

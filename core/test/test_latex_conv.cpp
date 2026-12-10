@@ -72,6 +72,29 @@ static void expectNote(const std::string& latex, const std::string& want) {
 }
 
 int main() {
+    // Display formatter: plain text to LaTeX, with no solving or
+    // canonicalisation. The handwriting corpus labels an edited reading with
+    // this, so "2+3" must stay "2 + 3" and not become "5".
+    {
+        struct Case { const char* text; const char* want; };
+        const Case cases[] = {
+            {"2+3", "2 + 3"},
+            {"x^2+2", "x^{2} + 2"},
+            {"sin(x)/x", "\\frac{\\sin\\left(x\\right)}{x}"},
+        };
+        for (const Case& c : cases) {
+            const std::string got = toLatexText(c.text);
+            if (got != c.want) {
+                ++failures;
+                std::cout << "FAIL: format " << c.text << "\n  got:  " << got
+                          << "\n  want: " << c.want << "\n";
+            }
+        }
+        if (!toLatexText("").empty()) {
+            ++failures;
+            std::cout << "FAIL: empty text must format to empty\n";
+        }
+    }
     // Fractions, roots, powers, grouping.
     expect("\\frac{x+1}{x-1}", "(x + 1)/(x - 1)");
     expect("\\dfrac{1}{2}", "(1)/(2)");

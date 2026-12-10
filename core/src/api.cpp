@@ -726,6 +726,9 @@ std::string resultJson(const ode::Result& r) {
                                      : ode::toLatexText(r.interpretedAs));
     text("expr", r.expr);
     text("note", r.note);
+    // Only `format` fills this; every other mode leaves it empty so clients
+    // can use it without checking the mode.
+    text("latex", r.latex);
     flag("closed_form", r.closedForm);
     put("time_ms", std::to_string(r.timeMs));
     expr("normalized", r.normalized);
@@ -1082,6 +1085,20 @@ std::vector<ode::Ex> solveAlgebraic(const ode::Ex& expr,
 
 ode::Result handleRaw(const JVal& req) {
     std::string mode = req.str("mode", "ode");
+    if (mode == "format") {
+        // Project-syntax text -> display LaTeX, without parsing or
+        // simplifying it.  The handwriting corpus labels an edited reading
+        // with this: `parse` would turn "2+3" into "5", which is a different
+        // expression from the one the user confirmed.
+        ode::Result r;
+        r.mode = "format";
+        r.typeId = "format";
+        const std::string input = req.str("input");
+        r.latex = ode::toLatexText(input);
+        r.ok = !r.latex.empty();
+        if (!r.ok) r.errorCode = "invalid_expression";
+        return r;
+    }
     if (mode == "latex") {
         // Scanner LaTeX -> project syntax. The app uses this mode for the
         // editable expression field and for reviewed readings.
