@@ -197,6 +197,26 @@ if ! nm -D "$BUNDLE/lib/libodecore.so.0" | grep ' T scanner_read' > /dev/null; t
   exit 1
 fi
 
+# Flutter copies the plugin .so files out of the CMake build tree, so a plugin
+# built against the private GTK sysroot keeps that build path as its RUNPATH.
+# The path is meaningless on a reader's machine and rpmbuild's check-rpaths
+# rejects it, so point every plugin at its own directory when patchelf is
+# available.  Local machines without patchelf can still package an RPM:
+# scripts/package_rpm.sh tells rpmbuild to ignore this one check.
+if command -v patchelf > /dev/null 2>&1; then
+  while IFS= read -r so; do
+    runpath="$(readelf -d "$so" 2>/dev/null \
+      | grep -E '\((RPATH|RUNPATH)\)' \
+      | sed -n 's/^.*\[\(.*\)\]$/\1/p')"
+    case "$runpath" in
+      *"$ROOT"*|*/home/*|*/build/*)
+        patchelf --set-rpath '$ORIGIN' "$so"
+        echo "normalised RUNPATH: $(basename "$so")"
+        ;;
+    esac
+  done < <(find "$BUNDLE" -name '*.so*' -type f)
+fi
+
 echo
 echo "Bundle: $BUNDLE"
 echo "Run:    $BUNDLE/infinit"
