@@ -1,12 +1,10 @@
 // About.
 //
 // Every value on this page is read from a real source: the version comes from
-// the generated build constant and the licence from the same LICENSE file the
-// repository ships. Nothing here is typed by hand, so a release cannot
-// advertise a version it is not.
+// the generated build constant and the engine version from the loaded native
+// library. Nothing here is typed by hand, so a release cannot advertise a
+// version it is not.  Licence texts live in Settings, not here.
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-
 import '../app_version.dart';
 import '../brand.dart';
 import '../design.dart';
@@ -32,54 +30,6 @@ class AboutPage extends StatefulWidget {
 }
 
 class _AboutPageState extends State<AboutPage> {
-  String? _licence;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final licence = await _read('assets/legal/LICENSE');
-    if (!mounted) return;
-    setState(() => _licence = licence);
-  }
-
-  Future<String?> _read(String asset) async {
-    try {
-      return await rootBundle.loadString(asset);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  void _showLicence(String title, String text) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: 640,
-          child: SingleChildScrollView(
-            child: SelectableText(
-              text,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                height: 1.55,
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(widget.l10n.t('ui.close')),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = widget.l10n;
@@ -152,38 +102,6 @@ class _AboutPageState extends State<AboutPage> {
         ),
         const SizedBox(height: OdeSpace.lg),
         SoftCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SectionLabel(l.t('ui.licences'), icon: Icons.gavel_rounded),
-              const SizedBox(height: OdeSpace.md),
-              _ActionRow(
-                icon: Icons.description_outlined,
-                title: l.t('ui.about.app_licence'),
-                subtitle: 'Apache License 2.0',
-                onTap: _licence == null
-                    ? null
-                    : () => _showLicence(
-                        l.t('ui.about.app_licence'),
-                        _licence!,
-                      ),
-              ),
-              _ActionRow(
-                icon: Icons.inventory_2_outlined,
-                title: l.t('ui.about.third_party'),
-                subtitle: l.t('ui.about.third_party_subtitle'),
-                onTap: () => showLicensePage(
-                  context: context,
-                  applicationName: 'Infinit Lab',
-                  applicationVersion: kAppVersion,
-                  applicationLegalese: 'Apache License 2.0',
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: OdeSpace.lg),
-        SoftCard(
           color: c.accentSoft,
           borderColor: c.accent.withValues(alpha: 0.35),
           child: Row(
@@ -250,70 +168,6 @@ class _Pill extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final enabled = onTap != null;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(OdeRadius.md),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: OdeSpace.sm,
-          vertical: OdeSpace.md,
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 19, color: enabled ? c.accent : c.muted),
-            const SizedBox(width: OdeSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: c.muted,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: enabled ? c.muted : c.line,
-            ),
-          ],
-        ),
       ),
     );
   }

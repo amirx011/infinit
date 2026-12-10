@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/l10n.dart';
+import 'package:infinit/src/pages/about_page.dart';
 import 'package:infinit/src/pages/licenses_page.dart';
 import 'package:infinit/src/theme.dart';
 
@@ -46,5 +47,33 @@ void main() {
     expect(find.text('مجوزها'), findsWidgets);
     expect(find.text('فونت‌ها'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('About carries version and privacy but no licence card', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AboutPage(
+              l10n: const L10n(Locale('en')),
+              engineVersion: '',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Third-party licences'), findsNothing);
+    expect(find.textContaining('Version'), findsWidgets);
+    expect(find.text('Works fully offline'), findsWidgets);
   });
 }

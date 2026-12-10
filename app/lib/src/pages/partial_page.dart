@@ -263,8 +263,6 @@ class _PartialPageState extends State<PartialPage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'partial',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _run,
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,

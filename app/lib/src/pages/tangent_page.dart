@@ -235,8 +235,6 @@ class _TangentPageState extends State<TangentPage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'tangent',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _run,
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,

@@ -125,7 +125,7 @@ void main() {
 
     // Home shows what was just solved, and the card reopens it.
     await _home(tester);
-    expect(find.text('Continue'), findsOneWidget);
+    expect(find.text('Favorites'), findsOneWidget);
     final card = find.text(problem).first;
     await tester.ensureVisible(card);
     await tester.pumpAndSettle();
@@ -138,9 +138,7 @@ void main() {
     );
   });
 
-  testWidgets('integral: solve and keep the problem in history', (
-    tester,
-  ) async {
+  testWidgets('integral: solve and save the problem', (tester) async {
     final settings = await _open(tester);
     await _openFromDirectory(tester, 'Integral', 'Integral');
 
@@ -150,10 +148,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Copy answer'), findsOneWidget);
-    expect(settings.recent, isNotEmpty);
-    expect(settings.recent.first.input, 'x*exp(x)');
-    expect(settings.recent.first.page, isNot(2));
-    expect(settings.recent.first.answer.trim(), isNotEmpty);
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(settings.favorites, isNotEmpty);
+    expect(settings.favorites.first.input, 'x*exp(x)');
+    expect(settings.favorites.first.page, isNot(2));
+    expect(settings.favorites.first.answer.trim(), isNotEmpty);
   });
 
   testWidgets('a scan-free reader can move between two modules', (

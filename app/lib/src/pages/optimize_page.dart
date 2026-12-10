@@ -259,8 +259,6 @@ class _OptimizePageState extends State<OptimizePage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'optimize',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _run,
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,

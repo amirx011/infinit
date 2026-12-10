@@ -392,8 +392,6 @@ class _TheoremsPageState extends State<TheoremsPage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'theorems',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _run,
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,

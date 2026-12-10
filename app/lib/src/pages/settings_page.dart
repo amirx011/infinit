@@ -4,8 +4,10 @@ import '../app_state.dart';
 import '../app_version.dart';
 import '../design.dart';
 import '../l10n.dart';
+import '../scanner/capture_tile.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'licenses_page.dart';
 
 /// One destination in the settings index. The keys point at the section
 /// wrappers so the index can scroll the page without a second ScrollView.
@@ -614,7 +616,6 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _data(BuildContext context, AppSettings s, L10n l) {
-    final recent = s.recent.length;
     final favorites = s.favorites.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -623,10 +624,6 @@ class _SettingsPageState extends State<SettingsPage> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            TypeBadge(
-              l.t('ui.recent_count', {'count': l.n(recent)}),
-              icon: Icons.history_rounded,
-            ),
             TypeBadge(
               l.t('ui.favorite_count', {'count': l.n(favorites)}),
               icon: Icons.bookmark_rounded,
@@ -638,18 +635,6 @@ class _SettingsPageState extends State<SettingsPage> {
           spacing: 10,
           runSpacing: 10,
           children: [
-            OutlinedButton.icon(
-              onPressed: recent == 0
-                  ? null
-                  : () => _confirmClear(
-                      l,
-                      title: l.t('ui.clear_history'),
-                      clear: s.clearRecent,
-                      done: l.t('ui.history_cleared'),
-                    ),
-              icon: const Icon(Icons.history_rounded, size: 17),
-              label: Text(l.t('ui.clear_history')),
-            ),
             OutlinedButton.icon(
               onPressed: favorites == 0
                   ? null
@@ -664,6 +649,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ],
         ),
+        const SizedBox(height: 14),
+        CaptureTile(l10n: l),
       ],
     );
   }
@@ -852,8 +839,8 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  /// The only footer settings needs: the app version and the way back to the
-  /// defaults.  Engine details and diagnostics belong in About, not here.
+  /// The footer carries the app version, the licence list and the way back to
+  /// the defaults.  Engine details and diagnostics belong in About, not here.
   Widget _footer(BuildContext context, L10n l) {
     final c = context.colors;
     return SoftCard(
@@ -886,17 +873,29 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 12),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: OutlinedButton.icon(
-              onPressed: () => _confirmReset(l),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: c.warning,
-                side: BorderSide(color: c.warning.withValues(alpha: 0.5)),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => LicencesPage(l10n: l),
+                  ),
+                ),
+                icon: const Icon(Icons.gavel_rounded, size: 17),
+                label: Text(l.t('ui.licences')),
               ),
-              icon: const Icon(Icons.restart_alt_rounded, size: 17),
-              label: Text(l.t('ui.restore_defaults_2')),
-            ),
+              OutlinedButton.icon(
+                onPressed: () => _confirmReset(l),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.warning,
+                  side: BorderSide(color: c.warning.withValues(alpha: 0.5)),
+                ),
+                icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                label: Text(l.t('ui.restore_defaults_2')),
+              ),
+            ],
           ),
         ],
       ),
@@ -999,10 +998,14 @@ class _QuickChip extends StatelessWidget {
             duration: OdeMotion.of(context, const Duration(milliseconds: 160)),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: selected ? c.accentSoft : Colors.transparent,
+              color: selected
+                  ? c.accent.withValues(alpha: 0.10)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(100),
               border: Border.all(
-                color: selected ? c.accent : c.line,
+                color: selected
+                    ? c.accent.withValues(alpha: 0.55)
+                    : c.line,
                 width: selected ? 1.3 : 1,
               ),
             ),
@@ -1014,8 +1017,8 @@ class _QuickChip extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'Vazirmatn',
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? c.accent : c.text,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: c.text,
                   ),
                 ),
               ],
@@ -1157,11 +1160,13 @@ class _SettingsIndexItem extends StatelessWidget {
           duration: OdeMotion.of(context, const Duration(milliseconds: 160)),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
           decoration: BoxDecoration(
-            color: selected ? c.accentSoft : Colors.transparent,
+            color: selected
+                ? c.accent.withValues(alpha: 0.10)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(11),
             border: Border.all(
               color: selected
-                  ? c.accent.withValues(alpha: 0.3)
+                  ? c.accent.withValues(alpha: 0.4)
                   : Colors.transparent,
             ),
           ),
@@ -1179,7 +1184,7 @@ class _SettingsIndexItem extends StatelessWidget {
                     fontFamily: 'Vazirmatn',
                     fontSize: 12.5,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? c.accent : c.text,
+                    color: c.text,
                   ),
                 ),
               ),
@@ -1248,11 +1253,15 @@ class _OptionTile extends StatelessWidget {
             duration: OdeMotion.of(context, const Duration(milliseconds: 170)),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
-              color: selected ? c.accentSoft : c.cardAlt,
+              color: selected
+                  ? c.accent.withValues(alpha: 0.08)
+                  : c.cardAlt,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: selected ? c.accent : c.line,
-                width: selected ? 1.4 : 1,
+                color: selected
+                    ? c.accent.withValues(alpha: 0.6)
+                    : c.line,
+                width: selected ? 1.3 : 1,
               ),
             ),
             child: Row(
@@ -1272,7 +1281,7 @@ class _OptionTile extends StatelessWidget {
                           fontFamily: 'Vazirmatn',
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: selected ? c.accent : c.text,
+                          color: c.text,
                         ),
                       ),
                       if (subtitle != null)
@@ -1283,7 +1292,7 @@ class _OptionTile extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: 'Vazirmatn',
                             fontSize: 11,
-                            color: selected ? c.accent : c.muted,
+                            color: c.muted,
                           ),
                         ),
                     ],
@@ -1334,11 +1343,15 @@ class _PaletteTile extends StatelessWidget {
             duration: OdeMotion.of(context, const Duration(milliseconds: 170)),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
             decoration: BoxDecoration(
-              color: selected ? c.accentSoft : c.cardAlt,
+              color: selected
+                  ? c.accent.withValues(alpha: 0.08)
+                  : c.cardAlt,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: selected ? c.accent : c.line,
-                width: selected ? 1.4 : 1,
+                color: selected
+                    ? c.accent.withValues(alpha: 0.6)
+                    : c.line,
+                width: selected ? 1.3 : 1,
               ),
             ),
             child: Row(
@@ -1365,7 +1378,7 @@ class _PaletteTile extends StatelessWidget {
                       fontFamily: 'Vazirmatn',
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: selected ? c.accent : c.text,
+                      color: c.text,
                     ),
                   ),
                 ),

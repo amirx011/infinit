@@ -256,17 +256,16 @@ rasteriser.
 
 ## 10a. The workbench layout and the keyboard
 
-`TwoPaneWorkbench` (`app/lib/src/ux/two_pane.dart`) puts the input on the left
-and the answer on the right once the content area is at least 940 dp wide and
-the window is at least 640 dp tall; below either bound it keeps the single
-column. The divider is a 12 dp hit area with a 1 dp line that thickens and
-takes the accent colour when focused. It can be dragged, focused and moved with
-the arrow keys, and exposes increase/decrease semantics for screen readers. The
-split ratio is remembered per workbench for the session.
+`TwoPaneWorkbench` (`app/lib/src/ux/two_pane.dart`) is the shared wrapper for
+every solver page: the problem, the answer and the graph follow each other in
+one scroll at every width. A wide window gets the full plot width instead of a
+narrow column, and a phone reads the same order without a breakpoint. The name
+is kept so the workbench pages do not churn; the split, the draggable divider
+and the per-workbench ratio are gone.
 
-Each pane scrolls on its own, so the input stays in place while a long solution
-is read. The pane height follows the window, not the content, which is why the
-short-window rule exists: two 300 dp strips are worse than one page.
+The shell header sits above the scroll area, so Back, search and the menu stay
+reachable at the bottom of a long solution. Page content scrolls underneath it,
+and a drag dismisses the keyboard on a phone.
 
 | Shortcut | Action |
 |---|---|

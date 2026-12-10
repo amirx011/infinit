@@ -1,7 +1,7 @@
 {
  "__meta.english_name": "German",
  "__meta.native_name": "Deutsch",
- "__meta.order": "5",
+ "__meta.order": "3",
  "__meta.rtl": "false",
  "check.a_matching_solver_is_reported": "Ein passender Löser wird gemeldet",
  "check.abel_identity": "Abels Identität gilt",
@@ -4040,5 +4040,15 @@
  "ui.solve_anything": "Alles lösen",
  "ui.solve_anything_hint": "Gib eine Gleichung, einen Ausdruck, eine Ableitung, ein Integral, einen Grenzwert oder eine Matrix ein.",
  "ui.solve_button": "Lösen",
- "error.no_real_roots": "Diese Gleichung hat im unterstützten Bereich keine reellen Nullstellen."
+ "error.no_real_roots": "Diese Gleichung hat im unterstützten Bereich keine reellen Nullstellen.",
+ "ui.handwriting_corpus": "Handschriftproben",
+ "ui.handwriting_corpus_subtitle": "Die Striche und die bestätigte Formel werden nur auf diesem Gerät gespeichert und zur Verbesserung der Handschrifterkennung verwendet.",
+ "ui.capture_count": "{count} Proben gespeichert",
+ "ui.capture_export": "Exportieren",
+ "ui.capture_clear": "Proben löschen",
+ "ui.capture_clear_confirm": "Alle gespeicherten Handschriftproben löschen? Das lässt sich nicht rückgängig machen.",
+ "ui.capture_cleared": "Proben gelöscht",
+ "ui.capture_exported": "Gespeichert unter {path}",
+ "ui.capture_export_failed": "Die Proben konnten nicht exportiert werden",
+ "ui.capture_full": "Das Probenlimit ist erreicht; exportieren und löschen Sie, bevor Sie weitere sammeln."
 }

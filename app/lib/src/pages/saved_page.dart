@@ -1,9 +1,9 @@
-// History.
+// Saved problems.
 //
-// The home page shows a short "Continue" strip; this page is the full record.
-// Everything is local: the entries are the same rows the workbench writes after
-// a successful solve, so opening one restores its input instead of recomputing
-// it from a screenshot.
+// Everything here is local and reader-chosen: a row appears only after the
+// bookmark on a result is tapped, so the list never fills with work the reader
+// merely looked at.  Opening a row restores its input and fields instead of
+// recomputing it from a screenshot.
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
@@ -13,12 +13,12 @@ import '../library.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// The drawer label and icon for a page, so a history row names the workbench
+/// The drawer label and icon for a page, so a saved row names the workbench
 /// exactly as the catalog does.
-typedef HistoryDestination = ({String label, IconData icon});
+typedef SavedDestination = ({String label, IconData icon});
 
-class HistoryPage extends StatefulWidget {
-  const HistoryPage({
+class SavedPage extends StatefulWidget {
+  const SavedPage({
     super.key,
     required this.l10n,
     required this.onOpen,
@@ -28,18 +28,17 @@ class HistoryPage extends StatefulWidget {
 
   final L10n l10n;
   final ValueChanged<LibraryEntry> onOpen;
-  final HistoryDestination? Function(int page) destinationFor;
+  final SavedDestination? Function(int page) destinationFor;
   final String Function(int page) areaFor;
 
   @override
-  State<HistoryPage> createState() => _HistoryPageState();
+  State<SavedPage> createState() => _SavedPageState();
 }
 
-class _HistoryPageState extends State<HistoryPage> {
+class _SavedPageState extends State<SavedPage> {
   final _search = TextEditingController();
   String _query = '';
   String? _area;
-  bool _favoritesOnly = false;
 
   @override
   void dispose() {
@@ -52,7 +51,7 @@ class _HistoryPageState extends State<HistoryPage> {
     final l = widget.l10n;
     final c = context.colors;
     final settings = SettingsScope.of(context);
-    final source = _favoritesOnly ? settings.favorites : settings.recent;
+    final source = settings.favorites;
     final query = _query.trim().toLowerCase();
 
     final areas = <String>{
@@ -73,39 +72,12 @@ class _HistoryPageState extends State<HistoryPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: false,
-                    icon: const Icon(Icons.history_rounded, size: 17),
-                    label: Text(l.t('ui.recent_problems')),
-                  ),
-                  ButtonSegment(
-                    value: true,
-                    icon: const Icon(Icons.bookmark_outline_rounded, size: 17),
-                    label: Text(l.t('ui.favorite_problems')),
-                  ),
-                ],
-                selected: {_favoritesOnly},
-                onSelectionChanged: (value) => setState(() {
-                  _favoritesOnly = value.first;
-                  _area = null;
-                }),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: OdeSpace.lg),
         TextField(
           controller: _search,
           onChanged: (value) => setState(() => _query = value),
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: l.t('ui.search_history'),
+            hintText: l.t('ui.search_favorites'),
             prefixIcon: Icon(Icons.search_rounded, color: c.muted),
             suffixIcon: _search.text.isEmpty
                 ? null
@@ -141,21 +113,18 @@ class _HistoryPageState extends State<HistoryPage> {
         ],
         const SizedBox(height: OdeSpace.lg),
         if (entries.isEmpty)
-          _EmptyHistory(
+          _EmptySaved(
             l10n: l,
-            favorites: _favoritesOnly,
             filtered: query.isNotEmpty || _area != null,
           )
         else
           for (final entry in entries) ...[
-            _HistoryRow(
+            _SavedRow(
               entry: entry,
               l10n: l,
               destination: widget.destinationFor(entry.page),
               area: widget.areaFor(entry.page),
-              isFavorite: settings.isFavorite(entry),
               onOpen: () => widget.onOpen(entry),
-              onFavorite: () => settings.toggleFavorite(entry),
               onDelete: () => _delete(context, settings, entry),
             ),
             const SizedBox(height: OdeSpace.sm),
@@ -171,29 +140,16 @@ class _HistoryPageState extends State<HistoryPage> {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     final l = widget.l10n;
-    // Capture the list the row came from: the Undo action must restore it
-    // even if the user switches tabs before tapping.
-    final fromFavorites = _favoritesOnly;
-    if (fromFavorites) {
-      await settings.removeFavorite(entry);
-    } else {
-      await settings.removeRecent(entry);
-    }
+    await settings.removeFavorite(entry);
     if (!mounted) return;
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(l.t('ui.history_row_removed')),
+          content: Text(l.t('ui.favorite_removed')),
           action: SnackBarAction(
             label: l.t('ui.undo'),
-            onPressed: () {
-              if (fromFavorites) {
-                settings.restoreFavorite(entry);
-              } else {
-                settings.restoreRecent(entry);
-              }
-            },
+            onPressed: () => settings.restoreFavorite(entry),
           ),
         ),
       );
@@ -215,7 +171,7 @@ class _FilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Material(
-      color: selected ? c.accentSoft : c.card,
+      color: selected ? c.accent.withValues(alpha: 0.10) : c.card,
       borderRadius: BorderRadius.circular(OdeRadius.pill),
       child: InkWell(
         onTap: onTap,
@@ -243,25 +199,21 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({
+class _SavedRow extends StatelessWidget {
+  const _SavedRow({
     required this.entry,
     required this.l10n,
     required this.destination,
     required this.area,
-    required this.isFavorite,
     required this.onOpen,
-    required this.onFavorite,
     required this.onDelete,
   });
 
   final LibraryEntry entry;
   final L10n l10n;
-  final HistoryDestination? destination;
+  final SavedDestination? destination;
   final String area;
-  final bool isFavorite;
   final VoidCallback onOpen;
-  final VoidCallback onFavorite;
   final VoidCallback onDelete;
 
   @override
@@ -346,23 +298,6 @@ class _HistoryRow extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: isFavorite
-                    ? l10n.t('ui.remove_from_favorites')
-                    : l10n.t('ui.add_to_favorites'),
-                onPressed: onFavorite,
-                icon: Icon(
-                  isFavorite
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_outline_rounded,
-                  size: 19,
-                  color: isFavorite ? c.accent : c.muted,
-                ),
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(38, 38),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
-              IconButton(
                 tooltip: l10n.t('ui.delete'),
                 onPressed: onDelete,
                 icon: Icon(
@@ -383,25 +318,16 @@ class _HistoryRow extends StatelessWidget {
   }
 }
 
-class _EmptyHistory extends StatelessWidget {
-  const _EmptyHistory({
-    required this.l10n,
-    required this.favorites,
-    required this.filtered,
-  });
+class _EmptySaved extends StatelessWidget {
+  const _EmptySaved({required this.l10n, required this.filtered});
 
   final L10n l10n;
-  final bool favorites;
   final bool filtered;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final key = filtered
-        ? 'ui.no_history_matches'
-        : favorites
-        ? 'ui.no_favorites_yet'
-        : 'ui.history_empty';
+    final key = filtered ? 'ui.no_favorites_matches' : 'ui.no_favorites_yet';
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: OdeSpace.xxl,
@@ -414,11 +340,7 @@ class _EmptyHistory extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Icon(
-            favorites ? Icons.bookmark_outline_rounded : Icons.history_rounded,
-            size: 34,
-            color: c.muted,
-          ),
+          Icon(Icons.bookmark_outline_rounded, size: 34, color: c.muted),
           const SizedBox(height: OdeSpace.md),
           Text(
             l10n.t(key),

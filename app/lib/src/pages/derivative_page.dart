@@ -429,8 +429,6 @@ class _DerivativePageState extends State<DerivativePage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'derivative',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: () => _compute(1),
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,

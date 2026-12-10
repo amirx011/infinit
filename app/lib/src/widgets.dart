@@ -1102,33 +1102,58 @@ class ResultView extends StatelessWidget {
     }
 
     final answer = _answerText;
-    return Wrap(
-      spacing: OdeSpace.sm,
-      runSpacing: OdeSpace.sm,
-      children: [
-        if (answer.isNotEmpty)
-          button(Icons.copy_rounded, l10n.t('ui.copy_answer'), () async {
-            await Clipboard.setData(ClipboardData(text: answer));
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
-          }),
-        if (_answerLatex.isNotEmpty)
-          button(Icons.code_rounded, l10n.t('ui.copy_latex'), () async {
-            await Clipboard.setData(ClipboardData(text: _answerLatex));
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
-          }),
-        if (entry != null && settings != null)
-          button(
-            saved ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
-            l10n.t(saved ? 'ui.saved_problem' : 'ui.save_problem'),
-            () => settings.toggleFavorite(entry),
-          ),
-        if (onEditInput != null)
-          button(Icons.edit_outlined, l10n.t('ui.edit_input'), onEditInput!),
-      ],
+    final actions = <Widget>[
+      if (answer.isNotEmpty)
+        button(Icons.copy_rounded, l10n.t('ui.copy_answer'), () async {
+          await Clipboard.setData(ClipboardData(text: answer));
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
+        }),
+      if (_answerLatex.isNotEmpty)
+        button(Icons.code_rounded, l10n.t('ui.copy_latex'), () async {
+          await Clipboard.setData(ClipboardData(text: _answerLatex));
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
+        }),
+      if (entry != null && settings != null)
+        button(
+          saved ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
+          l10n.t(saved ? 'ui.saved_problem' : 'ui.save_problem'),
+          () => settings.toggleFavorite(entry),
+        ),
+      if (onEditInput != null)
+        button(Icons.edit_outlined, l10n.t('ui.edit_input'), onEditInput!),
+    ];
+    // On a phone the four actions used to break into a row of three and a
+    // lonely fourth. Equal halves keep the block square; the narrowest phones
+    // and very large text keep the free-flowing wrap so a label never has to
+    // squeeze into a half-width button.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final canPair =
+            constraints.maxWidth >= 330 &&
+            constraints.maxWidth < 560 &&
+            MediaQuery.textScalerOf(context).scale(1) <= 1.3 &&
+            actions.length.isEven;
+        if (!canPair) {
+          return Wrap(
+            spacing: OdeSpace.sm,
+            runSpacing: OdeSpace.sm,
+            children: actions,
+          );
+        }
+        final half = (constraints.maxWidth - OdeSpace.sm) / 2;
+        return Wrap(
+          spacing: OdeSpace.sm,
+          runSpacing: OdeSpace.sm,
+          children: [
+            for (final action in actions)
+              SizedBox(width: half, child: action),
+          ],
+        );
+      },
     );
   }
 

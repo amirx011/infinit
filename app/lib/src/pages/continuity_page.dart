@@ -347,8 +347,6 @@ class _ContinuityPageState extends State<ContinuityPage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'continuity',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _compute,
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,

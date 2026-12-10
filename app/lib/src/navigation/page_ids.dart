@@ -17,7 +17,7 @@ const int kLastPageIndex = 218;
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
 /// `_navSections`.
-const int kHistoryPage = 163;
+const int kSavedPage = 163;
 const int kAboutPage = 164;
 const int kUniversalSolverPage = 165;
 const int kDeHomePage = 166;

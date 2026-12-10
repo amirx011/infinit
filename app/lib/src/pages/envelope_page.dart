@@ -434,8 +434,6 @@ class _EnvelopePageState extends State<EnvelopePage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'envelope',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _solve,
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,

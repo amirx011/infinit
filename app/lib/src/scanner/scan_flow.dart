@@ -24,6 +24,7 @@ import '../scanner_engine.dart';
 import '../theme.dart';
 import 'board.dart';
 import 'camera_page.dart';
+import 'capture_store.dart';
 import 'desktop_import.dart';
 import 'perspective.dart';
 
@@ -141,6 +142,7 @@ Future<ScanOutcome?> scanExpression(
           bytes: acquired.bytes,
           allowCrop: picked != ScanSource.ink,
           initialReading: acquired.reading,
+          ink: acquired.ink,
         ),
       ),
     );
@@ -151,11 +153,8 @@ Future<ScanOutcome?> scanExpression(
 
 /// One capture for the chosen source: a gallery picker or the handwriting
 /// board. The camera is handled above.
-Future<({Uint8List bytes, ScanResult? reading})?> _acquire(
-  BuildContext context,
-  ScanSource source,
-  L10n text,
-) async {
+Future<({Uint8List bytes, ScanResult? reading, Map<String, dynamic>? ink})?>
+_acquire(BuildContext context, ScanSource source, L10n text) async {
   switch (source) {
     case ScanSource.camera:
       return null;
@@ -163,7 +162,7 @@ Future<({Uint8List bytes, ScanResult? reading})?> _acquire(
       final file = await openFile(acceptedTypeGroups: const [_imageTypes]);
       if (file == null) return null;
       try {
-        return (bytes: await file.readAsBytes(), reading: null);
+        return (bytes: await file.readAsBytes(), reading: null, ink: null);
       } catch (_) {
         if (!context.mounted) return null;
         await showDialog<void>(
@@ -197,13 +196,13 @@ Future<({Uint8List bytes, ScanResult? reading})?> _acquire(
             .showSnackBar(SnackBar(content: Text(text.t('scan.error.image'))));
         return null;
       }
-      return (bytes: image.bytes, reading: null);
+      return (bytes: image.bytes, reading: null, ink: null);
     case ScanSource.ink:
       final capture = await Navigator.of(context).push<BoardCapture>(
         MaterialPageRoute(builder: (_) => HandwritingBoardPage(l10n: text)),
       );
       if (capture == null) return null;
-      return (bytes: capture.bytes, reading: capture.reading);
+      return (bytes: capture.bytes, reading: capture.reading, ink: capture.ink);
     case ScanSource.type:
       return null;
   }
@@ -354,6 +353,8 @@ class ScanFlowPage extends StatefulWidget {
     this.allowCrop = true,
     this.debugResult,
     this.initialReading,
+    this.ink,
+    this.captureStore,
   });
 
   final L10n l10n;
@@ -362,6 +363,15 @@ class ScanFlowPage extends StatefulWidget {
   /// A reading that already belongs to [bytes], as the handwriting board
   /// produces. It skips recognition so the board's per-symbol fixes survive.
   final ScanResult? initialReading;
+
+  /// The strokes behind [bytes] when the board produced them. The review screen
+  /// records a training sample from them, but only after the user confirms the
+  /// expression, so the stored label is what they accepted rather than what the
+  /// model guessed.
+  final Map<String, dynamic>? ink;
+
+  /// Test-only override for the opt-in corpus store.
+  final CaptureStore? captureStore;
 
   /// Test-only: open straight on the review screen with this reading, so the
   /// widget tests can cover every result state (valid, needs review, failed,
@@ -869,9 +879,64 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
     final result = _result;
     final image = _cropped ?? widget.bytes;
     if (result == null) return;
-    Navigator.of(
-      context,
-    ).pop(ScanOutcome(result: result, image: image, text: _editor.text.trim()));
+    final text = _editor.text.trim();
+    unawaited(_rememberSample(result, text));
+    Navigator.of(context)
+        .pop(ScanOutcome(result: result, image: image, text: text));
+  }
+
+  /// Records one opt-in corpus sample when the scan started on the board. The
+  /// label is the accepted text, so an edit in the review editor is what gets
+  /// stored; the model's own reading is kept beside it for comparison.
+  ///
+  /// Capture is a background convenience: a parse, write or format failure must
+  /// never leak into the scan flow, so every error is swallowed here.
+  Future<void> _rememberSample(ScanResult result, String text) async {
+    try {
+      await _recordSample(result, text);
+    } catch (_) {
+      // The user already has their result; a lost sample is not their problem.
+    }
+  }
+
+  Future<void> _recordSample(ScanResult result, String text) async {
+    final ink = widget.ink;
+    if (ink == null || text.isEmpty) return;
+    final store = widget.captureStore ?? CaptureStore();
+    if (!await store.isEnabled()) return;
+    // The label is what the model should emit for this ink. An unedited
+    // confirmation has that string already: the model's own LaTeX. An edit has
+    // no LaTeX yet, so ask the formatter for the display form of the text the
+    // user confirmed. `parse` cannot be used here: it canonicalises, so "2+3"
+    // comes back as "5", which would teach the model to read the ink as a
+    // different expression.
+    var latex = text == result.expression ? result.latex : '';
+    if (latex.isEmpty) {
+      try {
+        final formatted = await NativeEngine.instance.solveAsync({
+          'mode': 'format',
+          'input': text,
+          'lang': 'en',
+        });
+        latex = formatted.latex;
+      } catch (_) {
+        // A failed format only costs the sample, never the scan.
+      }
+    }
+    if (latex.isEmpty) return;
+    final width = (ink['width'] as num?)?.toDouble() ?? 0;
+    final height = (ink['height'] as num?)?.toDouble() ?? 0;
+    await store.append(
+      CaptureStore.boardSample(
+        latex: latex,
+        expression: text,
+        strokes: (ink['strokes'] as List?) ?? const [],
+        typed: (ink['typed'] as List?) ?? const [],
+        canvas: Size(width, height),
+        edited: _edited,
+        originalLatex: result.latex,
+      ),
+    );
   }
 
   /// Desktop shortcuts from the plan: Esc leaves the flow, Ctrl+Enter confirms

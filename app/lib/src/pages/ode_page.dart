@@ -8,7 +8,6 @@ import '../native_engine.dart';
 import '../scanner/scan_button.dart';
 import '../theme.dart';
 import '../ux/math_input.dart';
-import '../ux/solve_journal.dart';
 import '../ux/two_pane.dart';
 import '../widgets.dart';
 
@@ -131,7 +130,6 @@ class _OdePageState extends State<OdePage> {
         _result = result;
         _busy = false;
       });
-      context.recordSolve(text, result);
       revealWidget(_resultKey);
     } on EngineCancelled {
       if (mounted) setState(() => _busy = false);
@@ -437,8 +435,6 @@ class _OdePageState extends State<OdePage> {
             ),
           );
     return TwoPaneWorkbench(
-      storageKey: 'ode',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _solve,
       onFocusInput: () => _inputFocus.requestFocus(),
       onClear: _clear,

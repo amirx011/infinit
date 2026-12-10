@@ -132,7 +132,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('infinit'), findsOneWidget);
-    expect(find.text('Type a problem, or scan or write it'), findsOneWidget);
+    expect(find.text('Type here…'), findsOneWidget);
     expect(find.text('Areas'), findsOneWidget);
     expect(find.text('Examples'), findsWidgets);
     expect(find.text('Differential equations'), findsWidgets);
@@ -146,7 +146,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('Type a problem, or scan or write it'));
+    await tester.tap(find.text('Type here…'));
     await tester.pumpAndSettle();
     expect(find.text('Solve anything'), findsWidgets);
 
@@ -166,7 +166,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('Type a problem, or scan or write it'));
+    await tester.tap(find.text('Type here…'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '[[1, 2], [3, 4]]');
     await tester.tap(find.widgetWithText(FilledButton, 'Solve'));
@@ -434,7 +434,7 @@ void main() {
       'خانه',
       'همهٔ ماژول‌ها',
       'کتابخانهٔ آموزشی',
-      'تاریخچه',
+      'نشان‌شده‌ها',
       'تنظیمات',
       'درباره',
       'دسترسی سریع',
@@ -1162,7 +1162,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(
-      find.text('یک مسئله بنویس، یا اسکن کن یا با دست بنویس'),
+      find.text('Type here…'),
       findsOneWidget,
     );
     expect(find.text('شاخه‌ها'), findsOneWidget);

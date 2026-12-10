@@ -45,14 +45,14 @@ No internet connection is needed: no sign-up, no data sent anywhere, no ads and 
 
 ### 6 languages, including right-to-left
 
-English, Persian, German, Spanish, French and Russian. Persian flips the whole layout to right-to-left. Light, dark and system themes, six accent palettes and a high-contrast mode.
+English, Spanish, French, German, Persian and Russian. Persian flips the whole layout to right-to-left. Light, dark and system themes, six accent palettes and a high-contrast mode.
 
 ## What's new
 
 - A new look with header and drawer navigation; no bottom dock and no first-run tour.
 - The handwriting board and scan review now name the reader that produced the reading.
 - The matrix editor behaves like a spreadsheet: Tab and arrow keys move, a block can be pasted.
-- A two-pane workbench on wide screens, one column on phones.
+- A workbench that reads top to bottom on every screen: problem, answer, then graph.
 - Study articles link to the workbench they belong to.
 
 ## Keywords

@@ -5,7 +5,7 @@ catalogue carries the same keys, so the app never shows a raw key, but the four
 other catalogues lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,488 such keys today (5,952 strings over four
+   English value. There are 1,476 such keys today (5,904 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
    catalogues translate the main UI, but 2, 531 to 2, 572 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,518 keys).
+- `en.json` — source language (5,528 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,10 +28,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 4, 086 | 1,488 | 2, 569 |
-| `es` | 4, 086 | 1,488 | 2, 543 |
-| `fr` | 4, 086 | 1,488 | 2, 572 |
-| `ru` | 4, 086 | 1,488 | 2, 531 |
+| `de` | 4, 052 | 1,476 | 2, 569 |
+| `es` | 4, 052 | 1,476 | 2, 543 |
+| `fr` | 4, 052 | 1,476 | 2, 572 |
+| `ru` | 4, 052 | 1,476 | 2, 531 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 study articles, UI descriptions, ODE notes, topic notes, error sentences,
@@ -40,7 +40,7 @@ smaller groups. The Phase 2 geometry workbenches and the global surface
 workbench add topic, field, choice, step, check, warning and error strings to
 the same groups.
 
-The 1,488 missing keys are the work of recent UI work: shell, input
+The 1,476 missing keys are the work of recent UI work: shell, input
 workbench, result actions, method names and reasons, curriculum topics,
 Persian numerals and the geometry campaign workbenches. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -55,24 +55,24 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `scan.board_unreadable` `scan.low_confidence` `scan.matrix.paste`
 `scan.read_by.template` `scan.result.not_found` `ui.about.app_licence`
 `ui.about.engine` `ui.about.engine_missing` `ui.about.privacy_body`
-`ui.about.privacy_title` `ui.about.tagline` `ui.about.third_party`
-`ui.about.third_party_subtitle` `ui.about.version` `ui.about_engine_version`
+`ui.about.privacy_title` `ui.about.tagline`
+`ui.about.version` `ui.about_engine_version`
 `ui.add_to_favorites` `ui.all_areas` `ui.all_modules` `ui.answer` `ui.answer_appears_here`
 `ui.approximate_rk4` `ui.area.applications` `ui.area.applications.blurb` `ui.area.calculus`
 `ui.area.calculus.blurb` `ui.area.de` `ui.area.de.blurb` `ui.area.geometry`
 `ui.area.geometry.blurb` `ui.area.linalg` `ui.area.linalg.blurb` `ui.area.workbenches`
 `ui.area.workbenches.blurb` `ui.areas` `ui.ask_hint` `ui.ask_scan` `ui.ask_type`
 `ui.ask_write` `ui.browse_modules` `ui.browse_modules_subtitle` `ui.cancelled`
-`ui.check_by_substitution` `ui.clear_favorites` `ui.clear_history` `ui.clear_input_shortcut`
-`ui.collapse_all` `ui.continue` `ui.copy_answer` `ui.copy_latex`
+`ui.check_by_substitution` `ui.clear_favorites` `ui.clear_input_shortcut`
+`ui.collapse_all` `ui.copy_answer` `ui.copy_latex`
 `ui.could_not_draw_the_plot` `ui.data` `ui.data_subtitle` `ui.delete` `ui.edit_input`
 `ui.engine_timed_out` `ui.example.derivative` `ui.example.integral`
 `ui.example.second_order` `ui.example.separable` `ui.example.series` `ui.expand_all`
-`ui.families` `ui.favorite_count` `ui.favorite_problems` `ui.favorites_cleared`
+`ui.families` `ui.favorite_count` `ui.favorite_problems` `ui.favorite_removed` `ui.favorites_cleared`
 `ui.first_order_not_matched` `ui.focus_input_shortcut` `ui.graph` `ui.hide_keypad`
 `ui.higher_order_not_matched` `ui.hint_check_syntax` `ui.hint_simplify_or_numeric`
-`ui.hint_unsupported_family` `ui.history` `ui.history_cleared` `ui.history_empty`
-`ui.history_row_removed` `ui.input_problem_decimal` `ui.input_problem_extra`
+`ui.hint_unsupported_family`
+`ui.input_problem_decimal` `ui.input_problem_extra`
 `ui.input_problem_trailing` `ui.input_problem_unclosed` `ui.keypad_calculus`
 `ui.keypad_functions` `ui.keypad_letters` `ui.keypad_numbers` `ui.keypad_symbols` `ui.lab`
 `ui.licences_app` `ui.licences_font_note` `ui.licences_fonts`
@@ -85,11 +85,11 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.method.numeric` `ui.method.reduction_of_order` `ui.method.rewrite` `ui.method.riccati`
 `ui.method.runge_kutta` `ui.method.separable` `ui.method.special_function`
 `ui.method.undetermined_coefficients` `ui.method.variation_of_parameters`
-`ui.no_favorites_yet` `ui.no_history_matches`
+`ui.no_favorites_matches` `ui.no_favorites_yet`
 `ui.numeric_graph_note` `ui.persian_digits` `ui.persian_digits_subtitle` `ui.plot_timed_out`
-`ui.preview` `ui.preview_unavailable` `ui.problem` `ui.quick_areas` `ui.recent_count`
-`ui.recent_problems` `ui.recognition` `ui.recognition_subtitle` `ui.recognizer_builtin` `ui.recognizer_builtin_subtitle` `ui.remove_from_favorites` `ui.resize_panes`
-`ui.save_problem` `ui.saved_problem` `ui.search_history` `ui.see_all` `ui.show_keypad` `ui.solve_shortcut` `ui.steps`
+`ui.preview` `ui.preview_unavailable` `ui.problem` `ui.quick_areas`
+`ui.recognition` `ui.recognition_subtitle` `ui.recognizer_builtin` `ui.recognizer_builtin_subtitle` `ui.remove_from_favorites`
+`ui.save_problem` `ui.saved_problem` `ui.search_favorites` `ui.see_all` `ui.show_keypad` `ui.solve_shortcut` `ui.steps`
 `ui.study_library` `ui.try_a_smaller_interval` `ui.try_again`
 `ui.type_a_function_and_a_centre_and_solve` `ui.type_a_limit_and_solve`
 `ui.type_a_problem_and_solve` `ui.type_a_series_and_solve` `ui.type_an_equation_and_solve`

@@ -17,7 +17,6 @@ import '../scanner/matrix_input.dart';
 import '../solid_preview.dart';
 import '../theme.dart';
 import '../topic_catalog.dart';
-import '../ux/solve_journal.dart';
 import '../ux/two_pane.dart';
 import '../widgets.dart';
 
@@ -151,7 +150,6 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         _params = params;
         _busy = false;
       });
-      if (r.ok) _record(r);
       revealWidget(_resultKey);
     } on EngineCancelled {
       if (mounted) setState(() => _busy = false);
@@ -163,30 +161,6 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         _busy = false;
       });
     }
-  }
-
-  /// Reports the solved problem to the local library.  The primary input is
-  /// the first expression field, which is the one the reader thinks of as "the
-  /// problem"; the rest travel along so the workbench reopens exactly.
-  void _record(SolveResult r) {
-    final journal = SolveJournal.maybeOf(context);
-    if (journal == null) return;
-    final fields = <String, String>{
-      for (final entry in _controllers.entries) entry.key: entry.value.text,
-    };
-    String primary = '';
-    for (final field in widget.spec.fields) {
-      if (field.numeric || field.choices.isNotEmpty) continue;
-      primary = _controllers[field.key]?.text.trim() ?? '';
-      if (primary.isNotEmpty) break;
-    }
-    if (primary.isEmpty) {
-      primary = _controllers.values
-          .map((controller) => controller.text.trim())
-          .firstWhere((text) => text.isNotEmpty, orElse: () => '');
-    }
-    final answer = r.solution?.plain ?? r.explicitY?.plain ?? r.error;
-    journal.record(primary, answer, fields);
   }
 
   static const Set<String> _wideKeys = <String>{
@@ -401,8 +375,6 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'topic-${spec.id}',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _run,
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,

@@ -8,7 +8,6 @@ import '../scanner/scan_button.dart';
 import '../theme.dart';
 import '../ux/math_input.dart';
 import '../ux/two_pane.dart';
-import '../ux/solve_journal.dart';
 import '../widgets.dart';
 
 /// Limits: value at a point from both sides (or one side), with the limit laws,
@@ -139,7 +138,6 @@ class _LimitPageState extends State<LimitPage> {
         _result = r;
         _busy = false;
       });
-      context.recordSolve(text, r);
       revealWidget(_resultKey);
     } on EngineCancelled {
       if (mounted) setState(() => _busy = false);
@@ -367,8 +365,6 @@ class _LimitPageState extends State<LimitPage> {
             ),
           );
     return TwoPaneWorkbench(
-      storageKey: 'limit',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _compute,
       onFocusInput: () => _inputFocus.requestFocus(),
       onClear: _clear,

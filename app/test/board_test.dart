@@ -410,4 +410,66 @@ void main() {
     final saved = store.saves.last;
     expect(saved['strokes'], isA<List<dynamic>>());
   });
+
+  testWidgets('using the board returns the ink geometry with the image', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    BoardCapture? captured;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () async {
+                  captured = await Navigator.of(context).push<BoardCapture>(
+                    MaterialPageRoute(
+                      builder: (_) => HandwritingBoardPage(
+                        l10n: l10n,
+                        debugInk: const [
+                          [Offset(100, 120), Offset(180, 200)],
+                        ],
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    // Rasterising the board goes through the real image codec.
+    await tester.runAsync(() async {
+      await tester.tap(find.text(l10n.t('scan.board_use')));
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+
+    expect(captured, isNotNull);
+    expect(captured!.bytes, isNotEmpty);
+    final ink = captured!.ink;
+    expect(ink, isNotNull);
+    expect(ink!['width'], greaterThan(0));
+    expect(ink['height'], greaterThan(0));
+    final strokes = ink['strokes'] as List;
+    expect(strokes, hasLength(1));
+    final stroke = strokes.single as List;
+    expect(stroke, hasLength(2));
+    for (final point in stroke) {
+      expect(point, hasLength(2));
+      expect((point as List)[0], isA<num>());
+      expect(point[1], isA<num>());
+    }
+    expect(ink['typed'], isEmpty);
+  });
 }

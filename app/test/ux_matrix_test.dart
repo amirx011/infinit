@@ -15,11 +15,11 @@ import 'support/ux_harness.dart';
 ///
 ///   flutter test --update-goldens test/ux_matrix_test.dart
 ///
-/// "Desktop" here is 1280 dp: wide enough for the two-pane workbench, still
-/// narrow enough that the shell hides its sidebar. The sidebar carries the
-/// engine version, which would otherwise pin every desktop golden to a build
-/// number. The 1440 dp desktop with the sidebar is captured as a review image
-/// in `reports/ux/after/`.
+/// "Desktop" here is 1280 dp: wide enough for the shell to show its inline
+/// search, still narrow enough that the sidebar is hidden. The sidebar carries
+/// the engine version, which would otherwise pin every desktop golden to a
+/// build number. The 1440 dp desktop with the sidebar is captured as a review
+/// image in `reports/ux/after/`.
 const _sizes = <String, Size>{
   'phone': phoneSize,
   'tablet': tabletSize,

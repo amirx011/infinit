@@ -21,10 +21,15 @@ import 'board_store.dart';
 /// those pixels. Passing the reading along skips a second recognition of the
 /// same strokes on the review screen.
 class BoardCapture {
-  const BoardCapture({required this.bytes, this.reading});
+  const BoardCapture({required this.bytes, this.reading, this.ink});
 
   final Uint8List bytes;
   final ScanResult? reading;
+
+  /// The strokes behind [bytes], in board coordinates, plus what the user typed
+  /// into the board. The review screen needs them to record a training sample
+  /// only after the expression is confirmed.
+  final Map<String, dynamic>? ink;
 }
 
 class HandwritingBoardPage extends StatefulWidget {
@@ -255,6 +260,28 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     image.dispose();
     picture.dispose();
     return data!.buffer.asUint8List();
+  }
+
+  /// The geometry behind the returned image, for the local training corpus.
+  /// It mirrors the autosave snapshot the board already writes, so the same
+  /// rasteriser can rebuild the image on another machine. Null when the board
+  /// holds no ink: a typed-only board has no handwriting to learn from.
+  Map<String, dynamic>? _inkGeometry() {
+    if (_strokes.isEmpty) return null;
+    return {
+      'width': _boardWidth,
+      'height': _boardHeight,
+      'strokes': [
+        for (final stroke in _strokes)
+          [
+            for (final point in stroke) [point.dx.round(), point.dy.round()],
+          ],
+      ],
+      'typed': [
+        for (final entry in _typed)
+          {'text': entry.text, 'x': entry.at.dx, 'y': entry.at.dy},
+      ],
+    };
   }
 
   Future<void> _recognize() async {
@@ -1076,6 +1103,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                                             BoardCapture(
                                               bytes: png,
                                               reading: reading,
+                                              ink: _inkGeometry(),
                                             ),
                                           );
                                         },

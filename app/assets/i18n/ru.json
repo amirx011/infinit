@@ -1,7 +1,7 @@
 {
  "__meta.english_name": "Russian",
  "__meta.native_name": "Русский",
- "__meta.order": "6",
+ "__meta.order": "5",
  "__meta.rtl": "false",
  "check.a_matching_solver_is_reported": "Сообщается о соответствующем решателе",
  "check.abel_identity": "Личность Авеля сохраняется",
@@ -4040,5 +4040,15 @@
  "ui.solve_anything": "Решить что угодно",
  "ui.solve_anything_hint": "Введите уравнение, выражение, производную, интеграл, предел или матрицу.",
  "ui.solve_button": "Решить",
- "error.no_real_roots": "У этого уравнения нет действительных корней в поддерживаемом диапазоне."
+ "error.no_real_roots": "У этого уравнения нет действительных корней в поддерживаемом диапазоне.",
+ "ui.handwriting_corpus": "Образцы почерка",
+ "ui.handwriting_corpus_subtitle": "Штрихи и подтверждённое выражение хранятся только на этом устройстве и используются для улучшения распознавания рукописного текста.",
+ "ui.capture_count": "Сохранено образцов: {count}",
+ "ui.capture_export": "Экспорт",
+ "ui.capture_clear": "Удалить образцы",
+ "ui.capture_clear_confirm": "Удалить все сохранённые образцы? Это действие необратимо.",
+ "ui.capture_cleared": "Образцы удалены",
+ "ui.capture_exported": "Сохранено в {path}",
+ "ui.capture_export_failed": "Не удалось экспортировать образцы",
+ "ui.capture_full": "Достигнут предел образцов; экспортируйте и удалите их, прежде чем собирать новые."
 }

@@ -353,8 +353,6 @@ class _WronskianPageState extends State<WronskianPage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'wronskian',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _solve,
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,

@@ -34,11 +34,7 @@ class AppSettings extends ChangeNotifier {
   static const _copyLatexKey = 'copy_latex';
   static const _desktopModeKey = 'desktop_mode';
   static const _persianDigitsKey = 'persian_digits';
-  static const _recentKey = 'library_recent';
   static const _favoritesKey = 'library_favorites';
-
-  /// How many solved problems the home screen remembers.
-  static const int maxRecent = 12;
 
   final SettingsPersistence _persistence;
 
@@ -61,7 +57,6 @@ class AppSettings extends ChangeNotifier {
   bool _copyLatex = false;
   bool _desktopMode = false;
   bool _persianDigits = false;
-  final List<LibraryEntry> _recent = [];
   final List<LibraryEntry> _favorites = [];
   bool _loaded = false;
 
@@ -86,9 +81,6 @@ class AppSettings extends ChangeNotifier {
 
   /// Persian numerals for counts and labels (never for formulas).
   bool get persianDigits => _persianDigits;
-
-  /// Solved problems, newest first.  The list is capped at [maxRecent].
-  List<LibraryEntry> get recent => List.unmodifiable(_recent);
 
   /// Problems the reader bookmarked, newest first.
   List<LibraryEntry> get favorites => List.unmodifiable(_favorites);
@@ -136,7 +128,6 @@ class AppSettings extends ChangeNotifier {
       _copyLatex = values[_copyLatexKey] == 'true';
       _desktopMode = values[_desktopModeKey] == 'true';
       _persianDigits = values[_persianDigitsKey] == 'true';
-      _readLibrary(values[_recentKey], _recent, maxItems: maxRecent);
       _readLibrary(values[_favoritesKey], _favorites);
     } catch (_) {
       _resetFields();
@@ -314,37 +305,11 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
-  /// Records a successful solve.  The same problem replaces its older row so
-  /// the list stays useful instead of filling with repeated attempts.
-  Future<void> recordSolve({
-    required int page,
-    required String input,
-    required String answer,
-    Map<String, String> fields = const {},
-  }) async {
-    final text = input.trim();
-    if (text.isEmpty) return;
-    final entry = LibraryEntry(
-      page: page,
-      input: text,
-      answer: answer,
-      at: DateTime.now().millisecondsSinceEpoch,
-      fields: fields,
-    );
-    _recent.removeWhere((item) => item.key == entry.key);
-    _recent.insert(0, entry);
-    if (_recent.length > maxRecent) {
-      _recent.removeRange(maxRecent, _recent.length);
-    }
-    notifyListeners();
-    await _persist();
-  }
-
   bool isFavorite(LibraryEntry entry) =>
       _favorites.any((item) => item.key == entry.key);
 
   /// Adds or removes a bookmark.  The stored copy keeps the answer so a
-  /// favourite still shows what it solved after the history is cleared.
+  /// favourite still shows what it solved after the workbench is closed.
   Future<void> toggleFavorite(LibraryEntry entry) async {
     final index = _favorites.indexWhere((item) => item.key == entry.key);
     if (index >= 0) {
@@ -356,28 +321,7 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
-  /// Removes one row from the history.  The caller keeps the entry so the
-  /// delete stays undoable for as long as the snackbar is visible.
-  Future<void> removeRecent(LibraryEntry entry) async {
-    final before = _recent.length;
-    _recent.removeWhere((item) => item.key == entry.key);
-    if (_recent.length == before) return;
-    notifyListeners();
-    await _persist();
-  }
-
-  /// Puts a removed row back where it was, newest first.
-  Future<void> restoreRecent(LibraryEntry entry) async {
-    _recent.removeWhere((item) => item.key == entry.key);
-    _recent.add(entry);
-    _recent.sort((a, b) => b.at.compareTo(a.at));
-    if (_recent.length > maxRecent) {
-      _recent.removeRange(maxRecent, _recent.length);
-    }
-    notifyListeners();
-    await _persist();
-  }
-
+  /// Removes one bookmark; the caller keeps the entry so Undo can restore it.
   Future<void> removeFavorite(LibraryEntry entry) async {
     final before = _favorites.length;
     _favorites.removeWhere((item) => item.key == entry.key);
@@ -386,17 +330,16 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  /// Puts a bookmark back where it was.  Favourites are ordered by the time
+  /// they were saved, newest first, so Undo does not quietly move the row.
   Future<void> restoreFavorite(LibraryEntry entry) async {
-    _favorites.removeWhere((item) => item.key == entry.key);
-    _favorites.add(entry);
-    _favorites.sort((a, b) => b.at.compareTo(a.at));
-    notifyListeners();
-    await _persist();
-  }
-
-  Future<void> clearRecent() async {
-    if (_recent.isEmpty) return;
-    _recent.clear();
+    if (isFavorite(entry)) return;
+    final index = _favorites.indexWhere((item) => item.at <= entry.at);
+    if (index < 0) {
+      _favorites.add(entry);
+    } else {
+      _favorites.insert(index, entry);
+    }
     notifyListeners();
     await _persist();
   }
@@ -408,11 +351,7 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
-  static void _readLibrary(
-    String? raw,
-    List<LibraryEntry> target, {
-    int? maxItems,
-  }) {
+  static void _readLibrary(String? raw, List<LibraryEntry> target) {
     target.clear();
     if (raw == null || raw.isEmpty) return;
     try {
@@ -421,9 +360,6 @@ class AppSettings extends ChangeNotifier {
       for (final row in decoded) {
         final entry = LibraryEntry.fromJson(row);
         if (entry != null) target.add(entry);
-      }
-      if (maxItems != null && target.length > maxItems) {
-        target.removeRange(maxItems, target.length);
       }
     } catch (_) {
       // A damaged row is dropped; the rest of the preferences still load.
@@ -457,7 +393,6 @@ class AppSettings extends ChangeNotifier {
     _copyLatex = false;
     _desktopMode = false;
     _persianDigits = false;
-    _recent.clear();
     _favorites.clear();
   }
 
@@ -494,7 +429,6 @@ class AppSettings extends ChangeNotifier {
       _copyLatexKey: _copyLatex ? 'true' : 'false',
       _desktopModeKey: _desktopMode ? 'true' : 'false',
       _persianDigitsKey: _persianDigits ? 'true' : 'false',
-      _recentKey: jsonEncode([for (final entry in _recent) entry.toJson()]),
       _favoritesKey: jsonEncode([
         for (final entry in _favorites) entry.toJson(),
       ]),

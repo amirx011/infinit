@@ -394,8 +394,6 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'integral_apps',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _run,
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,

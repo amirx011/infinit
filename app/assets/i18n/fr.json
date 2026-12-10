@@ -1,7 +1,7 @@
 {
  "__meta.english_name": "French",
  "__meta.native_name": "Français",
- "__meta.order": "4",
+ "__meta.order": "2",
  "__meta.rtl": "false",
  "check.a_matching_solver_is_reported": "Un solveur correspondant est signalé",
  "check.abel_identity": "L'identité d'Abel tient",
@@ -4040,5 +4040,15 @@
  "ui.solve_anything": "Résoudre n'importe quoi",
  "ui.solve_anything_hint": "Saisissez une équation, une expression, une dérivée, une intégrale, une limite ou une matrice.",
  "ui.solve_button": "Résoudre",
- "error.no_real_roots": "Cette équation n'a pas de racines réelles dans la plage prise en charge."
+ "error.no_real_roots": "Cette équation n'a pas de racines réelles dans la plage prise en charge.",
+ "ui.handwriting_corpus": "Échantillons d'écriture",
+ "ui.handwriting_corpus_subtitle": "Les tracés et l'expression que vous validez restent sur cet appareil et servent à améliorer la reconnaissance de l'écriture.",
+ "ui.capture_count": "{count} échantillons enregistrés",
+ "ui.capture_export": "Exporter",
+ "ui.capture_clear": "Supprimer les échantillons",
+ "ui.capture_clear_confirm": "Supprimer tous les échantillons enregistrés ? Cette action est irréversible.",
+ "ui.capture_cleared": "Échantillons supprimés",
+ "ui.capture_exported": "Enregistré dans {path}",
+ "ui.capture_export_failed": "Impossible d'exporter les échantillons",
+ "ui.capture_full": "La limite d'échantillons est atteinte ; exportez et supprimez avant d'en collecter d'autres."
 }

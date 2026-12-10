@@ -36,7 +36,7 @@ The same engine and the same interface run on Linux, Windows and Android.
 - **Geometry of a curve:** area between curves, volumes of revolution, and arc length.
 - **Multivariable:** partial derivatives, gradients, the Laplacian and directional derivatives.
 
-### Applications and series
+### Integrals and series
 
 Monotonicity, concavity, inflection points and asymptotes; tangent and normal lines; extrema on a closed interval; related rates; the mean value theorems; L'Hôpital's rule; convergence tests with exact sums where a closed form exists.
 
@@ -84,9 +84,9 @@ Nineteen self-contained articles with key ideas, the full explanation, two worke
 
 ### Interface
 
-Dark, light and system themes with six accent palettes, high-contrast mode, reduced motion and four text sizes. Six languages (English, Persian, German, Spanish, French and Russian), with Persian switching the whole layout to right-to-left. On desktop the header carries a command palette (`Ctrl K`) and a side-by-side workbench that can be resized; on phones the same workbench stacks into one column. Keyboard shortcuts, a spreadsheet-style matrix editor and touch-first controls share the same screens.
+Dark, light and system themes with six accent palettes, high-contrast mode, reduced motion and four text sizes. Six languages (English, Spanish, French, German, Persian and Russian), with Persian switching the whole layout to right-to-left. On desktop the header carries a command palette (`Ctrl K`) and a side-by-side workbench that can be resized; on phones the same workbench stacks into one column. Keyboard shortcuts, a spreadsheet-style matrix editor and touch-first controls share the same screens.
 
-Navigation lives in the header and the hamburger drawer: **Lab**, **All modules**, **Study library**, **History**, **Search**, **Settings** and **About**, followed by quick links to the main areas. There is no bottom dock, no permanent sidebar and no first-run tour. Everything is offline: preferences stay on the device and nothing is sent anywhere.
+Navigation lives in the header and the hamburger drawer: **Lab**, **Search**, **All modules**, **Study library**, **Favorites**, **Settings** and **About**, followed by quick links to the main areas. There is no bottom dock, no permanent sidebar and no first-run tour. Everything is offline: preferences stay on the device and nothing is sent anywhere.
 
 ## Limitations
 

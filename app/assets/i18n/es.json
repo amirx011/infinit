@@ -1,7 +1,7 @@
 {
  "__meta.english_name": "Spanish",
  "__meta.native_name": "Español",
- "__meta.order": "3",
+ "__meta.order": "1",
  "__meta.rtl": "false",
  "check.a_matching_solver_is_reported": "Se informa un solucionador coincidente",
  "check.abel_identity": "La identidad de Abel se mantiene.",
@@ -4040,5 +4040,15 @@
  "ui.solve_anything": "Resuelve cualquier cosa",
  "ui.solve_anything_hint": "Escribe una ecuación, expresión, derivada, integral, límite o matriz.",
  "ui.solve_button": "Resolver",
- "error.no_real_roots": "Esta ecuación no tiene raíces reales en el rango admitido."
+ "error.no_real_roots": "Esta ecuación no tiene raíces reales en el rango admitido.",
+ "ui.handwriting_corpus": "Muestras de escritura",
+ "ui.handwriting_corpus_subtitle": "Los trazos y la expresión que confirmas se guardan solo en este dispositivo y se usan para mejorar el reconocimiento de escritura.",
+ "ui.capture_count": "{count} muestras guardadas",
+ "ui.capture_export": "Exportar",
+ "ui.capture_clear": "Borrar muestras",
+ "ui.capture_clear_confirm": "¿Borrar todas las muestras guardadas? No se puede deshacer.",
+ "ui.capture_cleared": "Muestras borradas",
+ "ui.capture_exported": "Guardado en {path}",
+ "ui.capture_export_failed": "No se pudieron exportar las muestras",
+ "ui.capture_full": "Se alcanzó el límite de muestras; exporta y borra antes de recoger más."
 }

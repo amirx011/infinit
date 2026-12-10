@@ -294,8 +294,6 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'related_rates',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _run,
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,

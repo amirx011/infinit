@@ -258,8 +258,6 @@ class _BehaviourPageState extends State<BehaviourPage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'behaviour',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _run,
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,

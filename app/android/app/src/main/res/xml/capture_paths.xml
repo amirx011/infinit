@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the cache copy of the handwriting corpus is shareable: the live file
+     stays in filesDir, which nothing outside the app can read. -->
+<paths>
+    <cache-path name="captures" path="captures/" />
+</paths>

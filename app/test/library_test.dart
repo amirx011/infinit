@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
 import 'package:infinit/src/app_state.dart';
 import 'package:infinit/src/i18n/catalog.dart';
+import 'package:infinit/src/library.dart';
 import 'package:infinit/src/settings_store.dart';
+import 'package:infinit/src/widgets.dart';
 
 Future<AppSettings> _settings([SettingsPersistence? persistence]) async {
   final settings = AppSettings(
@@ -13,6 +15,20 @@ Future<AppSettings> _settings([SettingsPersistence? persistence]) async {
   return settings;
 }
 
+LibraryEntry _entry({
+  int page = 5,
+  String input = 'x^2',
+  String answer = '2x',
+  int at = 0,
+  Map<String, String> fields = const {},
+}) => LibraryEntry(
+  page: page,
+  input: input,
+  answer: answer,
+  at: at,
+  fields: fields,
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -20,136 +36,112 @@ void main() {
     I18n.instance = await I18n.load();
   });
 
-  group('library', () {
-    test('records newest first and deduplicates the same problem', () async {
+  group('favorites', () {
+    test('toggles a problem in and out', () async {
       final settings = await _settings();
-      await settings.recordSolve(page: 5, input: 'x^2', answer: '2x');
-      await settings.recordSolve(page: 5, input: 'x^3', answer: '3x^2');
-      await settings.recordSolve(page: 5, input: 'x^2', answer: '2x');
+      final first = _entry(input: 'x^2');
+      await settings.toggleFavorite(first);
+      expect(settings.favorites.single.input, 'x^2');
 
-      expect(settings.recent.map((e) => e.input), ['x^2', 'x^3']);
+      await settings.toggleFavorite(first);
+      expect(settings.favorites, isEmpty);
     });
 
     test('keeps the same input from two workbenches apart', () async {
       final settings = await _settings();
-      await settings.recordSolve(page: 5, input: 'x^2', answer: 'a');
-      await settings.recordSolve(page: 6, input: 'x^2', answer: 'b');
-      expect(settings.recent.length, 2);
-    });
-
-    test('caps the history', () async {
-      final settings = await _settings();
-      for (var i = 0; i < AppSettings.maxRecent + 5; i++) {
-        await settings.recordSolve(page: 5, input: 'x^$i', answer: 'a');
-      }
-      expect(settings.recent.length, AppSettings.maxRecent);
-      expect(settings.recent.first.input, 'x^${AppSettings.maxRecent + 4}');
-    });
-
-    test('empty input is not recorded', () async {
-      final settings = await _settings();
-      await settings.recordSolve(page: 5, input: '   ', answer: 'a');
-      expect(settings.recent, isEmpty);
+      await settings.toggleFavorite(_entry(page: 5, input: 'x^2', answer: 'a'));
+      await settings.toggleFavorite(_entry(page: 6, input: 'x^2', answer: 'b'));
+      expect(settings.favorites.length, 2);
     });
 
     test('round-trips through the settings file', () async {
       final persistence = MemorySettingsPersistence();
       final first = await _settings(persistence);
-      await first.recordSolve(
-        page: 12,
-        input: 'x+1',
-        answer: 'x',
-        fields: {'f': 'x+1', 'N': '4'},
+      await first.toggleFavorite(
+        _entry(
+          page: 12,
+          input: 'x+1',
+          answer: 'x',
+          fields: {'f': 'x+1', 'N': '4'},
+        ),
       );
-      await first.toggleFavorite(first.recent.first);
 
       final second = await _settings(persistence);
-      expect(second.recent.single.input, 'x+1');
-      expect(second.recent.single.fields['N'], '4');
       expect(second.favorites.single.input, 'x+1');
+      expect(second.favorites.single.fields['N'], '4');
     });
 
-    test('favorites survive clearing the history', () async {
+    test('undo puts a bookmark back in its old place', () async {
       final settings = await _settings();
-      await settings.recordSolve(page: 5, input: 'x^2', answer: '2x');
-      await settings.toggleFavorite(settings.recent.first);
-      await settings.clearRecent();
-      expect(settings.recent, isEmpty);
-      expect(settings.favorites.single.input, 'x^2');
-      await settings.clearFavorites();
-      expect(settings.favorites, isEmpty);
-    });
+      await settings.toggleFavorite(_entry(input: 'old', at: 1));
+      await settings.toggleFavorite(_entry(input: 'new', at: 3));
+      final old = settings.favorites.last;
 
-    test('favorites are not capped like the history', () async {
-      final persistence = MemorySettingsPersistence();
-      final first = await _settings(persistence);
-      final total = AppSettings.maxRecent + 4;
-      for (var i = 0; i < total; i++) {
-        await first.recordSolve(page: 5, input: 'x^$i', answer: 'a');
-        await first.toggleFavorite(first.recent.first);
-      }
-      // The history keeps only the newest maxRecent entries; older favorites
-      // must survive the reload.
-      final second = await _settings(persistence);
-      expect(second.favorites.length, total);
-      expect(second.favorites.last.input, 'x^0');
+      await settings.removeFavorite(old);
+      expect(settings.favorites.map((e) => e.input), ['new']);
+
+      await settings.restoreFavorite(old);
+      expect(settings.favorites.map((e) => e.input), ['new', 'old']);
     });
 
     test('a damaged row is ignored without failing the load', () async {
       final persistence = MemorySettingsPersistence({
-        'library_recent':
+        'library_favorites':
             '[{"page": 5, "input": "x^2", "answer": "2x", "at": 1}, 7, '
             '{"page": "bad"}]',
         'theme': 'light',
       });
       final settings = await _settings(persistence);
-      expect(settings.recent.single.input, 'x^2');
+      expect(settings.favorites.single.input, 'x^2');
       expect(settings.themeMode, ThemeMode.light);
     });
 
     test('reset clears the library', () async {
       final settings = await _settings();
-      await settings.recordSolve(page: 5, input: 'x^2', answer: '2x');
-      await settings.toggleFavorite(settings.recent.first);
+      await settings.toggleFavorite(_entry());
       await settings.resetDefaults();
-      expect(settings.recent, isEmpty);
       expect(settings.favorites, isEmpty);
     });
   });
 
-  testWidgets('a recent problem appears on the home screen', (tester) async {
+  testWidgets('a saved problem appears on the home screen', (tester) async {
     final settings = await _settings();
-    await settings.recordSolve(
-      page: 12,
-      input: 'x^2 - 4',
-      answer: 'x = -2, x = 2',
+    await settings.toggleFavorite(
+      _entry(page: 12, input: 'x^2 - 4', answer: 'x = -2, x = 2'),
     );
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Continue'), findsOneWidget);
+    expect(find.text('Favorites'), findsOneWidget);
     expect(find.text('x^2 - 4'), findsOneWidget);
-    expect(find.byIcon(Icons.bookmark_border_rounded), findsOneWidget);
+
+    await tester.ensureVisible(find.text('x^2 - 4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('x^2 - 4'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+      'x^2 - 4',
+    );
   });
 
-  testWidgets('a favourite can be stored and removed from the home screen', (
-    tester,
-  ) async {
+  testWidgets('a bookmark can be removed from the home screen', (tester) async {
     final settings = await _settings();
-    await settings.recordSolve(page: 12, input: 'x^2', answer: 'x = 0');
+    await settings.toggleFavorite(_entry(page: 12, input: 'x^2', answer: 'x = 0'));
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 
-    final bookmark = find.byIcon(Icons.bookmark_border_rounded);
+    final bookmark = find.descendant(
+      of: find.byType(SoftCard),
+      matching: find.byIcon(Icons.bookmark_rounded),
+    );
+    expect(bookmark, findsOneWidget);
     await tester.ensureVisible(bookmark);
     await tester.pumpAndSettle();
     await tester.tap(bookmark);
     await tester.pumpAndSettle();
-    expect(settings.favorites.single.input, 'x^2');
-    expect(find.text('Favorites'), findsOneWidget);
 
-    await settings.toggleFavorite(settings.favorites.single);
-    await tester.pumpAndSettle();
     expect(settings.favorites, isEmpty);
     expect(find.text('Favorites'), findsNothing);
   });

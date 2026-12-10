@@ -7,7 +7,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'src/app_state.dart';
 import 'src/brand.dart';
-import 'src/app_version.dart';
 import 'src/curriculum_articles.dart';
 import 'src/design.dart';
 import 'src/desktop_viewport.dart';
@@ -34,7 +33,7 @@ import 'src/topic_catalog.dart';
 import 'src/pages/derivative_page.dart';
 import 'src/pages/domain_range_page.dart';
 import 'src/pages/envelope_page.dart';
-import 'src/pages/history_page.dart';
+import 'src/pages/saved_page.dart';
 import 'src/pages/integral_page.dart';
 import 'src/pages/limit_page.dart';
 import 'src/pages/linear_algebra_page.dart';
@@ -436,7 +435,7 @@ class HomeScreenState extends State<HomeScreen> {
       return l10n.t('topic.geom_mesh_simplify.title');
     }
     if (_index == 22) return l10n.t('ui.settings');
-    if (_index == kHistoryPage) return l10n.t('ui.history');
+    if (_index == kSavedPage) return l10n.t('ui.favorite_problems');
     if (_index == kAboutPage) return l10n.t('ui.about');
     if (_index == kStudyLibraryPage) return l10n.t('ui.study_library');
     if (_index == kImplicitSurfacePage) return l10n.t('ui.implicit_surface');
@@ -522,7 +521,7 @@ class HomeScreenState extends State<HomeScreen> {
         onOpen: _open,
         onBrowse: _openModuleDirectory,
         onScan: _scanFromHome,
-        onHistory: () => _open(kHistoryPage),
+        onSaved: () => _open(kSavedPage),
       );
     }
     return _SectionHomePage(
@@ -652,9 +651,9 @@ class HomeScreenState extends State<HomeScreen> {
         onOpen: (page, seed) => _open(page, seed: seed),
       );
     }
-    if (_index == kHistoryPage) {
-      return HistoryPage(
-        key: const ValueKey('history'),
+    if (_index == kSavedPage) {
+      return SavedPage(
+        key: const ValueKey('saved'),
         l10n: l10n,
         onOpen: (entry) =>
             _open(entry.page, seed: entry.input, fields: entry.fields),
@@ -903,7 +902,7 @@ class HomeScreenState extends State<HomeScreen> {
           onOpen: _open,
           onBrowse: _openModuleDirectory,
           onScan: _scanFromHome,
-          onHistory: () => _open(kHistoryPage),
+          onSaved: () => _open(kSavedPage),
         );
     }
   }
@@ -976,58 +975,82 @@ class HomeScreenState extends State<HomeScreen> {
                                 constraints: const BoxConstraints(
                                   maxWidth: 1120,
                                 ),
-                                child: ListView(
-                                  key: const ValueKey('home-scroll'),
-                                  controller: _scroll,
-                                  padding: const EdgeInsets.fromLTRB(
-                                    24,
-                                    20,
-                                    24,
-                                    48,
-                                  ),
+                                // The header stays put while the page scrolls:
+                                // on a phone the back button and the menu used
+                                // to scroll away behind a long solution, and a
+                                // reader at the bottom had no way back except
+                                // the hardware key.
+                                child: Column(
                                   children: [
-                                    _Header(
-                                      l10n: l10n,
-                                      title: _screenTitle(l10n),
-                                      isHome: _index == 0,
-                                      onMenu: () => _scaffoldKey.currentState
-                                          ?.openDrawer(),
-                                      onBack: _index == 0 ? null : _goBack,
-                                      onSearch: _openSearch,
-                                      onSettings: () => _open(22),
-                                      onShortcuts: _isMobilePlatform
-                                          ? null
-                                          : _showShortcuts,
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        24,
+                                        20,
+                                        24,
+                                        0,
+                                      ),
+                                      child: _Header(
+                                        l10n: l10n,
+                                        title: _screenTitle(l10n),
+                                        isHome: _index == 0,
+                                        onMenu: () => _scaffoldKey.currentState
+                                            ?.openDrawer(),
+                                        onBack: _index == 0 ? null : _goBack,
+                                        onSearch: _openSearch,
+                                        onSettings: () => _open(22),
+                                        onShortcuts: _isMobilePlatform
+                                            ? null
+                                            : _showShortcuts,
+                                      ),
                                     ),
-                                    const SizedBox(height: 28),
-                                    AnimatedSwitcher(
-                                      duration: widget.settings.reduceMotion
-                                          ? Duration.zero
-                                          : const Duration(milliseconds: 240),
-                                      switchInCurve: Curves.easeOutCubic,
-                                      switchOutCurve: Curves.easeInCubic,
-                                      transitionBuilder: (child, animation) =>
-                                          FadeTransition(
-                                            opacity: animation,
-                                            child: SlideTransition(
-                                              position: Tween<Offset>(
-                                                begin: const Offset(0, 0.02),
-                                                end: Offset.zero,
-                                              ).animate(animation),
-                                              child: child,
+                                    Expanded(
+                                      child: ListView(
+                                        key: const ValueKey('home-scroll'),
+                                        controller: _scroll,
+                                        keyboardDismissBehavior:
+                                            ScrollViewKeyboardDismissBehavior
+                                                .onDrag,
+                                        padding: const EdgeInsets.fromLTRB(
+                                          24,
+                                          20,
+                                          24,
+                                          48,
+                                        ),
+                                        children: [
+                                          AnimatedSwitcher(
+                                            duration: widget
+                                                .settings
+                                                .reduceMotion
+                                                ? Duration.zero
+                                                : const Duration(
+                                                    milliseconds: 240,
+                                                  ),
+                                            switchInCurve: Curves.easeOutCubic,
+                                            switchOutCurve: Curves.easeInCubic,
+                                            transitionBuilder:
+                                                (child, animation) =>
+                                                    FadeTransition(
+                                                      opacity: animation,
+                                                      child: SlideTransition(
+                                                        position: Tween<Offset>(
+                                                          begin: const Offset(
+                                                            0,
+                                                            0.02,
+                                                          ),
+                                                          end: Offset.zero,
+                                                        ).animate(animation),
+                                                        child: child,
+                                                      ),
+                                                    ),
+                                            child: SolveJournal(
+                                              key: ValueKey(
+                                                'journal-$_index',
+                                              ),
+                                              page: _index,
+                                              child: _page(l10n),
                                             ),
                                           ),
-                                      child: SolveJournal(
-                                        key: ValueKey('journal-$_index'),
-                                        page: _index,
-                                        record: (input, answer, fields) =>
-                                            widget.settings.recordSolve(
-                                              page: _index,
-                                              input: input,
-                                              answer: answer,
-                                              fields: fields,
-                                            ),
-                                        child: _page(l10n),
+                                        ],
                                       ),
                                     ),
                                   ],
@@ -1293,8 +1316,14 @@ class _AppDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final settings = SettingsScope.of(context);
+    // 340 dp is comfortable on a normal phone; a 320 dp screen would have the
+    // panel run past its edge, so the drawer yields to the screen width.
+    final drawerWidth = (MediaQuery.sizeOf(context).width - 48).clamp(
+      280.0,
+      340.0,
+    );
     return Drawer(
-      width: 340,
+      width: drawerWidth,
       backgroundColor: c.card,
       child: SafeArea(
         child: Column(
@@ -1304,38 +1333,33 @@ class _AppDrawer extends StatelessWidget {
               padding: const EdgeInsetsDirectional.fromSTEB(20, 18, 10, 16),
               child: Row(
                 children: [
-                  const InfinitMark(size: 38),
-                  const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Infinit Lab',
-                          maxLines: 1,
-                          softWrap: false,
-                          textDirection: TextDirection.ltr,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                fontFamily: 'SpaceGrotesk',
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.3,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const InfinitMark(size: 38),
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: Text(
+                                'Infinit Lab',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontFamily: 'SpaceGrotesk',
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.3,
+                                    ),
                               ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 1),
-                        Text(
-                          l10n.t('ui.version_value', {'version': kAppVersion}),
-                          textDirection: TextDirection.ltr,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                fontSize: 11.5,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                   IconButton(
@@ -1360,6 +1384,16 @@ class _AppDrawer extends StatelessWidget {
                       onTap: () => onSelected(0),
                     ),
                     _DrawerTile(
+                      icon: Icons.search_rounded,
+                      label: l10n.t('ui.search_modules'),
+                      hint: _isMobilePlatform ? null : 'Ctrl K',
+                      selected: false,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onSearch();
+                      },
+                    ),
+                    _DrawerTile(
                       icon: Icons.widgets_outlined,
                       label: l10n.t('ui.all_modules'),
                       selected: false,
@@ -1372,20 +1406,10 @@ class _AppDrawer extends StatelessWidget {
                       onTap: () => onSelected(kStudyLibraryPage),
                     ),
                     _DrawerTile(
-                      icon: Icons.history_rounded,
-                      label: l10n.t('ui.history'),
-                      selected: _at(kHistoryPage),
-                      onTap: () => onSelected(kHistoryPage),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.search_rounded,
-                      label: l10n.t('ui.search_modules'),
-                      hint: _isMobilePlatform ? null : 'Ctrl K',
-                      selected: false,
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onSearch();
-                      },
+                      icon: Icons.bookmark_border_rounded,
+                      label: l10n.t('ui.favorite_problems'),
+                      selected: _at(kSavedPage),
+                      onTap: () => onSelected(kSavedPage),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
@@ -3032,35 +3056,54 @@ class _Header extends StatelessWidget {
                 _RoundIconButton(
                   tooltip: l10n.t('ui.back'),
                   icon: Icons.arrow_back_rounded,
+                  mirror: true,
                   onPressed: onBack!,
                 ),
               ],
               const SizedBox(width: 8),
-              if (isHome && !compact) ...[
-                const InfinitMark(size: 34),
-                const SizedBox(width: 12),
-              ],
               Expanded(
-                // Align to the page's own start, not the text's: the home
-                // wordmark runs LTR in every language, and a bare Expanded
-                // used to leave it stranded in the middle of an RTL header
-                // instead of sitting beside the mark.
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    // The home title is the wordmark in every language, so it
-                    // always runs left to right in the brand face.
-                    textDirection: isHome ? TextDirection.ltr : null,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontFamily: isHome ? 'SpaceGrotesk' : 'Vazirmatn',
-                      fontSize: isHome ? 24 : 16,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: isHome ? -0.5 : -0.3,
-                    ),
-                  ),
+                  child: isHome
+                      // The mark and the wordmark are one lockup, so their
+                      // order and orientation stay the same in every
+                      // language: mark, then "infinit".
+                      ? Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              InfinitMark(size: compact ? 26 : 34),
+                              SizedBox(width: compact ? 8 : 12),
+                              Flexible(
+                                child: Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(
+                                        fontFamily: 'SpaceGrotesk',
+                                        fontSize: compact ? 20 : 24,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.5,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                fontFamily: 'Vazirmatn',
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.3,
+                              ),
+                        ),
                 ),
               ),
               if (showPalette) ...[
@@ -3093,7 +3136,9 @@ class _Header extends StatelessWidget {
               ],
               // A phone has room for the page name, search and one action.
               // Settings stays in the drawer, one clearly labelled tap away.
-              if (!compact || isHome) ...[
+              // Below 360 dp the brand needs that room more than the gear does.
+              if (!compact ||
+                  (isHome && MediaQuery.sizeOf(context).width >= 360)) ...[
                 const SizedBox(width: 4),
                 _RoundIconButton(
                   tooltip: l10n.t('ui.settings_ctrl'),
@@ -3230,11 +3275,16 @@ class _RoundIconButton extends StatelessWidget {
     required this.tooltip,
     required this.icon,
     required this.onPressed,
+    this.mirror = false,
   });
 
   final String tooltip;
   final IconData icon;
   final VoidCallback onPressed;
+
+  /// Back and forward arrows follow the reading direction; a tool that has a
+  /// fixed direction (a settings cog) does not.
+  final bool mirror;
 
   @override
   Widget build(BuildContext context) {
@@ -3251,7 +3301,9 @@ class _RoundIconButton extends StatelessWidget {
         padding: const EdgeInsets.all(10),
         tapTargetSize: MaterialTapTargetSize.padded,
       ),
-      icon: Icon(icon, size: 20, color: c.muted),
+      icon: mirror
+          ? MirrorIcon(icon, size: 20, color: c.muted)
+          : Icon(icon, size: 20, color: c.muted),
     );
   }
 }
@@ -3272,9 +3324,8 @@ class _LibrarySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = SettingsScope.of(context);
-    final recent = settings.recent;
     final favorites = settings.favorites;
-    if (recent.isEmpty && favorites.isEmpty) return const SizedBox.shrink();
+    if (favorites.isEmpty) return const SizedBox.shrink();
     final nav = _flattenNav(_navSections(l10n));
 
     _DrawerEntry? entryFor(int page) {
@@ -3313,35 +3364,24 @@ class _LibrarySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (recent.isNotEmpty) ...[
-          Row(
-            children: [
-              Expanded(
-                child: SectionLabel(
-                  l10n.t('ui.continue'),
-                  icon: Icons.history_rounded,
-                ),
+        Row(
+          children: [
+            Expanded(
+              child: SectionLabel(
+                l10n.t('ui.favorite_problems'),
+                icon: Icons.bookmark_rounded,
               ),
-              if (onSeeAll != null)
-                TextButton(
-                  onPressed: onSeeAll,
-                  child: Text(l10n.t('ui.see_all')),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          strip(recent),
-          const SizedBox(height: 20),
-        ],
-        if (favorites.isNotEmpty) ...[
-          SectionLabel(
-            l10n.t('ui.favorite_problems'),
-            icon: Icons.bookmark_rounded,
-          ),
-          const SizedBox(height: 10),
-          strip(favorites),
-          const SizedBox(height: 20),
-        ],
+            ),
+            if (onSeeAll != null)
+              TextButton(
+                onPressed: onSeeAll,
+                child: Text(l10n.t('ui.see_all')),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        strip(favorites),
+        const SizedBox(height: 20),
       ],
     );
   }
@@ -3449,7 +3489,7 @@ class _HomePage extends StatelessWidget {
     required this.onOpen,
     required this.onBrowse,
     required this.onScan,
-    required this.onHistory,
+    required this.onSaved,
   });
 
   final L10n l10n;
@@ -3457,30 +3497,36 @@ class _HomePage extends StatelessWidget {
   onOpen;
   final VoidCallback onBrowse;
   final ValueChanged<ScanSource> onScan;
-  final VoidCallback onHistory;
+  final VoidCallback onSaved;
 
   @override
   Widget build(BuildContext context) {
     final l = l10n;
+    final settings = SettingsScope.of(context);
+    final hasLibrary = settings.favorites.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // One primary action. Everything below is a shortcut into the same
         // Solve screen, never a second way of entering a problem.
-        _AskBar(
+        _AskHero(
           l10n: l,
           onType: () => onOpen(kUniversalSolverPage),
           onScan: () => onScan(ScanSource.camera),
           onWrite: () => onScan(ScanSource.ink),
         ),
-        const SizedBox(height: 24),
-        _LibrarySection(
-          l10n: l,
-          onOpen: (entry) =>
-              onOpen(entry.page, seed: entry.input, fields: entry.fields),
-          onSeeAll: onHistory,
-        ),
+        if (hasLibrary) ...[
+          const SizedBox(height: 24),
+          _LibrarySection(
+            l10n: l,
+            onOpen: (entry) =>
+                onOpen(entry.page, seed: entry.input, fields: entry.fields),
+            onSeeAll: onSaved,
+          ),
+        ],
         const SizedBox(height: 26),
+        // Areas sit before the examples: six compact tiles are a short way to
+        // the tool a reader already knows, while the example list is longer.
         SectionLabel(l.t('ui.areas'), icon: Icons.grid_view_rounded),
         const SizedBox(height: 12),
         _Areas(l10n: l, onOpen: onOpen, onBrowse: onBrowse),
@@ -3500,27 +3546,19 @@ class _HomePage extends StatelessWidget {
             l.t('ui.validation_substitutes_the_answer_back_a_failed'),
           ],
         ),
-        const SizedBox(height: 26),
-        Center(
-          child: Text(
-            l.t('ui.see_the_steps_not_just_the_answer'),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontSize: 12,
-              letterSpacing: 0.1,
-              color: context.colors.muted,
-            ),
-          ),
-        ),
       ],
     );
   }
 }
 
-/// The single entry point: type, scan or write. The bar itself opens Solve;
-/// the three trailing buttons are the three input paths it names.
-class _AskBar extends StatelessWidget {
-  const _AskBar({
+/// The home entry: one card that starts a problem three ways.
+///
+/// The old bar was one 62 dp row with three unlabeled icon buttons. Scan and
+/// write looked like decorations, and the entry to a math app was the least
+/// legible thing on its first screen. The prompt is now the primary target and
+/// the two hands-on paths carry their names.
+class _AskHero extends StatelessWidget {
+  const _AskHero({
     required this.l10n,
     required this.onType,
     required this.onScan,
@@ -3535,96 +3573,166 @@ class _AskBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    final prompt = Semantics(
       button: true,
       label: l10n.t('ui.ask_hint'),
-      child: Container(
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(OdeRadius.lg),
-          border: Border.all(color: c.line, width: 1.2),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onType,
-            borderRadius: BorderRadius.circular(OdeRadius.lg),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 10, 14),
-              child: Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: c.accentSoft,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      Icons.functions_rounded,
-                      size: 19,
-                      color: c.accent,
-                    ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onType,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              OdeSpace.lg,
+              18,
+              OdeSpace.md,
+              18,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: c.accentSoft,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(width: OdeSpace.md),
-                  Expanded(
+                  child: Icon(
+                    Icons.functions_rounded,
+                    size: 23,
+                    color: c.accent,
+                  ),
+                ),
+                const SizedBox(width: OdeSpace.md),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
                     child: Text(
                       l10n.t('ui.ask_hint'),
-                      maxLines: 1,
+                      // One English placeholder in every language: the field
+                      // is a typing target first, and the two labelled
+                      // actions below already name scan and write.
+                      textDirection: TextDirection.ltr,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: c.muted,
-                        fontFamily: 'Vazirmatn',
-                        fontSize: 15,
+                        color: c.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        height: 1.4,
                       ),
                     ),
                   ),
-                  _AskAction(
-                    icon: Icons.keyboard_alt_outlined,
-                    tooltip: l10n.t('ui.ask_type'),
-                    onTap: onType,
-                  ),
-                  _AskAction(
-                    icon: Icons.photo_camera_outlined,
-                    tooltip: l10n.t('ui.ask_scan'),
-                    onTap: onScan,
-                  ),
-                  _AskAction(
-                    icon: Icons.draw_outlined,
-                    tooltip: l10n.t('ui.ask_write'),
-                    onTap: onWrite,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       ),
     );
+    final scan = _PathAction(
+      icon: Icons.photo_camera_outlined,
+      label: l10n.t('ui.ask_scan'),
+      onTap: onScan,
+    );
+    final write = _PathAction(
+      icon: Icons.draw_outlined,
+      label: l10n.t('ui.ask_write'),
+      onTap: onWrite,
+    );
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(OdeRadius.lg),
+        border: Border.all(color: c.line, width: 1.2),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // A wide window gets one command bar; the labels are still the
+          // primary affordance, so scan and write never shrink back to icons.
+          if (constraints.maxWidth >= 720) {
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: prompt),
+                  VerticalDivider(color: c.line, width: 1),
+                  SizedBox(width: 128, child: scan),
+                  VerticalDivider(color: c.line, width: 1),
+                  SizedBox(width: 128, child: write),
+                ],
+              ),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              prompt,
+              Divider(color: c.line, height: 1),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: scan),
+                    VerticalDivider(color: c.line, width: 1),
+                    Expanded(child: write),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 }
 
-class _AskAction extends StatelessWidget {
-  const _AskAction({
+/// One labeled secondary input path inside the entry card.
+class _PathAction extends StatelessWidget {
+  const _PathAction({
     required this.icon,
-    required this.tooltip,
+    required this.label,
     required this.onTap,
   });
 
   final IconData icon;
-  final String tooltip;
+  final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onTap,
-      icon: Icon(icon, size: 20, color: c.muted),
-      style: IconButton.styleFrom(
-        minimumSize: const Size(40, 40),
-        tapTargetSize: MaterialTapTargetSize.padded,
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          hoverColor: c.accentSoft,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 19, color: c.accent),
+                const SizedBox(width: OdeSpace.sm),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: c.text,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -3693,7 +3801,13 @@ class _Areas extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final columns = width >= 900 ? 3 : (width >= 600 ? 2 : 1);
+        // Two word columns inside a 272 dp content box cut "Workbenches" in
+        // half, so the narrowest phones get full-width rows instead.
+        final columns = width >= 900 ? 3 : (width < 300 ? 1 : 2);
+        // On a phone the six blurbs were six extra lines of prose between the
+        // reader and the thing they tapped. The icon and the name survive; the
+        // sentence is still on the section home behind each card.
+        final compact = width < 600;
         const gap = 10.0;
         final itemWidth = (width - gap * (columns - 1)) / columns;
         return Wrap(
@@ -3703,7 +3817,7 @@ class _Areas extends StatelessWidget {
             for (final area in areas)
               SizedBox(
                 width: itemWidth,
-                child: _AreaCard(area: area),
+                child: _AreaCard(area: area, compact: compact),
               ),
           ],
         );
@@ -3723,9 +3837,10 @@ class _Area {
 }
 
 class _AreaCard extends StatelessWidget {
-  const _AreaCard({required this.area});
+  const _AreaCard({required this.area, this.compact = false});
 
   final _Area area;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -3736,6 +3851,56 @@ class _AreaCard extends StatelessWidget {
     // room, and the hidden ruler below keeps the row even in that case too.
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final blurbLines = scale >= 1.8 ? 4 : (scale >= 1.3 ? 3 : 2);
+    if (compact) {
+      return SizedBox(
+        height: 78,
+        child: Material(
+          color: c.card,
+          borderRadius: BorderRadius.circular(OdeRadius.lg),
+          child: InkWell(
+            onTap: area.onTap,
+            borderRadius: BorderRadius.circular(OdeRadius.lg),
+            child: Container(
+              padding: const EdgeInsets.all(OdeSpace.md),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(OdeRadius.lg),
+                border: Border.all(color: c.line),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: area.tone.withValues(alpha: 0.13),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: area.tone.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Icon(area.icon, size: 18, color: area.tone),
+                  ),
+                  const SizedBox(width: OdeSpace.sm),
+                  Expanded(
+                    child: Text(
+                      area.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.1,
+                        fontSize: 13.5,
+                        height: 1.25,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
       color: c.card,
       borderRadius: BorderRadius.circular(OdeRadius.lg),
@@ -3886,6 +4051,10 @@ class _Examples extends StatelessWidget {
                               alignment: AlignmentDirectional.centerStart,
                               child: MathText(
                                 '\$${rows[i].$2}\$',
+                                // The row itself opens the example; a second
+                                // tap target on the formula would be both
+                                // ambiguous and under the 48 dp guideline.
+                                interactive: false,
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
                                       fontFamily: 'SpaceGrotesk',

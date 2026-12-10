@@ -404,6 +404,7 @@ class SolveResult {
     this.errorParams = const {},
     this.interpretedAs = '',
     this.interpretedAsLatex = '',
+    this.latex = '',
   });
 
   final bool ok;
@@ -433,6 +434,11 @@ class SolveResult {
   /// Canonical form of the input when the parser had to reinterpret it.
   final String interpretedAs;
   final String interpretedAsLatex;
+
+  /// Display LaTeX of the raw input, filled by `mode: "format"` only. Unlike
+  /// `normalized.latex`, it is the confirmed text itself and never a
+  /// simplified or canonicalised value.
+  final String latex;
 
   final String engine;
   final String method;
@@ -623,6 +629,7 @@ class SolveResult {
     hasErrorPoint: j['error_point'] != null,
     interpretedAs: (j['interpreted_as'] ?? '').toString(),
     interpretedAsLatex: (j['interpreted_as_latex'] ?? '').toString(),
+    latex: (j['latex'] ?? '').toString(),
     engine: (j['engine'] ?? 'native').toString(),
     method: (j['method'] ?? '').toString(),
     variable: (j['variable'] ?? 'x').toString(),

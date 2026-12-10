@@ -12,7 +12,6 @@ import '../scanner/scan_button.dart';
 import '../theme.dart';
 import '../ux/math_input.dart';
 import '../ux/two_pane.dart';
-import '../ux/solve_journal.dart';
 import '../widgets.dart';
 
 class SeriesPage extends StatefulWidget {
@@ -126,7 +125,6 @@ class _SeriesPageState extends State<SeriesPage> {
         _plotStart = start;
         _busy = false;
       });
-      context.recordSolve(text, r);
       revealWidget(_resultKey);
     } on EngineCancelled {
       if (mounted) setState(() => _busy = false);
@@ -259,8 +257,6 @@ class _SeriesPageState extends State<SeriesPage> {
             ),
           );
     return TwoPaneWorkbench(
-      storageKey: 'series',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _run,
       onFocusInput: () => _inputFocus.requestFocus(),
       onClear: _clear,

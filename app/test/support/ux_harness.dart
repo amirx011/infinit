@@ -153,6 +153,15 @@ Future<void> pumpApp(
       child: InfinitApp(settings: settings),
     ),
   );
+  // Asset images decode asynchronously, so the first golden of a run captured
+  // an empty slot where the brand mark should be. Pre-cache the mark once on
+  // the real clock, then pump so every screenshot starts from the same state.
+  await tester.runAsync(
+    () => precacheImage(
+      const AssetImage('assets/branding/infinit-mark.png'),
+      tester.element(find.byType(InfinitApp)),
+    ),
+  );
   await tester.pump(const Duration(milliseconds: 400));
 }
 

@@ -2,21 +2,34 @@ package ir.infinit
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : FlutterActivity() {
     private val channelName = "ir.infinit/settings"
     private val prefsName = "infinit_settings"
     private val samplesKey = "scanner_samples"
 
+    private companion object {
+        const val CAPTURE_MAX_SAMPLES = 5000
+        const val CAPTURE_MAX_BYTES = 32L * 1024 * 1024
+    }
+
     private val inkSamplesKey = "ink_samples"
     private val boardKey = "board_ink"
+    private val captureKey = "capture_enabled"
+    private val captureCountKey = "capture_count"
     private var cameraPreview: CameraPreviewController? = null
 
     // LauncherIndigo is the only alias enabled in the manifest so a fresh
@@ -127,6 +140,58 @@ class MainActivity : FlutterActivity() {
                         prefs.edit().remove(boardKey).apply()
                         result.success(null)
                     }
+                    // Opt-in handwriting corpus: strokes plus the expression the
+                    // user confirmed, stored on the device only. It is the only
+                    // training data the project may use, so the file has to be
+                    // exportable and deletable without a network path.
+                    "capture_enabled" -> {
+                        result.success(prefs.getBoolean(captureKey, false))
+                    }
+                    "set_capture_enabled" -> {
+                        val value =
+                            (call.arguments as? Map<*, *>)?.get("value") as? Boolean ?: false
+                        prefs.edit().putBoolean(captureKey, value).apply()
+                        result.success(null)
+                    }
+                    "capture_count" -> {
+                        if (!prefs.getBoolean(captureKey, false)) {
+                            result.success(0)
+                        } else {
+                            result.success(prefs.getInt(captureCountKey, 0))
+                        }
+                    }
+                    "capture_append" -> {
+                        val data = (call.arguments as? Map<*, *>)?.get("data") as? String
+                        if (data == null || !prefs.getBoolean(captureKey, false)) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        val file = captureFile()
+                        val full = prefs.getInt(captureCountKey, 0) >= CAPTURE_MAX_SAMPLES ||
+                            file.length() > CAPTURE_MAX_BYTES
+                        if (full) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            file.parentFile?.mkdirs()
+                            file.appendText(data + "\n")
+                            prefs.edit()
+                                .putInt(captureCountKey, prefs.getInt(captureCountKey, 0) + 1)
+                                .apply()
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    "capture_export" -> {
+                        result.success(exportCaptures())
+                    }
+                    "capture_clear" -> {
+                        captureFile().delete()
+                        prefs.edit().putInt(captureCountKey, 0).apply()
+                        result.success(null)
+                    }
                     "set_desktop_mode" -> {
                         applyDesktopMode(call.arguments as? Boolean ?: false)
                         result.success(null)
@@ -160,6 +225,32 @@ class MainActivity : FlutterActivity() {
         cameraPreview?.dispose()
         cameraPreview = null
         super.onDestroy()
+    }
+
+    private fun captureFile(): File = File(filesDir, "handwriting/samples.jsonl")
+
+    // Copies the corpus to the cache and hands it to the system share sheet, so
+    // the owner can move it off a phone without a cable. Returns the path of the
+    // copy, or null when there is nothing to share.
+    private fun exportCaptures(): String? {
+        val source = captureFile()
+        if (!source.exists() || source.length() == 0L) return null
+        return try {
+            val dir = File(cacheDir, "captures").apply { mkdirs() }
+            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+            val target = File(dir, "infinit-handwriting-$stamp.jsonl")
+            source.copyTo(target, overwrite = true)
+            val uri = FileProvider.getUriForFile(this, "$packageName.captures", target)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, "handwriting samples"))
+            target.absolutePath
+        } catch (_: Exception) {
+            null
+        }
     }
 
     // Desktop mode is a full-window view, so the status bar only steals taps

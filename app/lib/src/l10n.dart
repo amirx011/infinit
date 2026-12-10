@@ -22,7 +22,7 @@ class AppLanguage {
 }
 
 const _fallbackLanguages = <AppLanguage>[
-  AppLanguage('fa', 'Persian', 'Persian', rtl: true, order: 1),
+  AppLanguage('fa', 'Persian', 'Persian', rtl: true, order: 4),
   AppLanguage('en', 'English', 'English', order: 0),
 ];
 

@@ -27,7 +27,7 @@ void main() {
     expect(indices, contains(4));
     expect(indices, contains(20));
     expect(indices, contains(35));
-    // Search, All Modules and History read the same flat list, so the geometry
+    // Search, All Modules and Favorites read the same flat list, so the geometry
     // topics and the 3D pages must be in it rather than only on the section
     // home.
     expect(indices, contains(kGeomTriangleSolverPage));

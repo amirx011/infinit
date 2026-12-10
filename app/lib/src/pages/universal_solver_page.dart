@@ -6,7 +6,6 @@ import '../native_engine.dart';
 import '../scanner/scan_button.dart';
 import '../theme.dart';
 import '../ux/math_input.dart';
-import '../ux/solve_journal.dart';
 import '../ux/two_pane.dart';
 import '../widgets.dart';
 
@@ -330,7 +329,6 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
         _result = result;
         _busy = false;
       });
-      if (result.ok) context.recordSolve(raw, result);
       revealWidget(_resultKey);
     } on EngineCancelled {
       if (mounted) setState(() => _busy = false);
@@ -455,8 +453,6 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
       ],
     );
     return TwoPaneWorkbench(
-      storageKey: 'universal-solver',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _solve,
       onFocusInput: () => _focus.requestFocus(),
       input: input,

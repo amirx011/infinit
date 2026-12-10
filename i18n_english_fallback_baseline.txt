@@ -6,8 +6,9 @@
 # number here is lowered in the same commit.  Math, placeholder-only templates
 # and labels such as f(x) are not counted.
 #
-# fa has one entry by design: LaTeX is a proper noun.
-fa	1
+# fa has two entries by design: LaTeX is a proper noun, and the home entry
+# placeholder stays "Type here…" in every language (D-105).
+fa	2
 de	2553
 es	2530
 fr	2557

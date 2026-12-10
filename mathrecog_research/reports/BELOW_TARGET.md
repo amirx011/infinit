@@ -92,3 +92,54 @@ The plan (§3) says to continue the remaining phases with the best model marked
 pix2text-mfr int8 (31 MB, 0.25 s) is the primary model, PosFormer is not used
 (no license, worse accuracy), and every screen that consumes a recognition
 result keeps the editable field and the alternatives.
+
+## Update 2026-12-10 — fine-tuning is data-bound, so the corpus is the app's own
+
+Two CPU fine-tunes of the rebuilt fp32 graph (`src/torch_mfr.py`) measured what
+200 real MathWriting inks can do, always evaluated on the same 100-ink `test`
+slice where the shipped int8 checkpoint scores 18% exact:
+
+| Recipe | Train loss | Test ExpRate |
+|---|---|---|
+| Full model, 8 epochs, lr 5e-5, batch 2 | 12.8 → 0.41 (memorised) | **4%** (18% before) |
+| Decoder only (`--freeze-encoder`), 6 epochs, lr 1e-4 | 17.2 → 0.75 | **6%** (18% before) |
+
+Both collapse: the small set is memorised and the model forgets the domain it
+shipped with. A cautious learning rate and a frozen encoder reduce the damage
+but do not create accuracy. Hyper-parameters are not the bottleneck; sample
+volume on the device's own distribution is.
+
+The app therefore grows its own corpus (D-102 in `reports/DECISIONS.md`):
+Settings → Data → "Handwriting samples" is opt-in and off by default. When it
+is on, confirming a scan that started on the handwriting board appends one
+JSONL row with the strokes, canvas size, typed anchors, the accepted expression
+and its LaTeX. Export copies the file and opens the share sheet; Delete removes
+it; the file never leaves the device on its own. The native side caps it at
+5,000 rows / 32 MB.
+
+`src/corpus.py` rebuilds the board image from the strokes (black 7-px
+round-capped lines on white at the stored canvas) and feeds the same
+`preprocess_ref` resize, so the trainer sees the device's own rendering:
+
+```bash
+.venv/bin/python src/train_mfr.py \
+  --corpus ~/Desktop/infinit-handwriting-*.jsonl \
+  --eval-corpus heldout.jsonl \
+  --freeze-encoder --epochs 6 --batch 2 --lr 1e-4
+```
+
+Samples that mixed ink with typed palette glyphs are skipped, because the glyph
+font is not reproducible outside Flutter. No accuracy claim is made for this
+path until enough confirmed samples exist; the 48 synthetic app images are a
+pipeline check, not handwriting evidence.
+
+The export was exercised on a real phone (SM-A175F, Android 15, 1080×2340) with
+the release APK.  Two confirmations produced two JSONL rows; both were readable
+by `src/corpus.py`, and the rebuilt rasters matched the board at the stored
+358×371 canvas.  The run also caught a labelling bug and pinned the fix: an
+edited confirmation used to be labelled through `mode:"parse"`, which
+canonicalises "2+3" to "5"; the engine now exposes `mode:"format"` and the
+exported row is `expression:"2+3"`, `latex:"2 + 3"`, `edited:true`, with the
+model's original reading kept as `original_latex`.  These two rows (one of them
+deliberately relabelled through adb) are a pipeline check, not a corpus and not
+an accuracy result.

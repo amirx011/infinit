@@ -576,6 +576,7 @@ class MathText extends StatelessWidget {
     this.maxLines,
     this.overflow,
     this.softWrap = true,
+    this.interactive = true,
   });
 
   final String text;
@@ -584,6 +585,12 @@ class MathText extends StatelessWidget {
   final int? maxLines;
   final TextOverflow? overflow;
   final bool softWrap;
+
+  /// Inline formulas open a larger view when tapped. Inside a row that already
+  /// has its own action (an example that opens a workbench) the nested target
+  /// is both confusing and smaller than the 48 dp guideline, so the caller can
+  /// keep the spoken label and drop only the tap.
+  final bool interactive;
 
   static final RegExp _pattern = RegExp(r'\$\$([\s\S]+?)\$\$|\$([\s\S]+?)\$');
 
@@ -702,54 +709,56 @@ class MathText extends StatelessWidget {
         if (direction == TextDirection.rtl) {
           spans.add(const TextSpan(text: '\u200E'));
         }
+        // A WidgetSpan is already scaled by the paragraph's text scaler, so
+        // the formula must ask for 1.0. Passing the inherited scale applied it
+        // twice and pushed formulas out of their line box. The FittedBox keeps
+        // a formula that is wider than the column inside it from overflowing.
+        final formula = FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Math.tex(
+            display ? tex : inlineSafeMath(tex),
+            mathStyle: display ? MathStyle.display : MathStyle.text,
+            textStyle: base.copyWith(fontSize: display ? size + 2 : size),
+            textScaleFactor: 1,
+            onErrorFallback: (error) => Text(
+              tex,
+              style: base.copyWith(
+                fontFamily: 'DejaVu Sans Mono',
+                fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+              ),
+            ),
+          ),
+        );
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
             child: Directionality(
               textDirection: TextDirection.ltr,
-              child: Semantics(
-                label: spokenMath(tex),
-                hint: L10n(
-                  Localizations.maybeLocaleOf(context) ?? const Locale('en'),
-                ).t('ui.enlarge_formula'),
-                button: true,
-                onTap: () => _showEnlargedFormula(context, tex),
-                excludeSemantics: true,
-                // A WidgetSpan is already scaled by the paragraph's text
-                // scaler, so the formula must ask for 1.0. Passing the
-                // inherited scale applied it twice and pushed formulas out
-                // of their line box. The FittedBox keeps a formula that is
-                // wider than the column inside it instead of overflowing.
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _showEnlargedFormula(context, tex),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Math.tex(
-                        display ? tex : inlineSafeMath(tex),
-                        mathStyle: display ? MathStyle.display : MathStyle.text,
-                        textStyle: base.copyWith(
-                          fontSize: display ? size + 2 : size,
-                        ),
-                        textScaleFactor: 1,
-                        onErrorFallback: (error) => Text(
-                          tex,
-                          style: base.copyWith(
-                            fontFamily: 'DejaVu Sans Mono',
-                            fontFamilyFallback: const [
-                              'monospace',
-                              'Vazirmatn',
-                            ],
-                          ),
+              child: interactive
+                  ? Semantics(
+                      label: spokenMath(tex),
+                      hint: L10n(
+                        Localizations.maybeLocaleOf(context) ??
+                            const Locale('en'),
+                      ).t('ui.enlarge_formula'),
+                      button: true,
+                      onTap: () => _showEnlargedFormula(context, tex),
+                      excludeSemantics: true,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _showEnlargedFormula(context, tex),
+                          child: formula,
                         ),
                       ),
+                    )
+                  : Semantics(
+                      label: spokenMath(tex),
+                      excludeSemantics: true,
+                      child: formula,
                     ),
-                  ),
-                ),
-              ),
             ),
           ),
         );

@@ -37,3 +37,11 @@ Every **handwriting-trained** model found so far is either GPL/AGPL, has no
 license, or was trained on CROHME/MathWriting, whose data terms are
 non-commercial. This is the central blocker for the handwriting feature and it
 needs an owner decision before Phase 2 of `MATH_RECOGNITION_PLAN_V2.md`.
+
+## Own capture (2026-12-10)
+
+The app now writes an opt-in, on-device JSONL corpus of confirmed handwriting
+samples (D-102). It is the only in-domain training data with no third-party
+terms: the user draws the ink, confirms the expression, and can export or
+delete it at any time. It is not uploaded. Fine-tuning on this corpus carries
+no NC/AGPL taint and is the intended path for any future handwriting model.

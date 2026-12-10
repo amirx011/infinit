@@ -11,7 +11,6 @@ import '../scanner/scan_button.dart';
 import '../theme.dart';
 import '../ux/math_input.dart';
 import '../ux/two_pane.dart';
-import '../ux/solve_journal.dart';
 import '../widgets.dart';
 
 class TaylorPage extends StatefulWidget {
@@ -114,7 +113,6 @@ class _TaylorPageState extends State<TaylorPage> {
         _plotCenter = center;
         _busy = false;
       });
-      context.recordSolve(text, r);
       revealWidget(_resultKey);
     } on EngineCancelled {
       if (mounted) setState(() => _busy = false);
@@ -284,8 +282,6 @@ class _TaylorPageState extends State<TaylorPage> {
             ),
           );
     return TwoPaneWorkbench(
-      storageKey: 'taylor',
-      dividerLabel: l.t('ui.resize_panes'),
       onSolve: _run,
       onFocusInput: () => _inputFocus.requestFocus(),
       onClear: _clear,

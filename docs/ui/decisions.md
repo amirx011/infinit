@@ -15,7 +15,7 @@ makes the desktop and mobile builds diverge again.
 
 ## UI-002 — Drawer is destinations, not the tree
 
-Drawer rows: Lab, All modules, Study library, History, Search, Settings, About,
+Drawer rows: Lab, Search, All modules, Study library, Favorites, Settings, About,
 then five quick areas (Differential equations, Calculus, Linear algebra,
 Applications, Geometry), then theme and language. The complete module tree is
 the All modules page and the command palette.
@@ -65,12 +65,14 @@ appended to `## Complete list` in `reports/i18n_gaps.md`. The other ten
 catalogues keep their existing fallback until a translator touches them; the
 English fallback baseline did not grow.
 
-## UI-008 — History is the place for undo
+## UI-008 — Favorites is the place for undo
 
-Deleting a recent problem or a favourite from History removes it immediately and
-offers a SnackBar Undo, backed by `removeRecent` / `restoreRecent` and
-`removeFavorite` / `restoreFavorite` on `AppSettings`. The Lab "Continue" strip
-only opens and favourites; bulk management is History.
+The solved-problem history was removed: it filled with work the reader only
+looked at, and the same problem could be reopened from the workbench anyway.
+Favorites remain, and the Favorites page is their full list. Deleting one
+removes it immediately and offers a SnackBar Undo, backed by
+`removeFavorite` / `restoreFavorite` on `AppSettings`. The Lab keeps a short
+favorites strip; the page is the bulk view.
 
 ## UI-009 — Accessibility is a build gate
 
@@ -139,12 +141,14 @@ behaviour is pinned in `test/native_engine_test.dart`.
 
 ## UI-018 — One workbench shell for every solver page
 
-Every page with a `ResultView` returns a `TwoPaneWorkbench`: input left, answer
-right at ≥ 940 dp, one column below, shared shortcuts and a shared empty state.
+Every page with a `ResultView` returns a `TwoPaneWorkbench`: input, answer and
+graph in one column at every width, shared shortcuts and a shared empty state.
 The shell already existed; the phase-4 work moved the remaining calculus,
 applications, geometry and theorem pages onto it, and moved the generic topic
 workbench onto it, which covers all 32 linear-algebra workbenches at once. New
-pages should not hand-build a `Column` of input card and result.
+pages should not hand-build a `Column` of input card and result. The old
+≥ 940 dp side-by-side split was removed in D-103: it squeezed the plot and
+forced two scroll areas.
 
 ## UI-019 — The matrix grid behaves like a spreadsheet
 

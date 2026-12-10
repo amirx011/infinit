@@ -994,3 +994,132 @@ remaining height. The resume notice stacks its action under the message at
 large text, the app-bar title is clamped to 1.3x so it does not vanish, and the
 scan-source sheet scrolls instead of clipping its last option on a small
 phone.
+
+## D-102 — Handwriting training uses the app's own confirmed samples
+The shipped recogniser is a printed-formula model (pix2text-mfr, MIT): it reads
+printed TeX at 84% exact and handwritten formulas at 18% on the MathWriting
+test excerpt.  Fine-tuning it on that excerpt is not an option: MathWriting is
+CC BY-NC-SA 4.0, the app is commercial, and any weights trained on it carry
+that restriction.  Two CPU experiments measured the practical alternative and
+both collapsed: 200 real inks for 8 epochs at lr 5e-5 fell 18% → 4% (full
+model), and the cautious decoder-only recipe (`--freeze-encoder`, lr 1e-4,
+6 epochs) fell 18% → 6%.  Data volume, not a hyper-parameter, is the blocker.
+
+The app therefore collects its own in-domain corpus.  Settings → Data gains an
+opt-in "Handwriting samples" switch.  When it is on, confirming a scan that
+started on the handwriting board appends one JSONL row to a local file: the
+strokes in board coordinates, the canvas size, typed palette anchors, the
+accepted expression and its LaTeX.  The label is what the user confirmed in the
+review editor, not what the model guessed; the original reading is kept beside
+it.  Nothing leaves the device unless the user taps Export, which copies the
+file to the cache and opens the system share sheet.  Delete removes the file.
+The corpus is capped at 5,000 samples / 32 MB.  The native channel owns the
+file on Android (`filesDir/handwriting/samples.jsonl`); desktop uses
+`$XDG_CONFIG_HOME/infinit/handwriting/samples.jsonl`.
+
+`mathrecog_research/src/corpus.py` reads the export and rebuilds the board
+image (black 7-px round-capped strokes on white at the stored canvas size), so
+`train_mfr.py --corpus train.jsonl --eval-corpus heldout.jsonl` fine-tunes on
+the same distribution the device produces.  Samples that mixed ink with typed
+palette glyphs are excluded: rebuilding the glyph needs a font the model never
+saw.  No accuracy figure is claimed for this path until enough real samples
+exist; the 48 synthetic app samples are a pipeline check, not evidence.
+
+The stored LaTeX must be the reading the model should emit for that ink, so an
+unedited confirmation reuses the reading's own LaTeX.  An edited confirmation
+has no LaTeX yet, and `parse` is not a formatter: it canonicalises, so "2+3"
+comes back as "5".  A measured device run exposed exactly that.  The engine
+therefore gains `mode: "format"`: `toLatexText` renders the confirmed text as
+display LaTeX without solving or simplifying it ("2+3" → "2 + 3",
+"x^2+2" → "x^{2} + 2"), and the review screen labels edited samples with that
+output; a row is dropped only when the formatter returns nothing.  The export
+row itself was verified on a real phone (Android 15): the file was written
+under `filesDir/handwriting/samples.jsonl`, shared through the FileProvider, and
+arrived intact on the desktop.
+
+The reader accepts both stroke encodings: the app writes flattened
+`[x1, y1, x2, y2, ...]` per stroke, while the board's in-memory form is
+`[[x, y], ...]`.  Both parse to the same points; `tests/test_corpus.py` pins
+this contract because a mismatch silently skips every sample.
+
+## D-103 — A workbench is one column at every width
+
+The wide split gave the problem and the answer two narrow columns with
+independent scroll areas.  On a desktop the plot was squeezed under the answer,
+and following one solution meant scrolling two places.  Every workbench now
+reads top to bottom: problem, answer, graph.  `TwoPaneWorkbench` stays as the
+shared wrapper for the workbench shortcuts and the page body, but it stacks its
+two children; the divider, the per-workbench split ratio and the
+`ui.resize_panes` label are gone.  A wide window benefits from the full plot
+width instead of a column, and a phone gets the same order with no breakpoint
+to explain.
+
+## D-104 — The header does not scroll away
+
+A phone reader who reached the end of a long solution had to scroll back to the
+top to reach Back; the header was the first row of the same `ListView`.  The
+header now sits above the scroll area, so Back, search and the menu stay one tap
+away while the problem scrolls underneath.  The `user_flow_test.dart` ODE flow
+caught the old behaviour: it taps Back after saving at the bottom of the page.
+
+## D-105 — The entry field keeps one English placeholder
+
+The home hint used to spell out every input path in the reader's language
+("type a problem, or scan or write it"), which repeated the two labelled
+buttons under the field and read awkwardly in Persian. The typing target now
+says "Type here…" in every locale; scan and write stay translated on their own
+buttons. One untranslated placeholder also keeps the entry card from changing
+height between languages.
+
+## D-106 — The brand lockup sits in the header on phones too
+
+The mark was drawn only on wide headers, so a phone reserved its space and
+painted nothing beside "infinit". Mark and wordmark now form one LTR lockup at
+every width (26/20 on a phone, 34/24 on a wide window) and stay anchored to the
+header's start in both directions.
+
+
+## D-107 — Solved-problem history is gone; favorites stay
+
+The fallback to solve again already exists in each workbench, so a second list
+of every attempt mostly filled with work the reader had only looked at.  The
+"Continue" strip, the history page, its drawer row, the settings counter and
+the `recordSolve` write on every solve were removed.  Bookmarks remain: the
+home strip, the full Favorites page and its Undo now share `removeFavorite` /
+`restoreFavorite`, and the old history keys left the catalogues.
+
+## D-108 — Persian sits next to Russian in the language list
+
+The language order is now English, Spanish, French, German, Persian, Russian.
+The six `__meta.order` values and the fallback `AppLanguage` list were changed
+together so a missing catalogue cannot reorder the menu.
+
+## D-109 — A selected setting is marked, not flooded
+
+With the default indigo palette a selected option tile turned into a solid
+blue block: blue background, blue icon, blue label and blue subtitle, and the
+same happened to the quick theme chips.  Selection is now a faint accent tint
+(eight to ten percent), an accent border, an accented icon and the existing
+check mark; labels keep their normal text colour.  The choice stays obvious
+without the control reading as a disabled blue button.
+
+## D-110 — The drawer says less, and the area names what it holds
+
+The version under the drawer wordmark moved to About/Settings where version
+information already lives.  The licence card left About and its list now opens
+from the Settings footer, which keeps one deliberate entry point instead of
+two.  The "Applications & series" area is now "Integrals & series" (its blurb
+already described area, volume, arc length, Taylor series and convergence),
+because "applications" did not say applications of what.
+
+## D-111 — Search sits right under Home
+
+Searching is the second most common way into the app after the Lab itself, so
+"Search modules" moved from under the Favorites row to directly below Home in
+the drawer. The row keeps its `Ctrl K` hint on desktop. Its icon changed from
+the leftover history clock to a bookmark, matching the favorites strip.
+
+The narrowest phones also changed shape: below 300 dp of content width the six
+area tiles take one column instead of two (two columns cut "Workbenches" in
+half), and below 360 dp the Lab header drops the settings gear because the
+brand wordmark needs the room. Settings is still one tap away in the drawer.
