@@ -94,11 +94,11 @@ void main() {
   testWidgets('every key screen survives the largest in-app text', (
     tester,
   ) async {
-    // The app's own ceiling is now 200% (kTextScaleOptions.last). This check
-    // sits inside the real shell, which replaces the platform text scaler
-    // with that setting, so it exercises the largest size the reader can pick.
-    // A separate test below keeps a raw 2.0 MediaQuery on the Settings widget
-    // alone, which also covers a platform-level 200% request.
+    // The app's own ceiling is 125% (kTextScaleOptions.last). This check sits
+    // inside the real shell, which replaces the platform text scaler with that
+    // setting, so it exercises the largest size the reader can pick. A separate
+    // test below keeps a raw 2.0 MediaQuery on the Settings widget alone, which
+    // also covers a platform-level request larger than the in-app ceiling.
     for (final page in const [0, 1, 22]) {
       _phone(tester);
       final settings = await _settings(textScale: kTextScaleOptions.last);
@@ -144,6 +144,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  test('the in-app text scale stops at 125%', () async {
+    expect(kTextScaleOptions.last, 1.25);
+    final settings = await _settings();
+    await settings.setTextScale(2);
+    expect(settings.textScale, 1.25);
   });
 
   testWidgets('directional icons mirror in a right-to-left context', (

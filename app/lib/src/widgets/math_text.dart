@@ -12,12 +12,15 @@ class PageTitle extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle = '',
     this.tone,
   });
 
   final IconData icon;
   final String title;
+
+  /// Optional supporting line. An empty string drops the line entirely, so a
+  /// title never carries descriptive filler.
   final String subtitle;
   final Color? tone;
 
@@ -50,8 +53,13 @@ class PageTitle extends StatelessWidget {
                   letterSpacing: -0.1,
                 ),
               ),
-              const SizedBox(height: 1),
-              MathText(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 1),
+                MathText(
+                  subtitle,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ],
           ),
         ),

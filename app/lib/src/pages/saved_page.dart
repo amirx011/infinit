@@ -22,12 +22,14 @@ class SavedPage extends StatefulWidget {
     super.key,
     required this.l10n,
     required this.onOpen,
+    required this.onOpenModule,
     required this.destinationFor,
     required this.areaFor,
   });
 
   final L10n l10n;
   final ValueChanged<LibraryEntry> onOpen;
+  final ValueChanged<int> onOpenModule;
   final SavedDestination? Function(int page) destinationFor;
   final String Function(int page) areaFor;
 
@@ -52,12 +54,24 @@ class _SavedPageState extends State<SavedPage> {
     final c = context.colors;
     final settings = SettingsScope.of(context);
     final source = settings.favorites;
+    final moduleSource = settings.moduleFavorites;
     final query = _query.trim().toLowerCase();
+
+    final modulePages = moduleSource.where((page) {
+      if (_area != null && widget.areaFor(page) != _area) return false;
+      if (query.isEmpty) return true;
+      final destination = widget.destinationFor(page);
+      return '${destination?.label ?? ''} ${widget.areaFor(page)}'
+          .toLowerCase()
+          .contains(query);
+    }).toList();
 
     final areas = <String>{
       for (final entry in source)
         if (widget.areaFor(entry.page).isNotEmpty)
           widget.areaFor(entry.page),
+      for (final page in moduleSource)
+        if (widget.areaFor(page).isNotEmpty) widget.areaFor(page),
     }.toList()..sort();
 
     final entries = source.where((entry) {
@@ -112,23 +126,50 @@ class _SavedPageState extends State<SavedPage> {
           ),
         ],
         const SizedBox(height: OdeSpace.lg),
-        if (entries.isEmpty)
+        if (entries.isEmpty && modulePages.isEmpty)
           _EmptySaved(
             l10n: l,
             filtered: query.isNotEmpty || _area != null,
           )
-        else
-          for (final entry in entries) ...[
-            _SavedRow(
-              entry: entry,
-              l10n: l,
-              destination: widget.destinationFor(entry.page),
-              area: widget.areaFor(entry.page),
-              onOpen: () => widget.onOpen(entry),
-              onDelete: () => _delete(context, settings, entry),
+        else ...[
+          if (modulePages.isNotEmpty) ...[
+            SectionLabel(
+              l.t('ui.favorite_modules'),
+              icon: Icons.widgets_outlined,
             ),
             const SizedBox(height: OdeSpace.sm),
+            for (final page in modulePages) ...[
+              _SavedModuleRow(
+                page: page,
+                l10n: l,
+                destination: widget.destinationFor(page),
+                area: widget.areaFor(page),
+                onOpen: () => widget.onOpenModule(page),
+                onDelete: () => _deleteModule(context, settings, page),
+              ),
+              const SizedBox(height: OdeSpace.sm),
+            ],
+            if (entries.isNotEmpty) const SizedBox(height: OdeSpace.md),
           ],
+          if (entries.isNotEmpty) ...[
+            SectionLabel(
+              l.t('ui.saved_problems'),
+              icon: Icons.bookmark_outline_rounded,
+            ),
+            const SizedBox(height: OdeSpace.sm),
+            for (final entry in entries) ...[
+              _SavedRow(
+                entry: entry,
+                l10n: l,
+                destination: widget.destinationFor(entry.page),
+                area: widget.areaFor(entry.page),
+                onOpen: () => widget.onOpen(entry),
+                onDelete: () => _delete(context, settings, entry),
+              ),
+              const SizedBox(height: OdeSpace.sm),
+            ],
+          ],
+        ],
       ],
     );
   }
@@ -153,6 +194,126 @@ class _SavedPageState extends State<SavedPage> {
           ),
         ),
       );
+  }
+
+  Future<void> _deleteModule(
+    BuildContext context,
+    AppSettings settings,
+    int page,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l = widget.l10n;
+    await settings.removeModuleFavorite(page);
+    if (!mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l.t('ui.favorite_removed')),
+          action: SnackBarAction(
+            label: l.t('ui.undo'),
+            onPressed: () => settings.restoreModuleFavorite(page),
+          ),
+        ),
+      );
+  }
+}
+
+class _SavedModuleRow extends StatelessWidget {
+  const _SavedModuleRow({
+    required this.page,
+    required this.l10n,
+    required this.destination,
+    required this.area,
+    required this.onOpen,
+    required this.onDelete,
+  });
+
+  final int page;
+  final L10n l10n;
+  final SavedDestination? destination;
+  final String area;
+  final VoidCallback onOpen;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final icon = destination?.icon ?? Icons.widgets_outlined;
+    final label = destination?.label ?? l10n.t('ui.unknown_workbench');
+    return SoftCard(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: OdeRadius.card,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            OdeSpace.lg,
+            OdeSpace.md,
+            OdeSpace.sm,
+            OdeSpace.md,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 18, color: c.accent),
+              ),
+              const SizedBox(width: OdeSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'SpaceGrotesk',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: c.text,
+                      ),
+                    ),
+                    if (area.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        area,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Vazirmatn',
+                          fontSize: 11,
+                          color: c.muted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: l10n.t('ui.remove_from_favorites'),
+                onPressed: onDelete,
+                icon: Icon(
+                  Icons.bookmark_remove_outlined,
+                  size: 19,
+                  color: c.muted,
+                ),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(38, 38),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

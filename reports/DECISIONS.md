@@ -1167,3 +1167,26 @@ in `reports/scanner_corpus.md`; on this machine it records 50/50 typed,
 (`x/2` read as `X/2`) left visible instead of hidden. The corpus checks
 recognition and computation together, which a text-only accuracy number
 cannot.
+
+## D-115 — The in-app text scale stops at 125%
+
+`kTextScaleOptions` ends at 1.25. The 150% and 200% steps made formula rows,
+drawer labels and the two-column area cards overflow at 320–390 dp, and the
+app already accepts a platform text scaler, so a reader who needs larger type
+still gets it from Android. The shell renders `settings.textScale`;
+
+`setTextScale` and the stored-value reader both clamp to the last option, so a
+preference written by an older build lands on 125% instead of shrinking a row
+off the screen. The 2.0 MediaQuery test on Settings stays as the platform-level
+check.
+
+## D-116 — Module favorites are page indices, not solved problems
+
+`library_favorites` stores solved problems: input, answer and fields. A module
+bookmark has none of those, so it lives in its own `module_favorites` list of
+page indices, newest first, with the same toggle/remove/restore verbs. The
+bookmark control sits on section-home rows, the linear-algebra shelves and the
+module directory; the Favorites page shows a "Favorite modules" section above
+"Saved problems" and undo restores a removed page. Resetting settings clears
+both lists.
+

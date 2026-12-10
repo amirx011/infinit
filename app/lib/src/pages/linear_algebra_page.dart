@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_state.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -130,23 +131,6 @@ class LinearAlgebraPage extends StatelessWidget {
     ),
   ];
 
-  static const _articles = <_Entry>[
-    _Entry(157, 'study.la_fields.title', Icons.tag_rounded),
-    _Entry(158, 'study.la_vector_spaces.title', Icons.blur_on_rounded),
-    _Entry(159, 'study.la_transformations.title', Icons.swap_horiz_rounded),
-    _Entry(160, 'study.la_determinants.title', Icons.calculate_rounded),
-    _Entry(161, 'study.la_canonical.title', Icons.account_tree_rounded),
-    _Entry(162, 'study.la_inner_products.title', Icons.straighten_rounded),
-  ];
-
-  static const _articlesShelf = _Shelf(
-    icon: Icons.auto_stories_rounded,
-    titleKey: 'nav.group.linalg.articles',
-    entries: _articles,
-    leading: _Entry(125, 'study.library.title', Icons.local_library_rounded),
-    reading: true,
-  );
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -180,12 +164,6 @@ class LinearAlgebraPage extends StatelessWidget {
                     icon: Icons.grid_on_rounded,
                     label: l10n.t('linalg.home.topics', {'count': total}),
                   ),
-                  _Meta(
-                    icon: Icons.auto_stories_rounded,
-                    label: l10n.t('linalg.home.articles', {
-                      'count': _articles.length,
-                    }),
-                  ),
                 ],
               ),
             ],
@@ -194,7 +172,7 @@ class LinearAlgebraPage extends StatelessWidget {
         const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, constraints) {
-            final shelves = <_Shelf>[..._shelves, _articlesShelf];
+            final shelves = _shelves;
             if (constraints.maxWidth < 1040) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -218,8 +196,7 @@ class LinearAlgebraPage extends StatelessWidget {
             var leftRows = 0;
             var rightRows = 0;
             for (final shelf in shelves) {
-              final rows =
-                  shelf.entries.length + (shelf.leading == null ? 0 : 1);
+              final rows = shelf.entries.length;
               if (leftRows <= rightRows) {
                 left.add(shelf);
                 leftRows += rows;
@@ -257,19 +234,11 @@ class _Shelf {
     required this.icon,
     required this.titleKey,
     required this.entries,
-    this.leading,
-    this.reading = false,
   });
 
   final IconData icon;
   final String titleKey;
   final List<_Entry> entries;
-
-  /// An optional first row that is not a workbench (the library link).
-  final _Entry? leading;
-
-  /// The article shelf is a reading list, so it sits on the alternate surface.
-  final bool reading;
 }
 
 class _Entry {
@@ -296,7 +265,6 @@ class _ShelfCard extends StatelessWidget {
     final c = context.colors;
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-      color: shelf.reading ? c.cardAlt : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -325,15 +293,6 @@ class _ShelfCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (shelf.leading != null) ...[
-            _EntryRow(
-              entry: shelf.leading!,
-              l10n: l10n,
-              onOpen: onOpen,
-              emphasized: true,
-            ),
-            const SizedBox(height: 4),
-          ],
           for (final entry in shelf.entries)
             _EntryRow(entry: entry, l10n: l10n, onOpen: onOpen),
         ],
@@ -347,18 +306,17 @@ class _EntryRow extends StatelessWidget {
     required this.entry,
     required this.l10n,
     required this.onOpen,
-    this.emphasized = false,
   });
 
   final _Entry entry;
   final L10n l10n;
   final void Function(int page) onOpen;
-  final bool emphasized;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tone = emphasized ? c.accent : c.muted;
+    final settings = SettingsScope.of(context);
+    final saved = settings.isModuleFavorite(entry.page);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -368,17 +326,31 @@ class _EntryRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             children: [
-              Icon(entry.icon, size: 16, color: tone),
+              Icon(entry.icon, size: 16, color: c.muted),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   l10n.t(entry.titleKey),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: emphasized ? c.text : null,
-                    fontWeight: emphasized ? FontWeight.w600 : null,
-                  ),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+              IconButton(
+                tooltip: saved
+                    ? l10n.t('ui.remove_from_favorites')
+                    : l10n.t('ui.add_to_favorites'),
+                onPressed: () => settings.toggleModuleFavorite(entry.page),
+                icon: Icon(
+                  saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                  size: 17,
+                  color: saved ? c.accent : c.muted,
+                ),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 32,
+                  height: 32,
                 ),
               ),
             ],

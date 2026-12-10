@@ -104,6 +104,44 @@ void main() {
     });
   });
 
+  group('module favorites', () {
+    test('toggles a page index and keeps the newest first', () async {
+      final settings = await _settings();
+      await settings.toggleModuleFavorite(12);
+      await settings.toggleModuleFavorite(172);
+      expect(settings.moduleFavorites, [172, 12]);
+      expect(settings.isModuleFavorite(172), isTrue);
+
+      await settings.toggleModuleFavorite(12);
+      expect(settings.moduleFavorites, [172]);
+      expect(settings.isModuleFavorite(12), isFalse);
+    });
+
+    test('round-trips through the settings file', () async {
+      final persistence = MemorySettingsPersistence();
+      final first = await _settings(persistence);
+      await first.toggleModuleFavorite(172);
+      final second = await _settings(persistence);
+      expect(second.moduleFavorites, [172]);
+    });
+
+    test('a removed module can be restored by undo', () async {
+      final settings = await _settings();
+      await settings.toggleModuleFavorite(172);
+      await settings.removeModuleFavorite(172);
+      expect(settings.moduleFavorites, isEmpty);
+      await settings.restoreModuleFavorite(172);
+      expect(settings.moduleFavorites, [172]);
+    });
+
+    test('reset clears module favorites', () async {
+      final settings = await _settings();
+      await settings.toggleModuleFavorite(172);
+      await settings.resetDefaults();
+      expect(settings.moduleFavorites, isEmpty);
+    });
+  });
+
   testWidgets('a saved problem appears on the home screen', (tester) async {
     final settings = await _settings();
     await settings.toggleFavorite(

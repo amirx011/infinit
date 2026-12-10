@@ -202,7 +202,10 @@ void main() {
     await settings.setLocale(const Locale('fa'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('infinit'), findsOneWidget);
-    expect(find.text('\u0645\u0634\u062a\u0642'), findsWidgets);
+    expect(
+      find.text('\u0645\u0631\u0627\u06a9\u0632 \u0645\u062b\u0644\u062b'),
+      findsWidgets,
+    );
 
     await settings.setLocale(const Locale('en'));
     await tester.pump(const Duration(milliseconds: 300));
@@ -1926,5 +1929,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Observed convergence order'), findsOneWidget);
     expect(find.text('Error shrinks when the step is halved'), findsOneWidget);
+  });
+
+  testWidgets('the drawer searches modules before solve anything', (
+    tester,
+  ) async {
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byIcon(Icons.menu_rounded).first);
+    await tester.pumpAndSettle();
+
+    final drawer = find.byType(Drawer);
+    final search = tester.getTopLeft(
+      find.descendant(of: drawer, matching: find.text('Search modules')),
+    );
+    final solve = tester.getTopLeft(
+      find.descendant(of: drawer, matching: find.text('Solve anything')),
+    );
+    expect(search.dy, lessThan(solve.dy));
+  });
+
+  testWidgets('a module bookmark is listed under favorites', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final settings = await _settings();
+    await settings.toggleModuleFavorite(kGeomTriangleSolverPage);
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byIcon(Icons.menu_rounded).first);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.text('Favorites'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Favorite modules'), findsOneWidget);
+    expect(find.text('Triangle solver'), findsOneWidget);
+    expect(find.text('Saved problems'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.bookmark_remove_outlined));
+    await tester.pumpAndSettle();
+    expect(settings.moduleFavorites, isEmpty);
+  });
+
+  testWidgets('ctrl+k opens the command palette on a desktop window', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1400, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Search modules…'),
+      ),
+      findsWidgets,
+    );
   });
 }

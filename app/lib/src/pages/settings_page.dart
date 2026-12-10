@@ -480,8 +480,6 @@ class _SettingsPageState extends State<SettingsPage> {
       1 => l.t('ui.normal'),
       2 => l.t('ui.large'),
       3 => l.t('ui.extra_large'),
-      4 => l.t('ui.text_huge'),
-      5 => l.t('ui.text_largest'),
       _ => l.n('${(kTextScaleOptions[index] * 100).round()}%'),
     };
     return _OptionGrid(

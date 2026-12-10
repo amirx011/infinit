@@ -129,7 +129,7 @@ void main() {
     expect(heights, hasLength(1), reason: 'card heights: $heights');
   });
 
-  testWidgets('the Euler and linear algebra examples open their workbenches', (
+  testWidgets('the home examples open their workbenches with their values', (
     tester,
   ) async {
     final settings = await uxSettings(locale: const Locale('en'));
@@ -165,6 +165,10 @@ void main() {
 
     await openRow('Euler method');
     expect(fieldTexts(), contains('x + y'));
+    await backHome();
+
+    await openRow('Triangle solver');
+    expect(fieldTexts(), containsAll(<String>['3', '4', '5']));
   });
 
   testWidgets('the matrix ran with the bundled fonts', (tester) async {

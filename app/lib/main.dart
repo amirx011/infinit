@@ -131,17 +131,53 @@ class _InfinitAppState extends State<InfinitApp> {
             final media = MediaQuery.of(context);
             return SettingsScope(
               settings: settings,
-              child: DesktopViewport(
-                l10n: L10n(settings.locale),
-                enabled: settings.desktopMode && settings.isMobile,
-                onSearch: () => _home.currentState?.openSearch(),
-                onSettings: () => _home.currentState?.openSettings(),
-                child: MediaQuery(
-                  data: media.copyWith(
-                    textScaler: TextScaler.linear(settings.textScale),
-                    disableAnimations: settings.reduceMotion,
+              // Shortcuts live above the virtual desktop window.  The zoom
+              // toolbar is drawn outside the page tree, so an inner shortcut
+              // scope stopped working as soon as one of its buttons took focus.
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyK,
+                    control: true,
+                  ): () => _home.currentState?.openSearch(),
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyK,
+                    meta: true,
+                  ): () => _home.currentState?.openSearch(),
+                  const SingleActivator(
+                    LogicalKeyboardKey.comma,
+                    control: true,
+                  ): () => _home.currentState?.openSettings(),
+                  const SingleActivator(
+                    LogicalKeyboardKey.comma,
+                    meta: true,
+                  ): () => _home.currentState?.openSettings(),
+                  const SingleActivator(LogicalKeyboardKey.f1): () =>
+                      _home.currentState?.openShortcuts(),
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyB,
+                    control: true,
+                  ): () => _home.currentState?.toggleSidebar(),
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyB,
+                    meta: true,
+                  ): () => _home.currentState?.toggleSidebar(),
+                },
+                child: Focus(
+                  autofocus: true,
+                  child: DesktopViewport(
+                    l10n: L10n(settings.locale),
+                    enabled: settings.desktopMode && settings.isMobile,
+                    onSearch: () => _home.currentState?.openSearch(),
+                    onSettings: () => _home.currentState?.openSettings(),
+                    child: MediaQuery(
+                      data: media.copyWith(
+                        textScaler: TextScaler.linear(settings.textScale),
+                        disableAnimations: settings.reduceMotion,
+                      ),
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
-                  child: child ?? const SizedBox.shrink(),
                 ),
               ),
             );
@@ -560,6 +596,11 @@ class HomeScreenState extends State<HomeScreen> {
 
   void openSettings() => _open(22);
 
+  /// Shortcut hooks used by the root scope, which is outside this widget.
+  void openShortcuts() => _showShortcuts();
+
+  void toggleSidebar() => _toggleDrawer();
+
   /// Expression to prefill into a workbench opened from the scanner or a home
   /// card.  The scanner map uses different keys per tool; the first non-empty
   /// one is the best general answer.
@@ -657,6 +698,7 @@ class HomeScreenState extends State<HomeScreen> {
         l10n: l10n,
         onOpen: (entry) =>
             _open(entry.page, seed: entry.input, fields: entry.fields),
+        onOpenModule: (page) => _open(page),
         destinationFor: (page) {
           final entry = _navEntryFor(page);
           if (entry == null) return null;
@@ -918,159 +960,139 @@ class HomeScreenState extends State<HomeScreen> {
         (widget.settings.desktopMode ? 1000 : 1320);
     return Directionality(
       textDirection: l10n.isRtl ? TextDirection.rtl : TextDirection.ltr,
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyK, control: true):
-              _openSearch,
-          const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
-              _openSearch,
-          const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
-              _open(22),
-          const SingleActivator(LogicalKeyboardKey.comma, meta: true): () =>
-              _open(22),
-          const SingleActivator(LogicalKeyboardKey.f1): _showShortcuts,
-          const SingleActivator(LogicalKeyboardKey.keyB, control: true):
-              _toggleDrawer,
-          const SingleActivator(LogicalKeyboardKey.keyB, meta: true):
-              _toggleDrawer,
+      child: PopScope(
+        canPop: _index == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _goBack();
         },
-        child: Focus(
-          autofocus: true,
-          child: PopScope(
-            canPop: _index == 0,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _goBack();
+        child: Scaffold(
+          key: _scaffoldKey,
+          drawerEnableOpenDragGesture: !wide,
+          drawer: _AppDrawer(
+            l10n: l10n,
+            selected: _index,
+            onSelected: (i) {
+              _open(i);
+              Navigator.of(context).pop();
             },
-            child: Scaffold(
-              key: _scaffoldKey,
-              drawerEnableOpenDragGesture: !wide,
-              drawer: _AppDrawer(
-                l10n: l10n,
-                selected: _index,
-                onSelected: (i) {
-                  _open(i);
-                  Navigator.of(context).pop();
-                },
-                onBrowse: () {
-                  // Close the drawer first: the module directory is a pushed
-                  // page, and leaving the drawer underneath it looks broken.
-                  Navigator.of(context).pop();
-                  _openModuleDirectory();
-                },
-                onSearch: _openSearch,
-              ),
-              body: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Container(
-                      decoration: pageBackground(c),
-                      child: SafeArea(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            // Navigation is drawable on every window class, so
-                            // the content column is the only thing that
-                            // changes with width.
-                            return Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 1120,
+            onBrowse: () {
+              // Close the drawer first: the module directory is a pushed
+              // page, and leaving the drawer underneath it looks broken.
+              Navigator.of(context).pop();
+              _openModuleDirectory();
+            },
+            onSearch: _openSearch,
+          ),
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: Container(
+                  decoration: pageBackground(c),
+                  child: SafeArea(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        // Navigation is drawable on every window class, so
+                        // the content column is the only thing that
+                        // changes with width.
+                        return Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: 1120,
+                            ),
+                            // The header stays put while the page scrolls:
+                            // on a phone the back button and the menu used
+                            // to scroll away behind a long solution, and a
+                            // reader at the bottom had no way back except
+                            // the hardware key.
+                            child: Column(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    24,
+                                    20,
+                                    24,
+                                    0,
+                                  ),
+                                  child: _Header(
+                                    l10n: l10n,
+                                    title: _screenTitle(l10n),
+                                    isHome: _index == 0,
+                                    onMenu: () => _scaffoldKey.currentState
+                                        ?.openDrawer(),
+                                    onBack: _index == 0 ? null : _goBack,
+                                    onSearch: _openSearch,
+                                    onSettings: () => _open(22),
+                                    onShortcuts: _isMobilePlatform
+                                        ? null
+                                        : _showShortcuts,
+                                  ),
                                 ),
-                                // The header stays put while the page scrolls:
-                                // on a phone the back button and the menu used
-                                // to scroll away behind a long solution, and a
-                                // reader at the bottom had no way back except
-                                // the hardware key.
-                                child: Column(
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        24,
-                                        20,
-                                        24,
-                                        0,
-                                      ),
-                                      child: _Header(
-                                        l10n: l10n,
-                                        title: _screenTitle(l10n),
-                                        isHome: _index == 0,
-                                        onMenu: () => _scaffoldKey.currentState
-                                            ?.openDrawer(),
-                                        onBack: _index == 0 ? null : _goBack,
-                                        onSearch: _openSearch,
-                                        onSettings: () => _open(22),
-                                        onShortcuts: _isMobilePlatform
-                                            ? null
-                                            : _showShortcuts,
-                                      ),
+                                Expanded(
+                                  child: ListView(
+                                    key: const ValueKey('home-scroll'),
+                                    controller: _scroll,
+                                    keyboardDismissBehavior:
+                                        ScrollViewKeyboardDismissBehavior
+                                            .onDrag,
+                                    padding: const EdgeInsets.fromLTRB(
+                                      24,
+                                      20,
+                                      24,
+                                      48,
                                     ),
-                                    Expanded(
-                                      child: ListView(
-                                        key: const ValueKey('home-scroll'),
-                                        controller: _scroll,
-                                        keyboardDismissBehavior:
-                                            ScrollViewKeyboardDismissBehavior
-                                                .onDrag,
-                                        padding: const EdgeInsets.fromLTRB(
-                                          24,
-                                          20,
-                                          24,
-                                          48,
-                                        ),
-                                        children: [
-                                          AnimatedSwitcher(
-                                            duration: widget
-                                                .settings
-                                                .reduceMotion
-                                                ? Duration.zero
-                                                : const Duration(
-                                                    milliseconds: 240,
-                                                  ),
-                                            switchInCurve: Curves.easeOutCubic,
-                                            switchOutCurve: Curves.easeInCubic,
-                                            transitionBuilder:
-                                                (child, animation) =>
-                                                    FadeTransition(
-                                                      opacity: animation,
-                                                      child: SlideTransition(
-                                                        position: Tween<Offset>(
-                                                          begin: const Offset(
-                                                            0,
-                                                            0.02,
-                                                          ),
-                                                          end: Offset.zero,
-                                                        ).animate(animation),
-                                                        child: child,
-                                                      ),
-                                                    ),
-                                            child: SolveJournal(
-                                              key: ValueKey(
-                                                'journal-$_index',
+                                    children: [
+                                      AnimatedSwitcher(
+                                        duration: widget
+                                            .settings
+                                            .reduceMotion
+                                            ? Duration.zero
+                                            : const Duration(
+                                                milliseconds: 240,
                                               ),
-                                              page: _index,
-                                              child: _page(l10n),
-                                            ),
+                                        switchInCurve: Curves.easeOutCubic,
+                                        switchOutCurve: Curves.easeInCubic,
+                                        transitionBuilder:
+                                            (child, animation) =>
+                                                FadeTransition(
+                                                  opacity: animation,
+                                                  child: SlideTransition(
+                                                    position: Tween<Offset>(
+                                                      begin: const Offset(
+                                                        0,
+                                                        0.02,
+                                                      ),
+                                                      end: Offset.zero,
+                                                    ).animate(animation),
+                                                    child: child,
+                                                  ),
+                                                ),
+                                        child: SolveJournal(
+                                          key: ValueKey(
+                                            'journal-$_index',
                                           ),
-                                        ],
+                                          page: _index,
+                                          child: _page(l10n),
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                  PositionedDirectional(
-                    start: 0,
-                    end: 0,
-                    bottom: 16,
-                    child: SolveStatusBar(l10n: l10n),
-                  ),
-                ],
+                ),
               ),
-            ),
+              PositionedDirectional(
+                start: 0,
+                end: 0,
+                bottom: 16,
+                child: SolveStatusBar(l10n: l10n),
+              ),
+            ],
           ),
         ),
       ),
@@ -1199,6 +1221,7 @@ class _SectionHomePage extends StatelessWidget {
 
   Widget _row(BuildContext context, _DrawerEntry entry, int depth) {
     final c = context.colors;
+    final settings = SettingsScope.of(context);
     if (entry.isGroup) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1250,7 +1273,25 @@ class _SectionHomePage extends StatelessWidget {
                       ?.copyWith(color: c.muted),
                 ),
               ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: settings.isModuleFavorite(entry.index!)
+                  ? l10n.t('ui.remove_from_favorites')
+                  : l10n.t('ui.add_to_favorites'),
+              onPressed: () => settings.toggleModuleFavorite(entry.index!),
+              icon: Icon(
+                settings.isModuleFavorite(entry.index!)
+                    ? Icons.bookmark_rounded
+                    : Icons.bookmark_border_rounded,
+                size: 18,
+                color: settings.isModuleFavorite(entry.index!)
+                    ? c.accent
+                    : c.muted,
+              ),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+            ),
             Icon(Icons.chevron_right_rounded, size: 18, color: c.muted),
           ],
         ),
@@ -1384,12 +1425,6 @@ class _AppDrawer extends StatelessWidget {
                       onTap: () => onSelected(0),
                     ),
                     _DrawerTile(
-                      icon: Icons.calculate_rounded,
-                      label: l10n.t('ui.solve_anything'),
-                      selected: _at(kUniversalSolverPage),
-                      onTap: () => onSelected(kUniversalSolverPage),
-                    ),
-                    _DrawerTile(
                       icon: Icons.search_rounded,
                       label: l10n.t('ui.search_modules'),
                       hint: _isMobilePlatform ? null : 'Ctrl K',
@@ -1398,6 +1433,12 @@ class _AppDrawer extends StatelessWidget {
                         Navigator.of(context).pop();
                         onSearch();
                       },
+                    ),
+                    _DrawerTile(
+                      icon: Icons.calculate_rounded,
+                      label: l10n.t('ui.solve_anything'),
+                      selected: _at(kUniversalSolverPage),
+                      onTap: () => onSelected(kUniversalSolverPage),
                     ),
                     _DrawerTile(
                       icon: Icons.widgets_outlined,
@@ -1845,6 +1886,8 @@ class _ModuleDirectoryPageState extends State<_ModuleDirectoryPage> {
                                 SizedBox(
                                   width: itemWidth,
                                   child: _WideCard(
+                                    page: entry.index!,
+                                    l10n: l,
                                     icon: entry.icon,
                                     title: entry.label,
                                     subtitle: entry.hint ?? '',
@@ -2477,40 +2520,12 @@ List<_DrawerEntry> _navSections(L10n l10n) {
             topic(155, Icons.sports_esports_rounded, 'topic.linalg_game.title'),
           ],
         ),
-        _DrawerEntry.group(
-          icon: Icons.auto_stories_rounded,
-          label: l10n.t('nav.group.linalg.articles'),
-          children: [
-            _DrawerEntry.link(
-              index: 124,
-              icon: Icons.menu_book_rounded,
-              label: l10n.t('study.linear_algebra.title'),
-              hint: l10n.t('study.linear_algebra.subtitle'),
-            ),
-            for (final article in studyArticlesInSection(
-              StudySection.linearAlgebra,
-            ))
-              _DrawerEntry.link(
-                index: kStudyArticlePages[article.id]!,
-                icon: article.icon,
-                label: article.title(l10n),
-              ),
-            _DrawerEntry.link(
-              index: kStudyLibraryPage,
-              icon: Icons.local_library_rounded,
-              label: l10n.t('study.library.title'),
-              hint: l10n.t('study.library.count', {
-                'count': kStudyArticles.length,
-              }),
-            ),
-          ],
-        ),
       ],
     ),
     _DrawerEntry.group(
       icon: Icons.functions_rounded,
       label: l10n.t('ui.differential_equations'),
-      hint: l10n.t('ui.solve_apply_transform'),
+      hint: l10n.t('ui.area.de.blurb'),
       children: [
         // The solver is the primary action, so it stays above the curriculum
         // groups even though it is a single link.
@@ -2753,7 +2768,7 @@ List<_DrawerEntry> _navSections(L10n l10n) {
     _DrawerEntry.group(
       icon: Icons.calculate_rounded,
       label: l10n.t('ui.differential_integral'),
-      hint: l10n.t('ui.limits_derivatives_integrals'),
+      hint: l10n.t('ui.area.calculus.blurb'),
       children: [
         _DrawerEntry.group(
           icon: Icons.category_rounded,
@@ -3520,6 +3535,7 @@ class _HomePage extends StatelessWidget {
           onType: () => onOpen(kUniversalSolverPage),
           onScan: () => onScan(ScanSource.camera),
           onWrite: () => onScan(ScanSource.ink),
+          onUpload: () => onScan(ScanSource.gallery),
         ),
         if (hasLibrary) ...[
           const SizedBox(height: 24),
@@ -3569,12 +3585,14 @@ class _AskHero extends StatelessWidget {
     required this.onType,
     required this.onScan,
     required this.onWrite,
+    required this.onUpload,
   });
 
   final L10n l10n;
   final VoidCallback onType;
   final VoidCallback onScan;
   final VoidCallback onWrite;
+  final VoidCallback onUpload;
 
   @override
   Widget build(BuildContext context) {
@@ -3645,6 +3663,11 @@ class _AskHero extends StatelessWidget {
       label: l10n.t('ui.ask_write'),
       onTap: onWrite,
     );
+    final upload = _PathAction(
+      icon: Icons.image_outlined,
+      label: l10n.t('ui.ask_upload'),
+      onTap: onUpload,
+    );
     return Container(
       decoration: BoxDecoration(
         color: c.card,
@@ -3655,7 +3678,8 @@ class _AskHero extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           // A wide window gets one command bar; the labels are still the
-          // primary affordance, so scan and write never shrink back to icons.
+          // primary affordance, so scan, write and upload never shrink back to
+          // icons. The three actions are compact so the prompt keeps the room.
           if (constraints.maxWidth >= 720) {
             return IntrinsicHeight(
               child: Row(
@@ -3663,9 +3687,11 @@ class _AskHero extends StatelessWidget {
                 children: [
                   Expanded(child: prompt),
                   VerticalDivider(color: c.line, width: 1),
-                  SizedBox(width: 128, child: scan),
+                  SizedBox(width: 104, child: scan),
                   VerticalDivider(color: c.line, width: 1),
-                  SizedBox(width: 128, child: write),
+                  SizedBox(width: 104, child: write),
+                  VerticalDivider(color: c.line, width: 1),
+                  SizedBox(width: 104, child: upload),
                 ],
               ),
             );
@@ -3682,6 +3708,8 @@ class _AskHero extends StatelessWidget {
                     Expanded(child: scan),
                     VerticalDivider(color: c.line, width: 1),
                     Expanded(child: write),
+                    VerticalDivider(color: c.line, width: 1),
+                    Expanded(child: upload),
                   ],
                 ),
               ),
@@ -3716,26 +3744,29 @@ class _PathAction extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           hoverColor: c.accentSoft,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 19, color: c.accent),
-                const SizedBox(width: OdeSpace.sm),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: c.text,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13.5,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 18, color: c.accent),
+                  const SizedBox(width: OdeSpace.sm),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: c.text,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -3859,7 +3890,7 @@ class _AreaCard extends StatelessWidget {
     final blurbLines = scale >= 1.8 ? 4 : (scale >= 1.3 ? 3 : 2);
     if (compact) {
       return SizedBox(
-        height: 78,
+        height: 86,
         child: Material(
           color: c.card,
           borderRadius: BorderRadius.circular(OdeRadius.lg),
@@ -3890,13 +3921,14 @@ class _AreaCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       area.title,
-                      maxLines: 2,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.start,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.1,
-                        fontSize: 13.5,
-                        height: 1.25,
+                        fontSize: 12.5,
+                        height: 1.2,
                       ),
                     ),
                   ),
@@ -4006,8 +4038,31 @@ class _Examples extends StatelessWidget {
         'topic.linalg_inverse.title',
         {'matrix': '2, 1; 1, 1'},
       ),
-      (5, 'x^3*sin(x)', 'ui.example.derivative', null),
-      (6, 'x*exp(x)', 'ui.example.integral', null),
+      (
+        kGeomTriangleSolverPage,
+        r'a = 3,\ b = 4,\ c = 5',
+        'topic.geom_triangle_solver.title',
+        {'givens': 'sss', 'a': '3', 'b': '4', 'c': '5'},
+      ),
+      (
+        kGeomTriangleCentersPage,
+        r'A(0,0),\ B(4,0),\ C(0,3)',
+        'topic.geom_triangle_centers.title',
+        {
+          'x1': '0',
+          'y1': '0',
+          'x2': '4',
+          'y2': '0',
+          'x3': '0',
+          'y3': '3',
+        },
+      ),
+      (
+        kGeomCircleTheoremsPage,
+        r'r_1 = 5,\ r_2 = 3,\ r_3 = 3',
+        'topic.geom_circle_theorems.title',
+        null,
+      ),
       (23, 'sin(x)', 'ui.example.series', null),
     ];
     return Container(
@@ -4090,12 +4145,16 @@ class _Examples extends StatelessWidget {
 
 class _WideCard extends StatelessWidget {
   const _WideCard({
+    required this.page,
+    required this.l10n,
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
 
+  final int page;
+  final L10n l10n;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -4104,11 +4163,13 @@ class _WideCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final settings = SettingsScope.of(context);
+    final saved = settings.isModuleFavorite(page);
     return _HoverSurface(
       onTap: onTap,
       radius: 16,
       childBuilder: (context, hovered) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 10, 16),
         child: Row(
           children: [
             Container(
@@ -4149,6 +4210,20 @@ class _WideCard extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            IconButton(
+              tooltip: saved
+                  ? l10n.t('ui.remove_from_favorites')
+                  : l10n.t('ui.add_to_favorites'),
+              onPressed: () => settings.toggleModuleFavorite(page),
+              icon: Icon(
+                saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                size: 18,
+                color: saved ? c.accent : c.muted,
+              ),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
             ),
             Icon(
               l10nDirection(context) == TextDirection.rtl

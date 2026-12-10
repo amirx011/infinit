@@ -390,7 +390,6 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
           PageTitle(
             icon: Icons.auto_awesome_rounded,
             title: l.t('ui.solve_anything'),
-            subtitle: l.t('ui.type_any_problem_from_any_section_and_read_the'),
           ),
           const SizedBox(height: 18),
           MathInputField(
@@ -398,7 +397,7 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
             focusNode: _focus,
             l10n: l,
             engine: widget.engine,
-            hint: l.t('ui.solve_anything_hint'),
+            hint: l.t('ui.ask_hint'),
             trailing: ScanFieldButton(controller: _input),
             onSubmitted: (_) => _solve(),
           ),
@@ -447,7 +446,6 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
           EmptyState(
             icon: Icons.auto_awesome_rounded,
             title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),

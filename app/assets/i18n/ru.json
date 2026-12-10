@@ -3824,7 +3824,7 @@
  "study.section.linalg": "Linear algebra",
  "study.section.linalg.subtitle": "Definitions and precise theorems, from fields to the spectral theorem.",
  "linalg.home.subtitle": "Matrices, vector spaces, orthogonality, eigenvalues, numerics and games.",
- "linalg.home.intro": "Start with a shelf, not a tool. Each shelf is one chapter: the matrix core first, then spaces and bases, then orthogonality, eigenvalues and the factorizations they unlock. The numerical shelf follows the same ideas with floating point and iterations, and the article shelf holds the definitions and theorems behind all of it.",
+ "linalg.home.intro": "Matrix core first, then spaces, orthogonality and eigenvalues; the numerical shelf applies the same ideas.",
  "linalg.home.topics": "{count} workbenches",
  "linalg.home.articles": "{count} articles",
  "linalg.home.overview": "Section overview",
@@ -4055,5 +4055,8 @@
  "ui.capture_cleared": "Образцы удалены",
  "ui.capture_exported": "Сохранено в {path}",
  "ui.capture_export_failed": "Не удалось экспортировать образцы",
- "ui.capture_full": "Достигнут предел образцов; экспортируйте и удалите их, прежде чем собирать новые."
+ "ui.capture_full": "Достигнут предел образцов; экспортируйте и удалите их, прежде чем собирать новые.",
+ "ui.favorite_modules": "Сохранённые модули",
+ "ui.saved_problems": "Сохранённые задачи",
+ "ui.ask_upload": "Загрузить"
 }

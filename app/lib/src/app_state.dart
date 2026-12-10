@@ -8,8 +8,9 @@ import 'library.dart';
 import 'settings_store.dart';
 
 /// Text sizes offered by the settings page. Stored as a number so the list can
-/// grow without another migration.
-const kTextScaleOptions = <double>[0.9, 1.0, 1.12, 1.25, 1.5, 2.0];
+/// grow without another migration. The ceiling is 125%: larger steps broke
+/// formula rows and card titles on phone widths.
+const kTextScaleOptions = <double>[0.9, 1.0, 1.12, 1.25];
 
 class AppSettings extends ChangeNotifier {
   AppSettings({SettingsPersistence? persistence})
@@ -35,6 +36,7 @@ class AppSettings extends ChangeNotifier {
   static const _desktopModeKey = 'desktop_mode';
   static const _persianDigitsKey = 'persian_digits';
   static const _favoritesKey = 'library_favorites';
+  static const _moduleFavoritesKey = 'module_favorites';
 
   final SettingsPersistence _persistence;
 
@@ -58,6 +60,7 @@ class AppSettings extends ChangeNotifier {
   bool _desktopMode = false;
   bool _persianDigits = false;
   final List<LibraryEntry> _favorites = [];
+  final List<int> _moduleFavorites = [];
   bool _loaded = false;
 
   ThemeMode get themeMode => _themeMode;
@@ -84,6 +87,9 @@ class AppSettings extends ChangeNotifier {
 
   /// Problems the reader bookmarked, newest first.
   List<LibraryEntry> get favorites => List.unmodifiable(_favorites);
+
+  /// Module page indices the reader bookmarked, newest first.
+  List<int> get moduleFavorites => List.unmodifiable(_moduleFavorites);
 
   bool get loaded => _loaded;
   bool get isMobile =>
@@ -129,6 +135,7 @@ class AppSettings extends ChangeNotifier {
       _desktopMode = values[_desktopModeKey] == 'true';
       _persianDigits = values[_persianDigitsKey] == 'true';
       _readLibrary(values[_favoritesKey], _favorites);
+      _readModuleFavorites(values[_moduleFavoritesKey]);
     } catch (_) {
       _resetFields();
     }
@@ -351,6 +358,48 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  bool isModuleFavorite(int page) => _moduleFavorites.contains(page);
+
+  /// Adds or removes a whole module from the favorites list.  Newest first,
+  /// same as a solved problem.
+  Future<void> toggleModuleFavorite(int page) async {
+    if (_moduleFavorites.remove(page)) {
+      notifyListeners();
+      await _persist();
+      return;
+    }
+    _moduleFavorites.insert(0, page);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> removeModuleFavorite(int page) async {
+    if (!_moduleFavorites.remove(page)) return;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> restoreModuleFavorite(int page) async {
+    if (isModuleFavorite(page)) return;
+    _moduleFavorites.insert(0, page);
+    notifyListeners();
+    await _persist();
+  }
+
+  void _readModuleFavorites(String? raw) {
+    _moduleFavorites.clear();
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      for (final row in decoded) {
+        if (row is num) _moduleFavorites.add(row.toInt());
+      }
+    } catch (_) {
+      _moduleFavorites.clear();
+    }
+  }
+
   static void _readLibrary(String? raw, List<LibraryEntry> target) {
     target.clear();
     if (raw == null || raw.isEmpty) return;
@@ -394,6 +443,7 @@ class AppSettings extends ChangeNotifier {
     _desktopMode = false;
     _persianDigits = false;
     _favorites.clear();
+    _moduleFavorites.clear();
   }
 
   void toggleTheme() => setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
@@ -432,6 +482,7 @@ class AppSettings extends ChangeNotifier {
       _favoritesKey: jsonEncode([
         for (final entry in _favorites) entry.toJson(),
       ]),
+      _moduleFavoritesKey: jsonEncode(_moduleFavorites),
     };
     _persistChain = _persistChain.then((_) async {
       try {
