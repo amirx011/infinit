@@ -282,6 +282,11 @@ struct Parser {
                                       "missing argument for " + name);
                 }
                 if (lower == "sqrt") out = Sqrt(args[0]);
+                // `log(a, b)` is base-b: ln(a)/ln(b).  The one-argument form
+                // stays the natural log, which is what the rest of the engine
+                // and the display already call `ln`.
+                else if (lower == "log" && args.size() == 2)
+                    out = Mul(Fn("ln", {args[0]}), Pow(Fn("ln", {args[1]}), Num(-1)));
                 else if (lower == "log") out = Fn("ln", args);
                 // Keep the reciprocal hyperbolic functions as the same
                 // primitive the tables already know, without a textual

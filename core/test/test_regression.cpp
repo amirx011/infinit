@@ -871,6 +871,89 @@ int main() {
         ode_free(raw);
     }
 
+    // Universal solver: document-style calls keep their own structure.
+    auto solveText = [](const std::string& input) {
+        const std::string request =
+            "{\"mode\":\"solve\",\"lang\":\"en\",\"x\":\"x\",\"input\":\"" +
+            input + "\"}";
+        char* out = ode_solve(request.c_str());
+        std::string response = out ? out : std::string();
+        if (out) ode_free(out);
+        return response;
+    };
+    {
+        const std::string r = solveText("log(8,2)");
+        expect(r.find("\"plain\":\"3\"") != std::string::npos,
+               "log(8,2) is 3, got " + r);
+    }
+    {
+        const std::string r = solveText("ln(100)/ln(10)");
+        expect(r.find("\"plain\":\"2\"") != std::string::npos,
+               "ln(100)/ln(10) is 2, got " + r);
+    }
+    {
+        const std::string r = solveText("integral(x^2,x,0,1)");
+        expect(r.find("\"plain\":\"1/3\"") != std::string::npos,
+               "definite integral from the scanner computes, got " + r);
+    }
+    {
+        const std::string r = solveText("lim(sin(x)/x,x->0)");
+        expect(r.find("\"plain\":\"1\"") != std::string::npos,
+               "document limit computes, got " + r);
+    }
+    {
+        const std::string r = solveText("sum(1/n^2,n=1,inf)");
+        expect(r.find("\"plain\":\"1/6*pi^2\"") != std::string::npos,
+               "document sum computes exactly, got " + r);
+    }
+    {
+        const std::string r = solveText("det([[1,2],[3,4]])");
+        expect(r.find("\"ok\":true") != std::string::npos,
+               "document determinant is ok, got " + r);
+        expect(r.find("-2") != std::string::npos,
+               "determinant of [[1,2],[3,4]] is -2, got " + r);
+    }
+    {
+        const std::string r = solveText("transpose([[1,2],[3,4]])");
+        expect(r.find("[[1,3],[2,4]]") != std::string::npos,
+               "transpose is exact, got " + r);
+    }
+    {
+        const std::string r = solveText("multiply([[1,2],[3,4]],[[5,6],[7,8]])");
+        expect(r.find("[[19,22],[43,50]]") != std::string::npos,
+               "matrix product is exact, got " + r);
+    }
+    {
+        const std::string r = solveText("factor(x^2-4)");
+        expect(r.find("(x - 2)*(x + 2)") != std::string::npos,
+               "factor keeps the factored shape, got " + r);
+    }
+    {
+        const std::string r = solveText("expand((x+1)^2)");
+        expect(r.find("x^2 + 2*x + 1") != std::string::npos,
+               "expand distributes, got " + r);
+    }
+    {
+        const std::string r = solveText("2^x=8");
+        expect(r.find("\"plain\":\"3\"") != std::string::npos,
+               "constant base to a variable exponent solves exactly, got " + r);
+    }
+    {
+        const std::string r = solveText("2^(x+1)=8");
+        expect(r.find("\"plain\":\"2\"") != std::string::npos,
+               "a shifted exponent is not just logged, it is solved, got " + r);
+    }
+    {
+        const std::string r = solveText("2^(3*x)=64");
+        expect(r.find("\"plain\":\"2\"") != std::string::npos,
+               "scaled exponent still divides out, got " + r);
+    }
+    {
+        const std::string r = solveText("log(8,2)-1");
+        expect(r.find("\"plain\":\"2\"") != std::string::npos,
+               "log ratio inside a sum simplifies, got " + r);
+    }
+
     // Laplace transform of t*e^(2t).  The generic constant-multiple branch
     // used to recurse on itself forever when a bare factor t was present.
     raw = ode_solve(

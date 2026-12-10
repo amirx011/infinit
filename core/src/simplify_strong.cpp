@@ -12,6 +12,7 @@
 #include "poly.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <map>
 #include <vector>
@@ -384,10 +385,83 @@ bool isLogOf(const Ex& t, Ex& arg) {
     return false;
 }
 
+// A quotient may carry a numeric factor on either side:
+// `ln(64)/(3*ln(2))` is `ln(64)/ln(2) / 3`.  Keep the factor so the rule divides
+// by it instead of silently dropping it.
+bool splitLogTerm(const Ex& t, Rational& coeff, Ex& arg) {
+    coeff = Rational(1);
+    if (t->isFunc("ln") && t->args.size() == 1) {
+        arg = t->args[0];
+        return true;
+    }
+    if (!t->isMul()) return false;
+    bool found = false;
+    for (auto& f : t->args) {
+        if (!found && f->isFunc("ln") && f->args.size() == 1) {
+            arg = f->args[0];
+            found = true;
+            continue;
+        }
+        if (!f->isNum()) return false;
+        coeff = coeff * f->num;
+    }
+    return found;
+}
+
+// ln(a)/ln(b) is an integer when a is b raised to that power: log(8, 2) = 3.
+// The symbolic case only fires when the numerator is an explicit power of the
+// denominator, so no domain assumption is invented.
+Ex logQuotient(const Ex& a) {
+    Ex num, den;
+    if (!splitFraction(a, num, den)) return a;
+    Rational cn(1), cd(1);
+    Ex na, nb;
+    if (!splitLogTerm(num, cn, na) || !splitLogTerm(den, cd, nb)) return a;
+    if (!na || !nb || cd.isZero()) return a;
+    auto scale = [&](long long power) {
+        return Num(cn * Rational(power) / cd);
+    };
+    if (na->isNum() && nb->isNum() && !na->num.isNeg() && !nb->num.isNeg() &&
+        !nb->num.isZero() && nb->num.toDouble() != 1.0) {
+        const double q = std::log((double)na->num.toDouble()) /
+                         std::log((double)nb->num.toDouble());
+        const double rounded = std::round(q);
+        if (std::abs(q - rounded) < 1e-12 && std::abs(rounded) < 1e6)
+            return scale((long long)rounded);
+    }
+    if (na->isPow() && na->args.size() == 2 && na->args[1]->isNum() &&
+        na->args[1]->num.isInt() && equals(na->args[0], nb)) {
+        return scale(na->args[1]->num.n);
+    }
+    return a;
+}
+
+// The quotient may sit inside a sum (`ln(8)/ln(2) - 1`), so the rule is
+// applied to every node, not just the root.
+Ex applyLogQuotients(const Ex& a) {
+    if (!a) return a;
+    Ex mapped = a;
+    if (a->isAdd()) {
+        std::vector<Ex> v;
+        for (auto& t : a->args) v.push_back(applyLogQuotients(t));
+        mapped = Add(v);
+    } else if (a->isMul()) {
+        std::vector<Ex> v;
+        for (auto& t : a->args) v.push_back(applyLogQuotients(t));
+        mapped = Mul(v);
+    } else if (a->isPow() && a->args.size() == 2) {
+        mapped = Pow(applyLogQuotients(a->args[0]), applyLogQuotients(a->args[1]));
+    } else if (a->isFunc()) {
+        std::vector<Ex> v;
+        for (auto& t : a->args) v.push_back(applyLogQuotients(t));
+        mapped = Fn(a->name, v);
+    }
+    return logQuotient(mapped);
+}
+
 // exp(c·ln u) = u^c and exp(ln u) = u.  A sum inside exp is split over a
 // product so the log terms can meet their exponential.
 Ex expLogRules(const Ex& a) {
-    if (!a) return a;
     if (a->isFunc()) {
         std::vector<Ex> v;
         for (auto& f : a->args) v.push_back(expLogRules(f));
@@ -916,6 +990,7 @@ Ex normalRound(const Ex& a) {
             }
         }
         consider(expLogRules(best));
+        consider(applyLogQuotients(best));
         consider(expand(best));
         consider(factorCommonTerm(best));
     } catch (...) {

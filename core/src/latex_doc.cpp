@@ -143,6 +143,54 @@ void squeezeGroupAfter(std::string& s, const std::string& command) {
     }
 }
 
+// Font and text wrappers carry no mathematics: `\textsc{ c o s }` and
+// `\mathbf{1}` mean `cos` and `1`.  The recognizer emits these when the page
+// uses small caps or bold, so unwrapping them keeps the reading.
+void unwrapGroupAfter(std::string& s, const std::string& command) {
+    size_t pos = 0;
+    while (pos < s.size()) {
+        size_t at = s.find(command, pos);
+        if (at == std::string::npos) return;
+        size_t nameEnd = at + command.size();
+        if (nameEnd < s.size() &&
+            std::isalpha(static_cast<unsigned char>(s[nameEnd]))) {
+            pos = nameEnd;
+            continue;
+        }
+        size_t open = nameEnd;
+        while (open < s.size() &&
+               std::isspace(static_cast<unsigned char>(s[open]))) {
+            ++open;
+        }
+        size_t close = 0;
+        if (open >= s.size() || s[open] != '{' || !findGroup(s, open, &close)) {
+            // `\bf 1` uses the command as a switch, not a function.  Dropping
+            // the command keeps the digit the switch applied to.
+            s.erase(at, nameEnd - at);
+            pos = at;
+            continue;
+        }
+        std::string inner = s.substr(open + 1, close - open - 1);
+        bool plain = true;
+        for (char c : inner) {
+            if (!std::isalnum(static_cast<unsigned char>(c)) &&
+                !std::isspace(static_cast<unsigned char>(c))) {
+                plain = false;
+                break;
+            }
+        }
+        if (plain) {
+            std::string squeezed;
+            for (char c : inner) {
+                if (!std::isspace(static_cast<unsigned char>(c))) squeezed += c;
+            }
+            inner = squeezed;
+        }
+        s.replace(at, close - at + 1, inner);
+        pos = at + inner.size();
+    }
+}
+
 // `\operatorname*` is the subscripted form of the operator; the star is
 // decoration and confuses the tokenizer (`*` becomes a multiplication).
 void eraseStarAfterOperatorname(std::string& s) {
@@ -181,6 +229,13 @@ std::string normalise(const std::string& raw) {
     s = squeezeControlSpaces(s);
     squeezeGroupAfter(s, "\\mathrm");
     squeezeGroupAfter(s, "\\operatorname");
+    for (const char* cmd : {"\\mathbf", "\\mathit", "\\mathsf", "\\mathtt",
+                            "\\textsc", "\\textrm", "\\text", "\\bf", "\\rm",
+                            "\\it"}) {
+        unwrapGroupAfter(s, cmd);
+    }
+    // The model occasionally writes `\sp` for a superscript.
+    replaceAll(s, "\\sp", "^");
     // Pure layout commands.
     for (const char* cmd : {"\\displaystyle", "\\textstyle", "\\scriptstyle",
                             "\\scriptscriptstyle", "\\limits", "\\nolimits",
@@ -374,12 +429,38 @@ void addPart(LatexDocument* doc, const char* name, const std::string& value) {
 }
 
 bool parseMatrix(const std::string& s, const EnvMatch& env, LatexDocument* doc) {
-    if (!onlyDelimiters(s.substr(0, env.begin), "([{")) {
-        doc->error = "unsupported: expression around a matrix";
-        return false;
+    std::string before;
+    std::string after;
+    for (size_t i = 0; i < env.begin; ++i)
+        if (!std::isspace(static_cast<unsigned char>(s[i]))) before += s[i];
+    for (size_t i = env.endClose + 1; i < s.size(); ++i)
+        if (!std::isspace(static_cast<unsigned char>(s[i]))) after += s[i];
+    // `\det` in front of the environment is the one prefix that is not a
+    // delimiter: it names an operation on the matrix, not a value around it.
+    bool determinant = false;
+    for (const char* marker : {"\\det", "\\operatorname{det}", "\\mathrm{det}", "det"}) {
+        const std::string name = marker;
+        if (before == name) {
+            determinant = true;
+            break;
+        }
+        if (before == name + "(" && (after.empty() || after == ")")) {
+            determinant = true;
+            after = after.empty() ? after : std::string();
+            break;
+        }
     }
-    if (!onlyDelimiters(s.substr(env.endClose + 1), ")]}")) {
-        doc->error = "unsupported: expression around a matrix";
+    if (!determinant) {
+        if (!onlyDelimiters(s.substr(0, env.begin), "([{")) {
+            doc->error = "unsupported: expression around a matrix";
+            return false;
+        }
+        if (!onlyDelimiters(s.substr(env.endClose + 1), ")]}")) {
+            doc->error = "unsupported: expression around a matrix";
+            return false;
+        }
+    } else if (!after.empty() && after != ")") {
+        doc->error = "unsupported: expression after a determinant";
         return false;
     }
     std::string body = s.substr(env.bodyStart, env.bodyEnd - env.bodyStart);
@@ -440,11 +521,12 @@ bool parseMatrix(const std::string& s, const EnvMatch& env, LatexDocument* doc) 
     expression += "]";
 
     doc->kind = "matrix";
-    doc->expression = expression;
-    doc->lines = {expression};
+    doc->expression = determinant ? "det(" + expression + ")" : expression;
+    doc->lines = {doc->expression};
     doc->parts.emplace_back("rows", std::to_string(cells.size()));
     doc->parts.emplace_back("columns", std::to_string(columns));
     doc->parts.emplace_back("matrix", matrix);
+    if (determinant) doc->parts.emplace_back("operation", "det");
     return true;
 }
 

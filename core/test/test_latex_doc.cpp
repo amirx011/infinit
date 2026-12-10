@@ -183,6 +183,25 @@ int main() {
     expectParts(arrayBracketed, "matrix", cells);
     expect("\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}", "matrix",
            "[[1,2],[3,4]]");
+    // The recognizer writes a determinant as an operation on the environment.
+    // It must keep the operation, not silently drop it and hand back a matrix.
+    expectParts("\\det \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}",
+                "matrix",
+                {{"rows", "2"},
+                 {"columns", "2"},
+                 {"matrix", "1, 2; 3, 4"},
+                 {"operation", "det"}});
+    expect("\\det \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}", "matrix",
+           "det([[1,2],[3,4]])");
+    expect("\\det \\left( \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix} \\right)",
+           "matrix", "det([[1,2],[3,4]])");
+
+    // Font and text wrappers the recognizer emits on bold or small-caps
+    // pages carry no mathematics: the reading is the wrapped content.
+    expect("\\operatorname{ln} ( { \\bf 1 } )", "expression", "ln(1)");
+    expect("\\textsc{ c o s } 0", "expression", "cos0");
+    expect("\\mathbf{2} ^ { 3 }", "expression", "2^3");
+    expect("x \\sp 2", "expression", "x^2");
 
     // Systems: the comma-separated spelling the model uses, and `cases`.
     expectParts("2 x + y = 5 , ~ x - y = 1", "system",

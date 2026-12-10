@@ -8,8 +8,9 @@ name: Release builds
 #
 # Run it from the Actions tab and it moves app/pubspec.yaml to the next version
 # (1.0.1, 1.0.2, ... 1.0.9, 1.1.0, ... 1.9.9, 2.0.0), commits that, tags it and
-# builds the tagged commit.  Pushing a v* tag instead builds the version that is
-# already in pubspec.yaml.
+# builds the tagged commit.  Give the optional `tag` input an existing tag to
+# rebuild that release as it stands, without bumping anything.  Pushing a v* tag
+# instead builds the version that is already in pubspec.yaml.
 #
 # The Persian-default APK for Myket is built only on the maintainer's machine
 # and is never attached to a release here.
@@ -22,6 +23,12 @@ name: Release builds
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to rebuild (for example v1.1.1). Empty bumps to the next version."
+        required: false
+        default: ""
+        type: string
   push:
     tags:
       - "v*"
@@ -56,9 +63,25 @@ jobs:
 
       - name: Pick the version
         id: version
+        env:
+          REQUESTED_TAG: ${{ github.event.inputs.tag }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+          if [[ -n "${REQUESTED_TAG:-}" ]]; then
+            tag="$REQUESTED_TAG"
+            version="${tag#v}"
+            # Rebuild an existing release without touching the version or the
+            # branch. The tag is the source of truth, so check it out and use
+            # its commit for every build job.
+            git fetch --tags --force origin "$tag"
+            git checkout --detach "$tag"
+            if [[ "$(python3 scripts/bump_version.py --show)" != "$version" ]]; then
+              echo "::error title=Version mismatch::The tag $tag does not match app/pubspec.yaml."
+              exit 1
+            fi
+            sha="$(git rev-parse HEAD)"
+            echo "Rebuilding the existing tag $tag on $sha."
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
             tag="$GITHUB_REF_NAME"
             version="${tag#v}"
             if [[ "$(python3 scripts/bump_version.py --show)" != "$version" ]]; then

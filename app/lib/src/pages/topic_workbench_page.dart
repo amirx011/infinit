@@ -182,6 +182,32 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
   bool _wideField(TopicField field) =>
       field.matrix || (!field.numeric && _wideKeys.contains(field.key));
 
+  /// The scan button belongs on a field that takes a written expression, not
+  /// on a number, a single symbol, a coordinate list or a matrix.  A coefficient
+  /// such as the conic's `a` is still a number even though the catalogue does
+  /// not mark every one of them `numeric`, so a letterless initial value is
+  /// treated as numeric too.
+  bool _scanWorthy(TopicField field) {
+    if (field.numeric || field.matrix || field.choices.isNotEmpty) return false;
+    if (const {
+      'var',
+      'param',
+      'vector',
+      'vectors',
+      'basis',
+      'basis_b',
+      'basis_c',
+      'points',
+    }.contains(field.key)) {
+      return false;
+    }
+    final initial = field.initial.trim();
+    if (initial.isNotEmpty && !RegExp(r'[A-Za-z]').hasMatch(initial)) {
+      return false;
+    }
+    return true;
+  }
+
   Widget? _visual(SolveResult r, L10n l) {
     final children = <Widget>[];
     if (widget.spec.scene) {
@@ -243,7 +269,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
               label: '',
               hint: field.hintKey.isEmpty ? null : l.t(field.hintKey),
               width: width,
-              scan: !field.numeric,
+              scan: _scanWorthy(field),
               focusNode: spec.fields.first == field ? _inputFocus : null,
               onSubmitted: _run,
             ),

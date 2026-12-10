@@ -41,13 +41,13 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
 
   static const _examples = <String>[
     'x^2 - 4 = 0',
-    'log(x) = 2',
+    'log(8, 2)',
     'sin(x) = 0',
-    'd/dx x^3*sin(x)',
-    'integral x^2 dx',
-    'lim_{x->0} sin(x)/x',
-    '[[1, 2], [3, 4]]',
-    '2*x + 3 = 7',
+    'diff(x^3*sin(x), x)',
+    'integral(x^2, x, 0, 1)',
+    'lim(sin(x)/x, x->0)',
+    'det([[1, 2], [3, 4]])',
+    'factor(x^2 - 1)',
   ];
 
   @override
@@ -130,13 +130,6 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
   }
 
   bool _looksLikeMatrix(String text) {
-    final lower = text.toLowerCase();
-    if (lower.startsWith('matrix') ||
-        lower.startsWith('det') ||
-        lower.startsWith('inverse') ||
-        lower.startsWith('rank')) {
-      return true;
-    }
     if (text.contains('=')) return false;
     // A bracket form is unambiguous.  Without brackets, two or more rows are
     // the signal: the scanner emits "1, 2; 3, 4" or one row per line, and a
@@ -156,31 +149,16 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
     );
   }
 
+  /// A call the core dispatcher understands: the scanner writes definite
+  /// integrals, limits and sums exactly this way, and a named matrix operation
+  /// keeps its operand instead of being mistaken for a bare matrix.
+  bool _isDocumentCall(String text) => RegExp(
+    r'^\s*(det|inverse|rank|transpose|multiply|integral|integrate|int|lim|limit|sum|diff|derivative|factor|expand)\s*\(',
+    caseSensitive: false,
+  ).hasMatch(text);
+
   String _matrixText(String text) {
-    final lower = text.trim().toLowerCase();
-    // `det(` / `inverse(` / `rank(` open a parenthesis that the prefix strip
-    // leaves behind. Note whether we removed one so exactly one matching close
-    // is dropped afterwards; a bare `det [[..]]` has nothing to strip.
-    final hadOpenParen =
-        lower.startsWith('det(') ||
-        lower.startsWith('inverse(') ||
-        lower.startsWith('rank(');
-    var value = _stripPrefix(text, const [
-      'determinant of ',
-      'inverse of ',
-      'rank of ',
-      'determinant ',
-      'inverse ',
-      'rank ',
-      'matrix ',
-      'det ',
-      'det(',
-      'inverse(',
-      'rank(',
-    ]);
-    if (hadOpenParen && value.endsWith(')')) {
-      value = value.substring(0, value.length - 1).trim();
-    }
+    var value = text;
     value = value.replaceAll('[[', '').replaceAll(']]', '');
     value = value
         .replaceAll('],[', ';')
@@ -188,13 +166,6 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
         .replaceAll('][', ';');
     value = value.replaceAll('[', '').replaceAll(']', '');
     return value.trim();
-  }
-
-  String _matrixTopic(String text) {
-    final lower = text.toLowerCase();
-    if (lower.startsWith('inverse')) return 'linalg_inverse';
-    if (lower.startsWith('rank')) return 'linalg_rank';
-    return 'linalg_det';
   }
 
   Future<void> _solve() async {
@@ -222,9 +193,15 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
     final lang = l.isFa ? 'fa' : 'en';
     try {
       final SolveResult result;
-      if (_looksLikeMatrix(raw)) {
+      if (_isDocumentCall(raw)) {
+        result = await engine.solveAnythingAsync(
+          raw,
+          x: _variableFor(raw),
+          lang: lang,
+        );
+      } else if (_looksLikeMatrix(raw)) {
         result = await engine.topicAsync(
-          _matrixTopic(raw),
+          'linalg_det',
           params: {'matrix': _matrixText(raw)},
           lang: lang,
         );
@@ -341,6 +318,67 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
     }
   }
 
+  /// Strips one layer of a document call so a follow-up action works on the
+  /// expression the reader means, not on `factor(diff(...))`.
+  String _bareExpression(String raw) {
+    final call = RegExp(
+      r'^\s*(?:factor|expand|diff|derivative|integral|integrate|int)\s*\((.*)\)\s*$',
+      caseSensitive: false,
+      dotAll: true,
+    ).firstMatch(raw);
+    if (call == null) return raw;
+    return call.group(1)!.split(',').first.trim();
+  }
+
+  void _runAction(String text) {
+    _input.text = text;
+    _input.selection = TextSelection.collapsed(offset: text.length);
+    _solve();
+  }
+
+  Widget _actionChips(L10n l) {
+    final raw = _input.text.trim();
+    if (raw.isEmpty) return const SizedBox.shrink();
+    // A matrix operation or a limit/sum is already a complete request; there
+    // is no expression to factor or differentiate in the answer's place.
+    if (_looksLikeMatrix(raw) ||
+        RegExp(
+          r'^\s*(?:det|inverse|rank|transpose|multiply|lim|limit|sum)\s*\(',
+          caseSensitive: false,
+        ).hasMatch(raw)) {
+      return const SizedBox.shrink();
+    }
+    final inner = _bareExpression(raw);
+    final hasEquation = raw.contains('=');
+    final variable = _variableFor(inner);
+    final chips = <Widget>[
+      if (!hasEquation) ...[
+        ExampleChip(
+          label: l.t('ui.factor'),
+          onTap: () => _runAction('factor($inner)'),
+        ),
+        ExampleChip(
+          label: l.t('ui.expand'),
+          onTap: () => _runAction('expand($inner)'),
+        ),
+        ExampleChip(
+          label: l.t('ui.derivative'),
+          onTap: () => _runAction('diff($inner, $variable)'),
+        ),
+        ExampleChip(
+          label: l.t('ui.integral'),
+          onTap: () => _runAction('integral($inner, $variable)'),
+        ),
+        ExampleChip(
+          label: l.t('ui.solve_for_zero'),
+          onTap: () => _runAction('$inner = 0'),
+        ),
+      ],
+    ];
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Wrap(spacing: 8, runSpacing: 8, children: chips);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = widget.l10n;
@@ -449,6 +487,10 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
               },
             ),
           ),
+          if (_result!.ok) ...[
+            const SizedBox(height: 14),
+            _actionChips(l),
+          ],
         ],
       ],
     );

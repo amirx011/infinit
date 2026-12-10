@@ -1123,3 +1123,47 @@ The narrowest phones also changed shape: below 300 dp of content width the six
 area tiles take one column instead of two (two columns cut "Workbenches" in
 half), and below 360 dp the Lab header drops the settings gear because the
 brand wordmark needs the room. Settings is still one tap away in the drawer.
+
+## D-112 — One field solves any problem, and the answer offers the next step
+
+The home field used to stop at equations and plain expressions. It now sends
+document calls through the same `mode: solve` intent dispatcher the scanner
+uses: `det`, `inverse`, `rank`, `transpose`, `multiply`, `integral`, `lim`,
+`sum`, `diff`, `factor` and `expand` are recognized before the equation path,
+so `det([[1,2],[3,4]])` and `integral(x^2, x, 0, 1)` reach the exact engines
+instead of being treated as text. The dispatcher lives in the core, not in
+Dart, so typed input, a read formula and the regression tests cannot drift.
+
+A solved result now carries follow-up chips — factor, expand, derivative,
+integral, solve = 0 — that resubmit a canonical call against the expression
+the reader just typed. The drawer gained a "Solve anything" row beside Home,
+because the universal field is a destination, not a one-off widget.
+
+Exactness is unchanged: an answer is symbolic and verified, or the result says
+no closed form. There is no numeric fallback behind the reader's back.
+
+## D-113 — Constant bases and log ratios stay exact
+
+`2^x = 8` and `2^(3x) = 64` are solved by isolating the exponent with
+logarithms and handing the linear equation back to the exact solver, so the
+answer is `2`, never a decimal. `log(a, b)` parses as `ln(a)/ln(b)`, and a log
+ratio with a numeric factor simplifies as a whole: `ln(64)/(3*ln(2)) = 2`.
+The first version of the rule dropped the `3` and answered `6`; the regression
+now pins the scaled case.
+
+The document converter also unwraps the font and text commands the recognizer
+emits on bold and small-caps pages (`\bf`, `\mathbf`, `\textsc`) and accepts
+`\sp` as a superscript. Those wrappers carry no mathematics, so dropping them
+recovers the reading instead of failing the page.
+
+## D-114 — The scanner corpus is measured, not asserted
+
+`scanner/corpus/` holds 50 typed solver cases and 50 rendered formulas, each
+rendered clean and photo-like. `scripts/run_corpus.sh` runs the typed half
+through the exact solver and the rendered half through the shipped INT8 ONNX
+reader, then the recovered text through the solver. The measured report lands
+in `reports/scanner_corpus.md`; on this machine it records 50/50 typed,
+49/50 clean readings and 50/50 photo readings, with the one clean miss
+(`x/2` read as `X/2`) left visible instead of hidden. The corpus checks
+recognition and computation together, which a text-only accuracy number
+cannot.

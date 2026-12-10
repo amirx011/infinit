@@ -212,3 +212,12 @@ run, so the bidi algorithm moved the minus sign after the digits: the graph
 legend read `(4.29-, 0)`. The point is wrapped in a first-strong isolate
 (U+2066 … U+2069). The same pattern is used for the solve-time badge; new
 translated sentences that embed a signed number should do the same.
+
+## UI-027 — The answer offers the next step, not a menu
+
+The universal solver's result used to end at the value. It now ends with a
+small row of action chips: factor, expand, derivative, integral and solve = 0.
+Each chip resubmits a canonical call against the expression the reader typed,
+so the result column stays a conversation with one problem rather than a
+directory of tools. Chips only appear for a successful result and only when
+the input is not already an equation; "solve = 0" is hidden when one is.

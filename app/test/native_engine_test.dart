@@ -397,4 +397,47 @@ void main() {
     expect(noReal.ok, isFalse);
     expect(noReal.errorCode, 'no_real_roots');
   });
+
+  test('the universal solver dispatches document calls', () async {
+    final logBase = await engine.solveAnythingAsync('log(8, 2)');
+    expect(logBase.ok, isTrue);
+    expect(logBase.solution?.plain, '3');
+
+    final integral = await engine.solveAnythingAsync('integral(x^2, x, 0, 1)');
+    expect(integral.ok, isTrue);
+    expect(integral.solution?.plain, '1/3');
+
+    final limit = await engine.solveAnythingAsync('lim(sin(x)/x, x->0)');
+    expect(limit.ok, isTrue);
+    expect(limit.solution?.plain, '1');
+
+    final sum = await engine.solveAnythingAsync('sum(1/n^2, n=1, inf)');
+    expect(sum.ok, isTrue);
+    expect(sum.solution?.plain, '1/6*pi^2');
+
+    final determinant = await engine.solveAnythingAsync('det([[1,2],[3,4]])');
+    expect(determinant.ok, isTrue);
+    expect(determinant.solution?.plain, contains('-2'));
+
+    final transpose = await engine.solveAnythingAsync(
+      'transpose([[1,2],[3,4]])',
+    );
+    expect(transpose.ok, isTrue);
+    expect(transpose.solution?.plain, '[[1,3],[2,4]]');
+
+    final product = await engine.solveAnythingAsync(
+      'multiply([[1,2],[3,4]],[[5,6],[7,8]])',
+    );
+    expect(product.ok, isTrue);
+    expect(product.solution?.plain, '[[19,22],[43,50]]');
+
+    final factored = await engine.solveAnythingAsync('factor(x^2 - 4)');
+    expect(factored.ok, isTrue);
+    expect(factored.solution?.plain, contains('(x - 2)'));
+    expect(factored.solution?.plain, contains('(x + 2)'));
+
+    final expanded = await engine.solveAnythingAsync('expand((x + 1)^2)');
+    expect(expanded.ok, isTrue);
+    expect(expanded.solution?.plain, contains('2*x'));
+  });
 }

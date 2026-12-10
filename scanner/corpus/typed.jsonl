@@ -1,0 +1,50 @@
+{"id": "arithmetic_add", "input": "2+3*4", "expect": {"solution": "14"}}
+{"id": "arithmetic_fraction", "input": "1/2+1/3", "expect": {"solution": "5/6"}}
+{"id": "arithmetic_root", "input": "sqrt(8)", "expect": {"solution": "2*sqrt(2)"}}
+{"id": "arithmetic_power", "input": "2^10", "expect": {"solution": "1024"}}
+{"id": "log_natural", "input": "ln(e^3)", "expect": {"solution": "3"}}
+{"id": "log_base", "input": "log(8,2)", "expect": {"solution": "3"}}
+{"id": "trig_sin", "input": "sin(pi/6)", "expect": {"solution": "1/2"}}
+{"id": "trig_cos", "input": "cos(0)", "expect": {"solution": "1"}}
+{"id": "trig_tan", "input": "tan(pi/4)", "expect": {"solution": "1"}}
+{"id": "expand_square", "input": "(x+1)^2", "expect": {"solution": "x^2 + 2*x + 1"}}
+{"id": "quadratic_roots", "input": "x^2-4=0", "expect": {"roots": ["2", "-2"]}}
+{"id": "quadratic_monic", "input": "x^2-5*x+6=0", "expect": {"roots": ["3", "2"]}}
+{"id": "linear_simple", "input": "2*x+3=7", "expect": {"roots": ["2"]}}
+{"id": "linear_both_sides", "input": "3*x-4=2*x+1", "expect": {"roots": ["5"]}}
+{"id": "quadratic_plain", "input": "x^2=9", "expect": {"roots": ["3", "-3"]}}
+{"id": "log_equation", "input": "log(x)=2", "expect": {"roots": ["e^2"]}}
+{"id": "exp_equation", "input": "exp(x)=5", "expect": {"roots": ["ln(5)"]}}
+{"id": "trig_family", "input": "sin(x)=0", "expect": {"roots": ["n*pi"]}}
+{"id": "derivative_poly", "input": "diff(x^3,x)", "expect": {"solution": "3*x^2"}}
+{"id": "derivative_trig", "input": "diff(sin(x),x)", "expect": {"solution": "cos(x)"}}
+{"id": "derivative_product", "input": "diff(x^2*exp(x),x)", "expect": {"solution": "x*exp(x)*(x + 2)"}}
+{"id": "integral_poly", "input": "integral(x^2,x)", "expect": {"solution": "1/3*x^3"}}
+{"id": "integral_linear", "input": "integral(2*x,x)", "expect": {"solution": "x^2"}}
+{"id": "integral_definite", "input": "integral(x^2,x,0,1)", "expect": {"solution": "1/3"}}
+{"id": "integral_sin", "input": "integral(sin(x),x,0,pi)", "expect": {"solution": "2"}}
+{"id": "limit_sinc", "input": "lim(sin(x)/x,x->0)", "expect": {"solution": "1"}}
+{"id": "limit_cosine", "input": "lim((1-cos(x))/x^2,x->0)", "expect": {"solution": "1/2"}}
+{"id": "series_basel", "input": "sum(1/n^2,n=1,inf)", "expect": {"solution": "1/6*pi^2"}}
+{"id": "series_geometric", "input": "sum(1/2^n,n=1,inf)", "expect": {"solution": "1"}}
+{"id": "matrix_det", "input": "det([[1,2],[3,4]])", "expect": {"solution": "det(A) = -2"}}
+{"id": "matrix_det_diag", "input": "det([[2,0],[0,3]])", "expect": {"solution": "det(A) = 6"}}
+{"id": "matrix_inverse", "input": "inverse([[1,2],[3,4]])", "expect": {"solution": "A^{-1} = [[-2, 1]; [3/2, -1/2]]"}}
+{"id": "matrix_rank", "input": "rank([[1,2],[2,4]])", "expect": {"solution": "rank(A) = 1,  nullity(A) = 1"}}
+{"id": "matrix_transpose", "input": "transpose([[1,2,3],[4,5,6]])", "expect": {"solution": "[[1,4],[2,5],[3,6]]"}}
+{"id": "matrix_multiply", "input": "multiply([[1,2],[3,4]],[[5,6],[7,8]])", "expect": {"solution": "[[19,22],[43,50]]"}}
+{"id": "factor_difference", "input": "factor(x^2-1)", "expect": {"solution": "(x - 1)*(x + 1)"}}
+{"id": "factor_monic", "input": "factor(x^2-5*x+6)", "expect": {"solution": "(x - 3)*(x - 2)"}}
+{"id": "factor_cubic", "input": "factor(x^3-x)", "expect": {"solution": "x*(x - 1)*(x + 1)"}}
+{"id": "expand_cube", "input": "expand((x+2)^3)", "expect": {"solution": "x^3 + 6*x^2 + 12*x + 8"}}
+{"id": "expand_diff", "input": "expand((x-1)*(x+1))", "expect": {"solution": "x^2 - 1"}}
+{"id": "cubic_roots", "input": "x^3-6*x^2+11*x-6=0", "expect": {"roots": ["1", "3", "2"]}}
+{"id": "quartic_roots", "input": "x^4-16=0", "expect": {"roots": ["-2", "2"]}}
+{"id": "no_real_root", "input": "x^2+1=0", "expect": {"ok": false, "error": "no_real_roots"}}
+{"id": "rational_sum", "input": "1/(x-1)+1/(x+1)", "expect": {"solution": "2*x/(x^2 - 1)"}}
+{"id": "rational_cancel", "input": "(x^2-1)/(x-1)", "expect": {"solution": "x + 1"}}
+{"id": "exp_power_equation", "input": "2^(x+1)=8", "expect": {"roots": ["2"]}}
+{"id": "exp_natural", "input": "e^(2*x)=e^4", "expect": {"roots": ["2"]}}
+{"id": "absolute", "input": "abs(-7)", "expect": {"solution": "7"}}
+{"id": "root_sum", "input": "sqrt(16)+sqrt(9)", "expect": {"solution": "7"}}
+{"id": "linear_fraction", "input": "x/2+1=4", "expect": {"roots": ["6"]}}

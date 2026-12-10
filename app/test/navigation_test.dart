@@ -52,7 +52,7 @@ void main() {
     await tester.pumpAndSettle();
     final drawer = find.byType(Drawer);
     expect(drawer, findsOneWidget);
-    for (final label in ['Home', 'All modules', 'Settings']) {
+    for (final label in ['Home', 'Solve anything', 'All modules', 'Settings']) {
       expect(
         find.descendant(of: drawer, matching: find.text(label)),
         findsOneWidget,

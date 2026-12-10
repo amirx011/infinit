@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 
 import '../l10n.dart';
 import '../theme.dart';
-import 'scan_button.dart';
 
 const int kMatrixMaxSize = 8;
 
@@ -389,13 +388,6 @@ class _MatrixInputState extends State<MatrixInput> {
                 iconSize: 18,
                 icon: const Icon(Icons.backspace_outlined),
                 onPressed: _clear,
-              ),
-              ScanFieldButton(
-                controller: widget.controller,
-                iconSize: 20,
-                onFilled: (_) => setState(
-                  () => _rebuild(parseMatrixCells(widget.controller.text)),
-                ),
               ),
             ],
           ),

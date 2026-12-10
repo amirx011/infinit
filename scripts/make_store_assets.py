@@ -400,7 +400,7 @@ def build_github_hero() -> pathlib.Path:
     graph = Image.open(RAW / "en-11-desktop-graph-dark.png")
     gw, gh = graph.size
     plot = graph.crop(
-        (round(gw * 0.45), round(gh * 0.55), round(gw * 0.98), round(gh * 0.94))
+        (round(gw * 0.08), round(gh * 0.36), round(gw * 0.90), round(gh * 0.90))
     )
     canvas.alpha_composite(phone_panel(plot, 430, radius_ratio=0.03), (62, 602))
 

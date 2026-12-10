@@ -403,6 +403,10 @@ void main() {
     await _solveOde(tester, l);
     await tester.tap(find.text(l.t('ui.graph')));
     await _settleEngine(tester);
+    // The wide graph sits below the answer card; scroll it into the frame the
+    // README hero crops, otherwise the crop lands on the study note.
+    await tester.dragFrom(const Offset(1000, 620), const Offset(0, -540));
+    await tester.pumpAndSettle();
     await _save(tester, 'en-11-desktop-graph-dark', pixelRatio: 1.5);
     await _openApp(tester, l, _phone, dark: true, startPage: 128);
     await _save(tester, 'en-12-matrix-dark');

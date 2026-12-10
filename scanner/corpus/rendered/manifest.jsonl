@@ -1,0 +1,50 @@
+{"id": "case_00", "latex": "$3+4$", "expect_text": "3+4"}
+{"id": "case_01", "latex": "$12-5$", "expect_text": "12-5"}
+{"id": "case_02", "latex": "$6\\cdot 7$", "expect_text": "6*7"}
+{"id": "case_03", "latex": "$2^{5}$", "expect_text": "2^5"}
+{"id": "case_04", "latex": "$\\sqrt{16}$", "expect_text": "sqrt(16)"}
+{"id": "case_05", "latex": "$\\frac{1}{2}+\\frac{1}{3}$", "expect_text": "1/2+1/3"}
+{"id": "case_06", "latex": "$\\frac{3}{4}$", "expect_text": "3/4"}
+{"id": "case_07", "latex": "$\\frac{2}{3}$", "expect_text": "2/3"}
+{"id": "case_08", "latex": "$\\frac{7}{8}$", "expect_text": "7/8"}
+{"id": "case_09", "latex": "$\\frac{x}{2}$", "expect_text": "x/2"}
+{"id": "case_10", "latex": "$3x+5=2x-7$", "expect_text": "3x+5=2x-7"}
+{"id": "case_11", "latex": "$x^{2}-5x+6=0$", "expect_text": "x^2-5x+6=0"}
+{"id": "case_12", "latex": "$2x+3=7$", "expect_text": "2x+3=7"}
+{"id": "case_13", "latex": "$x/2+1=4$", "expect_text": "x/2+1=4"}
+{"id": "case_14", "latex": "$4x-9=y+3$", "expect_text": "4x-9=y+3"}
+{"id": "case_15", "latex": "$\\frac{x+1}{x-3}=2$", "expect_text": "(x+1)/(x-3)=2"}
+{"id": "case_16", "latex": "$\\sqrt{x^{2}+9}=x-1$", "expect_text": "sqrt(x^2+9)=x-1"}
+{"id": "case_17", "latex": "$2^{x+1}=8$", "expect_text": "2^(x+1)=8"}
+{"id": "case_18", "latex": "$e^{2x}=e^{4}$", "expect_text": "e^(2x)=e^4"}
+{"id": "case_19", "latex": "$2^{3x}=64$", "expect_text": "2^(3x)=64"}
+{"id": "case_20", "latex": "$\\ln(x+1)+\\ln(x-1)=0$", "expect_text": "ln(x+1)+ln(x-1)=0"}
+{"id": "case_21", "latex": "$\\ln(1)$", "expect_text": "ln(1)"}
+{"id": "case_22", "latex": "$\\log(x)=2$", "expect_text": "ln(x)=2"}
+{"id": "case_23", "latex": "$\\ln(e^3)$", "expect_text": "ln(e^3)"}
+{"id": "case_24", "latex": "$\\sin(2x)=\\cos(x)$", "expect_text": "sin(2x)=cos(x)"}
+{"id": "case_25", "latex": "$\\cos(0)$", "expect_text": "cos(0)"}
+{"id": "case_26", "latex": "$\\tan(\\pi/4)$", "expect_text": "tan(pi/4)"}
+{"id": "case_27", "latex": "$\\sin(\\pi/6)$", "expect_text": "sin(pi/6)"}
+{"id": "case_28", "latex": "$\\sin 0$", "expect_text": "sin(0)"}
+{"id": "case_29", "latex": "$\\cos(\\pi)$", "expect_text": "cos(pi)"}
+{"id": "case_30", "latex": "$\\frac{dy}{dx}=3x^{2}-2x$", "expect_text": "(dy)/(dx)=3x^2-2x"}
+{"id": "case_31", "latex": "$f'(x)=2x$", "expect_text": "f'x=2x"}
+{"id": "case_32", "latex": "$(x+1)^{2}$", "expect_text": "(x+1)^2"}
+{"id": "case_33", "latex": "$(x-1)(x+1)$", "expect_text": "(x-1)(x+1)"}
+{"id": "case_34", "latex": "$(x+2)^{3}$", "expect_text": "(x+2)^3"}
+{"id": "case_35", "latex": "$\\frac{x^{2}-1}{x+2}$", "expect_text": "(x^2-1)/(x+2)"}
+{"id": "case_36", "latex": "$\\frac{1}{x-1}+\\frac{1}{x+1}$", "expect_text": "1/(x-1)+1/(x+1)"}
+{"id": "case_37", "latex": "$\\frac{x^{2}-4}{x-2}$", "expect_text": "(x^2-4)/(x-2)"}
+{"id": "case_38", "latex": "$x^{2}-4=0$", "expect_text": "x^2-4=0"}
+{"id": "case_39", "latex": "$x^{3}-x=0$", "expect_text": "x^3-x=0"}
+{"id": "case_40", "latex": "$x^{3}=8$", "expect_text": "x^3=8"}
+{"id": "case_41", "latex": "$\\sqrt{x+1}=2$", "expect_text": "sqrt(x+1)=2"}
+{"id": "case_42", "latex": "$\\int_{0}^{1} x^{2}\\,dx$", "expect_text": "integral(x^2, x, 0, 1)"}
+{"id": "case_43", "latex": "$\\int \\sin(x)\\,dx$", "expect_text": "integral(sin(x), x)"}
+{"id": "case_44", "latex": "$\\int x^{2}\\,dx$", "expect_text": "integral(x^2, x)"}
+{"id": "case_45", "latex": "$\\lim_{x\\to 0} \\frac{\\sin x}{x}$", "expect_text": "lim(sin(x)/x, x->0)"}
+{"id": "case_46", "latex": "$\\lim_{x\\to\\infty} \\frac{1}{x}$", "expect_text": "lim(1/x, x->inf)"}
+{"id": "case_47", "latex": "$\\sum_{n=1}^{\\infty} \\frac{1}{n^{2}}$", "expect_text": "sum(1/(n^2), n=1, inf)"}
+{"id": "case_48", "latex": "$\\sum_{n=1}^{\\infty} \\frac{1}{2^{n}}$", "expect_text": "sum(1/(2^n), n=1, inf)"}
+{"id": "case_49", "latex": "$2x+1=5$", "expect_text": "2x+1=5"}

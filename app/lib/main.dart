@@ -1384,6 +1384,12 @@ class _AppDrawer extends StatelessWidget {
                       onTap: () => onSelected(0),
                     ),
                     _DrawerTile(
+                      icon: Icons.calculate_rounded,
+                      label: l10n.t('ui.solve_anything'),
+                      selected: _at(kUniversalSolverPage),
+                      onTap: () => onSelected(kUniversalSolverPage),
+                    ),
+                    _DrawerTile(
                       icon: Icons.search_rounded,
                       label: l10n.t('ui.search_modules'),
                       hint: _isMobilePlatform ? null : 'Ctrl K',

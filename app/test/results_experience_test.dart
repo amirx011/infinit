@@ -247,4 +247,42 @@ void main() {
     await tester.tap(find.text('Edit input'));
     expect(edited, isTrue);
   });
+
+  testWidgets('the universal answer offers a canonical next step', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byTooltip('Open menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.text('Solve anything'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField).first;
+    await tester.enterText(field, '(x + 1)^2');
+    await tester.tap(find.text('Solve'));
+    await _awaitEngine(tester, find.text('Expand'));
+
+    expect(find.text('Factor'), findsOneWidget);
+    expect(find.text('Derivative'), findsOneWidget);
+    expect(find.text('Solve = 0'), findsOneWidget);
+
+    await tester.tap(find.text('Expand'));
+    await _awaitEngine(tester, find.text('Derivative'));
+    expect(
+      tester.widget<TextField>(field).controller?.text,
+      'expand((x + 1)^2)',
+    );
+  });
 }
