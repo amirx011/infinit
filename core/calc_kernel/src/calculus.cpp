@@ -53,6 +53,20 @@ Ex infinityPoint(int sign) {
 }
 
 Ex differenceAt(const Ex& F, const std::string& var, const Ex& point) {
+    // A regular endpoint is just a substitution; the limit machinery is only
+    // needed at infinity or at a pole.  Substituting first keeps atan/asin
+    // endpoints exact instead of asking Gruntz for a finite limit it does not
+    // classify.
+    if (!ode::isInfinityPoint(point)) {
+        try {
+            Ex value = ode::simplifyStrong(ode::substitute(F, var, point));
+            bool numeric = false;
+            const double v = ode::evalReal(value, {}, &numeric);
+            if (numeric && std::isfinite(v) && !ode::dependsOn(value, var))
+                return value;
+        } catch (...) {
+        }
+    }
     ExactLimit r = detail::exactLimit(F, var, point, 0);
     if (r.kind == ExactLimit::Kind::Finite) return r.value;
     return nullptr;
@@ -178,8 +192,68 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
         }
     }
 
-    Ex Fb = differenceAt(anti, var, upper);
-    Ex Fa = differenceAt(anti, var, lower);
+    // A pole exactly at a bound makes the integral improper there.  Check the
+    // one-sided limit from inside the interval: infinite means divergent,
+    // finite means the improper integral converges to that value.
+    Ex Fb, Fa;
+    bool haveB = false, haveA = false;
+    if (finiteBounds) {
+        const int loDir = hi > lo ? 1 : -1;
+        auto endpoint = [&](const Ex& point, int dir, Ex* value, bool* have) {
+            for (const auto& r : denominatorRoots(f, var)) {
+                if (std::fabs(approx(r) - approx(point)) > 1e-9) continue;
+                ExactLimit lim = detail::exactLimit(anti, var, r, dir);
+                if (lim.kind == ExactLimit::Kind::PosInf ||
+                    lim.kind == ExactLimit::Kind::NegInf) {
+                    out.closed_form = true;
+                    out.result_expr = "divergent";
+                    out.result_latex = "\\text{divergent}";
+                    out.result_ir = *detail::irFromExpr(ode::Sym("inf"));
+                    out.diagnostic_code = "integral.divergent";
+                    detail::addStep(out, "Endpoint singularity",
+                                    "x=" + detail::latex(r), "integral.singularity");
+                    return true;
+                }
+                if (lim.kind == ExactLimit::Kind::Finite) {
+                    *value = lim.value;
+                    *have = true;
+                }
+                return false;
+            }
+            return false;
+        };
+        if (endpoint(lower, loDir, &Fa, &haveA)) return out;
+        if (endpoint(upper, -loDir, &Fb, &haveB)) return out;
+    }
+    auto resolveEndpoint = [&](const Ex& point, int dir, Ex* value, bool* have) {
+        if (*have) return false;
+        Ex v = differenceAt(anti, var, point);
+        if (v) { *value = v; *have = true; return false; }
+        ExactLimit lim = detail::exactLimit(anti, var, point, dir);
+        if (lim.kind == ExactLimit::Kind::PosInf ||
+            lim.kind == ExactLimit::Kind::NegInf) {
+            out.closed_form = true;
+            out.result_expr = "divergent";
+            out.result_latex = "\\text{divergent}";
+            out.result_ir = *detail::irFromExpr(ode::Sym("inf"));
+            out.diagnostic_code = "integral.divergent";
+            detail::addStep(out, "Endpoint singularity",
+                            "x=" + detail::latex(point), "integral.singularity");
+            return true;
+        }
+        if (lim.kind == ExactLimit::Kind::Finite) {
+            *value = lim.value;
+            *have = true;
+        }
+        return false;
+    };
+    {
+        const int loDir = hi > lo ? 1 : -1;
+        if (resolveEndpoint(lower, loDir, &Fa, &haveA)) return out;
+        if (resolveEndpoint(upper, -loDir, &Fb, &haveB)) return out;
+    }
+    if (!haveB) Fb = differenceAt(anti, var, upper);
+    if (!haveA) Fa = differenceAt(anti, var, lower);
     if (!Fb || !Fa) {
         out.closed_form = false;
         out.diagnostic_code = "integral.endpoint_limit_unavailable";

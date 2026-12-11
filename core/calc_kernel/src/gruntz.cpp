@@ -525,9 +525,15 @@ CoeffMap seriesExp(const CoeffMap& u, const SeriesCtx& ctx, int order) {
     return seriesScale(acc, expExpr(u0));
 }
 
+bool seriesHasNegative(const CoeffMap& u) {
+    for (const auto& [e, c] : u)
+        if (e < Rational(0) && !zeroCoeff(c)) return true;
+    return false;
+}
+
 CoeffMap seriesLog(const CoeffMap& u, const SeriesCtx& ctx, int order) {
     Ex u0 = seriesCoeff(u, Rational(0));
-    if (u0 && !zeroCoeff(u0)) {
+    if (u0 && !zeroCoeff(u0) && !seriesHasNegative(u)) {
         CoeffMap v = seriesScale(u, ode::Pow(u0, ode::Num(-1)));
         v[ Rational(0) ] = ode::Num(0);
         CoeffMap acc;
@@ -750,12 +756,54 @@ CoeffMap seriesOf(const Ex& e, const SeriesCtx& ctx, int order) {
             }
             return sum;
         }
-        if (e->name == "tanh") {
+        if (e->name == "tanh" || e->name == "coth") {
+            if (seriesHasNegative(u)) {
+                // tanh(u) -> sign(u), coth(u) -> sign(u) exponentially fast.
+                Ex leadCoef;
+                for (const auto& [ex, c] : u)
+                    if (!zeroCoeff(c)) { leadCoef = c; break; }
+                CoeffMap r;
+                r[Rational(0)] = ode::Num(signOfConstant(leadCoef));
+                return r;
+            }
             CoeffMap ep = seriesExp(u, ctx, order);
             CoeffMap em = seriesExp(seriesScale(u, ode::Num(-1)), ctx, order);
             CoeffMap sh = seriesScale(seriesAdd(ep, seriesScale(em, ode::Num(-1))), ode::Num(Rational(1, 2)));
             CoeffMap ch = seriesScale(seriesAdd(ep, em), ode::Num(Rational(1, 2)));
-            return seriesMul(sh, seriesPowInt(ch, -1), order);
+            CoeffMap ratio = seriesMul(sh, seriesPowInt(ch, -1), order);
+            if (e->name == "coth") return seriesMul(ch, seriesPowInt(sh, -1), order);
+            return ratio;
+        }
+        if (e->name == "erf") {
+            if (seriesHasNegative(u)) {
+                Ex leadCoef;
+                for (const auto& [ex, c] : u)
+                    if (!zeroCoeff(c)) { leadCoef = c; break; }
+                CoeffMap r;
+                r[Rational(0)] = ode::Num(signOfConstant(leadCoef));
+                return r;
+            }
+            Ex u0 = seriesCoeff(u, Rational(0));
+            if (isZeroExact(u0)) {
+                CoeffMap v = u;
+                v.erase(Rational(0));
+                CoeffMap acc;
+                CoeffMap power = v;
+                Rational fact(1);
+                const Ex scale = ode::Pow(ode::Mul(ode::Num(2),
+                                                   ode::Pow(ode::Sym("pi"), ode::Num(Rational(1, 2)))),
+                                          ode::Num(-1));
+                for (int k = 0; k <= order; ++k) {
+                    if (k > 0) {
+                        power = seriesMul(power, v, order);
+                        power = seriesMul(power, v, order);
+                        fact = fact * Rational(k);
+                    }
+                    const Rational c = Rational(k % 2 ? -1 : 1, 2 * k + 1) / fact;
+                    acc = seriesAdd(acc, seriesScale(power, ode::Mul(scale, ode::Num(c))));
+                }
+                return acc;
+            }
         }
         if (e->name == "abs") {
             Ex u0 = seriesCoeff(u, Rational(0));
@@ -765,8 +813,8 @@ CoeffMap seriesOf(const Ex& e, const SeriesCtx& ctx, int order) {
         }
         if (e->name == "atan") {
             Ex u0 = seriesCoeff(u, Rational(0));
-            if (isZeroExact(u0)) {
-                CoeffMap v = u;
+            auto atanSmall = [&](const CoeffMap& vIn) {
+                CoeffMap v = vIn;
                 v.erase(Rational(0));
                 CoeffMap acc;
                 CoeffMap power = v;
@@ -778,7 +826,21 @@ CoeffMap seriesOf(const Ex& e, const SeriesCtx& ctx, int order) {
                     power = seriesMul(power, v, order);
                 }
                 return acc;
+            };
+            if (seriesHasNegative(u)) {
+                // atan(u) = sign(u)*pi/2 - atan(1/u); 1/u -> 0 at w = 0+.
+                Ex leadCoef;
+                for (const auto& [ex, c] : u)
+                    if (!zeroCoeff(c)) { leadCoef = c; break; }
+                const int sgn = signOfConstant(leadCoef);
+                CoeffMap acc = atanSmall(seriesRecip(u, order + 2));
+                acc = seriesScale(acc, ode::Num(-1));
+                acc[Rational(0)] = ode::Add(
+                    seriesCoeff(acc, Rational(0)),
+                    ode::Mul(ode::Num(Rational(sgn, 2)), ode::Sym("pi")));
+                return acc;
             }
+            if (isZeroExact(u0)) return atanSmall(u);
         }
     }
     // Unknown function of w: keep it as a constant term if it has no explicit w.
@@ -984,6 +1046,32 @@ bool continuityValue(const Ex& f, const std::string& var, const Ex& point, Ex* v
     if (s->isNum()) {
         *value = s;
         return true;
+    }
+    // asin(1), acos(-1/2), erf(1) and friends are exact constants that are
+    // not literal numbers; a finite real value proves continuity at the point.
+    // Only functions without poles are trusted: tan(pi/2) evaluates to a huge
+    // double, not to infinity.
+    std::function<bool(const Ex&)> safeConstant = [&](const Ex& e) -> bool {
+        if (!e) return false;
+        if (e->isFunc()) {
+            static const std::set<std::string> ok = {
+                "asin", "acos", "atan", "asinh", "acosh", "atanh", "erf",
+                "exp", "sqrt"};
+            if (!ok.count(e->name)) return false;
+        }
+        for (const auto& a : e->args)
+            if (!safeConstant(a)) return false;
+        return true;
+    };
+    if (!safeConstant(s)) return false;
+    try {
+        bool ok = false;
+        const double v = ode::evalReal(s, {}, &ok);
+        if (ok && std::isfinite(v)) {
+            *value = s;
+            return true;
+        }
+    } catch (...) {
     }
     return false;
 }

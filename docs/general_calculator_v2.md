@@ -82,10 +82,14 @@ core/calc_kernel/
 - Oscillation diagnostics (`dne.oscillating`), two-sided mismatch.
 - Corpus of at least 100 limits, measured against SymPy; target > 95%.
 - Report the corpus and accuracy in `reports/calc_kernel_accuracy.md`.
-- Done: 115/115 limits (100 %).  `compare` treats any infinite log-ratio as
-  `a > b`; `exp(g)` with `g -> ±oo` is one MRV atom; series factor the leading
-  term for rational and negative integer powers; bounded oscillatory factors
-  are squeezed through a dummy and rejected when the answer depends on it.
+- Done: 133/133 limits (100 %, one oracle skip).  `compare` treats any
+  infinite log-ratio as `a > b`; `exp(g)` with `g -> ±oo` is one MRV atom;
+  series factor the leading term for rational and negative integer powers;
+  bounded oscillatory factors are squeezed through a dummy and rejected when
+  the answer depends on it.
+- Series also handle arguments with a pole: `atan`, `tanh`/`coth`, `erf`;
+  `ln` of a Laurent series keeps its leading `ln w` so differences such as
+  `ln x - ln(x + 1)` cancel exactly.
 
 ### Step 5 — Fu trigonometric simplification  ✅
 - TR0–TR22 rules with the documented cost metric, RL1/RL2 pipelines and
@@ -95,7 +99,16 @@ core/calc_kernel/
 ### Step 6 — Exact symbolic integration  ✅
 - Rational integration with Hermite reduction and Rothstein–Trager.
 - Rule tree for power, u-substitution, parts (LIATE), trig powers.
-- Definite integrals with interior singularity detection and Gruntz limits.
+- Even quartics irreducible over Q (`x^4 + b x^2 + c`, `b^2 < 4c`) factor as
+  `(x^2 + p x + q)(x^2 - p x + q)` with `q = sqrt(c)`, `p = sqrt(2q - b)`;
+  symmetric partial fractions integrate `1/(x^4+1)` and `x^2/(x^4+1)`.
+- `x^(k-1) R(x^k)` substitution for `k = 3..6`, covering `x^2/(1+x^6)`.
+- Definite integrals check denominator roots inside the interval and poles
+  exactly at a bound, so `int(1/x, 0, 1)` and `int(tan x, 0, pi/2)` are
+  reported divergent, while convergent improper integrals keep their value.
+- Endpoints are evaluated by continuity first, then by one-sided Gruntz
+  limits; `asin`, `acos`, `atan`, `erf` have exact values at their bounds.
+- Corpus `core/calc_kernel/test/integrals_definite_corpus.py`: 35/35 (100 %).
 - Non-elementary results return `closed_form = false` with the integral node.
 
 ### Step 7 — Application migration  ✅
@@ -109,7 +122,8 @@ core/calc_kernel/
   turns any internal exception into an honest `closed_form = false` result.
 - Done: `docs/api.md` kernel section, architecture note.
 - Done: accuracy report and final audit for steps 1–7.
-- Remaining: broader integration corpus and release packaging pass.
+- Done: definite-integral corpus (35/35) and the pole-aware series cases.
+- Remaining: release packaging pass.
 
 ## 4. Accuracy measurement
 

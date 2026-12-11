@@ -209,6 +209,44 @@ static Ex replaceEvenPowers(const Ex& e, const std::string& x, const Ex& u) {
     return e;
 }
 
+// Replace every power x^(m*k) by u^m; fails when a bare x survives.
+static Ex replacePowerMultiple(const Ex& e, const std::string& x, long long k,
+                               const Ex& u) {
+    if (!e) return nullptr;
+    if (e->isSym(x)) return nullptr;
+    if (e->isPow() && e->args.size() == 2 && e->args[0]->isSym(x) &&
+        e->args[1]->isNum() && e->args[1]->num.isInt()) {
+        const long long n = e->args[1]->num.n;
+        if (n % k == 0) return Pow(u, Num(Rational(n, k)));
+        return nullptr;
+    }
+    if (e->isAdd() || e->isMul()) {
+        std::vector<Ex> v;
+        for (const auto& a : e->args) {
+            Ex r = replacePowerMultiple(a, x, k, u);
+            if (!r) return nullptr;
+            v.push_back(r);
+        }
+        return e->isAdd() ? Add(v) : Mul(v);
+    }
+    if (e->isPow()) {
+        Ex b = replacePowerMultiple(e->args[0], x, k, u);
+        Ex q = replacePowerMultiple(e->args[1], x, k, u);
+        if (!b || !q) return nullptr;
+        return Pow(b, q);
+    }
+    if (e->isFunc()) {
+        std::vector<Ex> v;
+        for (const auto& a : e->args) {
+            Ex r = replacePowerMultiple(a, x, k, u);
+            if (!r) return nullptr;
+            v.push_back(r);
+        }
+        return Fn(e->name, v);
+    }
+    return e;
+}
+
 struct Integrator {
     std::string x;
     int depth = 0;
@@ -291,9 +329,21 @@ struct Integrator {
             if (g) { method = "rational"; return g; }
         }
 
+        // even quartic denominator, irreducible over Q
+        {
+            Ex g = tryEvenQuartic(f);
+            if (g) { method = "rational"; return g; }
+        }
+
         // f = x * R(x^2): u = x^2.
         {
             Ex g = tryOddSquare(f);
+            if (g) { method = "substitution"; return g; }
+        }
+
+        // f = x^(k-1) * R(x^k): u = x^k.
+        {
+            Ex g = tryPowerSubstitution(f);
             if (g) { method = "substitution"; return g; }
         }
 
@@ -916,6 +966,78 @@ struct Integrator {
         return simplify(Add({logPart, Mul(K, invQ)}));
     }
 
+    // x^4 + b x^2 + c with b^2 < 4c and c > 0 factors over R as
+    // (x^2 + p x + q)(x^2 - p x + q), q = sqrt(c), p = sqrt(2q - b).
+    // Partial fractions there handle 1/(x^4+1) and x^2/(x^4+1), which the
+    // rational-factor path over Q leaves as an irreducible quartic.
+    Ex tryEvenQuartic(const Ex& f) {
+        Ex t = together(f);
+        Ex num = t, den = Num(1);
+        if (t->isMul()) {
+            std::vector<Ex> nn, dd;
+            for (auto& q : t->args) {
+                if (q->isPow() && q->args[1]->isNum() && q->args[1]->num.isNeg())
+                    dd.push_back(Pow(q->args[0], Num(-q->args[1]->num)));
+                else nn.push_back(q);
+            }
+            if (!dd.empty()) {
+                num = nn.empty() ? Num(1) : Mul(nn);
+                den = dd.size() == 1 ? dd[0] : Mul(dd);
+            }
+        } else if (t->isPow() && t->args[1]->isNum() && t->args[1]->num.isNeg()) {
+            num = Num(1);
+            den = Pow(t->args[0], Num(-t->args[1]->num));
+        }
+        Poly N, D;
+        if (!toPoly(num, x, N) || !toPoly(den, x, D)) return nullptr;
+        if (D.deg() != 4 || !D.c[1].isZero() || !D.c[3].isZero()) return nullptr;
+        Rational a4 = D.c[4], a2 = D.c[2], a0 = D.c[0];
+        if (a4.isNeg()) { a4 = -a4; a2 = -a2; a0 = -a0; }
+        if (a4.isZero() || a0.n <= 0) return nullptr;
+        if (!(a2 * a2 - a4 * a0 * Rational(4)).isNeg()) return nullptr;
+        const Rational b = a2 / a4, c = a0 / a4;
+        Ex q = Sqrt(Num(c));
+        Ex p = Sqrt(Add(Mul(Num(2), q), Num(-b)));
+        auto coeff = [&](int i) -> Rational {
+            if (i >= (int)N.c.size()) return Rational(0);
+            return N.c[i] / a4;
+        };
+        const Rational n0 = coeff(0), n1 = coeff(1), n2 = coeff(2), n3 = coeff(3);
+        Ex X = Sym(x);
+        Ex out = Num(0);
+        if (!n0.isZero() || !n2.isZero()) {
+            // B = n0/(2q); A follows from n2 = 2(B - A p).
+            Ex Bx = Mul(Num(n0), Pow(Mul(Num(2), q), Num(-1)));
+            Ex Ax = Mul(Add(Bx, Mul(Num(-1), Num(n2 * Rational(1, 2)))),
+                        Pow(p, Num(-1)));
+            Ex Qp = Add({Mul(X, X), Mul(p, X), q});
+            Ex Qm = Add({Mul(X, X), Mul(Num(-1), Mul(p, X)), q});
+            Ex d = Sqrt(Add(Mul(Num(4), q), Mul(Num(-1), Mul(p, p))));
+            Ex invd = Pow(d, Num(-1));
+            Ex atanP = Fn("atan", {Mul(Add(Mul(Num(2), X), p), invd)});
+            Ex atanM = Fn("atan", {Mul(Add(Mul(Num(2), X), Mul(Num(-1), p)), invd)});
+            Ex evenInt = Add({
+                Mul(Num(Rational(1, 2)), Ax, lnAbs(Qp)),
+                Mul(Num(Rational(-1, 2)), Ax, lnAbs(Qm)),
+                Mul(Add(Bx, Mul(Num(Rational(-1, 2)), Ax, p)), Num(2), invd, atanP),
+                Mul(Add(Bx, Mul(Num(-1), Num(Rational(1, 2)), Ax, p)),
+                    Num(2), invd, atanM)});
+            out = Add(out, evenInt);
+        }
+        if (!n1.isZero() || !n3.isZero()) {
+            // Odd part: x M(x^2)/D, so u = x^2 gives 1/2 ∫ M(u)/(u^2+b u+c) du.
+            Ex u = Sym("__u");
+            Ex M = Add(Num(n1), Mul(Num(n3), u));
+            Ex Q = Add({Mul(u, u), Mul(Num(b), u), Num(c)});
+            Ex odd = integrateRational(Mul(Num(Rational(1, 2)), M), Q, "__u");
+            if (!odd || hasIntegral(odd)) return nullptr;
+            out = Add(out, substituteExpr(odd, u, Mul(X, X)));
+        }
+        if (out->isZero() && n0.isZero() && n1.isZero() && n2.isZero() && n3.isZero())
+            return Num(0);
+        return out;
+    }
+
     Ex trySubstitution(const Ex& f) {
         std::vector<Ex> cands;
         collectSubCandidates(f, f, cands);
@@ -1232,6 +1354,23 @@ struct Integrator {
         Ex F = Integrator{"__u", depth + 1}.run(Mul(Num(Rational(1, 2)), h));
         if (hasIntegral(F)) return nullptr;
         return substituteExpr(F, u, Pow(Sym(x), Num(2)));
+    }
+
+    // f = x^(k-1) * R(x^k): u = x^k, so the integral is 1/k ∫ R(u) du.
+    // k = 2 is handled by tryOddSquare; this covers x^2/(1+x^6) and friends.
+    Ex tryPowerSubstitution(const Ex& f) {
+        for (long long k = 3; k <= 6; ++k) {
+            Ex g = simplify(Mul(f, Pow(Sym(x), Num(-(k - 1)))));
+            if (!g) continue;
+            if (!equals(simplify(Mul(g, Pow(Sym(x), Num(k - 1)))), f)) continue;
+            Ex u = Sym("__u");
+            Ex h = replacePowerMultiple(g, x, k, u);
+            if (!h || dependsOn(h, x)) continue;
+            Ex F = Integrator{"__u", depth + 1}.run(Mul(Num(Rational(1, k)), h));
+            if (hasIntegral(F)) continue;
+            return substituteExpr(F, u, Pow(Sym(x), Num(k)));
+        }
+        return nullptr;
     }
 
     // Rewrite sinh/cosh/tanh through exponentials; the exponential

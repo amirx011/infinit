@@ -149,6 +149,26 @@ CASES = [
     ("(x^5 + x)/(x^6 + 1)", "0"),
     ("(2*x + 1)/(x^2 + 3)", "0"),
     ("(x^2 + 1)/(x + 1)", "-oo"),
+    # inverse trig, hyperbolic and error functions at infinity
+    ("atan(x)", "oo"),
+    ("atan(x)", "-oo"),
+    ("atan(x)/x", "oo"),
+    ("atan(2*x) - pi/2", "oo"),
+    ("atan(x) - pi/4", "1"),
+    ("atan(3*x + 1)", "-oo"),
+    ("tanh(x)", "oo"),
+    ("tanh(x)", "-oo"),
+    ("tanh(2*x)", "oo"),
+    ("x*tanh(x)", "oo"),
+    ("tanh(x) - 1", "oo"),
+    ("erf(x)", "oo"),
+    ("erf(x)", "-oo"),
+    ("erf(x)/x", "oo"),
+    ("ln(x) - ln(x + 1)", "oo"),
+    ("ln(x) - ln(2*x)", "oo"),
+    ("ln(x + 1) - ln(x)", "oo"),
+    ("asin(x)", "1-"),
+    ("acos(x)", "-1+"),
 ]
 
 # SymPy 1.14 reports oo here; the true limit is 0 because the base stays below
@@ -162,6 +182,8 @@ POINT_TO_SYMPY = {
     "0+": 0,
     "0-": 0,
     "pi/2-": sp.pi / 2,
+    "1-": sp.Integer(1),
+    "-1+": sp.Integer(-1),
 }
 
 

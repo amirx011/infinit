@@ -180,6 +180,18 @@ int main() {
         expect(field(r, "diagnostic_code") == "dne.oscillating",
                "oscillation diagnostic");
     }
+    check(eval("lim(atan(x), x->inf)"), "lim(atan(x), x->inf)", "1/2*pi",
+          "arctangent at infinity");
+    check(eval("lim(atan(x), x->-inf)"), "lim(atan(x), x->-inf)", "-1/2*pi",
+          "arctangent at negative infinity");
+    check(eval("lim(tanh(x), x->inf)"), "lim(tanh(x), x->inf)", "1",
+          "hyperbolic tangent saturates");
+    check(eval("lim(tanh(x), x->-inf)"), "lim(tanh(x), x->-inf)", "-1",
+          "hyperbolic tangent at negative infinity");
+    check(eval("lim(erf(x), x->inf)"), "lim(erf(x), x->inf)", "1",
+          "error function at infinity");
+    check(eval("lim(ln(x) - ln(x + 1), x->inf)"), "lim(ln(x) - ln(x + 1), x->inf)",
+          "0", "difference of logarithms tends to zero");
 
     // ------------------------------------------------------------- integration
     check(eval("integral(x^2, x)"), "integral(x^2, x)", "1/3*x^3", "power rule");
@@ -201,6 +213,28 @@ int main() {
         expect(!flag(r, "closed_form"), "non-elementary integral reports no closed form");
         expect(field(r, "diagnostic_code") == "exact.non_elementary",
                "non-elementary diagnostic");
+    }
+    {
+        Json r = eval("integral(1/(1+x^4), x, 0, 1)");
+        expect(flag(r, "closed_form"), "even quartic denominator is exact");
+        expect(field(r, "result_expr").find("atan") != std::string::npos,
+               "even quartic answer carries arctangents");
+    }
+    {
+        Json r = eval("integral(1/x, x, 0, 1)");
+        expect(field(r, "diagnostic_code") == "integral.divergent",
+               "endpoint singularity is divergent");
+    }
+    {
+        Json r = eval("integral(tan(x), x, 0, pi/2)");
+        expect(field(r, "diagnostic_code") == "integral.divergent",
+               "tangent pole at the upper bound is divergent");
+    }
+    {
+        Json r = eval("integral(exp(-x^2), x, -inf, inf)");
+        expect(flag(r, "closed_form"), "Gaussian integral over the real line");
+        expect(field(r, "result_expr") == "sqrt(pi)",
+               "Gaussian integral equals sqrt(pi)");
     }
 
     // ------------------------------------------------------------- exact sums
@@ -243,6 +277,10 @@ int main() {
           "simplify(sin(x + pi/2) - cos(x))", "0", "phase shift by pi/2");
     check(eval("simplify(sin(pi/6))"), "simplify(sin(pi/6))", "1/2",
           "special angle");
+    check(eval("simplify(asin(1))"), "simplify(asin(1))", "1/2*pi",
+          "exact arcsine at one");
+    check(eval("simplify(acos(-1/2))"), "simplify(acos(-1/2))", "2/3*pi",
+          "exact arccosine at minus one half");
 
     // ------------------------------------------------ equation coverage
     check(eval("x^3 - x = 0"), "x^3 - x = 0", "\\{-1,\\ 0,\\ 1\\}",

@@ -12,8 +12,9 @@ diagnostic code, which counts as an honest result, never as a wrong answer.
 
 ## Limits (Gruntz)
 
-- Corpus: 115 limits, `core/calc_kernel/test/limits_corpus.py`.
-- Result: **115 / 115 = 100 %**.
+- Corpus: 134 limits, `core/calc_kernel/test/limits_corpus.py` (one case is
+  skipped by the oracle).
+- Result: **133 / 133 = 100 %**.
 - Command:
 
   ```
@@ -32,6 +33,8 @@ diagnostic code, which counts as an honest result, never as a wrong answer.
 | Radical differences | `sqrt(x+1)-sqrt(x)`, `x-sqrt(x^2+1)` |
 | Oscillation | `sin(x)`, `x sin(x)`, `sin(x)+cos(x)` → `dne.oscillating` |
 | One-sided and finite points | `1/x` at `0±`, `tan(x)` at `pi/2-` |
+| Inverse trig and hyperbolic | `atan(x)` at `±oo`, `tanh(x)` at `±oo`, `erf(x)` at `±oo` |
+| Logarithm differences | `ln(x) - ln(x+1)` → 0 |
 
 The single case where the oracle disagrees with the kernel is
 `(1+1/x)^(x^2)` as `x -> -oo`: SymPy reports `oo`, the correct value is `0`
@@ -57,6 +60,14 @@ mathematically correct expectation.
 - `splitTopLevelCall` now requires the matching parenthesis to close at the
   end of the text, so `sqrt(x+1) - sqrt(x)` is parsed as an expression rather
   than as a `sqrt` call with a broken argument.
+- `ln` of a Laurent series keeps its leading `-m ln w` term instead of
+  dividing by a constant that is not present; this makes
+  `ln(x) - ln(x+1)` cancel to `-w` and gives 0.
+- `atan`, `tanh`/`coth` and `erf` series handle an argument with a pole at
+  `w = 0`: `atan(u) = sign(u) pi/2 - atan(1/u)`, `tanh -> ±1`, `erf -> ±1`.
+- A finite point is treated as continuous when the substituted expression is a
+  closed constant (`asin(1)`, `erf(1)`) with a finite real value; functions
+  with poles (`tan(pi/2)`) are excluded.
 
 ## Integrals
 
@@ -85,6 +96,21 @@ The integrator gains product-to-sum identities, the `u = x²` substitution for
 `x·R(x²)`, half-angle entries for `1/(1 ± cos u)`, a hyperbolic rewrite
 through exponentials, and the corrected repeated-quadratic reduction that made
 `integral(1/(1+x^2)^2, x)` differentiate back incorrectly.
+
+## Definite integrals
+
+- Corpus: 35 definite integrals, `core/calc_kernel/test/integrals_definite_corpus.py`.
+- Oracle: SymPy `integrate(f, (x, a, b))` compared at 30 digits; divergent cases
+  must be reported as `integral.divergent`.
+- Result: **35 / 35 = 100 %**.
+- Covers polynomial, rational and radical integrands, `exp(-x^2)` over the
+  real line, logarithmic singularities (`ln x` on `(0,1)`), interior poles,
+  endpoint poles and infinite bounds.
+- `int(1/x, x, 0, 1)` and `int(tan x, x, 0, pi/2)` are divergent;
+  `int(ln x, x, 0, 1) = -1` and `int(exp(-x^2), x, -inf, inf) = sqrt(pi)`.
+- Even quartics over the reals: `x^4 + b x^2 + c` with `b^2 < 4c` factors as
+  `(x^2 + p x + q)(x^2 - p x + q)`, which makes `1/(x^4+1)` and
+  `x^2/(x^4+1)` elementary and exact.
 
 ## Trigonometric simplification (Fu)
 
@@ -157,7 +183,7 @@ never replaced by a numeric partial sum.
 
 ## Kernel contract tests
 
-`core/build/calc_kernel/calc_kernel_test`: **73 / 73** checks pass.  They cover
+`core/build/calc_kernel/calc_kernel_test`: **87 / 87** checks pass.  They cover
 the strict-exact policy guard, MathIR/JSON round-trip, radicals, integer
 factorization, exact solving (polynomial, exponential, logarithmic, absolute-value,
 trigonometric image sets), rational inequalities, limits, derivatives,

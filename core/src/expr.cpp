@@ -613,6 +613,44 @@ Ex Fn(const std::string& name, const std::vector<Ex>& args) {
             if (name == "acos") return Mul(Num(Rational(1, 2)), Sym("pi"));
         }
     }
+    if ((name == "asin" || name == "acos") && args[0]->isNum()) {
+        const Rational v = args[0]->num;
+        auto piMul = [](const Rational& c) { return Mul(Num(c), Sym("pi")); };
+        if (name == "asin") {
+            if (v == Rational(0)) return Num(0);
+            if (v == Rational(1)) return piMul(Rational(1, 2));
+            if (v == Rational(-1)) return piMul(Rational(-1, 2));
+            if (v == Rational(1, 2)) return piMul(Rational(1, 6));
+            if (v == Rational(-1, 2)) return piMul(Rational(-1, 6));
+        } else {
+            if (v == Rational(0)) return piMul(Rational(1, 2));
+            if (v == Rational(1)) return Num(0);
+            if (v == Rational(-1)) return Sym("pi");
+            if (v == Rational(1, 2)) return piMul(Rational(1, 3));
+            if (v == Rational(-1, 2)) return piMul(Rational(2, 3));
+        }
+    }
+    // asin/acos at +-sqrt(2)/2 and +-sqrt(3)/2 are exact as well; the square
+    // is rational, which gives an exact test without evaluating a float.
+    if ((name == "asin" || name == "acos") && !args[0]->isNum()) {
+        Ex a2 = Mul(args[0], args[0]);
+        a2 = simplifyStrong(a2);
+        if (a2 && (a2->isNum())) {
+            Rational coef(1);
+            Ex rest;
+            splitCoeff(args[0], coef, rest);
+            const bool negative = coef.isNeg();
+            auto piMul = [](const Rational& c) { return Mul(Num(c), Sym("pi")); };
+            if (a2->num == Rational(1, 2)) {
+                if (name == "asin") return piMul(negative ? Rational(-1, 4) : Rational(1, 4));
+                return piMul(negative ? Rational(3, 4) : Rational(1, 4));
+            }
+            if (a2->num == Rational(3, 4)) {
+                if (name == "asin") return piMul(negative ? Rational(-1, 3) : Rational(1, 3));
+                return piMul(negative ? Rational(5, 6) : Rational(1, 6));
+            }
+        }
+    }
     if (name == "atan" && args[0]->isNum()) {
         // atan(+-1) is a rational multiple of pi, and initial conditions read
         // much better as pi/4 than as atan(1).
