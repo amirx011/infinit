@@ -57,6 +57,9 @@ INEQUALITIES = [
     "abs(x - 1) >= 3", "2*abs(x) + 1 <= 5", "abs(2*x + 1) > 5",
     "abs(x) < -1", "abs(x) > -1", "abs(x) <= 0", "abs(x) < 0",
     "abs(x) >= 0", "abs(x^2 - 1) <= 3",
+    "x^2 - 2 < 0", "x^2 - 2 > 0", "x^2 - 3 >= 0", "x^2 + x - 1 <= 0",
+    "x^2 - 2*x - 1 < 0", "(x^2 - 2)^2 <= 0", "x^3 - 2 > 0",
+    "abs(x^2 - 2) < 1", "1/(x^2 - 2) < 0", "(x^2 - 2)/(x^2 - 3) >= 0",
 ]
 
 LOCALS = {
@@ -151,11 +154,21 @@ def check_equation(expr, result, x):
     return True, ""
 
 
-def parse_endpoint(text):
+def normalize_latex(text):
     text = text.strip()
-    text = re.sub(r"\\frac\{([^{}]*)\}\{([^{}]*)\}", r"((\1)/(\2))", text)
+    text = text.replace("\\left", "").replace("\\right", "")
     text = text.replace("\\infty", "oo")
-    return to_sympy(text)
+    text = text.replace("\\pi", "pi")
+    text = text.replace("\\cdot", "*")
+    text = re.sub(r"\\sqrt\{([^{}]*)\}", r"sqrt(\1)", text)
+    text = re.sub(r"\\sqrt\s*([0-9A-Za-z]+)", r"sqrt(\1)", text)
+    text = re.sub(r"\\frac\{([^{}]*)\}\{([^{}]*)\}", r"((\1)/(\2))", text)
+    text = re.sub(r"\{([^{}]+)\}\^\{([^{}]+)\}", r"((\1)**(\2))", text)
+    return text
+
+
+def parse_endpoint(text):
+    return to_sympy(normalize_latex(text))
 
 
 def parse_set(text):
@@ -164,11 +177,12 @@ def parse_set(text):
         return []
     if text == "\\mathbb{R}":
         return [("-oo", "oo", False, False)]
-    if text.startswith("\\{"):
-        return [(text,)]
     pieces = [p.strip() for p in text.split("\\cup")]
     out = []
     for piece in pieces:
+        if piece.startswith("\\{") and piece.endswith("\\}"):
+            out.append(("point", normalize_latex(piece[2:-2])))
+            continue
         m = re.fullmatch(r"([\[(])(.*?),(.*?)([\])])", piece)
         if not m:
             return None
@@ -182,10 +196,9 @@ def in_set(set_text, value):
     if pieces is None:
         return None
     for piece in pieces:
-        if len(piece) == 1:
-            point = piece[0][2:-2]
+        if len(piece) == 2 and piece[0] == "point":
             try:
-                if abs(complex(sp.N(to_sympy(point) - value, 30))) < 1e-9:
+                if abs(complex(sp.N(to_sympy(piece[1]) - value, 30))) < 1e-9:
                     return True
             except Exception:
                 return None

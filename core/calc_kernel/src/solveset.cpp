@@ -1147,47 +1147,146 @@ bool solveTranscendentalEquation(const SolveRequest& req, const Ex& eq,
 }
 
 // --------------------------------------------------------------- inequality
-std::vector<Ex> exactRealRoots(const Poly& p) {
-    std::vector<Ex> roots;
-    Poly q = p;
-    while (!q.isZero() && q.deg() >= 1) {
-        if (q.c[0].isZero()) {
-            roots.push_back(ode::Num(0));
-            q.c.erase(q.c.begin());
-            continue;
-        }
-        std::vector<Ex> r = ode::solvePoly(ode::polyToExpr(q, "x"), "x", 4);
-        if (r.empty() && q.deg() == 3)
-            r = solveCubic(q.c[3], q.c[2], q.c[1], q.c[0]);
-        if (r.empty()) break;
-        for (const auto& x : r) roots.push_back(x);
-        break;
+int sturmVariations(const std::vector<Poly>& seq, bool plusInfinity) {
+    int changes = 0, last = 0;
+    for (const auto& p : seq) {
+        if (p.c.empty()) continue;
+        int s = p.c.back().n > 0 ? 1 : -1;
+        if (!plusInfinity && p.deg() % 2 != 0) s = -s;
+        if (last != 0 && s != last) ++changes;
+        last = s;
     }
-    dedupeRoots(roots);
-    std::stable_sort(roots.begin(), roots.end(), [](const Ex& a, const Ex& b) {
-        return approx(a) < approx(b);
-    });
-    return roots;
+    return changes;
 }
 
-Rational polyEval(const Poly& p, const Rational& x) { return p.eval(x); }
-
-std::vector<Ex> rationalRootsOfPoly(const Poly& p) {
-    std::vector<Ex> out;
-    Poly q = p;
-    while (q.deg() >= 1 && q.c[0].isZero()) {
-        out.push_back(ode::Num(0));
-        q.c.erase(q.c.begin());
+// Number of distinct real roots by the Sturm theorem.  The certificate is
+// used to reject partial factorisations instead of dropping roots silently.
+int sturmRealRootCount(const Poly& p0) {
+    Poly p = p0;
+    p.trim();
+    if (p.deg() < 1) return 0;
+    std::vector<Poly> seq;
+    seq.push_back(p);
+    Poly d = p.derivative();
+    d.trim();
+    if (d.isZero()) return 0;
+    seq.push_back(d);
+    while (seq.size() >= 2) {
+        Poly q, r;
+        ode::polyDivMod(seq[seq.size() - 2], seq[seq.size() - 1], q, r);
+        r = ode::polyScale(r, Rational(-1));
+        r.trim();
+        if (r.isZero()) break;
+        seq.push_back(r);
+        if (seq.size() > 64) return -1;
     }
-    if (q.deg() < 1) return out;
-    std::vector<Ex> r = ode::solvePoly(ode::polyToExpr(q, "x"), "x", 4);
-    if (r.empty() && q.deg() == 3) r = solveCubic(q.c[3], q.c[2], q.c[1], q.c[0]);
-    out.insert(out.end(), r.begin(), r.end());
-    dedupeRoots(out);
-    std::stable_sort(out.begin(), out.end(), [](const Ex& a, const Ex& b) {
-        return approx(a) < approx(b);
-    });
-    return out;
+    return sturmVariations(seq, false) - sturmVariations(seq, true);
+}
+
+struct RootEntry {
+    Ex at;
+    int mult = 1;
+};
+
+// Multiplicity of a known real root; only called where the answer is cheap
+// (a repeated rational root), never for a full irreducible factor.
+int rootMultiplicity(const Poly& p0, const Ex& r) {
+    std::vector<Rational> c = p0.c;
+    c.resize(p0.deg() + 1);
+    for (int k = 0; k <= p0.deg(); ++k) {
+        Ex value = ode::Num(0);
+        for (int i = (int)c.size() - 1; i >= 0; --i)
+            value = ode::Add(ode::Mul(value, r), ode::Num(c[i]));
+        if (!isZeroExact(value)) return k;
+        for (size_t i = 0; i + 1 < c.size(); ++i)
+            c[i] = c[i + 1] * Rational((long long)(i + 1));
+        c.pop_back();
+    }
+    return p0.deg();
+}
+
+// Every distinct real root as an exact expression, with multiplicity.
+// factorPolynomial splits over Q into linear and quadratic factors, so
+// radicands stay exact; cubic factors go through the trigonometric/Cardano
+// solver.  Sturm then checks that the list is complete, which keeps an
+// unfactored residual from producing a wrong sign chart.
+bool collectExactRoots(const Poly& p0, std::vector<RootEntry>* roots) {
+    Poly p = p0;
+    p.trim();
+    roots->clear();
+    if (p.deg() < 1) return true;
+    const int expected = sturmRealRootCount(p);
+    if (expected < 0) return false;
+    std::vector<RootEntry> found;
+    std::vector<ode::Factor> factors;
+    if (ode::factorPolynomial(p, factors)) {
+        for (const auto& f : factors) {
+            const Poly& q = f.p;
+            if (q.deg() == 1) {
+                found.push_back({ode::Num(-q.c[0] / q.c[1]), f.mult});
+            } else if (q.deg() == 2) {
+                const Rational disc =
+                    q.c[1] * q.c[1] - Rational(4) * q.c[2] * q.c[0];
+                std::vector<Ex> r =
+                    ode::solveQuadraticExact(q.c[2], q.c[1], q.c[0]);
+                if (disc.isZero() && r.size() == 1) {
+                    found.push_back({r[0], 2 * f.mult});
+                } else {
+                    for (const auto& x : r) found.push_back({x, f.mult});
+                }
+            } else if (q.deg() == 3) {
+                std::vector<Ex> r =
+                    solveCubic(q.c[3], q.c[2], q.c[1], q.c[0]);
+                // A rational cubic factor is square-free unless its
+                // discriminant vanishes; only that case needs a check.
+                const Rational b = q.c[2], c = q.c[1], d = q.c[0];
+                const Rational disc =
+                    Rational(18) * q.c[3] * b * c * d -
+                    Rational(4) * b * b * b * d + b * b * c * c -
+                    Rational(4) * q.c[3] * c * c * c -
+                    Rational(27) * q.c[3] * q.c[3] * d * d;
+                for (const auto& x : r) {
+                    const int mult = disc.isZero()
+                                         ? rootMultiplicity(q, x) * f.mult
+                                         : f.mult;
+                    found.push_back({x, mult});
+                }
+            } else {
+                return false;
+            }
+        }
+    } else {
+        std::vector<Ex> r = ode::solvePoly(ode::polyToExpr(p, "x"), "x", 4);
+        if (r.empty() && p.deg() == 3)
+            r = solveCubic(p.c[3], p.c[2], p.c[1], p.c[0]);
+        for (const auto& x : r) found.push_back({x, 1});
+    }
+
+    // Merge coincident roots (a shared factor can appear twice) and count
+    // distinct roots for the Sturm certificate.
+    std::vector<RootEntry> unique;
+    for (const auto& r : found) {
+        if (!r.at) continue;
+        bool merged = false;
+        for (auto& u : unique) {
+            if (sameValue(u.at, r.at)) {
+                u.mult += r.mult;
+                merged = true;
+                break;
+            }
+        }
+        if (!merged) unique.push_back(r);
+    }
+    if ((int)unique.size() != expected) return false;
+    std::stable_sort(unique.begin(), unique.end(),
+                     [](const RootEntry& a, const RootEntry& b) {
+                         return approx(a.at) < approx(b.at);
+                     });
+    for (size_t i = 1; i < unique.size(); ++i) {
+        if (!(approx(unique[i].at) > approx(unique[i - 1].at))) return false;
+    }
+    *roots = unique;
+    return true;
 }
 
 // Split a rational expression into numerator and denominator factors without
@@ -1218,8 +1317,8 @@ void splitRationalFactors(const Ex& e, std::vector<Ex>* num, std::vector<Ex>* de
 }
 
 struct IntervalPiece {
-    Rational lo;
-    Rational hi;
+    Ex lo;
+    Ex hi;
     bool unboundedLow = false;
     bool unboundedHigh = false;
     bool lowClosed = false;
@@ -1227,8 +1326,11 @@ struct IntervalPiece {
     bool point = false;
 };
 
-// A sign chart over the zeros of N and the poles of N/D.  Every boundary is
-// rational, so interval probes and endpoints stay exact.
+// A sign chart over the real zeros of N and the poles of N/D.  Endpoints are
+// exact expressions (rationals or radicals).  Signs come from the leading
+// coefficient and root multiplicities instead of rational probes, so a radical
+// boundary needs no approximate substitution.  Sturm certifies that every root
+// was found before any set is emitted.
 std::string signChartSet(const Ex& numerator, const Ex& denominator,
                          const std::string& var, const std::string& relation) {
     Poly numPoly, denPoly;
@@ -1237,41 +1339,48 @@ std::string signChartSet(const Ex& numerator, const Ex& denominator,
     if (!oneDen && (!ode::toPoly(ode::expand(denominator), var, denPoly) ||
                     denPoly.deg() < 1))
         return {};
+    numPoly.trim();
+    denPoly.trim();
+
+    std::vector<RootEntry> numRoots, denRoots;
+    if (!collectExactRoots(numPoly, &numRoots)) return {};
+    if (!oneDen && !collectExactRoots(denPoly, &denRoots)) return {};
 
     struct Cut {
-        Rational at;
+        Ex at;
         bool pole;
     };
     std::vector<Cut> cuts;
-    for (const auto& r : rationalRootsOfPoly(numPoly)) {
-        if (!r->isNum()) return {};
-        cuts.push_back({r->num, false});
-    }
-    if (!oneDen) {
-        for (const auto& r : rationalRootsOfPoly(denPoly)) {
-            if (!r->isNum()) return {};
-            cuts.push_back({r->num, true});
-        }
-    }
-    std::sort(cuts.begin(), cuts.end(), [](const Cut& a, const Cut& b) {
-        return a.at < b.at;
+    for (const auto& r : numRoots) cuts.push_back({r.at, false});
+    if (!oneDen)
+        for (const auto& r : denRoots) cuts.push_back({r.at, true});
+
+    std::stable_sort(cuts.begin(), cuts.end(), [](const Cut& a, const Cut& b) {
+        return approx(a.at) < approx(b.at);
     });
     std::vector<Cut> uniqueCuts;
     for (const auto& c : cuts) {
-        if (!uniqueCuts.empty() && uniqueCuts.back().at == c.at) {
-            uniqueCuts.back().pole = uniqueCuts.back().pole || c.pole;
-        } else {
-            uniqueCuts.push_back(c);
+        bool merged = false;
+        for (auto& u : uniqueCuts) {
+            if (sameValue(u.at, c.at)) {
+                u.pole = u.pole || c.pole;
+                merged = true;
+                break;
+            }
         }
+        if (!merged) uniqueCuts.push_back(c);
     }
     cuts.swap(uniqueCuts);
+    for (size_t i = 1; i < cuts.size(); ++i) {
+        if (!(approx(cuts[i].at) > approx(cuts[i - 1].at))) return {};
+    }
 
     const bool wantPositive = relation == ">" || relation == ">=";
     const bool strict = relation == ">" || relation == "<";
 
     if (numPoly.deg() < 0 || numPoly.isZero()) {
         if (strict) return "\\varnothing";
-        std::vector<Rational> poles;
+        std::vector<Ex> poles;
         for (const auto& c : cuts)
             if (c.pole) poles.push_back(c.at);
         if (poles.empty()) return "\\mathbb{R}";
@@ -1280,32 +1389,35 @@ std::string signChartSet(const Ex& numerator, const Ex& denominator,
             if (!set.empty()) set += " \\cup ";
             set += text;
         };
-        add("(-\\infty," + detail::latex(ode::Num(poles.front())) + ")");
+        add("(-\\infty," + detail::latex(poles.front()) + ")");
         for (size_t i = 0; i + 1 < poles.size(); ++i)
-            add("(" + detail::latex(ode::Num(poles[i])) + "," +
-                detail::latex(ode::Num(poles[i + 1])) + ")");
-        add("(" + detail::latex(ode::Num(poles.back())) + ",\\infty)");
+            add("(" + detail::latex(poles[i]) + "," +
+                detail::latex(poles[i + 1]) + ")");
+        add("(" + detail::latex(poles.back()) + ",\\infty)");
         return set;
     }
-    auto signAt = [&](const Rational& x) -> int {
-        int s = numPoly.eval(x).n > 0 ? 1 : numPoly.eval(x).n < 0 ? -1 : 0;
-        if (s == 0 || oneDen) return s;
-        const Rational d = denPoly.eval(x);
-        int ds = d.n > 0 ? 1 : d.n < 0 ? -1 : 0;
-        return s * ds;
-    };
-    auto probe = [&](size_t i) {
-        if (cuts.empty()) return Rational(0);
-        if (i == 0) return cuts.front().at - Rational(1);
-        if (i == cuts.size()) return cuts.back().at + Rational(1);
-        return (cuts[i - 1].at + cuts[i].at) / Rational(2);
+
+    const int numLead = numPoly.lead().n > 0 ? 1 : -1;
+    const int denLead = oneDen || denPoly.lead().n > 0 ? 1 : -1;
+    // sign = leading sign * (-1)^(number of odd-multiplicity roots to the
+    // right of the interval).
+    auto signOn = [&](const std::vector<RootEntry>& roots, int lead,
+                      size_t interval) -> int {
+        int oddRight = 0;
+        for (const auto& r : roots) {
+            const bool right = interval == 0 ||
+                               approx(r.at) > approx(cuts[interval - 1].at);
+            if (right && (r.mult % 2 != 0)) ++oddRight;
+        }
+        return (oddRight % 2 != 0) ? -lead : lead;
     };
 
     std::vector<IntervalPiece> pieces;
     const size_t intervals = cuts.size() + 1;
     for (size_t i = 0; i < intervals; ++i) {
-        const int s = signAt(probe(i));
-        if (s == 0) continue;
+        int s = signOn(numRoots, numLead, i);
+        if (!oneDen) s *= signOn(denRoots, denLead, i);
+        if (s == 0) return {};
         if ((s > 0) != wantPositive) continue;
         IntervalPiece piece;
         piece.unboundedLow = (i == 0);
@@ -1332,13 +1444,17 @@ std::string signChartSet(const Ex& numerator, const Ex& denominator,
     }
     if (pieces.empty()) return "\\varnothing";
 
-    std::sort(pieces.begin(), pieces.end(), [](const IntervalPiece& a,
-                                               const IntervalPiece& b) {
+    std::stable_sort(pieces.begin(), pieces.end(),
+                     [](const IntervalPiece& a, const IntervalPiece& b) {
         if (a.unboundedLow != b.unboundedLow) return a.unboundedLow;
-        if (b.unboundedLow) return false;
-        if (!(a.lo == b.lo)) return a.lo < b.lo;
+        if (!a.unboundedLow && !sameValue(a.lo, b.lo))
+            return approx(a.lo) < approx(b.lo);
         if (a.unboundedHigh != b.unboundedHigh) return !a.unboundedHigh;
-        return false;
+        if (!a.unboundedHigh && !sameValue(a.hi, b.hi))
+            return approx(a.hi) < approx(b.hi);
+        if (a.point != b.point) return a.point;
+        if (a.lowClosed != b.lowClosed) return a.lowClosed;
+        return a.highClosed && !b.highClosed;
     });
 
     std::vector<IntervalPiece> merged;
@@ -1351,10 +1467,12 @@ std::string signChartSet(const Ex& numerator, const Ex& denominator,
         bool touch = false;
         if (last.unboundedHigh) {
             touch = true;
-        } else if (!piece.unboundedLow && piece.lo == last.hi) {
-            touch = last.highClosed && piece.lowClosed;
-        } else if (!piece.unboundedLow && piece.lo < last.hi) {
-            touch = true;
+        } else if (!piece.unboundedLow) {
+            if (sameValue(piece.lo, last.hi)) {
+                touch = last.highClosed && piece.lowClosed;
+            } else if (approx(piece.lo) < approx(last.hi)) {
+                touch = true;
+            }
         }
         if (!touch) {
             merged.push_back(piece);
@@ -1362,11 +1480,12 @@ std::string signChartSet(const Ex& numerator, const Ex& denominator,
         }
         if (piece.unboundedHigh) {
             last.unboundedHigh = true;
-        } else if (!last.unboundedHigh &&
-                   (last.hi < piece.hi ||
-                    (piece.hi == last.hi && piece.highClosed))) {
-            last.hi = piece.hi;
-            last.highClosed = piece.highClosed;
+        } else if (!last.unboundedHigh) {
+            if (approx(last.hi) < approx(piece.hi) ||
+                (sameValue(last.hi, piece.hi) && piece.highClosed)) {
+                last.hi = piece.hi;
+                last.highClosed = piece.highClosed;
+            }
         }
         last.point = false;
     }
@@ -1378,15 +1497,15 @@ std::string signChartSet(const Ex& numerator, const Ex& denominator,
     };
     for (const auto& p : merged) {
         if (p.point) {
-            append("\\{" + detail::latex(ode::Num(p.lo)) + "\\}");
+            append("\\{" + detail::latex(p.lo) + "\\}");
             continue;
         }
         std::string text;
         if (p.unboundedLow) text += "(-\\infty,";
         else text += std::string(p.lowClosed ? "[" : "(") +
-                     detail::latex(ode::Num(p.lo)) + ",";
+                     detail::latex(p.lo) + ",";
         if (p.unboundedHigh) text += "\\infty)";
-        else text += detail::latex(ode::Num(p.hi)) +
+        else text += detail::latex(p.hi) +
                      std::string(p.highClosed ? "]" : ")");
         append(text);
     }

@@ -311,6 +311,20 @@ int main() {
           "absolute value exceeds a negative bound everywhere");
     check(eval("abs(x^2 - 1) <= 3"), "abs(x^2 - 1) <= 3", "[-2,2]",
           "absolute value of a polynomial");
+    check(eval("x^2 - 2 < 0"), "x^2 - 2 < 0", "(-\\sqrt{2},\\sqrt{2})",
+          "irrational critical points stay exact");
+    check(eval("x^2 - 3 >= 0"), "x^2 - 3 >= 0",
+          "(-\\infty,-\\sqrt{3}] \\cup [\\sqrt{3},\\infty)",
+          "irrational endpoints keep their brackets");
+    check(eval("abs(x^2 - 2) < 1"), "abs(x^2 - 2) < 1",
+          "(-\\sqrt{3},-1) \\cup (1,\\sqrt{3})",
+          "absolute value with an irrational boundary");
+    check(eval("1/(x^2 - 2) < 0"), "1/(x^2 - 2) < 0",
+          "(-\\sqrt{2},\\sqrt{2})",
+          "irrational poles in a rational inequality");
+    check(eval("(x^2 - 2)^2 <= 0"), "(x^2 - 2)^2 <= 0",
+          "\\{-\\sqrt{2}\\} \\cup \\{\\sqrt{2}\\}",
+          "even multiplicity roots become isolated points");
     check(eval("sin(x) + cos(x) = 0"), "sin(x) + cos(x) = 0",
           "-1/4*pi + k*pi", "homogeneous sine/cosine equation");
     {

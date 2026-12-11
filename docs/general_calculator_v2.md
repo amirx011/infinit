@@ -71,10 +71,15 @@ core/calc_kernel/
   their intervals.
 - Absolute value inequalities reduce through `u^2` vs `k^2` to the same sign
   chart (`abs(x) < 2`, `abs(x^2-1) <= 3`).
+- Rational polynomials are factored over Q into exact linear/quadratic factors,
+  so critical points may be radicals: `x^2 - 2 < 0` gives
+  `(-\sqrt{2},\sqrt{2})` and `1/(x^2-2) < 0` uses irrational poles.  A Sturm
+  root count certifies completeness before a set is emitted; signs follow from
+  the leading coefficient and root multiplicities, not numeric probes.
 - Trigonometric equations output `ImageSet`, including powers
   (`cos(x)^2 = c`), homogeneous `a sin(u) + b cos(u) = 0` and exact special
   angles.
-- Corpus `core/calc_kernel/test/equations_corpus.py`: 116/116 exact, 0 wrong.
+- Corpus `core/calc_kernel/test/equations_corpus.py`: 126/126 exact, 0 wrong.
 - Tests for extraneous roots and domain restrictions.
 
 ### Step 4 — Gruntz limits and series  ✅

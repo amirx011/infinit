@@ -125,13 +125,13 @@ through exponentials, and the corrected repeated-quadratic reduction that made
 
 ## Equations and inequalities
 
-- Corpus: 116 cases (73 equations, 43 inequalities),
+- Corpus: 126 cases (73 equations, 53 inequalities),
   `core/calc_kernel/test/equations_corpus.py`.
 - Oracle: SymPy `solveset(..., domain=Reals)` for finite solution sets and
   `solve_univariate_inequality` sampled at rational points for interval sets.
   Roots that only exist on a complex branch of `log`/`sqrt` are rejected in the
   oracle, because they are not real solutions.
-- Result: **116 / 116 exact and correct, 0 wrong**.  `x^3 - 3x + 1` is an
+- Result: **126 / 126 exact and correct, 0 wrong**.  `x^3 - 3x + 1` is an
   exact trigonometric form that SymPy leaves as a ConditionSet, so its three
   roots are verified by substitution instead of set equality.
 - Command:
@@ -153,6 +153,7 @@ through exponentials, and the corrected repeated-quadratic reduction that made
 | Polynomial inequalities | `x^3 - x <= 0`, `(x-1)^2 <= 0` |
 | Rational inequalities | `1/x < 2`, `(x-1)/(x+2) >= 0` |
 | Absolute value inequalities | `abs(x) < 2`, `2abs(x)+1 <= 5`, `abs(2x+1) > 5` |
+| Irrational boundaries | `x^2 - 2 < 0`, `abs(x^2-2) < 1`, `1/(x^2-2) < 0` |
 
 Improvements in this round:
 
@@ -175,6 +176,16 @@ Improvements in this round:
   exact sign chart handles `abs(x) < 2`, `2abs(x)+1 <= 5`, `abs(2x+1) > 5`
   and `abs(x^2-1) <= 3`; a negative bound gives the empty set or all reals and
   a zero bound keeps the isolated point.
+- Critical points no longer have to be rational.  `factorPolynomial` splits
+  the polynomial over Q into linear/quadratic (and cubic) factors, so
+  `x^2 - 2 < 0` returns `(-\sqrt{2},\sqrt{2})` and
+  `abs(x^2-2) < 1` returns `(-\sqrt{3},-1) \cup (1,\sqrt{3})`.
+  A Sturm sequence counts the distinct real roots first; if the exact
+  factorisation cannot account for every one of them the kernel reports
+  `exact.unsupported_inequality` instead of emitting a partial chart.
+- Interval signs come from the leading coefficient and root multiplicities, so
+  even-multiplicity roots become isolated points (`(x^2-2)^2 <= 0` gives
+  `{-\sqrt{2}} \cup {\sqrt{2}}`) without floating-point probes.
 - A top-level exception guard turns any internal limit into
   `closed_form = false` instead of terminating the host process.
 
@@ -188,7 +199,7 @@ never replaced by a numeric partial sum.
 
 ## Kernel contract tests
 
-`core/build/calc_kernel/calc_kernel_test`: **93 / 93** checks pass.  They cover
+`core/build/calc_kernel/calc_kernel_test`: **98 / 98** checks pass.  They cover
 the strict-exact policy guard, MathIR/JSON round-trip, radicals, integer
 factorization, exact solving (polynomial, exponential, logarithmic, absolute-value,
 trigonometric image sets), rational inequalities, limits, derivatives,
