@@ -205,6 +205,16 @@ factorization, exact solving (polynomial, exponential, logarithmic, absolute-val
 trigonometric image sets), rational inequalities, limits, derivatives,
 integrals, exact sums, trigonometric identities, and the matrix/ODE bridge.
 
+## Packaged build
+
+The Linux release bundle was rebuilt from the current sources and packaged as a
+tar.gz, a `.deb`, an RPM and an AppImage.  In the packaged tree,
+`usr/lib/infinit/lib/libodecore.so.0` exports `calc_kernel_eval_json`,
+`calc_kernel_free_string` and `calc_kernel_version`; a ctypes call into that
+packaged copy answers `x^2 - 2 < 0` with `(-\sqrt{2},\sqrt{2})`.  The runner
+has no unresolved shared objects.  `scripts/audit/check_packaging.sh` makes
+both facts a regression check for future bundles.
+
 The full C++ suite (`ctest` in `core/build`) passes **272 / 272** tests.
 The Flutter suite (`flutter test` in `app/`) passes **608** tests with 19
 skipped, and `flutter analyze` is clean.

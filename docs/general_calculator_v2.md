@@ -1,6 +1,6 @@
 # General Calculator — Architecture 2 implementation plan
 
-Status: steps 1–7 implemented; step 8 hardening in review
+Status: steps 1–8 implemented
 Owner: core + app
 Source design: `Infinit Lab General Calculator Architecture.md` (Architecture 2)
 
@@ -124,13 +124,19 @@ core/calc_kernel/
 - Keep `ode_solve` workbenches untouched.
 - Flutter tests: exact result, diagnostic card, follow-up chips.
 
-### Step 8 — Hardening  (in progress)
+### Step 8 — Hardening  ✅
 - Done: ASan/UBSan kernel tests and JSON fuzz; TSan two-thread fuzz; the C ABI
   turns any internal exception into an honest `closed_form = false` result.
 - Done: `docs/api.md` kernel section, architecture note.
 - Done: accuracy report and final audit for steps 1–7.
 - Done: definite-integral corpus (35/35) and the pole-aware series cases.
-- Remaining: release packaging pass.
+- Done: release packaging pass.  The Linux release bundle was rebuilt against
+  the current `libodecore`, then packaged as tar.gz, .deb, RPM and AppImage.
+  The packaged `lib/libodecore.so.0` exports `calc_kernel_eval_json`,
+  `calc_kernel_free_string` and `calc_kernel_version`, and a smoke request
+  (`x^2 - 2 < 0`) through that packaged library returns the exact interval.
+  `scripts/audit/check_packaging.sh` now fails if the core library or the
+  release bundle loses the kernel ABI or has an unresolved runner dependency.
 
 ## 4. Accuracy measurement
 
