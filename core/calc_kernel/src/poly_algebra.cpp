@@ -8,6 +8,7 @@
 #include "calc_kernel/core/plugin.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <map>
 #include <set>
@@ -120,8 +121,26 @@ Ex factorExact(const Ex& expr, const std::string& var) {
 
     // Difference of squares: A^2 - B^2.
     if (expanded->isAdd() && expanded->args.size() == 2) {
+        // A numeric coefficient only belongs in a difference of squares when
+        // it is an exact rational square.  Dropping it (as the old code did)
+        // turned 4x^2 - 9y^2 into (x+y)(x-y); refusing it keeps 2x^2 - 5y^2
+        // intact instead of inventing a factorisation.
+        const auto exactRatSqrt = [](const Rational& r, Rational* root) -> bool {
+            if (r.n <= 0 || r.d <= 0) return false;
+            const auto isqrt = [](long long v) -> long long {
+                long long s = static_cast<long long>(
+                    std::llround(std::sqrt(static_cast<double>(v))));
+                while (s > 0 && s * s > v) --s;
+                while ((s + 1) * (s + 1) <= v) ++s;
+                return (s * s == v) ? s : -1;
+            };
+            const long long sn = isqrt(r.n);
+            const long long sd = isqrt(r.d);
+            if (sn <= 0 || sd <= 0) return false;
+            *root = Rational(sn, sd);
+            return true;
+        };
         Ex a, b;
-        bool neg = false;
         for (const auto& term : expanded->args) {
             std::vector<Ex> fs = term->isMul() ? term->args : std::vector<Ex>{term};
             Rational sign(1);
@@ -129,14 +148,19 @@ Ex factorExact(const Ex& expr, const std::string& var) {
                 sign = fs[0]->num;
                 fs.erase(fs.begin());
             }
+            if (sign.isZero()) continue;
             if (fs.size() == 1 && fs[0]->isPow() && fs[0]->args[1]->isNum() &&
                 fs[0]->args[1]->num.n == 2 && fs[0]->args[1]->num.d == 1) {
-                if (sign.n > 0) a = fs[0]->args[0];
-                else { b = fs[0]->args[0]; neg = true; }
+                Rational rSqrt;
+                if (!exactRatSqrt(sign.abs(), &rSqrt)) continue;
+                Ex base = rSqrt.isOne()
+                              ? fs[0]->args[0]
+                              : ode::Mul(ode::Num(rSqrt), fs[0]->args[0]);
+                if (sign.n > 0) a = base;
+                else b = base;
             }
         }
         if (a && b) {
-            (void)neg;
             return ode::Mul({ode::Add(a, b), ode::Add(a, ode::Mul(ode::Num(-1), b))});
         }
     }

@@ -12,6 +12,8 @@ struct Reader {
     const std::string& s;
     size_t i = 0;
     std::string err;
+    int depth = 0;
+    static constexpr int kMaxDepth = 128;
 
     explicit Reader(const std::string& text) : s(text) {}
 
@@ -23,6 +25,14 @@ struct Reader {
         return false;
     }
     bool parse(Json* out) {
+        // A hostile or corrupted request must not recurse until the native
+        // stack overflows; nesting deeper than this is malformed for the ABI.
+        if (depth >= kMaxDepth) return fail("JSON nesting too deep");
+        struct Guard {
+            int& d;
+            explicit Guard(int& x) : d(x) { ++d; }
+            ~Guard() { --d; }
+        } guard{depth};
         ws();
         if (i >= s.size()) return fail("empty JSON");
         const char c = s[i];

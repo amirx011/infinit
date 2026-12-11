@@ -155,6 +155,7 @@ std::string evalJson(const std::string& request_json) {
     out += "\"ok\":" + std::string(outcome.handled ? "true" : "false");
     out += ",\"engine\":\"calc_kernel/2\"";
     out += ",\"action\":" + detail::quoteJson(req.requested_action);
+    out += ",\"variable\":" + detail::quoteJson(req.variable);
     out += ",\"closed_form\":" + std::string(outcome.closed_form ? "true" : "false");
     out += ",\"numeric_only\":" + std::string(outcome.numeric_only ? "true" : "false");
     out += ",\"result_expr\":" + detail::quoteJson(outcome.result_expr);
@@ -164,6 +165,12 @@ std::string evalJson(const std::string& request_json) {
     for (size_t i = 0; i < outcome.finite_solutions.size(); ++i) {
         if (i) out += ",";
         out += detail::quoteJson(outcome.finite_solutions[i]);
+    }
+    out += "]";
+    out += ",\"finite_solutions_latex\":[";
+    for (size_t i = 0; i < outcome.finite_solutions_latex.size(); ++i) {
+        if (i) out += ",";
+        out += detail::quoteJson(outcome.finite_solutions_latex[i]);
     }
     out += "]";
     out += ",\"solution_set\":" + detail::quoteJson(outcome.solution_set);

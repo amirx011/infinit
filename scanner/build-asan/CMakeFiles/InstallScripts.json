@@ -1,7 +1,0 @@
-{
-	"InstallScripts" : 
-	[
-		"/home/RooTx/Desktop/infinit/scanner/build-asan/cmake_install.cmake"
-	],
-	"Parallel" : false
-}

@@ -40,6 +40,16 @@ static bool flag(const Json& j, const std::string& key) {
     return v && v->kind == Json::Kind::Bool && v->boolean;
 }
 
+static std::vector<std::string> strings(const Json& j, const std::string& key) {
+    std::vector<std::string> out;
+    const Json* v = j.get(key);
+    if (v && v->isArray()) {
+        for (const auto& item : v->array)
+            if (item.isString()) out.push_back(item.text);
+    }
+    return out;
+}
+
 static void check(const Json& j, const std::string& expression,
                   const std::string& expected, const std::string& what) {
     ++checks;
@@ -493,6 +503,66 @@ int main() {
         expect(steps && steps->isArray() && !steps->array.empty() &&
                    steps->array[0].get("rule_id") != nullptr,
                "steps carry a locale-independent rule_id");
+    }
+
+    // ------------------------------------ follow-up remediation regressions
+    {
+        check(eval("lim((-ln(x))^2, x->inf)"), "lim((-ln(x))^2, x->inf)", "inf",
+              "an even power of a negative leading term is positive");
+        check(eval("lim((-ln(x))^3, x->inf)"), "lim((-ln(x))^3, x->inf)", "-inf",
+              "an odd power of a negative leading term stays negative");
+        check(eval("lim(sinh(x)/exp(x), x->inf)"), "lim(sinh(x)/exp(x), x->inf)",
+              "1/2", "mrv rewrites sinh as exponentials");
+        check(eval("lim(cosh(x)/exp(x), x->inf)"), "lim(cosh(x)/exp(x), x->inf)",
+              "1/2", "mrv rewrites cosh as exponentials");
+    }
+    {
+        Json r = eval("sin(x) + cos(x) = 5");
+        expect(!flag(r, "closed_form") ||
+                   field(r, "result_expr") == "\\varnothing",
+               "a nonzero constant is not dropped from a trig equation");
+    }
+    {
+        Json one = eval("x = sqrt(x + 2)");
+        const auto roots = strings(one, "finite_solutions");
+        expect(roots.size() == 1 && roots[0] == "2",
+               "x = sqrt(x + 2) has the single real root 2");
+        Json two = eval("2*sqrt(x + 1) = x + 1");
+        const auto pair = strings(two, "finite_solutions");
+        expect(pair.size() == 2 && pair[0] == "-1" && pair[1] == "3",
+               "2*sqrt(x + 1) = x + 1 has roots -1 and 3");
+        Json none = eval("sqrt(x) + sqrt(x + 1) = 3");
+        expect(!flag(none, "closed_form") && !field(none, "diagnostic_code").empty(),
+               "two independent radicals report no closed form");
+    }
+    {
+        Json f = eval("factor(4*x^2 - 9*y^2)");
+        Json back = eval("expand(" + field(f, "result_expr") + ")");
+        Json want = eval("expand(4*x^2 - 9*y^2)");
+        expect(field(back, "result_expr") == field(want, "result_expr"),
+               "4x^2 - 9y^2 factors with its numeric coefficients");
+        Json keep = eval("factor(2*x^2 - 5*y^2)");
+        const std::string kept = field(keep, "result_expr");
+        expect(kept.find("2*x^2") != std::string::npos &&
+                   kept.find("5*y^2") != std::string::npos,
+               "a nonsquare difference keeps its coefficients");
+    }
+    {
+        const std::string deep = std::string(200, '[') + std::string(200, ']');
+        const char* raw = calc_kernel_eval_json(deep.c_str());
+        expect(raw != nullptr &&
+                   std::string(raw).find("calc.bad_request") != std::string::npos,
+               "deeply nested JSON is rejected without a stack overflow");
+        if (raw) calc_kernel_free_string(raw);
+    }
+    {
+        Json r = eval("x^2 - 2 = 0");
+        expect(field(r, "variable") == "x", "the response names its variable");
+        const auto tex = strings(r, "finite_solutions_latex");
+        expect(tex.size() == 2 &&
+                   (tex[0].find("\\sqrt{2}") != std::string::npos ||
+                    tex[1].find("\\sqrt{2}") != std::string::npos),
+               "roots carry their LaTeX form");
     }
 
     // ------------------------------------------------------- strict policy guard

@@ -31,6 +31,8 @@ struct SolveOutcome {
     std::string diagnostic_code;
     // Exact solution sets, when the action is an equation or inequality.
     std::vector<std::string> finite_solutions;
+    // LaTeX for each entry of finite_solutions, in the same order.
+    std::vector<std::string> finite_solutions_latex;
     std::string solution_set;
 };
 

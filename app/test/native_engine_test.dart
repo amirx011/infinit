@@ -467,4 +467,38 @@ void main() {
     expect(expanded.ok, isTrue);
     expect(expanded.solution?.plain, contains('2*x'));
   });
+
+  test('universal-page document calls reach the exact kernel', () async {
+    final limit = await engine.solveAnythingAsync('lim(sin(x)/x, x->0)');
+    expect(limit.ok, isTrue);
+    expect(limit.solution?.plain, '1');
+
+    final integral = await engine.solveAnythingAsync('integral(x^2, x, 0, 1)');
+    expect(integral.ok, isTrue);
+    expect(integral.solution?.plain, '1/3');
+
+    final determinant = await engine.solveAnythingAsync('det([[1, 2], [3, 4]])');
+    expect(determinant.ok, isTrue);
+    expect(determinant.solution?.plain, contains('-2'));
+
+    final factored = await engine.solveAnythingAsync('factor(4*x^2 - 9*y^2)');
+    expect(factored.ok, isTrue);
+    final factorText = factored.solution?.plain ?? '';
+    expect(factorText, contains('3*y'));
+    expect(factorText, contains('2*x'));
+  });
+
+  test('kernel roots keep LaTeX and steps expose their formula', () async {
+    final quadratic = await engine.solveAnythingAsync('x^2 - 2 = 0');
+    expect(quadratic.ok, isTrue);
+    expect(
+      quadratic.roots.any((root) => root.latex.contains(r'\sqrt{2}')),
+      isTrue,
+    );
+    expect(quadratic.variable, 'x');
+
+    final integral = await engine.solveAnythingAsync('integral(x^2, x)');
+    expect(integral.ok, isTrue);
+    expect(integral.steps.any((step) => step.math != null), isTrue);
+  });
 }

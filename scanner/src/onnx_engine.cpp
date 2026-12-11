@@ -168,10 +168,17 @@ std::string trim(std::string s) {
   return s.substr(b, e - b);
 }
 
+// One environment for the whole process: ORT keeps global thread pools and
+// telemetry inside it, and creating a second one per engine instance is both
+// wasteful and a source of backend warnings.
+Ort::Env& sharedOrtEnv() {
+  static Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "infinit-scan"};
+  return env;
+}
+
 }  // namespace
 
 struct OnnxFormulaEngine::Impl {
-  Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "infinit-scan"};
   std::unique_ptr<Ort::Session> encoder;
   std::unique_ptr<Ort::Session> decoder;
   Tokenizer tokenizer;
@@ -357,9 +364,9 @@ bool OnnxFormulaEngine::load(const std::string& dir, int threads,
     options.SetGraphOptimizationLevel(
         GraphOptimizationLevel::ORT_ENABLE_ALL);
     options.SetExecutionMode(ExecutionMode::ORT_SEQUENTIAL);
-    impl->encoder = std::make_unique<Ort::Session>(impl->env, encoderPath.c_str(),
+    impl->encoder = std::make_unique<Ort::Session>(sharedOrtEnv(), encoderPath.c_str(),
                                                    options);
-    impl->decoder = std::make_unique<Ort::Session>(impl->env, decoderPath.c_str(),
+    impl->decoder = std::make_unique<Ort::Session>(sharedOrtEnv(), decoderPath.c_str(),
                                                    options);
 
     Ort::AllocatorWithDefaultOptions allocator;

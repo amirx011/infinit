@@ -97,6 +97,9 @@ SolveResult _kernelResult(String raw) {
   final finite = (k['finite_solutions'] is List)
       ? (k['finite_solutions'] as List).whereType<String>().toList()
       : const <String>[];
+  final finiteLatex = (k['finite_solutions_latex'] is List)
+      ? (k['finite_solutions_latex'] as List).whereType<String>().toList()
+      : const <String>[];
   final result = (k['result_expr'] ?? '').toString();
   final latex = (k['result_latex'] ?? '').toString();
   final kind = (k['kind'] ?? '').toString();
@@ -114,21 +117,30 @@ SolveResult _kernelResult(String raw) {
     'pretty': plain,
     'latex': tex.isEmpty ? plain : tex,
   };
-  final roots = finite.map((v) => math(v, v)).toList();
+  final roots = [
+    for (var i = 0; i < finite.length; ++i)
+      math(
+        finite[i],
+        i < finiteLatex.length && finiteLatex[i].isNotEmpty
+            ? finiteLatex[i]
+            : finite[i],
+      ),
+  ];
   final solution = roots.isNotEmpty
       ? roots.first
       : math(result, latex);
   final steps = (k['steps'] is List)
-      ? (k['steps'] as List)
-            .whereType<Map>()
-            .map(
-              (s) => {
-                'title': (s['title'] ?? '').toString(),
-                'note': (s['note'] ?? '').toString(),
-                'math': s['math'],
-              },
-            )
-            .toList()
+      ? (k['steps'] as List).whereType<Map>().map((s) {
+          final stepLatex = (s['latex'] ?? '').toString();
+          final stepMath =
+              s['math'] ??
+              (stepLatex.isNotEmpty ? math(stepLatex, stepLatex) : null);
+          return {
+            'title': (s['title'] ?? '').toString(),
+            'note': (s['note'] ?? '').toString(),
+            'math': stepMath,
+          };
+        }).toList()
       : const <Map<String, dynamic>>[];
   return SolveResult.fromJson({
     'ok': ok,

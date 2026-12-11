@@ -10,63 +10,115 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../app_version.dart';
+
 class ScannerModelAssets {
   static const files = ['encoder_model.onnx', 'decoder_model.onnx', 'vocab.txt'];
 
   static const String assetPrefix = 'assets/scanner/model_v2/';
 
+  static const String _stampName = '.stamp';
+
   /// Copies the bundled model next to the app's data and returns its directory,
   /// or null when the assets are absent, partial or unreadable.  [root] lets a
   /// caller that provisions its own copy (desktop, tests) choose the directory;
   /// the app uses the private per-install one.
+  ///
+  /// In production (`bundle == null`) a version stamp lets a warm start return
+  /// the existing copy without loading 31 MB of assets into the Dart heap.
+  /// Otherwise the files are streamed one at a time into a staging directory
+  /// and swapped in whole, so an interrupted copy never leaves a partial model.
   static Future<String?> stage({AssetBundle? bundle, String? root}) async {
+    final production = bundle == null;
     final source = bundle ?? rootBundle;
     final base = root ?? await _dataRoot();
     if (base == null) return null;
 
-    final payload = <String, Uint8List>{};
-    try {
-      for (final name in files) {
-        final data = await source.load('$assetPrefix$name');
-        payload[name] = data.buffer.asUint8List(
-          data.offsetInBytes,
-          data.lengthInBytes,
-        );
+    final sep = Platform.pathSeparator;
+    final dir = Directory('$base${sep}model_v2');
+    final staging = Directory('${dir.path}.staging');
+
+    if (production) {
+      try {
+        final stamp = File('${dir.path}$sep$_stampName');
+        if (await stamp.exists() &&
+            (await stamp.readAsString()).trim() ==
+                '$kAppVersion+$kAppBuildNumber') {
+          var complete = true;
+          for (final name in files) {
+            final file = File('${dir.path}$sep$name');
+            if (!await file.exists() || await file.length() == 0) {
+              complete = false;
+              break;
+            }
+          }
+          if (complete) return dir.path;
+        }
+      } catch (_) {
+        // An unreadable stamp only means the copy must be rebuilt.
       }
-    } catch (_) {
-      // A recognizer-free build ships no model assets; that is not an error.
-      return null;
     }
 
-    final dir = Directory('$base${Platform.pathSeparator}model_v2');
     try {
-      var current = true;
+      if (await staging.exists()) await staging.delete(recursive: true);
+      await staging.create(recursive: true);
       for (final name in files) {
-        final file = File('${dir.path}${Platform.pathSeparator}$name');
-        if (!await file.exists() ||
-            await file.length() != payload[name]!.length) {
-          current = false;
-          break;
+        final key = '$assetPrefix$name';
+        try {
+          final data = await source.load(key);
+          final bytes = data.buffer.asUint8List(
+            data.offsetInBytes,
+            data.lengthInBytes,
+          );
+          await File(
+            '${staging.path}$sep$name',
+          ).writeAsBytes(bytes, flush: true);
+        } finally {
+          // rootBundle caches every byte it loads; release each file as soon
+          // as it is on disk so a cold start never holds all 31 MB at once.
+          source.evict(key);
         }
       }
-      if (!current) {
-        await dir.create(recursive: true);
+
+      // Reuse an identical existing copy; otherwise swap the complete staging
+      // directory in, so model_v2 is either old-and-whole or new-and-whole.
+      var current = await dir.exists();
+      if (current) {
         for (final name in files) {
+          final existing = File('${dir.path}$sep$name');
+          final staged = File('${staging.path}$sep$name');
+          if (!await existing.exists() ||
+              await existing.length() != await staged.length()) {
+            current = false;
+            break;
+          }
+        }
+      }
+      if (current) {
+        await staging.delete(recursive: true);
+      } else {
+        if (await dir.exists()) await dir.delete(recursive: true);
+        await staging.rename(dir.path);
+      }
+
+      if (production) {
+        try {
           await File(
-            '${dir.path}${Platform.pathSeparator}$name',
-          ).writeAsBytes(payload[name]!, flush: true);
+            '${dir.path}$sep$_stampName',
+          ).writeAsString('$kAppVersion+$kAppBuildNumber', flush: true);
+        } catch (_) {
+          // A missing stamp only forces the copy to be checked next launch.
         }
       }
       return dir.path;
     } catch (_) {
-      return null;
-    } finally {
-      // rootBundle caches every byte it loads; without this the 31 MB pair
-      // stays in the Dart heap for the life of the process even though the
-      // native session owns the files now.
-      for (final name in files) {
-        source.evict('$assetPrefix$name');
+      // A recognizer-free build ships no model assets; that is not an error.
+      try {
+        if (await staging.exists()) await staging.delete(recursive: true);
+      } catch (_) {
+        // Best effort cleanup.
       }
+      return null;
     }
   }
 

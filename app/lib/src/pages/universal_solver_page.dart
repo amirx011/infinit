@@ -129,6 +129,31 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
     return depth == 0;
   }
 
+  /// True when [text] is a top-level call the general-calculator kernel owns.
+  ///
+  /// These names mirror `isActionCall` in `core/calc_kernel/src/internal.cpp`.
+  /// The legacy branches below are for natural-language prose and the wider
+  /// workbenches, so a document call must reach `solveAnythingAsync` first
+  /// instead of being re-parsed (and mis-parsed) by them.
+  bool _isKernelCall(String text) {
+    const actions = <String>{
+      'simplify', 'expand', 'factor', 'factorize', 'solve', 'roots',
+      'inequality', 'diff', 'derivative', 'differentiate', 'integral',
+      'integrate', 'int', 'lim', 'limit', 'sum', 'series', 'product', 'gcd',
+      'lcm', 'prime_factor', 'factor_integer', 'isprime', 'sqrt', 'root',
+      'apart', 'partial_fractions', 'det', 'inverse', 'rank', 'transpose',
+      'multiply', 'product_matrix', 'ode', 'dsolve',
+    };
+    final value = text.trim();
+    final open = value.indexOf('(');
+    if (open <= 0) return false;
+    if (!actions.contains(value.substring(0, open).trim().toLowerCase())) {
+      return false;
+    }
+    final suffix = value.substring(open);
+    return suffix.length >= 2 && _outerPairEncloses(suffix);
+  }
+
   bool _looksLikeMatrix(String text) {
     if (text.contains('=')) return false;
     // A bracket form is unambiguous.  Without brackets, two or more rows are
@@ -185,7 +210,16 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
     final lang = l.isFa ? 'fa' : 'en';
     try {
       final SolveResult result;
-      if (_looksLikeMatrix(raw)) {
+      if (_isKernelCall(raw)) {
+        // Document calls belong to the exact kernel.  Routing them first keeps
+        // `lim(...)`, `integral(...)` and `det(...)` from being taken apart by
+        // the natural-language branches below.
+        result = await engine.solveAnythingAsync(
+          raw,
+          x: _variableFor(raw),
+          lang: lang,
+        );
+      } else if (_looksLikeMatrix(raw)) {
         result = await engine.topicAsync(
           'linalg_det',
           params: {'matrix': _matrixText(raw)},
@@ -196,14 +230,14 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
         result = await engine.solveOdeAsync(raw, lang: lang);
       } else if (raw.toLowerCase().startsWith('lim')) {
         final match = RegExp(
-          r'^\s*lim(?:it)?\s*(?:[_{]\s*)?([a-zA-Z])\s*(?:->|→|to)\s*([^}\s]+)\s*}?\s*(.*)$',
+          r'^\s*lim(?:it)?\s*(?:_\s*\{?|\{\s*)?\s*([a-zA-Z])\s*(?:->|→|to)\s*([^}\s]+)\s*\}?\s*(.+)$',
           caseSensitive: false,
         ).firstMatch(raw);
         if (match == null) {
           throw const FormatException('bad limit');
         }
         result = await engine.limitAsync(
-          match.group(4)!.trim(),
+          match.group(3)!.trim(),
           x: match.group(1)!,
           point: match.group(2)!,
           lang: lang,

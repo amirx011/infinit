@@ -87,4 +87,35 @@ void main() {
       'bytes:${ScannerModelAssets.assetPrefix}${ScannerModelAssets.files.first} longer',
     );
   });
+
+  test('successful staging leaves no staging folder or stamp behind', () async {
+    final temp = await _temp();
+    final dir = await ScannerModelAssets.stage(
+      bundle: _FakeBundle(),
+      root: temp.path,
+    );
+    expect(dir, isNotNull);
+    final sep = Platform.pathSeparator;
+    expect(Directory('$dir.staging').existsSync(), isFalse);
+    // A stamp is only written by the production (rootBundle) fast path.
+    expect(File('$dir$sep.stamp').existsSync(), isFalse);
+    for (final name in ScannerModelAssets.files) {
+      expect(File('$dir$sep$name').existsSync(), isTrue);
+    }
+  });
+
+  test('a failed staging cleans its temporary directory', () async {
+    final temp = await _temp();
+    final sep = Platform.pathSeparator;
+    final dir = await ScannerModelAssets.stage(
+      bundle: _FakeBundle(
+        drop: '${ScannerModelAssets.assetPrefix}encoder_model.onnx',
+      ),
+      root: temp.path,
+    );
+    expect(dir, isNull);
+    final model = Directory('${temp.path}${sep}model_v2');
+    expect(model.existsSync(), isFalse);
+    expect(Directory('${model.path}.staging').existsSync(), isFalse);
+  });
 }

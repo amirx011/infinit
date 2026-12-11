@@ -374,6 +374,33 @@ std::pair<SubsSet, Ex> mrv(const Ex& e0, const std::string& x, int depth) {
     if (isExp(e)) {
         return mrvOfExp(e, expArg(e), x, depth);
     }
+    if (e->isFunc() && e->args.size() == 1 && ode::dependsOn(e->args[0], x)) {
+        // Hyperbolic functions have no leading term of their own, but each is
+        // an exponential combination.  Rewriting first lets mrv see the real
+        // growth class, so sinh(x)/exp(x) reaches 1/2 instead of stalling.
+        const Ex& u = e->args[0];
+        if (e->name == "sinh") {
+            Ex rw = ode::Mul(ode::Num(Rational(1, 2)),
+                             ode::Add(expExpr(u),
+                                      ode::Mul(ode::Num(-1), expExpr(ode::Mul(ode::Num(-1), u)))));
+            return mrv(rw, x, depth + 1);
+        }
+        if (e->name == "cosh") {
+            Ex rw = ode::Mul(ode::Num(Rational(1, 2)),
+                             ode::Add(expExpr(u), expExpr(ode::Mul(ode::Num(-1), u))));
+            return mrv(rw, x, depth + 1);
+        }
+        if (e->name == "tanh" || e->name == "coth") {
+            Ex ep = expExpr(u);
+            Ex em = expExpr(ode::Mul(ode::Num(-1), u));
+            Ex sh = ode::Add(ep, ode::Mul(ode::Num(-1), em));
+            Ex ch = ode::Add(ep, em);
+            Ex rw = (e->name == "tanh")
+                        ? ode::Mul(sh, ode::Pow(ch, ode::Num(-1)))
+                        : ode::Mul(ch, ode::Pow(sh, ode::Num(-1)));
+            return mrv(rw, x, depth + 1);
+        }
+    }
     if (e->isFunc() && e->args.size() == 1) {
         auto sub = mrv(e->args[0], x, depth + 1);
         return {sub.first, ode::Fn(e->name, {sub.second})};
@@ -934,8 +961,12 @@ int signGruntz(const Ex& e0, const std::string& x, int depth) {
     if (isExp(e)) return 1;
     if (e->isPow()) {
         const int s = signGruntz(e->args[0], x, depth + 1);
-        if (e->args[1]->isNum() && e->args[1]->num.isInt())
-            return s < 0 && (e->args[1]->num.n % 2) ? -s : s;
+        if (e->args[1]->isNum() && e->args[1]->num.isInt()) {
+            if (s == 0) return 0;
+            // A negative base keeps its sign only for an odd power; every
+            // even power is positive.
+            return s < 0 ? ((e->args[1]->num.n % 2 == 0) ? 1 : -1) : 1;
+        }
         if (s > 0) return 1;
     }
     if (isLog(e)) {

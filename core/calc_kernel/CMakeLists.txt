@@ -15,7 +15,14 @@ set(CALC_KERNEL_SOURCES
     src/workbench_bridge.cpp
 )
 
-add_library(calc_kernel STATIC ${CALC_KERNEL_SOURCES})
+add_library(calc_kernel_objs OBJECT ${CALC_KERNEL_SOURCES})
+target_include_directories(calc_kernel_objs
+    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${CMAKE_CURRENT_SOURCE_DIR}/../include
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+
+add_library(calc_kernel STATIC $<TARGET_OBJECTS:calc_kernel_objs>)
 target_include_directories(calc_kernel
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -24,9 +31,12 @@ target_link_libraries(calc_kernel PUBLIC odecore)
 # The shipped bundle keeps one native dependency: the same translation units
 # are compiled into libodecore.  The kernel still owns its C ABI, policy and
 # registry; this is a packaging choice, not an architecture shortcut.
+#
+# The object library is the single compilation of those units, so the static
+# test target and the shared bundle never define a symbol twice.
 foreach(_target odecore odecore_shared)
   if(TARGET ${_target})
-    target_sources(${_target} PRIVATE ${CALC_KERNEL_SOURCES})
+    target_sources(${_target} PRIVATE $<TARGET_OBJECTS:calc_kernel_objs>)
     target_include_directories(${_target} PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
         ${CMAKE_CURRENT_SOURCE_DIR}/src)

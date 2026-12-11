@@ -252,6 +252,7 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
     // common and reduce to the single-function path below.
     {
         Ex combArg, sinCoef = ode::Num(0), cosCoef = ode::Num(0);
+        Ex combConst = ode::Num(0);
         int sinCount = 0, cosCount = 0;
         bool unusable = false;
         for (const auto& term : terms) {
@@ -272,6 +273,7 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
             if (unusable) break;
             if (!trig) {
                 if (ode::dependsOn(term, var)) { unusable = true; break; }
+                combConst = ode::Add(combConst, term);
                 continue;
             }
             if (combArg && !sameValue(combArg, trig->args[0])) {
@@ -283,7 +285,8 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
             else { cosCoef = ode::Add(cosCoef, coeff); ++cosCount; }
         }
         if (!unusable && sinCount == 1 && cosCount == 1 &&
-            !isZeroExact(sinCoef) && !isZeroExact(cosCoef)) {
+            !isZeroExact(sinCoef) && !isZeroExact(cosCoef) &&
+            isZeroExact(combConst)) {
             Ex t = ode::simplifyStrong(ode::Mul(
                 ode::Mul(ode::Num(-1), cosCoef),
                 ode::Pow(sinCoef, ode::Num(-1))));
@@ -1082,7 +1085,10 @@ bool finalizeTranscendental(const SolveRequest& req, const Ex& eq,
     out->numeric_only = false;
     out->closed_form = true;
     out->result_ir = *detail::irFromExpr(ode::Num(0));
-    for (const auto& r : verified) out->finite_solutions.push_back(detail::plain(r));
+    for (const auto& r : verified) {
+        out->finite_solutions.push_back(detail::plain(r));
+        out->finite_solutions_latex.push_back(detail::latex(r));
+    }
     out->solution_set = "\\{";
     for (size_t i = 0; i < verified.size(); ++i) {
         if (i) out->solution_set += ",\\ ";
@@ -1732,13 +1738,19 @@ public:
             };
             walk(ode::together(diff), false);
             if (!dens.empty()) {
-                rationalAttempted = true;
                 Ex N = nums.empty() ? ode::Num(1) : ode::Mul(nums);
                 Ex D = dens.size() == 1 ? dens[0] : ode::Mul(dens);
-                std::vector<Ex> nr = ode::solvePoly(N, var, 4);
-                for (const auto& r : nr) {
-                    Ex d = ode::substitute(D, var, r);
-                    if (!isZeroExact(d)) roots.push_back(r);
+                // Only a polynomial numerator of degree at most four has an
+                // exact root method here.  Anything else must fall through to
+                // the honest "unsupported" result, not an empty set.
+                Poly nPoly;
+                if (ode::toPoly(ode::expand(N), var, nPoly) && nPoly.deg() <= 4) {
+                    rationalAttempted = true;
+                    std::vector<Ex> nr = ode::solvePoly(N, var, 4);
+                    for (const auto& r : nr) {
+                        Ex d = ode::substitute(D, var, r);
+                        if (!isZeroExact(d)) roots.push_back(r);
+                    }
                 }
             }
             // Radical equations: isolate one radical, square, verify.
@@ -1754,14 +1766,56 @@ public:
                     }
                     return nullptr;
                 };
+                std::function<bool(const Ex&)> hasVarRadical = [&](const Ex& e) -> bool {
+                    if (!e) return false;
+                    if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
+                        !e->args[1]->num.isInt() && ode::dependsOn(e->args[0], var))
+                        return true;
+                    for (const auto& a : e->args)
+                        if (hasVarRadical(a)) return true;
+                    return false;
+                };
                 Ex rad = findRadical(diff);
                 if (rad) {
-                    rationalAttempted = true;
-                    // Move everything else to the right and square both sides.
-                    Ex rest = ode::simplifyStrong(ode::Add(diff, ode::Mul(ode::Num(-1), rad)));
-                    Ex squared = ode::expand(ode::Add(ode::Pow(rad, ode::Num(2)),
-                                                      ode::Mul(ode::Num(-1), ode::Pow(rest, ode::Num(2)))));
-                    roots = ode::solvePoly(squared, var, 4);
+                    // Write diff == c*rad + rest.  Squaring is only valid when
+                    // diff is genuinely linear in this radical and nothing in
+                    // c or rest still carries a fractional power of var.
+                    Ex radCoeff = ode::Num(0), rest = ode::Num(0);
+                    bool linear = true;
+                    const std::vector<Ex> diffTerms =
+                        diff->isAdd() ? diff->args : std::vector<Ex>{diff};
+                    for (const auto& term : diffTerms) {
+                        std::vector<Ex> factors =
+                            term->isMul() ? term->args : std::vector<Ex>{term};
+                        size_t hit = factors.size();
+                        for (size_t i = 0; i < factors.size(); ++i) {
+                            if (sameValue(factors[i], rad)) { hit = i; break; }
+                        }
+                        if (hit == factors.size()) {
+                            if (hasVarRadical(term)) { linear = false; break; }
+                            rest = ode::Add(rest, term);
+                            continue;
+                        }
+                        Ex coeff = ode::Num(1);
+                        for (size_t i = 0; i < factors.size() && linear; ++i) {
+                            if (i == hit) continue;
+                            if (hasVarRadical(factors[i])) { linear = false; break; }
+                            coeff = ode::Mul(coeff, factors[i]);
+                        }
+                        if (!linear) break;
+                        radCoeff = ode::Add(radCoeff, coeff);
+                    }
+                    if (linear && !isZeroExact(radCoeff) && !hasVarRadical(radCoeff) &&
+                        !hasVarRadical(rest)) {
+                        Ex squared = ode::expand(ode::Add(
+                            ode::Mul(ode::Pow(radCoeff, ode::Num(2)), rad->args[0]),
+                            ode::Mul(ode::Num(-1), ode::Pow(rest, ode::Num(2)))));
+                        Poly sqPoly;
+                        if (ode::toPoly(squared, var, sqPoly) && sqPoly.deg() <= 4) {
+                            rationalAttempted = true;
+                            roots = ode::solvePoly(squared, var, 4);
+                        }
+                    }
                 }
             }
         }
@@ -1817,7 +1871,10 @@ public:
             return out;
         }
         out.closed_form = true;
-        for (const auto& r : verified) out.finite_solutions.push_back(detail::plain(r));
+        for (const auto& r : verified) {
+            out.finite_solutions.push_back(detail::plain(r));
+            out.finite_solutions_latex.push_back(detail::latex(r));
+        }
         out.solution_set = "\\{";
         for (size_t i = 0; i < verified.size(); ++i) {
             if (i) out.solution_set += ",\\ ";
