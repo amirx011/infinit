@@ -36,4 +36,8 @@ if(ODE_BUILD_TESTS)
   target_include_directories(calc_kernel_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_link_libraries(calc_kernel_test PRIVATE calc_kernel)
   add_test(NAME calc_kernel_test COMMAND calc_kernel_test)
+
+  # Development tool used by test/limits_corpus.py to measure Gruntz accuracy.
+  add_executable(calc_kernel_query test/query_tool.cpp)
+  target_link_libraries(calc_kernel_query PRIVATE calc_kernel)
 endif()

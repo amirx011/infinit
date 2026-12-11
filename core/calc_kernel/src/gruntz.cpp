@@ -70,7 +70,8 @@ Ex logArg(const Ex& e) { return e->args.empty() ? nullptr : e->args[0]; }
 
 Ex simplifyEx(const Ex& e) {
     try {
-        return ode::simplifyStrong(e);
+        Ex s = ode::simplifyStrong(e);
+        return s ? s : e;
     } catch (...) {
         return e;
     }
@@ -175,6 +176,41 @@ std::pair<SubsSet, Ex> mrvMax3(const SubsSet& f, const Ex& expsf,
                                const SubsSet& uni, const Ex& expsboth,
                                const std::string& x, int depth);
 
+bool dependsOnBounded(const Ex& e) {
+    if (!e) return false;
+    if (e->isSym() && e->name.rfind("__bdd", 0) == 0) return true;
+    for (const auto& a : e->args)
+        if (dependsOnBounded(a)) return true;
+    return false;
+}
+
+// Replace sin(g)/cos(g) with a bounded dummy when g runs to infinity.  The
+// limit is then computed for the algebraic skeleton; a result that still
+// depends on the dummy means the original expression oscillates.
+Ex replaceBoundedOscillation(const Ex& e, const std::string& x, int* count,
+                             int depth) {
+    if (!e) return e;
+    if ((e->isFunc("sin") || e->isFunc("cos")) && e->args.size() == 1) {
+        L a = limitinf(e->args[0], x, depth + 1);
+        if (a.kind == L::Kind::PosInf || a.kind == L::Kind::NegInf) {
+            ++*count;
+            return ode::Sym("__bdd" + std::to_string(*count));
+        }
+    }
+    bool changed = false;
+    std::vector<Ex> args;
+    args.reserve(e->args.size());
+    for (const auto& a : e->args) {
+        Ex r = replaceBoundedOscillation(a, x, count, depth);
+        if (!sameEx(r, a)) changed = true;
+        args.push_back(r);
+    }
+    if (!changed) return e;
+    auto copy = std::make_shared<ode::Expr>(*e);
+    copy->args = std::move(args);
+    return copy;
+}
+
 SubsSet unionSubs(const SubsSet& a, const SubsSet& b, Ex* exps) {
     SubsSet r = a.copy();
     for (const auto& it : b.items) {
@@ -261,15 +297,12 @@ std::pair<SubsSet, Ex> mrvOfExp(const Ex& node, const Ex& arg,
     if (isLog(arg)) return mrv(logArg(arg), x, depth + 1);
     L li = limitinf(arg, x, depth + 1);
     if (li.kind == L::Kind::PosInf || li.kind == L::Kind::NegInf) {
+        // exp(g) with g -> oo is above every element of mrv(g), so the whole
+        // exponential is the mrv atom.  Keeping it as one atom also stops the
+        // comparator from recursing back into the same exponential.
         SubsSet s1;
         const std::string e1 = s1.get(node);
-        auto sub = mrv(arg, x, depth + 1);
-        SubsSet su = s1.copy();
-        for (const auto& it : sub.first.items)
-            su.items.emplace_back(it.first, it.second);
-        su.rewrites[e1] = expExpr(sub.second);
-        return mrvMax3(s1, ode::Sym(e1), sub.first, expExpr(sub.second), su,
-                       ode::Sym(e1), x, depth);
+        return {s1, ode::Sym(e1)};
     }
     auto sub = mrv(arg, x, depth + 1);
     return {sub.first, expExpr(sub.second)};
@@ -373,8 +406,9 @@ std::string compareGrowth(const Ex& a0, const Ex& b0, const std::string& x, int 
         if (isZeroExact(r.value)) return "<";
         return "=";
     }
+    // SymPy's compare treats any infinite log-ratio as a > b, including -oo.
     if (r.kind == L::Kind::PosInf) return ">";
-    if (r.kind == L::Kind::NegInf) return "<";
+    if (r.kind == L::Kind::NegInf) return ">";
     return "=";
 }
 
@@ -407,7 +441,39 @@ CoeffMap seriesMul(const CoeffMap& a, const CoeffMap& b, int order) {
     }
     return r;
 }
+CoeffMap seriesShiftDiv(const CoeffMap& b, const Rational& lead, const Ex& coef);
+
+CoeffMap seriesRecip(const CoeffMap& a, int order) {
+    Rational lead;
+    Ex coef;
+    bool found = false;
+    for (const auto& [ex, c] : a) {
+        if (!zeroCoeff(c)) { lead = ex; coef = c; found = true; break; }
+    }
+    if (!found) return {};
+    CoeffMap v = seriesShiftDiv(a, lead, coef);
+    v.erase(Rational(0));
+    CoeffMap acc;
+    acc[Rational(0)] = ode::Num(1);
+    CoeffMap term;
+    term[Rational(0)] = ode::Num(1);
+    for (int k = 1; k <= order; ++k) {
+        term = seriesMul(term, v, order);
+        CoeffMap scaled = (k % 2) ? seriesScale(term, ode::Num(-1)) : term;
+        acc = seriesAdd(acc, scaled);
+    }
+    CoeffMap out;
+    const Ex invCoef = ode::Pow(coef, ode::Num(-1));
+    for (const auto& [ex, c] : acc)
+        out[Rational(-lead) + ex] = ode::Mul(c, invCoef);
+    return out;
+}
+
 CoeffMap seriesPowInt(const CoeffMap& a, int n) {
+    if (n < 0) {
+        CoeffMap inv = seriesRecip(a, kSeriesOrder + 4);
+        return seriesPowInt(inv, -n);
+    }
     CoeffMap r;
     r[Rational(0)] = ode::Num(1);
     for (int i = 0; i < n; ++i) r = seriesMul(r, a, kSeriesOrder + 2);
@@ -620,24 +686,9 @@ CoeffMap seriesOf(const Ex& e, const SeriesCtx& ctx, int order) {
                 acc = seriesScale(acc, ode::Pow(seriesCoeff(b, Rational(0)), ode::Num(-1)));
                 return acc;
             }
-            // Rational power: a0^q * (1 + v/a0)^q.
-            Ex a0 = seriesCoeff(b, Rational(0));
-            if (a0 && !zeroCoeff(a0)) {
-                CoeffMap v = seriesScale(b, ode::Pow(a0, ode::Num(-1)));
-                v.erase(Rational(0));
-                CoeffMap acc;
-                acc[Rational(0)] = ode::Num(1);
-                CoeffMap power;
-                power[Rational(0)] = ode::Num(1);
-                Rational binom(1);
-                for (int k = 1; k <= order; ++k) {
-                    power = seriesMul(power, v, order);
-                    binom = binom * (q - Rational(k - 1)) / Rational(k);
-                    acc = seriesAdd(acc, seriesScale(power, ode::Num(binom)));
-                }
-                return seriesScale(acc, rationalPower(a0, q));
-            }
-            // Leading zero: c*w^e * (1 + ...).
+            // Rational power: c^q * w^(lead*q) * (1 + ...)^q.
+            // Factoring the leading term (not just the constant term) keeps
+            // powers with a pole, e.g. (1 + 1/w)^(1/2), correct.
             Rational lead;
             Ex coef;
             bool found = false;
@@ -677,10 +728,16 @@ CoeffMap seriesOf(const Ex& e, const SeriesCtx& ctx, int order) {
         CoeffMap u = seriesOf(e->args[0], ctx, order + 2);
         if (e->name == "sin") return seriesSinCos(u, ctx, true, order);
         if (e->name == "cos") return seriesSinCos(u, ctx, false, order);
-        if (e->name == "tan") {
+        if (e->name == "tan" || e->name == "cot") {
             CoeffMap s = seriesSinCos(u, ctx, true, order);
             CoeffMap c = seriesSinCos(u, ctx, false, order);
-            return seriesMul(s, seriesPowInt(c, -1), order);
+            return e->name == "tan" ? seriesMul(s, seriesPowInt(c, -1), order)
+                                    : seriesMul(c, seriesPowInt(s, -1), order);
+        }
+        if (e->name == "sec" || e->name == "csc") {
+            CoeffMap s = seriesSinCos(u, ctx, true, order);
+            CoeffMap c = seriesSinCos(u, ctx, false, order);
+            return e->name == "sec" ? seriesPowInt(c, -1) : seriesPowInt(s, -1);
         }
         if (e->name == "sinh" || e->name == "cosh") {
             CoeffMap ep = seriesExp(u, ctx, order);
@@ -870,27 +927,20 @@ L limitinf(const Ex& e0, const std::string& x, int depth) {
             return undef("dne.oscillating");
     }
 
-    // A bounded oscillatory factor multiplied by something that decays to zero
-    // has limit zero; every other combination keeps the oscillation.
-    if (e->isMul()) {
-        bool bounded = false;
-        std::vector<Ex> rest;
-        for (const auto& f : e->args) {
-            bool oscillates = false;
-            if ((f->isFunc("sin") || f->isFunc("cos")) && f->args.size() == 1) {
-                // sin(g) with g -> 0 is smooth, not oscillatory.
-                L argLimit = limitinf(f->args[0], x, depth + 1);
-                oscillates = argLimit.kind != L::Kind::Finite;
-            }
-            if (oscillates) bounded = true;
-            else rest.push_back(f);
-        }
-        if (bounded) {
-            Ex remaining = rest.empty() ? ode::Num(1) : ode::Mul(rest);
-            L r = limitinf(remaining, x, depth + 1);
-            if (r.kind == L::Kind::Finite && isZeroExact(r.value))
-                return finite(ode::Num(0));
-            return undef("dne.oscillating");
+    // Squeeze argument for the top-level call: replace every sin/cos whose
+    // argument runs to infinity with a bounded dummy, compute the limit, and
+    // reject the answer when it still depends on a dummy.  This resolves
+    // (x+sin x)/(x-sin x) -> 1 and sin(x)/x -> 0 while keeping x*sin(x) DNE.
+    if (depth == 0) {
+        int dummyCount = 0;
+        Ex replaced = replaceBoundedOscillation(e, x, &dummyCount, depth);
+        if (dummyCount > 0) {
+            L r = limitinf(replaced, x, depth + 1);
+            const bool depends =
+                r.kind == L::Kind::Finite && dependsOnBounded(r.value);
+            if (depends) return undef("dne.oscillating");
+            if (r.kind == L::Kind::Undefined) return undef("dne.oscillating");
+            return r;
         }
     }
 

@@ -73,6 +73,17 @@ bool splitTopLevelCall(const std::string& text, std::string* name,
     const std::string t = trim(text);
     const size_t open = t.find('(');
     if (open == std::string::npos || t.back() != ')') return false;
+    // The parenthesis opened after the name must close at the very end;
+    // otherwise this is an expression such as `sqrt(x + 1) - sqrt(x)`.
+    int depthCount = 0;
+    size_t close = std::string::npos;
+    for (size_t i = open; i < t.size(); ++i) {
+        if (t[i] == '(') ++depthCount;
+        else if (t[i] == ')') {
+            if (--depthCount == 0) { close = i; break; }
+        }
+    }
+    if (close != t.size() - 1) return false;
     const std::string head = trim(t.substr(0, open));
     if (head.empty()) return false;
     for (char c : head)

@@ -75,6 +75,10 @@ core/calc_kernel/
 - Oscillation diagnostics (`dne.oscillating`), two-sided mismatch.
 - Corpus of at least 100 limits, measured against SymPy; target > 95%.
 - Report the corpus and accuracy in `reports/calc_kernel_accuracy.md`.
+- Done: 115/115 limits (100 %).  `compare` treats any infinite log-ratio as
+  `a > b`; `exp(g)` with `g -> ±oo` is one MRV atom; series factor the leading
+  term for rational and negative integer powers; bounded oscillatory factors
+  are squeezed through a dummy and rejected when the answer depends on it.
 
 ### Step 5 — Fu trigonometric simplification
 - TR0–TR22 rules with the documented cost metric, RL1/RL2 pipelines and
