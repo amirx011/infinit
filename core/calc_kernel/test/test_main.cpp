@@ -203,6 +203,30 @@ int main() {
                "non-elementary diagnostic");
     }
 
+    // ------------------------------------------------------------- exact sums
+    check(eval("sum(1/n^2, n=1, inf)"), "sum(1/n^2, n=1, inf)", "1/6*pi^2",
+          "Basel p-series");
+    check(eval("sum(1/n^4, n=1, inf)"), "sum(1/n^4, n=1, inf)", "1/90*pi^4",
+          "fourth p-series");
+    check(eval("sum((1/2)^n, n=0, inf)"), "sum((1/2)^n, n=0, inf)", "2",
+          "geometric series");
+    check(eval("sum((1/3)^n, n=1, inf)"), "sum((1/3)^n, n=1, inf)", "1/2",
+          "geometric series from n = 1");
+    check(eval("sum(n, n=1, 100)"), "sum(n, n=1, 100)", "5050",
+          "finite arithmetic sum");
+    check(eval("sum(n^2, n=1, 10)"), "sum(n^2, n=1, 10)", "385",
+          "finite polynomial sum");
+    check(eval("sum(2, n=1, 4)"), "sum(2, n=1, 4)", "8", "finite constant sum");
+    check(eval("sum((1/2)^n, n=0, 5)"), "sum((1/2)^n, n=0, 5)", "63/32",
+          "finite geometric sum");
+    {
+        Json r = eval("sum(1/n^3, n=1, inf)");
+        expect(!flag(r, "closed_form"), "odd p-series reports no closed form");
+        expect(field(r, "diagnostic_code") == "exact.no_closed_form_sum",
+               "odd p-series diagnostic");
+        expect(!flag(r, "numeric_only"), "summation never falls back to numbers");
+    }
+
     // ---------------------------------------------------------------- matrices
     check(eval("det([[1,2],[3,4]])"), "det([[1,2],[3,4]])", "-2", "2x2 determinant");
     check(eval("rank([[1,2],[2,4]])"), "rank([[1,2],[2,4]])", "1", "matrix rank");

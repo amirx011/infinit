@@ -22,6 +22,16 @@ const char* ode_core_version(void);
 | `ode_free` | حافظهٔ رشتهٔ برگشتی را آزاد می‌کند. |
 | `ode_core_version` | رشتهٔ ثابت نسخه، مثلاً `"1.0.0"`. |
 
+ماشین‌حساب عمومی یک ABI جدا دارد و از طریق `libodecore` هم در دسترس است:
+
+```c
+#include "calc_kernel/c_api.h"
+
+const char* calc_kernel_eval_json(const char* request_json);
+void        calc_kernel_free_string(const char* text);
+const char* calc_kernel_version(void);
+```
+
 قواعد:
 
 - ورودی و خروجی UTF-8 هستند.
@@ -31,6 +41,29 @@ const char* ode_core_version(void);
 ---
 
 ## ۲. حالت‌های درخواست
+
+### ۲.۰. ماشین‌حساب عمومی (Architecture 2)
+
+ورودی آزاد برنامه (معادله، عبارت، انتگرال، حد، مجموع، ماتریس و تجزیه)
+از حالت `general` عبور می‌کند. این حالت روی هستهٔ `calc_kernel` سوار است؛
+هسته خودش تشخیص می‌دهد چه کاری لازم است و سیاست «دقیق یا بدون فرم بسته»
+را اعمال می‌کند.
+
+```json
+{
+  "mode": "general",
+  "input": "integral(x^2, x, 0, 1)",
+  "x": "x",
+  "lang": "fa"
+}
+```
+
+- پاسخ همیشه دقیق است یا `closed_form=false` همراه با
+  `error_code="no_closed_form"` برمی‌گرداند؛ هیچ تقریب عددی بی‌صدا
+  جایگزین نمی‌شود.
+- `solution` می‌تواند مجموعه باشد (`sin(x)=0`، نامساوی‌ها)؛ در این حالت
+  `solution.latex` نمایش دقیق مجموعه است.
+- ماتریس‌ها با `type_id="matrix"` و شکل `[[a,b],[c,d]]` برمی‌گردند.
 
 ### ۲.۱. حل معادله
 

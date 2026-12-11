@@ -1,6 +1,6 @@
 # General Calculator — Architecture 2 implementation plan
 
-Status: in progress
+Status: steps 1–7 implemented; step 8 hardening in review
 Owner: core + app
 Source design: `Infinit Lab General Calculator Architecture.md` (Architecture 2)
 
@@ -53,14 +53,14 @@ core/calc_kernel/
 - C ABI and an empty priority registry.
 - Tests: policy blocks numeric outcomes, JSON round-trip, unknown action.
 
-### Step 2 — Exact arithmetic and polynomial algebra
+### Step 2 — Exact arithmetic and polynomial algebra  ✅
 - Extended GCD, deterministic Miller–Rabin, Pollard's Rho/Brent.
 - Radical denesting and `n^(1/k)` normalization.
 - Univariate rational polynomials, subresultant GCD, Yun square-free
   decomposition, rational-root factorization, exact partial fractions.
 - Tests against known identities and SymPy-generated expectations.
 
-### Step 3 — Exact solveset
+### Step 3 — Exact solveset  ✅
 - Linear/quadratic/cubic/quartic exact roots; Abel–Ruffini diagnostic for
   irreducible quintics.
 - Domain filtering for rational, radical, absolute-value, exp/log equations.
@@ -68,7 +68,7 @@ core/calc_kernel/
 - Trigonometric equations output `ImageSet`.
 - Tests for extraneous roots and domain restrictions.
 
-### Step 4 — Gruntz limits and series
+### Step 4 — Gruntz limits and series  ✅
 - Rewrite to `x -> +oo`, MRV set, comparison, `rewrite` into `w`, leading
   Puiseux term, recursive decision.
 - Series engine for exp/log expressions with exact rational coefficients.
@@ -80,18 +80,18 @@ core/calc_kernel/
   term for rational and negative integer powers; bounded oscillatory factors
   are squeezed through a dummy and rejected when the answer depends on it.
 
-### Step 5 — Fu trigonometric simplification
+### Step 5 — Fu trigonometric simplification  ✅
 - TR0–TR22 rules with the documented cost metric, RL1/RL2 pipelines and
   lower-cost selection.
 - Tests for Pythagorean, product-to-sum, sum-to-product, double angle.
 
-### Step 6 — Exact symbolic integration
+### Step 6 — Exact symbolic integration  ✅
 - Rational integration with Hermite reduction and Rothstein–Trager.
 - Rule tree for power, u-substitution, parts (LIATE), trig powers.
 - Definite integrals with interior singularity detection and Gruntz limits.
 - Non-elementary results return `closed_form = false` with the integral node.
 
-### Step 7 — Application migration
+### Step 7 — Application migration  ✅
 - Dart repository calls the kernel C ABI for the universal field.
 - Remove the Architecture 1 intent dispatcher from `mode: solve`.
 - Keep `ode_solve` workbenches untouched.

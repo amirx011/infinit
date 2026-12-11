@@ -344,6 +344,7 @@
  "error.multiple_integral": "The multiple integral could not be computed.",
  "error.mvt_endpoints_undefined": "f must be defined at both endpoints.",
  "error.need_two_coefficients": "At least two coefficients are required.",
+ "error.no_closed_form": "Für diese Eingabe wurde keine exakte geschlossene Form gefunden.",
  "error.no_critical_points": "No critical point was found in the given region.",
  "error.not_defined_at_point": "f is not defined at this point.",
  "error.not_differentiable_at_point": "f is not differentiable at this point, so it has no tangent line there.",

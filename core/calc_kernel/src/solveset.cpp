@@ -243,17 +243,22 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
                    }),
                    families.end());
 
-    std::string set;
+    std::string set, plainSet;
     for (size_t i = 0; i < families.size(); ++i) {
-        if (i) set += " \\cup ";
+        if (i) {
+            set += " \\cup ";
+            plainSet += " or ";
+        }
         set += detail::latex(families[i]);
+        plainSet += detail::plain(families[i]);
         set += periodicTwo ? " + 2k\\pi" : " + k\\pi";
+        plainSet += periodicTwo ? " + 2*k*pi" : " + k*pi";
     }
     out.handled = true;
     out.closed_form = true;
     out.numeric_only = false;
     out.solution_set = set;
-    out.result_expr = set;
+    out.result_expr = plainSet;
     out.result_latex = set;
     out.result_ir = *detail::irFromExpr(families.empty() ? ode::Num(0) : families[0]);
     out.next_actions = {"differentiate", "integrate"};

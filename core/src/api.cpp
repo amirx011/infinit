@@ -11,6 +11,8 @@
 #include "step_hints.hpp"
 #include "topics.hpp"
 
+#include "calc_kernel/c_api.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -737,7 +739,13 @@ std::string resultJson(const ode::Result& r) {
     // `solution` is part of the wire contract even when a run has none: the
     // app and the Python oracle read it directly and expect null, not a
     // missing key.
-    put("solution", r.solution ? exJson(r.solution) : "null");
+    if (r.solution && !r.solutionLatex.empty()) {
+        put("solution", "{\"plain\":" + q(ode::toPlain(r.solution)) +
+                        ",\"pretty\":" + q(ode::toPretty(r.solution)) +
+                        ",\"latex\":" + q(r.solutionLatex) + "}");
+    } else {
+        put("solution", r.solution ? exJson(r.solution) : "null");
+    }
     exprs("roots", r.roots);
     flag("is_explicit", r.isExplicit);
     expr("explicit_y", r.explicitY);
@@ -1010,389 +1018,6 @@ std::string trimCopy(const std::string& s) {
     return s.substr(b, e - b);
 }
 
-// A whole word followed by one balanced argument list, e.g. `lim(f, x->0)`.
-// The name must be plain letters so `x*(y)` is not mistaken for a call.
-bool splitCall(const std::string& text, std::string* name,
-               std::vector<std::string>* args) {
-    const std::string s = trimCopy(text);
-    size_t open = s.find('(');
-    if (open == std::string::npos || s.back() != ')') return false;
-    std::string head = trimCopy(s.substr(0, open));
-    if (head.empty()) return false;
-    for (char c : head) {
-        if (!std::isalpha(static_cast<unsigned char>(c))) return false;
-    }
-    int depth = 0;
-    size_t close = std::string::npos;
-    for (size_t i = open; i < s.size(); ++i) {
-        const char c = s[i];
-        if (c == '(') {
-            ++depth;
-        } else if (c == ')') {
-            if (--depth == 0) {
-                close = i;
-                break;
-            }
-        }
-    }
-    if (close != s.size() - 1) return false;
-    *name = head;
-    for (char& c : *name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    args->clear();
-    std::string current;
-    depth = 0;
-    for (size_t i = open + 1; i < close; ++i) {
-        const char c = s[i];
-        if (c == '(' || c == '[' || c == '{') ++depth;
-        if (c == ')' || c == ']' || c == '}') --depth;
-        if (c == ',' && depth == 0) {
-            args->push_back(trimCopy(current));
-            current.clear();
-            continue;
-        }
-        current += c;
-    }
-    if (!trimCopy(current).empty() || !args->empty())
-        args->push_back(trimCopy(current));
-    if (args->size() == 1 && args->front().empty()) args->clear();
-    return true;
-}
-
-// `[[1,2],[3,4]]`, `[1,2;3,4]`, `matrix(1,2;3,4)` and `1,2;3,4` all describe
-// the same rows.  The scanner emits the first form; the workbench emits the
-// last.  An empty cell is a zero, matching the matrix workbench.
-bool parseMatrixLiteral(const std::string& raw,
-                        std::vector<std::vector<std::string>>* cells,
-                        std::string* compact) {
-    std::string s = trimCopy(raw);
-    if (s.empty()) return false;
-    if (s.size() > 7 && s.compare(0, 7, "matrix(") == 0 && s.back() == ')') {
-        s = trimCopy(s.substr(7, s.size() - 8));
-    }
-    auto outerEncloses = [](const std::string& text, char open, char close) {
-        if (text.size() < 2 || text.front() != open || text.back() != close)
-            return false;
-        int depth = 0;
-        for (size_t i = 0; i < text.size(); ++i) {
-            if (text[i] == open) {
-                ++depth;
-            } else if (text[i] == close) {
-                if (--depth == 0) return i == text.size() - 1;
-            }
-        }
-        return false;
-    };
-    if (outerEncloses(s, '[', ']')) s = trimCopy(s.substr(1, s.size() - 2));
-
-    std::vector<std::string> rows;
-    if (!s.empty() && s.front() == '[') {
-        size_t i = 0;
-        while (i < s.size()) {
-            while (i < s.size() &&
-                   (std::isspace(static_cast<unsigned char>(s[i])) || s[i] == ','))
-                ++i;
-            if (i >= s.size()) break;
-            if (s[i] != '[') {
-                rows.push_back(trimCopy(s.substr(i)));
-                break;
-            }
-            int depth = 0;
-            std::string row;
-            size_t j = i;
-            for (; j < s.size(); ++j) {
-                if (s[j] == '[') {
-                    ++depth;
-                    if (depth == 1) continue;
-                } else if (s[j] == ']') {
-                    --depth;
-                    if (depth == 0) break;
-                }
-                row += s[j];
-            }
-            rows.push_back(trimCopy(row));
-            i = j + 1;
-        }
-    } else {
-        std::string row;
-        int depth = 0;
-        for (char c : s) {
-            if (c == '(' || c == '[' || c == '{') ++depth;
-            if (c == ')' || c == ']' || c == '}') --depth;
-            if (c == ';' && depth == 0) {
-                rows.push_back(trimCopy(row));
-                row.clear();
-                continue;
-            }
-            row += c;
-        }
-        rows.push_back(trimCopy(row));
-    }
-    rows.erase(std::remove_if(rows.begin(), rows.end(),
-                              [](const std::string& r) { return r.empty(); }),
-               rows.end());
-    if (rows.empty()) return false;
-
-    cells->clear();
-    for (const std::string& row : rows) {
-        std::vector<std::string> rowCells;
-        std::string cell;
-        int depth = 0;
-        for (char c : row) {
-            if (c == '(' || c == '[' || c == '{') ++depth;
-            if (c == ')' || c == ']' || c == '}') --depth;
-            if (c == ',' && depth == 0) {
-                rowCells.push_back(trimCopy(cell));
-                cell.clear();
-                continue;
-            }
-            cell += c;
-        }
-        rowCells.push_back(trimCopy(cell));
-        cells->push_back(rowCells);
-    }
-    const size_t columns = cells->front().size();
-    if (columns == 0) return false;
-    for (auto& row : *cells) {
-        if (row.size() > columns) row.resize(columns);
-        row.resize(columns, "0");
-        for (auto& cell : row)
-            if (cell.empty()) cell = "0";
-    }
-    compact->clear();
-    for (size_t r = 0; r < cells->size(); ++r) {
-        if (r) *compact += "; ";
-        for (size_t c = 0; c < columns; ++c) {
-            if (c) *compact += ", ";
-            *compact += (*cells)[r][c];
-        }
-    }
-    return true;
-}
-
-std::string matrixLiteralText(const std::vector<std::vector<ode::Ex>>& cells) {
-    std::string out = "[";
-    for (size_t r = 0; r < cells.size(); ++r) {
-        if (r) out += ",";
-        out += "[";
-        for (size_t c = 0; c < cells[r].size(); ++c) {
-            if (c) out += ",";
-            out += ode::toPlain(cells[r][c]);
-        }
-        out += "]";
-    }
-    out += "]";
-    return out;
-}
-
-ode::Result matrixOperation(const std::string& op, const std::vector<std::string>& args,
-                            const std::string& lang) {
-    ode::Result r;
-    r.mode = "solve";
-    if (op == "det" || op == "inverse" || op == "rank") {
-        ode::TopicRequest topic;
-        topic.topic = op == "det" ? "linalg_det"
-                      : op == "inverse" ? "linalg_inverse"
-                                        : "linalg_rank";
-        topic.lang = lang;
-        std::vector<std::vector<std::string>> cells;
-        std::string compact;
-        if (args.size() != 1 || !parseMatrixLiteral(args[0], &cells, &compact)) {
-            r.errorCode = "bad_matrix";
-            return r;
-        }
-        topic.strs["matrix"] = compact;
-        return op == "det" ? ode::linalgDetTopic(topic)
-               : op == "inverse" ? ode::linalgInverseTopic(topic)
-                                 : ode::linalgRankTopic(topic);
-    }
-    std::vector<std::vector<std::string>> leftCells;
-    std::string leftCompact;
-    if (args.empty() || !parseMatrixLiteral(args[0], &leftCells, &leftCompact)) {
-        r.errorCode = "bad_matrix";
-        return r;
-    }
-    std::vector<std::vector<ode::Ex>> A;
-    for (auto& row : leftCells) {
-        std::vector<ode::Ex> out;
-        for (auto& cell : row)
-            out.push_back(ode::parseODEExpr(cell, "x", nullptr, {"x", "e", "pi"}));
-        A.push_back(out);
-    }
-    if (op == "transpose") {
-        std::vector<std::vector<ode::Ex>> T(A.front().size(),
-                                            std::vector<ode::Ex>(A.size()));
-        for (size_t i = 0; i < A.size(); ++i)
-            for (size_t j = 0; j < A[i].size(); ++j) T[j][i] = A[i][j];
-        r.solution = ode::Sym(matrixLiteralText(T));
-        r.typeId = "matrix";
-        r.ok = true;
-        return r;
-    }
-    if (op == "multiply" || op == "product") {
-        std::vector<std::vector<std::string>> rightCells;
-        std::string rightCompact;
-        if (args.size() != 2 || !parseMatrixLiteral(args[1], &rightCells, &rightCompact)) {
-            r.errorCode = "bad_matrix";
-            return r;
-        }
-        std::vector<std::vector<ode::Ex>> B;
-        for (auto& row : rightCells) {
-            std::vector<ode::Ex> out;
-            for (auto& cell : row)
-                out.push_back(ode::parseODEExpr(cell, "x", nullptr, {"x", "e", "pi"}));
-            B.push_back(out);
-        }
-        if (A.front().size() != B.size()) {
-            r.errorCode = "dimension_mismatch";
-            return r;
-        }
-        std::vector<std::vector<ode::Ex>> C(A.size(),
-                                            std::vector<ode::Ex>(B.front().size()));
-        for (size_t i = 0; i < A.size(); ++i) {
-            for (size_t j = 0; j < B.front().size(); ++j) {
-                std::vector<ode::Ex> terms;
-                for (size_t k = 0; k < B.size(); ++k)
-                    terms.push_back(ode::Mul(A[i][k], B[k][j]));
-                C[i][j] = ode::simplifyStrong(ode::Add(terms));
-            }
-        }
-        r.solution = ode::Sym(matrixLiteralText(C));
-        r.typeId = "matrix";
-        r.ok = true;
-        return r;
-    }
-    r.errorCode = "unknown_operation";
-    return r;
-}
-
-// Exact factoring for `factor(expr)`.  Univariate polynomials over Q are
-// split into linear and irreducible quadratic factors; anything else falls
-// back to the strong simplifier, which still collects common factors.
-ode::Ex factorExpression(const std::string& text, const std::string& var) {
-    using namespace ode;
-    Ex parsed = parseODEExpr(text, var, nullptr, {var, "e", "pi"});
-    Poly poly;
-    if (!toPoly(parsed, var, poly) || poly.deg() <= 0) return simplifyStrong(parsed);
-    std::vector<Factor> factors;
-    if (!factorPolynomial(poly, factors) || factors.empty()) return simplifyStrong(parsed);
-    std::vector<Ex> built;
-    // The factors are monic; the original leading coefficient is what makes
-    // 2x² − 2 factor as 2(x − 1)(x + 1) rather than just (x − 1)(x + 1).
-    if (!poly.lead().isOne()) built.push_back(Num(poly.lead()));
-    for (const Factor& f : factors) {
-        Ex piece = polyToExpr(f.p, var);
-        if (f.mult != 1) piece = Pow(piece, Num(f.mult));
-        built.push_back(piece);
-    }
-    // `simplifyStrong` would expand the product back out; the whole point of
-    // factor() is the factored shape.
-    return Mul(built);
-}
-
-// Solve one algebraic or elementary equation for `var`.  Polynomials go
-// through the exact root finder; logarithms and exponentials are isolated and
-// handed back to the same routine; the handful of elementary trigonometric
-// equations with a closed-form family return that family.
-std::vector<ode::Ex> solveAlgebraic(const ode::Ex& expr,
-                                    const std::string& var, int depth = 0) {
-    using namespace ode;
-    if (!expr || depth > 6) return {};
-    Ex linear = solveLinear(expr, var);
-    if (linear) return {simplifyStrong(linear)};
-    std::vector<Ex> poly = solvePoly(expr, var, 4);
-    if (!poly.empty()) {
-        for (auto& root : poly) root = simplifyStrong(root);
-        return poly;
-    }
-
-    // expr = term + rest = 0, with rest independent of var.
-    std::vector<Ex> terms;
-    if (expr->isAdd()) {
-        terms = expr->args;
-    } else {
-        terms = {expr};
-    }
-    for (size_t i = 0; i < terms.size(); ++i) {
-        const Ex& term = terms[i];
-        const bool unary = term->isFunc() && term->args.size() == 1;
-        const bool power = term->isPow() && term->args.size() == 2;
-        if ((!unary && !power) || !dependsOn(term, var)) continue;
-        std::vector<Ex> restTerms;
-        for (size_t j = 0; j < terms.size(); ++j)
-            if (j != i) restTerms.push_back(terms[j]);
-        Ex rest = restTerms.empty() ? Num(0) : Add(restTerms);
-        if (dependsOn(rest, var)) continue;
-        Ex rhs = simplify(Mul(Num(-1), rest));
-
-        if (power) {
-            // A constant positive base raised to a variable exponent is
-            // isolated with logarithms: 2^(x+1) = 8 gives x + 1 = ln8/ln2.
-            // A variable base or a non-positive right-hand side is left for
-            // the polynomial and numeric paths.
-            const Ex& base = term->args[0];
-            const Ex& exponent = term->args[1];
-            if (!dependsOn(base, var) && dependsOn(exponent, var) &&
-                base->isNum() && !base->num.isNeg() && !base->num.isZero() &&
-                !base->num.isOne() &&
-                (!rhs->isNum() || !rhs->num.isNeg())) {
-                Ex ratio = Mul(Fn("ln", {rhs}),
-                               Pow(Fn("ln", {base}), Num(-1)));
-                Ex equation = Add(exponent, Mul(Num(-1), ratio));
-                auto roots = solveAlgebraic(equation, var, depth + 1);
-                if (!roots.empty()) return roots;
-            }
-            continue;
-        }
-        const Ex& inner = term->args[0];
-
-        if (term->name == "ln" || term->name == "log") {
-            Ex equation = Add(inner, Mul(Num(-1), Fn("exp", {rhs})));
-            auto roots = solveAlgebraic(equation, var, depth + 1);
-            if (!roots.empty()) return roots;
-        } else if (term->name == "exp") {
-            // exp(u) = rhs has no solution for rhs <= 0.  Checking only the
-            // negative case returned x = ln(0) for exp(x) = 0.
-            if (!rhs->isNum() ||
-                (!rhs->num.isNeg() && !rhs->num.isZero())) {
-                Ex equation = Add(inner, Mul(Num(-1), Fn("ln", {rhs})));
-                auto roots = solveAlgebraic(equation, var, depth + 1);
-                if (!roots.empty()) return roots;
-            }
-        } else if (term->name == "sin" || term->name == "cos" ||
-                   term->name == "tan") {
-            // Only the constant right-hand sides with a one-line family are
-            // claimed here; everything else falls through as unsupported.
-            const Ex n = Sym("n");
-            const Ex pi = Sym("pi");
-            const Ex twoPiN = Mul(Num(2), pi, n);
-            Ex root;
-            if (term->name == "tan" && rhs->isZero()) {
-                root = Mul(pi, n);
-            } else if (term->name == "sin" && rhs->isZero()) {
-                root = Mul(pi, n);
-            } else if (term->name == "sin" && rhs->isNum(1)) {
-                root = Add(Mul(Num(Rational(1, 2)), pi), twoPiN);
-            } else if (term->name == "sin" && rhs->isMinusOne()) {
-                root = Add(Mul(Num(Rational(-1, 2)), pi), twoPiN);
-            } else if (term->name == "cos" && rhs->isZero()) {
-                root = Add(Mul(Num(Rational(1, 2)), pi), Mul(pi, n));
-            } else if (term->name == "cos" && rhs->isNum(1)) {
-                root = twoPiN;
-            } else if (term->name == "cos" && rhs->isMinusOne()) {
-                root = Add(pi, twoPiN);
-            }
-            // The root above is a value for the *whole* argument, not for var.
-            // Solving `inner = root` keeps sin(2x) = 1 from answering x = pi/2.
-            if (root) {
-                Ex equation = Add(inner, Mul(Num(-1), root));
-                auto roots = solveAlgebraic(equation, var, depth + 1);
-                if (!roots.empty()) return roots;
-            }
-        }
-    }
-    return {};
-}
-
 ode::Result handleRaw(const JVal& req) {
     std::string mode = req.str("mode", "ode");
     if (mode == "format") {
@@ -1427,167 +1052,139 @@ ode::Result handleRaw(const JVal& req) {
         }
         return r;
     }
-    if (mode == "solve") {
-        // Universal solver: an equation is moved to lhs - rhs and solved for
-        // the requested variable; a bare expression is simplified.  Both
-        // paths are exact and share the same Result contract as the rest of
-        // the engine, so the app can render them with one widget.
+    if (mode == "general") {
+        // Architecture 2: the universal field is answered by the general
+        // calculator kernel.  The kernel owns the exact policy; this adapter
+        // only projects its JSON onto the existing Result contract so the
+        // workbenches keep one renderer.
         ode::Result r;
         r.mode = "solve";
         r.variable = req.str("x", "x");
         if (r.variable.empty()) r.variable = "x";
+        r.engine = "calc_kernel/2";
         const std::string input = req.str("input");
         if (input.empty()) {
             r.errorCode = "bad_expression";
             return r;
         }
-        const bool hasEquation = input.find('=') != std::string::npos;
-        // Document-style calls come straight from the scanner and the
-        // universal input: `integral(x^2, x, 0, 1)`, `lim(sin(x)/x, x->0)`,
-        // `sum(1/n^2, n=1, inf)`, `det([[1,2],[3,4]])`, `factor(x^2-1)`.
-        // They carry their own structure, so the intent is dispatched before
-        // the equation parser sees them.
-        std::string callName;
-        std::vector<std::string> callArgs;
-        if (splitCall(input, &callName, &callArgs)) {
-            const std::string lang = req.str("lang", "en");
-            try {
-                if (callName == "det" || callName == "inverse" ||
-                    callName == "rank" || callName == "transpose" ||
-                    callName == "multiply" || callName == "product") {
-                    return matrixOperation(callName, callArgs, lang);
-                }
-                if (callName == "integral" || callName == "integrate" ||
-                    callName == "int") {
-                    if (callArgs.empty()) {
-                        r.errorCode = "bad_expression";
-                        return r;
-                    }
-                    const std::string var =
-                        callArgs.size() >= 2 && !callArgs[1].empty()
-                            ? callArgs[1]
-                            : r.variable;
-                    std::vector<std::string> lower;
-                    std::vector<std::string> upper;
-                    const bool definite = callArgs.size() >= 4;
-                    if (definite) {
-                        lower = {callArgs[2]};
-                        upper = {callArgs[3]};
-                    }
-                    return ode::integrateMulti(callArgs[0], {var}, definite, lower,
-                                               upper, lang);
-                }
-                if (callName == "lim" || callName == "limit") {
-                    if (callArgs.size() < 2) {
-                        r.errorCode = "bad_expression";
-                        return r;
-                    }
-                    std::string target = callArgs[1];
-                    size_t arrow = target.find("->");
-                    size_t arrowLen = 2;
-                    const size_t unicode = target.find("\xE2\x86\x92");
-                    if (unicode != std::string::npos &&
-                        (arrow == std::string::npos || unicode < arrow)) {
-                        arrow = unicode;
-                        arrowLen = 3;
-                    }
-                    if (arrow != std::string::npos) {
-                        const std::string var = trimCopy(target.substr(0, arrow));
-                        const std::string point =
-                            trimCopy(target.substr(arrow + arrowLen));
-                        return ode::limitExpression(callArgs[0], var, point, "both",
-                                                    lang);
-                    }
-                    return ode::limitExpression(callArgs[0], r.variable,
-                                                callArgs[1], "both", lang);
-                }
-                if (callName == "sum") {
-                    if (callArgs.size() < 3) {
-                        r.errorCode = "bad_expression";
-                        return r;
-                    }
-                    std::string index = callArgs[1];
-                    int start = 1;
-                    const size_t equals = index.find('=');
-                    if (equals != std::string::npos) {
-                        start = std::atoi(trimCopy(index.substr(equals + 1)).c_str());
-                        index = trimCopy(index.substr(0, equals));
-                    } else if (callArgs.size() >= 4) {
-                        index = callArgs[1];
-                        start = std::atoi(trimCopy(callArgs[2]).c_str());
-                    }
-                    return ode::seriesAnalysis(callArgs[0], index, start, lang);
-                }
-                if (callName == "diff" || callName == "derivative" ||
-                    callName == "differentiate") {
-                    if (callArgs.empty()) {
-                        r.errorCode = "bad_expression";
-                        return r;
-                    }
-                    const std::string var =
-                        callArgs.size() >= 2 && !callArgs[1].empty()
-                            ? callArgs[1]
-                            : r.variable;
-                    int order = 1;
-                    if (callArgs.size() >= 3) {
-                        const int parsed = std::atoi(callArgs[2].c_str());
-                        if (parsed > 0) order = parsed;
-                    }
-                    return ode::derivativeExpression(callArgs[0], var, order, lang);
-                }
-                if (callName == "factor") {
-                    if (callArgs.empty()) {
-                        r.errorCode = "bad_expression";
-                        return r;
-                    }
-                    r.variable = r.variable.empty() ? "x" : r.variable;
-                    r.solution = factorExpression(callArgs[0], r.variable);
-                    // The factored shape is the answer: the polish pass would
-                    // multiply it back out, so the type marks the result for
-                    // it to stay as written.
-                    r.typeId = "factored";
-                    r.ok = true;
-                    return r;
-                }
-                if (callName == "expand" || callName == "simplify") {
-                    if (callArgs.empty()) {
-                        r.errorCode = "bad_expression";
-                        return r;
-                    }
-                    ode::Ex parsed = ode::parseODEExpr(callArgs[0], r.variable,
-                                                       nullptr, {r.variable, "e", "pi"});
-                    r.solution = callName == "expand"
-                                     ? ode::simplifyStrong(ode::expand(parsed))
-                                     : ode::simplifyStrong(parsed);
-                    r.typeId = "expression";
-                    r.ok = true;
-                    return r;
-                }
-            } catch (const std::exception& e) {
-                ode::setFailure(r, lang != "fa", e);
-                return r;
+        const std::string request =
+            "{\"expression\":" + q(input) +
+            ",\"action\":\"auto\",\"mode\":\"strict_exact\",\"x\":" +
+            q(r.variable) + "}";
+        const char* raw = calc_kernel_eval_json(request.c_str());
+        std::string response = raw ? raw : "";
+        if (raw) calc_kernel_free_string(raw);
+        JVal k;
+        try {
+            JsonParser p(response);
+            k = p.value();
+        } catch (...) {
+            r.errorCode = "unavailable";
+            r.error = "the kernel returned an invalid response";
+            return r;
+        }
+        if (k.kind != JVal::Obj) {
+            r.errorCode = "unavailable";
+            r.error = "the kernel returned no response";
+            return r;
+        }
+        const bool ok = k.boolean("ok");
+        const bool closed = k.boolean("closed_form", true);
+        const std::string kind = k.str("kind");
+        const std::string action = k.str("action");
+        r.method = action;
+        // The kernel speaks in actions; the renderer and the solution plans
+        // key on the established workbench type ids.
+        if (kind == "solve") r.typeId = "equation";
+        else if (kind == "simplify") r.typeId = "expression";
+        else if (kind == "integrate") r.typeId = "integral";
+        else if (kind == "differentiate") r.typeId = "derivative";
+        else if (kind == "limit") r.typeId = "limit";
+        else if (kind == "sum") r.typeId = "series";
+        else if (kind == "factor") r.typeId = "factored";
+        else if (kind == "matrix") r.typeId = "matrix";
+        else r.typeId = kind.empty() ? "expression" : kind;
+        if (!ok) {
+            const std::string code = k.str("diagnostic_code", "unavailable");
+            r.errorCode = code.rfind("exact.no_closed_form", 0) == 0 ? "no_closed_form" : code;
+            r.error = r.errorCode == "no_closed_form" ? "no closed form" : r.errorCode;
+            return r;
+        }
+        if (const JVal* steps = k.get("steps"); steps && steps->kind == JVal::Arr) {
+            for (const auto& s : steps->arr) {
+                if (s.kind != JVal::Obj) continue;
+                ode::Step st;
+                st.title = s.str("title");
+                st.note = s.str("note");
+                r.steps.push_back(st);
             }
         }
-        try {
-            ode::Ex expr = ode::parseODEExpr(
-                input, r.variable, nullptr, {r.variable, "e", "pi"});
-            r.normalized = expr;
-            if (hasEquation && ode::dependsOn(expr, r.variable))
-                r.roots = solveAlgebraic(expr, r.variable);
-            if (!r.roots.empty()) {
-                r.solution = r.roots.front();
-                r.typeId = "equation";
-                r.ok = true;
-            } else if (hasEquation && ode::dependsOn(expr, r.variable)) {
-                r.errorCode = "no_real_roots";
-                r.verified = false;
-            } else {
-                r.solution = ode::simplifyStrong(expr);
-                r.typeId = "expression";
-                r.ok = true;
+        if (const JVal* fs = k.get("finite_solutions");
+            fs && fs->kind == JVal::Arr) {
+            for (const auto& v : fs->arr) {
+                if (v.kind != JVal::Str) continue;
+                try {
+                    r.roots.push_back(ode::parseODEExpr(
+                        v.s, r.variable, nullptr, {r.variable, "e", "pi"}));
+                } catch (...) {}
             }
-        } catch (const std::exception& e) {
-            ode::setFailure(r, req.str("lang", "en") != "fa", e);
+        }
+        if (!r.roots.empty()) {
+            r.solution = r.roots.front();
+            r.normalized = r.roots.front();
+            r.typeId = "equation";
+            r.closedForm = closed;
+            r.ok = true;
+            return r;
+        }
+        const std::string result = k.str("result_expr");
+        if (!closed) {
+            r.errorCode = "no_closed_form";
+            r.error = "no closed form";
+            return r;
+        }
+        if (result == "\\varnothing") {
+            r.errorCode = "no_real_roots";
+            r.error = "no real solution";
+            r.typeId = "equation";
+            return r;
+        }
+        if (kind == "matrix" && result.size() > 1 && result.front() == '[') {
+            // Matrices travel as their literal form; the renderer keys on
+            // type_id and prints the grid, not a scalar expression.
+            r.solution = ode::Sym(result);
+            r.normalized = r.solution;
+            r.solutionLatex = k.str("result_latex");
+            r.typeId = "matrix";
+            r.ok = true;
+            r.closedForm = true;
+            return r;
+        }
+        const std::string set = k.str("solution_set");
+        if (!set.empty()) {
+            // Image sets and inequalities are descriptions of a set, not a
+            // single expression: keep the kernel's text and its LaTeX.
+            r.solution = ode::Sym(result);
+            r.normalized = r.solution;
+            r.solutionLatex = k.str("result_latex", set);
+            r.typeId = "equation";
+            r.ok = true;
+            r.closedForm = true;
+            return r;
+        }
+        try {
+            r.solution = ode::parseODEExpr(result, r.variable, nullptr,
+                                           {r.variable, "e", "pi"});
+            r.normalized = r.solution;
+            r.ok = true;
+            r.closedForm = true;
+        } catch (...) {
+            r.solution = ode::Sym(set.empty() ? result : result);
+            r.normalized = r.solution;
+            r.solutionLatex = k.str("result_latex", set);
+            r.ok = true;
+            r.closedForm = true;
+            r.typeId = "equation";
         }
         return r;
     }
@@ -1849,7 +1446,8 @@ ode::Result handle(const JVal& req) {
     const std::string mode = req.str("mode", "ode");
     if (mode != "parse") {
         const ode::Ex before = r.solution;
-        if (r.typeId != "factored") polish(r);
+        const bool canonical = mode == "general";
+        if (r.typeId != "factored" && !canonical) polish(r);
         // The final displayed step is the answer; keep them in step when the
         // polish improved it.
         if (before && r.solution && !r.steps.empty() && r.steps.back().math &&

@@ -833,7 +833,7 @@ int main() {
     // Universal solver: the same C ABI answers equations, bare expressions
     // and the honest no-real-root case without changing older fields.
     raw = ode_solve(
-        "{\"mode\":\"solve\",\"lang\":\"en\",\"input\":\"x^2 - 4 = 0\"}");
+        "{\"mode\":\"general\",\"lang\":\"en\",\"input\":\"x^2 - 4 = 0\"}");
     expect(raw != nullptr, "C ABI solve response");
     if (raw) {
         std::string response(raw);
@@ -850,7 +850,7 @@ int main() {
         ode_free(raw);
     }
     raw = ode_solve(
-        "{\"mode\":\"solve\",\"lang\":\"en\",\"input\":\"2*x + 3*x\"}");
+        "{\"mode\":\"general\",\"lang\":\"en\",\"input\":\"2*x + 3*x\"}");
     expect(raw != nullptr, "C ABI solve expression response");
     if (raw) {
         std::string response(raw);
@@ -861,7 +861,7 @@ int main() {
         ode_free(raw);
     }
     raw = ode_solve(
-        "{\"mode\":\"solve\",\"lang\":\"en\",\"input\":\"x^2 + 1 = 0\"}");
+        "{\"mode\":\"general\",\"lang\":\"en\",\"input\":\"x^2 + 1 = 0\"}");
     expect(raw != nullptr, "C ABI solve no-real-root response");
     if (raw) {
         std::string response(raw);
@@ -874,7 +874,7 @@ int main() {
     // Universal solver: document-style calls keep their own structure.
     auto solveText = [](const std::string& input) {
         const std::string request =
-            "{\"mode\":\"solve\",\"lang\":\"en\",\"x\":\"x\",\"input\":\"" +
+            "{\"mode\":\"general\",\"lang\":\"en\",\"x\":\"x\",\"input\":\"" +
             input + "\"}";
         char* out = ode_solve(request.c_str());
         std::string response = out ? out : std::string();

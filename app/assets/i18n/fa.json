@@ -344,6 +344,7 @@
  "error.multiple_integral": "انتگرال چندگانه محاسبه نشد.",
  "error.mvt_endpoints_undefined": "تابع باید در دو سر بازه تعریف شده باشد.",
  "error.need_two_coefficients": "حداقل دو ضریب لازم است.",
+ "error.no_closed_form": "برای این ورودی فرم بستهٔ دقیقی پیدا نشد.",
  "error.no_critical_points": "هیچ نقطهٔ بحرانی در ناحیهٔ داده‌شده پیدا نشد.",
  "error.not_defined_at_point": "تابع در این نقطه تعریف نشده است.",
  "error.not_differentiable_at_point": "تابع در این نقطه مشتق‌پذیر نیست، پس مماس هم ندارد.",

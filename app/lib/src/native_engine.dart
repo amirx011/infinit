@@ -61,6 +61,92 @@ class _OpenedLibrary {
 
 // Runs in a background isolate: it opens the library independently and returns
 // the raw JSON response, so no native pointer ever crosses an isolate boundary.
+
+// Runs the general-calculator kernel in a background isolate.  The kernel has
+// its own C ABI and JSON contract; `ode_solve` workbenches stay untouched.
+String _kernelInIsolate(Map<String, String> payload) {
+  final library = DynamicLibrary.open(payload['library']!);
+  final evaluate = library.lookupFunction<_SolveNative, _SolveDart>(
+    'calc_kernel_eval_json',
+  );
+  final free = library.lookupFunction<_FreeNative, _FreeDart>(
+    'calc_kernel_free_string',
+  );
+
+  final requestPtr = (payload['request'] ?? '').toNativeUtf8();
+  Pointer<Utf8> responsePtr = nullptr;
+  try {
+    responsePtr = evaluate(requestPtr);
+    if (responsePtr == nullptr) {
+      throw EngineUnavailable('the general calculator returned no response');
+    }
+    return responsePtr.toDartString();
+  } finally {
+    if (responsePtr != nullptr) free(responsePtr);
+    calloc.free(requestPtr);
+  }
+}
+
+/// Projects the kernel JSON onto the renderer's stable result contract.
+SolveResult _kernelResult(String raw) {
+  final dynamic decoded = jsonDecode(raw);
+  if (decoded is! Map<String, dynamic>) {
+    throw const FormatException('invalid kernel response');
+  }
+  final k = decoded;
+  final finite = (k['finite_solutions'] is List)
+      ? (k['finite_solutions'] as List).whereType<String>().toList()
+      : const <String>[];
+  final result = (k['result_expr'] ?? '').toString();
+  final latex = (k['result_latex'] ?? '').toString();
+  final kind = (k['kind'] ?? '').toString();
+  final closed = k['closed_form'] != false;
+  var ok = k['ok'] == true && closed;
+  var code = (k['diagnostic_code'] ?? '').toString();
+  var error = code;
+  if (result == r'\varnothing') {
+    ok = false;
+    code = 'no_real_roots';
+    error = 'no real solution';
+  }
+  Map<String, dynamic> math(String plain, String tex) => {
+    'plain': plain,
+    'pretty': plain,
+    'latex': tex.isEmpty ? plain : tex,
+  };
+  final roots = finite.map((v) => math(v, v)).toList();
+  final solution = roots.isNotEmpty
+      ? roots.first
+      : math(result, latex);
+  final steps = (k['steps'] is List)
+      ? (k['steps'] as List)
+            .whereType<Map>()
+            .map(
+              (s) => {
+                'title': (s['title'] ?? '').toString(),
+                'note': (s['note'] ?? '').toString(),
+                'math': s['math'],
+              },
+            )
+            .toList()
+      : const <Map<String, dynamic>>[];
+  return SolveResult.fromJson({
+    'ok': ok,
+    'mode': 'solve',
+    'type_id': roots.isNotEmpty || kind == 'solve'
+        ? 'equation'
+        : (kind.isEmpty ? 'expression' : kind),
+    'engine': 'calc_kernel/2',
+    'variable': (k['variable'] ?? 'x').toString(),
+    'closed_form': closed,
+    'solution': solution,
+    'roots': roots,
+    'steps': steps,
+    'error_code': code,
+    'error': error,
+  });
+}
+
 String _solveInIsolate(Map<String, String> payload) {
   final library = DynamicLibrary.open(payload['library']!);
   final solve = library.lookupFunction<_SolveNative, _SolveDart>('ode_solve');
@@ -321,13 +407,36 @@ class NativeEngine {
     String lang = 'en',
   }) => solveAsync({'mode': 'topic', 'topic': topic, ...params, 'lang': lang});
 
-  /// Universal entry point: an equation is solved for [x], a bare expression
-  /// is simplified.  The engine keeps both on the same Result contract.
+  /// Universal entry point: the general-calculator kernel answers equations,
+  /// expressions, limits, integrals and matrix operations through its own C
+  /// ABI.  Exact-only policy and diagnostics belong to the kernel.
   Future<SolveResult> solveAnythingAsync(
     String input, {
     String x = 'x',
     String lang = 'en',
-  }) => solveAsync({'mode': 'solve', 'input': input, 'x': x, 'lang': lang});
+  }) async {
+    final request = jsonEncode({
+      'expression': input,
+      'action': 'auto',
+      'mode': 'strict_exact',
+      'x': x,
+    });
+    final payload = <String, String>{
+      'library': libraryPath,
+      'request': request,
+    };
+    final cancel = Completer<void>();
+    _cancellations.add(cancel);
+    try {
+      final raw = await _guard(
+        Isolate.run(() => _kernelInIsolate(payload)),
+        cancel,
+      );
+      return _kernelResult(raw);
+    } finally {
+      _cancellations.remove(cancel);
+    }
+  }
 
   // --------------------------------------------------------------- requests
   Map<String, dynamic> _odeRequest(

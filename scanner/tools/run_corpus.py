@@ -54,7 +54,7 @@ class Core:
 
     def solve(self, text: str) -> dict:
         request = json.dumps(
-            {"mode": "solve", "input": text, "x": "x", "lang": "en"}
+            {"mode": "general", "input": text, "x": "x", "lang": "en"}
         ).encode()
         pointer = self.lib.ode_solve(request)
         try:

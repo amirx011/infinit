@@ -24,12 +24,14 @@ target_link_libraries(calc_kernel PUBLIC odecore)
 # The shipped bundle keeps one native dependency: the same translation units
 # are compiled into libodecore.  The kernel still owns its C ABI, policy and
 # registry; this is a packaging choice, not an architecture shortcut.
-if(TARGET odecore_shared)
-  target_sources(odecore_shared PRIVATE ${CALC_KERNEL_SOURCES})
-  target_include_directories(odecore_shared PRIVATE
-      ${CMAKE_CURRENT_SOURCE_DIR}/include
-      ${CMAKE_CURRENT_SOURCE_DIR}/src)
-endif()
+foreach(_target odecore odecore_shared)
+  if(TARGET ${_target})
+    target_sources(${_target} PRIVATE ${CALC_KERNEL_SOURCES})
+    target_include_directories(${_target} PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  endif()
+endforeach()
 
 if(ODE_BUILD_TESTS)
   add_executable(calc_kernel_test test/test_main.cpp)

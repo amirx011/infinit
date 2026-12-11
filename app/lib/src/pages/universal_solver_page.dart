@@ -149,14 +149,6 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
     );
   }
 
-  /// A call the core dispatcher understands: the scanner writes definite
-  /// integrals, limits and sums exactly this way, and a named matrix operation
-  /// keeps its operand instead of being mistaken for a bare matrix.
-  bool _isDocumentCall(String text) => RegExp(
-    r'^\s*(det|inverse|rank|transpose|multiply|integral|integrate|int|lim|limit|sum|diff|derivative|factor|expand)\s*\(',
-    caseSensitive: false,
-  ).hasMatch(text);
-
   String _matrixText(String text) {
     var value = text;
     value = value.replaceAll('[[', '').replaceAll(']]', '');
@@ -193,13 +185,7 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
     final lang = l.isFa ? 'fa' : 'en';
     try {
       final SolveResult result;
-      if (_isDocumentCall(raw)) {
-        result = await engine.solveAnythingAsync(
-          raw,
-          x: _variableFor(raw),
-          lang: lang,
-        );
-      } else if (_looksLikeMatrix(raw)) {
+      if (_looksLikeMatrix(raw)) {
         result = await engine.topicAsync(
           'linalg_det',
           params: {'matrix': _matrixText(raw)},

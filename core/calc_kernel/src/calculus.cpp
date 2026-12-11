@@ -10,6 +10,8 @@
 #include "calc_kernel/core/plugin.hpp"
 #include "numeric.hpp"
 
+#include "poly.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -288,39 +290,206 @@ public:
 
         if (p.is_call && p.call == "sum") {
             if (p.call_args.size() < 2) return {};
-            // Geometric and p-series are the exact sums the general calculator
-            // promises; everything else reports no closed form.
+            // Exact summation: geometric series, even p-series and finite
+            // polynomial sums have closed forms; everything else is reported
+            // as having none, never as a numeric estimate.
             detail::ParsedInput term = detail::parseInput(p.call_args[0], req.variable);
             if (!term.ok) return {};
-            std::string spec = p.call_args[1];
+            std::string spec = detail::trim(p.call_args[1]);
             std::string index = req.variable;
-            int start = 1;
+            Rational start(1);
+            std::string upper = "inf";
             const size_t eq = spec.find('=');
             if (eq != std::string::npos) {
                 index = detail::trim(spec.substr(0, eq));
-                try { start = std::stoi(detail::trim(spec.substr(eq + 1))); } catch (...) {}
+                const std::string first = detail::trim(spec.substr(eq + 1));
+                try { start = Rational(std::stoll(first)); } catch (...) { return {}; }
+                if (p.call_args.size() >= 3) upper = detail::trim(p.call_args[2]);
+            } else {
+                index = spec;
+                if (p.call_args.size() >= 3) {
+                    try { start = Rational(std::stoll(detail::trim(p.call_args[2]))); }
+                    catch (...) { return {}; }
+                }
+                if (p.call_args.size() >= 4) upper = detail::trim(p.call_args[3]);
             }
+            if (index.empty()) index = "n";
+            term = detail::parseInput(p.call_args[0], index);
+            if (!term.ok) return {};
+
             SolveOutcome out;
             out.handled = true;
             out.numeric_only = false;
-            Ex n = ode::Sym(index);
-            // sum r^n from n=0..inf, or r^(n-1) from n=1..inf
-            if (term.expr->isPow() && term.expr->args.size() == 2 &&
-                term.expr->args[1]->isSym(index) && term.expr->args[0]->isNum()) {
-                const Rational r = term.expr->args[0]->num;
-                if (r.n < r.d && r.n > -r.d && !(r == Rational(1)) && !(r == Rational(-1))) {
-                    Ex value = ode::Pow(ode::Num(1), ode::Num(1));
-                    if (start == 0) value = ode::Pow(ode::Add(ode::Num(1), ode::Mul(ode::Num(-1), ode::Num(r))), ode::Num(-1));
-                    else if (start == 1) value = ode::Mul(ode::Num(r), ode::Pow(ode::Add(ode::Num(1), ode::Mul(ode::Num(-1), ode::Num(r))), ode::Num(-1)));
+            const std::string upperTrim = detail::trim(upper);
+            const bool infinite = upperTrim == "inf" || upperTrim == "oo" ||
+                                  upperTrim == "infinity" || upperTrim == "+inf" ||
+                                  upperTrim == "∞";
+
+            // Split a numeric coefficient from the term and require the index
+            // to appear exactly once.
+            Ex coeff = ode::Num(1);
+            Ex core = term.expr;
+            if (core->isMul()) {
+                std::vector<Ex> rest;
+                for (const auto& f : core->args) {
+                    if (f->isNum()) coeff = ode::Mul(coeff, f);
+                    else rest.push_back(f);
+                }
+                core = rest.empty() ? ode::Num(1) : (rest.size() == 1 ? rest[0] : ode::Mul(rest));
+            }
+            Ex indexSym = ode::Sym(index);
+
+            if (infinite) {
+                // c * r^(n + k), |r| < 1.
+                if (core->isPow() && core->args.size() == 2 &&
+                    core->args[0]->isNum() && !core->args[0]->num.isZero()) {
+                    const Rational r = core->args[0]->num;
+                    if (std::llabs(r.n) < r.d) {
+                        Ex exponent = ode::simplify(ode::Add(core->args[1],
+                                                            ode::Mul(ode::Num(-1), indexSym)));
+                        if (exponent->isNum()) {
+                            const Rational shift = exponent->num;
+                            Ex value = ode::Mul(
+                                coeff,
+                                ode::Pow(ode::Num(r), ode::Num(start + shift)),
+                                ode::Pow(ode::Add(ode::Num(1), ode::Mul(ode::Num(-1), ode::Num(r))),
+                                         ode::Num(-1)));
+                            value = ode::simplify(value);
+                            out.closed_form = true;
+                            out.result_expr = detail::plain(value);
+                            out.result_latex = detail::latex(value);
+                            out.result_ir = *detail::irFromExpr(value);
+                            detail::addStep(out, "Geometric series", detail::latex(value),
+                                            "series.geometric");
+                            return out;
+                        }
+                    }
+                }
+                // c / n^p for the even p-series, start = 1.
+                if (start == Rational(1) && core->isPow() && core->args.size() == 2 &&
+                    core->args[0]->isSym(index) && core->args[1]->isNum()) {
+                    const Rational e = core->args[1]->num;
+                    if (e.d == 1 && e.n < 0) {
+                        const int p = (int)-e.n;
+                        Ex zeta = nullptr;
+                        if (p == 2) zeta = ode::Mul(ode::Num(Rational(1, 6)),
+                                                    ode::Pow(ode::Sym("pi"), ode::Num(2)));
+                        else if (p == 4) zeta = ode::Mul(ode::Num(Rational(1, 90)),
+                                                         ode::Pow(ode::Sym("pi"), ode::Num(4)));
+                        else if (p == 6) zeta = ode::Mul(ode::Num(Rational(1, 945)),
+                                                         ode::Pow(ode::Sym("pi"), ode::Num(6)));
+                        else if (p == 8) zeta = ode::Mul(ode::Num(Rational(1, 9450)),
+                                                         ode::Pow(ode::Sym("pi"), ode::Num(8)));
+                        if (zeta) {
+                            Ex value = ode::simplify(ode::Mul(coeff, zeta));
+                            out.closed_form = true;
+                            out.result_expr = detail::plain(value);
+                            out.result_latex = detail::latex(value);
+                            out.result_ir = *detail::irFromExpr(value);
+                            detail::addStep(out, "Exact p-series", detail::latex(value),
+                                            "series.basel");
+                            return out;
+                        }
+                    }
+                }
+                out.closed_form = false;
+                out.diagnostic_code = "exact.no_closed_form_sum";
+                out.result_ir = req.input_ir;
+                return out;
+            }
+
+            long long upperValue = 0;
+            bool finiteOk = true;
+            try { upperValue = std::stoll(upperTrim); } catch (...) { finiteOk = false; }
+            if (!finiteOk) {
+                out.closed_form = false;
+                out.diagnostic_code = "exact.no_closed_form_sum";
+                out.result_ir = req.input_ir;
+                return out;
+            }
+            const long long last = upperValue;
+            if (last < start.n) {
+                out.closed_form = true;
+                out.result_expr = "0";
+                out.result_latex = "0";
+                out.result_ir = *detail::irFromExpr(ode::Num(0));
+                return out;
+            }
+
+            // Finite geometric sum.
+            if (core->isPow() && core->args.size() == 2 && core->args[0]->isNum() &&
+                !core->args[0]->num.isZero() && core->args[0]->num != Rational(1)) {
+                const Rational r = core->args[0]->num;
+                Ex exponent = ode::simplify(ode::Add(core->args[1],
+                                                    ode::Mul(ode::Num(-1), indexSym)));
+                if (exponent->isNum()) {
+                    const Rational shift = exponent->num;
+                    Ex value = ode::Mul(
+                        coeff,
+                        ode::Pow(ode::Num(r), ode::Num(start + shift)),
+                        ode::Add(ode::Num(1), ode::Mul(ode::Num(-1), ode::Pow(ode::Num(r),
+                            ode::Num(Rational(last + 1) - start)))),
+                        ode::Pow(ode::Add(ode::Num(1), ode::Mul(ode::Num(-1), ode::Num(r))),
+                                 ode::Num(-1)));
+                    value = ode::simplify(value);
                     out.closed_form = true;
                     out.result_expr = detail::plain(value);
                     out.result_latex = detail::latex(value);
                     out.result_ir = *detail::irFromExpr(value);
-                    detail::addStep(out, "Geometric series", detail::latex(value), "series.geometric");
-                    (void)n;
+                    detail::addStep(out, "Finite geometric sum", detail::latex(value),
+                                    "series.geometric");
                     return out;
                 }
             }
+
+            // Finite polynomial sum through the Bernoulli/Faulhaber identity.
+            ode::Poly poly;
+            if (ode::toPoly(core, index, poly) && !poly.isZero()) {
+                const int d = poly.deg();
+                std::vector<Rational> B(d + 2, Rational(0));
+                B[0] = Rational(1);
+                for (int k = 1; k <= d + 1; ++k) {
+                    Rational sum(0);
+                    for (int j = 0; j < k; ++j) {
+                        long long c = 1;
+                        for (int i = 0; i < j; ++i) c = c * (k + 1 - i) / (i + 1);
+                        sum = sum + B[j] * Rational(c);
+                    }
+                    B[k] = -sum * Rational(1, k + 1);
+                }
+                auto ratPow = [](Rational base, int exp) {
+                    Rational out(1);
+                    for (int i = 0; i < exp; ++i) out = out * base;
+                    return out;
+                };
+                auto powerSum = [&](int deg, const Rational& n) {
+                    Rational total(0);
+                    for (int j = 0; j <= deg; ++j) {
+                        long long c = 1;
+                        for (int i = 0; i < j; ++i) c = c * (deg + 1 - i) / (i + 1);
+                        total = total + B[j] * Rational(c) *
+                                            ratPow(n + Rational(1), deg + 1 - j) *
+                                            Rational(1, deg + 1);
+                    }
+                    return total;
+                };
+                Rational total(0);
+                for (int k = 0; k <= d; ++k) {
+                    if (poly.c[k].isZero()) continue;
+                    total = total + poly.c[k] *
+                            (powerSum(k, Rational(last)) - powerSum(k, start - Rational(1)));
+                }
+                Ex value = ode::Mul(coeff, ode::Num(total));
+                value = ode::simplify(value);
+                out.closed_form = true;
+                out.result_expr = detail::plain(value);
+                out.result_latex = detail::latex(value);
+                out.result_ir = *detail::irFromExpr(value);
+                detail::addStep(out, "Finite polynomial sum", detail::latex(value),
+                                "series.polynomial");
+                return out;
+            }
+
             out.closed_form = false;
             out.diagnostic_code = "exact.no_closed_form_sum";
             out.result_ir = req.input_ir;

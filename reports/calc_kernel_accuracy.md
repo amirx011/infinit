@@ -1,16 +1,18 @@
 # General Calculator Kernel — Accuracy Report
 
-Status: Step 1 (kernel skeleton) and the Gruntz limit engine are complete.
-Last measured: 2026-12-11, engine `calc_kernel/2`, corpus
-`core/calc_kernel/test/limits_corpus.py`.
+Status: steps 1–7 of `docs/general_calculator_v2.md` are implemented; step 8
+(hardening) is in review.
+Last measured: 2026-12-11, engine `calc_kernel/2`.
+
+Every corpus runs against the kernel through `calc_kernel_eval_json`; SymPy is
+used only by the development scripts as an oracle and is never linked into the
+shipped library.  A case passes only when the answer is exactly equivalent to
+the oracle.  A plugin may instead report `closed_form = false` with a
+diagnostic code, which counts as an honest result, never as a wrong answer.
 
 ## Limits (Gruntz)
 
-- Corpus: 115 limits, all inside the general-calculator contract (no numeric
-  fallback, every answer either exact or explicitly marked without a closed
-  form).
-- Oracle: SymPy `limit()` with the real principal branch, used only by the
-  development script; the kernel never calls SymPy.
+- Corpus: 115 limits, `core/calc_kernel/test/limits_corpus.py`.
 - Result: **115 / 115 = 100 %**.
 - Command:
 
@@ -56,14 +58,65 @@ mathematically correct expectation.
   end of the text, so `sqrt(x+1) - sqrt(x)` is parsed as an expression rather
   than as a `sqrt` call with a broken argument.
 
+## Integrals
+
+- Corpus: 100 indefinite integrals, `core/calc_kernel/test/integrals_corpus.py`.
+- Oracle: SymPy `integrate()` and `simplify(diff(F) - f) == 0`.
+- Result: **100 / 100 = 100 %**.
+- `abs(...)` is dropped in the oracle only: it changes the branch of the
+  antiderivative, not its derivative.
+
+### Coverage
+
+| Family | Examples |
+| --- | --- |
+| Power and polynomial | `x^5`, `(x^2+1)/x`, `x^3/(x^2+1)` |
+| Rational partial fractions | `1/(x^3+1)`, `1/(x^2+4x+13)`, `(2x+3)/(x^2+4x+13)` |
+| Radicals and quadratics | `sqrt(4-x^2)`, `1/sqrt(4-x^2)`, `1/(1+x^2)^2` |
+| Trig powers and products | `sin(x)^4`, `sin(x)^2*cos(x)^2`, `tan(x)^3` |
+| Product-to-sum | `sin(2x)cos(3x)`, `sin(x)sin(3x)`, `exp(x)cos(2x)` |
+| Reciprocal trig | `sec(x)^3`, `1/sin(x)`, `1/(1+cos x)`, `1/(1-cos x)` |
+| Exponential and logarithm | `x*exp(-x^2)`, `exp(x)/(1+exp(x))`, `ln(x)/x^2` |
+| Hyperbolic | `sinh(x)^2`, `cosh(x)^2` |
+| Inverse trig and parts | `atan(x)`, `asin(x)`, `x*atan(x)` |
+| Odd-square substitution | `x/(1+x^4)` → `1/2 atan(x^2)` |
+
+The integrator gains product-to-sum identities, the `u = x²` substitution for
+`x·R(x²)`, half-angle entries for `1/(1 ± cos u)`, a hyperbolic rewrite
+through exponentials, and the corrected repeated-quadratic reduction that made
+`integral(1/(1+x^2)^2, x)` differentiate back incorrectly.
+
+## Exact sums
+
+`sum` is exact: geometric series and the even p-series (Basel ζ(2), ζ(4),
+ζ(6), ζ(8)) on an infinite range, and Faulhaber/Bernoulli sums for finite
+polynomial ranges.  `sum(1/n^3, n=1, inf)` and other cases without a closed
+form report `closed_form = false` and `exact.no_closed_form_sum`; they are
+never replaced by a numeric partial sum.
+
 ## Kernel contract tests
 
-`core/build/calc_kernel/calc_kernel_test`: 38 / 38 checks pass.  They cover
+`core/build/calc_kernel/calc_kernel_test`: **54 / 54** checks pass.  They cover
 the strict-exact policy guard, MathIR/JSON round-trip, radicals, integer
-factorization, exact solving, limits, derivatives, integrals and the
+factorization, exact solving (polynomial, exponential, logarithmic,
+trigonometric image sets), limits, derivatives, integrals, exact sums, and the
 matrix/ODE bridge.
 
-The full C++ suite (`ctest` in `core/build`) passes 272 / 272 tests.
+The full C++ suite (`ctest` in `core/build`) passes **272 / 272** tests.
+The Flutter suite (`flutter test` in `app/`) passes **608** tests with 19
+skipped, and `flutter analyze` is clean.
+
+## Application migration
+
+- The universal field calls `calc_kernel_eval_json` directly through the Dart
+  FFI bridge; `ode_solve` is used only by the named workbenches.
+- The Architecture 1 `mode: "solve"` dispatcher and its algebraic/trig
+  fallback helpers are removed.  `mode: "general"` projects the kernel JSON
+  onto the existing result contract; `mode: "document"` is gone.
+- Factored answers keep their shape, matrices keep their literal grid, and
+  set-valued answers (trig image sets, inequalities) carry their exact LaTeX.
+- Missing closed forms surface as `error.no_closed_form` in all six shipped
+  locales (`en`, `fa`, `de`, `es`, `fr`, `ru`).
 
 ## Rules for future corpora
 
