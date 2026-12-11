@@ -605,18 +605,23 @@ ThemeData buildOdeTheme({
         ),
       ),
     ),
+    // A filled accent track reads as a solid coloured pill, which is too loud
+    // for a settings row.  Keep the track a soft tint and let the thumb and
+    // outline carry the accent.
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? (dark ? const Color(0xFF06101F) : Colors.white)
-            : c.muted,
+        (states) => states.contains(WidgetState.selected) ? c.accent : c.muted,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? c.accent
-            : c.line.withValues(alpha: 0.6),
+            ? c.accentSoft
+            : c.line.withValues(alpha: 0.45),
       ),
-      trackOutlineColor: WidgetStatePropertyAll(c.line),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? c.accent.withValues(alpha: 0.5)
+            : c.line,
+      ),
     ),
     sliderTheme: base.sliderTheme.copyWith(
       activeTrackColor: c.accent,
