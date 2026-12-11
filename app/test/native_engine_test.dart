@@ -413,7 +413,7 @@ void main() {
 
     final trigEquation = await engine.solveAnythingAsync('sin(x) + cos(x) = 0');
     expect(trigEquation.ok, isTrue);
-    expect(trigEquation.solution?.plain, contains('k*pi'));
+    expect(trigEquation.solution?.plain, contains('pi*k'));
 
     final expression = await engine.solveAnythingAsync('2*x + 3*x');
     expect(expression.ok, isTrue);

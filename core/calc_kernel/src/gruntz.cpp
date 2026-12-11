@@ -152,7 +152,7 @@ struct SubsSet {
         const std::string k = key(e);
         for (const auto& it : items)
             if (key(it.first) == k) return it.second;
-        static int counter = 0;
+        static thread_local int counter = 0;
         const std::string name = "__w" + std::to_string(++counter);
         items.emplace_back(e, name);
         return name;

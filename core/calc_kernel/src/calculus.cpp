@@ -104,7 +104,23 @@ SolveOutcome mapLimit(const SolveRequest& req, const Ex& f, const std::string& v
     return out;
 }
 
-std::vector<Ex> denominatorRoots(const Ex& f, const std::string& var) {
+bool linearArgument(const Ex& arg, const std::string& var, Ex* a, Ex* b) {
+    Ex derivative;
+    try { derivative = ode::simplifyStrong(ode::diff(arg, var)); } catch (...) { return false; }
+    if (!derivative || ode::dependsOn(derivative, var)) return false;
+    Ex offset = ode::simplifyStrong(ode::Add(
+        arg, ode::Mul(ode::Num(-1), ode::Mul(derivative, ode::Sym(var)))));
+    if (ode::dependsOn(offset, var)) return false;
+    *a = derivative;
+    *b = offset;
+    return true;
+}
+
+// Candidate points where the integrand can be discontinuous: zeros of
+// denominator factors, trigonometric poles, and logarithmic singularities.
+// They are only candidates; the caller checks the one-sided limits.
+std::vector<Ex> denominatorRoots(const Ex& f, const std::string& var,
+                                 double lo, double hi) {
     std::vector<Ex> roots;
     std::vector<Ex> dens;
     std::function<void(const Ex&, bool)> walk = [&](const Ex& e, bool inDen) {
@@ -123,6 +139,49 @@ std::vector<Ex> denominatorRoots(const Ex& f, const std::string& var) {
         std::vector<Ex> r = ode::solvePoly(ode::expand(d), var, 4);
         roots.insert(roots.end(), r.begin(), r.end());
     }
+
+    const double low = std::min(lo, hi), high = std::max(lo, hi);
+    std::function<void(const Ex&)> scan = [&](const Ex& e) {
+        if (!e) return;
+        if (e->isFunc() && e->args.size() == 1) {
+            const std::string& n = e->name;
+            if (n == "tan" || n == "cot" || n == "sec" || n == "csc") {
+                Ex a, b;
+                if (linearArgument(e->args[0], var, &a, &b)) {
+                    const double av = approx(a), bv = approx(b);
+                    if (std::isfinite(av) && std::isfinite(bv) && av != 0.0) {
+                        const bool atHalfPi = (n == "tan" || n == "sec");
+                        const double base = atHalfPi ? 3.14159265358979323846 / 2.0 : 0.0;
+                        const double step = 3.14159265358979323846 / std::fabs(av);
+                        const double center = (base - bv) / av;
+                        const long long first =
+                            (long long)std::floor((low - center) / step) - 1;
+                        const long long last =
+                            (long long)std::ceil((high - center) / step) + 1;
+                        for (long long k = first; k <= last; ++k) {
+                            Ex angle = ode::Add(
+                                atHalfPi ? ode::Mul(ode::Num(Rational(1, 2)),
+                                                    ode::Sym("pi"))
+                                         : ode::Num(0),
+                                ode::Mul(ode::Num(Rational(k)), ode::Sym("pi")));
+                            Ex point = ode::simplify(ode::Mul(
+                                ode::Add(angle, ode::Mul(ode::Num(-1), b)),
+                                ode::Pow(a, ode::Num(-1))));
+                            const double at = approx(point);
+                            if (at >= low - 1e-9 && at <= high + 1e-9)
+                                roots.push_back(point);
+                        }
+                    }
+                }
+            } else if (n == "log" || n == "ln") {
+                std::vector<Ex> r = ode::solvePoly(ode::expand(e->args[0]), var, 4);
+                roots.insert(roots.end(), r.begin(), r.end());
+            }
+        }
+        for (const auto& a : e->args) scan(a);
+    };
+    scan(f);
+
     std::sort(roots.begin(), roots.end(), [](const Ex& a, const Ex& b) {
         return approx(a) < approx(b);
     });
@@ -131,6 +190,50 @@ std::vector<Ex> denominatorRoots(const Ex& f, const std::string& var) {
                 }),
                 roots.end());
     return roots;
+}
+
+// A finite-order pole at an interior point or a bound makes the improper
+// integral diverge.  An integrable singularity such as 1/sqrt(x) has no finite
+// nonzero limit for (x-r)^k f(x), so it does not trigger this test.
+bool poleDiverges(const Ex& f, const std::string& var, const Ex& point) {
+    if (ode::isInfinityPoint(point)) return false;
+    Ex g;
+    try { g = ode::simplifyStrong(ode::together(f)); } catch (...) { g = f; }
+    const Ex offset = ode::Add(ode::Sym(var), ode::Mul(ode::Num(-1), point));
+    for (int k = 1; k <= 8; ++k) {
+        Ex scaled = ode::Mul(ode::Pow(offset, ode::Num(k)), g);
+        for (int dir : {-1, 1}) {
+            ExactLimit lim = detail::exactLimit(scaled, var, point, dir);
+            if (lim.kind != ExactLimit::Kind::Finite) continue;
+            bool numeric = false;
+            const double value = ode::evalReal(lim.value, {}, &numeric);
+            if (numeric && std::isfinite(value) && std::fabs(value) > 1e-12)
+                return true;
+        }
+    }
+    return false;
+}
+
+// Over a semi-infinite interval an unbounded trigonometric argument crosses
+// poles infinitely often, so the improper integral cannot converge.  A finite
+// limit (for example tan(1/x) as x -> infinity) does not trigger this test.
+bool unboundedTrigPole(const Ex& f, const std::string& var, const Ex& bound) {
+    bool found = false;
+    std::function<void(const Ex&)> scan = [&](const Ex& e) {
+        if (!e || found) return;
+        if (e->isFunc() && e->args.size() == 1 &&
+            (e->name == "tan" || e->name == "cot" ||
+             e->name == "sec" || e->name == "csc")) {
+            ExactLimit lim = detail::exactLimit(e->args[0], var, bound, 0);
+            if (lim.kind != ExactLimit::Kind::Finite) {
+                found = true;
+                return;
+            }
+        }
+        for (const auto& a : e->args) scan(a);
+    };
+    scan(f);
+    return found;
 }
 
 SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& var,
@@ -167,10 +270,31 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
     const double lo = approx(lower), hi = approx(upper);
     const bool finiteBounds = ode::isInfinityPoint(lower) == false &&
                               ode::isInfinityPoint(upper) == false;
+    if (!finiteBounds &&
+        (unboundedTrigPole(f, var, lower) || unboundedTrigPole(f, var, upper))) {
+        out.closed_form = true;
+        out.result_expr = "divergent";
+        out.result_latex = "\\text{divergent}";
+        out.result_ir = *detail::irFromExpr(ode::Sym("inf"));
+        out.diagnostic_code = "integral.divergent";
+        detail::addStep(out, "Infinitely many poles", "x\\to\\infty",
+                        "integral.singularity");
+        return out;
+    }
     if (finiteBounds) {
-        for (const auto& r : denominatorRoots(f, var)) {
+        for (const auto& r : denominatorRoots(f, var, lo, hi)) {
             const double at = approx(r);
             if (at > std::min(lo, hi) && at < std::max(lo, hi)) {
+                if (poleDiverges(f, var, r)) {
+                    out.closed_form = true;
+                    out.result_expr = "divergent";
+                    out.result_latex = "\\text{divergent}";
+                    out.result_ir = *detail::irFromExpr(ode::Sym("inf"));
+                    out.diagnostic_code = "integral.divergent";
+                    detail::addStep(out, "Interior pole",
+                                    "x=" + detail::latex(r), "integral.singularity");
+                    return out;
+                }
                 ExactLimit left = detail::exactLimit(anti, var, r, -1);
                 ExactLimit right = detail::exactLimit(anti, var, r, 1);
                 const bool leftInf = left.kind == ExactLimit::Kind::PosInf ||
@@ -200,8 +324,18 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
     if (finiteBounds) {
         const int loDir = hi > lo ? 1 : -1;
         auto endpoint = [&](const Ex& point, int dir, Ex* value, bool* have) {
-            for (const auto& r : denominatorRoots(f, var)) {
+            for (const auto& r : denominatorRoots(f, var, lo, hi)) {
                 if (std::fabs(approx(r) - approx(point)) > 1e-9) continue;
+                if (poleDiverges(f, var, r)) {
+                    out.closed_form = true;
+                    out.result_expr = "divergent";
+                    out.result_latex = "\\text{divergent}";
+                    out.result_ir = *detail::irFromExpr(ode::Sym("inf"));
+                    out.diagnostic_code = "integral.divergent";
+                    detail::addStep(out, "Endpoint pole",
+                                    "x=" + detail::latex(r), "integral.singularity");
+                    return true;
+                }
                 ExactLimit lim = detail::exactLimit(anti, var, r, dir);
                 if (lim.kind == ExactLimit::Kind::PosInf ||
                     lim.kind == ExactLimit::Kind::NegInf) {
@@ -227,6 +361,16 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
     }
     auto resolveEndpoint = [&](const Ex& point, int dir, Ex* value, bool* have) {
         if (*have) return false;
+        if (poleDiverges(f, var, point)) {
+            out.closed_form = true;
+            out.result_expr = "divergent";
+            out.result_latex = "\\text{divergent}";
+            out.result_ir = *detail::irFromExpr(ode::Sym("inf"));
+            out.diagnostic_code = "integral.divergent";
+            detail::addStep(out, "Endpoint pole",
+                            "x=" + detail::latex(point), "integral.singularity");
+            return true;
+        }
         Ex v = differenceAt(anti, var, point);
         if (v) { *value = v; *have = true; return false; }
         ExactLimit lim = detail::exactLimit(anti, var, point, dir);
@@ -283,7 +427,8 @@ public:
 
     bool can_handle(const SolveRequest& req) const override {
         const std::string& a = req.requested_action;
-        return a == "differentiate" || a == "integrate" || a == "limit" || a == "sum";
+        return a == "differentiate" || a == "integrate" || a == "limit" ||
+               a == "sum" || a == "product";
     }
 
     SolveOutcome execute(const SolveRequest& req) const override {
@@ -568,6 +713,95 @@ public:
             out.diagnostic_code = "exact.no_closed_form_sum";
             out.result_ir = req.input_ir;
             return out;
+        }
+
+        if (p.is_call && p.call == "product") {
+            if (p.call_args.size() < 2) return {};
+            detail::ParsedInput term = detail::parseInput(p.call_args[0], req.variable);
+            if (!term.ok) return {};
+            std::string spec = detail::trim(p.call_args[1]);
+            std::string index = req.variable;
+            Rational start(1);
+            std::string upper = "inf";
+            const size_t eq = spec.find('=');
+            if (eq != std::string::npos) {
+                index = detail::trim(spec.substr(0, eq));
+                const std::string first = detail::trim(spec.substr(eq + 1));
+                try { start = Rational(std::stoll(first)); } catch (...) { return {}; }
+                if (p.call_args.size() >= 3) upper = detail::trim(p.call_args[2]);
+            } else {
+                index = spec;
+                if (p.call_args.size() >= 3) {
+                    try { start = Rational(std::stoll(detail::trim(p.call_args[2]))); }
+                    catch (...) { return {}; }
+                }
+                if (p.call_args.size() >= 4) upper = detail::trim(p.call_args[3]);
+            }
+            if (index.empty()) index = "k";
+            term = detail::parseInput(p.call_args[0], index);
+            if (!term.ok) return {};
+
+            SolveOutcome out;
+            out.handled = true;
+            out.numeric_only = false;
+            auto finish = [&](const Ex& value, const char* rule) {
+                out.closed_form = true;
+                out.result_expr = detail::plain(value);
+                out.result_latex = detail::latex(value);
+                out.result_ir = *detail::irFromExpr(value);
+                detail::addStep(out, "Exact product", detail::latex(value), rule);
+                return out;
+            };
+            auto noClosedForm = [&]() {
+                out.closed_form = false;
+                out.diagnostic_code = "exact.no_closed_form_product";
+                out.result_ir = req.input_ir;
+                return out;
+            };
+
+            const std::string upperTrim = detail::trim(upper);
+            const bool infinite = upperTrim == "inf" || upperTrim == "oo" ||
+                                  upperTrim == "infinity" || upperTrim == "+inf" ||
+                                  upperTrim == "â";
+            const bool symbolicUpper =
+                upperTrim.find_first_not_of("0123456789-") != std::string::npos;
+
+            // A factor independent of the index multiplies to a power.
+            if (!ode::dependsOn(term.expr, index)) {
+                if (infinite) {
+                    if (term.expr->isNum() && term.expr->num.isOne())
+                        return finish(ode::Num(1), "product.constant");
+                    return noClosedForm();
+                }
+                Ex count;
+                if (symbolicUpper) {
+                    count = ode::Add(ode::Add(ode::Sym(upperTrim), ode::Num(-start.n)),
+                                     ode::Num(1));
+                } else {
+                    long long last = 0;
+                    try { last = std::stoll(upperTrim); } catch (...) { return noClosedForm(); }
+                    count = ode::Num(last - start.n + 1);
+                }
+                Ex value = ode::simplify(ode::Pow(term.expr, count));
+                return finish(value, "product.constant");
+            }
+
+            // product(k, k, 1, n) = n!
+            if (term.expr->isSym(index) && start == Rational(1) && symbolicUpper &&
+                !infinite)
+                return finish(ode::Fn("fact", {ode::Sym(upperTrim)}), "product.factorial");
+            if (infinite) return noClosedForm();
+
+            long long last = 0;
+            try { last = std::stoll(upperTrim); } catch (...) { return noClosedForm(); }
+            if (last < start.n) return finish(ode::Num(1), "product.range");
+            if (last - start.n > 100000) return noClosedForm();
+            Ex acc = ode::Num(1);
+            for (long long k = start.n; k <= last; ++k) {
+                Ex value = ode::simplifyStrong(ode::substitute(term.expr, index, ode::Num(k)));
+                acc = detail::simplifyExact(ode::Mul(acc, value));
+            }
+            return finish(acc, "product.finite");
         }
 
         // Action-only requests (no call wrapper): parse the relation/expression.

@@ -41,5 +41,6 @@ if(ODE_BUILD_TESTS)
 
   # Development tool used by test/limits_corpus.py to measure Gruntz accuracy.
   add_executable(calc_kernel_query test/query_tool.cpp)
+  target_include_directories(calc_kernel_query PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_link_libraries(calc_kernel_query PRIVATE calc_kernel)
 endif()

@@ -151,46 +151,107 @@ Ex angleSum(const Ex& e) {
     return mapArgs(e, angleSum);
 }
 
+namespace {
+
+// The special-angle table applies to rational multiples of pi only.  A raw
+// rational like sin(1/6) is 0.165... radians, not sin(pi/6).
+bool piMultiple(const Ex& arg, ode::Rational* q) {
+    if (!arg) return false;
+    if (arg->isSym("pi")) { *q = ode::Rational(1); return true; }
+    if (!arg->isMul()) return false;
+    ode::Rational coefficient(1);
+    bool sawPi = false;
+    for (const auto& factor : arg->args) {
+        if (factor->isNum()) coefficient = coefficient * factor->num;
+        else if (factor->isSym("pi")) sawPi = true;
+        else return false;
+    }
+    if (!sawPi) return false;
+    *q = coefficient;
+    return true;
+}
+
+bool lessRational(const ode::Rational& a, const ode::Rational& b) {
+    return a.toDouble() < b.toDouble();
+}
+
+// Reduce a rational multiple of pi into [0, 2*pi).
+ode::Rational wrapTwoPi(ode::Rational q) {
+    const long long period = 2 * q.d;
+    long long r = q.n % period;
+    if (r < 0) r += period;
+    return ode::Rational(r, q.d);
+}
+
+Ex sqrtRatio(long long n, long long d) {
+    return ode::Mul(ode::Num(ode::Rational(1, d)),
+                    ode::Pow(ode::Num(n), ode::Num(ode::Rational(1, 2))));
+}
+
+Ex specialAngleValue(const std::string& name, const Ex& arg) {
+    if (arg->isNum() && arg->num.isZero()) {
+        if (name == "sin" || name == "tan") return ode::Num(0);
+        if (name == "cos") return ode::Num(1);
+        return nullptr;
+    }
+    ode::Rational q;
+    if (!piMultiple(arg, &q)) return nullptr;
+    q = wrapTwoPi(q);
+    const ode::Rational half(1, 2), one(1), threeHalves(3, 2), two(2);
+    const ode::Rational sixth(1, 6), quarter(1, 4), third(1, 3);
+    ode::Rational reference;
+    int sinSign = 1, cosSign = 1;
+    if (lessRational(q, half)) {
+        reference = q;
+    } else if (lessRational(q, one)) {
+        reference = one - q;
+        cosSign = -1;
+    } else if (lessRational(q, threeHalves)) {
+        reference = q - one;
+        sinSign = -1;
+        cosSign = -1;
+    } else {
+        reference = two - q;
+        sinSign = -1;
+    }
+    Ex sinValue, cosValue;
+    if (reference.isZero()) {
+        sinValue = ode::Num(0);
+        cosValue = ode::Num(1);
+    } else if (reference == sixth) {
+        sinValue = ode::Num(ode::Rational(1, 2));
+        cosValue = sqrtRatio(3, 2);
+    } else if (reference == quarter) {
+        sinValue = sqrtRatio(2, 2);
+        cosValue = sqrtRatio(2, 2);
+    } else if (reference == third) {
+        sinValue = sqrtRatio(3, 2);
+        cosValue = ode::Num(ode::Rational(1, 2));
+    } else if (reference == half) {
+        sinValue = ode::Num(1);
+        cosValue = ode::Num(0);
+    } else {
+        return nullptr;
+    }
+    if (sinSign < 0) sinValue = ode::Mul(ode::Num(-1), sinValue);
+    if (cosSign < 0) cosValue = ode::Mul(ode::Num(-1), cosValue);
+    if (name == "sin") return sinValue;
+    if (name == "cos") return cosValue;
+    if (name == "tan") {
+        // tan(pi/2) is undefined; leave it symbolic instead of inventing a value.
+        if (cosValue->isNum() && cosValue->num.isZero()) return nullptr;
+        return ode::simplify(ode::Mul(sinValue, ode::Pow(cosValue, ode::Num(-1))));
+    }
+    return nullptr;
+}
+
+} // namespace
+
 Ex specialAngles(const Ex& e) {
     if (!e) return e;
-    if (e->isFunc() && e->args.size() == 1 && e->args[0]->isNum()) {
-        const ode::Rational& a = e->args[0]->num;
-        auto is = [&](long long n, long long d) { return a.n * d == n * a.d; };
-        Ex pi = ode::Sym("pi");
-        auto sinVal = [&](long long n, long long d) -> Ex {
-            if (is(n, d)) {
-                if (n == 0) return ode::Num(0);
-                if (n * 6 == d) return ode::Num(ode::Rational(1, 2));
-                if (n * 4 == d) return ode::Pow(ode::Num(2), ode::Num(ode::Rational(1, 2)));
-                // fall through to sqrt forms only for the common set
-            }
-            return nullptr;
-        };
-        if (a.isZero()) {
-            if (e->name == "sin" || e->name == "tan") return ode::Num(0);
-            if (e->name == "cos") return ode::Num(1);
-        }
-        if (is(1, 6)) {
-            if (e->name == "sin") return ode::Num(ode::Rational(1, 2));
-            if (e->name == "cos") return ode::Mul(ode::Num(ode::Rational(1, 2)), ode::Pow(ode::Num(3), ode::Num(ode::Rational(1, 2))));
-            if (e->name == "tan") return ode::Mul(ode::Pow(ode::Num(3), ode::Num(ode::Rational(1, 2))), ode::Num(ode::Rational(1, 3)));
-        }
-        if (is(1, 4)) {
-            Ex s = ode::Mul(ode::Num(ode::Rational(1, 2)), ode::Pow(ode::Num(2), ode::Num(ode::Rational(1, 2))));
-            if (e->name == "sin" || e->name == "cos") return s;
-            if (e->name == "tan") return ode::Num(1);
-        }
-        if (is(1, 3)) {
-            if (e->name == "sin") return ode::Mul(ode::Num(ode::Rational(1, 2)), ode::Pow(ode::Num(3), ode::Num(ode::Rational(1, 2))));
-            if (e->name == "cos") return ode::Num(ode::Rational(1, 2));
-            if (e->name == "tan") return ode::Pow(ode::Num(3), ode::Num(ode::Rational(1, 2)));
-        }
-        if (is(1, 2)) {
-            if (e->name == "sin") return ode::Num(1);
-            if (e->name == "cos") return ode::Num(0);
-        }
-        (void)sinVal;
-        (void)pi;
+    if (e->isFunc() && e->args.size() == 1 &&
+        (e->name == "sin" || e->name == "cos" || e->name == "tan")) {
+        if (Ex value = specialAngleValue(e->name, e->args[0])) return value;
     }
     return mapArgs(e, specialAngles);
 }

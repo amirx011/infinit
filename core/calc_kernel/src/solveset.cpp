@@ -131,9 +131,6 @@ std::vector<Ex> solveCubic(const Rational& a, const Rational& b,
     } else {
         // Casus irreducibilis: three real roots, exact trigonometric form.
         const Ex m = ode::Sqrt(ode::Num(-thirdP));
-        const Rational arg = (Rational(3) * q / (Rational(2) * p)) *
-                             ode::Sqrt(ode::Num(-Rational(3) / p))->num;
-        (void)arg;
         // arccos argument is 3q/(2p) * sqrt(-3/p); keep it symbolic.
         Ex inside = ode::Mul({ode::Num(Rational(3) * q / (Rational(2) * p)),
                               ode::Sqrt(ode::Num(-Rational(3) / p))});
@@ -445,16 +442,23 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
         return approx(x) < approx(y);
     });
 
+    const Ex period = periodicTwo ? ode::Mul(ode::Num(2), ode::Sym("pi"))
+                                  : ode::Sym("pi");
+    const Ex step = ode::simplify(ode::Mul(period, invSlope));
     std::string set, plainSet;
     for (size_t i = 0; i < families.size(); ++i) {
         if (i) {
             set += " \\cup ";
             plainSet += " or ";
         }
-        set += detail::latex(families[i]);
-        plainSet += detail::plain(families[i]);
-        set += periodicTwo ? " + 2k\\pi" : " + k\\pi";
-        plainSet += periodicTwo ? " + 2*k*pi" : " + k*pi";
+        const bool zeroFamily =
+            families[i]->isNum() && families[i]->num.isZero();
+        if (!zeroFamily) {
+            set += detail::latex(families[i]) + " + ";
+            plainSet += detail::plain(families[i]) + " + ";
+        }
+        set += detail::latex(step) + "\\,k";
+        plainSet += detail::plain(step) + "*k";
     }
     if (families.empty()) {
         emptyRealSolutionSet(&out);
@@ -1289,6 +1293,25 @@ bool collectExactRoots(const Poly& p0, std::vector<RootEntry>* roots) {
     return true;
 }
 
+// Move base^power to the numerator or denominator.  The full exponent is
+// preserved: 1/(x-1)^2 must stay a double pole, not become a simple one.
+void addSignedFactor(const Ex& base, const Rational& power,
+                     std::vector<Ex>* num, std::vector<Ex>* den) {
+    if (!base || power.isZero()) return;
+    if (base->isMul()) {
+        for (const auto& f : base->args) addSignedFactor(f, power, num, den);
+        return;
+    }
+    if (base->isPow() && base->args.size() == 2 && base->args[1]->isNum()) {
+        addSignedFactor(base->args[0], power * base->args[1]->num, num, den);
+        return;
+    }
+    const Rational magnitude =
+        power.isNeg() ? Rational(-power.n, power.d) : power;
+    Ex factor = magnitude.isOne() ? base : ode::Pow(base, ode::Num(magnitude));
+    (power.isNeg() ? den : num)->push_back(factor);
+}
+
 // Split a rational expression into numerator and denominator factors without
 // expanding the quotient.
 void splitRationalFactors(const Ex& e, std::vector<Ex>* num, std::vector<Ex>* den) {
@@ -1298,19 +1321,8 @@ void splitRationalFactors(const Ex& e, std::vector<Ex>* num, std::vector<Ex>* de
         return;
     }
     if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
-        e->args[1]->num.n < 0) {
-        // 1/g^n contributes g to the denominator; nested dividers flip back.
-        Ex base = e->args[0];
-        if (base->isMul()) {
-            std::vector<Ex> inner;
-            splitRationalFactors(base, &inner, den);
-            for (const auto& f : inner) num->push_back(f);
-        } else if (base->isPow() && base->args.size() == 2 &&
-                   base->args[1]->isNum() && base->args[1]->num.n < 0) {
-            splitRationalFactors(base, num, den);
-        } else {
-            den->push_back(base);
-        }
+        e->args[1]->num.isInt()) {
+        addSignedFactor(e->args[0], e->args[1]->num, num, den);
         return;
     }
     num->push_back(e);
@@ -1562,11 +1574,12 @@ bool solveAbsInequality(const SolveRequest& req, const Ex& f,
     const Ex square = ode::Pow(arg, ode::Num(2));
     std::string set;
     if (greater) {
-        if (k.isNeg()) {
-            set = "\\mathbb{R}";
+        if (k.isNeg() || (k.isZero() && !strict)) {
+            // |u| >= 0 holds wherever u is defined; the sign chart on u^2
+            // removes poles such as the one in |1/x| >= 0.
+            set = solvePolynomialInequality(square, var, ">=");
         } else if (k.isZero()) {
-            set = strict ? solvePolynomialInequality(square, var, ">")
-                         : "\\mathbb{R}";
+            set = solvePolynomialInequality(square, var, ">");
         } else {
             const Ex diff = ode::expand(ode::Add(square, ode::Num(-(k * k))));
             set = solvePolynomialInequality(diff, var, strict ? ">" : ">=");
@@ -1631,9 +1644,19 @@ public:
         }
 
         if (p.relation != "=") {
-            SolveOutcome abs;
-            if (solveAbsInequality(req, p.expr, var, p.relation, &abs)) return abs;
-            std::string set = solvePolynomialInequality(p.expr, var, p.relation);
+            // Coefficient growth in Sturm/factorisation can exceed int64.
+            // Report that honestly rather than letting an internal overflow
+            // escape as a different error.
+            std::string set;
+            try {
+                SolveOutcome abs;
+                if (solveAbsInequality(req, p.expr, var, p.relation, &abs)) return abs;
+                set = solvePolynomialInequality(p.expr, var, p.relation);
+            } catch (const ode::OverflowError&) {
+                set.clear();
+            } catch (const std::runtime_error&) {
+                set.clear();
+            }
             if (set.empty()) {
                 SolveOutcome out;
                 out.handled = true;

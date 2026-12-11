@@ -138,6 +138,23 @@ core/calc_kernel/
   `scripts/audit/check_packaging.sh` now fails if the core library or the
   release bundle loses the kernel ABI or has an unresolved runner dependency.
 
+### Audit follow-up  ✅
+- Fixed the six mathematical findings: root/power branch in `simplifyRadicals`,
+  negative-power splitting, quadratic numerator basis in `apart`, special
+  angles restricted to rational multiples of `pi`, trig periods divided by the
+  argument slope, and the `lead == 0` binomial series in Gruntz.
+- Routing: `apart` maps to `partial_fractions`; `product` is implemented
+  exactly for finite ranges, constant powers and factorials, and reports
+  `exact.no_closed_form_product` otherwise; `product_matrix` aliases
+  `multiply`; `NumberTheoryPlugin` no longer hides the polynomial simplify
+  branch.
+- Domain: `abs(u) >= 0` respects poles; definite integrals detect trig and log
+  singularities, including interior poles, endpoints and semi-infinite ranges.
+- Engineering: immutable static registry, per-thread parse cache, Bareiss
+  determinant, Gauss-Jordan inverse, `thread_local` Gruntz dummies, quoted
+  query JSON, and overflow reported as `exact.unsupported_inequality`.
+- Regression coverage: 118/118 contract checks; all corpora remain at 100 %.
+
 ## 4. Accuracy measurement
 
 Each algorithmic plugin owns a corpus file under `core/calc_kernel/test/`.

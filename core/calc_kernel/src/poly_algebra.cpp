@@ -204,7 +204,15 @@ Ex partialFractions(const Ex& expr, const std::string& var) {
             for (const auto& a : e->args) walk(a, inDen);
         } else if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
                    e->args[1]->num.n < 0) {
-            walk(e->args[0], !inDen);
+            const Rational ex = e->args[1]->num;
+            if (ex.n == -1) {
+                walk(e->args[0], !inDen);
+            } else {
+                // base^(-k) contributes base^k to the other side.
+                Ex powered =
+                    ode::Pow(e->args[0], ode::Num(Rational(-ex.n, ex.d)));
+                (inDen ? nums : dens).push_back(powered);
+            }
         } else {
             (inDen ? dens : nums).push_back(e);
         }
@@ -258,11 +266,8 @@ Ex partialFractions(const Ex& expr, const std::string& var) {
 
     for (size_t ti = 0; ti < terms.size(); ++ti) {
         Poly basisNum;
-        if (terms[ti].base.deg() == 1) {
-            basisNum.c = {Rational(1)};
-        } else {
-            basisNum.c = {Rational(0), Rational(1)};
-        }
+        // Linear factor: a constant numerator.  Quadratic factor: A + B*x.
+        basisNum.c = {Rational(1)};
         // term = basisNum / base^power; multiply by den / base^power.
         Poly divisor = ode::polyPow(terms[ti].base, terms[ti].power);
         Poly quotient;
@@ -273,7 +278,7 @@ Ex partialFractions(const Ex& expr, const std::string& var) {
         for (int c = 0; c <= contribution.deg() && c < rows; ++c)
             A[c][offset[ti]] = contribution.c[c];
         if (terms[ti].base.deg() == 2) {
-            Poly contribution2 = ode::polyMul(Poly{{Rational(0), Rational(0), Rational(1)}},
+            Poly contribution2 = ode::polyMul(Poly{{Rational(0), Rational(1)}},
                                               quotient);
             for (int c = 0; c <= contribution2.deg() && c < rows; ++c)
                 A[c][offset[ti] + 1] = contribution2.c[c];

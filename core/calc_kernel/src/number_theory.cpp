@@ -3,6 +3,7 @@
 #include "plugins.hpp"
 
 #include "internal.hpp"
+#include "numeric.hpp"
 #include "plugin_util.hpp"
 
 #include "calc_kernel/core/plugin.hpp"
@@ -190,9 +191,8 @@ Ex simplifyRadicals(const Ex& e) {
     if (e->isPow() && e->args.size() == 2) {
         const Ex base = simplifyRadicals(e->args[0]);
         const Ex exp = e->args[1];
-        if (exp->isNum() && exp->num.d == 1 && exp->num.n > 1 && base->isNum()) {
-            const long long k = exp->num.n;
-            return simplifyIntegerRoot(base->num.n, base->num.d, int(k));
+        if (exp->isNum() && exp->num.n == 1 && exp->num.d > 1 && base->isNum()) {
+            return simplifyIntegerRoot(base->num.n, base->num.d, int(exp->num.d));
         }
         if (exp->isNum() && exp->num.n == 1 && exp->num.d == 2) {
             // Nested radical: a + b*sqrt(c)
@@ -273,9 +273,15 @@ public:
         const std::string& a = req.requested_action;
         if (a == "simplify") {
             // Numeric/constant simplification belongs here; a trigonometric
-            // expression must reach the Fu pipeline instead.
+            // expression must reach the Fu pipeline.  Algebraic expressions
+            // with a free variable go to PolyAlgebraPlugin, whose simplify
+            // branch was otherwise unreachable at this priority.
             detail::ParsedInput p = detail::parseInput(req.expression, req.variable);
-            return p.ok && !detail::hasTrig(p.expr);
+            if (!p.ok || detail::hasTrig(p.expr)) return false;
+            if (p.is_call && (p.call == "sqrt" || p.call == "root")) return true;
+            bool constant = false;
+            try { ode::evalReal(p.expr, {}, &constant); } catch (...) { constant = false; }
+            return constant;
         }
         return a == "prime_factor" || a == "gcd" || a == "lcm" ||
                a == "isprime";

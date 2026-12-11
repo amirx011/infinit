@@ -124,7 +124,7 @@ int main() {
     {
         Json r = eval("sin(x) = 0");
         expect(flag(r, "closed_form"), "trig equation is exact");
-        expect(field(r, "solution_set").find("k\\pi") != std::string::npos,
+        expect(field(r, "solution_set").find("\\pi\\,k") != std::string::npos,
                "trig equation returns an image set");
     }
     {
@@ -307,7 +307,7 @@ int main() {
           "scaled absolute value inequality");
     check(eval("abs(x) <= 0"), "abs(x) <= 0", "\\{0\\}",
           "absolute value bounded by zero is a single point");
-    check(eval("abs(x) > -1"), "abs(x) > -1", "\\mathbb{R}",
+    check(eval("abs(x) > -1"), "abs(x) > -1", "(-\\infty,\\infty)",
           "absolute value exceeds a negative bound everywhere");
     check(eval("abs(x^2 - 1) <= 3"), "abs(x^2 - 1) <= 3", "[-2,2]",
           "absolute value of a polynomial");
@@ -326,11 +326,11 @@ int main() {
           "\\{-\\sqrt{2}\\} \\cup \\{\\sqrt{2}\\}",
           "even multiplicity roots become isolated points");
     check(eval("sin(x) + cos(x) = 0"), "sin(x) + cos(x) = 0",
-          "-1/4*pi + k*pi", "homogeneous sine/cosine equation");
+          "-1/4*pi + pi*k", "homogeneous sine/cosine equation");
     {
         Json r = eval("cos(x)^2 = 1/4");
         expect(flag(r, "closed_form"), "squared trigonometric equation is exact");
-        expect(field(r, "solution_set").find("2k\\pi") != std::string::npos,
+        expect(field(r, "solution_set").find("2\\pi\\,k") != std::string::npos,
                "squared trigonometric equation returns an image set");
     }
     {
@@ -340,8 +340,52 @@ int main() {
         expect(sols && sols->array.size() == 4, "biquadratic has four real roots");
     }
 
+    // --------------------------------------------------- audit regressions
+    check(eval("9^2"), "9^2", "81", "integer powers are powers, not roots");
+    check(eval("8^(1/3)"), "8^(1/3)", "2", "rational radicals are simplified");
+    check(eval("apart(1/(x - 1)^2)"), "apart(1/(x - 1)^2)", "1/(x - 1)^2",
+          "apart keeps a repeated denominator");
+    check(eval("apart(1/(x*(x^2 + 1)))"), "apart(1/(x*(x^2 + 1)))",
+          "1/x - x/(x^2 + 1)", "apart uses the right quadratic numerator");
+    check(eval("1/(x-1)^2 < 0"), "1/(x-1)^2 < 0", "\\varnothing",
+          "an even pole has no negative values");
+    check(eval("abs(1/x) >= 0"), "abs(1/x) >= 0",
+          "(-\\infty,0) \\cup (0,\\infty)", "absolute value excludes the pole");
+    check(eval("sin(pi/6)"), "sin(pi/6)", "1/2", "special angle in pi");
+    check(eval("sin(1/6)"), "sin(1/6)", "sin(1/6)", "plain radians stay symbolic");
+    check(eval("cos(1/2)"), "cos(1/2)", "cos(1/2)", "plain radians stay symbolic");
+    {
+        Json r = eval("sin(2*x) = 1/2");
+        expect(field(r, "solution_set").find("\\pi\\,k") != std::string::npos,
+               "trig period follows the argument's slope");
+    }
+    check(eval("limit((1/(1 + 1/x) - 1 + 1/x)*x^2, x, oo)"),
+          "limit((1/(1 + 1/x) - 1 + 1/x)*x^2, x, oo)", "1",
+          "series of a negative power");
+    check(eval("limit((1/(1+1/x)^2 - 1 + 2/x)*x^2, x, oo)"),
+          "limit((1/(1+1/x)^2 - 1 + 2/x)*x^2, x, oo)", "3",
+          "series of a squared negative power");
+    check(eval("integral(tan(x), x, 0, pi)"), "integral(tan(x), x, 0, pi)",
+          "divergent", "a trigonometric interior pole is divergent");
+    check(eval("integral(1/sqrt(x), x, 0, 1)"), "integral(1/sqrt(x), x, 0, 1)", "2",
+          "an integrable endpoint singularity converges");
+    check(eval("product(k, k, 1, 5)"), "product(k, k, 1, 5)", "120",
+          "finite product");
+    check(eval("product(2, k, 1, n)"), "product(2, k, 1, n)", "2^(n)",
+          "constant product");
+    check(eval("product(k, k, 1, n)"), "product(k, k, 1, n)", "n!",
+          "factorial product");
+
     // ---------------------------------------------------------------- matrices
     check(eval("det([[1,2],[3,4]])"), "det([[1,2],[3,4]])", "-2", "2x2 determinant");
+    check(eval("det([[1,2,3,4],[5,6,7,8],[9,10,11,13],[2,0,1,3]])"),
+          "det([[1,2,3,4],[5,6,7,8],[9,10,11,13],[2,0,1,3]])", "12",
+          "4x4 determinant");
+    check(eval("det([[x,1,0],[1,x,1],[0,1,x]])"),
+          "det([[x,1,0],[1,x,1],[0,1,x]])", "x^3 - 2*x",
+          "symbolic determinant");
+    check(eval("inverse([[1,2],[3,4]])"), "inverse([[1,2],[3,4]])",
+          "[[-2,1],[3/2,-1/2]]", "2x2 inverse");
     check(eval("rank([[1,2],[2,4]])"), "rank([[1,2],[2,4]])", "1", "matrix rank");
 
     // ------------------------------------------------------- strict policy guard

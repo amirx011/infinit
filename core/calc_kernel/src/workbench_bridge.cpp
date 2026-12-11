@@ -80,29 +80,86 @@ bool parseMatrix(const std::string& text, Matrix* out) {
     return true;
 }
 
+Ex exactQuotient(const Ex& numerator, const Ex& denominator) {
+    Ex value = ode::Mul(numerator, ode::Pow(denominator, ode::Num(-1)));
+    return detail::simplifyExact(ode::cancelCommon(ode::together(value)));
+}
+
+// Bareiss fraction-free elimination.  The old cofactor expansion was O(n!);
+// this is O(n^3) and stays exact.
 Ex determinant(const Matrix& A) {
     const size_t n = A.size();
     if (n == 0 || A[0].size() != n) return nullptr;
-    if (n == 1) return A[0][0];
-    if (n == 2)
-        return detail::simplifyExact(ode::Add(ode::Mul(A[0][0], A[1][1]),
-                                              ode::Mul(ode::Num(-1), ode::Mul(A[0][1], A[1][0]))));
-    Ex sum = ode::Num(0);
-    for (size_t col = 0; col < n; ++col) {
-        Matrix minor;
-        for (size_t i = 1; i < n; ++i) {
-            std::vector<Ex> row;
-            for (size_t j = 0; j < n; ++j)
-                if (j != col) row.push_back(A[i][j]);
-            minor.push_back(row);
+    Matrix M = A;
+    int sign = 1;
+    Ex previous = ode::Num(1);
+    for (size_t k = 0; k + 1 < n; ++k) {
+        if (detail::simplifyExact(M[k][k])->isZero()) {
+            size_t pivot = n;
+            for (size_t r = k + 1; r < n; ++r) {
+                if (!detail::simplifyExact(M[r][k])->isZero()) {
+                    pivot = r;
+                    break;
+                }
+            }
+            if (pivot == n) return ode::Num(0);
+            std::swap(M[pivot], M[k]);
+            sign = -sign;
         }
-        Ex d = determinant(minor);
-        if (!d) return nullptr;
-        Ex term = ode::Mul({A[0][col], d});
-        if (col % 2) term = ode::Mul(ode::Num(-1), term);
-        sum = ode::Add(sum, term);
+        const Ex pivotValue = M[k][k];
+        for (size_t i = k + 1; i < n; ++i) {
+            for (size_t j = k + 1; j < n; ++j) {
+                Ex numerator = ode::Add(
+                    ode::Mul(M[i][j], pivotValue),
+                    ode::Mul(ode::Num(-1), ode::Mul(M[i][k], M[k][j])));
+                M[i][j] = exactQuotient(numerator, previous);
+            }
+            M[i][k] = ode::Num(0);
+        }
+        previous = pivotValue;
     }
-    return detail::simplifyExact(sum);
+    Ex value = detail::simplifyExact(M[n - 1][n - 1]);
+    if (sign < 0) value = ode::Mul(ode::Num(-1), value);
+    return value;
+}
+
+// Gauss-Jordan elimination over the same exact field: O(n^3) instead of
+// calling the determinant n^2 times for the adjugate.
+bool invert(const Matrix& A, Matrix* out) {
+    const size_t n = A.size();
+    if (n == 0 || A[0].size() != n) return false;
+    std::vector<std::vector<Ex>> M(n, std::vector<Ex>(2 * n));
+    for (size_t i = 0; i < n; ++i) {
+        for (size_t j = 0; j < n; ++j) M[i][j] = A[i][j];
+        for (size_t j = 0; j < n; ++j)
+            M[i][n + j] = (i == j) ? ode::Num(1) : ode::Num(0);
+    }
+    for (size_t col = 0; col < n; ++col) {
+        size_t pivot = n;
+        for (size_t r = col; r < n; ++r) {
+            if (!detail::simplifyExact(M[r][col])->isZero()) {
+                pivot = r;
+                break;
+            }
+        }
+        if (pivot == n) return false;
+        std::swap(M[pivot], M[col]);
+        const Ex pivotValue = M[col][col];
+        for (size_t j = 0; j < 2 * n; ++j)
+            M[col][j] = exactQuotient(M[col][j], pivotValue);
+        for (size_t r = 0; r < n; ++r) {
+            if (r == col) continue;
+            const Ex factor = detail::simplifyExact(M[r][col]);
+            if (factor->isZero()) continue;
+            for (size_t j = 0; j < 2 * n; ++j)
+                M[r][j] = detail::simplifyExact(ode::Add(
+                    M[r][j], ode::Mul(ode::Num(-1), ode::Mul(factor, M[col][j]))));
+        }
+    }
+    out->assign(n, std::vector<Ex>(n));
+    for (size_t i = 0; i < n; ++i)
+        for (size_t j = 0; j < n; ++j) (*out)[i][j] = M[i][n + j];
+    return true;
 }
 
 Ex rankOf(Matrix A) {
@@ -189,14 +246,15 @@ public:
         if (!p.ok || !p.is_call) return {};
 
         if (p.call == "det" || p.call == "inverse" || p.call == "rank" ||
-            p.call == "transpose" || p.call == "multiply") {
+            p.call == "transpose" || p.call == "multiply" ||
+            p.call == "product_matrix") {
             if (p.call_args.empty()) return {};
             Matrix A;
             if (!parseMatrix(p.call_args[0], &A)) return {};
             SolveOutcome out;
             out.handled = true;
             out.numeric_only = false;
-            if (p.call == "multiply") {
+            if (p.call == "multiply" || p.call == "product_matrix") {
                 if (p.call_args.size() < 2) return {};
                 Matrix B;
                 if (!parseMatrix(p.call_args[1], &B)) return {};
@@ -236,25 +294,11 @@ public:
                 out.diagnostic_code = "matrix.singular";
                 return out;
             }
-            const size_t n = A.size();
-            Matrix inv(n, std::vector<Ex>(n));
-            for (size_t i = 0; i < n; ++i) {
-                for (size_t j = 0; j < n; ++j) {
-                    Matrix minor;
-                    for (size_t r = 0; r < n; ++r) {
-                        if (r == j) continue;
-                        std::vector<Ex> row;
-                        for (size_t c = 0; c < n; ++c) {
-                            if (c == i) continue;
-                            row.push_back(A[r][c]);
-                        }
-                        minor.push_back(row);
-                    }
-                    Ex cof = determinant(minor);
-                    if (!cof) return {};
-                    if ((i + j) % 2) cof = ode::Mul(ode::Num(-1), cof);
-                    inv[i][j] = detail::simplifyExact(ode::Mul(cof, ode::Pow(d, ode::Num(-1))));
-                }
+            Matrix inv;
+            if (!invert(A, &inv)) {
+                out.closed_form = false;
+                out.diagnostic_code = "matrix.singular";
+                return out;
             }
             out.closed_form = true;
             out.result_expr = matrixText(inv);

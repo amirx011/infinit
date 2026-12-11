@@ -1,7 +1,7 @@
 # General Calculator Kernel — Accuracy Report
 
-Status: steps 1–7 of `docs/general_calculator_v2.md` are implemented; step 8
-(hardening) is in review.
+Status: steps 1–8 of `docs/general_calculator_v2.md` are implemented, and the
+code-audit follow-up below is complete.
 Last measured: 2026-12-11, engine `calc_kernel/2`.
 
 Every corpus runs against the kernel through `calc_kernel_eval_json`; SymPy is
@@ -197,13 +197,40 @@ polynomial ranges.  `sum(1/n^3, n=1, inf)` and other cases without a closed
 form report `closed_form = false` and `exact.no_closed_form_sum`; they are
 never replaced by a numeric partial sum.
 
+## Code-audit follow-up
+
+A technical audit of `core/calc_kernel` reported six mathematical bugs, four
+routing problems and several edge cases.  All of them are fixed and covered by
+contract tests or corpus cases:
+
+| Finding | Fix |
+| --- | --- |
+| `simplifyRadicals` treated integer powers as roots | The branch now matches `n == 1 && d > 1`; `9^2 = 81` and `8^(1/3) = 2`. |
+| Negative powers lost their exponent in rational splitting | `splitRationalFactors` keeps `base^k`, so `1/(x-1)^2 < 0` is empty and `apart(1/(x-1)^2)` is unchanged. |
+| `partialFractions` used `x`, `x^2` as the quadratic numerator basis | It now uses `1`, `x`; `apart(1/(x*(x^2+1))) = 1/x - x/(x^2+1)`. |
+| Special angles were applied to raw radians | The table runs only when the argument is a rational multiple of `pi`; `sin(pi/6) = 1/2` but `sin(1/6)` and `cos(1/2)` stay symbolic.  The implementation now covers the full circle through quadrant symmetry. |
+| Trig periods ignored the argument slope; `solveCubic` had a dead read | The step is `period / slope`; `sin(2x) = 1/2` returns `pi*k` families.  The dead line is gone. |
+| Gruntz expanded negative powers with leading term zero at first order only | The binomial path is used for every leading term; `((1/(1+1/x))-1+1/x)x^2 -> 1` and the squared variant `-> 3`. |
+| `apart` was not routed to `partial_fractions` | Explicit mapping added. |
+| `product` was advertised but unhandled; `product_matrix` was dead | `product` is implemented (finite products, constant powers, `n!`) and reports `exact.no_closed_form_product` otherwise; `product_matrix` is an alias of `multiply`. |
+| `NumberTheoryPlugin` swallowed every non-trig `simplify`, leaving the polynomial simplify branch unreachable | It now handles only constants and root calls; algebraic expressions reach `PolyAlgebraPlugin`. |
+| `abs(u) >= 0` returned all reals without checking the domain | The sign chart runs on `u^2`; `abs(1/x) >= 0` is `(-inf,0) union (0,inf)`. |
+| Registry and parsing were rebuilt per request | The registry is one immutable static; `parseInput` has a per-thread one-entry cache. |
+| Determinant was `O(n!)` and inverse called it `n^2` times | Bareiss fraction-free elimination and Gauss-Jordan inversion, both `O(n^3)` and exact. |
+| Non-polynomial singularities were missed in definite integrals | `tan/cot/sec/csc` poles and logarithm zeros are collected exactly; the integrand and antiderivative are checked by one-sided limits.  `int(tan x, 0, pi)` is divergent, while `int(1/sqrt(x), 0, 1) = 2` still converges.  Semi-infinite ranges with an unbounded trig argument are divergent. |
+| Gruntz dummy counter was process-global | It is `thread_local`. |
+| The query tool built JSON by string concatenation | It uses `detail::quoteJson`. |
+| Rational overflow could escape from Sturm/factorisation | Overflow is caught in the inequality path and reported as `exact.unsupported_inequality`; rational arithmetic itself is checked. |
+
 ## Kernel contract tests
 
-`core/build/calc_kernel/calc_kernel_test`: **98 / 98** checks pass.  They cover
+`core/build/calc_kernel/calc_kernel_test`: **118 / 118** checks pass.  They cover
 the strict-exact policy guard, MathIR/JSON round-trip, radicals, integer
 factorization, exact solving (polynomial, exponential, logarithmic, absolute-value,
 trigonometric image sets), rational inequalities, limits, derivatives,
-integrals, exact sums, trigonometric identities, and the matrix/ODE bridge.
+integrals, exact sums and products, trigonometric identities and special
+angles, repeated poles, determinant/inverse algorithms, and the matrix/ODE
+bridge.
 
 ## Packaged build
 

@@ -104,13 +104,15 @@ bool isActionCall(const std::string& name) {
         "integrate", "int", "lim", "limit", "sum", "series", "product",
         "gcd", "lcm", "prime_factor", "factor_integer", "isprime", "sqrt",
         "root", "apart", "partial_fractions", "det", "inverse", "rank",
-        "transpose", "multiply", "ode", "dsolve"};
+        "transpose", "multiply", "product_matrix", "ode", "dsolve"};
     for (const char* n : kNames)
         if (name == n) return true;
     return false;
 }
 
-ParsedInput parseInput(const std::string& text, const std::string& variable) {
+namespace {
+
+ParsedInput parseInputUncached(const std::string& text, const std::string& variable) {
     ParsedInput p;
     p.variable = variable.empty() ? "x" : variable;
     const std::string t = trim(text);
@@ -204,6 +206,27 @@ ParsedInput parseInput(const std::string& text, const std::string& variable) {
         p.error = e.what();
     }
     return p;
+}
+
+} // namespace
+
+ParsedInput parseInput(const std::string& text, const std::string& variable) {
+    // One request parses the same expression several times (dispatch,
+    // can_handle and execute).  A per-thread one-entry cache removes that
+    // duplicate work without sharing mutable state between requests.
+    struct Cache {
+        std::string text;
+        std::string variable;
+        ParsedInput value;
+        bool valid{false};
+    };
+    static thread_local Cache cache;
+    const std::string key = variable.empty() ? "x" : variable;
+    if (cache.valid && cache.text == text && cache.variable == key)
+        return cache.value;
+    ParsedInput value = parseInputUncached(text, key);
+    cache = {text, key, value, true};
+    return value;
 }
 
 IRPtr irFromExpr(const Ex& e) {

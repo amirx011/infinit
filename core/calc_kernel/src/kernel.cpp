@@ -39,6 +39,7 @@ std::string resolveAction(const SolveRequest& req, const ParsedInput& p) {
         if (c == "integral" || c == "integrate" || c == "int") return "integrate";
         if (c == "diff" || c == "derivative" || c == "differentiate") return "differentiate";
         if (c == "factor" || c == "factorize") return "factor";
+        if (c == "apart" || c == "partial_fractions") return "partial_fractions";
         if (c == "expand") return "expand";
         if (c == "simplify") return "simplify";
         if (c == "solve" || c == "roots") return "solve";
@@ -118,13 +119,18 @@ std::string evalJson(const std::string& request_json) {
     ParsedInput parsed = detail::parseInput(expression, req.variable);
     req.requested_action = resolveAction(req, parsed);
 
-    SolverRegistry registry;
-    registry.register_plugin(makeCalculusPlugin());
-    registry.register_plugin(makeSolvesetPlugin());
-    registry.register_plugin(makePolyAlgebraPlugin());
-    registry.register_plugin(makeTrigFuPlugin());
-    registry.register_plugin(makeNumberTheoryPlugin());
-    registry.register_plugin(makeWorkbenchBridgePlugin());
+    // The plugins are stateless, so one immutable registry serves every
+    // request instead of rebuilding six heap objects per call.
+    static const SolverRegistry registry = [] {
+        SolverRegistry built;
+        built.register_plugin(makeCalculusPlugin());
+        built.register_plugin(makeSolvesetPlugin());
+        built.register_plugin(makePolyAlgebraPlugin());
+        built.register_plugin(makeTrigFuPlugin());
+        built.register_plugin(makeNumberTheoryPlugin());
+        built.register_plugin(makeWorkbenchBridgePlugin());
+        return built;
+    }();
 
     SolveOutcome outcome;
     try {
