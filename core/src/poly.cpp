@@ -323,7 +323,7 @@ static Ex integrateQuadraticPower(Rational A, Rational B, Rational p, Rational q
     Ex term = Mul(Add(Mul(Num(2), X), Num(p)),
                   Num(Rational(1, (k - 1))), Pow(Num(Delta), Num(-1)), Pow(Q, Num(1 - k)));
     Ex prev = integrateQuadraticPower(Rational(0), Rational(1), p, q, k - 1, x);
-    term = Add(term, Mul(Num(Rational(2 * k - 3, k - 1)), Pow(Num(Delta), Num(-1)), prev));
+    term = Add(term, Mul(Num(Rational(2 * (2 * k - 3), k - 1)), Pow(Num(Delta), Num(-1)), prev));
     out = Add(out, Mul(Num(C), term));
     return out;
 }

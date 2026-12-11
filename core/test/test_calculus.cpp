@@ -213,10 +213,17 @@ int main() {
         Result b = integrateExpression("sec(x)^(3/2)", "x", "en");
         expect(!a.closedForm, "sin(x)^(2/3) is not integrated as sin(x)^2");
         expect(!b.closedForm, "sec(x)^(3/2) is not integrated as sec(x)^3");
-        // Two sine factors need product-to-sum; overwriting the first one
-        // silently dropped a factor.
+        // Two sine factors are handled by product-to-sum.
         Result c = integrateExpression("sin(x)*sin(3*x)", "x", "en");
-        expect(!c.closedForm, "sin(x)*sin(3*x) is not integrated with a dropped factor");
+        expect(c.ok && c.closedForm, "sin(x)*sin(3*x) integrates by product-to-sum");
+        if (c.ok && c.solution) {
+            Ex back = diff(c.solution, "x");
+            expect(numericallyZero(Add(back, Mul(Num(-1), parseExpr("sin(x)*sin(3*x)"))),
+                                   {"x"}, 8, 1e-7),
+                   "the product-to-sum antiderivative differentiates back");
+        } else {
+            expect(false, "sin(x)*sin(3*x) has a usable antiderivative");
+        }
     }
     {
         // A repeated quadratic factor: ∫ dx/(x+1)^2 = -1/(x+1).

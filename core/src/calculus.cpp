@@ -173,6 +173,42 @@ static void collectSubCandidates(const Ex& a, const Ex& whole, std::vector<Ex>& 
     for (auto& x : a->args) collectSubCandidates(x, whole, out);
 }
 
+static Ex replaceEvenPowers(const Ex& e, const std::string& x, const Ex& u) {
+    if (!e) return nullptr;
+    if (e->isSym(x)) return nullptr;
+    if (e->isPow() && e->args.size() == 2 && e->args[0]->isSym(x) &&
+        e->args[1]->isNum() && e->args[1]->num.isInt()) {
+        const long long n = e->args[1]->num.n;
+        if (n % 2 == 0) return Pow(u, Num(Rational(n, 2)));
+        return nullptr;
+    }
+    if (e->isAdd() || e->isMul()) {
+        std::vector<Ex> v;
+        for (const auto& a : e->args) {
+            Ex r = replaceEvenPowers(a, x, u);
+            if (!r) return nullptr;
+            v.push_back(r);
+        }
+        return e->isAdd() ? Add(v) : Mul(v);
+    }
+    if (e->isPow()) {
+        Ex b = replaceEvenPowers(e->args[0], x, u);
+        Ex q = replaceEvenPowers(e->args[1], x, u);
+        if (!b || !q) return nullptr;
+        return Pow(b, q);
+    }
+    if (e->isFunc()) {
+        std::vector<Ex> v;
+        for (const auto& a : e->args) {
+            Ex r = replaceEvenPowers(a, x, u);
+            if (!r) return nullptr;
+            v.push_back(r);
+        }
+        return Fn(e->name, v);
+    }
+    return e;
+}
+
 struct Integrator {
     std::string x;
     int depth = 0;
@@ -255,6 +291,12 @@ struct Integrator {
             if (g) { method = "rational"; return g; }
         }
 
+        // f = x * R(x^2): u = x^2.
+        {
+            Ex g = tryOddSquare(f);
+            if (g) { method = "substitution"; return g; }
+        }
+
         // u-substitution
         {
             Ex g = trySubstitution(f);
@@ -286,6 +328,18 @@ struct Integrator {
         // trigonometric powers
         {
             Ex g = tryTrigPower(f);
+            if (g) { method = "trig"; return g; }
+        }
+
+        // hyperbolic functions through exponentials
+        {
+            Ex g = tryHyperbolicRewrite(f);
+            if (g) { method = "rewrite"; return g; }
+        }
+
+        // product-to-sum identities for a product of two trig factors
+        {
+            Ex g = tryProductToSum(f);
             if (g) { method = "trig"; return g; }
         }
 
@@ -522,6 +576,50 @@ struct Integrator {
                     return Mul(Pow(b, Num(np)), Pow(Num(a->num * np), Num(-1)));
                 }
             }
+            // 1/(1 + cos u) = 1/2 sec^2(u/2) and 1/(1 - cos u) = 1/2 csc^2(u/2).
+            if (f->isPow() && f->args.size() == 2 && f->args[1]->isNum() &&
+                f->args[1]->num == Rational(-1)) {
+                Ex den = f->args[0];
+                if (den && den->isAdd()) {
+                    Rational constant(0);
+                    Ex cosTerm;
+                    Rational cosSign(0);
+                    bool ok = true;
+                    for (const auto& t : den->args) {
+                        Ex factor = t, sign = Num(1);
+                        if (t->isMul()) {
+                            std::vector<Ex> rest;
+                            for (const auto& q : t->args) {
+                                if (q->isNum()) sign = Mul(sign, q);
+                                else rest.push_back(q);
+                            }
+                            factor = rest.size() == 1 ? rest[0] : Mul(rest);
+                        }
+                        if (factor->isFunc("cos") && factor->args.size() == 1 &&
+                            !cosTerm) {
+                            cosTerm = factor;
+                            cosSign = sign->isNum() ? sign->num : Rational(0);
+                        } else if (!dependsOn(t, x)) {
+                            constant = constant + (t->isNum() ? t->num : Rational(0));
+                        } else {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (ok && cosTerm && constant == Rational(1) &&
+                        (cosSign == Rational(1) || cosSign == Rational(-1))) {
+                        Ex aa, bb;
+                        if (linearIn(cosTerm->args[0], x, aa, bb) && aa->isNum()) {
+                            Ex half = Mul(Num(Rational(1, 2)), cosTerm->args[0]);
+                            Ex coef = Pow(aa, Num(-1));
+                            if (cosSign == Rational(1))
+                                return Mul(coef, Fn("tan", {half}));
+                            return Mul(Num(-1), coef, Fn("cot", {half}));
+                        }
+                    }
+                }
+            }
+
             // sqrt of quadratic: sqrt(a x^2 + b x + c)
             if (e->isNum() && e->num == Rational(1, 2)) {
                 Ex a, bq, c;
@@ -1080,6 +1178,95 @@ struct Integrator {
         if (equals(g, f)) return nullptr;
         g = simplify(expand(g));
         if (equals(g, f)) return nullptr;
+        Ex r = run(g);
+        if (hasIntegral(r)) return nullptr;
+        return r;
+    }
+
+    // Product-to-sum: sin a cos b = (sin(a+b) + sin(a-b))/2, and the three
+    // companion identities.  This turns products of two trig factors into a
+    // sum the table integrates directly.
+    Ex tryProductToSum(const Ex& f) {
+        if (!f->isMul()) return nullptr;
+        Ex trig[2];
+        int n = 0;
+        for (const auto& t : f->args) {
+            if (t->isFunc() && (t->name == "sin" || t->name == "cos") &&
+                t->args.size() == 1) {
+                if (n >= 2) return nullptr;
+                trig[n++] = t;
+            } else if (dependsOn(t, x)) {
+                return nullptr;
+            }
+        }
+        if (n != 2) return nullptr;
+        Ex a = trig[0]->args[0], b = trig[1]->args[0];
+        const bool s1 = trig[0]->name == "sin", s2 = trig[1]->name == "sin";
+        Ex sum = Add(a, b);
+        Ex diff = Add(a, Mul(Num(-1), b));
+        Ex rewritten;
+        if (s1 != s2) {
+            Ex neg = s1 ? diff : Add(b, Mul(Num(-1), a));
+            rewritten = Mul(Num(Rational(1, 2)),
+                            Add(Fn("sin", {sum}), Fn("sin", {neg})));
+        } else if (!s1) {
+            rewritten = Mul(Num(Rational(1, 2)),
+                            Add(Fn("cos", {diff}), Fn("cos", {sum})));
+        } else {
+            rewritten = Mul(Num(Rational(1, 2)),
+                            Add(Fn("cos", {diff}), Mul(Num(-1), Fn("cos", {sum}))));
+        }
+        Ex r = run(simplify(expand(rewritten)));
+        if (hasIntegral(r)) return nullptr;
+        return r;
+    }
+
+    // f = x * R(x^2): substitute u = x^2, so the integral is 1/2 ∫ R(u) du.
+    // This covers x/(1+x^4), x^3/(1+x^4) and similar odd-power numerators.
+    Ex tryOddSquare(const Ex& f) {
+        if (!f->isMul()) return nullptr;
+        Ex g = simplify(Mul(f, Pow(Sym(x), Num(-1))));
+        Ex u = Sym("__u");
+        Ex h = replaceEvenPowers(g, x, u);
+        if (!h || dependsOn(h, x)) return nullptr;
+        Ex F = Integrator{"__u", depth + 1}.run(Mul(Num(Rational(1, 2)), h));
+        if (hasIntegral(F)) return nullptr;
+        return substituteExpr(F, u, Pow(Sym(x), Num(2)));
+    }
+
+    // Rewrite sinh/cosh/tanh through exponentials; the exponential
+    // substitution then handles any polynomial combination of them.
+    Ex tryHyperbolicRewrite(const Ex& f) {
+        bool changed = false;
+        std::function<Ex(const Ex&)> rw = [&](const Ex& e) -> Ex {
+            if (!e) return e;
+            if (e->isFunc() && e->args.size() == 1 &&
+                (e->name == "sinh" || e->name == "cosh" || e->name == "tanh")) {
+                Ex u = e->args[0];
+                Ex ep = Fn("exp", {u}), en = Fn("exp", {Mul(Num(-1), u)});
+                changed = true;
+                if (e->name == "sinh")
+                    return Mul(Num(Rational(1, 2)), Add(ep, Mul(Num(-1), en)));
+                if (e->name == "cosh")
+                    return Mul(Num(Rational(1, 2)), Add(ep, en));
+                return Mul(Add(ep, Mul(Num(-1), en)),
+                           Pow(Add(ep, en), Num(-1)));
+            }
+            if (e->args.empty()) return e;
+            std::vector<Ex> v;
+            for (const auto& a : e->args) v.push_back(rw(a));
+            switch (e->kind) {
+                case Kind::Add: return Add(v);
+                case Kind::Mul: return Mul(v);
+                case Kind::Pow: return Pow(v[0], v[1]);
+                case Kind::Func: return Fn(e->name, v);
+                default: return e;
+            }
+        };
+        Ex g = rw(f);
+        if (!changed) return nullptr;
+        g = simplify(expand(g));
+        if (sizeOf(g) > 2000) return nullptr;
         Ex r = run(g);
         if (hasIntegral(r)) return nullptr;
         return r;

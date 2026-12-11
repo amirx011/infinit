@@ -131,6 +131,31 @@ ParsedInput parseInput(const std::string& text, const std::string& variable) {
                 p.expr = nullptr;
             }
         }
+        // sqrt(...) and root(..., k) are both actions and ordinary functions.
+        // Rebuild the mathematical expression so a nested use such as
+        // integral(sqrt(x), x) keeps the radical instead of its argument.
+        if (p.call == "sqrt" && p.call_args.size() == 1) {
+            try {
+                Ex arg = ode::parseODEExpr(p.call_args[0], p.variable, nullptr,
+                                           {p.variable, "e", "pi"});
+                p.expr = ode::Pow(arg, ode::Num(ode::Rational(1, 2)));
+                p.lhs = p.expr;
+            } catch (...) {
+                p.expr = nullptr;
+            }
+        } else if (p.call == "root" && p.call_args.size() >= 2 &&
+                   !p.call_args[0].empty()) {
+            try {
+                Ex arg = ode::parseODEExpr(p.call_args[0], p.variable, nullptr,
+                                           {p.variable, "e", "pi"});
+                long long k = std::stoll(p.call_args[1]);
+                if (k >= 2)
+                    p.expr = ode::Pow(arg, ode::Num(ode::Rational(1, k)));
+                p.lhs = p.expr;
+            } catch (...) {
+                p.expr = nullptr;
+            }
+        }
         return p;
     }
 
