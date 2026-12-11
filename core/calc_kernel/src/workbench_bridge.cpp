@@ -1,0 +1,293 @@
+// Infinit Lab — bridge to the existing exact workbenches (matrices, ODE).
+// SPDX-License-Identifier: Apache-2.0
+#include "plugins.hpp"
+
+#include "internal.hpp"
+#include "plugin_util.hpp"
+
+#include "calc_kernel/core/plugin.hpp"
+#include "solver.hpp"
+
+#include <algorithm>
+#include <stdexcept>
+
+namespace calc_kernel {
+namespace {
+
+using detail::Ex;
+
+using Matrix = std::vector<std::vector<Ex>>;
+
+bool parseMatrix(const std::string& text, Matrix* out) {
+    const std::string t = detail::trim(text);
+    if (t.size() < 2 || t.front() != '[' || t.back() != ']') return false;
+    const std::string body = t.substr(1, t.size() - 2);
+
+    // Split the body into rows at top-level '[' ... ']' groups.  A flat
+    // "a,b,c" body is accepted as a single row.
+    std::vector<std::string> rows;
+    std::string cur;
+    int depth = 0;
+    for (char c : body) {
+        if (c == '[') {
+            if (depth == 0) cur.clear();
+            ++depth;
+            continue;
+        }
+        if (c == ']') {
+            --depth;
+            if (depth == 0) {
+                rows.push_back(detail::trim(cur));
+                cur.clear();
+                continue;
+            }
+        }
+        if (depth > 0) cur.push_back(c);
+    }
+    if (rows.empty()) rows.push_back(detail::trim(body));
+
+    out->clear();
+    for (const auto& rowText : rows) {
+        if (rowText.empty()) return false;
+        std::vector<Ex> row;
+        std::string cell;
+        int paren = 0;
+        auto flush = [&]() -> bool {
+            const std::string c = detail::trim(cell);
+            cell.clear();
+            if (c.empty()) return false;
+            detail::ParsedInput p = detail::parseInput(c, "x");
+            if (!p.ok) return false;
+            row.push_back(p.expr);
+            return true;
+        };
+        for (char c : rowText) {
+            if (c == '(') ++paren;
+            else if (c == ')') --paren;
+            if ((c == ',' || c == ';') && paren == 0) {
+                if (!flush()) return false;
+            } else {
+                cell.push_back(c);
+            }
+        }
+        if (!flush()) return false;
+        out->push_back(row);
+    }
+    if (out->empty()) return false;
+    const size_t cols = out->front().size();
+    for (const auto& r : *out)
+        if (r.size() != cols) return false;
+    return true;
+}
+
+Ex determinant(const Matrix& A) {
+    const size_t n = A.size();
+    if (n == 0 || A[0].size() != n) return nullptr;
+    if (n == 1) return A[0][0];
+    if (n == 2)
+        return detail::simplifyExact(ode::Add(ode::Mul(A[0][0], A[1][1]),
+                                              ode::Mul(ode::Num(-1), ode::Mul(A[0][1], A[1][0]))));
+    Ex sum = ode::Num(0);
+    for (size_t col = 0; col < n; ++col) {
+        Matrix minor;
+        for (size_t i = 1; i < n; ++i) {
+            std::vector<Ex> row;
+            for (size_t j = 0; j < n; ++j)
+                if (j != col) row.push_back(A[i][j]);
+            minor.push_back(row);
+        }
+        Ex d = determinant(minor);
+        if (!d) return nullptr;
+        Ex term = ode::Mul({A[0][col], d});
+        if (col % 2) term = ode::Mul(ode::Num(-1), term);
+        sum = ode::Add(sum, term);
+    }
+    return detail::simplifyExact(sum);
+}
+
+Ex rankOf(Matrix A) {
+    const size_t rows = A.size();
+    if (rows == 0) return ode::Num(0);
+    const size_t cols = A[0].size();
+    size_t rank = 0;
+    for (size_t col = 0; col < cols && rank < rows; ++col) {
+        size_t pivot = rows;
+        for (size_t r = rank; r < rows; ++r) {
+            if (!detail::simplifyExact(A[r][col])->isZero()) { pivot = r; break; }
+        }
+        if (pivot == rows) continue;
+        std::swap(A[pivot], A[rank]);
+        const Ex pv = A[rank][col];
+        for (size_t r = 0; r < rows; ++r) {
+            if (r == rank) continue;
+            const Ex factor = detail::simplifyExact(ode::Mul(A[r][col], ode::Pow(pv, ode::Num(-1))));
+            for (size_t c = col; c < cols; ++c)
+                A[r][c] = detail::simplifyExact(ode::Add(A[r][c], ode::Mul(ode::Num(-1), ode::Mul(factor, A[rank][c]))));
+        }
+        ++rank;
+    }
+    return ode::Num(static_cast<long long>(rank));
+}
+
+Matrix transpose(const Matrix& A) {
+    if (A.empty()) return {};
+    Matrix T(A[0].size(), std::vector<Ex>(A.size()));
+    for (size_t i = 0; i < A.size(); ++i)
+        for (size_t j = 0; j < A[i].size(); ++j) T[j][i] = A[i][j];
+    return T;
+}
+
+Matrix multiply(const Matrix& A, const Matrix& B) {
+    if (A.empty() || B.empty() || A[0].size() != B.size()) return {};
+    Matrix C(A.size(), std::vector<Ex>(B[0].size()));
+    for (size_t i = 0; i < A.size(); ++i) {
+        for (size_t j = 0; j < B[0].size(); ++j) {
+            std::vector<Ex> terms;
+            for (size_t k = 0; k < B.size(); ++k) terms.push_back(ode::Mul(A[i][k], B[k][j]));
+            C[i][j] = detail::simplifyExact(ode::Add(terms));
+        }
+    }
+    return C;
+}
+
+IRPtr matrixIR(const Matrix& A) {
+    std::vector<IRPtr> rows;
+    for (const auto& row : A) {
+        std::vector<IRPtr> cells;
+        for (const auto& c : row) cells.push_back(detail::irFromExpr(c));
+        rows.push_back(irList(std::move(cells)));
+    }
+    return irList(std::move(rows));
+}
+
+std::string matrixText(const Matrix& A) {
+    std::string out = "[";
+    for (size_t i = 0; i < A.size(); ++i) {
+        if (i) out += ",";
+        out += "[";
+        for (size_t j = 0; j < A[i].size(); ++j) {
+            if (j) out += ",";
+            out += detail::plain(A[i][j]);
+        }
+        out += "]";
+    }
+    out += "]";
+    return out;
+}
+
+class WorkbenchBridgePlugin final : public ISolverPlugin {
+public:
+    std::string name() const override { return "WorkbenchBridgePlugin"; }
+    int priority() const override { return 20; }
+
+    bool can_handle(const SolveRequest& req) const override {
+        return req.requested_action == "matrix" || req.requested_action == "ode";
+    }
+
+    SolveOutcome execute(const SolveRequest& req) const override {
+        detail::ParsedInput p = detail::parseInput(req.expression, req.variable);
+        if (!p.ok || !p.is_call) return {};
+
+        if (p.call == "det" || p.call == "inverse" || p.call == "rank" ||
+            p.call == "transpose" || p.call == "multiply") {
+            if (p.call_args.empty()) return {};
+            Matrix A;
+            if (!parseMatrix(p.call_args[0], &A)) return {};
+            SolveOutcome out;
+            out.handled = true;
+            out.numeric_only = false;
+            if (p.call == "multiply") {
+                if (p.call_args.size() < 2) return {};
+                Matrix B;
+                if (!parseMatrix(p.call_args[1], &B)) return {};
+                Matrix C = multiply(A, B);
+                if (C.empty()) {
+                    out.closed_form = false;
+                    out.diagnostic_code = "matrix.dimension_mismatch";
+                    return out;
+                }
+                out.closed_form = true;
+                out.result_expr = matrixText(C);
+                out.result_latex = irToLatex(matrixIR(C));
+                out.result_ir = *matrixIR(C);
+                return out;
+            }
+            if (p.call == "transpose") {
+                Matrix T = transpose(A);
+                out.closed_form = true;
+                out.result_expr = matrixText(T);
+                out.result_latex = irToLatex(matrixIR(T));
+                out.result_ir = *matrixIR(T);
+                return out;
+            }
+            if (p.call == "rank") {
+                Ex r = rankOf(A);
+                return detail::outcomeFor(req, r);
+            }
+            Ex d = determinant(A);
+            if (!d) {
+                out.closed_form = false;
+                out.diagnostic_code = "matrix.not_square";
+                return out;
+            }
+            if (p.call == "det") return detail::outcomeFor(req, d);
+            if (d->isZero()) {
+                out.closed_form = false;
+                out.diagnostic_code = "matrix.singular";
+                return out;
+            }
+            const size_t n = A.size();
+            Matrix inv(n, std::vector<Ex>(n));
+            for (size_t i = 0; i < n; ++i) {
+                for (size_t j = 0; j < n; ++j) {
+                    Matrix minor;
+                    for (size_t r = 0; r < n; ++r) {
+                        if (r == j) continue;
+                        std::vector<Ex> row;
+                        for (size_t c = 0; c < n; ++c) {
+                            if (c == i) continue;
+                            row.push_back(A[r][c]);
+                        }
+                        minor.push_back(row);
+                    }
+                    Ex cof = determinant(minor);
+                    if (!cof) return {};
+                    if ((i + j) % 2) cof = ode::Mul(ode::Num(-1), cof);
+                    inv[i][j] = detail::simplifyExact(ode::Mul(cof, ode::Pow(d, ode::Num(-1))));
+                }
+            }
+            out.closed_form = true;
+            out.result_expr = matrixText(inv);
+            out.result_latex = irToLatex(matrixIR(inv));
+            out.result_ir = *matrixIR(inv);
+            return out;
+        }
+
+        if (p.call == "ode" || p.call == "dsolve") {
+            if (p.call_args.empty()) return {};
+            ode::OdeOptions options;
+            options.x = req.variable;
+            options.lang = "en";
+            ode::Result r = ode::solveODE(p.call_args[0], options);
+            SolveOutcome out;
+            out.handled = true;
+            out.numeric_only = false;
+            out.closed_form = r.closedForm;
+            out.result_expr = r.solution ? detail::plain(r.solution) : "";
+            out.result_latex = r.solution ? detail::latex(r.solution) : "";
+            if (r.solution) out.result_ir = *detail::irFromExpr(r.solution);
+            else out.result_ir = req.input_ir;
+            if (!r.ok) out.diagnostic_code = r.errorCode.empty() ? "ode.unsupported" : r.errorCode;
+            return out;
+        }
+        return {};
+    }
+};
+
+} // namespace
+
+std::unique_ptr<ISolverPlugin> makeWorkbenchBridgePlugin() {
+    return std::make_unique<WorkbenchBridgePlugin>();
+}
+
+} // namespace calc_kernel

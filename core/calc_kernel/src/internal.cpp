@@ -1,0 +1,270 @@
+// Infinit Lab — internal adapter between MathIR and the exact odecore tree.
+// SPDX-License-Identifier: Apache-2.0
+#include "internal.hpp"
+
+#include <cctype>
+#include <cstdlib>
+#include <stdexcept>
+
+namespace calc_kernel::detail {
+namespace {
+
+int findTopLevel(const std::string& s, const std::string& needle, int depth = 0) {
+    int paren = 0, bracket = 0;
+    for (size_t i = 0; i + needle.size() <= s.size(); ++i) {
+        const char c = s[i];
+        if (c == '(') ++paren;
+        else if (c == ')') --paren;
+        else if (c == '[') ++bracket;
+        else if (c == ']') --bracket;
+        else if (paren == 0 && bracket == 0 &&
+                 s.compare(i, needle.size(), needle) == 0)
+            return int(i);
+    }
+    return -1;
+}
+
+std::vector<std::string> splitArgs(const std::string& body) {
+    std::vector<std::string> out;
+    std::string cur;
+    int paren = 0, bracket = 0;
+    for (char c : body) {
+        if (c == '(') ++paren;
+        else if (c == ')') --paren;
+        else if (c == '[') ++bracket;
+        else if (c == ']') --bracket;
+        if (c == ',' && paren == 0 && bracket == 0) {
+            out.push_back(trim(cur));
+            cur.clear();
+        } else {
+            cur.push_back(c);
+        }
+    }
+    if (!trim(cur).empty() || !out.empty()) out.push_back(trim(cur));
+    return out;
+}
+
+ode::Rational parseRationalLiteral(const std::string& text) {
+    const size_t slash = text.find('/');
+    try {
+        if (slash == std::string::npos) {
+            if (text.find('.') != std::string::npos)
+                return ode::Rational::fromDouble(std::strtod(text.c_str(), nullptr));
+            return ode::Rational(std::stoll(text));
+        }
+        return ode::Rational(std::stoll(text.substr(0, slash)),
+                             std::stoll(text.substr(slash + 1)));
+    } catch (...) {
+        throw std::runtime_error("invalid number: " + text);
+    }
+}
+
+} // namespace
+
+std::string trim(const std::string& text) {
+    size_t a = 0, b = text.size();
+    while (a < b && std::isspace(static_cast<unsigned char>(text[a]))) ++a;
+    while (b > a && std::isspace(static_cast<unsigned char>(text[b - 1]))) --b;
+    return text.substr(a, b - a);
+}
+
+bool splitTopLevelCall(const std::string& text, std::string* name,
+                       std::vector<std::string>* args) {
+    const std::string t = trim(text);
+    const size_t open = t.find('(');
+    if (open == std::string::npos || t.back() != ')') return false;
+    const std::string head = trim(t.substr(0, open));
+    if (head.empty()) return false;
+    for (char c : head)
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_')) return false;
+    // Reject `2(x+1)` and `(x)(y)`; those are products.
+    if (std::isdigit(static_cast<unsigned char>(head[0]))) return false;
+    *name = head;
+    *args = splitArgs(t.substr(open + 1, t.size() - open - 2));
+    return true;
+}
+
+bool isActionCall(const std::string& name) {
+    static const char* kNames[] = {
+        "simplify", "expand", "factor", "factorize", "solve", "roots",
+        "inequality", "diff", "derivative", "differentiate", "integral",
+        "integrate", "int", "lim", "limit", "sum", "series", "product",
+        "gcd", "lcm", "prime_factor", "factor_integer", "isprime", "sqrt",
+        "root", "apart", "partial_fractions", "det", "inverse", "rank",
+        "transpose", "multiply", "ode", "dsolve"};
+    for (const char* n : kNames)
+        if (name == n) return true;
+    return false;
+}
+
+ParsedInput parseInput(const std::string& text, const std::string& variable) {
+    ParsedInput p;
+    p.variable = variable.empty() ? "x" : variable;
+    const std::string t = trim(text);
+    if (t.empty()) {
+        p.error = "empty expression";
+        return p;
+    }
+
+    if (splitTopLevelCall(t, &p.call, &p.call_args) && isActionCall(p.call)) {
+        p.is_call = true;
+        p.ok = true;
+        // Call plugins parse the arguments they need.  Keep a best-effort
+        // expression for actions such as simplify(sin(x)).
+        if (!p.call_args.empty()) {
+            try {
+                p.expr = ode::parseODEExpr(p.call_args[0], p.variable, nullptr,
+                                           {p.variable, "e", "pi"});
+                p.lhs = p.expr;
+            } catch (...) {
+                p.expr = nullptr;
+            }
+        }
+        return p;
+    }
+
+    // Relations, longest operator first at the top level.
+    static const char* ops[] = {"<=", ">=", "==", "=", "<", ">"};
+    int best = -1;
+    std::string bestOp;
+    for (const char* op : ops) {
+        const int at = findTopLevel(t, op);
+        if (at > best) {
+            best = at;
+            bestOp = op;
+        }
+    }
+    if (best >= 0) {
+        p.is_relation = true;
+        p.relation = bestOp == "==" ? "=" : bestOp;
+        const std::string left = t.substr(0, size_t(best));
+        const std::string right = t.substr(size_t(best) + bestOp.size());
+        try {
+            p.lhs = ode::parseODEExpr(left, p.variable, nullptr,
+                                     {p.variable, "e", "pi"});
+            p.rhs = ode::parseODEExpr(right, p.variable, nullptr,
+                                     {p.variable, "e", "pi"});
+            p.expr = ode::Add(p.lhs, ode::Mul(ode::Num(-1), p.rhs));
+            p.ok = true;
+        } catch (const std::exception& e) {
+            p.error = e.what();
+        }
+        return p;
+    }
+
+    try {
+        p.expr = ode::parseODEExpr(t, p.variable, nullptr,
+                                   {p.variable, "e", "pi"});
+        p.lhs = p.expr;
+        p.rhs = ode::Num(0);
+        p.ok = true;
+    } catch (const std::exception& e) {
+        p.error = e.what();
+    }
+    return p;
+}
+
+IRPtr irFromExpr(const Ex& e) {
+    if (!e) return irNumber("0");
+    using ode::Kind;
+    switch (e->kind) {
+        case Kind::Num: {
+            std::string literal = std::to_string(e->num.n);
+            if (e->num.d != 1) literal += "/" + std::to_string(e->num.d);
+            return irNumber(literal);
+        }
+        case Kind::Sym:
+            return irSymbol(e->name);
+        case Kind::Add: {
+            std::vector<IRPtr> args;
+            args.reserve(e->args.size());
+            for (const auto& a : e->args) args.push_back(irFromExpr(a));
+            return irAdd(std::move(args));
+        }
+        case Kind::Mul: {
+            std::vector<IRPtr> args;
+            args.reserve(e->args.size());
+            for (const auto& a : e->args) args.push_back(irFromExpr(a));
+            return irMul(std::move(args));
+        }
+        case Kind::Pow:
+            if (e->args.size() == 2) return irPow(irFromExpr(e->args[0]), irFromExpr(e->args[1]));
+            return irNumber("0");
+        case Kind::Func: {
+            if (e->name == "Integral" && e->args.size() == 2)
+                return irCall("integral", {irFromExpr(e->args[0]), irFromExpr(e->args[1])});
+            std::vector<IRPtr> args;
+            args.reserve(e->args.size());
+            for (const auto& a : e->args) args.push_back(irFromExpr(a));
+            return irCall(e->name, std::move(args));
+        }
+    }
+    return irNumber("0");
+}
+
+Ex exprFromIR(const IRPtr& n) {
+    if (!n) return ode::Num(0);
+    switch (n->kind) {
+        case IRKind::Number:
+            return ode::Num(parseRationalLiteral(n->name));
+        case IRKind::Symbol:
+            return ode::Sym(n->name);
+        case IRKind::Add: {
+            std::vector<Ex> args;
+            for (const auto& a : n->args) args.push_back(exprFromIR(a));
+            return ode::Add(args);
+        }
+        case IRKind::Mul: {
+            std::vector<Ex> args;
+            for (const auto& a : n->args) args.push_back(exprFromIR(a));
+            return ode::Mul(args);
+        }
+        case IRKind::Pow:
+            if (n->args.size() == 2) return ode::Pow(exprFromIR(n->args[0]), exprFromIR(n->args[1]));
+            return ode::Num(0);
+        case IRKind::Call: {
+            std::vector<Ex> args;
+            for (const auto& a : n->args) args.push_back(exprFromIR(a));
+            return ode::Fn(n->name, args);
+        }
+        case IRKind::Relation: {
+            if (n->args.size() != 2) return ode::Num(0);
+            return ode::Add(exprFromIR(n->args[0]),
+                            ode::Mul(ode::Num(-1), exprFromIR(n->args[1])));
+        }
+        case IRKind::List:
+            return ode::Num(0);
+    }
+    return ode::Num(0);
+}
+
+std::string plain(const Ex& e) { return e ? ode::toPlain(e) : "0"; }
+std::string latex(const Ex& e) { return e ? ode::toLatex(e) : "0"; }
+
+Ex simplifyExact(const Ex& e) {
+    if (!e) return ode::Num(0);
+    Ex out = ode::simplifyStrong(ode::expand(e));
+    return out ? out : e;
+}
+
+bool isExactConstant(const Ex& e) {
+    return e && !ode::dependsOnAny(e, {"x", "y", "z", "t", "n", "theta"});
+}
+
+bool hasFunction(const Ex& e, const std::string& name) {
+    if (!e) return false;
+    if (e->isFunc(name)) return true;
+    for (const auto& a : e->args)
+        if (hasFunction(a, name)) return true;
+    return false;
+}
+
+bool hasTrig(const Ex& e) {
+    static const char* names[] = {"sin", "cos", "tan", "cot", "sec", "csc",
+                                  "asin", "acos", "atan"};
+    for (const char* n : names)
+        if (hasFunction(e, n)) return true;
+    return false;
+}
+
+} // namespace calc_kernel::detail

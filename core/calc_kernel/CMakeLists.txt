@@ -1,0 +1,39 @@
+# Infinit Lab — General Calculator kernel (Architecture 2).
+# SPDX-License-Identifier: Apache-2.0
+set(CALC_KERNEL_SOURCES
+    src/json.cpp
+    src/ir.cpp
+    src/internal.cpp
+    src/kernel.cpp
+    src/c_api.cpp
+    src/number_theory.cpp
+    src/poly_algebra.cpp
+    src/trig_fu.cpp
+    src/solveset.cpp
+    src/calculus.cpp
+    src/gruntz.cpp
+    src/workbench_bridge.cpp
+)
+
+add_library(calc_kernel STATIC ${CALC_KERNEL_SOURCES})
+target_include_directories(calc_kernel
+    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(calc_kernel PUBLIC odecore)
+
+# The shipped bundle keeps one native dependency: the same translation units
+# are compiled into libodecore.  The kernel still owns its C ABI, policy and
+# registry; this is a packaging choice, not an architecture shortcut.
+if(TARGET odecore_shared)
+  target_sources(odecore_shared PRIVATE ${CALC_KERNEL_SOURCES})
+  target_include_directories(odecore_shared PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/include
+      ${CMAKE_CURRENT_SOURCE_DIR}/src)
+endif()
+
+if(ODE_BUILD_TESTS)
+  add_executable(calc_kernel_test test/test_main.cpp)
+  target_include_directories(calc_kernel_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(calc_kernel_test PRIVATE calc_kernel)
+  add_test(NAME calc_kernel_test COMMAND calc_kernel_test)
+endif()

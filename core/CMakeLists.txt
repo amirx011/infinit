@@ -212,6 +212,11 @@ if(ANDROID)
     target_link_options(odecore_shared PRIVATE "-Wl,-z,max-page-size=16384")
 endif()
 
+# Architecture 2: the General Calculator micro-kernel.  It is a separate
+# library with its own C ABI; the same objects are also linked into
+# libodecore so the shipped bundle keeps one native dependency.
+add_subdirectory(calc_kernel)
+
 if(ODE_BUILD_TESTS)
   add_executable(odetest test/test_main.cpp)
   target_link_libraries(odetest PRIVATE odecore)

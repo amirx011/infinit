@@ -1,0 +1,106 @@
+# General Calculator — Architecture 2 implementation plan
+
+Status: in progress
+Owner: core + app
+Source design: `Infinit Lab General Calculator Architecture.md` (Architecture 2)
+
+## 1. Contract
+
+The General Calculator is a separate kernel with its own request/response
+contract.  It is built from `core/calc_kernel` and speaks one C ABI:
+
+```c
+const char* calc_kernel_eval_json(const char* request_json);
+void        calc_kernel_free_string(const char* ptr);
+```
+
+The kernel enforces the exact-first policy structurally:
+
+- `PrecisionMode::StrictExact` is the default.
+- `SolverRegistry::dispatch` rejects any outcome that reports
+  `numeric_only = true` with `policy_violation.numeric_blocked_in_general_calc`.
+- A plugin may only return `closed_form = false` together with a diagnostic
+  code; it must never substitute an approximation.
+
+`ode_solve` keeps its existing behaviour.  The kernel does not change any
+existing odecore entry point or result contract.
+
+## 2. Placement and build isolation
+
+```
+core/calc_kernel/
+  include/calc_kernel/ir/          MathIR and JSON/LaTeX codec
+  include/calc_kernel/core/        policy, proof tree, plugin, registry
+  include/calc_kernel/plugins/     plugin declarations
+  src/                             kernel, plugins, exact algorithms
+  test/                            kernel-only tests and accuracy corpus
+```
+
+- `calc_kernel` is a standalone static library with its own include tree.
+- The kernel's translation units are also linked into `libodecore` so the
+  shipped desktop/Android bundle keeps one native dependency.  This is a
+  packaging decision only; the C ABI, policy and registry stay separate.
+- The kernel reaches the existing exact engine through one adapter
+  (`ode_bridge`).  New general-calculator algorithms live in the kernel and
+  operate on the IR; they do not call the numeric limit/quadrature paths.
+
+## 3. Steps
+
+### Step 1 — Kernel skeleton
+- MathIR node, JSON request/response codec, LaTeX serializer.
+- `EvalContext`, `PrecisionMode`, `ProofTree`, `ISolverPlugin`,
+  `SolverRegistry`.
+- C ABI and an empty priority registry.
+- Tests: policy blocks numeric outcomes, JSON round-trip, unknown action.
+
+### Step 2 — Exact arithmetic and polynomial algebra
+- Extended GCD, deterministic Miller–Rabin, Pollard's Rho/Brent.
+- Radical denesting and `n^(1/k)` normalization.
+- Univariate rational polynomials, subresultant GCD, Yun square-free
+  decomposition, rational-root factorization, exact partial fractions.
+- Tests against known identities and SymPy-generated expectations.
+
+### Step 3 — Exact solveset
+- Linear/quadratic/cubic/quartic exact roots; Abel–Ruffini diagnostic for
+  irreducible quintics.
+- Domain filtering for rational, radical, absolute-value, exp/log equations.
+- Sturm sign chart for polynomial inequalities; interval/union output.
+- Trigonometric equations output `ImageSet`.
+- Tests for extraneous roots and domain restrictions.
+
+### Step 4 — Gruntz limits and series
+- Rewrite to `x -> +oo`, MRV set, comparison, `rewrite` into `w`, leading
+  Puiseux term, recursive decision.
+- Series engine for exp/log expressions with exact rational coefficients.
+- Oscillation diagnostics (`dne.oscillating`), two-sided mismatch.
+- Corpus of at least 100 limits, measured against SymPy; target > 95%.
+- Report the corpus and accuracy in `reports/calc_kernel_accuracy.md`.
+
+### Step 5 — Fu trigonometric simplification
+- TR0–TR22 rules with the documented cost metric, RL1/RL2 pipelines and
+  lower-cost selection.
+- Tests for Pythagorean, product-to-sum, sum-to-product, double angle.
+
+### Step 6 — Exact symbolic integration
+- Rational integration with Hermite reduction and Rothstein–Trager.
+- Rule tree for power, u-substitution, parts (LIATE), trig powers.
+- Definite integrals with interior singularity detection and Gruntz limits.
+- Non-elementary results return `closed_form = false` with the integral node.
+
+### Step 7 — Application migration
+- Dart repository calls the kernel C ABI for the universal field.
+- Remove the Architecture 1 intent dispatcher from `mode: solve`.
+- Keep `ode_solve` workbenches untouched.
+- Flutter tests: exact result, diagnostic card, follow-up chips.
+
+### Step 8 — Hardening
+- ASan/TSan kernel tests, fuzz the JSON boundary.
+- Docs: `docs/api.md` kernel section, architecture note.
+- Accuracy report and final audit.
+
+## 4. Accuracy measurement
+
+Each algorithmic plugin owns a corpus file under `core/calc_kernel/test/`.
+The runner prints `passed / total` and the failing case list.  A plugin is
+considered complete only when its corpus is at or above 95% and every failure
+is documented with a diagnostic code rather than a wrong closed form.

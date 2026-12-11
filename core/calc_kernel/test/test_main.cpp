@@ -1,0 +1,192 @@
+// Infinit Lab — calc_kernel contract and accuracy tests.
+// SPDX-License-Identifier: Apache-2.0
+#include "calc_kernel/c_api.h"
+
+#include "json.hpp"
+#include "plugins.hpp"
+
+#include <cmath>
+#include <iostream>
+#include <string>
+#include <vector>
+
+using calc_kernel::detail::Json;
+
+static int failures = 0;
+static int checks = 0;
+
+static Json eval(const std::string& expression, const std::string& action = "auto",
+                 const std::string& mode = "strict_exact", const std::string& x = "x") {
+    std::string request = "{\"expression\":" + calc_kernel::detail::quoteJson(expression) +
+                          ",\"action\":" + calc_kernel::detail::quoteJson(action) +
+                          ",\"mode\":" + calc_kernel::detail::quoteJson(mode) +
+                          ",\"x\":" + calc_kernel::detail::quoteJson(x) + "}";
+    const char* raw = calc_kernel_eval_json(request.c_str());
+    Json out;
+    std::string err;
+    if (!raw || !calc_kernel::detail::parseJson(raw, &out, &err)) {
+        ++failures;
+        std::cout << "FAIL: bad JSON response for " << expression << " (" << err << ")\n";
+        if (raw) calc_kernel_free_string(raw);
+        return out;
+    }
+    calc_kernel_free_string(raw);
+    return out;
+}
+
+static std::string field(const Json& j, const std::string& key) { return j.str(key); }
+static bool flag(const Json& j, const std::string& key) {
+    const Json* v = j.get(key);
+    return v && v->kind == Json::Kind::Bool && v->boolean;
+}
+
+static void check(const Json& j, const std::string& expression,
+                  const std::string& expected, const std::string& what) {
+    ++checks;
+    const std::string got = field(j, "result_expr");
+    if (got != expected) {
+        ++failures;
+        std::cout << "FAIL: " << what << " [" << expression << "] got '" << got
+                  << "' want '" << expected << "'\n";
+    }
+}
+
+static void expect(bool ok, const std::string& what) {
+    ++checks;
+    if (!ok) {
+        ++failures;
+        std::cout << "FAIL: " << what << "\n";
+    }
+}
+
+int main() {
+    // ---------------------------------------------------------- IR round-trip
+    {
+        std::string req = "{\"ir\":{\"kind\":\"add\",\"args\":["
+                          "{\"kind\":\"pow\",\"args\":[{\"kind\":\"symbol\",\"name\":\"x\"},"
+                          "{\"kind\":\"number\",\"value\":\"2\"}]},"
+                          "{\"kind\":\"number\",\"value\":\"-1\"}]},"
+                          "\"action\":\"expand\"}";
+        const char* raw = calc_kernel_eval_json(req.c_str());
+        Json out;
+        std::string err;
+        expect(raw && calc_kernel::detail::parseJson(raw, &out, &err), "IR request parses");
+        if (raw) calc_kernel_free_string(raw);
+        expect(flag(out, "ok"), "IR request is handled");
+    }
+
+    // ---------------------------------------------------------- number theory
+    check(eval("sqrt(72)"), "sqrt(72)", "6*sqrt(2)", "radical simplification");
+    check(eval("sqrt(3 + 2*sqrt(2))"), "sqrt(3 + 2*sqrt(2))", "sqrt(2) + 1",
+          "quadratic radical denesting");
+    check(eval("gcd(462, 1071)"), "gcd(462, 1071)", "21", "extended gcd");
+    check(eval("prime_factor(360)"), "prime_factor(360)", "2^3 * 3^2 * 5",
+          "prime factorization");
+
+    // ------------------------------------------------------------- polynomial
+    check(eval("factor(x^2 - 1)", "factor"), "factor(x^2 - 1)", "(x - 1)*(x + 1)",
+          "difference of squares");
+    check(eval("factor(x^4 - 16)", "factor"), "factor(x^4 - 16)",
+          "(x - 2)*(x + 2)*(x^2 + 4)", "quartic factorization");
+    check(eval("expand((x+1)^3)", "expand"), "expand((x+1)^3)", "x^3 + 3*x^2 + 3*x + 1",
+          "binomial expansion");
+
+    // --------------------------------------------------------------- solveset
+    {
+        Json r = eval("x^2 - 5*x + 6 = 0");
+        expect(flag(r, "closed_form"), "quadratic is exact");
+        const Json* sols = r.get("finite_solutions");
+        expect(sols && sols->isArray() && sols->array.size() == 2,
+               "quadratic has two solutions");
+        if (sols && sols->array.size() == 2) {
+            expect(sols->array[0].text == "2" && sols->array[1].text == "3",
+                   "quadratic roots are 2 and 3");
+        }
+    }
+    {
+        Json r = eval("(x^2 - 1)/(x - 1) = 0");
+        const Json* sols = r.get("finite_solutions");
+        expect(sols && sols->array.size() == 1 && sols->array[0].text == "-1",
+               "rational equation filters the removable root");
+    }
+    {
+        Json r = eval("sqrt(x + 2) = x");
+        const Json* sols = r.get("finite_solutions");
+        expect(sols && sols->array.size() == 1 && sols->array[0].text == "2",
+               "radical equation rejects the extraneous root");
+    }
+    {
+        Json r = eval("x^2 - 1 > 0", "inequality");
+        expect(flag(r, "closed_form"), "inequality is exact");
+        expect(field(r, "solution_set").find("\\infty") != std::string::npos,
+               "inequality has unbounded intervals");
+    }
+    {
+        Json r = eval("sin(x) = 0");
+        expect(flag(r, "closed_form"), "trig equation is exact");
+        expect(field(r, "solution_set").find("k\\pi") != std::string::npos,
+               "trig equation returns an image set");
+    }
+
+    // ----------------------------------------------------------------- limits
+    check(eval("lim(sin(x)/x, x->0)"), "lim(sin(x)/x, x->0)", "1", "sin(x)/x at 0");
+    check(eval("lim((1-cos(x))/x^2, x->0)"), "lim((1-cos(x))/x^2, x->0)", "1/2",
+          "(1-cos x)/x^2 at 0");
+    check(eval("lim(exp(x)/x^100, x->inf)"), "lim(exp(x)/x^100, x->inf)", "inf",
+          "exponential dominates a power");
+    check(eval("lim(sin(x)/x, x->inf)"), "lim(sin(x)/x, x->inf)", "0",
+          "bounded over x");
+    check(eval("lim((1 + 1/x)^x, x->inf)"), "lim((1 + 1/x)^x, x->inf)", "e",
+          "(1+1/x)^x tends to e");
+    check(eval("lim(log(x)/x, x->inf)"), "lim(log(x)/x, x->inf)", "0",
+          "logarithm is slower than x");
+    check(eval("lim(x^(1/x), x->inf)"), "lim(x^(1/x), x->inf)", "1",
+          "x^(1/x) tends to 1");
+    {
+        Json r = eval("lim(sin(x), x->inf)");
+        expect(!flag(r, "closed_form"), "oscillation has no limit");
+        expect(field(r, "diagnostic_code") == "dne.oscillating",
+               "oscillation diagnostic");
+    }
+
+    // ------------------------------------------------------------- integration
+    check(eval("integral(x^2, x)"), "integral(x^2, x)", "1/3*x^3", "power rule");
+    check(eval("integral(x^2, x, 0, 1)"), "integral(x^2, x, 0, 1)", "1/3",
+          "definite power integral");
+    {
+        Json r = eval("integral(1/x^2, x, -1, 1)");
+        expect(field(r, "diagnostic_code") == "integral.divergent",
+               "interior singularity is divergent");
+    }
+    {
+        Json r = eval("integral(exp(-x^2), x)");
+        expect(flag(r, "closed_form"), "Gaussian integral is exact through erf");
+        expect(field(r, "result_expr").find("erf") != std::string::npos,
+               "Gaussian integral returns erf");
+    }
+    {
+        Json r = eval("integral(sin(x^2), x)");
+        expect(!flag(r, "closed_form"), "non-elementary integral reports no closed form");
+        expect(field(r, "diagnostic_code") == "exact.non_elementary",
+               "non-elementary diagnostic");
+    }
+
+    // ---------------------------------------------------------------- matrices
+    check(eval("det([[1,2],[3,4]])"), "det([[1,2],[3,4]])", "-2", "2x2 determinant");
+    check(eval("rank([[1,2],[2,4]])"), "rank([[1,2],[2,4]])", "1", "matrix rank");
+
+    // ------------------------------------------------------- strict policy guard
+    {
+        Json r = eval("x - cos(x) = 0");
+        expect(!flag(r, "closed_form"), "transcendental equation has no closed form");
+        expect(!flag(r, "numeric_only"), "strict mode never reports numeric output");
+    }
+
+    std::cout << (checks - failures) << "/" << checks << " checks passed\n";
+    if (failures) {
+        std::cout << failures << " failure(s)\n";
+        return 1;
+    }
+    std::cout << "All calc_kernel tests passed\n";
+    return 0;
+}
