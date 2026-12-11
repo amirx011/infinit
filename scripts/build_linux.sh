@@ -205,9 +205,12 @@ fi
 # scripts/package_rpm.sh tells rpmbuild to ignore this one check.
 if command -v patchelf > /dev/null 2>&1; then
   while IFS= read -r so; do
+    # `grep` exits 1 when the object simply has no RPATH/RUNPATH, which is
+    # common for the Flutter plugins.  With pipefail that would end the whole
+    # build, so treat "no runpath" as an empty value.
     runpath="$(readelf -d "$so" 2>/dev/null \
       | grep -E '\((RPATH|RUNPATH)\)' \
-      | sed -n 's/^.*\[\(.*\)\]$/\1/p')"
+      | sed -n 's/^.*\[\(.*\)\]$/\1/p' || true)"
     case "$runpath" in
       *"$ROOT"*|*/home/*|*/build/*)
         patchelf --set-rpath '$ORIGIN' "$so"
