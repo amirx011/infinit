@@ -572,15 +572,6 @@ CoeffMap seriesSinCos(const CoeffMap& u, const SeriesCtx& ctx, bool sine, int or
     const Ex u0 = seriesCoeff(u, Rational(0));
     CoeffMap v = u;
     v.erase(Rational(0));
-    CoeffMap sinv = v;                    // sin(v)
-    CoeffMap cosv;
-    cosv[Rational(0)] = ode::Num(1);       // cos(v)
-    CoeffMap sv = v;
-    for (int k = 1; k <= order; ++k) {
-        sv = seriesMul(sv, v, order);
-        if (k == 1) continue;
-        // accumulate sin v / cos v
-    }
     // Build sin(v) and cos(v) directly from powers.
     CoeffMap sinvAcc, cosvAcc;
     CoeffMap power;

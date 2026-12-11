@@ -35,6 +35,15 @@ double approx(const Ex& e) {
     return 0.0;
 }
 
+double boundValue(const Ex& e) {
+    int sign = 1;
+    if (ode::isInfinityPoint(e, &sign)) {
+        return sign < 0 ? -std::numeric_limits<double>::infinity()
+                        : std::numeric_limits<double>::infinity();
+    }
+    return approx(e);
+}
+
 Ex parsePoint(const std::string& text, const std::string& var, bool* ok) {
     std::string t = detail::trim(text);
     if (t == "oo" || t == "inf" || t == "infinity" || t == "+oo" || t == "+inf") {
@@ -284,10 +293,11 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
 
     // Definite integral: check every interior singularity before applying
     // Newton-Leibniz.  This is what makes int(1/x^2, x, -1, 1) divergent.
-    const double lo = approx(lower), hi = approx(upper);
+    const double lo = boundValue(lower), hi = boundValue(upper);
     const bool hasLoInf = ode::isInfinityPoint(lower);
     const bool hasHiInf = ode::isInfinityPoint(upper);
     const bool finiteBounds = !hasLoInf && !hasHiInf;
+    const double low = std::min(lo, hi), high = std::max(lo, hi);
     if (!finiteBounds &&
         (unboundedTrigPole(f, var, lower) || unboundedTrigPole(f, var, upper))) {
         out.closed_form = true;
@@ -304,12 +314,11 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
         // and int(1/(x-1)^2,0,inf) diverge even though their antiderivatives
         // have finite endpoint limits.
         constexpr int kMaxInteriorPoles = 64;
-        for (const auto& r : denominatorRoots(f, var, lo, hi, hasLoInf, hasHiInf,
+        for (const auto& r : denominatorRoots(f, var, low, high, hasLoInf, hasHiInf,
                                               kMaxInteriorPoles)) {
             const double at = approx(r);
-            const bool aboveLo = hasLoInf || at > std::min(lo, hi);
-            const bool belowHi = hasHiInf || at < std::max(lo, hi);
-            if (aboveLo && belowHi) {
+            if (!std::isfinite(at)) continue;
+            if (at > low && at < high) {
                 if (poleDiverges(f, var, r)) {
                     out.closed_form = true;
                     out.result_expr = "divergent";
@@ -347,7 +356,7 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
     Ex Fb, Fa;
     bool haveB = false, haveA = false;
     if (finiteBounds) {
-        const int loDir = hi > lo ? 1 : -1;
+        const int loDir = high > low ? 1 : -1;
         auto endpoint = [&](const Ex& point, int dir, Ex* value, bool* have) {
             for (const auto& r : denominatorRoots(f, var, lo, hi)) {
                 if (std::fabs(approx(r) - approx(point)) > 1e-9) continue;
@@ -417,7 +426,7 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
         return false;
     };
     {
-        const int loDir = hi > lo ? 1 : -1;
+        const int loDir = high > low ? 1 : -1;
         if (resolveEndpoint(lower, loDir, &Fa, &haveA)) return out;
         if (resolveEndpoint(upper, -loDir, &Fb, &haveB)) return out;
     }
@@ -834,7 +843,10 @@ public:
             if (term.expr->isSym(index) && start == Rational(1) && symbolicUpper &&
                 !infinite)
                 return finish(ode::Fn("fact", {ode::Sym(upperTrim)}), "product.factorial");
-            if (infinite) return noClosedForm();
+            // Any unhandled symbolic bound must not fall through to the finite
+            // integer loop, where a default `last = 0` would return the empty
+            // product 1 for product(k^2,k,1,n).
+            if (infinite || symbolicUpper) return noClosedForm();
 
             if (last - start.n > 100000) return noClosedForm();
             Ex acc = ode::Num(1);

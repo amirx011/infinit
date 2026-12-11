@@ -169,6 +169,16 @@ core/calc_kernel/
   comparisons and a single factor of `pi` guard the special-angle table.
 - Regression coverage: 131/131 contract checks; all corpora remain at 100 %.
 
+### Round-3 audit follow-up  ✅
+- `boundValue` keeps `±inf` infinite instead of collapsing it to zero, so
+  interior poles outside a semi-infinite interval no longer cause a false
+  divergence and the endpoint limit direction is correct.
+- Any unhandled symbolic product upper bound is rejected before the finite
+  loop; `product(k^2,k,1,n)` and `product(k,k,2,n)` report
+  `exact.no_closed_form_product` instead of returning `1`.
+- The unused `sv` loop in `seriesSinCos` is removed.
+- Regression coverage: 135/135 contract checks; all corpora remain at 100 %.
+
 ## 4. Accuracy measurement
 
 Each algorithmic plugin owns a corpus file under `core/calc_kernel/test/`.

@@ -441,6 +441,24 @@ int main() {
     check(eval("sin(pi^2/6)"), "sin(pi^2/6)", "sin(1/6*pi^2)",
           "pi^2 is not treated as a single factor of pi");
 
+    // ------------------------------------------------- round-3 audit guards
+    check(eval("integral(1/(x - 1/2)^2, x, 1, inf)"),
+          "integral(1/(x - 1/2)^2, x, 1, inf)", "2",
+          "a pole left of [1, inf) does not cause false divergence");
+    check(eval("integral(1/(x + 1)^2, x, -inf, -2)"),
+          "integral(1/(x + 1)^2, x, -inf, -2)", "1",
+          "a pole right of (-inf, -2] does not cause false divergence");
+    {
+        Json r = eval("product(k^2, k, 1, n)");
+        expect(!flag(r, "closed_form") &&
+                   field(r, "diagnostic_code") == "exact.no_closed_form_product",
+               "an unsupported symbolic product does not fall through to 1");
+        Json r2 = eval("product(k, k, 2, n)");
+        expect(!flag(r2, "closed_form") &&
+                   field(r2, "diagnostic_code") == "exact.no_closed_form_product",
+               "a symbolic product that is not n! does not return 1");
+    }
+
     // ------------------------------------------------------- strict policy guard
     {
         Json r = eval("x - cos(x) = 0");

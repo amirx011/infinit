@@ -238,9 +238,20 @@ are fixed and pinned by the round-2 guards in `test_main.cpp`:
 | `lessRational` compared through `double` and `piMultiple` accepted `pi^2` | Rationals compare with the exact `operator<`; `piMultiple` requires exactly one factor of `pi`, so `sin(pi^2/6)` stays symbolic. |
 | `determinant` left a sign multiplication unsimplified and `inverse` recomputed the determinant | The sign is simplified and `inverse` relies on `invert()`'s own singular/non-square detection. |
 
+### Round-3 audit follow-up
+
+The third review confirmed every round-2 fix and found two regressions in the
+new `calculus.cpp` code plus one dead loop:
+
+| Finding | Fix |
+| --- | --- |
+| `approx(inf)` returned `0`, so semi-infinite bounds were treated as zero | `boundValue` maps `±inf` to real infinities.  `int(1/(x-1/2)^2,1,inf) = 2` and `int(1/(x+1)^2,-inf,-2) = 1` no longer report a false divergence; the limit direction follows the real interval. |
+| An unhandled symbolic product upper bound left `last = 0` and returned `1` | The finite loop is now guarded by `infinite || symbolicUpper`; `product(k^2,k,1,n)` and `product(k,k,2,n)` report `exact.no_closed_form_product`, while `product(k,k,1,n) = n!` is unchanged. |
+| `seriesSinCos` computed an unused `sv` power loop | The dead loop and its unused `sinv`/`cosv` maps are removed. |
+
 ## Kernel contract tests
 
-`core/build/calc_kernel/calc_kernel_test`: **131 / 131** checks pass.  They cover
+`core/build/calc_kernel/calc_kernel_test`: **135 / 135** checks pass.  They cover
 the strict-exact policy guard, MathIR/JSON round-trip, radicals, integer
 factorization, exact solving (polynomial, exponential, logarithmic, absolute-value,
 trigonometric image sets), rational inequalities, limits, derivatives,
