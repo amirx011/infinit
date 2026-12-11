@@ -127,6 +127,38 @@ int main() {
         expect(field(r, "solution_set").find("k\\pi") != std::string::npos,
                "trig equation returns an image set");
     }
+    {
+        Json r = eval("2^x = 8");
+        const Json* sols = r.get("finite_solutions");
+        expect(flag(r, "closed_form") && sols && sols->array.size() == 1 &&
+                   sols->array[0].text == "3",
+               "exponential equation inverts exactly");
+    }
+    {
+        Json r = eval("exp(x) + exp(-x) = 3");
+        const Json* sols = r.get("finite_solutions");
+        expect(flag(r, "closed_form") && sols && sols->array.size() == 2,
+               "exponential polynomial has two exact roots");
+    }
+    {
+        Json r = eval("2^x + 2^(-x) = 5/2");
+        const Json* sols = r.get("finite_solutions");
+        expect(flag(r, "closed_form") && sols && sols->array.size() == 2 &&
+                   sols->array[0].text == "-1" && sols->array[1].text == "1",
+               "mixed-base exponential polynomial is exact");
+    }
+    {
+        Json r = eval("ln(x) + ln(x + 1) = 0");
+        const Json* sols = r.get("finite_solutions");
+        expect(flag(r, "closed_form") && sols && sols->array.size() == 1 &&
+                   sols->array[0].text == "(sqrt(5) - 1)/2",
+               "log equation keeps only the positive-domain root");
+    }
+    {
+        Json r = eval("exp(x) = -1");
+        expect(flag(r, "closed_form") && field(r, "result_expr") == "\\varnothing",
+               "exponential with no real root is reported exactly");
+    }
 
     // ----------------------------------------------------------------- limits
     check(eval("lim(sin(x)/x, x->0)"), "lim(sin(x)/x, x->0)", "1", "sin(x)/x at 0");
