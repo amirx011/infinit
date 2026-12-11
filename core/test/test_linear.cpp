@@ -128,6 +128,34 @@ static void testFundamental() {
         expect(r.ok, "a diagonal matrix has a fundamental matrix");
         expect(allChecksOk(r), "the diagonal fundamental matrix checks pass");
     }
+    {
+        // The lambda = 1 block is defective while lambda = 2 is simple. The
+        // old Lagrange projector left a resonance in the wrong place and
+        // produced exp(t)*(t - 1) instead of t*exp(t).
+        Result r = solve("system_fundamental",
+                         {{"matrix", "1, 1, 0; 0, 1, 0; 0, 0, 2"}});
+        expect(r.ok, "a defective block beside a simple root is supported");
+        expect(allChecksOk(r), "the mixed defective system checks pass");
+        const std::string phi = allFunctions(r);
+        expect(phi.find("t*exp(t)") != std::string::npos,
+               "the defective block keeps the t*exp(t) term");
+        expect(phi.find("t - 1") == std::string::npos,
+               "the projector no longer leaks the nilpotent direction");
+    }
+    {
+        // Two defective blocks: both projectors must be independent.
+        Result r = solve("system_fundamental",
+                         {{"matrix", "1, 1, 0, 0; 0, 1, 0, 0; "
+                                     "0, 0, 2, 0; 0, 0, 0, 2"}});
+        expect(r.ok, "two defective blocks are supported");
+        expect(allChecksOk(r), "the two-block defective system checks pass");
+        const std::string phi = allFunctions(r);
+        expect(phi.find("t*exp(t)") != std::string::npos,
+               "the first block keeps its t*exp(t) term");
+        expect(phi.find("(t - 2)") == std::string::npos &&
+                   phi.find("t - 2") == std::string::npos,
+               "the second projector does not disturb the first block");
+    }
 }
 
 static void testRepeated() {

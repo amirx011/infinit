@@ -202,7 +202,9 @@ struct OnnxFormulaEngine::Impl {
   // KV cache metadata. `cacheSupported` stays false for a plain
   // decoder_model.onnx, which keeps the original full-prefix path.
   bool cacheSupported = false;
-  bool cacheDisabled = false;
+  // The C ABI may step the same loaded engine from more than one thread, so a
+  // fallback discovered on one thread must not race a read on another.
+  std::atomic<bool> cacheDisabled{false};
   std::string decoderBranch;
   std::vector<std::string> decoderInputNames;
   std::vector<std::string> decoderOutputNames;
@@ -243,14 +245,15 @@ struct OnnxFormulaEngine::Impl {
   std::vector<Beam> step(const std::vector<float>& hidden,
                          const std::vector<Beam>& beams, int width,
                          const std::atomic<bool>* cancel) {
-    if (cacheSupported && !cacheDisabled) {
+    if (cacheSupported &&
+        !cacheDisabled.load(std::memory_order_relaxed)) {
       try {
         return stepCached(hidden, beams, width, cancel);
       } catch (const std::exception&) {
         // A merged model whose cache shapes differ from the export convention
         // must not break recognition. Disable the cache for this session and
         // let the full-prefix path answer.
-        cacheDisabled = true;
+        cacheDisabled.store(true, std::memory_order_relaxed);
       }
     }
     return stepFull(hidden, beams, width, cancel);

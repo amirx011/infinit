@@ -430,21 +430,61 @@ std::string exMatrixText(const ExMatrix& M) {
     return s + "]";
 }
 
-// Spectral projector onto the eigenspace of lambda: product over the other
-// roots of ((A - mu I)/(lambda - mu))^{m_mu}.
+// Spectral projector onto the generalized eigenspace of lambda.
+//
+// The Lagrange product prod_{j != i} ((A - mu_j I)/(lambda - mu_j))^{m_j}
+// only projects when every eigenvalue acts as a scalar, which fails on a
+// defective Jordan block.  Use Bezout instead: with
+//   q_i(t) = prod_{j != i} (t + lambda - mu_j)^{m_j}
+// and p_i(t) = q_i(t)^{-1} mod t^{m_i}, the polynomial
+//   E_i = p_i(A - lambda I) q_i(A)
+// is the projector.  On the lambda block p_i(N)q_i(N) = I + O(N^{m_i}) = I,
+// and on every other generalized eigenspace q_i(A) is already zero.
 QMat spectralProjector(const QMat& A, const std::vector<RootInfo>& roots, int index) {
     const int n = (int)A.size();
-    QMat E = identityMatrix(n);
     const Rational lambda = roots[index].real;
+    const int mi = roots[index].mult;
+
+    QMat Qmat = identityMatrix(n);
+    std::vector<Rational> qPoly(mi, Rational(0));
+    qPoly[0] = Rational(1);
+
     for (int j = 0; j < (int)roots.size(); ++j) {
         if (j == index) continue;
         const Rational mu = roots[j].real;
         const Rational diff = lambda - mu;
-        QMat shifted = addMatrices(A, scaleMatrix(identityMatrix(n), Rational(-mu.n, mu.d)));
-        shifted = scaleMatrix(shifted, Rational(diff.d, diff.n));
-        for (int k = 0; k < roots[j].mult; ++k) E = multiplyMatrices(E, shifted);
+        const QMat shifted =
+            addMatrices(A, scaleMatrix(identityMatrix(n), -mu));
+        for (int k = 0; k < roots[j].mult; ++k) {
+            Qmat = multiplyMatrices(Qmat, shifted);
+            // q_i(t) *= (diff + t), truncated at t^{m_i}.
+            std::vector<Rational> next(mi, Rational(0));
+            for (int p = 0; p < mi; ++p) {
+                next[p] = next[p] + qPoly[p] * diff;
+                if (p + 1 < mi) next[p + 1] = next[p + 1] + qPoly[p];
+            }
+            qPoly.swap(next);
+        }
     }
-    return E;
+
+    // p_i(t) = 1 / q_i(t) mod t^{m_i}, one coefficient at a time.
+    std::vector<Rational> pPoly(mi, Rational(0));
+    pPoly[0] = Rational(1) / qPoly[0];
+    for (int k = 1; k < mi; ++k) {
+        Rational sum(0);
+        for (int l = 1; l <= k; ++l) sum = sum + qPoly[l] * pPoly[k - l];
+        pPoly[k] = -sum / qPoly[0];
+    }
+
+    // E_i = (sum_k p_k (A - lambda I)^k) q_i(A).
+    const QMat N = addMatrices(A, scaleMatrix(identityMatrix(n), -lambda));
+    QMat Pmat(n, std::vector<Rational>(n, Rational(0)));
+    QMat Npow = identityMatrix(n);
+    for (int k = 0; k < mi; ++k) {
+        Pmat = addMatrices(Pmat, scaleMatrix(Npow, pPoly[k]));
+        if (k + 1 < mi) Npow = multiplyMatrices(Npow, N);
+    }
+    return multiplyMatrices(Pmat, Qmat);
 }
 
 // e^{At} for a real spectrum (rational eigenvalues, any multiplicity).

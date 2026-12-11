@@ -264,7 +264,7 @@ before the Dart integration:
 
 ## Kernel contract tests
 
-`core/build/calc_kernel/calc_kernel_test`: **142 / 142** checks pass.  They cover
+`core/build/calc_kernel/calc_kernel_test`: **158 / 158** checks pass.  They cover
 the strict-exact policy guard, MathIR/JSON round-trip, radicals, integer
 factorization, exact solving (polynomial, exponential, logarithmic, absolute-value,
 trigonometric image sets), rational inequalities, limits, derivatives,
@@ -283,7 +283,8 @@ has no unresolved shared objects.  `scripts/audit/check_packaging.sh` makes
 both facts a regression check for future bundles.
 
 The full C++ suite (`ctest` in `core/build`) passes **272 / 272** tests.
-The Flutter suite (`flutter test` in `app/`) passes **608** tests with 19
+The scanner suite (`ctest` in `scanner/build`) passes **3 / 3** tests.
+The Flutter suite (`flutter test` in `app/`) passes **619** tests with 19
 skipped, and `flutter analyze` is clean.
 
 ## Application migration
