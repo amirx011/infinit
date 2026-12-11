@@ -13,8 +13,10 @@
 #include "poly.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <stdexcept>
 
 namespace calc_kernel {
@@ -120,7 +122,8 @@ bool linearArgument(const Ex& arg, const std::string& var, Ex* a, Ex* b) {
 // denominator factors, trigonometric poles, and logarithmic singularities.
 // They are only candidates; the caller checks the one-sided limits.
 std::vector<Ex> denominatorRoots(const Ex& f, const std::string& var,
-                                 double lo, double hi) {
+                                 double lo, double hi, bool hasLoInf = false,
+                                 bool hasHiInf = false, int maxPoles = 64) {
     std::vector<Ex> roots;
     std::vector<Ex> dens;
     std::function<void(const Ex&, bool)> walk = [&](const Ex& e, bool inDen) {
@@ -140,12 +143,22 @@ std::vector<Ex> denominatorRoots(const Ex& f, const std::string& var,
         roots.insert(roots.end(), r.begin(), r.end());
     }
 
-    const double low = std::min(lo, hi), high = std::max(lo, hi);
+    const double low = hasLoInf ? -std::numeric_limits<double>::infinity()
+                                : std::min(lo, hi);
+    const double high = hasHiInf ? std::numeric_limits<double>::infinity()
+                                 : std::max(lo, hi);
     std::function<void(const Ex&)> scan = [&](const Ex& e) {
         if (!e) return;
         if (e->isFunc() && e->args.size() == 1) {
             const std::string& n = e->name;
             if (n == "tan" || n == "cot" || n == "sec" || n == "csc") {
+                // An interval with an infinite end has infinitely many trig
+                // poles; unboundedTrigPole already reports those as divergent
+                // before this scan runs, so do not try to enumerate them.
+                if (hasLoInf || hasHiInf) {
+                    for (const auto& a : e->args) scan(a);
+                    return;
+                }
                 Ex a, b;
                 if (linearArgument(e->args[0], var, &a, &b)) {
                     const double av = approx(a), bv = approx(b);
@@ -158,7 +171,9 @@ std::vector<Ex> denominatorRoots(const Ex& f, const std::string& var,
                             (long long)std::floor((low - center) / step) - 1;
                         const long long last =
                             (long long)std::ceil((high - center) / step) + 1;
-                        for (long long k = first; k <= last; ++k) {
+                        int collected = 0;
+                        for (long long k = first; k <= last && collected < maxPoles;
+                             ++k) {
                             Ex angle = ode::Add(
                                 atHalfPi ? ode::Mul(ode::Num(Rational(1, 2)),
                                                     ode::Sym("pi"))
@@ -168,8 +183,10 @@ std::vector<Ex> denominatorRoots(const Ex& f, const std::string& var,
                                 ode::Add(angle, ode::Mul(ode::Num(-1), b)),
                                 ode::Pow(a, ode::Num(-1))));
                             const double at = approx(point);
-                            if (at >= low - 1e-9 && at <= high + 1e-9)
+                            if (at >= low - 1e-9 && at <= high + 1e-9) {
                                 roots.push_back(point);
+                                ++collected;
+                            }
                         }
                     }
                 }
@@ -268,8 +285,9 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
     // Definite integral: check every interior singularity before applying
     // Newton-Leibniz.  This is what makes int(1/x^2, x, -1, 1) divergent.
     const double lo = approx(lower), hi = approx(upper);
-    const bool finiteBounds = ode::isInfinityPoint(lower) == false &&
-                              ode::isInfinityPoint(upper) == false;
+    const bool hasLoInf = ode::isInfinityPoint(lower);
+    const bool hasHiInf = ode::isInfinityPoint(upper);
+    const bool finiteBounds = !hasLoInf && !hasHiInf;
     if (!finiteBounds &&
         (unboundedTrigPole(f, var, lower) || unboundedTrigPole(f, var, upper))) {
         out.closed_form = true;
@@ -281,10 +299,17 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
                         "integral.singularity");
         return out;
     }
-    if (finiteBounds) {
-        for (const auto& r : denominatorRoots(f, var, lo, hi)) {
+    {
+        // Interior poles matter on infinite ranges too: int(1/x^2,-inf,inf)
+        // and int(1/(x-1)^2,0,inf) diverge even though their antiderivatives
+        // have finite endpoint limits.
+        constexpr int kMaxInteriorPoles = 64;
+        for (const auto& r : denominatorRoots(f, var, lo, hi, hasLoInf, hasHiInf,
+                                              kMaxInteriorPoles)) {
             const double at = approx(r);
-            if (at > std::min(lo, hi) && at < std::max(lo, hi)) {
+            const bool aboveLo = hasLoInf || at > std::min(lo, hi);
+            const bool belowHi = hasHiInf || at < std::max(lo, hi);
+            if (aboveLo && belowHi) {
                 if (poleDiverges(f, var, r)) {
                     out.closed_form = true;
                     out.result_expr = "divergent";
@@ -762,9 +787,30 @@ public:
             const std::string upperTrim = detail::trim(upper);
             const bool infinite = upperTrim == "inf" || upperTrim == "oo" ||
                                   upperTrim == "infinity" || upperTrim == "+inf" ||
-                                  upperTrim == "â";
+                                  upperTrim == "∞";
+            // A symbolic upper bound must be a plain identifier.  Otherwise
+            // "n + 1" would become the literal symbol Sym("n + 1").
+            auto isSimpleIdentifier = [](const std::string& s) {
+                if (s.empty() ||
+                    !(std::isalpha(static_cast<unsigned char>(s[0])) || s[0] == '_'))
+                    return false;
+                for (unsigned char ch : s)
+                    if (!(std::isalnum(ch) || ch == '_')) return false;
+                return true;
+            };
             const bool symbolicUpper =
-                upperTrim.find_first_not_of("0123456789-") != std::string::npos;
+                !infinite && isSimpleIdentifier(upperTrim);
+
+            long long last = 0;
+            const bool integerUpper = !infinite && !symbolicUpper;
+            if (integerUpper) {
+                try { last = std::stoll(upperTrim); }
+                catch (...) { return noClosedForm(); }
+                // An empty range has the empty product 1, before any constant
+                // term is raised to a negative count.
+                if (last < start.n)
+                    return finish(ode::Num(1), "product.empty_range");
+            }
 
             // A factor independent of the index multiplies to a power.
             if (!ode::dependsOn(term.expr, index)) {
@@ -778,8 +824,6 @@ public:
                     count = ode::Add(ode::Add(ode::Sym(upperTrim), ode::Num(-start.n)),
                                      ode::Num(1));
                 } else {
-                    long long last = 0;
-                    try { last = std::stoll(upperTrim); } catch (...) { return noClosedForm(); }
                     count = ode::Num(last - start.n + 1);
                 }
                 Ex value = ode::simplify(ode::Pow(term.expr, count));
@@ -792,9 +836,6 @@ public:
                 return finish(ode::Fn("fact", {ode::Sym(upperTrim)}), "product.factorial");
             if (infinite) return noClosedForm();
 
-            long long last = 0;
-            try { last = std::stoll(upperTrim); } catch (...) { return noClosedForm(); }
-            if (last < start.n) return finish(ode::Num(1), "product.range");
             if (last - start.n > 100000) return noClosedForm();
             Ex acc = ode::Num(1);
             for (long long k = start.n; k <= last; ++k) {

@@ -160,19 +160,20 @@ bool piMultiple(const Ex& arg, ode::Rational* q) {
     if (arg->isSym("pi")) { *q = ode::Rational(1); return true; }
     if (!arg->isMul()) return false;
     ode::Rational coefficient(1);
-    bool sawPi = false;
+    int piCount = 0;
     for (const auto& factor : arg->args) {
         if (factor->isNum()) coefficient = coefficient * factor->num;
-        else if (factor->isSym("pi")) sawPi = true;
+        else if (factor->isSym("pi")) ++piCount;
         else return false;
     }
-    if (!sawPi) return false;
+    // Exactly one factor of pi: pi^2 must not be treated as pi.
+    if (piCount != 1) return false;
     *q = coefficient;
     return true;
 }
 
 bool lessRational(const ode::Rational& a, const ode::Rational& b) {
-    return a.toDouble() < b.toDouble();
+    return a < b;
 }
 
 // Reduce a rational multiple of pi into [0, 2*pi).

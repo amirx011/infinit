@@ -119,7 +119,8 @@ Ex determinant(const Matrix& A) {
         previous = pivotValue;
     }
     Ex value = detail::simplifyExact(M[n - 1][n - 1]);
-    if (sign < 0) value = ode::Mul(ode::Num(-1), value);
+    if (sign < 0)
+        return detail::simplifyExact(ode::Mul(ode::Num(-1), value));
     return value;
 }
 
@@ -282,22 +283,21 @@ public:
                 Ex r = rankOf(A);
                 return detail::outcomeFor(req, r);
             }
-            Ex d = determinant(A);
-            if (!d) {
-                out.closed_form = false;
-                out.diagnostic_code = "matrix.not_square";
-                return out;
-            }
-            if (p.call == "det") return detail::outcomeFor(req, d);
-            if (d->isZero()) {
-                out.closed_form = false;
-                out.diagnostic_code = "matrix.singular";
-                return out;
+            if (p.call == "det") {
+                Ex d = determinant(A);
+                if (!d) {
+                    out.closed_form = false;
+                    out.diagnostic_code = "matrix.not_square";
+                    return out;
+                }
+                return detail::outcomeFor(req, d);
             }
             Matrix inv;
             if (!invert(A, &inv)) {
                 out.closed_form = false;
-                out.diagnostic_code = "matrix.singular";
+                out.diagnostic_code =
+                    (A.empty() || A[0].size() != A.size()) ? "matrix.not_square"
+                                                           : "matrix.singular";
                 return out;
             }
             out.closed_form = true;

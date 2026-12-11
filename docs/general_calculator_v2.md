@@ -155,6 +155,20 @@ core/calc_kernel/
   query JSON, and overflow reported as `exact.unsupported_inequality`.
 - Regression coverage: 118/118 contract checks; all corpora remain at 100 %.
 
+### Round-2 audit follow-up  ✅
+- Gruntz uses the unified binomial expansion for every leading term, so
+  negative integer powers with a zero leading term are exact.
+- Even roots of negative numbers stay symbolic; `sqrt(-4)` is no longer `0`.
+- Definite integrals check interior poles on infinite ranges as well, with a
+  pole cap for huge intervals.
+- `product` handles the empty range first, accepts only a simple identifier as
+  a symbolic bound, and reads the real `∞` literal.
+- `apart` only splits negative integer powers, so `apart(1/sqrt(x))` is
+  unchanged.
+- Negative trig slopes print a positive period step; exact rational
+  comparisons and a single factor of `pi` guard the special-angle table.
+- Regression coverage: 131/131 contract checks; all corpora remain at 100 %.
+
 ## 4. Accuracy measurement
 
 Each algorithmic plugin owns a corpus file under `core/calc_kernel/test/`.

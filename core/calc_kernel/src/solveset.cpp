@@ -137,11 +137,8 @@ std::vector<Ex> solveCubic(const Rational& a, const Rational& b,
         Ex theta = ode::Fn("acos", {inside});
         for (int k = 0; k < 3; ++k) {
             Ex angle = ode::Mul({ode::Num(Rational(1, 3)),
-                                 ode::Add(theta, ode::Num(Rational(-2 * k, 1) * Rational(22, 7)))});
-            // Use the exact pi symbol rather than the rational placeholder.
-            angle = ode::Mul({ode::Num(Rational(1, 3)),
-                              ode::Add(theta, ode::Mul(ode::Num(Rational(-2 * k, 1)),
-                                                       ode::Sym("pi")))});
+                                 ode::Add(theta, ode::Mul(ode::Num(Rational(-2 * k, 1)),
+                                                          ode::Sym("pi")))});
             Ex root = ode::Add(ode::Mul({ode::Num(2), m, ode::Fn("cos", {angle})}),
                                ode::Num(shift));
             roots.push_back(ode::simplify(root));
@@ -403,6 +400,12 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
     }
 
     Ex invSlope = ode::Pow(slope, ode::Num(-1));
+    // The image set is the same for k -> -k, but the printed step must stay
+    // positive so a negative slope does not render as "+ -pi*k".
+    Ex absSlope = slope;
+    if (slope && slope->isNum() && slope->num.n < 0)
+        absSlope = ode::Num(Rational(-slope->num.n, slope->num.d));
+    Ex invAbsSlope = ode::Pow(absSlope, ode::Num(-1));
     std::vector<Ex> families;
     bool periodicTwo = true;
     for (const auto& value : targets) {
@@ -444,7 +447,7 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
 
     const Ex period = periodicTwo ? ode::Mul(ode::Num(2), ode::Sym("pi"))
                                   : ode::Sym("pi");
-    const Ex step = ode::simplify(ode::Mul(period, invSlope));
+    const Ex step = ode::simplify(ode::Mul(period, invAbsSlope));
     std::string set, plainSet;
     for (size_t i = 0; i < families.size(); ++i) {
         if (i) {

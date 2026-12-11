@@ -203,7 +203,7 @@ Ex partialFractions(const Ex& expr, const std::string& var) {
         if (e->isMul()) {
             for (const auto& a : e->args) walk(a, inDen);
         } else if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
-                   e->args[1]->num.n < 0) {
+                   e->args[1]->num.d == 1 && e->args[1]->num.n < 0) {
             const Rational ex = e->args[1]->num;
             if (ex.n == -1) {
                 walk(e->args[0], !inDen);

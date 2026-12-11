@@ -192,7 +192,13 @@ Ex simplifyRadicals(const Ex& e) {
         const Ex base = simplifyRadicals(e->args[0]);
         const Ex exp = e->args[1];
         if (exp->isNum() && exp->num.n == 1 && exp->num.d > 1 && base->isNum()) {
-            return simplifyIntegerRoot(base->num.n, base->num.d, int(exp->num.d));
+            if (Ex root = simplifyIntegerRoot(base->num.n, base->num.d,
+                                              int(exp->num.d)))
+                return root;
+            // Even root of a negative number has no real value.  Keep the
+            // expression symbolic instead of letting simplifyExact(nullptr)
+            // turn it into 0.
+            return ode::Pow(base, exp);
         }
         if (exp->isNum() && exp->num.n == 1 && exp->num.d == 2) {
             // Nested radical: a + b*sqrt(c)
@@ -216,8 +222,11 @@ Ex simplifyRadicals(const Ex& e) {
                     if (d) return d;
                 }
             }
-            if (base->isNum())
-                return simplifyIntegerRoot(base->num.n, base->num.d, 2);
+            if (base->isNum()) {
+                if (Ex root = simplifyIntegerRoot(base->num.n, base->num.d, 2))
+                    return root;
+                return ode::Pow(base, exp);
+            }
         }
         if (exp->isNum() && exp->num.d == 1 && exp->num.n == 1) return base;
         std::vector<Ex> args;

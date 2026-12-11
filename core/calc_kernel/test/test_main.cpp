@@ -388,6 +388,59 @@ int main() {
           "[[-2,1],[3/2,-1/2]]", "2x2 inverse");
     check(eval("rank([[1,2],[2,4]])"), "rank([[1,2],[2,4]])", "1", "matrix rank");
 
+    // ------------------------------------------------- round-2 audit guards
+    {
+        // Negative integer power with a zero leading term must use the full
+        // binomial expansion, not a truncated first-order formula.
+        check(eval("limit((1/(1 + exp(-x)) - 1 + exp(-x))*exp(2*x), x, oo)"),
+              "limit((1/(1 + exp(-x)) - 1 + exp(-x))*exp(2*x), x, oo)", "1",
+              "series of a negative power with a zero leading term");
+        check(eval("limit((1/(1 + exp(-x))^2 - 1 + 2*exp(-x))*exp(2*x), x, oo)"),
+              "limit((1/(1 + exp(-x))^2 - 1 + 2*exp(-x))*exp(2*x), x, oo)", "3",
+              "series of a squared negative power with a zero leading term");
+    }
+    {
+        // An even root of a negative number is not real and must stay
+        // symbolic instead of collapsing to 0.
+        expect(field(eval("simplify(sqrt(-4))"), "result_expr") != "0",
+               "sqrt(-4) does not simplify to zero");
+        expect(field(eval("sqrt(-4)"), "result_expr").find("sqrt(-4)") !=
+                   std::string::npos,
+               "sqrt(-4) stays symbolic");
+    }
+    {
+        Json r1 = eval("integral(1/x^2, x, -inf, inf)");
+        expect(field(r1, "diagnostic_code") == "integral.divergent",
+               "interior pole on an infinite range is divergent");
+        Json r2 = eval("integral(1/(x - 1)^2, x, 0, inf)");
+        expect(field(r2, "diagnostic_code") == "integral.divergent",
+               "interior pole on a semi-infinite range is divergent");
+        Json r3 = eval("integral(1/(x^2 + 1), x, -inf, inf)");
+        expect(flag(r3, "closed_form"),
+               "a pole-free denominator on the real line still converges");
+    }
+    check(eval("product(2, k, 5, 2)"), "product(2, k, 5, 2)", "1",
+          "an empty product range is one");
+    {
+        Json r = eval("product(2, k, 1, n + 1)");
+        expect(field(r, "diagnostic_code") == "exact.no_closed_form_product",
+               "a compound symbolic bound is rejected rather than made a symbol");
+    }
+    check(eval("apart(1/sqrt(x))"), "apart(1/sqrt(x))", "1/sqrt(x)",
+          "a negative fractional exponent is not treated as -1");
+    {
+        Json r1 = eval("solve(sin(2*x) = 1/2, x)");
+        const std::string latex = field(r1, "result_latex");
+        expect(latex.find("\\pi\\,k") != std::string::npos &&
+                   latex.find("2\\pi\\,k") == std::string::npos,
+               "sin(2x) = 1/2 uses the pi period, not 2*pi");
+        Json r2 = eval("solve(sin(-2*x) = 1/2, x)");
+        expect(field(r2, "result_latex").find("+ -") == std::string::npos,
+               "a negative slope does not render a negative step");
+    }
+    check(eval("sin(pi^2/6)"), "sin(pi^2/6)", "sin(1/6*pi^2)",
+          "pi^2 is not treated as a single factor of pi");
+
     // ------------------------------------------------------- strict policy guard
     {
         Json r = eval("x - cos(x) = 0");

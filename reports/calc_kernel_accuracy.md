@@ -222,9 +222,25 @@ contract tests or corpus cases:
 | The query tool built JSON by string concatenation | It uses `detail::quoteJson`. |
 | Rational overflow could escape from Sturm/factorisation | Overflow is caught in the inequality path and reported as `exact.unsupported_inequality`; rational arithmetic itself is checked. |
 
+### Round-2 audit follow-up
+
+A second review found three remaining critical bugs and six edge cases.  All
+are fixed and pinned by the round-2 guards in `test_main.cpp`:
+
+| Finding | Fix |
+| --- | --- |
+| Gruntz still had a separate `lead == 0` branch that truncated `n <= -2` expansions | The full binomial expansion is used for every leading term, zero or not.  `((1/(1+e^-x))-1+e^-x)e^{2x} -> 1` and the squared variant `-> 3`. |
+| `sqrt(-4)` became `0` because `simplifyIntegerRoot` returned `nullptr` | An even root of a negative number now stays symbolic; `sqrt(-4)` is returned unchanged. |
+| Interior poles were skipped when either bound was infinite | `denominatorRoots` accepts infinite bounds and caps trig enumeration; `int(1/x^2,-inf,inf)` and `int(1/(x-1)^2,0,inf)` are divergent, while `int(1/(1+x^2),-inf,inf)` still converges. |
+| `product` mishandled empty ranges, a mojibake infinity literal and compound symbolic bounds | Empty ranges return `1` first; the infinity check uses the real `∞`; a symbolic upper bound must be a plain identifier, so `product(2,k,1,n+1)` reports `exact.no_closed_form_product`. |
+| `apart` treated the `-1/2` exponent of `1/sqrt(x)` as `-1` | Only negative integer exponents enter the denominator walk; `apart(1/sqrt(x)) = 1/sqrt(x)`. |
+| A negative trig slope printed a negative period step; `solveCubic` kept a dead `22/7` line | The printed step uses `|slope|`; the dead rational assignment is removed. |
+| `lessRational` compared through `double` and `piMultiple` accepted `pi^2` | Rationals compare with the exact `operator<`; `piMultiple` requires exactly one factor of `pi`, so `sin(pi^2/6)` stays symbolic. |
+| `determinant` left a sign multiplication unsimplified and `inverse` recomputed the determinant | The sign is simplified and `inverse` relies on `invert()`'s own singular/non-square detection. |
+
 ## Kernel contract tests
 
-`core/build/calc_kernel/calc_kernel_test`: **118 / 118** checks pass.  They cover
+`core/build/calc_kernel/calc_kernel_test`: **131 / 131** checks pass.  They cover
 the strict-exact policy guard, MathIR/JSON round-trip, radicals, integer
 factorization, exact solving (polynomial, exponential, logarithmic, absolute-value,
 trigonometric image sets), rational inequalities, limits, derivatives,

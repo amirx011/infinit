@@ -656,41 +656,28 @@ CoeffMap seriesOf(const Ex& e, const SeriesCtx& ctx, int order) {
                     }
                 }
                 if (!found) return {};
-                if (!(lead == Rational(0))) {
-                    CoeffMap v = seriesShiftDiv(b, lead, coef);
-                    v.erase(Rational(0));
-                    CoeffMap acc;
-                    acc[Rational(0)] = ode::Num(1);
-                    CoeffMap power;
-                    power[Rational(0)] = ode::Num(1);
-                    Rational binom(1);
-                    for (int k = 1; k <= order + 4; ++k) {
-                        power = seriesMul(power, v, order + 4);
-                        binom = binom * (Rational(n) - Rational(k - 1)) / Rational(k);
-                        acc = seriesAdd(acc, seriesScale(power, ode::Num(binom)));
-                    }
-                    CoeffMap shifted;
-                    Ex coeffOut = ode::Pow(coef, ode::Num(n));
-                    for (const auto& [ex, c] : acc)
-                        shifted[ex + lead * Rational(n)] = ode::Mul(c, coeffOut);
-                    return shifted;
-                }
-                // 1/(a0 + v) = 1/a0 * sum (-v/a0)^k
-                CoeffMap v = b;
+                // Unified binomial path for any leading exponent, including a
+                // zero leading term.  f(w) = c*w^lead*(1+v(w)) with v(0)=0, so
+                // f^n = c^n*w^(n*lead)*sum C(n,k) v^k.  The previous zero-lead
+                // branch stopped after -n terms and ignored the binomial
+                // coefficients, which truncated every n <= -2 expansion.
+                CoeffMap v = seriesShiftDiv(b, lead, coef);
                 v.erase(Rational(0));
-                CoeffMap term;
-                term[Rational(0)] = ode::Num(1);
                 CoeffMap acc;
                 acc[Rational(0)] = ode::Num(1);
-                for (int k = 1; k <= -n; ++k) {
-                    term = seriesMul(term, v, order + 4);
-                    CoeffMap scaled = seriesScale(term, ode::Num(Rational(1)));
-                    scaled = seriesScale(scaled, ode::Pow(seriesCoeff(b, Rational(0)), ode::Num(-k)));
-                    if (k % 2) scaled = seriesScale(scaled, ode::Num(-1));
-                    acc = seriesAdd(acc, scaled);
+                CoeffMap power;
+                power[Rational(0)] = ode::Num(1);
+                Rational binom(1);
+                for (int k = 1; k <= order + 4; ++k) {
+                    power = seriesMul(power, v, order + 4);
+                    binom = binom * (Rational(n) - Rational(k - 1)) / Rational(k);
+                    acc = seriesAdd(acc, seriesScale(power, ode::Num(binom)));
                 }
-                acc = seriesScale(acc, ode::Pow(seriesCoeff(b, Rational(0)), ode::Num(-1)));
-                return acc;
+                CoeffMap shifted;
+                Ex coeffOut = ode::Pow(coef, ode::Num(n));
+                for (const auto& [ex, c] : acc)
+                    shifted[ex + lead * Rational(n)] = ode::Mul(c, coeffOut);
+                return shifted;
             }
             // Rational power: c^q * w^(lead*q) * (1 + ...)^q.
             // Factoring the leading term (not just the constant term) keeps
