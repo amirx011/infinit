@@ -41,6 +41,62 @@ bool isZeroExact(const Ex& e) {
     }
 }
 
+bool sameValue(const Ex& a, const Ex& b) {
+    if (!a || !b) return a == b;
+    if (a.get() == b.get()) return true;
+    try {
+        if (isZeroExact(ode::Add(a, ode::Mul(ode::Num(-1), b)))) return true;
+    } catch (...) {
+    }
+    try {
+        return ode::toPlain(a) == ode::toPlain(b);
+    } catch (...) {
+        return false;
+    }
+}
+
+// Remove exact duplicates without relying on floating point: radicals and
+// trigonometric closed forms often do not evaluate to a double.
+void dedupeRoots(std::vector<Ex>& roots) {
+    std::vector<Ex> unique;
+    for (const auto& r : roots) {
+        if (!r) continue;
+        bool duplicate = false;
+        for (const auto& u : unique) {
+            if (sameValue(r, u)) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (!duplicate) unique.push_back(r);
+    }
+    roots.swap(unique);
+}
+
+bool verifiesAt(const Ex& expr, const std::string& var, const Ex& root) {
+    Ex value = ode::simplifyStrong(ode::substitute(expr, var, root));
+    if (isZeroExact(value)) return true;
+    bool ok = false;
+    double v = 0;
+    try {
+        v = ode::evalReal(value, {}, &ok);
+    } catch (...) {
+        return false;
+    }
+    if (!ok || !std::isfinite(v)) return false;
+    bool scaleOk = false;
+    double scale = 0;
+    try {
+        Ex s = ode::substitute(ode::Add(ode::Num(1), ode::Pow(expr, ode::Num(2))),
+                               var, root);
+        scale = ode::evalReal(s, {}, &scaleOk);
+    } catch (...) {
+        scaleOk = false;
+    }
+    double bound = 1.0 + (scaleOk && std::isfinite(scale) ? std::fabs(scale) : 0.0);
+    return std::fabs(v) <= 1e-9 * bound;
+}
+
 std::string rationalText(const Rational& r) {
     return r.d == 1 ? std::to_string(r.n) : std::to_string(r.n) + "/" + std::to_string(r.d);
 }
@@ -94,13 +150,10 @@ std::vector<Ex> solveCubic(const Rational& a, const Rational& b,
             roots.push_back(ode::simplify(root));
         }
     }
-    std::sort(roots.begin(), roots.end(), [](const Ex& x, const Ex& y) {
+    dedupeRoots(roots);
+    std::stable_sort(roots.begin(), roots.end(), [](const Ex& x, const Ex& y) {
         return approx(x) < approx(y);
     });
-    roots.erase(std::unique(roots.begin(), roots.end(), [](const Ex& x, const Ex& y) {
-                    return std::fabs(approx(x) - approx(y)) < 1e-12;
-                }),
-                roots.end());
     return roots;
 }
 
@@ -152,96 +205,245 @@ bool linearArg(const Ex& arg, const std::string& var, Ex* slope, Ex* offset) {
     return true;
 }
 
+bool emptyRealSolutionSet(SolveOutcome* out);
+
+Ex piTimes(long long n, long long d) {
+    return ode::Mul(ode::Num(ode::Rational(n, d)), ode::Sym("pi"));
+}
+
+// Principal exact angle for the values that appear in textbook equations.
+// The comparison is structural: sqrt(2)/2 and 1/sqrt(2) both square to 1/2.
+Ex specialInverse(const std::string& fname, const Ex& c) {
+    const Ex sq = ode::simplifyStrong(ode::Pow(c, ode::Num(2)));
+    auto sqIs = [&](long long n, long long d) {
+        return isZeroExact(ode::Add(
+            sq, ode::Mul(ode::Num(-1), ode::Num(ode::Rational(n, d)))));
+    };
+    const double v = approx(c);
+    auto signedPi = [&](long long n, long long d) {
+        return piTimes(v < 0 ? -n : n, d);
+    };
+    if (isZeroExact(c)) {
+        if (fname == "cos") return piTimes(1, 2);
+        return ode::Num(0);
+    }
+    if (fname == "sin") {
+        if (sqIs(1, 1)) return v < 0 ? piTimes(-1, 2) : piTimes(1, 2);
+        if (sqIs(1, 4)) return signedPi(1, 6);
+        if (sqIs(1, 2)) return signedPi(1, 4);
+        if (sqIs(3, 4)) return signedPi(1, 3);
+    } else if (fname == "cos") {
+        if (sqIs(1, 1)) return v < 0 ? piTimes(1, 1) : ode::Num(0);
+        if (sqIs(1, 4)) return v < 0 ? piTimes(2, 3) : piTimes(1, 3);
+        if (sqIs(1, 2)) return v < 0 ? piTimes(3, 4) : piTimes(1, 4);
+        if (sqIs(3, 4)) return v < 0 ? piTimes(5, 6) : piTimes(1, 6);
+    } else if (fname == "tan") {
+        if (sqIs(1, 1)) return signedPi(1, 4);
+        if (sqIs(3, 1)) return signedPi(1, 3);
+        if (sqIs(1, 3)) return signedPi(1, 6);
+    }
+    return nullptr;
+}
+
 SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
                        const std::string& var) {
     SolveOutcome out;
     const Ex diff = ode::expand(ode::Add(lhs, ode::Mul(ode::Num(-1), rhs)));
-    // Collect a single trig term and the remaining constant part:
-    //   coefficient * trig(u) + constant = 0.
+    std::vector<Ex> terms = diff->isAdd() ? diff->args : std::vector<Ex>{diff};
+
     Ex fn, arg, constant = ode::Num(0), coefficient = ode::Num(1);
-    auto consider = [&](const Ex& term) {
-        if (term->isFunc("sin") || term->isFunc("cos") || term->isFunc("tan")) {
-            if (fn) return false;
-            fn = term;
-            arg = term->args[0];
-            return true;
+    int power = 1;
+
+    // a*sin(u) + b*cos(u) = 0 is tan(u) = -b/a.  Homogeneous combinations are
+    // common and reduce to the single-function path below.
+    {
+        Ex combArg, sinCoef = ode::Num(0), cosCoef = ode::Num(0);
+        int sinCount = 0, cosCount = 0;
+        bool unusable = false;
+        for (const auto& term : terms) {
+            std::vector<Ex> factors = term->isMul() ? term->args : std::vector<Ex>{term};
+            Ex trig;
+            Ex coeff = ode::Num(1);
+            for (const auto& f : factors) {
+                if ((f->isFunc("sin") || f->isFunc("cos")) && f->args.size() == 1) {
+                    if (trig) { unusable = true; break; }
+                    trig = f;
+                } else if (!ode::dependsOn(f, var)) {
+                    coeff = ode::Mul(coeff, f);
+                } else {
+                    unusable = true;
+                    break;
+                }
+            }
+            if (unusable) break;
+            if (!trig) {
+                if (ode::dependsOn(term, var)) { unusable = true; break; }
+                continue;
+            }
+            if (combArg && !sameValue(combArg, trig->args[0])) {
+                unusable = true;
+                break;
+            }
+            combArg = trig->args[0];
+            if (trig->name == "sin") { sinCoef = ode::Add(sinCoef, coeff); ++sinCount; }
+            else { cosCoef = ode::Add(cosCoef, coeff); ++cosCount; }
         }
-        if (term->isMul()) {
-            Ex trig, coeff = ode::Num(1);
-            for (const auto& f : term->args) {
+        if (!unusable && sinCount == 1 && cosCount == 1 &&
+            !isZeroExact(sinCoef) && !isZeroExact(cosCoef)) {
+            Ex t = ode::simplifyStrong(ode::Mul(
+                ode::Mul(ode::Num(-1), cosCoef),
+                ode::Pow(sinCoef, ode::Num(-1))));
+            fn = ode::Fn("tan", {combArg});
+            arg = combArg;
+            coefficient = ode::Num(1);
+            constant = ode::Mul(ode::Num(-1), t);
+        }
+    }
+
+    if (!fn) {
+        auto consider = [&](const Ex& term) {
+            Ex trig;
+            int foundPower = 1;
+            Ex coeff = ode::Num(1);
+            auto take = [&](const Ex& f) -> bool {
                 if (f->isFunc("sin") || f->isFunc("cos") || f->isFunc("tan")) {
                     if (trig) return false;
                     trig = f;
-                } else {
-                    coeff = ode::Mul(coeff, f);
+                    return true;
                 }
-            }
-            if (trig && !fn) {
-                fn = trig;
-                arg = trig->args[0];
-                coefficient = coeff;
+                if (f->isPow() && f->args.size() == 2 && f->args[1]->isNum() &&
+                    f->args[1]->num.d == 1 && f->args[1]->num.n >= 2 &&
+                    f->args[1]->num.n <= 8 &&
+                    (f->args[0]->isFunc("sin") || f->args[0]->isFunc("cos") ||
+                     f->args[0]->isFunc("tan"))) {
+                    if (trig) return false;
+                    trig = f->args[0];
+                    foundPower = static_cast<int>(f->args[1]->num.n);
+                    return true;
+                }
+                if (ode::dependsOn(f, var)) return false;
+                coeff = ode::Mul(coeff, f);
                 return true;
+            };
+            if (term->isFunc("sin") || term->isFunc("cos") || term->isFunc("tan") ||
+                term->isPow()) {
+                if (!take(term)) return false;
+            } else if (term->isMul()) {
+                for (const auto& f : term->args)
+                    if (!take(f)) return false;
+            } else {
+                return false;
             }
+            if (!trig || fn) return false;
+            fn = trig;
+            arg = trig->args[0];
+            coefficient = coeff;
+            power = foundPower;
+            return true;
+        };
+        for (const auto& term : terms) {
+            if (!consider(term)) constant = ode::Add(constant, term);
         }
-        return false;
-    };
-    for (const auto& term : (diff->isAdd() ? diff->args : std::vector<Ex>{diff})) {
-        if (!consider(term)) constant = ode::Add(constant, term);
+        if (!fn) return out;
     }
-    if (!fn) return out;
+
     Ex slope, offset;
     if (!linearArg(arg, var, &slope, &offset)) return out;
-    // trig(u) = c
     Ex c = ode::simplifyStrong(
         ode::Mul(ode::Num(-1), ode::Mul(constant, ode::Pow(coefficient, ode::Num(-1)))));
     if (ode::dependsOn(c, var)) return out;
 
     const std::string fname = fn->name;
-    std::vector<Ex> base;
-    bool periodicTwo = true;
-    if (fname == "sin") {
-        if (isZeroExact(c)) base = {ode::Num(0)};
-        else if (c->isNum() && c->num.n == 1 && c->num.d == 1) base = {ode::Mul(ode::Num(Rational(1, 2)), ode::Sym("pi"))};
-        else if (c->isNum() && c->num.n == -1 && c->num.d == 1) base = {ode::Mul(ode::Num(Rational(-1, 2)), ode::Sym("pi"))};
-        else base = {ode::Fn("asin", {c})};
-    } else if (fname == "cos") {
-        if (isZeroExact(c)) {
-            base = {ode::Mul(ode::Num(Rational(1, 2)), ode::Sym("pi"))};
-            periodicTwo = false;
-        } else if (c->isNum() && c->num.n == 1 && c->num.d == 1) {
-            base = {ode::Num(0)};
-        } else if (c->isNum() && c->num.n == -1 && c->num.d == 1) {
-            base = {ode::Sym("pi")};
-        } else {
-            base = {ode::Fn("acos", {c})};
+    auto baseAngles = [&](const Ex& value, std::vector<Ex>* base,
+                          bool* periodicTwo) -> bool {
+        *periodicTwo = true;
+        if (fname == "sin") {
+            if (isZeroExact(value)) *base = {ode::Num(0)};
+            else if (Ex a = specialInverse("sin", value)) *base = {a};
+            else *base = {ode::Fn("asin", {value})};
+            return true;
         }
-    } else if (fname == "tan") {
-        base = {ode::Fn("atan", {c})};
-        periodicTwo = false;
+        if (fname == "cos") {
+            if (isZeroExact(value)) {
+                *base = {piTimes(1, 2)};
+                *periodicTwo = false;
+            } else if (Ex a = specialInverse("cos", value)) {
+                *base = {a};
+            } else {
+                *base = {ode::Fn("acos", {value})};
+            }
+            return true;
+        }
+        if (fname == "tan") {
+            *periodicTwo = false;
+            if (Ex a = specialInverse("tan", value)) *base = {a};
+            else *base = {ode::Fn("atan", {value})};
+            return true;
+        }
+        return false;
+    };
+
+    // trig(u)^n = c.  Even powers give two branches, odd powers one.
+    std::vector<Ex> targets;
+    if (power == 1) {
+        targets = {c};
+    } else if (power % 2 == 0) {
+        if (c->isNum() && c->num.n < 0) {
+            emptyRealSolutionSet(&out);
+            return out;
+        }
+        Ex root = ode::simplifyStrong(ode::Pow(c, ode::Num(ode::Rational(1, power))));
+        targets = {root, ode::Mul(ode::Num(-1), root)};
     } else {
-        return out;
+        Ex root;
+        if (c->isNum() && c->num.n < 0) {
+            root = ode::Mul(ode::Num(-1), ode::simplifyStrong(ode::Pow(
+                ode::Mul(ode::Num(-1), c), ode::Num(ode::Rational(1, power)))));
+        } else {
+            root = ode::simplifyStrong(ode::Pow(c, ode::Num(ode::Rational(1, power))));
+        }
+        targets = {root};
     }
 
-    Ex shift = ode::simplifyStrong(ode::Mul(ode::Num(-1), ode::Mul(offset, ode::Pow(slope, ode::Num(-1)))));
     Ex invSlope = ode::Pow(slope, ode::Num(-1));
     std::vector<Ex> families;
-    for (const auto& b : base) {
-        families.push_back(ode::simplify(ode::Mul(invSlope, ode::Add(b, ode::Mul(ode::Num(-1), offset)))));
-        if (fname == "sin")
-            families.push_back(ode::simplify(ode::Mul(invSlope,
-                ode::Add(ode::Add(ode::Sym("pi"), ode::Mul(ode::Num(-1), b)),
-                         ode::Mul(ode::Num(-1), offset)))));
-        else if (fname == "cos" && !isZeroExact(c))
-            families.push_back(ode::simplify(ode::Mul(invSlope,
-                ode::Add(ode::Mul(ode::Num(-1), b), ode::Mul(ode::Num(-1), offset)))));
+    bool periodicTwo = true;
+    for (const auto& value : targets) {
+        if (fname == "sin" || fname == "cos") {
+            bool numeric = false;
+            double v = 0;
+            try {
+                v = ode::evalReal(value, {}, &numeric);
+            } catch (...) {
+                numeric = false;
+            }
+            if (numeric && (v > 1 + 1e-12 || v < -1 - 1e-12)) {
+                emptyRealSolutionSet(&out);
+                return out;
+            }
+        }
+        std::vector<Ex> base;
+        bool two = true;
+        if (!baseAngles(value, &base, &two)) return out;
+        if (!two) periodicTwo = false;
+        for (const auto& b : base) {
+            families.push_back(ode::simplify(ode::Mul(
+                invSlope, ode::Add(b, ode::Mul(ode::Num(-1), offset)))));
+            if (fname == "sin") {
+                families.push_back(ode::simplify(ode::Mul(
+                    invSlope, ode::Add(ode::Add(ode::Sym("pi"), ode::Mul(ode::Num(-1), b)),
+                                       ode::Mul(ode::Num(-1), offset)))));
+            } else if (fname == "cos" && !isZeroExact(value)) {
+                families.push_back(ode::simplify(ode::Mul(
+                    invSlope, ode::Add(ode::Mul(ode::Num(-1), b),
+                                       ode::Mul(ode::Num(-1), offset)))));
+            }
+        }
     }
-    std::sort(families.begin(), families.end(), [](const Ex& x, const Ex& y) {
+    dedupeRoots(families);
+    std::stable_sort(families.begin(), families.end(), [](const Ex& x, const Ex& y) {
         return approx(x) < approx(y);
     });
-    families.erase(std::unique(families.begin(), families.end(), [](const Ex& x, const Ex& y) {
-                       return std::fabs(approx(x) - approx(y)) < 1e-12;
-                   }),
-                   families.end());
 
     std::string set, plainSet;
     for (size_t i = 0; i < families.size(); ++i) {
@@ -254,16 +456,19 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
         set += periodicTwo ? " + 2k\\pi" : " + k\\pi";
         plainSet += periodicTwo ? " + 2*k*pi" : " + k*pi";
     }
+    if (families.empty()) {
+        emptyRealSolutionSet(&out);
+        return out;
+    }
     out.handled = true;
     out.closed_form = true;
     out.numeric_only = false;
     out.solution_set = set;
     out.result_expr = plainSet;
     out.result_latex = set;
-    out.result_ir = *detail::irFromExpr(families.empty() ? ode::Num(0) : families[0]);
+    out.result_ir = *detail::irFromExpr(families[0]);
     out.next_actions = {"differentiate", "integrate"};
     detail::addStep(out, "Solve the trigonometric equation", set, "solveset.trig_imageset");
-    (void)shift;
     return out;
 }
 
@@ -342,6 +547,17 @@ Ex exactPowerLog(const Ex& base, const Ex& value, bool* ok) {
 std::vector<Ex> solveThroughPoly(const Ex& f, const std::string& var) {
     std::vector<Ex> roots;
     const Ex expanded = ode::expand(f);
+    // The derivative fallback evaluates at zero; x^-1 would become 0^-1.
+    std::function<bool(const Ex&)> negativePower = [&](const Ex& e) -> bool {
+        if (!e) return false;
+        if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
+            e->args[1]->num.n < 0 && ode::dependsOn(e->args[0], var))
+            return true;
+        for (const auto& a : e->args)
+            if (negativePower(a)) return true;
+        return false;
+    };
+    if (negativePower(expanded)) return roots;
     Poly p;
     if (ode::toPoly(expanded, var, p) && p.deg() >= 1) {
         if (p.deg() == 1) {
@@ -384,6 +600,43 @@ std::vector<Ex> solveThroughPoly(const Ex& f, const std::string& var) {
     return roots;
 }
 
+
+// x^(2m) + ... = 0 with only even powers: solve for u = x^2, then take the
+// real square roots of the non-negative branches.
+std::vector<Ex> solveEvenPoly(const Poly& p, const std::string& var) {
+    std::vector<Ex> roots;
+    for (size_t i = 1; i < p.c.size(); i += 2)
+        if (!p.c[i].isZero()) return roots;
+    Poly u;
+    for (size_t i = 0; i < p.c.size(); i += 2) u.c.push_back(p.c[i]);
+    u.trim();
+    if (u.deg() < 1 || u.deg() > 4) return roots;
+    std::vector<Ex> uroots;
+    if (u.deg() == 1) {
+        uroots.push_back(ode::Num(-u.c[0] / u.c[1]));
+    } else {
+        uroots = ode::solvePoly(ode::polyToExpr(u, "__u"), "__u", u.deg());
+    }
+    for (const auto& value : uroots) {
+        bool numeric = false;
+        double v = 0;
+        try {
+            v = ode::evalReal(value, {}, &numeric);
+        } catch (...) {
+            numeric = false;
+        }
+        if (numeric && v < -1e-12) continue;
+        if (isZeroExact(value)) {
+            roots.push_back(ode::Num(0));
+            continue;
+        }
+        Ex r = ode::simplifyStrong(ode::Pow(value, ode::Num(ode::Rational(1, 2))));
+        roots.push_back(r);
+        roots.push_back(ode::Mul(ode::Num(-1), r));
+    }
+    dedupeRoots(roots);
+    return roots;
+}
 
 // Pull a perfect square numeric factor out of sqrt(c * rest): sqrt(4*ln(4))
 // becomes 2*sqrt(ln(4)) so roots are printed in their simplest exact form.
@@ -610,9 +863,23 @@ bool splitLogTerm(const Ex& term, const std::string& var, LogTermInfo* info) {
     return true;
 }
 
+// A factor that does not contain the unknown cannot change the zeros of a
+// product; dropping it keeps `log_b(x) = k` readable as `ln(x) - k ln(b) = 0`
+// instead of a fraction whose numerator is hidden inside a product.
+Ex dropIndependentFactors(const Ex& e, const std::string& var) {
+    if (!e || !e->isMul()) return e;
+    std::vector<Ex> keep;
+    for (const auto& f : e->args)
+        if (ode::dependsOn(f, var)) keep.push_back(f);
+    if (keep.empty()) return e;
+    if (keep.size() == 1) return keep[0];
+    return ode::Mul(keep);
+}
+
 bool solveLogEquation(const SolveRequest& req, const Ex& eq,
                       const std::string& var, SolveOutcome* out) {
-    const Ex combined = ode::together(eq);
+    Ex combined = ode::together(eq);
+    combined = dropIndependentFactors(combined, var);
     std::vector<Ex> terms;
     if (combined->isAdd())
         terms.assign(combined->args.begin(), combined->args.end());
@@ -632,6 +899,63 @@ bool solveLogEquation(const SolveRequest& req, const Ex& eq,
         }
     }
     if (logs.empty()) return false;
+
+    // ln(g^m) = m ln(g) for odd integer m on the real domain.  Even powers
+    // must keep their absolute value, so ln(x^2) stays a quadratic in x^2.
+    for (auto& info : logs) {
+        if (info.arg && info.arg->isPow() && info.arg->args.size() == 2 &&
+            info.arg->args[1]->isNum() && info.arg->args[1]->num.d == 1 &&
+            info.arg->args[1]->num.n % 2 != 0 && info.arg->args[1]->num.n != 0) {
+            const long long m = info.arg->args[1]->num.n;
+            info.coefficient = ode::simplifyStrong(
+                ode::Mul(info.coefficient, ode::Num(m)));
+            info.arg = info.arg->args[0];
+            info.atom = ode::Fn("ln", {info.arg});
+        }
+    }
+
+    // ln(a) and ln(a)/ln(b) share the atom ln(a); one merged coefficient is
+    // what the single-log branch needs.
+    std::vector<LogTermInfo> merged;
+    for (const auto& info : logs) {
+        bool seen = false;
+        for (auto& m : merged) {
+            if (sameValue(m.atom, info.atom)) {
+                m.coefficient = ode::simplifyStrong(
+                    ode::Add(m.coefficient, info.coefficient));
+                seen = true;
+                break;
+            }
+        }
+        if (!seen) merged.push_back(info);
+    }
+    logs.swap(merged);
+
+    if (logs.size() == 1) {
+        const Ex& c = logs[0].coefficient;
+        const bool zeroCoefficient =
+            c && c->isNum() && c->num.n == 0;
+        if (!zeroCoefficient) {
+            // c*ln(g) + constant = 0  =>  g = exp(-constant/c).  This covers
+            // log_b(x) = k, which parses as ln(x)/ln(b) = k.
+            Ex eta = ode::simplifyStrong(ode::Mul(
+                ode::Mul(ode::Num(-1), constant), ode::Pow(c, ode::Num(-1))));
+            Ex targetArg = ode::simplifyStrong(ode::Fn("exp", {eta}));
+            Ex equation = ode::Add(logs[0].arg, ode::Mul(ode::Num(-1), targetArg));
+            std::vector<Ex> candidates = solveThroughPoly(equation, var);
+            if (candidates.empty()) return false;
+            std::vector<Ex> valid;
+            for (const auto& r : candidates) {
+                Ex value = ode::substitute(logs[0].arg, var, r);
+                if (value && value->isNum() && value->num.n <= 0) continue;
+                bool ok = false;
+                const double v = ode::evalReal(value, {}, &ok);
+                if (ok && std::isfinite(v) && v > 0) valid.push_back(r);
+            }
+            if (valid.empty()) return emptyRealSolutionSet(out);
+            return finalizeTranscendental(req, eq, var, valid, out);
+        }
+    }
 
     Ex product = ode::Num(1);
     for (const auto& info : logs) {
@@ -669,6 +993,62 @@ bool solveLogEquation(const SolveRequest& req, const Ex& eq,
     return finalizeTranscendental(req, eq, var, valid, out);
 }
 
+// |u| = c has the two branches u = c and u = -c; the equation must first be
+// brought to a single absolute value with the rest independent of the unknown.
+bool solveAbsEquation(const SolveRequest& req, const Ex& eq,
+                      const std::string& var, SolveOutcome* out) {
+    std::vector<Ex> terms;
+    if (eq->isAdd())
+        terms.assign(eq->args.begin(), eq->args.end());
+    else
+        terms.push_back(eq);
+
+    int absCount = 0;
+    Ex absArg, coefficient = ode::Num(1);
+    std::vector<Ex> restTerms;
+    for (const auto& term : terms) {
+        std::vector<Ex> factors = term->isMul() ? term->args : std::vector<Ex>{term};
+        Ex found;
+        Ex coeff = ode::Num(1);
+        bool clean = true;
+        for (const auto& f : factors) {
+            if (f->isFunc("abs") && f->args.size() == 1 &&
+                ode::dependsOn(f->args[0], var)) {
+                if (found) { clean = false; break; }
+                found = f;
+            } else if (!ode::dependsOn(f, var)) {
+                coeff = ode::Mul(coeff, f);
+            } else {
+                clean = false;
+                break;
+            }
+        }
+        if (found && clean) {
+            ++absCount;
+            absArg = found->args[0];
+            coefficient = coeff;
+        } else {
+            if (ode::dependsOn(term, var)) return false;
+            restTerms.push_back(term);
+        }
+    }
+    if (absCount != 1) return false;
+
+    Ex rest = restTerms.empty() ? ode::Num(0) : ode::Add(restTerms);
+    Ex rhs = ode::simplifyStrong(
+        ode::Mul(ode::Mul(ode::Num(-1), rest), ode::Pow(coefficient, ode::Num(-1))));
+    if (rhs->isNum() && rhs->num.n < 0) return emptyRealSolutionSet(out);
+
+    std::vector<Ex> candidates;
+    for (const Ex& target : {rhs, ode::Mul(ode::Num(-1), rhs)}) {
+        std::vector<Ex> r = solveThroughPoly(
+            ode::Add(absArg, ode::Mul(ode::Num(-1), target)), var);
+        candidates.insert(candidates.end(), r.begin(), r.end());
+    }
+    if (candidates.empty()) return false;
+    return finalizeTranscendental(req, eq, var, candidates, out);
+}
+
 bool finalizeTranscendental(const SolveRequest& req, const Ex& eq,
                             const std::string& var, std::vector<Ex> candidates,
                             SolveOutcome* out) {
@@ -686,14 +1066,10 @@ bool finalizeTranscendental(const SolveRequest& req, const Ex& eq,
         if (good) verified.push_back(r);
     }
     if (verified.empty()) return false;
-    std::sort(verified.begin(), verified.end(), [](const Ex& a, const Ex& b) {
+    dedupeRoots(verified);
+    std::stable_sort(verified.begin(), verified.end(), [](const Ex& a, const Ex& b) {
         return approx(a) < approx(b);
     });
-    verified.erase(std::unique(verified.begin(), verified.end(),
-                               [](const Ex& a, const Ex& b) {
-                                   return std::fabs(approx(a) - approx(b)) < 1e-12;
-                               }),
-                   verified.end());
 
     out->handled = true;
     out->numeric_only = false;
@@ -787,13 +1163,10 @@ std::vector<Ex> exactRealRoots(const Poly& p) {
         for (const auto& x : r) roots.push_back(x);
         break;
     }
-    std::sort(roots.begin(), roots.end(), [](const Ex& a, const Ex& b) {
+    dedupeRoots(roots);
+    std::stable_sort(roots.begin(), roots.end(), [](const Ex& a, const Ex& b) {
         return approx(a) < approx(b);
     });
-    roots.erase(std::unique(roots.begin(), roots.end(), [](const Ex& a, const Ex& b) {
-                    return std::fabs(approx(a) - approx(b)) < 1e-10;
-                }),
-                roots.end());
     return roots;
 }
 
@@ -810,73 +1183,225 @@ std::vector<Ex> rationalRootsOfPoly(const Poly& p) {
     std::vector<Ex> r = ode::solvePoly(ode::polyToExpr(q, "x"), "x", 4);
     if (r.empty() && q.deg() == 3) r = solveCubic(q.c[3], q.c[2], q.c[1], q.c[0]);
     out.insert(out.end(), r.begin(), r.end());
-    std::sort(out.begin(), out.end(), [](const Ex& a, const Ex& b) { return approx(a) < approx(b); });
-    out.erase(std::unique(out.begin(), out.end(), [](const Ex& a, const Ex& b) {
-                  return std::fabs(approx(a) - approx(b)) < 1e-10;
-              }),
-              out.end());
+    dedupeRoots(out);
+    std::stable_sort(out.begin(), out.end(), [](const Ex& a, const Ex& b) {
+        return approx(a) < approx(b);
+    });
     return out;
 }
 
-std::string solvePolynomialInequality(const Ex& diff, const std::string& var,
-                                      const std::string& relation) {
-    Poly p;
-    if (!ode::toPoly(ode::expand(diff), var, p) || p.deg() < 1) return {};
-    std::vector<Ex> roots = rationalRootsOfPoly(p);
-    std::vector<Rational> cuts;
-    for (const auto& r : roots) {
-        if (r->isNum()) cuts.push_back(r->num);
-        else return {};
+// Split a rational expression into numerator and denominator factors without
+// expanding the quotient.
+void splitRationalFactors(const Ex& e, std::vector<Ex>* num, std::vector<Ex>* den) {
+    if (!e) return;
+    if (e->isMul()) {
+        for (const auto& a : e->args) splitRationalFactors(a, num, den);
+        return;
     }
-    std::sort(cuts.begin(), cuts.end());
-    cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
+    if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
+        e->args[1]->num.n < 0) {
+        // 1/g^n contributes g to the denominator; nested dividers flip back.
+        Ex base = e->args[0];
+        if (base->isMul()) {
+            std::vector<Ex> inner;
+            splitRationalFactors(base, &inner, den);
+            for (const auto& f : inner) num->push_back(f);
+        } else if (base->isPow() && base->args.size() == 2 &&
+                   base->args[1]->isNum() && base->args[1]->num.n < 0) {
+            splitRationalFactors(base, num, den);
+        } else {
+            den->push_back(base);
+        }
+        return;
+    }
+    num->push_back(e);
+}
 
-    std::vector<Rational> probes;
-    if (cuts.empty()) probes.push_back(Rational(0));
-    else {
-        probes.push_back(cuts.front() - Rational(1));
-        for (size_t i = 0; i + 1 < cuts.size(); ++i)
-            probes.push_back((cuts[i] + cuts[i + 1]) / Rational(2));
-        probes.push_back(cuts.back() + Rational(1));
+struct IntervalPiece {
+    Rational lo;
+    Rational hi;
+    bool unboundedLow = false;
+    bool unboundedHigh = false;
+    bool lowClosed = false;
+    bool highClosed = false;
+    bool point = false;
+};
+
+// A sign chart over the zeros of N and the poles of N/D.  Every boundary is
+// rational, so interval probes and endpoints stay exact.
+std::string signChartSet(const Ex& numerator, const Ex& denominator,
+                         const std::string& var, const std::string& relation) {
+    Poly numPoly, denPoly;
+    if (!ode::toPoly(ode::expand(numerator), var, numPoly)) return {};
+    const bool oneDen = isZeroExact(ode::Add(denominator, ode::Num(-1)));
+    if (!oneDen && (!ode::toPoly(ode::expand(denominator), var, denPoly) ||
+                    denPoly.deg() < 1))
+        return {};
+
+    struct Cut {
+        Rational at;
+        bool pole;
+    };
+    std::vector<Cut> cuts;
+    for (const auto& r : rationalRootsOfPoly(numPoly)) {
+        if (!r->isNum()) return {};
+        cuts.push_back({r->num, false});
     }
+    if (!oneDen) {
+        for (const auto& r : rationalRootsOfPoly(denPoly)) {
+            if (!r->isNum()) return {};
+            cuts.push_back({r->num, true});
+        }
+    }
+    std::sort(cuts.begin(), cuts.end(), [](const Cut& a, const Cut& b) {
+        return a.at < b.at;
+    });
+    std::vector<Cut> uniqueCuts;
+    for (const auto& c : cuts) {
+        if (!uniqueCuts.empty() && uniqueCuts.back().at == c.at) {
+            uniqueCuts.back().pole = uniqueCuts.back().pole || c.pole;
+        } else {
+            uniqueCuts.push_back(c);
+        }
+    }
+    cuts.swap(uniqueCuts);
 
     const bool wantPositive = relation == ">" || relation == ">=";
     const bool strict = relation == ">" || relation == "<";
+
+    if (numPoly.deg() < 0 || numPoly.isZero()) {
+        if (strict) return "\\varnothing";
+        std::vector<Rational> poles;
+        for (const auto& c : cuts)
+            if (c.pole) poles.push_back(c.at);
+        if (poles.empty()) return "\\mathbb{R}";
+        std::string set;
+        auto add = [&](const std::string& text) {
+            if (!set.empty()) set += " \\cup ";
+            set += text;
+        };
+        add("(-\\infty," + detail::latex(ode::Num(poles.front())) + ")");
+        for (size_t i = 0; i + 1 < poles.size(); ++i)
+            add("(" + detail::latex(ode::Num(poles[i])) + "," +
+                detail::latex(ode::Num(poles[i + 1])) + ")");
+        add("(" + detail::latex(ode::Num(poles.back())) + ",\\infty)");
+        return set;
+    }
+    auto signAt = [&](const Rational& x) -> int {
+        int s = numPoly.eval(x).n > 0 ? 1 : numPoly.eval(x).n < 0 ? -1 : 0;
+        if (s == 0 || oneDen) return s;
+        const Rational d = denPoly.eval(x);
+        int ds = d.n > 0 ? 1 : d.n < 0 ? -1 : 0;
+        return s * ds;
+    };
+    auto probe = [&](size_t i) {
+        if (cuts.empty()) return Rational(0);
+        if (i == 0) return cuts.front().at - Rational(1);
+        if (i == cuts.size()) return cuts.back().at + Rational(1);
+        return (cuts[i - 1].at + cuts[i].at) / Rational(2);
+    };
+
+    std::vector<IntervalPiece> pieces;
+    const size_t intervals = cuts.size() + 1;
+    for (size_t i = 0; i < intervals; ++i) {
+        const int s = signAt(probe(i));
+        if (s == 0) continue;
+        if ((s > 0) != wantPositive) continue;
+        IntervalPiece piece;
+        piece.unboundedLow = (i == 0);
+        piece.unboundedHigh = (i == cuts.size());
+        if (!piece.unboundedLow) {
+            piece.lo = cuts[i - 1].at;
+            piece.lowClosed = !strict && !cuts[i - 1].pole;
+        }
+        if (!piece.unboundedHigh) {
+            piece.hi = cuts[i].at;
+            piece.highClosed = !strict && !cuts[i].pole;
+        }
+        pieces.push_back(piece);
+    }
+    if (!strict) {
+        for (const auto& c : cuts) {
+            if (c.pole) continue;
+            IntervalPiece dot;
+            dot.lo = dot.hi = c.at;
+            dot.lowClosed = dot.highClosed = true;
+            dot.point = true;
+            pieces.push_back(dot);
+        }
+    }
+    if (pieces.empty()) return "\\varnothing";
+
+    std::sort(pieces.begin(), pieces.end(), [](const IntervalPiece& a,
+                                               const IntervalPiece& b) {
+        if (a.unboundedLow != b.unboundedLow) return a.unboundedLow;
+        if (b.unboundedLow) return false;
+        if (!(a.lo == b.lo)) return a.lo < b.lo;
+        if (a.unboundedHigh != b.unboundedHigh) return !a.unboundedHigh;
+        return false;
+    });
+
+    std::vector<IntervalPiece> merged;
+    for (const auto& piece : pieces) {
+        if (merged.empty()) {
+            merged.push_back(piece);
+            continue;
+        }
+        IntervalPiece& last = merged.back();
+        bool touch = false;
+        if (last.unboundedHigh) {
+            touch = true;
+        } else if (!piece.unboundedLow && piece.lo == last.hi) {
+            touch = last.highClosed && piece.lowClosed;
+        } else if (!piece.unboundedLow && piece.lo < last.hi) {
+            touch = true;
+        }
+        if (!touch) {
+            merged.push_back(piece);
+            continue;
+        }
+        if (piece.unboundedHigh) {
+            last.unboundedHigh = true;
+        } else if (!last.unboundedHigh &&
+                   (last.hi < piece.hi ||
+                    (piece.hi == last.hi && piece.highClosed))) {
+            last.hi = piece.hi;
+            last.highClosed = piece.highClosed;
+        }
+        last.point = false;
+    }
+
     std::string out;
     auto append = [&](const std::string& piece) {
         if (!out.empty()) out += " \\cup ";
         out += piece;
     };
-    // (-inf, c0)
-    if (!cuts.empty()) {
-        const Rational v = polyEval(p, probes.front());
-        const bool good = v.isZero() ? false : (v.n > 0) == wantPositive;
-        if (good) append(strict ? "(-\\infty," + detail::latex(ode::Num(cuts.front())) + ")"
-                                : "(-\\infty," + detail::latex(ode::Num(cuts.front())) + "]");
-    } else {
-        const Rational v = polyEval(p, Rational(0));
-        const bool good = v.isZero() ? !strict : (v.n > 0) == wantPositive;
-        if (good) return "\\mathbb{R}";
-        return "\\varnothing";
+    for (const auto& p : merged) {
+        if (p.point) {
+            append("\\{" + detail::latex(ode::Num(p.lo)) + "\\}");
+            continue;
+        }
+        std::string text;
+        if (p.unboundedLow) text += "(-\\infty,";
+        else text += std::string(p.lowClosed ? "[" : "(") +
+                     detail::latex(ode::Num(p.lo)) + ",";
+        if (p.unboundedHigh) text += "\\infty)";
+        else text += detail::latex(ode::Num(p.hi)) +
+                     std::string(p.highClosed ? "]" : ")");
+        append(text);
     }
-    for (size_t i = 0; i + 1 < cuts.size(); ++i) {
-        const Rational v = polyEval(p, probes[i + 1]);
-        const bool good = v.isZero() ? false : (v.n > 0) == wantPositive;
-        if (!good) continue;
-        const std::string left = strict ? "(" : "[";
-        const std::string right = strict ? ")" : "]";
-        append(left + detail::latex(ode::Num(cuts[i])) + "," +
-               detail::latex(ode::Num(cuts[i + 1])) + right);
-    }
-    {
-        const Rational v = polyEval(p, probes.back());
-        const bool good = v.isZero() ? false : (v.n > 0) == wantPositive;
-        if (good) append(strict ? "(" + detail::latex(ode::Num(cuts.back())) + ",\\infty)"
-                                : "[" + detail::latex(ode::Num(cuts.back())) + ",\\infty)");
-    }
-    if (out.empty()) return "\\varnothing";
-    return out;
+    return out.empty() ? "\\varnothing" : out;
 }
+
+std::string solvePolynomialInequality(const Ex& diff, const std::string& var,
+                                      const std::string& relation) {
+    std::vector<Ex> numFactors, denFactors;
+    splitRationalFactors(ode::together(diff), &numFactors, &denFactors);
+    Ex numerator = numFactors.empty() ? ode::Num(1) : ode::Mul(numFactors);
+    Ex denominator = denFactors.empty() ? ode::Num(1) : ode::Mul(denFactors);
+    return signChartSet(numerator, denominator, var, relation);
+}
+
 
 // ------------------------------------------------------------------ solver
 class SolvesetPlugin final : public ISolverPlugin {
@@ -940,9 +1465,12 @@ public:
 
         const Ex diff = ode::expand(p.expr);
         SolveOutcome trans;
+        // Log equations first: a negative power such as ln(1/x) must be
+        // rewritten before the generic substitution reaches 0^-1.
+        if (solveLogEquation(req, p.expr, var, &trans)) return trans;
         if (solveTranscendentalEquation(req, p.expr, var, &trans)) return trans;
         if (solveExponentialPolynomial(req, p.expr, var, &trans)) return trans;
-        if (solveLogEquation(req, p.expr, var, &trans)) return trans;
+        if (solveAbsEquation(req, p.expr, var, &trans)) return trans;
         std::vector<Ex> roots;
         bool polynomial = false;
         bool rationalAttempted = false;
@@ -953,10 +1481,17 @@ public:
                 roots.push_back(ode::Num(-poly.c[0] / poly.c[1]));
             else if (poly.deg() == 2)
                 roots = ode::solveQuadraticExact(poly.c[2], poly.c[1], poly.c[0]);
-            else if (poly.deg() == 3)
-                roots = solveCubic(poly.c[3], poly.c[2], poly.c[1], poly.c[0]);
+            else if (poly.deg() == 3) {
+                // Rational roots keep the answer short; Cardano only runs for a
+                // genuinely irreducible cubic.
+                roots = ode::solvePoly(diff, var, 3);
+                if (roots.empty())
+                    roots = solveCubic(poly.c[3], poly.c[2], poly.c[1], poly.c[0]);
+            }
             else if (poly.deg() > 3) {
                 roots = ode::solvePoly(diff, var, poly.deg());
+                if (roots.empty() && poly.deg() % 2 == 0)
+                    roots = solveEvenPoly(poly, var);
                 if (roots.empty()) roots = solvePurePower(diff, var, poly.deg());
             }
         }
@@ -1015,16 +1550,12 @@ public:
         // roots.  This is mandatory for radical and rational equations.
         std::vector<Ex> verified;
         for (const auto& r : roots) {
-            Ex value = ode::simplifyStrong(ode::substitute(p.expr, var, r));
-            if (isZeroExact(value)) verified.push_back(r);
+            if (verifiesAt(p.expr, var, r)) verified.push_back(r);
         }
-        std::sort(verified.begin(), verified.end(), [](const Ex& a, const Ex& b) {
+        dedupeRoots(verified);
+        std::stable_sort(verified.begin(), verified.end(), [](const Ex& a, const Ex& b) {
             return approx(a) < approx(b);
         });
-        verified.erase(std::unique(verified.begin(), verified.end(), [](const Ex& a, const Ex& b) {
-                           return std::fabs(approx(a) - approx(b)) < 1e-12;
-                       }),
-                       verified.end());
 
         // A transcendental equation the exact solver cannot reduce is not an
         // empty solution set: report "no closed form" instead of inventing one.

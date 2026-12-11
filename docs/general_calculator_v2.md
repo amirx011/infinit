@@ -61,11 +61,18 @@ core/calc_kernel/
 - Tests against known identities and SymPy-generated expectations.
 
 ### Step 3 — Exact solveset  ✅
-- Linear/quadratic/cubic/quartic exact roots; Abel–Ruffini diagnostic for
-  irreducible quintics.
+- Linear/quadratic/cubic/quartic exact roots; biquadratic `u = x^2`
+  fallback; Abel–Ruffini diagnostic for irreducible quintics.
 - Domain filtering for rational, radical, absolute-value, exp/log equations.
-- Sturm sign chart for polynomial inequalities; interval/union output.
-- Trigonometric equations output `ImageSet`.
+- Log equations merge equal atoms and solve arbitrary bases
+  (`log_b(x) = k`, `ln(1/x) = k`).
+- Sign chart over numerator zeros and denominator poles for rational
+  inequalities; `<=`/`>=` parsed as one relation; isolated points merge with
+  their intervals.
+- Trigonometric equations output `ImageSet`, including powers
+  (`cos(x)^2 = c`), homogeneous `a sin(u) + b cos(u) = 0` and exact special
+  angles.
+- Corpus `core/calc_kernel/test/equations_corpus.py`: 103/103 exact, 0 wrong.
 - Tests for extraneous roots and domain restrictions.
 
 ### Step 4 — Gruntz limits and series  ✅
@@ -97,10 +104,12 @@ core/calc_kernel/
 - Keep `ode_solve` workbenches untouched.
 - Flutter tests: exact result, diagnostic card, follow-up chips.
 
-### Step 8 — Hardening
-- ASan/TSan kernel tests, fuzz the JSON boundary.
-- Docs: `docs/api.md` kernel section, architecture note.
-- Accuracy report and final audit.
+### Step 8 — Hardening  (in progress)
+- Done: ASan/UBSan kernel tests and JSON fuzz; TSan two-thread fuzz; the C ABI
+  turns any internal exception into an honest `closed_form = false` result.
+- Done: `docs/api.md` kernel section, architecture note.
+- Done: accuracy report and final audit for steps 1–7.
+- Remaining: broader integration corpus and release packaging pass.
 
 ## 4. Accuracy measurement
 

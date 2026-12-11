@@ -388,6 +388,25 @@ void main() {
     expect(logEquation.ok, isTrue);
     expect(logEquation.roots.single.plain, contains('e^2'));
 
+    final absolute = await engine.solveAnythingAsync('abs(x - 1) = 3');
+    expect(absolute.ok, isTrue);
+    expect(
+      absolute.roots.map((root) => root.plain),
+      containsAll(['-2', '4']),
+    );
+
+    final logBaseEquation = await engine.solveAnythingAsync('log(x, 10) = 3');
+    expect(logBaseEquation.ok, isTrue);
+    expect(logBaseEquation.roots.single.plain, '1000');
+
+    final rationalInequality = await engine.solveAnythingAsync('1/x < 2');
+    expect(rationalInequality.ok, isTrue);
+    expect(rationalInequality.solution?.plain, contains(r'\frac{1}{2}'));
+
+    final trigEquation = await engine.solveAnythingAsync('sin(x) + cos(x) = 0');
+    expect(trigEquation.ok, isTrue);
+    expect(trigEquation.solution?.plain, contains('k*pi'));
+
     final expression = await engine.solveAnythingAsync('2*x + 3*x');
     expect(expression.ok, isTrue);
     expect(expression.roots, isEmpty);

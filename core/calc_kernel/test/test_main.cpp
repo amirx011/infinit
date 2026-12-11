@@ -244,6 +244,37 @@ int main() {
     check(eval("simplify(sin(pi/6))"), "simplify(sin(pi/6))", "1/2",
           "special angle");
 
+    // ------------------------------------------------ equation coverage
+    check(eval("x^3 - x = 0"), "x^3 - x = 0", "\\{-1,\\ 0,\\ 1\\}",
+          "cubic keeps its rational roots");
+    check(eval("x^4 - 5*x^2 + 4 = 0"), "x^4 - 5*x^2 + 4 = 0",
+          "\\{-2,\\ -1,\\ 1,\\ 2\\}", "quartic rational roots");
+    check(eval("abs(x - 1) = 3"), "abs(x - 1) = 3", "\\{-2,\\ 4\\}",
+          "absolute value equation");
+    check(eval("log(x, 10) = 3"), "log(x, 10) = 3", "\\{1000\\}",
+          "logarithm in a base");
+    check(eval("ln(1/x) = 1"), "ln(1/x) = 1", "\\{1/e\\}",
+          "logarithm of a reciprocal");
+    check(eval("1/x < 2"), "1/x < 2",
+          "(-\\infty,0) \\cup (\\frac{1}{2},\\infty)",
+          "rational inequality with a pole");
+    check(eval("x^2 - 1 <= 0"), "x^2 - 1 <= 0", "[-1,1]",
+          "non-strict inequality keeps its endpoints");
+    check(eval("sin(x) + cos(x) = 0"), "sin(x) + cos(x) = 0",
+          "-1/4*pi + k*pi", "homogeneous sine/cosine equation");
+    {
+        Json r = eval("cos(x)^2 = 1/4");
+        expect(flag(r, "closed_form"), "squared trigonometric equation is exact");
+        expect(field(r, "solution_set").find("2k\\pi") != std::string::npos,
+               "squared trigonometric equation returns an image set");
+    }
+    {
+        Json r = eval("x^4 - 10*x^2 + 1 = 0");
+        expect(flag(r, "closed_form"), "biquadratic equation is exact");
+        const Json* sols = r.get("finite_solutions");
+        expect(sols && sols->array.size() == 4, "biquadratic has four real roots");
+    }
+
     // ---------------------------------------------------------------- matrices
     check(eval("det([[1,2],[3,4]])"), "det([[1,2],[3,4]])", "-2", "2x2 determinant");
     check(eval("rank([[1,2],[2,4]])"), "rank([[1,2],[2,4]])", "1", "matrix rank");

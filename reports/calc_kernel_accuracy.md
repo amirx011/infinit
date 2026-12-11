@@ -97,6 +97,56 @@ through exponentials, and the corrected repeated-quadratic reduction that made
   RL1/RL2 pipeline.  Numeric simplification now yields to the Fu plugin when
   the input contains trigonometric functions.
 
+## Equations and inequalities
+
+- Corpus: 103 cases (85 equations, 18 inequalities),
+  `core/calc_kernel/test/equations_corpus.py`.
+- Oracle: SymPy `solveset(..., domain=Reals)` for finite solution sets and
+  `solve_univariate_inequality` sampled at rational points for interval sets.
+  Roots that only exist on a complex branch of `log`/`sqrt` are rejected in the
+  oracle, because they are not real solutions.
+- Result: **103 / 103 exact and correct, 0 wrong**.  `x^3 - 3x + 1` is an
+  exact trigonometric form that SymPy leaves as a ConditionSet, so its three
+  roots are verified by substitution instead of set equality.
+- Command:
+
+  ```
+  cmake --build core/build --target calc_kernel_query
+  python3 core/calc_kernel/test/equations_corpus.py
+  ```
+
+### Coverage
+
+| Family | Examples |
+| --- | --- |
+| Polynomial and biquadratic | `x^3 - x`, `x^4 - 5x^2 + 4`, `x^4 - 10x^2 + 1` |
+| Rational equations | `(x-1)/(x+2) = 0`, `1/(x-2) + 1/(x-3) = 0` |
+| Radicals | `sqrt(x) = x - 3`, `sqrt(x^2 + 9) = x + 1` |
+| Exponential and logarithm | `2^x = 8`, `log(x,10) = 3`, `ln(1/x) = 1` |
+| Absolute value | `abs(x-1) = 3`, `abs(2x+1) = 5` |
+| Polynomial inequalities | `x^3 - x <= 0`, `(x-1)^2 <= 0` |
+| Rational inequalities | `1/x < 2`, `(x-1)/(x+2) >= 0` |
+
+Improvements in this round:
+
+- Rational inequalities use a sign chart over the numerator zeros and the
+  denominator poles; poles are never included, zeros are included exactly for
+  `<=`/`>=`, and isolated solution points merge with their intervals.
+- `<=` and `>=` are parsed as one relation; the old operator scan preferred the
+  rightmost spelling, so `<` won over `<=` and the right-hand side failed.
+- `|u| = c` splits into `u = ±c`; a negative right-hand side is reported as the
+  empty set.
+- Trigonometric equations now cover powers (`cos(x)^2 = 1/4`), homogeneous
+  `a sin(u) + b cos(u) = 0`, exact special angles (`tan(x) = sqrt(3)`), and
+  out-of-range values (`sin(x) = 2` → empty).
+- Logarithm equations handle arbitrary bases and reciprocals: `log_b(x) = k`
+  becomes `x = b^k`, `ln(1/x) = 1` becomes `x = 1/e`, and equal log atoms are
+  merged before solving.
+- Biquadratic polynomials go through `u = x^2` when the quartic formula has no
+  rational root.
+- A top-level exception guard turns any internal limit into
+  `closed_form = false` instead of terminating the host process.
+
 ## Exact sums
 
 `sum` is exact: geometric series and the even p-series (Basel ζ(2), ζ(4),
@@ -107,11 +157,11 @@ never replaced by a numeric partial sum.
 
 ## Kernel contract tests
 
-`core/build/calc_kernel/calc_kernel_test`: **61 / 61** checks pass.  They cover
+`core/build/calc_kernel/calc_kernel_test`: **73 / 73** checks pass.  They cover
 the strict-exact policy guard, MathIR/JSON round-trip, radicals, integer
-factorization, exact solving (polynomial, exponential, logarithmic,
-trigonometric image sets), limits, derivatives, integrals, exact sums, trigonometric identities, and the
-matrix/ODE bridge.
+factorization, exact solving (polynomial, exponential, logarithmic, absolute-value,
+trigonometric image sets), rational inequalities, limits, derivatives,
+integrals, exact sums, trigonometric identities, and the matrix/ODE bridge.
 
 The full C++ suite (`ctest` in `core/build`) passes **272 / 272** tests.
 The Flutter suite (`flutter test` in `app/`) passes **608** tests with 19

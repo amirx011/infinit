@@ -126,7 +126,23 @@ std::string evalJson(const std::string& request_json) {
     registry.register_plugin(makeNumberTheoryPlugin());
     registry.register_plugin(makeWorkbenchBridgePlugin());
 
-    SolveOutcome outcome = registry.dispatch(req);
+    SolveOutcome outcome;
+    try {
+        outcome = registry.dispatch(req);
+    } catch (const std::exception& e) {
+        outcome.handled = true;
+        outcome.closed_form = false;
+        outcome.numeric_only = false;
+        outcome.diagnostic_code = "exact.unsupported";
+        outcome.result_ir = req.input_ir;
+        outcome.proof.steps.push_back({"Internal limit", "", e.what(), "calc.internal_limit"});
+    } catch (...) {
+        outcome.handled = true;
+        outcome.closed_form = false;
+        outcome.numeric_only = false;
+        outcome.diagnostic_code = "exact.unsupported";
+        outcome.result_ir = req.input_ir;
+    }
 
     std::string out = "{";
     out += "\"ok\":" + std::string(outcome.handled ? "true" : "false");

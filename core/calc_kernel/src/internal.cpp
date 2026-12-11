@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "internal.hpp"
 
+#include <cstring>
+
 #include <cctype>
 #include <cstdlib>
 #include <stdexcept>
@@ -160,12 +162,16 @@ ParsedInput parseInput(const std::string& text, const std::string& variable) {
     }
 
     // Relations, longest operator first at the top level.
+    // The leftmost top-level operator wins; on a tie the longer spelling wins,
+    // so `<=` is one relation rather than `<` followed by `=`.
     static const char* ops[] = {"<=", ">=", "==", "=", "<", ">"};
     int best = -1;
     std::string bestOp;
     for (const char* op : ops) {
         const int at = findTopLevel(t, op);
-        if (at > best) {
+        if (at < 0) continue;
+        if (best < 0 || at < best ||
+            (at == best && std::strlen(op) > bestOp.size())) {
             best = at;
             bestOp = op;
         }
