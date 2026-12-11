@@ -69,10 +69,12 @@ core/calc_kernel/
 - Sign chart over numerator zeros and denominator poles for rational
   inequalities; `<=`/`>=` parsed as one relation; isolated points merge with
   their intervals.
+- Absolute value inequalities reduce through `u^2` vs `k^2` to the same sign
+  chart (`abs(x) < 2`, `abs(x^2-1) <= 3`).
 - Trigonometric equations output `ImageSet`, including powers
   (`cos(x)^2 = c`), homogeneous `a sin(u) + b cos(u) = 0` and exact special
   angles.
-- Corpus `core/calc_kernel/test/equations_corpus.py`: 103/103 exact, 0 wrong.
+- Corpus `core/calc_kernel/test/equations_corpus.py`: 116/116 exact, 0 wrong.
 - Tests for extraneous roots and domain restrictions.
 
 ### Step 4 — Gruntz limits and series  ✅

@@ -125,13 +125,13 @@ through exponentials, and the corrected repeated-quadratic reduction that made
 
 ## Equations and inequalities
 
-- Corpus: 103 cases (85 equations, 18 inequalities),
+- Corpus: 116 cases (73 equations, 43 inequalities),
   `core/calc_kernel/test/equations_corpus.py`.
 - Oracle: SymPy `solveset(..., domain=Reals)` for finite solution sets and
   `solve_univariate_inequality` sampled at rational points for interval sets.
   Roots that only exist on a complex branch of `log`/`sqrt` are rejected in the
   oracle, because they are not real solutions.
-- Result: **103 / 103 exact and correct, 0 wrong**.  `x^3 - 3x + 1` is an
+- Result: **116 / 116 exact and correct, 0 wrong**.  `x^3 - 3x + 1` is an
   exact trigonometric form that SymPy leaves as a ConditionSet, so its three
   roots are verified by substitution instead of set equality.
 - Command:
@@ -152,6 +152,7 @@ through exponentials, and the corrected repeated-quadratic reduction that made
 | Absolute value | `abs(x-1) = 3`, `abs(2x+1) = 5` |
 | Polynomial inequalities | `x^3 - x <= 0`, `(x-1)^2 <= 0` |
 | Rational inequalities | `1/x < 2`, `(x-1)/(x+2) >= 0` |
+| Absolute value inequalities | `abs(x) < 2`, `2abs(x)+1 <= 5`, `abs(2x+1) > 5` |
 
 Improvements in this round:
 
@@ -170,6 +171,10 @@ Improvements in this round:
   merged before solving.
 - Biquadratic polynomials go through `u = x^2` when the quartic formula has no
   rational root.
+- `|u| < k` and its three variants reduce to `u^2` compared with `k^2`, so the
+  exact sign chart handles `abs(x) < 2`, `2abs(x)+1 <= 5`, `abs(2x+1) > 5`
+  and `abs(x^2-1) <= 3`; a negative bound gives the empty set or all reals and
+  a zero bound keeps the isolated point.
 - A top-level exception guard turns any internal limit into
   `closed_form = false` instead of terminating the host process.
 
@@ -183,7 +188,7 @@ never replaced by a numeric partial sum.
 
 ## Kernel contract tests
 
-`core/build/calc_kernel/calc_kernel_test`: **87 / 87** checks pass.  They cover
+`core/build/calc_kernel/calc_kernel_test`: **93 / 93** checks pass.  They cover
 the strict-exact policy guard, MathIR/JSON round-trip, radicals, integer
 factorization, exact solving (polynomial, exponential, logarithmic, absolute-value,
 trigonometric image sets), rational inequalities, limits, derivatives,

@@ -53,6 +53,10 @@ INEQUALITIES = [
     "(x^2 - 1)/(x + 2) <= 0", "1/(x^2 - 1) >= 0", "x/(x - 1) < 1",
     "(x + 1)/(x - 2) > 0", "1/(x^2 + 1) > 0", "1/(x^2 + 1) < 0",
     "x^4 - 5*x^2 + 4 >= 0", "x^2 >= 0", "x^2 > 0",
+    "abs(x) < 2", "abs(x) <= 2", "abs(x) > 2", "abs(x) >= 2",
+    "abs(x - 1) >= 3", "2*abs(x) + 1 <= 5", "abs(2*x + 1) > 5",
+    "abs(x) < -1", "abs(x) > -1", "abs(x) <= 0", "abs(x) < 0",
+    "abs(x) >= 0", "abs(x^2 - 1) <= 3",
 ]
 
 LOCALS = {
@@ -189,7 +193,7 @@ def in_set(set_text, value):
         lo, hi, lo_closed, hi_closed = piece
         try:
             cond = True
-            if lo != "oo":
+            if lo != "-oo":
                 cond = cond and (value > lo if not lo_closed else value >= lo)
             if hi != "oo":
                 cond = cond and (value < hi if not hi_closed else value <= hi)

@@ -298,6 +298,19 @@ int main() {
           "rational inequality with a pole");
     check(eval("x^2 - 1 <= 0"), "x^2 - 1 <= 0", "[-1,1]",
           "non-strict inequality keeps its endpoints");
+    check(eval("abs(x) < 2"), "abs(x) < 2", "(-2,2)",
+          "absolute value inequality reduces to a square");
+    check(eval("abs(x) >= 2"), "abs(x) >= 2",
+          "(-\\infty,-2] \\cup [2,\\infty)",
+          "non-strict absolute value inequality");
+    check(eval("2*abs(x) + 1 <= 5"), "2*abs(x) + 1 <= 5", "[-2,2]",
+          "scaled absolute value inequality");
+    check(eval("abs(x) <= 0"), "abs(x) <= 0", "\\{0\\}",
+          "absolute value bounded by zero is a single point");
+    check(eval("abs(x) > -1"), "abs(x) > -1", "\\mathbb{R}",
+          "absolute value exceeds a negative bound everywhere");
+    check(eval("abs(x^2 - 1) <= 3"), "abs(x^2 - 1) <= 3", "[-2,2]",
+          "absolute value of a polynomial");
     check(eval("sin(x) + cos(x) = 0"), "sin(x) + cos(x) = 0",
           "-1/4*pi + k*pi", "homogeneous sine/cosine equation");
     {

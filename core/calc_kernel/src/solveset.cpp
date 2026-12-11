@@ -1403,6 +1403,79 @@ std::string solvePolynomialInequality(const Ex& diff, const std::string& var,
 }
 
 
+void collectAbsAtoms(const Ex& e, std::vector<Ex>* atoms) {
+    if (!e) return;
+    if (e->isFunc("abs") && e->args.size() == 1) {
+        const std::string key = ode::toPlain(e);
+        for (const auto& a : *atoms)
+            if (ode::toPlain(a) == key) return;
+        atoms->push_back(e);
+        return;
+    }
+    for (const auto& a : e->args) collectAbsAtoms(a, atoms);
+}
+
+// |u| < k, |u| <= k, |u| > k, |u| >= k reduce to a polynomial inequality in
+// u through u^2 < k^2 and its variants.  That keeps the exact sign chart and
+// avoids intersecting interval sets.  Only a single absolute value with a
+// constant offset is accepted; anything else falls through to the generic
+// path, which reports exact.unsupported_inequality instead of guessing.
+bool solveAbsInequality(const SolveRequest& req, const Ex& f,
+                        const std::string& var, const std::string& relation,
+                        SolveOutcome* out) {
+    std::vector<Ex> atoms;
+    collectAbsAtoms(f, &atoms);
+    if (atoms.size() != 1) return false;
+    Ex t = ode::Sym("__a");
+    Ex sub = ode::simplifyStrong(ode::substituteSubexpr(f, atoms[0], t));
+    if (!sub || ode::dependsOn(sub, var)) return false;
+    Poly p;
+    if (!ode::toPoly(ode::expand(sub), "__a", p) || p.deg() != 1) return false;
+    const Rational A = p.c[1], B = p.c[0];
+    if (A.isZero()) return false;
+
+    const Rational k = -B / A;
+    bool greater = relation == ">" || relation == ">=";
+    const bool strict = relation == ">" || relation == "<";
+    if (A.isNeg()) greater = !greater;
+
+    const Ex& arg = atoms[0]->args[0];
+    const Ex square = ode::Pow(arg, ode::Num(2));
+    std::string set;
+    if (greater) {
+        if (k.isNeg()) {
+            set = "\\mathbb{R}";
+        } else if (k.isZero()) {
+            set = strict ? solvePolynomialInequality(square, var, ">")
+                         : "\\mathbb{R}";
+        } else {
+            const Ex diff = ode::expand(ode::Add(square, ode::Num(-(k * k))));
+            set = solvePolynomialInequality(diff, var, strict ? ">" : ">=");
+        }
+    } else {
+        if (k.isNeg()) {
+            set = "\\varnothing";
+        } else if (k.isZero()) {
+            set = strict ? "\\varnothing"
+                         : solvePolynomialInequality(ode::expand(square), var, "<=");
+        } else {
+            const Ex diff = ode::expand(ode::Add(square, ode::Num(-(k * k))));
+            set = solvePolynomialInequality(diff, var, strict ? "<" : "<=");
+        }
+    }
+    if (set.empty()) return false;
+
+    out->handled = true;
+    out->numeric_only = false;
+    out->closed_form = true;
+    out->solution_set = set;
+    out->result_expr = set;
+    out->result_latex = set;
+    out->result_ir = *detail::irFromExpr(ode::Num(0));
+    detail::addStep(*out, "Absolute value branches", set, "solveset.inequality_abs");
+    return true;
+}
+
 // ------------------------------------------------------------------ solver
 class SolvesetPlugin final : public ISolverPlugin {
 public:
@@ -1439,6 +1512,8 @@ public:
         }
 
         if (p.relation != "=") {
+            SolveOutcome abs;
+            if (solveAbsInequality(req, p.expr, var, p.relation, &abs)) return abs;
             std::string set = solvePolynomialInequality(p.expr, var, p.relation);
             if (set.empty()) {
                 SolveOutcome out;

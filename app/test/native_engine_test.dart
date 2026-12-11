@@ -403,6 +403,10 @@ void main() {
     expect(rationalInequality.ok, isTrue);
     expect(rationalInequality.solution?.plain, contains(r'\frac{1}{2}'));
 
+    final absoluteInequality = await engine.solveAnythingAsync('abs(x) < 2');
+    expect(absoluteInequality.ok, isTrue);
+    expect(absoluteInequality.solution?.plain, contains('-2'));
+
     final trigEquation = await engine.solveAnythingAsync('sin(x) + cos(x) = 0');
     expect(trigEquation.ok, isTrue);
     expect(trigEquation.solution?.plain, contains('k*pi'));
