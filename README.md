@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/license-Apache%202.0-475569?style=flat-square" alt="Apache 2.0 license">
 </p>
 
-Infinit Lab is a desktop and mobile workbench for differential equations, calculus and linear algebra. It solves a problem symbolically in a native C++17 engine, then shows the answer together with its graph and the steps that produced it: the family it recognised, the substitution it used, and the check that puts the result back into the equation. There is no hidden numeric guess behind a symbolic answer; when no exact method fits, the app says so, and for non-linear second-order equations it offers a clearly labelled RK4 approximation instead.
+Infinit Lab is a desktop and mobile workbench for differential equations, calculus, linear algebra and a general exact calculator. It solves a problem symbolically in a native C++17 engine, then shows the answer together with its graph and the steps that produced it: the family it recognised, the substitution it used, and the check that puts the result back into the equation. There is no hidden numeric guess behind a symbolic answer; when no exact method fits, the app says so, and for non-linear second-order equations it offers a clearly labelled RK4 approximation instead.
 
 The same engine and the same interface run on Linux, Windows and Android.
 
@@ -39,6 +39,17 @@ The same engine and the same interface run on Linux, Windows and Android.
 ### Integrals and series
 
 Monotonicity, concavity, inflection points and asymptotes; tangent and normal lines; extrema on a closed interval; related rates; the mean value theorems; L'Hôpital's rule; convergence tests with exact sums where a closed form exists.
+
+### General calculator
+
+- **Exact by default:** simplify, expand, factor, partial fractions, polynomial roots, equations and inequalities (including absolute values and rational functions), and trigonometric image sets with `pi*k` families.
+- **Exact limits:** Gruntz leading-term analysis for finite and infinite limits, including one-sided limits, oscillation detection and logarithmic/radical differences.
+- **Definite integrals:** singularity-aware Newton–Leibniz; interior poles, endpoint poles and semi-infinite trigonometric poles are reported as divergent, while integrable singularities such as `1/sqrt(x)` still converge.
+- **Exact sums and products:** geometric and p-series, finite polynomial/Faulhaber sums, factorial products and constant powers.
+- **Matrices:** exact Bareiss determinant, Gauss–Jordan inverse, rank and multiplication.
+- **No silent numeric fallback:** when a form has no closed form, the response carries `closed_form = false` and a stable diagnostic code instead of a rounded value.
+
+The calculator runs inside the same native engine and the same six-language interface as the rest of the app. It communicates through one small C ABI, so the Flutter layer never re-parses a result to decide what to show next.
 
 ### Linear algebra
 
@@ -91,6 +102,7 @@ Navigation lives in the header and the hamburger drawer: **Lab**, **Search**, **
 ## Limitations
 
 - **Exact, not approximate.** An integral with no elementary antiderivative stays as an exact `Integral(...)` node with `closed_form = false`; it is not replaced by a decimal.
+- **Unsupported calculator forms fail explicitly.** Multiple absolute values in one inequality, non-factorable high-degree inequalities, symbolic products beyond constants/factorials and other forms without a closed form return a stable diagnostic code; they never fall back to a numeric estimate.
 - **Unsupported forms fail explicitly.** A first-order equation outside the supported families returns `ode.f16` with the list of forms that were tried; a higher-order form outside the linear, direct-integration and missing-variable classes returns `ode.f14`. The engine does not guess.
 - **Numerical fallback is limited.** Only non-linear second-order equations get the labelled RK4 path, with `numeric_only = true`; every other failed equation stays unsolved rather than switching silently to numbers.
 - **Parser limits.** The expression parser has a depth limit (200). Implicit multiplication is accepted (`2x` means `2*x`); unsupported functions return `unknown_function`.
@@ -196,6 +208,21 @@ Run the whole test suite with `./scripts/run_tests.sh`. The store screenshots ar
 cd app && INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
 python3 scripts/make_store_assets.py
 ```
+
+## Verification
+
+The exact calculator is measured against SymPy, which is used only by the development scripts and never linked into the shipped library. A case passes only when the answer is exactly equivalent, or when the kernel honestly reports `closed_form = false` with a diagnostic code.
+
+Current results:
+
+- **142 / 142** kernel contract checks.
+- **126 / 126** equations and inequalities.
+- **133 / 133** limits (one oracle case is skipped).
+- **100 / 100** indefinite and **35 / 35** definite integrals.
+- **48 / 48** trigonometric equations.
+- **272 / 272** tests through `ctest`.
+
+Run the contract tests with `core/build/calc_kernel/calc_kernel_test`, or the full suite with `./scripts/run_tests.sh`. The detailed report is [reports/calc_kernel_accuracy.md](reports/calc_kernel_accuracy.md).
 
 ## License
 
