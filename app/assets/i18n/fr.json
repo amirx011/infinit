@@ -1486,7 +1486,7 @@
  "study.library.section_calculus": "Calculus",
  "study.library.section_ode": "Differential equations",
  "study.library.section_standalone": "Standalone",
- "study.library.subtitle": "Nineteen self-contained articles: the calculus toolkit, first- and second-order equations, the Laplace transform, series solutions, systems, numerics and linear algebra.",
+ "study.library.subtitle": "Twenty-five self-contained articles: the calculus toolkit, first- and second-order equations, the Laplace transform, series solutions, systems, numerics, linear algebra and geometry.",
  "study.library.title": "Explanations library",
  "study.limits.example.0.answer": "The limit is $4$.",
  "study.limits.example.0.problem": "Evaluate $\\lim_{x\\to2}\\frac{x^2-4}{x-2}$.",
