@@ -285,4 +285,64 @@ void main() {
       'expand((x + 1)^2)',
     );
   });
+
+  testWidgets('a root call followed by an ODE stays on the ODE path', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byTooltip('Open menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.text('Solve anything'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).first,
+      "sqrt(x) + y' = 0",
+    );
+    await tester.tap(find.text('Solve'));
+    await _awaitEngine(tester, find.text('First-order linear'));
+    expect(find.text('Not solved'), findsNothing);
+  });
+
+  testWidgets('a limit typed on the page reaches the exact kernel', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byTooltip('Open menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.text('Solve anything'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).first,
+      'lim(sin(x)/x, x->0)',
+    );
+    await tester.tap(find.text('Solve'));
+    await _awaitEngine(tester, find.text('1'));
+    expect(find.text('Not solved'), findsNothing);
+  });
 }

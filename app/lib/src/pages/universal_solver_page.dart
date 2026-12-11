@@ -151,7 +151,9 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
       return false;
     }
     final suffix = value.substring(open);
-    return suffix.length >= 2 && _outerPairEncloses(suffix);
+    return suffix.length >= 2 &&
+        suffix.endsWith(')') &&
+        _outerPairEncloses(suffix);
   }
 
   bool _looksLikeMatrix(String text) {

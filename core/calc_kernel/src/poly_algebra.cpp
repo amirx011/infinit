@@ -128,11 +128,14 @@ Ex factorExact(const Ex& expr, const std::string& var) {
         const auto exactRatSqrt = [](const Rational& r, Rational* root) -> bool {
             if (r.n <= 0 || r.d <= 0) return false;
             const auto isqrt = [](long long v) -> long long {
+                if (v <= 0) return -1;
                 long long s = static_cast<long long>(
                     std::llround(std::sqrt(static_cast<double>(v))));
-                while (s > 0 && s * s > v) --s;
-                while ((s + 1) * (s + 1) <= v) ++s;
-                return (s * s == v) ? s : -1;
+                // Divide instead of multiplying so a value near LLONG_MAX
+                // cannot overflow the comparison itself.
+                while (s > 0 && s > v / s) --s;
+                while (s + 1 <= v / (s + 1)) ++s;
+                return (s <= v / s && s * s == v) ? s : -1;
             };
             const long long sn = isqrt(r.n);
             const long long sd = isqrt(r.d);
