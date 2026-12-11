@@ -227,6 +227,23 @@ int main() {
         expect(!flag(r, "numeric_only"), "summation never falls back to numbers");
     }
 
+    // -------------------------------------------------- trigonometric rules
+    check(eval("simplify(sin(2*x) - 2*sin(x)*cos(x))"),
+          "simplify(sin(2*x) - 2*sin(x)*cos(x))", "0", "double-angle identity");
+    check(eval("simplify(cos(2*x) - (cos(x)^2 - sin(x)^2))"),
+          "simplify(cos(2*x) - (cos(x)^2 - sin(x)^2))", "0",
+          "cosine double-angle identity");
+    check(eval("simplify(tan(x)*cos(x))"), "simplify(tan(x)*cos(x))", "sin(x)",
+          "tangent reduces to sine");
+    check(eval("simplify(sec(x)^2 - tan(x)^2)"),
+          "simplify(sec(x)^2 - tan(x)^2)", "1", "Pythagorean secant identity");
+    check(eval("simplify(cos(x + pi) + cos(x))"),
+          "simplify(cos(x + pi) + cos(x))", "0", "phase shift by pi");
+    check(eval("simplify(sin(x + pi/2) - cos(x))"),
+          "simplify(sin(x + pi/2) - cos(x))", "0", "phase shift by pi/2");
+    check(eval("simplify(sin(pi/6))"), "simplify(sin(pi/6))", "1/2",
+          "special angle");
+
     // ---------------------------------------------------------------- matrices
     check(eval("det([[1,2],[3,4]])"), "det([[1,2],[3,4]])", "-2", "2x2 determinant");
     check(eval("rank([[1,2],[2,4]])"), "rank([[1,2],[2,4]])", "1", "matrix rank");

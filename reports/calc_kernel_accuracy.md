@@ -86,6 +86,17 @@ The integrator gains product-to-sum identities, the `u = x²` substitution for
 through exponentials, and the corrected repeated-quadratic reduction that made
 `integral(1/(1+x^2)^2, x)` differentiate back incorrectly.
 
+## Trigonometric simplification (Fu)
+
+- Corpus: 48 identities, `core/calc_kernel/test/trig_corpus.py`.
+- Oracle: SymPy `simplify(trigsimp(answer - input)) == 0` with a numeric
+  cross-check.
+- Result: **48 / 48 = 100 %**.
+- Rules: Pythagorean, double-angle, phase shifts by `pi`/`pi/2`, product-to-
+  sum, tangent/secant/cosecant rewrites, special angles, and the cost-guided
+  RL1/RL2 pipeline.  Numeric simplification now yields to the Fu plugin when
+  the input contains trigonometric functions.
+
 ## Exact sums
 
 `sum` is exact: geometric series and the even p-series (Basel ζ(2), ζ(4),
@@ -96,10 +107,10 @@ never replaced by a numeric partial sum.
 
 ## Kernel contract tests
 
-`core/build/calc_kernel/calc_kernel_test`: **54 / 54** checks pass.  They cover
+`core/build/calc_kernel/calc_kernel_test`: **61 / 61** checks pass.  They cover
 the strict-exact policy guard, MathIR/JSON round-trip, radicals, integer
 factorization, exact solving (polynomial, exponential, logarithmic,
-trigonometric image sets), limits, derivatives, integrals, exact sums, and the
+trigonometric image sets), limits, derivatives, integrals, exact sums, trigonometric identities, and the
 matrix/ODE bridge.
 
 The full C++ suite (`ctest` in `core/build`) passes **272 / 272** tests.

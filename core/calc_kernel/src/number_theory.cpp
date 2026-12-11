@@ -271,8 +271,14 @@ public:
 
     bool can_handle(const SolveRequest& req) const override {
         const std::string& a = req.requested_action;
-        return a == "simplify" || a == "prime_factor" || a == "gcd" ||
-               a == "lcm" || a == "isprime";
+        if (a == "simplify") {
+            // Numeric/constant simplification belongs here; a trigonometric
+            // expression must reach the Fu pipeline instead.
+            detail::ParsedInput p = detail::parseInput(req.expression, req.variable);
+            return p.ok && !detail::hasTrig(p.expr);
+        }
+        return a == "prime_factor" || a == "gcd" || a == "lcm" ||
+               a == "isprime";
     }
 
     SolveOutcome execute(const SolveRequest& req) const override {
