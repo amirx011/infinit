@@ -348,66 +348,73 @@ class _MathInputFieldState extends State<MathInputField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: widget.controller,
-          focusNode: widget.focusNode,
-          autofocus: widget.autofocus,
+        Directionality(
+          key: const ValueKey('math-input-ltr'),
+          // A math field is left-to-right in every locale; only the labels
+          // around it follow the interface direction.  Without this wrapper
+          // Persian mirrors the icon and hint inside the field.
           textDirection: TextDirection.ltr,
-          textAlign: TextAlign.left,
-          style: const TextStyle(
-            fontFamily: 'DejaVu Sans Mono',
-            fontFamilyFallback: ['monospace', 'Vazirmatn'],
-            fontSize: 16,
-            height: 1.5,
-          ),
-          decoration: InputDecoration(
-            // The expression is written straight on the page surface.  A
-            // filled outline made it look like a second card inside the
-            // workbench card; the underline still marks the field and tells
-            // the reader where focus is.
-            filled: false,
-            isDense: true,
-            contentPadding: const EdgeInsetsDirectional.fromSTEB(8, 12, 4, 12),
-            hintText: widget.hint,
-            prefixIcon: Icon(Icons.edit_outlined, size: 20, color: c.muted),
-            suffixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // The suffix row shares the field with the keypad button.
-                // A flexible slot gives the trailing control a bounded width,
-                // so a labelled scan button can drop its word instead of
-                // extending the row past the field.
-                if (widget.trailing != null)
-                  Flexible(child: widget.trailing!),
-                IconButton(
-                  tooltip: _showPalette
-                      ? l.t('ui.hide_keypad')
-                      : l.t('ui.show_keypad'),
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.functions_rounded,
-                    size: 20,
-                    color: _showPalette ? c.accent : c.muted,
+          child: TextField(
+            controller: widget.controller,
+            focusNode: widget.focusNode,
+            autofocus: widget.autofocus,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.left,
+            style: const TextStyle(
+              fontFamily: 'DejaVu Sans Mono',
+              fontFamilyFallback: ['monospace', 'Vazirmatn'],
+              fontSize: 16,
+              height: 1.5,
+            ),
+            decoration: InputDecoration(
+              // The expression is written straight on the page surface.  A
+              // filled outline made it look like a second card inside the
+              // workbench card; the underline still marks the field and tells
+              // the reader where focus is.
+              filled: false,
+              isDense: true,
+              contentPadding: const EdgeInsets.fromLTRB(8, 12, 4, 12),
+              hintText: widget.hint,
+              prefixIcon: Icon(Icons.edit_outlined, size: 20, color: c.muted),
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // The suffix row shares the field with the keypad button.
+                  // A flexible slot gives the trailing control a bounded width,
+                  // so a labelled scan button can drop its word instead of
+                  // extending the row past the field.
+                  if (widget.trailing != null)
+                    Flexible(child: widget.trailing!),
+                  IconButton(
+                    tooltip: _showPalette
+                        ? l.t('ui.hide_keypad')
+                        : l.t('ui.show_keypad'),
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.functions_rounded,
+                      size: 20,
+                      color: _showPalette ? c.accent : c.muted,
+                    ),
+                    onPressed: () => setState(() => _showPalette = !_showPalette),
                   ),
-                  onPressed: () => setState(() => _showPalette = !_showPalette),
+                ],
+              ),
+              border: UnderlineInputBorder(borderSide: BorderSide(color: c.line)),
+              enabledBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: c.line),
+              ),
+              focusedBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: c.accent, width: 1.6),
+              ),
+              errorBorder: UnderlineInputBorder(
+                borderSide: BorderSide(
+                  color: Theme.of(context).colorScheme.error
+                      .withValues(alpha: 0.7),
                 ),
-              ],
-            ),
-            border: UnderlineInputBorder(borderSide: BorderSide(color: c.line)),
-            enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: c.line),
-            ),
-            focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: c.accent, width: 1.6),
-            ),
-            errorBorder: UnderlineInputBorder(
-              borderSide: BorderSide(
-                color: Theme.of(context).colorScheme.error
-                    .withValues(alpha: 0.7),
               ),
             ),
+            onSubmitted: (value) => widget.onSubmitted?.call(value),
           ),
-          onSubmitted: (value) => widget.onSubmitted?.call(value),
         ),
         if (_showPalette) ...[
           const SizedBox(height: 8),

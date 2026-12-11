@@ -3605,13 +3605,18 @@ class _AskHero extends StatelessWidget {
         child: InkWell(
           onTap: onType,
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
+            padding: const EdgeInsets.fromLTRB(
               OdeSpace.lg,
               18,
               OdeSpace.md,
               18,
             ),
             child: Row(
+              key: const ValueKey('ask-hero-prompt-row'),
+              // The entry prompt is an English typing target in every
+              // language, so it keeps a physical left-to-right layout even
+              // when the surrounding app switches to Persian RTL.
+              textDirection: TextDirection.ltr,
               children: [
                 Container(
                   width: 46,
@@ -3629,7 +3634,9 @@ class _AskHero extends StatelessWidget {
                 const SizedBox(width: OdeSpace.md),
                 Expanded(
                   child: Align(
-                    alignment: AlignmentDirectional.centerStart,
+                    // Physical left, not AlignmentDirectional: in Persian the
+                    // placeholder must not jump to the right edge.
+                    alignment: Alignment.centerLeft,
                     child: Text(
                       l10n.t('ui.ask_hint'),
                       // One English placeholder in every language: the field
@@ -3683,6 +3690,9 @@ class _AskHero extends StatelessWidget {
           if (constraints.maxWidth >= 720) {
             return IntrinsicHeight(
               child: Row(
+                // Keep the English physical order in every locale: prompt on
+                // the left, scan/write/upload on the right.
+                textDirection: TextDirection.ltr,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: prompt),
@@ -3703,6 +3713,7 @@ class _AskHero extends StatelessWidget {
               Divider(color: c.line, height: 1),
               IntrinsicHeight(
                 child: Row(
+                  textDirection: TextDirection.ltr,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(child: scan),

@@ -1173,6 +1173,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Persian keeps the typing prompt physically left to right', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final settings = await _settings();
+    await settings.setLocale(const Locale('fa'));
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final row = tester.widget<Row>(
+      find.byKey(const ValueKey('ask-hero-prompt-row')),
+    );
+    expect(row.textDirection, TextDirection.ltr);
+
+    final align = tester.widget<Align>(
+      find
+          .ancestor(
+            of: find.text('Type here…'),
+            matching: find.byType(Align),
+          )
+          .first,
+    );
+    expect(align.alignment, Alignment.centerLeft);
+
+    await tester.tap(find.text('Type here…'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Directionality>(
+            find.byKey(const ValueKey('math-input-ltr')),
+          )
+          .textDirection,
+      TextDirection.ltr,
+    );
+  });
+
   testWidgets('quick language chips are gone from the settings header', (
     tester,
   ) async {
