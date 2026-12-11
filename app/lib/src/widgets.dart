@@ -362,24 +362,42 @@ class ResultView extends StatelessWidget {
   /// Focuses the input field again. Null on a result the reader cannot edit.
   final VoidCallback? onEditInput;
 
+  /// The one formula the copy actions should read, whatever the workbench
+  /// stored it in. Roots are a set, so they stay a special case.
+  ExView? get _primaryMath {
+    for (final math in [
+      result.solution,
+      result.explicitY,
+      result.polynomial,
+      result.wronskian,
+      result.seriesSum,
+      result.trajectorySolution,
+      result.tangent,
+      if (result.envelope.isNotEmpty) result.envelope.first,
+      result.value,
+    ]) {
+      if (math != null && (math.plain.isNotEmpty || math.latex.isNotEmpty)) {
+        return math;
+      }
+    }
+    return null;
+  }
+
   String get _answerText {
     if (result.mode == 'solve' && result.roots.isNotEmpty) {
       return result.roots.map((root) => root.plain).join(', ');
     }
-    for (final math in [result.solution, result.explicitY, result.value]) {
-      if (math != null && math.plain.isNotEmpty) return math.plain;
-    }
-    return result.error;
+    final math = _primaryMath;
+    if (math == null) return result.error;
+    if (math.plain.isNotEmpty) return math.plain;
+    return math.pretty.isNotEmpty ? math.pretty : math.latex;
   }
 
   String get _answerLatex {
     if (result.mode == 'solve' && result.roots.isNotEmpty) {
       return result.roots.map((root) => root.latex).join(r',\;');
     }
-    for (final math in [result.solution, result.explicitY]) {
-      if (math != null && math.latex.isNotEmpty) return math.latex;
-    }
-    return '';
+    return _primaryMath?.latex ?? '';
   }
 
   Future<void> _copyMath(BuildContext context, ExView? math) async {

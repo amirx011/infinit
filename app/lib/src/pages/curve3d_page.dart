@@ -82,7 +82,8 @@ class _Curve3DPageState extends State<Curve3DPage> {
   }
 
   double _number(TextEditingController controller, double fallback) =>
-      double.tryParse(controller.text.trim()) ?? fallback;
+      double.tryParse(controller.text.trim().replaceAll('\u2212', '-')) ??
+      fallback;
 
   _Drawing _readDrawing() => _Drawing(
     xExpr: _xExpr.text.trim(),

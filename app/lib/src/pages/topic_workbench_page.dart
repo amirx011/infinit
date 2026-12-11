@@ -60,7 +60,22 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       _controllers[field.key] = TextEditingController(
         text: restored == null || restored.isEmpty ? field.initial : restored,
       );
+      _listenForSlider(field);
     }
+  }
+
+  /// Keeps a solid's slider thumb on the number the reader typed. Without the
+  /// listener the thumb only moved on the next rebuild, so a typed edge and the
+  /// slider disagreed until the engine ran.
+  void _listenForSlider(TopicField field) {
+    if (!widget.spec.solid || !field.numeric) return;
+    if (!_solidSliderRanges.containsKey(field.key)) return;
+    _controllers[field.key]!.addListener(_onDimensionTyped);
+  }
+
+  void _onDimensionTyped() {
+    if (!mounted) return;
+    setState(() {});
   }
 
   @override
@@ -73,6 +88,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       _controllers.clear();
       for (final field in widget.spec.fields) {
         _controllers[field.key] = TextEditingController(text: field.initial);
+        _listenForSlider(field);
       }
       _result = null;
       _params = const {};
@@ -182,6 +198,51 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
   bool _wideField(TopicField field) =>
       field.matrix || (!field.numeric && _wideKeys.contains(field.key));
 
+  static const _solidSliderRanges = <String, (double, double)>{
+    'a': (0.5, 10),
+    'b': (0.5, 10),
+    'h': (0.5, 10),
+    'r': (0.2, 5),
+    'r1': (0.2, 5),
+    'r2': (0.2, 5),
+    'R': (0.5, 10),
+  };
+
+  ({double min, double max})? _sliderRange(TopicField field) {
+    if (!widget.spec.solid || !field.numeric) return null;
+    final range = _solidSliderRanges[field.key];
+    if (range == null) return null;
+    return (min: range.$1, max: range.$2);
+  }
+
+  /// A drag updates the preview immediately but still leaves the typed text as
+  /// the exact source; `onChangeEnd` runs the engine once with the new value.
+  Widget _dimensionSlider(TopicField field) {
+    final range = _sliderRange(field)!;
+    final controller = _controllers[field.key]!;
+    final parsed = parseScalar(controller.text);
+    final value = (parsed ?? range.min).clamp(range.min, range.max)
+        .toDouble();
+    return Row(
+      children: [
+        Icon(Icons.tune_rounded, size: 16, color: context.colors.muted),
+        Expanded(
+          child: Slider(
+            value: value,
+            min: range.min,
+            max: range.max,
+            onChanged: (next) {
+              final text = next.toStringAsFixed(2);
+              controller.text = text;
+              setState(() => _params = {..._params, field.key: text});
+            },
+            onChangeEnd: (_) => _run(),
+          ),
+        ),
+      ],
+    );
+  }
+
   /// The scan button belongs on a field that takes a written expression, not
   /// on a number, a single symbol, a coordinate list or a matrix.  A coefficient
   /// such as the conic's `a` is still a number even though the catalogue does
@@ -263,7 +324,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
               width: width,
               focusNode: spec.fields.first == field ? _inputFocus : null,
             )
-          else
+          else ...[
             LabelledField(
               controller: _controllers[field.key]!,
               label: '',
@@ -273,6 +334,8 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
               focusNode: spec.fields.first == field ? _inputFocus : null,
               onSubmitted: _run,
             ),
+            if (_sliderRange(field) != null) _dimensionSlider(field),
+          ],
         ],
       ),
     );

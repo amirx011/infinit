@@ -83,7 +83,8 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
   }
 
   double _number(TextEditingController controller, double fallback) =>
-      double.tryParse(controller.text.trim()) ?? fallback;
+      double.tryParse(controller.text.trim().replaceAll('\u2212', '-')) ??
+      fallback;
 
   _Drawing _readDrawing() => _Drawing(
     expression: _input.text.trim(),

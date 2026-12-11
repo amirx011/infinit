@@ -193,18 +193,22 @@ Implicit3DMeshOutput buildImplicit3DMesh(const std::string& input, const std::st
             bool haveGradient = false;
             const double h = 0.25 * std::min({std::fabs(dx), std::fabs(dy), std::fabs(dz)});
             if (h > 0) {
-                bool okx = true, oky = true, okz = true;
-                const double gx = (evalAt(centre[0] + h, centre[1], centre[2], &okx) -
-                                   evalAt(centre[0] - h, centre[1], centre[2], &okx)) /
+                // Each evalAt writes its own success flag: passing one flag to
+                // both calls in a single expression left the read unsequenced.
+                bool okx1 = true, okx2 = true;
+                bool oky1 = true, oky2 = true;
+                bool okz1 = true, okz2 = true;
+                const double gx = (evalAt(centre[0] + h, centre[1], centre[2], &okx1) -
+                                   evalAt(centre[0] - h, centre[1], centre[2], &okx2)) /
                                   (2 * h);
-                const double gy = (evalAt(centre[0], centre[1] + h, centre[2], &oky) -
-                                   evalAt(centre[0], centre[1] - h, centre[2], &oky)) /
+                const double gy = (evalAt(centre[0], centre[1] + h, centre[2], &oky1) -
+                                   evalAt(centre[0], centre[1] - h, centre[2], &oky2)) /
                                   (2 * h);
-                const double gz = (evalAt(centre[0], centre[1], centre[2] + h, &okz) -
-                                   evalAt(centre[0], centre[1], centre[2] - h, &okz)) /
+                const double gz = (evalAt(centre[0], centre[1], centre[2] + h, &okz1) -
+                                   evalAt(centre[0], centre[1], centre[2] - h, &okz2)) /
                                   (2 * h);
-                if (okx && oky && okz && std::isfinite(gx) && std::isfinite(gy) &&
-                    std::isfinite(gz)) {
+                if (okx1 && okx2 && oky1 && oky2 && okz1 && okz2 &&
+                    std::isfinite(gx) && std::isfinite(gy) && std::isfinite(gz)) {
                     gradient = {gx, gy, gz};
                     haveGradient = normalize3(gradient);
                 }

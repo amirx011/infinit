@@ -4059,5 +4059,10 @@
  "ui.capture_full": "Достигнут предел образцов; экспортируйте и удалите их, прежде чем собирать новые.",
  "ui.favorite_modules": "Сохранённые модули",
  "ui.saved_problems": "Сохранённые задачи",
- "ui.ask_upload": "Загрузить"
+ "ui.ask_upload": "Загрузить",
+ "ui.input_preview": "Предпросмотр ввода",
+ "ui.try_a_nearby_example": "Попробуйте похожий пример: {example}",
+ "scan.matrix.identity": "Единичная матрица",
+ "scan.matrix.zero": "Нулевая матрица",
+ "scan.matrix.transpose": "Транспонировать"
 }

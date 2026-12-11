@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../l10n.dart';
@@ -38,6 +40,10 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
   SolveResult? _result;
   String? _error;
   bool _busy = false;
+  Timer? _previewTimer;
+  int _previewGeneration = 0;
+  ExView? _livePreview;
+  String? _livePreviewFor;
 
   static const _examples = <String>[
     'x^2 - 4 = 0',
@@ -50,10 +56,20 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
     'factor(x^2 - 1)',
   ];
 
+  static const _templates = <({String label, String insert, int back})>[
+    (label: '∫', insert: 'integral()', back: 1),
+    (label: 'lim', insert: 'lim(, x->0)', back: 7),
+    (label: 'd/dx', insert: 'diff(, x)', back: 4),
+    (label: 'Σ', insert: 'sum(, k, 1, n)', back: 11),
+    (label: 'det', insert: 'det([[]])', back: 3),
+    (label: 'solve', insert: 'solve()', back: 1),
+  ];
+
   @override
   void initState() {
     super.initState();
     _input = TextEditingController(text: widget.initial ?? '');
+    _input.addListener(_schedulePreview);
     if ((widget.initial ?? '').trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _solve());
     }
@@ -72,9 +88,78 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
 
   @override
   void dispose() {
+    _previewTimer?.cancel();
+    _input.removeListener(_schedulePreview);
     _input.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  /// A debounced render of exactly what the reader typed. `mode: "format"`
+  /// converts the project syntax to display LaTeX without simplifying it, so
+  /// an unbalanced bracket shows up before the solve button is pressed.
+  void _schedulePreview() {
+    _previewTimer?.cancel();
+    final text = _input.text.trim();
+    final generation = ++_previewGeneration;
+    if (text.isEmpty) {
+      setState(() {
+        _livePreview = null;
+        _livePreviewFor = null;
+      });
+      return;
+    }
+    _previewTimer = Timer(const Duration(milliseconds: 350), () async {
+      final engine = widget.engine;
+      if (engine == null) return;
+      try {
+        final result = await engine.solveAsync({
+          'mode': 'format',
+          'input': text,
+          'lang': widget.l10n.isFa ? 'fa' : 'en',
+        });
+        if (!mounted || generation != _previewGeneration) return;
+        if (result.latex.trim().isEmpty) return;
+        setState(() {
+          _livePreview = ExView(plain: text, pretty: text, latex: result.latex);
+          _livePreviewFor = text;
+        });
+      } catch (_) {
+        // A preview never blocks the typed text.
+      }
+    });
+  }
+
+  void _insertTemplate(String insert, int back) {
+    final value = _input.value;
+    final selection = value.selection;
+    final start = selection.isValid ? selection.start : value.text.length;
+    final end = selection.isValid ? selection.end : value.text.length;
+    final text = value.text.replaceRange(start, end, insert);
+    _input.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(
+        offset: (start + insert.length - back).clamp(0, text.length),
+      ),
+    );
+    _focus.requestFocus();
+  }
+
+  /// A valid example that shares the shape of the failing input.
+  String _nearbyExample(String raw) {
+    final text = raw.toLowerCase();
+    if (text.startsWith('lim')) return 'lim(sin(x)/x, x->0)';
+    if (text.startsWith('integral') || text.startsWith('int')) {
+      return 'integral(x^2, x, 0, 1)';
+    }
+    if (text.startsWith('diff') || text.startsWith('deriv')) {
+      return 'diff(x^3*sin(x), x)';
+    }
+    if (text.contains('sum')) return 'sum(k, k, 1, 10)';
+    if (text.contains('det') || text.contains('[') || _looksLikeMatrix(raw)) {
+      return 'det([[1, 2], [3, 4]])';
+    }
+    return 'x^2 - 4 = 0';
   }
 
   String _stripPrefix(String text, List<String> prefixes) {
@@ -423,6 +508,32 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
             trailing: ScanFieldButton(controller: _input),
             onSubmitted: (_) => _solve(),
           ),
+          if (_livePreview != null && _livePreviewFor == _input.text.trim()) ...[
+            const SizedBox(height: 6),
+            Text(
+              l.t('ui.input_preview'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontSize: 11,
+                letterSpacing: 0.2,
+                color: c.muted,
+              ),
+            ),
+            MathBlock(math: _livePreview!, size: 17),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final template in _templates)
+                ActionChip(
+                  label: Text(template.label),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () =>
+                      _insertTemplate(template.insert, template.back),
+                ),
+            ],
+          ),
           const SizedBox(height: 14),
           Text(
             l.t('ui.examples'),
@@ -481,9 +592,24 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
                 Icon(Icons.error_outline_rounded, color: c.warning, size: 20),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: MathText(
-                    _error!,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      MathText(
+                        _error!,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      if (_input.text.trim().isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          l.t('ui.try_a_nearby_example', {
+                            'example': _nearbyExample(_input.text),
+                          }),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: c.warning, height: 1.4),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],

@@ -111,7 +111,8 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
   }
 
   double _number(TextEditingController controller, double fallback) =>
-      double.tryParse(controller.text.trim()) ?? fallback;
+      double.tryParse(controller.text.trim().replaceAll('\u2212', '-')) ??
+      fallback;
 
   _Drawing _readDrawing() => _Drawing(
     xExpr: _xExpr.text.trim(),

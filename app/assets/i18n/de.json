@@ -4059,5 +4059,10 @@
  "ui.capture_full": "Das Probenlimit ist erreicht; exportieren und löschen Sie, bevor Sie weitere sammeln.",
  "ui.favorite_modules": "Gemerkte Module",
  "ui.saved_problems": "Gespeicherte Aufgaben",
- "ui.ask_upload": "Hochladen"
+ "ui.ask_upload": "Hochladen",
+ "ui.input_preview": "Eingabevorschau",
+ "ui.try_a_nearby_example": "Ein ähnliches Beispiel versuchen: {example}",
+ "scan.matrix.identity": "Einheitsmatrix",
+ "scan.matrix.zero": "Nullmatrix",
+ "scan.matrix.transpose": "Transponieren"
 }

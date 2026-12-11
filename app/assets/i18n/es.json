@@ -4059,5 +4059,10 @@
  "ui.capture_full": "Se alcanzó el límite de muestras; exporta y borra antes de recoger más.",
  "ui.favorite_modules": "Módulos guardados",
  "ui.saved_problems": "Problemas guardados",
- "ui.ask_upload": "Subir"
+ "ui.ask_upload": "Subir",
+ "ui.input_preview": "Vista previa de la entrada",
+ "ui.try_a_nearby_example": "Prueba un ejemplo cercano: {example}",
+ "scan.matrix.identity": "Matriz identidad",
+ "scan.matrix.zero": "Matriz cero",
+ "scan.matrix.transpose": "Transponer"
 }

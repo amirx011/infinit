@@ -328,6 +328,33 @@ class _MatrixInputState extends State<MatrixInput> {
     _pushToField();
   }
 
+  void _fill(String Function(int row, int column) value) {
+    _syncing = true;
+    for (var r = 0; r < _rows; r++) {
+      for (var c = 0; c < _columns; c++) {
+        _cells[r][c].text = value(r, c);
+      }
+    }
+    _syncing = false;
+    _pushToField();
+  }
+
+  void _identity() => _fill((r, c) => r == c ? '1' : '0');
+
+  void _transpose() {
+    final values = [
+      for (var r = 0; r < _rows; r++)
+        [for (var c = 0; c < _columns; c++) _cells[r][c].text],
+    ];
+    setState(
+      () => _rebuild([
+        for (var c = 0; c < _columns; c++)
+          [for (var r = 0; r < _rows; r++) values[r][c]],
+      ]),
+    );
+    _pushToField();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -374,6 +401,27 @@ class _MatrixInputState extends State<MatrixInput> {
                     onChanged: (value) => _resize(_rows, value),
                   ),
                 ],
+              ),
+              IconButton(
+                tooltip: l.t('scan.matrix.identity'),
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                icon: const Icon(Icons.filter_1_rounded),
+                onPressed: _identity,
+              ),
+              IconButton(
+                tooltip: l.t('scan.matrix.zero'),
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                icon: const Icon(Icons.dialpad_rounded),
+                onPressed: () => _fill((_, _) => '0'),
+              ),
+              IconButton(
+                tooltip: l.t('scan.matrix.transpose'),
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                icon: const Icon(Icons.swap_horiz_rounded),
+                onPressed: _transpose,
               ),
               IconButton(
                 tooltip: l.t('scan.matrix.paste'),

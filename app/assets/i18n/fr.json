@@ -4059,5 +4059,10 @@
  "ui.capture_full": "La limite d'échantillons est atteinte ; exportez et supprimez avant d'en collecter d'autres.",
  "ui.favorite_modules": "Modules enregistrés",
  "ui.saved_problems": "Problèmes enregistrés",
- "ui.ask_upload": "Importer"
+ "ui.ask_upload": "Importer",
+ "ui.input_preview": "Aperçu de la saisie",
+ "ui.try_a_nearby_example": "Essayez un exemple proche : {example}",
+ "scan.matrix.identity": "Matrice identité",
+ "scan.matrix.zero": "Matrice nulle",
+ "scan.matrix.transpose": "Transposer"
 }

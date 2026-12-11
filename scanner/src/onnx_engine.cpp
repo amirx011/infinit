@@ -11,6 +11,7 @@
 #include <cstring>
 #include <fstream>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -133,9 +134,19 @@ std::vector<float> preprocess(const GrayImage& image, int size) {
   return data;
 }
 
+struct TensorBuf {
+  std::vector<float> data;
+  std::vector<int64_t> shape;
+};
+
+using KvCache = std::vector<TensorBuf>;
+
 struct Beam {
   std::vector<int> ids;
   double logp = 0.0;
+  /// Present key/value tensors after this prefix. Empty until the decoder has
+  /// run once; shared between candidates that grew from the same parent.
+  std::shared_ptr<const KvCache> cache;
 };
 
 bool maskedToken(int id, int vocab) {
@@ -187,7 +198,20 @@ struct OnnxFormulaEngine::Impl {
   std::string encoderOutput;
   std::string decoderIds;
   std::string decoderHidden;
-  std::string decoderOutput;
+
+  // KV cache metadata. `cacheSupported` stays false for a plain
+  // decoder_model.onnx, which keeps the original full-prefix path.
+  bool cacheSupported = false;
+  bool cacheDisabled = false;
+  std::string decoderBranch;
+  std::vector<std::string> decoderInputNames;
+  std::vector<std::string> decoderOutputNames;
+  std::vector<std::string> cacheInputNames;
+  std::vector<std::string> cacheOutputNames;
+  std::vector<bool> cacheIsEncoder;
+  std::vector<std::vector<int64_t>> cacheInputShapes;
+  std::vector<size_t> cacheOutputIndex;
+  size_t logitsOutputIndex = 0;
 
   int inputSize = kDefaultSize;
   int startId = kStart;
@@ -219,63 +243,25 @@ struct OnnxFormulaEngine::Impl {
   std::vector<Beam> step(const std::vector<float>& hidden,
                          const std::vector<Beam>& beams, int width,
                          const std::atomic<bool>* cancel) {
-    if (cancel && cancel->load()) return {};
+    if (cacheSupported && !cacheDisabled) {
+      try {
+        return stepCached(hidden, beams, width, cancel);
+      } catch (const std::exception&) {
+        // A merged model whose cache shapes differ from the export convention
+        // must not break recognition. Disable the cache for this session and
+        // let the full-prefix path answer.
+        cacheDisabled = true;
+      }
+    }
+    return stepFull(hidden, beams, width, cancel);
+  }
+
+  /// Expands the logits of every live beam into its `width` best continuations.
+  /// `rowsPerBeam` is the full prefix length without a cache and 1 with one.
+  std::vector<Beam> expand(
+      const std::vector<Beam>& beams, const float* logits, int rowsPerBeam,
+      int width, const std::vector<std::shared_ptr<const KvCache>>& caches) {
     const int batch = static_cast<int>(beams.size());
-    const int length = static_cast<int>(beams.front().ids.size());
-    for (const Beam& b : beams) {
-      if (static_cast<int>(b.ids.size()) != length) {
-        throw std::runtime_error("beam lengths diverged");
-      }
-    }
-    std::vector<int64_t> ids(static_cast<size_t>(batch) *
-                             static_cast<size_t>(length));
-    for (int r = 0; r < batch; ++r) {
-      for (int t = 0; t < length; ++t) {
-        ids[static_cast<size_t>(r) * static_cast<size_t>(length) +
-            static_cast<size_t>(t)] = beams[static_cast<size_t>(r)].ids[static_cast<size_t>(t)];
-      }
-    }
-
-    // The decoder recomputes the prefix for every beam, so the encoder state
-    // is repeated to match the batch.  The model has no KV cache.
-    const int64_t seq = hiddenShape.size() > 1 ? hiddenShape[1] : 0;
-    const int64_t dim = hiddenShape.size() > 2 ? hiddenShape[2] : 0;
-    if (seq <= 0 || dim <= 0) {
-      throw std::runtime_error("unexpected encoder output shape");
-    }
-    std::vector<float> repeated(hidden.size() * static_cast<size_t>(batch));
-    for (int r = 0; r < batch; ++r) {
-      std::copy(hidden.begin(), hidden.end(),
-                repeated.begin() + static_cast<size_t>(r) * hidden.size());
-    }
-
-    Ort::MemoryInfo mem =
-        Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-    std::array<int64_t, 2> idShape{batch, length};
-    std::array<int64_t, 3> hiddenTensorShape{batch, seq, dim};
-    Ort::Value idTensor = Ort::Value::CreateTensor<int64_t>(
-        mem, ids.data(), ids.size(), idShape.data(), idShape.size());
-    Ort::Value hiddenTensor = Ort::Value::CreateTensor<float>(
-        mem, repeated.data(), repeated.size(), hiddenTensorShape.data(),
-        hiddenTensorShape.size());
-
-    const char* inNames[] = {decoderIds.c_str(), decoderHidden.c_str()};
-    const char* outNames[] = {decoderOutput.c_str()};
-    Ort::Value inputs[] = {std::move(idTensor), std::move(hiddenTensor)};
-    std::vector<Ort::Value> outputs =
-        decoder->Run(Ort::RunOptions{nullptr}, inNames, inputs, 2, outNames, 1);
-    if (outputs.empty()) {
-      throw std::runtime_error("the decoder produced no output");
-    }
-    const auto info = outputs[0].GetTensorTypeAndShapeInfo();
-    const std::vector<int64_t> logitsShape = info.GetShape();
-    if (logitsShape.size() != 3 ||
-        logitsShape[1] != static_cast<int64_t>(length) ||
-        logitsShape[2] != static_cast<int64_t>(vocab)) {
-      throw std::runtime_error("unexpected decoder output shape");
-    }
-    const float* logits = outputs[0].GetTensorData<float>();
-
     struct Scored {
       Beam beam;
       int token = 0;
@@ -284,8 +270,8 @@ struct OnnxFormulaEngine::Impl {
     candidates.reserve(static_cast<size_t>(batch) * static_cast<size_t>(width));
     for (int r = 0; r < batch; ++r) {
       const float* row =
-          logits + (static_cast<size_t>(r) * static_cast<size_t>(length) +
-                    static_cast<size_t>(length - 1)) *
+          logits + (static_cast<size_t>(r) * static_cast<size_t>(rowsPerBeam) +
+                    static_cast<size_t>(rowsPerBeam - 1)) *
                        static_cast<size_t>(vocab);
       // Pick the `width` best tokens of this row without a full sort.
       std::vector<int> best;
@@ -314,6 +300,8 @@ struct OnnxFormulaEngine::Impl {
         s.token = token;
         s.beam.logp += stepLogProb(row, vocab, token);
         s.beam.ids.push_back(token);
+        // Every continuation from one parent shares the same prefix cache.
+        s.beam.cache = caches.empty() ? nullptr : caches[static_cast<size_t>(r)];
         candidates.push_back(std::move(s));
       }
     }
@@ -327,6 +315,238 @@ struct OnnxFormulaEngine::Impl {
       next.push_back(std::move(candidate.beam));
     }
     return next;
+  }
+
+  /// Original path: the whole prefix is sent every step. Works for any
+  /// decoder export, cached or not, and is the permanent fallback.
+  std::vector<Beam> stepFull(const std::vector<float>& hidden,
+                             const std::vector<Beam>& beams, int width,
+                             const std::atomic<bool>* cancel) {
+    if (cancel && cancel->load()) return {};
+    const int batch = static_cast<int>(beams.size());
+    const int length = static_cast<int>(beams.front().ids.size());
+    for (const Beam& b : beams) {
+      if (static_cast<int>(b.ids.size()) != length) {
+        throw std::runtime_error("beam lengths diverged");
+      }
+    }
+    std::vector<int64_t> ids(static_cast<size_t>(batch) *
+                             static_cast<size_t>(length));
+    for (int r = 0; r < batch; ++r) {
+      for (int t = 0; t < length; ++t) {
+        ids[static_cast<size_t>(r) * static_cast<size_t>(length) +
+            static_cast<size_t>(t)] = beams[static_cast<size_t>(r)].ids[static_cast<size_t>(t)];
+      }
+    }
+
+    // The decoder recomputes the prefix for every beam, so the encoder state
+    // is repeated to match the batch.
+    const int64_t seq = hiddenShape.size() > 1 ? hiddenShape[1] : 0;
+    const int64_t dim = hiddenShape.size() > 2 ? hiddenShape[2] : 0;
+    if (seq <= 0 || dim <= 0) {
+      throw std::runtime_error("unexpected encoder output shape");
+    }
+    std::vector<float> repeated(hidden.size() * static_cast<size_t>(batch));
+    for (int r = 0; r < batch; ++r) {
+      std::copy(hidden.begin(), hidden.end(),
+                repeated.begin() + static_cast<size_t>(r) * hidden.size());
+    }
+
+    Ort::MemoryInfo mem =
+        Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    std::array<int64_t, 2> idShape{batch, length};
+    std::array<int64_t, 3> hiddenTensorShape{batch, seq, dim};
+    Ort::Value idTensor = Ort::Value::CreateTensor<int64_t>(
+        mem, ids.data(), ids.size(), idShape.data(), idShape.size());
+    Ort::Value hiddenTensor = Ort::Value::CreateTensor<float>(
+        mem, repeated.data(), repeated.size(), hiddenTensorShape.data(),
+        hiddenTensorShape.size());
+
+    const char* inNames[] = {decoderIds.c_str(), decoderHidden.c_str()};
+    const char* outNames[] = {decoderOutputNames[logitsOutputIndex].c_str()};
+    Ort::Value inputs[] = {std::move(idTensor), std::move(hiddenTensor)};
+    std::vector<Ort::Value> outputs =
+        decoder->Run(Ort::RunOptions{nullptr}, inNames, inputs, 2, outNames, 1);
+    if (outputs.empty()) {
+      throw std::runtime_error("the decoder produced no output");
+    }
+    const auto info = outputs[0].GetTensorTypeAndShapeInfo();
+    const std::vector<int64_t> logitsShape = info.GetShape();
+    if (logitsShape.size() != 3 ||
+        logitsShape[1] != static_cast<int64_t>(length) ||
+        logitsShape[2] != static_cast<int64_t>(vocab)) {
+      throw std::runtime_error("unexpected decoder output shape");
+    }
+    return expand(beams, outputs[0].GetTensorData<float>(), length, width, {});
+  }
+
+  /// Cached path for `decoder_model_merged.onnx` with `use_cache_branch`:
+  /// step 0 sends the prefix and returns `present.*`, later steps send one
+  /// token plus `past_key_values.*`, turning the decode from O(T^2) into O(T).
+  std::vector<Beam> stepCached(const std::vector<float>& hidden,
+                               const std::vector<Beam>& beams, int width,
+                               const std::atomic<bool>* cancel) {
+    if (cancel && cancel->load()) return {};
+    const int batch = static_cast<int>(beams.size());
+    const int length = static_cast<int>(beams.front().ids.size());
+    const bool havePast = beams.front().cache != nullptr;
+    for (const Beam& b : beams) {
+      if (static_cast<int>(b.ids.size()) != length) {
+        throw std::runtime_error("beam lengths diverged");
+      }
+      if ((b.cache != nullptr) != havePast) {
+        throw std::runtime_error("beam caches diverged");
+      }
+    }
+    const int tokenCols = havePast ? 1 : length;
+
+    std::vector<int64_t> ids(static_cast<size_t>(batch) *
+                             static_cast<size_t>(tokenCols));
+    for (int r = 0; r < batch; ++r) {
+      if (havePast) {
+        ids[static_cast<size_t>(r)] = beams[static_cast<size_t>(r)].ids.back();
+      } else {
+        for (int t = 0; t < length; ++t) {
+          ids[static_cast<size_t>(r) * static_cast<size_t>(length) +
+              static_cast<size_t>(t)] =
+              beams[static_cast<size_t>(r)].ids[static_cast<size_t>(t)];
+        }
+      }
+    }
+
+    const int64_t seq = hiddenShape.size() > 1 ? hiddenShape[1] : 0;
+    const int64_t dim = hiddenShape.size() > 2 ? hiddenShape[2] : 0;
+    if (seq <= 0 || dim <= 0) {
+      throw std::runtime_error("unexpected encoder output shape");
+    }
+    std::vector<float> repeated(hidden.size() * static_cast<size_t>(batch));
+    for (int r = 0; r < batch; ++r) {
+      std::copy(hidden.begin(), hidden.end(),
+                repeated.begin() + static_cast<size_t>(r) * hidden.size());
+    }
+
+    Ort::MemoryInfo mem =
+        Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    std::array<int64_t, 2> idShape{batch, tokenCols};
+    std::array<int64_t, 3> hiddenTensorShape{batch, seq, dim};
+    Ort::Value idTensor = Ort::Value::CreateTensor<int64_t>(
+        mem, ids.data(), ids.size(), idShape.data(), idShape.size());
+    Ort::Value hiddenTensor = Ort::Value::CreateTensor<float>(
+        mem, repeated.data(), repeated.size(), hiddenTensorShape.data(),
+        hiddenTensorShape.size());
+    bool useCache = havePast;
+    std::array<int64_t, 1> flagShape{1};
+    Ort::Value flagTensor = Ort::Value::CreateTensor<bool>(
+        mem, &useCache, 1, flagShape.data(), flagShape.size());
+
+    // Backing stores for the past tensors; ORT reads them until Run returns.
+    std::vector<std::vector<float>> owned;
+    owned.reserve(cacheInputNames.size());
+    std::vector<Ort::Value> inputs;
+    inputs.reserve(decoderInputNames.size());
+    size_t pastSlot = 0;
+    for (const std::string& name : decoderInputNames) {
+      if (name == decoderIds) {
+        inputs.push_back(std::move(idTensor));
+      } else if (name == decoderHidden) {
+        inputs.push_back(std::move(hiddenTensor));
+      } else if (name == decoderBranch) {
+        inputs.push_back(std::move(flagTensor));
+      } else {
+        if (pastSlot >= cacheInputNames.size()) {
+          throw std::runtime_error("unexpected decoder cache input");
+        }
+        std::vector<int64_t> shape = cacheInputShapes[pastSlot];
+        shape[0] = batch;
+        if (havePast) {
+          const TensorBuf& first = beams.front().cache->at(pastSlot);
+          const size_t per = first.data.size();
+          shape = first.shape;
+          shape[0] = batch;
+          std::vector<float> buf;
+          buf.reserve(per * static_cast<size_t>(batch));
+          for (const Beam& b : beams) {
+            const TensorBuf& tensor = b.cache->at(pastSlot);
+            if (tensor.shape != first.shape || tensor.data.size() != per) {
+              throw std::runtime_error("beam cache shapes diverged");
+            }
+            buf.insert(buf.end(), tensor.data.begin(), tensor.data.end());
+          }
+          owned.push_back(std::move(buf));
+          inputs.push_back(Ort::Value::CreateTensor<float>(
+              mem, owned.back().data(), owned.back().size(), shape.data(),
+              shape.size()));
+        } else {
+          shape[2] = 0;
+          owned.emplace_back(1, 0.0f);
+          inputs.push_back(Ort::Value::CreateTensor<float>(
+              mem, owned.back().data(), 0, shape.data(), shape.size()));
+        }
+        ++pastSlot;
+      }
+    }
+    if (pastSlot != cacheInputNames.size()) {
+      throw std::runtime_error("decoder cache inputs missing");
+    }
+
+    std::vector<const char*> inPtrs;
+    inPtrs.reserve(decoderInputNames.size());
+    for (const std::string& name : decoderInputNames) inPtrs.push_back(name.c_str());
+    std::vector<const char*> outPtrs;
+    outPtrs.reserve(decoderOutputNames.size());
+    for (const std::string& name : decoderOutputNames) outPtrs.push_back(name.c_str());
+
+    std::vector<Ort::Value> outputs = decoder->Run(
+        Ort::RunOptions{nullptr}, inPtrs.data(), inputs.data(), inputs.size(),
+        outPtrs.data(), outPtrs.size());
+    if (outputs.size() <= logitsOutputIndex) {
+      throw std::runtime_error("the decoder produced no logits");
+    }
+    const auto logitsInfo =
+        outputs[logitsOutputIndex].GetTensorTypeAndShapeInfo();
+    const std::vector<int64_t> logitsShape = logitsInfo.GetShape();
+    const int rowsPerBeam = havePast ? 1 : length;
+    if (logitsShape.size() != 3 ||
+        logitsShape[0] != static_cast<int64_t>(batch) ||
+        logitsShape[1] != static_cast<int64_t>(rowsPerBeam) ||
+        logitsShape[2] != static_cast<int64_t>(vocab)) {
+      throw std::runtime_error("unexpected decoder output shape");
+    }
+
+    std::vector<std::shared_ptr<const KvCache>> nextCaches(
+        static_cast<size_t>(batch));
+    for (int r = 0; r < batch; ++r) {
+      auto cache = std::make_shared<KvCache>();
+      cache->resize(cacheInputNames.size());
+      for (size_t slot = 0; slot < cacheInputNames.size(); ++slot) {
+        if (havePast && cacheIsEncoder[slot]) {
+          // Encoder keys/values never change once step 0 computed them.
+          cache->at(slot) = beams[static_cast<size_t>(r)].cache->at(slot);
+          continue;
+        }
+        const size_t outIndex = cacheOutputIndex[slot];
+        if (outIndex >= outputs.size()) {
+          throw std::runtime_error("the decoder omitted a present tensor");
+        }
+        const auto info = outputs[outIndex].GetTensorTypeAndShapeInfo();
+        TensorBuf tensor;
+        tensor.shape = info.GetShape();
+        if (tensor.shape.empty() ||
+            tensor.shape[0] != static_cast<int64_t>(batch)) {
+          throw std::runtime_error("unexpected present tensor shape");
+        }
+        tensor.shape[0] = 1;
+        const size_t per = info.GetElementCount() / static_cast<size_t>(batch);
+        const float* data = outputs[outIndex].GetTensorData<float>();
+        tensor.data.assign(data + static_cast<size_t>(r) * per,
+                           data + static_cast<size_t>(r + 1) * per);
+        cache->at(slot) = std::move(tensor);
+      }
+      nextCaches[static_cast<size_t>(r)] = std::move(cache);
+    }
+
+    return expand(beams, outputs[logitsOutputIndex].GetTensorData<float>(),
+                  rowsPerBeam, width, nextCaches);
   }
 };
 
@@ -382,18 +602,69 @@ bool OnnxFormulaEngine::load(const std::string& dir, int threads,
     }
 
     const size_t decoderInputs = impl->decoder->GetInputCount();
+    std::vector<std::string> pastNames;
+    std::vector<size_t> pastIndices;
     for (size_t i = 0; i < decoderInputs; ++i) {
       const std::string name =
           impl->decoder->GetInputNameAllocated(i, allocator).get();
+      impl->decoderInputNames.push_back(name);
       if (name == "input_ids") impl->decoderIds = name;
       if (name == "encoder_hidden_states") impl->decoderHidden = name;
+      if (name == "use_cache_branch") impl->decoderBranch = name;
+      if (name.rfind("past_key_values.", 0) == 0) {
+        pastNames.push_back(name);
+        pastIndices.push_back(i);
+      }
     }
     if (impl->decoderIds.empty() || impl->decoderHidden.empty()) {
       error = "decoder needs input_ids and encoder_hidden_states";
       return false;
     }
-    impl->decoderOutput =
-        impl->decoder->GetOutputNameAllocated(0, allocator).get();
+    for (size_t i = 0; i < impl->decoder->GetOutputCount(); ++i) {
+      const std::string name =
+          impl->decoder->GetOutputNameAllocated(i, allocator).get();
+      impl->decoderOutputNames.push_back(name);
+      if (name == "logits") impl->logitsOutputIndex = i;
+    }
+    if (impl->decoderOutputNames.empty()) {
+      error = "decoder produced no outputs";
+      return false;
+    }
+
+    // A merged export advertises `use_cache_branch` and one past/present pair
+    // per layer. Anything else keeps the plain full-prefix decoder, so the
+    // shipped model is unaffected.
+    bool kv = !impl->decoderBranch.empty() && !pastNames.empty();
+    const std::string pastPrefix = "past_key_values.";
+    for (size_t k = 0; k < pastNames.size() && kv; ++k) {
+      const std::string suffix = pastNames[k].substr(pastPrefix.size());
+      const std::string want = "present." + suffix;
+      size_t at = impl->decoderOutputNames.size();
+      for (size_t i = 0; i < impl->decoderOutputNames.size(); ++i) {
+        if (impl->decoderOutputNames[i] == want) {
+          at = i;
+          break;
+        }
+      }
+      if (at == impl->decoderOutputNames.size()) {
+        kv = false;
+        break;
+      }
+      const std::vector<int64_t> shape = impl->decoder
+                                             ->GetInputTypeInfo(pastIndices[k])
+                                             .GetTensorTypeAndShapeInfo()
+                                             .GetShape();
+      if (shape.size() != 4 || shape[1] <= 0 || shape[3] <= 0) {
+        kv = false;
+        break;
+      }
+      impl->cacheInputNames.push_back(pastNames[k]);
+      impl->cacheOutputIndex.push_back(at);
+      impl->cacheInputShapes.push_back(shape);
+      impl->cacheIsEncoder.push_back(suffix.find(".encoder.") !=
+                                     std::string::npos);
+    }
+    impl->cacheSupported = kv;
 
     impl_ = std::move(impl);
     dir_ = dir;

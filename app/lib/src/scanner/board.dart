@@ -53,6 +53,14 @@ class HandwritingBoardPage extends StatefulWidget {
   State<HandwritingBoardPage> createState() => _HandwritingBoardPageState();
 }
 
+class _BoardAction {
+  const _BoardAction.stroke(this.stroke) : typed = null;
+  const _BoardAction.typed(this.typed) : stroke = null;
+
+  final List<Offset>? stroke;
+  final ({String text, Offset at})? typed;
+}
+
 class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   /// The ink coordinate space. It starts at the old fixed canvas so an existing
   /// saved board and the demo ink still map correctly, then adopts the visible
@@ -62,11 +70,11 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   double _boardHeight = 900.0;
 
   final _strokes = <List<Offset>>[];
-  final _undo = <List<Offset>>[];
-  final _redo = <List<Offset>>[];
+  // One chronological history covers ink and typed symbols, so undo walks the
+  // board in the order the reader built it instead of draining one stack.
+  final _undo = <_BoardAction>[];
+  final _redo = <_BoardAction>[];
   final _typed = <({String text, Offset at})>[];
-  final _typedUndo = <({String text, Offset at})>[];
-  final _typedRedo = <({String text, Offset at})>[];
   final _paintKey = GlobalKey();
   late final BoardStore _store = widget.store ?? BoardStore();
   Timer? _debounce;
@@ -422,6 +430,8 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       );
       setState(() {
         _strokes.removeLast();
+        _undo.clear();
+        _redo.clear();
         if (covered != null) _eraseInside(covered.inflate(12));
       });
       return;
@@ -429,7 +439,11 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     if (_isLasso(last)) {
       final loop = _strokes.removeLast();
       final area = _pathBounds(loop);
-      setState(() => _eraseInside(area));
+      setState(() {
+        _undo.clear();
+        _redo.clear();
+        _eraseInside(area);
+      });
     }
   }
 
@@ -588,10 +602,11 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   }
 
   void _insertSymbol(String text) {
+    final item = (text: text, at: _typedAnchor(text));
     setState(() {
       _resumeBanner = false;
-      _typed.add((text: text, at: _typedAnchor(text)));
-      _typedRedo.clear();
+      _typed.add(item);
+      _undo.add(_BoardAction.typed(item));
       _redo.clear();
       _scheduleSave();
       ++_revision;
@@ -600,13 +615,16 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   }
 
   void _redoStroke() {
-    if (_redo.isEmpty && _typedRedo.isEmpty) return;
+    if (_redo.isEmpty) return;
     setState(() {
-      if (_typedRedo.isNotEmpty) {
-        _typed.add(_typedRedo.removeLast());
-      } else {
-        _strokes.add(_redo.removeLast());
+      final action = _redo.removeLast();
+      final typed = action.typed;
+      if (typed != null) {
+        _typed.add(typed);
+      } else if (action.stroke != null) {
+        _strokes.add(action.stroke!);
       }
+      _undo.add(action);
       ++_revision;
     });
     _scheduleSave();
@@ -614,17 +632,17 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   }
 
   void _undoStroke() {
-    if (_strokes.isEmpty && _typed.isEmpty) return;
+    if (_undo.isEmpty) return;
     setState(() {
-      if (_typed.isNotEmpty && _undo.isEmpty) {
-        final item = _typed.removeLast();
-        _typedUndo.add(item);
-        _typedRedo.add(item);
+      final action = _undo.removeLast();
+      final typed = action.typed;
+      if (typed != null) {
+        final at = _typed.lastIndexOf(typed);
+        if (at >= 0) _typed.removeAt(at);
       } else if (_strokes.isNotEmpty) {
-        final stroke = _strokes.removeLast();
-        _undo.add(stroke);
-        _redo.add(stroke);
+        _strokes.removeLast();
       }
+      _redo.add(action);
       ++_revision;
     });
     _scheduleSave();
@@ -663,8 +681,6 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       _typed.clear();
       _undo.clear();
       _redo.clear();
-      _typedUndo.clear();
-      _typedRedo.clear();
       _previewLatex = null;
       _result = null;
       _recognizing = false;
@@ -919,8 +935,11 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                                     } else {
                                       setState(() {
                                         _resumeBanner = false;
-                                        _strokes.add([details.localPosition]);
-                                        _undo.clear();
+                                        final stroke = <Offset>[
+                                          details.localPosition,
+                                        ];
+                                        _strokes.add(stroke);
+                                        _undo.add(_BoardAction.stroke(stroke));
                                         _redo.clear();
                                         ++_revision;
                                       });
@@ -1144,6 +1163,9 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       for (final index in hit.reversed) {
         _strokes.removeAt(index);
       }
+      // Erasing removes ink that history still references.
+      _undo.clear();
+      _redo.clear();
       ++_revision;
     });
     _scheduleSave();

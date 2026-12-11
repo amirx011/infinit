@@ -314,6 +314,27 @@ static void testLinearAlgebraTopics() {
                "a rectangular determinant is rejected");
     }
     {
+        // Row operations on this 5x5 push intermediate numerators past int64
+        // even though the determinant itself is only 15 digits.
+        Result r = solve("linalg_det",
+                         {{"matrix",
+                           "123,456,789,321,654; 987,654,321,159,753; "
+                           "135,792,468,246,579; 864,197,531,975,319; "
+                           "258,369,147,852,741"}});
+        expect(r.ok && toPlain(r.solution) == "det(A) = 228444694928703",
+               "the 5x5 determinant stays exact past int64 intermediates");
+        expect(allChecksOk(r), "the 5x5 determinant matches cofactors");
+    }
+    {
+        Result r = solve("linalg_det",
+                         {{"matrix",
+                           "1,1/2,1/3,1/4; 1/2,1/3,1/4,1/5; "
+                           "1/3,1/4,1/5,1/6; 1/4,1/5,1/6,1/7"}});
+        expect(r.ok && toPlain(r.solution) == "det(A) = 1/6048000",
+               "the Hilbert 4x4 determinant is exact");
+        expect(allChecksOk(r), "the Hilbert determinant matches cofactors");
+    }
+    {
         // The elimination pivots are three fractions deep; expanding their
         // product has to reproduce the full 24-term cofactor expansion.
         Result r = solve("linalg_det",
@@ -359,6 +380,16 @@ static void testLinearAlgebraTopics() {
         expect(r.ok && toPlain(r.solution) == "A^{-1} does not exist",
                "a singular matrix has no inverse");
         expect(!r.warnings.empty(), "the singular inverse warns");
+    }
+    {
+        Result r = solve("linalg_inverse",
+                         {{"matrix", "1, 2, 3; 2, 4, 6; 1, 1, 1"}});
+        expect(r.ok, "the singular 3x3 inverse still answers");
+        const std::string steps = allStepMath(r);
+        expect(steps.find("rank(A) = 2 < 3") != std::string::npos,
+               "the singular inverse reports the rank deficit");
+        expect(steps.find("v_1") != std::string::npos,
+               "the singular inverse gives a kernel vector");
     }
     {
         // The adjugate route keeps a 4x4 symbolic inverse at one common

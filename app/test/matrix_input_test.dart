@@ -118,6 +118,37 @@ void main() {
     expect(controller.text, '7, 2; 3, 4');
   });
 
+  testWidgets('quick-fill buttons build identity, zero and transpose', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: '1, 2; 3, 4; 5, 6');
+    addTearDown(controller.dispose);
+    const l10n = L10n(Locale('en'));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MatrixInput(controller: controller, l10n: l10n),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip(l10n.t('scan.matrix.identity')));
+    await tester.pump();
+    expect(controller.text, '1, 0; 0, 1; 0, 0');
+
+    await tester.tap(find.byTooltip(l10n.t('scan.matrix.transpose')));
+    await tester.pump();
+    expect(controller.text, '1, 0, 0; 0, 1, 0');
+
+    await tester.tap(find.byTooltip(l10n.t('scan.matrix.zero')));
+    await tester.pump();
+    expect(controller.text, '0, 0, 0; 0, 0, 0');
+  });
+
   testWidgets('the grid stays left-to-right in a right-to-left layout', (
     tester,
   ) async {

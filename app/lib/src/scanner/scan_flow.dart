@@ -731,9 +731,17 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         return;
       }
       _previews.add(preview);
+      final quality = await measureImage(decoded);
+      if (!mounted) return;
       setState(() {
         _upright = decoded;
         _originalUpright = decoded;
+        // A turn rebuilds the source pixels, so the old adjustments no longer
+        // describe this image. Resetting them also keeps the crop stage's
+        // quality read-out honest.
+        _brightness = 0;
+        _contrast = 1;
+        _quality = quality;
         _preview = preview;
         _cropTurns = (_cropTurns + 1) % 4;
         _busy = false;
@@ -748,10 +756,21 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   }
 
   Future<void> _cropAgain() async {
-    if (!widget.allowCrop || _preview == null) return;
+    if (!widget.allowCrop) return;
+    final upright = _upright;
+    if (upright == null) return;
+    // The crop stage edits corners in the full upright image. Returning to it
+    // with the previous crop preview made every drag land on the wrong pixel.
+    final preview = await _decodePreview(upright);
+    if (!mounted) {
+      preview.dispose();
+      return;
+    }
+    _previews.add(preview);
     _lineOrder = const [];
     _selectedLines = {};
     setState(() {
+      _preview = preview;
       _result = null;
       _cropped = null;
       _stage = _Stage.crop;
@@ -1126,6 +1145,12 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
                     : alternative.expression;
                 _pickedLatex = alternative.latex;
                 _edited = true;
+                // The old verdict described the old reading. The native
+                // candidate already carries its own validity, so the fresh
+                // verdict needs no isolate round-trip.
+                _parseError = alternative.valid
+                    ? null
+                    : l.t('scan.line.invalid');
               });
             },
             lineOrder: _lineOrder,
@@ -2102,20 +2127,39 @@ class _ResultView extends StatelessWidget {
                             color: c.success,
                           )
                         : const Icon(Icons.help_outline_rounded, size: 17),
-                    label: Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Text(
-                        alternative.expression.isNotEmpty
-                            ? alternative.expression
-                            : alternative.latex,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: 'DejaVu Sans Mono',
-                          fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                          fontSize: 14,
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              alternative.expression.isNotEmpty
+                                  ? alternative.expression
+                                  : alternative.latex,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: 'DejaVu Sans Mono',
+                                fontFamilyFallback: ['monospace', 'Vazirmatn'],
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 6),
+                        Text(
+                          // The native cost is 1 - confidence.
+                          '${((1 - alternative.cost).clamp(0.0, 1.0) * 100).round()}%',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: c.muted,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

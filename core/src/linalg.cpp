@@ -946,6 +946,33 @@ Result linalgInverse(const TopicRequest& req) {
         addStep(r, "step.title.invert_the_matrix",
                 Sym("A is singular, so A^{-1} does not exist"),
                 "step.note.a_singular_matrix_has_no_inverse");
+        // A zero determinant alone says nothing about how much of the space
+        // survives.  The rank and a kernel basis turn the refusal into a
+        // lesson: there are n - rank independent directions collapsed to 0.
+        const Rref g = rowReduce(A, false);
+        const int rank = (int)g.pivots.size();
+        addStep(r, "step.title.read_the_rank",
+                Sym("rank(A) = " + std::to_string(rank) + " < " +
+                    std::to_string(n)));
+        std::vector<std::vector<Ex>> nullBasis;
+        for (int c = 0; c < n; ++c) {
+            if (std::find(g.pivots.begin(), g.pivots.end(), c) !=
+                g.pivots.end())
+                continue;
+            std::vector<Ex> v(n, Num(0));
+            v[c] = Num(1);
+            for (int i = 0; i < rank; ++i)
+                v[g.pivots[i]] = simp(Mul(Num(-1), g.m[i][c]));
+            nullBasis.push_back(std::move(v));
+        }
+        std::string kernelText;
+        for (size_t i = 0; i < nullBasis.size(); ++i) {
+            if (i) kernelText += ",  ";
+            kernelText += "v_" + std::to_string(i + 1) + " = " +
+                          vectorText(nullBasis[i]);
+        }
+        addStep(r, "step.title.find_the_null_space", Sym(kernelText),
+                "step.note.the_null_space_vectors_solve_a_v_0");
         r.solution = Sym("A^{-1} does not exist");
         r.warnings.push_back("warning.singular_matrix");
         return r;

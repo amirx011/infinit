@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'calc_widgets.dart';
 import 'l10n.dart';
 import 'app_state.dart';
 import 'theme.dart';
@@ -49,9 +50,27 @@ class SolidPreview extends StatelessWidget {
 class SolidMesh {
   static Mesh3DData? build(Map<String, dynamic> params) {
     final solid = (params['solid'] ?? 'prism').toString().toLowerCase();
+    // The workbench keeps what the reader typed so `sqrt(2)` or `pi/3` stay
+    // exact, so a dimension can arrive as a string. Parse it instead of
+    // silently drawing the fallback shape.
+    double? dimension(String raw) {
+      final text = raw.trim();
+      final root = RegExp(r'^sqrt\s*\((.*)\)$').firstMatch(text);
+      if (root != null) {
+        final inner = parseScalar(root.group(1)!);
+        if (inner != null && inner >= 0) return math.sqrt(inner);
+        return null;
+      }
+      return parseScalar(text);
+    }
+
     double size(String key, double fallback) {
       final value = params[key];
       if (value is num && value.isFinite && value > 0) return value.toDouble();
+      if (value is String) {
+        final parsed = dimension(value);
+        if (parsed != null && parsed > 0) return parsed;
+      }
       return fallback;
     }
 

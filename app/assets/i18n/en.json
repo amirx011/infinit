@@ -5535,5 +5535,10 @@
   "ui.capture_cleared": "Samples deleted",
   "ui.capture_exported": "Saved to {path}",
   "ui.capture_export_failed": "Could not export the samples",
-  "ui.capture_full": "The sample limit is reached; export and delete before collecting more."
+  "ui.capture_full": "The sample limit is reached; export and delete before collecting more.",
+  "ui.input_preview": "Input preview",
+  "ui.try_a_nearby_example": "Try a nearby example: {example}",
+  "scan.matrix.identity": "Identity matrix",
+  "scan.matrix.zero": "Zero matrix",
+  "scan.matrix.transpose": "Transpose"
 }

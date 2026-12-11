@@ -379,6 +379,55 @@ void main() {
     expect(store.saves.last['strokes'], hasLength(1));
   });
 
+  testWidgets('undo walks ink and typed symbols in chronological order', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final l10n = const L10n(Locale('en'));
+    final store = _RecordingBoardStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: HandwritingBoardPage(l10n: l10n, store: store),
+      ),
+    );
+    await tester.pump();
+
+    final canvas = find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          '${widget.painter.runtimeType}' == '_InkPainter',
+    );
+    await tester.drag(canvas, const Offset(60, 60));
+    await tester.pump();
+    // π is the fourth palette key, so the ink came first and the symbol second.
+    await tester.tap(find.byType(OutlinedButton).at(3));
+    await tester.pump(const Duration(milliseconds: 800));
+
+    await tester.tap(find.byTooltip(l10n.t('scan.board_undo')));
+    await tester.pump(const Duration(milliseconds: 800));
+    var saved = store.saves.last;
+    expect(saved['typed'], isEmpty);
+    expect(saved['strokes'], hasLength(1));
+
+    await tester.tap(find.byTooltip(l10n.t('scan.board_undo')));
+    await tester.pump(const Duration(milliseconds: 800));
+    saved = store.saves.last;
+    expect(saved['strokes'], isEmpty);
+    expect(saved['typed'], isEmpty);
+
+    await tester.tap(find.byTooltip(l10n.t('scan.board_redo')));
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.tap(find.byTooltip(l10n.t('scan.board_redo')));
+    await tester.pump(const Duration(milliseconds: 800));
+    saved = store.saves.last;
+    expect(saved['strokes'], hasLength(1));
+    expect(saved['typed'], hasLength(1));
+  });
+
   testWidgets('leaving the board flushes the pending autosave', (tester) async {
     tester.view.physicalSize = const Size(800, 800);
     tester.view.devicePixelRatio = 1.0;

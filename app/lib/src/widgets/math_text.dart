@@ -715,7 +715,7 @@ class MathText extends StatelessWidget {
         // Isolate the formula from the surrounding sentence so the bidi
         // algorithm keeps Persian/Arabic punctuation on the correct side.
         if (direction == TextDirection.rtl) {
-          spans.add(const TextSpan(text: '\u200E'));
+          spans.add(const TextSpan(text: '\u2066'));
         }
         // A WidgetSpan is already scaled by the paragraph's text scaler, so
         // the formula must ask for 1.0. Passing the inherited scale applied it
@@ -771,7 +771,7 @@ class MathText extends StatelessWidget {
           ),
         );
         if (direction == TextDirection.rtl) {
-          spans.add(const TextSpan(text: '\u200E'));
+          spans.add(const TextSpan(text: '\u2069'));
         }
       }
       cursor = match.end;

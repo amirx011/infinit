@@ -5535,5 +5535,10 @@
   "ui.capture_cleared": "نمونه‌ها حذف شدند",
   "ui.capture_exported": "در {path} ذخیره شد",
   "ui.capture_export_failed": "خروجی گرفتن از نمونه‌ها ممکن نشد",
-  "ui.capture_full": "سقف نمونه‌ها پر شده است؛ پیش از جمع‌آوری بیشتر، خروجی بگیرید و حذف کنید."
+  "ui.capture_full": "سقف نمونه‌ها پر شده است؛ پیش از جمع‌آوری بیشتر، خروجی بگیرید و حذف کنید.",
+ "ui.input_preview": "پیش‌نمایش ورودی",
+ "ui.try_a_nearby_example": "نمونهٔ نزدیک را امتحان کنید: {example}",
+ "scan.matrix.identity": "ماتریس همانی",
+ "scan.matrix.zero": "ماتریس صفر",
+ "scan.matrix.transpose": "ترانهاده"
 }

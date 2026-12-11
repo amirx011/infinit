@@ -144,6 +144,18 @@ void main() {
     }
   });
 
+  test('solid preview reads the exact text a workbench field holds', () {
+    // The workbench keeps `sqrt(2)`/`pi/3` as text so the engine stays exact.
+    // The preview must parse that text instead of drawing the fallback size.
+    final numeric = SolidMesh.build({'solid': 'sphere', 'r': 2})!;
+    final exact = SolidMesh.build({'solid': 'sphere', 'r': 'sqrt(2)'})!;
+    expect(exact.vertexCount, numeric.vertexCount);
+    expect(exact.xmax, closeTo(1.41421356237, 1e-6));
+    // An unreadable dimension still falls back to the old default rather than
+    // collapsing the shape.
+    expect(SolidMesh.build({'solid': 'sphere', 'r': 'x + 1'}), isNotNull);
+  });
+
   testWidgets('the mesh view orbits and resets', (tester) async {
     final mesh = SolidMesh.build({'solid': 'sphere', 'r': 2})!;
     await tester.pumpWidget(
