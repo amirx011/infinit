@@ -459,6 +459,42 @@ int main() {
                "a symbolic product that is not n! does not return 1");
     }
 
+    // ------------------------------------ final pre-integration contract
+    check(eval("integral(ln(x), x, 1, 0)"), "integral(ln(x), x, 1, 0)", "1",
+          "reversed bounds approach the endpoint from inside the interval");
+    {
+        Json r1 = eval("product(k, k, 1, 2*n)");
+        expect(!flag(r1, "closed_form") &&
+                   field(r1, "diagnostic_code") == "exact.no_closed_form_product",
+               "product rejects a bound with trailing symbolic text");
+        Json r2 = eval("sum(n, n=1, 2*k)");
+        expect(!flag(r2, "closed_form") &&
+                   field(r2, "diagnostic_code") == "exact.no_closed_form_sum",
+               "sum rejects a bound with trailing symbolic text");
+    }
+    {
+        const char* nul = calc_kernel_eval_json(nullptr);
+        expect(nul != nullptr &&
+                   std::string(nul).find("calc.bad_request") != std::string::npos,
+               "the C ABI rejects a null request without crashing");
+        if (nul) calc_kernel_free_string(nul);
+        const char* empty = calc_kernel_eval_json("");
+        expect(empty != nullptr &&
+                   std::string(empty).find("calc.bad_request") != std::string::npos,
+               "the C ABI rejects an empty request");
+        if (empty) calc_kernel_free_string(empty);
+    }
+    {
+        Json r = eval("integral(x^2, x)");
+        const Json* actions = r.get("next_actions");
+        expect(actions && actions->isArray() && !actions->array.empty(),
+               "every result carries next_actions");
+        const Json* steps = r.get("steps");
+        expect(steps && steps->isArray() && !steps->array.empty() &&
+                   steps->array[0].get("rule_id") != nullptr,
+               "steps carry a locale-independent rule_id");
+    }
+
     // ------------------------------------------------------- strict policy guard
     {
         Json r = eval("x - cos(x) = 0");

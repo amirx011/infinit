@@ -356,7 +356,7 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
     Ex Fb, Fa;
     bool haveB = false, haveA = false;
     if (finiteBounds) {
-        const int loDir = high > low ? 1 : -1;
+        const int loDir = hi > lo ? 1 : -1;
         auto endpoint = [&](const Ex& point, int dir, Ex* value, bool* have) {
             for (const auto& r : denominatorRoots(f, var, lo, hi)) {
                 if (std::fabs(approx(r) - approx(point)) > 1e-9) continue;
@@ -426,7 +426,7 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
         return false;
     };
     {
-        const int loDir = high > low ? 1 : -1;
+        const int loDir = hi > lo ? 1 : -1;
         if (resolveEndpoint(lower, loDir, &Fa, &haveA)) return out;
         if (resolveEndpoint(upper, -loDir, &Fb, &haveB)) return out;
     }
@@ -653,7 +653,10 @@ public:
 
             long long upperValue = 0;
             bool finiteOk = true;
-            try { upperValue = std::stoll(upperTrim); } catch (...) { finiteOk = false; }
+            size_t used = 0;
+            try { upperValue = std::stoll(upperTrim, &used); }
+            catch (...) { finiteOk = false; }
+            if (finiteOk && used != upperTrim.size()) finiteOk = false;
             if (!finiteOk) {
                 out.closed_form = false;
                 out.diagnostic_code = "exact.no_closed_form_sum";
@@ -813,8 +816,10 @@ public:
             long long last = 0;
             const bool integerUpper = !infinite && !symbolicUpper;
             if (integerUpper) {
-                try { last = std::stoll(upperTrim); }
+                size_t used = 0;
+                try { last = std::stoll(upperTrim, &used); }
                 catch (...) { return noClosedForm(); }
+                if (used != upperTrim.size()) return noClosedForm();
                 // An empty range has the empty product 1, before any constant
                 // term is raised to a negative count.
                 if (last < start.n)

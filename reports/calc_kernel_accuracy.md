@@ -249,9 +249,22 @@ new `calculus.cpp` code plus one dead loop:
 | An unhandled symbolic product upper bound left `last = 0` and returned `1` | The finite loop is now guarded by `infinite || symbolicUpper`; `product(k^2,k,1,n)` and `product(k,k,2,n)` report `exact.no_closed_form_product`, while `product(k,k,1,n) = n!` is unchanged. |
 | `seriesSinCos` computed an unused `sv` power loop | The dead loop and its unused `sinv`/`cosv` maps are removed. |
 
+### Pre-integration contract
+
+The final checklist added two boundary fixes and the FFI hardening required
+before the Dart integration:
+
+| Item | Result |
+| --- | --- |
+| Reversed bounds | `loDir` compares the real `hi > lo`, so `int(ln x, 1, 0) = 1` approaches `0` from inside the interval. |
+| `std::stoll` trailing text | Both `sum` and `product` require `used == upperTrim.size()`; `product(k,k,1,2*n)` and `sum(n,n=1,2*k)` report an honest no-closed-form code instead of silently truncating to 2. |
+| C ABI exception firewall | `calc_kernel_eval_json` catches `std::exception` and everything else and returns `kernel.internal_exception` / `kernel.unknown_exception` JSON; no exception can cross `extern "C"`. |
+| Null / empty request | A null or empty request returns `calc.bad_request` JSON instead of dereferencing. |
+| Stable UI contract | Every response has `next_actions` (empty on errors); every step carries both `rule` and `rule_id`, and diagnostics are locale-independent codes. |
+
 ## Kernel contract tests
 
-`core/build/calc_kernel/calc_kernel_test`: **135 / 135** checks pass.  They cover
+`core/build/calc_kernel/calc_kernel_test`: **142 / 142** checks pass.  They cover
 the strict-exact policy guard, MathIR/JSON round-trip, radicals, integer
 factorization, exact solving (polynomial, exponential, logarithmic, absolute-value,
 trigonometric image sets), rational inequalities, limits, derivatives,

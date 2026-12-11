@@ -179,6 +179,16 @@ core/calc_kernel/
 - The unused `sv` loop in `seriesSinCos` is removed.
 - Regression coverage: 135/135 contract checks; all corpora remain at 100 %.
 
+### Pre-integration hardening  ✅
+- Reversed bounds use the real `hi > lo` direction: `int(ln x, 1, 0) = 1`.
+- `sum` and `product` reject integer bounds with trailing text instead of
+  truncating them with `std::stoll`.
+- The C ABI has an exception firewall, a null/empty request guard, and returns
+  heap JSON that `calc_kernel_free_string` can always release.
+- Every response exposes `next_actions`; every step carries `rule` and a
+  locale-independent `rule_id` alias.
+- Regression coverage: 142/142 contract checks; all corpora remain at 100 %.
+
 ## 4. Accuracy measurement
 
 Each algorithmic plugin owns a corpus file under `core/calc_kernel/test/`.

@@ -72,7 +72,7 @@ std::string evalJson(const std::string& request_json) {
         return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"
                "\"diagnostic_code\":\"calc.bad_request\",\"error\":" +
                detail::quoteJson(parse_error.empty() ? "request must be a JSON object" : parse_error) +
-               "}";
+               ",\"next_actions\":[]}";
     }
 
     SolveRequest req;
@@ -93,7 +93,7 @@ std::string evalJson(const std::string& request_json) {
         if (!input_ir) {
             return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"
                    "\"diagnostic_code\":\"calc.bad_ir\",\"error\":" +
-                   detail::quoteJson(parse_error) + "}";
+                   detail::quoteJson(parse_error) + ",\"next_actions\":[]}";
         }
     }
 
@@ -106,13 +106,14 @@ std::string evalJson(const std::string& request_json) {
         if (!parsed.ok) {
             return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"
                    "\"diagnostic_code\":\"calc.bad_expression\",\"error\":" +
-                   detail::quoteJson(parsed.error) + "}";
+                   detail::quoteJson(parsed.error) + ",\"next_actions\":[]}";
         }
         IRPtr ir = detail::irFromExpr(parsed.expr);
         if (ir) req.input_ir = *ir;
     } else {
         return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"
-               "\"diagnostic_code\":\"calc.bad_request\",\"error\":\"missing expression\"}";
+               "\"diagnostic_code\":\"calc.bad_request\",\"error\":\"missing expression\","
+               "\"next_actions\":[]}";
     }
     req.expression = expression;
 
@@ -180,7 +181,8 @@ std::string evalJson(const std::string& request_json) {
         out += "{\"title\":" + detail::quoteJson(s.title) +
                ",\"latex\":" + detail::quoteJson(s.latex) +
                ",\"note\":" + detail::quoteJson(s.note) +
-               ",\"rule\":" + detail::quoteJson(s.rule) + "}";
+               ",\"rule\":" + detail::quoteJson(s.rule) +
+               ",\"rule_id\":" + detail::quoteJson(s.rule) + "}";
     }
     out += "]";
     out += ",\"kind\":" + detail::quoteJson(describeKind(req));
