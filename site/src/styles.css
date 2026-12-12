@@ -1356,6 +1356,158 @@ math {
   }
 }
 
+.lang-banner {
+  padding: 8px 16px;
+  background: var(--warm-soft);
+  border-bottom: 1px solid var(--line);
+  color: var(--warm);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.lang-banner[hidden] {
+  display: none;
+}
+
+.continue-reading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 30px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.continue-reading:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.continue-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.continue-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.continue-arrow {
+  color: var(--accent);
+  font-size: 18px;
+}
+
+.try-in-infinit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 5px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.try-in-infinit:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.side-section li a {
+  position: relative;
+  padding-right: 20px;
+}
+
+.read-dot {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  background: var(--accent);
+  border-radius: 50%;
+  opacity: 0.55;
+}
+
+/* Persian is the only right-to-left interface; the article text stays in
+   English and the banner says so. Formulas keep their left-to-right order. */
+html[dir="rtl"] .shell {
+  grid-template-columns: minmax(0, 1fr) var(--side);
+}
+
+html[dir="rtl"] .sidebar {
+  grid-column: 2;
+  grid-row: 1;
+  border-right: 0;
+  border-left: 1px solid var(--line);
+}
+
+html[dir="rtl"] .scrim,
+html[dir="rtl"] .main {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+/* The articles are English, so their reading direction stays left-to-right
+   even when the surrounding chrome is right-to-left. */
+html[dir="rtl"] .main {
+  direction: ltr;
+}
+
+html[dir="rtl"] .short-answer {
+  padding-left: 0;
+  padding-right: 22px;
+  border-left: 0;
+  border-right: 3px solid var(--accent);
+}
+
+html[dir="rtl"] .formula-math,
+html[dir="rtl"] .math-inline {
+  direction: ltr;
+}
+
+html[dir="rtl"] .side-section li a {
+  padding-left: 20px;
+  padding-right: 4px;
+}
+
+html[dir="rtl"] .read-dot {
+  right: auto;
+  left: 6px;
+}
+
+@media (max-width: 940px) {
+  html[dir="rtl"] .sidebar {
+    inset: 0 0 0 auto;
+    transform: translateX(102%);
+  }
+
+  html[dir="rtl"] .shell.nav-open .sidebar {
+    transform: translateX(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -1371,7 +1523,10 @@ math {
   .topbar,
   .scrim,
   .article-nav,
-  .skip-link {
+  .skip-link,
+  .continue-reading,
+  .try-in-infinit,
+  .lang-banner {
     display: none !important;
   }
 

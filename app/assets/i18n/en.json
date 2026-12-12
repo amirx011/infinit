@@ -4674,5 +4674,10 @@
  "scan.matrix.identity": "Identity matrix",
  "scan.matrix.zero": "Zero matrix",
  "scan.matrix.transpose": "Transpose",
+ "ui.study_browser": "Offline study library",
+ "ui.study_forward": "Forward",
+ "ui.study_reload": "Reload",
+ "ui.study_open_external": "Open in the system browser",
+ "ui.study_unavailable": "The in-app browser is unavailable on this device.",
  "ui.study_site_failed": "Could not open the study site."
 }

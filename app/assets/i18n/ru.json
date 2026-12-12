@@ -3384,5 +3384,10 @@
  "scan.matrix.identity": "Единичная матрица",
  "scan.matrix.zero": "Нулевая матрица",
  "scan.matrix.transpose": "Транспонировать",
+ "ui.study_browser": "Автономная учебная библиотека",
+ "ui.study_forward": "Вперёд",
+ "ui.study_reload": "Обновить",
+ "ui.study_open_external": "Открыть в системном браузере",
+ "ui.study_unavailable": "Встроенный браузер недоступен на этом устройстве.",
  "ui.study_site_failed": "Не удалось открыть учебный сайт."
 }

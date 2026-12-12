@@ -3384,5 +3384,10 @@
  "scan.matrix.identity": "Einheitsmatrix",
  "scan.matrix.zero": "Nullmatrix",
  "scan.matrix.transpose": "Transponieren",
+ "ui.study_browser": "Offline-Studienbibliothek",
+ "ui.study_forward": "Vorwärts",
+ "ui.study_reload": "Neu laden",
+ "ui.study_open_external": "Im Systembrowser öffnen",
+ "ui.study_unavailable": "Der In-App-Browser ist auf diesem Gerät nicht verfügbar.",
  "ui.study_site_failed": "Die Lernseite konnte nicht geöffnet werden."
 }

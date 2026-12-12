@@ -91,9 +91,9 @@ Nothing is uploaded and no image leaves the device. The runtime and the INT8 wei
 
 ### Study library
 
-A standalone English library of 25 articles with key ideas, the full explanation, two worked examples and a list of common mistakes, covering calculus, differential equations, transforms, series, systems, numerics, linear algebra and geometry. It is one self-contained HTML file (`app/assets/study/study_site.html`) opened in the system browser from the drawer, so it works offline and keeps the app shell free of article chrome.
+A standalone English library of 25 articles with key ideas, the full explanation, two worked examples and a list of common mistakes, covering calculus, differential equations, transforms, series, systems, numerics, linear algebra and geometry. It is one self-contained HTML file (`app/assets/study/study_site.html`) opened in the app's offline in-app browser from the drawer, so it works offline and keeps the app shell free of article chrome. Desktop platforms without a WebView implementation fall back to the system browser.
 
-The site is built from `site/` with React inlined into the output; KaTeX renders every formula to MathML at build time, so the page makes no network request. Article links use stable IDs (`#/article/laplace`), and older bookmarks that point at the retired in-app pages fall back to Home.
+The site is built from `site/` with React inlined into the output; KaTeX renders every formula to MathML at build time, so the page makes no network request. Article links use stable IDs (`#/article/laplace`), and older bookmarks that point at the retired in-app pages fall back to Home. Worked examples can hand an expression back to the solver through `infinit://solve?expr=...`.
 
 ### Interface
 

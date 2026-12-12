@@ -3384,5 +3384,10 @@
  "scan.matrix.identity": "Matriz identidad",
  "scan.matrix.zero": "Matriz cero",
  "scan.matrix.transpose": "Transponer",
+ "ui.study_browser": "Biblioteca de estudio sin conexión",
+ "ui.study_forward": "Adelante",
+ "ui.study_reload": "Recargar",
+ "ui.study_open_external": "Abrir en el navegador del sistema",
+ "ui.study_unavailable": "El navegador integrado no está disponible en este dispositivo.",
  "ui.study_site_failed": "No se pudo abrir el sitio de estudio."
 }

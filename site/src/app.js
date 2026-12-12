@@ -27,6 +27,26 @@
     });
   });
 
+  var STUDY = window.__infinitStudy || null;
+
+  function readVisitedArticles() {
+    if (STUDY && STUDY.readArticles) return STUDY.readArticles();
+    try {
+      return new Set(JSON.parse(localStorage.getItem('infinit.study.read') || '[]'));
+    } catch (error) {
+      return new Set();
+    }
+  }
+
+  function lastArticleHash() {
+    if (STUDY && STUDY.lastArticle) return STUDY.lastArticle();
+    try {
+      return localStorage.getItem('infinit.study.lastArticle') || '';
+    } catch (error) {
+      return '';
+    }
+  }
+
   function parseRoute() {
     var query = new URLSearchParams(location.search);
     var hash = location.hash.replace(/^#\/?/, '');
@@ -134,6 +154,16 @@
     </div>`;
   }
 
+  function TryInInfinit(props) {
+    if (!window.__infinitEmbedded || !props.expr) return null;
+    return html`<a
+      className="try-in-infinit"
+      href=${'infinit://solve?expr=' + encodeURIComponent(props.expr)}
+    >
+      Try in Infinit <span aria-hidden="true">→</span>
+    </a>`;
+  }
+
   function ThemeButton(props) {
     var dark = props.theme === 'dark';
     return html`<button
@@ -198,6 +228,7 @@
             <ul>
               ${articles.map(function (article) {
                 var active = props.route.kind === 'article' && props.route.id === article.id;
+                var read = props.read && props.read.has('#/article/' + article.id);
                 return html`<li key=${article.id}>
                   <a
                     className=${active ? 'active' : ''}
@@ -205,7 +236,8 @@
                     aria-current=${active ? 'page' : undefined}
                     onClick=${props.onNavigate}
                   >
-                    ${article.title}
+                    <span>${article.title}</span>
+                    ${read ? html`<span className="read-dot" title="Read" aria-label="Read"></span>` : null}
                   </a>
                 </li>`;
               })}
@@ -248,6 +280,10 @@
 
   function Home(props) {
     var query = props.query.trim().toLowerCase();
+    var lastState = useState(lastArticleHash);
+    var lastHash = lastState[0];
+    var lastId = lastHash.indexOf('#/article/') === 0 ? lastHash.slice(10) : '';
+    var last = BY_ID[lastId];
     var results = query
       ? ARTICLES.filter(function (article) { return props.matches(article); })
       : null;
@@ -276,6 +312,11 @@
     }
 
     return html`<div className="page home">
+      ${last ? html`<a className="continue-reading" href=${'#/article/' + last.id}>
+        <span className="continue-label">${STUDY && STUDY.isRtl ? 'ادامهٔ مطالعه' : 'Continue reading'}</span>
+        <span className="continue-title">${last.title}</span>
+        <span className="continue-arrow" aria-hidden="true">→</span>
+      </a>` : null}
       <section className="hero">
         <p className="eyebrow">Infinit Lab · English edition</p>
         <h1>The mathematics <br /><em>behind the solver.</em></h1>
@@ -425,6 +466,7 @@
               <span className="label">Answer</span>
               <p><${Rich} value=${example.answer} /></p>
               <${Formula} math=${example.answerMath} />
+              ${example.tryExpr ? html`<${TryInInfinit} expr=${example.tryExpr} />` : null}
             </div>
             <ol className="steps">
               ${example.steps.map(function (step, stepIndex) {
@@ -488,6 +530,9 @@
     var navOpen = navState[0];
     var setNavOpen = navState[1];
     var searchRef = useRef(null);
+    var readState = useState(readVisitedArticles);
+    var read = readState[0];
+    var setRead = readState[1];
 
     useEffect(function () {
       document.documentElement.dataset.theme = theme;
@@ -502,11 +547,21 @@
       function onHash() {
         setRoute(parseRoute());
         setNavOpen(false);
-        window.scrollTo({ top: 0, behavior: 'auto' });
       }
       window.addEventListener('hashchange', onHash);
       return function () {
         window.removeEventListener('hashchange', onHash);
+      };
+    }, []);
+
+    useEffect(function () {
+      function onAppTheme(event) {
+        var value = event && event.detail === 'dark' ? 'dark' : 'light';
+        setTheme(value);
+      }
+      window.addEventListener('infinit:theme', onAppTheme);
+      return function () {
+        window.removeEventListener('infinit:theme', onAppTheme);
       };
     }, []);
 
@@ -546,6 +601,39 @@
       document.title = title;
     }, [route]);
 
+    useEffect(function () {
+      if (route.kind !== 'article') {
+        window.scrollTo(0, 0);
+        return undefined;
+      }
+      var id = route.id;
+      if (STUDY) STUDY.markRead(id);
+      setRead(readVisitedArticles());
+
+      var saved = STUDY ? STUDY.readScroll(id) : 0;
+      var restore = window.setTimeout(function () {
+        if (saved > 0) window.scrollTo({ top: saved, behavior: 'auto' });
+      }, 30);
+
+      var timer = null;
+      function onScroll() {
+        if (timer) window.clearTimeout(timer);
+        timer = window.setTimeout(function () {
+          if (STUDY) STUDY.saveScroll(id, window.scrollY);
+          timer = null;
+        }, 220);
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      return function () {
+        window.clearTimeout(restore);
+        if (timer) {
+          window.clearTimeout(timer);
+          if (STUDY) STUDY.saveScroll(id, window.scrollY);
+        }
+        window.removeEventListener('scroll', onScroll);
+      };
+    }, [route.kind, route.id]);
+
     var normalized = query.trim().toLowerCase();
     var matches = useMemo(function () {
       return function (article) {
@@ -577,6 +665,7 @@
         onQuery=${setQuery}
         matches=${matches}
         searchRef=${searchRef}
+        read=${read}
         onNavigate=${navigate}
         onClose=${function () { setNavOpen(false); }}
         theme=${theme}

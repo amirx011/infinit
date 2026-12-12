@@ -104,6 +104,7 @@ const articles = data.articles.map((article) => {
       problem: rich(example.problem),
       answer: rich(example.answer),
       answerMath: math(example.answerMath, true),
+      tryExpr: example.tryExpr || null,
       steps: example.steps.map((step) => ({
         title: rich(step.title),
         detail: rich(step.detail),
@@ -137,6 +138,7 @@ const siteData = {
 const escapedData = JSON.stringify(siteData).replace(/</g, '\\u003c');
 const styles = read('src/styles.css').replaceAll('__BRAND_MARK__', `data:image/png;base64,${brandMark}`);
 const app = read('src/app.js');
+const bootstrap = read('src/bootstrap.js');
 const react = moduleFile('react/umd/react.production.min.js');
 const reactDom = moduleFile('react-dom/umd/react-dom.production.min.js');
 const htm = moduleFile('htm/dist/htm.umd.js');
@@ -151,23 +153,14 @@ const document = `<!doctype html>
 <meta name="description" content="Twenty-five self-contained mathematics articles from Infinit Lab: calculus, differential equations, linear algebra and geometry, with worked examples.">
 <link rel="icon" type="image/png" href="data:image/png;base64,${favicon}">
 <script>
-(function () {
-  try {
-    var stored = localStorage.getItem('infinit-study-theme');
-    if (stored !== 'light' && stored !== 'dark') {
-      stored = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    }
-    document.documentElement.dataset.theme = stored;
-  } catch (error) {
-    document.documentElement.dataset.theme = 'light';
-  }
-})();
+${bootstrap}
 </script>
 <style>
 ${styles}
 </style>
 </head>
 <body>
+<div id="lang-banner" class="lang-banner" hidden></div>
 <div id="root"></div>
 <noscript>This study library needs JavaScript enabled in the browser.</noscript>
 <script>${react}</script>

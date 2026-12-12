@@ -134,6 +134,7 @@
             "pretty": "f′(x) = 3x² + 2,   y = 5x − 2",
             "latex": "f'(x)=3x^2+2,\\qquad y=5x-2"
           },
+          "tryExpr": "diff(x^3+2*x, x)",
           "steps": [
             {
               "title": "Differentiate term by term",
@@ -190,6 +191,7 @@
             "pretty": "y′ = −x/y = −3/4,   y = 4 − (3/4)(x − 3)",
             "latex": "y'=-\\frac{x}{y}=-\\frac34,\\qquad y=4-\\frac34(x-3)"
           },
+          "tryExpr": "diff(sqrt(25-x^2), x)",
           "steps": [
             {
               "title": "Read the equation",
@@ -290,6 +292,7 @@
             "pretty": "12",
             "latex": "12"
           },
+          "tryExpr": "integral(3*x^2+2*x, x, 0, 2)",
           "steps": [
             {
               "title": "Find an antiderivative",
@@ -337,6 +340,7 @@
             "pretty": "∫ x eˣ dx = eˣ(x − 1) + C",
             "latex": "\\int x e^x\\,dx=e^x(x-1)+C"
           },
+          "tryExpr": "integral(x*e^x, x)",
           "steps": [
             {
               "title": "Choose $u$ and $dv$",
@@ -429,6 +433,7 @@
             "pretty": "y = C₁e⁻ˣ + C₂e⁻²ˣ + eˣ/6",
             "latex": "y=C_1e^{-x}+C_2e^{-2x}+\\frac{e^x}{6}"
           },
+          "tryExpr": "ode(y''+3*y'+2*y=e^x)",
           "steps": [
             {
               "title": "Identify the order",
@@ -485,6 +490,7 @@
             "pretty": "y = 2/(2 − x²)",
             "latex": "y=\\frac{2}{2-x^2}"
           },
+          "tryExpr": "ode(y'=x*y^2)",
           "steps": [
             {
               "title": "Recognise the family",
@@ -593,6 +599,7 @@
             "pretty": "T(10) = 20 + 70e⁻¹ ≈ 45.8",
             "latex": "T(10)=20+70e^{-1}\\approx 45.8"
           },
+          "tryExpr": "ode(y'=-0.1*(y-20))",
           "steps": [
             {
               "title": "Write the cooling law",
@@ -649,6 +656,7 @@
             "pretty": "P(t) = 100e⁰·⁰²ᵗ,   t₂ ≈ 34.7",
             "latex": "P(t)=100e^{0.02t},\\qquad t_{2}=\\frac{\\ln 2}{0.02}\\approx 34.7"
           },
+          "tryExpr": "ode(y'=0.02*y)",
           "steps": [
             {
               "title": "Write the model",
@@ -753,6 +761,7 @@
             "pretty": "y = 2x − 1 + 4e⁻²ˣ",
             "latex": "y=2x-1+4e^{-2x}"
           },
+          "tryExpr": "ode(y'+2*y=4*x)",
           "steps": [
             {
               "title": "Write the equation in standard form",
@@ -809,6 +818,7 @@
             "pretty": "y = 1 / (x(1 − ln x))",
             "latex": "y=\\frac{1}{x\\left(1-\\ln x\\right)}"
           },
+          "tryExpr": "ode(y'+(1/x)*y=y^2)",
           "steps": [
             {
               "title": "Recognise the Bernoulli equation",
@@ -910,6 +920,7 @@
             "pretty": "y = ⅓e²ˣ + ⅓·8e⁻ˣ − 2x² + 2x − 3",
             "latex": "y=\\frac13e^{2x}+\\frac83e^{-x}-2x^2+2x-3"
           },
+          "tryExpr": "ode(y''-y'-2*y=4*x^2)",
           "steps": [
             {
               "title": "Solve the characteristic equation",
@@ -966,6 +977,7 @@
             "pretty": "y = cos 2x + (3/4)x sin 2x",
             "latex": "y=\\cos 2x+\\frac34 x\\sin 2x"
           },
+          "tryExpr": "ode(y''+4*y=3*cos(2*x))",
           "steps": [
             {
               "title": "Find the homogeneous roots",
@@ -1067,6 +1079,7 @@
             "pretty": "y = 1 − cos t + sin t",
             "latex": "y=1-\\cos t+\\sin t"
           },
+          "tryExpr": "ode(y''+y=1)",
           "steps": [
             {
               "title": "Transform the equation",
@@ -1224,6 +1237,7 @@
             "pretty": "y = a₀(1 + x³/6 + x⁶/180 + …) + a₁(x + x⁴/12 + …)",
             "latex": "y=a_0\\left(1+\\frac{x^3}{6}+\\frac{x^6}{180}+\\cdots\\right)+a_1\\left(x+\\frac{x^4}{12}+\\cdots\\right)"
           },
+          "tryExpr": "ode(y''-x*y=0)",
           "steps": [
             {
               "title": "Write the series and its derivatives",
@@ -1271,6 +1285,7 @@
             "pretty": "y = C₁x + C₂x²",
             "latex": "y=C_1x+C_2x^2"
           },
+          "tryExpr": "ode(x^2*y''-2*x*y'+2*y=0)",
           "steps": [
             {
               "title": "Try a power",
@@ -1645,6 +1660,7 @@
             "pretty": "limit = 4",
             "latex": "\\lim_{x\\to2}\\frac{x^2-4}{x-2}=4"
           },
+          "tryExpr": "lim((x^2-4)/(x-2), x->2)",
           "steps": [
             {
               "title": "Try substitution first",
@@ -1683,6 +1699,7 @@
             "pretty": "limit = 1/2",
             "latex": "\\lim_{x\\to0}\\frac{\\sqrt{1+x}-1}{x}=\\frac12"
           },
+          "tryExpr": "lim((sqrt(1+x)-1)/x, x->0)",
           "steps": [
             {
               "title": "Multiply by the conjugate",
@@ -1946,29 +1963,30 @@
         },
         {
           "problem": "Compute $\\det A$ for $A=\\begin{pmatrix}1&0&1\\\\2&3&0\\\\4&5&6\\end{pmatrix}$ and decide whether $A$ is invertible.",
-          "answer": "$\\det A=22$, so $A$ is invertible.",
+          "answer": "$\\det A=16$, so $A$ is invertible.",
           "answerMath": {
-            "plain": "det = 22, invertible",
-            "pretty": "det = 22, invertible",
-            "latex": "\\det A=22,\\qquad A\\ \\text{is invertible}"
+            "plain": "det = 16, invertible",
+            "pretty": "det = 16, invertible",
+            "latex": "\\det A=16,\\qquad A\\ \\text{is invertible}"
           },
+          "tryExpr": "det([[1,0,1],[2,3,0],[4,5,6]])",
           "steps": [
             {
               "title": "Expand along the first row",
               "detail": "$\\det A=1(3\\cdot6-0\\cdot5)-0(2\\cdot6-0\\cdot4)+1(2\\cdot5-3\\cdot4)$.",
               "math": {
-                "plain": "det = 1*(4*6 - 5*0) - 0 + 1*(2*5 - 3*4)",
-                "pretty": "det = 1(4·6 − 5·0) − 0 + 1(2·5 − 3·4)",
-                "latex": "\\det A=1(24-0)-0+1(10-12)"
+                "plain": "det = 1*(3*6 - 0*5) - 0 + 1*(2*5 - 3*4)",
+                "pretty": "det = 1(3·6 − 0·5) − 0 + 1(2·5 − 3·4)",
+                "latex": "\\det A=1(18-0)-0+1(10-12)"
               }
             },
             {
               "title": "Simplify the cofactors",
-              "detail": "$=1(18)-0+1(10-12)=18-2=22$.",
+              "detail": "$=18-0-2=16$.",
               "math": {
-                "plain": "= 24 - 2 = 22",
-                "pretty": "= 24 − 2 = 22",
-                "latex": "=24-2=22"
+                "plain": "= 18 - 2 = 16",
+                "pretty": "= 18 − 2 = 16",
+                "latex": "=18-2=16"
               }
             },
             {
@@ -2148,6 +2166,7 @@
             "pretty": "det A=2≠0",
             "latex": "\\det A=2\\ne0"
           },
+          "tryExpr": "det([[1,1,0],[0,1,1],[1,0,1]])",
           "steps": [
             {
               "title": "Put the vectors in the columns",
@@ -2264,6 +2283,7 @@
             "pretty": "[T]=[[1, 1]; [1, -1]], ker T=0",
             "latex": "[T]=\\begin{pmatrix}1&1\\\\1&-1\\end{pmatrix},\\qquad \\ker T=\\{0\\}"
           },
+          "tryExpr": "det([[1,1],[1,-1]])",
           "steps": [
             {
               "title": "Apply $T$ to the standard basis",
@@ -2379,6 +2399,7 @@
             "pretty": "det A=22",
             "latex": "\\det A=22"
           },
+          "tryExpr": "det([[1,2,3],[0,4,5],[1,0,6]])",
           "steps": [
             {
               "title": "Expand along the first row",
@@ -2978,6 +2999,7 @@
             "pretty": "κ(0) = 2",
             "latex": "\\kappa(0)=2"
           },
+          "tryExpr": "diff(diff(x^2, x), x)",
           "steps": [
             {
               "title": "Parametrise the parabola",

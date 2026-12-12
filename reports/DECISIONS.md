@@ -1210,3 +1210,26 @@ existing FileProvider, extending `capture_paths.xml` by one `cache-path`.
 Desktop extracts it to a temporary directory and calls the platform opener.
 Removing the `study.*` keys also lowered the English-prose baseline, so the
 shrink-only budget is updated in the same commit.
+
+## D-118 — The study library runs in an in-app WebView over loopback
+
+D-117 kept article chrome out of the app shell but sent readers to the system
+browser, which lost the app theme, the current locale and any route back into
+the solver. The staged HTML is now served to `webview_flutter` from a
+`127.0.0.1` loopback server. The page accepts `?theme=`, `?lang=`, `?embed=1`
+and `#/article/<id>`; the navigation delegate blocks every host other than
+loopback, and Android's network-security config permits cleartext only for
+`127.0.0.1` and `localhost`. The app bar carries back, forward, reload and an
+external-browser escape hatch. Desktop keeps the external opener because no
+WebView implementation ships there.
+
+Staging is version-stamped (`.study_site.stamp`), so an app update replaces the
+asset once and later launches reuse the file. The cache root comes from the
+existing `study_cache_dir` channel on Android and from `XDG_CACHE_HOME` /
+`LOCALAPPDATA` on desktop, so the new dependency stays limited to the WebView. Worked examples can carry a
+`tryExpr`; the site renders an `infinit://solve?expr=...` link only in embedded
+mode, and the navigation delegate turns it into a pre-filled universal solver
+instead of leaving the app. Reading progress, the last article and per-article
+scroll offsets stay in `localStorage`; the server prefers a fixed loopback port
+(47615, with a short fallback range) so that storage origin is stable across
+launches.

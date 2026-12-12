@@ -38,6 +38,7 @@ import 'src/pages/limit_page.dart';
 import 'src/pages/linear_algebra_page.dart';
 import 'src/pages/ode_page.dart';
 import 'src/pages/settings_page.dart';
+import 'src/pages/study_browser_page.dart';
 import 'src/pages/wronskian_page.dart';
 import 'src/pages/taylor_page.dart';
 import 'src/pages/integral_apps_page.dart';
@@ -242,16 +243,41 @@ class HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Opens the bundled study library in the system browser. The library is a
-  /// standalone site, so a failed launch is reported without disturbing the
-  /// current page.
-  Future<void> _openStudySite() async {
-    final opened = await StudySiteLauncher.open();
-    if (opened || !mounted) return;
+  /// Opens the bundled study library in the in-app browser, or in the system
+  /// browser where no WebView implementation is registered. A failed external
+  /// launch is reported without disturbing the current page.
+  Future<void> _openStudySite({String? articleId}) async {
     final l10n = L10n(widget.settings.locale);
+    final dark = widget.settings.themeMode == ThemeMode.dark ||
+        (widget.settings.themeMode == ThemeMode.system &&
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+    if (StudySiteLauncher.supportsInAppWebView) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => StudyBrowserPage(
+            l10n: l10n,
+            darkMode: dark,
+            articleId: articleId,
+            onTryExpression: _openUniversalWithInitial,
+          ),
+        ),
+      );
+      return;
+    }
+    final opened = await StudySiteLauncher.openExternal(
+      articleId: articleId,
+      lang: l10n.code,
+      darkMode: dark,
+    );
+    if (opened || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(l10n.t('ui.study_site_failed'))),
     );
+  }
+
+  /// Routes an expression from a worked example into the universal solver.
+  void _openUniversalWithInitial(String expression) {
+    _open(kUniversalSolverPage, seed: expression);
   }
 
   void _open(int index, {String? seed, Map<String, String>? fields}) {

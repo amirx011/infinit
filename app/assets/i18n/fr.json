@@ -3384,5 +3384,10 @@
  "scan.matrix.identity": "Matrice identité",
  "scan.matrix.zero": "Matrice nulle",
  "scan.matrix.transpose": "Transposer",
+ "ui.study_browser": "Bibliothèque d'étude hors ligne",
+ "ui.study_forward": "Suivant",
+ "ui.study_reload": "Recharger",
+ "ui.study_open_external": "Ouvrir dans le navigateur système",
+ "ui.study_unavailable": "Le navigateur intégré n'est pas disponible sur cet appareil.",
  "ui.study_site_failed": "Impossible d’ouvrir le site d’étude."
 }

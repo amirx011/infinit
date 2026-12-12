@@ -4674,5 +4674,10 @@
  "scan.matrix.identity": "ماتریس همانی",
  "scan.matrix.zero": "ماتریس صفر",
  "scan.matrix.transpose": "ترانهاده",
+ "ui.study_browser": "کتابخانهٔ مطالعاتی آفلاین",
+ "ui.study_forward": "بعدی",
+ "ui.study_reload": "بارگذاری مجدد",
+ "ui.study_open_external": "باز کردن در مرورگر سیستم",
+ "ui.study_unavailable": "مرورگر داخلی در این دستگاه در دسترس نیست.",
  "ui.study_site_failed": "باز کردن کتابخانهٔ آموزشی ممکن نشد."
 }

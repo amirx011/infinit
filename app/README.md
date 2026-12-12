@@ -1,12 +1,12 @@
 # Infinit Lab: Flutter app
 
-The interface for the native `libodecore` engine. It ships in twelve languages, handles right-to-left layouts, and runs on Linux, Android and Windows.
+The interface for the native `libodecore` engine. It ships in six languages, handles right-to-left layouts, and runs on Linux, Android and Windows.
 
 - `lib/main.dart`: app shell, dashboard, drawer, routing and keyboard shortcuts
-- `lib/src/pages/`: workbenches, study articles and settings
+- `lib/src/pages/`: workbenches, the study browser and settings
 - `lib/src/native_engine.dart`: FFI bridge to `ode_solve`, `ode_free` and `ode_core_version`
 - `lib/src/settings_store.dart`: JSON settings on Linux and Windows, platform channel storage on Android
-- `lib/src/study_articles.dart`: the nineteen article catalogue and the library page map
+- `lib/src/study_site.dart`, `lib/src/pages/study_browser_page.dart`: the version-stamped offline site, its loopback server and the in-app WebView
 - `lib/src/theme.dart`, `widgets.dart`, `models.dart`, `l10n.dart`: shared UI, data models and strings
 
 The default theme is dark and the default language is English. Mathematical content always renders left-to-right, independent of the interface direction.
