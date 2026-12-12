@@ -266,7 +266,6 @@ class HomeScreenState extends State<HomeScreen> {
     }
     final opened = await StudySiteLauncher.openExternal(
       articleId: articleId,
-      lang: l10n.code,
       darkMode: dark,
     );
     if (opened || !mounted) return;

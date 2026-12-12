@@ -144,7 +144,7 @@ const reactDom = moduleFile('react-dom/umd/react-dom.production.min.js');
 const htm = moduleFile('htm/dist/htm.umd.js');
 
 const document = `<!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" dir="ltr" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -160,7 +160,6 @@ ${styles}
 </style>
 </head>
 <body>
-<div id="lang-banner" class="lang-banner" hidden></div>
 <div id="root"></div>
 <noscript>This study library needs JavaScript enabled in the browser.</noscript>
 <script>${react}</script>

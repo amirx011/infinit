@@ -66,6 +66,9 @@ void main() {
     expect(html, isNot(contains('url(http')));
     expect(html, isNot(contains('url("http')));
     expect(html, contains('infinit://solve?expr='));
+    expect(html, isNot(contains('lang-banner')));
+    expect(html, isNot(contains('English edition')));
+    expect(html, contains('<html lang="en" dir="ltr"'));
   });
 
   test(
@@ -107,13 +110,12 @@ void main() {
       bundle: _MemoryBundle(_page),
       rootDir: root,
       articleId: 'laplace',
-      lang: 'fa',
       darkMode: true,
     );
     addTearDown(session.dispose);
 
     expect(session.uri.host, '127.0.0.1');
-    expect(session.uri.queryParameters['lang'], 'fa');
+    expect(session.uri.queryParameters.containsKey('lang'), isFalse);
     expect(session.uri.queryParameters['theme'], 'dark');
     expect(session.uri.queryParameters['embed'], '1');
     expect(session.uri.queryParameters['article'], 'laplace');

@@ -157,7 +157,6 @@ class StudySiteLauncher {
   /// Starts a loopback HTTP session serving the staged offline HTML file.
   static Future<StudySiteSession> startSession({
     String? articleId,
-    String lang = 'en',
     bool darkMode = false,
     AssetBundle? bundle,
     Directory? rootDir,
@@ -197,7 +196,6 @@ class StudySiteLauncher {
     });
 
     final query = <String, String>{
-      'lang': lang,
       'theme': darkMode ? 'dark' : 'light',
       'embed': '1',
       if (articleId != null && articleId.isNotEmpty) 'article': articleId,
@@ -219,7 +217,6 @@ class StudySiteLauncher {
   /// External browser fallback when the in-app WebView is unavailable.
   static Future<bool> openExternal({
     String? articleId,
-    String lang = 'en',
     bool darkMode = false,
   }) async {
     try {
@@ -228,7 +225,6 @@ class StudySiteLauncher {
         final ok = await _channel.invokeMethod<bool>('open_study_site', {
           'path': file.path,
           'article': articleId,
-          'lang': lang,
           'theme': darkMode ? 'dark' : 'light',
         });
         return ok ?? false;
@@ -236,7 +232,6 @@ class StudySiteLauncher {
       final file = await ensureStaged();
       final uri = Uri.file(file.path).replace(
         queryParameters: {
-          'lang': lang,
           'theme': darkMode ? 'dark' : 'light',
           if (articleId != null && articleId.isNotEmpty) 'article': articleId,
         },

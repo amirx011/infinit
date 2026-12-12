@@ -24,11 +24,11 @@ fetched at runtime. Open `index.html` directly (`file://`) to work on it.
   was retired. It is the content source of truth for the site. An example may
   carry `tryExpr`, the solver expression behind its "Try in Infinit" link.
 - `src/app.js` — hash-routed React app: home, sections, articles, search,
-  theme switch, read markers, reading progress and the mobile drawer.
-- `src/bootstrap.js` — app bridge for `?theme=`, `?lang=`, `?embed=1`, reading
-  progress and the language banner. It is inlined before the React bundle.
-- `src/styles.css` — editorial theme; light, dark, print, RTL chrome and mobile
-  layouts.
+  collapsible sidebar sections, theme switch, read markers, reading progress and
+  the mobile drawer.
+- `src/bootstrap.js` — app bridge for `?theme=`, `?embed=1` and reading
+  progress. It is inlined before the React bundle.
+- `src/styles.css` — editorial theme; light, dark, print and mobile layouts.
 - `src/brand-mark.png`, `src/favicon.png` — inlined as data URLs.
 - `build.mjs` — single-file build.
 
@@ -43,13 +43,14 @@ fetched at runtime. Open `index.html` directly (`file://`) to work on it.
 ## App parameters
 
 - `?theme=dark|light` — initial theme, also written to `localStorage`.
-- `?lang=fa` — right-to-left chrome and the English-edition banner; the article
-  text stays English and left-to-right.
 - `?embed=1` — set by the in-app WebView. Only then do worked examples show the
   `infinit://solve?expr=...` link that the app intercepts.
 - `infinit://solve?expr=...` — deep link back into the universal solver.
 - `localStorage` keys `infinit.study.read`, `infinit.study.lastArticle` and
   `infinit.study.scroll:<hash>` store reading progress.
+
+The site is English-only and always left-to-right. It ignores the app locale, so
+article text, section names and references stay identical in every app language.
 
 Article IDs are the stable IDs the app used before the migration; do not rename
 them without updating links.

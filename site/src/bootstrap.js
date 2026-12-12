@@ -1,12 +1,11 @@
-/* The app bridge: query parameters, theme switching, RTL chrome and reading
-   progress. Inlined before the React bundle, so it also runs when the site is
-   opened directly from the file system. */
+/* The app bridge: query parameters, theme switching and reading progress.
+   Inlined before the React bundle, so it also runs when the site is opened
+   directly from the file system. */
 (function () {
   'use strict';
 
   var params = new URLSearchParams(window.location.search);
   var initialTheme = params.get('theme');
-  var initialLang = (params.get('lang') || 'en').toLowerCase();
   var embedded = params.get('embed') === '1';
 
   window.__infinitEmbedded = embedded;
@@ -43,8 +42,8 @@
     document.documentElement.setAttribute('data-theme', storedTheme);
   }
 
-  document.documentElement.setAttribute('lang', initialLang === 'fa' ? 'fa' : 'en');
-  document.documentElement.setAttribute('dir', initialLang === 'fa' ? 'rtl' : 'ltr');
+  document.documentElement.setAttribute('lang', 'en');
+  document.documentElement.setAttribute('dir', 'ltr');
 
   function readReadSet() {
     try {
@@ -60,7 +59,6 @@
 
   window.__infinitStudy = {
     embedded: embedded,
-    isRtl: initialLang === 'fa',
     markRead: function (id) {
       var hash = hashForArticle(id);
       if (!hash) return;
@@ -101,20 +99,4 @@
       }
     },
   };
-
-  function updateLanguageChrome() {
-    var banner = document.getElementById('lang-banner');
-    if (!banner) return;
-    var rtl = document.documentElement.getAttribute('dir') === 'rtl';
-    banner.hidden = !rtl;
-    banner.textContent = rtl
-      ? 'نسخهٔ انگلیسی کتابخانه — متن مقاله‌ها به انگلیسی است.'
-      : '';
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', updateLanguageChrome);
-  } else {
-    updateLanguageChrome();
-  }
 })();

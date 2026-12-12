@@ -122,6 +122,9 @@
   function IconArrowRight() {
     return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>`;
   }
+  function IconChevron() {
+    return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>`;
+  }
   function IconBook() {
     return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21Z" /><path d="M4 5.5v15M8 7h8M8 11h8" /></svg>`;
   }
@@ -179,6 +182,7 @@
 
   function Sidebar(props) {
     var query = props.query;
+    var searching = query.trim().length > 0;
     var matches = props.matches;
     return html`<aside className="sidebar" aria-label="Study library navigation">
       <div className="sidebar-head">
@@ -215,17 +219,24 @@
           var articles = section.articles.filter(function (article) {
             return matches(article);
           });
-          if (query && articles.length === 0) return null;
+          if (searching && articles.length === 0) return null;
+          var activeSection = props.route.kind === 'article'
+            ? (BY_ID[props.route.id] && BY_ID[props.route.id].section)
+            : (props.route.kind === 'section' ? props.route.id : null);
+          var open = searching ? true : props.openSections.has(section.id);
           return html`<div className="side-section" key=${section.id}>
-            <a
-              className=${'side-section-link' + (props.route.kind === 'section' && props.route.id === section.id ? ' active' : '')}
-              href=${'#/section/' + section.id}
-              onClick=${props.onNavigate}
+            <button
+              type="button"
+              className=${'side-section-toggle' + (activeSection === section.id ? ' active' : '')}
+              aria-expanded=${open}
+              aria-controls=${'side-list-' + section.id}
+              onClick=${function () { props.onToggleSection(section.id); }}
             >
+              <span className="side-chevron" aria-hidden="true"><${IconChevron} /></span>
               <span>${section.title}</span>
               <span className="side-count">${articles.length}</span>
-            </a>
-            <ul>
+            </button>
+            ${open ? html`<ul id=${'side-list-' + section.id}>
               ${articles.map(function (article) {
                 var active = props.route.kind === 'article' && props.route.id === article.id;
                 var read = props.read && props.read.has('#/article/' + article.id);
@@ -241,7 +252,12 @@
                   </a>
                 </li>`;
               })}
-            </ul>
+              <li className="side-section-all" key="__all">
+                <a href=${'#/section/' + section.id} onClick=${props.onNavigate}>
+                  Section overview <span aria-hidden="true">→</span>
+                </a>
+              </li>
+            </ul>` : null}
           </div>`;
         })}
       </nav>
@@ -251,7 +267,7 @@
           <${ThemeButton} theme=${props.theme} onToggle=${props.onToggleTheme} />
           <span className="offline-note">Works offline</span>
         </div>
-        <p>Bundled with Infinit Lab. English edition.</p>
+        <p>Bundled with Infinit Lab. Self-contained.</p>
       </div>
     </aside>`;
   }
@@ -313,12 +329,12 @@
 
     return html`<div className="page home">
       ${last ? html`<a className="continue-reading" href=${'#/article/' + last.id}>
-        <span className="continue-label">${STUDY && STUDY.isRtl ? 'ادامهٔ مطالعه' : 'Continue reading'}</span>
+        <span className="continue-label">Continue reading</span>
         <span className="continue-title">${last.title}</span>
         <span className="continue-arrow" aria-hidden="true">→</span>
       </a>` : null}
       <section className="hero">
-        <p className="eyebrow">Infinit Lab · English edition</p>
+        <p className="eyebrow">Infinit Lab · Mathematics</p>
         <h1>The mathematics <br /><em>behind the solver.</em></h1>
         <p className="hero-lede">
           Twenty-five self-contained articles: the calculus toolkit, differential equations,
@@ -396,6 +412,28 @@
     </div>`;
   }
 
+  var ARTICLE_SECTIONS = [
+    { id: 'short-answer', label: 'Short answer' },
+    { id: 'big-picture', label: 'The big picture' },
+    { id: 'key-ideas', label: 'Key ideas' },
+    { id: 'pitfalls', label: 'Where it goes wrong' },
+    { id: 'examples', label: 'Worked examples' }
+  ];
+
+  function jumpToSection(id) {
+    var target = document.getElementById(id);
+    if (!target) return;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function SectionHead(props) {
+    return html`<div className="section-head">
+      <span className="section-index" aria-hidden="true">${props.index}</span>
+      <h2>${props.title}</h2>
+    </div>`;
+  }
+
   function ArticlePage(props) {
     var article = props.article;
     var section = sectionOf(article);
@@ -414,31 +452,42 @@
         <p className="eyebrow">${section.title} · ${group}</p>
         <h1>${article.title}</h1>
         <p className="lede">${article.subtitle}</p>
-        <p className="head-meta">
-          ${writingTime(article)} min read
-          <span aria-hidden="true">·</span>
-          ${article.examples.length} worked ${article.examples.length === 1 ? 'example' : 'examples'}
-        </p>
+        <div className="meta-row">
+          <span className="meta-chip">${writingTime(article)} min read</span>
+          <span className="meta-chip">${article.examples.length} worked ${article.examples.length === 1 ? 'example' : 'examples'}</span>
+        </div>
       </header>
 
-      <section className="short-answer" aria-labelledby="short-answer">
-        <h2 id="short-answer">Short answer</h2>
+      <nav className="article-toc" aria-label="On this page">
+        <span className="toc-label">On this page</span>
+        ${ARTICLE_SECTIONS.map(function (entry, index) {
+          return html`<button
+            type="button"
+            className="toc-link"
+            key=${entry.id}
+            onClick=${function () { jumpToSection(entry.id); }}
+          >${String(index + 1).padStart(2, '0')} ${entry.label}</button>`;
+        })}
+      </nav>
+
+      <section className="short-answer" id="short-answer">
+        <h2><span className="section-index" aria-hidden="true">01</span>Short answer</h2>
         <p><${Rich} value=${article.shortAnswer} /></p>
       </section>
 
       <${Formula} math=${article.shortMath} tone="lead" />
 
-      <section className="prose-block">
-        <h2>The big picture</h2>
+      <section className="prose-block" id="big-picture">
+        <${SectionHead} index="02" title="The big picture" />
         <div className="prose">
           ${article.theory.map(function (paragraph, index) {
-            return html`<p key=${index}><${Rich} value=${paragraph} /></p>`;
+            return html`<p key=${index} className=${index === 0 ? 'prose-lead' : ''}><${Rich} value=${paragraph} /></p>`;
           })}
         </div>
       </section>
 
-      <section className="prose-block ideas-block">
-        <h2>Key ideas</h2>
+      <section className="prose-block ideas-block" id="key-ideas">
+        <${SectionHead} index="03" title="Key ideas" />
         <ol className="ideas">
           ${article.keyIdeas.map(function (idea, index) {
             return html`<li key=${index}><span className="idea-number">${index + 1}</span>
@@ -448,35 +497,41 @@
         </ol>
       </section>
 
-      <section className="pitfalls" aria-labelledby="pitfalls">
-        <h2 id="pitfalls">Where it goes wrong</h2>
+      <section className="pitfalls" id="pitfalls">
+        <${SectionHead} index="04" title="Where it goes wrong" />
         <p><${Rich} value=${article.pitfalls} /></p>
       </section>
 
-      <section className="examples">
-        <h2>Worked examples</h2>
+      <section className="examples" id="examples">
+        <${SectionHead} index="05" title="Worked examples" />
         ${article.examples.map(function (example, index) {
           return html`<div className="example" key=${index}>
             <div className="example-head">
               <span className="example-number">${String(index + 1).padStart(2, '0')}</span>
               <h3>Example ${index + 1}</h3>
             </div>
-            <p className="example-problem"><${Rich} value=${example.problem} /></p>
+            <div className="example-part">
+              <span className="part-label">Problem</span>
+              <p className="example-problem"><${Rich} value=${example.problem} /></p>
+            </div>
             <div className="example-answer">
               <span className="label">Answer</span>
               <p><${Rich} value=${example.answer} /></p>
               <${Formula} math=${example.answerMath} />
               ${example.tryExpr ? html`<${TryInInfinit} expr=${example.tryExpr} />` : null}
             </div>
-            <ol className="steps">
-              ${example.steps.map(function (step, stepIndex) {
-                return html`<li key=${stepIndex}>
-                  <div className="step-title"><${Rich} value=${step.title} /></div>
-                  <div className="step-detail"><${Rich} value=${step.detail} /></div>
-                  ${step.math ? html`<${Formula} math=${step.math} tone="step" />` : null}
-                </li>`;
-              })}
-            </ol>
+            <div className="example-solution">
+              <span className="part-label">Solution</span>
+              <ol className="steps">
+                ${example.steps.map(function (step, stepIndex) {
+                  return html`<li key=${stepIndex}>
+                    <div className="step-title"><${Rich} value=${step.title} /></div>
+                    <div className="step-detail"><${Rich} value=${step.detail} /></div>
+                    ${step.math ? html`<${Formula} math=${step.math} tone="step" />` : null}
+                  </li>`;
+                })}
+              </ol>
+            </div>
           </div>`;
         })}
       </section>
@@ -533,6 +588,17 @@
     var readState = useState(readVisitedArticles);
     var read = readState[0];
     var setRead = readState[1];
+    var openState = useState(function () {
+      var open = new Set();
+      if (route.kind === 'article' && BY_ID[route.id]) {
+        open.add(BY_ID[route.id].section);
+      } else if (route.kind === 'section') {
+        open.add(route.id);
+      }
+      return open;
+    });
+    var openSections = openState[0];
+    var setOpenSections = openState[1];
 
     useEffect(function () {
       document.documentElement.dataset.theme = theme;
@@ -553,6 +619,34 @@
         window.removeEventListener('hashchange', onHash);
       };
     }, []);
+
+    useEffect(function () {
+      var sectionId = null;
+      if (route.kind === 'article' && BY_ID[route.id]) {
+        sectionId = BY_ID[route.id].section;
+      } else if (route.kind === 'section') {
+        sectionId = route.id;
+      }
+      if (!sectionId) return;
+      setOpenSections(function (previous) {
+        if (previous.has(sectionId)) return previous;
+        var next = new Set(previous);
+        next.add(sectionId);
+        return next;
+      });
+    }, [route.kind, route.id]);
+
+    function toggleSection(id) {
+      setOpenSections(function (previous) {
+        var next = new Set(previous);
+        if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        return next;
+      });
+    }
 
     useEffect(function () {
       function onAppTheme(event) {
@@ -666,6 +760,8 @@
         matches=${matches}
         searchRef=${searchRef}
         read=${read}
+        openSections=${openSections}
+        onToggleSection=${toggleSection}
         onNavigate=${navigate}
         onClose=${function () { setNavOpen(false); }}
         theme=${theme}
@@ -686,7 +782,7 @@
         <footer className="site-foot">
           <span className="foot-mark" aria-hidden="true"></span>
           <p>Infinit Lab · Study library</p>
-          <p className="foot-note">English edition · self-contained · works offline</p>
+          <p className="foot-note">Self-contained · works offline</p>
         </footer>
       </div>
     </div>`;

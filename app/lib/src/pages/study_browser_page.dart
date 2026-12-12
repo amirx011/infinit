@@ -6,7 +6,6 @@ import '../study_site.dart';
 
 typedef StudySiteSessionFactory = Future<StudySiteSession> Function({
   String? articleId,
-  String lang,
   bool darkMode,
 });
 
@@ -76,7 +75,6 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
       final factory = widget.sessionFactory ?? StudySiteLauncher.startSession;
       final session = await factory(
         articleId: widget.articleId,
-        lang: widget.l10n.code,
         darkMode: widget.darkMode,
       );
       if (!mounted) {
@@ -165,7 +163,6 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
   Future<void> _openExternally() async {
     await StudySiteLauncher.openExternal(
       articleId: widget.articleId,
-      lang: widget.l10n.code,
       darkMode: widget.darkMode,
     );
   }

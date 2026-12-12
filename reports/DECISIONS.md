@@ -1214,14 +1214,23 @@ shrink-only budget is updated in the same commit.
 ## D-118 — The study library runs in an in-app WebView over loopback
 
 D-117 kept article chrome out of the app shell but sent readers to the system
-browser, which lost the app theme, the current locale and any route back into
-the solver. The staged HTML is now served to `webview_flutter` from a
-`127.0.0.1` loopback server. The page accepts `?theme=`, `?lang=`, `?embed=1`
-and `#/article/<id>`; the navigation delegate blocks every host other than
-loopback, and Android's network-security config permits cleartext only for
-`127.0.0.1` and `localhost`. The app bar carries back, forward, reload and an
-external-browser escape hatch. Desktop keeps the external opener because no
-WebView implementation ships there.
+browser, which lost the app theme and any route back into the solver. The staged
+HTML is now served to `webview_flutter` from a `127.0.0.1` loopback server. The
+page accepts `?theme=`, `?embed=1` and `#/article/<id>`; the navigation delegate
+blocks every host other than loopback, and Android's network-security config
+permits cleartext only for `127.0.0.1` and `localhost`. The app bar carries
+back, forward, reload and an external-browser escape hatch. Desktop keeps the
+external opener because no WebView implementation ships there.
+
+The library is English-only and always left-to-right, so the reader has no
+language parameter, translation or RTL chrome: section names, references and
+article text stay identical in every app language. Article pages read as one
+920 px column with a contents strip that jumps to five numbered sections;
+worked examples separate Problem, Answer and Solution, and the body measure
+stays near 68 characters instead of the full page width. The sidebar collapses
+each section behind a disclosure, opens the current route's section and expands
+every matching section during a search, so the navigation is no longer one long
+list.
 
 Staging is version-stamped (`.study_site.stamp`), so an app update replaces the
 asset once and later launches reuse the file. The cache root comes from the

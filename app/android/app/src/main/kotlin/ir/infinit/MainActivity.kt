@@ -201,12 +201,11 @@ class MainActivity : FlutterActivity() {
                         val path = args?.get("path") as? String
                         val article = (args?.get("article") as? String)
                             ?: (args?.get("articleId") as? String)
-                        val lang = args?.get("lang") as? String
                         val theme = args?.get("theme") as? String
                         if (path == null) {
                             result.error("bad_args", "Expected a file path", null)
                         } else {
-                            result.success(openStudySite(path, article, lang, theme))
+                            result.success(openStudySite(path, article, theme))
                         }
                     }
                     "set_desktop_mode" -> {
@@ -251,7 +250,6 @@ class MainActivity : FlutterActivity() {
     private fun openStudySite(
         path: String,
         article: String?,
-        lang: String?,
         theme: String?,
     ): Boolean = try {
         val root = File(cacheDir, "study").canonicalFile
@@ -266,9 +264,6 @@ class MainActivity : FlutterActivity() {
                 // parameter is the reliable copy for an in-app deep link.
                 builder.appendQueryParameter("article", article)
                     .fragment("/article/$article")
-            }
-            if (!lang.isNullOrBlank()) {
-                builder.appendQueryParameter("lang", lang)
             }
             if (!theme.isNullOrBlank()) {
                 builder.appendQueryParameter("theme", theme)
