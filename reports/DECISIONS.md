@@ -1242,3 +1242,34 @@ instead of leaving the app. Reading progress, the last article and per-article
 scroll offsets stay in `localStorage`; the server prefers a fixed loopback port
 (47615, with a short fallback range) so that storage origin is stable across
 launches.
+
+## D-119 — Store and GitHub screenshots are rebuilt from one capture run
+
+The store pack had drifted: a retired in-app library shot survived as
+`07-study.png` because the capture test only added files and never removed
+them, and the next scene lists reused the same raw folder. The capture test now
+writes `docs/store/captures/{fa-light,fa-dark,en-light,en-dark,en-extra}` and
+deletes that tree at the start of every full run, so a renamed or dropped scene
+cannot leave an orphan behind. The focused-run escape hatch
+(`INFINIT_CAPTURE_KEEP=1`) exists only for iterating on one scene and never for
+a release.
+
+Ten scenes are captured per theme: home, solved equation, direction field,
+scan review, ink board, matrix determinant, 3D curve, parametric surface,
+settings and about. `scripts/make_store_assets.py` frames the Persian light and
+dark sets for Myket (and keeps an English reference set) and clears the old
+framed files first. GitHub images have their own entry point,
+`scripts/regenerate_github_images.sh`: it captures the English screens, renders
+the study article with headless Chrome, keeps the two README composites
+(`overview.png`, `mobile.png`) and writes the ten-shot gallery under
+`docs/images/github/`. Myket stays Persian; GitHub stays English.
+
+## D-120 — The home Examples list is a collapsed disclosure
+
+The nine example problems filled the bottom of the home page and made the
+page feel like a catalogue. They now sit behind a single disclosure row that
+carries the lightbulb, the title, the count and a chevron; tapping it expands
+the same rows in place. The rows are removed from the tree while closed (an
+`AnimatedSize`, not a cross-fade) so screen readers and `find.text` do not see
+hidden examples. The header uses the section-label type scale, so the card still
+lines up with Areas above it.

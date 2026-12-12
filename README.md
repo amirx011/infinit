@@ -101,6 +101,24 @@ Dark, light and system themes with six accent palettes, high-contrast mode, redu
 
 Navigation lives in the header and the hamburger drawer: **Lab**, **Search**, **All modules**, **Study library**, **Favorites**, **Settings** and **About**, followed by quick links to the main areas. There is no bottom dock, no permanent sidebar and no first-run tour. Everything is offline: preferences stay on the device and nothing is sent anywhere.
 
+## Screens
+
+<p align="center">
+  <img src="docs/images/github/01-home-light.png" width="32%" alt="Home with the Ask bar and the six areas">
+  <img src="docs/images/github/02-result-light.png" width="32%" alt="A solved equation with its exact answer and steps">
+  <img src="docs/images/github/03-graph-light.png" width="32%" alt="A direction field with a family of solution curves">
+  <img src="docs/images/github/04-scan-light.png" width="32%" alt="Scan review before solving">
+  <img src="docs/images/github/05-ink-light.png" width="32%" alt="The handwriting board">
+  <img src="docs/images/github/06-matrix-dark.png" width="32%" alt="A determinant in dark mode">
+  <img src="docs/images/github/07-curve-dark.png" width="32%" alt="A 3D space curve">
+  <img src="docs/images/github/08-surface-dark.png" width="32%" alt="A parametric surface">
+  <img src="docs/images/github/09-settings-dark.png" width="32%" alt="Theme and reading settings">
+  <img src="docs/images/github/10-about-dark.png" width="32%" alt="Version and privacy details">
+  <img src="docs/images/github/11-study-light.png" width="32%" alt="The offline study library">
+</p>
+
+The English set above is rebuilt with `scripts/regenerate_github_images.sh` alongside the two hero images. The Persian set for Myket lives in `docs/store/myket/`.
+
 ## Limitations
 
 - **Exact, not approximate.** An integral with no elementary antiderivative stays as an exact `Integral(...)` node with `closed_form = false`; it is not replaced by a decimal.

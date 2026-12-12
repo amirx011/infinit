@@ -3544,8 +3544,6 @@ class _HomePage extends StatelessWidget {
         const SizedBox(height: 12),
         _Areas(l10n: l, onOpen: onOpen, onBrowse: onBrowse),
         const SizedBox(height: 28),
-        SectionLabel(l.t('ui.examples'), icon: Icons.lightbulb_outline_rounded),
-        const SizedBox(height: 12),
         _Examples(l10n: l, onOpen: onOpen),
         const SizedBox(height: 30),
         LearningCard(
@@ -4014,7 +4012,7 @@ class _AreaCard extends StatelessWidget {
   }
 }
 
-class _Examples extends StatelessWidget {
+class _Examples extends StatefulWidget {
   const _Examples({required this.l10n, required this.onOpen});
 
   final L10n l10n;
@@ -4022,52 +4020,64 @@ class _Examples extends StatelessWidget {
   onOpen;
 
   @override
+  State<_Examples> createState() => _ExamplesState();
+}
+
+class _ExamplesState extends State<_Examples> {
+  bool _open = false;
+
+  static const _rows = <(int, String, String, Map<String, String>?)>[
+    (2, 'y\' = x*y', 'ui.example.separable', null),
+    (2, 'y\'\' + 3*y\' + 2*y = 0', 'ui.example.second_order', null),
+    (42, 'y\' = x + y', 'topic.euler.title', {'f': 'x + y'}),
+    (
+      128,
+      r'\det\begin{bmatrix}1&2\\3&4\end{bmatrix}',
+      'topic.linalg_det.title',
+      {'matrix': '1, 2; 3, 4'},
+    ),
+    (
+      129,
+      r'\begin{bmatrix}2&1\\1&1\end{bmatrix}^{-1}',
+      'topic.linalg_inverse.title',
+      {'matrix': '2, 1; 1, 1'},
+    ),
+    (
+      kGeomTriangleSolverPage,
+      r'a = 3,\ b = 4,\ c = 5',
+      'topic.geom_triangle_solver.title',
+      {'givens': 'sss', 'a': '3', 'b': '4', 'c': '5'},
+    ),
+    (
+      kGeomTriangleCentersPage,
+      r'A(0,0),\ B(4,0),\ C(0,3)',
+      'topic.geom_triangle_centers.title',
+      {
+        'x1': '0',
+        'y1': '0',
+        'x2': '4',
+        'y2': '0',
+        'x3': '0',
+        'y3': '3',
+      },
+    ),
+    (
+      kGeomCircleTheoremsPage,
+      r'r_1 = 5,\ r_2 = 3,\ r_3 = 3',
+      'topic.geom_circle_theorems.title',
+      null,
+    ),
+    (23, 'sin(x)', 'ui.example.series', null),
+  ];
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final rows = <(int, String, String, Map<String, String>?)>[
-      (2, 'y\' = x*y', 'ui.example.separable', null),
-      (2, 'y\'\' + 3*y\' + 2*y = 0', 'ui.example.second_order', null),
-      (42, 'y\' = x + y', 'topic.euler.title', {'f': 'x + y'}),
-      (
-        128,
-        r'\det\begin{bmatrix}1&2\\3&4\end{bmatrix}',
-        'topic.linalg_det.title',
-        {'matrix': '1, 2; 3, 4'},
-      ),
-      (
-        129,
-        r'\begin{bmatrix}2&1\\1&1\end{bmatrix}^{-1}',
-        'topic.linalg_inverse.title',
-        {'matrix': '2, 1; 1, 1'},
-      ),
-      (
-        kGeomTriangleSolverPage,
-        r'a = 3,\ b = 4,\ c = 5',
-        'topic.geom_triangle_solver.title',
-        {'givens': 'sss', 'a': '3', 'b': '4', 'c': '5'},
-      ),
-      (
-        kGeomTriangleCentersPage,
-        r'A(0,0),\ B(4,0),\ C(0,3)',
-        'topic.geom_triangle_centers.title',
-        {
-          'x1': '0',
-          'y1': '0',
-          'x2': '4',
-          'y2': '0',
-          'x3': '0',
-          'y3': '3',
-        },
-      ),
-      (
-        kGeomCircleTheoremsPage,
-        r'r_1 = 5,\ r_2 = 3,\ r_3 = 3',
-        'topic.geom_circle_theorems.title',
-        null,
-      ),
-      (23, 'sin(x)', 'ui.example.series', null),
-    ];
+    final l = widget.l10n;
+    final rows = _rows;
+    final motion = OdeMotion.of(context, const Duration(milliseconds: 200));
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: c.card,
         borderRadius: BorderRadius.circular(OdeRadius.lg),
@@ -4075,15 +4085,14 @@ class _Examples extends StatelessWidget {
       ),
       child: Column(
         children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0)
-              Divider(color: c.line, height: 1, indent: 16, endIndent: 16),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () =>
-                    onOpen(rows[i].$1, seed: rows[i].$2, fields: rows[i].$4),
-                borderRadius: BorderRadius.circular(OdeRadius.lg),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: const ValueKey('home-examples-toggle'),
+              onTap: () => setState(() => _open = !_open),
+              child: Semantics(
+                button: true,
+                expanded: _open,
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(
                     OdeSpace.lg,
@@ -4093,52 +4102,140 @@ class _Examples extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
+                      Icon(
+                        Icons.lightbulb_outline_rounded,
+                        size: 16,
+                        color: c.accent,
+                      ),
+                      const SizedBox(width: 8),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n.t(rows[i].$3),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: c.muted,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 11.5,
-                                  ),
-                            ),
-                            const SizedBox(height: 4),
-                            // A formula cannot break mid-expression, so at
-                            // 200% text it scales down rather than overflowing.
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.centerStart,
-                              child: MathText(
-                                '\$${rows[i].$2}\$',
-                                // The row itself opens the example; a second
-                                // tap target on the formula would be both
-                                // ambiguous and under the 48 dp guideline.
-                                interactive: false,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      fontFamily: 'SpaceGrotesk',
-                                      fontSize: 14,
-                                    ),
-                              ),
-                            ),
-                          ],
+                        child: MathText(
+                          l.t('ui.examples'),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontSize: 14.5),
                         ),
                       ),
-                      Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 17,
-                        color: c.muted,
+                      Text(
+                        '${rows.length}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: c.muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      AnimatedRotation(
+                        turns: _open ? 0.5 : 0,
+                        duration: motion,
+                        curve: Curves.easeOutCubic,
+                        child: Icon(
+                          Icons.expand_more_rounded,
+                          size: 20,
+                          color: c.muted,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
             ),
-          ],
+          ),
+          AnimatedSize(
+            duration: motion,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _open
+                ? Column(
+                    children: [
+                      Divider(
+                        color: c.line,
+                        height: 1,
+                        indent: 16,
+                        endIndent: 16,
+                      ),
+                      for (var i = 0; i < rows.length; i++) ...[
+                        if (i > 0)
+                          Divider(
+                            color: c.line,
+                            height: 1,
+                            indent: 16,
+                            endIndent: 16,
+                          ),
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () => widget.onOpen(
+                              rows[i].$1,
+                              seed: rows[i].$2,
+                              fields: rows[i].$4,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.fromSTEB(
+                                OdeSpace.lg,
+                                13,
+                                OdeSpace.md,
+                                13,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          l.t(rows[i].$3),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: c.muted,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 11.5,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        // A formula cannot break
+                                        // mid-expression, so at 200% text it
+                                        // scales down rather than overflowing.
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment:
+                                              AlignmentDirectional.centerStart,
+                                          child: MathText(
+                                            '\$${rows[i].$2}\$',
+                                            // The row itself opens the
+                                            // example; a second tap target on
+                                            // the formula would be ambiguous
+                                            // and under 48 dp.
+                                            interactive: false,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                  fontFamily: 'SpaceGrotesk',
+                                                  fontSize: 14,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 17,
+                                    color: c.muted,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  )
+                : const SizedBox(width: double.infinity, height: 0),
+          ),
         ],
       ),
     );

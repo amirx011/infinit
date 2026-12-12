@@ -59,6 +59,20 @@ Future<void> _selectResultTab(WidgetTester tester, String label) async {
   await tester.pump();
 }
 
+/// Expands the Examples disclosure on the home page.
+///
+/// The list starts collapsed, so tests that need an example row or a taller
+/// page open it first. The toggle is keyed rather than found by its label
+/// because the label changes with the locale and the size badges are not
+/// unique across the screen.
+Future<void> _expandHomeExamples(WidgetTester tester) async {
+  final toggle = find.byKey(const ValueKey('home-examples-toggle'));
+  await tester.ensureVisible(toggle);
+  await tester.pumpAndSettle();
+  await tester.tap(toggle);
+  await tester.pumpAndSettle();
+}
+
 /// Opens a destination through the command palette.
 ///
 /// The drawer only carries the six destinations and the quick areas; the full
@@ -131,14 +145,27 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('infinit'), findsOneWidget);
-    expect(
-      find.text('Type here…'),
-      findsOneWidget,
-    );
+    expect(find.text('Type here…'), findsOneWidget);
     expect(find.text('Areas'), findsOneWidget);
     expect(find.text('Examples'), findsWidgets);
     expect(find.text('Differential equations'), findsWidgets);
     expect(find.text('How to read a solution'), findsOneWidget);
+  });
+
+  testWidgets('examples stay collapsed until opened', (tester) async {
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Separable equation'), findsNothing);
+    await tester.ensureVisible(find.text('Examples'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Examples'));
+    await tester.pumpAndSettle();
+    expect(find.text('Separable equation'), findsOneWidget);
+    await tester.tap(find.text('Examples'));
+    await tester.pumpAndSettle();
+    expect(find.text('Separable equation'), findsNothing);
   });
 
   testWidgets('solves any problem from the home ask bar', (tester) async {
@@ -204,6 +231,7 @@ void main() {
     await settings.setLocale(const Locale('fa'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('infinit'), findsOneWidget);
+    await _expandHomeExamples(tester);
     expect(
       find.text('\u0645\u0631\u0627\u06a9\u0632 \u0645\u062b\u0644\u062b'),
       findsWidgets,
@@ -1014,7 +1042,10 @@ void main() {
     }
 
     final list = find.byKey(const ValueKey('home-scroll'));
+    await _expandHomeExamples(tester);
     final controller = tester.widget<ListView>(list).controller!;
+    controller.jumpTo(0);
+    await tester.pumpAndSettle();
     expect(controller.offset, 0);
 
     await tester.drag(list, const Offset(0, -300));
@@ -1088,7 +1119,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final list = find.byKey(const ValueKey('home-scroll'));
+    await _expandHomeExamples(tester);
     final controller = tester.widget<ListView>(list).controller!;
+    controller.jumpTo(0);
+    await tester.pumpAndSettle();
     expect(controller.offset, 0);
 
     await tester.dragFrom(const Offset(200, 150), const Offset(0, -120));
@@ -1155,10 +1189,7 @@ void main() {
 
     final align = tester.widget<Align>(
       find
-          .ancestor(
-            of: find.text('Type here…'),
-            matching: find.byType(Align),
-          )
+          .ancestor(of: find.text('Type here…'), matching: find.byType(Align))
           .first,
     );
     expect(align.alignment, Alignment.centerLeft);
@@ -1167,9 +1198,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<Directionality>(
-            find.byKey(const ValueKey('math-input-ltr')),
-          )
+          .widget<Directionality>(find.byKey(const ValueKey('math-input-ltr')))
           .textDirection,
       TextDirection.ltr,
     );

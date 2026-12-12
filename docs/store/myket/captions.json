@@ -1,118 +1,173 @@
 {
-  "persian": [
-    {
-      "raw": "01-home-fa-light",
-      "out": "01-home",
-      "caption": "هر مسئله را بنویس؛ جواب و مسیر حلش را ببین."
-    },
-    {
-      "raw": "02-result-fa-light",
-      "out": "02-result",
-      "caption": "جواب دقیق، گام‌های حل و بررسی نهایی."
-    },
-    {
-      "raw": "03-graph-fa-light",
-      "out": "03-graph",
-      "caption": "میدان جهت و خانوادهٔ جواب‌ها را ببین."
-    },
-    {
-      "raw": "04-scan-fa-light",
-      "out": "04-scan",
-      "caption": "دوربین را بگیر؛ خواندهٔ عبارت را قبل از حل بررسی کن."
-    },
-    {
-      "raw": "05-ink-fa-light",
-      "out": "05-ink",
-      "caption": "با انگشت بنویس؛ تخته همان لحظه می‌خواند."
-    },
-    {
-      "raw": "06-matrix-fa-light",
-      "out": "06-matrix",
-      "caption": "ماتریس را وارد کن؛ دترمینان و مراحلش را بگیر."
-    },
-    {
-      "raw": "07-study-fa-light",
-      "out": "07-study",
-      "caption": "درسنامه با مثال، دام‌ها و پیوند به کارگاه."
-    },
-    {
-      "raw": "08-dark-fa",
-      "out": "08-dark",
-      "caption": "حالت تاریک، برای مطالعهٔ شبانه."
-    }
-  ],
-  "persian_dark": [
-    {
-      "raw": "d-01-home",
-      "out": "01-home",
-      "caption": "هر مسئله را بنویس؛ جواب و مسیر حلش را ببین."
-    },
-    {
-      "raw": "d-02-result",
-      "out": "02-result",
-      "caption": "جواب دقیق، گام‌های حل و بررسی نهایی."
-    },
-    {
-      "raw": "d-03-graph",
-      "out": "03-graph",
-      "caption": "میدان جهت و خانوادهٔ جواب‌ها را ببین."
-    },
-    {
-      "raw": "d-04-scan",
-      "out": "04-scan",
-      "caption": "دوربین را بگیر؛ خواندهٔ عبارت را قبل از حل بررسی کن."
-    },
-    {
-      "raw": "d-05-ink",
-      "out": "05-ink",
-      "caption": "با انگشت بنویس؛ تخته همان لحظه می‌خواند."
-    },
-    {
-      "raw": "d-06-matrix",
-      "out": "06-matrix",
-      "caption": "ماتریس را وارد کن؛ دترمینان و مراحلش را بگیر."
-    },
-    {
-      "raw": "d-07-study",
-      "out": "07-study",
-      "caption": "درسنامه با مثال، دام‌ها و پیوند به کارگاه."
-    },
-    {
-      "raw": "d-08-settings",
-      "out": "08-settings",
-      "caption": "ظاهر، فونت و پالتِ دلخواهت را انتخاب کن."
-    }
-  ],
-  "english": [
-    {
-      "raw": "en-01-home",
-      "out": "01-home",
-      "caption": "Write a problem. See the answer and how it was found."
-    },
-    {
-      "raw": "en-02-result",
-      "out": "02-result",
-      "caption": "The exact answer, the steps and the check."
-    },
-    {
-      "raw": "en-03-graph",
-      "out": "03-graph",
-      "caption": "The direction field and the family of solutions."
-    },
-    {
-      "raw": "en-07-scan",
-      "out": "04-scan",
-      "caption": "Scan a formula, then check the reading before solving."
-    },
-    {
-      "raw": "en-08-ink",
-      "out": "05-ink",
-      "caption": "Write with a finger; the board reads it as you go."
-    },
-    {
-      "raw": "en-04-matrix",
-      "out": "06-matrix",
-      "caption": "Enter a matrix and get the determinant with its steps."
-    }
-  ]
+  "persian": {
+    "captures": "fa-light",
+    "out": ".",
+    "rtl": true,
+    "scenes": [
+      {
+        "shot": "01-home",
+        "out": "01-home",
+        "caption": "هر مسئله را بنویس؛ جواب و مسیر حلش را ببین."
+      },
+      {
+        "shot": "02-result",
+        "out": "02-result",
+        "caption": "جواب دقیق، گام‌های حل و بررسی نهایی."
+      },
+      {
+        "shot": "03-graph",
+        "out": "03-graph",
+        "caption": "میدان جهت و خانوادهٔ جواب‌ها را ببین."
+      },
+      {
+        "shot": "04-scan",
+        "out": "04-scan",
+        "caption": "دوربین را بگیر؛ خواندهٔ عبارت را قبل از حل بررسی کن."
+      },
+      {
+        "shot": "05-ink",
+        "out": "05-ink",
+        "caption": "با انگشت بنویس؛ تخته همان لحظه می‌خواند."
+      },
+      {
+        "shot": "06-matrix",
+        "out": "06-matrix",
+        "caption": "ماتریس را وارد کن؛ دترمینان و مراحلش را بگیر."
+      },
+      {
+        "shot": "07-curve",
+        "out": "07-curve",
+        "caption": "منحنی‌های سه‌بعدی را از هر زاویه بچرخان."
+      },
+      {
+        "shot": "08-surface",
+        "out": "08-surface",
+        "caption": "رویه‌ها و شکل‌های فضایی را کاوش کن."
+      },
+      {
+        "shot": "09-settings",
+        "out": "09-settings",
+        "caption": "ظاهر، فونت و پالتِ دلخواهت را انتخاب کن."
+      },
+      {
+        "shot": "10-about",
+        "out": "10-about",
+        "caption": "نسخه، منابع و اطلاعات پروژه در یک نگاه."
+      }
+    ]
+  },
+  "persian_dark": {
+    "captures": "fa-dark",
+    "out": "dark",
+    "rtl": true,
+    "scenes": [
+      {
+        "shot": "01-home",
+        "out": "01-home",
+        "caption": "هر مسئله را بنویس؛ جواب و مسیر حلش را ببین."
+      },
+      {
+        "shot": "02-result",
+        "out": "02-result",
+        "caption": "جواب دقیق، گام‌های حل و بررسی نهایی."
+      },
+      {
+        "shot": "03-graph",
+        "out": "03-graph",
+        "caption": "میدان جهت و خانوادهٔ جواب‌ها را ببین."
+      },
+      {
+        "shot": "04-scan",
+        "out": "04-scan",
+        "caption": "دوربین را بگیر؛ خواندهٔ عبارت را قبل از حل بررسی کن."
+      },
+      {
+        "shot": "05-ink",
+        "out": "05-ink",
+        "caption": "با انگشت بنویس؛ تخته همان لحظه می‌خواند."
+      },
+      {
+        "shot": "06-matrix",
+        "out": "06-matrix",
+        "caption": "ماتریس را وارد کن؛ دترمینان و مراحلش را بگیر."
+      },
+      {
+        "shot": "07-curve",
+        "out": "07-curve",
+        "caption": "منحنی‌های سه‌بعدی را از هر زاویه بچرخان."
+      },
+      {
+        "shot": "08-surface",
+        "out": "08-surface",
+        "caption": "رویه‌ها و شکل‌های فضایی را کاوش کن."
+      },
+      {
+        "shot": "09-settings",
+        "out": "09-settings",
+        "caption": "ظاهر، فونت و پالتِ دلخواهت را انتخاب کن."
+      },
+      {
+        "shot": "10-about",
+        "out": "10-about",
+        "caption": "نسخه، منابع و اطلاعات پروژه در یک نگاه."
+      }
+    ]
+  },
+  "english": {
+    "captures": "en-light",
+    "out": "en",
+    "rtl": false,
+    "scenes": [
+      {
+        "shot": "01-home",
+        "out": "01-home",
+        "caption": "Write a problem. See the answer and how it was found."
+      },
+      {
+        "shot": "02-result",
+        "out": "02-result",
+        "caption": "The exact answer, the steps and the check."
+      },
+      {
+        "shot": "03-graph",
+        "out": "03-graph",
+        "caption": "The direction field and the family of solutions."
+      },
+      {
+        "shot": "04-scan",
+        "out": "04-scan",
+        "caption": "Scan a formula, then check the reading before solving."
+      },
+      {
+        "shot": "05-ink",
+        "out": "05-ink",
+        "caption": "Write with a finger; the board reads it as you go."
+      },
+      {
+        "shot": "06-matrix",
+        "out": "06-matrix",
+        "caption": "Enter a matrix and get the determinant with its steps."
+      },
+      {
+        "shot": "07-curve",
+        "out": "07-curve",
+        "caption": "Turn a 3D curve from any angle."
+      },
+      {
+        "shot": "08-surface",
+        "out": "08-surface",
+        "caption": "Explore surfaces and space shapes."
+      },
+      {
+        "shot": "09-settings",
+        "out": "09-settings",
+        "caption": "Pick the look, font and palette you like."
+      },
+      {
+        "shot": "10-about",
+        "out": "10-about",
+        "caption": "Version, sources and project details at a glance."
+      }
+    ]
+  }
 }

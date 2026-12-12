@@ -49,6 +49,9 @@ store does not reorder a line that begins with a Latin word such as
 
 ## Images
 
+Ten scenes are captured in light and dark Persian for Myket. Every scene has
+the same name in both sets, so the story is the same in either theme.
+
 | File | Size | Shows |
 |---|---|---|
 | `docs/store/myket/screenshots/01-home.png` | 1080 × 1920 | Lab home with the Ask bar |
@@ -57,14 +60,31 @@ store does not reorder a line that begins with a Latin word such as
 | `docs/store/myket/screenshots/04-scan.png` | 1080 × 1920 | Scan review, "check what we read" |
 | `docs/store/myket/screenshots/05-ink.png` | 1080 × 1920 | Handwriting board |
 | `docs/store/myket/screenshots/06-matrix.png` | 1080 × 1920 | Linear-algebra matrix workbench |
-| `docs/store/myket/screenshots/07-study.png` | 1080 × 1920 | Study article |
-| `docs/store/myket/screenshots/08-dark.png` | 1080 × 1920 | Dark theme in Persian |
+| `docs/store/myket/screenshots/07-curve.png` | 1080 × 1920 | 3D space curve |
+| `docs/store/myket/screenshots/08-surface.png` | 1080 × 1920 | Parametric surface |
+| `docs/store/myket/screenshots/09-settings.png` | 1080 × 1920 | Theme, locale and reading settings |
+| `docs/store/myket/screenshots/10-about.png` | 1080 × 1920 | Version, licence and privacy |
+| `docs/store/myket/screenshots/dark/01-home.png` … `10-about.png` | 1080 × 1920 | The same ten scenes in dark mode |
+| `docs/store/myket/screenshots/en/01-home.png` … `10-about.png` | 1080 × 1920 | The English reference set |
 | `docs/store/myket/icon/icon-512.png` | 512 × 512 | Launcher icon |
 | `docs/store/myket/banner/social-preview-1280x640.png` | 1280 × 640 | Cover / social preview |
 
-The English set is in `docs/store/myket/screenshots/en/`. Myket's panel was not
-read in this pass (the owner waived it); if it rejects a size, re-export from
-`scripts/make_store_assets.py` rather than editing an image by hand.
+Myket's panel was not read in this pass (the owner waived it); if it rejects a
+size, re-export from `scripts/make_store_assets.py` rather than editing an
+image by hand.
+
+## GitHub images
+
+The repository keeps two README images (`docs/images/overview.png` and
+`docs/images/mobile.png`) and a ten-shot English gallery in
+`docs/images/github/`. Myket is Persian; GitHub is English.
+
+```bash
+scripts/regenerate_github_images.sh
+```
+
+The script captures the English widget screens, renders the study article with
+headless Chrome, then rebuilds the hero, the phone pair and the gallery.
 
 ## Regenerate
 
@@ -73,5 +93,8 @@ cd app && INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
 cd .. && python3 scripts/make_store_assets.py
 ```
 
-Captions live in `docs/store/myket/captions.json`. Raw captures are written to
-`docs/store/myket/screenshots/raw/` and are ignored by Git.
+Captions live in `docs/store/myket/captions.json`. Raw captures land in
+`docs/store/captures/` (`fa-light`, `fa-dark`, `en-light`, `en-dark`,
+`en-extra`) and are ignored by Git. The capture test deletes that directory
+first, so a scene that is renamed or removed cannot leave a stale image behind,
+and `make_store_assets.py` clears the framed scene files before writing.

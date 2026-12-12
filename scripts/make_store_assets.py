@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Frame the captured app screens for Myket, the README and the social card.
+"""Frame the captured app screens for Myket and the Persian store listing.
 
-Input:  docs/store/myket/screenshots/raw/*.png, produced by
+Input:  docs/store/captures/fa-light/*.png and fa-dark/*.png, produced by
         `INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart`
         in app/.
-Output: docs/store/myket/screenshots/<scene>.png   (Persian, primary)
-        docs/store/myket/screenshots/en/<scene>.png (English, secondary)
+Output: docs/store/myket/screenshots/<scene>.png        (Persian, primary)
+        docs/store/myket/screenshots/dark/<scene>.png   (Persian, dark)
+        docs/store/myket/screenshots/en/<scene>.png     (English reference)
         docs/store/myket/icon/*.png
         docs/store/myket/banner/*.png
-        docs/images/overview.png, answer.png, scan.png, ink.png
-        docs/ui/screenshots/phase-8/contact-sheet.png
+        docs/ui/screenshots/phase-8/contact-sheet*.png
 
 Everything is drawn from the same palette as the app, so the frames cannot
 drift from the product. Persian captions use Vazirmatn with libraqm shaping;
@@ -24,13 +24,12 @@ import json
 import pathlib
 import shutil
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-RAW = ROOT / "docs" / "store" / "myket" / "screenshots" / "raw"
+CAPTURES = ROOT / "docs" / "store" / "captures"
 STORE = ROOT / "docs" / "store" / "myket"
 OUT = STORE / "screenshots"
-IMAGES = ROOT / "docs" / "images"
 UI_SHOTS = ROOT / "docs" / "ui" / "screenshots" / "phase-8"
 APP = ROOT / "app"
 
@@ -56,9 +55,9 @@ CAPTION_LINES = 2
 CAPTIONS = STORE / "captions.json"
 
 
-def _load_captions() -> tuple[list[dict], list[dict], list[dict]]:
+def _load_groups() -> list[dict]:
     data = json.loads(CAPTIONS.read_text(encoding="utf-8"))
-    return data["persian"], data["persian_dark"], data["english"]
+    return [data["persian"], data["persian_dark"], data["english"]]
 
 
 def require_raqm() -> None:
@@ -76,7 +75,9 @@ def _rgb(value: str) -> tuple[int, int, int]:
     return tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
 
 
-def font(path: pathlib.Path, size: int) -> ImageFont.FreeTypeFont:
+def font(path: pathlib.Path, size: int):
+    from PIL import ImageFont
+
     return ImageFont.truetype(str(path), size)
 
 
@@ -99,7 +100,7 @@ def grid_background(
 def wrap(
     draw: ImageDraw.ImageDraw,
     text: str,
-    face: ImageFont.FreeTypeFont,
+    face,
     width: int,
     rtl: bool,
 ) -> list[str]:
@@ -216,27 +217,27 @@ def store_shot(raw: Image.Image, caption: str, rtl: bool) -> Image.Image:
     return canvas.convert("RGB")
 
 
-def build_screens() -> list[pathlib.Path]:
+def build_screens() -> dict[str, list[pathlib.Path]]:
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "en").mkdir(exist_ok=True)
-    (OUT / "dark").mkdir(exist_ok=True)
-    persian, dark, english = _load_captions()
-    written: list[pathlib.Path] = []
-    for scene in persian:
-        shot = Image.open(RAW / f"{scene['raw']}.png")
-        target = OUT / f"{scene['out']}.png"
-        store_shot(shot, scene["caption"], rtl=True).save(target, optimize=True)
-        written.append(target)
-    for scene in dark:
-        shot = Image.open(RAW / f"{scene['raw']}.png")
-        target = OUT / "dark" / f"{scene['out']}.png"
-        store_shot(shot, scene["caption"], rtl=True).save(target, optimize=True)
-        written.append(target)
-    for scene in english:
-        shot = Image.open(RAW / f"{scene['raw']}.png")
-        target = OUT / "en" / f"{scene['out']}.png"
-        store_shot(shot, scene["caption"], rtl=False).save(target, optimize=True)
-        written.append(target)
+    # Old scene names must not survive a renamed or dropped scene.
+    for folder in (OUT, OUT / "dark", OUT / "en"):
+        folder.mkdir(parents=True, exist_ok=True)
+        for stale in folder.glob("*.png"):
+            stale.unlink()
+    written: dict[str, list[pathlib.Path]] = {}
+    for group in _load_groups():
+        raw_dir = CAPTURES / group["captures"]
+        out_dir = OUT if group["out"] == "." else OUT / group["out"]
+        out_dir.mkdir(parents=True, exist_ok=True)
+        paths: list[pathlib.Path] = []
+        for scene in group["scenes"]:
+            shot = Image.open(raw_dir / f"{scene['shot']}.png")
+            target = out_dir / f"{scene['out']}.png"
+            store_shot(shot, scene["caption"], rtl=group["rtl"]).save(
+                target, optimize=True
+            )
+            paths.append(target)
+        written[group["captures"]] = paths
     return written
 
 
@@ -290,7 +291,7 @@ def build_banner() -> list[pathlib.Path]:
     )
     draw.rounded_rectangle((74, 448, 170, 454), radius=3, fill=ACCENT)
 
-    shot = Image.open(RAW / "en-10-result-dark.png")
+    shot = Image.open(CAPTURES / "en-dark" / "02-result.png")
     width, height = 262, 567
     left, top = 940, 40
     paste_screen(canvas, shot, (left, top, left + width, top + height))
@@ -345,124 +346,26 @@ def tilted(shot: Image.Image, width: int, angle: float) -> Image.Image:
     )
 
 
-def build_github_hero() -> pathlib.Path:
-    """The first GitHub image: positioning plus one real screen per pillar."""
-    size = (1680, 960)
-    canvas = grid_background(size, fill=BLACK, line="#15171F").convert("RGBA")
-    draw = ImageDraw.Draw(canvas)
-
-    mark = Image.open(APP / "assets" / "branding" / "infinit-mark.png").convert(
-        "RGBA"
-    )
-    mark = mark.resize((120, 60), Image.LANCZOS)
-    tint = Image.new("RGBA", mark.size, (*_rgb(ACCENT), 255))
-    tint.putalpha(mark.getchannel("A"))
-    canvas.alpha_composite(tint, (64, 56))
-    draw.text(
-        (198, 62), "Infinit Lab", font=font(FONT_DISPLAY, 32), fill="#E7ECF5"
-    )
-
-    draw.text(
-        (62, 168), "Exact answers.", font=font(FONT_DISPLAY, 68), fill="#F2F5FA"
-    )
-    draw.text(
-        (62, 244), "Every step.", font=font(FONT_DISPLAY, 68), fill="#F2F5FA"
-    )
-    body = font(FONT_DISPLAY, 27)
-    draw.text(
-        (64, 360),
-        "Differential equations, calculus",
-        font=body,
-        fill="#A8B6CC",
-    )
-    draw.text((64, 396), "and linear algebra.", font=body, fill="#A8B6CC")
-    draw.text(
-        (64, 464),
-        "Linux  ·  Windows  ·  Android",
-        font=font(FONT_DISPLAY, 21),
-        fill="#A8B6CC",
-    )
-    draw.text(
-        (64, 500),
-        "Offline. No account. No cloud.",
-        font=font(FONT_DISPLAY, 19),
-        fill="#7C8CF8",
-    )
-    draw.rounded_rectangle((64, 548, 190, 554), radius=3, fill=ACCENT)
-
-    # One real screen per pillar: steps on the desktop, the direction field,
-    # and a determinant on a phone. No scanner, no feature tour.
-    desktop = Image.open(RAW / "en-09-desktop-result-dark.png")
-    canvas.alpha_composite(
-        phone_panel(desktop, 1000, radius_ratio=0.02), (556, 110)
-    )
-
-    graph = Image.open(RAW / "en-11-desktop-graph-dark.png")
-    gw, gh = graph.size
-    plot = graph.crop(
-        (round(gw * 0.08), round(gh * 0.36), round(gw * 0.90), round(gh * 0.90))
-    )
-    canvas.alpha_composite(phone_panel(plot, 430, radius_ratio=0.03), (62, 602))
-
-    matrix = Image.open(RAW / "en-14-matrix-answer-dark.png")
-    mw, mh = matrix.size
-    answer = matrix.crop(
-        (round(mw * 0.02), round(mh * 0.02), round(mw * 0.98), round(mh * 0.86))
-    )
-    phone = phone_panel(answer, 208, radius_ratio=0.04).rotate(
-        4, resample=Image.BICUBIC, expand=True
-    )
-    canvas.alpha_composite(phone, (1408, 468))
-
-    target = IMAGES / "overview.png"
-    canvas.convert("RGB").save(target, optimize=True)
-    return target
-
-
-def build_mobile_composite() -> pathlib.Path:
-    """One light and one dark phone, tilted, on the launcher's black paper."""
-    size = (1600, 1000)
-    canvas = grid_background(size, fill=BLACK, line="#15171F").convert("RGBA")
-    light = Image.open(RAW / "en-02-result.png")
-    dark = Image.open(RAW / "en-10-result-dark.png")
-    left = tilted(light, 360, -7)
-    right = tilted(dark, 360, 7)
-    canvas.alpha_composite(left, (180, 70))
-    canvas.alpha_composite(right, (870, 90))
-    target = IMAGES / "mobile.png"
-    canvas.convert("RGB").save(target, optimize=True)
-    return target
-
-
-def build_readme_images(screens: list[pathlib.Path]) -> list[pathlib.Path]:
-    IMAGES.mkdir(parents=True, exist_ok=True)
-    written = []
-    # The README shows exactly two images: the positioning hero and a
-    # light/dark phone pair. Everything else lives in the store sets.
-    written.append(build_github_hero())
-    written.append(build_mobile_composite())
-    return written
-
-
-def build_contact_sheet(screens: list[pathlib.Path]) -> pathlib.Path:
+def build_contact_sheet(
+    screens: list[pathlib.Path], title: str, *, dark: bool
+) -> pathlib.Path:
     UI_SHOTS.mkdir(parents=True, exist_ok=True)
-    persian = [p for p in screens if p.parent == OUT]
     columns, gap, margin = 4, 24, 48
     thumb_w = 270
     thumb_h = 480
-    rows = (len(persian) + columns - 1) // columns
+    rows = (len(screens) + columns - 1) // columns
     title_h = 96
     width = margin * 2 + columns * thumb_w + (columns - 1) * gap
     height = title_h + margin + rows * thumb_h + (rows - 1) * gap + margin
-    sheet = Image.new("RGB", (width, height), PAPER)
+    sheet = Image.new("RGB", (width, height), BLACK if dark else PAPER)
     draw = ImageDraw.Draw(sheet)
     draw.text(
         (margin, 28),
-        "Infinit Lab  -  store screens, Persian set",
+        title,
         font=font(FONT_DISPLAY, 30),
-        fill=INK,
+        fill="#E7ECF5" if dark else INK,
     )
-    for index, path in enumerate(persian):
+    for index, path in enumerate(screens):
         row, col = divmod(index, columns)
         x = margin + col * (thumb_w + gap)
         y = title_h + row * (thumb_h + gap)
@@ -471,56 +374,23 @@ def build_contact_sheet(screens: list[pathlib.Path]) -> pathlib.Path:
         draw.rounded_rectangle(
             (x, y, x + thumb_w - 1, y + thumb_h - 1),
             radius=10,
-            outline=AXIS,
+            outline="#2A2E3A" if dark else AXIS,
             width=1,
         )
-    target = UI_SHOTS / "contact-sheet.png"
-    sheet.save(target, optimize=True)
-    return target
-
-
-def build_contact_sheet_dark(screens: list[pathlib.Path]) -> pathlib.Path:
-    dark = [p for p in screens if p.parent == OUT / "dark"]
-    columns, gap, margin = 4, 24, 48
-    thumb_w = 270
-    thumb_h = 480
-    rows = (len(dark) + columns - 1) // columns
-    title_h = 96
-    width = margin * 2 + columns * thumb_w + (columns - 1) * gap
-    height = title_h + margin + rows * thumb_h + (rows - 1) * gap + margin
-    sheet = Image.new("RGB", (width, height), BLACK)
-    draw = ImageDraw.Draw(sheet)
-    draw.text(
-        (margin, 28),
-        "Infinit Lab  -  store screens, Persian dark set",
-        font=font(FONT_DISPLAY, 30),
-        fill="#E7ECF5",
-    )
-    for index, path in enumerate(dark):
-        row, col = divmod(index, columns)
-        x = margin + col * (thumb_w + gap)
-        y = title_h + row * (thumb_h + gap)
-        image = Image.open(path).resize((thumb_w, thumb_h), Image.LANCZOS)
-        sheet.paste(image, (x, y))
-        draw.rounded_rectangle(
-            (x, y, x + thumb_w - 1, y + thumb_h - 1),
-            radius=10,
-            outline="#2A2E3A",
-            width=1,
-        )
-    target = UI_SHOTS / "contact-sheet-dark.png"
+    target = UI_SHOTS / ("contact-sheet-dark.png" if dark else "contact-sheet.png")
     sheet.save(target, optimize=True)
     return target
 
 
 def main() -> None:
     require_raqm()
-    persian, dark, english = _load_captions()
-    missing = [
-        scene["raw"]
-        for scene in persian + dark + english
-        if not (RAW / f"{scene['raw']}.png").exists()
-    ]
+    groups = _load_groups()
+    missing = []
+    for group in groups:
+        raw_dir = CAPTURES / group["captures"]
+        for scene in group["scenes"]:
+            if not (raw_dir / f"{scene['shot']}.png").exists():
+                missing.append(f"{group['captures']}/{scene['shot']}.png")
     if missing:
         raise SystemExit(
             "Raw captures are missing: "
@@ -531,10 +401,19 @@ def main() -> None:
     screens = build_screens()
     icons = build_icon()
     banners = build_banner()
-    readme = build_readme_images(screens)
-    sheet = build_contact_sheet(screens)
-    sheet_dark = build_contact_sheet_dark(screens)
-    for path in screens + icons + banners + readme + [sheet, sheet_dark]:
+    sheet = build_contact_sheet(
+        screens["fa-light"], "Infinit Lab  -  store screens, Persian set", dark=False
+    )
+    sheet_dark = build_contact_sheet(
+        screens["fa-dark"], "Infinit Lab  -  store screens, Persian dark set", dark=True
+    )
+    written = (
+        [path for paths in screens.values() for path in paths]
+        + icons
+        + banners
+        + [sheet, sheet_dark]
+    )
+    for path in written:
         print(path.relative_to(ROOT))
 
 

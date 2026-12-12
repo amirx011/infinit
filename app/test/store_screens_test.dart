@@ -4,11 +4,11 @@
 //
 //   INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
 //
-// The raw PNGs land in ../docs/store/myket/screenshots/raw and are framed and
-// captioned by scripts/make_store_assets.py. The scene list follows plan §12
-// phase 8: home, solved equation, graph, scan review, ink board, matrix
-// workbench, a matrix workbench, dark Persian, plus English and larger breakpoints
-// for the README.
+// Every run starts by deleting ../docs/store/captures, so a scene that no
+// longer exists cannot leave a stale image behind. Ten scenes are captured in
+// four sets - Persian light/dark for Myket, English light/dark for GitHub -
+// and the two English desktop/extra shots feed the README hero and phone pair.
+// scripts/make_store_assets.py and scripts/make_github_assets.py frame them.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -25,13 +25,34 @@ import 'package:infinit/src/widgets.dart';
 import 'support/ux_harness.dart';
 
 const _phone = Size(390, 844);
-const _tablet = Size(820, 1180);
 const _desktop = Size(1280, 860);
 
 final bool _enabled = Platform.environment['INFINIT_CAPTURE'] == '1';
 
+/// A focused run (--plain-name) sets this so it does not wipe the other sets.
+final bool _keepCaptures = Platform.environment['INFINIT_CAPTURE_KEEP'] == '1';
+
+/// One output set: a locale, a theme and the folder under docs/store/captures.
+class _Set {
+  const _Set(this.folder, this.locale, this.dark);
+
+  final String folder;
+  final String locale;
+  final bool dark;
+}
+
+const _sets = <_Set>[
+  _Set('fa-light', 'fa', false),
+  _Set('fa-dark', 'fa', true),
+  _Set('en-light', 'en', false),
+  _Set('en-dark', 'en', true),
+];
+
+Directory get _captures => Directory('../docs/store/captures');
+
 Future<void> _save(
   WidgetTester tester,
+  String folder,
   String name, {
   double pixelRatio = 3,
 }) async {
@@ -42,7 +63,7 @@ Future<void> _save(
     image.dispose();
     return data?.buffer.asUint8List();
   });
-  final dir = Directory('../docs/store/myket/screenshots/raw');
+  final dir = Directory('${_captures.path}/$folder');
   dir.createSync(recursive: true);
   File('${dir.path}/$name.png').writeAsBytesSync(bytes!);
 }
@@ -82,22 +103,29 @@ Future<void> _openApp(
 
 /// A bare page, for the two screens the shell opens as a sheet from the scan
 /// flow. The MaterialApp is needed for the AppBar and for the math renderer.
-Widget _page(Widget child, {required bool dark}) => RepaintBoundary(
-  key: shotKey,
-  child: MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: buildOdeTheme(dark: dark),
-    home: Directionality(textDirection: TextDirection.rtl, child: child),
-  ),
-);
+Widget _page(Widget child, {required bool dark, required bool rtl}) =>
+    RepaintBoundary(
+      key: shotKey,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildOdeTheme(dark: dark),
+        home: Directionality(
+          textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+          child: child,
+        ),
+      ),
+    );
 
 /// Gives an engine call real time to finish. `pumpAndSettle` advances the
 /// fake clock, so a pending plot request hits its 60 s timeout before the
 /// isolate has replied; a real delay is the only way to wait.
-Future<void> _settleEngine(WidgetTester tester) async {
+Future<void> _settleEngine(
+  WidgetTester tester, {
+  int milliseconds = 900,
+}) async {
   await tester.pump();
   await tester.runAsync(
-    () => Future<void>.delayed(const Duration(milliseconds: 900)),
+    () => Future<void>.delayed(Duration(milliseconds: milliseconds)),
   );
   await tester.pumpAndSettle();
 }
@@ -181,260 +209,164 @@ ScanResult _sampleReading() {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
+    if (_enabled && !_keepCaptures && _captures.existsSync()) {
+      _captures.deleteSync(recursive: true);
+    }
     await loadUxFonts();
     I18n.instance = await I18n.load();
   });
   setUp(guardLayoutErrors);
 
-  // ---- Persian, phone: the primary store set -----------------------------
+  // ---- Ten scenes, each captured in all four sets ------------------------
 
   testWidgets('home', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    await _openApp(tester, l, _phone);
-    await _save(tester, '01-home-fa-light');
+    for (final set in _sets) {
+      final l = L10n(Locale(set.locale));
+      await _openApp(tester, l, _phone, dark: set.dark);
+      await _save(tester, set.folder, '01-home');
+    }
   }, skip: !_enabled);
 
-  testWidgets('solved equation and graph', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    await _openApp(tester, l, _phone, startPage: 2);
-    await _solveOde(tester, l);
-    await _save(tester, '02-result-fa-light');
-    await tester.tap(find.text(l.t('ui.graph')));
-    await _settleEngine(tester);
-    // Bring the plot itself into the frame; the answer card above it would
-    // leave only the top half of the field visible.
-    await tester.dragFrom(const Offset(195, 300), const Offset(0, -260));
-    await tester.pumpAndSettle();
-    await _save(tester, '03-graph-fa-light');
+  testWidgets('solved equation', (tester) async {
+    for (final set in _sets) {
+      final l = L10n(Locale(set.locale));
+      await _openApp(tester, l, _phone, dark: set.dark, startPage: 2);
+      await _solveOde(tester, l);
+      await _save(tester, set.folder, '02-result');
+    }
+  }, skip: !_enabled);
+
+  testWidgets('direction field', (tester) async {
+    for (final set in _sets) {
+      final l = L10n(Locale(set.locale));
+      await _openApp(tester, l, _phone, dark: set.dark, startPage: 2);
+      await _solveOde(tester, l);
+      await tester.tap(find.text(l.t('ui.graph')));
+      await _settleEngine(tester);
+      // Bring the plot itself into the frame; the answer card above it would
+      // leave only the top half of the field visible.
+      await tester.dragFrom(const Offset(195, 300), const Offset(0, -260));
+      await tester.pumpAndSettle();
+      await _save(tester, set.folder, '03-graph');
+    }
   }, skip: !_enabled);
 
   testWidgets('scan review', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
     final bytes = File('../scanner/samples/quadratic_photo.png')
         .readAsBytesSync();
-    final reading = _sampleReading();
-    _phoneView(tester);
-    await tester.runAsync(() async {
-      await tester.pumpWidget(
-        _page(
-          ScanFlowPage(l10n: l, bytes: bytes, debugResult: reading),
-          dark: false,
-        ),
-      );
-      for (var i = 0; i < 20; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 25));
-        await tester.pump();
-      }
-    });
-    await tester.pump();
-    await _save(tester, '04-scan-fa-light');
+    for (final set in _sets) {
+      final l = L10n(Locale(set.locale));
+      final reading = _sampleReading();
+      _phoneView(tester);
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          _page(
+            ScanFlowPage(l10n: l, bytes: bytes, debugResult: reading),
+            dark: set.dark,
+            rtl: l.isRtl,
+          ),
+        );
+        for (var i = 0; i < 20; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+          await tester.pump();
+        }
+      });
+      await tester.pump();
+      await _save(tester, set.folder, '04-scan');
+    }
   }, skip: !_enabled);
 
   testWidgets('ink board', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    _phoneView(tester);
-    await tester.pumpWidget(
-      _page(
-        const HandwritingBoardPage(l10n: l, debugInk: _demoInk),
-        dark: false,
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 400));
-    await _save(tester, '05-ink-fa-light');
-  }, skip: !_enabled);
-
-  testWidgets('matrix workbench', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    await _openApp(tester, l, _phone, startPage: 128);
-    await _save(tester, '06-matrix-fa-light');
-  }, skip: !_enabled);
-
-  testWidgets('dark Persian', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    await _openApp(tester, l, _phone, dark: true, startPage: 2);
-    await _solveOde(tester, l);
-    await _save(tester, '08-dark-fa');
-  }, skip: !_enabled);
-
-  // ---- Persian, dark: the Myket dark set -------------------------------
-
-  testWidgets('dark home', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    await _openApp(tester, l, _phone, dark: true);
-    await _save(tester, 'd-01-home');
-  }, skip: !_enabled);
-
-  testWidgets('dark solved equation and graph', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    await _openApp(tester, l, _phone, dark: true, startPage: 2);
-    await _solveOde(tester, l);
-    await _save(tester, 'd-02-result');
-    await tester.tap(find.text(l.t('ui.graph')));
-    await _settleEngine(tester);
-    await tester.dragFrom(const Offset(195, 300), const Offset(0, -260));
-    await tester.pumpAndSettle();
-    await _save(tester, 'd-03-graph');
-  }, skip: !_enabled);
-
-  testWidgets('dark scan review', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    final bytes = File('../scanner/samples/quadratic_photo.png')
-        .readAsBytesSync();
-    final reading = _sampleReading();
-    _phoneView(tester);
-    await tester.runAsync(() async {
+    for (final set in _sets) {
+      final l = L10n(Locale(set.locale));
+      _phoneView(tester);
       await tester.pumpWidget(
         _page(
-          ScanFlowPage(l10n: l, bytes: bytes, debugResult: reading),
-          dark: true,
+          HandwritingBoardPage(l10n: l, debugInk: _demoInk),
+          dark: set.dark,
+          rtl: l.isRtl,
         ),
       );
-      for (var i = 0; i < 20; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 25));
-        await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await _save(tester, set.folder, '05-ink');
+    }
+  }, skip: !_enabled);
+
+  testWidgets('matrix determinant', (tester) async {
+    for (final set in _sets) {
+      final l = L10n(Locale(set.locale));
+      await _openApp(tester, l, _phone, dark: set.dark, startPage: 128);
+      await _save(tester, set.folder, '06-matrix');
+    }
+  }, skip: !_enabled);
+
+  testWidgets('3D curve', (tester) async {
+    for (final set in _sets) {
+      final l = L10n(Locale(set.locale));
+      await _openApp(tester, l, _phone, dark: set.dark, startPage: 213);
+      await _settleEngine(tester, milliseconds: 1600);
+      // The plot sits below the input card; scroll it into the frame.
+      for (var i = 0; i < 3; i++) {
+        await tester.dragFrom(const Offset(195, 700), const Offset(0, -520));
+        await tester.pumpAndSettle();
       }
-    });
-    await tester.pump();
-    await _save(tester, 'd-04-scan');
+      await _settleEngine(tester, milliseconds: 1600);
+      await _save(tester, set.folder, '07-curve');
+    }
   }, skip: !_enabled);
 
-  testWidgets('dark ink board', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    _phoneView(tester);
-    await tester.pumpWidget(
-      _page(
-        const HandwritingBoardPage(l10n: l, debugInk: _demoInk),
-        dark: true,
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 400));
-    await _save(tester, 'd-05-ink');
+  testWidgets('parametric surface', (tester) async {
+    for (final set in _sets) {
+      final l = L10n(Locale(set.locale));
+      await _openApp(tester, l, _phone, dark: set.dark, startPage: 214);
+      await _settleEngine(tester, milliseconds: 1600);
+      // This form is taller than the curve one.
+      for (var i = 0; i < 4; i++) {
+        await tester.dragFrom(const Offset(195, 700), const Offset(0, -520));
+        await tester.pumpAndSettle();
+      }
+      await _settleEngine(tester, milliseconds: 1600);
+      await _save(tester, set.folder, '08-surface');
+    }
   }, skip: !_enabled);
 
-  testWidgets('dark matrix workbench', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    await _openApp(tester, l, _phone, dark: true, startPage: 128);
-    await _save(tester, 'd-06-matrix');
+  testWidgets('settings', (tester) async {
+    for (final set in _sets) {
+      final l = L10n(Locale(set.locale));
+      await _openApp(tester, l, _phone, dark: set.dark, startPage: 22);
+      await _save(tester, set.folder, '09-settings');
+    }
   }, skip: !_enabled);
 
-  testWidgets('dark settings', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    await _openApp(tester, l, _phone, dark: true, startPage: 22);
-    await _save(tester, 'd-08-settings');
+  testWidgets('about', (tester) async {
+    for (final set in _sets) {
+      final l = L10n(Locale(set.locale));
+      await _openApp(tester, l, _phone, dark: set.dark, startPage: 164);
+      await _save(tester, set.folder, '10-about');
+    }
   }, skip: !_enabled);
 
-  // ---- Persian, larger breakpoints: README and gallery -------------------
+  // ---- English desktop and matrix extras for the README composites -------
 
-  testWidgets('desktop split', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    await _openApp(tester, l, _desktop, startPage: 2);
-    await _solveOde(tester, l);
-    await _save(tester, '09-desktop-result-fa', pixelRatio: 1.5);
-    await _openApp(tester, l, _desktop);
-    await _save(tester, '10-desktop-home-fa', pixelRatio: 1.5);
-    await _openApp(tester, l, _desktop, dark: true, startPage: 2);
-    await _solveOde(tester, l);
-    await _save(tester, 'd-desktop-result', pixelRatio: 1.5);
-  }, skip: !_enabled);
-
-  testWidgets('tablet workbench', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    await _openApp(tester, l, _tablet, startPage: 128);
-    await _save(tester, '11-tablet-matrix-fa', pixelRatio: 2);
-  }, skip: !_enabled);
-
-  // ---- English secondary set ---------------------------------------------
-
-  testWidgets('English secondary set', (tester) async {
-    if (!_enabled) return;
+  testWidgets('English desktop set', (tester) async {
     const l = L10n(Locale('en'));
-    await _openApp(tester, l, _phone);
-    await _save(tester, 'en-01-home');
-    await _openApp(tester, l, _phone, startPage: 2);
-    await _solveOde(tester, l);
-    await _save(tester, 'en-02-result');
-    await tester.tap(find.text(l.t('ui.graph')));
-    await _settleEngine(tester);
-    await tester.dragFrom(const Offset(195, 300), const Offset(0, -260));
-    await tester.pumpAndSettle();
-    await _save(tester, 'en-03-graph');
-    await _openApp(tester, l, _phone, startPage: 128);
-    await _save(tester, 'en-04-matrix');
-    await _openApp(tester, l, _desktop, startPage: 2);
-    await _solveOde(tester, l);
-    await _save(tester, 'en-05-desktop-result', pixelRatio: 1.5);
-    await _openApp(tester, l, _desktop);
-    await _save(tester, 'en-06-desktop-home', pixelRatio: 1.5);
     await _openApp(tester, l, _desktop, dark: true, startPage: 2);
     await _solveOde(tester, l);
-    await _save(tester, 'en-09-desktop-result-dark', pixelRatio: 1.5);
-    await _openApp(tester, l, _phone, dark: true, startPage: 2);
-    await _solveOde(tester, l);
-    await _save(tester, 'en-10-result-dark');
-    await _openApp(tester, l, _desktop, dark: true, startPage: 2);
-    await _solveOde(tester, l);
+    await _save(tester, 'en-extra', 'desktop-result-dark', pixelRatio: 1.5);
     await tester.tap(find.text(l.t('ui.graph')));
     await _settleEngine(tester);
     // The wide graph sits below the answer card; scroll it into the frame the
     // README hero crops, otherwise the crop lands on the study note.
     await tester.dragFrom(const Offset(1000, 620), const Offset(0, -540));
     await tester.pumpAndSettle();
-    await _save(tester, 'en-11-desktop-graph-dark', pixelRatio: 1.5);
+    await _save(tester, 'en-extra', 'desktop-graph-dark', pixelRatio: 1.5);
+  }, skip: !_enabled);
+
+  testWidgets('English matrix answer', (tester) async {
+    const l = L10n(Locale('en'));
     await _openApp(tester, l, _phone, dark: true, startPage: 128);
-    await _save(tester, 'en-12-matrix-dark');
-    await tester.tap(find.text('Show the answer and steps'));
+    await tester.tap(find.text(l.t('ui.show_the_answer_and_steps')));
     await _settleEngine(tester);
-    await _save(tester, 'en-14-matrix-answer-dark');
-  }, skip: !_enabled);
-
-  testWidgets('English scan review', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('en'));
-    final bytes = File('../scanner/samples/quadratic_photo.png')
-        .readAsBytesSync();
-    final reading = _sampleReading();
-    _phoneView(tester);
-    await tester.runAsync(() async {
-      await tester.pumpWidget(
-        _page(
-          ScanFlowPage(l10n: l, bytes: bytes, debugResult: reading),
-          dark: false,
-        ),
-      );
-      for (var i = 0; i < 20; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 25));
-        await tester.pump();
-      }
-    });
-    await tester.pump();
-    await _save(tester, 'en-07-scan');
-  }, skip: !_enabled);
-
-  testWidgets('English ink board', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('en'));
-    _phoneView(tester);
-    await tester.pumpWidget(
-      _page(
-        const HandwritingBoardPage(l10n: l, debugInk: _demoInk),
-        dark: false,
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 400));
-    await _save(tester, 'en-08-ink');
+    await _save(tester, 'en-extra', 'matrix-answer-dark');
   }, skip: !_enabled);
 }
