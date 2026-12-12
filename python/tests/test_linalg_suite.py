@@ -1212,16 +1212,9 @@ def test_sections_are_present() -> None:
         "linalg_qr_algorithm", "linalg_iterative", "linalg_lp", "linalg_game",
         "linalg_symmetric",
     ]
-    articles = ["study.la_fields", "study.la_vector_spaces",
-                "study.la_transformations", "study.la_determinants",
-                "study.la_canonical", "study.la_inner_products"]
-    assert len(topics) + len(articles) == 37
+    assert len(topics) == 31
     for name in topics:
         assert f"topic.{name}.title" in EN and f"topic.{name}.title" in FA
-    for name in articles:
-        for suffix in (".title", ".subtitle", ".short_answer", ".pitfalls",
-                       ".theory.0", ".example.0.problem", ".example.0.answer"):
-            assert name + suffix in EN and name + suffix in FA
 
 
 def test_suite_is_large_enough() -> None:

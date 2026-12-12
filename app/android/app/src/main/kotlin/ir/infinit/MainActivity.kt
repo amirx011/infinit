@@ -192,6 +192,20 @@ class MainActivity : FlutterActivity() {
                         prefs.edit().putInt(captureCountKey, 0).apply()
                         result.success(null)
                     }
+                    // The study library is one HTML asset. Dart writes it to
+                    // cache/study and hands the path here; the existing
+                    // FileProvider shares it with the browser.
+                    "study_cache_dir" -> result.success(cacheDir.absolutePath)
+                    "open_study_site" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val path = args?.get("path") as? String
+                        val article = args?.get("article") as? String
+                        if (path == null) {
+                            result.error("bad_args", "Expected a file path", null)
+                        } else {
+                            result.success(openStudySite(path, article))
+                        }
+                    }
                     "set_desktop_mode" -> {
                         applyDesktopMode(call.arguments as? Boolean ?: false)
                         result.success(null)
@@ -228,6 +242,39 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun captureFile(): File = File(filesDir, "handwriting/samples.jsonl")
+
+    // Serves the bundled study site through the same FileProvider as the
+    // handwriting export. Only the app's cache/study directory is shareable.
+    private fun openStudySite(path: String, article: String?): Boolean = try {
+        val root = File(cacheDir, "study").canonicalFile
+        val file = File(path).canonicalFile
+        if (!file.path.startsWith(root.path + File.separator) || !file.isFile) {
+            false
+        } else {
+            var uri = FileProvider.getUriForFile(this, "$packageName.captures", file)
+            if (!article.isNullOrBlank()) {
+                // A browser may drop the fragment of a content URI; the query
+                // parameter is the reliable copy for an in-app deep link.
+                uri = uri.buildUpon()
+                    .appendQueryParameter("article", article)
+                    .fragment("/article/$article")
+                    .build()
+            }
+            val view = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "text/html")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val chooser = Intent.createChooser(view, null).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(chooser)
+            true
+        }
+    } catch (_: Exception) {
+        false
+    }
 
     // Copies the corpus to the cache and hands it to the system share sheet, so
     // the owner can move it off a phone without a cable. Returns the path of the

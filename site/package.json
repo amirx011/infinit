@@ -1,0 +1,16 @@
+{
+  "name": "infinit-study-library",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Builds the standalone, single-file English study library bundled with Infinit Lab.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "htm": "3.1.1",
+    "katex": "0.16.22",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

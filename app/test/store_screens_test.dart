@@ -7,7 +7,7 @@
 // The raw PNGs land in ../docs/store/myket/screenshots/raw and are framed and
 // captioned by scripts/make_store_assets.py. The scene list follows plan §12
 // phase 8: home, solved equation, graph, scan review, ink board, matrix
-// workbench, study article, dark Persian, plus English and larger breakpoints
+// workbench, a matrix workbench, dark Persian, plus English and larger breakpoints
 // for the README.
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -254,13 +254,6 @@ void main() {
     await _save(tester, '06-matrix-fa-light');
   }, skip: !_enabled);
 
-  testWidgets('study article', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    await _openApp(tester, l, _phone, startPage: 116);
-    await _save(tester, '07-study-fa-light');
-  }, skip: !_enabled);
-
   testWidgets('dark Persian', (tester) async {
     if (!_enabled) return;
     const l = L10n(Locale('fa'));
@@ -333,13 +326,6 @@ void main() {
     const l = L10n(Locale('fa'));
     await _openApp(tester, l, _phone, dark: true, startPage: 128);
     await _save(tester, 'd-06-matrix');
-  }, skip: !_enabled);
-
-  testWidgets('dark study article', (tester) async {
-    if (!_enabled) return;
-    const l = L10n(Locale('fa'));
-    await _openApp(tester, l, _phone, dark: true, startPage: 116);
-    await _save(tester, 'd-07-study');
   }, skip: !_enabled);
 
   testWidgets('dark settings', (tester) async {

@@ -64,7 +64,7 @@ A standalone section with **30 workbenches in six groups**, each with a worked e
 | Positive definite | positive-definite tests and the SVD |
 | Numerical and optimisation | norms and conditioning, power iteration, the QR algorithm, iterative linear solvers, linear programming, 2×2 matrix games |
 
-Six articles cover fields, vector spaces, linear transformations, determinants, rational and Jordan forms, and inner-product spaces.
+Six of the study library's articles cover fields, vector spaces, linear transformations, determinants, rational and Jordan forms, and inner-product spaces.
 
 ### Workbenches for models and transforms
 
@@ -91,7 +91,9 @@ Nothing is uploaded and no image leaves the device. The runtime and the INT8 wei
 
 ### Study library
 
-Twenty-five self-contained articles with key ideas, the full explanation, two worked examples and a list of common mistakes, covering calculus, differential equations, transforms, series, systems, numerics, linear algebra and geometry. Each article links to the workbench that puts the method to use.
+A standalone English library of 25 articles with key ideas, the full explanation, two worked examples and a list of common mistakes, covering calculus, differential equations, transforms, series, systems, numerics, linear algebra and geometry. It is one self-contained HTML file (`app/assets/study/study_site.html`) opened in the system browser from the drawer, so it works offline and keeps the app shell free of article chrome.
+
+The site is built from `site/` with React inlined into the output; KaTeX renders every formula to MathML at build time, so the page makes no network request. Article links use stable IDs (`#/article/laplace`), and older bookmarks that point at the retired in-app pages fall back to Home.
 
 ### Interface
 

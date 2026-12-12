@@ -1,15 +1,15 @@
 # Translation gaps
 
-The source catalogue is `app/assets/i18n/en.json`; `fa.json` is complete. Every
-catalogue carries the same keys, so the app never shows a raw key, but the four
-other catalogues lag in two ways, both measured in `reports/i18n_audit.md`:
+The source catalogue is `app/assets/i18n/en.json`; `fa.json` is complete. The
+four fallback catalogues never show a raw key because missing values resolve to
+English, but they lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,476 such keys today (5,904 strings over four
+   English value. There are 1,290 such keys today (5,160 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
-   catalogues translate the main UI, but 2, 531 to 2, 572 sentences each are
-   byte-for-byte English: solver steps, study articles, theorem statements, check descriptions and many field descriptions. That is 10, 215 strings in
+   catalogues translate the main UI, but 1,975 to 2,014 sentences each are
+   byte-for-byte English: solver steps, theorem statements, check descriptions and many field descriptions. That is 7,986 strings in
    total, recorded per language in `i18n_english_fallback_baseline.txt`.
 
 Nothing is broken by (2): the sentence is correct English and the interface
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,528 keys).
+- `en.json` — source language (4,676 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,19 +28,19 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 4, 052 | 1,476 | 2, 569 |
-| `es` | 4, 052 | 1,476 | 2, 543 |
-| `fr` | 4, 052 | 1,476 | 2, 572 |
-| `ru` | 4, 052 | 1,476 | 2, 531 |
+| `de` | 3,386 | 1,290 | 2,010 |
+| `es` | 3,386 | 1,290 | 1,987 |
+| `fr` | 3,386 | 1,290 | 2,014 |
+| `ru` | 3,386 | 1,290 | 1,975 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
-study articles, UI descriptions, ODE notes, topic notes, error sentences,
+UI descriptions, ODE notes, topic notes, error sentences,
 theorem statements, check descriptions, scanner labels, curriculum notes and
 smaller groups. The Phase 2 geometry workbenches and the global surface
 workbench add topic, field, choice, step, check, warning and error strings to
 the same groups.
 
-The 1,476 missing keys are the work of recent UI work: shell, input
+The 1,290 missing keys are the work of recent UI work: shell, input
 workbench, result actions, method names and reasons, curriculum topics,
 Persian numerals and the geometry campaign workbenches. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -595,137 +595,74 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `warning.geom_bezier_numeric_length`
 `warning.geom_point_at_infinity`
 `warning.geom_weights_normalized`
-`plot.empty_mesh` `study.geom_conics.example.0.answer`
-`study.geom_conics.example.0.problem`
-`study.geom_conics.example.0.step.0.detail`
-`study.geom_conics.example.0.step.0.title`
-`study.geom_conics.example.0.step.1.detail`
-`study.geom_conics.example.0.step.1.title`
-`study.geom_conics.example.0.step.2.detail`
-`study.geom_conics.example.0.step.2.title` `study.geom_conics.example.1.answer`
-`study.geom_conics.example.1.problem`
-`study.geom_conics.example.1.step.0.detail`
-`study.geom_conics.example.1.step.0.title`
-`study.geom_conics.example.1.step.1.detail`
-`study.geom_conics.example.1.step.1.title`
-`study.geom_conics.example.1.step.2.detail`
-`study.geom_conics.example.1.step.2.title` `study.geom_conics.key_idea.0`
-`study.geom_conics.key_idea.1` `study.geom_conics.key_idea.2`
-`study.geom_conics.key_idea.3` `study.geom_conics.key_idea.4`
-`study.geom_conics.pitfalls` `study.geom_conics.short_answer`
-`study.geom_conics.subtitle` `study.geom_conics.theory.0`
-`study.geom_conics.theory.1` `study.geom_conics.theory.2`
-`study.geom_conics.theory.3` `study.geom_conics.theory.4`
-`study.geom_conics.title` `study.geom_curves.example.0.answer`
-`study.geom_curves.example.0.problem`
-`study.geom_curves.example.0.step.0.detail`
-`study.geom_curves.example.0.step.0.title`
-`study.geom_curves.example.0.step.1.detail`
-`study.geom_curves.example.0.step.1.title`
-`study.geom_curves.example.0.step.2.detail`
-`study.geom_curves.example.0.step.2.title` `study.geom_curves.example.1.answer`
-`study.geom_curves.example.1.problem`
-`study.geom_curves.example.1.step.0.detail`
-`study.geom_curves.example.1.step.0.title`
-`study.geom_curves.example.1.step.1.detail`
-`study.geom_curves.example.1.step.1.title`
-`study.geom_curves.example.1.step.2.detail`
-`study.geom_curves.example.1.step.2.title` `study.geom_curves.key_idea.0`
-`study.geom_curves.key_idea.1` `study.geom_curves.key_idea.2`
-`study.geom_curves.key_idea.3` `study.geom_curves.key_idea.4`
-`study.geom_curves.pitfalls` `study.geom_curves.short_answer`
-`study.geom_curves.subtitle` `study.geom_curves.theory.0`
-`study.geom_curves.theory.1` `study.geom_curves.theory.2`
-`study.geom_curves.theory.3` `study.geom_curves.theory.4`
-`study.geom_curves.title` `study.geom_euclidean.example.0.answer`
-`study.geom_euclidean.example.0.problem`
-`study.geom_euclidean.example.0.step.0.detail`
-`study.geom_euclidean.example.0.step.0.title`
-`study.geom_euclidean.example.0.step.1.detail`
-`study.geom_euclidean.example.0.step.1.title`
-`study.geom_euclidean.example.0.step.2.detail`
-`study.geom_euclidean.example.0.step.2.title`
-`study.geom_euclidean.example.1.answer` `study.geom_euclidean.example.1.problem`
-`study.geom_euclidean.example.1.step.0.detail`
-`study.geom_euclidean.example.1.step.0.title`
-`study.geom_euclidean.example.1.step.1.detail`
-`study.geom_euclidean.example.1.step.1.title`
-`study.geom_euclidean.example.1.step.2.detail`
-`study.geom_euclidean.example.1.step.2.title` `study.geom_euclidean.key_idea.0`
-`study.geom_euclidean.key_idea.1` `study.geom_euclidean.key_idea.2`
-`study.geom_euclidean.key_idea.3` `study.geom_euclidean.key_idea.4`
-`study.geom_euclidean.pitfalls` `study.geom_euclidean.short_answer`
-`study.geom_euclidean.subtitle` `study.geom_euclidean.theory.0`
-`study.geom_euclidean.theory.1` `study.geom_euclidean.theory.2`
-`study.geom_euclidean.theory.3` `study.geom_euclidean.theory.4`
-`study.geom_euclidean.title` `study.geom_geodesics.example.0.answer`
-`study.geom_geodesics.example.0.problem`
-`study.geom_geodesics.example.0.step.0.detail`
-`study.geom_geodesics.example.0.step.0.title`
-`study.geom_geodesics.example.0.step.1.detail`
-`study.geom_geodesics.example.0.step.1.title`
-`study.geom_geodesics.example.0.step.2.detail`
-`study.geom_geodesics.example.0.step.2.title`
-`study.geom_geodesics.example.1.answer` `study.geom_geodesics.example.1.problem`
-`study.geom_geodesics.example.1.step.0.detail`
-`study.geom_geodesics.example.1.step.0.title`
-`study.geom_geodesics.example.1.step.1.detail`
-`study.geom_geodesics.example.1.step.1.title`
-`study.geom_geodesics.example.1.step.2.detail`
-`study.geom_geodesics.example.1.step.2.title` `study.geom_geodesics.key_idea.0`
-`study.geom_geodesics.key_idea.1` `study.geom_geodesics.key_idea.2`
-`study.geom_geodesics.key_idea.3` `study.geom_geodesics.key_idea.4`
-`study.geom_geodesics.pitfalls` `study.geom_geodesics.short_answer`
-`study.geom_geodesics.subtitle` `study.geom_geodesics.theory.0`
-`study.geom_geodesics.theory.1` `study.geom_geodesics.theory.2`
-`study.geom_geodesics.theory.3` `study.geom_geodesics.theory.4`
-`study.geom_geodesics.title` `study.geom_projective.example.0.answer`
-`study.geom_projective.example.0.problem`
-`study.geom_projective.example.0.step.0.detail`
-`study.geom_projective.example.0.step.0.title`
-`study.geom_projective.example.0.step.1.detail`
-`study.geom_projective.example.0.step.1.title`
-`study.geom_projective.example.0.step.2.detail`
-`study.geom_projective.example.0.step.2.title`
-`study.geom_projective.example.1.answer`
-`study.geom_projective.example.1.problem`
-`study.geom_projective.example.1.step.0.detail`
-`study.geom_projective.example.1.step.0.title`
-`study.geom_projective.example.1.step.1.detail`
-`study.geom_projective.example.1.step.1.title`
-`study.geom_projective.example.1.step.2.detail`
-`study.geom_projective.example.1.step.2.title`
-`study.geom_projective.key_idea.0` `study.geom_projective.key_idea.1`
-`study.geom_projective.key_idea.2` `study.geom_projective.key_idea.3`
-`study.geom_projective.key_idea.4` `study.geom_projective.pitfalls`
-`study.geom_projective.short_answer` `study.geom_projective.subtitle`
-`study.geom_projective.theory.0` `study.geom_projective.theory.1`
-`study.geom_projective.theory.2` `study.geom_projective.theory.3`
-`study.geom_projective.theory.4` `study.geom_projective.title`
-`study.geom_surfaces.example.0.answer` `study.geom_surfaces.example.0.problem`
-`study.geom_surfaces.example.0.step.0.detail`
-`study.geom_surfaces.example.0.step.0.title`
-`study.geom_surfaces.example.0.step.1.detail`
-`study.geom_surfaces.example.0.step.1.title`
-`study.geom_surfaces.example.0.step.2.detail`
-`study.geom_surfaces.example.0.step.2.title`
-`study.geom_surfaces.example.1.answer` `study.geom_surfaces.example.1.problem`
-`study.geom_surfaces.example.1.step.0.detail`
-`study.geom_surfaces.example.1.step.0.title`
-`study.geom_surfaces.example.1.step.1.detail`
-`study.geom_surfaces.example.1.step.1.title`
-`study.geom_surfaces.example.1.step.2.detail`
-`study.geom_surfaces.example.1.step.2.title` `study.geom_surfaces.key_idea.0`
-`study.geom_surfaces.key_idea.1` `study.geom_surfaces.key_idea.2`
-`study.geom_surfaces.key_idea.3` `study.geom_surfaces.key_idea.4`
-`study.geom_surfaces.pitfalls` `study.geom_surfaces.short_answer`
-`study.geom_surfaces.subtitle` `study.geom_surfaces.theory.0`
-`study.geom_surfaces.theory.1` `study.geom_surfaces.theory.2`
-`study.geom_surfaces.theory.3` `study.geom_surfaces.theory.4`
-`study.geom_surfaces.title` `study.group.geom_conics`
-`study.group.geom_curves_surfaces` `study.group.geom_euclidean`
-`study.group.geom_projective` `study.section.geometry`
-`study.section.geometry.subtitle` `ui.balanced` `ui.draw_surface` `ui.fast`
+`plot.empty_mesh`
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ `ui.balanced` `ui.draw_surface` `ui.fast`
 `ui.fine` `ui.implicit_mesh_capped` `ui.implicit_surface`
 `ui.implicit_surface_subtitle` `ui.implicit_triangles` `ui.resolution`
 `ui.ultra`

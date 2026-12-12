@@ -1,0 +1,3454 @@
+{
+  "sections": [
+    {
+      "id": "differentialEquations",
+      "title": "Differential equations",
+      "subtitle": "First-order methods, second-order equations, transforms, series solutions, systems and numerical schemes.",
+      "groups": [
+        {
+          "id": "firstOrder",
+          "title": "First-order methods"
+        },
+        {
+          "id": "secondOrder",
+          "title": "Second-order and transforms"
+        },
+        {
+          "id": "seriesSystems",
+          "title": "Series, systems and numerics"
+        },
+        {
+          "id": "modelling",
+          "title": "Modelling"
+        }
+      ]
+    },
+    {
+      "id": "calculus",
+      "title": "Calculus",
+      "subtitle": "Limits, derivatives, integrals and series: the toolkit the differential-equations chapters rely on.",
+      "groups": [
+        {
+          "id": "calculusFoundations",
+          "title": "Calculus foundations"
+        },
+        {
+          "id": "calculusCore",
+          "title": "Derivative and integral"
+        },
+        {
+          "id": "calculusSeries",
+          "title": "Sequences and series"
+        }
+      ]
+    },
+    {
+      "id": "linearAlgebra",
+      "title": "Linear algebra",
+      "subtitle": "Definitions and precise theorems, from fields to the spectral theorem.",
+      "groups": [
+        {
+          "id": "laFoundations",
+          "title": "Foundations"
+        },
+        {
+          "id": "laStructure",
+          "title": "Structure"
+        },
+        {
+          "id": "laGeometry",
+          "title": "Geometry"
+        }
+      ]
+    },
+    {
+      "id": "geometry",
+      "title": "Geometry",
+      "subtitle": "Classical figures, quadratic curves, curvature and the projective viewpoint.",
+      "groups": [
+        {
+          "id": "geomEuclidean",
+          "title": "Euclidean geometry"
+        },
+        {
+          "id": "geomConics",
+          "title": "Conics"
+        },
+        {
+          "id": "geomCurvesSurfaces",
+          "title": "Curves and surfaces"
+        },
+        {
+          "id": "geomProjective",
+          "title": "Projective geometry"
+        }
+      ]
+    },
+    {
+      "id": "standalone",
+      "title": "Standalone topics",
+      "subtitle": "Linear algebra and graph reading, kept in one place because other chapters depend on them.",
+      "groups": [
+        {
+          "id": "standalone",
+          "title": "Matrix tools"
+        }
+      ]
+    }
+  ],
+  "articles": [
+    {
+      "id": "derivative",
+      "section": "calculus",
+      "group": "calculusCore",
+      "title": "Derivative: rate and tangent",
+      "subtitle": "Instantaneous slope, the tangent line, the differentiation rules, and what their signs tell you about a graph.",
+      "shortAnswer": "The derivative is the instantaneous rate of change of a function. It is defined as the limit of a difference quotient, and that same limit is the slope of the tangent line at the point. The derivative is itself a function, so it can be differentiated again.",
+      "shortMath": {
+        "plain": "f'(x) = lim(h->0) [f(x+h) - f(x)] / h",
+        "pretty": "f′(x) = lim(h→0) [f(x+h) − f(x)] / h",
+        "latex": "f'(x)=\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}"
+      },
+      "keyIdeas": [
+        "The derivative is the limit of secant slopes, that is, the instantaneous rate of change.",
+        "The power, product, quotient and chain rules turn the limit definition into fast algebra.",
+        "The derivative is a function, so second and higher derivatives make sense.",
+        "Implicit differentiation gives slopes on curves $F(x,y)=0$, not only on graphs $y=f(x)$.",
+        "The sign of $f'$ controls rise and fall; the sign of $f''$ controls concavity."
+      ],
+      "theory": [
+        "A precise definition grows out of a simple idea. To get the slope of a curve at $x_0$, take two nearby points and compute the slope of the secant line. As the gap $h$ shrinks to zero, that slope tends to the tangent slope: $f'(x_0)=\\lim_{h\\to 0}\\frac{f(x_0+h)-f(x_0)}{h}$. If this limit exists and is finite, the function is differentiable there. Differentiability is stronger than continuity: every differentiable function is continuous, but not conversely (take $|x|$ at zero).",
+        "We do not have to take a limit every time. A few rules do all the work: the power rule $\\frac{d}{dx}x^n=nx^{n-1}$, the product rule $\\frac{d}{dx}(fg)=f'g+fg'$, the quotient rule $\\frac{d}{dx}\\frac{f}{g}=\\frac{f'g-fg'}{g^2}$, and above all the chain rule $\\frac{d}{dx}f(g(x))=f'(g(x))\\,g'(x)$. Any function built from sums, products, quotients and compositions differentiates with these four rules.",
+        "The derivative is written $f'(x)$, $y'$ or $\\frac{dy}{dx}$. Because it is a function, it can be differentiated again: $f''$ or $\\frac{d^2y}{dx^2}$. For motion on a line, if $s(t)$ is position then $s'(t)$ is velocity and $s''(t)$ is acceleration; the same reading returns when second-order differential equations are modelled.",
+        "Near $x=a$ every differentiable curve looks like its tangent. That observation gives the linear approximation $f(x)\\approx f(a)+f'(a)(x-a)$. The error is of order $(x-a)^2$, which is why the approximation is excellent for small changes. This is also the idea behind linearisation and Euler's method for solving differential equations numerically.",
+        "The sign of the derivative reveals the behaviour: $f'>0$ means increasing, $f'<0$ decreasing, and $f'=0$ marks a critical point. The second derivative shows concavity; $f''>0$ curves upward and $f''<0$ curves downward. The mean value theorem guarantees that on an interval where the function is continuous and differentiable inside, some point has instantaneous slope equal to the average slope across the interval.",
+        "Sometimes a curve is not given explicitly as $y=f(x)$ but implicitly by $F(x,y)=0$. Then we differentiate both sides with respect to $x$ and solve for $y'$ as the unknown; this is implicit differentiation. For circles and ellipses, where solving for $y$ is awkward, it is the only practical way to get the slope."
+      ],
+      "pitfalls": "The most common mistake is forgetting the chain rule inside a composition; the derivative of $\\sin(x^2)$ is $\\cos(x^2)\\cdot 2x$, not $\\cos(x^2)$. The second is confusing the derivative with an average slope: the derivative only sees a very small neighbourhood of the point. In implicit differentiation, remember that $y$ is a function of $x$, so the derivative of $y^2$ is $2yy'$, not $2y$.",
+      "examples": [
+        {
+          "problem": "For $f(x)=x^3+2x$, find the derivative and the equation of the tangent line at $x=1$.",
+          "answer": "The derivative is $f'(x)=3x^2+2$. At $x=1$ the slope is $5$ and the point of contact is $(1,3)$, so the tangent is $y=5x-2$.",
+          "answerMath": {
+            "plain": "f'(x) = 3x^2 + 2,   y = 5x - 2",
+            "pretty": "f′(x) = 3x² + 2,   y = 5x − 2",
+            "latex": "f'(x)=3x^2+2,\\qquad y=5x-2"
+          },
+          "steps": [
+            {
+              "title": "Differentiate term by term",
+              "detail": "Apply the power rule to each term: $\\frac{d}{dx}x^3=3x^2$ and $\\frac{d}{dx}2x=2$.",
+              "math": {
+                "plain": "d/dx[x^3] = 3x^2,   d/dx[2x] = 2",
+                "pretty": "d/dx[x³] = 3x²,   d/dx[2x] = 2",
+                "latex": "\\frac{d}{dx}x^3=3x^2,\\qquad \\frac{d}{dx}2x=2"
+              }
+            },
+            {
+              "title": "Write the derivative",
+              "detail": "Add the two results. The derivative is defined for every real number.",
+              "math": {
+                "plain": "f'(x) = 3x^2 + 2",
+                "pretty": "f′(x) = 3x² + 2",
+                "latex": "f'(x)=3x^2+2"
+              }
+            },
+            {
+              "title": "Evaluate the slope",
+              "detail": "Substitute $x=1$ into $f'$ to get the tangent slope.",
+              "math": {
+                "plain": "f'(1) = 3(1)^2 + 2 = 5",
+                "pretty": "f′(1) = 3(1)² + 2 = 5",
+                "latex": "f'(1)=3(1)^2+2=5"
+              }
+            },
+            {
+              "title": "Find the point of contact",
+              "detail": "Evaluate the original function at $x=1$.",
+              "math": {
+                "plain": "f(1) = 1 + 2 = 3,   (1, 3)",
+                "pretty": "f(1) = 1 + 2 = 3,   (1, 3)",
+                "latex": "f(1)=1+2=3,\\qquad (1,3)"
+              }
+            },
+            {
+              "title": "Write the tangent line",
+              "detail": "Use the point-slope form $y-y_0=m(x-x_0)$ and simplify.",
+              "math": {
+                "plain": "y - 3 = 5(x - 1)  =>  y = 5x - 2",
+                "pretty": "y − 3 = 5(x − 1)  ⇒  y = 5x − 2",
+                "latex": "y-3=5(x-1)\\;\\Rightarrow\\;y=5x-2"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Find the slope of $x^2+y^2=25$ at $(3,4)$ and write the tangent line.",
+          "answer": "Implicit differentiation gives $2x+2yy'=0$, so $y'=-\\frac{x}{y}$ and at the given point $y'=-\\frac34$. The tangent is $y=4-\\frac34(x-3)$.",
+          "answerMath": {
+            "plain": "y' = -x/y = -3/4,   y = 4 - (3/4)(x - 3)",
+            "pretty": "y′ = −x/y = −3/4,   y = 4 − (3/4)(x − 3)",
+            "latex": "y'=-\\frac{x}{y}=-\\frac34,\\qquad y=4-\\frac34(x-3)"
+          },
+          "steps": [
+            {
+              "title": "Read the equation",
+              "detail": "The circle is given implicitly; differentiate both sides with respect to $x$.",
+              "math": {
+                "plain": "x^2 + y^2 = 25",
+                "pretty": "x² + y² = 25",
+                "latex": "x^2+y^2=25"
+              }
+            },
+            {
+              "title": "Differentiate implicitly",
+              "detail": "Differentiate $y^2$ with the chain rule: $2y\\,y'$.",
+              "math": {
+                "plain": "2x + 2y*y' = 0",
+                "pretty": "2x + 2y·y′ = 0",
+                "latex": "2x+2yy'=0"
+              }
+            },
+            {
+              "title": "Solve for $y'$",
+              "detail": "$y'=-\\frac{x}{y}$, valid at every point of the circle except where $y=0$.",
+              "math": {
+                "plain": "y' = -x/y",
+                "pretty": "y′ = −x/y",
+                "latex": "y'=-\\frac{x}{y}"
+              }
+            },
+            {
+              "title": "Substitute the point",
+              "detail": "At $(3,4)$ the slope is $-\\frac34$.",
+              "math": {
+                "plain": "(3, 4):  y' = -3/4",
+                "pretty": "(3, 4):  y′ = −3/4",
+                "latex": "(3,4):\\quad y'=-\\frac34"
+              }
+            },
+            {
+              "title": "Write the tangent line",
+              "detail": "Use point-slope form with the point $(3,4)$.",
+              "math": {
+                "plain": "y = 4 - (3/4)(x - 3)",
+                "pretty": "y = 4 − (3/4)(x − 3)",
+                "latex": "y=4-\\frac34(x-3)"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Derivative",
+          "page": 5
+        },
+        {
+          "label": "Tangent & normal",
+          "page": 11
+        },
+        {
+          "label": "Function behaviour",
+          "page": 10
+        }
+      ]
+    },
+    {
+      "id": "integral",
+      "section": "calculus",
+      "group": "calculusCore",
+      "title": "Integral: area and accumulation",
+      "subtitle": "Signed area, Riemann sums, the fundamental theorem, and the integration techniques that undo the derivative rules.",
+      "shortAnswer": "The definite integral is the signed area between a graph and the $x$-axis. It is defined as the limit of Riemann sums, and the fundamental theorem says integration is the inverse of differentiation: $\\int_a^b f(x)\\,dx=F(b)-F(a)$ when $F'=f$.",
+      "shortMath": {
+        "plain": "integral_a^b f(x) dx = F(b) - F(a),   F' = f",
+        "pretty": "∫ₐᵇ f(x) dx = F(b) − F(a),   F′ = f",
+        "latex": "\\int_a^b f(x)\\,dx=F(b)-F(a),\\qquad F'=f"
+      },
+      "keyIdeas": [
+        "Riemann sums approximate area with rectangles; the integral is their limit.",
+        "An antiderivative undoes differentiation, so every derivative rule has an integral twin.",
+        "Substitution reverses the chain rule and parts reverses the product rule.",
+        "A definite integral is a number; area below the axis counts as negative.",
+        "Improper integrals are limits, and convergence depends on how fast the integrand decays."
+      ],
+      "theory": [
+        "The area under a graph is approximated by thin rectangles. Split the interval into $n$ pieces and sample one point in each; the Riemann sum is $\\sum_{k=1}^{n} f(x_k^*)\\Delta x$. As $n\\to\\infty$ and $\\Delta x\\to 0$ this sum approaches a number called the definite integral: $\\int_a^b f(x)\\,dx=\\lim_{n\\to\\infty}\\sum_{k=1}^{n} f(x_k^*)\\Delta x$.",
+        "The fundamental theorem has two halves. The first says the accumulation function $A(x)=\\int_a^x f(t)\\,dt$ has derivative $f(x)$; integration and differentiation are inverse operators. The second makes computation practical: if $F$ is any antiderivative, $\\int_a^b f(x)\\,dx=F(b)-F(a)$. That is why the table of antiderivatives is the derivative table read backwards.",
+        "Two techniques reverse the two big derivative rules. Substitution reverses the chain rule: with $u=g(x)$, $\\int f(g(x))g'(x)\\,dx=\\int f(u)\\,du$. Integration by parts reverses the product rule: $\\int u\\,dv=uv-\\int v\\,du$. Choosing $u$ and $dv$ is most of the work; the LIATE rule of thumb suggests algebraic factors for $u$ and exponential or trigonometric factors for $dv$.",
+        "A definite integral is a number, not a family of functions, so no constant $C$ appears. Swapping the limits changes the sign, and regions below the $x$-axis count as negative. That is why it is called signed area rather than geometric area.",
+        "If the interval is unbounded or the function blows up at a point, the integral is improper and defined by a limit. For example $\\int_1^\\infty \\frac{1}{x^p}\\,dx$ converges only for $p>1$, while $\\int_1^\\infty \\frac{1}{x}\\,dx$ diverges. Both integrands tend to zero; how fast they tend to zero decides convergence, not the mere fact that they do."
+      ],
+      "pitfalls": "Do not drop the constant of integration in an indefinite integral, and when you substitute limits, change them too; if you do not, convert back to the original variable at the end. Do not confuse the negative sign of an area below the axis with geometric area. For improper integrals, check convergence before computing: a limit cannot simply be moved inside the integral without justification.",
+      "examples": [
+        {
+          "problem": "Evaluate $\\int_0^2 (3x^2+2x)\\,dx$.",
+          "answer": "The integral equals 12.",
+          "answerMath": {
+            "plain": "12",
+            "pretty": "12",
+            "latex": "12"
+          },
+          "steps": [
+            {
+              "title": "Find an antiderivative",
+              "detail": "Reverse the power rule: the antiderivative of $x^n$ is $\\frac{x^{n+1}}{n+1}$, so $F(x)=x^3+x^2$.",
+              "math": {
+                "plain": "F(x) = x^3 + x^2",
+                "pretty": "F(x) = x³ + x²",
+                "latex": "F(x)=x^3+x^2"
+              }
+            },
+            {
+              "title": "Apply the fundamental theorem",
+              "detail": "Evaluate the antiderivative at the upper and lower limits and subtract.",
+              "math": {
+                "plain": "F(2) - F(0) = (8 + 4) - (0 + 0)",
+                "pretty": "F(2) − F(0) = (8 + 4) − (0 + 0)",
+                "latex": "F(2)-F(0)=(8+4)-(0+0)"
+              }
+            },
+            {
+              "title": "Simplify",
+              "detail": "A definite integral is a number, not a family of functions.",
+              "math": {
+                "plain": "12",
+                "pretty": "12",
+                "latex": "12"
+              }
+            },
+            {
+              "title": "Check by differentiating",
+              "detail": "Differentiate the antiderivative to recover the integrand.",
+              "math": {
+                "plain": "d/dx[x^3 + x^2] = 3x^2 + 2x",
+                "pretty": "d/dx[x³ + x²] = 3x² + 2x",
+                "latex": "\\frac{d}{dx}\\left(x^3+x^2\\right)=3x^2+2x"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Compute $\\int x e^x\\,dx$ by parts.",
+          "answer": "The answer is $e^x(x-1)+C$; differentiating it returns $xe^x$.",
+          "answerMath": {
+            "plain": "integral x*e^x dx = e^x*(x - 1) + C",
+            "pretty": "∫ x eˣ dx = eˣ(x − 1) + C",
+            "latex": "\\int x e^x\\,dx=e^x(x-1)+C"
+          },
+          "steps": [
+            {
+              "title": "Choose $u$ and $dv$",
+              "detail": "By LIATE, take the algebraic factor as $u$: $u=x$ and $dv=e^x\\,dx$.",
+              "math": {
+                "plain": "u = x,  dv = e^x dx",
+                "pretty": "u = x,   dv = eˣ dx",
+                "latex": "u=x,\\qquad dv=e^x\\,dx"
+              }
+            },
+            {
+              "title": "Compute $du$ and $v$",
+              "detail": "$du=dx$ and $v=e^x$.",
+              "math": {
+                "plain": "du = dx,  v = e^x",
+                "pretty": "du = dx,   v = eˣ",
+                "latex": "du=dx,\\qquad v=e^x"
+              }
+            },
+            {
+              "title": "Write the parts formula",
+              "detail": "$\\int u\\,dv=uv-\\int v\\,du$, so $\\int xe^x\\,dx=xe^x-\\int e^x\\,dx$.",
+              "math": {
+                "plain": "integral x*e^x dx = x*e^x - integral e^x dx",
+                "pretty": "∫ x eˣ dx = x eˣ − ∫ eˣ dx",
+                "latex": "\\int x e^x\\,dx=xe^x-\\int e^x\\,dx"
+              }
+            },
+            {
+              "title": "Integrate what is left",
+              "detail": "$\\int e^x\\,dx=e^x$, so the answer is $e^x(x-1)+C$.",
+              "math": {
+                "plain": "e^x*(x - 1) + C",
+                "pretty": "eˣ(x − 1) + C",
+                "latex": "e^x(x-1)+C"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Integral",
+          "page": 6
+        },
+        {
+          "label": "Integral applications",
+          "page": 24
+        },
+        {
+          "label": "Techniques of integration",
+          "page": 97
+        }
+      ]
+    },
+    {
+      "id": "ode_types",
+      "section": "differentialEquations",
+      "group": "firstOrder",
+      "title": "Classifying differential equations",
+      "subtitle": "Order, linearity, homogeneity, initial value problems, and the map that leads to the right solution method.",
+      "shortAnswer": "A differential equation links an unknown function to its derivatives. Three questions identify its type: the highest derivative (order), whether it is linear, and whether the right-hand side is zero. The general solution carries as many arbitrary constants as the order.",
+      "shortMath": {
+        "plain": "a_n(x)*y^(n) + ... + a_1(x)*y' + a_0(x)*y = g(x)",
+        "pretty": "aₙ(x)y⁽ⁿ⁾ + … + a₁(x)y′ + a₀(x)y = g(x)",
+        "latex": "a_n(x)y^{(n)}+\\cdots+a_1(x)y'+a_0(x)y=g(x)"
+      },
+      "keyIdeas": [
+        "Order is the highest derivative and fixes the number of constants in the general solution.",
+        "Linear means $y$ and its derivatives appear to the first power with coefficients depending on $x$.",
+        "Homogeneous means the right-hand side is zero; a nonhomogeneous equation adds a particular solution.",
+        "An initial condition pins one point; boundary conditions pin two.",
+        "The first-order families are separable, linear, exact, homogeneous and Bernoulli."
+      ],
+      "theory": [
+        "A solution of a differential equation is a function, not a number. The function $y=\\phi(x)$ solves the equation on an interval $I$ if substitution makes the equation true on all of $I$. The general solution contains as many arbitrary constants as the order, and each particular solution is selected by an initial or boundary condition.",
+        "Order is the highest derivative present. An equation is linear when it can be written $a_n(x)y^{(n)}+\\cdots+a_1(x)y'+a_0(x)y=g(x)$, so that $y$ and its derivatives appear only to the first power with coefficients depending on $x$ alone. If $g(x)=0$ the equation is homogeneous, otherwise nonhomogeneous. Linear equations obey superposition: a linear combination of solutions is again a solution.",
+        "First-order equations come in a small set of families. Separable: $y'=f(x)g(y)$. Linear: $y'+P(x)y=Q(x)$. Exact: $M(x,y)\\,dx+N(x,y)\\,dy=0$ with $M_y=N_x$. Homogeneous: $y'=f(y/x)$. Bernoulli: $y'+P(x)y=Q(x)y^n$. Each family has its own substitution or integrating factor; identifying the family is half of the solution.",
+        "An initial value problem adds the value of the function and enough derivatives at one point. The existence and uniqueness theorem says that if $f$ and $\\partial f/\\partial y$ are continuous on a rectangle around the initial point, a unique solution exists. The condition is sufficient, not necessary: failing the test does not prove that uniqueness fails. In a boundary value problem the conditions sit at two different points, and there may be no solution, one solution, or infinitely many.",
+        "For second and higher order equations, a homogeneous equation with constant coefficients becomes a characteristic equation. Distinct real roots give a combination of exponentials, complex roots bring sine and cosine, and a repeated root adds a factor $x$. For a nonhomogeneous equation the general solution is the homogeneous solution plus one particular solution: $y=y_h+y_p$.",
+        "When the coefficients are not constant, other methods take over: power series about an ordinary point, the Frobenius method about a regular singular point, and the Laplace transform for initial value problems with step or impulse input. The shape of the equation and the type of conditions choose the method, not personal taste."
+      ],
+      "pitfalls": "Do not confuse order with degree; order is the highest derivative. Terms such as $y\\,y'$ or $\\sin y$ make the equation nonlinear even when each factor looks linear on its own. In a nonhomogeneous equation do not forget the particular solution, and when you divide by an expression, treat separately the cases where it vanishes (for instance $y=0$ in a separable equation).",
+      "examples": [
+        {
+          "problem": "Classify $y''+3y'+2y=e^x$ and write its general solution.",
+          "answer": "It is linear, second order, nonhomogeneous, with constant coefficients. The general solution is $y=C_1e^{-x}+C_2e^{-2x}+\\frac{e^x}{6}$.",
+          "answerMath": {
+            "plain": "y = C_1 e^(-x) + C_2 e^(-2x) + e^x/6",
+            "pretty": "y = C₁e⁻ˣ + C₂e⁻²ˣ + eˣ/6",
+            "latex": "y=C_1e^{-x}+C_2e^{-2x}+\\frac{e^x}{6}"
+          },
+          "steps": [
+            {
+              "title": "Identify the order",
+              "detail": "The highest derivative is $y''$, so the order is two.",
+              "math": {
+                "plain": "order = 2",
+                "pretty": "order = 2",
+                "latex": "\\text{order}=2"
+              }
+            },
+            {
+              "title": "Check linearity and homogeneity",
+              "detail": "$y$, $y'$ and $y''$ appear to the first power with constant coefficients, and the right side $e^x$ is nonzero, so it is nonhomogeneous.",
+              "math": {
+                "plain": "linear, nonhomogeneous, constant coefficients",
+                "pretty": "linear, nonhomogeneous, constant coefficients",
+                "latex": "\\text{linear, nonhomogeneous, constant coefficients}"
+              }
+            },
+            {
+              "title": "Solve the homogeneous equation",
+              "detail": "The characteristic equation is $r^2+3r+2=0$ with roots $-1$ and $-2$.",
+              "math": {
+                "plain": "r = -1, -2  =>  y_h = C_1 e^(-x) + C_2 e^(-2x)",
+                "pretty": "r = −1, −2  ⇒  yₕ = C₁e⁻ˣ + C₂e⁻²ˣ",
+                "latex": "r=-1,-2\\;\\Rightarrow\\;y_h=C_1e^{-x}+C_2e^{-2x}"
+              }
+            },
+            {
+              "title": "Find a particular solution",
+              "detail": "Guess $y_p=Ae^x$; substitution gives $6Ae^x=e^x$, so $A=\\frac16$.",
+              "math": {
+                "plain": "A = 1/6  =>  y_p = e^x/6",
+                "pretty": "A = 1/6  ⇒  yₚ = eˣ/6",
+                "latex": "A=\\frac16\\;\\Rightarrow\\;y_p=\\frac{e^x}{6}"
+              }
+            },
+            {
+              "title": "Add the two parts",
+              "detail": "The general solution is the homogeneous solution plus the particular solution.",
+              "math": {
+                "plain": "y = C_1 e^(-x) + C_2 e^(-2x) + e^x/6",
+                "pretty": "y = C₁e⁻ˣ + C₂e⁻²ˣ + eˣ/6",
+                "latex": "y=C_1e^{-x}+C_2e^{-2x}+\\frac{e^x}{6}"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Solve the separable equation $y'=xy^2$ with $y(0)=1$.",
+          "answer": "Separation and integration give $-\\frac1y=\\frac{x^2}{2}+C$. The initial condition sets $C=-1$, so $y=\\frac{2}{2-x^2}$.",
+          "answerMath": {
+            "plain": "y = 2/(2 - x^2)",
+            "pretty": "y = 2/(2 − x²)",
+            "latex": "y=\\frac{2}{2-x^2}"
+          },
+          "steps": [
+            {
+              "title": "Recognise the family",
+              "detail": "The right side is a product of a function of $x$ and a function of $y$, so the equation is separable.",
+              "math": {
+                "plain": "y' = x*y^2",
+                "pretty": "y′ = x·y²",
+                "latex": "y'=xy^2"
+              }
+            },
+            {
+              "title": "Separate the variables",
+              "detail": "Divide by $y^2$ and multiply by $dx$: $\\frac{dy}{y^2}=x\\,dx$.",
+              "math": {
+                "plain": "dy/y^2 = x dx",
+                "pretty": "dy/y² = x dx",
+                "latex": "\\frac{dy}{y^2}=x\\,dx"
+              }
+            },
+            {
+              "title": "Integrate",
+              "detail": "$\\int y^{-2}dy=\\int x\\,dx$, so $-\\frac1y=\\frac{x^2}{2}+C$.",
+              "math": {
+                "plain": "-1/y = x^2/2 + C",
+                "pretty": "−1/y = x²/2 + C",
+                "latex": "-\\frac1y=\\frac{x^2}{2}+C"
+              }
+            },
+            {
+              "title": "Apply the initial condition",
+              "detail": "$y(0)=1$ gives $-1=C$.",
+              "math": {
+                "plain": "y(0) = 1  =>  C = -1",
+                "pretty": "y(0) = 1  ⇒  C = −1",
+                "latex": "y(0)=1\\;\\Rightarrow\\;C=-1"
+              }
+            },
+            {
+              "title": "Solve for $y$",
+              "detail": "$y=\\frac{2}{2-x^2}$, valid up to the approach of $x=\\sqrt2$.",
+              "math": {
+                "plain": "y = 2/(2 - x^2)",
+                "pretty": "y = 2/(2 − x²)",
+                "latex": "y=\\frac{2}{2-x^2}"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Solve an equation",
+          "page": 2
+        },
+        {
+          "label": "Wronskian",
+          "page": 3
+        },
+        {
+          "label": "Laplace transform",
+          "page": 37
+        },
+        {
+          "label": "Power series solutions",
+          "page": 32
+        },
+        {
+          "label": "Classical Runge–Kutta (RK4)",
+          "page": 43
+        }
+      ]
+    },
+    {
+      "id": "ode_applications",
+      "section": "differentialEquations",
+      "group": "modelling",
+      "title": "Modelling with differential equations",
+      "subtitle": "Turn a physical law into an equation, solve it, apply the initial condition, and read the prediction in the right units.",
+      "shortAnswer": "Modelling is the translation of a physical law into a differential equation. The route is always the same: define variables and units, write the conservation or balance law, solve, apply the initial condition, and interpret the answer with its units and range of validity.",
+      "shortMath": {
+        "plain": "model -> solve -> initial condition -> interpret",
+        "pretty": "model → solve → initial condition → interpret",
+        "latex": "\\text{model}\\to\\text{solve}\\to\\text{initial condition}\\to\\text{interpret}"
+      },
+      "keyIdeas": [
+        "State the assumptions and units before writing the equation.",
+        "Exponential growth and decay come from $\\frac{dy}{dt}=ky$ and have a fixed doubling time.",
+        "Newton cooling and the mixing tank both reduce to a first-order linear equation.",
+        "A mass-spring system and an LRC circuit share one equation; resonance occurs when the forcing matches the natural frequency.",
+        "Logistic growth gives an S-curve and a stable equilibrium at the carrying capacity $K$."
+      ],
+      "theory": [
+        "Before any algebra, decide what is conserved: mass, energy, heat or momentum. The rate of change of a quantity equals what comes in minus what goes out. Simplifying assumptions (perfect mixing, drag proportional to speed, constant ambient temperature) must be stated explicitly, because the validity of the answer depends on them.",
+        "The simplest model is exponential growth or decay: $\\frac{dy}{dt}=ky$, with solution $y(t)=y_0e^{kt}$. For $k>0$ the quantity grows, for $k<0$ it decays, and the doubling time is $\\frac{\\ln 2}{k}$. The model holds only while resources are unlimited; real populations bend away as limits appear.",
+        "Newton's law of cooling says the rate of change of temperature is proportional to the difference from the surroundings: $\\frac{dT}{dt}=-k(T-T_m)$. The solution $T(t)=T_m+(T_0-T_m)e^{-kt}$ approaches the ambient temperature exponentially, never crossing it. A well-mixed tank has the same structure, with $Q(t)$ the mass of dissolved substance.",
+        "A mechanical oscillator is written with $m\\frac{d^2y}{dt^2}$ and damping with $\\gamma\\frac{dy}{dt}$: $m\\frac{d^2y}{dt^2}+\\gamma\\frac{dy}{dt}+ky=F(t)$. The natural frequency is $\\omega_0=\\sqrt{k/m}$. When the forcing frequency matches it, the amplitude grows without bound in the undamped model; that is resonance. The series LRC circuit obeys exactly the same equation with $L$, $R$ and $1/C$, so mechanical intuition carries over to electricity.",
+        "Logistic growth adds a carrying capacity: $\\frac{dP}{dt}=rP\\left(1-\\frac{P}{K}\\right)$. It is nearly exponential for small populations, slows near $K$, and produces the S-curve. The equilibrium $P=K$ is stable, because for $P>K$ the derivative is negative and pushes the population back."
+      ],
+      "pitfalls": "Keep the units consistent and check at the end that the answer is physically sensible; a temperature below absolute zero or a negative population signals an algebra or sign error. Estimate model constants from data, not from guesswork. In damped systems distinguish underdamped, critically damped and overdamped cases, because the shape of the solution differs completely.",
+      "examples": [
+        {
+          "problem": "A cup of coffee at 90 degrees sits in a room at 20 degrees with cooling constant $k=0.1$ per minute. What is its temperature after 10 minutes?",
+          "answer": "The temperature is $T(10)=20+70e^{-1}\\approx 45.8$ degrees.",
+          "answerMath": {
+            "plain": "T(10) = 20 + 70 e^(-1) ~= 45.8",
+            "pretty": "T(10) = 20 + 70e⁻¹ ≈ 45.8",
+            "latex": "T(10)=20+70e^{-1}\\approx 45.8"
+          },
+          "steps": [
+            {
+              "title": "Write the cooling law",
+              "detail": "The rate of cooling is proportional to the difference from the room temperature.",
+              "math": {
+                "plain": "T' = -k(T - T_m)",
+                "pretty": "T′ = −k(T − Tₘ)",
+                "latex": "T'=-k(T-T_m)"
+              }
+            },
+            {
+              "title": "Solve the linear equation",
+              "detail": "The general solution has one constant, fixed by the initial condition.",
+              "math": {
+                "plain": "T(t) = T_m + C e^(-kt)",
+                "pretty": "T(t) = Tₘ + C e⁻ᵏᵗ",
+                "latex": "T(t)=T_m+Ce^{-kt}"
+              }
+            },
+            {
+              "title": "Apply the initial temperature",
+              "detail": "At $t=0$, $T=90$, so $C=90-20=70$.",
+              "math": {
+                "plain": "T(t) = 20 + 70 e^(-0.1 t)",
+                "pretty": "T(t) = 20 + 70e⁻⁰·¹ᵗ",
+                "latex": "T(t)=20+70e^{-0.1t}"
+              }
+            },
+            {
+              "title": "Evaluate at the requested time",
+              "detail": "Substitute the time and keep the units.",
+              "math": {
+                "plain": "T(10) = 20 + 70 e^(-1) ~= 45.8",
+                "pretty": "T(10) = 20 + 70e⁻¹ ≈ 45.8",
+                "latex": "T(10)=20+70e^{-1}\\approx 45.8"
+              }
+            },
+            {
+              "title": "Interpret the answer",
+              "detail": "The cup is still warmer than the room and approaches 20 degrees as $t$ grows.",
+              "math": {
+                "plain": "T -> 20,  t -> inf",
+                "pretty": "T → 20,   t → ∞",
+                "latex": "T\\to 20,\\quad t\\to\\infty"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "A population of 100 grows at 2 percent per year. Find the exponential model and the doubling time.",
+          "answer": "$P(t)=100e^{0.02t}$ and the doubling time is $t=\\frac{\\ln 2}{0.02}\\approx 34.7$ years.",
+          "answerMath": {
+            "plain": "P(t) = 100 e^(0.02 t),  t_double = ln(2)/0.02 ~= 34.7",
+            "pretty": "P(t) = 100e⁰·⁰²ᵗ,   t₂ ≈ 34.7",
+            "latex": "P(t)=100e^{0.02t},\\qquad t_{2}=\\frac{\\ln 2}{0.02}\\approx 34.7"
+          },
+          "steps": [
+            {
+              "title": "Write the model",
+              "detail": "The growth rate is proportional to the population: $P'=0.02P$ with $P(0)=100$.",
+              "math": {
+                "plain": "P' = 0.02 P,  P(0) = 100",
+                "pretty": "P′ = 0.02P,   P(0) = 100",
+                "latex": "P'=0.02P,\\qquad P(0)=100"
+              }
+            },
+            {
+              "title": "Solve",
+              "detail": "The solution is $P(t)=100e^{0.02t}$.",
+              "math": {
+                "plain": "P(t) = 100 e^(0.02 t)",
+                "pretty": "P(t) = 100e⁰·⁰²ᵗ",
+                "latex": "P(t)=100e^{0.02t}"
+              }
+            },
+            {
+              "title": "Write the doubling condition",
+              "detail": "$200=100e^{0.02t}$.",
+              "math": {
+                "plain": "200 = 100 e^(0.02 t)",
+                "pretty": "200 = 100e⁰·⁰²ᵗ",
+                "latex": "200=100e^{0.02t}"
+              }
+            },
+            {
+              "title": "Solve for the time",
+              "detail": "$e^{0.02t}=2$, so $t=\\frac{\\ln 2}{0.02}\\approx 34.7$.",
+              "math": {
+                "plain": "t = ln(2)/0.02 ~= 34.7",
+                "pretty": "t = ln2 / 0.02 ≈ 34.7",
+                "latex": "t=\\frac{\\ln 2}{0.02}\\approx 34.7"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Growth & decay",
+          "page": 46
+        },
+        {
+          "label": "Newton's law of cooling",
+          "page": 47
+        },
+        {
+          "label": "Logistic population",
+          "page": 48
+        },
+        {
+          "label": "Mixing problems",
+          "page": 49
+        },
+        {
+          "label": "Spring–mass systems",
+          "page": 50
+        },
+        {
+          "label": "Electrical circuits",
+          "page": 52
+        }
+      ]
+    },
+    {
+      "id": "first_order",
+      "section": "differentialEquations",
+      "group": "firstOrder",
+      "title": "Solving first-order equations",
+      "subtitle": "Separable, linear, exact and Bernoulli equations, and the integrating factor that solves the linear family.",
+      "shortAnswer": "A first-order equation contains $y'$ but no higher derivative. Most textbook problems belong to four families: separable, linear, exact and Bernoulli. Classify first, apply the matching method, and use the initial condition to fix the constant.",
+      "shortMath": {
+        "plain": "y' + P(x) y = Q(x),   mu(x) = e^(integral P dx)",
+        "pretty": "y′ + P(x)y = Q(x),   μ(x) = e^(∫P dx)",
+        "latex": "y'+P(x)y=Q(x),\\qquad \\mu(x)=e^{\\int P(x)\\,dx}"
+      },
+      "keyIdeas": [
+        "A separable equation is solved by integrating $\\frac{dy}{g(y)}=f(x)\\,dx$ on both sides, one variable at a time.",
+        "A linear equation $y'+P(x)y=Q(x)$ becomes exact after multiplying by $\\mu(x)=e^{\\int P\\,dx}$.",
+        "An exact equation $M\\,dx+N\\,dy=0$ has a potential $F$ with $F_x=M$, $F_y=N$, and its solutions are the level curves $F(x,y)=C$.",
+        "Bernoulli equations $y'+Py=Qy^n$ become linear under the substitution $v=y^{1-n}$.",
+        "The interval of validity is the largest interval around $x_0$ where $P$, $Q$ and the initial point stay continuous."
+      ],
+      "theory": [
+        "A first-order equation relates $x$, $y$ and $y'$ only. Geometrically it assigns a slope to every point of the plane, so its solutions are curves that follow this slope field. The general solution carries one arbitrary constant, and a single initial condition selects one curve from the family.",
+        "For the linear equation $y'+P(x)y=Q(x)$ multiply by $\\mu(x)=e^{\\int P(x)\\,dx}$. The left side collapses to $(\\mu y)'=\\mu Q$, so $y=\\frac{1}{\\mu}\\int \\mu Q\\,dx$. This is the most useful formula of the chapter: every linear problem is one integration away from its answer.",
+        "A separable equation $y'=f(x)g(y)$ is solved by separating variables, $\\frac{dy}{g(y)}=f(x)\\,dx$, and integrating. The constant appears on one side. An implicit answer is acceptable until the initial condition lets you solve for $y$ explicitly.",
+        "An exact equation $M\\,dx+N\\,dy=0$ satisfies $M_y=N_x$. Then there is a potential $F$ with $F_x=M$ and $F_y=N$, found by integrating $M$ in $x$ and matching the remaining terms. Solutions are the level curves $F(x,y)=C$. When the equation is not exact, an integrating factor that depends on $x$ alone or on $y$ alone often repairs it.",
+        "Bernoulli equations have the form $y'+P(x)y=Q(x)y^n$ with $n\\ne0,1$. The substitution $v=y^{1-n}$ produces the linear equation $v'+(1-n)Pv=(1-n)Q$. The same substitution explains why $n=1$ is already linear and $n=0$ is separable.",
+        "Existence and uniqueness are local. If $P$ and $Q$ are continuous on an interval containing $x_0$, the linear problem has exactly one solution there. For nonlinear equations the hypothesis is continuity of $f$ and $\\partial f/\\partial y$. The guarantee holds only inside the rectangle, so the interval can be short: the solution of $y'=y^2$ blows up in finite time."
+      ],
+      "pitfalls": "Do not divide by $y$ or by $g(y)$ before checking the constant solutions, because $y=0$ may satisfy the equation and still disappear from the divided form. When you build an integrating factor, read $P$ from the coefficient of $y$ in standard form, not from the original equation.",
+      "examples": [
+        {
+          "problem": "Solve the initial value problem $y'+2y=4x$, $y(0)=3$.",
+          "answer": "The integrating factor is $e^{2x}$ and the solution is $y=2x-1+4e^{-2x}$, defined for every real $x$.",
+          "answerMath": {
+            "plain": "y = 2x - 1 + 4 e^(-2x)",
+            "pretty": "y = 2x − 1 + 4e⁻²ˣ",
+            "latex": "y=2x-1+4e^{-2x}"
+          },
+          "steps": [
+            {
+              "title": "Write the equation in standard form",
+              "detail": "The coefficient of $y$ is already $P(x)=2$ and the right side is $Q(x)=4x$, so the equation is linear.",
+              "math": {
+                "plain": "y' + 2y = 4x",
+                "pretty": "y′ + 2y = 4x",
+                "latex": "y'+2y=4x"
+              }
+            },
+            {
+              "title": "Compute the integrating factor",
+              "detail": "$\\mu(x)=e^{\\int 2\\,dx}=e^{2x}$. Multiplying the equation by $e^{2x}$ is the key step.",
+              "math": {
+                "plain": "mu = e^(2x)",
+                "pretty": "μ = e²ˣ",
+                "latex": "\\mu=e^{2x}"
+              }
+            },
+            {
+              "title": "Collapse the left side",
+              "detail": "$(e^{2x}y)'=4xe^{2x}$. The product rule shows that the two terms on the left are exactly the derivative of $e^{2x}y$.",
+              "math": {
+                "plain": "(e^(2x)*y)' = 4x*e^(2x)",
+                "pretty": "(e²ˣy)′ = 4x e²ˣ",
+                "latex": "(e^{2x}y)'=4xe^{2x}"
+              }
+            },
+            {
+              "title": "Integrate both sides",
+              "detail": "$e^{2x}y=\\int 4xe^{2x}\\,dx=2xe^{2x}-e^{2x}+C$, using integration by parts once.",
+              "math": {
+                "plain": "e^(2x)*y = e^(2x)*(2x - 1) + C",
+                "pretty": "e²ˣy = e²ˣ(2x − 1) + C",
+                "latex": "e^{2x}y=e^{2x}(2x-1)+C"
+              }
+            },
+            {
+              "title": "Apply the initial condition",
+              "detail": "At $x=0$ and $y=3$ we get $3=-1+C$, so $C=4$. Hence $y=2x-1+4e^{-2x}$.",
+              "math": {
+                "plain": "y(0) = 3  =>  C = 4",
+                "pretty": "y(0) = 3  ⇒  C = 4",
+                "latex": "y(0)=3\\;\\Rightarrow\\;C=4"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Solve $y'+\\frac{1}{x}y=y^2$ with $y(1)=1$.",
+          "answer": "$y=\\frac{1}{x(1-\\ln x)}$, valid on the interval $0<x<e$.",
+          "answerMath": {
+            "plain": "y = 1 / (x*(1 - ln(x)))",
+            "pretty": "y = 1 / (x(1 − ln x))",
+            "latex": "y=\\frac{1}{x\\left(1-\\ln x\\right)}"
+          },
+          "steps": [
+            {
+              "title": "Recognise the Bernoulli equation",
+              "detail": "This is Bernoulli with $n=2$, $P=1/x$ and $Q=1$. The substitution $v=y^{1-2}=y^{-1}$ linearises it.",
+              "math": {
+                "plain": "y' + y/x = y^2",
+                "pretty": "y′ + y/x = y²",
+                "latex": "y'+\\frac1x y=y^2"
+              }
+            },
+            {
+              "title": "Substitute $v=1/y$",
+              "detail": "Differentiating gives $v'=-y'/y^2$. Dividing the original equation by $y^2$ produces the linear equation $v'-\\frac{1}{x}v=-1$.",
+              "math": {
+                "plain": "v = 1/y  =>  v' - v/x = -1",
+                "pretty": "v = 1/y  ⇒  v′ − v/x = −1",
+                "latex": "v=\\frac1y\\;\\Rightarrow\\;v'-\\frac1x v=-1"
+              }
+            },
+            {
+              "title": "Solve the linear equation",
+              "detail": "The integrating factor is $\\mu=e^{\\int -1/x\\,dx}=1/x$, so $(v/x)'=-1/x$ and $v/x=-\\ln x+C$.",
+              "math": {
+                "plain": "mu = 1/x",
+                "pretty": "μ = 1/x",
+                "latex": "\\mu=\\frac1x"
+              }
+            },
+            {
+              "title": "Return to $y$",
+              "detail": "$v=x(C-\\ln x)$, therefore $y=\\frac{1}{x(C-\\ln x)}$.",
+              "math": {
+                "plain": "v/x = -ln(x) + C",
+                "pretty": "v/x = −ln x + C",
+                "latex": "\\frac{v}{x}=-\\ln x+C"
+              }
+            },
+            {
+              "title": "Apply $y(1)=1$",
+              "detail": "$1=\\frac{1}{C}$ forces $C=1$. The solution exists while $1-\\ln x>0$, that is on $0<x<e$.",
+              "math": {
+                "plain": "y(1) = 1  =>  C = 1",
+                "pretty": "y(1) = 1  ⇒  C = 1",
+                "latex": "y(1)=1\\;\\Rightarrow\\;C=1"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Solve an equation",
+          "page": 2
+        },
+        {
+          "label": "Mixing problems",
+          "page": 49
+        },
+        {
+          "label": "Techniques of integration",
+          "page": 97
+        }
+      ]
+    },
+    {
+      "id": "second_order",
+      "section": "differentialEquations",
+      "group": "secondOrder",
+      "title": "Solving second-order equations",
+      "subtitle": "Characteristic roots, undetermined coefficients and variation of parameters for constant-coefficient equations.",
+      "shortAnswer": "A second-order linear equation needs two independent solutions. Solve the homogeneous equation through its characteristic polynomial, add one particular solution of the forcing, then use two initial conditions to fix the two constants.",
+      "shortMath": {
+        "plain": "a y'' + b y' + c y = g(x)",
+        "pretty": "a y″ + b y′ + c y = g(x)",
+        "latex": "ay''+by'+cy=g(x)"
+      },
+      "keyIdeas": [
+        "The characteristic equation $ar^2+br+c=0$ turns the differential equation into algebra; its roots decide the shape of the solution.",
+        "Distinct real roots give $e^{r_1x}$ and $e^{r_2x}$; a double root adds $xe^{rx}$; complex roots give $e^{\\alpha x}\\cos\\beta x$ and $e^{\\alpha x}\\sin\\beta x$.",
+        "The general solution is $y=y_h+y_p$: the homogeneous part plus any one particular solution.",
+        "Undetermined coefficients guesses $y_p$ from the shape of $g(x)$; variation of parameters works for every continuous $g$.",
+        "Two initial conditions, or two boundary conditions, fix $C_1$ and $C_2$."
+      ],
+      "theory": [
+        "A second-order linear equation is $a(x)y''+b(x)y'+c(x)y=g(x)$. On an interval where $a\\ne0$ and the coefficients are continuous, the solution space of the homogeneous equation is two-dimensional: every solution is $C_1y_1+C_2y_2$ for two independent solutions.",
+        "With constant coefficients, substitute $y=e^{rx}$ and obtain $ar^2+br+c=0$. Three cases follow. Distinct real roots give two exponentials. A repeated root $r$ gives $e^{rx}$ and $xe^{rx}$, because one solution alone cannot span the space. Complex roots $\\alpha\\pm i\\beta$ give $e^{\\alpha x}\\cos\\beta x$ and $e^{\\alpha x}\\sin\\beta x$, which is Euler's formula applied to the complex exponentials.",
+        "For a nonhomogeneous equation the general solution is $y_h+y_p$. Undetermined coefficients is the fast route when $g$ is a polynomial, an exponential, a sine, a cosine or a product of these. Guess the same shape with unknown constants, substitute, and match coefficients. If the guess duplicates a homogeneous solution, multiply it by $x$; a second duplication needs $x^2$.",
+        "Variation of parameters covers every continuous forcing. With a fundamental set $y_1,y_2$ and Wronskian $W=y_1y_2'-y_1'y_2$, a particular solution is $y_p=-y_1\\int\\frac{y_2g}{aW}\\,dx+y_2\\int\\frac{y_1g}{aW}\\,dx$. It is slower than guessing but it never fails.",
+        "The Wronskian measures independence: two solutions form a fundamental set exactly when $W\\ne0$. Abel's identity says $W(x)=W(x_0)\\exp\\left(-\\int_{x_0}^{x}\\frac{b}{a}\\,ds\\right)$, so the Wronskian is either always zero or never zero on the interval.",
+        "Initial conditions fix the constants at one point and give an initial value problem. Boundary conditions fix values at two different points and may give no solution or infinitely many. That difference is why boundary value problems need their own theory, developed in Chapter 11."
+      ],
+      "pitfalls": "Do not multiply $y_h$ by $y_p$; the solutions are added. When the forcing duplicates a homogeneous solution, forgetting the extra factor $x$ leaves an equation with no solution for the constants. Also divide by $a$ before reading off $P=b/a$ and $Q=c/a$.",
+      "examples": [
+        {
+          "problem": "Solve $y''-y'-2y=4x^2$ with $y(0)=0$ and $y'(0)=0$.",
+          "answer": "$y=\\frac{1}{3}e^{2x}+\\frac{8}{3}e^{-x}-2x^2+2x-3$.",
+          "answerMath": {
+            "plain": "y = (1/3) e^(2x) + (8/3) e^(-x) - 2x^2 + 2x - 3",
+            "pretty": "y = ⅓e²ˣ + ⅓·8e⁻ˣ − 2x² + 2x − 3",
+            "latex": "y=\\frac13e^{2x}+\\frac83e^{-x}-2x^2+2x-3"
+          },
+          "steps": [
+            {
+              "title": "Solve the characteristic equation",
+              "detail": "$r^2-r-2=(r-2)(r+1)=0$, so the roots are $r=2$ and $r=-1$.",
+              "math": {
+                "plain": "r^2 - r - 2 = 0  =>  r = 2, -1",
+                "pretty": "r² − r − 2 = 0  ⇒  r = 2, −1",
+                "latex": "r^2-r-2=0\\;\\Rightarrow\\;r=2,-1"
+              }
+            },
+            {
+              "title": "Write the homogeneous solution",
+              "detail": "$y_h=C_1e^{2x}+C_2e^{-x}$. The two exponentials are independent because the roots differ.",
+              "math": {
+                "plain": "y_h = C_1 e^(2x) + C_2 e^(-x)",
+                "pretty": "yₕ = C₁e²ˣ + C₂e⁻ˣ",
+                "latex": "y_h=C_1e^{2x}+C_2e^{-x}"
+              }
+            },
+            {
+              "title": "Guess a particular solution",
+              "detail": "The forcing is a polynomial of degree two, so try $y_p=Ax^2+Bx+C$. Substitution gives $A=-2$, $B=2$ and $C=-3$.",
+              "math": {
+                "plain": "y_p = -2x^2 + 2x - 3",
+                "pretty": "yₚ = −2x² + 2x − 3",
+                "latex": "y_p=-2x^2+2x-3"
+              }
+            },
+            {
+              "title": "Form the general solution",
+              "detail": "$y=C_1e^{2x}+C_2e^{-x}-2x^2+2x-3$.",
+              "math": {
+                "plain": "y(0) = 0,  y'(0) = 0",
+                "pretty": "y(0) = 0,   y′(0) = 0",
+                "latex": "y(0)=0,\\qquad y'(0)=0"
+              }
+            },
+            {
+              "title": "Apply both initial conditions",
+              "detail": "$y(0)=C_1+C_2-3=0$ and $y'(0)=2C_1-C_2+2=0$ give $C_1=\\frac{1}{3}$ and $C_2=\\frac{8}{3}$.",
+              "math": {
+                "plain": "C_1 = 1/3,  C_2 = 8/3",
+                "pretty": "C₁ = 1/3,   C₂ = 8/3",
+                "latex": "C_1=\\frac13,\\qquad C_2=\\frac83"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Solve $y''+4y=3\\cos 2x$ with $y(0)=1$ and $y'(0)=0$.",
+          "answer": "$y=\\cos 2x+\\frac{3}{4}x\\sin 2x$.",
+          "answerMath": {
+            "plain": "y = cos(2x) + (3/4) x sin(2x)",
+            "pretty": "y = cos 2x + (3/4)x sin 2x",
+            "latex": "y=\\cos 2x+\\frac34 x\\sin 2x"
+          },
+          "steps": [
+            {
+              "title": "Find the homogeneous roots",
+              "detail": "$r^2+4=0$ gives $r=\\pm2i$, so $y_h=C_1\\cos 2x+C_2\\sin 2x$.",
+              "math": {
+                "plain": "r^2 + 4 = 0  =>  r = +/-2i",
+                "pretty": "r² + 4 = 0  ⇒  r = ±2i",
+                "latex": "r^2+4=0\\;\\Rightarrow\\;r=\\pm 2i"
+              }
+            },
+            {
+              "title": "Notice the resonance",
+              "detail": "The forcing $\\cos 2x$ already solves the homogeneous equation, so the usual guess fails. Multiply by $x$ and try $y_p=Ax\\sin 2x$.",
+              "math": {
+                "plain": "y_p = A x sin(2x)",
+                "pretty": "yₚ = A x sin 2x",
+                "latex": "y_p=Ax\\sin 2x"
+              }
+            },
+            {
+              "title": "Substitute and match",
+              "detail": "$y_p''+4y_p=4A\\cos 2x=3\\cos 2x$, hence $A=\\frac{3}{4}$.",
+              "math": {
+                "plain": "y_p'' + 4 y_p = 4A cos(2x) = 3 cos(2x)",
+                "pretty": "yₚ″ + 4yₚ = 4A cos 2x = 3 cos 2x",
+                "latex": "y_p''+4y_p=4A\\cos 2x=3\\cos 2x"
+              }
+            },
+            {
+              "title": "Write the general solution",
+              "detail": "$y=C_1\\cos 2x+C_2\\sin 2x+\\frac{3}{4}x\\sin 2x$.",
+              "math": {
+                "plain": "A = 3/4",
+                "pretty": "A = 3/4",
+                "latex": "A=\\frac34"
+              }
+            },
+            {
+              "title": "Apply the initial conditions",
+              "detail": "$y(0)=C_1=1$. Differentiating gives $y'(0)=2C_2$, so $C_2=0$.",
+              "math": {
+                "plain": "y(0) = 1,  y'(0) = 0  =>  C_1 = 1, C_2 = 0",
+                "pretty": "y(0) = 1,   y′(0) = 0  ⇒  C₁ = 1, C₂ = 0",
+                "latex": "y(0)=1,\\;y'(0)=0\\;\\Rightarrow\\;C_1=1,\\;C_2=0"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Solve an equation",
+          "page": 2
+        },
+        {
+          "label": "Wronskian",
+          "page": 3
+        },
+        {
+          "label": "Spring–mass systems",
+          "page": 50
+        }
+      ]
+    },
+    {
+      "id": "laplace",
+      "section": "differentialEquations",
+      "group": "secondOrder",
+      "title": "The Laplace transform",
+      "subtitle": "Turning differential equations into algebra, including discontinuous and impulsive forcing.",
+      "shortAnswer": "$\\mathcal{L}\\{y\\}(s)=\\int_0^\\infty e^{-st}y(t)\\,dt$ converts differentiation into multiplication by $s$. Solve the resulting algebraic equation for $Y(s)$, then invert it, using partial fractions or a table, to recover $y(t)$.",
+      "shortMath": {
+        "plain": "L{f}(s) = integral_0^inf e^(-s t) f(t) dt",
+        "pretty": "ℒ{f}(s) = ∫₀^∞ e⁻ˢᵗ f(t) dt",
+        "latex": "\\mathcal{L}\\{f\\}(s)=\\int_0^\\infty e^{-st}f(t)\\,dt"
+      },
+      "keyIdeas": [
+        "The transform replaces $y'$ by $sY-y(0)$ and $y''$ by $s^2Y-sy(0)-y'(0)$, so initial conditions enter at the start.",
+        "Step functions are handled by the second shifting theorem: multiplication by $e^{-cs}$ delays a function by $c$.",
+        "Partial fractions turn a rational $Y(s)$ into table entries; every linear factor, repeated factor and quadratic factor has its own inverse.",
+        "An impulse is a Dirac delta, and $\\mathcal{L}\\{\\delta(t-c)\\}=e^{-cs}$, which is why impulses are easy in the $s$-domain.",
+        "Convolution turns a product $F(s)G(s)$ back into $\\int_0^t f(\\tau)g(t-\\tau)\\,d\\tau$."
+      ],
+      "theory": [
+        "The Laplace transform is an improper integral that maps a function of time to a function of $s$. It exists when $y$ grows no faster than an exponential, which covers every solution of a constant-coefficient linear equation. The transform is linear, so sums and constant multiples pass straight through.",
+        "The derivative rule is the reason the method works: $\\mathcal{L}\\{y'\\}=sY-y(0)$ and $\\mathcal{L}\\{y''\\}=s^2Y-sy(0)-y'(0)$. A differential equation becomes an algebraic equation in $Y$, and the initial conditions are folded into the right side instead of being applied at the end.",
+        "After solving for $Y(s)$ you must invert. Partial fractions split a rational expression into terms matching the table: $\\frac{1}{s-a}$ gives $e^{at}$, $\\frac{s}{s^2+\\omega^2}$ gives $\\cos\\omega t$, $\\frac{\\omega}{s^2+\\omega^2}$ gives $\\sin\\omega t$, and repeated factors contribute powers of $t$.",
+        "Piecewise forcing is written with the unit step $u_c(t)$. The second shifting theorem says $\\mathcal{L}\\{u_c(t)f(t-c)\\}=e^{-cs}F(s)$. In practice you rewrite the forcing in the form $f(t-c)$ first, transform it, and later read the delay from the exponential factor.",
+        "An impulse at time $c$ is modelled by the Dirac delta $\\delta(t-c)$, with $\\mathcal{L}\\{\\delta(t-c)\\}=e^{-cs}$. The response to an impulse is the impulse response, and the response to arbitrary forcing is its convolution with that impulse response.",
+        "The transform is equally useful for systems: each equation becomes an algebraic relation, and a linear system becomes a matrix equation $(sI-A)Y=\\mathbf{y}(0)+\\mathbf{F}(s)$. Chapter 6 develops this for single equations, and Chapter 7 reuses it for systems."
+      ],
+      "pitfalls": "Do not forget the initial terms when transforming $y'$ or $y''$; they are the most common source of a wrong answer. When inverting a term with $e^{-cs}$, shift the whole inverse by $c$ and multiply by the step function. A partial fraction with a repeated factor needs every power, not only the highest one.",
+      "examples": [
+        {
+          "problem": "Solve $y''+y=1$ with $y(0)=0$ and $y'(0)=1$ using the Laplace transform.",
+          "answer": "$y=1-\\cos t+\\sin t$.",
+          "answerMath": {
+            "plain": "y = 1 - cos(t) + sin(t)",
+            "pretty": "y = 1 − cos t + sin t",
+            "latex": "y=1-\\cos t+\\sin t"
+          },
+          "steps": [
+            {
+              "title": "Transform the equation",
+              "detail": "$\\mathcal{L}\\{y''\\}=s^2Y-sy(0)-y'(0)=s^2Y-1$ and $\\mathcal{L}\\{1\\}=\\frac{1}{s}$, so $s^2Y-1+Y=\\frac{1}{s}$.",
+              "math": {
+                "plain": "s^2 Y - s*0 - 1 + Y = 1/s",
+                "pretty": "s²Y − s·0 − 1 + Y = 1/s",
+                "latex": "s^2Y-s\\,y(0)-y'(0)+Y=\\frac1s"
+              }
+            },
+            {
+              "title": "Solve for $Y$",
+              "detail": "$(s^2+1)Y=1+\\frac{1}{s}$, hence $Y=\\frac{s+1}{s(s^2+1)}$.",
+              "math": {
+                "plain": "(s^2 + 1) Y = 1 + 1/s",
+                "pretty": "(s² + 1)Y = 1 + 1/s",
+                "latex": "(s^2+1)Y=1+\\frac1s"
+              }
+            },
+            {
+              "title": "Split into partial fractions",
+              "detail": "$Y=\\frac{1}{s}-\\frac{s}{s^2+1}+\\frac{1}{s^2+1}$. The three terms match table entries directly.",
+              "math": {
+                "plain": "Y = 1/(s(s^2+1)) + 1/(s^2+1)",
+                "pretty": "Y = 1/[s(s²+1)] + 1/(s²+1)",
+                "latex": "Y=\\frac{1}{s(s^2+1)}+\\frac{1}{s^2+1}"
+              }
+            },
+            {
+              "title": "Invert term by term",
+              "detail": "$\\frac{1}{s}$ gives $1$, $\\frac{s}{s^2+1}$ gives $\\cos t$, and $\\frac{1}{s^2+1}$ gives $\\sin t$.",
+              "math": {
+                "plain": "Y = 1/s - s/(s^2+1) + 1/(s^2+1)",
+                "pretty": "Y = 1/s − s/(s²+1) + 1/(s²+1)",
+                "latex": "Y=\\frac1s-\\frac{s}{s^2+1}+\\frac{1}{s^2+1}"
+              }
+            },
+            {
+              "title": "Check the initial values",
+              "detail": "$y(0)=1-1+0=0$ and $y'(0)=0+1=1$. Both conditions hold, so the inversion is consistent.",
+              "math": {
+                "plain": "y = 1 - cos(t) + sin(t)",
+                "pretty": "y = 1 − cos t + sin t",
+                "latex": "y=1-\\cos t+\\sin t"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Solve $y'+2y=u_2(t)$ with $y(0)=0$, where $u_2$ is the unit step at $t=2$.",
+          "answer": "$y=\\frac{1}{2}u_2(t)\\left(1-e^{-2(t-2)}\\right)$.",
+          "answerMath": {
+            "plain": "y = (1/2) u_2(t) (1 - e^(-2(t-2)))",
+            "pretty": "y = ½u₂(t)(1 − e⁻²⁽ᵗ⁻²⁾)",
+            "latex": "y=\\frac12 u_2(t)\\left(1-e^{-2(t-2)}\\right)"
+          },
+          "steps": [
+            {
+              "title": "Transform both sides",
+              "detail": "$sY+2Y=\\frac{e^{-2s}}{s}$, because $\\mathcal{L}\\{u_2\\}=\\frac{e^{-2s}}{s}$.",
+              "math": {
+                "plain": "s Y + 2Y = e^(-2s)/s",
+                "pretty": "sY + 2Y = e⁻²ˢ/s",
+                "latex": "sY+2Y=\\frac{e^{-2s}}{s}"
+              }
+            },
+            {
+              "title": "Solve for $Y$",
+              "detail": "$Y=\\frac{e^{-2s}}{s(s+2)}$. The exponential carries the delay and the rational part carries the shape.",
+              "math": {
+                "plain": "Y = e^(-2s) / (s(s+2))",
+                "pretty": "Y = e⁻²ˢ / [s(s+2)]",
+                "latex": "Y=\\frac{e^{-2s}}{s(s+2)}"
+              }
+            },
+            {
+              "title": "Split the rational part",
+              "detail": "$\\frac{1}{s(s+2)}=\\frac{1}{2}\\left(\\frac{1}{s}-\\frac{1}{s+2}\\right)$.",
+              "math": {
+                "plain": "1/(s(s+2)) = (1/2)(1/s - 1/(s+2))",
+                "pretty": "1/[s(s+2)] = ½(1/s − 1/(s+2))",
+                "latex": "\\frac{1}{s(s+2)}=\\frac12\\left(\\frac1s-\\frac1{s+2}\\right)"
+              }
+            },
+            {
+              "title": "Invert the undelayed part",
+              "detail": "$\\frac{1}{2}\\left(1-e^{-2t}\\right)$ is the inverse of the fraction without the exponential.",
+              "math": {
+                "plain": "inverse{e^(-2s)/s} = u_2(t)",
+                "pretty": "ℒ⁻¹{e⁻²ˢ/s} = u₂(t)",
+                "latex": "\\mathcal{L}^{-1}\\left\\{\\frac{e^{-2s}}{s}\\right\\}=u_2(t)"
+              }
+            },
+            {
+              "title": "Apply the delay",
+              "detail": "Multiplying by $e^{-2s}$ delays the answer: $y=\\frac{1}{2}u_2(t)\\left(1-e^{-2(t-2)}\\right)$.",
+              "math": {
+                "plain": "y = (1/2) u_2(t) (1 - e^(-2(t-2)))",
+                "pretty": "y = ½u₂(t)(1 − e⁻²⁽ᵗ⁻²⁾)",
+                "latex": "y=\\frac12u_2(t)\\left(1-e^{-2(t-2)}\\right)"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Laplace transform",
+          "page": 37
+        },
+        {
+          "label": "Inverse Laplace transform",
+          "page": 38
+        },
+        {
+          "label": "Transform of derivatives",
+          "page": 114
+        }
+      ]
+    },
+    {
+      "id": "series_power",
+      "section": "differentialEquations",
+      "group": "seriesSystems",
+      "title": "Series solutions of ODEs",
+      "subtitle": "Series about an ordinary point, the recurrence relation, and the Euler equation near a singular point.",
+      "shortAnswer": "Assume $y=\\sum_{n=0}^{\\infty}a_n(x-x_0)^n$, substitute into the equation, shift indices until every power of $x-x_0$ matches, and read the recurrence for $a_n$. Two free coefficients produce the two independent solutions.",
+      "shortMath": {
+        "plain": "y = sum_{n=0}^inf a_n (x - x_0)^n",
+        "pretty": "y = Σₙ₌₀^∞ aₙ(x − x₀)ⁿ",
+        "latex": "y=\\sum_{n=0}^\\infty a_n(x-x_0)^n"
+      },
+      "keyIdeas": [
+        "A power series is substituted term by term; the result is valid inside the radius of convergence of the solution.",
+        "After shifting indices, the coefficient of each power must vanish, which gives a recurrence relation.",
+        "The two lowest coefficients $a_0$ and $a_1$ stay free; every later coefficient is a multiple of one of them.",
+        "At an ordinary point the series always exists. At a regular singular point the Frobenius method starts from $x^r\\sum a_nx^n$.",
+        "The Euler equation $x^2y''+axy'+by=0$ is solved exactly by $y=x^r$ through its indicial equation."
+      ],
+      "theory": [
+        "Near a point $x_0$ where the coefficients are analytic, the solutions of a linear equation are analytic too, so they can be written as power series in $x-x_0$. This is the content of the existence theorem for series solutions, and it explains why the method is reliable rather than a lucky guess.",
+        "The algorithm has four steps. Write $y=\\sum a_nx^n$ and compute $y'$ and $y''$ by differentiating term by term. Substitute everything into the equation. Shift the summation index in each series until the general term carries the same power $x^n$. Finally set the total coefficient of $x^n$ to zero, which is the recurrence.",
+        "A second-order equation gives a recurrence that relates $a_{n+2}$ to earlier coefficients. Because two coefficients are never determined, say $a_0$ and $a_1$, the solution splits into $y=a_0y_1+a_1y_2$ with $y_1(0)=1,y_1'(0)=0$ and $y_2(0)=0,y_2'(0)=1$. This is the series version of a fundamental set.",
+        "When the series is centred at a regular singular point, ordinary power series fail and the Frobenius method is needed. Write $y=x^r\\sum_{n=0}^{\\infty}a_nx^n$ with $a_0\\ne0$, substitute, and solve the indicial equation for the possible exponents $r$. The two roots may differ by an integer, in which case the second solution may need a logarithm.",
+        "An Euler equation $x^2y''+axy'+by=0$ is the model case with a regular singular point at zero. Substituting $y=x^r$ gives $r(r-1)+ar+b=0$. Real distinct roots give $x^{r_1}$ and $x^{r_2}$; a double root adds $x^r\\ln x$; complex roots give $x^{\\alpha}\\cos(\\beta\\ln x)$ and $x^{\\alpha}\\sin(\\beta\\ln x)$.",
+        "Series solutions matter because most equations with variable coefficients have no closed form. The series gives numerical values, asymptotic behaviour and the radius of convergence, which is the distance from $x_0$ to the nearest singular point in the complex plane."
+      ],
+      "pitfalls": "Shift every series to the same power before combining; comparing $x^n$ in one series with $x^{n+1}$ in another is the usual mistake. Keep both free coefficients to the end; discarding $a_1$ loses half of the solution space. When using Frobenius, remember that the larger root always yields a solution and the smaller one may not.",
+      "examples": [
+        {
+          "problem": "Find two power series solutions of $y''-xy=0$ about $x_0=0$.",
+          "answer": "$y=a_0\\left(1+\\frac{x^3}{6}+\\frac{x^6}{180}+\\cdots\\right)+a_1\\left(x+\\frac{x^4}{12}+\\cdots\\right)$.",
+          "answerMath": {
+            "plain": "y = a_0 (1 + x^3/6 + x^6/180 + ...) + a_1 (x + x^4/12 + ...)",
+            "pretty": "y = a₀(1 + x³/6 + x⁶/180 + …) + a₁(x + x⁴/12 + …)",
+            "latex": "y=a_0\\left(1+\\frac{x^3}{6}+\\frac{x^6}{180}+\\cdots\\right)+a_1\\left(x+\\frac{x^4}{12}+\\cdots\\right)"
+          },
+          "steps": [
+            {
+              "title": "Write the series and its derivatives",
+              "detail": "$y=\\sum a_nx^n$, $y''=\\sum(n+2)(n+1)a_{n+2}x^n$. The product $xy$ is $\\sum a_nx^{n+1}$.",
+              "math": {
+                "plain": "y'' - x y = 0",
+                "pretty": "y″ − xy = 0",
+                "latex": "y''-xy=0"
+              }
+            },
+            {
+              "title": "Shift the product series",
+              "detail": "$\\sum a_nx^{n+1}=\\sum_{n\\ge1}a_{n-1}x^n$, so the $n=0$ term of the second series is absent.",
+              "math": {
+                "plain": "sum (n+2)(n+1) a_{n+2} x^n = sum a_n x^{n+1}",
+                "pretty": "Σ(n+2)(n+1)aₙ₊₂xⁿ = Σaₙxⁿ⁺¹",
+                "latex": "\\sum_{n=0}^\\infty(n+2)(n+1)a_{n+2}x^n=\\sum_{n=0}^\\infty a_nx^{n+1}"
+              }
+            },
+            {
+              "title": "Match coefficients",
+              "detail": "$2a_2=0$ and $(n+2)(n+1)a_{n+2}=a_{n-1}$ for $n\\ge1$. Thus $a_2=0$ and every third coefficient is linked to one three steps earlier.",
+              "math": {
+                "plain": "2 a_2 = 0,  6 a_3 = a_0,  12 a_4 = a_1",
+                "pretty": "2a₂ = 0,   6a₃ = a₀,   12a₄ = a₁",
+                "latex": "2a_2=0,\\qquad 6a_3=a_0,\\qquad 12a_4=a_1"
+              }
+            },
+            {
+              "title": "Generate the coefficients",
+              "detail": "$6a_3=a_0$, $12a_4=a_1$, $20a_5=a_2=0$, $30a_6=a_3$. Only $a_0$ and $a_1$ remain free.",
+              "math": {
+                "plain": "a_5 = 0,  30 a_6 = a_3",
+                "pretty": "a₅ = 0,   30a₆ = a₃",
+                "latex": "a_5=0,\\qquad 30a_6=a_3"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Solve the Euler equation $x^2y''-2xy'+2y=0$ for $x>0$.",
+          "answer": "$y=C_1x+C_2x^2$.",
+          "answerMath": {
+            "plain": "y = C_1 x + C_2 x^2",
+            "pretty": "y = C₁x + C₂x²",
+            "latex": "y=C_1x+C_2x^2"
+          },
+          "steps": [
+            {
+              "title": "Try a power",
+              "detail": "Set $y=x^r$ with $x>0$. Then $y'=rx^{r-1}$ and $y''=r(r-1)x^{r-2}$.",
+              "math": {
+                "plain": "y = x^r",
+                "pretty": "y = xʳ",
+                "latex": "y=x^r"
+              }
+            },
+            {
+              "title": "Build the indicial equation",
+              "detail": "Substitution gives $r(r-1)-2r+2=0$, that is $r^2-3r+2=0$.",
+              "math": {
+                "plain": "r(r-1) - 2r + 2 = 0",
+                "pretty": "r(r−1) − 2r + 2 = 0",
+                "latex": "r(r-1)-2r+2=0"
+              }
+            },
+            {
+              "title": "Solve for the exponents",
+              "detail": "$(r-1)(r-2)=0$, so $r=1$ and $r=2$.",
+              "math": {
+                "plain": "r^2 - 3r + 2 = 0  =>  r = 1, 2",
+                "pretty": "r² − 3r + 2 = 0  ⇒  r = 1, 2",
+                "latex": "r^2-3r+2=0\\;\\Rightarrow\\;r=1,2"
+              }
+            },
+            {
+              "title": "Write the general solution",
+              "detail": "The two powers are independent, so $y=C_1x+C_2x^2$ on $x>0$.",
+              "math": {
+                "plain": "y = C_1 x + C_2 x^2",
+                "pretty": "y = C₁x + C₂x²",
+                "latex": "y=C_1x+C_2x^2"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Power series solutions",
+          "page": 32
+        },
+        {
+          "label": "Frobenius method",
+          "page": 34
+        },
+        {
+          "label": "Legendre equations & polynomials",
+          "page": 35
+        }
+      ]
+    },
+    {
+      "id": "systems",
+      "section": "differentialEquations",
+      "group": "seriesSystems",
+      "title": "Linear systems and the phase plane",
+      "subtitle": "Eigenvalues, eigenvectors and the geometry of solutions for two first-order equations.",
+      "shortAnswer": "A linear system $\\mathbf{x}'=A\\mathbf{x}$ is solved by eigenvalues and eigenvectors of $A$. Real distinct eigenvalues give straight-line solutions, complex ones give spirals, and a repeated eigenvalue needs a generalised eigenvector.",
+      "shortMath": {
+        "plain": "x' = A x",
+        "pretty": "x′ = Ax",
+        "latex": "\\mathbf{x}'=A\\mathbf{x}"
+      },
+      "keyIdeas": [
+        "An eigenvector $\\mathbf{v}$ with eigenvalue $\\lambda$ gives the solution $\\mathbf{v}e^{\\lambda t}$, because it keeps its direction.",
+        "The general solution is a combination of two independent vector solutions, one per eigenvalue.",
+        "The sign of the real parts decides stability: both negative is a stable node, opposite signs give a saddle, purely imaginary gives a centre.",
+        "A nonlinear system is studied near its critical points by linearising, that is by the Jacobian matrix.",
+        "The phase portrait plots trajectories in the $(x,y)$ plane with time suppressed."
+      ],
+      "theory": [
+        "A first-order linear system collects several unknown functions into one vector equation $\\mathbf{x}'=A(t)\\mathbf{x}+\\mathbf{g}(t)$. For constant $A$ the homogeneous problem is solved by looking for solutions that keep their direction: $\\mathbf{x}=\\mathbf{v}e^{\\lambda t}$ leads to $A\\mathbf{v}=\\lambda\\mathbf{v}$.",
+        "When $A$ has two real distinct eigenvalues, the two eigenvectors give two independent solutions and the general solution is $C_1\\mathbf{v}_1e^{\\lambda_1t}+C_2\\mathbf{v}_2e^{\\lambda_2t}$. In the phase plane the eigenvectors are straight trajectories, and every other trajectory is a combination that bends towards the dominant eigenvalue.",
+        "Complex eigenvalues $\\alpha\\pm i\\beta$ produce oscillations wrapped in an exponential envelope. The real part $\\alpha$ controls growth or decay and the imaginary part $\\beta$ controls rotation. With $\\alpha=0$ the trajectories are closed ellipses around the origin, the centre case of the undamped oscillator.",
+        "A repeated eigenvalue may or may not have two independent eigenvectors. If it has only one, a second solution of the form $(\\mathbf{v}t+\\mathbf{w})e^{\\lambda t}$ is needed, where $\\mathbf{w}$ solves $(A-\\lambda I)\\mathbf{w}=\\mathbf{v}$. The missing direction creates the sheared node seen in the phase portrait.",
+        "For a nonlinear system $\\mathbf{x}'=\\mathbf{F}(\\mathbf{x})$ the critical points satisfy $\\mathbf{F}(\\mathbf{x}_0)=0$. Near $\\mathbf{x}_0$ the Jacobian $J=\\partial\\mathbf{F}/\\partial\\mathbf{x}$ replaces $A$, and the linear classification is usually inherited. The exceptions are borderline cases such as a centre or a repeated eigenvalue, where nonlinear terms can change the picture.",
+        "The trace and determinant of $A$ summarise the portrait: $\\det A<0$ is a saddle, $\\det A>0$ with $\\mathrm{tr}A<0$ is stable, $\\mathrm{tr}A>0$ is unstable, and $\\mathrm{tr}A=0$ with $\\det A>0$ is a centre. This is the quickest way to classify a two-dimensional linear system."
+      ],
+      "pitfalls": "Do not forget that eigenvalues can repeat or be complex; a single eigenvector is not enough for a general solution. When linearising at a critical point, evaluate the Jacobian at that point, not at the origin. A centre is the one case where linearisation does not settle stability.",
+      "examples": [
+        {
+          "problem": "Solve $\\mathbf{x}'=A\\mathbf{x}$ with $A=\\begin{pmatrix}1&4\\\\1&1\\end{pmatrix}$.",
+          "answer": "$\\mathbf{x}=C_1e^{3t}\\begin{pmatrix}2\\\\1\\end{pmatrix}+C_2e^{-t}\\begin{pmatrix}-2\\\\1\\end{pmatrix}$.",
+          "answerMath": {
+            "plain": "x = C_1 e^(3t) (2, 1) + C_2 e^(-t) (-2, 1)",
+            "pretty": "x = C₁e³ᵗ(2, 1)ᵀ + C₂e⁻ᵗ(−2, 1)ᵀ",
+            "latex": "\\mathbf{x}=C_1e^{3t}\\begin{pmatrix}2\\\\1\\end{pmatrix}+C_2e^{-t}\\begin{pmatrix}-2\\\\1\\end{pmatrix}"
+          },
+          "steps": [
+            {
+              "title": "Write the characteristic equation",
+              "detail": "$\\det(A-\\lambda I)=(1-\\lambda)^2-4=0$, so $\\lambda^2-2\\lambda-3=0$.",
+              "math": {
+                "plain": "det(A - lambda I) = (1 - lambda)^2 - 4 = 0",
+                "pretty": "det(A − λI) = (1 − λ)² − 4 = 0",
+                "latex": "\\det(A-\\lambda I)=(1-\\lambda)^2-4=0"
+              }
+            },
+            {
+              "title": "Find the eigenvalues",
+              "detail": "$(\\lambda-3)(\\lambda+1)=0$ gives $\\lambda=3$ and $\\lambda=-1$.",
+              "math": {
+                "plain": "lambda = 3, -1",
+                "pretty": "λ = 3, −1",
+                "latex": "\\lambda=3,-1"
+              }
+            },
+            {
+              "title": "Find the eigenvector for $\\lambda=3$",
+              "detail": "$(A-3I)\\mathbf{v}=0$ gives $-2v_1+4v_2=0$, so $\\mathbf{v}=(2,1)$.",
+              "math": {
+                "plain": "lambda = 3:  v = (2, 1)",
+                "pretty": "λ = 3:   v = (2, 1)",
+                "latex": "\\lambda=3:\\quad \\mathbf{v}=(2,1)"
+              }
+            },
+            {
+              "title": "Find the eigenvector for $\\lambda=-1$",
+              "detail": "$(A+I)\\mathbf{v}=0$ gives $2v_1+4v_2=0$, so $\\mathbf{v}=(-2,1)$.",
+              "math": {
+                "plain": "lambda = -1:  v = (-2, 1)",
+                "pretty": "λ = −1:   v = (−2, 1)",
+                "latex": "\\lambda=-1:\\quad \\mathbf{v}=(-2,1)"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Classify the critical point $(0,0)$ of the pendulum $x'=y$, $y'=-\\sin x$ at $(\\pi,0)$.",
+          "answer": "The linearisation has eigenvalues $\\pm1$, so $(\\pi,0)$ is an unstable saddle.",
+          "answerMath": {
+            "plain": "J = [[0, 1], [1, 0]],  lambda = +/-1  =>  saddle",
+            "pretty": "J = [[0, 1], [1, 0]],   λ = ±1  ⇒  saddle",
+            "latex": "J=\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix},\\qquad \\lambda=\\pm1\\;\\Rightarrow\\;\\text{saddle}"
+          },
+          "steps": [
+            {
+              "title": "Write the system",
+              "detail": "The pendulum system is $x'=y$ and $y'=-\\sin x$, with critical points where $y=0$ and $\\sin x=0$.",
+              "math": {
+                "plain": "x' = y,  y' = -sin(x)",
+                "pretty": "x′ = y,   y′ = −sin x",
+                "latex": "x'=y,\\qquad y'=-\\sin x"
+              }
+            },
+            {
+              "title": "Choose the critical point",
+              "detail": "The point $(\\pi,0)$ is the upright equilibrium of the pendulum.",
+              "math": {
+                "plain": "critical point (pi, 0)",
+                "pretty": "critical point (π, 0)",
+                "latex": "(x,y)=(\\pi,0)"
+              }
+            },
+            {
+              "title": "Linearise with the Jacobian",
+              "detail": "$J=\\begin{pmatrix}0&1\\\\-\\cos x&0\\end{pmatrix}$ evaluated at $x=\\pi$ gives $\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}$.",
+              "math": {
+                "plain": "J = [[0, 1], [1, 0]]",
+                "pretty": "J = [[0, 1], [1, 0]]",
+                "latex": "J=\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}"
+              }
+            },
+            {
+              "title": "Read the eigenvalues",
+              "detail": "$\\det(J-\\lambda I)=\\lambda^2-1=0$, so $\\lambda=\\pm1$. Opposite real signs mean an unstable saddle.",
+              "math": {
+                "plain": "lambda = +/-1  =>  saddle, unstable",
+                "pretty": "λ = ±1  ⇒  saddle (unstable)",
+                "latex": "\\lambda=\\pm1\\;\\Rightarrow\\;\\text{saddle (unstable)}"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Systems of ODEs",
+          "page": 27
+        },
+        {
+          "label": "Phase portraits",
+          "page": 29
+        },
+        {
+          "label": "Fundamental matrices",
+          "page": 77
+        }
+      ]
+    },
+    {
+      "id": "numerical",
+      "section": "differentialEquations",
+      "group": "seriesSystems",
+      "title": "Numerical solution of ODEs",
+      "subtitle": "Euler, improved Euler, Runge-Kutta and the ideas of error and stability.",
+      "shortAnswer": "A numerical method replaces $y'=f(t,y)$ by a step formula. Euler takes the tangent step $y_{n+1}=y_n+hf(t_n,y_n)$; Runge-Kutta samples the slope four times per step and is far more accurate for the same $h$.",
+      "shortMath": {
+        "plain": "y_{n+1} = y_n + h f(t_n, y_n)",
+        "pretty": "yₙ₊₁ = yₙ + h f(tₙ, yₙ)",
+        "latex": "y_{n+1}=y_n+hf(t_n,y_n)"
+      },
+      "keyIdeas": [
+        "The step size $h$ controls everything: smaller $h$ means smaller error but more work and more accumulated round-off.",
+        "Euler is first order, improved Euler is second order, and classical Runge-Kutta is fourth order.",
+        "Local truncation error is the error of one step; global error is what accumulates over the whole interval.",
+        "Stability restricts $h$: for a stiff decay rate the explicit method explodes unless $h$ is small enough.",
+        "Always compare a numerical solution with a known exact solution, a smaller step, or a conserved quantity."
+      ],
+      "theory": [
+        "Most differential equations that arise in practice cannot be solved in closed form, so a numerical approximation is the answer. The method produces a table of values $y_n\\approx y(t_n)$ on a grid $t_n=t_0+nh$, and the quality of the table depends on the method and on $h$.",
+        "Euler's method is the tangent line followed for one step: $y_{n+1}=y_n+hf(t_n,y_n)$. It is the simplest Runge-Kutta scheme and the easiest to analyse. Its local error is of order $h^2$ and its global error of order $h$, so halving the step halves the error.",
+        "The improved Euler method predicts with a full Euler step and then corrects with the average of the two slopes: $\\tilde y=y_n+hf(t_n,y_n)$ and $y_{n+1}=y_n+\\frac{h}{2}\\left(f(t_n,y_n)+f(t_{n+1},\\tilde y)\\right)$. This is the trapezoidal rule applied to the integral form of the equation, and it is second order.",
+        "Classical Runge-Kutta evaluates four slopes, $k_1$ at the start, $k_2$ and $k_3$ at the midpoint, $k_4$ at the end, and combines them with weights $\\frac{1}{6},\\frac{1}{3},\\frac{1}{3},\\frac{1}{6}$. The result is fourth order, which is why it is the default method in most software.",
+        "Error has two parts. Truncation error comes from replacing the true solution by a formula. Round-off comes from finite precision. Decreasing $h$ reduces truncation but increases the number of steps, so round-off eventually dominates; there is an optimal $h$, not an arbitrarily small one.",
+        "Stability is separate from accuracy. For the test equation $y'=\\lambda y$ Euler gives $y_{n+1}=(1+\\lambda h)y_n$, so the method is stable only when $|1+\\lambda h|\\le1$. With a fast decay, that forces a very small step even after the solution has become smooth. This is stiffness, and it motivates implicit methods."
+      ],
+      "pitfalls": "Do not test a method only on a smooth short interval; error often appears after many steps. Keep $h$ fixed and report it, because a result without a step size is meaningless. When comparing with an exact solution, compare at the same grid points, not after interpolation.",
+      "examples": [
+        {
+          "problem": "Use one Euler step with $h=0.1$ on $y'=y+t$, $y(0)=1$, and compare with the exact value at $t=0.1$.",
+          "answer": "$y_1=1.1$ while $y(0.1)\\approx1.1103$, so the error is about $0.0103$.",
+          "answerMath": {
+            "plain": "y_1 = 1.1,   y(0.1) = 1.1103...,  error = 0.0103",
+            "pretty": "y₁ = 1.1,   y(0.1) = 1.1103…, error ≈ 0.0103",
+            "latex": "y_1=1.1,\\qquad y(0.1)\\approx1.1103,\\qquad \\text{error}\\approx0.0103"
+          },
+          "steps": [
+            {
+              "title": "Evaluate the slope at the start",
+              "detail": "$f(t,y)=y+t$, so $f(0,1)=1+0=1$.",
+              "math": {
+                "plain": "f(0, 1) = 0 + 1 = 1",
+                "pretty": "f(0, 1) = 0 + 1 = 1",
+                "latex": "f(0,1)=0+1=1"
+              }
+            },
+            {
+              "title": "Take the Euler step",
+              "detail": "$y_1=1+0.1\\cdot1=1.1$. The tangent line predicts the next value.",
+              "math": {
+                "plain": "y_1 = 1 + 0.1*1",
+                "pretty": "y₁ = 1 + 0.1·1",
+                "latex": "y_1=1+0.1\\cdot1"
+              }
+            },
+            {
+              "title": "Read the approximation",
+              "detail": "$y(0.1)\\approx y_1=1.1$.",
+              "math": {
+                "plain": "y_1 = 1.1",
+                "pretty": "y₁ = 1.1",
+                "latex": "y_1=1.1"
+              }
+            },
+            {
+              "title": "Compare with the exact solution",
+              "detail": "The exact solution is $y=2e^t-t-1$, hence $y(0.1)\\approx1.1103$. The error is $0.0103$, about one percent.",
+              "math": {
+                "plain": "y(0.1) = 1.1103...,  error = 0.0103",
+                "pretty": "y(0.1) = 1.1103…, error ≈ 0.0103",
+                "latex": "y(0.1)\\approx1.1103,\\qquad \\text{error}\\approx0.0103"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Take one classical Runge-Kutta step with $h=0.5$ on $y'=y$, $y(0)=1$.",
+          "answer": "$y_1\\approx1.64844$, very close to $e^{0.5}\\approx1.64872$.",
+          "answerMath": {
+            "plain": "y_1 = 1.64844,   e^0.5 = 1.64872",
+            "pretty": "y₁ = 1.64844,   e⁰·⁵ = 1.64872",
+            "latex": "y_1\\approx1.64844,\\qquad e^{0.5}\\approx1.64872"
+          },
+          "steps": [
+            {
+              "title": "Compute the first slope",
+              "detail": "$k_1=f(0,1)=1$.",
+              "math": {
+                "plain": "k_1 = f(0, 1) = 1",
+                "pretty": "k₁ = f(0, 1) = 1",
+                "latex": "k_1=f(0,1)=1"
+              }
+            },
+            {
+              "title": "Compute the midpoint slopes",
+              "detail": "$k_2=f(0.25,1.25)=1.25$ and $k_3=f(0.25,1.3125)=1.3125$.",
+              "math": {
+                "plain": "k_2 = 1.25,  k_3 = 1.3125",
+                "pretty": "k₂ = 1.25,   k₃ = 1.3125",
+                "latex": "k_2=1.25,\\qquad k_3=1.3125"
+              }
+            },
+            {
+              "title": "Compute the endpoint slope",
+              "detail": "$k_4=f(0.5,1+0.5\\cdot1.3125)=1.65625$.",
+              "math": {
+                "plain": "k_4 = 1.65625",
+                "pretty": "k₄ = 1.65625",
+                "latex": "k_4=1.65625"
+              }
+            },
+            {
+              "title": "Combine the slopes",
+              "detail": "$y_1=1+\\frac{0.5}{6}\\left(1+2\\cdot1.25+2\\cdot1.3125+1.65625\\right)\\approx1.64844$.",
+              "math": {
+                "plain": "y_1 = 1 + (0.5/6)(k_1 + 2k_2 + 2k_3 + k_4)",
+                "pretty": "y₁ = 1 + (0.5/6)(k₁ + 2k₂ + 2k₃ + k₄)",
+                "latex": "y_1=1+\\frac{0.5}{6}\\left(k_1+2k_2+2k_3+k_4\\right)"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Classical Runge–Kutta (RK4)",
+          "page": 43
+        },
+        {
+          "label": "Adams–Bashforth multistep",
+          "page": 44
+        },
+        {
+          "label": "Error & convergence",
+          "page": 45
+        },
+        {
+          "label": "Improved Euler (Heun)",
+          "page": 65
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "section": "calculus",
+      "group": "calculusFoundations",
+      "title": "Limits and continuity",
+      "subtitle": "The definition, the algebra of limits, one-sided limits and the three kinds of discontinuity.",
+      "shortAnswer": "A limit $L$ means that $f(x)$ can be made as close to $L$ as we like by taking $x$ close enough to $a$, but not equal to $a$. The value $f(a)$ is irrelevant for the limit; continuity is the extra requirement that $f(a)$ equals the limit.",
+      "shortMath": {
+        "plain": "lim_{x -> a} f(x) = L",
+        "pretty": "limₓ→ₐ f(x) = L",
+        "latex": "\\lim_{x\\to a}f(x)=L"
+      },
+      "keyIdeas": [
+        "The limit describes behaviour near $a$, not the value at $a$; a function may have a limit where it is undefined.",
+        "Limits respect sums, products, quotients and compositions whenever the individual limits exist and no denominator vanishes.",
+        "A two-sided limit exists exactly when both one-sided limits exist and agree.",
+        "Indeterminate forms such as $\\frac{0}{0}$ need algebra, a conjugate, or L'Hopital's rule, not substitution.",
+        "Continuity at $a$ needs three things: $f(a)$ defined, the limit existing, and the two being equal."
+      ],
+      "theory": [
+        "The informal phrase 'gets arbitrarily close' is made precise with $\\varepsilon$ and $\\delta$: for every $\\varepsilon>0$ there is a $\\delta>0$ such that $0<|x-a|<\\delta$ implies $|f(x)-L|<\\varepsilon$. The condition $0<|x-a|$ is what makes the value at $a$ irrelevant.",
+        "The limit laws let you compute almost everything by substitution: the limit of a polynomial at $a$ is its value at $a$, and the same holds for rational functions wherever the denominator is nonzero. When substitution gives $\\frac{0}{0}$, factor and cancel, multiply by the conjugate, or use a trigonometric identity.",
+        "One-sided limits describe the two approaches separately. The two-sided limit exists if and only if both one-sided limits exist and are equal. This is how a jump is detected: $f(x)=|x|/x$ has left limit $-1$ and right limit $1$, so no two-sided limit exists at zero.",
+        "Continuity is a local property. A function is continuous at $a$ when $f(a)$ is defined, $\\lim_{x\\to a}f(x)$ exists, and the two agree. A removable discontinuity has a limit but the wrong value, a jump has two different one-sided limits, and an infinite discontinuity has an asymptote.",
+        "The intermediate value theorem follows from continuity on a closed interval: if $f(a)<c<f(b)$, some $x$ between $a$ and $b$ satisfies $f(x)=c$. This is the existence tool behind root finding, and it is why a continuous function cannot jump over a value.",
+        "The extreme value theorem says a continuous function on a closed bounded interval attains a maximum and a minimum. Together with the intermediate value theorem it gives the geometric facts that optimisation and curve sketching rely on."
+      ],
+      "pitfalls": "Substituting $x=a$ into a quotient is not always legal; check that the denominator is nonzero. A table of values can suggest a limit but never proves one. Do not confuse 'undefined at $a$' with 'no limit at $a$': the function $x\\sin(1/x)$ is undefined at zero yet has limit zero.",
+      "examples": [
+        {
+          "problem": "Evaluate $\\lim_{x\\to2}\\frac{x^2-4}{x-2}$.",
+          "answer": "The limit is $4$.",
+          "answerMath": {
+            "plain": "lim = 4",
+            "pretty": "limit = 4",
+            "latex": "\\lim_{x\\to2}\\frac{x^2-4}{x-2}=4"
+          },
+          "steps": [
+            {
+              "title": "Try substitution first",
+              "detail": "At $x=2$ both numerator and denominator vanish, so the form is $\\frac{0}{0}$ and substitution is not valid.",
+              "math": {
+                "plain": "(x^2 - 4)/(x - 2) = x + 2,  x != 2",
+                "pretty": "(x² − 4)/(x − 2) = x + 2,   x ≠ 2",
+                "latex": "\\frac{x^2-4}{x-2}=x+2,\\qquad x\\ne2"
+              }
+            },
+            {
+              "title": "Factor and cancel",
+              "detail": "$\\frac{x^2-4}{x-2}=\\frac{(x-2)(x+2)}{x-2}=x+2$ for $x\\ne2$.",
+              "math": {
+                "plain": "lim (x + 2) = 4",
+                "pretty": "lim (x + 2) = 4",
+                "latex": "\\lim_{x\\to2}(x+2)=4"
+              }
+            },
+            {
+              "title": "Take the limit of the simplified form",
+              "detail": "$\\lim_{x\\to2}(x+2)=4$. The hole at $x=2$ does not affect the limit.",
+              "math": {
+                "plain": "hole at x = 2, limit exists",
+                "pretty": "hole at x = 2, limit exists",
+                "latex": "\\text{hole at }x=2,\\ \\text{limit exists}"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Evaluate $\\lim_{x\\to0}\\frac{\\sqrt{1+x}-1}{x}$.",
+          "answer": "The limit is $\\frac{1}{2}$.",
+          "answerMath": {
+            "plain": "lim = 1/2",
+            "pretty": "limit = 1/2",
+            "latex": "\\lim_{x\\to0}\\frac{\\sqrt{1+x}-1}{x}=\\frac12"
+          },
+          "steps": [
+            {
+              "title": "Multiply by the conjugate",
+              "detail": "Multiply numerator and denominator by $\\sqrt{1+x}+1$. This does not change the expression for $x\\ne0$.",
+              "math": {
+                "plain": "multiply by (sqrt(1+x) + 1)/(sqrt(1+x) + 1)",
+                "pretty": "multiply by (√(1+x) + 1)",
+                "latex": "\\frac{\\sqrt{1+x}-1}{x}\\cdot\\frac{\\sqrt{1+x}+1}{\\sqrt{1+x}+1}"
+              }
+            },
+            {
+              "title": "Simplify the numerator",
+              "detail": "$(1+x)-1=x$, so the fraction becomes $\\frac{1}{\\sqrt{1+x}+1}$.",
+              "math": {
+                "plain": "= 1 / (sqrt(1+x) + 1)",
+                "pretty": "= 1 / (√(1+x) + 1)",
+                "latex": "=\\frac{1}{\\sqrt{1+x}+1}"
+              }
+            },
+            {
+              "title": "Substitute $x=0$",
+              "detail": "The denominator is now $2\\ne0$, so the limit is $\\frac{1}{1+1}=\\frac{1}{2}$.",
+              "math": {
+                "plain": "x = 0:  1/(1 + 1) = 1/2",
+                "pretty": "x = 0:  1/(1 + 1) = 1/2",
+                "latex": "x=0:\\quad \\frac{1}{1+1}=\\frac12"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Limit",
+          "page": 7
+        },
+        {
+          "label": "Continuity",
+          "page": 8
+        },
+        {
+          "label": "Derivative",
+          "page": 5
+        }
+      ]
+    },
+    {
+      "id": "calculus_series",
+      "section": "calculus",
+      "group": "calculusSeries",
+      "title": "Sequences, series and convergence",
+      "subtitle": "Convergence tests, Taylor series, the remainder and the radius of convergence.",
+      "shortAnswer": "A series converges when its partial sums approach a finite limit. Test convergence with the ratio or root test, then use Taylor's formula with a remainder to approximate a function and bound the error.",
+      "shortMath": {
+        "plain": "f(x) = sum f^(n)(a)/n! (x - a)^n",
+        "pretty": "f(x) = Σ f⁽ⁿ⁾(a)/n! (x − a)ⁿ",
+        "latex": "f(x)=\\sum_{n=0}^\\infty\\frac{f^{(n)}(a)}{n!}(x-a)^n"
+      },
+      "keyIdeas": [
+        "A series is a limit of partial sums; grouping or rearranging terms is only safe when the series converges absolutely.",
+        "The ratio test settles absolute convergence when $\\lim|a_{n+1}/a_n|<1$ and divergence when the limit exceeds $1$.",
+        "Taylor's formula writes $f(x)$ as a polynomial plus a remainder $R_n$ that measures the error of the approximation.",
+        "The Lagrange remainder $R_n=\\frac{f^{(n+1)}(c)}{(n+1)!}(x-a)^{n+1}$ gives a practical error bound.",
+        "The radius of convergence is the distance from the centre to the nearest singularity, and the endpoints need separate checking."
+      ],
+      "theory": [
+        "A sequence is a list $a_1,a_2,\\ldots$ and a series is the sum of its terms. The series converges when the sequence of partial sums $S_n=a_1+\\cdots+a_n$ has a finite limit. The first necessary condition is simple: the terms must tend to zero. It is necessary, not sufficient, as the harmonic series shows.",
+        "The ratio test compares a series with a geometric one. If $\\lim\\left|\\frac{a_{n+1}}{a_n}\\right|=L<1$ the series converges absolutely; if $L>1$ it diverges; if $L=1$ the test is silent. The root test uses $\\lim\\sqrt[n]{|a_n|}$ and behaves the same way. Absolute convergence is stronger than convergence and permits rearrangement.",
+        "Taylor's formula with centre $a$ is $f(x)=\\sum_{k=0}^{n}\\frac{f^{(k)}(a)}{k!}(x-a)^k+R_n(x)$. The polynomial is the best local approximation of its degree, and the remainder is not an error of the formula but a description of what is left over.",
+        "The Lagrange form of the remainder is $R_n(x)=\\frac{f^{(n+1)}(c)}{(n+1)!}(x-a)^{n+1}$ for some $c$ between $a$ and $x$. If you can bound the derivative on that interval, you get a numerical bound on the error, which is exactly what a calculator needs.",
+        "A power series $\\sum a_n(x-a)^n$ converges on an interval $(a-R,a+R)$ and may converge at either endpoint. The radius is computed from the ratio test or from the distance to the nearest complex singularity. Inside the interval the series can be differentiated and integrated term by term.",
+        "The standard expansions are worth memorising: $e^x$, $\\sin x$, $\\cos x$, $\\frac{1}{1-x}$ and $\\ln(1+x)$. Most others are derived from these by substitution, multiplication or integration, which is faster than computing derivatives from scratch."
+      ],
+      "pitfalls": "Do not conclude convergence from the first few terms or from the terms tending to zero. The ratio test is inconclusive at $L=1$; use a comparison or an integral test there. When bounding a Taylor remainder, bound the derivative on the whole interval, not just at the centre.",
+      "examples": [
+        {
+          "problem": "Approximate $e^{0.1}$ with the Taylor polynomial of degree three and bound the error.",
+          "answer": "$e^{0.1}\\approx1.105167$ with $|R_3|\\le4.6\\times10^{-6}$.",
+          "answerMath": {
+            "plain": "e^0.1 ~= 1.105167, |R_3| <= 4.6e-6",
+            "pretty": "e⁰·¹ ≈ 1.105167, |R₃| ≤ 4.6×10⁻⁶",
+            "latex": "e^{0.1}\\approx1.105167,\\qquad |R_3|\\le4.6\\times10^{-6}"
+          },
+          "steps": [
+            {
+              "title": "Write the expansion about zero",
+              "detail": "$e^x=1+x+\\frac{x^2}{2}+\\frac{x^3}{6}+\\cdots$ for every $x$.",
+              "math": {
+                "plain": "e^x = 1 + x + x^2/2 + x^3/6 + ...",
+                "pretty": "eˣ = 1 + x + x²/2 + x³/6 + …",
+                "latex": "e^x=1+x+\\frac{x^2}{2}+\\frac{x^3}{6}+\\cdots"
+              }
+            },
+            {
+              "title": "Substitute $x=0.1$",
+              "detail": "$1+0.1+0.005+0.0001667=1.1051667$.",
+              "math": {
+                "plain": "x = 0.1:  1 + 0.1 + 0.005 + 0.0001667",
+                "pretty": "x = 0.1:  1 + 0.1 + 0.005 + 0.0001667",
+                "latex": "x=0.1:\\quad 1+0.1+0.005+0.0001667"
+              }
+            },
+            {
+              "title": "Read the approximation",
+              "detail": "$e^{0.1}\\approx1.105167$.",
+              "math": {
+                "plain": "= 1.1051667",
+                "pretty": "= 1.1051667",
+                "latex": "=1.1051667"
+              }
+            },
+            {
+              "title": "Bound the remainder",
+              "detail": "$|R_3|\\le\\frac{e^{0.1}}{24}(0.1)^4\\approx4.6\\times10^{-6}$, so three decimals are certainly correct.",
+              "math": {
+                "plain": "|R_3| <= e^0.1*0.1^4/24 ~= 4.6e-6",
+                "pretty": "|R₃| ≤ e⁰·¹·0.1⁴/24 ≈ 4.6×10⁻⁶",
+                "latex": "|R_3|\\le\\frac{e^{0.1}}{24}(0.1)^4\\approx4.6\\times10^{-6}"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Find the interval of convergence of $\\sum_{n=1}^{\\infty}\\frac{x^n}{n}$.",
+          "answer": "The series converges on $[-1,1)$ with radius $R=1$.",
+          "answerMath": {
+            "plain": "interval = [-1, 1),  R = 1",
+            "pretty": "interval = [−1, 1), R = 1",
+            "latex": "\\text{interval}=[-1,1),\\qquad R=1"
+          },
+          "steps": [
+            {
+              "title": "Apply the ratio test",
+              "detail": "$\\left|\\frac{a_{n+1}}{a_n}\\right|=|x|\\frac{n}{n+1}\\to|x|$, so the series converges absolutely for $|x|<1$.",
+              "math": {
+                "plain": "|a_{n+1}/a_n| = |x| n/(n+1) -> |x|",
+                "pretty": "|aₙ₊₁/aₙ| = |x|·n/(n+1) → |x|",
+                "latex": "\\left|\\frac{a_{n+1}}{a_n}\\right|=|x|\\frac{n}{n+1}\\to|x|"
+              }
+            },
+            {
+              "title": "Read the radius",
+              "detail": "$|x|<1$ gives $R=1$.",
+              "math": {
+                "plain": "|x| < 1  =>  R = 1",
+                "pretty": "|x| < 1  ⇒  R = 1",
+                "latex": "|x|<1\\;\\Rightarrow\\;R=1"
+              }
+            },
+            {
+              "title": "Check $x=1$",
+              "detail": "The harmonic series $\\sum\\frac{1}{n}$ diverges, so the right endpoint is excluded.",
+              "math": {
+                "plain": "x = 1: harmonic series diverges",
+                "pretty": "x = 1: harmonic series diverges",
+                "latex": "x=1:\\quad \\sum\\frac1n\\ \\text{diverges}"
+              }
+            },
+            {
+              "title": "Check $x=-1$",
+              "detail": "The alternating series $\\sum\\frac{(-1)^n}{n}$ converges by the alternating series test, so the left endpoint is included.",
+              "math": {
+                "plain": "x = -1: alternating series converges",
+                "pretty": "x = −1: alternating series converges",
+                "latex": "x=-1:\\quad \\sum\\frac{(-1)^n}{n}\\ \\text{converges}"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Taylor & Maclaurin",
+          "page": 23
+        },
+        {
+          "label": "Series & convergence",
+          "page": 26
+        },
+        {
+          "label": "Power series solutions",
+          "page": 32
+        }
+      ]
+    },
+    {
+      "id": "linear_algebra",
+      "section": "standalone",
+      "group": "standalone",
+      "title": "Linear algebra for differential equations",
+      "subtitle": "Matrices, determinants, eigenvalues and diagonalisation, the tools behind linear systems.",
+      "shortAnswer": "A matrix acts on vectors, a determinant tests invertibility, and an eigenvector is a direction the matrix only stretches. Solving $A\\mathbf{v}=\\lambda\\mathbf{v}$ and $\\det(A-\\lambda I)=0$ is the whole eigenvalue algorithm.",
+      "shortMath": {
+        "plain": "A v = lambda v,  det(A - lambda I) = 0",
+        "pretty": "Av = λv,  det(A − λI) = 0",
+        "latex": "A\\mathbf{v}=\\lambda\\mathbf{v},\\qquad \\det(A-\\lambda I)=0"
+      },
+      "keyIdeas": [
+        "The determinant is the signed area or volume scale factor, and a matrix is invertible exactly when $\\det A\\ne0$.",
+        "Eigenvalues solve the characteristic equation $\\det(A-\\lambda I)=0$; eigenvectors solve $(A-\\lambda I)\\mathbf{v}=0$.",
+        "A matrix with a full set of eigenvectors is diagonalisable: $A=PDP^{-1}$ with the eigenvalues on the diagonal of $D$.",
+        "Symmetric matrices have real eigenvalues and orthogonal eigenvectors, which is why they are so well behaved.",
+        "The matrix exponential $e^{At}$ is built from the eigenvalues and solves $\\mathbf{x}'=A\\mathbf{x}$."
+      ],
+      "theory": [
+        "A matrix is a linear map written in coordinates. Multiplication composes maps, the identity does nothing, and the inverse undoes a map when it exists. Most of the theory is about which maps are invertible and how a map looks in a better basis.",
+        "The determinant is multilinear and alternating in the columns, which fixes it uniquely once we require $\\det I=1$. It vanishes exactly when the columns are dependent, so $\\det A\\ne0$ is equivalent to invertibility. In two dimensions it is the signed area of the parallelogram spanned by the columns; in three it is the signed volume.",
+        "An eigenvector is a nonzero vector with $A\\mathbf{v}=\\lambda\\mathbf{v}$. Rearranging gives $(A-\\lambda I)\\mathbf{v}=0$, which has a nonzero solution exactly when the matrix is singular, that is when $\\det(A-\\lambda I)=0$. This polynomial equation is the characteristic equation, and its degree is the size of the matrix.",
+        "Diagonalisation collects the eigenvectors into $P$ and the eigenvalues into $D$, so $A=PDP^{-1}$. Powers become easy, $A^k=PD^kP^{-1}$, and the matrix exponential is $e^{At}=Pe^{Dt}P^{-1}$. A matrix is diagonalisable when it has enough independent eigenvectors; repeated eigenvalues may still work if the eigenspace is large enough.",
+        "Real symmetric matrices are the best case: the spectral theorem gives an orthonormal basis of eigenvectors and real eigenvalues. This is why inertia matrices and covariance matrices behave so predictably, and why the Wronskian and normal-mode analysis are clean.",
+        "Differential equations use all of this. A linear system $\\mathbf{x}'=A\\mathbf{x}$ is solved through the eigenpairs of $A$, and a higher-order equation is converted to a first-order system by introducing the derivatives as new unknowns. The eigenvalues then carry the growth rates and frequencies of the original problem."
+      ],
+      "pitfalls": "Eigenvectors are defined up to a nonzero scalar, so $(2,1)$ and $(-2,-1)$ describe the same direction. Do not divide by a determinant before checking that it is nonzero. For a repeated eigenvalue, verify the dimension of the eigenspace instead of assuming two independent eigenvectors exist.",
+      "examples": [
+        {
+          "problem": "Find the eigenvalues and eigenvectors of $A=\\begin{pmatrix}2&1\\\\1&2\\end{pmatrix}$.",
+          "answer": "$\\lambda=3$ with $\\mathbf{v}=(1,1)$, and $\\lambda=1$ with $\\mathbf{v}=(1,-1)$.",
+          "answerMath": {
+            "plain": "lambda = 3, 1;  P = [[1,1],[1,-1]]",
+            "pretty": "λ = 3, 1;  P = [[1, 1], [1, −1]]",
+            "latex": "\\lambda=3,1,\\qquad P=\\begin{pmatrix}1&1\\\\1&-1\\end{pmatrix}"
+          },
+          "steps": [
+            {
+              "title": "Write the characteristic equation",
+              "detail": "$\\det(A-\\lambda I)=(2-\\lambda)^2-1=0$.",
+              "math": {
+                "plain": "det(A - lambda I) = (2 - lambda)^2 - 1 = 0",
+                "pretty": "det(A − λI) = (2 − λ)² − 1 = 0",
+                "latex": "\\det(A-\\lambda I)=(2-\\lambda)^2-1=0"
+              }
+            },
+            {
+              "title": "Solve for the eigenvalues",
+              "detail": "$(2-\\lambda)^2=1$ gives $\\lambda=3$ and $\\lambda=1$.",
+              "math": {
+                "plain": "lambda = 3, 1",
+                "pretty": "λ = 3, 1",
+                "latex": "\\lambda=3,1"
+              }
+            },
+            {
+              "title": "Find the eigenvector for $\\lambda=3$",
+              "detail": "$(A-3I)\\mathbf{v}=0$ gives $-v_1+v_2=0$, so $\\mathbf{v}=(1,1)$.",
+              "math": {
+                "plain": "lambda = 3:  v = (1, 1)",
+                "pretty": "λ = 3:  v = (1, 1)",
+                "latex": "\\lambda=3:\\quad \\mathbf{v}=(1,1)"
+              }
+            },
+            {
+              "title": "Find the eigenvector for $\\lambda=1$",
+              "detail": "$(A-I)\\mathbf{v}=0$ gives $v_1+v_2=0$, so $\\mathbf{v}=(1,-1)$.",
+              "math": {
+                "plain": "lambda = 1:  v = (1, -1)",
+                "pretty": "λ = 1:  v = (1, −1)",
+                "latex": "\\lambda=1:\\quad \\mathbf{v}=(1,-1)"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Compute $\\det A$ for $A=\\begin{pmatrix}1&0&1\\\\2&3&0\\\\4&5&6\\end{pmatrix}$ and decide whether $A$ is invertible.",
+          "answer": "$\\det A=22$, so $A$ is invertible.",
+          "answerMath": {
+            "plain": "det = 22, invertible",
+            "pretty": "det = 22, invertible",
+            "latex": "\\det A=22,\\qquad A\\ \\text{is invertible}"
+          },
+          "steps": [
+            {
+              "title": "Expand along the first row",
+              "detail": "$\\det A=1(3\\cdot6-0\\cdot5)-0(2\\cdot6-0\\cdot4)+1(2\\cdot5-3\\cdot4)$.",
+              "math": {
+                "plain": "det = 1*(4*6 - 5*0) - 0 + 1*(2*5 - 3*4)",
+                "pretty": "det = 1(4·6 − 5·0) − 0 + 1(2·5 − 3·4)",
+                "latex": "\\det A=1(24-0)-0+1(10-12)"
+              }
+            },
+            {
+              "title": "Simplify the cofactors",
+              "detail": "$=1(18)-0+1(10-12)=18-2=22$.",
+              "math": {
+                "plain": "= 24 - 2 = 22",
+                "pretty": "= 24 − 2 = 22",
+                "latex": "=24-2=22"
+              }
+            },
+            {
+              "title": "Decide invertibility",
+              "detail": "$\\det A\\ne0$, so the columns are independent and $A$ is invertible.",
+              "math": {
+                "plain": "det != 0  =>  invertible",
+                "pretty": "det ≠ 0  ⇒  invertible",
+                "latex": "\\det A\\ne0\\;\\Rightarrow\\;A\\ \\text{is invertible}"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Linear algebra",
+          "page": 1
+        },
+        {
+          "label": "Wronskian",
+          "page": 3
+        },
+        {
+          "label": "Matrix & eigenvalue methods",
+          "page": 28
+        }
+      ]
+    },
+    {
+      "id": "la_fields",
+      "section": "linearAlgebra",
+      "group": "laFoundations",
+      "title": "Fields and linear systems",
+      "subtitle": "Why division is allowed, and what row reduction really does.",
+      "shortAnswer": "A field is a set where $+$ and $\\cdot$ behave like the rationals: every nonzero element has an inverse. The three elementary row operations are invertible, so row-equivalent systems have exactly the same solutions.",
+      "shortMath": {
+        "plain": "F a field: Q,R,C",
+        "pretty": "F a field: Q,R,C",
+        "latex": "F\\ \\text{a field}:\\ \\mathbb{Q},\\mathbb{R},\\mathbb{C}"
+      },
+      "keyIdeas": [
+        "A field has two operations, both associative and commutative, with identities $0$ and $1$, additive inverses, and a multiplicative inverse for every nonzero element.",
+        "$\\mathbb{Q}$, $\\mathbb{R}$ and $\\mathbb{C}$ are fields. $\\mathbb{Z}$ is not, because $2$ has no inverse in $\\mathbb{Z}$.",
+        "Swapping rows, adding a multiple of one row to another, and scaling a row by a nonzero scalar each have an inverse of the same kind.",
+        "A homogeneous system with more unknowns than equations always has a nonzero solution."
+      ],
+      "theory": [
+        "A field is a set $F$ with two operations $+$ and $\\cdot$ such that $F$ is an abelian group under $+$, the nonzero elements form an abelian group under $\\cdot$, and multiplication distributes over addition. The identities are written $0$ and $1$.",
+        "The one property that separates a field from a commutative ring is the inverse of a nonzero element. That is exactly the property Gaussian elimination needs when it divides by a pivot.",
+        "Each elementary row operation is invertible, so the solution set is unchanged. A system is solved by reaching row echelon form and then reading the pivot columns as basic variables and the rest as free variables.",
+        "Theorem. If $A$ is $m\\times n$ with $m<n$, the homogeneous system $A\\mathbf{x}=0$ has a nonzero solution. Proof: there are at most $m$ pivots among $n$ columns, so at least one column is free, and a free variable can be set to $1$."
+      ],
+      "pitfalls": "Dividing by a pivot that is zero, and treating a free variable as if it were determined. Over a finite field, adding a row to itself can kill it: in $\\mathbb{F}_2$, $1+1=0$.",
+      "examples": [
+        {
+          "problem": "Solve $2x+y=5$, $x-y=1$ by row reduction.",
+          "answer": "$x=2$ and $y=1$.",
+          "answerMath": {
+            "plain": "x=2, y=1",
+            "pretty": "x=2, y=1",
+            "latex": "x=2,\\qquad y=1"
+          },
+          "steps": [
+            {
+              "title": "Write the augmented matrix",
+              "detail": "$\\left(\\begin{array}{cc|c}2&1&5\\\\1&-1&1\\end{array}\\right)$",
+              "math": {
+                "plain": "([[2, 1, 5]; [1, -1, 1]])",
+                "pretty": "([[2, 1, 5]; [1, -1, 1]])",
+                "latex": "\\left(\\begin{array}{cc|c}2&1&5\\\\1&-1&1\\end{array}\\right)"
+              }
+            },
+            {
+              "title": "Eliminate and read the pivots",
+              "detail": "$R_1\\leftarrow R_1-2R_2:\\qquad 3y=3$",
+              "math": {
+                "plain": "R_1 <- R_1-2R_2:, 3y=3",
+                "pretty": "R_1 <- R_1-2R_2:, 3y=3",
+                "latex": "R_1\\leftarrow R_1-2R_2:\\qquad 3y=3"
+              }
+            },
+            {
+              "title": "Back-substitute",
+              "detail": "$y=1,\\qquad x=1+y=2$",
+              "math": {
+                "plain": "y=1, x=1+y=2",
+                "pretty": "y=1, x=1+y=2",
+                "latex": "y=1,\\qquad x=1+y=2"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Find all solutions of $x+y+z=0$, $x-y=0$.",
+          "answer": "The solutions are $t(1,1,-2)$ for $t\\in\\mathbb{R}$.",
+          "answerMath": {
+            "plain": "x=t(1,1,-2)",
+            "pretty": "x=t(1,1,-2)",
+            "latex": "\\mathbf{x}=t(1,1,-2)"
+          },
+          "steps": [
+            {
+              "title": "Write the coefficient matrix",
+              "detail": "$\\begin{pmatrix}1&1&1\\\\1&-1&0\\end{pmatrix}$",
+              "math": {
+                "plain": "[[1, 1, 1]; [1, -1, 0]]",
+                "pretty": "[[1, 1, 1]; [1, -1, 0]]",
+                "latex": "\\begin{pmatrix}1&1&1\\\\1&-1&0\\end{pmatrix}"
+              }
+            },
+            {
+              "title": "Reduce to echelon form",
+              "detail": "$R_2\\leftarrow R_2-R_1:\\qquad -2y-z=0$",
+              "math": {
+                "plain": "R_2 <- R_2-R_1:, -2y-z=0",
+                "pretty": "R_2 <- R_2-R_1:, -2y-z=0",
+                "latex": "R_2\\leftarrow R_2-R_1:\\qquad -2y-z=0"
+              }
+            },
+            {
+              "title": "Name the free variable",
+              "detail": "$x=y=t,\\qquad z=-2t$",
+              "math": {
+                "plain": "x=y=t, z=-2t",
+                "pretty": "x=y=t, z=-2t",
+                "latex": "x=y=t,\\qquad z=-2t"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Linear systems (Gauss / Cramer)",
+          "page": 126
+        },
+        {
+          "label": "Rank & fundamental subspaces",
+          "page": 127
+        }
+      ]
+    },
+    {
+      "id": "la_vector_spaces",
+      "section": "linearAlgebra",
+      "group": "laFoundations",
+      "title": "Vector spaces and dimension",
+      "subtitle": "Subspaces, spanning sets, independence, and the number that survives a change of basis.",
+      "shortAnswer": "A vector space is an abelian group with scalar multiplication that distributes over addition. A basis is an independent spanning set, and every basis of a fixed space has the same size: the dimension.",
+      "shortMath": {
+        "plain": "dim V=|B|, dim(U+W)=dim U+dim W-dim(Ucap W)",
+        "pretty": "dim V=|B|, dim(U+W)=dim U+dim W-dim(Ucap W)",
+        "latex": "\\dim V=|B|,\\qquad \\dim(U+W)=\\dim U+\\dim W-\\dim(U\\cap W)"
+      },
+      "keyIdeas": [
+        "A subspace is nonempty and closed under addition and scalar multiplication; every other axiom is inherited.",
+        "A set spans when every vector of the space is a finite linear combination of its elements.",
+        "A set is independent when the only combination equal to $0$ has all coefficients zero.",
+        "A basis is independent and spanning, and the dimension is the common size of every basis.",
+        "$\\dim(U+W)=\\dim U+\\dim W-\\dim(U\\cap W)$."
+      ],
+      "theory": [
+        "A vector space over a field $F$ is a set $V$ with addition and scalar multiplication such that $V$ is an abelian group under addition and $\\alpha(u+v)=\\alpha u+\\alpha v$, $(\\alpha+\\beta)v=\\alpha v+\\beta v$, $(\\alpha\\beta)v=\\alpha(\\beta v)$ and $1v=v$.",
+        "A subset $W$ is a subspace exactly when it is nonempty and closed under addition and scalar multiplication. Checking those two closures covers the whole definition.",
+        "The span of a set is the smallest subspace that contains it. A set is independent when no element lies in the span of the others. A basis is a set that is both independent and spanning.",
+        "Theorem. Any two bases of a finite-dimensional space have the same number of elements. The proof exchanges elements one at a time: an independent set can never be larger than a spanning set.",
+        "Coordinates. Once a basis $B=(b_1,\\dots,b_n)$ is fixed, every vector has exactly one coordinate vector $(c_1,\\dots,c_n)$ with $v=\\sum c_i b_i$. This uniqueness is the bridge from vector spaces to matrices."
+      ],
+      "pitfalls": "Confusing spanning with independence. A spanning set may be dependent, and an independent set may fail to span. In $\\mathbb{R}^2$, three vectors are always dependent, and two vectors span only when they are not multiples.",
+      "examples": [
+        {
+          "problem": "Are $(1,1,0)$, $(0,1,1)$ and $(1,0,1)$ a basis of $\\mathbb{R}^3$?",
+          "answer": "Yes: the determinant is $2\\ne0$, so the three vectors are independent and span $\\mathbb{R}^3$.",
+          "answerMath": {
+            "plain": "det A=2≠0",
+            "pretty": "det A=2≠0",
+            "latex": "\\det A=2\\ne0"
+          },
+          "steps": [
+            {
+              "title": "Put the vectors in the columns",
+              "detail": "$A=\\begin{pmatrix}1&0&1\\\\1&1&0\\\\0&1&1\\end{pmatrix}$",
+              "math": {
+                "plain": "A=[[1, 0, 1]; [1, 1, 0]; [0, 1, 1]]",
+                "pretty": "A=[[1, 0, 1]; [1, 1, 0]; [0, 1, 1]]",
+                "latex": "A=\\begin{pmatrix}1&0&1\\\\1&1&0\\\\0&1&1\\end{pmatrix}"
+              }
+            },
+            {
+              "title": "Compute the determinant",
+              "detail": "$\\det A=1(1-0)-0+1(1-0)=2$",
+              "math": {
+                "plain": "det A=1(1-0)-0+1(1-0)=2",
+                "pretty": "det A=1(1-0)-0+1(1-0)=2",
+                "latex": "\\det A=1(1-0)-0+1(1-0)=2"
+              }
+            },
+            {
+              "title": "Count the vectors",
+              "detail": "$3=\\dim\\mathbb{R}^3\\ \\Rightarrow\\ \\text{a basis}$",
+              "math": {
+                "plain": "3=dimR^3 => a basis",
+                "pretty": "3=dimR^3 => a basis",
+                "latex": "3=\\dim\\mathbb{R}^3\\ \\Rightarrow\\ \\text{a basis}"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Find the dimension and a basis of the subspace $x+y+z+w=0$ in $\\mathbb{R}^4$.",
+          "answer": "The dimension is $3$, with basis $(-1,1,0,0)$, $(-1,0,1,0)$, $(-1,0,0,1)$.",
+          "answerMath": {
+            "plain": "dim=3, (-1,1,0,0), (-1,0,1,0), (-1,0,0,1)",
+            "pretty": "dim=3, (-1,1,0,0), (-1,0,1,0), (-1,0,0,1)",
+            "latex": "\\dim=3,\\quad (-1,1,0,0),\\ (-1,0,1,0),\\ (-1,0,0,1)"
+          },
+          "steps": [
+            {
+              "title": "One equation, four unknowns",
+              "detail": "x+y+z+w=0",
+              "math": {
+                "plain": "x+y+z+w=0",
+                "pretty": "x+y+z+w=0",
+                "latex": "x+y+z+w=0"
+              }
+            },
+            {
+              "title": "Solve for the pivot variable",
+              "detail": "x=-y-z-w",
+              "math": {
+                "plain": "x=-y-z-w",
+                "pretty": "x=-y-z-w",
+                "latex": "x=-y-z-w"
+              }
+            },
+            {
+              "title": "Set each free variable to one",
+              "detail": "$(-1,1,0,0),\\quad(-1,0,1,0),\\quad(-1,0,0,1)$",
+              "math": {
+                "plain": "(-1,1,0,0), (-1,0,1,0), (-1,0,0,1)",
+                "pretty": "(-1,1,0,0), (-1,0,1,0), (-1,0,0,1)",
+                "latex": "(-1,1,0,0),\\quad(-1,0,1,0),\\quad(-1,0,0,1)"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Basis & dimension",
+          "page": 133
+        },
+        {
+          "label": "Subspace test",
+          "page": 136
+        }
+      ]
+    },
+    {
+      "id": "la_transformations",
+      "section": "linearAlgebra",
+      "group": "laFoundations",
+      "title": "Linear transformations and matrices",
+      "subtitle": "A matrix is a linear map in coordinates, and composition is multiplication.",
+      "shortAnswer": "A map is linear when $T(\\alpha u+v)=\\alpha T(u)+T(v)$. Fixing bases turns it into a matrix, composition becomes multiplication, and rank plus nullity equals the dimension of the domain.",
+      "shortMath": {
+        "plain": "T(α u+v)=α T(u)+T(v), [Scirc T]=[S][T]",
+        "pretty": "T(α u+v)=α T(u)+T(v), [Scirc T]=[S][T]",
+        "latex": "T(\\alpha u+v)=\\alpha T(u)+T(v),\\qquad [S\\circ T]=[S][T]"
+      },
+      "keyIdeas": [
+        "Linearity is additivity plus homogeneity; it is enough to know the images of a basis.",
+        "The columns of the matrix of $T$ are the images of the basis vectors, written in the target basis.",
+        "Composition of maps corresponds to multiplication of matrices, and the identity map gives the identity matrix.",
+        "A change of basis replaces $A$ by $P^{-1}AP$; similar matrices describe the same map.",
+        "Rank–nullity: $\\dim V=\\operatorname{rank}T+\\dim\\ker T$."
+      ],
+      "theory": [
+        "A linear transformation $T:V\\to W$ satisfies $T(\\alpha u+v)=\\alpha T(u)+T(v)$ for all vectors and scalars. Equivalently, $T$ preserves sums and scalar multiples.",
+        "Fix a basis $B$ of $V$ and a basis $C$ of $W$. The matrix $[T]_B^C$ has as its $j$-th column the coordinates of $T(b_j)$ in $C$. Then $[T(v)]_C=[T]_B^C[v]_B$.",
+        "Composition is multiplication: if $T:U\\to V$ and $S:V\\to W$ then $[S\\circ T]=[S][T]$ in matching bases. Inverses correspond as well, so $T$ is invertible exactly when its matrix is.",
+        "A change of basis multiplies by $P^{-1}$ on one side and $P$ on the other: $B=P^{-1}AP$. The trace, the determinant and the eigenvalues are unchanged, because they belong to the map, not to the coordinates.",
+        "Theorem (rank–nullity). For a linear map on a finite-dimensional space, $\\dim V=\\operatorname{rank}T+\\dim\\ker T$. The kernel measures the collapse, and the rank measures what survives."
+      ],
+      "pitfalls": "Forgetting that the matrix of a map depends on both bases, and mixing the order in a composition: $ST$ means first $T$, then $S$, so the matrix product is $[S][T]$.",
+      "examples": [
+        {
+          "problem": "Write the matrix of $T(x,y)=(x+y,x-y)$ and find its kernel.",
+          "answer": "$[T]=\\begin{pmatrix}1&1\\\\1&-1\\end{pmatrix}$, with trivial kernel and image $\\mathbb{R}^2$.",
+          "answerMath": {
+            "plain": "[T]=[[1, 1]; [1, -1]], ker T=0",
+            "pretty": "[T]=[[1, 1]; [1, -1]], ker T=0",
+            "latex": "[T]=\\begin{pmatrix}1&1\\\\1&-1\\end{pmatrix},\\qquad \\ker T=\\{0\\}"
+          },
+          "steps": [
+            {
+              "title": "Apply $T$ to the standard basis",
+              "detail": "$T(1,0)=(1,1),\\qquad T(0,1)=(1,-1)$",
+              "math": {
+                "plain": "T(1,0)=(1,1), T(0,1)=(1,-1)",
+                "pretty": "T(1,0)=(1,1), T(0,1)=(1,-1)",
+                "latex": "T(1,0)=(1,1),\\qquad T(0,1)=(1,-1)"
+              }
+            },
+            {
+              "title": "Read the columns",
+              "detail": "$[T]=\\begin{pmatrix}1&1\\\\1&-1\\end{pmatrix}$",
+              "math": {
+                "plain": "[T]=[[1, 1]; [1, -1]]",
+                "pretty": "[T]=[[1, 1]; [1, -1]]",
+                "latex": "[T]=\\begin{pmatrix}1&1\\\\1&-1\\end{pmatrix}"
+              }
+            },
+            {
+              "title": "Solve $T(v)=0$",
+              "detail": "$x+y=0,\\ x-y=0\\ \\Rightarrow\\ (x,y)=(0,0)$",
+              "math": {
+                "plain": "x+y=0, x-y=0 => (x,y)=(0,0)",
+                "pretty": "x+y=0, x-y=0 => (x,y)=(0,0)",
+                "latex": "x+y=0,\\ x-y=0\\ \\Rightarrow\\ (x,y)=(0,0)"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "For $A=\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}$ and $P=\\begin{pmatrix}1&1\\\\0&1\\end{pmatrix}$, compute $B=P^{-1}AP$.",
+          "answer": "$B=\\begin{pmatrix}-2&-4\\\\3&7\\end{pmatrix}$, with the same trace $5$ and determinant $-2$.",
+          "answerMath": {
+            "plain": "B=[[-2, -4]; [3, 7]]",
+            "pretty": "B=[[-2, -4]; [3, 7]]",
+            "latex": "B=\\begin{pmatrix}-2&-4\\\\3&7\\end{pmatrix}"
+          },
+          "steps": [
+            {
+              "title": "Invert $P$",
+              "detail": "$P^{-1}=\\begin{pmatrix}1&-1\\\\0&1\\end{pmatrix}$",
+              "math": {
+                "plain": "P^-1=[[1, -1]; [0, 1]]",
+                "pretty": "P^-1=[[1, -1]; [0, 1]]",
+                "latex": "P^{-1}=\\begin{pmatrix}1&-1\\\\0&1\\end{pmatrix}"
+              }
+            },
+            {
+              "title": "Multiply $P^{-1}A$",
+              "detail": "$P^{-1}AP=\\begin{pmatrix}-2&-4\\\\3&7\\end{pmatrix}$",
+              "math": {
+                "plain": "P^-1AP=[[-2, -4]; [3, 7]]",
+                "pretty": "P^-1AP=[[-2, -4]; [3, 7]]",
+                "latex": "P^{-1}AP=\\begin{pmatrix}-2&-4\\\\3&7\\end{pmatrix}"
+              }
+            },
+            {
+              "title": "Compare the invariants",
+              "detail": "$\\operatorname{tr}B=5=\\operatorname{tr}A,\\quad \\det B=-2=\\det A$",
+              "math": {
+                "plain": "trB=5=trA, det B=-2=det A",
+                "pretty": "trB=5=trA, det B=-2=det A",
+                "latex": "\\operatorname{tr}B=5=\\operatorname{tr}A,\\quad \\det B=-2=\\det A"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Coordinates in a basis",
+          "page": 134
+        },
+        {
+          "label": "Similar matrices",
+          "page": 146
+        }
+      ]
+    },
+    {
+      "id": "la_determinants",
+      "section": "linearAlgebra",
+      "group": "laStructure",
+      "title": "Determinants and the characteristic polynomial",
+      "subtitle": "One alternating multilinear function, and the polynomial that carries the eigenvalues.",
+      "shortAnswer": "The determinant is the unique alternating multilinear function of the columns with $\\det I=1$. It multiplies under products, it vanishes exactly for singular matrices, and its characteristic polynomial $\\det(xI-A)$ has the eigenvalues as roots.",
+      "shortMath": {
+        "plain": "det(AB)=det Adet B, p(x)=det(xI-A)",
+        "pretty": "det(AB)=det Adet B, p(x)=det(xI-A)",
+        "latex": "\\det(AB)=\\det A\\det B,\\qquad p(x)=\\det(xI-A)"
+      },
+      "keyIdeas": [
+        "Multilinearity plus alternation plus $\\det I=1$ defines the determinant uniquely.",
+        "$\\det(AB)=\\det A\\,\\det B$, so a product is invertible exactly when both factors are.",
+        "Cofactor expansion computes the determinant recursively along any row or column.",
+        "Cayley–Hamilton: every matrix satisfies its own characteristic polynomial."
+      ],
+      "theory": [
+        "The determinant is the function on square matrices that is linear in each column, changes sign when two columns are swapped, and equals $1$ on the identity. These three properties force the Leibniz formula $\\det A=\\sum_\\sigma\\operatorname{sgn}(\\sigma)\\prod_i a_{i\\sigma(i)}$.",
+        "Cofactor expansion along row $i$ gives $\\det A=\\sum_j(-1)^{i+j}a_{ij}M_{ij}$, where $M_{ij}$ is the minor obtained by deleting row $i$ and column $j$. It is the practical way to compute a small determinant by hand.",
+        "A square matrix is invertible exactly when its determinant is nonzero, and $\\det(AB)=\\det A\\det B$. Determinants therefore detect singularity, but they are a poor numerical test: they can underflow or overflow long before the matrix is close to singular.",
+        "The characteristic polynomial is $p(x)=\\det(xI-A)$. Its degree is $n$, its roots are the eigenvalues, and the coefficient of $x^{n-1}$ is $-\\operatorname{tr}A$ while the constant term is $(-1)^n\\det A$.",
+        "Theorem (Cayley–Hamilton). $p(A)=0$ for every square matrix. This gives a way to write high powers of $A$ as combinations of lower ones, and it is the starting point of the minimal polynomial."
+      ],
+      "pitfalls": "Adding a multiple of one row to another leaves the determinant alone, but swapping two rows changes its sign and scaling a row scales it. Dropping that sign is the most common arithmetic error.",
+      "examples": [
+        {
+          "problem": "Compute $\\det A$ for $A=\\begin{pmatrix}1&2&3\\\\0&4&5\\\\1&0&6\\end{pmatrix}$.",
+          "answer": "$\\det A=22$.",
+          "answerMath": {
+            "plain": "det A=22",
+            "pretty": "det A=22",
+            "latex": "\\det A=22"
+          },
+          "steps": [
+            {
+              "title": "Expand along the first row",
+              "detail": "$\\det A=1\\cdot M_{11}-2\\cdot M_{12}+3\\cdot M_{13}$",
+              "math": {
+                "plain": "det A=1· M_11-2· M_12+3· M_13",
+                "pretty": "det A=1· M_11-2· M_12+3· M_13",
+                "latex": "\\det A=1\\cdot M_{11}-2\\cdot M_{12}+3\\cdot M_{13}"
+              }
+            },
+            {
+              "title": "Compute the three minors",
+              "detail": "$M_{11}=24,\\qquad M_{12}=-5,\\qquad M_{13}=-4$",
+              "math": {
+                "plain": "M_11=24, M_12=-5, M_13=-4",
+                "pretty": "M_11=24, M_12=-5, M_13=-4",
+                "latex": "M_{11}=24,\\qquad M_{12}=-5,\\qquad M_{13}=-4"
+              }
+            },
+            {
+              "title": "Combine with the signs",
+              "detail": "$\\det A=24+10-12=22$",
+              "math": {
+                "plain": "det A=24+10-12=22",
+                "pretty": "det A=24+10-12=22",
+                "latex": "\\det A=24+10-12=22"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Find the characteristic polynomial of $A=\\begin{pmatrix}2&1\\\\1&2\\end{pmatrix}$ and verify Cayley–Hamilton.",
+          "answer": "$p(x)=x^2-4x+3=(x-1)(x-3)$, and $A^2-4A+3I=0$.",
+          "answerMath": {
+            "plain": "p(x)=x^2-4x+3",
+            "pretty": "p(x)=x^2-4x+3",
+            "latex": "p(x)=x^2-4x+3"
+          },
+          "steps": [
+            {
+              "title": "Form $xI-A$",
+              "detail": "$xI-A=\\begin{pmatrix}x-2&-1\\\\-1&x-2\\end{pmatrix}$",
+              "math": {
+                "plain": "xI-A=[[x-2, -1]; [-1, x-2]]",
+                "pretty": "xI-A=[[x-2, -1]; [-1, x-2]]",
+                "latex": "xI-A=\\begin{pmatrix}x-2&-1\\\\-1&x-2\\end{pmatrix}"
+              }
+            },
+            {
+              "title": "Take the determinant",
+              "detail": "p(x)=(x-2)^2-1=x^2-4x+3",
+              "math": {
+                "plain": "p(x)=(x-2)^2-1=x^2-4x+3",
+                "pretty": "p(x)=(x-2)^2-1=x^2-4x+3",
+                "latex": "p(x)=(x-2)^2-1=x^2-4x+3"
+              }
+            },
+            {
+              "title": "Substitute $A$",
+              "detail": "$A^2-4A+3I=\\begin{pmatrix}0&0\\\\0&0\\end{pmatrix}$",
+              "math": {
+                "plain": "A^2-4A+3I=[[0, 0]; [0, 0]]",
+                "pretty": "A^2-4A+3I=[[0, 0]; [0, 0]]",
+                "latex": "A^2-4A+3I=\\begin{pmatrix}0&0\\\\0&0\\end{pmatrix}"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Determinant",
+          "page": 128
+        },
+        {
+          "label": "Diagonalization",
+          "page": 141
+        }
+      ]
+    },
+    {
+      "id": "la_canonical",
+      "section": "linearAlgebra",
+      "group": "laStructure",
+      "title": "Rational and Jordan forms",
+      "subtitle": "What is left of a matrix when only the map matters.",
+      "shortAnswer": "Every matrix satisfies its characteristic polynomial, and the smallest such polynomial is the minimal polynomial. It decides diagonalizability: the matrix is diagonalizable exactly when the minimal polynomial has distinct linear factors.",
+      "shortMath": {
+        "plain": "A=PJP^-1, m_A(x) | p_A(x)",
+        "pretty": "A=PJP^-1, m_A(x) | p_A(x)",
+        "latex": "A=PJP^{-1},\\qquad m_A(x)\\mid p_A(x)"
+      },
+      "keyIdeas": [
+        "The minimal polynomial is the monic polynomial of least degree that annihilates the matrix.",
+        "A matrix is diagonalizable exactly when its minimal polynomial splits into distinct linear factors.",
+        "The Jordan form exists over $\\mathbb{C}$ and collects one block per eigenvector chain.",
+        "The size of the largest Jordan block for $\\lambda$ is the power of $(x-\\lambda)$ in the minimal polynomial."
+      ],
+      "theory": [
+        "An annihilating polynomial of $A$ is a polynomial $p$ with $p(A)=0$. The set of annihilating polynomials is an ideal of $F[x]$, and over a field every ideal is principal, so there is a unique monic generator: the minimal polynomial.",
+        "The minimal polynomial divides the characteristic polynomial, by Cayley–Hamilton. They share the same roots, so every eigenvalue appears in both; only the multiplicities differ.",
+        "Diagonalizability criterion. $A$ is similar to a diagonal matrix exactly when its minimal polynomial has no repeated factor, that is, when it is a product of distinct linear factors over the field.",
+        "Over $\\mathbb{C}$ every matrix is similar to a Jordan form: blocks $J_k(\\lambda)$ with $\\lambda$ on the diagonal and $1$ on the superdiagonal. The number of blocks for $\\lambda$ is the geometric multiplicity, and the largest block size is the exponent in the minimal polynomial.",
+        "The rational canonical form works over any field and uses companion matrices of the invariant factors instead of eigenvalues. It is the version that survives when the characteristic polynomial does not split."
+      ],
+      "pitfalls": "Confusing algebraic multiplicity with geometric multiplicity. A repeated eigenvalue does not by itself prevent diagonalization; too few eigenvectors does.",
+      "examples": [
+        {
+          "problem": "Find the Jordan form and minimal polynomial of $A=\\begin{pmatrix}1&1\\\\0&1\\end{pmatrix}$.",
+          "answer": "$J=A$ and the minimal polynomial is $(x-1)^2$.",
+          "answerMath": {
+            "plain": "J=[[1, 1]; [0, 1]], m(x)=(x-1)^2",
+            "pretty": "J=[[1, 1]; [0, 1]], m(x)=(x-1)^2",
+            "latex": "J=\\begin{pmatrix}1&1\\\\0&1\\end{pmatrix},\\quad m(x)=(x-1)^2"
+          },
+          "steps": [
+            {
+              "title": "Find the eigenvalue",
+              "detail": "$\\det(A-xI)=(1-x)^2\\ \\Rightarrow\\ x=1$",
+              "math": {
+                "plain": "det(A-xI)=(1-x)^2 => x=1",
+                "pretty": "det(A-xI)=(1-x)^2 => x=1",
+                "latex": "\\det(A-xI)=(1-x)^2\\ \\Rightarrow\\ x=1"
+              }
+            },
+            {
+              "title": "Count the eigenvectors",
+              "detail": "$(A-I)v=0\\ \\Rightarrow\\ v=(1,0)$",
+              "math": {
+                "plain": "(A-I)v=0 => v=(1,0)",
+                "pretty": "(A-I)v=0 => v=(1,0)",
+                "latex": "(A-I)v=0\\ \\Rightarrow\\ v=(1,0)"
+              }
+            },
+            {
+              "title": "Read the block size",
+              "detail": "$J_2(1)=\\begin{pmatrix}1&1\\\\0&1\\end{pmatrix}$",
+              "math": {
+                "plain": "J_2(1)=[[1, 1]; [0, 1]]",
+                "pretty": "J_2(1)=[[1, 1]; [0, 1]]",
+                "latex": "J_2(1)=\\begin{pmatrix}1&1\\\\0&1\\end{pmatrix}"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Describe the Jordan form of $A=\\begin{pmatrix}2&1&0\\\\0&2&0\\\\0&0&3\\end{pmatrix}$.",
+          "answer": "One block $J_2(2)$ and one block $J_1(3)$; the minimal polynomial is $(x-2)^2(x-3)$.",
+          "answerMath": {
+            "plain": "J_2(2)⊕ J_1(3)",
+            "pretty": "J_2(2)⊕ J_1(3)",
+            "latex": "J_2(2)\\oplus J_1(3)"
+          },
+          "steps": [
+            {
+              "title": "Read the eigenvalues",
+              "detail": "x=2,2,3",
+              "math": {
+                "plain": "x=2,2,3",
+                "pretty": "x=2,2,3",
+                "latex": "x=2,2,3"
+              }
+            },
+            {
+              "title": "Look at the superdiagonal",
+              "detail": "$a_{12}=1\\ \\Rightarrow\\ \\text{a block of size }2$",
+              "math": {
+                "plain": "a_12=1 => a block of size 2",
+                "pretty": "a_12=1 => a block of size 2",
+                "latex": "a_{12}=1\\ \\Rightarrow\\ \\text{a block of size }2"
+              }
+            },
+            {
+              "title": "Assemble the blocks",
+              "detail": "$J_2(2)\\oplus J_1(3)$",
+              "math": {
+                "plain": "J_2(2)⊕ J_1(3)",
+                "pretty": "J_2(2)⊕ J_1(3)",
+                "latex": "J_2(2)\\oplus J_1(3)"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Diagonalization",
+          "page": 141
+        },
+        {
+          "label": "Matrix powers",
+          "page": 142
+        }
+      ]
+    },
+    {
+      "id": "la_inner_products",
+      "section": "linearAlgebra",
+      "group": "laGeometry",
+      "title": "Inner products and the spectral theorem",
+      "subtitle": "Length, angle, orthogonality, and why symmetric matrices are the well-behaved ones.",
+      "shortAnswer": "An inner product gives length and angle. Orthonormal bases make coordinates cheap, and the spectral theorem says a self-adjoint operator has real eigenvalues and an orthonormal eigenbasis.",
+      "shortMath": {
+        "plain": "A=QΛ Q^T, A=UΣ V^T",
+        "pretty": "A=QΛ Q^T, A=UΣ V^T",
+        "latex": "A=Q\\Lambda Q^T,\\qquad A=U\\Sigma V^T"
+      },
+      "keyIdeas": [
+        "An inner product is bilinear, symmetric and positive definite.",
+        "Cauchy–Schwarz: $|\\langle u,v\\rangle|\\le\\|u\\|\\,\\|v\\|$, with equality exactly when the vectors are dependent.",
+        "Gram–Schmidt turns any independent set into an orthonormal one without changing the span.",
+        "The spectral theorem: a real symmetric matrix has an orthonormal eigenbasis, so $A=Q\\Lambda Q^T$.",
+        "Positive definiteness is equivalent to all eigenvalues being positive, and then $A=LL^T$ with $L$ lower triangular."
+      ],
+      "theory": [
+        "An inner product on a real vector space is a map $\\langle\\cdot,\\cdot\\rangle$ that is linear in each argument, symmetric, and positive definite: $\\langle v,v\\rangle>0$ for $v\\ne0$. It defines $\\|v\\|=\\sqrt{\\langle v,v\\rangle}$.",
+        "Cauchy–Schwarz gives $|\\langle u,v\\rangle|\\le\\|u\\|\\|v\\|$, which is what makes angle and distance behave. It also proves the triangle inequality.",
+        "An orthonormal basis has $\\langle q_i,q_j\\rangle=\\delta_{ij}$. In such a basis coordinates are inner products, $c_i=\\langle v,q_i\\rangle$, and the matrix of a map is $Q^TAQ$.",
+        "Theorem (spectral). If $A$ is real and symmetric, its eigenvalues are real and eigenvectors for different eigenvalues are orthogonal. Choosing an orthonormal basis of eigenvectors gives $A=Q\\Lambda Q^T$.",
+        "For a general matrix the right decomposition is the SVD, $A=U\\Sigma V^T$: orthonormal bases on both sides and nonnegative singular values in between. It exists for every matrix, square or not."
+      ],
+      "pitfalls": "Normalizing at the wrong moment in Gram–Schmidt. Orthogonalize first, then divide by the norm; normalizing early makes every later projection a mess of square roots.",
+      "examples": [
+        {
+          "problem": "Apply Gram–Schmidt to $(3,4)$ and $(1,0)$.",
+          "answer": "$q_1=(3/5,4/5)$ and $q_2=(4/5,-3/5)$.",
+          "answerMath": {
+            "plain": "q_1=(3/5,4/5), q_2=(4/5,-3/5)",
+            "pretty": "q_1=(3/5,4/5), q_2=(4/5,-3/5)",
+            "latex": "q_1=\\left(\\tfrac35,\\tfrac45\\right),\\quad q_2=\\left(\\tfrac45,-\\tfrac35\\right)"
+          },
+          "steps": [
+            {
+              "title": "Normalize the first vector",
+              "detail": "$q_1=\\tfrac{1}{5}(3,4)$",
+              "math": {
+                "plain": "q_1=(1)/(5)(3,4)",
+                "pretty": "q_1=(1)/(5)(3,4)",
+                "latex": "q_1=\\tfrac{1}{5}(3,4)"
+              }
+            },
+            {
+              "title": "Subtract the projection",
+              "detail": "$(1,0)-\\tfrac{3}{5}q_1=\\left(\\tfrac{16}{25},-\\tfrac{12}{25}\\right)$",
+              "math": {
+                "plain": "(1,0)-(3)/(5)q_1=((16)/(25),-(12)/(25))",
+                "pretty": "(1,0)-(3)/(5)q_1=((16)/(25),-(12)/(25))",
+                "latex": "(1,0)-\\tfrac{3}{5}q_1=\\left(\\tfrac{16}{25},-\\tfrac{12}{25}\\right)"
+              }
+            },
+            {
+              "title": "Normalize the remainder",
+              "detail": "$q_2=\\left(\\tfrac45,-\\tfrac35\\right)$",
+              "math": {
+                "plain": "q_2=(4/5,-3/5)",
+                "pretty": "q_2=(4/5,-3/5)",
+                "latex": "q_2=\\left(\\tfrac45,-\\tfrac35\\right)"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Orthogonally diagonalize $A=\\begin{pmatrix}2&1\\\\1&2\\end{pmatrix}$.",
+          "answer": "$A=Q\\Lambda Q^T$ with $\\Lambda=\\operatorname{diag}(3,1)$ and $Q=\\frac{1}{\\sqrt2}\\begin{pmatrix}1&1\\\\1&-1\\end{pmatrix}$.",
+          "answerMath": {
+            "plain": "A=Q[[3, 0]; [0, 1]]Q^T",
+            "pretty": "A=Q[[3, 0]; [0, 1]]Q^T",
+            "latex": "A=Q\\begin{pmatrix}3&0\\\\0&1\\end{pmatrix}Q^T"
+          },
+          "steps": [
+            {
+              "title": "Find the eigenvalues",
+              "detail": "$\\lambda=3,1$",
+              "math": {
+                "plain": "λ=3,1",
+                "pretty": "λ=3,1",
+                "latex": "\\lambda=3,1"
+              }
+            },
+            {
+              "title": "Find orthogonal eigenvectors",
+              "detail": "$(1,1),\\qquad(1,-1)$",
+              "math": {
+                "plain": "(1,1), (1,-1)",
+                "pretty": "(1,1), (1,-1)",
+                "latex": "(1,1),\\qquad(1,-1)"
+              }
+            },
+            {
+              "title": "Normalize and assemble $Q$",
+              "detail": "$Q=\\tfrac{1}{\\sqrt2}\\begin{pmatrix}1&1\\\\1&-1\\end{pmatrix}$",
+              "math": {
+                "plain": "Q=(1)/(sqrt(2))[[1, 1]; [1, -1]]",
+                "pretty": "Q=(1)/(sqrt(2))[[1, 1]; [1, -1]]",
+                "latex": "Q=\\tfrac{1}{\\sqrt2}\\begin{pmatrix}1&1\\\\1&-1\\end{pmatrix}"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Gram–Schmidt",
+          "page": 138
+        },
+        {
+          "label": "Spectral theorem",
+          "page": 156
+        }
+      ]
+    },
+    {
+      "id": "geom_euclidean",
+      "section": "geometry",
+      "group": "geomEuclidean",
+      "title": "Euclidean geometry",
+      "subtitle": "Distance, angle, congruence and similarity — the classical toolkit, stated so every step is checkable.",
+      "shortAnswer": "Euclidean geometry studies lengths and angles preserved by rigid motions. The sine and cosine rules, the power of a point, and similarity ratios turn almost every figure into a short exact computation.",
+      "shortMath": {
+        "plain": "a/sin A = b/sin B = c/sin C = 2R",
+        "pretty": "a/sin A = b/sin B = c/sin C = 2R",
+        "latex": "\\frac{a}{\\sin A}=\\frac{b}{\\sin B}=\\frac{c}{\\sin C}=2R"
+      },
+      "keyIdeas": [
+        "Two figures are congruent when a rigid motion maps one onto the other; similarity adds a single scale factor.",
+        "The sine rule $a/\\sin A=b/\\sin B=c/\\sin C=2R$ and the cosine rule $a^2=b^2+c^2-2bc\\cos A$ solve a triangle from three known pieces.",
+        "An inscribed angle is half the central angle on the same arc, and equal chords cut equal arcs.",
+        "The power of a point is constant along every secant through that point.",
+        "Areas scale by the square of the similarity ratio and volumes by its cube."
+      ],
+      "theory": [
+        "Euclidean geometry starts from points, lines, the incidence and betweenness axioms, and the parallel postulate. Every later statement is derived from these, which is why a construction counts as a proof only when it is justified by them.",
+        "Triangles are congruent by SSS, SAS or ASA. The SSA pattern is not a criterion because it can produce two different triangles with the same data; the ambiguous case is a real feature of the geometry, not a gap in the rule.",
+        "For a triangle with sides $a,b,c$, area $[ABC]$ and circumradius $R$, the sine rule gives $a/\\sin A=2R$ and the area formula $[ABC]=abc/(4R)$. The inradius satisfies $[ABC]=rs$ with semiperimeter $s$.",
+        "The circle theorems all follow from the inscribed-angle theorem: angles on the same arc are equal, the angle in a semicircle is right, and the tangent is perpendicular to the radius at the point of contact.",
+        "Similarity preserves shape but scales length by $k$, area by $k^2$ and volume by $k^3$. Confusing these three factors is the most common error in olympiad-style ratio problems."
+      ],
+      "pitfalls": "The SSA data can give two valid triangles. Similarity ratios apply to lengths, never directly to areas. Keep degrees and radians apart when you evaluate a sine or cosine.",
+      "examples": [
+        {
+          "problem": "A triangle has sides $3,4,5$. Find its area, circumradius and inradius.",
+          "answer": "$[ABC]=6$, $R=5/2$, $r=1$.",
+          "answerMath": {
+            "plain": "area = 6, R = 5/2, r = 1",
+            "pretty": "area = 6, R = 5/2, r = 1",
+            "latex": "[ABC]=6,\\qquad R=\\tfrac52,\\qquad r=1"
+          },
+          "steps": [
+            {
+              "title": "Compute the semiperimeter",
+              "detail": "$s=(3+4+5)/2=6$",
+              "math": {
+                "plain": "s = (3 + 4 + 5)/2 = 6",
+                "pretty": "s = (3 + 4 + 5)/2 = 6",
+                "latex": "s=\\frac{3+4+5}{2}=6"
+              }
+            },
+            {
+              "title": "Apply Heron's formula",
+              "detail": "$[ABC]=\\sqrt{6\\cdot3\\cdot2\\cdot1}=6$",
+              "math": {
+                "plain": "area = sqrt(6*3*2*1) = 6",
+                "pretty": "area = √(6·3·2·1) = 6",
+                "latex": "[ABC]=\\sqrt{6\\cdot 3\\cdot 2\\cdot 1}=6"
+              }
+            },
+            {
+              "title": "Read off the two radii",
+              "detail": "$R=abc/(4[ABC])=60/24=5/2$ and $r=[ABC]/s=1$",
+              "math": {
+                "plain": "R = abc/(4 area) = 60/24 = 5/2, r = area/s = 1",
+                "pretty": "R = abc/(4·area) = 60/24 = 5/2, r = area/s = 1",
+                "latex": "R=\\frac{abc}{4[ABC]}=\\frac{60}{24}=\\frac52,\\qquad r=\\frac{[ABC]}{s}=1"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Two triangles are similar with length ratio $2$. What is the ratio of their areas?",
+          "answer": "The area ratio is $2^2=4$.",
+          "answerMath": {
+            "plain": "similarity ratio 2, so the area ratio is 4",
+            "pretty": "similarity ratio 2, so the area ratio is 4",
+            "latex": "\\text{length ratio }2\\Rightarrow\\text{area ratio }2^2=4"
+          },
+          "steps": [
+            {
+              "title": "Match the angles",
+              "detail": "$\\angle A=\\angle A'$ and $\\angle B=\\angle B'$ force $\\angle C=\\angle C'$.",
+              "math": {
+                "plain": "A = A', B = B', so C = C'",
+                "pretty": "A = A′, B = B′, so C = C′",
+                "latex": "\\angle A=\\angle A',\\quad\\angle B=\\angle B'\\Rightarrow\\angle C=\\angle C'"
+              }
+            },
+            {
+              "title": "Write the side ratio",
+              "detail": "$a'/a=b'/b=c'/c=2$.",
+              "math": {
+                "plain": "a'/a = b'/b = c'/c = 2",
+                "pretty": "a′/a = b′/b = c′/c = 2",
+                "latex": "\\frac{a'}{a}=\\frac{b'}{b}=\\frac{c'}{c}=2"
+              }
+            },
+            {
+              "title": "Square the ratio for area",
+              "detail": "$[A'B'C']/[ABC]=2^2=4$.",
+              "math": {
+                "plain": "area'/area = 2^2 = 4",
+                "pretty": "area′/area = 2² = 4",
+                "latex": "\\frac{[A'B'C']}{[ABC]}=2^2=4"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Triangle solver",
+          "page": 172
+        },
+        {
+          "label": "Triangle centres",
+          "page": 173
+        },
+        {
+          "label": "Circle theorems",
+          "page": 174
+        },
+        {
+          "label": "Polygon metrics",
+          "page": 175
+        },
+        {
+          "label": "Similarity and section ratios",
+          "page": 176
+        }
+      ]
+    },
+    {
+      "id": "geom_conics",
+      "section": "geometry",
+      "group": "geomConics",
+      "title": "Conics and quadratic curves",
+      "subtitle": "One quadratic equation, five shapes, and the discriminant that tells them apart.",
+      "shortAnswer": "Every conic is a quadratic equation. The sign of $B^2-4AC$ decides ellipse, parabola or hyperbola, and a rotation to principal axes removes the cross term.",
+      "shortMath": {
+        "plain": "Ax^2 + Bxy + Cy^2 + Dx + Ey + F = 0",
+        "pretty": "Ax² + Bxy + Cy² + Dx + Ey + F = 0",
+        "latex": "Ax^2+Bxy+Cy^2+Dx+Ey+F=0"
+      },
+      "keyIdeas": [
+        "The general conic is $Ax^2+Bxy+Cy^2+Dx+Ey+F=0$.",
+        "For a nondegenerate real conic, $B^2-4AC<0$ is an ellipse, $=0$ a parabola and $>0$ a hyperbola.",
+        "Rotating to the principal axes diagonalises the quadratic part through its eigenvalues.",
+        "Each conic is a focus–directrix locus with eccentricity $e<1$, $e=1$ or $e>1$.",
+        "In matrix form the conic is $[x\\ y\\ 1]\\,M\\,[x\\ y\\ 1]^T=0$ with $M$ symmetric."
+      ],
+      "theory": [
+        "A conic is the zero set of a degree-two polynomial in two variables. Completing the square and, if needed, rotating the axes reduces it to one of the three standard forms.",
+        "The discriminant $B^2-4AC$ is invariant under rotation, so it classifies the conic before any coordinate change. Degenerate cases such as a point, a pair of lines or the empty set require the full $3\\times3$ matrix.",
+        "The quadratic part is a symmetric bilinear form. Its eigenvectors give the principal directions and its eigenvalues give the semi-axis lengths after scaling.",
+        "For an ellipse $x^2/a^2+y^2/b^2=1$ with $a\\ge b$, the focal distance is $c=\\sqrt{a^2-b^2}$ and the eccentricity is $e=c/a$. For a hyperbola the roles of $a^2$ and $b^2$ swap in the focal formula.",
+        "The focus–directrix definition unifies all three: a conic is the set of points whose distance to a fixed focus is $e$ times the distance to a fixed line. The value of $e$ is exactly the conic type. The same spectral picture classifies quadrics in three variables: the eigenvalues of the symmetric matrix give the principal axes and the quadric type."
+      ],
+      "pitfalls": "The discriminant classifies only the quadratic part; degenerate conics need the full matrix. Watch the sign convention $B^2-4AC$ versus $4AC-B^2$. A rotation must be applied to the whole equation, not only to the quadratic terms.",
+      "examples": [
+        {
+          "problem": "Classify $4x^2+9y^2=36$ and give its semi-axes and eccentricity.",
+          "answer": "An ellipse with $a=3$, $b=2$, $c=\\sqrt5$ and $e=\\sqrt5/3$.",
+          "answerMath": {
+            "plain": "ellipse: a = 3, b = 2, c = sqrt(5), e = sqrt(5)/3",
+            "pretty": "ellipse: a = 3, b = 2, c = √5, e = √5/3",
+            "latex": "a=3,\\ b=2,\\ c=\\sqrt5,\\ e=\\frac{\\sqrt5}{3}"
+          },
+          "steps": [
+            {
+              "title": "Put it in standard form",
+              "detail": "Divide by $36$: $x^2/9+y^2/4=1$.",
+              "math": {
+                "plain": "4x^2 + 9y^2 = 36 becomes x^2/9 + y^2/4 = 1",
+                "pretty": "4x² + 9y² = 36 becomes x²/9 + y²/4 = 1",
+                "latex": "4x^2+9y^2=36\\ \\Longrightarrow\\ \\frac{x^2}{9}+\\frac{y^2}{4}=1"
+              }
+            },
+            {
+              "title": "Check the discriminant",
+              "detail": "$B^2-4AC=0-4\\cdot4\\cdot9=-144<0$, an ellipse.",
+              "math": {
+                "plain": "B^2 - 4AC = 0 - 4*4*9 < 0, so it is an ellipse",
+                "pretty": "B² − 4AC = 0 − 4·4·9 < 0, so it is an ellipse",
+                "latex": "B^2-4AC=-144<0\\Rightarrow\\text{ellipse}"
+              }
+            },
+            {
+              "title": "Read the focal data",
+              "detail": "$c=\\sqrt{9-4}=\\sqrt5$ and $e=c/a=\\sqrt5/3$.",
+              "math": {
+                "plain": "c = sqrt(9 - 4) = sqrt(5), e = c/a = sqrt(5)/3",
+                "pretty": "c = √(9 − 4) = √5, e = c/a = √5/3",
+                "latex": "c=\\sqrt{9-4}=\\sqrt5,\\qquad e=\\frac{c}{a}=\\frac{\\sqrt5}{3}"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Classify $x^2-y^2=1$ and find its asymptotes.",
+          "answer": "A hyperbola with $a=b=1$ and asymptotes $y=\\pm x$.",
+          "answerMath": {
+            "plain": "hyperbola: a = 1, b = 1, asymptotes y = ±x",
+            "pretty": "hyperbola: a = 1, b = 1, asymptotes y = ±x",
+            "latex": "a=1,\\ b=1,\\quad y=\\pm x"
+          },
+          "steps": [
+            {
+              "title": "Identify the coefficients",
+              "detail": "$A=1$, $B=0$, $C=-1$.",
+              "math": {
+                "plain": "x^2 - y^2 = 1 has A = 1, B = 0, C = -1",
+                "pretty": "x² − y² = 1 has A = 1, B = 0, C = −1",
+                "latex": "A=1,\\ B=0,\\ C=-1"
+              }
+            },
+            {
+              "title": "Evaluate the discriminant",
+              "detail": "$B^2-4AC=4>0$, a hyperbola.",
+              "math": {
+                "plain": "B^2 - 4AC = 4 > 0, so it is a hyperbola",
+                "pretty": "B² − 4AC = 4 > 0, so it is a hyperbola",
+                "latex": "B^2-4AC=4>0\\Rightarrow\\text{hyperbola}"
+              }
+            },
+            {
+              "title": "Factor the asymptotic cone",
+              "detail": "$x^2-y^2=0$ gives $y=\\pm x$.",
+              "math": {
+                "plain": "x^2 - y^2 = 0 factors as (x - y)(x + y) = 0",
+                "pretty": "x² − y² = 0 factors as (x − y)(x + y) = 0",
+                "latex": "x^2-y^2=0\\Rightarrow y=\\pm x"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Conic classification",
+          "page": 190
+        },
+        {
+          "label": "Quadric classification",
+          "page": 191
+        },
+        {
+          "label": "Quadratic forms and definiteness",
+          "page": 192
+        },
+        {
+          "label": "Transformations in the plane",
+          "page": 188
+        }
+      ]
+    },
+    {
+      "id": "geom_curves",
+      "section": "geometry",
+      "group": "geomCurvesSurfaces",
+      "title": "Plane and space curves",
+      "subtitle": "Arc length, curvature and torsion describe how a curve bends and twists.",
+      "shortAnswer": "A regular curve is measured by arc length; its unit tangent, normal and binormal form the Frenet frame, and curvature and torsion are the two functions that determine the curve up to rigid motion.",
+      "shortMath": {
+        "plain": "kappa = |x'y'' - y'x''| / (x'^2 + y'^2)^(3/2)",
+        "pretty": "κ = |x′y″ − y′x″| / (x′² + y′²)^(3/2)",
+        "latex": "\\kappa=\\frac{|x'y''-y'x''|}{(x'^2+y'^2)^{3/2}}"
+      },
+      "keyIdeas": [
+        "Arc length is $s=\\int|r'(t)|\\,dt$; reparametrising by $s$ makes the speed one.",
+        "Curvature $\\kappa=|T'(s)|$ measures how fast the tangent turns.",
+        "Torsion $\\tau$ measures how fast the osculating plane twists out of itself.",
+        "The Frenet–Serret equations $T'=\\kappa N$, $N'=-\\kappa T+\\tau B$, $B'=-\\tau N$ govern the frame.",
+        "A plane curve has $\\tau=0$; the osculating circle has radius $1/\\kappa$."
+      ],
+      "theory": [
+        "A regular curve is a smooth map with non-vanishing derivative. Its geometry does not depend on the chosen parameter, so the natural parameter is arc length.",
+        "With the arc-length parameter, the tangent $T=r'$ is a unit vector and curvature is the length of $T'$. When $\\kappa\\ne0$, the principal normal is $N=T'/\\kappa$.",
+        "For a graph $y=f(x)$ the curvature is $\\kappa=|f''|/(1+f'^2)^{3/2}$. For a general parametrisation use $|r'\\times r''|/|r'|^3$ in space, or the signed formula in the plane.",
+        "The Frenet frame $(T,N,B)$ is orthonormal wherever $\\kappa\\ne0$. Curvature and torsion determine a curve up to a rigid motion, which is the fundamental theorem of space curves.",
+        "The osculating circle at a point shares the tangent and curvature there; its centre is $r+(1/\\kappa)N$. The locus of these centres is the evolute."
+      ],
+      "pitfalls": "The curvature formula for a graph differs from the one for a general parametrisation. Signed curvature depends on orientation. Torsion is undefined where curvature vanishes.",
+      "examples": [
+        {
+          "problem": "Find the curvature of $y=x^2$ at the origin.",
+          "answer": "$\\kappa(0)=2$.",
+          "answerMath": {
+            "plain": "kappa(0) = 2",
+            "pretty": "κ(0) = 2",
+            "latex": "\\kappa(0)=2"
+          },
+          "steps": [
+            {
+              "title": "Parametrise the parabola",
+              "detail": "$r(t)=(t,t^2)$, $r'=(1,2t)$, $r''=(0,2)$.",
+              "math": {
+                "plain": "r(t) = (t, t^2), r' = (1, 2t), r'' = (0, 2)",
+                "pretty": "r(t) = (t, t²), r′ = (1, 2t), r″ = (0, 2)",
+                "latex": "r(t)=(t,t^2),\\quad r'=(1,2t),\\quad r''=(0,2)"
+              }
+            },
+            {
+              "title": "Form the cross product",
+              "detail": "$x'y''-y'x''=1\\cdot2-2t\\cdot0=2$.",
+              "math": {
+                "plain": "x'y'' - y'x'' = 1*2 - 2t*0 = 2",
+                "pretty": "x′y″ − y′x″ = 1·2 − 2t·0 = 2",
+                "latex": "x'y''-y'x''=2"
+              }
+            },
+            {
+              "title": "Evaluate at the origin",
+              "detail": "$\\kappa=2/(1+4t^2)^{3/2}$, so $\\kappa(0)=2$.",
+              "math": {
+                "plain": "kappa = 2 / (1 + 4t^2)^(3/2), so kappa(0) = 2",
+                "pretty": "κ = 2 / (1 + 4t²)^(3/2), so κ(0) = 2",
+                "latex": "\\kappa=\\frac{2}{(1+4t^2)^{3/2}},\\qquad\\kappa(0)=2"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Find the curvature and torsion of the helix $r(t)=(\\cos t,\\sin t,t)$.",
+          "answer": "$\\kappa=1/2$ and $\\tau=1/2$.",
+          "answerMath": {
+            "plain": "kappa = 1/2, tau = 1/2",
+            "pretty": "κ = 1/2, τ = 1/2",
+            "latex": "\\kappa=\\tfrac12,\\qquad\\tau=\\tfrac12"
+          },
+          "steps": [
+            {
+              "title": "Compute the speed",
+              "detail": "$|r'|=\\sqrt2$ for every $t$.",
+              "math": {
+                "plain": "r(t) = (cos t, sin t, t), |r'| = sqrt(2)",
+                "pretty": "r(t) = (cos t, sin t, t), |r′| = √2",
+                "latex": "r(t)=(\\cos t,\\sin t,t),\\quad |r'|=\\sqrt2"
+              }
+            },
+            {
+              "title": "Compute curvature",
+              "detail": "$|r'\\times r''|=\\sqrt2$, so $\\kappa=\\sqrt2/2=1/2$.",
+              "math": {
+                "plain": "|r' x r''| = sqrt(2), so kappa = sqrt(2)/2 = 1/2",
+                "pretty": "|r′ × r″| = √2, so κ = √2/2 = 1/2",
+                "latex": "|r'\\times r''|=\\sqrt2\\Rightarrow\\kappa=\\tfrac{\\sqrt2}{2}=\\tfrac12"
+              }
+            },
+            {
+              "title": "Compute torsion",
+              "detail": "$\\tau=(r'\\times r'')\\cdot r'''/|r'\\times r''|^2=1/2$.",
+              "math": {
+                "plain": "tau = (r' x r'') . r''' / |r' x r''|^2 = 1/2",
+                "pretty": "τ = (r′ × r″)·r‴ / |r′ × r″|² = 1/2",
+                "latex": "\\tau=\\frac{(r'\\times r'')\\cdot r'''}{|r'\\times r''|^2}=\\tfrac12"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Curvature of a plane curve",
+          "page": 182
+        },
+        {
+          "label": "Osculating circle, evolute and involute",
+          "page": 183
+        },
+        {
+          "label": "Frenet frame in space",
+          "page": 184
+        },
+        {
+          "label": "Arc-length reparametrization",
+          "page": 185
+        },
+        {
+          "label": "Space curve",
+          "page": 213
+        }
+      ]
+    },
+    {
+      "id": "geom_surfaces",
+      "section": "geometry",
+      "group": "geomCurvesSurfaces",
+      "title": "Surfaces and curvature",
+      "subtitle": "Two fundamental forms, two curvatures, and what an ant on the surface can measure.",
+      "shortAnswer": "A parametrised surface carries a metric (first fundamental form) and a shape operator (second fundamental form). Their eigenvalues give the principal curvatures, hence Gaussian and mean curvature.",
+      "shortMath": {
+        "plain": "K = (LN - M^2) / (EG - F^2)",
+        "pretty": "K = (LN − M²) / (EG − F²)",
+        "latex": "K=\\frac{LN-M^2}{EG-F^2}"
+      },
+      "keyIdeas": [
+        "The tangent plane at a regular point is spanned by $r_u$ and $r_v$.",
+        "The first fundamental form $E,F,G$ is the metric: it measures length and angle on the surface.",
+        "The second fundamental form $L,M,N$ measures how the surface bends away from its tangent plane.",
+        "Gaussian curvature is $K=(LN-M^2)/(EG-F^2)$ and mean curvature is $H=(EN-2FM+GL)/(2(EG-F^2))$.",
+        "Gauss's Theorema Egregium: $K$ is intrinsic, unchanged by bending that preserves lengths."
+      ],
+      "theory": [
+        "A regular parametrised surface has independent partial derivatives $r_u,r_v$. Their cross product is the normal, and the tangent plane at a point is the span of the two partials.",
+        "The first fundamental form is $E=r_u\\cdot r_u$, $F=r_u\\cdot r_v$, $G=r_v\\cdot r_v$. It defines the line element $ds^2=E\\,du^2+2F\\,du\\,dv+G\\,dv^2$.",
+        "The second fundamental form uses the unit normal $n$: $L=r_{uu}\\cdot n$, $M=r_{uv}\\cdot n$, $N=r_{vv}\\cdot n$. Its eigenvalues divided by the metric give the principal curvatures.",
+        "The principal curvatures $\\kappa_1,\\kappa_2$ give $K=\\kappa_1\\kappa_2$ and $H=(\\kappa_1+\\kappa_2)/2$. The sign of $K$ separates elliptic, parabolic and hyperbolic points.",
+        "For a graph $z=f(x,y)$ the curvature formulas become $K=(f_{xx}f_{yy}-f_{xy}^2)/(1+|\\nabla f|^2)^2$ and $H$ from the same derivatives. A cylinder has $K=0$ but $H\\ne0$."
+      ],
+      "pitfalls": "Do not mix the first and second fundamental forms. The sign of $H$ depends on the chosen normal. $K=0$ does not mean the surface is a plane; a cylinder is the standard counterexample.",
+      "examples": [
+        {
+          "problem": "Compute $K$ and $H$ for the sphere of radius $R$.",
+          "answer": "$K=1/R^2$ and $H=1/R$.",
+          "answerMath": {
+            "plain": "K = 1/R^2, H = 1/R",
+            "pretty": "K = 1/R², H = 1/R",
+            "latex": "K=\\frac{1}{R^2},\\qquad H=\\frac{1}{R}"
+          },
+          "steps": [
+            {
+              "title": "Read the first form",
+              "detail": "$E=R^2$, $F=0$, $G=R^2\\sin^2\\varphi$.",
+              "math": {
+                "plain": "E = R^2, F = 0, G = R^2 sin^2(phi)",
+                "pretty": "E = R², F = 0, G = R² sin²φ",
+                "latex": "E=R^2,\\quad F=0,\\quad G=R^2\\sin^2\\varphi"
+              }
+            },
+            {
+              "title": "Read the second form",
+              "detail": "$L=R$, $M=0$, $N=R\\sin^2\\varphi$.",
+              "math": {
+                "plain": "L = R, M = 0, N = R sin^2(phi)",
+                "pretty": "L = R, M = 0, N = R sin²φ",
+                "latex": "L=R,\\quad M=0,\\quad N=R\\sin^2\\varphi"
+              }
+            },
+            {
+              "title": "Divide the two determinants",
+              "detail": "$K=R^2\\sin^2\\varphi/(R^4\\sin^2\\varphi)=1/R^2$.",
+              "math": {
+                "plain": "K = (R*R sin^2) / (R^2 * R^2 sin^2) = 1/R^2",
+                "pretty": "K = (R·R sin²φ) / (R²·R² sin²φ) = 1/R²",
+                "latex": "K=\\frac{R^2\\sin^2\\varphi}{R^4\\sin^2\\varphi}=\\frac{1}{R^2}"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Compute $K$ and $H$ of $z=x^2+y^2$ at the origin.",
+          "answer": "$K=4$ and $H=2$.",
+          "answerMath": {
+            "plain": "K = 4, H = 2",
+            "pretty": "K = 4, H = 2",
+            "latex": "K=4,\\qquad H=2"
+          },
+          "steps": [
+            {
+              "title": "Compute the first derivatives",
+              "detail": "$p=2x$, $q=2y$, zero at the origin.",
+              "math": {
+                "plain": "z = x^2 + y^2 has p = 2x, q = 2y",
+                "pretty": "z = x² + y² has p = 2x, q = 2y",
+                "latex": "z=x^2+y^2,\\quad p=2x,\\quad q=2y"
+              }
+            },
+            {
+              "title": "Compute the second derivatives",
+              "detail": "$r=2$, $s=0$, $t=2$ at the origin.",
+              "math": {
+                "plain": "at the origin, r = 2, s = 0, t = 2",
+                "pretty": "at the origin, r = 2, s = 0, t = 2",
+                "latex": "r=2,\\quad s=0,\\quad t=2"
+              }
+            },
+            {
+              "title": "Apply the graph formulas",
+              "detail": "$K=(rt-s^2)/(1+p^2+q^2)^2=4$ and $H=(r+t)/2=2$.",
+              "math": {
+                "plain": "K = (rt - s^2)/(1+p^2+q^2)^2 = 4, H = (r+t)/2 = 2",
+                "pretty": "K = (rt − s²)/(1+p²+q²)² = 4, H = (r+t)/2 = 2",
+                "latex": "K=\\frac{rt-s^2}{(1+p^2+q^2)^2}=4,\\qquad H=\\frac{r+t}{2}=2"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Tangent plane and normal",
+          "page": 194
+        },
+        {
+          "label": "First fundamental form",
+          "page": 195
+        },
+        {
+          "label": "Second fundamental form",
+          "page": 196
+        },
+        {
+          "label": "Gaussian and mean curvature",
+          "page": 197
+        },
+        {
+          "label": "Normal sections and asymptotic directions",
+          "page": 198
+        },
+        {
+          "label": "Parametric surface",
+          "page": 214
+        }
+      ]
+    },
+    {
+      "id": "geom_geodesics",
+      "section": "geometry",
+      "group": "geomCurvesSurfaces",
+      "title": "Geodesics and the metric",
+      "subtitle": "The shortest path on a curved surface, written as an ordinary differential equation.",
+      "shortAnswer": "A geodesic is a curve that is locally shortest. In coordinates it solves $x''^k+\\Gamma^k_{ij}x'^i x'^j=0$, where the Christoffel symbols are built from the metric.",
+      "shortMath": {
+        "plain": "x''^k + Gamma^k_ij x'^i x'^j = 0",
+        "pretty": "x″ᵏ + Γᵏᵢⱼ x′ⁱ x′ʲ = 0",
+        "latex": "\\ddot x^k+\\Gamma^k_{ij}\\dot x^i\\dot x^j=0"
+      },
+      "keyIdeas": [
+        "The metric $g_{ij}$ determines length and angle on a surface.",
+        "Christoffel symbols are $\\Gamma^k_{ij}=\\tfrac12 g^{kl}(\\partial_i g_{jl}+\\partial_j g_{il}-\\partial_l g_{ij})$.",
+        "Geodesics solve the geodesic equation, a second-order ODE in the coordinates.",
+        "On a sphere the geodesics are exactly the great circles.",
+        "The geodesic equation conserves speed, so an affine parameter is proportional to arc length."
+      ],
+      "theory": [
+        "A metric $g_{ij}$ is a positive-definite symmetric matrix at each point. Length is $\\int\\sqrt{g_{ij}\\dot x^i\\dot x^j}\\,dt$ and the geodesic equation is its Euler–Lagrange equation.",
+        "The Christoffel symbols encode how the coordinate basis turns as you move. They are not a tensor, but the combination in the geodesic equation is coordinate-invariant.",
+        "The geodesic equation is $\\ddot x^k+\\Gamma^k_{ij}\\dot x^i\\dot x^j=0$. Because it is second order, a starting point and a starting velocity determine the geodesic locally. The workbench integrates it with classical RK4 and labels the path numeric.",
+        "On the unit sphere, great circles satisfy the geodesic equation with constant speed. A small circle of latitude is not a geodesic because it must turn to stay at fixed latitude.",
+        "A geodesic is only locally shortest. Beyond the cut locus a longer geodesic can connect the same two points, and on a sphere every arc longer than a semicircle is not minimal."
+      ],
+      "pitfalls": "Coordinates can be singular even where the surface is smooth, as at the poles of a sphere. A geodesic is only locally shortest. Do not forget the derivative of the inverse metric when you compute a Christoffel symbol with upper indices.",
+      "examples": [
+        {
+          "problem": "Write the geodesic equation in polar coordinates and describe its solutions.",
+          "answer": "$\\Gamma^r_{\\varphi\\varphi}=-r$ and $\\Gamma^\\varphi_{r\\varphi}=1/r$; the geodesics are straight lines.",
+          "answerMath": {
+            "plain": "Gamma^r_phiphi = -r, Gamma^phi_rphi = 1/r; geodesics are straight lines",
+            "pretty": "Γʳφφ = −r, Γᵠrφ = 1/r; geodesics are straight lines",
+            "latex": "\\Gamma^r_{\\varphi\\varphi}=-r,\\quad\\Gamma^\\varphi_{r\\varphi}=\\frac1r"
+          },
+          "steps": [
+            {
+              "title": "Read the metric",
+              "detail": "$ds^2=dr^2+r^2\\,d\\varphi^2$, so $g_{rr}=1$ and $g_{\\varphi\\varphi}=r^2$.",
+              "math": {
+                "plain": "ds^2 = dr^2 + r^2 dphi^2, so g_rr = 1, g_phiphi = r^2",
+                "pretty": "ds² = dr² + r² dφ², so g_rr = 1, gφφ = r²",
+                "latex": "ds^2=dr^2+r^2\\,d\\varphi^2\\Rightarrow g_{rr}=1,\\ g_{\\varphi\\varphi}=r^2"
+              }
+            },
+            {
+              "title": "Compute the radial symbol",
+              "detail": "$\\Gamma^r_{\\varphi\\varphi}=-\\tfrac12\\partial_r g_{\\varphi\\varphi}=-r$.",
+              "math": {
+                "plain": "Gamma^r_phiphi = -(1/2) d_r(g_phiphi) = -r",
+                "pretty": "Γʳφφ = −(1/2) ∂ᵣ(gφφ) = −r",
+                "latex": "\\Gamma^r_{\\varphi\\varphi}=-\\tfrac12\\,\\partial_r g_{\\varphi\\varphi}=-r"
+              }
+            },
+            {
+              "title": "Compute the angular symbol",
+              "detail": "$\\Gamma^\\varphi_{r\\varphi}=\\tfrac12 g^{\\varphi\\varphi}\\partial_r g_{\\varphi\\varphi}=1/r$.",
+              "math": {
+                "plain": "Gamma^phi_rphi = (1/2) g^phiphi d_r(g_phiphi) = 1/r",
+                "pretty": "Γᵠrφ = (1/2) gᵠᵠ ∂ᵣ(gφφ) = 1/r",
+                "latex": "\\Gamma^\\varphi_{r\\varphi}=\\tfrac12\\,g^{\\varphi\\varphi}\\partial_r g_{\\varphi\\varphi}=\\frac1r"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "What are the geodesics of the sphere?",
+          "answer": "The great circles, i.e. the intersections of the sphere with planes through its centre.",
+          "answerMath": {
+            "plain": "great circles: the intersection of the sphere with a plane through the centre",
+            "pretty": "great circles: the intersection of the sphere with a plane through the centre",
+            "latex": "\\text{geodesics}=\\{\\text{planes through }O\\}\\cap S^2"
+          },
+          "steps": [
+            {
+              "title": "Note the conserved speed",
+              "detail": "The geodesic equation conserves $|\\dot x|^2=1/R^2$.",
+              "math": {
+                "plain": "the geodesic equation conserves |x'|^2 = 1/R^2",
+                "pretty": "the geodesic equation conserves |x′|² = 1/R²",
+                "latex": "|\\dot x|^2=\\frac{1}{R^2}"
+              }
+            },
+            {
+              "title": "Check the candidate curves",
+              "detail": "A great circle has $\\kappa=1/R$ and geodesic curvature $\\kappa_g=0$.",
+              "math": {
+                "plain": "a great circle has constant curvature 1/R and zero geodesic curvature",
+                "pretty": "a great circle has constant curvature 1/R and zero geodesic curvature",
+                "latex": "\\kappa=\\frac1R,\\qquad \\kappa_g=0"
+              }
+            },
+            {
+              "title": "Conclude",
+              "detail": "Every great circle solves the geodesic equation.",
+              "math": {
+                "plain": "so every great circle satisfies the geodesic equation",
+                "pretty": "so every great circle satisfies the geodesic equation",
+                "latex": "\\text{every great circle solves }\\ddot x^k+\\Gamma^k_{ij}\\dot x^i\\dot x^j=0"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "First fundamental form",
+          "page": 195
+        },
+        {
+          "label": "Christoffel symbols",
+          "page": 199
+        },
+        {
+          "label": "Geodesic equations and paths",
+          "page": 200
+        },
+        {
+          "label": "Parametric surface",
+          "page": 214
+        }
+      ]
+    },
+    {
+      "id": "geom_projective",
+      "section": "geometry",
+      "group": "geomProjective",
+      "title": "Projective geometry",
+      "subtitle": "Add points at infinity and parallel lines meet, conics unify, and the cross ratio survives every change of view.",
+      "shortAnswer": "Projective geometry adds points at infinity so that parallel lines meet. Incidence and the cross ratio are the invariants; projective maps are invertible matrices on homogeneous coordinates.",
+      "shortMath": {
+        "plain": "(x : y : z),  cross ratio (A,B;C,D)",
+        "pretty": "(x : y : z),  cross ratio (A,B;C,D)",
+        "latex": "(x:y:z),\\qquad (A,B;C,D)=\\frac{AC\\cdot BD}{AD\\cdot BC}"
+      },
+      "keyIdeas": [
+        "A projective point is a line through the origin of $\\mathbb{R}^3$, written $(x:y:z)$.",
+        "The line at infinity $z=0$ holds the directions of parallel lines.",
+        "Projective transformations are invertible $3\\times3$ matrices acting on homogeneous coordinates.",
+        "The cross ratio of four collinear points is preserved by every projective map.",
+        "A conic is a symmetric $3\\times3$ form, and duality swaps points and lines."
+      ],
+      "theory": [
+        "The projective plane is the set of one-dimensional subspaces of $\\mathbb{R}^3$. A point is represented by a nonzero triple modulo scaling, so $(x:y:z)$ and $(\\lambda x:\\lambda y:\\lambda z)$ are the same point.",
+        "A line is also a triple $(a:b:c)$ with equation $ax+by+cz=0$. Points and lines are dual: a point lies on a line exactly when the dot product vanishes.",
+        "Two parallel affine lines share the same direction, so in homogeneous coordinates they meet at a point with $z=0$. This is the line at infinity, and it closes the affine plane into the projective plane.",
+        "A projective transformation is an invertible matrix acting on $(x,y,z)^T$; it preserves incidence and the cross ratio $(A,B;C,D)=(AC\\cdot BD)/(AD\\cdot BC)$.",
+        "A conic is the zero set of a symmetric quadratic form $X^T M X=0$. Under duality it corresponds to the envelope of its tangents, so the same matrix describes a conic as a locus and as an envelope. Elimination with resultants turns a parametrised curve into such an implicit form, and exact integer predicates keep the incidence decisions correct."
+      ],
+      "pitfalls": "Homogeneous coordinates are defined up to a nonzero scale, so never compare triples component by component. A point with $z=0$ is at infinity, not invalid. The cross ratio depends on the order of the four points.",
+      "examples": [
+        {
+          "problem": "Where do the parallel lines $x=1$ and $x=2$ meet in the projective plane?",
+          "answer": "At the point $(0:1:0)$ on the line at infinity.",
+          "answerMath": {
+            "plain": "x = 1 and x = 2 meet at (0 : 1 : 0)",
+            "pretty": "x = 1 and x = 2 meet at (0 : 1 : 0)",
+            "latex": "x=1,\\ x=2\\ \\Rightarrow\\ (0:1:0)"
+          },
+          "steps": [
+            {
+              "title": "Homogenise both lines",
+              "detail": "$x=1$ becomes $X-Z=0$ and $x=2$ becomes $X-2Z=0$.",
+              "math": {
+                "plain": "x = 1 becomes X - Z = 0, x = 2 becomes X - 2Z = 0",
+                "pretty": "x = 1 becomes X − Z = 0, x = 2 becomes X − 2Z = 0",
+                "latex": "X-Z=0,\\qquad X-2Z=0"
+              }
+            },
+            {
+              "title": "Solve the linear system",
+              "detail": "Subtract to get $Z=0$, hence $X=0$.",
+              "math": {
+                "plain": "subtract: Z = 0, then X = 0",
+                "pretty": "subtract: Z = 0, then X = 0",
+                "latex": "Z=0\\Rightarrow X=0"
+              }
+            },
+            {
+              "title": "Read the homogeneous point",
+              "detail": "The intersection is $(0:1:0)$, a point at infinity.",
+              "math": {
+                "plain": "so the intersection is (X : Y : Z) = (0 : 1 : 0), a point at infinity",
+                "pretty": "so the intersection is (X : Y : Z) = (0 : 1 : 0), a point at infinity",
+                "latex": "(X:Y:Z)=(0:1:0)"
+              }
+            }
+          ]
+        },
+        {
+          "problem": "Compute the cross ratio $(0,1;2,3)$ on the real line.",
+          "answer": "$(0,1;2,3)=4/3$.",
+          "answerMath": {
+            "plain": "(0, 1; 2, 3) = 4/3",
+            "pretty": "(0, 1; 2, 3) = 4/3",
+            "latex": "(0,1;2,3)=\\frac43"
+          },
+          "steps": [
+            {
+              "title": "Compute the first pair of distances",
+              "detail": "$AC=2-0=2$ and $BD=3-1=2$.",
+              "math": {
+                "plain": "AC = 2 - 0 = 2, BD = 3 - 1 = 2",
+                "pretty": "AC = 2 − 0 = 2, BD = 3 − 1 = 2",
+                "latex": "AC=2,\\quad BD=2"
+              }
+            },
+            {
+              "title": "Compute the second pair",
+              "detail": "$AD=3-0=3$ and $BC=2-1=1$.",
+              "math": {
+                "plain": "AD = 3 - 0 = 3, BC = 2 - 1 = 1",
+                "pretty": "AD = 3 − 0 = 3, BC = 2 − 1 = 1",
+                "latex": "AD=3,\\quad BC=1"
+              }
+            },
+            {
+              "title": "Form the ratio",
+              "detail": "$(A,B;C,D)=(2\\cdot2)/(3\\cdot1)=4/3$.",
+              "math": {
+                "plain": "cross ratio = (2*2)/(3*1) = 4/3",
+                "pretty": "cross ratio = (2·2)/(3·1) = 4/3",
+                "latex": "(A,B;C,D)=\\frac{2\\cdot2}{3\\cdot1}=\\frac43"
+              }
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "label": "Projective plane and homographies",
+          "page": 201
+        },
+        {
+          "label": "Barycentric coordinates",
+          "page": 202
+        },
+        {
+          "label": "Resultant and elimination",
+          "page": 203
+        },
+        {
+          "label": "Bézier curves",
+          "page": 204
+        }
+      ]
+    }
+  ]
+}

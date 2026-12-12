@@ -42,8 +42,10 @@ void main() {
       if (theorem.latex.trim().isNotEmpty) formulas.add(theorem.latex.trim());
     }
     // Guard the extractor itself: an empty or truncated scan would otherwise
-    // make this test pass without rendering anything.
-    expect(formulas.length, greaterThan(1500));
+    // make this test pass without rendering anything. The retired study
+    // library used to contribute most of these strings; the app catalogues
+    // and theorem statements still carry 840 unique formulas.
+    expect(formulas.length, greaterThan(700));
 
     final failures = <String>[];
     final list = formulas.toList();

@@ -7,7 +7,6 @@ import 'package:infinit/src/app_state.dart';
 import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/settings_store.dart';
 import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/study_articles.dart';
 import 'package:infinit/src/theme.dart';
 
 Future<AppSettings> _settings() async {
@@ -132,7 +131,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('infinit'), findsOneWidget);
-    expect(find.text('Type here…'), findsOneWidget);
+    expect(
+      find.text('Type here…'),
+      findsOneWidget,
+    );
     expect(find.text('Areas'), findsOneWidget);
     expect(find.text('Examples'), findsWidgets);
     expect(find.text('Differential equations'), findsWidgets);
@@ -327,7 +329,7 @@ void main() {
     expect(find.text("L'Hôpital's rule"), findsWidgets);
   });
 
-  testWidgets('educational section opens the derivative article', (
+  testWidgets('the study library is a drawer shortcut to the site', (
     tester,
   ) async {
     final settings = await _settings();
@@ -336,50 +338,16 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.menu_rounded).first);
     await tester.pumpAndSettle();
-    await _drawerTap(tester, 'Educational explanations');
-    await _drawerTap(tester, 'Derivative: rate and tangent');
-
-    // The article shows one simplest answer and one numbered solution per
-    // worked example; the derivative article now carries two examples.
-    expect(find.text('Short answer'), findsOneWidget);
-    expect(find.text('Simplest answer'), findsNWidgets(2));
-    expect(find.text('Step by step'), findsNWidgets(2));
-    expect(find.textContaining('lim'), findsWidgets);
+    expect(find.text('Study library'), findsOneWidget);
+    expect(find.text('Study notes'), findsOneWidget);
   });
 
-  testWidgets('study library opens an article from its section', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(1200, 2200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final settings = await _settings();
-    await tester.pumpWidget(InfinitApp(settings: settings));
-    await tester.pump(const Duration(milliseconds: 300));
-
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Study library'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Study library'), findsWidgets);
-    expect(find.text('Differential equations'), findsWidgets);
-    expect(find.text('Solving first-order equations'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Solving first-order equations'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Solving first-order equations'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Solving first-order equations'), findsWidgets);
-    expect(find.text('Short answer'), findsOneWidget);
-  });
-
-  test('the directory keeps linear algebra before the study articles', () {
+  test('the module directory no longer lists in-app study articles', () {
     final indices = moduleDirectoryIndices(L10n(const Locale('en')));
     expect(indices.toSet().length, indices.length);
     expect(indices, contains(1));
-    expect(indices, contains(kStudyLibraryPage));
-    expect(indices.indexOf(1), lessThan(indices.indexOf(kStudyLibraryPage)));
+    expect(indices, isNot(contains(125)));
+    expect(indices, isNot(contains(116)));
   });
 
   testWidgets('filters modules from the all-modules search field', (
@@ -1164,10 +1132,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(
-      find.text('Type here…'),
-      findsOneWidget,
-    );
+    expect(find.text('Type here…'), findsOneWidget);
     expect(find.text('شاخه‌ها'), findsOneWidget);
     expect(find.byKey(const ValueKey('nav-side')), findsNothing);
     expect(tester.takeException(), isNull);
@@ -1843,35 +1808,6 @@ void main() {
 
       expect(find.text('Solution path'), findsOneWidget, reason: title);
       expect(find.text('Simplest answer'), findsOneWidget, reason: title);
-    }
-  });
-
-  testWidgets('opens the integral, types and applications study articles', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(1200, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final settings = await _settings();
-    await tester.pumpWidget(InfinitApp(settings: settings));
-    await tester.pump(const Duration(milliseconds: 300));
-
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-    await _drawerTap(tester, 'Educational explanations');
-
-    for (final title in [
-      'Integral: area and accumulation',
-      'Classifying differential equations',
-      'Modelling with differential equations',
-    ]) {
-      if (title != 'Integral: area and accumulation') {
-        await tester.tap(find.byIcon(Icons.menu_rounded).first);
-        await tester.pumpAndSettle();
-      }
-      await _drawerTap(tester, title);
-      expect(find.text('Short answer'), findsOneWidget);
-      expect(find.text('Simplest answer'), findsNWidgets(2));
-      expect(find.text('Step by step'), findsNWidgets(2));
     }
   });
 

@@ -131,11 +131,12 @@ void main() {
   });
 
   test('every curriculum index has a real page branch', () {
-    // Indices 0–65 render a dedicated page (topic workbench, educational
-    // article or theorem/calculator screen). The Laplace additions
-    // (72, 73, 74, 114, 115) are workbench topics, 75–97 and 111–113 are the
-    // reserved curriculum workbenches, and the chapter 2–4 slots render a
-    // curriculum article. No slot falls back to the shared placeholder.
+    // Indices 0–65 render a dedicated page (topic workbench,
+    // theorem/calculator screen, or Home for the retired study route). The
+    // Laplace additions (72, 73, 74, 114, 115) are workbench topics, 75–97
+    // and 111–113 are the reserved curriculum workbenches, and the chapter
+    // 2–4 slots render a curriculum article. No slot falls back to the shared
+    // placeholder.
     final pageBranches = <int>{
       for (var index = 0; index <= 65; index++) index,
       72,

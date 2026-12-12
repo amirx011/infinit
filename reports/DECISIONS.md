@@ -1190,3 +1190,23 @@ module directory; the Favorites page shows a "Favorite modules" section above
 "Saved problems" and undo restores a removed page. Resetting settings clears
 both lists.
 
+
+## D-117 — The study library is a bundled site, not app screens
+
+The in-app library duplicated an editorial format inside a calculator shell:
+every article needed its own scroll container, formula sizing, theme variant,
+text-scale behaviour and screen-reader pass, and the 25 articles still counted
+as navigation destinations. The library now lives in `site/`, an English-only
+hash-routed React app. Its build renders every formula to MathML with KaTeX and
+inlines React, the styles and the article data, producing one HTML file with no
+runtime request. That file is copied to `app/assets/study/study_site.html` and
+opened in the system browser from the drawer.
+
+The article IDs are unchanged, so links are stable (`#/article/laplace`). The
+retired page indices (19, 61–64, 116–125, 157–162 and 207–212) are no longer
+routed; a persisted start or resume page that points at one is reset to Home on
+load. Android writes the asset to `cache/study/` and serves it through the
+existing FileProvider, extending `capture_paths.xml` by one `cache-path`.
+Desktop extracts it to a temporary directory and calls the platform opener.
+Removing the `study.*` keys also lowered the English-prose baseline, so the
+shrink-only budget is updated in the same commit.

@@ -22,9 +22,9 @@ const _languages = ['en', 'fa', 'de', 'es', 'fr', 'ru'];
 /// Screens that carried a layout bug or that stress a distinct control: home,
 /// ODE (scan field), Wronskian (add-function row), theorem catalogue (pitfall
 /// header), a matrix workbench (size selectors), a topic workbench (inline
-/// formulas), a curriculum article (inline formulas), the study library (card
-/// footer) and settings (six text-size options).
-const _pages = [0, 2, 3, 18, 28, 39, 98, 125, 22];
+/// formulas), a curriculum article (inline formulas) and settings (six
+/// text-size options).
+const _pages = [0, 2, 3, 18, 28, 39, 98, 22];
 
 Future<AppSettings> _settings(String language, int page) async {
   final settings = AppSettings(persistence: MemorySettingsPersistence());

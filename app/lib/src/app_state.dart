@@ -12,6 +12,39 @@ import 'settings_store.dart';
 /// formula rows and card titles on phone widths.
 const kTextScaleOptions = <double>[0.9, 1.0, 1.12, 1.25];
 
+/// Page indices that belonged to the retired in-app study library. Older
+/// installs persisted them as the start or resume page; they now point at the
+/// standalone site, so loading one falls back to Home instead of a stale route.
+const kRetiredStudyPages = <int>{
+  19,
+  61,
+  62,
+  63,
+  64,
+  116,
+  117,
+  118,
+  119,
+  120,
+  121,
+  122,
+  123,
+  124,
+  125,
+  157,
+  158,
+  159,
+  160,
+  161,
+  162,
+  207,
+  208,
+  209,
+  210,
+  211,
+  212,
+};
+
 class AppSettings extends ChangeNotifier {
   AppSettings({SettingsPersistence? persistence})
     : _persistence = persistence ?? PlatformSettingsPersistence();
@@ -123,12 +156,14 @@ class AppSettings extends ChangeNotifier {
       _highContrast = values[_highContrastKey] == 'true';
       _compact = values[_compactKey] == 'true';
       _startPage = int.tryParse(values[_startPageKey] ?? '') ?? 0;
+      if (kRetiredStudyPages.contains(_startPage)) _startPage = 0;
       _showSteps = values[_showStepsKey] != 'false';
       _showChecks = values[_showChecksKey] != 'false';
       _showGraphs = values[_showGraphsKey] != 'false';
       _decimalPlaces = _readDecimalPlaces(values[_decimalPlacesKey]);
       _restoreSession = values[_restoreSessionKey] == 'true';
       _lastPage = int.tryParse(values[_lastPageKey] ?? '') ?? 0;
+      if (kRetiredStudyPages.contains(_lastPage)) _lastPage = 0;
       _haptics = values[_hapticsKey] != 'false';
       _showTheory = values[_showTheoryKey] != 'false';
       _copyLatex = values[_copyLatexKey] == 'true';
@@ -393,7 +428,13 @@ class AppSettings extends ChangeNotifier {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return;
       for (final row in decoded) {
-        if (row is num) _moduleFavorites.add(row.toInt());
+        if (row is! num) continue;
+        final page = row.toInt();
+        // Bookmarks of the retired study pages would open the fallback Home,
+        // so they are dropped instead of presented as dead destinations.
+        if (page < 0) continue;
+        if (kRetiredStudyPages.contains(page)) continue;
+        _moduleFavorites.add(page);
       }
     } catch (_) {
       _moduleFavorites.clear();

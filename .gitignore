@@ -58,3 +58,6 @@ scripts/build_android_fa.sh
 
 # Intermediate store captures; regenerate with scripts/make_store_assets.py
 /docs/store/myket/screenshots/raw/
+
+# Study site build dependencies
+site/node_modules/

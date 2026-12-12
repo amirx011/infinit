@@ -134,6 +134,19 @@ void main() {
       expect(settings.moduleFavorites, [172]);
     });
 
+    test('retired study pages are dropped from persisted bookmarks', () async {
+      final persistence = MemorySettingsPersistence({
+        'module_favorites': '[172, 125, 116, 207, 12]',
+        'start_page': '125',
+        'last_page': '207',
+        'restore_session': 'true',
+      });
+      final settings = await _settings(persistence);
+      expect(settings.moduleFavorites, [172, 12]);
+      expect(settings.startPage, 0);
+      expect(settings.resumePage, 0);
+    });
+
     test('reset clears module favorites', () async {
       final settings = await _settings();
       await settings.toggleModuleFavorite(172);

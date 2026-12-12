@@ -22,7 +22,6 @@ import 'src/pages/about_page.dart';
 import 'src/pages/coming_soon_page.dart';
 import 'src/pages/continuity_page.dart';
 import 'src/pages/curriculum_article_page.dart';
-import 'src/pages/educational_page.dart';
 import 'src/pages/optimize_page.dart';
 import 'src/pages/related_rates_page.dart';
 import 'src/pages/tangent_page.dart';
@@ -39,10 +38,7 @@ import 'src/pages/limit_page.dart';
 import 'src/pages/linear_algebra_page.dart';
 import 'src/pages/ode_page.dart';
 import 'src/pages/settings_page.dart';
-import 'src/pages/study_article_page.dart';
-import 'src/pages/study_library_page.dart';
 import 'src/pages/wronskian_page.dart';
-import 'src/study_articles.dart';
 import 'src/pages/taylor_page.dart';
 import 'src/pages/integral_apps_page.dart';
 import 'src/pages/implicit_surface_page.dart';
@@ -50,6 +46,7 @@ import 'src/pages/curve3d_page.dart';
 import 'src/pages/param_surface_page.dart';
 import 'src/pages/partial_page.dart';
 import 'src/pages/series_page.dart';
+import 'src/study_site.dart';
 import 'src/theme.dart';
 import 'src/ux/solve_journal.dart';
 import 'src/widgets.dart';
@@ -243,6 +240,18 @@ class HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       _engineError = e.toString();
     }
+  }
+
+  /// Opens the bundled study library in the system browser. The library is a
+  /// standalone site, so a failed launch is reported without disturbing the
+  /// current page.
+  Future<void> _openStudySite() async {
+    final opened = await StudySiteLauncher.open();
+    if (opened || !mounted) return;
+    final l10n = L10n(widget.settings.locale);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.t('ui.study_site_failed'))),
+    );
   }
 
   void _open(int index, {String? seed, Map<String, String>? fields}) {
@@ -473,7 +482,6 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == 22) return l10n.t('ui.settings');
     if (_index == kSavedPage) return l10n.t('ui.favorite_problems');
     if (_index == kAboutPage) return l10n.t('ui.about');
-    if (_index == kStudyLibraryPage) return l10n.t('ui.study_library');
     if (_index == kImplicitSurfacePage) return l10n.t('ui.implicit_surface');
     if (_index == kCurve3DPage) return l10n.t('ui.curve_3d');
     if (_index == kParamSurfacePage) return l10n.t('ui.param_surface_3d');
@@ -676,22 +684,6 @@ class HomeScreenState extends State<HomeScreen> {
         initial: _seedExpression,
       );
     }
-    if (_index == kStudyLibraryPage) {
-      return StudyLibraryPage(
-        key: const ValueKey('study-library'),
-        l10n: l10n,
-        onOpen: (page) => _open(page),
-      );
-    }
-    final studyArticle = studyArticleForPage(_index);
-    if (studyArticle != null) {
-      return StudyArticlePage(
-        key: ValueKey('study-${studyArticle.id}'),
-        article: studyArticle,
-        l10n: l10n,
-        onOpen: (page, seed) => _open(page, seed: seed),
-      );
-    }
     if (_index == kSavedPage) {
       return SavedPage(
         key: const ValueKey('saved'),
@@ -875,13 +867,6 @@ class HomeScreenState extends State<HomeScreen> {
           l10n: l10n,
           initial: _seedExpression,
         );
-      case 19:
-        return EducationalPage(
-          key: const ValueKey('educational-derivative'),
-          l10n: l10n,
-          articleId: 'derivative',
-          onOpen: (page, seed) => _open(page, seed: seed),
-        );
       case 20:
         return EnvelopePage(
           key: ValueKey('orthogonal-${_seedExpression ?? ''}'),
@@ -982,6 +967,7 @@ class HomeScreenState extends State<HomeScreen> {
               _openModuleDirectory();
             },
             onSearch: _openSearch,
+            onStudySite: _openStudySite,
           ),
           body: Stack(
             children: [
@@ -1343,6 +1329,7 @@ class _AppDrawer extends StatelessWidget {
     required this.onSelected,
     required this.onBrowse,
     required this.onSearch,
+    required this.onStudySite,
   });
 
   final L10n l10n;
@@ -1350,6 +1337,7 @@ class _AppDrawer extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final VoidCallback onBrowse;
   final VoidCallback onSearch;
+  final VoidCallback onStudySite;
 
   bool _at(int page) => selected == page;
 
@@ -1449,8 +1437,12 @@ class _AppDrawer extends StatelessWidget {
                     _DrawerTile(
                       icon: Icons.auto_stories_outlined,
                       label: l10n.t('ui.study_library'),
-                      selected: _at(kStudyLibraryPage),
-                      onTap: () => onSelected(kStudyLibraryPage),
+                      hint: l10n.t('ui.study_notes'),
+                      selected: false,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onStudySite();
+                      },
                     ),
                     _DrawerTile(
                       icon: Icons.bookmark_border_rounded,
@@ -2914,32 +2906,6 @@ List<_DrawerEntry> _navSections(L10n l10n) {
       ],
     ),
     _geometryGroup(l10n, includeTrajectoryLinks: false),
-    _DrawerEntry.group(
-      icon: Icons.auto_stories_rounded,
-      label: l10n.t('ui.educational_explanations'),
-      hint: l10n.t('ui.study_notes'),
-      children: [
-        _DrawerEntry.link(
-          index: kStudyLibraryPage,
-          icon: Icons.local_library_rounded,
-          label: l10n.t('study.library.title'),
-          hint: l10n.t('study.library.count', {'count': kStudyArticles.length}),
-        ),
-        for (final section in kStudySections)
-          _DrawerEntry.group(
-            icon: section.icon,
-            label: l10n.t(section.titleKey),
-            children: [
-              for (final article in studyArticlesInSection(section.id))
-                _DrawerEntry.link(
-                  index: kStudyArticlePages[article.id]!,
-                  icon: article.icon,
-                  label: article.title(l10n),
-                ),
-            ],
-          ),
-      ],
-    ),
   ]);
 }
 

@@ -36,7 +36,6 @@ const _startPages = <(int, String)>[
   (24, 'ui.integral_applications'),
   (25, 'ui.partial_derivatives'),
   (26, 'ui.series_convergence'),
-  (125, 'study.library.title'),
 ];
 
 class SettingsPage extends StatefulWidget {

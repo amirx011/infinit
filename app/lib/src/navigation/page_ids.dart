@@ -4,14 +4,16 @@
 // the numbering lives in one file instead of inside the widget tree.
 
 /// Highest index in the navigation tree. Indices 27–60 are the
-/// differential-equations curriculum slots, 61–64 are the four original study
-/// articles, 65 is the Heun workbench, 66–115 are the curriculum
-/// placeholders, 116–124 are the new study articles, 125 is the
-/// explanations library, 126 is the Gauss/Cramer linear-system workbench,
-/// 127–130 are the linear-algebra workbenches, 131–136 are the
-/// vector-space workbenches, 171–205 are the geometry workbenches, 207–212
-/// are the geometry study articles and 213–218 are the 3D curve,
-/// parametric-surface and computational-geometry pages.
+/// differential-equations curriculum slots, 65 is the Heun workbench,
+/// 66–115 are the curriculum placeholders, 126 is the Gauss/Cramer
+/// linear-system workbench, 127–130 are the linear-algebra workbenches,
+/// 131–136 are the vector-space workbenches, 171–205 are the geometry
+/// workbenches, and 213–218 are the 3D curve, parametric-surface and
+/// computational-geometry pages.
+///
+/// The former study-library indices are retired: 19 and 61–64, 116–125,
+/// 157–162 and 207–212. They are never routed again, and persisted start or
+/// resume values that point at them are reset on load.
 const int kLastPageIndex = 218;
 
 /// Destinations that are not part of the module tree. They sit above the

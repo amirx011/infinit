@@ -71,7 +71,7 @@ Future<void> _openCalculusHome(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Taps a top-level drawer tile such as Study library.
+/// Taps a top-level drawer tile such as Favorites.
 Future<void> _openFromDrawer(WidgetTester tester, String label) async {
   await tester.tap(find.byIcon(Icons.menu_rounded).first);
   await tester.pumpAndSettle();
@@ -110,14 +110,8 @@ void main() {
   testWidgets('system Back follows the same page history', (tester) async {
     await _pumpApp(tester);
     await _openCalculusHome(tester);
-    await _openFromDrawer(tester, 'Study library');
-    await _openViaSearch(tester, 'Solving first-order equations');
-    expect(find.text('Short answer'), findsOneWidget);
-
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.text('Short answer'), findsNothing);
-    expect(find.text('Study library'), findsWidgets);
+    await _openFromDrawer(tester, 'Favorites');
+    expect(find.text('Favorites'), findsWidgets);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

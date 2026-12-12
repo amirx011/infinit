@@ -53,7 +53,7 @@ English, Spanish, French, German, Persian and Russian. Persian flips the whole l
 - The handwriting board and scan review now name the reader that produced the reading.
 - The matrix editor behaves like a spreadsheet: Tab and arrow keys move, a block can be pasted.
 - A workbench that reads top to bottom on every screen: problem, answer, then graph.
-- Study articles link to the workbench they belong to.
+- The study library is an offline site of 25 English articles, opened from the drawer.
 
 ## Keywords
 

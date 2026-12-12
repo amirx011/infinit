@@ -27,6 +27,7 @@ flutter:
     - assets/fonts/
     - assets/branding/
     - assets/i18n/
+    - assets/study/
     - assets/legal/
     - assets/scanner/
     # Weights are staged here by scripts/stage_scanner_model.sh; the directory
