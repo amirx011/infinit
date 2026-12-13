@@ -18,6 +18,11 @@ const char* calc_kernel_eval_json(const char* request_json);
 void calc_kernel_free_string(const char* ptr);
 const char* calc_kernel_version(void);
 
+/* JSON array of every action alias, its canonical name, owning plugin and
+ * whether numeric-only output is inherent.  Release with
+ * calc_kernel_free_string. */
+const char* calc_kernel_actions_json(void);
+
 #ifdef __cplusplus
 }
 #endif

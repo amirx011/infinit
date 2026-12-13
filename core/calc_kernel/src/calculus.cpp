@@ -16,7 +16,9 @@
 #include <cctype>
 #include <cmath>
 #include <functional>
+#include <iomanip>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 
 namespace calc_kernel {
@@ -262,6 +264,114 @@ bool unboundedTrigPole(const Ex& f, const std::string& var, const Ex& bound) {
     return found;
 }
 
+// Denominators that have no polynomial root routine here: 1 - cos x, sin x,
+// sqrt(x) - 1, and polynomials of degree above four.  Sampled below.
+std::vector<Ex> nonPolynomialDenominators(const Ex& f, const std::string& var) {
+    std::vector<Ex> dens;
+    std::function<void(const Ex&, bool)> walk = [&](const Ex& e, bool inDen) {
+        if (!e) return;
+        if (e->isMul()) {
+            for (const auto& a : e->args) walk(a, inDen);
+            return;
+        }
+        if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
+            e->args[1]->num.n < 0) {
+            walk(e->args[0], true);
+            return;
+        }
+        if (inDen) {
+            ode::Poly p;
+            if (!(ode::toPoly(ode::expand(e), var, p) && p.deg() <= 4 && p.deg() >= 1))
+                dens.push_back(e);
+        }
+    };
+    walk(ode::together(f), false);
+    return dens;
+}
+
+// True when |f| grows at least like 1/|x - r| as r is approached, i.e. the
+// singularity is not integrable.  A removable zero, a domain boundary or an
+// integrable 1/sqrt(x - r) singularity does not pass this test.
+bool divergesNear(const Ex& f, const std::string& var, double r, double scale) {
+    std::vector<double> magnitudes;
+    for (int decade = 2; decade <= 8; ++decade) {
+        const double delta = scale * std::pow(10.0, -decade);
+        double largest = 0.0;
+        bool any = false;
+        for (int side = -1; side <= 1; side += 2) {
+            bool ok = false;
+            double v = 0.0;
+            try {
+                v = ode::evalReal(f, {{var, r + side * delta}}, &ok);
+            } catch (...) {
+                ok = false;
+            }
+            if (!ok || !std::isfinite(v)) continue;
+            largest = std::max(largest, std::fabs(v));
+            any = true;
+        }
+        if (!any) return false; // undefined on both sides: not evidence of a pole
+        magnitudes.push_back(largest);
+    }
+    if (magnitudes.size() < 4) return false;
+    const double first = magnitudes.front(), last = magnitudes.back();
+    if (!(first > 0.0) || !(last > first)) return false;
+    const double decades = double(magnitudes.size() - 1);
+    return std::log10(last / first) >= 0.85 * decades;
+}
+
+// A denominator that is not a polynomial in the variable can still vanish
+// inside the interval.  Sample |d|, refine every local minimum by ternary
+// search and confirm the integrand really blows up there.  Confirmation keeps
+// removable zeros from being reported as divergent.
+bool sampledInteriorSingularity(const Ex& f, const std::string& var, double low,
+                                double high) {
+    if (!(high > low) || !std::isfinite(low) || !std::isfinite(high)) return false;
+    const std::vector<Ex> dens = nonPolynomialDenominators(f, var);
+    if (dens.empty()) return false;
+    const double span = high - low;
+    if (!(span > 0.0)) return false;
+    constexpr int kSamples = 512;
+    const double spacing = span / kSamples;
+    for (const Ex& d : dens) {
+        auto magnitudeAt = [&](double t) {
+            bool ok = false;
+            double v = 0.0;
+            try {
+                v = ode::evalReal(d, {{var, t}}, &ok);
+            } catch (...) {
+                ok = false;
+            }
+            return (ok && std::isfinite(v)) ? std::fabs(v)
+                                            : std::numeric_limits<double>::infinity();
+        };
+        std::vector<double> magnitudes(kSamples + 1);
+        for (int i = 0; i <= kSamples; ++i)
+            magnitudes[i] = magnitudeAt(low + spacing * double(i));
+        for (int i = 1; i < kSamples; ++i) {
+            if (!(magnitudes[i] <= magnitudes[i - 1] &&
+                  magnitudes[i] <= magnitudes[i + 1]))
+                continue;
+            double a = low + spacing * double(i - 1);
+            double b = low + spacing * double(i + 1);
+            for (int it = 0; it < 80; ++it) {
+                const double m1 = a + (b - a) / 3.0;
+                const double m2 = b - (b - a) / 3.0;
+                if (magnitudeAt(m1) < magnitudeAt(m2)) b = m2;
+                else a = m1;
+            }
+            const double r = 0.5 * (a + b);
+            const double at = magnitudeAt(r);
+            if (!std::isfinite(at)) continue;
+            // A zero of the denominator, not merely a small value.
+            if (at > 1e-9 * (1.0 + magnitudes[i])) continue;
+            if (r - low < 1e-6 * span || high - r < 1e-6 * span) continue;
+            if (divergesNear(f, var, r, spacing)) return true;
+        }
+    }
+    return false;
+}
+
 SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& var,
                        bool definite, const Ex& lower, const Ex& upper) {
     SolveOutcome out;
@@ -308,6 +418,30 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
         detail::addStep(out, "Infinitely many poles", "x\\to\\infty",
                         "integral.singularity");
         return out;
+    }
+    {
+        // Non-polynomial denominators (1 - cos x, sin x, sqrt(x) - 1, ...) have
+        // no exact root routine here.  Scan a finite window: on a bounded
+        // interval the interval itself, otherwise 64 units from the finite end.
+        double windowLo = low, windowHi = high;
+        if (!std::isfinite(windowLo) && !std::isfinite(windowHi)) {
+            windowLo = -32.0;
+            windowHi = 32.0;
+        } else if (!std::isfinite(windowLo)) {
+            windowLo = windowHi - 64.0;
+        } else if (!std::isfinite(windowHi)) {
+            windowHi = windowLo + 64.0;
+        }
+        if (sampledInteriorSingularity(f, var, windowLo, windowHi)) {
+            out.closed_form = true;
+            out.result_expr = "divergent";
+            out.result_latex = "\\text{divergent}";
+            out.result_ir = *detail::irFromExpr(ode::Sym("inf"));
+            out.diagnostic_code = "integral.divergent";
+            detail::addStep(out, "Interior pole", "\\text{sampled singularity}",
+                            "integral.singularity");
+            return out;
+        }
     }
     {
         // Interior poles matter on infinite ranges too: int(1/x^2,-inf,inf)
@@ -454,6 +588,143 @@ SolveOutcome integrate(const SolveRequest& req, const Ex& f, const std::string& 
     return out;
 }
 
+// Binomial coefficient as an exact rational; zero outside 0..n.
+Rational chooseRational(long long n, long long k) {
+    if (k < 0 || k > n) return Rational(0);
+    Rational out(1);
+    for (long long i = 0; i < k; ++i) out = out * Rational(n - i, i + 1);
+    return out;
+}
+
+// Bernoulli numbers with B1 = -1/2, as used by the (n+1) form of Faulhaber's
+// identity: sum_{m=0}^{n} m^p = 1/(p+1) sum_j C(p+1,j) B_j (n+1)^(p+1-j).
+std::vector<Rational> bernoulliNumbers(int upto) {
+    std::vector<Rational> B(static_cast<size_t>(upto) + 1, Rational(0));
+    B[0] = Rational(1);
+    for (int k = 1; k <= upto; ++k) {
+        Rational sum(0);
+        for (int j = 0; j < k; ++j) sum = sum + B[size_t(j)] * chooseRational(k + 1, j);
+        B[size_t(k)] = -sum * Rational(1, k + 1);
+    }
+    return B;
+}
+
+Ex powerSumSymbolic(int degree, const Ex& nSym, const std::vector<Rational>& B) {
+    const Ex np1 = ode::Add(nSym, ode::Num(1));
+    Ex total = ode::Num(0);
+    for (int j = 0; j <= degree; ++j) {
+        const Rational c = B[size_t(j)] * chooseRational(degree + 1, j) /
+                           Rational(degree + 1);
+        if (c.isZero()) continue;
+        total = ode::Add(total,
+                         ode::Mul(ode::Num(c),
+                                  ode::Pow(np1, ode::Num(degree + 1 - j))));
+    }
+    return ode::simplify(total);
+}
+
+// For a rational term whose partial fractions pair up as a(k) - a(k+1),
+// sum_{k=lower}^{upper} term = a(lower) - a(upper + 1).  Returns nullptr when
+// the term does not telescope.
+Ex telescopingSum(const Ex& term, const std::string& index, const Ex& lower,
+                  const Ex& upper) {
+    if (!term) return nullptr;
+    Ex pf = detail::decomposePartialFractions(term, index);
+    if (!pf) return nullptr;
+    std::vector<Ex> parts = pf->isAdd() ? pf->args : std::vector<Ex>{pf};
+    if (parts.size() < 2) return nullptr;
+    std::vector<bool> used(parts.size(), false);
+    Ex total = ode::Num(0);
+    const Ex next = ode::Add(ode::Sym(index), ode::Num(1));
+    for (size_t i = 0; i < parts.size(); ++i) {
+        if (used[i]) continue;
+        const Ex shifted = ode::simplify(ode::substitute(parts[i], index, next));
+        bool paired = false;
+        for (size_t j = 0; j < parts.size(); ++j) {
+            if (i == j || used[j]) continue;
+            const Ex check = ode::simplify(ode::Add(shifted, parts[j]));
+            if (!check || !check->isNum() || !check->num.isZero()) continue;
+            const Ex startVal = ode::simplify(ode::substitute(parts[i], index, lower));
+            const Ex endVal = ode::simplify(ode::substitute(
+                parts[i], index, ode::Add(upper, ode::Num(1))));
+            total = ode::Add(total, ode::Add(startVal, ode::Mul(ode::Num(-1), endVal)));
+            used[i] = used[j] = true;
+            paired = true;
+            break;
+        }
+        if (!paired) return nullptr;
+    }
+    return ode::simplify(total);
+}
+
+// A term c * b^(s*k + t) sums geometrically.  Returns nullptr when the shape
+// or the convergence condition does not apply.
+Ex geometricSum(const Ex& core, const Ex& coeff, const std::string& index,
+                const Rational& start, const Ex& upper, bool toInfinity) {
+    if (!core || !core->isPow() || core->args.size() != 2) return nullptr;
+    if (!core->args[0]->isNum()) return nullptr;
+    const Rational b = core->args[0]->num;
+    if (b.isZero()) return nullptr;
+    ode::Poly exponent;
+    if (!ode::toPoly(core->args[1], index, exponent) || exponent.deg() != 1 ||
+        exponent.c[1].isZero())
+        return nullptr;
+    const Rational slope = exponent.c[1];
+    const Rational shift = exponent.c[0];
+    // ratio = b^slope; its magnitude must be below one for a convergent
+    // infinite sum.  It stays symbolic when slope is not an integer.
+    const Ex ratio = ode::Pow(ode::Num(b), ode::Num(slope));
+    if (toInfinity) {
+        bool ok = false;
+        double value = 0.0;
+        try { value = ode::evalReal(ratio, {}, &ok); } catch (...) { ok = false; }
+        if (!ok || std::fabs(value) >= 1.0) return nullptr;
+    }
+    Ex value = ode::Mul(
+        coeff, ode::Pow(ode::Num(b), ode::Num(shift)),
+        ode::Pow(ratio, ode::Num(start)));
+    if (toInfinity) {
+        value = ode::Mul(value,
+                         ode::Pow(ode::Add(ode::Num(1),
+                                           ode::Mul(ode::Num(-1), ratio)),
+                                  ode::Num(-1)));
+    } else {
+        value = ode::Mul(
+            value,
+            ode::Add(ode::Num(1),
+                     ode::Mul(ode::Num(-1),
+                              ode::Pow(ratio, ode::Add(upper,
+                                                       ode::Num(Rational(1) - start))))),
+            ode::Pow(ode::Add(ode::Num(1), ode::Mul(ode::Num(-1), ratio)),
+                     ode::Num(-1)));
+    }
+    return ode::simplify(value);
+}
+
+// Taylor/Maclaurin expansion around `center` to `order`, exact coefficients.
+Ex computeTaylor(const Ex& f, const std::string& var, const Ex& center, int order) {
+    Ex cur = f;
+    Ex sum = ode::Num(0);
+    long long fact = 1;
+    const Ex dx = ode::simplify(ode::Add(ode::Sym(var), ode::Mul(ode::Num(-1), center)));
+    for (int k = 0; k <= order; ++k) {
+        if (k > 1) fact *= k;
+        const Ex val = ode::simplify(ode::substitute(cur, var, center));
+        // A derivative that does not evaluate to a finite number (ln at 0,
+        // an unevaluated limit, ...) has no exact Taylor coefficient here.
+        bool ok = false;
+        try { ode::evalReal(val, {}, &ok); } catch (...) { ok = false; }
+        if (!ok) return nullptr;
+        if (!(val->isNum() && val->num.isZero())) {
+            Ex term = ode::Mul(val, ode::Num(Rational(1, fact)));
+            if (k > 0) term = ode::Mul(term, ode::Pow(dx, ode::Num(k)));
+            sum = ode::Add(sum, term);
+        }
+        if (k < order) cur = ode::simplify(ode::diff(cur, var));
+    }
+    return ode::simplify(sum);
+}
+
 class CalculusPlugin final : public ISolverPlugin {
 public:
     std::string name() const override { return "ExactCalculusPlugin"; }
@@ -462,7 +733,8 @@ public:
     bool can_handle(const SolveRequest& req) const override {
         const std::string& a = req.requested_action;
         return a == "differentiate" || a == "integrate" || a == "limit" ||
-               a == "sum" || a == "product";
+               a == "sum" || a == "product" || a == "taylor" || a == "series" ||
+               a == "subs" || a == "evalf";
     }
 
     SolveOutcome execute(const SolveRequest& req) const override {
@@ -593,30 +865,16 @@ public:
             Ex indexSym = ode::Sym(index);
 
             if (infinite) {
-                // c * r^(n + k), |r| < 1.
-                if (core->isPow() && core->args.size() == 2 &&
-                    core->args[0]->isNum() && !core->args[0]->num.isZero()) {
-                    const Rational r = core->args[0]->num;
-                    if (std::llabs(r.n) < r.d) {
-                        Ex exponent = ode::simplify(ode::Add(core->args[1],
-                                                            ode::Mul(ode::Num(-1), indexSym)));
-                        if (exponent->isNum()) {
-                            const Rational shift = exponent->num;
-                            Ex value = ode::Mul(
-                                coeff,
-                                ode::Pow(ode::Num(r), ode::Num(start + shift)),
-                                ode::Pow(ode::Add(ode::Num(1), ode::Mul(ode::Num(-1), ode::Num(r))),
-                                         ode::Num(-1)));
-                            value = ode::simplify(value);
-                            out.closed_form = true;
-                            out.result_expr = detail::plain(value);
-                            out.result_latex = detail::latex(value);
-                            out.result_ir = *detail::irFromExpr(value);
-                            detail::addStep(out, "Geometric series", detail::latex(value),
-                                            "series.geometric");
-                            return out;
-                        }
-                    }
+                // c * b^(s*k + t) with |b^s| < 1, including b^(-k) forms such
+                // as 1/2^k parsed as 2^(-k).
+                if (Ex value = geometricSum(core, coeff, index, start, ode::Num(0), true)) {
+                    out.closed_form = true;
+                    out.result_expr = detail::plain(value);
+                    out.result_latex = detail::latex(value);
+                    out.result_ir = *detail::irFromExpr(value);
+                    detail::addStep(out, "Geometric series", detail::latex(value),
+                                    "series.geometric");
+                    return out;
                 }
                 // c / n^p for the even p-series, start = 1.
                 if (start == Rational(1) && core->isPow() && core->args.size() == 2 &&
@@ -644,6 +902,68 @@ public:
                             return out;
                         }
                     }
+                }
+                out.closed_form = false;
+                out.diagnostic_code = "exact.no_closed_form_sum";
+                out.result_ir = req.input_ir;
+                return out;
+            }
+
+            // A single-symbol upper bound (n) keeps the result exact in n.
+            Ex upperSym;
+            {
+                const std::string& u = upperTrim;
+                const bool identifier =
+                    !u.empty() &&
+                    (std::isalpha(static_cast<unsigned char>(u[0])) || u[0] == '_') &&
+                    std::all_of(u.begin() + 1, u.end(), [](unsigned char c) {
+                        return std::isalnum(c) || c == '_';
+                    });
+                if (identifier && u != index && u != "pi" && u != "e") upperSym = ode::Sym(u);
+            }
+            if (upperSym) {
+                if (Ex value =
+                        telescopingSum(term.expr, index, ode::Num(start), upperSym)) {
+                    out.closed_form = true;
+                    out.result_expr = detail::plain(value);
+                    out.result_latex = detail::latex(value);
+                    out.result_ir = *detail::irFromExpr(value);
+                    detail::addStep(out, "Telescoping sum", detail::latex(value),
+                                    "series.telescoping");
+                    return out;
+                }
+                if (Ex value =
+                        geometricSum(core, coeff, index, start, upperSym, false)) {
+                    out.closed_form = true;
+                    out.result_expr = detail::plain(value);
+                    out.result_latex = detail::latex(value);
+                    out.result_ir = *detail::irFromExpr(value);
+                    detail::addStep(out, "Geometric sum", detail::latex(value),
+                                    "series.geometric");
+                    return out;
+                }
+                ode::Poly poly;
+                if (ode::toPoly(core, index, poly) && !poly.isZero() &&
+                    poly.deg() <= 64) {
+                    const int degree = poly.deg();
+                    const auto B = bernoulliNumbers(degree + 1);
+                    Ex total = ode::Num(0);
+                    for (int k = 0; k <= degree; ++k) {
+                        if (poly.c[size_t(k)].isZero()) continue;
+                        Ex part = ode::Add(
+                            powerSumSymbolic(k, upperSym, B),
+                            ode::Mul(ode::Num(-1),
+                                     powerSumSymbolic(k, ode::Num(start - Rational(1)), B)));
+                        total = ode::Add(total, ode::Mul(ode::Num(poly.c[size_t(k)]), part));
+                    }
+                    Ex value = ode::simplify(ode::Mul(coeff, total));
+                    out.closed_form = true;
+                    out.result_expr = detail::plain(value);
+                    out.result_latex = detail::latex(value);
+                    out.result_ir = *detail::irFromExpr(value);
+                    detail::addStep(out, "Faulhaber sum", detail::latex(value),
+                                    "series.faulhaber");
+                    return out;
                 }
                 out.closed_form = false;
                 out.diagnostic_code = "exact.no_closed_form_sum";
@@ -743,6 +1063,18 @@ public:
                 out.result_ir = *detail::irFromExpr(value);
                 detail::addStep(out, "Finite polynomial sum", detail::latex(value),
                                 "series.polynomial");
+                return out;
+            }
+
+            // A rational term may telescope even when it is not a polynomial.
+            if (Ex value = telescopingSum(term.expr, index, ode::Num(start),
+                                          ode::Num(last))) {
+                out.closed_form = true;
+                out.result_expr = detail::plain(value);
+                out.result_latex = detail::latex(value);
+                out.result_ir = *detail::irFromExpr(value);
+                detail::addStep(out, "Telescoping sum", detail::latex(value),
+                                "series.telescoping");
                 return out;
             }
 
@@ -862,6 +1194,76 @@ public:
             return finish(acc, "product.finite");
         }
 
+        if (p.is_call && (p.call == "taylor" || p.call == "maclaurin" ||
+                          p.call == "series")) {
+            if (p.call_args.empty()) return {};
+            detail::ParsedInput sub = detail::parseInput(p.call_args[0], req.variable);
+            if (!sub.ok) return {};
+            std::string var = req.variable;
+            if (p.call_args.size() >= 2 && !detail::trim(p.call_args[1]).empty())
+                var = detail::trim(p.call_args[1]);
+            Ex center = ode::Num(0);
+            int order = 6;
+            if (p.call_args.size() >= 3) {
+                bool ok = false;
+                center = parsePoint(p.call_args[2], var, &ok);
+                if (!ok) return {};
+            }
+            if (p.call_args.size() >= 4) {
+                try { order = std::stoi(p.call_args[3]); } catch (...) { return {}; }
+                if (order < 0 || order > 20) return {};
+            }
+            Ex value = computeTaylor(sub.expr, var, center, order);
+            if (!value) return {};
+            auto out = detail::outcomeFor(req, value);
+            detail::addStep(out, "Taylor expansion", detail::latex(value),
+                            "calculus.taylor");
+            out.next_actions = {"simplify", "differentiate", "integrate"};
+            return out;
+        }
+
+        if (p.is_call && p.call == "subs") {
+            if (p.call_args.size() < 2) return {};
+            detail::ParsedInput sub = detail::parseInput(p.call_args[0], req.variable);
+            if (!sub.ok) return {};
+            const std::string spec = detail::trim(p.call_args[1]);
+            const size_t eq = spec.find('=');
+            if (eq == std::string::npos) return {};
+            const std::string var = detail::trim(spec.substr(0, eq));
+            detail::ParsedInput rep = detail::parseInput(spec.substr(eq + 1), req.variable);
+            if (var.empty() || !rep.ok) return {};
+            Ex value = detail::simplifyExact(ode::substitute(sub.expr, var, rep.expr));
+            auto out = detail::outcomeFor(req, value);
+            detail::addStep(out, "Substitute", detail::latex(value), "calculus.subs");
+            return out;
+        }
+
+        if (p.is_call && p.call == "evalf") {
+            if (p.call_args.empty()) return {};
+            detail::ParsedInput sub = detail::parseInput(p.call_args[0], req.variable);
+            if (!sub.ok) return {};
+            int digits = 10;
+            if (p.call_args.size() >= 2) {
+                try { digits = std::stoi(p.call_args[1]); } catch (...) { return {}; }
+            }
+            digits = std::clamp(digits, 1, 15);
+            bool ok = false;
+            double v = 0.0;
+            try { v = ode::evalReal(sub.expr, {}, &ok); } catch (...) { ok = false; }
+            if (!ok || !std::isfinite(v)) return {};
+            std::ostringstream oss;
+            oss << std::setprecision(digits) << v;
+            SolveOutcome out;
+            out.handled = true;
+            out.closed_form = false;
+            out.numeric_only = true;
+            out.result_expr = oss.str();
+            out.result_latex = oss.str();
+            out.result_ir = req.input_ir;
+            detail::addStep(out, "Numeric evaluation", oss.str(), "calculus.evalf");
+            return out;
+        }
+
         // Action-only requests (no call wrapper): parse the relation/expression.
         if (action == "differentiate") {
             Ex d = ode::simplifyStrong(ode::diff(p.expr, req.variable));
@@ -874,6 +1276,30 @@ public:
         }
         if (action == "integrate") {
             return integrate(req, p.expr, req.variable, false, ode::Num(0), ode::Num(1));
+        }
+        if (action == "taylor") {
+            Ex value = computeTaylor(p.expr, req.variable, ode::Num(0), 6);
+            if (!value) return {};
+            auto out = detail::outcomeFor(req, value);
+            detail::addStep(out, "Taylor expansion", detail::latex(value),
+                            "calculus.taylor");
+            return out;
+        }
+        if (action == "evalf") {
+            bool ok = false;
+            double v = 0.0;
+            try { v = ode::evalReal(p.expr, {}, &ok); } catch (...) { ok = false; }
+            if (!ok || !std::isfinite(v)) return {};
+            std::ostringstream oss;
+            oss << std::setprecision(10) << v;
+            SolveOutcome out;
+            out.handled = true;
+            out.closed_form = false;
+            out.numeric_only = true;
+            out.result_expr = oss.str();
+            out.result_latex = oss.str();
+            out.result_ir = req.input_ir;
+            return out;
         }
         return {};
     }

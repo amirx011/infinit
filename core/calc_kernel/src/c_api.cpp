@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "calc_kernel/c_api.h"
 
+#include "action_registry.hpp"
 #include "json.hpp"
 #include "plugins.hpp"
 
@@ -53,5 +54,18 @@ void calc_kernel_free_string(const char* ptr) {
 }
 
 const char* calc_kernel_version(void) { return "2.0.0"; }
+
+// The action list is data, not code: the Dart layer can read it instead of
+// duplicating eighty names.  The returned string is released with
+// calc_kernel_free_string.
+const char* calc_kernel_actions_json(void) {
+    try {
+        return allocJson(calc_kernel::ActionRegistry::instance().exportJsonList());
+    } catch (const std::exception& ex) {
+        return errorJson("calc.action_list_failed", ex.what());
+    } catch (...) {
+        return errorJson("calc.action_list_failed", "unexpected native error");
+    }
+}
 
 } // extern "C"

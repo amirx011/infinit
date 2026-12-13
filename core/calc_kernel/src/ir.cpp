@@ -251,9 +251,17 @@ IRPtr fromJsonValue(const detail::Json& j, std::string* error, int depth) {
             if (head == "Mul" || head == "Times") return irMul(std::move(args));
             if (head == "Pow" && args.size() == 2) return irPow(args[0], args[1]);
             if (head == "List" || head == "Tuple") return irList(std::move(args));
-            if (head == "Equal") return irRelation("=", args[0], args[1]);
-            if (head == "Less") return irRelation("<", args[0], args[1]);
-            if (head == "Greater") return irRelation(">", args[0], args[1]);
+            if (head == "Equal" || head == "Less" || head == "Greater") {
+                // A relation is binary by definition; a truncated MathJSON
+                // relation must be rejected instead of reading past args.
+                if (args.size() != 2) {
+                    if (error) *error = "relation requires exactly 2 arguments";
+                    return nullptr;
+                }
+                const std::string op =
+                    (head == "Equal") ? "=" : (head == "Less" ? "<" : ">");
+                return irRelation(op, args[0], args[1]);
+            }
             if (head == "Number" && args.size() == 1) return args[0];
             return irCall(head, std::move(args));
         }

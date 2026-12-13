@@ -64,20 +64,35 @@ Ex rewriteFunctions(const Ex& e) {
     return mapArgs(e, rewriteFunctions);
 }
 
-Ex pythagorean(const Ex& e) {
+// TR5 and TR6 are alternatives, not one simultaneous rewrite: applying both
+// would only swap sin^2 and cos^2 for each other.  Each call selects one
+// direction, and the pipeline compares the resulting costs.
+Ex pythagoreanBranch(const Ex& e, bool replaceSin, bool replaceCos) {
     if (!e) return e;
-    // sin(u)^2 -> 1 - cos(u)^2
-    if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
+    if (replaceSin && e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
         e->args[1]->num.n == 2 && e->args[1]->num.d == 1 && e->args[0]->isFunc("sin")) {
         Ex c = ode::Fn("cos", e->args[0]->args);
         return ode::Add(ode::Num(1), ode::Mul(ode::Num(-1), ode::Pow(c, ode::Num(2))));
     }
-    if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
+    if (replaceCos && e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
         e->args[1]->num.n == 2 && e->args[1]->num.d == 1 && e->args[0]->isFunc("cos")) {
         Ex s = ode::Fn("sin", e->args[0]->args);
         return ode::Add(ode::Num(1), ode::Mul(ode::Num(-1), ode::Pow(s, ode::Num(2))));
     }
-    return mapArgs(e, pythagorean);
+    return mapArgs(e, [&](const Ex& a) { return pythagoreanBranch(a, replaceSin, replaceCos); });
+}
+
+Ex bestPythagorean(const Ex& e) {
+    Ex onlyCos = detail::simplifyExact(pythagoreanBranch(e, true, false));
+    Ex onlySin = detail::simplifyExact(pythagoreanBranch(e, false, true));
+    Ex best = e;
+    int bestCost = countOps(e);
+    if (onlyCos && countOps(onlyCos) < bestCost) {
+        best = onlyCos;
+        bestCost = countOps(onlyCos);
+    }
+    if (onlySin && countOps(onlySin) < bestCost) best = onlySin;
+    return best;
 }
 
 Ex productToSum(const Ex& e) {
@@ -118,6 +133,31 @@ Ex productToSum(const Ex& e) {
     return mapArgs(e, productToSum);
 }
 
+// sin(n*u) and cos(n*u) for integer n >= 2, expanded recursively through the
+// double-angle and addition identities.
+Ex expandMultipleCos(long long n, const Ex& u);
+
+Ex expandMultipleSin(long long n, const Ex& u) {
+    if (n <= 1) return ode::Fn("sin", {u});
+    if (n % 2 == 0)
+        return ode::Mul(ode::Num(2), expandMultipleSin(n / 2, u),
+                        expandMultipleCos(n / 2, u));
+    return ode::Add(ode::Mul(expandMultipleSin(n - 1, u), ode::Fn("cos", {u})),
+                    ode::Mul(expandMultipleCos(n - 1, u), ode::Fn("sin", {u})));
+}
+
+Ex expandMultipleCos(long long n, const Ex& u) {
+    if (n <= 1) return ode::Fn("cos", {u});
+    if (n % 2 == 0) {
+        Ex c = expandMultipleCos(n / 2, u);
+        return ode::Add(ode::Mul(ode::Num(2), ode::Pow(c, ode::Num(2))),
+                        ode::Num(-1));
+    }
+    return ode::Add(ode::Mul(expandMultipleCos(n - 1, u), ode::Fn("cos", {u})),
+                    ode::Mul(ode::Num(-1), expandMultipleSin(n - 1, u),
+                             ode::Fn("sin", {u})));
+}
+
 Ex angleSum(const Ex& e) {
     if (!e) return e;
     if (e->isFunc() && e->args.size() == 1) {
@@ -132,18 +172,15 @@ Ex angleSum(const Ex& e) {
                                 ode::Mul({ode::Num(-1), ode::Fn("sin", {a}), ode::Fn("sin", {b})}));
         }
         if (u->isMul()) {
-            // sin(2u), cos(2u)
+            // sin(n*u), cos(n*u) for an integer factor n >= 2.
             for (const auto& f : u->args) {
-                if (f->isNum() && f->num.n == 2 && f->num.d == 1) {
+                if (f->isNum() && f->num.d == 1 && f->num.n >= 2 && f->num.n <= 8) {
                     std::vector<Ex> rest;
                     for (const auto& g : u->args)
                         if (g != f) rest.push_back(g);
                     Ex v = rest.empty() ? ode::Num(1) : ode::Mul(rest);
-                    if (e->name == "sin")
-                        return ode::Mul({ode::Num(2), ode::Fn("sin", {v}), ode::Fn("cos", {v})});
-                    if (e->name == "cos")
-                        return ode::Add(ode::Pow(ode::Fn("cos", {v}), ode::Num(2)),
-                                        ode::Mul(ode::Num(-1), ode::Pow(ode::Fn("sin", {v}), ode::Num(2))));
+                    if (e->name == "sin") return expandMultipleSin(f->num.n, v);
+                    if (e->name == "cos") return expandMultipleCos(f->num.n, v);
                 }
             }
         }
@@ -268,7 +305,8 @@ Ex runPipeline(const Ex& input, bool tanFocused) {
         }
     } else {
         for (int i = 0; i < 6; ++i) {
-            Ex next = specialAngles(pythagorean(productToSum(angleSum(e))));
+            Ex next = specialAngles(productToSum(angleSum(e)));
+            next = bestPythagorean(next);
             next = detail::simplifyExact(next);
             if (costMetric(next) >= costMetric(e)) break;
             e = next;

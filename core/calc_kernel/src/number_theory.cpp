@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <limits>
 #include <map>
 #include <numeric>
 #include <stdexcept>
@@ -113,10 +115,33 @@ bool parseInt(const std::string& text, long long* out) {
 
 long long perfectSquareRoot(long long n) {
     if (n < 0) return -1;
-    long long r = static_cast<long long>(std::sqrt(static_cast<double>(n)));
-    while ((r + 1) * (r + 1) <= n) ++r;
-    while (r * r > n) --r;
+    long long r = static_cast<long long>(std::sqrt(static_cast<long double>(n)));
+    if (r < 0) r = 0;
+    // Compare with divisions so (r + 1) * (r + 1) cannot overflow near 2^63.
+    while (r > 0 && r > n / r) --r;
+    while (r + 1 <= n / (r + 1)) ++r;
     return r * r == n ? r : -1;
+}
+
+// Overflow-checked lcm.  Returns false when the result would not fit in int64;
+// lcm(LLONG_MIN, 0) is 0, but any other LLONG_MIN input is refused because its
+// absolute value has no int64 representation.
+bool safeLcm(long long a, long long b, long long* out) {
+    if (!out) return false;
+    if (a == 0 || b == 0) {
+        *out = 0;
+        return true;
+    }
+    if (a == std::numeric_limits<long long>::min() ||
+        b == std::numeric_limits<long long>::min())
+        return false;
+    const long long aa = std::llabs(a);
+    const long long bb = std::llabs(b);
+    const long long g = std::gcd(aa, bb);
+    const long long q = aa / g;
+    if (q > std::numeric_limits<long long>::max() / bb) return false;
+    *out = q * bb;
+    return true;
 }
 
 bool perfectSquareRational(const ode::Rational& r, long long* num, long long* den) {
@@ -305,12 +330,23 @@ public:
                 long long a = 0, b = 0;
                 if (!parseInt(p.call_args[0], &a) || !parseInt(p.call_args[1], &b))
                     return {};
-                const long long g = std::gcd(a < 0 ? -a : a, b < 0 ? -b : b);
+                if (a == std::numeric_limits<long long>::min() ||
+                    b == std::numeric_limits<long long>::min())
+                    return {};
+                const long long g = std::gcd(std::llabs(a), std::llabs(b));
                 long long value = g;
                 if (p.call == "lcm") {
-                    if (g == 0) value = 0;
-                    else value = (a / g) * b;
-                    if (value < 0) value = -value;
+                    if (!safeLcm(a, b, &value)) {
+                        SolveOutcome out;
+                        out.handled = true;
+                        out.closed_form = false;
+                        out.numeric_only = false;
+                        out.result_ir = req.input_ir;
+                        out.result_expr = "numeric overflow";
+                        out.result_latex = "\\text{numeric overflow}";
+                        out.diagnostic_code = "exact.limit_exceeded";
+                        return out;
+                    }
                 }
                 auto out = detail::outcomeFor(req, ode::Num(value));
                 detail::addStep(out, "Greatest common divisor",

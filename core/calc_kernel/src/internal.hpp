@@ -43,6 +43,10 @@ bool isExactConstant(const Ex& e);
 bool hasTrig(const Ex& e);
 bool hasFunction(const Ex& e, const std::string& name);
 
+// Partial fraction decomposition over Q (implemented in poly_algebra.cpp).
+// Shared with telescoping series in the calculus plugin.
+Ex decomposePartialFractions(const Ex& expr, const std::string& var);
+
 // Splits "name(a, b)" into name and top-level arguments.  Returns false when
 // the text is not a single call.
 bool splitTopLevelCall(const std::string& text, std::string* name,

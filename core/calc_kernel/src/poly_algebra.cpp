@@ -105,10 +105,10 @@ Ex factorExact(const Ex& expr, const std::string& var) {
                         base = c->args[0];
                         power = int(c->args[1]->num.n);
                     }
-                    for (int i = 0; i < power; ++i) {
-                        Ex q = ode::simplify(ode::Mul(t, ode::Pow(base, ode::Num(-1))));
-                        if (q) t = q;
-                    }
+                    // Divide once by base^power instead of simplifying power
+                    // times: a large common power must stay O(1), not O(power).
+                    Ex q = ode::simplify(ode::Mul(t, ode::Pow(base, ode::Num(-power))));
+                    if (q) t = q;
                 }
                 rest.push_back(t);
             }
@@ -406,5 +406,13 @@ public:
 std::unique_ptr<ISolverPlugin> makePolyAlgebraPlugin() {
     return std::make_unique<PolyAlgebraPlugin>();
 }
+
+namespace detail {
+
+Ex decomposePartialFractions(const Ex& expr, const std::string& var) {
+    return partialFractions(expr, var);
+}
+
+} // namespace detail
 
 } // namespace calc_kernel

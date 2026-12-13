@@ -457,17 +457,41 @@ CoeffMap seriesScale(const CoeffMap& a, const Ex& k) {
     for (const auto& [e, c] : a) r[e] = ode::Mul(k, c);
     return r;
 }
-CoeffMap seriesMul(const CoeffMap& a, const CoeffMap& b, int order) {
+CoeffMap seriesMulImpl(const CoeffMap& a, const CoeffMap& b, const Rational& cutoff) {
     CoeffMap r;
     for (const auto& [ea, ca] : a) {
         for (const auto& [eb, cb] : b) {
             const Rational e = ea + eb;
-            if (Rational(order) < e) continue;
+            if (cutoff < e) continue;
             r[e] = ode::Add(seriesCoeff(r, e), ode::Mul(ca, cb));
         }
     }
     return r;
 }
+
+Rational leadingExpOf(const CoeffMap& s) {
+    for (const auto& [e, c] : s)
+        if (!zeroCoeff(c)) return e;
+    return Rational(0);
+}
+
+// Truncation is relative to the leading exponent: w^6 * w^6 must keep its
+// w^12 term instead of collapsing to zero under an absolute cutoff.  For
+// negative or zero leading exponents the absolute order is already generous,
+// so the larger of the two cutoffs is used.
+CoeffMap seriesMul(const CoeffMap& a, const CoeffMap& b, int order) {
+    if (a.empty() || b.empty()) return {};
+    const Rational relative = leadingExpOf(a) + leadingExpOf(b) + Rational(order);
+    return seriesMulImpl(a, b, std::max(relative, Rational(order)));
+}
+
+// Absolute cutoff for Taylor expansions around zero (exp, log, sin/cos).  A
+// positive leading exponent there means "the first non-zero term", not "a
+// large scale", so keeping lead + order terms would grow without bound.
+CoeffMap seriesMulAbs(const CoeffMap& a, const CoeffMap& b, int order) {
+    return seriesMulImpl(a, b, Rational(order));
+}
+
 CoeffMap seriesShiftDiv(const CoeffMap& b, const Rational& lead, const Ex& coef);
 
 CoeffMap seriesRecip(const CoeffMap& a, int order) {
@@ -485,7 +509,7 @@ CoeffMap seriesRecip(const CoeffMap& a, int order) {
     CoeffMap term;
     term[Rational(0)] = ode::Num(1);
     for (int k = 1; k <= order; ++k) {
-        term = seriesMul(term, v, order);
+        term = seriesMulAbs(term, v, order);
         CoeffMap scaled = (k % 2) ? seriesScale(term, ode::Num(-1)) : term;
         acc = seriesAdd(acc, scaled);
     }
@@ -545,7 +569,7 @@ CoeffMap seriesExp(const CoeffMap& u, const SeriesCtx& ctx, int order) {
     CoeffMap term;
     term[Rational(0)] = ode::Num(1);
     for (int k = 1; k <= order; ++k) {
-        term = seriesMul(term, v, order);
+        term = seriesMulAbs(term, v, order);
         term = seriesScale(term, ode::Num(Rational(1, k)));
         acc = seriesAdd(acc, term);
     }
@@ -569,7 +593,7 @@ CoeffMap seriesLog(const CoeffMap& u, const SeriesCtx& ctx, int order) {
         for (int k = 1; k <= order; ++k) {
             CoeffMap scaled = seriesScale(term, ode::Num(Rational(k % 2 ? 1 : -1, k)));
             acc = seriesAdd(acc, scaled);
-            term = seriesMul(term, v, order);
+            term = seriesMulAbs(term, v, order);
         }
         return acc;
     }
@@ -589,7 +613,7 @@ CoeffMap seriesLog(const CoeffMap& u, const SeriesCtx& ctx, int order) {
     CoeffMap term = rest;
     for (int k = 1; k <= order; ++k) {
         acc = seriesAdd(acc, seriesScale(term, ode::Num(Rational(k % 2 ? 1 : -1, k))));
-        term = seriesMul(term, rest, order);
+        term = seriesMulAbs(term, rest, order);
     }
     return acc;
 }
@@ -604,7 +628,7 @@ CoeffMap seriesSinCos(const CoeffMap& u, const SeriesCtx& ctx, bool sine, int or
     CoeffMap power;
     power[Rational(0)] = ode::Num(1);
     for (int k = 0; k <= order; ++k) {
-        if (k > 0) power = seriesMul(power, v, order);
+        if (k > 0) power = seriesMulAbs(power, v, order);
         if (k % 2 == 1) {
             Rational c = (k % 4 == 1) ? Rational(1) : Rational(-1);
             for (int f = 2; f <= k; ++f) c = c / Rational(f);
@@ -687,7 +711,7 @@ CoeffMap seriesOf(const Ex& e, const SeriesCtx& ctx, int order) {
                 power[Rational(0)] = ode::Num(1);
                 Rational binom(1);
                 for (int k = 1; k <= order + 4; ++k) {
-                    power = seriesMul(power, v, order + 4);
+                    power = seriesMulAbs(power, v, order + 4);
                     binom = binom * (Rational(n) - Rational(k - 1)) / Rational(k);
                     acc = seriesAdd(acc, seriesScale(power, ode::Num(binom)));
                 }
@@ -715,7 +739,7 @@ CoeffMap seriesOf(const Ex& e, const SeriesCtx& ctx, int order) {
             power[Rational(0)] = ode::Num(1);
             Rational binom(1);
             for (int k = 1; k <= order; ++k) {
-                power = seriesMul(power, rest, order);
+                power = seriesMulAbs(power, rest, order);
                 binom = binom * (q - Rational(k - 1)) / Rational(k);
                 acc = seriesAdd(acc, seriesScale(power, ode::Num(binom)));
             }
@@ -800,8 +824,8 @@ CoeffMap seriesOf(const Ex& e, const SeriesCtx& ctx, int order) {
                                           ode::Num(-1));
                 for (int k = 0; k <= order; ++k) {
                     if (k > 0) {
-                        power = seriesMul(power, v, order);
-                        power = seriesMul(power, v, order);
+                        power = seriesMulAbs(power, v, order);
+                        power = seriesMulAbs(power, v, order);
                         fact = fact * Rational(k);
                     }
                     const Rational c = Rational(k % 2 ? -1 : 1, 2 * k + 1) / fact;
@@ -811,10 +835,28 @@ CoeffMap seriesOf(const Ex& e, const SeriesCtx& ctx, int order) {
             }
         }
         if (e->name == "abs") {
-            Ex u0 = seriesCoeff(u, Rational(0));
-            const int s = signOfConstant(u0);
-            if (s >= 0) return u;
-            return seriesScale(u, ode::Num(-1));
+            if (u.empty()) return u;
+            // The sign comes from the leading (lowest-order) non-zero
+            // coefficient, not from the constant term: abs(1/w) must stay
+            // positive even though its constant term is absent.
+            Ex leadCoef;
+            for (const auto& [ex, c] : u) {
+                if (!zeroCoeff(c)) { leadCoef = c; break; }
+            }
+            bool ok = false;
+            double v = 0.0;
+            try {
+                v = ode::evalReal(leadCoef, {}, &ok);
+            } catch (...) {
+                ok = false;
+            }
+            if (ok && std::isfinite(v) && v != 0.0)
+                return v < 0.0 ? seriesScale(u, ode::Num(-1)) : u;
+            // The leading coefficient's sign cannot be certified numerically
+            // (for example abs(cos(x)) at a zero).  Fall back to the constant
+            // term: a zero constant means the series starts positive.
+            const int s = signOfConstant(seriesCoeff(u, Rational(0)));
+            return s < 0 ? seriesScale(u, ode::Num(-1)) : u;
         }
         if (e->name == "atan") {
             Ex u0 = seriesCoeff(u, Rational(0));
@@ -828,7 +870,7 @@ CoeffMap seriesOf(const Ex& e, const SeriesCtx& ctx, int order) {
                         CoeffMap term = seriesScale(power, ode::Num(Rational(k % 4 == 1 ? 1 : -1, k)));
                         acc = seriesAdd(acc, term);
                     }
-                    power = seriesMul(power, v, order);
+                    power = seriesMulAbs(power, v, order);
                 }
                 return acc;
             };
@@ -846,12 +888,31 @@ CoeffMap seriesOf(const Ex& e, const SeriesCtx& ctx, int order) {
                 return acc;
             }
             if (isZeroExact(u0)) return atanSmall(u);
+            // atan(u0 + v) = atan(u0) + atan(v / (1 + u0^2 + u0 v)).
+            // The right-hand argument is O(v), so the small-argument series
+            // converges even though u0 is not zero.
+            CoeffMap v = u;
+            v.erase(Rational(0));
+            CoeffMap denom;
+            denom[Rational(0)] = ode::Add(ode::Num(1), ode::Mul(u0, u0));
+            for (const auto& [e, c] : v) denom[e] = ode::Mul(u0, c);
+            CoeffMap shifted = seriesMul(v, seriesRecip(denom, order + 2),
+                                         order + 2);
+            CoeffMap acc = atanSmall(shifted);
+            acc[Rational(0)] = ode::Add(seriesCoeff(acc, Rational(0)),
+                                        ode::Fn("atan", {u0}));
+            return acc;
         }
     }
-    // Unknown function of w: keep it as a constant term if it has no explicit w.
-    CoeffMap r;
-    r[Rational(0)] = e;
-    return r;
+    // The expression depends on w but no series rule applies.  Returning it as
+    // a constant term would silently truncate the expansion and fabricate a
+    // limit, so report the unsupported form instead.
+    if (!ode::dependsOn(e, ctx.w->name)) {
+        CoeffMap r;
+        r[Rational(0)] = e;
+        return r;
+    }
+    throw std::runtime_error("exact.unsupported_series_term");
 }
 
 std::pair<Ex, Rational> leadOf(const CoeffMap& s) {
@@ -930,12 +991,9 @@ std::pair<Ex, Rational> mrvLeadterm(const Ex& e, const std::string& x, int depth
         return {ode::substitute(f, "__logw", logw), Rational(0)};
 
     SeriesCtx ctx{wsym, x, depth + 1};
-    CoeffMap series;
-    try {
-        series = seriesOf(f, ctx, kSeriesOrder);
-    } catch (...) {
-        return {ode::Num(0), Rational(0)};
-    }
+    // A series failure is a real limitation: let it propagate so the caller
+    // reports "cannot compute" instead of fabricating a zero limit.
+    CoeffMap series = seriesOf(f, ctx, kSeriesOrder);
     auto [c0, e0] = leadOf(series);
     c0 = ode::substitute(c0, "__logw", logw);
     return {c0, e0};
@@ -1096,6 +1154,18 @@ L limitAtFinite(const Ex& f, const std::string& var, const Ex& point, int dir, i
     transformed = simplifyEx(transformed);
     // Transform the finite point into +infinity: the new variable is __t.
     Ex renamed = ode::substitute(transformed, "__t", ode::Sym(var));
+    // The top-level squeeze in limitinf only runs at depth 0, so repeat it here
+    // for finite points: a bounded oscillation must be recognised instead of
+    // being handed to the series engine.
+    int dummyCount = 0;
+    Ex replaced = replaceBoundedOscillation(renamed, var, &dummyCount, depth + 1);
+    if (dummyCount > 0) {
+        L r = limitinf(replaced, var, depth + 1);
+        const bool depends =
+            r.kind == L::Kind::Finite && dependsOnBounded(r.value);
+        if (depends || r.kind == L::Kind::Undefined) return undef("dne.oscillating");
+        return r;
+    }
     L r = limitinf(renamed, var, depth + 1);
     return r;
 }

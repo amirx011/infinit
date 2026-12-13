@@ -62,6 +62,82 @@ bool parseInt(const std::string& text, long long* out) {
     }
 }
 
+// Exact decimal / scientific literal parser: "0.5" -> 1/2, "1e-3" -> 1/1000.
+// Only values whose numerator and denominator fit in int64 are accepted.
+bool parseDecimalRational(const std::string& text, ode::Rational* out) {
+    if (!out) return false;
+    const std::string t = trimCopy(text);
+    if (t.empty()) return false;
+    std::size_t i = 0;
+    bool neg = false;
+    if (t[i] == '+' || t[i] == '-') {
+        neg = t[i] == '-';
+        ++i;
+    }
+    std::string digits;
+    int fractionDigits = 0;
+    bool seenDot = false;
+    for (; i < t.size(); ++i) {
+        const char c = t[i];
+        if (c == '.') {
+            if (seenDot) return false;
+            seenDot = true;
+        } else if (std::isdigit(static_cast<unsigned char>(c))) {
+            digits.push_back(c);
+            if (seenDot) ++fractionDigits;
+        } else {
+            break;
+        }
+    }
+    if (digits.empty()) return false;
+    long long exponent = 0;
+    if (i < t.size() && (t[i] == 'e' || t[i] == 'E')) {
+        ++i;
+        bool expNeg = false;
+        if (i < t.size() && (t[i] == '+' || t[i] == '-')) {
+            expNeg = t[i] == '-';
+            ++i;
+        }
+        if (i >= t.size()) return false;
+        long long e = 0;
+        for (; i < t.size(); ++i) {
+            if (!std::isdigit(static_cast<unsigned char>(t[i]))) return false;
+            e = e * 10 + (t[i] - '0');
+            if (e > 400) return false;
+        }
+        exponent = expNeg ? -e : e;
+    } else if (i != t.size()) {
+        return false;
+    }
+    long long num = 0;
+    for (char c : digits) {
+        if (num > (std::numeric_limits<long long>::max() - 9) / 10) return false;
+        num = num * 10 + (c - '0');
+    }
+    const long long scale = exponent - fractionDigits;
+    long long den = 1;
+    if (scale >= 0) {
+        for (long long k = 0; k < scale; ++k) {
+            if (num > std::numeric_limits<long long>::max() / 10) return false;
+            num *= 10;
+        }
+    } else {
+        for (long long k = 0; k < -scale; ++k) {
+            if (den > std::numeric_limits<long long>::max() / 10) return false;
+            den *= 10;
+        }
+    }
+    *out = ode::Rational(neg ? -num : num, den);
+    return true;
+}
+
+bool toSafeInt(long long v, int* out, int minValue = 0, int maxValue = 1000000) {
+    if (!out) return false;
+    if (v < minValue || v > maxValue) return false;
+    *out = static_cast<int>(v);
+    return true;
+}
+
 bool parseRational(const std::string& text, ode::Rational* out) {
     if (!out) return false;
     const std::string t = trimCopy(text);
@@ -69,11 +145,7 @@ bool parseRational(const std::string& text, ode::Rational* out) {
     const std::size_t slash = t.find('/');
     try {
         if (slash == std::string::npos) {
-            std::size_t used = 0;
-            const long long value = std::stoll(t, &used);
-            if (used != t.size()) return false;
-            *out = ode::Rational(value);
-            return true;
+            return parseDecimalRational(t, out);
         }
         std::size_t used = 0;
         const long long num = std::stoll(t.substr(0, slash), &used);
@@ -235,13 +307,20 @@ public:
 
     bool can_handle(const SolveRequest& req) const override {
         static const char* actions[] = {
-            "comb", "perm", "crt", "modinv", "stirling2", "bell", "catalan",
-            "partition", "recurrence", "truth_table", "graph_shortest",
-            "graph_mst", "graph_maxflow", "graph_trees",
+            "comb", "perm", "crt", "modinv", "stirling1", "stirling2", "bell", "catalan",
+            "derangement", "euler_phi", "carmichael", "jacobi",
+            "primitive_root", "fib", "lucas", "berlekamp_massey",
+            "partition", "recurrence", "truth_table", "relation_analyze",
+            "graph_shortest", "graph_mst", "graph_maxflow", "graph_trees",
+            "graph_scc", "graph_bridges", "graph_bipartite", "graph_chromatic",
+            "graph_bellman_ford",
             "bayes", "total_prob", "binom_pmf", "binom_cdf", "geom_pmf",
             "geom_cdf", "negbinom_pmf", "hypergeom_pmf", "poisson_pmf",
             "poisson_cdf", "norm_pdf", "norm_cdf", "norm_quantile",
             "gamma_cdf", "beta_cdf", "chi2_cdf", "t_cdf", "f_cdf",
+            "exp_cdf", "weibull_cdf", "lognormal_cdf",
+            "t_quantile", "chi2_quantile", "f_quantile", "gamma_quantile",
+            "beta_quantile", "multireg", "jacobian_det", "mgf_pmf",
             "describe", "pearson", "spearman", "linreg", "ztest", "ttest1",
             "ttest2", "chisq_gof", "chisq_ind", "anova", "ci_mean", "markov",
             "markov_power", "mgf_binom", "moments"};
@@ -255,7 +334,22 @@ public:
         const std::string body = callBody(req.expression);
         if (action == "comb") return binomial(req, body);
         if (action == "perm") return permutation(req, body);
+        if (action == "stirling1") return stirlingFirst(req, body);
         if (action == "stirling2") return stirling2(req, body);
+        if (action == "derangement") return derangement(req, body);
+        if (action == "euler_phi") return eulerPhiAction(req, body);
+        if (action == "carmichael") return carmichael(req, body);
+        if (action == "jacobi") return jacobi(req, body);
+        if (action == "primitive_root") return primitiveRootAction(req, body);
+        if (action == "fib") return fibonacci(req, body);
+        if (action == "lucas") return lucas(req, body);
+        if (action == "berlekamp_massey") return berlekampMassey(req, body);
+        if (action == "relation_analyze") return relation(req, body);
+        if (action == "graph_scc") return stronglyConnected(req, body);
+        if (action == "graph_bridges") return graphBridges(req, body);
+        if (action == "graph_bipartite") return bipartite(req, body);
+        if (action == "graph_chromatic") return chromatic(req, body);
+        if (action == "graph_bellman_ford") return bellman(req, body);
         if (action == "bell") return bell(req, body);
         if (action == "catalan") return catalan(req, body);
         if (action == "partition") return partition(req, body);
@@ -285,6 +379,17 @@ public:
         if (action == "chi2_cdf") return chiSquareCdfAction(req, body);
         if (action == "t_cdf") return studentTCdfAction(req, body);
         if (action == "f_cdf") return fCdfAction(req, body);
+        if (action == "exp_cdf") return exponentialCdfAction(req, body);
+        if (action == "weibull_cdf") return weibullCdfAction(req, body);
+        if (action == "lognormal_cdf") return lognormalCdfAction(req, body);
+        if (action == "t_quantile") return quantileAction(req, body, "t");
+        if (action == "chi2_quantile") return quantileAction(req, body, "chi2");
+        if (action == "f_quantile") return quantileAction(req, body, "f");
+        if (action == "gamma_quantile") return quantileAction(req, body, "gamma");
+        if (action == "beta_quantile") return quantileAction(req, body, "beta");
+        if (action == "multireg") return multipleRegressionAction(req, body);
+        if (action == "jacobian_det") return jacobianDeterminantAction(req, body);
+        if (action == "mgf_pmf") return mgfPmfAction(req, body);
         if (action == "describe") return describe(req, body);
         if (action == "pearson") return correlation(req, body, false);
         if (action == "spearman") return correlation(req, body, true);
@@ -348,6 +453,180 @@ private:
                             std::to_string(args[1]) + ")=" +
                             std::to_string(value),
                         "comb.stirling_second");
+        return out;
+    }
+
+    SolveOutcome stirlingFirst(const SolveRequest& req,
+                               const std::string& body) const {
+        const auto args = parseIntList(body);
+        if (args.size() != 2) return {};
+        long long value = 0;
+        if (!infinit::discrete::stirlingFirstKind(args[0], args[1], &value))
+            return overflow(req, "stirling.overflow");
+        auto out = detail::outcomeFor(req, ode::Num(value));
+        detail::addStep(out, "Stirling number of the first kind",
+                        "s(" + std::to_string(args[0]) + "," +
+                            std::to_string(args[1]) + ")=" +
+                            std::to_string(value),
+                        "comb.stirling_first");
+        return out;
+    }
+
+    SolveOutcome derangement(const SolveRequest& req,
+                             const std::string& body) const {
+        const auto args = parseIntList(body);
+        if (args.size() != 1) return {};
+        long long value = 0;
+        if (!infinit::discrete::derangementCount(args[0], &value))
+            return overflow(req, "derangement.overflow");
+        auto out = detail::outcomeFor(req, ode::Num(value));
+        detail::addStep(out, "Derangement count",
+                        "!{}" + std::to_string(args[0]) + "=" +
+                            std::to_string(value),
+                        "comb.derangement");
+        return out;
+    }
+
+    SolveOutcome eulerPhiAction(const SolveRequest& req,
+                                const std::string& body) const {
+        const auto args = parseIntList(body);
+        if (args.size() != 1 || args[0] < 1) return {};
+        long long value = 0;
+        if (!infinit::discrete::eulerPhi(args[0], &value))
+            return invalid(req, "number.invalid_argument");
+        auto out = detail::outcomeFor(req, ode::Num(value));
+        detail::addStep(out, "Euler totient",
+                        "\\varphi(" + std::to_string(args[0]) + ")=" +
+                            std::to_string(value),
+                        "number.euler_phi");
+        return out;
+    }
+
+    SolveOutcome carmichael(const SolveRequest& req,
+                            const std::string& body) const {
+        const auto args = parseIntList(body);
+        if (args.size() != 1 || args[0] < 1) return {};
+        long long value = 0;
+        if (!infinit::discrete::carmichaelLambda(args[0], &value))
+            return invalid(req, "number.invalid_argument");
+        auto out = detail::outcomeFor(req, ode::Num(value));
+        detail::addStep(out, "Carmichael function",
+                        "\\lambda(" + std::to_string(args[0]) + ")=" +
+                            std::to_string(value),
+                        "number.carmichael");
+        return out;
+    }
+
+    SolveOutcome jacobi(const SolveRequest& req,
+                        const std::string& body) const {
+        const auto args = parseIntList(body);
+        if (args.size() != 2 || args[1] <= 0 || args[1] % 2 == 0) return {};
+        const int value = infinit::discrete::jacobiSymbol(args[0], args[1]);
+        auto out = detail::outcomeFor(req, ode::Num(value));
+        detail::addStep(out, "Jacobi symbol",
+                        "\\left(\\frac{" + std::to_string(args[0]) + "}{" +
+                            std::to_string(args[1]) + "}\\right)=" +
+                            std::to_string(value),
+                        "number.jacobi");
+        return out;
+    }
+
+    SolveOutcome primitiveRootAction(const SolveRequest& req,
+                                     const std::string& body) const {
+        const auto args = parseIntList(body);
+        if (args.size() != 1 || args[0] < 2) return {};
+        long long value = 0;
+        if (!infinit::discrete::primitiveRoot(args[0], &value))
+            return invalid(req, "number.no_primitive_root");
+        auto out = detail::outcomeFor(req, ode::Num(value));
+        detail::addStep(out, "Primitive root",
+                        "g=" + std::to_string(value) +
+                            " \\pmod{" + std::to_string(args[0]) + "}",
+                        "number.primitive_root");
+        return out;
+    }
+
+    SolveOutcome fibonacci(const SolveRequest& req,
+                           const std::string& body) const {
+        const auto args = parseIntList(body);
+        if (args.size() != 1 || args[0] < 0) return {};
+        long long value = 0;
+        if (!infinit::discrete::fibonacciNumber(
+                static_cast<unsigned long long>(args[0]), &value))
+            return overflow(req, "fib.overflow");
+        auto out = detail::outcomeFor(req, ode::Num(value));
+        detail::addStep(out, "Fibonacci number",
+                        "F_{" + std::to_string(args[0]) + "}=" +
+                            std::to_string(value),
+                        "comb.fibonacci");
+        return out;
+    }
+
+    SolveOutcome lucas(const SolveRequest& req, const std::string& body) const {
+        const auto args = parseIntList(body);
+        if (args.size() != 1 || args[0] < 0) return {};
+        long long value = 0;
+        if (!infinit::discrete::lucasNumber(
+                static_cast<unsigned long long>(args[0]), &value))
+            return overflow(req, "lucas.overflow");
+        auto out = detail::outcomeFor(req, ode::Num(value));
+        detail::addStep(out, "Lucas number",
+                        "L_{" + std::to_string(args[0]) + "}=" +
+                            std::to_string(value),
+                        "comb.lucas");
+        return out;
+    }
+
+    SolveOutcome berlekampMassey(const SolveRequest& req,
+                                 const std::string& body) const {
+        const auto values = parseRationalList(body);
+        if (values.size() < 2) return {};
+        const auto recurrence = infinit::discrete::berlekampMasseyRational(values);
+        if (recurrence.empty()) return invalid(req, "sequence.degenerate");
+        std::string plainText, tex;
+        for (std::size_t i = 0; i < recurrence.size(); ++i) {
+            if (i) { plainText += ", "; tex += ",\\ "; }
+            plainText += rationalText(recurrence[i]);
+            tex += rationalText(recurrence[i]);
+        }
+        auto out = plainOutcome(req, plainText, tex);
+        detail::addStep(out, "Berlekamp-Massey recurrence", tex,
+                        "sequence.berlekamp_massey");
+        return out;
+    }
+
+    SolveOutcome relation(const SolveRequest& req,
+                          const std::string& body) const {
+        std::vector<std::vector<int>> matrix;
+        for (const auto& row : splitTopLevelBy(body, ';')) {
+            std::vector<int> values;
+            for (const auto& part : splitTopLevelBy(row, ',')) {
+                long long value = 0;
+                if (!parseInt(part, &value) || (value != 0 && value != 1))
+                    return invalid(req, "relation.invalid_matrix");
+                values.push_back(static_cast<int>(value));
+            }
+            if (values.empty()) return invalid(req, "relation.invalid_matrix");
+            matrix.push_back(std::move(values));
+        }
+        infinit::discrete::RelationAnalysis analysis;
+        if (!infinit::discrete::analyzeRelation(matrix, &analysis))
+            return invalid(req, "relation.invalid_matrix");
+        std::string plainText = "reflexive=";
+        plainText += analysis.reflexive ? "true" : "false";
+        plainText += "; symmetric=";
+        plainText += analysis.symmetric ? "true" : "false";
+        plainText += "; transitive=";
+        plainText += analysis.transitive ? "true" : "false";
+        plainText += "; equivalence=";
+        plainText += analysis.equivalence ? "true" : "false";
+        plainText += "; partial order=";
+        plainText += analysis.partialOrder ? "true" : "false";
+        plainText += "; lattice=";
+        plainText += analysis.lattice ? "true" : "false";
+        auto out = plainOutcome(req, plainText, plainText);
+        detail::addStep(out, "Relation analysis", plainText,
+                        "relation.analyze");
         return out;
     }
 
@@ -486,7 +765,15 @@ private:
             out.numeric_only = false;
             out.result_ir = req.input_ir;
             out.result_expr = error;
-            out.result_latex = "\\text{" + error + "}";
+            // \text{...} needs LaTeX specials escaped, including a bare '&'
+            // that would otherwise be read as an array separator.
+            std::string escaped;
+            for (char c : error) {
+                if (c == '&' || c == '%' || c == '#' || c == '_' || c == '$')
+                    escaped.push_back('\\');
+                escaped.push_back(c);
+            }
+            out.result_latex = "\\text{" + escaped + "}";
             out.diagnostic_code = "logic.invalid_formula";
             return out;
         }
@@ -638,6 +925,10 @@ private:
         if (!parseInt(fields[0], &n) || n <= 0 ||
             !parseEdgeList(fields[1], &textEdges))
             return {};
+        // Kirchhoff builds an n x n exact matrix; refuse sizes that would
+        // allocate or iterate for an unbounded amount of time.
+        constexpr long long kMaxKirchhoffNodes = 64;
+        if (n > kMaxKirchhoffNodes) return overflow(req, "exact.limit_exceeded");
         std::vector<std::vector<long long>> adjacency(
             static_cast<std::size_t>(n), std::vector<long long>(static_cast<std::size_t>(n), 0));
         for (const auto& edge : textEdges) {
@@ -659,6 +950,143 @@ private:
         return out;
     }
 
+    SolveOutcome stronglyConnected(const SolveRequest& req,
+                                   const std::string& body) const {
+        const auto fields = splitTopLevelBy(body, ';');
+        if (fields.size() != 2) return {};
+        long long n = 0;
+        std::vector<EdgeText> textEdges;
+        if (!parseInt(fields[0], &n) || n <= 0 ||
+            !parseEdgeList(fields[1], &textEdges))
+            return {};
+        std::vector<std::pair<int, int>> edges;
+        for (const auto& edge : textEdges)
+            edges.emplace_back(edge.from, edge.to);
+        const auto components =
+            infinit::discrete::stronglyConnectedComponents(static_cast<int>(n), edges);
+        std::string plainText;
+        for (std::size_t i = 0; i < components.size(); ++i) {
+            if (i) plainText += " | ";
+            plainText += "{";
+            for (std::size_t j = 0; j < components[i].size(); ++j) {
+                if (j) plainText += ",";
+                plainText += std::to_string(components[i][j]);
+            }
+            plainText += "}";
+        }
+        auto out = plainOutcome(req, plainText, plainText);
+        detail::addStep(out, "Strongly connected components", plainText,
+                        "graph.scc");
+        return out;
+    }
+
+    SolveOutcome graphBridges(const SolveRequest& req,
+                              const std::string& body) const {
+        const auto fields = splitTopLevelBy(body, ';');
+        if (fields.size() != 2) return {};
+        long long n = 0;
+        std::vector<EdgeText> textEdges;
+        if (!parseInt(fields[0], &n) || n <= 0 ||
+            !parseEdgeList(fields[1], &textEdges))
+            return {};
+        std::vector<std::pair<int, int>> edges;
+        for (const auto& edge : textEdges)
+            edges.emplace_back(edge.from, edge.to);
+        const auto found = infinit::discrete::bridges(static_cast<int>(n), edges);
+        std::vector<EdgeText> text;
+        for (const auto& edge : found) text.push_back({edge.first, edge.second, 1});
+        const std::string plainText = joinEdges(text);
+        auto out = plainOutcome(req, plainText.empty() ? "none" : plainText,
+                                plainText.empty() ? "\\varnothing" : plainText);
+        detail::addStep(out, "Bridges", plainText.empty() ? "none" : plainText,
+                        "graph.bridges");
+        return out;
+    }
+
+    SolveOutcome bipartite(const SolveRequest& req,
+                           const std::string& body) const {
+        const auto fields = splitTopLevelBy(body, ';');
+        if (fields.size() != 2) return {};
+        long long n = 0;
+        std::vector<EdgeText> textEdges;
+        if (!parseInt(fields[0], &n) || n <= 0 ||
+            !parseEdgeList(fields[1], &textEdges))
+            return {};
+        std::vector<std::pair<int, int>> edges;
+        for (const auto& edge : textEdges)
+            edges.emplace_back(edge.from, edge.to);
+        bool result = false;
+        if (!infinit::discrete::isBipartite(static_cast<int>(n), edges, &result))
+            return invalid(req, "graph.invalid_input");
+        auto out = plainOutcome(req, result ? "true" : "false",
+                                result ? "\\text{true}" : "\\text{false}");
+        detail::addStep(out, "Bipartite test",
+                        result ? "\\text{bipartite}" : "\\text{not bipartite}",
+                        "graph.bipartite");
+        return out;
+    }
+
+    SolveOutcome chromatic(const SolveRequest& req,
+                           const std::string& body) const {
+        const auto fields = splitTopLevelBy(body, ';');
+        if (fields.size() != 2) return {};
+        long long n = 0;
+        std::vector<EdgeText> textEdges;
+        if (!parseInt(fields[0], &n) || n <= 0 ||
+            !parseEdgeList(fields[1], &textEdges))
+            return {};
+        std::vector<std::pair<int, int>> edges;
+        for (const auto& edge : textEdges)
+            edges.emplace_back(edge.from, edge.to);
+        const int value = infinit::discrete::chromaticNumberSmall(
+            static_cast<int>(n), edges);
+        if (value < 0) return overflow(req, "graph.chromatic_limit");
+        auto out = detail::outcomeFor(req, ode::Num(value));
+        detail::addStep(out, "Chromatic number",
+                        "\\chi(G)=" + std::to_string(value),
+                        "graph.chromatic");
+        return out;
+    }
+
+    SolveOutcome bellman(const SolveRequest& req,
+                         const std::string& body) const {
+        const auto fields = splitTopLevelBy(body, ';');
+        if (fields.size() != 3) return {};
+        long long n = 0, source = 0;
+        std::vector<EdgeText> textEdges;
+        if (!parseInt(fields[0], &n) || n <= 0 ||
+            !parseEdgeList(fields[1], &textEdges) ||
+            !parseInt(fields[2], &source) || source < 0 || source >= n)
+            return {};
+        std::vector<infinit::discrete::WeightedEdge> edges;
+        for (const auto& edge : textEdges)
+            edges.push_back({edge.from, edge.to, edge.weight});
+        std::vector<long long> distance;
+        std::vector<int> parent;
+        bool negative = false;
+        if (!infinit::discrete::bellmanFord(static_cast<int>(n), edges,
+                                            static_cast<int>(source), &distance,
+                                            &parent, &negative))
+            return invalid(req, "graph.invalid_input");
+        if (negative) {
+            auto out = invalid(req, "graph.negative_cycle");
+            out.result_expr = "negative cycle";
+            out.result_latex = "\\text{negative cycle}";
+            return out;
+        }
+        std::string plainText;
+        for (long long v = 0; v < n; ++v) {
+            if (v) plainText += "; ";
+            plainText += std::to_string(v) + "=";
+            plainText += distance[static_cast<std::size_t>(v)] ==
+                                 std::numeric_limits<long long>::max()
+                             ? "inf"
+                             : std::to_string(distance[static_cast<std::size_t>(v)]);
+        }
+        auto out = plainOutcome(req, plainText, plainText);
+        detail::addStep(out, "Bellman-Ford", plainText, "graph.bellman_ford");
+        return out;
+    }
 
     // ------------------------------------------------------------ probability
 
@@ -674,7 +1102,7 @@ private:
         auto out = plainOutcome(req, "", "");
         std::string list, latex;
         for (std::size_t i = 0; i < posterior.size(); ++i) {
-            if (i) { list += ","; latex += ",\\\\ "; }
+            if (i) { list += ","; latex += ", "; }
             list += rationalText(posterior[i]);
             latex += rationalText(posterior[i]);
         }
@@ -835,7 +1263,9 @@ private:
         if (!parseInt(fields[0], &k) || !parseDouble(fields[1], &lambda) || k < 0 ||
             lambda < 0.0)
             return {};
-        const double value = infinit::probability::poissonPmf(static_cast<int>(k), lambda);
+        int ki = 0;
+        if (!toSafeInt(k, &ki)) return overflow(req, "exact.limit_exceeded");
+        const double value = infinit::probability::poissonPmf(ki, lambda);
         auto out = numericOutcome(req, numberText(value), numberText(value));
         detail::addStep(out, "Poisson PMF",
                         "P(X=" + std::to_string(k) + ")=e^{-\\lambda}\\lambda^k/k!\\approx " +
@@ -853,6 +1283,9 @@ private:
         if (!parseInt(fields[0], &k) || !parseDouble(fields[1], &lambda) || k < 0 ||
             lambda < 0.0)
             return {};
+        // The CDF sums k + 1 terms; a huge k would loop forever.
+        constexpr long long kMaxPoissonTerms = 100000;
+        if (k > kMaxPoissonTerms) return overflow(req, "exact.limit_exceeded");
         const double value = infinit::probability::poissonCdf(static_cast<int>(k), lambda);
         auto out = numericOutcome(req, numberText(value), numberText(value));
         detail::addStep(out, "Poisson CDF",
@@ -953,6 +1386,147 @@ private:
         return out;
     }
 
+    SolveOutcome exponentialCdfAction(const SolveRequest& req,
+                                      const std::string& body) const {
+        const auto args = parseDoubleList(body);
+        if (args.size() != 2 || args[0] < 0.0 || !(args[1] > 0.0)) return {};
+        const double value = infinit::probability::exponentialCdf(args[0], args[1]);
+        if (!std::isfinite(value)) return invalid(req, "prob.invalid_parameters");
+        auto out = numericOutcome(req, numberText(value), numberText(value));
+        detail::addStep(out, "Exponential CDF", numberText(value),
+                        "prob.exp_cdf");
+        return out;
+    }
+
+    SolveOutcome weibullCdfAction(const SolveRequest& req,
+                                  const std::string& body) const {
+        const auto args = parseDoubleList(body);
+        if (args.size() != 3 || args[0] < 0.0 || !(args[1] > 0.0) ||
+            !(args[2] > 0.0))
+            return {};
+        const double value = infinit::probability::weibullCdf(
+            args[0], args[1], args[2]);
+        if (!std::isfinite(value)) return invalid(req, "prob.invalid_parameters");
+        auto out = numericOutcome(req, numberText(value), numberText(value));
+        detail::addStep(out, "Weibull CDF", numberText(value),
+                        "prob.weibull_cdf");
+        return out;
+    }
+
+    SolveOutcome lognormalCdfAction(const SolveRequest& req,
+                                    const std::string& body) const {
+        const auto args = parseDoubleList(body);
+        if (args.size() != 3 || args[0] < 0.0 || !(args[2] > 0.0)) return {};
+        const double value = infinit::probability::lognormalCdf(
+            args[0], args[1], args[2]);
+        if (!std::isfinite(value)) return invalid(req, "prob.invalid_parameters");
+        auto out = numericOutcome(req, numberText(value), numberText(value));
+        detail::addStep(out, "Log-normal CDF", numberText(value),
+                        "prob.lognormal_cdf");
+        return out;
+    }
+
+    SolveOutcome quantileAction(const SolveRequest& req,
+                                const std::string& body,
+                                const std::string& family) const {
+        const auto args = parseDoubleList(body);
+        if (args.empty() || !(args[0] > 0.0 && args[0] < 1.0)) return {};
+        double value = 0.0;
+        if (family == "t") {
+            if (args.size() != 2 || !(args[1] > 0.0)) return {};
+            value = infinit::probability::studentTQuantile(args[0], args[1]);
+        } else if (family == "chi2") {
+            if (args.size() != 2 || !(args[1] > 0.0)) return {};
+            value = infinit::probability::chiSquareQuantile(args[0], args[1]);
+        } else if (family == "f") {
+            if (args.size() != 3 || !(args[1] > 0.0) || !(args[2] > 0.0))
+                return {};
+            value = infinit::probability::fQuantile(args[0], args[1], args[2]);
+        } else if (family == "gamma") {
+            if (args.size() != 3 || !(args[1] > 0.0) || !(args[2] > 0.0))
+                return {};
+            value = infinit::probability::gammaQuantile(args[0], args[1], args[2]);
+        } else if (family == "beta") {
+            if (args.size() != 3 || !(args[1] > 0.0) || !(args[2] > 0.0))
+                return {};
+            value = infinit::probability::betaQuantile(args[0], args[1], args[2]);
+        } else {
+            return {};
+        }
+        if (!std::isfinite(value)) return invalid(req, "prob.invalid_parameters");
+        auto out = numericOutcome(req, numberText(value), numberText(value));
+        detail::addStep(out, "Quantile", numberText(value),
+                        "prob.quantile_" + family);
+        return out;
+    }
+
+    SolveOutcome multipleRegressionAction(const SolveRequest& req,
+                                          const std::string& body) const {
+        const auto fields = splitTopLevelBy(body, ';');
+        if (fields.size() < 2) return {};
+        const auto y = parseDoubleList(fields[0]);
+        std::vector<std::vector<double>> x(y.size());
+        for (std::size_t f = 1; f < fields.size(); ++f) {
+            const auto column = parseDoubleList(fields[f]);
+            if (column.size() != y.size()) return {};
+            for (std::size_t i = 0; i < column.size(); ++i)
+                x[i].push_back(column[i]);
+        }
+        if (y.size() < fields.size()) return {};
+        infinit::probability::RegressionResult result;
+        if (!infinit::probability::multipleLinearRegression(x, y, &result))
+            return invalid(req, "stats.invalid_sample");
+        std::ostringstream summary;
+        summary << "r2=" << numberText(result.rSquared);
+        for (std::size_t i = 0; i < result.coefficients.size(); ++i)
+            summary << "; b" << i << "=" << numberText(result.coefficients[i]);
+        auto out = numericOutcome(req, summary.str(), summary.str());
+        detail::addStep(out, "Multiple linear regression", summary.str(),
+                        "stats.multireg");
+        return out;
+    }
+
+    SolveOutcome jacobianDeterminantAction(const SolveRequest& req,
+                                           const std::string& body) const {
+        const auto fields = splitTopLevelBy(body, ';');
+        if (fields.size() != 2) return {};
+        std::vector<Ex> functions;
+        for (const auto& text : splitTopLevelBy(fields[0], ',')) {
+            detail::ParsedInput p = detail::parseInput(text, "x");
+            if (!p.ok) return invalid(req, "expr.parse_error");
+            functions.push_back(p.expr);
+        }
+        std::vector<std::string> variables;
+        for (const auto& text : splitTopLevelBy(fields[1], ',')) {
+            const std::string name = trimCopy(text);
+            if (name.empty()) return invalid(req, "expr.parse_error");
+            variables.push_back(name);
+        }
+        if (functions.size() != variables.size() || functions.empty()) return {};
+        const Ex value = infinit::probability::jacobianDeterminant(functions,
+                                                                   variables);
+        if (!value) return invalid(req, "prob.invalid_parameters");
+        auto out = detail::outcomeFor(req, value);
+        detail::addStep(out, "Jacobian determinant", detail::latex(value),
+                        "prob.jacobian_det");
+        return out;
+    }
+
+    SolveOutcome mgfPmfAction(const SolveRequest& req,
+                              const std::string& body) const {
+        const auto fields = splitTopLevelBy(body, ';');
+        if (fields.size() != 2) return {};
+        const auto values = parseRationalList(fields[0]);
+        const auto probabilities = parseRationalList(fields[1]);
+        if (values.empty() || values.size() != probabilities.size()) return {};
+        const Ex value = infinit::probability::mgfFromPmf(values, probabilities);
+        if (!value) return invalid(req, "prob.invalid_parameters");
+        auto out = detail::outcomeFor(req, value);
+        detail::addStep(out, "Probability generating function",
+                        detail::latex(value), "prob.mgf_pmf");
+        return out;
+    }
+
     // ------------------------------------------------------------- statistics
 
     SolveOutcome describe(const SolveRequest& req,
@@ -1027,9 +1601,13 @@ private:
                 << "; r2=" << numberText(fit.rSquared)
                 << "; se=" << numberText(fit.residualStandardError);
         auto out = numericOutcome(req, summary.str(), summary.str());
-        detail::addStep(out, "Ordinary least squares",
-                        "y=" + numberText(fit.coefficients[1]) + "x+" +
-                            numberText(fit.coefficients[0]),
+        // Keep the fitted line readable for negative slopes/intercepts: a
+        // literal "2x+-1" is not valid LaTeX.
+        std::string equation = "y=";
+        if (fit.coefficients[1] != 0.0) equation += numberText(fit.coefficients[1]) + "x";
+        if (fit.coefficients[1] == 0.0 || fit.coefficients[0] > 0.0) equation += "+";
+        equation += numberText(fit.coefficients[0]);
+        detail::addStep(out, "Ordinary least squares", equation,
                         "stats.linear_regression");
         return out;
     }

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "internal.hpp"
 
+#include "action_registry.hpp"
+
 #include <cstring>
 
 #include <cctype>
@@ -98,26 +100,10 @@ bool splitTopLevelCall(const std::string& text, std::string* name,
 }
 
 bool isActionCall(const std::string& name) {
-    static const char* kNames[] = {
-        "simplify", "expand", "factor", "factorize", "solve", "roots",
-        "inequality", "diff", "derivative", "differentiate", "integral",
-        "integrate", "int", "lim", "limit", "sum", "series", "product",
-        "gcd", "lcm", "prime_factor", "factor_integer", "isprime", "sqrt",
-        "root", "apart", "partial_fractions", "det", "inverse", "rank",
-        "transpose", "multiply", "product_matrix", "ode", "dsolve",
-        "comb", "perm", "crt", "modinv", "stirling2", "bell", "catalan",
-        "partition", "recurrence", "truth_table", "graph_shortest",
-        "graph_mst", "graph_maxflow", "graph_trees",
-            "bayes", "total_prob", "binom_pmf", "binom_cdf", "geom_pmf",
-            "geom_cdf", "negbinom_pmf", "hypergeom_pmf", "poisson_pmf",
-            "poisson_cdf", "norm_pdf", "norm_cdf", "norm_quantile",
-            "gamma_cdf", "beta_cdf", "chi2_cdf", "t_cdf", "f_cdf",
-            "describe", "pearson", "spearman", "linreg", "ztest", "ttest1",
-            "ttest2", "chisq_gof", "chisq_ind", "anova", "ci_mean", "markov",
-            "markov_power", "mgf_binom", "moments",        };
-    for (const char* n : kNames)
-        if (name == n) return true;
-    return false;
+    // "matrix" names the workbench action, not a callable function; matrices
+    // are written as det([[...]]) or passed with action "matrix".
+    if (ActionRegistry::toLower(name) == "matrix") return false;
+    return ActionRegistry::instance().isAction(name);
 }
 
 namespace {
@@ -335,8 +321,9 @@ bool hasFunction(const Ex& e, const std::string& name) {
 }
 
 bool hasTrig(const Ex& e) {
-    static const char* names[] = {"sin", "cos", "tan", "cot", "sec", "csc",
-                                  "asin", "acos", "atan"};
+    // Inverse functions are not trigonometric rewrites: hasTrig gates the Fu
+    // pipeline, which only rewrites sin/cos/tan/cot/sec/csc.
+    static const char* names[] = {"sin", "cos", "tan", "cot", "sec", "csc"};
     for (const char* n : names)
         if (hasFunction(e, n)) return true;
     return false;

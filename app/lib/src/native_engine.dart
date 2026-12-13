@@ -108,11 +108,14 @@ SolveResult _kernelResult(String raw) {
   // answer even though it has no closed form. The strict policy blocks those
   // requests, so solveAnythingAsync retries them in explicit-numeric mode and
   // they arrive here with a value and `numeric_only: true`.
+  // A numeric-only answer is accepted on its own `numeric_only` flag: test
+  // summaries such as "statistic=...; p=..." are real answers even though the
+  // whole string is not a single parsable double.
   final numericOnly = k['numeric_only'] == true;
   final numericValue = numericOnly && result.isNotEmpty
       ? double.tryParse(result)
       : null;
-  var ok = k['ok'] == true && (closed || numericValue != null);
+  var ok = k['ok'] == true && (closed || numericOnly);
   var code = (k['diagnostic_code'] ?? '').toString();
   var error = code;
   if (result == r'\varnothing') {

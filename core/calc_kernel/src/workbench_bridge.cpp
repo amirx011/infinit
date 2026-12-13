@@ -3,6 +3,7 @@
 #include "plugins.hpp"
 
 #include "internal.hpp"
+#include "matrix_parser.hpp"
 #include "plugin_util.hpp"
 
 #include "calc_kernel/core/plugin.hpp"
@@ -21,65 +22,36 @@ using detail::Ex;
 using Matrix = std::vector<std::vector<Ex>>;
 
 bool parseMatrix(const std::string& text, Matrix* out) {
-    const std::string t = detail::trim(text);
-    if (t.size() < 2 || t.front() != '[' || t.back() != ']') return false;
-    const std::string body = t.substr(1, t.size() - 2);
-
-    // Split the body into rows at top-level '[' ... ']' groups.  A flat
-    // "a,b,c" body is accepted as a single row.
-    std::vector<std::string> rows;
-    std::string cur;
-    int depth = 0;
-    for (char c : body) {
-        if (c == '[') {
-            if (depth == 0) cur.clear();
-            ++depth;
-            continue;
-        }
-        if (c == ']') {
-            --depth;
-            if (depth == 0) {
-                rows.push_back(detail::trim(cur));
-                cur.clear();
-                continue;
-            }
-        }
-        if (depth > 0) cur.push_back(c);
-    }
-    if (rows.empty()) rows.push_back(detail::trim(body));
-
+    ParsedMatrix parsed = parseUnifiedMatrix(text);
+    if (!parsed.ok) return false;
     out->clear();
-    for (const auto& rowText : rows) {
-        if (rowText.empty()) return false;
+    for (const auto& rowText : parsed.rows) {
         std::vector<Ex> row;
-        std::string cell;
-        int paren = 0;
-        auto flush = [&]() -> bool {
-            const std::string c = detail::trim(cell);
-            cell.clear();
-            if (c.empty()) return false;
-            detail::ParsedInput p = detail::parseInput(c, "x");
+        row.reserve(rowText.size());
+        for (const auto& cell : rowText) {
+            detail::ParsedInput p = detail::parseInput(cell, "x");
             if (!p.ok) return false;
             row.push_back(p.expr);
-            return true;
-        };
-        for (char c : rowText) {
-            if (c == '(') ++paren;
-            else if (c == ')') --paren;
-            if ((c == ',' || c == ';') && paren == 0) {
-                if (!flush()) return false;
-            } else {
-                cell.push_back(c);
-            }
         }
-        if (!flush()) return false;
-        out->push_back(row);
+        out->push_back(std::move(row));
     }
     if (out->empty()) return false;
     const size_t cols = out->front().size();
     for (const auto& r : *out)
         if (r.size() != cols) return false;
     return true;
+}
+
+// A single matrix may arrive split by the call parser when the user writes
+// det(1,2;3,4): every top-level comma became a separate argument.  Joining
+// them back with commas restores the intended text.
+bool parseSingleMatrix(const std::vector<std::string>& args, Matrix* out) {
+    std::string joined;
+    for (size_t i = 0; i < args.size(); ++i) {
+        if (i) joined += ",";
+        joined += detail::trim(args[i]);
+    }
+    return parseMatrix(joined, out);
 }
 
 Ex exactQuotient(const Ex& numerator, const Ex& denominator) {
@@ -414,6 +386,152 @@ IRPtr matrixIR(const Matrix& A) {
     return irList(std::move(rows));
 }
 
+// Gauss-Jordan elimination to reduced row echelon form over exact expressions.
+Matrix reduceRows(Matrix A) {
+    if (A.empty()) return A;
+    const size_t rows = A.size();
+    const size_t cols = A[0].size();
+    size_t lead = 0;
+    for (size_t col = 0; col < cols && lead < rows; ++col) {
+        size_t pivot = rows;
+        for (size_t r = lead; r < rows; ++r) {
+            if (!detail::simplifyExact(A[r][col])->isZero()) {
+                pivot = r;
+                break;
+            }
+        }
+        if (pivot == rows) continue;
+        std::swap(A[lead], A[pivot]);
+        const Ex pivotValue = A[lead][col];
+        for (size_t c = col; c < cols; ++c)
+            A[lead][c] = exactQuotient(A[lead][c], pivotValue);
+        for (size_t r = 0; r < rows; ++r) {
+            if (r == lead) continue;
+            const Ex factor = detail::simplifyExact(A[r][col]);
+            if (factor->isZero()) continue;
+            for (size_t c = col; c < cols; ++c) {
+                A[r][c] = detail::simplifyExact(ode::Add(
+                    A[r][c], ode::Mul(ode::Num(-1), ode::Mul(factor, A[lead][c]))));
+            }
+        }
+        ++lead;
+    }
+    return A;
+}
+
+Ex traceOf(const Matrix& A) {
+    if (A.empty() || A[0].size() != A.size()) return nullptr;
+    Ex total = ode::Num(0);
+    for (size_t i = 0; i < A.size(); ++i) total = ode::Add(total, A[i][i]);
+    return detail::simplifyExact(total);
+}
+
+// Characteristic polynomial det(A - lambda I), then its exact real roots.
+bool eigenValues(const Matrix& A, std::vector<Ex>* roots) {
+    const size_t n = A.size();
+    if (n == 0 || A[0].size() != n) return false;
+    Matrix shifted = A;
+    for (size_t i = 0; i < n; ++i)
+        shifted[i][i] = ode::Add(shifted[i][i],
+                                 ode::Mul(ode::Num(-1), ode::Sym("lambda")));
+    Ex characteristic = determinant(shifted);
+    if (!characteristic) return false;
+    ode::Poly poly;
+    if (!ode::toPoly(ode::expand(characteristic), "lambda", poly) || poly.deg() < 1)
+        return false;
+    *roots = ode::solvePoly(ode::expand(characteristic), "lambda", poly.deg());
+    if (roots->empty() && poly.deg() == 2) {
+        *roots = ode::solveQuadraticExact(poly.c[2], poly.c[1], poly.c[0]);
+    }
+    if (roots->empty()) return false;
+    // A deterministic order keeps the printed set stable across requests.
+    auto numericKey = [](const Ex& e) {
+        const Ex s = detail::simplifyExact(e);
+        if (s && s->isNum()) return double(s->num.n) / double(s->num.d);
+        return 0.0;
+    };
+    std::stable_sort(roots->begin(), roots->end(),
+                     [&](const Ex& a, const Ex& b) {
+                         return numericKey(a) < numericKey(b);
+                     });
+    return true;
+}
+
+// Splits "[a, b, c]" or "a,b,c" into trimmed elements.
+std::vector<std::string> listElements(const std::string& text) {
+    std::string t = detail::trim(text);
+    if (t.size() >= 2 && t.front() == '[' && t.back() == ']')
+        t = detail::trim(t.substr(1, t.size() - 2));
+    std::vector<std::string> out;
+    std::string cur;
+    int paren = 0, bracket = 0;
+    for (char c : t) {
+        if (c == '(') ++paren;
+        else if (c == ')') --paren;
+        else if (c == '[') ++bracket;
+        else if (c == ']') --bracket;
+        if (c == ',' && paren == 0 && bracket == 0) {
+            out.push_back(detail::trim(cur));
+            cur.clear();
+            continue;
+        }
+        cur.push_back(c);
+    }
+    if (!detail::trim(cur).empty()) out.push_back(detail::trim(cur));
+    return out;
+}
+
+// A linear system A x = b from equations, solved exactly when it is uniquely
+// determined.  Returns false for a non-linear or inconsistent system.
+bool solveLinearSystem(const std::vector<std::string>& equations,
+                       const std::vector<std::string>& vars,
+                       std::vector<Ex>* solution) {
+    if (equations.empty() || vars.empty()) return false;
+    Matrix augmented;
+    augmented.reserve(equations.size());
+    for (const auto& text : equations) {
+        detail::ParsedInput p = detail::parseInput(text, vars.front());
+        if (!p.ok) return false;
+        Ex expr = p.expr;
+        std::vector<Ex> row;
+        row.reserve(vars.size() + 1);
+        for (const auto& v : vars) {
+            Ex coefficient = detail::simplifyExact(ode::diff(expr, v));
+            // A coefficient that still depends on a variable is not linear.
+            for (const auto& other : vars)
+                if (ode::dependsOn(coefficient, other)) return false;
+            row.push_back(coefficient);
+        }
+        for (const auto& v : vars)
+            expr = ode::substitute(expr, v, ode::Num(0));
+        row.push_back(detail::simplifyExact(ode::Mul(ode::Num(-1), expr)));
+        augmented.push_back(std::move(row));
+    }
+    Matrix rref = reduceRows(augmented);
+    solution->assign(vars.size(), ode::Num(0));
+    std::vector<bool> solved(vars.size(), false);
+    for (const auto& row : rref) {
+        size_t pivot = vars.size();
+        for (size_t c = 0; c < vars.size(); ++c) {
+            if (!detail::simplifyExact(row[c])->isZero()) {
+                pivot = c;
+                break;
+            }
+        }
+        if (pivot == vars.size()) {
+            // 0 = nonzero is inconsistent; 0 = 0 is a redundant row.
+            if (!detail::simplifyExact(row.back())->isZero()) return false;
+            continue;
+        }
+        if (solved[pivot]) return false;
+        solved[pivot] = true;
+        (*solution)[pivot] = detail::simplifyExact(row.back());
+    }
+    for (bool done : solved)
+        if (!done) return false;
+    return true;
+}
+
 std::string matrixText(const Matrix& A) {
     std::string out = "[";
     for (size_t i = 0; i < A.size(); ++i) {
@@ -435,19 +553,111 @@ public:
     int priority() const override { return 20; }
 
     bool can_handle(const SolveRequest& req) const override {
-        return req.requested_action == "matrix" || req.requested_action == "ode";
+        return req.requested_action == "matrix" || req.requested_action == "ode" ||
+               req.requested_action == "rref" || req.requested_action == "trace" ||
+               req.requested_action == "eigenvalues" ||
+               req.requested_action == "solve_system";
     }
 
     SolveOutcome execute(const SolveRequest& req) const override {
         detail::ParsedInput p = detail::parseInput(req.expression, req.variable);
-        if (!p.ok || !p.is_call) return {};
+        if (!p.ok) return {};
+
+        if (p.is_call && (p.call == "rref" || p.call == "trace" ||
+                          p.call == "eigenvalues")) {
+            if (p.call_args.empty()) return {};
+            Matrix A;
+            if (!parseSingleMatrix(p.call_args, &A)) return {};
+            SolveOutcome out;
+            out.handled = true;
+            out.numeric_only = false;
+            if (p.call == "trace") {
+                Ex value = traceOf(A);
+                if (!value) {
+                    out.closed_form = false;
+                    out.diagnostic_code = "matrix.not_square";
+                    return out;
+                }
+                auto done = detail::outcomeFor(req, value);
+                detail::addStep(done, "Trace", detail::latex(value), "matrix.trace");
+                return done;
+            }
+            if (p.call == "rref") {
+                Matrix R = reduceRows(A);
+                out.closed_form = true;
+                out.result_expr = matrixText(R);
+                out.result_latex = irToLatex(matrixIR(R));
+                out.result_ir = *matrixIR(R);
+                detail::addStep(out, "Reduced row echelon form", out.result_latex,
+                                "matrix.rref");
+                return out;
+            }
+            std::vector<Ex> roots;
+            if (!eigenValues(A, &roots)) {
+                out.closed_form = false;
+                out.diagnostic_code = "matrix.eigenvalues_unavailable";
+                out.result_ir = req.input_ir;
+                return out;
+            }
+            std::string text = "\\{";
+            std::string plainText = "{";
+            for (size_t i = 0; i < roots.size(); ++i) {
+                if (i) { text += ",\\ "; plainText += ","; }
+                text += detail::latex(roots[i]);
+                plainText += detail::plain(roots[i]);
+            }
+            text += "\\}";
+            plainText += "}";
+            out.closed_form = true;
+            out.result_expr = plainText;
+            out.result_latex = text;
+            out.result_ir = roots.empty() ? req.input_ir : *detail::irFromExpr(roots.front());
+            detail::addStep(out, "Characteristic polynomial", text,
+                            "matrix.eigenvalues");
+            return out;
+        }
+
+        if (p.is_call && p.call == "solve_system") {
+            if (p.call_args.size() < 2) return {};
+            const std::vector<std::string> equations = listElements(p.call_args[0]);
+            std::vector<std::string> vars = listElements(p.call_args[1]);
+            std::vector<Ex> solution;
+            SolveOutcome out;
+            out.handled = true;
+            out.numeric_only = false;
+            if (!solveLinearSystem(equations, vars, &solution)) {
+                out.closed_form = false;
+                out.diagnostic_code = "matrix.nonlinear_or_inconsistent_system";
+                out.result_ir = req.input_ir;
+                return out;
+            }
+            std::string plainText, tex;
+            for (size_t i = 0; i < vars.size(); ++i) {
+                if (i) { plainText += ", "; tex += ",\\quad "; }
+                plainText += vars[i] + "=" + detail::plain(solution[i]);
+                tex += vars[i] + "=" + detail::latex(solution[i]);
+            }
+            out.closed_form = true;
+            out.result_expr = plainText;
+            out.result_latex = tex;
+            out.result_ir = *detail::irFromExpr(solution.front());
+            detail::addStep(out, "Gaussian elimination", tex,
+                            "matrix.solve_system");
+            return out;
+        }
+
+        if (!p.is_call) return {};
 
         if (p.call == "det" || p.call == "inverse" || p.call == "rank" ||
             p.call == "transpose" || p.call == "multiply" ||
             p.call == "product_matrix") {
             if (p.call_args.empty()) return {};
             Matrix A;
-            if (!parseMatrix(p.call_args[0], &A)) return {};
+            if (p.call == "multiply" || p.call == "product_matrix") {
+                if (!parseMatrix(p.call_args[0], &A)) return {};
+            } else {
+                if (!parseSingleMatrix(p.call_args, &A)) return {};
+            }
             SolveOutcome out;
             out.handled = true;
             out.numeric_only = false;

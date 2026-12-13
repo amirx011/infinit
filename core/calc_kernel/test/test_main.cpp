@@ -723,9 +723,14 @@ int main() {
         const auto pair = strings(two, "finite_solutions");
         expect(pair.size() == 2 && pair[0] == "-1" && pair[1] == "3",
                "2*sqrt(x + 1) = x + 1 has roots -1 and 3");
-        Json none = eval("sqrt(x) + sqrt(x + 1) = 3");
-        expect(!flag(none, "closed_form") && !field(none, "diagnostic_code").empty(),
-               "two independent radicals report no closed form");
+        Json both = eval("sqrt(x) + sqrt(x + 1) = 3");
+        const auto sum = strings(both, "finite_solutions");
+        expect(flag(both, "closed_form") && sum.size() == 1 && sum[0] == "16/9",
+               "two independent radicals solve exactly to 16/9");
+        Json inconsistent = eval("sqrt(x^2 + 1) + sqrt(x^2 + 9) = 1");
+        expect(flag(inconsistent, "closed_form") &&
+                   field(inconsistent, "result_expr") == "\\varnothing",
+               "a too-small radical sum has no real root");
     }
     {
         Json f = eval("factor(4*x^2 - 9*y^2)");
@@ -755,6 +760,114 @@ int main() {
                    (tex[0].find("\\sqrt{2}") != std::string::npos ||
                     tex[1].find("\\sqrt{2}") != std::string::npos),
                "roots carry their LaTeX form");
+    }
+
+    // ------------------------------------------------- doc 2 feature parity
+    {
+        check(eval("stirling1(5,2)"), "stirling1(5,2)", "-50",
+              "signed Stirling number of the first kind");
+        check(eval("derangement(5)"), "derangement(5)", "44",
+              "derangement count");
+        check(eval("euler_phi(36)"), "euler_phi(36)", "12", "Euler totient");
+        check(eval("carmichael(36)"), "carmichael(36)", "6",
+              "Carmichael lambda");
+        check(eval("jacobi(5,11)"), "jacobi(5,11)", "1", "Jacobi symbol");
+        check(eval("primitive_root(7)"), "primitive_root(7)", "3",
+              "primitive root modulo a prime");
+        check(eval("fib(20)"), "fib(20)", "6765", "Fibonacci number");
+        check(eval("lucas(10)"), "lucas(10)", "123", "Lucas number");
+        check(eval("berlekamp_massey(1,1,2,3,5,8)"),
+              "berlekamp_massey(1,1,2,3,5,8)", "1, 1",
+              "Berlekamp-Massey over the rationals");
+        check(eval("graph_scc(4;0-1,1-2,2-0,2-3)"),
+              "graph_scc(4;0-1,1-2,2-0,2-3)", "{0,1,2} | {3}",
+              "strongly connected components");
+        check(eval("graph_bridges(4;0-1,1-2,2-0,2-3)"),
+              "graph_bridges(4;0-1,1-2,2-0,2-3)", "2-3", "bridges");
+        check(eval("graph_bipartite(4;0-1,1-2,2-3,3-0)"),
+              "graph_bipartite(4;0-1,1-2,2-3,3-0)", "true", "bipartite test");
+        check(eval("graph_chromatic(4;0-1,1-2,2-3,3-0)"),
+              "graph_chromatic(4;0-1,1-2,2-3,3-0)", "2", "chromatic number");
+        check(eval("graph_bellman_ford(3;0-1:4,1-2:3,0-2:9;0)"),
+              "graph_bellman_ford(3;0-1:4,1-2:3,0-2:9;0)",
+              "0=0; 1=4; 2=7", "Bellman-Ford distances");
+        check(eval("jacobian_det(x*y, x^2+y; x,y)"),
+              "jacobian_det(x*y, x^2+y; x,y)", "y - 2*x^2",
+              "Jacobian determinant");
+        check(eval("mgf_pmf(0,1;1/2,1/2)"), "mgf_pmf(0,1;1/2,1/2)",
+              "1/2*(exp(t) + 1)", "moment generating function from a PMF");
+        Json relation = eval("relation_analyze(1,1;1,1)");
+        expect(flag(relation, "closed_form") &&
+                   field(relation, "result_expr").find("equivalence=true") !=
+                       std::string::npos,
+               "relation analysis identifies an equivalence relation");
+    }
+    {
+        check(eval("det(1,2;3,4)"), "det(1,2;3,4)", "-2",
+              "bare matrix rows parse");
+        check(eval("det([[1,2],[3,4]])"), "det([[1,2],[3,4]])", "-2",
+              "nested matrix rows parse");
+        check(eval("trace([1,2;3,4])"), "trace([1,2;3,4])", "5",
+              "matrix trace");
+        check(eval("rref([1,2;3,4])"), "rref([1,2;3,4])", "[[1,0],[0,1]]",
+              "reduced row echelon form");
+        check(eval("solve_system([x+y=3, x-y=1],[x,y])"),
+              "solve_system([x+y=3, x-y=1],[x,y])", "x=2, y=1",
+              "linear system by exact elimination");
+        Json eig = eval("eigenvalues([2,0;0,3])");
+        const std::string values = field(eig, "result_expr");
+        expect(flag(eig, "closed_form") &&
+                   values.find('2') != std::string::npos &&
+                   values.find('3') != std::string::npos,
+               "eigenvalues come from the characteristic polynomial");
+    }
+    {
+        Json tq = eval("t_quantile(0.975,10)", "auto", "explicit_numeric");
+        expect(flag(tq, "numeric_only") && !flag(tq, "closed_form"),
+               "quantiles are labelled numeric");
+        const double q = std::stod(field(tq, "result_expr"));
+        expect(std::fabs(q - 2.2281) < 1e-3, "t quantile matches the table");
+        Json ec = eval("exp_cdf(2,0.5)", "auto", "explicit_numeric");
+        const double e = std::stod(field(ec, "result_expr"));
+        expect(std::fabs(e - (1.0 - std::exp(-1.0))) < 1e-6,
+               "exponential CDF matches 1 - exp(-lambda x)");
+        Json blocked = eval("t_quantile(0.975,10)");
+        expect(field(blocked, "diagnostic_code") ==
+                   "policy_violation.numeric_blocked_in_general_calc",
+               "strict mode blocks a numeric-only quantile");
+        Json evalf = eval("evalf(pi/4,10)", "auto", "explicit_numeric");
+        expect(flag(evalf, "numeric_only") &&
+                   field(evalf, "result_expr").rfind("0.785", 0) == 0,
+               "evalf honours its digit argument");
+    }
+    {
+        Json total = eval("sum(k^2,k,1,n)");
+        expect(flag(total, "closed_form") &&
+                   field(total, "result_expr").find('k') == std::string::npos,
+               "a power sum is symbolic in n, not in k");
+        check(eval("sum(1/(k*(k+1)),k,1,n)"), "sum(1/(k*(k+1)),k,1,n)",
+              "n/(n + 1)", "telescoping sum");
+        check(eval("taylor(sin(x),x,0,5)"), "taylor(sin(x),x,0,5)",
+              "x - 1/6*x^3 + 1/120*x^5", "Taylor expansion");
+        check(eval("subs(x^2+1,x=3)"), "subs(x^2+1,x=3)", "10",
+              "symbolic substitution");
+        check(eval("lim((x^6+x^5)/(x^6+1),x->inf)"),
+              "lim((x^6+x^5)/(x^6+1),x->inf)", "1",
+              "relative-order series keeps large leading exponents");
+        Json trig = eval("solve(2sin(x)+3cos(x)=1,x)");
+        expect(flag(trig, "closed_form") &&
+                   field(trig, "result_expr").find("asin") != std::string::npos &&
+                   field(trig, "result_expr").find("atan") != std::string::npos,
+               "auxiliary-angle solution for a sin + b cos = c");
+    }
+    {
+        const char* raw = calc_kernel_actions_json();
+        std::string actions = raw ? raw : "";
+        if (raw) calc_kernel_free_string(raw);
+        expect(actions.find("\"stirling1\"") != std::string::npos &&
+                   actions.find("\"solve_system\"") != std::string::npos &&
+                   actions.find("\"eigenvalues\"") != std::string::npos,
+               "the action registry exports the new actions");
     }
 
     // ------------------------------------------------------- strict policy guard

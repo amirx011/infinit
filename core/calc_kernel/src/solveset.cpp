@@ -11,7 +11,9 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <map>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -22,13 +24,25 @@ using detail::Ex;
 using ode::Poly;
 using ode::Rational;
 
-double approx(const Ex& e) {
+// Numeric fallback.  Returns nothing when the expression is not a real finite
+// number (complex branch, logarithm of a negative, division by zero, ...), so
+// callers can reject a candidate instead of silently treating it as 0.
+std::optional<double> tryApprox(const Ex& e) {
+    if (!e) return std::nullopt;
     bool ok = false;
     try {
         const double v = ode::evalReal(e, {}, &ok);
         if (ok && std::isfinite(v)) return v;
     } catch (...) {}
-    return 0.0;
+    return std::nullopt;
+}
+
+// Ordering key for root lists.  Values that cannot be evaluated numerically
+// sort after every finite root; equality of the sentinel keeps the comparator
+// a valid strict weak ordering (unlike NaN).
+double approx(const Ex& e) {
+    const auto v = tryApprox(e);
+    return v ? *v : std::numeric_limits<double>::infinity();
 }
 
 bool isZeroExact(const Ex& e) {
@@ -102,9 +116,24 @@ std::string rationalText(const Rational& r) {
 }
 
 // ------------------------------------------------------------- cubic / quartic
+
+// Real odd root.  Pow(-8, 1/3) selects the complex principal branch, so for a
+// negative base the sign is pulled outside the radical.  This keeps real roots
+// numerically evaluable, which sign charts and root ordering rely on.
+Ex realOddRoot(const Ex& base, long long degree) {
+    const auto v = tryApprox(base);
+    if (v && *v < 0.0) {
+        return ode::Mul(
+            ode::Num(-1),
+            ode::Pow(ode::Mul(ode::Num(-1), base),
+                     ode::Num(ode::Rational(1, degree))));
+    }
+    return ode::Pow(base, ode::Num(ode::Rational(1, degree)));
+}
+
 Ex cubeRoot(const Ex& e) {
     // Real cube root written as a power; the printer keeps it exact.
-    return ode::Pow(e, ode::Num(Rational(1, 3)));
+    return realOddRoot(e, 3);
 }
 
 std::vector<Ex> solveCubic(const Rational& a, const Rational& b,
@@ -172,7 +201,7 @@ std::vector<Ex> solvePurePower(const Ex& eq, const std::string& var, int n) {
         out.push_back(r);
         out.push_back(ode::Mul(ode::Num(-1), r));
     } else {
-        out.push_back(ode::Pow(ode::Num(value), ode::Num(Rational(1, n))));
+        out.push_back(realOddRoot(ode::Num(value), n));
     }
     return out;
 }
@@ -213,7 +242,9 @@ Ex specialInverse(const std::string& fname, const Ex& c) {
         return isZeroExact(ode::Add(
             sq, ode::Mul(ode::Num(-1), ode::Num(ode::Rational(n, d)))));
     };
-    const double v = approx(c);
+    const auto numeric = tryApprox(c);
+    if (!numeric) return nullptr;
+    const double v = *numeric;
     auto signedPi = [&](long long n, long long d) {
         return piTimes(v < 0 ? -n : n, d);
     };
@@ -244,6 +275,43 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
     SolveOutcome out;
     const Ex diff = ode::expand(ode::Add(lhs, ode::Mul(ode::Num(-1), rhs)));
     std::vector<Ex> terms = diff->isAdd() ? diff->args : std::vector<Ex>{diff};
+
+    // Shared output builder for the one- and two-family image sets.
+    auto finishFamilies = [&](std::vector<Ex> fams, const Ex& step) {
+        dedupeRoots(fams);
+        std::stable_sort(fams.begin(), fams.end(), [](const Ex& x, const Ex& y) {
+            return approx(x) < approx(y);
+        });
+        std::string set, plainSet;
+        for (size_t i = 0; i < fams.size(); ++i) {
+            if (i) {
+                set += " \\cup ";
+                plainSet += " or ";
+            }
+            const bool zeroFamily = fams[i]->isNum() && fams[i]->num.isZero();
+            if (!zeroFamily) {
+                set += detail::latex(fams[i]) + " + ";
+                plainSet += detail::plain(fams[i]) + " + ";
+            }
+            set += detail::latex(step) + "\\,k";
+            plainSet += detail::plain(step) + "*k";
+        }
+        if (fams.empty()) {
+            emptyRealSolutionSet(&out);
+            return out;
+        }
+        out.handled = true;
+        out.closed_form = true;
+        out.numeric_only = false;
+        out.solution_set = set;
+        out.result_expr = plainSet;
+        out.result_latex = set;
+        out.result_ir = *detail::irFromExpr(fams[0]);
+        out.next_actions = {"differentiate", "integrate"};
+        detail::addStep(out, "Solve the trigonometric equation", set,
+                        "solveset.trig_imageset");
+        return out;
+    };
 
     Ex fn, arg, constant = ode::Num(0), coefficient = ode::Num(1);
     int power = 1;
@@ -294,6 +362,61 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
             arg = combArg;
             coefficient = ode::Num(1);
             constant = ode::Mul(ode::Num(-1), t);
+        }
+
+        // Inhomogeneous a*sin(u) + b*cos(u) = d with numeric a, b: use the
+        // auxiliary angle R = hypot(a, b), phi = atan2(b, a), so the equation
+        // becomes R*sin(u + phi) = d.  A |d| above R has no real solution.
+        if (!unusable && sinCount == 1 && cosCount == 1 &&
+            sinCoef->isNum() && cosCoef->isNum() &&
+            !ode::dependsOn(combConst, var) && !isZeroExact(combConst)) {
+            const Rational sa = sinCoef->num;
+            const Rational sb = cosCoef->num;
+            const double a = double(sa.n) / double(sa.d);
+            const double b = double(sb.n) / double(sb.d);
+            Ex slopeU, offsetU;
+            if (linearArg(combArg, var, &slopeU, &offsetU) && !sa.isZero()) {
+                const Ex d = ode::Mul(ode::Num(-1), combConst);
+                bool dvOk = false;
+                double dv = 0.0;
+                try { dv = ode::evalReal(d, {}, &dvOk); } catch (...) { dvOk = false; }
+                const double radius = std::hypot(a, b);
+                if (dvOk && std::fabs(dv) > radius + 1e-12) {
+                    emptyRealSolutionSet(&out);
+                    return out;
+                }
+                if (radius > 1e-12) {
+                    const Rational sumSq = sa * sa + sb * sb;
+                    const Ex radiusEx = ode::simplifyStrong(
+                        ode::Pow(ode::Num(sumSq), ode::Num(Rational(1, 2))));
+                    const Ex ratio = ode::simplifyStrong(
+                        ode::Mul(d, ode::Pow(radiusEx, ode::Num(-1))));
+                    const Ex alpha = ode::Fn("asin", {ratio});
+                    Ex phi = ode::Fn("atan", {ode::Num(sb / sa)});
+                    // atan2 branch correction for a negative sine coefficient:
+                    // +pi when b >= 0, -pi otherwise.
+                    if (sa.n < 0)
+                        phi = ode::Add(phi, ode::Mul(ode::Num(sb.n >= 0 ? 1 : -1),
+                                                    ode::Sym("pi")));
+                    const Ex u1 = ode::Add(alpha, ode::Mul(ode::Num(-1), phi));
+                    const Ex u2 = ode::Add(
+                        ode::Add(ode::Sym("pi"), ode::Mul(ode::Num(-1), alpha)),
+                        ode::Mul(ode::Num(-1), phi));
+                    const Ex invSlopeU = ode::Pow(slopeU, ode::Num(-1));
+                    std::vector<Ex> fams;
+                    fams.push_back(ode::simplify(ode::Mul(
+                        invSlopeU, ode::Add(u1, ode::Mul(ode::Num(-1), offsetU)))));
+                    fams.push_back(ode::simplify(ode::Mul(
+                        invSlopeU, ode::Add(u2, ode::Mul(ode::Num(-1), offsetU)))));
+                    Ex absSlopeU = slopeU;
+                    if (slopeU->isNum() && slopeU->num.n < 0)
+                        absSlopeU = ode::Num(Rational(-slopeU->num.n, slopeU->num.d));
+                    const Ex step = ode::simplify(ode::Mul(
+                        ode::Mul(ode::Num(2), ode::Sym("pi")),
+                        ode::Pow(absSlopeU, ode::Num(-1))));
+                    return finishFamilies(fams, step);
+                }
+            }
         }
     }
 
@@ -444,42 +567,10 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
         }
     }
     dedupeRoots(families);
-    std::stable_sort(families.begin(), families.end(), [](const Ex& x, const Ex& y) {
-        return approx(x) < approx(y);
-    });
-
     const Ex period = periodicTwo ? ode::Mul(ode::Num(2), ode::Sym("pi"))
                                   : ode::Sym("pi");
     const Ex step = ode::simplify(ode::Mul(period, invAbsSlope));
-    std::string set, plainSet;
-    for (size_t i = 0; i < families.size(); ++i) {
-        if (i) {
-            set += " \\cup ";
-            plainSet += " or ";
-        }
-        const bool zeroFamily =
-            families[i]->isNum() && families[i]->num.isZero();
-        if (!zeroFamily) {
-            set += detail::latex(families[i]) + " + ";
-            plainSet += detail::plain(families[i]) + " + ";
-        }
-        set += detail::latex(step) + "\\,k";
-        plainSet += detail::plain(step) + "*k";
-    }
-    if (families.empty()) {
-        emptyRealSolutionSet(&out);
-        return out;
-    }
-    out.handled = true;
-    out.closed_form = true;
-    out.numeric_only = false;
-    out.solution_set = set;
-    out.result_expr = plainSet;
-    out.result_latex = set;
-    out.result_ir = *detail::irFromExpr(families[0]);
-    out.next_actions = {"differentiate", "integrate"};
-    detail::addStep(out, "Solve the trigonometric equation", set, "solveset.trig_imageset");
-    return out;
+    return finishFamilies(std::move(families), step);
 }
 
 
@@ -600,6 +691,10 @@ std::vector<Ex> solveThroughPoly(const Ex& f, const std::string& var) {
     }
     Ex disc = ode::simplifyStrong(
         ode::Add(ode::Mul(b, b), ode::Mul(ode::Num(-4), ode::Mul(a, c0))));
+    // A negative discriminant has no real root; taking the symbolic square root
+    // would emit a complex principal branch that verifiesAt then has to reject.
+    const auto discValue = tryApprox(disc);
+    if (discValue && *discValue < -1e-12) return roots;
     Ex sq = ode::simplifyStrong(ode::Pow(disc, ode::Num(Rational(1, 2))));
     Ex den = ode::Mul(ode::Num(2), a);
     roots.push_back(ode::simplifyStrong(
@@ -610,6 +705,80 @@ std::vector<Ex> solveThroughPoly(const Ex& f, const std::string& var) {
     return roots;
 }
 
+
+// sqrt(A) +/- sqrt(B) = C, reached by one or two squarings.  Returns a
+// polynomial whose roots are candidates; the caller verifies each one in the
+// original equation to drop extraneous branches.  Returns nullptr when the
+// expression does not have that shape.
+Ex twoRadicalPolynomial(const Ex& diff, const std::string& var) {
+    auto asRadical = [&](const Ex& term, int* sign, Ex* base) -> bool {
+        Ex t = term;
+        int s = 1;
+        if (t->isMul() && t->args.size() == 2 && t->args[0]->isNum() &&
+            t->args[0]->num == Rational(-1)) {
+            s = -1;
+            t = t->args[1];
+        }
+        if (!(t->isPow() && t->args.size() == 2 && t->args[1]->isNum() &&
+              t->args[1]->num.n == 1 && t->args[1]->num.d == 2))
+            return false;
+        if (!ode::dependsOn(t->args[0], var)) return false;
+        Poly p;
+        if (!ode::toPoly(ode::expand(t->args[0]), var, p)) return false;
+        *sign = s;
+        *base = t->args[0];
+        return true;
+    };
+    const std::vector<Ex> terms = diff->isAdd() ? diff->args : std::vector<Ex>{diff};
+    Ex baseA, baseB, constant = ode::Num(0);
+    int signA = 1, signB = 1;
+    int radicals = 0;
+    for (const auto& term : terms) {
+        int s = 1;
+        Ex base;
+        if (asRadical(term, &s, &base)) {
+            if (radicals == 0) { baseA = base; signA = s; }
+            else if (radicals == 1) { baseB = base; signB = s; }
+            ++radicals;
+            if (radicals > 2) return nullptr;
+            continue;
+        }
+        // Everything else must be radical-free to keep the shape solvable.
+        std::function<bool(const Ex&)> hasRadical = [&](const Ex& e) -> bool {
+            if (!e) return false;
+            if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
+                !e->args[1]->num.isInt() && ode::dependsOn(e->args[0], var))
+                return true;
+            for (const auto& a : e->args)
+                if (hasRadical(a)) return true;
+            return false;
+        };
+        if (hasRadical(term)) return nullptr;
+        constant = ode::Add(constant, term);
+    }
+    if (radicals != 2) return nullptr;
+    // Normalise to sqrt(A) + eps*sqrt(B) = C with eps = +/-1.
+    const Ex c = ode::Mul(ode::Num(signA), constant);
+    Ex polyEq;
+    if (signA == signB) {
+        // sqrt(A) = C - sqrt(B)  =>  4 C^2 B = (C^2 + B - A)^2
+        Ex lhs = ode::Mul(ode::Num(4), ode::Pow(c, ode::Num(2)), baseB);
+        Ex rhs = ode::Pow(
+            ode::Add(ode::Add(ode::Pow(c, ode::Num(2)), baseB),
+                     ode::Mul(ode::Num(-1), baseA)),
+            ode::Num(2));
+        polyEq = ode::Add(lhs, ode::Mul(ode::Num(-1), rhs));
+    } else {
+        // sqrt(A) - sqrt(B) = C  =>  4 A B = (A + B - C^2)^2
+        Ex lhs = ode::Mul(ode::Num(4), baseA, baseB);
+        Ex rhs = ode::Pow(
+            ode::Add(ode::Add(baseA, baseB),
+                     ode::Mul(ode::Num(-1), ode::Pow(c, ode::Num(2)))),
+            ode::Num(2));
+        polyEq = ode::Add(lhs, ode::Mul(ode::Num(-1), rhs));
+    }
+    return ode::expand(polyEq);
+}
 
 // x^(2m) + ... = 0 with only even powers: solve for u = x^2, then take the
 // real square roots of the non-negative branches.
@@ -1068,10 +1237,12 @@ bool finalizeTranscendental(const SolveRequest& req, const Ex& eq,
         Ex value = ode::simplifyStrong(ode::substitute(eq, var, r));
         bool good = isZeroExact(value);
         if (!good) {
-            const double v = approx(value);
-            const double scale = approx(ode::substitute(
+            const auto v = tryApprox(value);
+            if (!v) continue; // complex, infinite or out of domain: not a root
+            const auto scale = tryApprox(ode::substitute(
                 ode::Add(ode::Num(1), ode::Pow(eq, ode::Num(2))), var, r));
-            good = std::fabs(v) <= 1e-9 * (1.0 + std::fabs(scale));
+            const double bound = 1.0 + (scale ? std::fabs(*scale) : 0.0);
+            good = std::fabs(*v) <= 1e-9 * bound;
         }
         if (good) verified.push_back(r);
     }
@@ -1633,6 +1804,16 @@ public:
         if (!p.ok) return {};
 
         std::string var = req.variable;
+        if (p.is_call && p.call == "inequality") {
+            if (p.call_args.empty()) return {};
+            detail::ParsedInput sub = detail::parseInput(p.call_args[0], var);
+            if (!sub.ok) return {};
+            if (p.call_args.size() >= 2) {
+                std::string candidate = detail::trim(p.call_args[1]);
+                if (!candidate.empty()) var = candidate;
+            }
+            p = sub;
+        }
         if (p.is_call && (p.call == "solve" || p.call == "roots")) {
             if (p.call_args.empty()) return {};
             detail::ParsedInput sub = detail::parseInput(p.call_args[0], var);
@@ -1815,6 +1996,16 @@ public:
                             rationalAttempted = true;
                             roots = ode::solvePoly(squared, var, 4);
                         }
+                    }
+                }
+            }
+            // Two radicals: sqrt(A) +/- sqrt(B) = C, squared twice.
+            if (roots.empty()) {
+                if (Ex polyEq = twoRadicalPolynomial(diff, var)) {
+                    Poly rp;
+                    if (ode::toPoly(polyEq, var, rp) && rp.deg() >= 1 && rp.deg() <= 8) {
+                        rationalAttempted = true;
+                        roots = ode::solvePoly(polyEq, var, rp.deg());
                     }
                 }
             }
