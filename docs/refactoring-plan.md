@@ -23,7 +23,7 @@ Recorded before the first extraction, at `e633ccd`:
 | File | Responsibility | Proposed modules | Status |
 | --- | --- | --- | --- |
 | `src/charts.dart` | Plot data, layout, painters, chart widgets | `charts/plot_models.dart` (data types), `charts/plot_canvas.dart` (frame, MathPlot, painter), `charts/plot_widgets.dart` (curve/field/multi/ODE plots), `charts/plot_3d.dart` (surface/geometry), `charts/plot_stats.dart` (distribution/regression/graph) | complete |
-| `src/widgets.dart` | Shared result and teaching widgets | result view, step cards, learning/example widgets, badges, feedback states | pending |
+| `src/widgets.dart` | Shared result and teaching widgets | `widgets/learning.dart`, `widgets/result_view.dart`, `widgets/steps.dart`, `widgets/feedback.dart` | complete |
 | `main.dart` | App shell, routing, drawer, command palette, page factory | shell/navigation, drawer, command palette, page factory | pending |
 | `src/topic_catalog.dart` | Topic metadata and workbench specs | catalog groups by subject with one aggregator | pending |
 | `src/scanner/scan_flow.dart` | Capture, recognition, review, validation | capture/prepare, recognition, crop/adjust, review/validation | pending |

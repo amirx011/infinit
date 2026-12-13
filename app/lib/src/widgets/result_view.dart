@@ -1,0 +1,2530 @@
+part of '../widgets.dart';
+
+/// One tab of the result panel: a name, an icon and the body to show.
+class _ResultTab {
+  const _ResultTab({
+    required this.icon,
+    required this.label,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String label;
+  final Widget child;
+}
+
+/// Steps, Graph and Families behind one segmented control.
+///
+/// Only the selected body is built: a graph is the most expensive widget on
+/// the page, and it has no business being laid out while the reader is
+/// reading the steps. The control scrolls horizontally so a long Persian
+/// label never squeezes the three segments into unreadable widths.
+class _ResultTabs extends StatefulWidget {
+  const _ResultTabs({required this.tabs});
+
+  final List<_ResultTab> tabs;
+
+  @override
+  State<_ResultTabs> createState() => _ResultTabsState();
+}
+
+class _ResultTabsState extends State<_ResultTabs> {
+  int _index = 0;
+
+  @override
+  void didUpdateWidget(covariant _ResultTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_index >= widget.tabs.length) _index = 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final selected = _index < widget.tabs.length ? _index : 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: [
+              for (var i = 0; i < widget.tabs.length; i++)
+                ButtonSegment<int>(
+                  value: i,
+                  icon: Icon(widget.tabs[i].icon, size: 17),
+                  label: Text(widget.tabs[i].label),
+                ),
+            ],
+            selected: {selected},
+            onSelectionChanged: (values) =>
+                setState(() => _index = values.first),
+            style: ButtonStyle(
+              visualDensity: VisualDensity.compact,
+              textStyle: WidgetStatePropertyAll(
+                const TextStyle(
+                  fontFamily: 'Vazirmatn',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (states) =>
+                    states.contains(WidgetState.selected) ? c.accent : c.muted,
+              ),
+              side: WidgetStatePropertyAll(BorderSide(color: c.line)),
+            ),
+          ),
+        ),
+        const SizedBox(height: OdeSpace.lg),
+        widget.tabs[selected].child,
+      ],
+    );
+  }
+}
+
+class ResultView extends StatelessWidget {
+  const ResultView({
+    super.key,
+    required this.result,
+    required this.l10n,
+    this.visual,
+    this.problem,
+    this.problemFields = const {},
+    this.onEditInput,
+  });
+
+  final SolveResult result;
+  final L10n l10n;
+
+  /// The graph of the current problem.  It sits between the teaching note and
+  /// the answer, so a reader sees the picture before reading the solution.
+  final Widget? visual;
+
+  /// The expression the reader solved. Supplying it enables "save" (the
+  /// library keys an entry by workbench and input). A result shown without it
+  /// keeps copy of the answer.
+  final String? problem;
+
+  /// The other text fields of the workbench, restored when the problem is
+  /// reopened from the library.
+  final Map<String, String> problemFields;
+
+  /// Focuses the input field again. Null on a result the reader cannot edit.
+  final VoidCallback? onEditInput;
+
+  /// The one formula the copy actions should read, whatever the workbench
+  /// stored it in. Roots are a set, so they stay a special case.
+  ExView? get _primaryMath {
+    for (final math in [
+      result.solution,
+      result.explicitY,
+      result.polynomial,
+      result.wronskian,
+      result.seriesSum,
+      result.trajectorySolution,
+      result.tangent,
+      if (result.envelope.isNotEmpty) result.envelope.first,
+      result.value,
+    ]) {
+      if (math != null && (math.plain.isNotEmpty || math.latex.isNotEmpty)) {
+        return math;
+      }
+    }
+    return null;
+  }
+
+  String get _answerText {
+    if (result.mode == 'solve' && result.roots.isNotEmpty) {
+      return result.roots.map((root) => root.plain).join(', ');
+    }
+    final math = _primaryMath;
+    if (math == null) return result.error;
+    if (math.plain.isNotEmpty) return math.plain;
+    return math.pretty.isNotEmpty ? math.pretty : math.latex;
+  }
+
+  String get _answerLatex {
+    if (result.mode == 'solve' && result.roots.isNotEmpty) {
+      return result.roots.map((root) => root.latex).join(r',\;');
+    }
+    return _primaryMath?.latex ?? '';
+  }
+
+  Future<void> _copyMath(BuildContext context, ExView? math) async {
+    if (math == null) return;
+    // Plain notation by default; LaTeX only when the reader asks for it.
+    final asLatex = SettingsScope.maybeOf(context)?.copyLatex ?? false;
+    final text = asLatex
+        ? math.latex
+        : (math.plain.isNotEmpty ? math.plain : math.pretty);
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!result.ok) {
+      final tried = _whatWeTried(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ErrorBanner(
+            title: l10n.t('ui.not_solved'),
+            message: _errorMessage(),
+            hint: _errorHint(),
+            onRetry: onEditInput,
+            retryLabel: onEditInput == null ? null : l10n.t('ui.edit_input'),
+          ),
+          if (tried != null) ...[const SizedBox(height: 12), tried],
+        ],
+      );
+    }
+
+    final settings = SettingsScope.maybeOf(context);
+    final showSteps = settings?.showSteps ?? true;
+    final showChecks = settings?.showChecks ?? true;
+
+    final methodLabel = result.method.isEmpty
+        ? ''
+        : _methodName(result.method, l10n);
+    final methodReason = result.method.isEmpty
+        ? ''
+        : _methodReason(result.method, l10n);
+    final typeLabel = _typeName();
+    final c = context.colors;
+
+    final stepsBody = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showSteps && result.steps.isNotEmpty) _stepsCard(context),
+        if (showChecks && result.checks.isNotEmpty) ...[
+          if (showSteps && result.steps.isNotEmpty) const SizedBox(height: 18),
+          _verificationNode(context),
+        ],
+        if (showChecks &&
+            (result.warnings.isNotEmpty || result.assumptions.isNotEmpty)) ...[
+          const SizedBox(height: 18),
+          _checksCard(context, includeChecks: false),
+        ],
+      ],
+    );
+    final familiesBody = _familiesCard(context);
+
+    // The picture used to sit above the answer on every page. On a phone that
+    // pushed the answer below the fold; the tabs keep the answer first and
+    // still make the graph one tap away.
+    // A tab only exists when it has something to show: switching Steps off in
+    // settings must not leave an empty first tab in front of the graph.
+    final hasPath =
+        (showSteps && result.steps.isNotEmpty) ||
+        (showChecks && result.checks.isNotEmpty) ||
+        (showChecks &&
+            (result.warnings.isNotEmpty || result.assumptions.isNotEmpty));
+    final tabs = <_ResultTab>[
+      if (hasPath)
+        _ResultTab(
+          icon: Icons.route_outlined,
+          label: l10n.t('ui.steps'),
+          child: stepsBody,
+        ),
+      if (visual != null)
+        _ResultTab(
+          icon: Icons.show_chart_rounded,
+          label: l10n.t('ui.graph'),
+          child: result.numericOnly && result.mode != 'topic'
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _NoteRow(
+                      icon: Icons.straighten_rounded,
+                      text: l10n.t('ui.numeric_graph_note'),
+                      color: c.warning,
+                    ),
+                    const SizedBox(height: 10),
+                    visual!,
+                  ],
+                )
+              : visual!,
+        ),
+      if (familiesBody != null)
+        _ResultTab(
+          icon: Icons.layers_outlined,
+          label: l10n.t('ui.families'),
+          child: familiesBody,
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (result.interpretedAs.isNotEmpty) ...[
+          _interpretationCard(context),
+          const SizedBox(height: 18),
+        ],
+        _answerCard(context),
+        if (methodLabel.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: MethodBadge(
+              label: methodLabel,
+              typeLabel: typeLabel.isEmpty || typeLabel == methodLabel
+                  ? null
+                  : typeLabel,
+              detail: methodReason.isEmpty ? null : methodReason,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        _actions(context),
+        if (tabs.length == 1) ...[
+          const SizedBox(height: 18),
+          tabs.single.child,
+        ] else if (tabs.length > 1) ...[
+          const SizedBox(height: 18),
+          _ResultTabs(tabs: tabs),
+        ],
+      ],
+    );
+  }
+
+  /// Every family the result belongs to: the alternative forms the engine
+  /// named, the branches of a family, and any singular solutions. Null when
+  /// the engine reported nothing to list.
+  Widget? _familiesCard(BuildContext context) {
+    final c = context.colors;
+    final items = <Widget>[];
+    final alternates = <String>[];
+    for (final id in result.alsoForms) {
+      if (id == result.typeId) continue;
+      final key = 'ui.type.$id';
+      if (l10n.has(key)) alternates.add(l10n.t(key));
+    }
+    if (alternates.isNotEmpty) {
+      items.add(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final name in alternates)
+              TypeBadge(name, icon: Icons.layers_outlined),
+          ],
+        ),
+      );
+    }
+    for (final branch in result.familyBranches) {
+      items.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: MathBlock(math: branch, size: 16),
+        ),
+      );
+    }
+    if (result.singular.isNotEmpty) {
+      items.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: SectionLabel(l10n.t('ui.singular_solutions')),
+        ),
+      );
+      for (final single in result.singular) {
+        items.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: MathBlock(math: single, size: 16),
+          ),
+        );
+      }
+    }
+    if (items.isEmpty) return null;
+    return SoftCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel(l10n.t('ui.families'), icon: Icons.layers_outlined),
+          const SizedBox(height: 12),
+          ...items,
+          if (result.family.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _NoteRow(
+              icon: Icons.info_outline_rounded,
+              text: l10n.has('ui.type.${result.family}')
+                  ? l10n.t('ui.type.${result.family}')
+                  : result.family,
+              color: c.muted,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// The last node of the solution path: the engine's substitution checks.
+  Widget _verificationNode(BuildContext context) {
+    final c = context.colors;
+    return StepCard(
+      index: result.steps.length + 1,
+      title: Text(
+        l10n.t('ui.check_by_substitution'),
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
+      ),
+      expanded: true,
+      onToggle: null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final check in result.checks)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    check.ok
+                        ? Icons.verified_rounded
+                        : Icons.error_outline_rounded,
+                    size: 19,
+                    color: check.ok ? c.success : c.warning,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(child: _checkBody(context, check)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The forms the engine checked before it gave up.
+  ///
+  /// The failure message names them in one sentence; this card repeats the
+  /// list as badges, collapsed, so the reader can see what was actually tried
+  /// instead of guessing whether their type was considered.
+  Widget? _whatWeTried(BuildContext context) {
+    final List<String> forms;
+    final String intro;
+    if (result.errorCode == 'ode.f16') {
+      forms = const [
+        'separable',
+        'exact',
+        'linear',
+        'bernoulli',
+        'homogeneous',
+        'riccati',
+        'clairaut',
+        'lagrange',
+        'linear_sub',
+      ];
+      intro = l10n.t('ui.first_order_not_matched');
+    } else if (result.errorCode == 'ode.f14') {
+      forms = const [
+        'linear_cc',
+        'quadrature',
+        'reduction_missing_x',
+        'reduction_missing_y',
+      ];
+      intro = l10n.t('ui.higher_order_not_matched');
+    } else {
+      return null;
+    }
+    final c = context.colors;
+    final theme = Theme.of(context);
+    return SoftCard(
+      padding: EdgeInsets.zero,
+      elevated: false,
+      child: Theme(
+        data: theme.copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(
+            horizontal: OdeSpace.lg,
+            vertical: OdeSpace.xs,
+          ),
+          childrenPadding: const EdgeInsets.fromLTRB(
+            OdeSpace.lg,
+            0,
+            OdeSpace.lg,
+            OdeSpace.lg,
+          ),
+          leading: Icon(Icons.fact_check_outlined, size: 18, color: c.muted),
+          title: Text(
+            l10n.t('ui.what_we_tried'),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                intro,
+                style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+              ),
+            ),
+            const SizedBox(height: OdeSpace.sm),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final id in forms)
+                  TypeBadge(
+                    l10n.has('ui.type.$id') ? l10n.t('ui.type.$id') : id,
+                    icon: Icons.check_circle_outline_rounded,
+                    tone: c.muted,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The next action for a failure, chosen by what kind of failure it is.
+  ///
+  /// The engine's message says what went wrong; this line says what to change,
+  /// which is the part a reader cannot infer from "integration failed".
+  String? _errorHint() {
+    final code = result.errorCode;
+    const simplify = {
+      'not_integrable',
+      'integration_failed',
+      'too_complex',
+      'too_long',
+      'too_many_steps',
+    };
+    const unsupported = {
+      'unsupported',
+      'unsupported_form',
+      'unsupported_characteristic_polynomial',
+      'unknown_family',
+      'unknown_topic',
+      'unknown_case',
+      'complex_repeated_eigenvalue_not_supported',
+    };
+    const syntax = {
+      'bad_expression',
+      'invalid_expression',
+      'unexpected_token',
+      'trailing_input',
+      'bad_characters',
+      'unknown_function',
+      'bad_bounds',
+      'bounds_missing',
+    };
+    if (simplify.contains(code)) return l10n.t('ui.hint_simplify_or_numeric');
+    if (unsupported.contains(code)) return l10n.t('ui.hint_unsupported_family');
+    if (syntax.contains(code)) return l10n.t('ui.hint_check_syntax');
+    return null;
+  }
+
+  String _errorMessage() {
+    final code = result.errorCode;
+    if (code.isNotEmpty) {
+      final params = <String, Object?>{...result.errorParams};
+      if (result.hasErrorPoint && result.errorPoint != null) {
+        params['point'] = _formatNumber(result.errorPoint!);
+      }
+      final key = 'error.$code';
+      final text = l10n.t(key, params);
+      if (text != key) return text;
+    }
+    if (result.error.isNotEmpty) return result.error;
+    return l10n.t('error.unavailable');
+  }
+
+  Widget _interpretationCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.colors;
+    return SoftCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      elevated: false,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, size: 18, color: c.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: LocalizedSentence(
+              l10n: l10n,
+              messageKey: 'note.interpreted_as',
+              math: [
+                MathInline(
+                  math: ExView(
+                    plain: result.interpretedAs,
+                    pretty: result.interpretedAs,
+                    latex: result.interpretedAsLatex.isEmpty
+                        ? result.interpretedAs
+                        : result.interpretedAsLatex,
+                  ),
+                ),
+              ],
+              style: theme.textTheme.bodySmall?.copyWith(height: 1.6),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _typeName() {
+    if (result.mode == 'derivative') {
+      if (result.implicit) return l10n.t('ui.implicit_derivative');
+      if (result.order > 3) {
+        return l10n.t('ui.derivative_of_order', {'order': result.order});
+      }
+      switch (result.order) {
+        case 3:
+          return l10n.t('ui.third_derivative');
+        case 2:
+          return l10n.t('ui.second_derivative');
+        default:
+          return l10n.t('ui.first_derivative');
+      }
+    }
+    if (result.mode == 'limit') {
+      if (result.side == 'left') return l10n.t('ui.left_hand_limit');
+      if (result.side == 'right') {
+        return l10n.t('ui.right_hand_limit');
+      }
+      return l10n.t('ui.limit');
+    }
+    if (result.mode == 'continuity') {
+      return l10n.t('ui.continuity');
+    }
+    if (result.mode == 'integral') {
+      final def = result.definite;
+      switch (result.dimension) {
+        case 3:
+          return def
+              ? l10n.t('ui.triple_integral_definite')
+              : l10n.t('ui.triple_integral');
+        case 2:
+          return def
+              ? l10n.t('ui.double_integral_definite')
+              : l10n.t('ui.double_integral');
+        default:
+          return def
+              ? l10n.t('ui.definite_integral')
+              : l10n.t('ui.indefinite_integral');
+      }
+    }
+    final typeKey = 'ui.type.${result.typeId}';
+    if (l10n.has(typeKey)) return l10n.t(typeKey);
+    return l10n.isFa ? result.typeFa : result.typeEn;
+  }
+
+  String _angleText(double angle) => angle == angle.roundToDouble()
+      ? '${angle.toStringAsFixed(0)}°'
+      : '${angle.toStringAsFixed(1)}°';
+
+  String _joinFormNames(List<String> names) =>
+      names.join(l10n.t('ui.list_separator'));
+
+  String _seriesTestLabel(String test) => switch (test) {
+    'geometric' => l10n.t('ui.geometric_series'),
+    'p-series' => l10n.t('ui.p_series'),
+    'ratio' => l10n.t('ui.ratio_test'),
+    'root' => l10n.t('ui.root_test'),
+    'alternating' => l10n.t('ui.alternating_series'),
+    'nth-term' => l10n.t('ui.nth_term_test'),
+    _ => l10n.t('ui.numeric_evidence'),
+  };
+
+  int _decimals(BuildContext context) =>
+      SettingsScope.maybeOf(context)?.decimalPlaces ?? 0;
+
+  String _formatNumber(double v, {int decimals = 0}) {
+    if (v.isNaN) return '?';
+    if (!v.isFinite) return v.sign < 0 ? '−∞' : '∞';
+    if (v.abs() < 1e-12) return '0';
+    if (decimals > 0) {
+      var fixed = v.toStringAsFixed(decimals);
+      if (fixed.contains('.')) {
+        fixed = fixed.replaceFirst(RegExp(r'0+$'), '');
+        if (fixed.endsWith('.')) fixed = fixed.substring(0, fixed.length - 1);
+      }
+      return fixed;
+    }
+    var s = v.toStringAsPrecision(10);
+    if (s.contains('e')) return s;
+    if (s.contains('.')) s = s.replaceFirst(RegExp(r'0+$'), '');
+    if (s.endsWith('.')) s = s.substring(0, s.length - 1);
+    return s;
+  }
+
+  String _limitSideText(ExView? value, bool infinite, int sign) {
+    if (value != null) return value.pretty;
+    if (infinite) return sign < 0 ? '−∞' : '∞';
+    return l10n.t('ui.does_not_exist');
+  }
+
+  /// Badge-ready LaTeX for the two one-sided limits.
+  String _limitSideBadge(ExView? value, bool infinite, int sign) {
+    if (value != null) return '\$${value.latex}\$';
+    if (infinite) return sign < 0 ? r'$-\infty$' : r'$\infty$';
+    return l10n.t('ui.does_not_exist');
+  }
+
+  String _limitSideLatex(ExView? value, bool infinite, int sign) {
+    if (value != null) return value.latex;
+    if (infinite) return sign < 0 ? '-\\infty' : '\\infty';
+    return '\\text{DNE}';
+  }
+
+  /// Badge-ready LaTeX for one gradient component.
+  String _gradientLatex(int index, ExView component) {
+    final vars = result.vars;
+    final variable = index < vars.length && vars[index].isNotEmpty
+        ? vars[index]
+        : 'x_{${index + 1}}';
+    return '\$\\frac{\\partial f}{\\partial $variable} = ${component.latex}\$';
+  }
+
+  /// `f_xx` -> `f_{xx}`, so a partial-derivative label keeps its subscript.
+  String _partialLabel(String label) {
+    final underscore = label.indexOf('_');
+    if (underscore < 0) return label;
+    return '${label.substring(0, underscore)}_{${label.substring(underscore + 1)}}';
+  }
+
+  /// Resolve the engine's numeric-note key with its parameters.  Printing the
+  /// raw key showed `ode.n.numeric_second_order` to the reader.
+  String _numericNoteText() {
+    final note = result.numericNote;
+    if (note.isEmpty) return '';
+    return l10n.has(note) ? l10n.t(note, result.numericNoteParams) : note;
+  }
+
+  String _lawName(String id) {
+    switch (id) {
+      case 'constant':
+        return l10n.t('ui.constant_law');
+      case 'identity':
+        return l10n.t('ui.identity_law');
+      case 'sum':
+        return l10n.t('ui.sum_law');
+      case 'product':
+        return l10n.t('ui.product_law');
+      case 'quotient':
+        return l10n.t('ui.quotient_law');
+      case 'power':
+        return l10n.t('ui.power_law');
+      case 'composite':
+        return l10n.t('ui.composition');
+      case 'lhopital':
+        return l10n.t('ui.l_h_pital');
+      case 'algebraic_simplification':
+        return l10n.t('ui.algebraic_simplification');
+      case 'exponential_rewrite':
+        return l10n.t('ui.exponential_rewrite');
+      case 'squeeze':
+        return l10n.t('ui.squeeze_law');
+      case 'two_sided':
+        return l10n.t('ui.two_sided_check');
+      default:
+        return id;
+    }
+  }
+
+  String _discontinuityName(String kind) {
+    switch (kind) {
+      case 'removable':
+        return l10n.t('ui.removable_discontinuity');
+      case 'jump':
+        return l10n.t('ui.jump_discontinuity');
+      case 'infinite':
+        return l10n.t('ui.infinite_discontinuity');
+      case 'oscillatory':
+        return l10n.t('ui.the_limit_does_not_exist');
+      default:
+        return l10n.t('ui.not_continuous');
+    }
+  }
+
+  List<String> get _integralVars =>
+      result.vars.isEmpty ? <String>[result.variable] : result.vars;
+
+  ExView? _integralFormula(int decimals) {
+    final f = result.normalized;
+    if (f == null) return null;
+    final vars = _integralVars;
+    final latexSigns = vars.length >= 3
+        ? '\\iiint'
+        : (vars.length == 2 ? '\\iint' : '\\int');
+    final prettySigns = vars.length >= 3
+        ? '∫∫∫'
+        : (vars.length == 2 ? '∫∫' : '∫');
+    final diffs = vars.map((v) => '\\,d$v').join();
+    final prettyDiffs = vars.map((v) => ' d$v').join();
+    final solutionLatex = result.solution?.latex;
+    final solutionPretty = result.solution?.pretty;
+    final valueText = _formatNumber(result.numericValue, decimals: decimals);
+    final rhsLatex = result.divergent
+        ? '\\text{diverges}'
+        : (solutionLatex ?? (result.hasNumeric ? valueText : '\\text{?}'));
+    final rhsPretty = result.divergent
+        ? l10n.t('ui.diverges')
+        : (solutionPretty ?? (result.hasNumeric ? valueText : '?'));
+
+    String latex;
+    String pretty;
+    if (result.definite) {
+      final buffer = StringBuffer();
+      for (var i = vars.length - 1; i >= 0; i--) {
+        final lo = i < result.lower.length ? result.lower[i] : '0';
+        final hi = i < result.upper.length ? result.upper[i] : '1';
+        buffer.write('\\int_{$lo}^{$hi}');
+      }
+      latex = '$buffer ${f.latex}$diffs';
+      latex += ' = $rhsLatex';
+      pretty =
+          '$prettySigns${result.lower.isEmpty ? '' : ' '}${f.pretty}$prettyDiffs';
+      if (result.lower.length == vars.length &&
+          result.upper.length == vars.length) {
+        final bounds = <String>[];
+        for (var i = 0; i < vars.length; i++) {
+          bounds.add('${vars[i]}: ${result.lower[i]} → ${result.upper[i]}');
+        }
+        pretty = '${bounds.join(', ')}:  $pretty';
+      }
+      pretty += ' = $rhsPretty';
+    } else {
+      latex = '$latexSigns ${f.latex}$diffs = ${solutionLatex ?? ''} + C';
+      pretty =
+          '$prettySigns ${f.pretty}$prettyDiffs = ${solutionPretty ?? ''} + C';
+    }
+    return ExView(plain: pretty, pretty: pretty, latex: latex);
+  }
+
+  ExView? _derivativeFormula() {
+    final d = result.solution;
+    if (d == null) return null;
+    final v = result.variable.isEmpty ? 'x' : result.variable;
+    final order = result.order <= 0 ? 1 : result.order;
+    if (result.implicit) {
+      final y = result.vars.isNotEmpty ? result.vars.first : 'y';
+      final symbol = order == 1 ? 'd$y/d$v' : 'd^$order$y/d$v^$order';
+      final latex = order == 1
+          ? '\\frac{d$y}{d$v}'
+          : '\\frac{d^{$order}$y}{d$v^{$order}}';
+      return ExView(
+        plain: '$symbol = ${d.plain}',
+        pretty: '$symbol = ${d.pretty}',
+        latex: '$latex = ${d.latex}',
+      );
+    }
+    final f = result.normalized;
+    if (f == null) return null;
+    final symbol = order == 1 ? 'd' : 'd^$order';
+    final latexOp = order == 1
+        ? '\\frac{d}{d$v}'
+        : '\\frac{d^{$order}}{d$v^{$order}}';
+    return ExView(
+      plain: '$symbol/d$v [${f.plain}] = ${d.plain}',
+      pretty: '$symbol/d$v [${f.pretty}] = ${d.pretty}',
+      latex: '$latexOp\\left(${f.latex}\\right) = ${d.latex}',
+    );
+  }
+
+  /// Copy, save and edit, the three things a reader wants next.
+  ///
+  /// Save needs the workbench index, which only the surrounding journal knows,
+  /// and an input string. Without either, the button is omitted rather than
+  /// saving an entry that cannot be reopened.
+  Widget _actions(BuildContext context) {
+    final trimmed = problem?.trim() ?? '';
+    final journal = SolveJournal.maybeOf(context);
+    final settings = SettingsScope.maybeOf(context);
+    final entry = (trimmed.isNotEmpty && journal != null)
+        ? LibraryEntry(
+            page: journal.page,
+            input: trimmed,
+            answer: _answerText,
+            at: DateTime.now().millisecondsSinceEpoch,
+            fields: problemFields,
+          )
+        : null;
+    final saved = entry != null && settings?.isFavorite(entry) == true;
+
+    Widget button(IconData icon, String label, VoidCallback onPressed) {
+      return OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 17),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, OdeTarget.min),
+          padding: const EdgeInsets.symmetric(horizontal: OdeSpace.md),
+          textStyle: const TextStyle(
+            fontFamily: 'Vazirmatn',
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+    }
+
+    final answer = _answerText;
+    final actions = <Widget>[
+      if (answer.isNotEmpty)
+        button(Icons.copy_rounded, l10n.t('ui.copy_answer'), () async {
+          await Clipboard.setData(ClipboardData(text: answer));
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
+        }),
+      if (_answerLatex.isNotEmpty)
+        button(Icons.code_rounded, l10n.t('ui.copy_latex'), () async {
+          await Clipboard.setData(ClipboardData(text: _answerLatex));
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
+        }),
+      if (entry != null && settings != null)
+        button(
+          saved ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
+          l10n.t(saved ? 'ui.saved_problem' : 'ui.save_problem'),
+          () => settings.toggleFavorite(entry),
+        ),
+      if (onEditInput != null)
+        button(Icons.edit_outlined, l10n.t('ui.edit_input'), onEditInput!),
+    ];
+    // On a phone the four actions used to break into a row of three and a
+    // lonely fourth. Equal halves keep the block square; the narrowest phones
+    // and very large text keep the free-flowing wrap so a label never has to
+    // squeeze into a half-width button.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final canPair =
+            constraints.maxWidth >= 330 &&
+            constraints.maxWidth < 560 &&
+            MediaQuery.textScalerOf(context).scale(1) <= 1.3 &&
+            actions.length.isEven;
+        if (!canPair) {
+          return Wrap(
+            spacing: OdeSpace.sm,
+            runSpacing: OdeSpace.sm,
+            children: actions,
+          );
+        }
+        final half = (constraints.maxWidth - OdeSpace.sm) / 2;
+        return Wrap(
+          spacing: OdeSpace.sm,
+          runSpacing: OdeSpace.sm,
+          children: [
+            for (final action in actions) SizedBox(width: half, child: action),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _answerCard(BuildContext context) {
+    final c = context.colors;
+    final badges = <Widget>[];
+    if (result.ok && result.verified && !result.numericOnly) {
+      badges.add(VerifiedBadge(label: l10n.t('ui.verified')));
+    }
+    // A numeric answer must never read like a closed form. The badge and the
+    // warning border are the two signals a reader sees before the formula.
+    if (result.numericOnly && result.mode != 'topic') {
+      badges.add(
+        TypeBadge(
+          l10n.t('ui.approximate_rk4'),
+          icon: Icons.straighten_rounded,
+          tone: c.warning,
+        ),
+      );
+    }
+    // When the engine named a method, the MethodBadge under this card already
+    // carries the problem family; repeating it here would say the same thing
+    // twice on one screen.
+    if (result.method.isEmpty && _typeName().isNotEmpty) {
+      badges.add(TypeBadge(_typeName(), icon: Icons.category_outlined));
+    }
+    if (result.order > 0) {
+      badges.add(TypeBadge(l10n.t('ui.order', {'order': result.order})));
+    }
+    if (result.mode == 'oblique') {
+      final angle = result.trajectoryAngle;
+      final text = angle == angle.roundToDouble()
+          ? r'$\alpha = ' + angle.toStringAsFixed(0) + r'^\circ$'
+          : r'$\alpha = ' + angle.toStringAsFixed(1) + r'^\circ$';
+      badges.add(TypeBadge(text, icon: Icons.straighten_rounded));
+    }
+    if (!result.closedForm) {
+      badges.add(
+        TypeBadge(
+          l10n.t('ui.quadrature_answer'),
+          icon: Icons.functions_rounded,
+          tone: c.warning,
+        ),
+      );
+    }
+    if (result.divergent) {
+      badges.add(
+        TypeBadge(
+          l10n.t('ui.divergent'),
+          icon: Icons.trending_up_rounded,
+          tone: c.warning,
+        ),
+      );
+    } else if (result.improper) {
+      badges.add(
+        TypeBadge(
+          l10n.t('ui.improper_integral'),
+          icon: Icons.warning_amber_rounded,
+          tone: c.warning,
+        ),
+      );
+    }
+    if (result.ok && !result.verified) {
+      badges.add(
+        TypeBadge(
+          l10n.t('ui.not_verified'),
+          icon: Icons.help_outline_rounded,
+          tone: c.warning,
+        ),
+      );
+    }
+    if (result.timeMs > 0) {
+      // The badge sits in an RTL row, so isolate the number and unit as one
+      // left-to-right run; otherwise Persian layout prints "ms 1".
+      badges.add(
+        TypeBadge(
+          '\u2066${result.timeMs} ms\u2069',
+          icon: Icons.bolt_rounded,
+          tone: c.muted,
+        ),
+      );
+    }
+
+    final children = <Widget>[];
+    children.add(Wrap(spacing: 8, runSpacing: 8, children: badges));
+    final alternates = <String>[];
+    for (final id in result.alsoForms) {
+      if (id == result.typeId) continue;
+      final key = 'ui.type.$id';
+      if (l10n.has(key)) alternates.add(l10n.t(key));
+    }
+    if (alternates.isNotEmpty) {
+      children.add(const SizedBox(height: 10));
+      children.add(
+        _NoteRow(
+          icon: Icons.layers_outlined,
+          text: l10n.t('ui.also_forms', {'forms': _joinFormNames(alternates)}),
+          color: c.muted,
+        ),
+      );
+    }
+    children.add(const SizedBox(height: 16));
+
+    if (result.numericOnly && result.mode != 'topic') {
+      children.add(SectionLabel(l10n.t('ui.numerical_solution')));
+      children.add(const SizedBox(height: 10));
+      final rhs = result.numericRhs.isEmpty ? 'f(x, y, y′)' : result.numericRhs;
+      final rhsLatex = result.numericRhsLatex.isEmpty
+          ? rhs.replaceAll('−', '-')
+          : result.numericRhsLatex;
+      final order = result.order < 1 ? 1 : result.order;
+      final asciiPrime = List.filled(order, "'").join();
+      const prettyPrimes = ['', '′', '″', '‴', '⁗'];
+      final prettyPrime = order < prettyPrimes.length
+          ? prettyPrimes[order]
+          : '($order)';
+      children.add(
+        MathBlock(
+          math: ExView(
+            plain: "y$asciiPrime = $rhs",
+            pretty: "y$prettyPrime = $rhs",
+            latex: "y$asciiPrime = $rhsLatex",
+          ),
+          accent: true,
+          size: 22,
+          tooltip: l10n.t('ui.copy'),
+          onCopy: () => _copyMath(
+            context,
+            ExView(
+              plain: "y$asciiPrime = $rhs",
+              pretty: "y$prettyPrime = $rhs",
+              latex: "y$asciiPrime = $rhsLatex",
+            ),
+          ),
+        ),
+      );
+      children.add(const SizedBox(height: 12));
+      children.add(
+        MathText(
+          _numericNoteText().isEmpty
+              ? l10n.t('ui.no_closed_form_was_found_the_curves_below_are_ap')
+              : _numericNoteText(),
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      );
+      children.add(const SizedBox(height: 10));
+      children.add(
+        TypeBadge(
+          l10n.t('ui.approximate'),
+          icon: Icons.straighten_rounded,
+          tone: c.warning,
+        ),
+      );
+    } else if (result.mode == 'wronskian') {
+      children.add(SectionLabel(l10n.t('ui.wronskian_determinant')));
+      children.add(const SizedBox(height: 10));
+      if (result.wronskian != null) {
+        children.add(
+          MathBlock(
+            math: result.wronskian!,
+            accent: true,
+            size: 22,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(context, result.wronskian),
+          ),
+        );
+      }
+      children.add(const SizedBox(height: 12));
+      children.add(_independenceBanner(context));
+    } else if (result.mode == 'integral') {
+      final isDefinite = result.definite;
+      children.add(
+        SectionLabel(
+          isDefinite
+              ? l10n.t('ui.definite_integral')
+              : l10n.t('ui.indefinite_integral'),
+        ),
+      );
+      children.add(const SizedBox(height: 10));
+      final formula = _integralFormula(_decimals(context));
+      if (formula != null) {
+        children.add(
+          MathBlock(
+            math: formula,
+            accent: true,
+            size: 21,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(context, formula),
+          ),
+        );
+      }
+      if (isDefinite && result.solution != null && result.hasNumeric) {
+        children.add(const SizedBox(height: 10));
+        children.add(
+          Text(
+            '≈ ${_formatNumber(result.numericValue, decimals: _decimals(context))}',
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(fontFamily: 'DejaVu Sans Mono', letterSpacing: 0.2),
+          ),
+        );
+      }
+      if (result.divergent) {
+        children.add(const SizedBox(height: 12));
+        children.add(
+          _NoteRow(
+            icon: Icons.trending_up_rounded,
+            text: l10n.t('ui.the_integral_diverges_the_integrand_is_singular'),
+            color: c.warning,
+          ),
+        );
+      } else if (result.improper && result.singularities.isNotEmpty) {
+        children.add(const SizedBox(height: 12));
+        children.add(
+          _NoteRow(
+            icon: Icons.warning_amber_rounded,
+            text: l10n.t('ui.improper_integral_points', {
+              'points': result.singularities.join(', '),
+            }),
+            color: c.muted,
+          ),
+        );
+      }
+    } else if (result.mode == 'limit') {
+      children.add(SectionLabel(l10n.t('ui.limit')));
+      children.add(const SizedBox(height: 10));
+      final f = result.normalized;
+      final v = result.variable.isEmpty ? 'x' : result.variable;
+      final a = result.point.isEmpty ? '0' : result.point;
+      final aTex = result.pointLatex.isEmpty ? a : result.pointLatex;
+      final sub = result.side == 'left'
+          ? '$a^-'
+          : (result.side == 'right' ? '$a^+' : a);
+      String rhsLatex;
+      String rhsPretty;
+      if (result.solution != null) {
+        rhsLatex = result.solution!.latex;
+        rhsPretty = result.solution!.pretty;
+      } else if (result.limitInfinite) {
+        rhsLatex = result.limitSign < 0 ? '-\\infty' : '\\infty';
+        rhsPretty = result.limitSign < 0 ? '−∞' : '∞';
+      } else if (result.hasNumeric) {
+        rhsLatex =
+            '\\approx ${_formatNumber(result.numericValue, decimals: _decimals(context))}';
+        rhsPretty =
+            '≈ ${_formatNumber(result.numericValue, decimals: _decimals(context))}';
+      } else {
+        rhsLatex = '\\text{does not exist}';
+        rhsPretty = l10n.t('ui.does_not_exist');
+      }
+      final bodyLatex = f == null ? '' : f.latex;
+      final bodyPretty = f == null ? '' : f.pretty;
+      final subTex = result.side == 'left'
+          ? '$aTex^-'
+          : (result.side == 'right' ? '$aTex^+' : aTex);
+      final formula = ExView(
+        plain: 'lim $v -> $sub  $bodyPretty  = $rhsPretty',
+        pretty: 'lim $v → $sub  ($bodyPretty) = $rhsPretty',
+        latex: '\\lim_{$v \\to $subTex} $bodyLatex = $rhsLatex',
+      );
+      children.add(
+        MathBlock(
+          math: formula,
+          accent: true,
+          size: 21,
+          tooltip: l10n.t('ui.copy'),
+          onCopy: () => _copyMath(context, formula),
+        ),
+      );
+      if (result.side == 'both' &&
+          (result.leftExists ||
+              result.rightExists ||
+              result.leftInfinite ||
+              result.rightInfinite)) {
+        children.add(const SizedBox(height: 12));
+        children.add(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              TypeBadge(
+                '${l10n.t('ui.left_2')}: ${_limitSideBadge(result.leftValue, result.leftInfinite, result.leftSign)}',
+                icon: Icons.west_rounded,
+                tone: c.muted,
+              ),
+              TypeBadge(
+                '${l10n.t('ui.right_2')}: ${_limitSideBadge(result.rightValue, result.rightInfinite, result.rightSign)}',
+                icon: Icons.east_rounded,
+                tone: c.muted,
+              ),
+            ],
+          ),
+        );
+      }
+      if (result.laws.isNotEmpty) {
+        children.add(const SizedBox(height: 12));
+        children.add(
+          MathText(
+            '${l10n.t('ui.rules')}: ${result.laws.map((e) => _lawName(e)).join(' · ')}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        );
+      }
+    } else if (result.mode == 'continuity') {
+      final v = result.variable.isEmpty ? 'x' : result.variable;
+      final a = result.point.isEmpty ? '0' : result.point;
+      final aTex = result.pointLatex.isEmpty ? a : result.pointLatex;
+      final verdict = result.continuous
+          ? l10n.t('ui.continuous_at_this_point')
+          : _discontinuityName(result.discontinuity);
+      children.add(SectionLabel(l10n.t('ui.continuity')));
+      children.add(const SizedBox(height: 10));
+      children.add(
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            color: result.continuous ? c.accentSoft : c.warningSoft,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: (result.continuous ? c.accent : c.warning).withValues(
+                alpha: 0.3,
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                result.continuous
+                    ? Icons.check_circle_rounded
+                    : Icons.info_rounded,
+                size: 19,
+                color: result.continuous ? c.success : c.warning,
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  verdict,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      children.add(const SizedBox(height: 12));
+      final lines = <ExView>[
+        ExView(
+          plain:
+              'lim $v -> $a-  f = ${_limitSideText(result.leftValue, result.leftInfinite, result.leftSign)}',
+          pretty:
+              'lim $v → $a⁻  f($v) = ${_limitSideText(result.leftValue, result.leftInfinite, result.leftSign)}',
+          latex:
+              '\\lim_{$v \\to $aTex^-} f($v) = ${_limitSideLatex(result.leftValue, result.leftInfinite, result.leftSign)}',
+        ),
+        ExView(
+          plain:
+              'lim $v -> $a+  f = ${_limitSideText(result.rightValue, result.rightInfinite, result.rightSign)}',
+          pretty:
+              'lim $v → $a⁺  f($v) = ${_limitSideText(result.rightValue, result.rightInfinite, result.rightSign)}',
+          latex:
+              '\\lim_{$v \\to $aTex^+} f($v) = ${_limitSideLatex(result.rightValue, result.rightInfinite, result.rightSign)}',
+        ),
+        ExView(
+          plain: 'f($a) = ${result.valueAt?.plain ?? 'undefined'}',
+          pretty: 'f($a) = ${result.valueAt?.pretty ?? l10n.t('ui.undefined')}',
+          latex: 'f($aTex) = ${result.valueAt?.latex ?? '\\text{undefined}'}',
+        ),
+      ];
+      for (final line in lines) {
+        children.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: MathBlock(math: line, size: 18),
+          ),
+        );
+      }
+    } else if (result.mode == 'derivative') {
+      children.add(SectionLabel(l10n.t('ui.derivative')));
+      children.add(const SizedBox(height: 10));
+      final formula = _derivativeFormula();
+      if (formula != null) {
+        children.add(
+          MathBlock(
+            math: formula,
+            accent: true,
+            size: 21,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(context, formula),
+          ),
+        );
+      }
+    } else if (result.mode == 'behaviour') {
+      children.addAll(_behaviourAnswer(context));
+    } else if (result.mode == 'tangent') {
+      children.addAll(_tangentAnswer(context));
+    } else if (result.mode == 'optimize') {
+      children.addAll(_optimiseAnswer(context));
+    } else if (result.mode == 'related_rates') {
+      children.addAll(_relatedRatesAnswer(context));
+    } else if (result.mode == 'mvt' ||
+        result.mode == 'cauchy' ||
+        result.mode == 'lhopital') {
+      children.addAll(_theoremAnswer(context));
+    } else if (result.mode == 'envelope') {
+      children.add(SectionLabel(l10n.t('ui.envelope_of_the_family')));
+      children.add(const SizedBox(height: 10));
+      if (result.envelope.isEmpty) {
+        children.add(
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: c.cardAlt,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.line),
+            ),
+            child: Text(l10n.t('ui.this_family_has_no_envelope')),
+          ),
+        );
+      } else {
+        for (var i = 0; i < result.envelope.length; i++) {
+          final curve = result.envelope[i];
+          children.add(
+            Padding(
+              padding: EdgeInsets.only(
+                bottom: i == result.envelope.length - 1 ? 0 : 8,
+              ),
+              child: MathBlock(
+                math: ExView(
+                  plain: '${curve.plain} = 0',
+                  pretty: '${curve.pretty} = 0',
+                  latex: '${curve.latex} = 0',
+                ),
+                accent: true,
+                size: 21,
+                tooltip: l10n.t('ui.copy'),
+                onCopy: () => _copyMath(context, curve),
+              ),
+            ),
+          );
+        }
+      }
+      if (result.parametricAvailable) {
+        children.add(const SizedBox(height: 14));
+        children.add(SectionLabel(l10n.t('ui.parametric_solution')));
+        if (result.paramX != null) {
+          children.add(const SizedBox(height: 8));
+          children.add(
+            _labelledMath('x(${result.paramName})', result.paramX!, context),
+          );
+        }
+        if (result.paramY != null) {
+          children.add(const SizedBox(height: 8));
+          children.add(
+            _labelledMath('y(${result.paramName})', result.paramY!, context),
+          );
+        }
+      }
+      if (result.orthogonal != null) {
+        final o = result.orthogonal!;
+        final expression = result.orthogonalExplicit
+            ? 'y = ${o.pretty}'
+            : '${o.pretty} = C';
+        children.add(const SizedBox(height: 16));
+        children.add(SectionLabel(l10n.t('ui.orthogonal_trajectories')));
+        children.add(const SizedBox(height: 10));
+        children.add(
+          MathBlock(
+            math: ExView(
+              plain: result.orthogonalExplicit
+                  ? 'y = ${o.plain}'
+                  : '${o.plain} = C',
+              pretty: expression,
+              latex: result.orthogonalExplicit
+                  ? 'y = ${o.latex}'
+                  : '${o.latex} = C',
+            ),
+            accent: true,
+            size: 20,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(context, o),
+          ),
+        );
+      }
+    } else if (result.mode == 'orthogonal' || result.mode == 'oblique') {
+      final t = result.trajectorySolution;
+      if (t != null) {
+        final explicit = result.trajectoryIsExplicit;
+        final oblique = result.mode == 'oblique';
+        children.add(
+          SectionLabel(
+            oblique
+                ? l10n.t('ui.oblique_trajectories')
+                : l10n.t('ui.orthogonal_trajectories'),
+          ),
+        );
+        children.add(const SizedBox(height: 10));
+        final latex = explicit ? 'y = ${t.latex}' : '${t.latex} = C';
+        final pretty = explicit ? 'y = ${t.pretty}' : '${t.pretty} = C';
+        final plain = explicit ? 'y = ${t.plain}' : '${t.plain} = C';
+        children.add(
+          MathBlock(
+            math: ExView(plain: plain, pretty: pretty, latex: latex),
+            accent: true,
+            size: 21,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(
+              context,
+              ExView(plain: plain, pretty: pretty, latex: latex),
+            ),
+          ),
+        );
+        if (oblique) {
+          children.add(const SizedBox(height: 12));
+          children.add(
+            _NoteRow(
+              icon: Icons.straighten_rounded,
+              text: l10n.t('ui.oblique_angle', {
+                'angle': _angleText(result.trajectoryAngle),
+              }),
+              color: c.muted,
+            ),
+          );
+        }
+      }
+    } else if (result.mode == 'taylor') {
+      children.add(
+        SectionLabel(
+          result.application == 'maclaurin'
+              ? l10n.t('ui.maclaurin_polynomial')
+              : l10n.t('ui.taylor_polynomial'),
+        ),
+      );
+      children.add(const SizedBox(height: 10));
+      if (result.polynomial != null) {
+        children.add(
+          MathBlock(
+            math: result.polynomial!,
+            accent: true,
+            size: 21,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(context, result.polynomial),
+          ),
+        );
+      }
+      if (result.coefficients.isNotEmpty) {
+        children.add(const SizedBox(height: 14));
+        children.add(SectionLabel(l10n.t('ui.coefficients')));
+        children.add(const SizedBox(height: 8));
+        children.add(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < result.coefficients.length; i++)
+                TypeBadge(
+                  '\$c_{$i} = ${result.coefficients[i].latex}\$',
+                  icon: Icons.tag_rounded,
+                ),
+            ],
+          ),
+        );
+      }
+      if (result.remainder != null) {
+        children.add(const SizedBox(height: 14));
+        children.add(SectionLabel(l10n.t('ui.lagrange_remainder')));
+        children.add(const SizedBox(height: 8));
+        children.add(MathBlock(math: result.remainder!, size: 17));
+      }
+    } else if (result.mode == 'integral_apps') {
+      final label = switch (result.application) {
+        'volume' => l10n.t('ui.volume_of_revolution'),
+        'arc_length' => l10n.t('ui.arc_length'),
+        _ => l10n.t('ui.area_between_curves'),
+      };
+      children.add(SectionLabel(label));
+      children.add(const SizedBox(height: 10));
+      final answer = result.value ?? result.solution;
+      if (answer != null) {
+        children.add(
+          MathBlock(
+            math: answer,
+            accent: true,
+            size: 21,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(context, answer),
+          ),
+        );
+      }
+      if (result.hasNumeric) {
+        children.add(const SizedBox(height: 10));
+        children.add(
+          Text(
+            '≈ ${_formatNumber(result.numericValue, decimals: _decimals(context))}',
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(fontFamily: 'DejaVu Sans Mono', letterSpacing: 0.2),
+          ),
+        );
+      }
+      if (result.integrand != null) {
+        children.add(const SizedBox(height: 14));
+        children.add(SectionLabel(l10n.t('ui.integrand')));
+        children.add(const SizedBox(height: 8));
+        children.add(MathBlock(math: result.integrand!, size: 17));
+      }
+    } else if (result.mode == 'partial') {
+      if (result.functionValue != null) {
+        children.add(
+          SectionLabel(
+            l10n.t('ui.value_at_the_point') +
+                (result.pointLabel.isEmpty ? '' : ' ${result.pointLabel}'),
+          ),
+        );
+        children.add(const SizedBox(height: 8));
+        children.add(MathBlock(math: result.functionValue!, size: 18));
+        children.add(const SizedBox(height: 14));
+      }
+      if (result.gradient.isNotEmpty) {
+        children.add(SectionLabel(l10n.t('ui.gradient')));
+        children.add(const SizedBox(height: 10));
+        children.add(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < result.gradient.length; i++)
+                TypeBadge(
+                  _gradientLatex(i, result.gradient[i]),
+                  icon: Icons.north_east_rounded,
+                ),
+            ],
+          ),
+        );
+        children.add(const SizedBox(height: 14));
+      }
+      if (result.partials.isNotEmpty) {
+        children.add(SectionLabel(l10n.t('ui.partial_derivatives')));
+        children.add(const SizedBox(height: 8));
+        for (final p in result.partials) {
+          if (p.value == null) continue;
+          children.add(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 64,
+                    child: MathText(
+                      '\$${_partialLabel(p.label)}\$',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: c.muted),
+                    ),
+                  ),
+                  Expanded(child: MathBlock(math: p.value!, size: 17)),
+                ],
+              ),
+            ),
+          );
+        }
+      }
+      if (result.laplacian != null) {
+        children.add(const SizedBox(height: 8));
+        children.add(SectionLabel(l10n.t('ui.laplacian')));
+        children.add(const SizedBox(height: 8));
+        children.add(MathBlock(math: result.laplacian!, size: 17));
+      }
+      if (result.directional != null) {
+        children.add(const SizedBox(height: 14));
+        children.add(SectionLabel(l10n.t('ui.directional_derivative')));
+        children.add(const SizedBox(height: 8));
+        children.add(
+          MathBlock(math: result.directional!, accent: true, size: 19),
+        );
+      }
+    } else if (result.mode == 'series') {
+      final converges = result.seriesVerdict == 'converges';
+      final inconclusive = result.seriesVerdict == 'inconclusive';
+      children.add(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            TypeBadge(
+              inconclusive
+                  ? l10n.t('ui.inconclusive')
+                  : converges
+                  ? l10n.t('ui.converges')
+                  : l10n.t('ui.diverges_2'),
+              icon: inconclusive
+                  ? Icons.help_outline_rounded
+                  : converges
+                  ? Icons.check_circle_outline_rounded
+                  : Icons.cancel_outlined,
+              tone: inconclusive
+                  ? c.warning
+                  : converges
+                  ? c.success
+                  : Theme.of(context).colorScheme.error,
+            ),
+            if (result.seriesTest.isNotEmpty)
+              TypeBadge(
+                _seriesTestLabel(result.seriesTest),
+                icon: Icons.rule_rounded,
+              ),
+          ],
+        ),
+      );
+      children.add(const SizedBox(height: 14));
+      if (result.seriesSum != null) {
+        children.add(SectionLabel(l10n.t('ui.exact_sum')));
+        children.add(const SizedBox(height: 10));
+        children.add(
+          MathBlock(
+            math: result.seriesSum!,
+            accent: true,
+            size: 21,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(context, result.seriesSum),
+          ),
+        );
+      } else {
+        children.add(SectionLabel(l10n.t('ui.numeric_partial_sum')));
+        children.add(const SizedBox(height: 8));
+        children.add(
+          Text(
+            _formatNumber(result.partialSum, decimals: _decimals(context)),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontFamily: 'DejaVu Sans Mono'),
+          ),
+        );
+      }
+    } else if (result.mode == 'solve') {
+      // Universal solver: an equation reports every root it found, while a
+      // bare expression reports its simplified form.
+      final roots = result.roots;
+      final answer = result.solution;
+      final hasRoots = roots.isNotEmpty;
+      children.add(
+        SectionLabel(
+          l10n.t(hasRoots ? 'ui.roots' : 'ui.simplified'),
+          icon: hasRoots ? Icons.checklist_rounded : Icons.short_text_rounded,
+        ),
+      );
+      children.add(const SizedBox(height: 10));
+      if (hasRoots) {
+        for (var i = 0; i < roots.length; i++) {
+          children.add(
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+              child: MathBlock(
+                math: roots[i],
+                accent: true,
+                size: 22,
+                tooltip: l10n.t('ui.copy'),
+                onCopy: () => _copyMath(context, roots[i]),
+              ),
+            ),
+          );
+        }
+      } else if (answer != null) {
+        children.add(
+          MathBlock(
+            math: answer,
+            accent: true,
+            size: 22,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(context, answer),
+          ),
+        );
+      }
+    } else if (result.mode == 'topic') {
+      // Curriculum topics already contain the finished answer.  They are not
+      // ODE families, so never append the implicit `= C` suffix here.
+      final primary = result.primary;
+      children.add(
+        SectionLabel(
+          l10n.t('ui.simplest_answer'),
+          icon: Icons.short_text_rounded,
+        ),
+      );
+      if (result.typeEn.isNotEmpty && result.typeEn != 'topic') {
+        final typeKey = 'ui.type.${result.typeId}';
+        final typeLabel = l10n.has(typeKey)
+            ? l10n.t(typeKey)
+            : (l10n.isFa ? result.typeFa : result.typeEn);
+        children.add(const SizedBox(height: 8));
+        children.add(TypeBadge(typeLabel, icon: Icons.sell_outlined));
+      }
+      children.add(const SizedBox(height: 10));
+      final numericText = _formatNumber(
+        result.numericValue,
+        decimals: _decimals(context),
+      );
+      if (primary != null) {
+        children.add(
+          MathBlock(
+            math: primary,
+            accent: true,
+            size: 22,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(context, primary),
+          ),
+        );
+      } else if (result.hasNumeric) {
+        final numericFormula = ExView(
+          plain: '≈ $numericText',
+          pretty: '≈ $numericText',
+          latex: '\\approx $numericText',
+        );
+        children.add(
+          MathBlock(
+            math: numericFormula,
+            accent: true,
+            size: 22,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(context, numericFormula),
+          ),
+        );
+      }
+      final answerIsNumeric =
+          primary != null &&
+          double.tryParse(primary.plain.replaceAll('−', '-')) != null;
+      if (result.hasNumeric && result.point.isNotEmpty && !answerIsNumeric) {
+        children.add(const SizedBox(height: 12));
+        children.add(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: c.cardAlt,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: c.line),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.pin_rounded, size: 17, color: c.accent),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: MathText(
+                    '${l10n.t('ui.at')} \$${result.pointLatex.isEmpty ? result.point : result.pointLatex}\$: $numericText',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      if (result.numericOnly || result.numericNote.isNotEmpty) {
+        children.add(const SizedBox(height: 12));
+        children.add(
+          TypeBadge(
+            l10n.t('ui.numeric_evidence'),
+            icon: Icons.straighten_rounded,
+            tone: c.warning,
+          ),
+        );
+        if (result.numericNote.isNotEmpty) {
+          children.add(const SizedBox(height: 8));
+          children.add(
+            MathText(
+              _numericNoteText(),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(height: 1.6, color: c.muted),
+            ),
+          );
+        }
+      }
+      if (result.functions.isNotEmpty) {
+        children.add(const SizedBox(height: 16));
+        children.add(
+          SectionLabel(
+            l10n.t('ui.computed_results'),
+            icon: Icons.table_chart_outlined,
+          ),
+        );
+        children.add(const SizedBox(height: 8));
+        children.add(_functionsBlock(context));
+      }
+    } else {
+      final primary = result.primary;
+      if (primary != null) {
+        children.add(
+          SectionLabel(
+            result.isExplicit
+                ? l10n.t('ui.explicit_solution')
+                : l10n.t('ui.general_solution'),
+          ),
+        );
+        children.add(const SizedBox(height: 10));
+        final expression = result.isExplicit
+            ? 'y = ${primary.pretty}'
+            : '${primary.pretty} = C';
+        final plain = result.isExplicit
+            ? 'y = ${primary.plain}'
+            : '${primary.plain} = C';
+        final latex = result.isExplicit
+            ? 'y = ${primary.latex}'
+            : '${primary.latex} = C';
+        children.add(
+          MathBlock(
+            math: ExView(plain: plain, pretty: expression, latex: latex),
+            accent: true,
+            size: 22,
+            tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(
+              context,
+              ExView(plain: plain, pretty: expression, latex: latex),
+            ),
+          ),
+        );
+      }
+      if (result.parametricAvailable) {
+        children.add(const SizedBox(height: 14));
+        children.add(SectionLabel(l10n.t('ui.parametric_solution')));
+        if (result.paramX != null) {
+          children.add(const SizedBox(height: 8));
+          children.add(
+            _labelledMath('x(${result.paramName})', result.paramX!, context),
+          );
+        }
+        if (result.paramY != null) {
+          children.add(const SizedBox(height: 8));
+          children.add(
+            _labelledMath('y(${result.paramName})', result.paramY!, context),
+          );
+        }
+      }
+      if (result.singular.isNotEmpty) {
+        children.add(const SizedBox(height: 14));
+        children.add(SectionLabel(l10n.t('ui.singular_solutions')));
+        for (final s in result.singular) {
+          children.add(
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: MathBlock(math: s, size: 16),
+            ),
+          );
+        }
+      }
+    }
+
+    return SoftCard(
+      borderColor: result.numericOnly && result.mode != 'topic'
+          ? c.warning.withValues(alpha: 0.45)
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
+
+  /// Engine-computed tables and label/value lines.
+  ///
+  /// The strings arrive as raw text with `\t`-separated columns and `\n`
+  /// rows, so they stay left-to-right and monospace even in an RTL locale.
+  Widget _functionsBlock(BuildContext context) {
+    final c = context.colors;
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+      fontFamily: 'DejaVu Sans Mono',
+      fontSize: 12.5,
+      height: 1.55,
+      color: c.text,
+    );
+    final rows = <Widget>[];
+    for (var i = 0; i < result.functions.length; i++) {
+      final entry = result.functions[i];
+      final latex = i < result.functionsLatex.length
+          ? result.functionsLatex[i]
+          : '';
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: 8));
+      final isMath = latex.isNotEmpty;
+      rows.add(
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: c.cardAlt,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.line),
+          ),
+          child: isMath
+              ? MathInline(
+                  math: ExView(plain: entry, pretty: entry, latex: latex),
+                  size: 15,
+                )
+              : SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Text(
+                    entry.replaceAll('\t', '    '),
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.left,
+                    style: style,
+                  ),
+                ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
+    );
+  }
+
+  /// Behaviour analysis: the two derivatives plus the point tables.
+  List<Widget> _behaviourAnswer(BuildContext context) {
+    final out = <Widget>[];
+    if (result.derivative != null) {
+      out.add(SectionLabel(l10n.t('ui.first_derivative_f')));
+      out.add(const SizedBox(height: 10));
+      out.add(
+        MathBlock(
+          math: result.derivative!,
+          accent: true,
+          size: 20,
+          tooltip: l10n.t('ui.copy'),
+          onCopy: () => _copyMath(context, result.derivative),
+        ),
+      );
+      out.add(const SizedBox(height: 14));
+    }
+    if (result.secondDerivative != null) {
+      out.add(SectionLabel(l10n.t('ui.second_derivative_f')));
+      out.add(const SizedBox(height: 10));
+      out.add(
+        MathBlock(
+          math: result.secondDerivative!,
+          size: 18,
+          tooltip: l10n.t('ui.copy'),
+          onCopy: () => _copyMath(context, result.secondDerivative),
+        ),
+      );
+      out.add(const SizedBox(height: 14));
+    }
+    if (result.critical.isNotEmpty) {
+      out.add(SectionLabel(l10n.t('ui.critical_points')));
+      out.add(const SizedBox(height: 10));
+      out.add(
+        PointTable(
+          points: result.critical,
+          l10n: l10n,
+          kindLabels: {
+            'maximum': l10n.t('ui.maximum'),
+            'minimum': l10n.t('ui.minimum'),
+            'inflection': l10n.t('ui.flat_point'),
+            'singular': l10n.t('ui.undefined'),
+            'undecided': l10n.t('ui.undecided'),
+          },
+        ),
+      );
+      out.add(const SizedBox(height: 14));
+    }
+    if (result.inflections.isNotEmpty) {
+      out.add(SectionLabel(l10n.t('ui.inflection_points')));
+      out.add(const SizedBox(height: 10));
+      out.add(
+        PointTable(
+          points: result.inflections,
+          l10n: l10n,
+          kindLabels: {'inflection': l10n.t('ui.inflection')},
+        ),
+      );
+      out.add(const SizedBox(height: 14));
+    }
+    if (result.pieces.isNotEmpty) {
+      out.add(SectionLabel(l10n.t('ui.monotonicity')));
+      out.add(const SizedBox(height: 10));
+      out.add(MonotoneStrip(pieces: result.pieces, l10n: l10n));
+    }
+    return out;
+  }
+
+  /// Tangent and normal: both line equations, side by side with the slopes.
+  List<Widget> _tangentAnswer(BuildContext context) {
+    final out = <Widget>[];
+    if (result.value != null) {
+      out.add(
+        _valueLine(context, l10n.t('ui.value_at_the_point_f_a'), result.value!),
+      );
+      out.add(const SizedBox(height: 8));
+    }
+    if (result.slope != null) {
+      out.add(
+        _valueLine(context, l10n.t('ui.tangent_slope_f_a'), result.slope!),
+      );
+      out.add(const SizedBox(height: 14));
+    }
+    if (result.tangent != null) {
+      out.add(SectionLabel(l10n.t('ui.tangent_line')));
+      out.add(const SizedBox(height: 10));
+      final formula = ExView(
+        plain: 'y = ${result.tangent!.plain}',
+        pretty: 'y = ${result.tangent!.pretty}',
+        latex: 'y = ${result.tangent!.latex}',
+      );
+      out.add(
+        MathBlock(
+          math: formula,
+          accent: true,
+          size: 21,
+          tooltip: l10n.t('ui.copy'),
+          onCopy: () => _copyMath(context, formula),
+        ),
+      );
+      out.add(const SizedBox(height: 14));
+    }
+    if (result.normal != null) {
+      out.add(SectionLabel(l10n.t('ui.normal_line')));
+      out.add(const SizedBox(height: 10));
+      final vertical = result.normalSlope == null;
+      final latex = vertical
+          ? 'x = ${result.normal!.latex}'
+          : 'y = ${result.normal!.latex}';
+      final pretty = vertical
+          ? 'x = ${result.normal!.pretty}'
+          : 'y = ${result.normal!.pretty}';
+      final plain = vertical
+          ? 'x = ${result.normal!.plain}'
+          : 'y = ${result.normal!.plain}';
+      final formula = ExView(plain: plain, pretty: pretty, latex: latex);
+      out.add(
+        MathBlock(
+          math: formula,
+          accent: true,
+          size: 21,
+          tooltip: l10n.t('ui.copy'),
+          onCopy: () => _copyMath(context, formula),
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// Optimisation: the extreme values and where they occur.
+  List<Widget> _optimiseAnswer(BuildContext context) {
+    final out = <Widget>[];
+    out.add(SectionLabel(l10n.t('ui.extreme_values')));
+    out.add(const SizedBox(height: 12));
+    if (result.maximum != null && result.maximumAt != null) {
+      out.add(
+        _labelledMath(
+          l10n.t('ui.maximum_2'),
+          ExView(
+            plain: 'f(${result.maximumAt!.plain}) = ${result.maximum!.plain}',
+            pretty:
+                'f(${result.maximumAt!.pretty}) = ${result.maximum!.pretty}',
+            latex: 'f(${result.maximumAt!.latex}) = ${result.maximum!.latex}',
+          ),
+          context,
+        ),
+      );
+      out.add(const SizedBox(height: 8));
+    }
+    if (result.minimum != null && result.minimumAt != null) {
+      out.add(
+        _labelledMath(
+          l10n.t('ui.minimum_2'),
+          ExView(
+            plain: 'f(${result.minimumAt!.plain}) = ${result.minimum!.plain}',
+            pretty:
+                'f(${result.minimumAt!.pretty}) = ${result.minimum!.pretty}',
+            latex: 'f(${result.minimumAt!.latex}) = ${result.minimum!.latex}',
+          ),
+          context,
+        ),
+      );
+      out.add(const SizedBox(height: 8));
+    }
+    if (result.candidates.isNotEmpty) {
+      out.add(const SizedBox(height: 8));
+      out.add(SectionLabel(l10n.t('ui.candidates_compared')));
+      out.add(const SizedBox(height: 10));
+      out.add(
+        PointTable(
+          points: result.candidates,
+          l10n: l10n,
+          kindLabels: {
+            'stationary': l10n.t('ui.stationary'),
+            'endpoint': l10n.t('ui.endpoint'),
+          },
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// Related rates: the isolated rate and, when known, its numeric value.
+  List<Widget> _relatedRatesAnswer(BuildContext context) {
+    final out = <Widget>[];
+    if (result.solution != null) {
+      out.add(SectionLabel(l10n.t('ui.isolated_rate')));
+      out.add(const SizedBox(height: 10));
+      out.add(
+        MathBlock(
+          math: result.solution!,
+          accent: true,
+          size: 21,
+          tooltip: l10n.t('ui.copy'),
+          onCopy: () => _copyMath(context, result.solution),
+        ),
+      );
+      out.add(const SizedBox(height: 14));
+    }
+    if (result.hasNumeric) {
+      out.add(
+        _valueLine(
+          context,
+          l10n.t('ui.at_this_instant'),
+          ExView(
+            plain: _formatNumber(
+              result.numericValue,
+              decimals: _decimals(context),
+            ),
+            pretty: _formatNumber(
+              result.numericValue,
+              decimals: _decimals(context),
+            ),
+            latex:
+                '\\approx ${_formatNumber(result.numericValue, decimals: _decimals(context)).replaceAll('−', '-')}',
+          ),
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// Mean value and L'Hôpital: the promised point or the limit.
+  List<Widget> _theoremAnswer(BuildContext context) {
+    final out = <Widget>[];
+    if (result.mode == 'lhopital') {
+      out.add(SectionLabel(l10n.t('ui.limit')));
+      out.add(const SizedBox(height: 10));
+      String latex;
+      String pretty;
+      if (result.solution != null) {
+        latex = result.solution!.latex;
+        pretty = result.solution!.pretty;
+      } else if (result.limitInfinite) {
+        latex = result.limitSign < 0 ? '-\\infty' : '\\infty';
+        pretty = result.limitSign < 0 ? '−∞' : '∞';
+      } else {
+        latex = '\\text{does not exist}';
+        pretty = l10n.t('ui.does_not_exist');
+      }
+      out.add(
+        MathBlock(
+          math: ExView(plain: pretty, pretty: pretty, latex: latex),
+          accent: true,
+          size: 22,
+        ),
+      );
+      return out;
+    }
+    if (result.slope != null) {
+      out.add(_valueLine(context, l10n.t('ui.secant_slope'), result.slope!));
+      out.add(const SizedBox(height: 10));
+    }
+    if (result.points.isNotEmpty) {
+      out.add(SectionLabel(l10n.t('ui.point_guaranteed_by_the_theorem')));
+      out.add(const SizedBox(height: 10));
+      for (var i = 0; i < result.points.length; i++) {
+        final point = result.points[i];
+        final value = i < result.pointValues.length
+            ? result.pointValues[i]
+            : null;
+        final pretty = value == null
+            ? 'c = ${point.pretty}'
+            : 'c = ${point.pretty},  f(c) = ${value.pretty}';
+        final latex = value == null
+            ? 'c = ${point.latex}'
+            : 'c = ${point.latex}, \\quad f(c) = ${value.latex}';
+        out.add(
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: i == result.points.length - 1 ? 0 : 8,
+            ),
+            child: MathBlock(
+              math: ExView(plain: pretty, pretty: pretty, latex: latex),
+              accent: true,
+              size: 20,
+            ),
+          ),
+        );
+      }
+    }
+    return out;
+  }
+
+  Widget _valueLine(BuildContext context, String label, ExView math) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 160,
+          child: MathText(label, style: Theme.of(context).textTheme.bodySmall),
+        ),
+        Expanded(child: MathInline(math: math, size: 16)),
+      ],
+    );
+  }
+
+  Widget _labelledMath(String label, ExView math, BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 74,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: MathText(
+              label,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ),
+        Expanded(child: MathBlock(math: math, size: 18)),
+      ],
+    );
+  }
+
+  Widget _independenceBanner(BuildContext context) {
+    final c = context.colors;
+    final ok = result.independent;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: ok ? c.accentSoft : c.warningSoft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: (ok ? c.accent : c.warning).withValues(alpha: 0.25),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            ok ? Icons.check_circle_rounded : Icons.info_rounded,
+            size: 19,
+            color: ok ? c.success : c.warning,
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: MathText(
+              ok
+                  ? l10n.t(
+                      'ui.the_functions_are_linearly_independent_on_the_in',
+                    )
+                  : l10n.t(
+                      'ui.the_wronskian_is_zero_the_functions_are_linearly',
+                    ),
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stepsCard(BuildContext context) {
+    return _StepsCard(
+      result: result,
+      l10n: l10n,
+      typeName: _typeName(),
+      onCopy: (m) => _copyMath(context, m),
+    );
+  }
+
+  Widget _checkBody(BuildContext context, CheckView check) {
+    final style = Theme.of(context).textTheme.bodyMedium;
+    final legacy =
+        check.nameKey.isEmpty &&
+        check.detailKey.isEmpty &&
+        check.detailMath == null;
+    if (legacy) {
+      return MathText('${check.name}: ${check.detail}', style: style);
+    }
+    final children = <Widget>[];
+    if (check.nameKey.isNotEmpty) {
+      children.add(
+        LocalizedSentence(
+          l10n: l10n,
+          messageKey: check.nameKey,
+          params: check.params,
+          style: style,
+        ),
+      );
+    } else if (check.name.isNotEmpty) {
+      children.add(MathText(check.name, style: style));
+    }
+    if (check.detailMath != null) {
+      children.add(const SizedBox(height: 4));
+      children.add(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MathInline(math: check.detailMath!),
+        ),
+      );
+    }
+    if (check.detailKey.isNotEmpty) {
+      children.add(const SizedBox(height: 2));
+      children.add(
+        LocalizedSentence(
+          l10n: l10n,
+          messageKey: check.detailKey,
+          params: check.params,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      );
+    } else if (check.detail.isNotEmpty && check.detailMath == null) {
+      children.add(MathText(check.detail, style: style));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
+  }
+
+  /// Warnings and assumptions. The substitution checks themselves are the
+  /// last node of the solution path, so this card only carries the notes.
+  Widget _checksCard(BuildContext context, {bool includeChecks = true}) {
+    final c = context.colors;
+    return SoftCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel(l10n.t('ui.validation'), icon: Icons.verified_outlined),
+          if (includeChecks && result.checks.isNotEmpty)
+            const SizedBox(height: 12),
+          if (includeChecks)
+            for (final check in result.checks)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      check.ok
+                          ? Icons.verified_rounded
+                          : Icons.error_outline_rounded,
+                      size: 19,
+                      color: check.ok ? c.success : c.warning,
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(child: _checkBody(context, check)),
+                  ],
+                ),
+              ),
+          if (result.warnings.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final w in result.warnings)
+              _NoteRow(
+                icon: Icons.info_outline_rounded,
+                text: l10n.t(w),
+                color: c.warning,
+              ),
+          ],
+          if (result.assumptions.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final a in result.assumptions)
+              _NoteRow(
+                icon: Icons.rule_rounded,
+                text: l10n.t(a),
+                color: c.muted,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+String _methodName(String id, L10n l10n) {
+  final key = 'ui.method.$id';
+  if (l10n.has(key)) return l10n.t(key);
+  final typeKey = 'ui.type.$id';
+  if (l10n.has(typeKey)) return l10n.t(typeKey);
+  return id;
+}
+
+/// Why the engine picked this method, in one sentence. Empty when the method
+/// has no catalogue entry, so the badge simply omits the line instead of
+/// showing a raw key.
+String _methodReason(String id, L10n l10n) {
+  final key = 'ui.why.$id';
+  return l10n.has(key) ? l10n.t(key) : '';
+}
+
+/// The "how this is solved" summary that opens the solution path: the method,
+/// the standard shape of the problem, the substitution it relies on and the key
+/// formulas.  The formulas are language-free mathematics, so the same plan is
+/// accurate in every locale; only the four labels are translated.
+class _SolutionPlanBlock extends StatelessWidget {
+  const _SolutionPlanBlock({
+    required this.result,
+    required this.l10n,
+    required this.typeName,
+  });
+
+  final SolveResult result;
+  final L10n l10n;
+  final String typeName;
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = solutionPlanFor(result);
+    final methodKey = result.method.isEmpty ? '' : 'ui.method.${result.method}';
+    final methodName = methodKey.isNotEmpty && l10n.has(methodKey)
+        ? l10n.t(methodKey)
+        : result.method;
+    if (plan == null && methodName.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+
+    Widget math(String latex) => Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Math.tex(
+            latex,
+            textStyle: TextStyle(fontSize: 15, color: c.text),
+            onErrorFallback: (error) => Text(
+              latex,
+              style: TextStyle(
+                fontFamily: 'DejaVu Sans Mono',
+                fontSize: 12.5,
+                color: c.text.withValues(alpha: 0.8),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Widget label(String text) => Text(
+      text,
+      style: theme.bodySmall?.copyWith(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.2,
+        color: c.text.withValues(alpha: 0.72),
+      ),
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: c.accentSoft.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.accent.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.route_rounded, size: 16, color: c.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.t('ui.how_this_was_solved'),
+                  style: theme.titleSmall?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Flexible(
+                child: Text(
+                  methodName.isEmpty ? typeName : '$typeName · $methodName',
+                  textAlign: TextAlign.end,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.bodySmall?.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: c.accent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (plan != null && plan.form != null) ...[
+            const SizedBox(height: 10),
+            label(l10n.t('ui.standard_form')),
+            math(plan.form!),
+          ],
+          if (plan != null && plan.substitution != null) ...[
+            const SizedBox(height: 6),
+            label(l10n.t('ui.substitution')),
+            math(plan.substitution!),
+          ],
+          if (plan != null && plan.steps.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            label(l10n.t('ui.key_formulas')),
+            for (final line in plan.steps) math(line),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------ design system
+//
+// The reusable pieces named in docs/ui_design_system.md. They read the spacing
+// and radius tokens from design.dart and the colour roles from OdeColors, so a
+// screen can compose them without inventing sizes of its own.
