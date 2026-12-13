@@ -15,6 +15,7 @@
 #include "infinit/probability.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <limits>
@@ -144,7 +145,22 @@ bool parseRationalList(const std::string& text, std::vector<Rational>* out) {
 }
 
 bool parseDoubleList(const std::string& text, std::vector<double>* out) {
-    const auto tokens = splitOn(text, ',', ';');
+    // The statistics workbenches accept a column pasted from a spreadsheet:
+    // commas, semicolons, tabs, spaces and newlines all separate values.
+    std::vector<std::string> tokens;
+    std::string current;
+    for (const char ch : text) {
+        if (ch == ',' || ch == ';' ||
+            std::isspace(static_cast<unsigned char>(ch))) {
+            if (!current.empty()) {
+                tokens.push_back(current);
+                current.clear();
+            }
+        } else {
+            current.push_back(ch);
+        }
+    }
+    if (!current.empty()) tokens.push_back(current);
     if (tokens.empty()) return false;
     out->clear();
     for (const auto& token : tokens) {
@@ -1147,7 +1163,7 @@ Result regressionTopic(const TopicRequest& req) {
     if (x.size() != y.size() || x.size() < 3) return codedFailure("bad_arguments");
     RegressionResult fit;
     if (!infinit::probability::simpleLinearRegression(x, y, &fit)) {
-        return codedFailure("bad_arguments");
+        return codedFailure(fit.failure.empty() ? "bad_arguments" : fit.failure);
     }
     const double slope = fit.coefficients.size() > 1 ? fit.coefficients[1] : 0.0;
     const double intercept = fit.coefficients.empty() ? 0.0 : fit.coefficients[0];

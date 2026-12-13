@@ -375,6 +375,7 @@
  "error.ode.f8": "The characteristic roots could not be found in closed form.",
  "error.ode.f9": "This forcing term is not covered. Supported forms: polynomials, $e^{kx}$, $\\sin(bx)$, $\\cos(bx)$, and sums or polynomial products of these.",
  "error.point_not_real": "The point a must be a real number.",
+ "error.prob.collinear_design_matrix": "Die Designmatrix hat keinen vollen Rang: mindestens ein Prädiktor ist eine exakte Linearkombination der übrigen.",
  "error.related_rates_same_names": "The two quantities must have different names.",
  "error.roots_not_grouped": "The characteristic roots could not be grouped reliably.",
  "error.series_start": "The term is undefined at n = {n}. Start at n = {suggestion} instead.",

@@ -125,6 +125,13 @@ class PlotSpec {
       if (label == null || label.isEmpty) continue;
       if (seen.add(label)) out.add(label);
     }
+    // A labelled band (the mean ± one standard deviation, for instance) is a
+    // first-class part of the plot and belongs in the legend too.
+    for (final b in bands) {
+      final label = b.label;
+      if (label == null || label.isEmpty) continue;
+      if (seen.add(label)) out.add(label);
+    }
     return out;
   }
 
@@ -132,13 +139,103 @@ class PlotSpec {
     for (final s in series) {
       if (s.label == label) return s.color;
     }
+    for (final b in bands) {
+      if (b.label == label) return b.color;
+    }
     return null;
   }
 }
 
-/// A responsive plot with axes, ticks, optional domain bands, asymptotes and
-/// direction-field arrows.
-class MathPlot extends StatelessWidget {
+/// The data window and pixel rectangle a plot actually draws in.
+///
+/// The painter and the pointer readout share this geometry, so a hover always
+/// lands on the sample the reader sees under the cursor.
+class PlotFrame {
+  const PlotFrame(this.bounds, this.rect, this.xTicks, this.yTicks);
+
+  final PlotWindow bounds;
+  final Rect rect;
+  final List<double> xTicks;
+  final List<double> yTicks;
+}
+
+const double _plotMinPadLeft = 46.0;
+const double _plotPadTop = 14.0;
+const double _plotPadRight = 16.0;
+const double _plotPadBottom = 28.0;
+
+TextPainter _layoutText(String text, TextStyle style) {
+  return TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+    textAlign: TextAlign.left,
+  )..layout();
+}
+
+/// Width of one tick label, including the raised power of ten.
+double _tickLabelWidth(double value, TextStyle tickStyle) {
+  final parts = plotTickText(value);
+  final body = _layoutText(
+    parts.exponent == null ? parts.body : '${parts.body}×10',
+    tickStyle,
+  );
+  if (parts.exponent == null) return body.width;
+  final power = _layoutText(
+    parts.exponent! < 0 ? '−${parts.exponent!.abs()}' : '${parts.exponent}',
+    tickStyle.copyWith(fontSize: (tickStyle.fontSize ?? 10) * 0.72),
+  );
+  return body.width + power.width;
+}
+
+/// The frame [spec] occupies inside a canvas of [size], or null when the spec
+/// has no finite window.  Mirrors the painter's layout exactly.
+@visibleForTesting
+PlotFrame? resolvePlotFrame(
+  PlotSpec spec,
+  Size size, {
+  required TextStyle tickStyle,
+}) {
+  final bounds = resolvePlotBounds(spec);
+  if (bounds == null || !bounds.valid) return null;
+  final xTicks = plotTicks(bounds.x0, bounds.x1);
+  final yTicks = plotTicks(bounds.y0, bounds.y1);
+  var widestY = 0.0;
+  for (final value in yTicks) {
+    widestY = math.max(widestY, _tickLabelWidth(value, tickStyle));
+  }
+  final left = math.max(_plotMinPadLeft, widestY + 14);
+  final top = spec.yLabel == null ? _plotPadTop : 26.0;
+  final bottom = _plotPadBottom + (spec.xLabel == null ? 0 : 14.0);
+  final rect = Rect.fromLTRB(
+    left,
+    top,
+    math.max(left + 10, size.width - _plotPadRight),
+    math.max(top + 10, size.height - bottom),
+  );
+  return PlotFrame(bounds, rect, xTicks, yTicks);
+}
+
+class _PlotReadout {
+  const _PlotReadout({
+    required this.x,
+    required this.y,
+    required this.pixel,
+    this.label,
+  });
+
+  final double x;
+  final double y;
+  final Offset pixel;
+  final String? label;
+}
+
+/// A responsive plot with axes, ticks, optional domain bands, asymptotes,
+/// direction-field arrows and a pointer readout.
+///
+/// Hovering with a mouse (or dragging a finger) snaps to the nearest sample
+/// and shows its exact coordinates.  The distance is measured in pixels, so
+/// dense clusters and sparse tails behave the same way.
+class MathPlot extends StatefulWidget {
   const MathPlot({
     super.key,
     required this.spec,
@@ -153,17 +250,141 @@ class MathPlot extends StatelessWidget {
   final String? caption;
 
   @override
+  State<MathPlot> createState() => _MathPlotState();
+}
+
+class _MathPlotState extends State<MathPlot> {
+  // Local position of the pointer, or null when it is outside the canvas.
+  Offset? _pointer;
+
+  void _move(Offset position) {
+    if (_pointer == position) return;
+    setState(() => _pointer = position);
+  }
+
+  void _clear() {
+    if (_pointer == null) return;
+    setState(() => _pointer = null);
+  }
+
+  _PlotReadout? _nearest(PlotFrame frame, PlotSpec spec) {
+    final pointer = _pointer;
+    if (pointer == null || !frame.rect.inflate(14).contains(pointer)) {
+      return null;
+    }
+    final rect = frame.rect;
+    double bestSquared = 26 * 26;
+    _PlotReadout? found;
+
+    void consider(double x, double y, String? label) {
+      if (!x.isFinite || !y.isFinite) return;
+      final px =
+          rect.left + (x - frame.bounds.x0) / frame.bounds.xSpan * rect.width;
+      final py =
+          rect.bottom -
+          (y - frame.bounds.y0) / frame.bounds.ySpan * rect.height;
+      if (!rect.inflate(2).contains(Offset(px, py))) return;
+      final dx = px - pointer.dx;
+      final dy = py - pointer.dy;
+      final squared = dx * dx + dy * dy;
+      if (squared > bestSquared) return;
+      bestSquared = squared;
+      found = _PlotReadout(x: x, y: y, pixel: Offset(px, py), label: label);
+    }
+
+    for (final series in spec.series) {
+      final n = math.min(series.xs.length, series.ys.length);
+      // A long sampled curve does not need every point for a pixel-accurate
+      // snap; a bounded stride keeps a hover cheap.
+      final step = n > 2000 ? n ~/ 2000 + 1 : 1;
+      for (var i = 0; i < n; i += step) {
+        consider(series.xs[i], series.ys[i], series.label);
+      }
+    }
+    for (final marker in spec.markers) {
+      consider(marker.x, marker.y, marker.label);
+    }
+    return found;
+  }
+
+  Widget _readoutCard(BuildContext context, _PlotReadout readout, Size size) {
+    final c = context.colors;
+    final spec = widget.spec;
+    final xName = spec.xLabel == null || spec.xLabel!.isEmpty
+        ? 'x'
+        : spec.xLabel!;
+    final yName = readout.label == null || readout.label!.isEmpty
+        ? (spec.yLabel == null || spec.yLabel!.isEmpty ? 'y' : spec.yLabel!)
+        : readout.label!;
+    final left = (readout.pixel.dx + 12)
+        .clamp(4.0, math.max(4.0, size.width - 190))
+        .toDouble();
+    final top = (readout.pixel.dy - 58)
+        .clamp(4.0, math.max(4.0, size.height - 64))
+        .toDouble();
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Positioned(
+      left: left,
+      top: top,
+      child: IgnorePointer(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: c.line),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                yName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style?.copyWith(
+                  color: c.muted,
+                  fontSize: 10,
+                  fontFamily: 'Vazirmatn',
+                ),
+              ),
+              Text(
+                '$xName = ${_trim(readout.x)}',
+                style: style?.copyWith(fontFamily: 'Vazirmatn'),
+              ),
+              Text(
+                _trim(readout.y),
+                style: style?.copyWith(
+                  fontFamily: 'Vazirmatn',
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final spec = widget.spec;
     if (SettingsScope.maybeOf(context)?.showGraphs == false) {
       return const SizedBox.shrink();
     }
     final c = context.colors;
-    final showLegend = legend && spec.legend.isNotEmpty;
+    final showLegend = widget.legend && spec.legend.isNotEmpty;
+    final tickStyle = TextStyle(
+      color: c.muted,
+      fontSize: 10,
+      fontFamily: 'Vazirmatn',
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          height: height,
+          height: widget.height,
           decoration: BoxDecoration(
             color: c.cardAlt,
             borderRadius: BorderRadius.circular(16),
@@ -172,17 +393,54 @@ class MathPlot extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Directionality(
             textDirection: TextDirection.ltr,
-            child: CustomPaint(
-              painter: _PlotPainter(
-                spec: spec,
-                colors: c,
-                textDirection: Directionality.of(context),
-                emptyMessage:
-                    spec.emptyMessage ??
-                    L10n(Localizations.localeOf(context))
-                        .t('plot.no_finite_samples'),
-              ),
-              size: Size.infinite,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final size = Size(constraints.maxWidth, constraints.maxHeight);
+                final frame = resolvePlotFrame(
+                  spec,
+                  size,
+                  tickStyle: tickStyle,
+                );
+                final readout = frame == null ? null : _nearest(frame, spec);
+                return MouseRegion(
+                  onHover: (event) => _move(event.localPosition),
+                  onExit: (_) => _clear(),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapDown: (details) => _move(details.localPosition),
+                    onTapUp: (_) => _clear(),
+                    onTapCancel: _clear,
+                    // A horizontal drag reads the curve without stealing the
+                    // vertical scroll gesture from the page.
+                    onHorizontalDragStart: (details) =>
+                        _move(details.localPosition),
+                    onHorizontalDragUpdate: (details) =>
+                        _move(details.localPosition),
+                    onHorizontalDragEnd: (_) => _clear(),
+                    onHorizontalDragCancel: _clear,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        CustomPaint(
+                          painter: _PlotPainter(
+                            spec: spec,
+                            colors: c,
+                            textDirection: Directionality.of(context),
+                            tickStyle: tickStyle,
+                            emptyMessage:
+                                spec.emptyMessage ??
+                                L10n(Localizations.localeOf(context))
+                                    .t('plot.no_finite_samples'),
+                          ),
+                          size: Size.infinite,
+                        ),
+                        if (readout != null)
+                          _readoutCard(context, readout, size),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -211,9 +469,12 @@ class MathPlot extends StatelessWidget {
             ],
           ),
         ],
-        if (caption != null) ...[
+        if (widget.caption != null) ...[
           const SizedBox(height: 8),
-          MathText(caption!, style: Theme.of(context).textTheme.bodySmall),
+          MathText(
+            widget.caption!,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
       ],
     );
@@ -449,21 +710,17 @@ class _PlotPainter extends CustomPainter {
     required this.spec,
     required this.colors,
     required this.textDirection,
+    required this.tickStyle,
     required this.emptyMessage,
   });
 
   final PlotSpec spec;
   final OdeColors colors;
   final TextDirection textDirection;
+  final TextStyle tickStyle;
   final String emptyMessage;
 
-  static const _minPadLeft = 46.0;
-  static const _padTop = 14.0;
-  static const _padRight = 16.0;
-  static const _padBottom = 28.0;
-
-  TextStyle get _tickStyle =>
-      TextStyle(color: colors.muted, fontSize: 10, fontFamily: 'Vazirmatn');
+  TextStyle get _tickStyle => tickStyle;
 
   TextStyle get _axisLabelStyle => TextStyle(
     color: colors.muted,
@@ -474,31 +731,20 @@ class _PlotPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bounds = resolvePlotBounds(spec);
-    if (bounds == null || !bounds.valid) {
+    // Tick labels decide the left margin: a long label such as −100000 must
+    // not be cut by the frame edge.  The frame helper is shared with the
+    // pointer readout so both agree on where the plot lives.
+    final frame = resolvePlotFrame(spec, size, tickStyle: _tickStyle);
+    if (frame == null) {
       _drawEmpty(canvas, size);
       return;
     }
-
-    // Tick labels decide the left margin: a long label such as −100000 must
-    // not be cut by the frame edge.
-    final xTicks = plotTicks(bounds.x0, bounds.x1);
-    final yTicks = plotTicks(bounds.y0, bounds.y1);
+    final bounds = frame.bounds;
+    final rect = frame.rect;
+    final xTicks = frame.xTicks;
+    final yTicks = frame.yTicks;
     final xLabels = [for (final v in xTicks) _tickLabel(v)];
     final yLabels = [for (final v in yTicks) _tickLabel(v)];
-    var widestY = 0.0;
-    for (final label in yLabels) {
-      widestY = math.max(widestY, label.width);
-    }
-    final left = math.max(_minPadLeft, widestY + 14);
-    final top = spec.yLabel == null ? _padTop : 26.0;
-    final bottom = _padBottom + (spec.xLabel == null ? 0 : 14.0);
-    final rect = Rect.fromLTRB(
-      left,
-      top,
-      math.max(left + 10, size.width - _padRight),
-      math.max(top + 10, size.height - bottom),
-    );
 
     double px(double x) =>
         rect.left + (x - bounds.x0) / bounds.xSpan * rect.width;
@@ -884,13 +1130,7 @@ class _PlotPainter extends CustomPainter {
     }
   }
 
-  TextPainter _layout(String text, TextStyle style) {
-    return TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
-      textAlign: TextAlign.left,
-    )..layout();
-  }
+  TextPainter _layout(String text, TextStyle style) => _layoutText(text, style);
 
   void _text(
     Canvas canvas,
@@ -973,7 +1213,8 @@ class _PlotPainter extends CustomPainter {
   bool shouldRepaint(covariant _PlotPainter oldDelegate) =>
       oldDelegate.spec != spec ||
       oldDelegate.colors != colors ||
-      oldDelegate.textDirection != textDirection;
+      oldDelegate.textDirection != textDirection ||
+      oldDelegate.tickStyle != tickStyle;
 }
 
 /// The sentence under a failed plot. A timeout names its own cause; every
@@ -3034,6 +3275,117 @@ double _asDouble(dynamic value, [double fallback = 0]) {
 }
 
 /// Bars and a cumulative curve for an exact discrete distribution.
+/// A shaded one-standard-deviation band around the mean.
+///
+/// The label is mathematical notation («μ ± σ»), not prose, so it reads the
+/// same in every language catalogue.
+PlotBand? _meanSigmaBand(double mean, double sd, Color color) {
+  if (!mean.isFinite || !sd.isFinite || sd <= 0) return null;
+  return PlotBand(
+    interval: IntervalView(
+      lo: mean - sd,
+      hi: mean + sd,
+      loInfinite: false,
+      hiInfinite: false,
+      loOpen: false,
+      hiOpen: false,
+    ),
+    color: color,
+    label: 'μ ± σ',
+  );
+}
+
+({double mean, double sd}) _discreteMoments(
+  String family,
+  Map<String, dynamic> p,
+) {
+  double mean = 0;
+  double variance = 0;
+  switch (family) {
+    case 'geometric':
+      final probability = _asDouble(p['p'], 0.5).clamp(1e-12, 1.0);
+      mean = 1 / probability;
+      variance = (1 - probability) / (probability * probability);
+    case 'poisson':
+      mean = _asDouble(p['lambda'], 2.5);
+      variance = mean;
+    case 'negbinom':
+      final successes = _asDouble(p['successes'], 2).round();
+      final probability = _asDouble(p['p'], 0.5).clamp(1e-12, 1.0);
+      mean = successes * (1 - probability) / probability;
+      variance = successes * (1 - probability) / (probability * probability);
+    case 'hypergeometric':
+      final population = _asDouble(p['population'], 50).round();
+      final successes = _asDouble(p['successes'], 10).round();
+      final draws = _asDouble(p['draws'], 5).round();
+      if (population > 0) {
+        final share = successes / population;
+        mean = draws * share;
+        if (population > 1) {
+          variance =
+              draws *
+              share *
+              (1 - share) *
+              (population - draws) /
+              (population - 1);
+        }
+      }
+    default:
+      final n = _asDouble(p['n'], 10).round();
+      final probability = _asDouble(p['p'], 0.5).clamp(0.0, 1.0);
+      mean = n * probability;
+      variance = n * probability * (1 - probability);
+  }
+  if (!variance.isFinite || variance < 0) variance = 0;
+  return (mean: mean, sd: math.sqrt(variance));
+}
+
+({double mean, double sd}) _continuousMoments(
+  String family,
+  Map<String, dynamic> p,
+) {
+  double mean = 0;
+  double variance = 0;
+  switch (family) {
+    case 'gamma':
+      final shape = math.max(_asDouble(p['shape'], 3), 0.1);
+      final rate = math.max(_asDouble(p['rate'], 2), 0.01);
+      mean = shape / rate;
+      variance = shape / (rate * rate);
+    case 'beta':
+      final a = math.max(_asDouble(p['a'], 2), 0.05);
+      final b = math.max(_asDouble(p['b'], 3), 0.05);
+      mean = a / (a + b);
+      variance = a * b / ((a + b) * (a + b) * (a + b + 1));
+    case 'chi2':
+      final df = math.max(_asDouble(p['df'], 4), 0.5);
+      mean = df;
+      variance = 2 * df;
+    case 't':
+      final df = math.max(_asDouble(p['df'], 10), 0.5);
+      mean = 0;
+      // The variance is infinite (and the mean undefined for df <= 1), so no
+      // band is drawn for those heavy tails.
+      variance = df > 2 ? df / (df - 2) : double.infinity;
+    case 'f':
+      final df1 = math.max(_asDouble(p['df1'], 5), 0.5);
+      final df2 = math.max(_asDouble(p['df2'], 10), 0.5);
+      mean = df2 > 2 ? df2 / (df2 - 2) : double.infinity;
+      variance = df2 > 4
+          ? 2 *
+                df2 *
+                df2 *
+                (df1 + df2 - 2) /
+                (df1 * (df2 - 2) * (df2 - 2) * (df2 - 4))
+          : double.infinity;
+    default:
+      mean = _asDouble(p['mu'], 0);
+      final sigma = math.max(_asDouble(p['sigma'], 1), 0.01);
+      variance = sigma * sigma;
+  }
+  return (mean: mean, sd: math.sqrt(variance));
+}
+
 class DiscreteDistributionChart extends StatelessWidget {
   const DiscreteDistributionChart({
     super.key,
@@ -3084,9 +3436,10 @@ class DiscreteDistributionChart extends StatelessWidget {
         final probability = _asDouble(p['p'], 0.5);
         // The workbench accepts a wide failure count for exact arithmetic, but
         // a bar chart cannot draw millions of points.
-        final last = (failures + 4 * math.sqrt(failures + 1) + 2)
-            .ceil()
-            .clamp(0, 400);
+        final last = (failures + 4 * math.sqrt(failures + 1) + 2).ceil().clamp(
+          0,
+          400,
+        );
         var running = 0.0;
         for (var k = 0; k <= last; k++) {
           final value = _negativeBinomialPmf(k, successes, probability);
@@ -3120,6 +3473,8 @@ class DiscreteDistributionChart extends StatelessWidget {
           cdf.add(running);
         }
     }
+    final moments = _discreteMoments(family, p);
+    final band = _meanSigmaBand(moments.mean, moments.sd, c.accent);
     final markers = <PlotMarker>[
       for (var i = 0; i < xs.length; i++)
         PlotMarker(x: xs[i], y: pmf[i], color: c.accent),
@@ -3145,6 +3500,8 @@ class DiscreteDistributionChart extends StatelessWidget {
           ),
         ],
         markers: markers,
+        bands: [?band],
+        guides: [if (moments.mean.isFinite) moments.mean],
         xMin: xs.isEmpty ? 0 : xs.first - 0.6,
         xMax: xs.isEmpty ? 1 : xs.last + 0.6,
         yMin: 0,
@@ -3269,6 +3626,8 @@ class ContinuousPdfCdfChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final window = _window();
+    final moments = _continuousMoments(family, params);
+    final band = _meanSigmaBand(moments.mean, moments.sd, c.accent);
     const samples = 220;
     final xs = <double>[];
     final ys = <double>[];
@@ -3321,6 +3680,13 @@ class ContinuousPdfCdfChart extends StatelessWidget {
               color: c.accent,
               label: l10n.t('plot.mark'),
             ),
+        ],
+        bands: [?band],
+        guides: [
+          if (moments.mean.isFinite &&
+              moments.mean >= window.min &&
+              moments.mean <= window.max)
+            moments.mean,
         ],
         xMin: window.min,
         xMax: window.max,

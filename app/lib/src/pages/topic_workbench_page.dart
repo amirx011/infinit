@@ -61,6 +61,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         text: restored == null || restored.isEmpty ? field.initial : restored,
       );
       _listenForSlider(field);
+      _listenForSample(field);
     }
   }
 
@@ -78,6 +79,27 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
     setState(() {});
   }
 
+  /// Rebuilds the live sample-size line while a column is typed or pasted.
+  void _listenForSample(TopicField field) {
+    if (!field.sample) return;
+    _controllers[field.key]!.addListener(_onSampleTyped);
+  }
+
+  void _onSampleTyped() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  /// Counts the observations in a comma, semicolon or whitespace separated
+  /// list, matching how the core parses a pasted spreadsheet column.
+  int _sampleSize(String text) {
+    var count = 0;
+    for (final token in text.split(RegExp(r'[,;\s]+'))) {
+      if (token.trim().isNotEmpty) count++;
+    }
+    return count;
+  }
+
   @override
   void didUpdateWidget(covariant TopicWorkbenchPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -89,6 +111,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       for (final field in widget.spec.fields) {
         _controllers[field.key] = TextEditingController(text: field.initial);
         _listenForSlider(field);
+        _listenForSample(field);
       }
       _result = null;
       _params = const {};
@@ -359,6 +382,19 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       padding: const EdgeInsets.only(bottom: 6),
       child: MathText(l.t(key), style: Theme.of(context).textTheme.bodySmall),
     );
+    Widget sampleSizeLine(TopicField field) {
+      final count = _sampleSize(_controllers[field.key]?.text ?? '');
+      if (count == 0) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          'n = $count',
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: c.muted, fontFamily: 'Vazirmatn'),
+        ),
+      );
+    }
+
     Widget mathField(TopicField field, double width) => SizedBox(
       width: width,
       child: Column(
@@ -383,10 +419,12 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
               onSubmitted: _run,
             ),
             if (_sliderRange(field) != null) _dimensionSlider(field),
+            if (field.sample) sampleSizeLine(field),
           ],
         ],
       ),
     );
+
     final input = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

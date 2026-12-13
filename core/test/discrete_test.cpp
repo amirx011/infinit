@@ -160,6 +160,9 @@ static void testNumberTheory() {
 
     expect(legendreSymbol(2, 7) == 1, "(2/7) = 1");
     expect(legendreSymbol(3, 7) == -1, "(3/7) = -1");
+    expect(legendreSymbol(2, 9) == 0,
+           "the Legendre symbol is undefined for a composite modulus");
+    expect(legendreSymbol(2, 15) == 0, "15 is not prime");
     expect(jacobiSymbol(2, 15) == 1, "(2/15) = 1");
 
     expect(primitiveRoot(7, &v), "a primitive root mod 7 exists");
@@ -248,6 +251,21 @@ static void testRecurrences() {
     expect(found.size() == 2 && found[0] == 1 && found[1] == 1,
            "Berlekamp–Massey recovers Fibonacci");
 
+    // The modular update used to add two residues in signed arithmetic, which
+    // overflows for a prime above LLONG_MAX/2.
+    const long long bigMod = 2305843009213693951LL; // 2^61 - 1
+    std::vector<long long> bigSequence;
+    long long bx = 0, by = 1;
+    for (int i = 0; i < 40; ++i) {
+        bigSequence.push_back(bx);
+        const long long next = (bx + by) % bigMod;
+        bx = by;
+        by = next;
+    }
+    const auto bigFound = berlekampMassey(bigSequence, bigMod);
+    expect(bigFound.size() == 2 && bigFound[0] == 1 && bigFound[1] == 1,
+           "Berlekamp–Massey survives a 61-bit prime modulus");
+
     std::vector<Rational> exact;
     for (int i = 0; i < 16; ++i) exact.push_back(Rational(sequence[static_cast<std::size_t>(i)]));
     const auto rational_found = berlekampMasseyRational(exact);
@@ -289,6 +307,28 @@ static void testLogic() {
     expect(truthTable("a & b | a & !b", &table, &error),
            "the redundant formula has a truth table");
     expect(minimalSop(table) == "a", "Quine–McCluskey removes the b literal");
+
+    // Two prime covers with four terms exist for this table; the one with nine
+    // literals must win over the ten-literal cover the search meets first.
+    infinit::discrete::TruthTable tie;
+    tie.variables = {"a", "b", "c", "d"};
+    const int tieMask = 3901;
+    for (int row = 0; row < 16; ++row) {
+        std::vector<int> assignment(4);
+        for (int v = 0; v < 4; ++v) assignment[static_cast<std::size_t>(v)] =
+            (row >> (3 - v)) & 1;
+        tie.assignments.push_back(assignment);
+        tie.outputs.push_back((tieMask >> row) & 1);
+    }
+    const std::string tieSop = minimalSop(tie);
+    int tieTerms = 1, tieLiterals = 0;
+    for (std::size_t i = 0; i + 2 < tieSop.size(); ++i)
+        if (tieSop[i] == ' ' && tieSop[i + 1] == '|' && tieSop[i + 2] == ' ')
+            ++tieTerms;
+    for (char c : tieSop)
+        if (c >= 'a' && c <= 'd') ++tieLiterals;
+    expect(tieTerms == 4 && tieLiterals == 9,
+           "an equal-term cover with fewer literals wins");
 
     expect(truthTable("a | b & c", &table, &error), "precedence parses");
     expect(table.variables.size() == 3, "three variables are recognised");
@@ -412,6 +452,8 @@ static void testGraphs() {
     expect(kruskal(4, square, &tree, &total), "Kruskal builds a spanning tree");
     expectEq(total, 6, "the minimum spanning weight");
     expect(tree.size() == 3, "the tree has n-1 edges");
+    expect(!kruskal(0, {}, &tree, &total),
+           "an empty graph is refused like every other graph routine");
 
     std::vector<infinit::discrete::FlowEdge> flow_edges = {
         {0, 1, 3, 0}, {0, 2, 2, 0}, {1, 2, 1, 0},
@@ -419,6 +461,22 @@ static void testGraphs() {
     long long flow = 0;
     expect(edmondsKarp(4, &flow_edges, 0, 3, &flow), "Edmonds–Karp runs");
     expectEq(flow, 5, "the maximum flow is 5");
+
+    // Parallel edges: the sink caps the flow at four, so the two 0->1 edges
+    // must split four units between them rather than each subtract the shared
+    // residual.
+    std::vector<infinit::discrete::FlowEdge> parallel = {
+        {0, 1, 3, 0}, {0, 1, 2, 0}, {1, 2, 4, 0}};
+    long long parallelFlow = 0;
+    expect(edmondsKarp(3, &parallel, 0, 2, &parallelFlow),
+           "Edmonds–Karp handles parallel edges");
+    expectEq(parallelFlow, 4, "the parallel-edge flow is 4");
+    expect(parallel[0].flow + parallel[1].flow == 4 &&
+               parallel[2].flow == 4,
+           "the per-edge flows sum to the total");
+    expect(parallel[0].flow <= parallel[0].capacity &&
+               parallel[1].flow <= parallel[1].capacity,
+           "no edge carries more than its capacity");
 
     auto components = stronglyConnectedComponents(
         4, {{0, 1}, {1, 2}, {2, 0}, {2, 3}});
@@ -452,6 +510,14 @@ static void testGraphs() {
     expectEq(trees, 16, "K4 has 16 spanning trees");
     expect(kirchhoffSpanningTrees(4, c4, &trees), "C4 is counted");
     expectEq(trees, 4, "C4 has 4 spanning trees");
+    expect(!kirchhoffSpanningTrees(3, {{0, 1, 0}, {1, 0, 1}, {0}}, &trees),
+           "a short final row is refused");
+    expect(!kirchhoffSpanningTrees(
+               3, {{0, 1, 0}, {0, 0, 1}, {0, 1, 0}}, &trees),
+           "an asymmetric matrix is refused");
+    expect(!kirchhoffSpanningTrees(
+               3, {{0, 1, 0}, {1, 0, 1}, {0, 1, -5}}, &trees),
+           "a negative weight in the final row is refused");
 
     bool flag = false;
     expect(hasEulerianCircuit(3, {{0, 1}, {1, 2}, {2, 0}}, &flag),
@@ -474,6 +540,11 @@ static void testGraphs() {
              "the chromatic number of K3");
     expectEq(chromaticNumberSmall(4, {{0, 1}, {1, 2}, {2, 3}, {3, 0}}), 2,
              "the chromatic number of C4");
+    expectEq(chromaticNumberSmall(
+                 6, {{0, 1}, {0, 2}, {0, 3}, {0, 4}, {0, 5}, {1, 2},
+                     {2, 3}, {3, 4}, {4, 5}, {5, 1}}),
+             4, "an odd wheel needs four colours");
+    expectEq(chromaticNumberSmall(0, {}), 0, "the empty graph needs no colour");
 
     expect(hasHamiltonianCycle(4, {{0, 1}, {1, 2}, {2, 3}, {3, 0}}, &flag),
            "Hamiltonian check runs");
@@ -481,6 +552,13 @@ static void testGraphs() {
     expect(hasHamiltonianCycle(4, {{0, 1}, {0, 2}, {0, 3}}, &flag),
            "star check runs");
     expect(!flag, "a star has no Hamiltonian cycle");
+    expect(hasHamiltonianCycle(2, {{0, 1}}, &flag), "K2 is checked");
+    expect(!flag, "K2 has no simple Hamiltonian cycle");
+    expect(hasHamiltonianCycle(3, {{0, 1}, {1, 2}, {2, 0}}, &flag),
+           "K3 is checked");
+    expect(flag, "K3 has a Hamiltonian cycle");
+    expect(!hasHamiltonianCycle(21, {}, &flag),
+           "Hamiltonian search refuses more than twenty vertices");
 }
 
 int main() {

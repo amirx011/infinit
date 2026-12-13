@@ -1019,7 +1019,8 @@ private:
         if (x.size() != y.size() || x.size() < 3) return {};
         infinit::probability::RegressionResult fit;
         if (!infinit::probability::simpleLinearRegression(x, y, &fit))
-            return invalid(req, "stats.invalid_regression");
+            return invalid(req, fit.failure.empty() ? "stats.invalid_regression"
+                                                    : fit.failure);
         std::ostringstream summary;
         summary << "intercept=" << numberText(fit.coefficients[0])
                 << "; slope=" << numberText(fit.coefficients[1])

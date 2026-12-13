@@ -145,6 +145,9 @@ double spearmanCorrelation(const std::vector<double>& x,
 
 struct RegressionResult {
     bool ok{false};
+    // Empty unless the design matrix is rank-deficient; then it carries the
+    // structured code the caller should report instead of a generic failure.
+    std::string failure;
     std::vector<double> coefficients; // intercept first
     std::vector<double> standardErrors;
     double rSquared{0.0};

@@ -18,6 +18,7 @@ class TopicField {
     this.numeric = false,
     this.choices = const [],
     this.matrix = false,
+    this.sample = false,
   });
 
   final String key;
@@ -33,6 +34,11 @@ class TopicField {
   /// True for fields the core parses with `parseMatrixText`; those render as a
   /// rows × columns grid instead of a text box.
   final bool matrix;
+
+  /// True for a list of observations.  The workbench then shows the live
+  /// sample size beside the box, so a pasted column announces itself before
+  /// the engine runs.
+  final bool sample;
 }
 
 /// A curriculum topic that the shared C++ workbench can solve.
@@ -145,12 +151,21 @@ TopicField _numField(String key, String initial) => TopicField(
   numeric: true,
 );
 
-TopicField _textField(String key, String initial) =>
-    TopicField(key, labelKey: 'topic.field.$key', initial: initial);
+TopicField _textField(String key, String initial, {bool sample = false}) =>
+    TopicField(
+      key,
+      labelKey: 'topic.field.$key',
+      initial: initial,
+      sample: sample,
+    );
 
 /// A field whose label already exists under another catalogue key.
-TopicField _textFieldWithKey(String key, String initial, String labelKey) =>
-    TopicField(key, labelKey: labelKey, initial: initial);
+TopicField _textFieldWithKey(
+  String key,
+  String initial,
+  String labelKey, {
+  bool sample = false,
+}) => TopicField(key, labelKey: labelKey, initial: initial, sample: sample);
 
 TopicField _choiceField(
   String key,
@@ -5833,15 +5848,15 @@ final kTopicCatalog = <String, TopicSpec>{
   'prob_describe': TopicSpec(
     id: 'prob_describe',
     icon: Icons.summarize_rounded,
-    fields: [_textField('data', '2,4,4,4,5,5,7,9')],
+    fields: [_textField('data', '2,4,4,4,5,5,7,9', sample: true)],
     examples: ['eight observations'],
   ),
   'prob_correlation': TopicSpec(
     id: 'prob_correlation',
     icon: Icons.timeline_rounded,
     fields: [
-      _textField('x', '1,2,3,4,5'),
-      _textField('y', '2,4,5,4,5'),
+      _textField('x', '1,2,3,4,5', sample: true),
+      _textField('y', '2,4,5,4,5', sample: true),
       _choiceField('method', 'pearson', _corrMethodChoices),
     ],
     chart: 'regression',
@@ -5850,7 +5865,10 @@ final kTopicCatalog = <String, TopicSpec>{
   'prob_regression': TopicSpec(
     id: 'prob_regression',
     icon: Icons.show_chart_rounded,
-    fields: [_textField('x', '1,2,3,4,5'), _textField('y', '2,4,5,4,5')],
+    fields: [
+      _textField('x', '1,2,3,4,5', sample: true),
+      _textField('y', '2,4,5,4,5', sample: true),
+    ],
     chart: 'regression',
     examples: ['y = 0.6x + 2.2'],
   ),
@@ -5858,7 +5876,7 @@ final kTopicCatalog = <String, TopicSpec>{
     id: 'prob_ztest',
     icon: Icons.straighten_rounded,
     fields: [
-      _textField('data', '1,2,3,4,5'),
+      _textField('data', '1,2,3,4,5', sample: true),
       _numField('mu0', '0'),
       _numField('sigma', '1'),
     ],
@@ -5867,34 +5885,43 @@ final kTopicCatalog = <String, TopicSpec>{
   'prob_ttest': TopicSpec(
     id: 'prob_ttest',
     icon: Icons.linear_scale_rounded,
-    fields: [_textField('data', '1,2,3,4,5'), _numField('mu0', '0')],
+    fields: [
+      _textField('data', '1,2,3,4,5', sample: true),
+      _numField('mu0', '0'),
+    ],
     examples: ['one-sample t-test'],
   ),
   'prob_ttest2': TopicSpec(
     id: 'prob_ttest2',
     icon: Icons.swap_horiz_rounded,
-    fields: [_textField('data', '1,2,3,4,5'), _textField('data2', '2,3,4,5,6')],
+    fields: [
+      _textField('data', '1,2,3,4,5', sample: true),
+      _textField('data2', '2,3,4,5,6', sample: true),
+    ],
     examples: ['two-sample t-test'],
   ),
   'prob_chisq_gof': TopicSpec(
     id: 'prob_chisq_gof',
     icon: Icons.checklist_rounded,
     fields: [
-      _textField('observed', '10,20,30,40'),
-      _textField('expected', '25,25,25,25'),
+      _textField('observed', '10,20,30,40', sample: true),
+      _textField('expected', '25,25,25,25', sample: true),
     ],
     examples: ['goodness of fit'],
   ),
   'prob_anova': TopicSpec(
     id: 'prob_anova',
     icon: Icons.stacked_bar_chart_rounded,
-    fields: [_textField('groups', '1,2,3;4,5,6;7,8,9')],
+    fields: [_textField('groups', '1,2,3;4,5,6;7,8,9', sample: true)],
     examples: ['three groups'],
   ),
   'prob_ci': TopicSpec(
     id: 'prob_ci',
     icon: Icons.vertical_align_center_rounded,
-    fields: [_textField('data', '1,2,3,4,5'), _numField('level', '0.95')],
+    fields: [
+      _textField('data', '1,2,3,4,5', sample: true),
+      _numField('level', '0.95'),
+    ],
     examples: ['95% interval'],
   ),
   'prob_markov': TopicSpec(

@@ -202,9 +202,22 @@ int main() {
     expect(plain(r).find("mean = 5") != std::string::npos, "mean is 5");
     expect(plain(r).find("median = 4.5") != std::string::npos, "median is 4.5");
 
+    // A column pasted from a spreadsheet arrives with tabs and newlines, not
+    // commas.  The same hand-typed list must parse.
+    r = run("prob_describe", {}, {{"data", "2 4\t4\n4 5 5 7 9"}});
+    expect(r.ok, "a whitespace-separated sample parses");
+    expect(plain(r).find("mean = 5") != std::string::npos,
+           "the pasted column has mean 5");
+    expect(plain(r).find("n = 8") != std::string::npos,
+           "the pasted column has eight observations");
+
     r = run("prob_regression");
     expect(r.ok, "regression runs");
     expect(plain(r).find("0.6") != std::string::npos, "slope is 0.6");
+
+    r = run("prob_regression", {}, {{"x", "2,2,2,2"}, {"y", "1,2,3,4"}});
+    expect(!r.ok && r.errorCode == "prob.collinear_design_matrix",
+           "a constant predictor reports the collinear-design code");
 
     r = run("prob_correlation");
     expect(r.ok && r.numericValue > 0.77 && r.numericValue < 0.78,

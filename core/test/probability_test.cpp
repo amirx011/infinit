@@ -291,6 +291,21 @@ static void testStatistics() {
     expectNear(fit.coefficients[0], 1.0, 1e-12, "the intercept is one");
     expectNear(fit.coefficients[1], 2.0, 1e-12, "the slope is two");
 
+    // A constant predictor makes the design rank-deficient.  The fit must fail
+    // with the structured reason instead of dividing by a zero pivot.
+    expect(!simpleLinearRegression({2.0, 2.0, 2.0, 2.0}, {1.0, 2.0, 3.0, 4.0},
+                                   &fit),
+           "a constant predictor is refused");
+    expect(fit.failure == "prob.collinear_design_matrix",
+           "the rank-deficient design carries its code");
+    expect(!multipleLinearRegression(
+               {{1.0, 2.0}, {2.0, 3.0}, {3.0, 4.0}, {4.0, 5.0},
+                {5.0, 6.0}},
+               {1.0, 2.0, 3.0, 4.0, 5.0}, &fit),
+           "a duplicated predictor is refused");
+    expect(fit.failure == "prob.collinear_design_matrix",
+           "the duplicated predictor is reported as collinear");
+
     TestResult result;
     expect(zTest({1.0, 2.0, 3.0, 4.0, 5.0}, 3.0, 1.0, &result), "z-test runs");
     expectNear(result.statistic, 0.0, 1e-12, "the z statistic at the mean");
@@ -367,6 +382,27 @@ static void testStatistics() {
            "an overflowing chi-square test is refused");
     expect(!oneWayAnova({{1e308, -1e308}, {1.0, 2.0}}, &result),
            "an overflowing ANOVA is refused");
+
+    // A tail below the CDF's resolution must survive: 1 - CDF rounds x=100,
+    // df=10 to exactly zero.  Reference values come from a 40-digit mpmath
+    // evaluation, not from the engine.
+    const std::vector<double> elevenObserved(11, 21.0);
+    const std::vector<double> elevenExpected(11, 11.0);
+    expect(chiSquareGoodnessOfFit(elevenObserved, elevenExpected, &result),
+           "an eleven-bin chi-square runs");
+    expectNear(result.statistic, 100.0, 1e-9, "the chi-square statistic is 100");
+    expectNear(result.pValue, 5.449701982920529e-17, 1e-28,
+               "the tiny chi-square upper tail stays accurate");
+
+    const double shift = 10.0 / std::sqrt(1000.0);
+    std::vector<double> shifted;
+    for (int i = 0; i < 500; ++i) shifted.push_back(shift - 1.0);
+    for (int i = 0; i < 500; ++i) shifted.push_back(shift + 1.0);
+    expect(oneSampleTTest(shifted, 0.0, &result), "the shifted sample tests");
+    expectNear(result.statistic, 9.994998749374618, 1e-12,
+               "the shifted t statistic");
+    expectNear(result.pValue, 1.7492958828879507e-22, 1e-30,
+               "the tiny t upper tail stays accurate");
 }
 
 // ---------------------------------------------------------------- Markov

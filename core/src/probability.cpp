@@ -50,6 +50,44 @@ bool finiteTestResult(const TestResult& result) {
            std::isfinite(result.estimate) && std::isfinite(result.standardError);
 }
 
+double gammaSeries(double a, double x);
+double gammaContinuedFraction(double a, double x);
+
+// Tail probabilities computed directly.  `1 - CDF` loses every digit once the
+// tail is below the CDF's resolution (chi-square x=100, df=10 gives 0), while
+// the continued fractions below stay accurate to the double limit.
+double regularizedIncompleteGammaUpper(double a, double x) {
+    if (!(a > 0.0) || x < 0.0)
+        return std::numeric_limits<double>::quiet_NaN();
+    if (x == 0.0) return 1.0;
+    if (x < a + 1.0) return 1.0 - gammaSeries(a, x);
+    return gammaContinuedFraction(a, x);
+}
+
+double studentTUpperTail(double x, double df) {
+    if (!(df > 0.0) || std::isnan(x))
+        return std::numeric_limits<double>::quiet_NaN();
+    if (x == 0.0) return 0.5;
+    const double ib =
+        regularizedIncompleteBeta(df / (df + x * x), df / 2.0, 0.5);
+    return x > 0.0 ? 0.5 * ib : 1.0 - 0.5 * ib;
+}
+
+double fUpperTail(double x, double df1, double df2) {
+    if (!(df1 > 0.0) || !(df2 > 0.0) || std::isnan(x))
+        return std::numeric_limits<double>::quiet_NaN();
+    if (!(x > 0.0)) return 1.0;
+    return regularizedIncompleteBeta(df2 / (df2 + df1 * x), df2 / 2.0,
+                                     df1 / 2.0);
+}
+
+double chiSquareUpperTail(double x, double df) {
+    if (!(df > 0.0) || x < 0.0)
+        return std::numeric_limits<double>::quiet_NaN();
+    if (x == 0.0) return 1.0;
+    return regularizedIncompleteGammaUpper(df / 2.0, x / 2.0);
+}
+
 Rational rationalPow(Rational base, long long exponent) {
     if (exponent < 0) return rationalPow(base.inv(), -exponent);
     Rational result(1);
@@ -226,7 +264,9 @@ bool householderLeastSquares(const std::vector<std::vector<double>>& x,
                              const std::vector<double>& y,
                              std::vector<double>* coefficients,
                              std::vector<double>* standardErrors,
-                             double* rSquared, double* residualStandardError) {
+                             double* rSquared, double* residualStandardError,
+                             std::string* failure) {
+    if (failure) failure->clear();
     if (!coefficients || !standardErrors || !rSquared || !residualStandardError)
         return false;
     const std::size_t rows = x.size();
@@ -242,14 +282,22 @@ bool householderLeastSquares(const std::vector<std::vector<double>>& x,
         double norm = 0.0;
         for (std::size_t i = k; i < rows; ++i) norm += a[i][k] * a[i][k];
         norm = std::sqrt(norm);
-        if (norm < 1e-14) return false;
+        if (norm < 1e-14) {
+            // A zero pivot means the columns are linearly dependent: the
+            // design is fully collinear, not merely badly scaled.
+            if (failure) *failure = "prob.collinear_design_matrix";
+            return false;
+        }
         const double alpha = a[k][k] >= 0.0 ? -norm : norm;
         std::vector<double> v(rows - k, 0.0);
         for (std::size_t i = k; i < rows; ++i) v[i - k] = a[i][k];
         v[0] -= alpha;
         double vnorm = 0.0;
         for (double value : v) vnorm += value * value;
-        if (vnorm < 1e-30) return false;
+        if (vnorm < 1e-30) {
+            if (failure) *failure = "prob.collinear_design_matrix";
+            return false;
+        }
         for (std::size_t j = k; j < cols; ++j) {
             double dot = 0.0;
             for (std::size_t i = k; i < rows; ++i) dot += a[i][j] * v[i - k];
@@ -269,7 +317,10 @@ bool householderLeastSquares(const std::vector<std::vector<double>>& x,
     for (std::size_t i = cols; i-- > 0;) {
         double sum = b[i];
         for (std::size_t j = i + 1; j < cols; ++j) sum -= a[i][j] * beta[j];
-        if (std::fabs(a[i][i]) < 1e-14) return false;
+        if (std::fabs(a[i][i]) < 1e-14) {
+            if (failure) *failure = "prob.collinear_design_matrix";
+            return false;
+        }
         beta[i] = sum / a[i][i];
     }
 
@@ -965,8 +1016,12 @@ bool multipleLinearRegression(const std::vector<std::vector<double>>& x,
     RegressionResult result;
     if (!householderLeastSquares(design, y, &result.coefficients,
                                  &result.standardErrors, &result.rSquared,
-                                 &result.residualStandardError))
+                                 &result.residualStandardError,
+                                 &result.failure)) {
+        // Keep the structured reason so the caller can say why it failed.
+        *out = std::move(result);
         return false;
+    }
     for (double coefficient : result.coefficients)
         if (!std::isfinite(coefficient)) return false;
     if (!std::isfinite(result.rSquared) ||
@@ -1017,8 +1072,7 @@ bool oneSampleTTest(const std::vector<double>& sample, double nullMean,
     TestResult result;
     result.ok = true;
     result.statistic = t;
-    result.pValue = 2.0 * std::min(studentTCdf(t, df), 1.0 - studentTCdf(t, df));
-    result.pValue = std::min(1.0, result.pValue);
+    result.pValue = std::min(1.0, 2.0 * studentTUpperTail(std::fabs(t), df));
     result.degreesOfFreedom = df;
     result.estimate = stats.mean;
     result.standardError = se;
@@ -1056,8 +1110,7 @@ bool twoSampleTTest(const std::vector<double>& a, const std::vector<double>& b,
     TestResult result;
     result.ok = true;
     result.statistic = t;
-    result.pValue = 2.0 * std::min(studentTCdf(t, df), 1.0 - studentTCdf(t, df));
-    result.pValue = std::min(1.0, result.pValue);
+    result.pValue = std::min(1.0, 2.0 * studentTUpperTail(std::fabs(t), df));
     result.degreesOfFreedom = df;
     result.estimate = sa.mean - sb.mean;
     result.standardError = se;
@@ -1084,7 +1137,7 @@ bool chiSquareGoodnessOfFit(const std::vector<double>& observed,
     TestResult result;
     result.ok = true;
     result.statistic = statistic;
-    result.pValue = std::max(0.0, 1.0 - chiSquareCdf(statistic, df));
+    result.pValue = chiSquareUpperTail(statistic, df);
     result.degreesOfFreedom = df;
     if (!finiteTestResult(result)) return false;
     *out = result;
@@ -1123,7 +1176,7 @@ bool chiSquareIndependence(const std::vector<std::vector<double>>& table,
     TestResult result;
     result.ok = true;
     result.statistic = statistic;
-    result.pValue = std::max(0.0, 1.0 - chiSquareCdf(statistic, df));
+    result.pValue = chiSquareUpperTail(statistic, df);
     result.degreesOfFreedom = df;
     if (!finiteTestResult(result)) return false;
     *out = result;
@@ -1162,7 +1215,7 @@ bool oneWayAnova(const std::vector<std::vector<double>>& groups,
     TestResult result;
     result.ok = true;
     result.statistic = f;
-    result.pValue = std::max(0.0, 1.0 - fCdf(f, df1, df2));
+    result.pValue = fUpperTail(f, df1, df2);
     result.degreesOfFreedom = df1;
     if (!finiteTestResult(result)) return false;
     *out = result;

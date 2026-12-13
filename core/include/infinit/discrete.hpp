@@ -106,7 +106,8 @@ bool factorize(long long n, std::map<long long, int>* out);
 bool eulerPhi(long long n, long long* out);
 bool carmichaelLambda(long long n, long long* out);
 
-// Legendre symbol (a/p), p an odd prime.  Returns -1, 0 or 1.
+// Legendre symbol (a/p), p an odd prime.  Returns -1, 0 or 1, and 0 when p
+// is not an odd prime (the symbol is undefined there, unlike the Jacobi one).
 int legendreSymbol(long long a, long long p);
 // Jacobi symbol (a/n), n positive odd.  Returns -1, 0 or 1.
 int jacobiSymbol(long long a, long long n);
@@ -250,6 +251,8 @@ struct FlowEdge {
     long long flow{0};
 };
 
+// Edmonds–Karp maximum flow.  Parallel edges keep separate flows, so the sum
+// of `edges[i].flow` equals `*max_flow`.  A self-loop carries no s-t flow.
 bool edmondsKarp(int n, std::vector<FlowEdge>* edges, int source, int sink,
                  long long* max_flow);
 
@@ -262,8 +265,9 @@ std::vector<std::pair<int, int>> bridges(
 bool isConnectedUndirected(int n, const std::vector<std::pair<int, int>>& edges);
 
 // Kirchhoff's Matrix-Tree Theorem through a fraction-free Bareiss
-// determinant.  `adjacency` is a symmetric matrix; entries are edge
-// multiplicities.  Refuses an overflow instead of wrapping.
+// determinant.  `adjacency` must be square, symmetric and non-negative;
+// entries are edge multiplicities.  Refuses malformed input or an overflow
+// instead of wrapping.
 bool kirchhoffSpanningTrees(int n,
                             const std::vector<std::vector<long long>>& adjacency,
                             long long* trees);
@@ -273,10 +277,13 @@ bool hasEulerianCircuit(int n, const std::vector<std::pair<int, int>>& edges,
 bool isBipartite(int n, const std::vector<std::pair<int, int>>& edges,
                  bool* out);
 
-// Backtracking colouring for small graphs.  Returns the chromatic number, or
-// -1 when it exceeds `max_colors` or the graph is too large for the guard.
+// DSATUR backtracking for small graphs.  Returns the chromatic number, or -1
+// when it exceeds `max_colors`, the graph has more than 24 vertices, or the
+// node budget is exhausted.
 int chromaticNumberSmall(int n, const std::vector<std::pair<int, int>>& edges,
                          int max_colors = 6);
+// Held–Karp reachability over vertex subsets.  A simple cycle needs at least
+// three vertices, so `n < 3` answers false; more than 20 vertices is refused.
 bool hasHamiltonianCycle(int n, const std::vector<std::pair<int, int>>& edges,
                          bool* out);
 

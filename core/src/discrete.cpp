@@ -48,6 +48,9 @@ bool tableIndexFits(long long n) {
 // refused before it reaches the allocator or the call stack.
 constexpr int kMaxGraphVertices = 1 << 13;
 constexpr std::size_t kMaxRelationSize = 512;
+// Held–Karp needs 2^n words; above twenty vertices the table, not the answer,
+// is the expensive part.
+constexpr int kMaxHamiltonianVertices = 20;
 
 bool graphSizeFits(int n) { return n > 0 && n <= kMaxGraphVertices; }
 
@@ -873,7 +876,12 @@ int jacobiSymbol(long long a, long long n) {
 }
 
 int legendreSymbol(long long a, long long p) {
-    if (p < 3 || p % 2 == 0) return 0;
+    // The Legendre symbol is only defined for an odd prime modulus.  Returning
+    // the Jacobi value for a composite would silently answer a different
+    // question, so report "undefined" as 0 instead.
+    if (p < 3 || p % 2 == 0 ||
+        !isPrimeUnsigned(static_cast<unsigned long long>(p)))
+        return 0;
     return jacobiSymbol(a % p, p);
 }
 
@@ -1144,11 +1152,15 @@ std::vector<long long> berlekampMassey(const std::vector<long long>& sequence,
         for (long long i = 1; i <= L; ++i) {
             const long long ci = C[static_cast<std::size_t>(i)];
             const long long sn = sequence[n - static_cast<std::size_t>(i)] % modulus;
-            d = (d + static_cast<long long>(mulModUnsigned(
-                        static_cast<unsigned long long>(ci % modulus),
-                        static_cast<unsigned long long>((sn + modulus) % modulus),
-                        static_cast<unsigned long long>(modulus)))) %
-                modulus;
+            const unsigned long long product = mulModUnsigned(
+                static_cast<unsigned long long>(ci % modulus),
+                static_cast<unsigned long long>((sn + modulus) % modulus),
+                static_cast<unsigned long long>(modulus));
+            // d and product are both below the modulus; their sum can exceed
+            // LLONG_MAX for a large prime, so accumulate in unsigned space.
+            d = static_cast<long long>(
+                (static_cast<unsigned long long>(d) + product) %
+                static_cast<unsigned long long>(modulus));
         }
         if (d == 0) {
             ++m;
@@ -1650,7 +1662,6 @@ std::string minimalSop(const TruthTable& table) {
     std::function<void(unsigned long long, std::size_t)> search =
         [&](unsigned long long covered, std::size_t literals) {
             if (++nodes > 500000) return;
-            if (!best.empty() && chosen.size() >= best.size()) return;
             if (covered == all) {
                 if (best.empty() || chosen.size() < best.size() ||
                     (chosen.size() == best.size() && literals < bestLiterals)) {
@@ -1659,6 +1670,12 @@ std::string minimalSop(const TruthTable& table) {
                 }
                 return;
             }
+            // A cover with more terms than the incumbent cannot win, and an
+            // equal-term cover can only win with fewer literals.
+            if (!best.empty() &&
+                (chosen.size() > best.size() ||
+                 (chosen.size() == best.size() && literals >= bestLiterals)))
+                return;
             int uncovered = -1;
             int bestCount = 1 << 30;
             for (std::size_t i = 0; i < count; ++i) {
@@ -1991,7 +2008,9 @@ bool bareissDeterminant(std::vector<std::vector<long long>> matrix,
         }
         previous = pivotValue;
     }
-    *determinant = sign * matrix[n - 1][n - 1];
+    if (mulOverflows(static_cast<long long>(sign), matrix[n - 1][n - 1],
+                     determinant))
+        return false;
     return true;
 }
 
@@ -2076,7 +2095,7 @@ bool bellmanFord(int n, const std::vector<WeightedEdge>& edges, int source,
 
 bool kruskal(int n, const std::vector<WeightedEdge>& edges,
              std::vector<WeightedEdge>* mst, long long* total_weight) {
-    if (!mst || !total_weight || n < 0 || n > kMaxGraphVertices) return false;
+    if (!mst || !total_weight || !graphSizeFits(n)) return false;
     for (const auto& e : edges)
         if (e.from < 0 || e.from >= n || e.to < 0 || e.to >= n) return false;
     std::vector<WeightedEdge> sorted = edges;
@@ -2104,59 +2123,92 @@ bool edmondsKarp(int n, std::vector<FlowEdge>* edges, int source, int sink,
     if (!edges || !max_flow || !graphSizeFits(n) || source < 0 ||
         source >= n || sink < 0 || sink >= n || source == sink)
         return false;
-    std::vector<std::vector<long long>> capacity(
-        static_cast<std::size_t>(n), std::vector<long long>(static_cast<std::size_t>(n), 0));
-    for (const auto& e : *edges) {
+    for (const auto& e : *edges)
         if (e.from < 0 || e.from >= n || e.to < 0 || e.to >= n ||
             e.capacity < 0)
             return false;
-        long long next = 0;
-        if (addOverflows(capacity[static_cast<std::size_t>(e.from)]
-                                  [static_cast<std::size_t>(e.to)],
-                         e.capacity, &next))
-            return false;
-        capacity[static_cast<std::size_t>(e.from)][static_cast<std::size_t>(e.to)] = next;
+
+    // One residual arc per original edge (plus a reverse arc) keeps parallel
+    // edges apart.  A shared capacity matrix merged them, so the per-edge flow
+    // report could add up to more than the total flow.
+    struct Arc {
+        int to;
+        long long residual;
+        int reverse;
+    };
+    const std::size_t none = std::numeric_limits<std::size_t>::max();
+    std::vector<std::vector<Arc>> graph(static_cast<std::size_t>(n));
+    std::vector<std::size_t> forward(edges->size(), none);
+    for (std::size_t i = 0; i < edges->size(); ++i) {
+        const FlowEdge& e = (*edges)[i];
+        if (e.from == e.to) continue; // a self-loop carries no s-t flow
+        const std::size_t from = static_cast<std::size_t>(e.from);
+        const std::size_t to = static_cast<std::size_t>(e.to);
+        forward[i] = graph[from].size();
+        const int back = static_cast<int>(graph[to].size());
+        graph[from].push_back({e.to, e.capacity, back});
+        graph[to].push_back({e.from, 0, static_cast<int>(forward[i])});
     }
+
     long long flow = 0;
-    std::vector<int> parent(static_cast<std::size_t>(n));
+    std::vector<int> parentVertex(static_cast<std::size_t>(n));
+    std::vector<int> parentArc(static_cast<std::size_t>(n));
     while (true) {
-        std::fill(parent.begin(), parent.end(), -1);
-        parent[static_cast<std::size_t>(source)] = source;
+        std::fill(parentVertex.begin(), parentVertex.end(), -1);
+        parentVertex[static_cast<std::size_t>(source)] = source;
         std::queue<int> queue;
         queue.push(source);
-        while (!queue.empty() && parent[static_cast<std::size_t>(sink)] < 0) {
+        while (!queue.empty() &&
+               parentVertex[static_cast<std::size_t>(sink)] < 0) {
             const int v = queue.front();
             queue.pop();
-            for (int to = 0; to < n; ++to) {
-                if (parent[static_cast<std::size_t>(to)] >= 0) continue;
-                if (capacity[static_cast<std::size_t>(v)]
-                            [static_cast<std::size_t>(to)] <= 0)
+            const auto& arcs = graph[static_cast<std::size_t>(v)];
+            for (std::size_t a = 0; a < arcs.size(); ++a) {
+                const Arc& arc = arcs[a];
+                if (arc.residual <= 0 ||
+                    parentVertex[static_cast<std::size_t>(arc.to)] >= 0)
                     continue;
-                parent[static_cast<std::size_t>(to)] = v;
-                queue.push(to);
+                parentVertex[static_cast<std::size_t>(arc.to)] = v;
+                parentArc[static_cast<std::size_t>(arc.to)] =
+                    static_cast<int>(a);
+                queue.push(arc.to);
             }
         }
-        if (parent[static_cast<std::size_t>(sink)] < 0) break;
+        if (parentVertex[static_cast<std::size_t>(sink)] < 0) break;
         long long pushed = std::numeric_limits<long long>::max();
         for (int v = sink; v != source;) {
-            const int u = parent[static_cast<std::size_t>(v)];
-            pushed = std::min(pushed,
-                              capacity[static_cast<std::size_t>(u)]
-                                      [static_cast<std::size_t>(v)]);
+            const int u = parentVertex[static_cast<std::size_t>(v)];
+            const std::size_t arcIndex =
+                static_cast<std::size_t>(parentArc[static_cast<std::size_t>(v)]);
+            pushed = std::min(
+                pushed,
+                graph[static_cast<std::size_t>(u)][arcIndex].residual);
             v = u;
         }
         for (int v = sink; v != source;) {
-            const int u = parent[static_cast<std::size_t>(v)];
-            capacity[static_cast<std::size_t>(u)][static_cast<std::size_t>(v)] -= pushed;
-            capacity[static_cast<std::size_t>(v)][static_cast<std::size_t>(u)] += pushed;
+            const int u = parentVertex[static_cast<std::size_t>(v)];
+            Arc& arc = graph[static_cast<std::size_t>(u)]
+                            [static_cast<std::size_t>(
+                                parentArc[static_cast<std::size_t>(v)])];
+            Arc& reverse = graph[static_cast<std::size_t>(arc.to)]
+                                [static_cast<std::size_t>(arc.reverse)];
+            arc.residual -= pushed;
+            if (addOverflows(reverse.residual, pushed, &reverse.residual))
+                return false;
             v = u;
         }
         if (addOverflows(flow, pushed, &flow)) return false;
     }
-    // Report the flow on each original edge from the residual graph.
-    for (auto& e : *edges)
-        e.flow = std::max(0LL, e.capacity - capacity[static_cast<std::size_t>(e.from)]
-                                                   [static_cast<std::size_t>(e.to)]);
+    for (std::size_t i = 0; i < edges->size(); ++i) {
+        if (forward[i] == none) {
+            (*edges)[i].flow = 0;
+            continue;
+        }
+        const FlowEdge& e = (*edges)[i];
+        const long long residual =
+            graph[static_cast<std::size_t>(e.from)][forward[i]].residual;
+        (*edges)[i].flow = e.capacity - residual;
+    }
     *max_flow = flow;
     return true;
 }
@@ -2240,18 +2292,32 @@ bool kirchhoffSpanningTrees(int n,
         return true;
     }
     if (static_cast<int>(adjacency.size()) != n) return false;
+    // Validate every row length before any symmetry read, so a malformed row
+    // cannot be indexed through its mirror.
+    for (int i = 0; i < n; ++i)
+        if (static_cast<int>(adjacency[static_cast<std::size_t>(i)].size()) != n)
+            return false;
+    // The Laplacian is built from the first n-1 rows, so a malformed final row
+    // would otherwise be read only by accident (or not at all).
+    for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < n; ++j) {
+            const long long weight = adjacency[static_cast<std::size_t>(i)]
+                                               [static_cast<std::size_t>(j)];
+            if (weight < 0) return false;
+            if (weight != adjacency[static_cast<std::size_t>(j)]
+                                    [static_cast<std::size_t>(i)])
+                return false;
+        }
+    }
     const int m = n - 1;
     std::vector<std::vector<long long>> laplacian(
         static_cast<std::size_t>(m), std::vector<long long>(static_cast<std::size_t>(m), 0));
     for (int i = 0; i < m; ++i) {
-        if (static_cast<int>(adjacency[static_cast<std::size_t>(i)].size()) != n)
-            return false;
         long long degree = 0;
         for (int j = 0; j < n; ++j) {
             if (i == j) continue;
             const long long weight = adjacency[static_cast<std::size_t>(i)]
                                                [static_cast<std::size_t>(j)];
-            if (weight < 0) return false;
             if (addOverflows(degree, weight, &degree)) return false;
             if (j < m)
                 laplacian[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] =
@@ -2353,43 +2419,101 @@ bool isBipartite(int n, const std::vector<std::pair<int, int>>& edges,
 int chromaticNumberSmall(int n, const std::vector<std::pair<int, int>>& edges,
                          int max_colors) {
     if (n < 0 || max_colors < 1 || n > 24) return -1;
+    if (n == 0) return 0;
     std::vector<std::vector<char>> adjacent(
         static_cast<std::size_t>(n), std::vector<char>(static_cast<std::size_t>(n), 0));
+    std::vector<int> degree(static_cast<std::size_t>(n), 0);
     for (const auto& [from, to] : edges) {
         if (from < 0 || from >= n || to < 0 || to >= n) return -1;
         if (from == to) return -1;
+        if (adjacent[static_cast<std::size_t>(from)][static_cast<std::size_t>(to)])
+            continue;
         adjacent[static_cast<std::size_t>(from)][static_cast<std::size_t>(to)] = 1;
         adjacent[static_cast<std::size_t>(to)][static_cast<std::size_t>(from)] = 1;
+        ++degree[static_cast<std::size_t>(from)];
+        ++degree[static_cast<std::size_t>(to)];
     }
+
+    // DSATUR: colour the uncoloured vertex with the most differently coloured
+    // neighbours, breaking ties by degree.  Colours are introduced in order, so
+    // permutations of a colouring are never explored.  The node budget turns a
+    // pathological instance into a refusal instead of a hang.
     std::vector<int> color(static_cast<std::size_t>(n), -1);
-    std::function<bool(int, int)> assign = [&](int v, int colors) {
-        if (v == n) return true;
-        for (int c = 0; c < colors; ++c) {
-            bool allowed = true;
-            for (int u = 0; u < v; ++u)
-                if (adjacent[static_cast<std::size_t>(v)][static_cast<std::size_t>(u)] &&
-                    color[static_cast<std::size_t>(u)] == c) {
-                    allowed = false;
-                    break;
-                }
-            if (!allowed) continue;
-            color[static_cast<std::size_t>(v)] = c;
-            if (assign(v + 1, colors)) return true;
-            color[static_cast<std::size_t>(v)] = -1;
+    std::vector<unsigned> saturation(static_cast<std::size_t>(n), 0);
+    int maxColor = -1;
+    std::size_t nodes = 0;
+    bool exhausted = false;
+    std::function<bool(int, int)> assign = [&](int colored, int colors) {
+        if (colored == n) return true;
+        if (++nodes > 2000000) {
+            exhausted = true;
+            return false;
+        }
+        int vertex = -1;
+        int bestSaturation = -1;
+        int bestDegree = -1;
+        for (int v = 0; v < n; ++v) {
+            if (color[static_cast<std::size_t>(v)] >= 0) continue;
+            const int sat = popcount32(saturation[static_cast<std::size_t>(v)]);
+            if (sat > bestSaturation ||
+                (sat == bestSaturation &&
+                 degree[static_cast<std::size_t>(v)] > bestDegree)) {
+                vertex = v;
+                bestSaturation = sat;
+                bestDegree = degree[static_cast<std::size_t>(v)];
+            }
+        }
+        if (vertex < 0) return true;
+        const int limit = std::min(colors - 1, maxColor + 1);
+        for (int c = 0; c <= limit; ++c) {
+            if (saturation[static_cast<std::size_t>(vertex)] & (1u << c))
+                continue;
+            const int savedMax = maxColor;
+            color[static_cast<std::size_t>(vertex)] = c;
+            if (c > maxColor) maxColor = c;
+            std::vector<int> touched;
+            for (int u = 0; u < n; ++u) {
+                if (color[static_cast<std::size_t>(u)] >= 0 ||
+                    !adjacent[static_cast<std::size_t>(vertex)]
+                             [static_cast<std::size_t>(u)])
+                    continue;
+                saturation[static_cast<std::size_t>(u)] |= 1u << c;
+                touched.push_back(u);
+            }
+            if (assign(colored + 1, colors)) return true;
+            color[static_cast<std::size_t>(vertex)] = -1;
+            maxColor = savedMax;
+            for (int u : touched) {
+                unsigned mask = 0;
+                for (int w = 0; w < n; ++w)
+                    if (color[static_cast<std::size_t>(w)] >= 0 &&
+                        adjacent[static_cast<std::size_t>(u)]
+                                [static_cast<std::size_t>(w)])
+                        mask |= 1u << color[static_cast<std::size_t>(w)];
+                saturation[static_cast<std::size_t>(u)] = mask;
+            }
+            if (exhausted) return false;
         }
         return false;
     };
     for (int colors = 1; colors <= max_colors; ++colors) {
         std::fill(color.begin(), color.end(), -1);
+        std::fill(saturation.begin(), saturation.end(), 0);
+        maxColor = -1;
+        nodes = 0;
+        exhausted = false;
         if (assign(0, colors)) return colors;
+        if (exhausted) return -1;
     }
     return -1;
 }
 
 bool hasHamiltonianCycle(int n, const std::vector<std::pair<int, int>>& edges,
                          bool* out) {
-    if (!out || n < 0 || n > 24) return false;
-    if (n == 0) {
+    if (!out || n < 0 || n > kMaxHamiltonianVertices) return false;
+    // A simple cycle needs at least three vertices; K2 would otherwise count
+    // the same edge twice as a cycle.
+    if (n < 3) {
         *out = false;
         return true;
     }
@@ -2400,22 +2524,36 @@ bool hasHamiltonianCycle(int n, const std::vector<std::pair<int, int>>& edges,
         adjacent[static_cast<std::size_t>(from)][static_cast<std::size_t>(to)] = 1;
         adjacent[static_cast<std::size_t>(to)][static_cast<std::size_t>(from)] = 1;
     }
-    std::vector<char> visited(static_cast<std::size_t>(n), 0);
-    std::function<bool(int, int)> dfs = [&](int v, int depth) {
-        if (depth == n)
-            return adjacent[static_cast<std::size_t>(v)][0] != 0;
-        for (int to = 0; to < n; ++to) {
-            if (!adjacent[static_cast<std::size_t>(v)][static_cast<std::size_t>(to)] ||
-                visited[static_cast<std::size_t>(to)])
-                continue;
-            visited[static_cast<std::size_t>(to)] = 1;
-            if (dfs(to, depth + 1)) return true;
-            visited[static_cast<std::size_t>(to)] = 0;
+
+    // Held–Karp reachability: reachable[mask] is a bit set of the vertices at
+    // which a path from 0 can end after visiting exactly `mask`.  This replaces
+    // the factorial DFS that could lock the engine on a 20-vertex graph.
+    const unsigned full = (1u << static_cast<unsigned>(n)) - 1u;
+    std::vector<unsigned> reachable(static_cast<std::size_t>(full) + 1, 0);
+    reachable[1] = 1; // the path that has visited only vertex 0
+    for (unsigned mask = 1; mask <= full; ++mask) {
+        unsigned ends = reachable[mask];
+        while (ends != 0) {
+            int v = 0;
+            while ((ends & (1u << v)) == 0) ++v;
+            ends &= ends - 1;
+            for (int u = 0; u < n; ++u) {
+                if ((mask & (1u << u)) ||
+                    !adjacent[static_cast<std::size_t>(v)]
+                             [static_cast<std::size_t>(u)])
+                    continue;
+                reachable[mask | (1u << u)] |= 1u << u;
+            }
         }
-        return false;
-    };
-    visited[0] = 1;
-    *out = dfs(0, 1);
+    }
+    const unsigned ends = reachable[full] & ~1u;
+    for (int v = 1; v < n; ++v)
+        if ((ends & (1u << v)) &&
+            adjacent[static_cast<std::size_t>(v)][0]) {
+            *out = true;
+            return true;
+        }
+    *out = false;
     return true;
 }
 
