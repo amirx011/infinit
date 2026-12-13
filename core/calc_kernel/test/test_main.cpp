@@ -733,6 +733,28 @@ int main() {
                "a too-small radical sum has no real root");
     }
     {
+        check(eval("1/sqrt(x) = 2"), "1/sqrt(x) = 2", "\\{\\frac{1}{4}\\}",
+              "a reciprocal radical equation solves exactly");
+        check(eval("2/sqrt(x) = 1"), "2/sqrt(x) = 1", "\\{4\\}",
+              "a scaled reciprocal radical keeps its numeric factor");
+        check(eval("1/sqrt(x - 1) = 2"), "1/sqrt(x - 1) = 2",
+              "\\{\\frac{5}{4}\\}",
+              "a reciprocal radical with an affine base shifts back");
+        check(eval("1/sqrt(2*x + 1) = 3"), "1/sqrt(2*x + 1) = 3",
+              "\\{-\\frac{4}{9}\\}",
+              "an affine base with a leading coefficient inverts exactly");
+        check(eval("1/sqrt(x) = x"), "1/sqrt(x) = x", "\\{1\\}",
+              "a reciprocal radical equated to a power solves");
+        check(eval("x*sqrt(x) = 8"), "x*sqrt(x) = 8", "\\{4\\}",
+              "a half-integer power outside the denominator solves");
+    }
+    {
+        Json none = eval("1/sqrt(x) = -2");
+        expect(flag(none, "closed_form") &&
+                   field(none, "result_expr") == "\\varnothing",
+               "a negative reciprocal radical is rejected as extraneous");
+    }
+    {
         Json f = eval("factor(4*x^2 - 9*y^2)");
         Json back = eval("expand(" + field(f, "result_expr") + ")");
         Json want = eval("expand(4*x^2 - 9*y^2)");

@@ -13,6 +13,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <vector>
@@ -1841,6 +1842,108 @@ bool solveAbsInequality(const SolveRequest& req, const Ex& f,
     return true;
 }
 
+// Equations that are rational in a single radical with an affine base, such
+// as 1/sqrt(x) = 2 or x*sqrt(x) = 8.  Writing base(x) = t^q turns every
+// fractional power into an integer power, so the equation becomes rational in
+// t.  Candidates are mapped back through x = (t^q - intercept)/slope and are
+// still verified against the original equation by the caller.
+//
+// Returns true only when the substitution applied and the polynomial in t was
+// solved completely; an empty root list is then a genuine empty solution set.
+bool solveRadicalSubstitution(const Ex& f, const std::string& var,
+                              std::vector<Ex>* roots) {
+    struct RadicalAtom {
+        Ex atom;
+        Rational exponent;
+        Ex base;
+    };
+    std::vector<RadicalAtom> atoms;
+    std::function<void(const Ex&)> collect = [&](const Ex& e) {
+        if (!e) return;
+        if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
+            !e->args[1]->num.isInt() && ode::dependsOn(e->args[0], var)) {
+            atoms.push_back({e, e->args[1]->num, e->args[0]});
+            // Nested radicals are outside this single-base substitution.
+            return;
+        }
+        for (const auto& a : e->args) collect(a);
+    };
+    collect(f);
+    if (atoms.empty()) return false;
+
+    // Every radical must share the same base, and that base must be affine so
+    // the substitution can be inverted exactly.
+    const Ex base = atoms.front().base;
+    Poly basePoly;
+    if (!ode::toPoly(ode::expand(base), var, basePoly) || basePoly.deg() != 1)
+        return false;
+    for (const auto& a : atoms)
+        if (!sameValue(a.base, base)) return false;
+
+    long long q = 1;
+    for (const auto& a : atoms) {
+        const long long d = a.exponent.d;
+        if (d < 2 || d > 6) return false;
+        q = std::lcm(q, d);
+        if (q > 6) return false;
+    }
+
+    // A fresh symbol keeps the substitution separate from the variable and
+    // from any parameter already in the equation.
+    std::vector<std::string> symbols;
+    ode::collectSymbols(f, symbols);
+    std::string tName = "t";
+    for (int suffix = 0;
+         std::find(symbols.begin(), symbols.end(), tName) != symbols.end();
+         ++suffix)
+        tName = "t" + std::to_string(suffix + 1);
+    const Ex t = ode::Sym(tName);
+
+    // base^(p/q) becomes t^p because base = t^q on this branch.
+    Ex substituted = f;
+    for (const auto& a : atoms) {
+        const long long p = a.exponent.n * (q / a.exponent.d);
+        substituted = ode::substituteSubexpr(
+            substituted, a.atom, ode::Pow(t, ode::Num(p)));
+    }
+    const Ex inverse = ode::expand(ode::Mul(
+        ode::Add(ode::Pow(t, ode::Num(q)), ode::Num(-basePoly.c[0])),
+        ode::Pow(ode::Num(basePoly.c[1]), ode::Num(-1))));
+    substituted =
+        ode::simplifyStrong(ode::substitute(substituted, var, inverse));
+
+    std::vector<Ex> numFactors, denFactors;
+    splitRationalFactors(ode::together(substituted), &numFactors, &denFactors);
+    const Ex numerator =
+        numFactors.empty() ? ode::Num(1) : ode::Mul(numFactors);
+    const Ex denominator =
+        denFactors.empty() ? ode::Num(1) : ode::Mul(denFactors);
+    Poly poly;
+    if (!ode::toPoly(ode::expand(numerator), tName, poly)) return false;
+    // Only degrees one through three have a complete exact method here.
+    if (poly.deg() < 1 || poly.deg() > 3) return false;
+
+    std::vector<Ex> tRoots;
+    if (poly.deg() == 1) {
+        tRoots.push_back(ode::Num(-poly.c[0] / poly.c[1]));
+    } else if (poly.deg() == 2) {
+        tRoots = ode::solveQuadraticExact(poly.c[2], poly.c[1], poly.c[0]);
+    } else {
+        tRoots = ode::solvePoly(numerator, tName, 3);
+        if (tRoots.empty())
+            tRoots = solveCubic(poly.c[3], poly.c[2], poly.c[1], poly.c[0]);
+        if (tRoots.empty()) return false;
+    }
+
+    for (const auto& r : tRoots) {
+        // A pole in t is not a solution of the original equation.
+        if (isZeroExact(ode::substitute(denominator, tName, r))) continue;
+        roots->push_back(
+            ode::simplifyStrong(ode::substitute(inverse, tName, r)));
+    }
+    return true;
+}
+
 // ------------------------------------------------------------------ solver
 class SolvesetPlugin final : public ISolverPlugin {
 public:
@@ -2058,6 +2161,15 @@ public:
                         rationalAttempted = true;
                         roots = ode::solvePoly(polyEq, var, rp.deg());
                     }
+                }
+            }
+            // Rational in one affine radical: substitute base = t^q.  This
+            // covers reciprocal radicals such as 1/sqrt(x) = 2.
+            if (roots.empty()) {
+                std::vector<Ex> radicalRoots;
+                if (solveRadicalSubstitution(diff, var, &radicalRoots)) {
+                    rationalAttempted = true;
+                    roots = std::move(radicalRoots);
                 }
             }
         }
