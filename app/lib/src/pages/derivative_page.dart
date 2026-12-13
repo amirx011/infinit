@@ -5,9 +5,8 @@ import '../charts.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
-import '../scanner/scan_button.dart';
 import '../theme.dart';
-import '../ux/math_input.dart';
+import '../ux/math_editor_field.dart';
 import '../ux/two_pane.dart';
 import '../widgets.dart';
 
@@ -179,14 +178,15 @@ class _DerivativePageState extends State<DerivativePage> {
                 ),
               ),
               const SizedBox(height: 18),
-              MathInputField(
-                controller: _input,
+              MathEditorField(
+                plainController: _input,
                 focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
                 hint: l.t('ui.e_g_x_3_sin_x_or_x_2_y_2_4'),
-                trailing: ScanFieldButton(controller: _input),
-                onSubmitted: (_) => _compute(1),
+                compact: true,
+                initialMode2D: false,
+                onSubmitted: () => _compute(1),
               ),
               const SizedBox(height: 12),
               SizedBox(

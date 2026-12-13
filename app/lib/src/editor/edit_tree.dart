@@ -1,0 +1,226 @@
+/// The editable two-dimensional math tree behind the native editor.
+///
+/// Every node knows how to render itself as canonical kernel syntax and as
+/// LaTeX.  The tree is deliberately small: it only stores the structures a
+/// reader draws (fractions, roots, powers and the big operators), and every
+/// slot is itself a [MathSlot], so an empty numerator, denominator or
+/// exponent is still a place the caret can enter.
+library;
+
+int _nextNodeId = 1;
+
+String _genId(String prefix) => '${prefix}_${_nextNodeId++}';
+
+sealed class EditNode {
+  EditNode(String? id) : id = id ?? _genId('n');
+
+  final String id;
+
+  List<MathSlot> get slots => const [];
+
+  String toCanonical();
+
+  String toLatex();
+}
+
+class MathSlot {
+  MathSlot([List<EditNode>? children, String? id])
+    : id = id ?? _genId('s'),
+      children = children ?? <EditNode>[];
+
+  final String id;
+  final List<EditNode> children;
+
+  bool get isEmpty => children.isEmpty;
+
+  String toCanonical() => children.map((n) => n.toCanonical()).join();
+
+  String toLatex() => children.isEmpty
+      ? r'\square'
+      : children.map((n) => n.toLatex()).join();
+}
+
+class GlyphNode extends EditNode {
+  GlyphNode(this.text, {String? id}) : super(id);
+
+  final String text;
+
+  @override
+  String toCanonical() => switch (text) {
+    'π' => 'pi',
+    '∞' => 'inf',
+    '−' => '-',
+    '×' => '*',
+    '÷' => '/',
+    '≤' => '<=',
+    '≥' => '>=',
+    '→' => '->',
+    _ => text,
+  };
+
+  @override
+  String toLatex() => switch (text) {
+    'π' => r'\pi ',
+    '∞' => r'\infty ',
+    '×' => r'\cdot ',
+    '÷' => r'\div ',
+    '≤' => r'\le ',
+    '≥' => r'\ge ',
+    '→' => r'\to ',
+    '±' => r'\pm ',
+    _ => text,
+  };
+}
+
+class OperatorNode extends EditNode {
+  OperatorNode(this.name, {String? id}) : super(id);
+
+  /// Kernel function name such as `sin`, `cos`, `ln` or `log`.
+  final String name;
+
+  @override
+  String toCanonical() => name;
+
+  @override
+  String toLatex() => '\\$name ';
+}
+
+class FracNode extends EditNode {
+  FracNode({MathSlot? numerator, MathSlot? denominator, String? id})
+    : numerator = numerator ?? MathSlot(),
+      denominator = denominator ?? MathSlot(),
+      super(id);
+
+  final MathSlot numerator;
+  final MathSlot denominator;
+
+  @override
+  List<MathSlot> get slots => [numerator, denominator];
+
+  @override
+  String toCanonical() =>
+      '(${numerator.toCanonical()})/(${denominator.toCanonical()})';
+
+  @override
+  String toLatex() =>
+      '\\frac{${numerator.toLatex()}}{${denominator.toLatex()}}';
+}
+
+class PowerNode extends EditNode {
+  PowerNode({MathSlot? exponent, String? id})
+    : exponent = exponent ?? MathSlot(),
+      super(id);
+
+  final MathSlot exponent;
+
+  @override
+  List<MathSlot> get slots => [exponent];
+
+  @override
+  String toCanonical() => '^(${exponent.toCanonical()})';
+
+  @override
+  String toLatex() => '^{${exponent.toLatex()}}';
+}
+
+class RootNode extends EditNode {
+  RootNode({MathSlot? radicand, this.index, String? id})
+    : radicand = radicand ?? MathSlot(),
+      super(id);
+
+  final MathSlot? index;
+  final MathSlot radicand;
+
+  @override
+  List<MathSlot> get slots => [if (index != null) index!, radicand];
+
+  @override
+  String toCanonical() {
+    if (index == null) return 'sqrt(${radicand.toCanonical()})';
+    return '(${radicand.toCanonical()})^(1/(${index!.toCanonical()}))';
+  }
+
+  @override
+  String toLatex() {
+    if (index == null) return '\\sqrt{${radicand.toLatex()}}';
+    return '\\sqrt[${index!.toLatex()}]{${radicand.toLatex()}}';
+  }
+}
+
+class BigOpNode extends EditNode {
+  BigOpNode(
+    this.op, {
+    MathSlot? body,
+    this.lower,
+    this.upper,
+    this.diffVar,
+    String? id,
+  }) : body = body ?? MathSlot(),
+       super(id);
+
+  /// `integral`, `sum` or `limit`.
+  final String op;
+  final MathSlot? lower;
+  final MathSlot? upper;
+  final MathSlot body;
+  final MathSlot? diffVar;
+
+  @override
+  List<MathSlot> get slots => [
+    if (lower != null) lower!,
+    if (upper != null) upper!,
+    body,
+    if (diffVar != null) diffVar!,
+  ];
+
+  @override
+  String toCanonical() {
+    if (op == 'sum') {
+      // `_{k=1}` carries both the index and its first value.  The canonical
+      // call needs them apart: sum(body, k, 1, n).
+      final lowerText = lower?.toCanonical().trim() ?? '';
+      final equals = lowerText.indexOf('=');
+      final index = equals > 0
+          ? lowerText.substring(0, equals).trim()
+          : 'k';
+      final start = equals >= 0
+          ? lowerText.substring(equals + 1).trim()
+          : (lowerText.isEmpty ? '1' : lowerText);
+      final end = upper?.toCanonical().trim();
+      return 'sum(${body.toCanonical()}, $index, $start, '
+          '${end == null || end.isEmpty ? 'n' : end})';
+    }
+
+    final v = (diffVar?.toCanonical().trim().isNotEmpty ?? false)
+        ? diffVar!.toCanonical().trim()
+        : 'x';
+    if (op == 'integral') {
+      if (lower != null &&
+          upper != null &&
+          !lower!.isEmpty &&
+          !upper!.isEmpty) {
+        return 'integral(${body.toCanonical()}, $v, '
+            '${lower!.toCanonical()}, ${upper!.toCanonical()})';
+      }
+      return 'integral(${body.toCanonical()}, $v)';
+    }
+    final where = lower?.toCanonical().trim();
+    return 'lim(${body.toCanonical()}, '
+        '${where == null || where.isEmpty ? 'x->0' : where})';
+  }
+
+  @override
+  String toLatex() {
+    if (op == 'integral') {
+      final bounds = (lower != null && upper != null)
+          ? '_{${lower!.toLatex()}}^{${upper!.toLatex()}}'
+          : '';
+      return '\\int$bounds ${body.toLatex()}\\,d${diffVar?.toLatex() ?? 'x'}';
+    }
+    if (op == 'sum') {
+      return '\\sum_{${lower?.toLatex() ?? 'k=1'}}^{${upper?.toLatex() ?? 'n'}} '
+          '${body.toLatex()}';
+    }
+    return '\\lim_{${lower?.toLatex() ?? r'x\to 0'}} ${body.toLatex()}';
+  }
+}

@@ -3580,5 +3580,12 @@
  "plot.cdf": "CDF",
  "plot.pdf": "Densidad",
  "plot.mark": "Punto elegido",
- "plot.fit": "Recta de mínimos cuadrados"
+ "plot.fit": "Recta de mínimos cuadrados",
+ "ui.notebook": "Cuaderno",
+ "ui.notebook_add_cell": "Añadir celda",
+ "ui.notebook_defined": "Definido: {definition}",
+ "ui.notebook_hint": "Define una función o variable, o escribe una pregunta.",
+ "ui.editor_2d": "Editor 2D",
+ "ui.editor_text": "Entrada de texto",
+ "ui.editor_evaluate": "Evaluar esta celda"
 }

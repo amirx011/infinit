@@ -8,6 +8,7 @@ set(CALC_KERNEL_SOURCES
     src/internal.cpp
     src/kernel.cpp
     src/c_api.cpp
+    src/human_parser.cpp
     src/number_theory.cpp
     src/poly_algebra.cpp
     src/trig_fu.cpp
@@ -51,6 +52,10 @@ if(ODE_BUILD_TESTS)
   target_include_directories(calc_kernel_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_link_libraries(calc_kernel_test PRIVATE calc_kernel)
   add_test(NAME calc_kernel_test COMMAND calc_kernel_test)
+
+  add_executable(human_parser_test test/human_parser_test.cpp)
+  target_link_libraries(human_parser_test PRIVATE calc_kernel)
+  add_test(NAME human_parser_test COMMAND human_parser_test)
 
   # Development tool used by test/limits_corpus.py to measure Gruntz accuracy.
   add_executable(calc_kernel_query test/query_tool.cpp)

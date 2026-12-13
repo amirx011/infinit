@@ -329,4 +329,52 @@ bool hasTrig(const Ex& e) {
     return false;
 }
 
+bool sessionEnvFromJson(const Json& value, SessionEnv* env) {
+    if (!env) return false;
+    if (value.isNull()) return true;
+    if (!value.isObject()) return false;
+
+    // Names become regex words in expandSessionEnv, so only identifiers are
+    // accepted; anything else would let a malformed request build an invalid
+    // pattern.
+    const auto isIdentifier = [](const std::string& name) {
+        if (name.empty()) return false;
+        if (!std::isalpha(static_cast<unsigned char>(name[0])) && name[0] != '_')
+            return false;
+        for (char c : name) {
+            if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_')
+                return false;
+        }
+        return true;
+    };
+
+    if (const Json* variables = value.get("variables")) {
+        if (!variables->isObject()) return false;
+        for (const auto& [name, body] : variables->object) {
+            if (!isIdentifier(name) || !body.isString()) return false;
+            env->variables[name] = body.text;
+        }
+    }
+
+    if (const Json* functions = value.get("functions")) {
+        if (!functions->isObject()) return false;
+        for (const auto& [name, def] : functions->object) {
+            if (!isIdentifier(name) || !def.isObject()) return false;
+            FunctionDef parsed;
+            if (const Json* params = def.get("params")) {
+                if (!params->isArray()) return false;
+                for (const auto& param : params->array) {
+                    if (!param.isString() || !isIdentifier(param.text))
+                        return false;
+                    parsed.params.push_back(param.text);
+                }
+            }
+            parsed.body = def.str("body");
+            if (parsed.params.empty() || parsed.body.empty()) return false;
+            env->functions[name] = std::move(parsed);
+        }
+    }
+    return true;
+}
+
 } // namespace calc_kernel::detail

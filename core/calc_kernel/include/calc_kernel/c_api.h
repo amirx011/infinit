@@ -18,6 +18,11 @@ const char* calc_kernel_eval_json(const char* request_json);
 void calc_kernel_free_string(const char* ptr);
 const char* calc_kernel_version(void);
 
+/* Parses human notation without solving.  Accepts the same optional `env`
+ * object as calc_kernel_eval_json and returns canonical_expr, an ambiguity
+ * list and an error field.  Release with calc_kernel_free_string. */
+const char* calc_kernel_parse_human_json(const char* request_json);
+
 /* JSON array of every action alias, its canonical name, owning plugin and
  * whether numeric-only output is inherent.  Release with
  * calc_kernel_free_string. */

@@ -7,9 +7,8 @@ import '../charts.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
-import '../scanner/scan_button.dart';
 import '../theme.dart';
-import '../ux/math_input.dart';
+import '../ux/math_editor_field.dart';
 import '../ux/two_pane.dart';
 import '../widgets.dart';
 
@@ -146,14 +145,15 @@ class _TaylorPageState extends State<TaylorPage> {
                 ),
               ),
               const SizedBox(height: 18),
-              MathInputField(
-                controller: _input,
+              MathEditorField(
+                plainController: _input,
                 focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
                 hint: l.t('ui.e_g_exp_x'),
-                trailing: ScanFieldButton(controller: _input),
-                onSubmitted: (_) => _run(),
+                compact: true,
+                initialMode2D: false,
+                onSubmitted: () => _run(),
               ),
               const SizedBox(height: 12),
               Wrap(

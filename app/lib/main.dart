@@ -36,6 +36,7 @@ import 'src/pages/saved_page.dart';
 import 'src/pages/integral_page.dart';
 import 'src/pages/limit_page.dart';
 import 'src/pages/linear_algebra_page.dart';
+import 'src/pages/notebook_page.dart';
 import 'src/pages/ode_page.dart';
 import 'src/pages/settings_page.dart';
 import 'src/pages/study_browser_page.dart';
@@ -485,6 +486,7 @@ class HomeScreenState extends State<HomeScreen> {
   String _screenTitle(L10n l10n) {
     if (_index == 0) return 'infinit';
     if (_index == kUniversalSolverPage) return l10n.t('ui.solve_anything');
+    if (_index == kNotebookPage) return l10n.t('ui.notebook');
     if (_index == kDeHomePage) return l10n.t('ui.differential_equations');
     if (_index == kCalculusHomePage) return l10n.t('ui.differential_integral');
     if (_index == kApplicationsHomePage) return l10n.t('ui.area.applications');
@@ -748,6 +750,13 @@ class HomeScreenState extends State<HomeScreen> {
         engineError: _engineError,
         l10n: l10n,
         initial: _odeSeed,
+      );
+    }
+    if (_index == kNotebookPage) {
+      return NotebookPage(
+        key: const ValueKey('notebook'),
+        engine: _engine,
+        l10n: l10n,
       );
     }
     if (_index >= kDeHomePage && _index <= kProbabilityHomePage) {
@@ -1535,6 +1544,12 @@ class _AppDrawer extends StatelessWidget {
                       kProbabilityHomePage,
                       Icons.insights_rounded,
                       'ui.area.probability',
+                    ),
+                    _DrawerTile(
+                      icon: Icons.menu_book_outlined,
+                      label: l10n.t('ui.notebook'),
+                      selected: _at(kNotebookPage),
+                      onTap: () => onSelected(kNotebookPage),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),

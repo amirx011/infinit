@@ -5,9 +5,8 @@ import 'package:flutter/material.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
-import '../scanner/scan_button.dart';
 import '../theme.dart';
-import '../ux/math_input.dart';
+import '../ux/math_editor_field.dart';
 import '../ux/two_pane.dart';
 import '../widgets.dart';
 
@@ -510,17 +509,17 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
             title: l.t('ui.solve_anything'),
           ),
           const SizedBox(height: 18),
-          MathInputField(
-            controller: _input,
-            focusNode: _focus,
+          MathEditorField(
+            plainController: _input,
             l10n: l,
+            focusNode: _focus,
             engine: widget.engine,
             hint: l.t('ui.ask_hint'),
-            trailing: ScanFieldButton(controller: _input),
-            onSubmitted: (_) => _solve(),
-            // The page draws its own live preview below the field; a second
-            // parse in the field would duplicate both the call and the card.
+            onSubmitted: _solve,
+            // The page opens in the linear field so a phone keyboard and the
+            // existing keypad work immediately; the 2D editor is one tap away.
             compact: true,
+            initialMode2D: false,
           ),
           if (_livePreview != null &&
               _livePreviewFor == _input.text.trim()) ...[

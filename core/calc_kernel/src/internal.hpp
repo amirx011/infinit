@@ -3,8 +3,10 @@
 #pragma once
 
 #include "calc_kernel/core/plugin.hpp"
+#include "calc_kernel/ir/human_parser.hpp"
 
 #include "expr.hpp"
+#include "json.hpp"
 #include "limits.hpp"
 #include "poly.hpp"
 
@@ -46,6 +48,11 @@ bool hasFunction(const Ex& e, const std::string& name);
 // Partial fraction decomposition over Q (implemented in poly_algebra.cpp).
 // Shared with telescoping series in the calculus plugin.
 Ex decomposePartialFractions(const Ex& expr, const std::string& var);
+
+// Decodes the optional notebook environment:
+//   {"variables":{"a":"3"},"functions":{"f":{"params":["x"],"body":"x^2"}}}
+// Returns false for a malformed shape so the caller can answer bad_request.
+bool sessionEnvFromJson(const Json& value, SessionEnv* env);
 
 // Splits "name(a, b)" into name and top-level arguments.  Returns false when
 // the text is not a single call.

@@ -37,6 +37,58 @@ std::optional<double> tryApprox(const Ex& e) {
     return std::nullopt;
 }
 
+// A notebook equation can still contain a derivative, e.g. `solve(f'(x) = 0)`
+// after the session environment expands the prime.  The polynomial solver only
+// understands the variable, so those nodes are differentiated exactly first.
+// A body outside the exact calculus stays untouched for the plugin to report.
+Ex evaluateDerivatives(const Ex& e, const std::string& var) {
+    if (!e) return e;
+    if (e->kind == ode::Kind::Func && e->name == "Deriv" &&
+        e->args.size() == 3) {
+        const std::string with =
+            e->args[1]->isSym() ? e->args[1]->name : var;
+        const int order = e->args[2]->isNum() ? int(e->args[2]->num.n) : 1;
+        try {
+            Ex body = evaluateDerivatives(e->args[0], with);
+            for (int i = 0; i < (order < 1 ? 1 : order); ++i)
+                body = ode::simplifyStrong(ode::diff(body, with));
+            return body;
+        } catch (...) {
+            return e;
+        }
+    }
+    if (e->kind == ode::Kind::Func &&
+        (e->name == "diff" || e->name == "derivative" ||
+         e->name == "differentiate")) {
+        if (e->args.empty()) return e;
+        std::string with = var;
+        if (e->args.size() >= 2 && e->args[1]->isSym()) with = e->args[1]->name;
+        try {
+            return ode::simplifyStrong(
+                ode::diff(evaluateDerivatives(e->args[0], with), with));
+        } catch (...) {
+            return e;
+        }
+    }
+    if (e->args.empty()) return e;
+    std::vector<Ex> args;
+    args.reserve(e->args.size());
+    bool changed = false;
+    for (const auto& a : e->args) {
+        Ex next = evaluateDerivatives(a, var);
+        changed = changed || next != a;
+        args.push_back(std::move(next));
+    }
+    if (!changed) return e;
+    switch (e->kind) {
+        case ode::Kind::Add: return ode::Add(args);
+        case ode::Kind::Mul: return ode::Mul(args);
+        case ode::Kind::Pow: return ode::Pow(args[0], args[1]);
+        case ode::Kind::Func: return ode::Fn(e->name, args);
+        default: return e;
+    }
+}
+
 // Ordering key for root lists.  Values that cannot be evaluated numerically
 // sort after every finite root; equality of the sentinel keeps the comparator
 // a valid strict weak ordering (unlike NaN).
@@ -1824,7 +1876,11 @@ public:
             }
             p = sub;
         }
-        if (!p.is_relation) {
+        // Dispatching also differentiates equations from the notebook, where a
+        // prime expands to `diff(body, x)` before the polynomial solver runs.
+        p.lhs = evaluateDerivatives(p.lhs, var);
+        p.rhs = evaluateDerivatives(p.rhs, var);
+        p.expr = evaluateDerivatives(p.expr, var);        if (!p.is_relation) {
             // A bare expression: solve expr = 0.
             p.is_relation = true;
             p.relation = "=";

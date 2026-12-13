@@ -299,6 +299,18 @@ struct Parser {
                     int order = args[2]->isNum() ? (int)args[2]->num.n : 1;
                     out = Deriv(args[0], v, order);
                 }
+                else if ((lower == "diff" || lower == "derivative" ||
+                          lower == "differentiate") &&
+                         args.size() >= 2 && args[1]->isSym()) {
+                    // A derivative inside an equation, such as a notebook's
+                    // `solve(f'(x) = 0)` after its environment expands the
+                    // prime.  As a top-level action `diff(...)` is still the
+                    // calculus plugin; here it becomes a differentiable node.
+                    const int order = args.size() >= 3 && args[2]->isNum()
+                                          ? (int)args[2]->num.n
+                                          : 1;
+                    out = Deriv(args[0], args[1]->name, order < 1 ? 1 : order);
+                }
                 else {
                     if (!isKnownFunctionName(lower) && lower != "deriv" &&
                         lower != "integral") {

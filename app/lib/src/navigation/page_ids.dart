@@ -11,13 +11,13 @@
 /// workbenches, 213–218 are the 3D curve, parametric-surface and
 /// computational-geometry pages, 219 and 220 are the discrete-mathematics and
 /// probability section homes, 221–257 are the discrete/probability
-/// workbenches, and 258–262 are the number-theory, relation and independence
-/// workbenches added by the second audit.
+/// workbenches, 258–262 are the number-theory, relation and independence
+/// workbenches added by the second audit, and 263 is the reactive notebook.
 ///
 /// The former study-library indices are retired: 19 and 61–64, 116–125,
 /// 157–162 and 207–212. They are never routed again, and persisted start or
 /// resume values that point at them are reset on load.
-const int kLastPageIndex = 262;
+const int kLastPageIndex = 263;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -25,6 +25,7 @@ const int kLastPageIndex = 262;
 const int kSavedPage = 163;
 const int kAboutPage = 164;
 const int kUniversalSolverPage = 165;
+const int kNotebookPage = 263;
 const int kDeHomePage = 166;
 const int kCalculusHomePage = 167;
 const int kApplicationsHomePage = 168;

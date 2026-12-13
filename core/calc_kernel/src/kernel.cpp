@@ -81,6 +81,29 @@ std::string evalJson(const std::string& request_json) {
         req.expression = irToExpression(input_ir);
         if (expression.empty()) expression = req.expression;
     } else if (!expression.empty()) {
+        // Notebook definitions are exact rewrites, not guesses.  They are
+        // expanded before human notation so `f(2)` sees the function body.
+        SessionEnv env;
+        if (const detail::Json* envJson = request.get("env")) {
+            if (!detail::sessionEnvFromJson(*envJson, &env)) {
+                return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"
+                       "\"diagnostic_code\":\"calc.bad_environment\",\"error\":"
+                       "\"env must contain variables and one-parameter functions\"}";
+            }
+        }
+        if (!env.variables.empty() || !env.functions.empty())
+            expression = expandSessionEnv(expression, env);
+
+        if (request.flag("human", true)) {
+            const HumanParseResult human = parseHumanMath(expression);
+            if (!human.ok) {
+                return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"
+                       "\"diagnostic_code\":\"calc.bad_expression\",\"error\":" +
+                       detail::quoteJson(human.error) + ",\"next_actions\":[]}";
+            }
+            expression = human.canonical_expr;
+        }
+
         ParsedInput parsed = detail::parseInput(expression, req.variable);
         if (!parsed.ok) {
             return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"

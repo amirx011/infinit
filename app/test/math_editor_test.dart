@@ -1,0 +1,107 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:infinit/src/editor/edit_tree.dart';
+import 'package:infinit/src/editor/latex_to_edit_tree.dart';
+import 'package:infinit/src/editor/math_editor_controller.dart';
+
+void main() {
+  group('MathEditorController', () {
+    test('typing "/" wraps the preceding term into a fraction', () {
+      final c = MathEditorController();
+      for (final ch in ['x', '+', '1', '/', '2']) {
+        c.insertText(ch);
+      }
+      expect(c.canonicalText, 'x+(1)/(2)');
+      expect(c.latexText, r'x+\frac{1}{2}');
+    });
+
+    test('auto-commands convert sqrt, sin and pi', () {
+      final c = MathEditorController();
+      for (final ch in 'sqrt'.split('')) {
+        c.insertText(ch);
+      }
+      c.insertText('x');
+      expect(c.canonicalText, 'sqrt(x)');
+      expect(c.latexText, r'\sqrt{x}');
+
+      c.clear();
+      for (final ch in 'sin'.split('')) {
+        c.insertText(ch);
+      }
+      expect(c.root.children.single, isA<OperatorNode>());
+
+      c.clear();
+      for (final ch in 'pi'.split('')) {
+        c.insertText(ch);
+      }
+      expect(c.root.children.single, isA<GlyphNode>());
+      expect(c.canonicalText, 'pi');
+    });
+
+    test('power and big-operator shortcuts create structured nodes', () {
+      final c = MathEditorController();
+      c.insertText('x');
+      c.insertText('^');
+      c.insertText('2');
+      expect(c.canonicalText, 'x^(2)');
+
+      c.clear();
+      c.insertBigOp('sum');
+      c.insertText('k');
+      expect(c.root.children.single, isA<BigOpNode>());
+      expect(c.canonicalText, contains('sum(k, k, 1, n)'));
+    });
+
+    test('backspace at the start of a denominator unwraps the fraction', () {
+      final c = MathEditorController();
+      c.insertText('x');
+      c.insertText('/');
+      c.backspace();
+      expect(c.root.children.length, 1);
+      expect(c.canonicalText, 'x');
+    });
+
+    test('loadFromLatex replaces the tree and parks the caret at the end', () {
+      final c = MathEditorController();
+      c.loadFromLatex(r'\frac{1}{2}');
+      expect(c.canonicalText, '(1)/(2)');
+      expect(c.cursor.slot, same(c.root));
+      expect(c.cursor.index, c.root.children.length);
+    });
+  });
+
+  group('LaTeX -> EditTree round-trip', () {
+    test('parses nested fractions and roots from scanner LaTeX', () {
+      final slot = parseLatexToSlot(r'\frac{\sqrt{x^2+1}}{2\pi}');
+      expect(slot.toCanonical(), '(sqrt(x^(2)+1))/(2pi)');
+    });
+
+    test('parses a definite integral with bounds and differential', () {
+      final slot = parseLatexToSlot(r'\int_{0}^{1} x^2 \,dx');
+      expect(slot.toCanonical(), 'integral(x^(2), x, 0, 1)');
+    });
+
+    test('parses a sum with its index and bounds', () {
+      final slot = parseLatexToSlot(r'\sum_{k=1}^{n} k');
+      expect(slot.toCanonical(), 'sum(k, k, 1, n)');
+    });
+
+    test('parses limit and trig operators cleanly', () {
+      final slot = parseLatexToSlot(r'\lim_{x\to 0} \frac{\sin x}{x}');
+      expect(slot.children.first, isA<BigOpNode>());
+      expect(slot.toCanonical(), contains('lim('));
+      expect(slot.toCanonical(), contains('sin(x)'));
+    });
+
+    test('keeps an indexed root and its LaTeX form', () {
+      final slot = parseLatexToSlot(r'\sqrt[3]{x+1}');
+      expect(slot.toCanonical(), '(x+1)^(1/(3))');
+      expect(slot.toLatex(), contains(r'\sqrt[3]'));
+    });
+
+    test('reads canonical powers back into an exponent slot', () {
+      final slot = parseLatexToSlot('x^(2)');
+      expect(slot.toCanonical(), 'x^(2)');
+      expect(slot.toLatex(), r'x^{2}');
+    });
+  });
+}

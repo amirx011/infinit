@@ -4873,5 +4873,12 @@
  "plot.cdf": "تابع تجمعی",
  "plot.pdf": "چگالی",
  "plot.mark": "نقطه انتخاب‌شده",
- "plot.fit": "خط کمترین مربعات"
+ "plot.fit": "خط کمترین مربعات",
+ "ui.notebook": "دفترچه",
+ "ui.notebook_add_cell": "افزودن سلول",
+ "ui.notebook_defined": "تعریف شد: {definition}",
+ "ui.notebook_hint": "یک تابع یا متغیر تعریف کنید یا پرسشی بنویسید.",
+ "ui.editor_2d": "ویرایشگر دوبعدی",
+ "ui.editor_text": "ورودی متنی",
+ "ui.editor_evaluate": "ارزیابی این سلول"
 }

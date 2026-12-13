@@ -3580,5 +3580,12 @@
  "plot.cdf": "CDF",
  "plot.pdf": "Плотность",
  "plot.mark": "Выбранная точка",
- "plot.fit": "Прямая наименьших квадратов"
+ "plot.fit": "Прямая наименьших квадратов",
+ "ui.notebook": "Блокнот",
+ "ui.notebook_add_cell": "Добавить ячейку",
+ "ui.notebook_defined": "Определено: {definition}",
+ "ui.notebook_hint": "Определите функцию или переменную либо задайте вопрос.",
+ "ui.editor_2d": "Редактор 2D",
+ "ui.editor_text": "Текстовый ввод",
+ "ui.editor_evaluate": "Вычислить эту ячейку"
 }

@@ -5,9 +5,8 @@ import '../input_ambiguity.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
-import '../scanner/scan_button.dart';
 import '../theme.dart';
-import '../ux/math_input.dart';
+import '../ux/math_editor_field.dart';
 import '../ux/two_pane.dart';
 import '../widgets.dart';
 
@@ -161,14 +160,15 @@ class _OdePageState extends State<OdePage> {
                 ),
               ),
               const SizedBox(height: 18),
-              MathInputField(
-                controller: _input,
+              MathEditorField(
+                plainController: _input,
                 focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
                 hint: "y' = y    •    y'' - 3y' + 2y = 0",
-                trailing: ScanFieldButton(controller: _input),
-                onSubmitted: (_) => _solve(),
+                compact: true,
+                initialMode2D: false,
+                onSubmitted: () => _solve(),
               ),
               const SizedBox(height: 14),
               ExampleList(

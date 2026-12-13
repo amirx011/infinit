@@ -452,10 +452,21 @@ class NativeEngine {
     String input, {
     String x = 'x',
     String lang = 'en',
+    Map<String, dynamic>? env,
   }) async {
-    final strict = await _kernelRaw(input, x: x, mode: 'strict_exact');
+    final strict = await _kernelRaw(
+      input,
+      x: x,
+      mode: 'strict_exact',
+      env: env,
+    );
     if (_blockedByStrictPolicy(strict)) {
-      final numeric = await _kernelRaw(input, x: x, mode: 'explicit_numeric');
+      final numeric = await _kernelRaw(
+        input,
+        x: x,
+        mode: 'explicit_numeric',
+        env: env,
+      );
       return _kernelResult(numeric);
     }
     return _kernelResult(strict);
@@ -467,12 +478,14 @@ class NativeEngine {
     String input, {
     required String x,
     required String mode,
+    Map<String, dynamic>? env,
   }) async {
     final request = jsonEncode({
       'expression': input,
       'action': 'auto',
       'mode': mode,
       'x': x,
+      if (env != null && env.isNotEmpty) 'env': env,
     });
     final payload = <String, String>{
       'library': libraryPath,

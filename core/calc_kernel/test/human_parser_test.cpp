@@ -1,0 +1,149 @@
+// Infinit Lab — unit checks for the human-notation parser and session env.
+// SPDX-License-Identifier: Apache-2.0
+#include "calc_kernel/ir/human_parser.hpp"
+#include "calc_kernel/c_api.h"
+
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void check(bool condition, const std::string& what) {
+    if (!condition) {
+        std::cerr << "FAIL: " << what << '\n';
+        ++failures;
+    }
+}
+
+void checkEqual(const std::string& got, const std::string& want,
+                const std::string& what) {
+    if (got != want) {
+        std::cerr << "FAIL: " << what << "\n  got  \"" << got << "\"\n  want \""
+                  << want << "\"\n";
+        ++failures;
+    }
+}
+
+} // namespace
+
+int main() {
+    using namespace calc_kernel;
+
+    // Persian digits, Unicode symbols and implicit multiplication.
+    {
+        const auto r = parseHumanMath("\u06F2x + \u06F3 = \u06F0");
+        check(r.ok, "Persian digit input parses");
+        checkEqual(r.canonical_expr, "2*x + 3 = 0", "Persian digits normalise");
+    }
+
+    // Natural integral, derivative, limit and sum sentences.
+    {
+        const auto r = parseHumanMath("int 0 to 1 x^2 dx");
+        check(r.ok, "definite integral parses");
+        checkEqual(r.canonical_expr, "integral(x^2, x, 0, 1)",
+                   "definite integral rewrites");
+    }
+    {
+        const auto r = parseHumanMath("d/dx (x^3 * sin(x))");
+        check(r.ok, "derivative parses");
+        checkEqual(r.canonical_expr, "diff((x^3 * sin(x)), x)",
+                   "derivative rewrites");
+    }
+    {
+        const auto r = parseHumanMath("lim x->0 sin(x)/x");
+        check(r.ok, "limit parses");
+        checkEqual(r.canonical_expr, "lim(sin(x)/x, x->0)", "limit rewrites");
+    }
+    {
+        const auto r = parseHumanMath("sum k=1 to n k^2");
+        check(r.ok, "sum parses");
+        checkEqual(r.canonical_expr, "sum(k^2, k, 1, n)", "sum rewrites");
+    }
+
+    // The common missing-parentheses ambiguity is offered, never applied.
+    {
+        const auto r = parseHumanMath("1/2x");
+        check(r.ok, "ambiguous division parses");
+        check(!r.ambiguities.empty(), "ambiguous division is reported");
+        if (!r.ambiguities.empty())
+            checkEqual(r.ambiguities[0].expression, "1/(2*x)",
+                       "ambiguity offers the parenthesised form");
+        checkEqual(r.canonical_expr, "1/2*x",
+                   "the standard precedence reading stays untouched");
+    }
+
+    // Identifiers that end in a digit are call names, not coefficients.
+    {
+        const auto r = parseHumanMath("stirling2(5,2)");
+        checkEqual(r.canonical_expr, "stirling2(5,2)",
+                   "digit-ended function names stay intact");
+    }
+    {
+        const auto r = parseHumanMath("1e-5");
+        checkEqual(r.canonical_expr, "1e-5",
+                   "scientific notation stays intact");
+    }
+
+    // Notebook environment: function call and its derivative.
+    {
+        SessionEnv env;
+        env.functions["f"] = FunctionDef{{"x"}, "x^3 - 3*x"};
+        env.variables["a"] = "2";
+        const auto expanded = expandSessionEnv("solve(f'(x) = a)", env);
+        checkEqual(expanded, "solve((diff(x^3 - 3*x, x)) = (2))",
+                   "session env expands a defined derivative");
+    }
+    {
+        SessionEnv env;
+        env.functions["f"] = FunctionDef{{"x"}, "x^2 + 1"};
+        checkEqual(expandSessionEnv("f(3)", env), "((3)^2 + 1)",
+                   "session env expands a function call");
+        checkEqual(expandSessionEnv("f'(0)", env),
+                   "(subs(diff(x^2 + 1, x), x=0))",
+                   "session env expands a prime away from the parameter");
+    }
+
+    // A cyclic variable chain must terminate instead of looping forever.
+    {
+        SessionEnv env;
+        env.variables["a"] = "b + 1";
+        env.variables["b"] = "a + 1";
+        const auto expanded = expandSessionEnv("a", env, /*max_depth=*/8);
+        check(!expanded.empty(), "cyclic env terminates with output");
+        check(expanded.size() < 100000, "cyclic env is bounded");
+    }
+
+    // The notebook sends the expanded equation to the kernel, so a derivative
+    // inside `solve(...)` must be differentiated rather than rejected.
+    {
+        const char* request =
+            "{\"expression\":\"solve(f'(x) = 0)\",\"action\":\"auto\","
+            "\"mode\":\"strict_exact\",\"env\":{\"functions\":{\"f\":"
+            "{\"params\":[\"x\"],\"body\":\"x^3 - 3*x\"}}}}";
+        const char* raw = calc_kernel_eval_json(request);
+        const std::string json = raw ? raw : "";
+        calc_kernel_free_string(raw);
+        check(json.find("\"ok\":true") != std::string::npos,
+              "a notebook derivative is solved by the kernel");
+        check(json.find("-1") != std::string::npos &&
+                  json.find("1") != std::string::npos,
+              "the derivative roots are both reported");
+    }
+    {
+        const char* request =
+            "{\"expression\":\"solve(diff(x^2, x) = 4)\",\"action\":\"auto\","
+            "\"mode\":\"strict_exact\"}";
+        const char* raw = calc_kernel_eval_json(request);
+        const std::string json = raw ? raw : "";
+        calc_kernel_free_string(raw);
+        check(json.find("\"ok\":true") != std::string::npos,
+              "diff inside an equation is differentiated");
+        check(json.find("2") != std::string::npos,
+              "the differentiated equation reports its root");
+    }
+
+    if (failures == 0) std::cout << "human_parser_test: ALL PASSED\n";
+    return failures == 0 ? 0 : 1;
+}

@@ -4873,5 +4873,12 @@
  "plot.cdf": "CDF",
  "plot.pdf": "Density",
  "plot.mark": "Selected point",
- "plot.fit": "Least-squares line"
+ "plot.fit": "Least-squares line",
+ "ui.notebook": "Notebook",
+ "ui.notebook_add_cell": "Add a cell",
+ "ui.notebook_defined": "Defined: {definition}",
+ "ui.notebook_hint": "Define a function or variable, or ask a question.",
+ "ui.editor_2d": "2D editor",
+ "ui.editor_text": "Text input",
+ "ui.editor_evaluate": "Evaluate this cell"
 }

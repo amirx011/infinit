@@ -3580,5 +3580,12 @@
  "plot.cdf": "CDF",
  "plot.pdf": "Dichte",
  "plot.mark": "Gewählter Punkt",
- "plot.fit": "Kleinste-Quadrate-Gerade"
+ "plot.fit": "Kleinste-Quadrate-Gerade",
+ "ui.notebook": "Notizbuch",
+ "ui.notebook_add_cell": "Zelle hinzufügen",
+ "ui.notebook_defined": "Definiert: {definition}",
+ "ui.notebook_hint": "Definieren Sie eine Funktion oder Variable oder stellen Sie eine Frage.",
+ "ui.editor_2d": "2D-Editor",
+ "ui.editor_text": "Texteingabe",
+ "ui.editor_evaluate": "Diese Zelle auswerten"
 }

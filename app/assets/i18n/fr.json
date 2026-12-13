@@ -3580,5 +3580,12 @@
  "plot.cdf": "Répartition",
  "plot.pdf": "Densité",
  "plot.mark": "Point choisi",
- "plot.fit": "Droite des moindres carrés"
+ "plot.fit": "Droite des moindres carrés",
+ "ui.notebook": "Carnet",
+ "ui.notebook_add_cell": "Ajouter une cellule",
+ "ui.notebook_defined": "Défini : {definition}",
+ "ui.notebook_hint": "Définissez une fonction ou une variable, ou posez une question.",
+ "ui.editor_2d": "Éditeur 2D",
+ "ui.editor_text": "Saisie de texte",
+ "ui.editor_evaluate": "Évaluer cette cellule"
 }

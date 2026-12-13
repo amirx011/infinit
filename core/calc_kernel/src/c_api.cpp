@@ -3,6 +3,7 @@
 #include "calc_kernel/c_api.h"
 
 #include "action_registry.hpp"
+#include "internal.hpp"
 #include "json.hpp"
 #include "plugins.hpp"
 
@@ -65,6 +66,57 @@ const char* calc_kernel_actions_json(void) {
         return errorJson("calc.action_list_failed", ex.what());
     } catch (...) {
         return errorJson("calc.action_list_failed", "unexpected native error");
+    }
+}
+
+const char* calc_kernel_parse_human_json(const char* request_json) {
+    using calc_kernel::HumanParseResult;
+    using calc_kernel::SessionEnv;
+    try {
+        if (!request_json) return errorJson("calc.bad_request", "missing request");
+        calc_kernel::detail::Json request;
+        std::string parse_error;
+        if (!calc_kernel::detail::parseJson(request_json, &request, &parse_error) ||
+            !request.isObject())
+            return errorJson("calc.bad_request",
+                             parse_error.empty() ? "request must be an object"
+                                                 : parse_error);
+
+        std::string expression = request.str("expression", request.str("input", ""));
+        SessionEnv env;
+        if (const calc_kernel::detail::Json* envJson = request.get("env")) {
+            if (!calc_kernel::detail::sessionEnvFromJson(*envJson, &env))
+                return errorJson("calc.bad_environment",
+                                 "env must contain variables and functions");
+        }
+        if (!env.variables.empty() || !env.functions.empty())
+            expression = calc_kernel::expandSessionEnv(expression, env);
+
+        const HumanParseResult parsed = calc_kernel::parseHumanMath(expression);
+        std::string out = "{\"ok\":";
+        out += parsed.ok ? "true" : "false";
+        out += ",\"canonical_expr\":" +
+               calc_kernel::detail::quoteJson(parsed.canonical_expr);
+        out += ",\"interpreted_as_latex\":" +
+               calc_kernel::detail::quoteJson(parsed.interpreted_as_latex);
+        out += ",\"error\":" + calc_kernel::detail::quoteJson(parsed.error);
+        out += ",\"ambiguities\":[";
+        for (std::size_t i = 0; i < parsed.ambiguities.size(); ++i) {
+            if (i) out += ",";
+            out += "{\"label_latex\":" +
+                   calc_kernel::detail::quoteJson(
+                       parsed.ambiguities[i].label_latex) +
+                   ",\"expression\":" +
+                   calc_kernel::detail::quoteJson(
+                       parsed.ambiguities[i].expression) +
+                   "}";
+        }
+        out += "]}";
+        return allocJson(out);
+    } catch (const std::exception& ex) {
+        return errorJson("calc.human_parse_failed", ex.what());
+    } catch (...) {
+        return errorJson("calc.human_parse_failed", "unexpected native error");
     }
 }
 
