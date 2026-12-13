@@ -14,9 +14,10 @@ Recorded before the first extraction, at `e633ccd`:
 - Analyze: 0 errors, 0 warnings, 158 informational deprecation notices.
 - Audits: all `scripts/audit/check_*.sh` passed.
 - Python oracle: 801 passed, 5 skipped, 4 pre-existing failures in
-  `tests/test_linalg_suite.py` and `tests/test_matrix_topics.py` that are
-  unrelated to this work (empty-matrix validation and a suite-size guard);
-  the CI job runs `pytest` from `python/`, not from the repository root.
+  `tests/test_linalg_suite.py` and `tests/test_matrix_topics.py` (empty-matrix
+  validation and a suite-size guard); the CI job runs `pytest` from `python/`,
+  not from the repository root. Commit `103feaa` fixed the empty-matrix ones,
+  so the oracle is now 805 passed, 5 skipped.
 
 ## Flutter (`app/lib`)
 
@@ -40,18 +41,24 @@ Rules for every Flutter slice:
 
 | File | Responsibility | Proposed modules | Status |
 | --- | --- | --- | --- |
-| `src/topics.cpp` | Topic-specific calculators | split by topic family with a dispatch facade | pending |
-| `src/ode.cpp` | ODE classification and solvers | classification, first-order solvers, higher-order solvers, step construction | pending |
-| `src/linalg.cpp` | Linear algebra algorithms | factorization, solvers, decompositions, numeric utilities | pending |
-| `src/geometry_*.cpp` | Geometry algorithms | keep domain boundaries; extract shared primitives only | pending |
-| `calc_kernel/src/solveset.cpp` | Exact equation solving | polynomial, rational/radical, transcendental, inequality strategies | pending |
+| `src/topics.cpp` | Topic-specific calculators | `src/topics/*.inc` fragments: helpers, ODE applications, linear algebra, series/PDE, transforms, boundary value, separation; the dispatcher stays in the facade | complete |
+| `src/ode.cpp` | ODE classification and solvers | `src/ode/*.inc` fragments: helpers, first-order solvers, higher-order solvers, variable coefficients, public API, Wronskian/families, trajectories | complete |
+| `src/linalg.cpp` | Linear algebra algorithms | `src/linalg/*.inc` fragments: core helpers, core topics, vector applications, decompositions, extensions, numeric methods, games and spectral theorem | complete |
+| `src/geometry_*.cpp` | Geometry algorithms | already separated by domain (`geometry_lin`, `_proj`, `_surf`, `_3d`); no further split without a measured need | reviewed |
+| `calc_kernel/src/solveset.cpp` | Exact equation solving | `calc_kernel/src/solveset/*.inc` fragments: helpers, polynomial/radical algebra, transcendental, inequality, solver | complete |
 
 Rules for every C++ slice:
 
 - Preserve exported symbols, diagnostic codes, exception mapping, exact
   arithmetic, and static/global state.
-- Move implementations to `.cpp` files; avoid header-only expansion.
-- Update CMake narrowly and rebuild all configured targets.
+- Split one translation unit into fragments under a sibling directory and
+  `#include` them from the facade, inside the existing namespace. The compiler
+  sees the same token stream, so internal linkage, anonymous-namespace state,
+  and behavior are unchanged. This is the C++ analogue of Dart's `part`.
+- Update CMake only when a new translation unit is added; fragments need no
+  build-system change.
+- Rebuild all configured targets and run `ctest` plus the Python oracle after
+  every C++ slice.
 - Do not merge the ODE engine and the general calculator kernel.
 
 ## Verification policy
