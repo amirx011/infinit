@@ -26,8 +26,8 @@ Recorded before the first extraction, at `e633ccd`:
 | `src/widgets.dart` | Shared result and teaching widgets | `widgets/learning.dart`, `widgets/result_view.dart`, `widgets/steps.dart`, `widgets/feedback.dart` | complete |
 | `main.dart` | App shell, routing, drawer, command palette, page factory | `app/navigation.dart`, `app/command_palette.dart`, `app/header.dart`, `app/home.dart`, `app/status_bar.dart`; shell and `HomeScreenState` stay in `main.dart` | complete |
 | `src/topic_catalog.dart` | Topic metadata and workbench specs | `topic_catalog/models.dart` for spec/field types and shared field builders; the catalog map stays one data literal so entries cannot drift between fragments | complete |
-| `src/scanner/scan_flow.dart` | Capture, recognition, review, validation | capture/prepare, recognition, crop/adjust, review/validation | pending |
-| `src/scanner/board.dart` | Board rendering and gestures | geometry, painting, pointer handling | pending |
+| `src/scanner/scan_flow.dart` | Capture, recognition, review, validation | `scanner/scan_entry.dart` (sources and entry), `scanner/scan_flow_page.dart`, `scanner/scan_stages.dart`, `scanner/scan_crop.dart`, `scanner/scan_result.dart` | complete |
+| `src/scanner/board.dart` | Board rendering and gestures | `scanner/board_page.dart` (state, gestures, recognition), `scanner/board_ink.dart` (typed keys and ink painter) | complete |
 
 Rules for every Flutter slice:
 
