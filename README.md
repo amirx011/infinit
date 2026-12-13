@@ -232,6 +232,40 @@ cd app && INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
 python3 scripts/make_store_assets.py
 ```
 
+## Project structure
+
+The large modules are split into focused files, but the public entry points
+stay where callers expect them:
+
+```
+app/lib/
+  main.dart                  shell facade: InfinitApp, HomeScreen and its state
+  app/                       navigation, command palette, header, home, status bar
+  src/charts.dart            chart facade (models are re-exported)
+  src/charts/                plot models, canvas/painter, 2D/3D/statistics plots
+  src/widgets.dart           shared-widget facade
+  src/widgets/               result view, steps, learning cards, feedback states
+  src/scanner/               scan flow and handwriting board, each a facade plus parts
+  src/pages/                 one file per workbench page
+  test/                      widget, golden and scanner UI tests
+core/
+  src/*.cpp                  translation-unit facades such as ode.cpp, topics.cpp
+  src/<unit>/*.inc           implementation fragments compiled inside the facade
+  calc_kernel/src/           calculator kernel and plugins, same facade + fragment layout
+  test/                      native C++ regression executables
+scanner/                     on-device recognizer, ink and camera code
+python/                      SymPy oracle and cross-checks (test-only, never shipped)
+docs/                        architecture, API and contracts; refactoring-plan.md maps the split
+```
+
+Flutter facades use `part`/`part of`, so private state, widget identity and
+import paths are unchanged. C++ facades `#include` their fragments inside the
+original namespace, so the compiler sees the same translation unit and the C
+ABI, linkage and initialization order stay the same. When changing behaviour,
+edit the part or fragment that owns it; the facade only holds imports, part
+directives and dispatch. The behavior-preserving split is recorded in
+[`docs/refactoring-plan.md`](docs/refactoring-plan.md).
+
 ## Verification
 
 The exact calculator is measured against SymPy, which is used only by the development scripts and never linked into the shipped library. A case passes only when the answer is exactly equivalent, or when the kernel honestly reports `closed_form = false` with a diagnostic code.
@@ -243,7 +277,7 @@ Current results:
 - **133 / 133** limits (one oracle case is skipped).
 - **100 / 100** indefinite and **35 / 35** definite integrals.
 - **48 / 48** trigonometric equations.
-- **272 / 272** tests through `ctest`, **3 / 3** scanner tests, and **619** Flutter widget tests (19 skipped).
+- **277 / 277** tests through `ctest`, **3 / 3** scanner tests, and **695** Flutter widget tests (13 skipped).
 
 Run the contract tests with `core/build/calc_kernel/calc_kernel_test`, or the full suite with `./scripts/run_tests.sh`. The detailed report is [reports/calc_kernel_accuracy.md](reports/calc_kernel_accuracy.md).
 
