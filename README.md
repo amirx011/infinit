@@ -277,7 +277,9 @@ Current results:
 - **133 / 133** limits (one oracle case is skipped).
 - **100 / 100** indefinite and **35 / 35** definite integrals.
 - **48 / 48** trigonometric equations.
-- **277 / 277** tests through `ctest`, **3 / 3** scanner tests, and **695** Flutter widget tests (13 skipped).
+- **277 / 277** tests through `ctest` with the ONNX recognizer enabled (276
+  without it), **3 / 3** scanner tests, and **695** Flutter widget tests (13
+  skipped; 688 passed and 20 skipped when the recognizer is left out).
 
 Run the contract tests with `core/build/calc_kernel/calc_kernel_test`, or the full suite with `./scripts/run_tests.sh`. The detailed report is [reports/calc_kernel_accuracy.md](reports/calc_kernel_accuracy.md).
 
