@@ -23,7 +23,11 @@ String? mathInputProblem(String text, L10n l10n) {
     if (ch == '(' || ch == '[' || ch == '{') {
       open.add(ch);
     } else if (ch == ')' || ch == ']' || ch == '}') {
-      final expected = ch == ')' ? '(' : ch == ']' ? '[' : '{';
+      final expected = ch == ')'
+          ? '('
+          : ch == ']'
+          ? '['
+          : '{';
       if (open.isEmpty || open.removeLast() != expected) {
         return l10n.t('ui.input_problem_extra');
       }
@@ -268,7 +272,10 @@ class _MathInputFieldState extends State<MathInputField> {
   void _schedule() {
     _debounce?.cancel();
     final text = widget.controller.text.trim();
-    if (text.isEmpty || widget.engine == null) {
+    // A compact field is embedded in a page that renders its own live preview
+    // (the universal solver); parsing here too would run the engine twice for
+    // every keystroke.
+    if (widget.compact || text.isEmpty || widget.engine == null) {
       // Drop any parse still in flight so its result cannot reappear.
       ++_generation;
       setState(() {
@@ -395,11 +402,14 @@ class _MathInputFieldState extends State<MathInputField> {
                       size: 20,
                       color: _showPalette ? c.accent : c.muted,
                     ),
-                    onPressed: () => setState(() => _showPalette = !_showPalette),
+                    onPressed: () =>
+                        setState(() => _showPalette = !_showPalette),
                   ),
                 ],
               ),
-              border: UnderlineInputBorder(borderSide: BorderSide(color: c.line)),
+              border: UnderlineInputBorder(
+                borderSide: BorderSide(color: c.line),
+              ),
               enabledBorder: UnderlineInputBorder(
                 borderSide: BorderSide(color: c.line),
               ),

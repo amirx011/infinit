@@ -690,10 +690,12 @@ Result numericalOde(const TopicRequest& req, bool en, NumMethod method) {
             }
             y += h * 0.5 * (k1 + k2);
         } else {
-            const double k2 = evalF(f, "x", x + 0.5 * h, "y", y + 0.5 * h * k1, &ok);
-            const double k3 = evalF(f, "x", x + 0.5 * h, "y", y + 0.5 * h * k2, &ok);
-            const double k4 = evalF(f, "x", x + h, "y", y + h * k3, &ok);
-            if (!ok) {
+            bool ok2 = true, ok3 = true, ok4 = true;
+            const double k2 = evalF(f, "x", x + 0.5 * h, "y", y + 0.5 * h * k1, &ok2);
+            const double k3 = evalF(f, "x", x + 0.5 * h, "y", y + 0.5 * h * k2, &ok3);
+            const double k4 = evalF(f, "x", x + h, "y", y + h * k3, &ok4);
+            if (!ok2 || !ok3 || !ok4 || !std::isfinite(k2) || !std::isfinite(k3) ||
+                !std::isfinite(k4)) {
                 failCode(r, "not_evaluable");
                 return r;
             }
@@ -3390,7 +3392,7 @@ Ex laplaceOf(const Ex& f, const std::string& t, std::string& rule, bool& ok) {
         else if (arg->isMul()) {
             Ex rest = Num(1);
             for (const auto& factor : arg->args) {
-                if (!dependsOn(factor, t)) a = a ? a : factor;
+                if (!dependsOn(factor, t)) a = a ? Mul(a, factor) : factor;
                 else rest = Mul(rest, factor);
             }
             if (!rest->isSym(t)) a = nullptr;
@@ -3564,14 +3566,24 @@ Result inverseLaplace(const TopicRequest& req, bool en) {
         numScale = numValue;
         num = Num(1);
     }
-    auto factorial = [](long long n) {
+    auto factorial = [](long long n, long long* out) {
         long long v = 1;
-        for (long long i = 2; i <= n; ++i) v *= i;
-        return v;
+        for (long long i = 2; i <= n; ++i) {
+            if (v > std::numeric_limits<long long>::max() / i) return false;
+            v *= i;
+        }
+        *out = v;
+        return true;
     };
+    long long factorialValue = 0;
+    if (!factorial(power - 1, &factorialValue)) {
+        // 1/s^67 needs 66!; an overflowed denominator would print as 1/0.
+        failCode(r, "integer_overflow");
+        return r;
+    }
 
     if (den->isSym("s") && equals(num, Num(1))) {
-        f = Mul(Pow(Sym("t"), Num(power - 1)), Num(Rational(1, factorial(power - 1))));
+        f = Mul(Pow(Sym("t"), Num(power - 1)), Num(Rational(1, factorialValue)));
         rule = "1/s^n -> t^(n-1)/(n-1)!";
     } else if (den->isAdd()) {
         // Collect the coefficients of s^2, s and the constant term.  A term
@@ -3688,7 +3700,7 @@ Result inverseLaplace(const TopicRequest& req, bool en) {
             // Linear denominator B(s - a): shift the exponential and scale.
             const double shift = -C / B;
             f = Mul(numEx(1.0 / B), Pow(Sym("t"), Num(power - 1)),
-                    Num(Rational(1, factorial(power - 1))),
+                    Num(Rational(1, factorialValue)),
                     expEx(Mul(numEx(shift), Sym("t"))));
             rule = "1/(B(s-a)^n) -> t^(n-1)/(B (n-1)!) e^(at)";
         }
@@ -4863,12 +4875,25 @@ Result odeStiff(const TopicRequest& req, bool en) {
         double z = y;
         bool ok = true;
         for (int iter = 0; iter < 40; ++iter) {
-            const double fz = evalF(f, "x", xnew, "y", z, &ok);
-            if (!ok) break;
+            bool okF = true, okPlus = true, okMinus = true;
+            const double fz = evalF(f, "x", xnew, "y", z, &okF);
+            if (!okF || !std::isfinite(fz)) {
+                ok = false;
+                break;
+            }
             const double eps = 1e-7;
-            const double df = (evalF(f, "x", xnew, "y", z + eps, &ok) -
-                               evalF(f, "x", xnew, "y", z - eps, &ok)) / (2 * eps);
-            if (!ok) break;
+            const double fPlus = evalF(f, "x", xnew, "y", z + eps, &okPlus);
+            const double fMinus = evalF(f, "x", xnew, "y", z - eps, &okMinus);
+            if (!okPlus || !okMinus || !std::isfinite(fPlus) ||
+                !std::isfinite(fMinus)) {
+                ok = false;
+                break;
+            }
+            const double df = (fPlus - fMinus) / (2 * eps);
+            if (!std::isfinite(df)) {
+                ok = false;
+                break;
+            }
             const double F = z - y - h * fz;
             const double dF = 1.0 - h * df;
             if (std::fabs(dF) < 1e-14) break;

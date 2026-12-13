@@ -24,6 +24,17 @@ static void check(const std::string& label, const std::string& got, const std::s
 int main() {
     // parsing / canonical form
     check("parse 2x+3x", toPlain(parseExpr("2x + 3x")), "5*x");
+    // Differentials are rewritten, but a word that merely contains d is not:
+    // "data/day" used to become Deriv(ata, ay, 1).
+    check("parse dy/dx", toPlain(parseExpr("dy/dx")), "y'");
+    check("parse d y / d x", toPlain(parseExpr("d y / d x")), "y'");
+    check("parse d^2y/dx^2", toPlain(parseExpr("d^2y/dx^2")), "y''");
+    {
+        const std::string parsed = toPlain(parseExpr("data/day"));
+        check("parse data/day is not a derivative",
+              parsed.find('\'') == std::string::npos ? "no derivative" : parsed,
+              "no derivative");
+    }
     check("parse (x+1)^2", toPlain(expand(parseExpr("(x+1)^2"))), "x^2 + 2*x + 1");
     check("diff x^3", toPlain(simplify(diff(parseExpr("x^3"), "x"))), "3*x^2");
     check("diff sin(x^2)", toPlain(simplify(diff(parseExpr("sin(x^2)"), "x"))), "2*x*cos(x^2)");

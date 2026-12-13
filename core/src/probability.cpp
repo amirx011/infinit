@@ -632,7 +632,15 @@ MomentSummary negativeBinomialMoments(int successes, const Rational& p) {
     const Rational q = Rational(1) - p;
     const Rational mean = Rational(successes) * q / p;
     const Rational variance = Rational(successes) * q / (p * p);
-    return rationalMoments(mean, variance, 0.0, 0.0);
+    const double pD = p.toDouble();
+    const double qD = q.toDouble();
+    const double r = static_cast<double>(successes);
+    double skewness = 0.0, kurtosis = 0.0;
+    if (qD > 0.0) {
+        skewness = (2.0 - pD) / std::sqrt(r * qD);
+        kurtosis = 6.0 / r + pD * pD / (r * qD);
+    }
+    return rationalMoments(mean, variance, skewness, kurtosis);
 }
 
 MomentSummary poissonMoments(double lambda) {
@@ -888,22 +896,30 @@ double uniformCdf(double x, double a, double b) {
 }
 
 double gammaQuantile(double p, double shape, double rate) {
+    if (!std::isfinite(p) || p < 0.0 || p > 1.0)
+        return std::numeric_limits<double>::quiet_NaN();
     if (!(shape > 0.0) || !(rate > 0.0)) return std::numeric_limits<double>::quiet_NaN();
     double high = std::max(1.0, shape / rate);
     while (gammaCdf(high, shape, rate) < p && high < 1e12) high *= 2.0;
     return solveMonotone([&](double x) { return gammaCdf(x, shape, rate); }, p, 0.0, high);
 }
 double betaQuantile(double p, double a, double b) {
+    if (!std::isfinite(p) || p < 0.0 || p > 1.0)
+        return std::numeric_limits<double>::quiet_NaN();
     if (!(a > 0.0) || !(b > 0.0)) return std::numeric_limits<double>::quiet_NaN();
     return solveMonotone([&](double x) { return betaCdf(x, a, b); }, p, 0.0, 1.0);
 }
 double chiSquareQuantile(double p, double df) {
+    if (!std::isfinite(p) || p < 0.0 || p > 1.0)
+        return std::numeric_limits<double>::quiet_NaN();
     if (!(df > 0.0)) return std::numeric_limits<double>::quiet_NaN();
     double high = std::max(1.0, df);
     while (chiSquareCdf(high, df) < p && high < 1e12) high *= 2.0;
     return solveMonotone([&](double x) { return chiSquareCdf(x, df); }, p, 0.0, high);
 }
 double studentTQuantile(double p, double df) {
+    if (!std::isfinite(p) || p < 0.0 || p > 1.0)
+        return std::numeric_limits<double>::quiet_NaN();
     if (!(df > 0.0)) return std::numeric_limits<double>::quiet_NaN();
     if (!(p > 0.0)) return -std::numeric_limits<double>::infinity();
     if (!(p < 1.0)) return std::numeric_limits<double>::infinity();
@@ -916,6 +932,8 @@ double studentTQuantile(double p, double df) {
     return solveMonotone([&](double x) { return studentTCdf(x, df); }, p, -high, high);
 }
 double fQuantile(double p, double df1, double df2) {
+    if (!std::isfinite(p) || p < 0.0 || p > 1.0)
+        return std::numeric_limits<double>::quiet_NaN();
     if (!(df1 > 0.0) || !(df2 > 0.0)) return std::numeric_limits<double>::quiet_NaN();
     double high = 1.0;
     while (fCdf(high, df1, df2) < p && high < 1e12) high *= 2.0;
@@ -966,14 +984,23 @@ double WelfordBivariate::sampleCovariance() const {
     return n > 1 ? cXY / static_cast<double>(n - 1) : 0.0;
 }
 double WelfordBivariate::correlation() const {
-    if (n < 2) return 0.0;
+    // A correlation needs a spread on both axes.  Returning zero for a
+    // constant sample would claim "no relation" where the coefficient is
+    // simply undefined; NaN lets the caller report that honestly.
+    if (n < 2) return std::numeric_limits<double>::quiet_NaN();
     const double denominator = std::sqrt(m2X * m2Y);
-    return denominator > 0.0 ? cXY / denominator : 0.0;
+    if (!(denominator > 0.0) || !std::isfinite(denominator))
+        return std::numeric_limits<double>::quiet_NaN();
+    return cXY / denominator;
 }
 
 double pearsonCorrelation(const std::vector<double>& x,
                           const std::vector<double>& y) {
     if (x.size() != y.size() || x.size() < 2) return std::numeric_limits<double>::quiet_NaN();
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        if (!std::isfinite(x[i]) || !std::isfinite(y[i]))
+            return std::numeric_limits<double>::quiet_NaN();
+    }
     WelfordBivariate stats;
     for (std::size_t i = 0; i < x.size(); ++i) stats.push(x[i], y[i]);
     return stats.correlation();
@@ -982,6 +1009,11 @@ double pearsonCorrelation(const std::vector<double>& x,
 double spearmanCorrelation(const std::vector<double>& x,
                            const std::vector<double>& y) {
     if (x.size() != y.size() || x.size() < 2) return std::numeric_limits<double>::quiet_NaN();
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        // ranks() sorts, and NaN has no defined order there.
+        if (!std::isfinite(x[i]) || !std::isfinite(y[i]))
+            return std::numeric_limits<double>::quiet_NaN();
+    }
     return pearsonCorrelation(ranks(x), ranks(y));
 }
 

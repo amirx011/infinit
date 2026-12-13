@@ -536,11 +536,14 @@ void main() {
     expect(stationary.solution?.plain, contains('2/5'));
     expect(stationary.closedForm, isTrue);
 
-    // A normal CDF has no elementary closed form, so StrictExact blocks it
-    // instead of returning an unlabelled decimal.
+    // A normal CDF has no elementary closed form. The strict policy blocks it
+    // and returns no expression, so the bridge retries in explicit-numeric mode
+    // and reports the number as an approximation.
     final normal = await engine.solveAnythingAsync('norm_cdf(1)');
-    expect(normal.ok, isFalse);
-    expect(normal.errorCode, contains('numeric_blocked'));
+    expect(normal.ok, isTrue);
+    expect(normal.closedForm, isFalse);
+    expect(normal.hasNumeric, isTrue);
+    expect(normal.numericValue, closeTo(0.841344746069, 1e-9));
   });
 
   test('discrete and probability workbenches answer by topic id', () async {
@@ -574,5 +577,27 @@ void main() {
     expect(markov.ok, isTrue);
     expect(markov.closedForm, isTrue);
     expect(markov.solution?.plain, contains('3/5'));
+
+    // Number-theory fields travel as text, so a 64-bit modulus keeps all of
+    // its digits instead of being rounded through a double.
+    final inverse = await engine.topicAsync(
+      'discrete_modinv',
+      params: {'a': '3', 'm': '9007199254740997'},
+    );
+    expect(inverse.ok, isTrue);
+    expect(
+      inverse.solution?.plain,
+      contains('6004799503160665'),
+      reason: '3^-1 mod (2^53 + 5) is exact',
+    );
+
+    // A probability above one is not a distribution, and the workbench says so
+    // instead of returning a negative mass.
+    final impossible = await engine.topicAsync(
+      'prob_geometric',
+      params: {'k': 5, 'p': '2', 'kind': 'pmf'},
+    );
+    expect(impossible.ok, isFalse);
+    expect(impossible.errorCode, contains('bad_arguments'));
   });
 }

@@ -186,8 +186,8 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
     while (value.length >= 2) {
       final open = value[0];
       final close = value[value.length - 1];
-      final pair = (open == '(' && close == ')') ||
-          (open == '[' && close == ']');
+      final pair =
+          (open == '(' && close == ')') || (open == '[' && close == ']');
       // `(x+1)*(x-1)` begins with "(" and ends with ")", but the first bracket
       // closes long before the end. Stripping would corrupt the expression, so
       // only remove a pair that encloses the whole string.
@@ -322,8 +322,9 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
           params: {'matrix': _matrixText(raw)},
           lang: lang,
         );
-      } else if (RegExp(r"y\s*'|y\s*[″‴]|y''|dy\s*/\s*d[xy]|d\^?\d*y\s*/\s*d[xy]\^?\d*")
-          .hasMatch(raw)) {
+      } else if (RegExp(
+        r"y\s*'|y\s*[″‴]|y''|dy\s*/\s*d[xy]|d\^?\d*y\s*/\s*d[xy]\^?\d*",
+      ).hasMatch(raw)) {
         result = await engine.solveOdeAsync(raw, lang: lang);
       } else if (raw.toLowerCase().startsWith('lim')) {
         final match = RegExp(
@@ -517,16 +518,17 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
             hint: l.t('ui.ask_hint'),
             trailing: ScanFieldButton(controller: _input),
             onSubmitted: (_) => _solve(),
+            // The page draws its own live preview below the field; a second
+            // parse in the field would duplicate both the call and the card.
+            compact: true,
           ),
-          if (_livePreview != null && _livePreviewFor == _input.text.trim()) ...[
+          if (_livePreview != null &&
+              _livePreviewFor == _input.text.trim()) ...[
             const SizedBox(height: 6),
             Text(
               l.t('ui.input_preview'),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: 11,
-                letterSpacing: 0.2,
-                color: c.muted,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(fontSize: 11, letterSpacing: 0.2, color: c.muted),
             ),
             MathBlock(math: _livePreview!, size: 17),
           ],
@@ -549,13 +551,10 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
             label: l.t('ui.examples'),
             entries: [
               for (final example in _examples)
-                ExampleEntry(
-                  example,
-                  () {
-                    _input.text = example;
-                    _solve();
-                  },
-                ),
+                ExampleEntry(example, () {
+                  _input.text = example;
+                  _solve();
+                }),
             ],
           ),
           const SizedBox(height: 16),
@@ -637,10 +636,7 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
               },
             ),
           ),
-          if (_result!.ok) ...[
-            const SizedBox(height: 14),
-            _actionChips(l),
-          ],
+          if (_result!.ok) ...[const SizedBox(height: 14), _actionChips(l)],
         ],
       ],
     );

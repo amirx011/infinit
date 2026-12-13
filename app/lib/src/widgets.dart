@@ -946,9 +946,7 @@ class ResultView extends StatelessWidget {
   String _numericNoteText() {
     final note = result.numericNote;
     if (note.isEmpty) return '';
-    return l10n.has(note)
-        ? l10n.t(note, result.numericNoteParams)
-        : note;
+    return l10n.has(note) ? l10n.t(note, result.numericNoteParams) : note;
   }
 
   String _lawName(String id) {
@@ -1167,8 +1165,7 @@ class ResultView extends StatelessWidget {
           spacing: OdeSpace.sm,
           runSpacing: OdeSpace.sm,
           children: [
-            for (final action in actions)
-              SizedBox(width: half, child: action),
+            for (final action in actions) SizedBox(width: half, child: action),
           ],
         );
       },
@@ -1298,6 +1295,14 @@ class ResultView extends StatelessWidget {
           accent: true,
           size: 22,
           tooltip: l10n.t('ui.copy'),
+          onCopy: () => _copyMath(
+            context,
+            ExView(
+              plain: "y$asciiPrime = $rhs",
+              pretty: "y$prettyPrime = $rhs",
+              latex: "y$asciiPrime = $rhsLatex",
+            ),
+          ),
         ),
       );
       children.add(const SizedBox(height: 12));
@@ -1948,9 +1953,7 @@ class ResultView extends StatelessWidget {
             ? l10n.t(typeKey)
             : (l10n.isFa ? result.typeFa : result.typeEn);
         children.add(const SizedBox(height: 8));
-        children.add(
-          TypeBadge(typeLabel, icon: Icons.sell_outlined),
-        );
+        children.add(TypeBadge(typeLabel, icon: Icons.sell_outlined));
       }
       children.add(const SizedBox(height: 10));
       final numericText = _formatNumber(
@@ -1968,16 +1971,18 @@ class ResultView extends StatelessWidget {
           ),
         );
       } else if (result.hasNumeric) {
+        final numericFormula = ExView(
+          plain: '≈ $numericText',
+          pretty: '≈ $numericText',
+          latex: '\\approx $numericText',
+        );
         children.add(
           MathBlock(
-            math: ExView(
-              plain: '≈ $numericText',
-              pretty: '≈ $numericText',
-              latex: '\\approx $numericText',
-            ),
+            math: numericFormula,
             accent: true,
             size: 22,
             tooltip: l10n.t('ui.copy'),
+            onCopy: () => _copyMath(context, numericFormula),
           ),
         );
       }
@@ -2937,11 +2942,7 @@ class ExampleEntry {
 /// focused until the header is opened. Picking a row fills the form and runs
 /// it, which is the contract the chip wrap had.
 class ExampleList extends StatefulWidget {
-  const ExampleList({
-    super.key,
-    required this.label,
-    required this.entries,
-  });
+  const ExampleList({super.key, required this.label, required this.entries});
 
   final String label;
   final List<ExampleEntry> entries;

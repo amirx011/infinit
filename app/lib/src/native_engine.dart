@@ -104,7 +104,15 @@ SolveResult _kernelResult(String raw) {
   final latex = (k['result_latex'] ?? '').toString();
   final kind = (k['kind'] ?? '').toString();
   final closed = k['closed_form'] != false;
-  var ok = k['ok'] == true && closed;
+  // A numeric-only answer (a CDF, a quantile, a test statistic) is a real
+  // answer even though it has no closed form. The strict policy blocks those
+  // requests, so solveAnythingAsync retries them in explicit-numeric mode and
+  // they arrive here with a value and `numeric_only: true`.
+  final numericOnly = k['numeric_only'] == true;
+  final numericValue = numericOnly && result.isNotEmpty
+      ? double.tryParse(result)
+      : null;
+  var ok = k['ok'] == true && (closed || numericValue != null);
   var code = (k['diagnostic_code'] ?? '').toString();
   var error = code;
   if (result == r'\varnothing') {
@@ -128,6 +136,14 @@ SolveResult _kernelResult(String raw) {
   ];
   final solution = roots.isNotEmpty
       ? roots.first
+      : numericValue != null
+      ? {
+          // Show the approximation as such, but keep the number itself
+          // copyable without the "≈" glyph.
+          'plain': result,
+          'pretty': result,
+          'latex': '\\approx $result',
+        }
       : math(result, latex);
   final steps = (k['steps'] is List)
       ? (k['steps'] as List).whereType<Map>().map((s) {
@@ -150,7 +166,9 @@ SolveResult _kernelResult(String raw) {
         : (kind.isEmpty ? 'expression' : kind),
     'engine': 'calc_kernel/2',
     'variable': (k['variable'] ?? 'x').toString(),
-    'closed_form': closed,
+    'closed_form': numericValue != null ? false : closed,
+    'has_numeric': numericValue != null,
+    'numeric_value': numericValue ?? 0,
     'solution': solution,
     'roots': roots,
     'steps': steps,
@@ -422,15 +440,35 @@ class NativeEngine {
   /// Universal entry point: the general-calculator kernel answers equations,
   /// expressions, limits, integrals and matrix operations through its own C
   /// ABI.  Exact-only policy and diagnostics belong to the kernel.
+  ///
+  /// The strict policy refuses numeric-only work such as a CDF or a quantile
+  /// and returns no expression at all. Those requests are retried in
+  /// explicit-numeric mode so the reader gets the number instead of a policy
+  /// failure.
   Future<SolveResult> solveAnythingAsync(
     String input, {
     String x = 'x',
     String lang = 'en',
   }) async {
+    final strict = await _kernelRaw(input, x: x, mode: 'strict_exact');
+    if (_blockedByStrictPolicy(strict)) {
+      final numeric = await _kernelRaw(input, x: x, mode: 'explicit_numeric');
+      return _kernelResult(numeric);
+    }
+    return _kernelResult(strict);
+  }
+
+  /// Runs the general-calculator kernel in a background isolate and returns
+  /// its raw JSON.
+  Future<String> _kernelRaw(
+    String input, {
+    required String x,
+    required String mode,
+  }) async {
     final request = jsonEncode({
       'expression': input,
       'action': 'auto',
-      'mode': 'strict_exact',
+      'mode': mode,
       'x': x,
     });
     final payload = <String, String>{
@@ -440,13 +478,29 @@ class NativeEngine {
     final cancel = Completer<void>();
     _cancellations.add(cancel);
     try {
-      final raw = await _guard(
-        Isolate.run(() => _kernelInIsolate(payload)),
-        cancel,
-      );
-      return _kernelResult(raw);
+      return await _guard(Isolate.run(() => _kernelInIsolate(payload)), cancel);
     } finally {
       _cancellations.remove(cancel);
+    }
+  }
+
+  /// True when the strict policy withheld a numeric answer instead of failing
+  /// the request. Only that specific diagnostic is retried; a genuine parse
+  /// error must still surface as an error.
+  static bool _blockedByStrictPolicy(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return false;
+      final result = (decoded['result_expr'] ?? '').toString();
+      final finite = decoded['finite_solutions'];
+      final hasRoots = finite is List && finite.isNotEmpty;
+      final code = (decoded['diagnostic_code'] ?? '').toString();
+      return !hasRoots &&
+          result.isEmpty &&
+          (code == 'policy_violation.numeric_blocked_in_general_calc' ||
+              (decoded['closed_form'] == false && decoded['ok'] == true));
+    } catch (_) {
+      return false;
     }
   }
 

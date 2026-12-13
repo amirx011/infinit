@@ -84,6 +84,10 @@ long long gcd64(long long a, long long b);
 bool modPow(long long base, unsigned long long exponent, long long modulus,
             long long* out);
 
+// (a * b) mod m without intermediate overflow.  Negative operands are
+// normalised into [0, m); m must be positive.
+bool modMultiply(long long a, long long b, long long m, long long* out);
+
 // Modular inverse of a modulo m, normalized to [0, m).  False when gcd != 1.
 bool modInverse(long long a, long long m, long long* out);
 

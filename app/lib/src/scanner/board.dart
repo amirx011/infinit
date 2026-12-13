@@ -586,7 +586,9 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       text: TextSpan(text: text, style: _typedStyle),
       textDirection: TextDirection.ltr,
     )..layout();
-    return Size(painter.width, painter.height);
+    final size = Size(painter.width, painter.height);
+    painter.dispose();
+    return size;
   }
 
   /// The centre of the currently visible part of the board, in board units.
@@ -1233,6 +1235,7 @@ class _InkPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       )..layout();
       text.paint(canvas, item.at);
+      text.dispose();
     }
   }
 

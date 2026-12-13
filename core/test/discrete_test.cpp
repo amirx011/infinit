@@ -126,6 +126,15 @@ static void testNumberTheory() {
     expect(modInverse(3, 11, &v), "the modular inverse exists");
     expectEq(v, 4, "3^-1 mod 11");
 
+    long long product = 0;
+    expect(modMultiply(-3, 7, 11, &product), "negative operands are normalised");
+    expectEq(product, 1, "-3 * 7 = 1 mod 11");
+    expect(modMultiply(900000000000000000LL, 900000000000000000LL,
+                       1000000000000000003LL, &product),
+           "a product that overflows int64 is reduced");
+    expectEq(product, 570000000000000009LL,
+             "9e17^2 mod 1e18+3 without overflow");
+
     Congruence c;
     expect(solveLinearCongruence(4, 2, 6, &c), "a linear congruence is solved");
     expectEq(c.rem, 2, "4x=2 mod 6 has x=2");

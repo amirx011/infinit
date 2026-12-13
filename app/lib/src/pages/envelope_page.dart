@@ -102,8 +102,12 @@ class _EnvelopePageState extends State<EnvelopePage> {
   void initState() {
     super.initState();
     _orthogonal = widget.orthogonalOnly;
-    if (widget.orthogonalOnly) _input.text = 'x^2 + y^2 = c^2';
-    if (widget.obliqueOnly) _input.text = 'y = c*x';
+    // Only seed a mode example when the caller did not supply its own family.
+    final initial = widget.initial?.trim() ?? '';
+    if (initial.isEmpty) {
+      if (widget.orthogonalOnly) _input.text = 'x^2 + y^2 = c^2';
+      if (widget.obliqueOnly) _input.text = 'y = c*x';
+    }
   }
 
   @override
@@ -270,13 +274,10 @@ class _EnvelopePageState extends State<EnvelopePage> {
                 label: l.t('ui.examples'),
                 entries: [
                   for (final ex in _examples)
-                    ExampleEntry(
-                      ex,
-                      () {
-                        _input.text = ex;
-                        _solve();
-                      },
-                    ),
+                    ExampleEntry(ex, () {
+                      _input.text = ex;
+                      _solve();
+                    }),
                 ],
               ),
               if (oblique) ...[

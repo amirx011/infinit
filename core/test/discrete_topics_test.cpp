@@ -83,12 +83,28 @@ int main() {
     r = run("discrete_modinv", {{"a", 3}, {"m", 11}});
     expect(r.ok && plain(r) == "4", "3^-1 mod 11 = 4");
 
+    // The self-check multiplies a by its inverse; a negative a and a modulus
+    // above 2^53 must survive that step.
+    r = run("discrete_modinv", {{"a", -3}, {"m", 11}});
+    expect(r.ok && plain(r) == "7", "-3^-1 mod 11 = 7");
+    expect(!r.checks.empty() && r.checks.back().ok,
+           "the modular check accepts a negative residue");
+    r = run("discrete_modinv", {},
+            {{"a", "12345678901234567"}, {"m", "1000000000000000003"}});
+    expect(r.ok && plain(r) == "95364678639142714",
+           "a 64-bit modular inverse stays exact");
+    expect(!r.checks.empty() && r.checks.back().ok,
+           "the 64-bit inverse passes its self-check");
+
     // ------------------------------------------------------------------- logic
     r = run("discrete_boolean", {}, {{"formula", "p | !p"}});
     expect(r.ok, "truth table runs");
     expect(plain(r).find("tautology") != std::string::npos,
            "p | !p is a tautology");
     expect(!r.steps.empty(), "the truth table is shown");
+    expect(!r.functions.empty() && r.functions[0].find("| 1") != std::string::npos &&
+               r.functions[0].find('\n') != std::string::npos,
+           "the truth table rows are included, not only the header");
 
     // ------------------------------------------------------------------ graphs
     r = run("discrete_graph_paths", {{"n", 4}, {"source", 0}, {"sink", 3}},
@@ -123,9 +139,20 @@ int main() {
     expect(r.ok && plain(r) == "63/256", "Binomial(10,1/2) pmf at 5");
     r = run("prob_binomial", {{"n", 10}, {"k", 5}}, {{"kind", "cdf"}});
     expect(r.ok && plain(r) == "319/512", "Binomial(10,1/2) cdf at 5");
+    // A JSON number for p must be read, not replaced by the default 1/2.
+    r = run("prob_binomial", {{"n", 10}, {"k", 3}, {"p", 0.4}});
+    expect(r.ok && plain(r) == "419904/1953125",
+           "a numeric p parameter is honoured");
 
     r = run("prob_geometric", {{"k", 5}});
     expect(r.ok && plain(r) == "16/243", "Geometric(1/3) pmf at 5");
+    r = run("prob_geometric", {{"k", 5}}, {{"p", "2"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a geometric probability above one is refused");
+    // The old parser multiplied by 1e9 and rounded: 1e-10 became zero.
+    r = run("prob_geometric", {{"k", 1}}, {{"p", "0.0000000001"}});
+    expect(r.ok && plain(r) == "1/10000000000",
+           "a probability below 1e-9 stays exact");
 
     r = run("prob_negbinom", {{"failures", 4}, {"successes", 2}});
     expect(r.ok && plain(r) == "5/64", "Negative binomial pmf");
@@ -149,6 +176,16 @@ int main() {
     expect(r.ok && !r.closedForm, "negative binomial failure count stays numeric");
     expectNear(r.numericValue, 2.7602788564951636e-17, 1e-9,
                "negative binomial(100 failures, 2 successes)");
+
+    // Evaluating the PMF in log space keeps a large case finite: the binomial
+    // coefficient C(1499, 750) is about 1e449, which overflows a double while
+    // the probability itself is an ordinary 0.0103.
+    r = run("prob_negbinom", {{"failures", 750}, {"successes", 750}},
+            {{"p", "1/2"}});
+    expect(r.ok && !r.closedForm && r.hasNumeric,
+           "a large negative-binomial PMF stays numeric");
+    expectNear(r.numericValue, 0.010298928756, 1e-9,
+               "negative binomial(750 failures, 750 successes)");
 
     r = run("prob_hypergeometric", {{"population", 1000}, {"successes", 500},
                                     {"draws", 100}, {"k", 50}});

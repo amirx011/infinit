@@ -158,6 +158,13 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
           // the engine's parseCoord keeps the exact form. Sending the string
           // is what preserves it instead of rounding through a double.
           params[field.key] = text.replaceAll('−', '-');
+        } else if (widget.spec.backendId.startsWith('discrete_') &&
+            int.tryParse(text.replaceAll('−', '-')) != null) {
+          // Number-theory workbenches take 64-bit integers (a large modulus,
+          // a source index). Rounding them through a double loses precision
+          // above 2^53, so they travel as the exact text the core reads with
+          // strtoll.
+          params[field.key] = text.replaceAll('−', '-');
         } else {
           final value = parseScalar(text);
           if (value == null) {
@@ -217,6 +224,24 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
     'system',
     'case',
     'method',
+    // Discrete, statistics, probability and computational geometry lists.
+    'edges',
+    'formula',
+    'moduli',
+    'residues',
+    'initials',
+    'priors',
+    'likelihoods',
+    'data',
+    'data2',
+    'observed',
+    'expected',
+    'groups',
+    'points',
+    'vertices',
+    'faces',
+    'subject',
+    'window',
   };
 
   bool _wideField(TopicField field) =>

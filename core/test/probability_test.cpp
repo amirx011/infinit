@@ -146,6 +146,9 @@ static void testMoments() {
     expect(m.ok && m.exact, "negative binomial moments are exact");
     expectRational(m.meanExact, Rational(2), "negative binomial mean");
     expectRational(m.varianceExact, Rational(4), "negative binomial variance");
+    // (2 - p) / sqrt(r q) and 6/r + p^2/(r q) for r = 2, p = 1/2.
+    expectNear(m.skewness, 1.5, 1e-12, "negative binomial skewness");
+    expectNear(m.excessKurtosis, 3.25, 1e-12, "negative binomial excess kurtosis");
 
     m = poissonMoments(4.0);
     expect(m.ok && !m.exact, "Poisson moments are numeric");
@@ -237,6 +240,17 @@ static void testContinuous() {
                "F 95% point with (2,10) df");
     expectNear(fQuantile(0.95, 2.0, 10.0), f95, 1e-7, "F quantile");
 
+    // A probability outside [0, 1] or a NaN has no quantile; solving for it
+    // would bisect on a flat function and return a meaningless bracket edge.
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    expect(std::isnan(gammaQuantile(nan, 2.0, 1.0)), "NaN gamma probability");
+    expect(std::isnan(gammaQuantile(1.5, 2.0, 1.0)), "gamma p above one");
+    expect(std::isnan(betaQuantile(-0.1, 2.0, 3.0)), "beta p below zero");
+    expect(std::isnan(chiSquareQuantile(2.0, 3.0)), "chi-square p above one");
+    expect(std::isnan(studentTQuantile(std::numeric_limits<double>::infinity(), 3.0)),
+           "infinite t probability");
+    expect(std::isnan(fQuantile(-1.0, 2.0, 3.0)), "F p below zero");
+
     expectNear(weibullCdf(1.0, 1.0, 1.0), 1.0 - std::exp(-1.0), 1e-12,
                "Weibull(1,1) equals Exponential(1)");
     expectNear(lognormalCdf(std::exp(0.0), 0.0, 1.0), 0.5, 1e-12,
@@ -274,6 +288,15 @@ static void testStatistics() {
                "a monotone line has rank correlation 1");
     expectNear(spearmanCorrelation({1.0, 2.0, 3.0}, {3.0, 2.0, 1.0}), -1.0,
                1e-12, "a decreasing line has rank correlation -1");
+    // A constant series has no defined correlation; zero would claim one.
+    expect(std::isnan(pearsonCorrelation({1.0, 1.0, 1.0}, {2.0, 3.0, 4.0})),
+           "a constant series has an undefined correlation");
+    expect(std::isnan(spearmanCorrelation({1.0, 1.0, 1.0}, {2.0, 3.0, 4.0})),
+           "a constant series has an undefined rank correlation");
+    expect(std::isnan(pearsonCorrelation(
+               {1.0, std::numeric_limits<double>::quiet_NaN(), 3.0},
+               {1.0, 2.0, 3.0})),
+           "a NaN observation is refused");
 
     RegressionResult fit;
     expect(simpleLinearRegression(x, y, &fit), "simple regression runs");

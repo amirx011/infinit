@@ -716,6 +716,17 @@ bool modPow(long long base, unsigned long long exponent, long long modulus,
     return true;
 }
 
+bool modMultiply(long long a, long long b, long long m, long long* out) {
+    if (!out || m <= 0) return false;
+    const long long normalA = ((a % m) + m) % m;
+    const long long normalB = ((b % m) + m) % m;
+    *out = static_cast<long long>(
+        mulModUnsigned(static_cast<unsigned long long>(normalA),
+                       static_cast<unsigned long long>(normalB),
+                       static_cast<unsigned long long>(m)));
+    return true;
+}
+
 bool modInverse(long long a, long long m, long long* out) {
     if (!out || m <= 0) return false;
     if (m == 1) {

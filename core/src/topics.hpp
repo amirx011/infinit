@@ -10,7 +10,9 @@
 #include "solver.hpp"
 
 #include <cmath>
+#include <iomanip>
 #include <map>
+#include <sstream>
 #include <string>
 
 namespace ode {
@@ -38,7 +40,17 @@ struct TopicRequest {
     }
     std::string text(const std::string& key, const std::string& fallback = "") const {
         auto it = strs.find(key);
-        return it == strs.end() ? fallback : it->second;
+        if (it != strs.end() && !it->second.empty()) return it->second;
+        // A client may send a numeric parameter such as p as a JSON number.
+        // Serialise it so text readers (rational probabilities, formulas) do
+        // not silently fall back to the topic default.
+        auto numIt = nums.find(key);
+        if (numIt != nums.end() && std::isfinite(numIt->second)) {
+            std::ostringstream out;
+            out << std::setprecision(15) << numIt->second;
+            return out.str();
+        }
+        return fallback;
     }
 };
 

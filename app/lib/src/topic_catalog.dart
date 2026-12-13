@@ -5927,7 +5927,14 @@ final kTopicCatalog = <String, TopicSpec>{
   'prob_markov': TopicSpec(
     id: 'prob_markov',
     icon: Icons.alt_route_rounded,
-    fields: [_textField('matrix', '1/2,1/2;1/3,2/3')],
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.matrix',
+        initial: '1/2,1/2;1/3,2/3',
+        matrix: true,
+      ),
+    ],
     examples: ['π = (2/5, 3/5)'],
   ),
   'prob_mgf': TopicSpec(

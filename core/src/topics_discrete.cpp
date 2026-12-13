@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <cmath>
 #include <cstdlib>
 #include <limits>
@@ -110,25 +111,100 @@ std::vector<std::string> splitOn(const std::string& text, char a, char b) {
     return out;
 }
 
+bool parseExactInteger(const std::string& text, long long* out) {
+    if (text.empty()) return false;
+    errno = 0;
+    char* end = nullptr;
+    const long long value = std::strtoll(text.c_str(), &end, 10);
+    if (errno == ERANGE) return false;
+    if (end == text.c_str() || *end != '\0') return false;
+    *out = value;
+    return true;
+}
+
 bool parseRationalToken(const std::string& token, Rational* out) {
     const std::string t = trimCopy(token);
     if (t.empty()) return false;
     const std::size_t slash = t.find('/');
-    char* end = nullptr;
     if (slash != std::string::npos) {
         const std::string left = trimCopy(t.substr(0, slash));
         const std::string right = trimCopy(t.substr(slash + 1));
-        const long long n = std::strtoll(left.c_str(), &end, 10);
-        if (end == left.c_str() || *end != '\0') return false;
-        const long long d = std::strtoll(right.c_str(), &end, 10);
-        if (end == right.c_str() || *end != '\0' || d == 0) return false;
+        long long n = 0, d = 0;
+        if (!parseExactInteger(left, &n) || !parseExactInteger(right, &d) || d == 0)
+            return false;
         *out = Rational(n, d);
         return true;
     }
-    const double value = std::strtod(t.c_str(), &end);
-    if (end == t.c_str() || *end != '\0' || !std::isfinite(value)) return false;
-    // Decimal input becomes an exact rational with a power-of-ten denominator.
-    *out = Rational(static_cast<long long>(std::llround(value * 1e9)), 1000000000LL);
+    long long integer = 0;
+    if (parseExactInteger(t, &integer)) {
+        // An integer stays exact at its full width; scaling by 1e9 would lose
+        // anything above 2^53 and overflow int64 near 9.22e9.
+        *out = Rational(integer, 1);
+        return true;
+    }
+    // Decimal (optionally with an exponent): scale the digits into an exact
+    // numerator over a power of ten, digit by digit.  Rounding through a
+    // double would turn 1e-12 into zero and truncate long integers.
+    std::size_t i = 0;
+    bool negative = false;
+    if (t[i] == '+' || t[i] == '-') {
+        negative = t[i] == '-';
+        ++i;
+    }
+    std::string digits;
+    int scale = 0;
+    bool point = false;
+    for (; i < t.size(); ++i) {
+        const char ch = t[i];
+        if (ch == '.' && !point) {
+            point = true;
+            continue;
+        }
+        if (ch < '0' || ch > '9') break;
+        digits.push_back(ch);
+        if (point) ++scale;
+    }
+    if (digits.empty()) return false;
+    if (i < t.size() && (t[i] == 'e' || t[i] == 'E')) {
+        ++i;
+        bool exponentNegative = false;
+        if (i < t.size() && (t[i] == '+' || t[i] == '-')) {
+            exponentNegative = t[i] == '-';
+            ++i;
+        }
+        if (i >= t.size()) return false;
+        long long exponent = 0;
+        for (; i < t.size(); ++i) {
+            const char ch = t[i];
+            if (ch < '0' || ch > '9') return false;
+            if (exponent > 1000) return false;
+            exponent = exponent * 10 + (ch - '0');
+        }
+        scale += static_cast<int>(exponentNegative ? exponent : -exponent);
+    } else if (i != t.size()) {
+        return false;
+    }
+    if (scale < 0) {
+        for (int k = 0; k < -scale; ++k) digits.push_back('0');
+        scale = 0;
+    }
+    if (scale > 18) return false;
+    const std::size_t first = digits.find_first_not_of('0');
+    if (first == std::string::npos) {
+        *out = Rational(0);
+        return true;
+    }
+    digits.erase(0, first);
+    long long numerator = 0;
+    for (const char ch : digits) {
+        const int digit = ch - '0';
+        if (numerator > (std::numeric_limits<long long>::max() - digit) / 10)
+            return false;
+        numerator = numerator * 10 + digit;
+    }
+    long long denominator = 1;
+    for (int k = 0; k < scale; ++k) denominator *= 10;
+    *out = Rational(negative ? -numerator : numerator, denominator);
     return true;
 }
 
@@ -230,6 +306,14 @@ bool parseEdges(const std::string& text, std::vector<EdgeSpec>* out) {
 /// Reads an integer parameter and refuses a value that does not round-trip.
 bool intParam(const TopicRequest& req, const std::string& key, long long fallback,
               long long* out) {
+    // An integer typed into the workbench arrives as text and keeps its full
+    // 64-bit value here; routing it through a double would round anything
+    // above 2^53 (large moduli in the number-theory topics).
+    long long exact = 0;
+    if (parseExactInteger(trimCopy(req.text(key, "")), &exact)) {
+        *out = exact;
+        return true;
+    }
     const double v = req.number(key, static_cast<double>(fallback));
     if (!std::isfinite(v)) return false;
     const double rounded = std::round(v);
@@ -498,7 +582,13 @@ Result modInverseTopic(const TopicRequest& req) {
     answerExact(r, Rational(inv), std::to_string(a) + "^{-1} \\equiv " +
                                       std::to_string(inv) + " \\pmod{" +
                                       std::to_string(m) + "}");
-    addCheck(r, "check.values_are_consistent", ((a % m) * inv) % m == 1 % m);
+    // Normalise a into [0, m) and multiply without the int64 overflow that a
+    // raw (a % m) * inv would hit for large moduli.
+    long long residue = 0;
+    if (!infinit::discrete::modMultiply(a, inv, m, &residue)) {
+        return codedFailure("bad_arguments");
+    }
+    addCheck(r, "check.values_are_consistent", residue == 1 % m);
     return r;
 }
 
@@ -522,6 +612,11 @@ Result booleanTopic(const TopicRequest& req) {
     }
     addStep(r, "step.title.build_the_table", Sym(header.str()),
             "step.note.enumeration_is_exhaustive");
+    // The rows are the point of the truth table; keep them next to the header
+    // instead of building a table and showing only its column names.
+    std::ostringstream tableText;
+    tableText << header.str() << "\n" << rows.str();
+    r.functions.push_back(tableText.str());
     std::string classification;
     if (table.contradiction) {
         classification = "contradiction";
@@ -809,9 +904,16 @@ double geometricCdfNumeric(int k, double p) {
 }
 
 double negativeBinomialPmfNumeric(int failures, int successes, double p) {
+    if (failures < 0 || successes <= 0 || !(p > 0.0) || p > 1.0)
+        return std::numeric_limits<double>::quiet_NaN();
     if (p >= 1.0) return failures == 0 ? 1.0 : 0.0;
-    const double choose = std::exp(logChooseD(failures + successes - 1, failures));
-    return choose * std::pow(p, successes) * std::pow(1.0 - p, failures);
+    // Evaluate in log space: exp(logChoose) can overflow while the outcome is
+    // still a perfectly ordinary probability, and inf * 0 becomes NaN.
+    const double logValue =
+        logChooseD(failures + successes - 1, failures) +
+        static_cast<double>(successes) * std::log(p) +
+        static_cast<double>(failures) * std::log1p(-p);
+    return std::exp(logValue);
 }
 
 double hypergeometricPmfNumeric(int population, int successes, int draws,
@@ -883,7 +985,7 @@ Result geometricTopic(const TopicRequest& req) {
                               std::to_string(k) + ")";
     if (!ok) {
         const double pd = p.toDouble();
-        if (pd <= 0.0) return codedFailure("bad_arguments");
+        if (pd <= 0.0 || pd > 1.0) return codedFailure("bad_arguments");
         return numericDistribution(
             r, label,
             cdf ? geometricCdfNumeric(static_cast<int>(k), pd)

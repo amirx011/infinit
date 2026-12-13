@@ -386,12 +386,14 @@ class ScannerEngine {
     final native = NativeEngine.instance;
     DynamicLibrary.open(native.libraryPath);
     final engine = ScannerEngine._(native.libraryPath);
-    _instance = engine;
     final loaded = await engine.loadNeural(bundle: bundle);
+    // Publish the instance only after the weights are in place.  Assigning it
+    // before the await let a second caller take an unloaded engine and fail
+    // with "the recognizer model is not loaded".
     if (!loaded) {
-      _instance = null;
       throw ScannerUnavailable('the recognizer model could not be loaded');
     }
+    _instance = engine;
     return engine;
   }
 

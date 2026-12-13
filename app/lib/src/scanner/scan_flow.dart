@@ -387,7 +387,8 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   final _editor = TextEditingController();
   ScannerEngine? _scanner;
   ui.Image? _preview;
-  final _previews = <ui.Image>[];
+  final _previews = <ui.Image>{};
+  bool _disposed = false;
   int _sourceWidth = 0;
   int _sourceHeight = 0;
   ImageQuality? _quality;
@@ -443,12 +444,36 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
 
   @override
   void dispose() {
+    _disposed = true;
     _validateTimer?.cancel();
     _editor.dispose();
     for (final image in _previews) {
       image.dispose();
     }
+    _previews.clear();
     super.dispose();
+  }
+
+  /// Makes [image] the preview and releases the previous bitmap after the
+  /// frame. Only one preview is ever painted, so keeping every rotated or
+  /// brightness-adjusted copy alive until the page closes would grow memory on
+  /// each tap. The post-frame delay keeps a widget that was built earlier in
+  /// this frame from referencing a freed image.
+  void _publishPreview(ui.Image image) {
+    final stale = [
+      for (final old in _previews)
+        if (!identical(old, image)) old,
+    ];
+    _previews.add(image);
+    _preview = image;
+    if (stale.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_disposed) return; // dispose() already released every preview
+      for (final old in stale) {
+        // remove() is false when an earlier callback already released it.
+        if (_previews.remove(old)) old.dispose();
+      }
+    });
   }
 
   /// Decodes the reading image for the overlay at display resolution. The
@@ -516,10 +541,9 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         _originalUpright = bytes;
         _quality = await measureImage(bytes);
         if (!mounted) return;
-        _previews.add(frame.image);
+        _publishPreview(frame.image);
         final seed = widget.debugResult ?? widget.initialReading;
         setState(() {
-          _preview = frame.image;
           _stage = widget.allowCrop ? _Stage.crop : _Stage.processing;
           if (seed != null) {
             // The review screen shows a reading that was handed in instead of
@@ -569,7 +593,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         scanner: scanner,
       );
       if (!mounted) return;
-      _previews.add(preview);
+      _publishPreview(preview);
       _editor.text = result.kind == 'matrix' && result.matrix.isNotEmpty
           ? result.matrix
           : result.expression;
@@ -578,7 +602,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       _validating = false;
       _validateTimer?.cancel();
       setState(() {
-        _preview = preview;
         _cropped = bytes;
         _result = result;
         _edited = false;
@@ -703,9 +726,8 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       _quality = await measureImage(adjusted);
       final preview = await _decodePreview(adjusted);
       if (!mounted) return;
-      _previews.add(preview);
+      _publishPreview(preview);
       setState(() {
-        _preview = preview;
         _busy = false;
       });
     } catch (_) {
@@ -730,9 +752,9 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         preview.dispose();
         return;
       }
-      _previews.add(preview);
       final quality = await measureImage(decoded);
       if (!mounted) return;
+      _publishPreview(preview);
       setState(() {
         _upright = decoded;
         _originalUpright = decoded;
@@ -742,7 +764,6 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         _brightness = 0;
         _contrast = 1;
         _quality = quality;
-        _preview = preview;
         _cropTurns = (_cropTurns + 1) % 4;
         _busy = false;
       });
@@ -766,11 +787,10 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       preview.dispose();
       return;
     }
-    _previews.add(preview);
+    _publishPreview(preview);
     _lineOrder = const [];
     _selectedLines = {};
     setState(() {
-      _preview = preview;
       _result = null;
       _cropped = null;
       _stage = _Stage.crop;
@@ -848,7 +868,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         if (_selectedLines.contains(index)) details[index].expression,
     ].where((line) => line.isNotEmpty).join('\n');
     _editor.text = text;
-    setState(() => _edited = true);
+    _onEdited();
   }
 
   void _lineToggle(int index, bool selected) {
@@ -877,7 +897,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
     final details = _result?.lineDetails;
     if (details == null || index < 0 || index >= details.length) return;
     _editor.text = details[index].expression;
-    setState(() => _edited = true);
+    _onEdited();
   }
 
   void _retake() {
@@ -2154,9 +2174,7 @@ class _ResultView extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11,
                             color: c.muted,
-                            fontFeatures: const [
-                              FontFeature.tabularFigures(),
-                            ],
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],

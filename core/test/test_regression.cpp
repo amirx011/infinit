@@ -1400,6 +1400,27 @@ int main() {
         expect(r.ok && toPlain(r.solution) == "3*exp(t)",
                "constant numerator scales the shifted exponential entry");
     }
+    {
+        // A constant factor next to the parameter must multiply the entry, not
+        // replace it: L{sin(2πt)} = 2π/(s² + 4π²).
+        TopicRequest req;
+        req.topic = "laplace";
+        req.strs["f"] = "sin(2*pi*t)";
+        Result r = solveTopic(req);
+        expect(r.ok && r.solution &&
+                   toPlain(r.solution) == "2*pi/(4*pi^2 + s^2)",
+               "a constant factor next to the frequency is kept");
+    }
+    {
+        // 1/s^67 needs 66!, which does not fit in int64. The answer is reported
+        // as an overflow instead of a denominator of zero.
+        TopicRequest req;
+        req.topic = "inverse_laplace";
+        req.strs["F"] = "1/s^67";
+        Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "integer_overflow",
+               "an overflowing inverse-Laplace factorial is refused");
+    }
 
     // Convolution is defined natively as (f * g)(t) = ∫_0^t f(τ) g(t−τ) dτ.
     {

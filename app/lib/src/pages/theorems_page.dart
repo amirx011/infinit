@@ -67,6 +67,10 @@ class _TheoremsPageState extends State<TheoremsPage> {
   void initState() {
     super.initState();
     _applyDefaults();
+    // An entry opened from the library or the scanner carries its own
+    // function; the theorem's built-in example must not overwrite it.
+    final initial = widget.initial?.trim() ?? '';
+    if (initial.isNotEmpty) _f.text = initial;
   }
 
   @override

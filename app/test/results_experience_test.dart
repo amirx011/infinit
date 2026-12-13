@@ -10,7 +10,6 @@ import 'package:infinit/src/settings_store.dart';
 import 'package:infinit/src/theme.dart';
 import 'package:infinit/src/widgets.dart';
 
-
 /// Opens a module through the command palette, the one search that reaches
 /// every leaf now that the drawer carries destinations only.
 Future<void> _openFromPalette(WidgetTester tester, String label) async {
@@ -147,8 +146,11 @@ void main() {
     // the numbered solution steps are the ones with a `step-N` key.
     Iterable<StepCard> cards() => tester
         .widgetList<StepCard>(find.byType(StepCard))
-        .where((card) => card.key is ValueKey<String> &&
-            (card.key! as ValueKey<String>).value.startsWith('step-'));
+        .where(
+          (card) =>
+              card.key is ValueKey<String> &&
+              (card.key! as ValueKey<String>).value.startsWith('step-'),
+        );
     expect(cards().length, greaterThan(2));
     expect(cards().where((card) => card.expanded).length, 1);
 
@@ -248,6 +250,61 @@ void main() {
     expect(edited, isTrue);
   });
 
+  testWidgets('a numeric-only calculator answer reads as an approximation', (
+    tester,
+  ) async {
+    final clip = _mockClipboard(tester);
+    // The shape the kernel bridge builds for `norm_cdf(1)`: no closed form, a
+    // value, and a LaTeX form that marks it as approximate.
+    final result = SolveResult.fromJson({
+      'ok': true,
+      'mode': 'solve',
+      'type_id': 'norm_cdf',
+      'closed_form': false,
+      'has_numeric': true,
+      'numeric_value': 0.8413447461,
+      'solution': {
+        'plain': '0.8413447461',
+        'pretty': '0.8413447461',
+        'latex': r'\approx 0.8413447461',
+      },
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ResultView(
+              result: result,
+              l10n: const L10n(Locale('en')),
+              onEditInput: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final block = tester
+        .widgetList<MathBlock>(find.byType(MathBlock))
+        .firstWhere((b) => b.math.latex.startsWith(r'\approx'));
+    expect(block.math.plain, '0.8413447461');
+    expect(block.math.latex, contains(r'\approx'));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byWidget(block),
+        matching: find.byIcon(Icons.copy_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      clip.text,
+      '0.8413447461',
+      reason: 'copy keeps the number usable in another tool',
+    );
+  });
+
   testWidgets('the universal answer offers a canonical next step', (
     tester,
   ) async {
@@ -307,10 +364,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byType(TextField).first,
-      "sqrt(x) + y' = 0",
-    );
+    await tester.enterText(find.byType(TextField).first, "sqrt(x) + y' = 0");
     await tester.tap(find.text('Solve'));
     await _awaitEngine(tester, find.text('First-order linear'));
     expect(find.text('Not solved'), findsNothing);
@@ -337,10 +391,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byType(TextField).first,
-      'lim(sin(x)/x, x->0)',
-    );
+    await tester.enterText(find.byType(TextField).first, 'lim(sin(x)/x, x->0)');
     await tester.tap(find.text('Solve'));
     await _awaitEngine(tester, find.text('1'));
     expect(find.text('Not solved'), findsNothing);

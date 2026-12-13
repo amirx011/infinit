@@ -463,14 +463,22 @@ std::string preprocessDerivativePowers(const std::string& in, const std::string&
 std::string preprocessDifferentials(const std::string& in, const std::string& indep) {
     std::string s = in;
     try {
-        static const std::regex d2(R"(d\s*\^\s*(\d+)\s*([A-Za-z_][A-Za-z0-9_]*)\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*)\s*\^\s*\d+)");
-        s = std::regex_replace(s, d2, "Deriv($2,$3,$1)");
-        static const std::regex d2op(R"(d\s*\^\s*(\d+)\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*)\s*\^\s*\d+\s*\(([^()]*)\))");
-        s = std::regex_replace(s, d2op, "Deriv($3,$2,$1)");
-        static const std::regex d1(R"(d\s*([A-Za-z_][A-Za-z0-9_]*)\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*))");
-        s = std::regex_replace(s, d1, "Deriv($1,$2,1)");
-        static const std::regex d1op(R"(d\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\))");
-        s = std::regex_replace(s, d1op, "Deriv($2,$1,1)");
+        // A leading (^|[^A-Za-z0-9_]) capture keeps a word such as "data" from
+        // being read as d·a·t·a; the replacement puts the consumed character
+        // back.  The order on both sides of the slash must agree, so
+        // d^2y/dx is left untouched instead of silently becoming d^2y/dx^2.
+        static const std::regex d2(
+            R"((^|[^A-Za-z0-9_])d\s*\^\s*(\d+)\s*([A-Za-z_][A-Za-z0-9_]*)\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*)\s*\^\s*\2)");
+        s = std::regex_replace(s, d2, "$1Deriv($3,$4,$2)");
+        static const std::regex d2op(
+            R"((^|[^A-Za-z0-9_])d\s*\^\s*(\d+)\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*)\s*\^\s*\2\s*\(([^()]*)\))");
+        s = std::regex_replace(s, d2op, "$1Deriv($4,$3,$2)");
+        static const std::regex d1(
+            R"((^|[^A-Za-z0-9_])d\s*([A-Za-z_])(?![A-Za-z0-9_])\s*/\s*d\s*([A-Za-z_])(?![A-Za-z0-9_]))");
+        s = std::regex_replace(s, d1, "$1Deriv($2,$3,1)");
+        static const std::regex d1op(
+            R"((^|[^A-Za-z0-9_])d\s*/\s*d\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\))");
+        s = std::regex_replace(s, d1op, "$1Deriv($3,$2,1)");
     } catch (const std::regex_error&) {
         // leave as-is
     }

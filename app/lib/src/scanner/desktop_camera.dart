@@ -56,6 +56,7 @@ class DesktopCamera {
 
   Pointer<Uint8>? _buffer;
   int _bufferSize = 0;
+  bool _disposed = false;
 
   /// Null on Android, on unsupported builds and when the library is not loaded.
   static DesktopCamera? open() {
@@ -129,6 +130,9 @@ class DesktopCamera {
   /// sentinels: `-1` the buffer is too small, `-2` no camera has been started
   /// (or no frame is queued yet). Both mean "nothing to draw this tick".
   Uint8List? frame() {
+    // A polling timer can tick once more after the page disposed the camera;
+    // reallocating a buffer here would leak it and touch a freed handle.
+    if (_disposed) return null;
     try {
       var buffer = _buffer;
       if (buffer == null || _bufferSize <= 0) {
@@ -201,6 +205,8 @@ class DesktopCamera {
   }
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     stop();
     final buffer = _buffer;
     if (buffer != null) malloc.free(buffer);
