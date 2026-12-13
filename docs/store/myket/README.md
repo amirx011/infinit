@@ -44,9 +44,9 @@ The GitHub images are built separately, in English:
 scripts/regenerate_github_images.sh
 ```
 
-That script captures the app again, renders the study article with headless
-Chrome, and rebuilds `docs/images/overview.png`, `docs/images/mobile.png` and
-the gallery under `docs/images/github/`.
+That script captures the app again and rebuilds `docs/images/overview.png`,
+`docs/images/mobile.png` and the gallery under `docs/images/github/`: five
+phone shots and five desktop shots, all English.
 
 Pillow must be built with libraqm; the script stops instead of drawing
 disconnected Persian letters if it is not. The solve-time badge in the answer

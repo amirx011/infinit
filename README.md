@@ -104,20 +104,23 @@ Navigation lives in the header and the hamburger drawer: **Lab**, **Search**, **
 ## Screens
 
 <p align="center">
-  <img src="docs/images/github/01-home-light.png" width="32%" alt="Home with the Ask bar and the six areas">
-  <img src="docs/images/github/02-result-light.png" width="32%" alt="A solved equation with its exact answer and steps">
-  <img src="docs/images/github/03-graph-light.png" width="32%" alt="A direction field with a family of solution curves">
-  <img src="docs/images/github/04-scan-light.png" width="32%" alt="Scan review before solving">
-  <img src="docs/images/github/05-ink-light.png" width="32%" alt="The handwriting board">
-  <img src="docs/images/github/06-matrix-dark.png" width="32%" alt="A determinant in dark mode">
-  <img src="docs/images/github/07-curve-dark.png" width="32%" alt="A 3D space curve">
-  <img src="docs/images/github/08-surface-dark.png" width="32%" alt="A parametric surface">
-  <img src="docs/images/github/09-settings-dark.png" width="32%" alt="Theme and reading settings">
-  <img src="docs/images/github/10-about-dark.png" width="32%" alt="Version and privacy details">
-  <img src="docs/images/github/11-study-light.png" width="32%" alt="The offline study library">
+  <img src="docs/images/github/01-home-light.png" width="19%" alt="Home with the Ask bar and the six areas">
+  <img src="docs/images/github/02-result-light.png" width="19%" alt="A solved equation with its exact answer and steps">
+  <img src="docs/images/github/03-graph-dark.png" width="19%" alt="A direction field with a family of solution curves">
+  <img src="docs/images/github/04-scan-light.png" width="19%" alt="Scan review before solving">
+  <img src="docs/images/github/05-ink-dark.png" width="19%" alt="The handwriting board">
+</p>
+<p align="center">
+  <img src="docs/images/github/06-desktop-result-dark.png" width="48%" alt="A solved equation on the desktop, with the solution path">
+  <img src="docs/images/github/07-desktop-matrix-dark.png" width="48%" alt="A determinant on the desktop, with row-reduction steps">
+  <img src="docs/images/github/08-desktop-curve-dark.png" width="48%" alt="A 3D space curve on the desktop">
+  <img src="docs/images/github/09-desktop-surface-dark.png" width="48%" alt="A parametric surface on the desktop">
+  <img src="docs/images/github/10-desktop-settings-dark.png" width="48%" alt="Theme, accent and reading settings on the desktop">
 </p>
 
-The English set above is rebuilt with `scripts/regenerate_github_images.sh` alongside the two hero images. The Persian set for Myket lives in `docs/store/myket/`.
+The English set above is five phone shots and five desktop shots, rebuilt with
+`scripts/regenerate_github_images.sh` alongside the two hero images. The
+Persian set for Myket lives in `docs/store/myket/`.
 
 ## Limitations
 

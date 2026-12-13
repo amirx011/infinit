@@ -1259,10 +1259,10 @@ scan review, ink board, matrix determinant, 3D curve, parametric surface,
 settings and about. `scripts/make_store_assets.py` frames the Persian light and
 dark sets for Myket (and keeps an English reference set) and clears the old
 framed files first. GitHub images have their own entry point,
-`scripts/regenerate_github_images.sh`: it captures the English screens, renders
-the study article with headless Chrome, keeps the two README composites
-(`overview.png`, `mobile.png`) and writes the ten-shot gallery under
-`docs/images/github/`. Myket stays Persian; GitHub stays English.
+`scripts/regenerate_github_images.sh`: it captures the English screens, keeps
+the two README composites (`overview.png`, `mobile.png`) and writes the ten-shot
+gallery under `docs/images/github/` - five phone shots and five desktop shots.
+Myket stays Persian; GitHub stays English.
 
 ## D-120 — The home Examples list is a collapsed disclosure
 

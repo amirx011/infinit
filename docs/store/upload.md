@@ -77,14 +77,15 @@ image by hand.
 
 The repository keeps two README images (`docs/images/overview.png` and
 `docs/images/mobile.png`) and a ten-shot English gallery in
-`docs/images/github/`. Myket is Persian; GitHub is English.
+`docs/images/github/`: five phone shots and five desktop shots. Myket is
+Persian; GitHub is English.
 
 ```bash
 scripts/regenerate_github_images.sh
 ```
 
-The script captures the English widget screens, renders the study article with
-headless Chrome, then rebuilds the hero, the phone pair and the gallery.
+The script captures the English widget screens, then rebuilds the hero, the
+phone pair and the gallery.
 
 ## Regenerate
 

@@ -4,14 +4,14 @@
 Input:  docs/store/captures/en-light/*.png
         docs/store/captures/en-dark/*.png
         docs/store/captures/en-extra/*.png
-        site/index.html (optional, for the study-library shot)
 Output: docs/images/overview.png       (README hero)
         docs/images/mobile.png         (README light/dark phone pair)
-        docs/images/github/*.png       (ten English screenshots)
+        docs/images/github/*.png       (five phone and five desktop shots)
 
-The two README images keep their existing composition. The gallery is new:
-one framed phone per file, dark or light, no caption, so each image can be
-dropped into a README, an issue or a release note on its own.
+The two README images keep their existing composition. The gallery is ten
+standalone English shots, five at phone width and five at desktop width, no
+caption, so each image can be dropped into a README, an issue or a release
+note on its own.
 
 The captures come from the same run as the Myket set:
 
@@ -23,8 +23,6 @@ The captures come from the same run as the Myket set:
 from __future__ import annotations
 
 import pathlib
-import shutil
-import subprocess
 
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -46,39 +44,34 @@ from make_store_assets import (
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 IMAGES = ROOT / "docs" / "images"
 GALLERY = IMAGES / "github"
-SITE = ROOT / "site" / "index.html"
-SITE_CAPTURE = CAPTURES / "site" / "study-article.png"
 
-# Ten gallery images, in display order. The study-library page comes from the
-# site build, not the widget test, because it lives in a WebView.
-GALLERY_SHOTS = [
+# Five phone shots and five desktop shots, in display order. The phone row
+# covers the everyday flow; the desktop row shows the wide workbenches.
+PHONE_SHOTS = [
     ("en-light", "01-home", "01-home-light"),
     ("en-light", "02-result", "02-result-light"),
-    ("en-light", "03-graph", "03-graph-light"),
+    ("en-dark", "03-graph", "03-graph-dark"),
     ("en-light", "04-scan", "04-scan-light"),
-    ("en-light", "05-ink", "05-ink-light"),
-    ("en-dark", "06-matrix", "06-matrix-dark"),
-    ("en-dark", "07-curve", "07-curve-dark"),
-    ("en-dark", "08-surface", "08-surface-dark"),
-    ("en-dark", "09-settings", "09-settings-dark"),
-    ("en-dark", "10-about", "10-about-dark"),
-    ("site", "study-article", "11-study-light"),
+    ("en-dark", "05-ink", "05-ink-dark"),
+]
+DESKTOP_SHOTS = [
+    ("en-extra", "desktop-result-dark", "06-desktop-result-dark"),
+    ("en-extra", "desktop-matrix-dark", "07-desktop-matrix-dark"),
+    ("en-extra", "desktop-curve-dark", "08-desktop-curve-dark"),
+    ("en-extra", "desktop-surface-dark", "09-desktop-surface-dark"),
+    ("en-extra", "desktop-settings-dark", "10-desktop-settings-dark"),
 ]
 
 
 def _require_captures() -> None:
     missing = [
         f"{folder}/{name}.png"
-        for folder, name, _ in GALLERY_SHOTS
-        if folder != "site" and not (CAPTURES / folder / f"{name}.png").exists()
+        for folder, name, _ in PHONE_SHOTS + DESKTOP_SHOTS
+        if not (CAPTURES / folder / f"{name}.png").exists()
     ]
     missing += [
         f"en-extra/{name}.png"
-        for name in (
-            "desktop-result-dark",
-            "desktop-graph-dark",
-            "matrix-answer-dark",
-        )
+        for name in ("matrix-answer-dark", "desktop-graph-dark")
         if not (CAPTURES / "en-extra" / f"{name}.png").exists()
     ]
     if missing:
@@ -88,41 +81,6 @@ def _require_captures() -> None:
             + "\nRun INFINIT_CAPTURE=1 flutter test --no-pub "
             "test/store_screens_test.dart in app/ first."
         )
-
-
-def _chrome() -> str | None:
-    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser"):
-        found = shutil.which(name)
-        if found:
-            return found
-    return None
-
-
-def capture_study_site() -> pathlib.Path | None:
-    """Renders the offline library at phone size for the gallery."""
-    chrome = _chrome()
-    if chrome is None or not SITE.exists():
-        print("study-site shot skipped: no Chrome or site/index.html")
-        return None
-    SITE_CAPTURE.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        [
-            chrome,
-            "--headless=new",
-            "--disable-gpu",
-            "--no-sandbox",
-            "--hide-scrollbars",
-            "--force-device-scale-factor=3",
-            "--window-size=390,844",
-            "--virtual-time-budget=5000",
-            f"--screenshot={SITE_CAPTURE}",
-            f"file://{SITE}#/article/derivative",
-        ],
-        check=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    return SITE_CAPTURE
 
 
 def build_github_hero() -> pathlib.Path:
@@ -242,24 +200,105 @@ def frame_shot(shot: Image.Image, *, dark: bool) -> Image.Image:
     return canvas.convert("RGB")
 
 
+def _brand_mark(height: int, color: str) -> Image.Image:
+    """The infinity mark, resized and flat-tinted to an accent colour."""
+    mark = Image.open(APP / "assets" / "branding" / "infinit-mark.png")
+    mark = mark.convert("RGBA")
+    width = round(height * mark.width / mark.height)
+    mark = mark.resize((width, height), Image.LANCZOS)
+    tint = Image.new("RGBA", mark.size, (*_rgb(color), 255))
+    tint.putalpha(mark.getchannel("A"))
+    return tint
+
+
+def frame_desktop_shot(shot: Image.Image, *, dark: bool) -> Image.Image:
+    """A desktop window with the brand mark tucked into the paper margin."""
+    width = 1120
+    height = round(width * shot.height / shot.width)
+    margin = 56
+    footer = 104
+    size = (width + margin * 2, height + margin + footer)
+    canvas = grid_background(
+        size,
+        fill=BLACK if dark else PAPER,
+        line="#15171F" if dark else GRID,
+    ).convert("RGBA")
+
+    # A large mark bleeds off the bottom-right corner, faint enough to read as
+    # a watermark on the paper rather than a second logo.
+    ghost = _brand_mark(150, ACCENT)
+    ghost.putalpha(ghost.getchannel("A").point(lambda v: v * 16 // 100))
+    canvas.alpha_composite(ghost, (canvas.width - 220, canvas.height - 118))
+
+    shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        (
+            margin - 8,
+            margin + 20,
+            margin + width + 8,
+            margin + height + 32,
+        ),
+        radius=24,
+        fill=(0, 0, 0, 120 if dark else 36),
+    )
+    canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(18)))
+
+    screen = shot.convert("RGB").resize((width, height), Image.LANCZOS)
+    mask = Image.new("L", screen.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, width - 1, height - 1), radius=16, fill=255
+    )
+    canvas.paste(screen, (margin, margin), mask)
+    draw = ImageDraw.Draw(canvas)
+    draw.rounded_rectangle(
+        (margin, margin, margin + width, margin + height),
+        radius=16,
+        outline="#2A2E3A" if dark else "#D7DEEA",
+        width=2,
+    )
+
+    # Signature strip: the mark and wordmark at the left, an accent rule that
+    # runs to the right edge. It sits outside the screenshot, so no UI is faked.
+    baseline = margin + height + 26
+    draw.line(
+        (margin, baseline, canvas.width - margin, baseline),
+        fill="#1E2330" if dark else "#DCE3EF",
+        width=1,
+    )
+    logo = _brand_mark(30, ACCENT)
+    logo_top = baseline + 26
+    canvas.alpha_composite(logo, (margin + 2, logo_top))
+    draw.text(
+        (margin + logo.width + 16, logo_top + 15),
+        "Infinit Lab",
+        font=font(FONT_DISPLAY, 23),
+        anchor="lm",
+        fill="#E7ECF5" if dark else "#1A1F2E",
+    )
+    draw.line(
+        (margin + logo.width + 150, logo_top + 15, canvas.width - margin, logo_top + 15),
+        fill=(*_rgb(ACCENT), 150) if dark else "#B9C4DA",
+        width=1,
+    )
+    return canvas.convert("RGB")
+
+
 def build_gallery() -> list[pathlib.Path]:
     GALLERY.mkdir(parents=True, exist_ok=True)
     for stale in GALLERY.glob("*.png"):
         stale.unlink()
-    study = capture_study_site()
     written: list[pathlib.Path] = []
-    for folder, name, out in GALLERY_SHOTS:
-        if folder == "site":
-            if study is None:
-                continue
-            shot = Image.open(study)
-            dark = False
-        else:
+    for shots, framer in (
+        (PHONE_SHOTS, frame_shot),
+        (DESKTOP_SHOTS, frame_desktop_shot),
+    ):
+        for folder, name, out in shots:
             shot = Image.open(CAPTURES / folder / f"{name}.png")
-            dark = folder.endswith("dark")
-        target = GALLERY / f"{out}.png"
-        frame_shot(shot, dark=dark).save(target, optimize=True)
-        written.append(target)
+            # Every en-extra capture in the test harness is dark.
+            is_dark = folder.endswith("dark") or folder == "en-extra"
+            target = GALLERY / f"{out}.png"
+            framer(shot, dark=is_dark).save(target, optimize=True)
+            written.append(target)
     return written
 
 
