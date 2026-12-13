@@ -266,19 +266,13 @@ class _EnvelopePageState extends State<EnvelopePage> {
                 onSubmitted: (_) => _solve(),
               ),
               const SizedBox(height: 14),
-              Text(
-                l.t('ui.examples'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 7,
-                runSpacing: 7,
-                children: [
+              ExampleList(
+                label: l.t('ui.examples'),
+                entries: [
                   for (final ex in _examples)
-                    ExampleChip(
-                      label: ex,
-                      onTap: () {
+                    ExampleEntry(
+                      ex,
+                      () {
                         _input.text = ex;
                         _solve();
                       },

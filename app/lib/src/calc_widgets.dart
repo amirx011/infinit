@@ -391,7 +391,7 @@ class ExpressionField extends StatelessWidget {
   }
 }
 
-/// The shared examples row.
+/// The shared examples disclosure used by the module pages.
 class ExampleRow extends StatelessWidget {
   const ExampleRow({
     super.key,
@@ -406,22 +406,10 @@ class ExampleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l10n.t('ui.examples'),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 7,
-          runSpacing: 7,
-          children: [
-            for (final ex in examples)
-              ExampleChip(label: ex, onTap: () => onPick(ex)),
-          ],
-        ),
+    return ExampleList(
+      label: l10n.t('ui.examples'),
+      entries: [
+        for (final ex in examples) ExampleEntry(ex, () => onPick(ex)),
       ],
     );
   }

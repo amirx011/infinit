@@ -250,19 +250,13 @@ class _WronskianPageState extends State<WronskianPage> {
                 ],
               ),
               const SizedBox(height: 14),
-              Text(
-                l.t('ui.examples'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 7,
-                runSpacing: 7,
-                children: [
+              ExampleList(
+                label: l.t('ui.examples'),
+                entries: [
                   for (final set in _exampleSets)
-                    ExampleChip(
-                      label: set.join(' , '),
-                      onTap: () => _loadExample(set),
+                    ExampleEntry(
+                      set.join(' , '),
+                      () => _loadExample(set),
                     ),
                 ],
               ),

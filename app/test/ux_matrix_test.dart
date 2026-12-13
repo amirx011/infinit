@@ -142,17 +142,7 @@ void main() {
         .toList();
 
     Future<void> openRow(String label) async {
-      var row = find.text(label);
-      if (row.evaluate().isEmpty) {
-        // Returning from a workbench rebuilds the home page with the list
-        // collapsed again.
-        final toggle = find.byKey(const ValueKey('home-examples-toggle'));
-        await tester.ensureVisible(toggle);
-        await tester.pumpAndSettle();
-        await tester.tap(toggle);
-        await tester.pumpAndSettle();
-        row = find.text(label);
-      }
+      final row = find.text(label);
       await tester.ensureVisible(row);
       await tester.pumpAndSettle();
       await tester.tap(row);

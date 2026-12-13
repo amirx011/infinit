@@ -535,19 +535,13 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
             ],
           ),
           const SizedBox(height: 14),
-          Text(
-            l.t('ui.examples'),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: [
+          ExampleList(
+            label: l.t('ui.examples'),
+            entries: [
               for (final example in _examples)
-                ExampleChip(
-                  label: example,
-                  onTap: () {
+                ExampleEntry(
+                  example,
+                  () {
                     _input.text = example;
                     _solve();
                   },

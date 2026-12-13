@@ -219,19 +219,13 @@ class _Curve3DPageState extends State<Curve3DPage> {
                 },
               ),
               const SizedBox(height: 14),
-              Text(
-                l.t('ui.examples'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 7,
-                runSpacing: 7,
-                children: [
+              ExampleList(
+                label: l.t('ui.examples'),
+                entries: [
                   for (final example in _examples)
-                    ExampleChip(
-                      label: example.label,
-                      onTap: () => _useExample(example),
+                    ExampleEntry(
+                      example.label,
+                      () => _useExample(example),
                     ),
                 ],
               ),

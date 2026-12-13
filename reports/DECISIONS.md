@@ -1272,7 +1272,8 @@ carries the lightbulb, the title, the count and a chevron; tapping it expands
 the same rows in place. The rows are removed from the tree while closed (an
 `AnimatedSize`, not a cross-fade) so screen readers and `find.text` do not see
 hidden examples. The header uses the section-label type scale, so the card still
-lines up with Areas above it.
+lines up with Areas above it. Superseded by D-123: the home examples are always
+visible again, and the disclosure moved to the per-module lists.
 
 ## D-121 — The study library source moves to a private repository
 
@@ -1297,3 +1298,15 @@ camera distance is solved from the geometry's bounds instead of tuned by hand.
 Demos mount lazily, render on demand, and dispose every renderer resource,
 observer and listener. Rotation is opt-in and disabled under
 `prefers-reduced-motion`; drag, wheel and a real Reset button remain.
+
+## D-123 — Module examples are rows behind one disclosure
+
+The chip wrap under every workbench's Examples label turned six examples into
+three ragged lines and pushed the primary button down the phone screen. It is
+now one collapsed row (`ExampleList`, keyed `examples-toggle`) that carries the
+count and a chevron; opening it shows one example per line, and picking a row
+fills the form and runs it exactly as the chip did. Rows leave the tree while
+closed. Twenty module pages share the widget, so the layout cannot drift page by
+page. The home Examples list went back to its always-visible rows: the
+disclosure belongs to the long, per-module lists, not the nine home examples
+that act as the page's catalogue.

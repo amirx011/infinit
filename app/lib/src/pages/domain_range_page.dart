@@ -254,19 +254,13 @@ class _DomainRangePageState extends State<DomainRangePage> {
                 ],
               ),
               const SizedBox(height: 14),
-              Text(
-                l.t('ui.examples'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 7,
-                runSpacing: 7,
-                children: [
+              ExampleList(
+                label: l.t('ui.examples'),
+                entries: [
                   for (final ex in _examples)
-                    ExampleChip(
-                      label: ex.$1,
-                      onTap: () {
+                    ExampleEntry(
+                      ex.$1,
+                      () {
                         _input.text = ex.$1;
                         _xmin.text = ex.$2;
                         _xmax.text = ex.$3;

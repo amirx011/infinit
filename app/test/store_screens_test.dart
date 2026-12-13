@@ -6,9 +6,10 @@
 //
 // Every run starts by deleting ../docs/store/captures, so a scene that no
 // longer exists cannot leave a stale image behind. Ten scenes are captured in
-// four sets - Persian light/dark for Myket, English light/dark for GitHub -
-// and the two English desktop/extra shots feed the README hero and phone pair.
-// scripts/make_store_assets.py and scripts/make_github_assets.py frame them.
+// four sets - Persian light/dark for Myket, English light/dark for the English
+// reference - and the English extras add one README hero, a result/graph pair
+// and five desktop workbenches. scripts/make_store_assets.py and
+// scripts/make_github_assets.py frame them.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -346,7 +347,7 @@ void main() {
     }
   }, skip: !_enabled);
 
-  // ---- English desktop and matrix extras for the README composites -------
+  // ---- English extras for the README composites and desktop gallery ------
 
   testWidgets('English desktop set', (tester) async {
     const l = L10n(Locale('en'));
@@ -360,6 +361,31 @@ void main() {
     await tester.dragFrom(const Offset(1000, 620), const Offset(0, -540));
     await tester.pumpAndSettle();
     await _save(tester, 'en-extra', 'desktop-graph-dark', pixelRatio: 1.5);
+  }, skip: !_enabled);
+
+  testWidgets('English desktop pages', (tester) async {
+    const l = L10n(Locale('en'));
+
+    await _openApp(tester, l, _desktop, dark: true, startPage: 128);
+    await tester.tap(find.text(l.t('ui.show_the_answer_and_steps')));
+    await _settleEngine(tester);
+    await _save(tester, 'en-extra', 'desktop-matrix-dark', pixelRatio: 1.5);
+
+    await _openApp(tester, l, _desktop, dark: true, startPage: 213);
+    await _settleEngine(tester, milliseconds: 1600);
+    // The 3D plot sits below the parameter form; bring it into frame.
+    await tester.dragFrom(const Offset(1000, 620), const Offset(0, -430));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-curve-dark', pixelRatio: 1.5);
+
+    await _openApp(tester, l, _desktop, dark: true, startPage: 214);
+    await _settleEngine(tester, milliseconds: 1600);
+    await tester.dragFrom(const Offset(1000, 620), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-surface-dark', pixelRatio: 1.5);
+
+    await _openApp(tester, l, _desktop, dark: true, startPage: 22);
+    await _save(tester, 'en-extra', 'desktop-settings-dark', pixelRatio: 1.5);
   }, skip: !_enabled);
 
   testWidgets('English matrix answer', (tester) async {
