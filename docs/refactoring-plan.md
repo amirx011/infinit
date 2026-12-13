@@ -54,6 +54,18 @@ Rules for every Flutter slice:
 | `calc_kernel/src/discrete_prob_plugin.cpp` | Discrete/probability plugin | `calc_kernel/src/discrete_prob_plugin/*.inc`: parsing, plugin | complete |
 | `calc_kernel/src/solveset.cpp` | Exact equation solving | `calc_kernel/src/solveset/*.inc` fragments: helpers, polynomial/radical algebra, transcendental, inequality, solver | complete |
 
+Files reviewed and deliberately left intact:
+
+- `app/lib/src/topic_catalog.dart` still holds the catalogue as one data
+  literal. Splitting it into spreads would let a duplicate key silently win at
+  runtime, which a single literal rejects at analysis time. The spec types
+  already live in `topic_catalog/models.dart`.
+- `app/lib/src/widgets/result_view.dart` is one stateful widget whose private
+  helpers are methods on `_ResultViewState`. Moving them out would change the
+  class structure and state access, not just the file layout.
+- `app/lib/app/navigation.dart` is a coherent drawer/route table; further
+  splitting would separate entries from the routes they point at.
+
 Rules for every C++ slice:
 
 - Preserve exported symbols, diagnostic codes, exception mapping, exact
