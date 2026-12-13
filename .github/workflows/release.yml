@@ -114,9 +114,10 @@ jobs:
             version="$(python3 scripts/bump_version.py)"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            # bump_version.py also regenerates app_version.dart; both files are
-            # the version the About screen and the package must agree on.
-            git add app/pubspec.yaml app/lib/src/app_version.dart
+            # bump_version.py also regenerates app_version.dart and moves the
+            # packaged filenames printed in docs and scripts; every tracked
+            # change belongs in the release commit.
+            git add -u
             git commit -m "Release $version"
             git push origin "HEAD:${GITHUB_REF_NAME}"
             tag="v$version"

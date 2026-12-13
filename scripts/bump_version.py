@@ -64,6 +64,32 @@ def next_release(
     return new_major, new_minor, new_patch, code
 
 
+TEXT_SUFFIXES = {".md", ".sh", ".txt"}
+SKIP_DIRS = {".git", "build", "reports", "mathrecog_research", ".dart_tool"}
+
+
+def rewrite_release_names(old: str, new: str) -> int:
+    """Move packaged filenames in docs and scripts to the new version.
+
+    The install helpers and the emulator guide print real asset names such as
+    ``infinit-lab-1.1.3-linux-x64.tar.gz``.  ``check_versions.sh`` rejects a
+    stale name, so the bump has to move them in the same commit.
+    """
+    changed = 0
+    for path in ROOT.rglob("*"):
+        if not path.is_file() or path.suffix not in TEXT_SUFFIXES:
+            continue
+        if any(part in SKIP_DIRS for part in path.parts):
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        updated = text.replace(f"infinit-lab-{old}", f"infinit-lab-{new}")
+        updated = updated.replace(f"infinit-lab_{old}", f"infinit-lab_{new}")
+        if updated != text:
+            path.write_text(updated, encoding="utf-8")
+            changed += 1
+    return changed
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="print, do not write")
@@ -93,6 +119,9 @@ def main(argv: list[str]) -> int:
             check=True,
             stdout=sys.stderr,
         )
+        moved = rewrite_release_names(f"{major}.{minor}.{patch}", version)
+        if moved:
+            print(f"updated packaged file names in {moved} file(s)", file=sys.stderr)
 
     print(version)
     if args.dry_run:
