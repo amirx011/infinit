@@ -46,7 +46,12 @@ Rules for every Flutter slice:
 | `src/linalg.cpp` | Linear algebra algorithms | `src/linalg/*.inc` fragments: core helpers, core topics, vector applications, decompositions, extensions, numeric methods, games and spectral theorem | complete |
 | `src/discrete.cpp` | Exact discrete mathematics | `src/discrete/*.inc`: modular math, rational linear, recurrence helpers, combinatorics, number theory, recurrences, logic, relations, graphs | complete |
 | `src/graph.cpp` | Plot sampling, domains, fields, surfaces, scenes | `src/graph/*.inc`: helpers, domain/sampling, field helpers, field/trajectory, surface, scenes | complete |
-| `src/geometry_*.cpp` | Geometry algorithms | already separated by domain (`geometry_lin`, `_proj`, `_surf`, `_3d`); no further split without a measured need | reviewed |
+| `src/geometry_*.cpp` | Geometry algorithms | domain files stay separate; each is also split into `src/geometry_*/*.inc` sections (parsing, transforms, SVD/conic, solids, surfaces, scenes) | complete |
+| `src/topics_discrete.cpp` | Discrete/probability workbenches | `src/topics_discrete/*.inc`: parsing, enumerative, number theory, logic, graphs, conditioning, distributions, statistics, Markov/moments, relations | complete |
+| `src/api.cpp` | JSON C ABI | `src/api/*.inc`: tiny JSON, helpers, graph JSON, result JSON, request handling, response polish; exported C functions stay in the facade | complete |
+| `src/calculus.cpp` | Differentiation and integration | `src/calculus/*.inc`: declarations, differentiation, integration | complete |
+| `calc_kernel/src/calculus.cpp` | Calculus plugin (limits/integrals/series) | `calc_kernel/src/calculus/*.inc`: limit helpers, integration, series, plugin | complete |
+| `calc_kernel/src/discrete_prob_plugin.cpp` | Discrete/probability plugin | `calc_kernel/src/discrete_prob_plugin/*.inc`: parsing, plugin | complete |
 | `calc_kernel/src/solveset.cpp` | Exact equation solving | `calc_kernel/src/solveset/*.inc` fragments: helpers, polynomial/radical algebra, transcendental, inequality, solver | complete |
 
 Rules for every C++ slice:
