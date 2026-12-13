@@ -52,6 +52,13 @@ struct TopicRequest {
         }
         return fallback;
     }
+
+    // Matrix text keeps an explicit empty string: an empty matrix is invalid
+    // input, not a request for the topic's default matrix.
+    std::string matrixText(const std::string& key, const std::string& fallback) const {
+        auto it = strs.find(key);
+        return it == strs.end() ? fallback : it->second;
+    }
 };
 
 Result solveTopic(const TopicRequest& req);

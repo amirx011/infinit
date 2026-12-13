@@ -750,7 +750,7 @@ Result systemTheory(const TopicRequest& req) {
     Result r;
     baseId(r, "system_theory", "t");
     QMat A;
-    if (!parseMatrixText(req.text("matrix", "1, 1; 4, 1"), A)) {
+    if (!parseMatrixText(req.matrixText("matrix", "1, 1; 4, 1"), A)) {
         failCode(r, "bad_matrix");
         return r;
     }
@@ -813,7 +813,7 @@ Result systemComplexEigen(const TopicRequest& req) {
     Result r;
     baseId(r, "system_complex_eigen", "t");
     QMat A;
-    if (!parseMatrixText(req.text("matrix", "1, -1; 1, 1"), A)) {
+    if (!parseMatrixText(req.matrixText("matrix", "1, -1; 1, 1"), A)) {
         failCode(r, "bad_matrix");
         return r;
     }
@@ -907,7 +907,7 @@ Result systemFundamental(const TopicRequest& req) {
     Result r;
     baseId(r, "system_fundamental", "t");
     QMat A;
-    if (!parseMatrixText(req.text("matrix", "0, 1; -2, -3"), A)) {
+    if (!parseMatrixText(req.matrixText("matrix", "0, 1; -2, -3"), A)) {
         failCode(r, "bad_matrix");
         return r;
     }
@@ -965,7 +965,7 @@ Result systemRepeated(const TopicRequest& req) {
     Result r;
     baseId(r, "system_repeated", "t");
     QMat A;
-    if (!parseMatrixText(req.text("matrix", "3, 1; 0, 3"), A)) {
+    if (!parseMatrixText(req.matrixText("matrix", "3, 1; 0, 3"), A)) {
         failCode(r, "bad_matrix");
         return r;
     }
@@ -1101,7 +1101,7 @@ Result systemNonhomogeneous(const TopicRequest& req) {
     Result r;
     baseId(r, "system_nonhomogeneous", "t");
     QMat A;
-    if (!parseMatrixText(req.text("matrix", "1, 0; 0, 2"), A)) {
+    if (!parseMatrixText(req.matrixText("matrix", "1, 0; 0, 2"), A)) {
         failCode(r, "bad_matrix");
         return r;
     }

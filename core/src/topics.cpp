@@ -1760,7 +1760,7 @@ Result matrixEigen(const TopicRequest& req, bool en) {
     baseId(r, "topic", "matrix_eigen", "lambda");
     QMat A;
     std::string code;
-    const std::string input = req.text("matrix", "4, 1; 2, 3");
+    const std::string input = req.matrixText("matrix", "4, 1; 2, 3");
     if (!parseMatrixText(input, A, code)) {
         r.errorDetail = "matrix input: " + input;
         failCode(r, code);

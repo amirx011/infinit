@@ -1644,7 +1644,7 @@ Result confidenceIntervalTopic(const TopicRequest& req) {
 
 Result markovTopic(const TopicRequest& req) {
     Result r = baseResult("prob_markov");
-    const std::string raw = req.text("matrix", "1/2,1/2;1/3,2/3");
+    const std::string raw = req.matrixText("matrix", "1/2,1/2;1/3,2/3");
     std::vector<std::vector<Rational>> transition;
     for (const auto& row : splitOn(raw, ';', '\n')) {
         std::vector<Rational> values;
@@ -1795,7 +1795,7 @@ Result eulerPhiTopic(const TopicRequest& req) {
 Result relationTopic(const TopicRequest& req) {
     Result r = baseResult("discrete_relation");
     std::vector<std::vector<int>> matrix;
-    if (!parse01Matrix(req.text("matrix", "1,0;0,1"), &matrix)) {
+    if (!parse01Matrix(req.matrixText("matrix", "1,0;0,1"), &matrix)) {
         return codedFailure("bad_arguments");
     }
     infinit::discrete::RelationAnalysis analysis;
