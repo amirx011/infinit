@@ -150,8 +150,18 @@ jobs:
           STUDY_REPO_TOKEN: ${{ secrets.STUDY_REPO_TOKEN }}
           STUDY_SITE_REF: ${{ needs.prepare.outputs.study_ref }}
         run: |
-          ./scripts/stage_study_site.sh
-          RELEASE=1 ./scripts/audit/check_study_site.sh
+          # Tags cut before the study migration predate these two scripts.
+          # Read them from the workflow commit so rebuilding an old tag still
+          # stages and verifies the pinned library instead of failing.
+          if [ ! -f scripts/stage_study_site.sh ]; then
+            git fetch --depth=1 origin "${GITHUB_SHA}" ||
+              git fetch --depth=1 origin "${GITHUB_REF_NAME}"
+            mkdir -p scripts/audit
+            git show "${GITHUB_SHA}:scripts/stage_study_site.sh" > scripts/stage_study_site.sh
+            git show "${GITHUB_SHA}:scripts/audit/check_study_site.sh" > scripts/audit/check_study_site.sh
+          fi
+          bash scripts/stage_study_site.sh
+          RELEASE=1 bash scripts/audit/check_study_site.sh
 
       - name: Install the GTK toolchain
         run: |
@@ -220,8 +230,18 @@ jobs:
           STUDY_REPO_TOKEN: ${{ secrets.STUDY_REPO_TOKEN }}
           STUDY_SITE_REF: ${{ needs.prepare.outputs.study_ref }}
         run: |
-          ./scripts/stage_study_site.sh
-          RELEASE=1 ./scripts/audit/check_study_site.sh
+          # Tags cut before the study migration predate these two scripts.
+          # Read them from the workflow commit so rebuilding an old tag still
+          # stages and verifies the pinned library instead of failing.
+          if [ ! -f scripts/stage_study_site.sh ]; then
+            git fetch --depth=1 origin "${GITHUB_SHA}" ||
+              git fetch --depth=1 origin "${GITHUB_REF_NAME}"
+            mkdir -p scripts/audit
+            git show "${GITHUB_SHA}:scripts/stage_study_site.sh" > scripts/stage_study_site.sh
+            git show "${GITHUB_SHA}:scripts/audit/check_study_site.sh" > scripts/audit/check_study_site.sh
+          fi
+          bash scripts/stage_study_site.sh
+          RELEASE=1 bash scripts/audit/check_study_site.sh
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -329,8 +349,18 @@ jobs:
           STUDY_REPO_TOKEN: ${{ secrets.STUDY_REPO_TOKEN }}
           STUDY_SITE_REF: ${{ needs.prepare.outputs.study_ref }}
         run: |
-          ./scripts/stage_study_site.sh
-          RELEASE=1 ./scripts/audit/check_study_site.sh
+          # Tags cut before the study migration predate these two scripts.
+          # Read them from the workflow commit so rebuilding an old tag still
+          # stages and verifies the pinned library instead of failing.
+          if [ ! -f scripts/stage_study_site.sh ]; then
+            git fetch --depth=1 origin "${GITHUB_SHA}" ||
+              git fetch --depth=1 origin "${GITHUB_REF_NAME}"
+            mkdir -p scripts/audit
+            git show "${GITHUB_SHA}:scripts/stage_study_site.sh" > scripts/stage_study_site.sh
+            git show "${GITHUB_SHA}:scripts/audit/check_study_site.sh" > scripts/audit/check_study_site.sh
+          fi
+          bash scripts/stage_study_site.sh
+          RELEASE=1 bash scripts/audit/check_study_site.sh
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
