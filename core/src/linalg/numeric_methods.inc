@@ -1,5 +1,5 @@
-// Fragment of linalg.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of linalg.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- positive definite
 Result linalgPositiveDefinite(const TopicRequest& req) {
     Result r;
@@ -1118,4 +1118,3 @@ Result linalgGame(const TopicRequest& req) {
     return r;
 }
 
-// ---------------------------------------------------------------- spectral theorem

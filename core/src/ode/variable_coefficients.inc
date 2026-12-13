@@ -1,5 +1,5 @@
-// Fragment of ode.cpp — compiled in the same translation unit and
-// namespace, so internal linkage and behavior are unchanged.
+// Fragment of ode.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ------------------------------------------------- variable coefficients
 // Exact nullspace of an m x n matrix over the rational expression field.
 static std::vector<std::vector<Ex>> matrixNullspace(std::vector<std::vector<Ex>> M, int n) {
@@ -646,4 +646,3 @@ static bool solveHigherOrder(Builder& b, const Ex& F) {
     return true;
 }
 
-// ---------------------------------------------------------------- API

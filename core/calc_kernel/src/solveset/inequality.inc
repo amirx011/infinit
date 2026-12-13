@@ -1,5 +1,5 @@
-// Fragment of solveset.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of solveset.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // --------------------------------------------------------------- inequality
 int sturmVariations(const std::vector<Poly>& seq, bool plusInfinity) {
     int changes = 0, last = 0;
@@ -560,4 +560,3 @@ bool solveRadicalSubstitution(const Ex& f, const std::string& var,
     return true;
 }
 
-// ------------------------------------------------------------------ solver

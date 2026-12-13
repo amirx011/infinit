@@ -1,5 +1,5 @@
-// Fragment of solveset.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of solveset.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ------------------------------------------------------------------ solver
 class SolvesetPlugin final : public ISolverPlugin {
 public:

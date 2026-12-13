@@ -1,5 +1,5 @@
-// Fragment of topics.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of topics.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- transforms
 bool splitRationalParts(const Ex& e, Ex& num, Ex& den);
 Ex expandPhaseShift(const Ex& e);
@@ -1685,4 +1685,3 @@ Result fourierTransform(const TopicRequest& req, bool en) {
 }
 
 
-// ---------------------------------------------------------------- linear ODE

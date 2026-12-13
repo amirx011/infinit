@@ -1,5 +1,5 @@
-// Fragment of solveset.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of solveset.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 using detail::Ex;
 using ode::Poly;
 using ode::Rational;
@@ -147,4 +147,3 @@ std::string rationalText(const Rational& r) {
     return r.d == 1 ? std::to_string(r.n) : std::to_string(r.n) + "/" + std::to_string(r.d);
 }
 
-// ------------------------------------------------------------- cubic / quartic

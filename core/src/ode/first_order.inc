@@ -1,5 +1,5 @@
-// Fragment of ode.cpp — compiled in the same translation unit and
-// namespace, so internal linkage and behavior are unchanged.
+// Fragment of ode.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- particular solution (Riccati)
 // Does c satisfy y' − Pc·y² − Q·y − R = 0?  A cheap numeric screen rejects
 // almost every candidate before the symbolic check pays for itself.
@@ -1099,4 +1099,3 @@ static bool tryExact(Builder& b, const Ex& F, const Ex& M, const Ex& N, bool fro
     return false;
 }
 
-// ---------------------------------------------------------------- higher order

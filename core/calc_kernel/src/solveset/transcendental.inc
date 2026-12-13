@@ -1,5 +1,5 @@
-// Fragment of solveset.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of solveset.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // -------------------------------------------------- exponential/log equations
 bool isConstPositive(const Ex& e) {
     if (!e || !e->isNum()) return false;
@@ -756,4 +756,3 @@ bool solveTranscendentalEquation(const SolveRequest& req, const Ex& eq,
     return finalizeTranscendental(req, eq, var, candidates, out);
 }
 
-// --------------------------------------------------------------- inequality

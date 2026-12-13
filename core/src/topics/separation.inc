@@ -1,5 +1,5 @@
-// Fragment of topics.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of topics.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- separation
 Result separationPde(const TopicRequest& req, bool en) {
     (void)en;

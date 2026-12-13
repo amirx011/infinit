@@ -1,5 +1,5 @@
-// Fragment of ode.cpp — compiled in the same translation unit and
-// namespace, so internal linkage and behavior are unchanged.
+// Fragment of ode.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- API
 Ex parseODE(const std::string& input, const std::string& x, std::string* dep) {
     return parseODEExpr(input, x, dep, {x, "y", "c"});
@@ -792,4 +792,3 @@ Result solveODE(const std::string& input, const OdeOptions& opt) {
     return r;
 }
 
-// ---------------------------------------------------------------- Wronskian

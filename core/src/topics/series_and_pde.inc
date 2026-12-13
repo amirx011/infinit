@@ -1,5 +1,5 @@
-// Fragment of topics.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of topics.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- predator-prey
 Result predatorPrey(const TopicRequest& req, bool en) {
     (void)en;
@@ -495,4 +495,3 @@ Result laplacePde(const TopicRequest& req, bool en) {
     return r;
 }
 
-// ---------------------------------------------------------------- transforms

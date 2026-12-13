@@ -1,5 +1,5 @@
-// Fragment of topics.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of topics.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- growth/decay
 // Evaluate a time-dependent answer at a single instant.
 bool valueAtTime(const Ex& e, double t, double& out) {
@@ -819,4 +819,3 @@ Result errorConvergence(const TopicRequest& req, bool en) {
     return r;
 }
 
-// ---------------------------------------------------------------- linear system

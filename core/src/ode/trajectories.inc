@@ -1,5 +1,5 @@
-// Fragment of ode.cpp — compiled in the same translation unit and
-// namespace, so internal linkage and behavior are unchanged.
+// Fragment of ode.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- orthogonal
 // Solve F(x,y,c) = 0 for a variable when F is at most quadratic in it. The
 // coefficients may depend on the other symbols, which covers families such as

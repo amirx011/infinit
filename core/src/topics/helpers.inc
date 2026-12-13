@@ -1,5 +1,5 @@
-// Fragment of topics.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of topics.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // Zero-snapping threshold for this workbench; the formatter itself lives in
 // topic_common.hpp so the rule is stated once.
 std::string numStr(double v, int digits = 6) {
@@ -155,4 +155,3 @@ Ex linearCombine(double c1, const Ex& f1, double c2, const Ex& f2) {
     return Add(terms);
 }
 
-// ---------------------------------------------------------------- growth/decay

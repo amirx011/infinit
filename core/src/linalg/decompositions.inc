@@ -1,5 +1,5 @@
-// Fragment of linalg.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of linalg.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- diagonalization
 Ex approxEx(double v);
 
@@ -892,4 +892,3 @@ std::vector<std::vector<double>> transposeNumeric(
     return T;
 }
 
-// ---------------------------------------------------------------- A^perp

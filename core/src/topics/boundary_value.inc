@@ -1,5 +1,5 @@
-// Fragment of topics.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of topics.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- linear ODE
 // Constant-coefficient linear equations of any order that the Durand-Kerner
 // root finder can handle, with initial conditions applied when supplied.
@@ -719,4 +719,3 @@ Result classifyPde(const TopicRequest& req, bool en) {
     return r;
 }
 
-// ---------------------------------------------------------------- separation

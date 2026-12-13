@@ -1,5 +1,5 @@
-// Fragment of linalg.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of linalg.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- applications
 Ex dotProduct(const std::vector<Ex>& a, const std::vector<Ex>& b) {
     Ex s = Num(0);
@@ -452,4 +452,3 @@ Result linalgLeastSquares(const TopicRequest& req) {
     return r;
 }
 
-// ---------------------------------------------------------------- diagonalization

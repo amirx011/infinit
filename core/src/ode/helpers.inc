@@ -1,5 +1,5 @@
-// Fragment of ode.cpp — compiled in the same translation unit and
-// namespace, so internal linkage and behavior are unchanged.
+// Fragment of ode.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- helpers
 static Ex determinant(std::vector<std::vector<Ex>> m);
 
@@ -578,4 +578,3 @@ static bool extractMN(const Ex& F, const std::string& x, const std::string& y, E
     return true;
 }
 
-// ---------------------------------------------------------------- particular solution (Riccati)

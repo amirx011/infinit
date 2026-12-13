@@ -1,5 +1,5 @@
-// Fragment of ode.cpp — compiled in the same translation unit and
-// namespace, so internal linkage and behavior are unchanged.
+// Fragment of ode.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- Wronskian
 static Ex determinant(std::vector<std::vector<Ex>> m) {
     int n = (int)m.size();
@@ -352,4 +352,3 @@ Result solveEnvelope(const std::string& input, const std::string& c, bool orthog
     return r;
 }
 
-// ---------------------------------------------------------------- orthogonal

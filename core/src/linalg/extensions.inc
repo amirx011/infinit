@@ -1,5 +1,5 @@
-// Fragment of linalg.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of linalg.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- A^perp
 Result linalgOrthogonalComplement(const TopicRequest& req) {
     Result r;
@@ -533,4 +533,3 @@ Result linalgMatrixExp(const TopicRequest& req) {
     return r;
 }
 
-// ---------------------------------------------------------------- positive definite

@@ -1,5 +1,5 @@
-// Fragment of topics.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of topics.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- linear system
 Result linearSystem(const TopicRequest& req, bool en) {
     Result r;
@@ -1422,4 +1422,3 @@ Result criticalPoints(const TopicRequest& req, bool en) {
     return r;
 }
 
-// ---------------------------------------------------------------- predator-prey

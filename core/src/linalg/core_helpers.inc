@@ -1,5 +1,5 @@
-// Fragment of linalg.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of linalg.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 using SMat = std::vector<std::vector<Ex>>;
 
 
@@ -735,4 +735,3 @@ bool numericValue(const Ex& e, double& out) {
     return ok && std::isfinite(out);
 }
 
-// ---------------------------------------------------------------- topics

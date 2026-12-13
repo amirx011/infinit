@@ -44,6 +44,8 @@ Rules for every Flutter slice:
 | `src/topics.cpp` | Topic-specific calculators | `src/topics/*.inc` fragments: helpers, ODE applications, linear algebra, series/PDE, transforms, boundary value, separation; the dispatcher stays in the facade | complete |
 | `src/ode.cpp` | ODE classification and solvers | `src/ode/*.inc` fragments: helpers, first-order solvers, higher-order solvers, variable coefficients, public API, Wronskian/families, trajectories | complete |
 | `src/linalg.cpp` | Linear algebra algorithms | `src/linalg/*.inc` fragments: core helpers, core topics, vector applications, decompositions, extensions, numeric methods, games and spectral theorem | complete |
+| `src/discrete.cpp` | Exact discrete mathematics | `src/discrete/*.inc`: modular math, rational linear, recurrence helpers, combinatorics, number theory, recurrences, logic, relations, graphs | complete |
+| `src/graph.cpp` | Plot sampling, domains, fields, surfaces, scenes | `src/graph/*.inc`: helpers, domain/sampling, field helpers, field/trajectory, surface, scenes | complete |
 | `src/geometry_*.cpp` | Geometry algorithms | already separated by domain (`geometry_lin`, `_proj`, `_surf`, `_3d`); no further split without a measured need | reviewed |
 | `calc_kernel/src/solveset.cpp` | Exact equation solving | `calc_kernel/src/solveset/*.inc` fragments: helpers, polynomial/radical algebra, transcendental, inequality, solver | complete |
 

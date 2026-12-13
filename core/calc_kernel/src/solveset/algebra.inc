@@ -1,5 +1,5 @@
-// Fragment of solveset.cpp — compiled in the same translation unit and
-// anonymous namespace, so internal linkage and behavior are unchanged.
+// Fragment of solveset.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ------------------------------------------------------------- cubic / quartic
 
 // Real odd root.  Pow(-8, 1/3) selects the complex principal branch, so for a
@@ -460,4 +460,3 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
 }
 
 
-// -------------------------------------------------- exponential/log equations

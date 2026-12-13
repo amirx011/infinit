@@ -1,5 +1,5 @@
-// Fragment of ode.cpp — compiled in the same translation unit and
-// namespace, so internal linkage and behavior are unchanged.
+// Fragment of ode.cpp — compiled in the same translation unit, so
+// linkage and behavior are unchanged.
 // ---------------------------------------------------------------- higher order
 // True when e contains any derivative of y with respect to x.  dependsOn()
 // deliberately treats y′ as an independent jet variable, so a nonlinear term
@@ -1572,4 +1572,3 @@ static bool solveCauchyEuler(Builder& b, const Ex& F, const std::vector<Ex>& a,
 }
 
 
-// ------------------------------------------------- variable coefficients
