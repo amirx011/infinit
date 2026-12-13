@@ -600,4 +600,71 @@ void main() {
     expect(impossible.ok, isFalse);
     expect(impossible.errorCode, contains('bad_arguments'));
   });
+
+  test('continuous selectors reach pdf and quantile', () async {
+    final gammaPdf = await engine.topicAsync(
+      'prob_gamma',
+      params: {'x': 2, 'shape': 3, 'rate': 2, 'kind': 'pdf'},
+    );
+    expect(gammaPdf.ok, isTrue);
+    expect(gammaPdf.numericValue, closeTo(0.2930502222, 1e-9));
+
+    final tQuantile = await engine.topicAsync(
+      'prob_t',
+      params: {'x': 0.975, 'df': 10, 'kind': 'quantile'},
+    );
+    expect(tQuantile.ok, isTrue);
+    expect(tQuantile.numericValue, closeTo(2.228138852, 1e-8));
+
+    final fQuantile = await engine.topicAsync(
+      'prob_f',
+      params: {'x': 0.95, 'df1': 5, 'df2': 10, 'kind': 'quantile'},
+    );
+    expect(fQuantile.numericValue, closeTo(3.3258345304, 1e-8));
+
+    // A quantile at zero is a limit, not a number; the engine refuses it
+    // rather than returning the edge of the support as if it were a quantile.
+    final edge = await engine.topicAsync(
+      'prob_gamma',
+      params: {'x': 0, 'shape': 3, 'rate': 2, 'kind': 'quantile'},
+    );
+    expect(edge.ok, isFalse);
+    expect(edge.errorCode, contains('bad_arguments'));
+  });
+
+  test('number theory and relation workbenches answer by topic id', () async {
+    final prime = await engine.topicAsync(
+      'discrete_isprime',
+      params: {'n': 97},
+    );
+    expect(prime.ok, isTrue);
+    expect(prime.solution?.plain, '97 is prime');
+
+    final factors = await engine.topicAsync(
+      'discrete_factorize',
+      params: {'n': 360},
+    );
+    expect(factors.ok, isTrue);
+    expect(factors.solution?.plain, '360 = 2^3 * 3^2 * 5');
+
+    final phi = await engine.topicAsync('discrete_phi', params: {'n': 36});
+    expect(phi.ok, isTrue);
+    expect(phi.closedForm, isTrue);
+    expect(phi.solution?.plain, '12');
+
+    final relation = await engine.topicAsync(
+      'discrete_relation',
+      params: {'matrix': '1,0;0,1'},
+    );
+    expect(relation.ok, isTrue);
+    expect(relation.solution?.plain, contains('equivalence relation'));
+
+    final independence = await engine.topicAsync(
+      'prob_chisq_indep',
+      params: {'table': '10,20;30,40'},
+    );
+    expect(independence.ok, isTrue);
+    expect(independence.closedForm, isFalse);
+    expect(independence.numericValue, closeTo(0.3729984836, 1e-9));
+  });
 }

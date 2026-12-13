@@ -262,11 +262,49 @@ bool parseIntList(const std::string& text, std::vector<long long>* out) {
     return true;
 }
 
+bool parse01Matrix(const std::string& text, std::vector<std::vector<int>>* out) {
+    const auto rows = splitOn(text, ';', '\n');
+    if (rows.empty()) return false;
+    out->clear();
+    for (const auto& row : rows) {
+        std::vector<double> cells;
+        if (!parseDoubleList(row, &cells) || cells.empty()) return false;
+        std::vector<int> values;
+        values.reserve(cells.size());
+        for (double cell : cells) {
+            if (cell != 0.0 && cell != 1.0) return false;
+            values.push_back(cell == 1.0 ? 1 : 0);
+        }
+        out->push_back(std::move(values));
+        if (out->size() > 64) return false;
+    }
+    const std::size_t n = out->size();
+    for (const auto& row : *out)
+        if (row.size() != n) return false;
+    return true;
+}
+
+bool parseTable(const std::string& text, std::vector<std::vector<double>>* out) {
+    const auto rows = splitOn(text, ';', '\n');
+    if (rows.size() < 2) return false;
+    out->clear();
+    for (const auto& row : rows) {
+        std::vector<double> values;
+        if (!parseDoubleList(row, &values) || values.empty()) return false;
+        for (double value : values)
+            if (!(value >= 0.0)) return false;
+        if (!out->empty() && values.size() != out->front().size()) return false;
+        out->push_back(std::move(values));
+    }
+    return out->front().size() >= 2;
+}
+
 struct EdgeSpec {
     int from{0};
     int to{0};
     long long weight{1};
 };
+
 
 bool parseEdges(const std::string& text, std::vector<EdgeSpec>* out) {
     const auto tokens = splitOn(text, ',', ';');
@@ -894,13 +932,21 @@ double binomialPmfNumeric(int n, int k, double p) {
 }
 
 double geometricPmfNumeric(int k, double p) {
+    if (k < 1 || !(p > 0.0) || p > 1.0)
+        return std::numeric_limits<double>::quiet_NaN();
     if (p >= 1.0) return k == 1 ? 1.0 : 0.0;
-    return p * std::pow(1.0 - p, k - 1);
+    // exp(log p + (k-1) log(1-p)) keeps a far tail finite where pow() would
+    // underflow to zero.
+    return std::exp(std::log(p) + static_cast<double>(k - 1) * std::log1p(-p));
 }
 
 double geometricCdfNumeric(int k, double p) {
+    if (k < 1 || !(p > 0.0) || p > 1.0)
+        return std::numeric_limits<double>::quiet_NaN();
     if (p >= 1.0) return 1.0;
-    return 1.0 - std::pow(1.0 - p, k);
+    // 1 - (1-p)^k through expm1: for small p and k the subtraction would lose
+    // every significant digit.
+    return -std::expm1(static_cast<double>(k) * std::log1p(-p));
 }
 
 double negativeBinomialPmfNumeric(int failures, int successes, double p) {
@@ -921,6 +967,63 @@ double hypergeometricPmfNumeric(int population, int successes, int draws,
     return std::exp(logChooseD(successes, observed) +
                     logChooseD(population - successes, draws - observed) -
                     logChooseD(population, draws));
+}
+
+/// Exact finite sum of rational PMF terms.  The term cap keeps a tail from
+/// stalling the request; the rational denominators overflow long before a
+/// thousand terms anyway, so the caller falls back to the numeric CDF.
+bool exactNegativeBinomialCdf(int failures, int successes, const Rational& p,
+                              Rational* out) {
+    if (failures < 0 || successes < 1) return false;
+    // With p = 0 a success never arrives, so every finite CDF value is zero
+    // even when the term cap would otherwise refuse the sum.
+    if (p.n == 0) {
+        *out = Rational(0);
+        return true;
+    }
+    if (failures > 512) return false;
+    try {
+        Rational sum(0);
+        for (int i = 0; i <= failures; ++i) {
+            Rational term;
+            if (!infinit::probability::negativeBinomialPmf(i, successes, p,
+                                                           &term)) {
+                return false;
+            }
+            sum = sum + term;
+        }
+        *out = sum;
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+bool exactHypergeometricCdf(int population, int successes, int draws,
+                            int observed, Rational* out) {
+    const int low = std::max(0, draws - (population - successes));
+    const int high = std::min(successes, draws);
+    if (observed < low) {
+        *out = Rational(0);
+        return true;
+    }
+    const int upper = std::min(observed, high);
+    if (upper - low > 512) return false;
+    try {
+        Rational sum(0);
+        for (int i = low; i <= upper; ++i) {
+            Rational term;
+            if (!infinit::probability::hypergeometricPmf(population, successes,
+                                                         draws, i, &term)) {
+                return false;
+            }
+            sum = sum + term;
+        }
+        *out = sum;
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
 }
 
 /// Shared scaffolding for an exact PMF/CDF answer.
@@ -944,25 +1047,30 @@ Result binomialTopic(const TopicRequest& req) {
     if (!parseRationalToken(req.text("p", "1/2"), &p)) {
         return codedFailure("bad_arguments");
     }
-    if (n < 0 || n > 200 || k < 0 || k > n) return codedFailure("bad_arguments");
+    if (n < 0 || k < 0 || k > n || n > 1000000) {
+        return codedFailure("bad_arguments");
+    }
     const bool cdf = req.text("kind", "pmf") == "cdf";
     Rational value;
-    const bool ok = cdf ? infinit::probability::binomialCdf(n, static_cast<int>(k), p, &value)
-                        : infinit::probability::binomialPmf(n, static_cast<int>(k), p, &value);
+    // Exact rationals stop fitting long before n does; above 200 trials the
+    // numeric path is the only meaningful one, and it is evaluated in log
+    // space so n = 10^6 still answers.
+    const bool exact =
+        n <= 200 &&
+        (cdf ? infinit::probability::binomialCdf(
+                   static_cast<int>(n), static_cast<int>(k), p, &value)
+             : infinit::probability::binomialPmf(
+                   static_cast<int>(n), static_cast<int>(k), p, &value));
     const std::string label = std::string(cdf ? "P(X \\le " : "P(X = ") +
                               std::to_string(k) + ")";
-    if (!ok) {
+    if (!exact) {
         const double pd = p.toDouble();
-        if (pd < 0.0 || pd > 1.0) return codedFailure("bad_arguments");
-        double numeric = 0.0;
-        if (cdf) {
-            for (long long i = 0; i <= k; ++i)
-                numeric += binomialPmfNumeric(static_cast<int>(n),
-                                              static_cast<int>(i), pd);
-        } else {
-            numeric = binomialPmfNumeric(static_cast<int>(n),
-                                         static_cast<int>(k), pd);
-        }
+        if (!(pd >= 0.0 && pd <= 1.0)) return codedFailure("bad_arguments");
+        const double numeric =
+            cdf ? infinit::probability::binomialCdfNumeric(
+                      static_cast<int>(n), static_cast<int>(k), pd)
+                : binomialPmfNumeric(static_cast<int>(n), static_cast<int>(k),
+                                     pd);
         return numericDistribution(r, label, numeric);
     }
     return exactDistribution(r, label, value);
@@ -1010,11 +1118,28 @@ Result negativeBinomialTopic(const TopicRequest& req) {
         return codedFailure("bad_arguments");
     }
     Rational value;
-    const std::string label = "P(X = " + std::to_string(failures) + ")";
+    const bool cdf = req.text("kind", "pmf") == "cdf";
+    const std::string label = std::string(cdf ? "P(X \\le " : "P(X = ") +
+                              std::to_string(failures) + ")";
+    const double pd = p.toDouble();
+    if (!(pd >= 0.0 && pd <= 1.0)) return codedFailure("bad_arguments");
+    if (cdf) {
+        // The CDF is a finite sum of rational PMF terms, so it stays exact
+        // while the denominator fits; only a long or overflowing tail falls
+        // back to the incomplete beta.
+        if (exactNegativeBinomialCdf(static_cast<int>(failures),
+                                     static_cast<int>(successes), p, &value)) {
+            return exactDistribution(r, label, value);
+        }
+        if (pd <= 0.0) return codedFailure("bad_arguments");
+        return numericDistribution(
+            r, label,
+            infinit::probability::negativeBinomialCdfNumeric(
+                static_cast<int>(failures), static_cast<int>(successes), pd));
+    }
     if (!infinit::probability::negativeBinomialPmf(
             static_cast<int>(failures), static_cast<int>(successes), p, &value)) {
-        const double pd = p.toDouble();
-        if (pd <= 0.0 || pd > 1.0) return codedFailure("bad_arguments");
+        if (pd <= 0.0) return codedFailure("bad_arguments");
         return numericDistribution(
             r, label,
             negativeBinomialPmfNumeric(static_cast<int>(failures),
@@ -1040,7 +1165,24 @@ Result hypergeometricTopic(const TopicRequest& req) {
     // numeric fallback meaningless, so they are refused up front.
     if (population > 1000000) return codedFailure("number_too_large");
     Rational value;
-    const std::string label = "P(X = " + std::to_string(k) + ")";
+    const bool cdf = req.text("kind", "pmf") == "cdf";
+    const std::string label = std::string(cdf ? "P(X \\le " : "P(X = ") +
+                              std::to_string(k) + ")";
+    if (cdf) {
+        // The support is finite, so the CDF is an exact rational sum until its
+        // denominator overflows; the log-space recurrence covers the rest.
+        if (exactHypergeometricCdf(static_cast<int>(population),
+                                   static_cast<int>(successes),
+                                   static_cast<int>(draws), static_cast<int>(k),
+                                   &value)) {
+            return exactDistribution(r, label, value);
+        }
+        return numericDistribution(
+            r, label,
+            infinit::probability::hypergeometricCdfNumeric(
+                static_cast<int>(population), static_cast<int>(successes),
+                static_cast<int>(draws), static_cast<int>(k)));
+    }
     if (!infinit::probability::hypergeometricPmf(
             static_cast<int>(population), static_cast<int>(successes),
             static_cast<int>(draws), static_cast<int>(k), &value)) {
@@ -1093,6 +1235,48 @@ Result continuousAnswer(Result& r, double value, const std::string& latex,
     return r;
 }
 
+enum class ContinuousKind { Pdf, Cdf, Quantile };
+
+bool parseContinuousKind(const std::string& text, ContinuousKind* out) {
+    if (text == "pdf") {
+        *out = ContinuousKind::Pdf;
+        return true;
+    }
+    if (text == "cdf") {
+        *out = ContinuousKind::Cdf;
+        return true;
+    }
+    if (text == "quantile") {
+        *out = ContinuousKind::Quantile;
+        return true;
+    }
+    return false;
+}
+
+/// A quantile is only defined on the open unit interval; at the ends the
+/// answer would be a limit (0, infinity or the support edge), not a number.
+bool continuousInputValid(ContinuousKind kind, double x) {
+    return kind != ContinuousKind::Quantile || (x > 0.0 && x < 1.0);
+}
+
+Result continuousKindAnswer(Result& r, ContinuousKind kind, double pdf,
+                            double cdf, double quantile,
+                            const std::string& pdfLatex,
+                            const std::string& cdfLatex,
+                            const std::string& quantileLatex) {
+    switch (kind) {
+    case ContinuousKind::Pdf:
+        return continuousAnswer(r, pdf, pdfLatex, false);
+    case ContinuousKind::Cdf:
+        return continuousAnswer(r, cdf, cdfLatex, true);
+    case ContinuousKind::Quantile:
+        return continuousAnswer(r, quantile, quantileLatex, false);
+    }
+    return codedFailure("bad_arguments");
+}
+
+std::string continuousArg(double x) { return formatNumber(x, 6, 0.0); }
+
 Result normalTopic(const TopicRequest& req) {
     Result r = baseResult("prob_normal");
     const double x = req.number("x", 1.0);
@@ -1101,25 +1285,19 @@ Result normalTopic(const TopicRequest& req) {
     if (!std::isfinite(x) || !std::isfinite(mu) || !(sigma > 0.0)) {
         return codedFailure("bad_arguments");
     }
-    const std::string kind = req.text("kind", "cdf");
-    if (kind == "pdf") {
-        const double v = infinit::probability::normalPdf(x, mu, sigma);
-        return continuousAnswer(r, v,
-                                "\\phi_{" + formatNumber(mu, 6, 0.0) + "," +
-                                    formatNumber(sigma, 6, 0.0) + "}(" +
-                                    formatNumber(x, 6, 0.0) + ")",
-                                false);
+    ContinuousKind kind;
+    if (!parseContinuousKind(req.text("kind", "cdf"), &kind) ||
+        !continuousInputValid(kind, x)) {
+        return codedFailure("bad_arguments");
     }
-    if (kind == "quantile") {
-        if (!(x > 0.0 && x < 1.0)) return codedFailure("bad_arguments");
-        const double v = infinit::probability::normalQuantile(x, mu, sigma);
-        return continuousAnswer(r, v,
-                                "\\Phi^{-1}(" + formatNumber(x, 6, 0.0) + ")",
-                                false);
-    }
-    const double v = infinit::probability::normalCdf(x, mu, sigma);
-    return continuousAnswer(r, v, "\\Phi(" + formatNumber(x, 6, 0.0) + ")",
-                            true);
+    return continuousKindAnswer(
+        r, kind, infinit::probability::normalPdf(x, mu, sigma),
+        infinit::probability::normalCdf(x, mu, sigma),
+        infinit::probability::normalQuantile(x, mu, sigma),
+        "\\phi_{" + continuousArg(mu) + "," + continuousArg(sigma) + "}(" +
+            continuousArg(x) + ")",
+        "\\Phi(" + continuousArg(x) + ")",
+        "\\Phi^{-1}(" + continuousArg(x) + ")");
 }
 
 Result gammaTopic(const TopicRequest& req) {
@@ -1127,12 +1305,24 @@ Result gammaTopic(const TopicRequest& req) {
     const double x = req.number("x", 2.0);
     const double shape = req.number("shape", 3.0);
     const double rate = req.number("rate", 2.0);
-    if (!(x >= 0.0) || !(shape > 0.0) || !(rate > 0.0) || !std::isfinite(x)) {
+    ContinuousKind kind;
+    if (!parseContinuousKind(req.text("kind", "cdf"), &kind) ||
+        !(shape > 0.0) || !(rate > 0.0) || !std::isfinite(x) ||
+        !continuousInputValid(kind, x)) {
         return codedFailure("bad_arguments");
     }
-    const double v = infinit::probability::gammaCdf(x, shape, rate);
-    return continuousAnswer(r, v,
-                            "P(X \\le " + formatNumber(x, 6, 0.0) + ")", true);
+    // x is the evaluation point, except for a quantile where it is the
+    // probability; the same contract as the normal workbench.
+    if (kind != ContinuousKind::Quantile && x < 0.0)
+        return codedFailure("bad_arguments");
+    const std::string at = continuousArg(x);
+    return continuousKindAnswer(
+        r, kind, infinit::probability::gammaPdf(x, shape, rate),
+        infinit::probability::gammaCdf(x, shape, rate),
+        infinit::probability::gammaQuantile(x, shape, rate),
+        "f_{" + continuousArg(shape) + "," + continuousArg(rate) + "}(" + at +
+            ")",
+        "P(X \\le " + at + ")", "F^{-1}(" + at + ")");
 }
 
 Result betaTopic(const TopicRequest& req) {
@@ -1140,37 +1330,60 @@ Result betaTopic(const TopicRequest& req) {
     const double x = req.number("x", 0.4);
     const double a = req.number("a", 2.0);
     const double b = req.number("b", 3.0);
-    if (!(a > 0.0) || !(b > 0.0) || !std::isfinite(x)) {
+    ContinuousKind kind;
+    if (!parseContinuousKind(req.text("kind", "cdf"), &kind) || !(a > 0.0) ||
+        !(b > 0.0) || !std::isfinite(x) || !continuousInputValid(kind, x)) {
         return codedFailure("bad_arguments");
     }
-    if (x < 0.0 || x > 1.0) return codedFailure("bad_arguments");
-    const double v = infinit::probability::betaCdf(x, a, b);
-    return continuousAnswer(r, v,
-                            "P(X \\le " + formatNumber(x, 6, 0.0) + ")", true);
+    const std::string at = continuousArg(x);
+    if (kind != ContinuousKind::Quantile && (x < 0.0 || x > 1.0))
+        return codedFailure("bad_arguments");
+    return continuousKindAnswer(
+        r, kind, infinit::probability::betaPdf(x, a, b),
+        infinit::probability::betaCdf(x, a, b),
+        infinit::probability::betaQuantile(x, a, b),
+        "f_{" + continuousArg(a) + "," + continuousArg(b) + "}(" + at + ")",
+        "P(X \\le " + at + ")", "F^{-1}(" + at + ")");
 }
 
 Result chiSquareTopic(const TopicRequest& req) {
     Result r = baseResult("prob_chi2");
     const double x = req.number("x", 3.5);
     const double df = req.number("df", 4.0);
-    if (!(x >= 0.0) || !(df > 0.0)) return codedFailure("bad_arguments");
-    const double v = infinit::probability::chiSquareCdf(x, df);
-    return continuousAnswer(r, v,
-                            "P(\\chi^2_{" + formatNumber(df, 6, 0.0) +
-                                "} \\le " + formatNumber(x, 6, 0.0) + ")",
-                            true);
+    ContinuousKind kind;
+    if (!parseContinuousKind(req.text("kind", "cdf"), &kind) || !(df > 0.0) ||
+        !std::isfinite(x) || !continuousInputValid(kind, x)) {
+        return codedFailure("bad_arguments");
+    }
+    if (kind != ContinuousKind::Quantile && x < 0.0)
+        return codedFailure("bad_arguments");
+    const std::string at = continuousArg(x);
+    return continuousKindAnswer(
+        r, kind, infinit::probability::chiSquarePdf(x, df),
+        infinit::probability::chiSquareCdf(x, df),
+        infinit::probability::chiSquareQuantile(x, df),
+        "f_{" + continuousArg(df) + "}(" + at + ")",
+        "P(\\chi^2_{" + continuousArg(df) + "} \\le " + at + ")",
+        "F^{-1}(" + at + ")");
 }
 
 Result studentTTopic(const TopicRequest& req) {
     Result r = baseResult("prob_t");
     const double x = req.number("x", 1.5);
     const double df = req.number("df", 10.0);
-    if (!(df > 0.0) || !std::isfinite(x)) return codedFailure("bad_arguments");
-    const double v = infinit::probability::studentTCdf(x, df);
-    return continuousAnswer(r, v,
-                            "P(t_{" + formatNumber(df, 6, 0.0) + "} \\le " +
-                                formatNumber(x, 6, 0.0) + ")",
-                            true);
+    ContinuousKind kind;
+    if (!parseContinuousKind(req.text("kind", "cdf"), &kind) || !(df > 0.0) ||
+        !std::isfinite(x) || !continuousInputValid(kind, x)) {
+        return codedFailure("bad_arguments");
+    }
+    const std::string at = continuousArg(x);
+    return continuousKindAnswer(
+        r, kind, infinit::probability::studentTPdf(x, df),
+        infinit::probability::studentTCdf(x, df),
+        infinit::probability::studentTQuantile(x, df),
+        "f_{" + continuousArg(df) + "}(" + at + ")",
+        "P(t_{" + continuousArg(df) + "} \\le " + at + ")",
+        "F^{-1}(" + at + ")");
 }
 
 Result fTopic(const TopicRequest& req) {
@@ -1178,15 +1391,22 @@ Result fTopic(const TopicRequest& req) {
     const double x = req.number("x", 2.0);
     const double df1 = req.number("df1", 5.0);
     const double df2 = req.number("df2", 10.0);
-    if (!(x >= 0.0) || !(df1 > 0.0) || !(df2 > 0.0)) {
+    ContinuousKind kind;
+    if (!parseContinuousKind(req.text("kind", "cdf"), &kind) || !(df1 > 0.0) ||
+        !(df2 > 0.0) || !std::isfinite(x) || !continuousInputValid(kind, x)) {
         return codedFailure("bad_arguments");
     }
-    const double v = infinit::probability::fCdf(x, df1, df2);
-    return continuousAnswer(r, v,
-                            "P(F_{" + formatNumber(df1, 6, 0.0) + "," +
-                                formatNumber(df2, 6, 0.0) + "} \\le " +
-                                formatNumber(x, 6, 0.0) + ")",
-                            true);
+    if (kind != ContinuousKind::Quantile && x < 0.0)
+        return codedFailure("bad_arguments");
+    const std::string at = continuousArg(x);
+    return continuousKindAnswer(
+        r, kind, infinit::probability::fPdf(x, df1, df2),
+        infinit::probability::fCdf(x, df1, df2),
+        infinit::probability::fQuantile(x, df1, df2),
+        "f_{" + continuousArg(df1) + "," + continuousArg(df2) + "}(" + at + ")",
+        "P(F_{" + continuousArg(df1) + "," + continuousArg(df2) + "} \\le " +
+            at + ")",
+        "F^{-1}(" + at + ")");
 }
 
 // -------------------------------------------------- descriptive statistics
@@ -1491,6 +1711,148 @@ Result mgfTopic(const TopicRequest& req) {
     return r;
 }
 
+// ------------------------------------------------- number theory and relations
+
+Result isPrimeTopic(const TopicRequest& req) {
+    Result r = baseResult("discrete_isprime");
+    long long n = 0;
+    if (!intParam(req, "n", 97, &n)) return codedFailure("bad_arguments");
+    if (n < 0) return codedFailure("bad_arguments");
+    const bool prime =
+        infinit::discrete::isPrime(static_cast<unsigned long long>(n));
+    const std::string plain =
+        std::to_string(n) + (prime ? " is prime" : " is not prime");
+    addStep(r, "step.title.run_the_algorithm", Sym("Miller-Rabin"),
+            "step.note.algorithm_runs_on_the_given_data");
+    answerText(r, plain, "\\text{" + plain + "}");
+    addCheck(r, "check.algorithm_completed", true);
+    return r;
+}
+
+Result factorizeTopic(const TopicRequest& req) {
+    Result r = baseResult("discrete_factorize");
+    long long n = 0;
+    if (!intParam(req, "n", 360, &n)) return codedFailure("bad_arguments");
+    if (n < 2) return codedFailure("bad_arguments");
+    std::map<long long, int> factors;
+    if (!infinit::discrete::factorize(n, &factors) || factors.empty()) {
+        return codedFailure("number_too_large");
+    }
+    std::ostringstream plain;
+    std::ostringstream latex;
+    plain << n << " = ";
+    latex << n << " = ";
+    bool first = true;
+    long long product = 1;
+    bool coherent = true;
+    for (const auto& [prime, exponent] : factors) {
+        if (!first) {
+            plain << " * ";
+            latex << " \\cdot ";
+        }
+        first = false;
+        plain << prime;
+        latex << prime;
+        if (exponent > 1) {
+            plain << "^" << exponent;
+            latex << "^{" << exponent << "}";
+        }
+        for (int i = 0; i < exponent; ++i) {
+            if (product > n / prime) {
+                coherent = false;
+                break;
+            }
+            product *= prime;
+        }
+    }
+    coherent = coherent && product == n;
+    addStep(r, "step.title.run_the_algorithm",
+            Sym("trial division and Pollard-Brent"),
+            "step.note.algorithm_runs_on_the_given_data");
+    answerText(r, plain.str(), latex.str());
+    addCheck(r, "check.algorithm_completed", coherent);
+    return r;
+}
+
+Result eulerPhiTopic(const TopicRequest& req) {
+    Result r = baseResult("discrete_phi");
+    long long n = 0;
+    if (!intParam(req, "n", 36, &n)) return codedFailure("bad_arguments");
+    if (n < 1) return codedFailure("bad_arguments");
+    long long phi = 0;
+    if (!infinit::discrete::eulerPhi(n, &phi)) {
+        return codedFailure("number_too_large");
+    }
+    addStep(r, "step.title.apply_the_formula",
+            Sym("phi(n) = n * prod_p (1 - 1/p)"),
+            "step.note.exact_rational_arithmetic");
+    answerExact(r, Rational(phi),
+                "\\varphi(" + std::to_string(n) + ") = " + std::to_string(phi));
+    addCheck(r, "check.algorithm_completed", phi >= 1 && phi <= n);
+    return r;
+}
+
+Result relationTopic(const TopicRequest& req) {
+    Result r = baseResult("discrete_relation");
+    std::vector<std::vector<int>> matrix;
+    if (!parse01Matrix(req.text("matrix", "1,0;0,1"), &matrix)) {
+        return codedFailure("bad_arguments");
+    }
+    infinit::discrete::RelationAnalysis analysis;
+    if (!infinit::discrete::analyzeRelation(matrix, &analysis)) {
+        return codedFailure("bad_arguments");
+    }
+    std::string plain;
+    if (analysis.equivalence) {
+        plain = "equivalence relation";
+    } else if (analysis.partialOrder) {
+        plain = analysis.totalOrder ? "total order" : "partial order";
+    } else {
+        plain = "not an equivalence relation or a partial order";
+    }
+    plain += " (reflexive=" + std::string(analysis.reflexive ? "yes" : "no") +
+             ", symmetric=" + std::string(analysis.symmetric ? "yes" : "no") +
+             ", transitive=" + std::string(analysis.transitive ? "yes" : "no") +
+             ")";
+    if (analysis.partialOrder && !analysis.hasseEdges.empty()) {
+        plain += "; Hasse cover: ";
+        for (std::size_t i = 0; i < analysis.hasseEdges.size(); ++i) {
+            if (i) plain += ", ";
+            plain += std::to_string(analysis.hasseEdges[i].first) + "-" +
+                     std::to_string(analysis.hasseEdges[i].second);
+        }
+    }
+    std::string latex = "\\text{" + plain + "}";
+    addStep(r, "step.title.run_the_algorithm", Sym("Warshall closure"),
+            "step.note.algorithm_runs_on_the_given_data");
+    answerText(r, plain, latex);
+    addCheck(r, "check.algorithm_completed", true);
+    return r;
+}
+
+Result chiSquareIndependenceTopic(const TopicRequest& req) {
+    Result r = baseResult("prob_chisq_indep");
+    std::vector<std::vector<double>> table;
+    if (!parseTable(req.text("table", "10,20;30,40"), &table)) {
+        return codedFailure("bad_arguments");
+    }
+    infinit::probability::TestResult test;
+    if (!infinit::probability::chiSquareIndependence(table, &test)) {
+        return codedFailure("not_evaluable");
+    }
+    addStep(r, "step.title.apply_the_formula",
+            Sym("chi^2 = sum (O - E)^2 / E"),
+            "step.note.no_elementary_closed_form");
+    answerNumeric(r, test.pValue,
+                  "p \\approx " + formatNumber(test.pValue, 10, 0.0));
+    r.functions.push_back("\\chi^2 = " + formatNumber(test.statistic, 8, 0.0));
+    r.functions.push_back("df = " +
+                          formatNumber(test.degreesOfFreedom, 0, 0.0));
+    addCheck(r, "check.probability_is_valid",
+             test.pValue >= 0.0 && test.pValue <= 1.0);
+    return r;
+}
+
 } // namespace
 
 bool isDiscreteTopic(const std::string& topic) {
@@ -1499,7 +1861,8 @@ bool isDiscreteTopic(const std::string& topic) {
         "discrete_stirling",     "discrete_bell",         "discrete_catalan",
         "discrete_partitions",   "discrete_recurrence",   "discrete_crt",
         "discrete_modinv",       "discrete_boolean",      "discrete_graph_paths",
-        "discrete_graph_structure"};
+        "discrete_graph_structure", "discrete_isprime",   "discrete_factorize",
+        "discrete_phi",          "discrete_relation"};
     return std::find(ids.begin(), ids.end(), topic) != ids.end();
 }
 
@@ -1512,7 +1875,8 @@ bool isProbabilityTopic(const std::string& topic) {
         "prob_f",           "prob_describe",   "prob_correlation",
         "prob_regression",  "prob_ztest",      "prob_ttest",
         "prob_ttest2",      "prob_chisq_gof",  "prob_anova",
-        "prob_ci",          "prob_markov",     "prob_mgf"};
+        "prob_ci",          "prob_markov",     "prob_mgf",
+        "prob_chisq_indep"};
     return std::find(ids.begin(), ids.end(), topic) != ids.end();
 }
 
@@ -1531,6 +1895,10 @@ Result solveDiscreteTopic(const TopicRequest& req) {
     if (t == "discrete_boolean") return booleanTopic(req);
     if (t == "discrete_graph_paths") return graphPathsTopic(req);
     if (t == "discrete_graph_structure") return graphStructureTopic(req);
+    if (t == "discrete_isprime") return isPrimeTopic(req);
+    if (t == "discrete_factorize") return factorizeTopic(req);
+    if (t == "discrete_phi") return eulerPhiTopic(req);
+    if (t == "discrete_relation") return relationTopic(req);
     return codedFailure("unknown_topic");
 }
 
@@ -1560,6 +1928,7 @@ Result solveProbabilityTopic(const TopicRequest& req) {
     if (t == "prob_ci") return confidenceIntervalTopic(req);
     if (t == "prob_markov") return markovTopic(req);
     if (t == "prob_mgf") return mgfTopic(req);
+    if (t == "prob_chisq_indep") return chiSquareIndependenceTopic(req);
     return codedFailure("unknown_topic");
 }
 

@@ -2203,6 +2203,10 @@ _DrawerEntry _discreteGroup(L10n l10n) {
       link(231, Icons.toggle_on_rounded, 'topic.discrete_boolean.title'),
       link(232, Icons.route_rounded, 'topic.discrete_graph_paths.title'),
       link(233, Icons.hub_rounded, 'topic.discrete_graph_structure.title'),
+      link(258, Icons.verified_rounded, 'topic.discrete_isprime.title'),
+      link(259, Icons.call_split_rounded, 'topic.discrete_factorize.title'),
+      link(260, Icons.percent_rounded, 'topic.discrete_phi.title'),
+      link(261, Icons.account_tree_rounded, 'topic.discrete_relation.title'),
     ],
   );
 }
@@ -2240,6 +2244,7 @@ _DrawerEntry _probabilityGroup(L10n l10n) {
       link(255, Icons.vertical_align_center_rounded, 'topic.prob_ci.title'),
       link(256, Icons.alt_route_rounded, 'topic.prob_markov.title'),
       link(257, Icons.functions_rounded, 'topic.prob_mgf.title'),
+      link(262, Icons.grid_on_rounded, 'topic.prob_chisq_indep.title'),
     ],
   );
 }

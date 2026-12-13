@@ -696,15 +696,79 @@ double poissonPmf(int k, double lambda) {
 }
 
 double poissonCdf(int k, double lambda) {
-    if (k < 0 || lambda < 0.0) return 0.0;
-    double maxLog = -std::numeric_limits<double>::infinity();
-    for (int i = 0; i <= k; ++i)
-        maxLog = std::max(maxLog, logPoissonPmf(i, lambda));
-    if (std::isinf(maxLog)) return 0.0;
-    double sum = 0.0;
-    for (int i = 0; i <= k; ++i)
-        sum += std::exp(logPoissonPmf(i, lambda) - maxLog);
-    return std::min(1.0, std::exp(maxLog) * sum);
+    if (k < 0 || !std::isfinite(lambda) || lambda < 0.0) return 0.0;
+    // P(X <= k) = Q(k + 1, lambda), the upper regularized incomplete gamma.
+    // Summing exp(-lambda) lambda^i / i! directly underflows once lambda is
+    // large, while the incomplete gamma stays accurate for every k.
+    if (lambda == 0.0) return 1.0;
+    const double value = regularizedIncompleteGammaUpper(k + 1.0, lambda);
+    if (!std::isfinite(value)) return std::numeric_limits<double>::quiet_NaN();
+    return std::min(1.0, std::max(0.0, value));
+}
+
+double binomialCdfNumeric(int n, int k, double p) {
+    if (n < 0 || k < 0 || !std::isfinite(p) || p < 0.0 || p > 1.0)
+        return std::numeric_limits<double>::quiet_NaN();
+    if (k >= n) return 1.0;
+    if (p == 0.0) return 1.0;
+    if (p == 1.0) return 0.0;
+    // P(X <= k) = I_{1-p}(n - k, k + 1).  The incomplete beta is evaluated at
+    // the smaller tail internally, so a large n does not lose the answer.
+    return regularizedIncompleteBeta(1.0 - p, n - k, k + 1);
+}
+
+double negativeBinomialCdfNumeric(int failures, int successes, double p) {
+    if (failures < 0 || successes < 1 || !std::isfinite(p) || p < 0.0 ||
+        p > 1.0)
+        return std::numeric_limits<double>::quiet_NaN();
+    // A zero success probability never reaches the target, so every finite CDF
+    // value is zero; p = 1 needs no trials at all.
+    if (p == 0.0) return 0.0;
+    if (p == 1.0) return 1.0;
+    // P(X <= failures) = I_p(successes, failures + 1).
+    return regularizedIncompleteBeta(p, successes, failures + 1.0);
+}
+
+double hypergeometricCdfNumeric(int population, int successes, int draws,
+                                int observed) {
+    if (population < 0 || successes < 0 || draws < 0 || observed < 0 ||
+        successes > population || draws > population)
+        return std::numeric_limits<double>::quiet_NaN();
+    const int low = std::max(0, draws - (population - successes));
+    if (observed < low) return 0.0;
+    const int high = std::min(successes, draws);
+    if (observed >= high) return 1.0;
+    // No closed form: add the PMF over the support in log space.  Consecutive
+    // terms follow a ratio, so one lgamma call seeds a million-term CDF.
+    auto logPmfAtLow = [&](int i) {
+        return std::lgamma(successes + 1.0) - std::lgamma(i + 1.0) -
+               std::lgamma(successes - i + 1.0) +
+               std::lgamma(population - successes + 1.0) -
+               std::lgamma(draws - i + 1.0) -
+               std::lgamma(population - successes - draws + i + 1.0) -
+               std::lgamma(population + 1.0) + std::lgamma(draws + 1.0) +
+               std::lgamma(population - draws + 1.0);
+    };
+    double logTerm = logPmfAtLow(low);
+    double logSum = std::isfinite(logTerm)
+                        ? logTerm
+                        : -std::numeric_limits<double>::infinity();
+    for (int i = low; i < observed; ++i) {
+        logTerm += std::log(static_cast<double>(successes - i)) -
+                   std::log(static_cast<double>(i + 1)) +
+                   std::log(static_cast<double>(draws - i)) -
+                   std::log(static_cast<double>(population - successes - draws + i + 1));
+        if (!std::isfinite(logTerm)) continue;
+        if (logSum == -std::numeric_limits<double>::infinity()) {
+            logSum = logTerm;
+        } else {
+            const double highLog = std::max(logSum, logTerm);
+            const double lowLog = std::min(logSum, logTerm);
+            logSum = highLog + std::log1p(std::exp(lowLog - highLog));
+        }
+    }
+    if (!std::isfinite(logSum)) return 0.0;
+    return std::min(1.0, std::exp(logSum));
 }
 
 // ------------------------------------------------------------ continuous CDF

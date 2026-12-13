@@ -411,17 +411,24 @@ class ScannerEngine {
         root: stageRoot,
       );
       if (dir == null) return false;
-      final library = DynamicLibrary.open(libraryPath);
-      final load = library.lookupFunction<_ModelLoadNative, _ModelLoadDart>(
-        'scanner_model_load',
-      );
-      final dirPtr = dir.toNativeUtf8();
-      try {
-        _neural = load(dirPtr, threads) == 1;
-        return _neural;
-      } finally {
-        malloc.free(dirPtr);
-      }
+      // Creating the inference session costs hundreds of milliseconds; doing
+      // it on the platform thread drops frames on the first scan. The session
+      // lives in the native library's process-wide state, so a worker isolate
+      // can publish it for every later read.
+      final loaded = await Isolate.run(() {
+        final library = DynamicLibrary.open(libraryPath);
+        final load = library.lookupFunction<_ModelLoadNative, _ModelLoadDart>(
+          'scanner_model_load',
+        );
+        final dirPtr = dir.toNativeUtf8();
+        try {
+          return load(dirPtr, threads) == 1;
+        } finally {
+          malloc.free(dirPtr);
+        }
+      });
+      _neural = loaded;
+      return _neural;
     } catch (_) {
       // A build without the native recognizer has no `scanner_model_load`
       // symbol, and an unreadable directory is equally fatal here.

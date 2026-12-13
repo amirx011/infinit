@@ -71,6 +71,15 @@ double logPoissonPmf(int k, double lambda);
 double poissonPmf(int k, double lambda);
 double poissonCdf(int k, double lambda);
 
+// Numeric CDFs for the discrete laws.  The exact rational path stops fitting
+// long before the probability does, so these evaluate through the regularized
+// incomplete beta function (or a log-sum-exp recurrence) instead of summing
+// underflowed PMF terms.  NaN means the arguments are outside the support.
+double binomialCdfNumeric(int n, int k, double p);
+double negativeBinomialCdfNumeric(int failures, int successes, double p);
+double hypergeometricCdfNumeric(int population, int successes, int draws,
+                                int observed);
+
 // ------------------------------------------------------------ continuous CDFs
 
 double normalPdf(double x, double mean = 0.0, double sd = 1.0);

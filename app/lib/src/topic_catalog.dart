@@ -5704,6 +5704,37 @@ final kTopicCatalog = <String, TopicSpec>{
     chart: 'graph',
     examples: ['a square is connected'],
   ),
+  'discrete_isprime': TopicSpec(
+    id: 'discrete_isprime',
+    icon: Icons.verified_rounded,
+    fields: [_numField('n', '97')],
+    examples: ['97 is prime'],
+  ),
+  'discrete_factorize': TopicSpec(
+    id: 'discrete_factorize',
+    icon: Icons.call_split_rounded,
+    fields: [_numField('n', '360')],
+    examples: ['360 = 2³ · 3² · 5'],
+  ),
+  'discrete_phi': TopicSpec(
+    id: 'discrete_phi',
+    icon: Icons.percent_rounded,
+    fields: [_numField('n', '36')],
+    examples: ['φ(36) = 12'],
+  ),
+  'discrete_relation': TopicSpec(
+    id: 'discrete_relation',
+    icon: Icons.account_tree_outlined,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.relation',
+        initial: '1,0;0,1',
+        matrix: true,
+      ),
+    ],
+    examples: ['the diagonal relation is an equivalence'],
+  ),
   'prob_bayes': TopicSpec(
     id: 'prob_bayes',
     icon: Icons.call_split_rounded,
@@ -5754,6 +5785,7 @@ final kTopicCatalog = <String, TopicSpec>{
       _numField('failures', '4'),
       _numField('successes', '2'),
       _textField('p', '1/2'),
+      _choiceField('kind', 'pmf', _pmfCdfChoices),
     ],
     chart: 'discrete',
     chartFamily: 'negbinom',
@@ -5767,6 +5799,7 @@ final kTopicCatalog = <String, TopicSpec>{
       _numField('successes', '10'),
       _numField('draws', '5'),
       _numField('k', '2'),
+      _choiceField('kind', 'pmf', _pmfCdfChoices),
     ],
     chart: 'discrete',
     chartFamily: 'hypergeometric',
@@ -5804,6 +5837,7 @@ final kTopicCatalog = <String, TopicSpec>{
       _textField('x', '2'),
       _numField('shape', '3'),
       _numField('rate', '2'),
+      _choiceField('kind', 'cdf', _normalKindChoices),
     ],
     chart: 'continuous',
     chartFamily: 'gamma',
@@ -5812,7 +5846,12 @@ final kTopicCatalog = <String, TopicSpec>{
   'prob_beta': TopicSpec(
     id: 'prob_beta',
     icon: Icons.water_drop_rounded,
-    fields: [_textField('x', '0.4'), _numField('a', '2'), _numField('b', '3')],
+    fields: [
+      _textField('x', '0.4'),
+      _numField('a', '2'),
+      _numField('b', '3'),
+      _choiceField('kind', 'cdf', _normalKindChoices),
+    ],
     chart: 'continuous',
     chartFamily: 'beta',
     examples: ['Beta(2, 3) at 0.4'],
@@ -5820,7 +5859,11 @@ final kTopicCatalog = <String, TopicSpec>{
   'prob_chi2': TopicSpec(
     id: 'prob_chi2',
     icon: Icons.functions_rounded,
-    fields: [_textField('x', '3.5'), _numField('df', '4')],
+    fields: [
+      _textField('x', '3.5'),
+      _numField('df', '4'),
+      _choiceField('kind', 'cdf', _normalKindChoices),
+    ],
     chart: 'continuous',
     chartFamily: 'chi2',
     examples: ['χ²(4) at 3.5'],
@@ -5828,7 +5871,11 @@ final kTopicCatalog = <String, TopicSpec>{
   'prob_t': TopicSpec(
     id: 'prob_t',
     icon: Icons.compare_arrows_rounded,
-    fields: [_textField('x', '1.5'), _numField('df', '10')],
+    fields: [
+      _textField('x', '1.5'),
+      _numField('df', '10'),
+      _choiceField('kind', 'cdf', _normalKindChoices),
+    ],
     chart: 'continuous',
     chartFamily: 't',
     examples: ['t(10) at 1.5'],
@@ -5840,6 +5887,7 @@ final kTopicCatalog = <String, TopicSpec>{
       _textField('x', '2'),
       _numField('df1', '5'),
       _numField('df2', '10'),
+      _choiceField('kind', 'cdf', _normalKindChoices),
     ],
     chart: 'continuous',
     chartFamily: 'f',
@@ -5908,6 +5956,19 @@ final kTopicCatalog = <String, TopicSpec>{
       _textField('expected', '25,25,25,25', sample: true),
     ],
     examples: ['goodness of fit'],
+  ),
+  'prob_chisq_indep': TopicSpec(
+    id: 'prob_chisq_indep',
+    icon: Icons.grid_on_rounded,
+    fields: [
+      TopicField(
+        'table',
+        labelKey: 'topic.field.table',
+        initial: '10,20;30,40',
+        matrix: true,
+      ),
+    ],
+    examples: ['a 2 × 2 contingency table'],
   ),
   'prob_anova': TopicSpec(
     id: 'prob_anova',

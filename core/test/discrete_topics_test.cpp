@@ -153,6 +153,10 @@ int main() {
     r = run("prob_geometric", {{"k", 1}}, {{"p", "0.0000000001"}});
     expect(r.ok && plain(r) == "1/10000000000",
            "a probability below 1e-9 stays exact");
+    r = run("prob_geometric", {{"k", 1}},
+            {{"p", "0.0000000001"}, {"kind", "cdf"}});
+    expect(r.ok && plain(r) == "1/10000000000",
+           "the first-term geometric cdf equals its pmf");
 
     r = run("prob_negbinom", {{"failures", 4}, {"successes", 2}});
     expect(r.ok && plain(r) == "5/64", "Negative binomial pmf");
@@ -177,6 +181,36 @@ int main() {
     expectNear(r.numericValue, 2.7602788564951636e-17, 1e-9,
                "negative binomial(100 failures, 2 successes)");
 
+    // The two discrete laws that previously offered only a PMF now answer a
+    // CDF.  A finite sum of rational terms stays exact while its denominator
+    // fits, and only the long tail drops to the incomplete beta.
+    r = run("prob_negbinom", {{"failures", 4}, {"successes", 2}},
+            {{"kind", "cdf"}});
+    expect(r.ok && r.closedForm && plain(r) == "57/64",
+           "negative binomial cdf at 4 failures is exact");
+    r = run("prob_hypergeometric",
+            {{"population", 50}, {"successes", 10}, {"draws", 5}, {"k", 2}},
+            {{"kind", "cdf"}});
+    expect(r.ok && r.closedForm && plain(r) == "504127/529690",
+           "hypergeometric cdf at 2 successes is exact");
+    r = run("prob_hypergeometric",
+            {{"population", 1000000}, {"successes", 500000},
+             {"draws", 100000}, {"k", 50000}},
+            {{"kind", "cdf"}});
+    expect(r.ok && !r.closedForm, "a long hypergeometric tail stays numeric");
+    expectNear(r.numericValue, 0.5013298045, 1e-6,
+               "hypergeometric cdf for a long tail");
+
+    // A million trials is inside the log-space range: neither the coefficient
+    // nor the density underflows.
+    r = run("prob_binomial", {{"n", 1000000}, {"k", 500000}},
+            {{"kind", "cdf"}});
+    expectNear(r.numericValue, 0.5003989426, 1e-9,
+               "binomial cdf with a million trials");
+    r = run("prob_binomial", {{"n", 1000000}, {"k", 500000}});
+    expectNear(r.numericValue, 0.0007978843608, 1e-12,
+               "binomial pmf at the mean with a million trials");
+
     // Evaluating the PMF in log space keeps a large case finite: the binomial
     // coefficient C(1499, 750) is about 1e449, which overflows a double while
     // the probability itself is an ordinary 0.0103.
@@ -196,6 +230,13 @@ int main() {
     r = run("prob_poisson");
     expect(r.ok && !r.closedForm, "Poisson pmf is numeric");
     expectNear(r.numericValue, 0.2137630172, 1e-8, "Poisson(2.5) pmf at 3");
+    r = run("prob_poisson", {{"k", 3}}, {{"kind", "cdf"}});
+    expectNear(r.numericValue, 0.7575761331, 1e-8, "Poisson(2.5) cdf at 3");
+    // The CDF goes through the incomplete gamma, not a sum over k terms, so a
+    // count of one thousand still answers in one evaluation.
+    r = run("prob_poisson", {{"k", 1000}, {"lambda", 1000}}, {{"kind", "cdf"}});
+    expectNear(r.numericValue, 0.5084093672, 1e-9,
+               "Poisson(1000) cdf at 1000");
 
     // Counts are narrowed to int and feed exact coefficients; an out-of-range
     // request is refused instead of being truncated into a different problem.
@@ -232,6 +273,44 @@ int main() {
 
     r = run("prob_f", {{"x", 2}, {"df1", 5}, {"df2", 10}});
     expectNear(r.numericValue, 0.8358050491, 1e-8, "F(5,10) cdf at 2");
+
+    // pdf and quantile are the same selector the normal workbench already
+    // offers, wired to the density and inverse CDF of every continuous law.
+    r = run("prob_gamma", {{"x", 2}, {"shape", 3}, {"rate", 2}},
+            {{"kind", "pdf"}});
+    expectNear(r.numericValue, 0.2930502222, 1e-8, "Gamma(3,2) pdf at 2");
+    r = run("prob_gamma", {{"x", 0.95}, {"shape", 3}, {"rate", 2}},
+            {{"kind", "quantile"}});
+    expectNear(r.numericValue, 3.1478968114, 1e-6, "Gamma(3,2) 95% quantile");
+    r = run("prob_beta", {{"x", 0.4}, {"a", 2}, {"b", 3}},
+            {{"kind", "pdf"}});
+    expectNear(r.numericValue, 1.728, 1e-9, "Beta(2,3) pdf at 0.4");
+    r = run("prob_beta", {{"x", 0.95}, {"a", 2}, {"b", 3}},
+            {{"kind", "quantile"}});
+    expectNear(r.numericValue, 0.7513953743, 1e-8, "Beta(2,3) 95% quantile");
+    r = run("prob_chi2", {{"x", 3.5}, {"df", 4}}, {{"kind", "pdf"}});
+    expectNear(r.numericValue, 0.1520522005, 1e-8, "chi2(4) pdf at 3.5");
+    r = run("prob_chi2", {{"x", 0.95}, {"df", 4}}, {{"kind", "quantile"}});
+    expectNear(r.numericValue, 9.487729037, 1e-6, "chi2(4) 95% quantile");
+    r = run("prob_t", {{"x", 1.5}, {"df", 10}}, {{"kind", "pdf"}});
+    expectNear(r.numericValue, 0.1274447943, 1e-8, "t(10) pdf at 1.5");
+    r = run("prob_t", {{"x", 0.975}, {"df", 10}}, {{"kind", "quantile"}});
+    expectNear(r.numericValue, 2.228138852, 1e-6, "t(10) 97.5% quantile");
+    r = run("prob_f", {{"x", 2}, {"df1", 5}, {"df2", 10}},
+            {{"kind", "pdf"}});
+    expectNear(r.numericValue, 0.1620057422, 1e-8, "F(5,10) pdf at 2");
+    r = run("prob_f", {{"x", 0.95}, {"df1", 5}, {"df2", 10}},
+            {{"kind", "quantile"}});
+    expectNear(r.numericValue, 3.3258345304, 1e-6, "F(5,10) 95% quantile");
+
+    // A quantile at the end of the unit interval is a limit, not a number;
+    // an unknown selector is a bad request, never silently a CDF.
+    r = run("prob_gamma", {{"x", 0}}, {{"kind", "quantile"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a quantile at p = 0 is refused");
+    r = run("prob_gamma", {{"x", 0.5}}, {{"kind", "density"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown continuous selector is refused");
 
     // -------------------------------------------------------------- statistics
     r = run("prob_describe");
@@ -294,6 +373,50 @@ int main() {
     expect(r.ok && r.closedForm, "binomial MGF is exact");
     expect(r.solutionLatex.find("t") != std::string::npos,
            "the MGF is a function of t");
+
+    // ------------------------------------------- number theory and relations
+    r = run("discrete_isprime", {{"n", 97}});
+    expect(r.ok && plain(r) == "97 is prime", "97 is prime");
+    r = run("discrete_isprime", {{"n", 91}});
+    expect(r.ok && plain(r) == "91 is not prime", "91 is composite");
+
+    r = run("discrete_factorize", {{"n", 360}});
+    expect(r.ok && plain(r) == "360 = 2^3 * 3^2 * 5",
+           "360 factors into primes");
+    r = run("discrete_factorize", {{"n", 1}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "one has no prime factorization");
+
+    r = run("discrete_phi", {{"n", 36}});
+    expect(r.ok && r.closedForm && plain(r) == "12", "phi(36) = 12");
+    r = run("discrete_phi", {{"n", 0}});
+    expect(!r.ok && r.errorCode == "bad_arguments", "phi(0) is refused");
+
+    r = run("discrete_relation", {}, {{"matrix", "1,0;0,1"}});
+    expect(r.ok && plain(r).find("equivalence relation") != std::string::npos,
+           "the diagonal relation is an equivalence");
+    r = run("discrete_relation", {}, {{"matrix", "1,1;0,1"}});
+    expect(r.ok && plain(r).find("total order") != std::string::npos,
+           "an upper-triangular 0/1 matrix is a total order");
+    r = run("discrete_relation", {}, {{"matrix", "1,0;0"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a ragged relation matrix is refused");
+    r = run("discrete_relation", {}, {{"matrix", "1,2;0,1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a non 0/1 relation matrix is refused");
+
+    // ------------------------------------------------- independence test
+    r = run("prob_chisq_indep", {}, {{"table", "10,20;30,40"}});
+    expect(r.ok && !r.closedForm && r.functions.size() == 2,
+           "chi-square independence reports the statistic and df");
+    expectNear(r.numericValue, 0.3729984836, 1e-8,
+               "independence p-value for a 2x2 table");
+    r = run("prob_chisq_indep", {}, {{"table", "10,20"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a single-row table is refused");
+    r = run("prob_chisq_indep", {}, {{"table", "-1,20;30,40"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a negative count is refused");
 
     // ---------------------------------------------------------- invalid inputs
     r = run("discrete_combinations", {{"n", 3}, {"k", 5}});
