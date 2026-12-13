@@ -1,0 +1,66 @@
+# Behavior-preserving refactor plan
+
+This is a living checklist for decomposing the largest modules without
+changing public behavior. Every slice must compile, pass its focused tests,
+and keep the C ABI, JSON contracts, routes, localization keys, and Dart APIs
+unchanged. A facade file stays in place when existing imports depend on it.
+
+## Baseline
+
+Recorded before the first extraction, at `e633ccd`:
+
+- Native: `ctest --test-dir core/build` — 277/277 passed.
+- Flutter: `flutter test` — 695 passed, 13 skipped.
+- Analyze: 0 errors, 0 warnings, 158 informational deprecation notices.
+- Audits: all `scripts/audit/check_*.sh` passed.
+- Python oracle: 801 passed, 5 skipped, 4 pre-existing failures in
+  `tests/test_linalg_suite.py` and `tests/test_matrix_topics.py` that are
+  unrelated to this work (empty-matrix validation and a suite-size guard);
+  the CI job runs `pytest` from `python/`, not from the repository root.
+
+## Flutter (`app/lib`)
+
+| File | Responsibility | Proposed modules | Status |
+| --- | --- | --- | --- |
+| `src/charts.dart` | Plot data, layout, painters, chart widgets | `charts/plot_models.dart` (data types), then plot geometry/painter, curve and field plots, multi/ODE plots, surface/geometry views, distribution charts | `plot_models.dart` extracted |
+| `src/widgets.dart` | Shared result and teaching widgets | result view, step cards, learning/example widgets, badges, feedback states | pending |
+| `main.dart` | App shell, routing, drawer, command palette, page factory | shell/navigation, drawer, command palette, page factory | pending |
+| `src/topic_catalog.dart` | Topic metadata and workbench specs | catalog groups by subject with one aggregator | pending |
+| `src/scanner/scan_flow.dart` | Capture, recognition, review, validation | capture/prepare, recognition, crop/adjust, review/validation | pending |
+| `src/scanner/board.dart` | Board rendering and gestures | geometry, painting, pointer handling | pending |
+
+Rules for every Flutter slice:
+
+- Keep the original file as a re-export facade while callers import it.
+- Move code without renaming public widgets, routes, or state semantics.
+- Do not change state-management patterns, async cancellation, or layout.
+- Run widget tests, plot tests, and goldens after each slice.
+
+## C++ (`core`)
+
+| File | Responsibility | Proposed modules | Status |
+| --- | --- | --- | --- |
+| `src/topics.cpp` | Topic-specific calculators | split by topic family with a dispatch facade | pending |
+| `src/ode.cpp` | ODE classification and solvers | classification, first-order solvers, higher-order solvers, step construction | pending |
+| `src/linalg.cpp` | Linear algebra algorithms | factorization, solvers, decompositions, numeric utilities | pending |
+| `src/geometry_*.cpp` | Geometry algorithms | keep domain boundaries; extract shared primitives only | pending |
+| `calc_kernel/src/solveset.cpp` | Exact equation solving | polynomial, rational/radical, transcendental, inequality strategies | pending |
+
+Rules for every C++ slice:
+
+- Preserve exported symbols, diagnostic codes, exception mapping, exact
+  arithmetic, and static/global state.
+- Move implementations to `.cpp` files; avoid header-only expansion.
+- Update CMake narrowly and rebuild all configured targets.
+- Do not merge the ODE engine and the general calculator kernel.
+
+## Verification policy
+
+- Behavior changes are out of scope while decomposing files. Any defect found
+  is documented and fixed in a separate, test-backed change.
+- Existing tests stay; add focused characterization tests only where moved
+  behavior is not already protected.
+- Mathematical results are checked by symbolic residual where practical and
+  by representative numerical checks otherwise.
+- The Python/SymPy oracle remains optional and test-only; the shipped app does
+  not depend on it.
