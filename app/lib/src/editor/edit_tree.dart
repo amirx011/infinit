@@ -33,11 +33,55 @@ class MathSlot {
 
   bool get isEmpty => children.isEmpty;
 
-  String toCanonical() => children.map((n) => n.toCanonical()).join();
+  String toCanonical() {
+    final buf = StringBuffer();
+    var i = 0;
+    while (i < children.length) {
+      final node = children[i];
+      // A named operator followed by an atom is a function application:
+      // `sin` + `x` must render as `sin(x)`, not as the identifier `sinx`.
+      if (node is OperatorNode && i + 1 < children.length) {
+        final next = children[i + 1];
+        final alreadyParenthesised = next is GlyphNode && next.text == '(';
+        if (!alreadyParenthesised) {
+          var end = i + 1;
+          while (end < children.length) {
+            final cur = children[end];
+            if (cur is GlyphNode &&
+                const {
+                  '+',
+                  '-',
+                  '−',
+                  '=',
+                  '<',
+                  '>',
+                  '≤',
+                  '≥',
+                  ',',
+                  ';',
+                  ')',
+                }.contains(cur.text)) {
+              break;
+            }
+            end++;
+          }
+          final arg = children
+              .sublist(i + 1, end)
+              .map((n) => n.toCanonical())
+              .join();
+          buf.write('${node.name}($arg)');
+          i = end;
+          continue;
+        }
+      }
+      buf.write(node.toCanonical());
+      i++;
+    }
+    return buf.toString();
+  }
 
-  String toLatex() => children.isEmpty
-      ? r'\square'
-      : children.map((n) => n.toLatex()).join();
+  String toLatex() =>
+      children.isEmpty ? r'\square' : children.map((n) => n.toLatex()).join();
 }
 
 class GlyphNode extends EditNode {
@@ -180,9 +224,7 @@ class BigOpNode extends EditNode {
       // call needs them apart: sum(body, k, 1, n).
       final lowerText = lower?.toCanonical().trim() ?? '';
       final equals = lowerText.indexOf('=');
-      final index = equals > 0
-          ? lowerText.substring(0, equals).trim()
-          : 'k';
+      final index = equals > 0 ? lowerText.substring(0, equals).trim() : 'k';
       final start = equals >= 0
           ? lowerText.substring(equals + 1).trim()
           : (lowerText.isEmpty ? '1' : lowerText);

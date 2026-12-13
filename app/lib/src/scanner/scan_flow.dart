@@ -540,7 +540,10 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         _upright = bytes;
         _originalUpright = bytes;
         _quality = await measureImage(bytes);
-        if (!mounted) return;
+        if (!mounted) {
+          frame.image.dispose();
+          return;
+        }
         _publishPreview(frame.image);
         final seed = widget.debugResult ?? widget.initialReading;
         setState(() {
@@ -583,8 +586,9 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       _stage = _Stage.processing;
       _error = null;
     });
+    ui.Image? preview;
     try {
-      final preview = await _decodePreview(bytes);
+      preview = await _decodePreview(bytes);
       final scanner = _scanner ??= await ScannerEngine.load();
       final result = await ScanRouter.readImage(
         bytes,
@@ -592,8 +596,12 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         height: preview.height,
         scanner: scanner,
       );
-      if (!mounted) return;
+      if (!mounted) {
+        preview.dispose();
+        return;
+      }
       _publishPreview(preview);
+      preview = null;
       _editor.text = result.kind == 'matrix' && result.matrix.isNotEmpty
           ? result.matrix
           : result.expression;
@@ -613,6 +621,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         unawaited(_loadAlternatives(bytes, scanner, result));
       }
     } catch (error) {
+      preview?.dispose();
       if (!mounted) return;
       setState(() {
         _error = error is ScannerUnavailable
@@ -725,7 +734,10 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       _upright = adjusted;
       _quality = await measureImage(adjusted);
       final preview = await _decodePreview(adjusted);
-      if (!mounted) return;
+      if (!mounted) {
+        preview.dispose();
+        return;
+      }
       _publishPreview(preview);
       setState(() {
         _busy = false;
@@ -753,7 +765,10 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         return;
       }
       final quality = await measureImage(decoded);
-      if (!mounted) return;
+      if (!mounted) {
+        preview.dispose();
+        return;
+      }
       _publishPreview(preview);
       setState(() {
         _upright = decoded;
@@ -836,7 +851,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   /// is the dangerous case, so the gate is the parser verdict, not the
   /// confidence.
   bool get _canUse {
-    if (_busy) return false;
+    if (_busy || _validating) return false;
     if (_editor.text.trim().isEmpty) return false;
     if (_parseError != null) return false;
     final result = _result;
@@ -868,6 +883,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         if (_selectedLines.contains(index)) details[index].expression,
     ].where((line) => line.isNotEmpty).join('\n');
     _editor.text = text;
+    setState(() => _parseError = null);
     _onEdited();
   }
 

@@ -897,9 +897,18 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                       clipBehavior: Clip.antiAlias,
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          _viewport = constraints.biggest;
-                          _fitBoardTo(constraints.biggest);
-                          _fitIfNeeded(constraints.biggest);
+                          final nextSize = constraints.biggest;
+                          _viewport = nextSize;
+                          if ((_boardWidth - nextSize.width).abs() >= 0.5 ||
+                              (_boardHeight - nextSize.height).abs() >= 0.5) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (!mounted) return;
+                              setState(() => _fitBoardTo(nextSize));
+                              _fitTo(nextSize);
+                            });
+                          } else {
+                            _fitIfNeeded(nextSize);
+                          }
                           return Listener(
                             onPointerDown: (_) => _pointers++,
                             onPointerUp: (_) {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "plugins.hpp"
 
+#include "action_registry.hpp"
 #include "infinit/discrete.hpp"
 #include "infinit/probability.hpp"
 
@@ -237,13 +238,16 @@ bool parseEdge(const std::string& text, EdgeText* edge) {
     if (dash == std::string::npos) return false;
     long long from = 0, to = 0;
     if (!parseInt(vertices.substr(0, dash), &from) ||
-        !parseInt(vertices.substr(dash + 1), &to) || from < 0 || to < 0)
+        !parseInt(vertices.substr(dash + 1), &to))
+        return false;
+    int fromI = 0, toI = 0;
+    if (!toSafeInt(from, &fromI, 0, 8192) || !toSafeInt(to, &toI, 0, 8192))
         return false;
     long long weight = 1;
     if (colon != std::string::npos && !parseInt(text.substr(colon + 1), &weight))
         return false;
-    edge->from = static_cast<int>(from);
-    edge->to = static_cast<int>(to);
+    edge->from = fromI;
+    edge->to = toI;
     edge->weight = weight;
     return true;
 }
@@ -306,27 +310,10 @@ public:
     int priority() const override { return 70; }
 
     bool can_handle(const SolveRequest& req) const override {
-        static const char* actions[] = {
-            "comb", "perm", "crt", "modinv", "stirling1", "stirling2", "bell", "catalan",
-            "derangement", "euler_phi", "carmichael", "jacobi",
-            "primitive_root", "fib", "lucas", "berlekamp_massey",
-            "partition", "recurrence", "truth_table", "relation_analyze",
-            "graph_shortest", "graph_mst", "graph_maxflow", "graph_trees",
-            "graph_scc", "graph_bridges", "graph_bipartite", "graph_chromatic",
-            "graph_bellman_ford",
-            "bayes", "total_prob", "binom_pmf", "binom_cdf", "geom_pmf",
-            "geom_cdf", "negbinom_pmf", "hypergeom_pmf", "poisson_pmf",
-            "poisson_cdf", "norm_pdf", "norm_cdf", "norm_quantile",
-            "gamma_cdf", "beta_cdf", "chi2_cdf", "t_cdf", "f_cdf",
-            "exp_cdf", "weibull_cdf", "lognormal_cdf",
-            "t_quantile", "chi2_quantile", "f_quantile", "gamma_quantile",
-            "beta_quantile", "multireg", "jacobian_det", "mgf_pmf",
-            "describe", "pearson", "spearman", "linreg", "ztest", "ttest1",
-            "ttest2", "chisq_gof", "chisq_ind", "anova", "ci_mean", "markov",
-            "markov_power", "mgf_binom", "moments"};
-        for (const char* action : actions)
-            if (req.requested_action == action) return true;
-        return false;
+        // One source of truth: the action registry knows which names this
+        // plugin owns, so a new action never needs a second list here.
+        const auto spec = ActionRegistry::instance().lookup(req.requested_action);
+        return spec && spec->plugin_id == "discrete_prob";
     }
 
     SolveOutcome execute(const SolveRequest& req) const override {

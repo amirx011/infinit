@@ -18,6 +18,8 @@ typedef _FreeNative = Void Function(Pointer<Utf8> text);
 typedef _FreeDart = void Function(Pointer<Utf8> text);
 typedef _VersionNative = Pointer<Utf8> Function();
 typedef _VersionDart = Pointer<Utf8> Function();
+typedef _NoArgStringNative = Pointer<Utf8> Function();
+typedef _NoArgStringDart = Pointer<Utf8> Function();
 
 class EngineUnavailable implements Exception {
   EngineUnavailable(this.message);
@@ -215,6 +217,7 @@ class NativeEngine {
   /// re-opens this same path.
   final String libraryPath;
   String? _cachedVersion;
+  Set<String>? _cachedKernelActions;
 
   /// Symbolic work runs off the UI thread. Long ODE analyses are bounded so a
   /// pathological input cannot leave the page spinning forever.
@@ -300,6 +303,75 @@ class NativeEngine {
       _cachedVersion = '?';
     }
     return _cachedVersion!;
+  }
+
+  /// Every action name and alias the kernel knows, read from the single
+  /// registry instead of a second list in Dart.
+  Set<String> kernelActionNames() {
+    final cached = _cachedKernelActions;
+    if (cached != null) return cached;
+    try {
+      final library = DynamicLibrary.open(libraryPath);
+      final fn = library.lookupFunction<_NoArgStringNative, _NoArgStringDart>(
+        'calc_kernel_actions_json',
+      );
+      final free = library.lookupFunction<_FreeNative, _FreeDart>(
+        'calc_kernel_free_string',
+      );
+      final ptr = fn();
+      if (ptr == nullptr) return const {};
+      try {
+        final decoded = jsonDecode(ptr.toDartString());
+        if (decoded is List) {
+          _cachedKernelActions = {
+            for (final item in decoded)
+              if (item is Map && item['name'] is String)
+                (item['name'] as String).toLowerCase(),
+          };
+          return _cachedKernelActions!;
+        }
+      } finally {
+        free(ptr);
+      }
+    } catch (_) {
+      // An older library without calc_kernel_actions_json falls back to the
+      // caller's built-in list.
+    }
+    return const {};
+  }
+
+  /// Light human-notation parse for the live preview and the ambiguity chips
+  /// such as `1/2x`.  Synchronous and best effort: a parse failure returns
+  /// null so typing is never blocked.
+  Map<String, dynamic>? parseHumanSync(
+    String input, {
+    Map<String, dynamic>? env,
+  }) {
+    try {
+      final library = DynamicLibrary.open(libraryPath);
+      final fn = library.lookupFunction<_SolveNative, _SolveDart>(
+        'calc_kernel_parse_human_json',
+      );
+      final free = library.lookupFunction<_FreeNative, _FreeDart>(
+        'calc_kernel_free_string',
+      );
+      final requestPtr = jsonEncode({
+        'expression': input,
+        if (env != null && env.isNotEmpty) 'env': env,
+      }).toNativeUtf8();
+      Pointer<Utf8> responsePtr = nullptr;
+      try {
+        responsePtr = fn(requestPtr);
+        if (responsePtr == nullptr) return null;
+        final decoded = jsonDecode(responsePtr.toDartString());
+        return decoded is Map<String, dynamic> ? decoded : null;
+      } finally {
+        if (responsePtr != nullptr) free(responsePtr);
+        calloc.free(requestPtr);
+      }
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Synchronous call kept for CLI/tests and for callers that already run on a

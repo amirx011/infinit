@@ -57,6 +57,12 @@ class _EnvelopePageState extends State<EnvelopePage> {
   String? _error;
   bool _busy = false;
 
+  /// Inputs of the last run, frozen for the plots.
+  _TrajectoryMode _solvedMode = _TrajectoryMode.orthogonal;
+  String _solvedC = 'c';
+  String _solvedX = 'x';
+  String _solvedY = 'y';
+
   static const _envelopeExamples = <String>[
     'y = c*x + c^2',
     'y = c*x - c^2',
@@ -167,14 +173,18 @@ class _EnvelopePageState extends State<EnvelopePage> {
       );
       return;
     }
+    final c = _cv.text.trim().isEmpty ? 'c' : _cv.text.trim();
+    final x = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
+    final y = _yv.text.trim().isEmpty ? 'y' : _yv.text.trim();
     setState(() {
       _busy = true;
       _error = null;
+      _solvedMode = mode;
+      _solvedC = c;
+      _solvedX = x;
+      _solvedY = y;
     });
     try {
-      final c = _cv.text.trim().isEmpty ? 'c' : _cv.text.trim();
-      final x = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
-      final y = _yv.text.trim().isEmpty ? 'y' : _yv.text.trim();
       final lang = l.isFa ? 'fa' : 'en';
       final r = mode == _TrajectoryMode.oblique
           ? await engine.obliqueAsync(
@@ -501,17 +511,17 @@ class _EnvelopePageState extends State<EnvelopePage> {
     if (result == null) return null;
     final slope = result.trajectorySlope ?? result.orthogonalSlope;
     if (slope == null) return null;
-    final oblique = _mode == _TrajectoryMode.oblique;
+    final oblique = _solvedMode == _TrajectoryMode.oblique;
     return FieldPlot(
       engine: widget.engine,
       // The field reader expects an equation, not a bare right-hand side, so
       // build y' = f(x, y) from the solved slope.
       expression:
-          "${_yv.text.trim().isEmpty ? 'y' : _yv.text.trim()}' = "
+          "${_solvedY}' = "
           '${slope.plain}',
       l10n: l,
-      xVariable: _xv.text.trim().isEmpty ? 'x' : _xv.text.trim(),
-      yVariable: _yv.text.trim().isEmpty ? 'y' : _yv.text.trim(),
+      xVariable: _solvedX,
+      yVariable: _solvedY,
       xmin: -5,
       xmax: 5,
       ymin: -5,
@@ -531,7 +541,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
   List<PlotCurveSpec> _familyOverlay(OdeColors c) {
     final result = _result;
     if (result == null || result.familyBranches.isEmpty) return const [];
-    final param = _cv.text.trim().isEmpty ? 'c' : _cv.text.trim();
+    final param = _solvedC;
     const values = <double>[-2, -1, 1, 2];
     final palette = <Color>[c.info, c.success, c.warning, c.accentAlt];
     final curves = <PlotCurveSpec>[];

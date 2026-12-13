@@ -138,18 +138,22 @@ private:
                 "discrete_prob");
         // Exact probability.
         r.group({"bayes", "total_prob", "binom_pmf", "binom_cdf", "geom_pmf",
-                 "geom_cdf", "negbinom_pmf", "hypergeom_pmf", "poisson_pmf",
-                 "poisson_cdf", "markov", "markov_power", "mgf_binom", "mgf_pmf",
+                 "geom_cdf", "negbinom_pmf", "hypergeom_pmf",
+                 "markov", "markov_power", "mgf_binom", "mgf_pmf",
                  "moments"},
                 "discrete_prob");
-        // Numeric statistics: a numeric-only answer is inherent.
-        r.group({"norm_pdf", "norm_cdf", "norm_quantile", "gamma_cdf", "beta_cdf",
+        // Numeric statistics: a numeric-only answer is inherent.  The Poisson
+        // mass and distribution functions are evaluated in floating point;
+        // the Jacobian determinant stays symbolic and exact.
+        r.group({"poisson_pmf", "poisson_cdf",
+                 "norm_pdf", "norm_cdf", "norm_quantile", "gamma_cdf", "beta_cdf",
                  "chi2_cdf", "t_cdf", "f_cdf", "t_quantile", "chi2_quantile",
                  "f_quantile", "gamma_quantile", "beta_quantile", "exp_cdf",
                  "weibull_cdf", "lognormal_cdf", "describe", "pearson", "spearman",
                  "linreg", "multireg", "ztest", "ttest1", "ttest2", "chisq_gof",
-                 "chisq_ind", "anova", "ci_mean", "jacobian_det"},
+                 "chisq_ind", "anova", "ci_mean"},
                 "discrete_prob", true);
+        r.add({"jacobian_det"}, "discrete_prob");
         return r;
     }
 };

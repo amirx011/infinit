@@ -85,6 +85,14 @@ int main() {
         checkEqual(r.canonical_expr, "1e-5",
                    "scientific notation stays intact");
     }
+    // A multi-digit number is a coefficient even though its last digit is
+    // preceded by another digit.
+    {
+        const auto r = parseHumanMath("12x + 25(x+1)");
+        check(r.ok, "multi-digit implicit multiplication parses");
+        checkEqual(r.canonical_expr, "12*x + 25*(x+1)",
+                   "multi-digit coefficients get a product sign");
+    }
 
     // Notebook environment: function call and its derivative.
     {
@@ -103,6 +111,9 @@ int main() {
         checkEqual(expandSessionEnv("f'(0)", env),
                    "(subs(diff(x^2 + 1, x), x=0))",
                    "session env expands a prime away from the parameter");
+        checkEqual(expandSessionEnv("f(sin(x))", env),
+                   "((sin(x))^2 + 1)",
+                   "session env expands a nested argument");
     }
 
     // A cyclic variable chain must terminate instead of looping forever.

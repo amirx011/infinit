@@ -42,6 +42,11 @@ class _WronskianPageState extends State<WronskianPage> {
   String? _error;
   bool _busy = false;
 
+  /// Inputs of the last run, frozen so a plot keeps matching the answer even
+  /// while the reader edits the fields above it.
+  List<String> _solvedFns = const [];
+  String _solvedVar = 'x';
+
   static const _exampleSets = <List<String>>[
     ['sin(x)', 'cos(x)'],
     ['1', 'x', 'x^2'],
@@ -71,6 +76,7 @@ class _WronskianPageState extends State<WronskianPage> {
 
   Future<void> _solve() async {
     if (_busy) return;
+    if (_result != null) setState(() => _result = null);
     final engine = widget.engine;
     final l = widget.l10n;
     if (engine == null) {
@@ -89,14 +95,17 @@ class _WronskianPageState extends State<WronskianPage> {
       setState(() => _error = l.t('ui.enter_at_least_one_function'));
       return;
     }
+    final variable = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
     setState(() {
       _busy = true;
       _error = null;
+      _solvedFns = fns;
+      _solvedVar = variable;
     });
     try {
       final r = await engine.wronskianAsync(
         fns,
-        x: _xv.text.trim().isEmpty ? 'x' : _xv.text.trim(),
+        x: variable,
         lang: l.isFa ? 'fa' : 'en',
       );
       if (!mounted) return;
@@ -254,10 +263,7 @@ class _WronskianPageState extends State<WronskianPage> {
                 label: l.t('ui.examples'),
                 entries: [
                   for (final set in _exampleSets)
-                    ExampleEntry(
-                      set.join(' , '),
-                      () => _loadExample(set),
-                    ),
+                    ExampleEntry(set.join(' , '), () => _loadExample(set)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -364,8 +370,7 @@ class _WronskianPageState extends State<WronskianPage> {
       c.creative,
     ];
     final curves = <PlotCurveSpec>[];
-    for (var i = 0; i < _functions.length; i++) {
-      final expression = _functions[i].text.trim();
+    for (final expression in _solvedFns) {
       if (expression.isEmpty) continue;
       curves.add(
         PlotCurveSpec(
@@ -379,7 +384,7 @@ class _WronskianPageState extends State<WronskianPage> {
     return MultiCurvePlot(
       engine: widget.engine,
       l10n: l,
-      variable: _xv.text.trim().isEmpty ? 'x' : _xv.text.trim(),
+      variable: _solvedVar,
       curves: curves,
       xmin: -8,
       xmax: 8,

@@ -12,6 +12,191 @@ MathSlot parseLatexToSlot(String latex) {
   return parser.parseRoot();
 }
 
+/// Turns canonical kernel text or LaTeX into an editable [MathSlot].
+///
+/// Canonical text has no braces, so it is first rewritten into the small LaTeX
+/// subset the tree parser understands: fractions, integrals, sums and limits.
+MathSlot parseCanonicalToSlot(String text) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return MathSlot();
+  if (trimmed.contains(r'\')) return parseLatexToSlot(trimmed);
+  final converted = _canonicalToLatexSubset(trimmed);
+  return parseLatexToSlot(converted);
+}
+
+List<String> _splitCallArgs(String body) {
+  final out = <String>[];
+  var paren = 0, bracket = 0, brace = 0;
+  var start = 0;
+  for (var i = 0; i < body.length; i++) {
+    final c = body[i];
+    if (c == '(')
+      paren++;
+    else if (c == ')')
+      paren--;
+    else if (c == '[')
+      bracket++;
+    else if (c == ']')
+      bracket--;
+    else if (c == '{')
+      brace++;
+    else if (c == '}')
+      brace--;
+    else if (c == ',' && paren == 0 && bracket == 0 && brace == 0) {
+      out.add(body.substring(start, i).trim());
+      start = i + 1;
+    }
+  }
+  out.add(body.substring(start).trim());
+  return out;
+}
+
+String _canonicalToLatexSubset(String input) {
+  var s = input.trim();
+  final callMatch = RegExp(r'^(integral|integrate|int|sum|lim|limit)\((.*)\)$')
+      .firstMatch(s);
+  if (callMatch != null) {
+    final name = callMatch.group(1)!;
+    final args = _splitCallArgs(callMatch.group(2)!);
+    if ((name == 'integral' || name == 'integrate' || name == 'int') &&
+        args.length >= 2) {
+      final body = _canonicalToLatexSubset(args[0]);
+      final v = args[1];
+      if (args.length >= 4) {
+        return '\\int_{${_canonicalToLatexSubset(args[2])}}^{${_canonicalToLatexSubset(args[3])}} $body \\,d$v';
+      }
+      return '\\int $body \\,d$v';
+    }
+    if (name == 'sum' && args.length >= 4) {
+      return '\\sum_{${args[1]}=${_canonicalToLatexSubset(args[2])}}^{${_canonicalToLatexSubset(args[3])}} ${_canonicalToLatexSubset(args[0])}';
+    }
+    if ((name == 'lim' || name == 'limit') && args.length >= 2) {
+      final target = args[1].replaceAll('->', r'\to ');
+      return '\\lim_{$target} ${_canonicalToLatexSubset(args[0])}';
+    }
+  }
+
+  while (true) {
+    final idx = s.indexOf('sqrt(');
+    if (idx < 0) break;
+    var depth = 0;
+    var end = -1;
+    for (var i = idx + 4; i < s.length; i++) {
+      if (s[i] == '(')
+        depth++;
+      else if (s[i] == ')') {
+        depth--;
+        if (depth == 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+    if (end < 0) break;
+    final inner = _canonicalToLatexSubset(s.substring(idx + 5, end));
+    s = '${s.substring(0, idx)}\\sqrt{$inner}${s.substring(end + 1)}';
+  }
+
+  s = s.replaceAllMapped(
+    RegExp(
+      r'\b(sinh|cosh|tanh|asin|acos|atan|sin|cos|tan|cot|sec|csc|ln|log|exp)\b',
+    ),
+    (m) => '\\${m[1]}',
+  );
+  s = s.replaceAll(RegExp(r'\bpi\b'), r'\pi ');
+  s = s.replaceAll(RegExp(r'\binf\b'), r'\infty ');
+  s = s.replaceAll('<=', r'\le ');
+  s = s.replaceAll('>=', r'\ge ');
+  s = s.replaceAll('->', r'\to ');
+
+  final slash = _findTopLevelSlash(s);
+  if (slash > 0 && slash < s.length - 1) {
+    final left = _stripOuterParens(s.substring(0, slash).trim());
+    var right = _stripOuterParens(s.substring(slash + 1).trim());
+    // Canonical `*` and `/` share precedence from the left, so the denominator
+    // stops at the first top-level product: `1/2*x` is (1/2)*x, not 1/(2*x).
+    String? tail;
+    final star = _findTopLevelStar(right);
+    if (star >= 0) {
+      tail = right.substring(star + 1).trim();
+      right = right.substring(0, star).trim();
+    }
+    if (!left.contains('=') &&
+        !right.contains('=') &&
+        left.isNotEmpty &&
+        right.isNotEmpty) {
+      final fraction =
+          '\\frac{${_canonicalToLatexSubset(left)}}{${_canonicalToLatexSubset(right)}}';
+      if (tail == null || tail.isEmpty) return fraction;
+      return '$fraction*${_canonicalToLatexSubset(tail)}';
+    }
+  }
+  return s;
+}
+
+int _findTopLevelStar(String s) {
+  var paren = 0, brace = 0, bracket = 0;
+  for (var i = 0; i < s.length; i++) {
+    final c = s[i];
+    if (c == '(')
+      paren++;
+    else if (c == ')')
+      paren--;
+    else if (c == '{')
+      brace++;
+    else if (c == '}')
+      brace--;
+    else if (c == '[')
+      bracket++;
+    else if (c == ']')
+      bracket--;
+    else if (paren == 0 && brace == 0 && bracket == 0 && c == '*')
+      return i;
+  }
+  return -1;
+}
+
+int _findTopLevelSlash(String s) {
+  var paren = 0, brace = 0, bracket = 0;
+  var slash = -1;
+  for (var i = 0; i < s.length; i++) {
+    final c = s[i];
+    if (c == '(')
+      paren++;
+    else if (c == ')')
+      paren--;
+    else if (c == '{')
+      brace++;
+    else if (c == '}')
+      brace--;
+    else if (c == '[')
+      bracket++;
+    else if (c == ']')
+      bracket--;
+    else if (paren == 0 && brace == 0 && bracket == 0) {
+      // A top-level sum, difference or relation takes precedence over the
+      // division: `x/2 + 1` is not a single fraction.
+      if (c == '+' || c == '-' || c == '=' || c == '<' || c == '>') return -1;
+      if (c == '/') slash = i;
+    }
+  }
+  return slash;
+}
+
+String _stripOuterParens(String s) {
+  if (s.length < 2 || !s.startsWith('(') || !s.endsWith(')')) return s;
+  var depth = 0;
+  for (var i = 0; i < s.length; i++) {
+    if (s[i] == '(')
+      depth++;
+    else if (s[i] == ')') {
+      depth--;
+      if (depth == 0 && i != s.length - 1) return s;
+    }
+  }
+  return depth == 0 ? s.substring(1, s.length - 1).trim() : s;
+}
+
 class _LatexTreeParser {
   _LatexTreeParser(this.src);
 
@@ -127,9 +312,7 @@ class _LatexTreeParser {
     if (cmd == 'frac' || cmd == 'dfrac' || cmd == 'tfrac') {
       final numSlot = _parseGroupOrSingle();
       final denSlot = _parseGroupOrSingle();
-      target.children.add(
-        FracNode(numerator: numSlot, denominator: denSlot),
-      );
+      target.children.add(FracNode(numerator: numSlot, denominator: denSlot));
       return;
     }
 

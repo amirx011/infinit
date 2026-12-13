@@ -6,6 +6,7 @@
 // which topic it is showing.
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 
 import '../calc_widgets.dart';
@@ -109,9 +110,25 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       }
       _controllers.clear();
       for (final field in widget.spec.fields) {
-        _controllers[field.key] = TextEditingController(text: field.initial);
+        final restored = widget.initial?[field.key];
+        _controllers[field.key] = TextEditingController(
+          text: restored == null || restored.isEmpty ? field.initial : restored,
+        );
         _listenForSlider(field);
         _listenForSample(field);
+      }
+      _result = null;
+      _params = const {};
+      _error = null;
+    } else if (!mapEquals(oldWidget.initial, widget.initial) &&
+        widget.initial != null) {
+      // A scanner reading or a "open again" card reseeds the fields even when
+      // the workbench itself stays on screen.
+      for (final field in widget.spec.fields) {
+        final restored = widget.initial![field.key];
+        if (restored != null && restored.isNotEmpty) {
+          _controllers[field.key]?.text = restored;
+        }
       }
       _result = null;
       _params = const {};
@@ -168,11 +185,12 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         } else {
           final value = parseScalar(text);
           if (value == null) {
-            setState(
-              () => _error = l.t('ui.field_must_be_a_number', {
+            setState(() {
+              _error = l.t('ui.field_must_be_a_number', {
                 'field': l.t(field.labelKey),
-              }),
-            );
+              });
+              _result = null;
+            });
             return;
           }
           params[field.key] = value;
@@ -183,6 +201,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
     }
     setState(() {
       _busy = true;
+      _result = null;
       _error = null;
     });
     try {

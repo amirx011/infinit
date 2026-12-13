@@ -636,21 +636,34 @@ Ex telescopingSum(const Ex& term, const std::string& index, const Ex& lower,
     std::vector<bool> used(parts.size(), false);
     Ex total = ode::Num(0);
     const Ex next = ode::Add(ode::Sym(index), ode::Num(1));
+    const Ex prev = ode::Add(ode::Sym(index), ode::Num(-1));
     for (size_t i = 0; i < parts.size(); ++i) {
         if (used[i]) continue;
-        const Ex shifted = ode::simplify(ode::substitute(parts[i], index, next));
+        const Ex shiftedFwd = ode::simplify(ode::substitute(parts[i], index, next));
+        const Ex shiftedBwd = ode::simplify(ode::substitute(parts[i], index, prev));
         bool paired = false;
         for (size_t j = 0; j < parts.size(); ++j) {
             if (i == j || used[j]) continue;
-            const Ex check = ode::simplify(ode::Add(shifted, parts[j]));
-            if (!check || !check->isNum() || !check->num.isZero()) continue;
-            const Ex startVal = ode::simplify(ode::substitute(parts[i], index, lower));
-            const Ex endVal = ode::simplify(ode::substitute(
-                parts[i], index, ode::Add(upper, ode::Num(1))));
-            total = ode::Add(total, ode::Add(startVal, ode::Mul(ode::Num(-1), endVal)));
-            used[i] = used[j] = true;
-            paired = true;
-            break;
+            const Ex fwd = ode::simplify(ode::Add(shiftedFwd, parts[j]));
+            if (fwd && fwd->isNum() && fwd->num.isZero()) {
+                const Ex startVal = ode::simplify(ode::substitute(parts[i], index, lower));
+                const Ex endVal = ode::simplify(
+                    ode::substitute(parts[i], index, ode::Add(upper, ode::Num(1))));
+                total = ode::Add(total, ode::Add(startVal, ode::Mul(ode::Num(-1), endVal)));
+                used[i] = used[j] = true;
+                paired = true;
+                break;
+            }
+            const Ex bwd = ode::simplify(ode::Add(shiftedBwd, parts[j]));
+            if (bwd && bwd->isNum() && bwd->num.isZero()) {
+                const Ex startVal = ode::simplify(ode::substitute(parts[j], index, lower));
+                const Ex endVal = ode::simplify(
+                    ode::substitute(parts[j], index, ode::Add(upper, ode::Num(1))));
+                total = ode::Add(total, ode::Add(startVal, ode::Mul(ode::Num(-1), endVal)));
+                used[i] = used[j] = true;
+                paired = true;
+                break;
+            }
         }
         if (!paired) return nullptr;
     }
@@ -712,9 +725,23 @@ Ex computeTaylor(const Ex& f, const std::string& var, const Ex& center, int orde
         const Ex val = ode::simplify(ode::substitute(cur, var, center));
         // A derivative that does not evaluate to a finite number (ln at 0,
         // an unevaluated limit, ...) has no exact Taylor coefficient here.
-        bool ok = false;
-        try { ode::evalReal(val, {}, &ok); } catch (...) { ok = false; }
-        if (!ok) return nullptr;
+        // A free parameter such as `a` is fine: the coefficients stay exact
+        // in that parameter, so only an all-constant coefficient is checked
+        // numerically.
+        std::vector<std::string> syms;
+        ode::collectSymbols(val, syms);
+        bool hasFreeParam = false;
+        for (const auto& s : syms) {
+            if (s != "pi" && s != "e") {
+                hasFreeParam = true;
+                break;
+            }
+        }
+        if (!hasFreeParam) {
+            bool ok = false;
+            try { ode::evalReal(val, {}, &ok); } catch (...) { ok = false; }
+            if (!ok) return nullptr;
+        }
         if (!(val->isNum() && val->num.isZero())) {
             Ex term = ode::Mul(val, ode::Num(Rational(1, fact)));
             if (k > 0) term = ode::Mul(term, ode::Pow(dx, ode::Num(k)));
@@ -723,6 +750,45 @@ Ex computeTaylor(const Ex& f, const std::string& var, const Ex& center, int orde
         if (k < order) cur = ode::simplify(ode::diff(cur, var));
     }
     return ode::simplify(sum);
+}
+
+// `subs(diff(f, x), x=a)` arrives from a notebook where the prime expanded to
+// a `diff` node.  Differentiate those nodes before substituting, otherwise
+// `diff(...)` would be treated as an unknown function of a.
+Ex evalNestedDiff(const Ex& e, const std::string& fallbackVar) {
+    if (!e) return e;
+    if (e->kind == ode::Kind::Func &&
+        (e->name == "diff" || e->name == "derivative" ||
+         e->name == "differentiate") &&
+        !e->args.empty()) {
+        std::string v = fallbackVar;
+        if (e->args.size() >= 2 && e->args[1]->isSym()) v = e->args[1]->name;
+        int order = 1;
+        if (e->args.size() >= 3 && e->args[2]->isNum())
+            order = std::max(1, int(e->args[2]->num.n));
+        Ex body = evalNestedDiff(e->args[0], v);
+        for (int i = 0; i < order; ++i)
+            body = ode::simplifyStrong(ode::diff(body, v));
+        return body;
+    }
+    if (e->kind == ode::Kind::Func && e->name == "Deriv" &&
+        e->args.size() == 3) {
+        const std::string v = e->args[1]->isSym() ? e->args[1]->name : fallbackVar;
+        const int order = e->args[2]->isNum() ? int(e->args[2]->num.n) : 1;
+        Ex body = evalNestedDiff(e->args[0], v);
+        for (int i = 0; i < (order < 1 ? 1 : order); ++i)
+            body = ode::simplifyStrong(ode::diff(body, v));
+        return body;
+    }
+    if (e->args.empty()) return e;
+    std::vector<Ex> args;
+    args.reserve(e->args.size());
+    for (const auto& a : e->args) args.push_back(evalNestedDiff(a, fallbackVar));
+    if (e->isAdd()) return ode::Add(args);
+    if (e->isMul()) return ode::Mul(args);
+    if (e->isPow() && args.size() == 2) return ode::Pow(args[0], args[1]);
+    if (e->isFunc()) return ode::Fn(e->name, args);
+    return e;
 }
 
 class CalculusPlugin final : public ISolverPlugin {
@@ -862,7 +928,6 @@ public:
                 }
                 core = rest.empty() ? ode::Num(1) : (rest.size() == 1 ? rest[0] : ode::Mul(rest));
             }
-            Ex indexSym = ode::Sym(index);
 
             if (infinite) {
                 // c * b^(s*k + t) with |b^s| < 1, including b^(-k) forms such
@@ -992,30 +1057,16 @@ public:
                 return out;
             }
 
-            // Finite geometric sum.
-            if (core->isPow() && core->args.size() == 2 && core->args[0]->isNum() &&
-                !core->args[0]->num.isZero() && core->args[0]->num != Rational(1)) {
-                const Rational r = core->args[0]->num;
-                Ex exponent = ode::simplify(ode::Add(core->args[1],
-                                                    ode::Mul(ode::Num(-1), indexSym)));
-                if (exponent->isNum()) {
-                    const Rational shift = exponent->num;
-                    Ex value = ode::Mul(
-                        coeff,
-                        ode::Pow(ode::Num(r), ode::Num(start + shift)),
-                        ode::Add(ode::Num(1), ode::Mul(ode::Num(-1), ode::Pow(ode::Num(r),
-                            ode::Num(Rational(last + 1) - start)))),
-                        ode::Pow(ode::Add(ode::Num(1), ode::Mul(ode::Num(-1), ode::Num(r))),
-                                 ode::Num(-1)));
-                    value = ode::simplify(value);
-                    out.closed_form = true;
-                    out.result_expr = detail::plain(value);
-                    out.result_latex = detail::latex(value);
-                    out.result_ir = *detail::irFromExpr(value);
-                    detail::addStep(out, "Finite geometric sum", detail::latex(value),
-                                    "series.geometric");
-                    return out;
-                }
+            // Finite geometric sum, including a nonzero slope in the exponent
+            // such as c * b^(2*k + 1).
+            if (Ex value = geometricSum(core, coeff, index, start, ode::Num(last), false)) {
+                out.closed_form = true;
+                out.result_expr = detail::plain(value);
+                out.result_latex = detail::latex(value);
+                out.result_ir = *detail::irFromExpr(value);
+                detail::addStep(out, "Finite geometric sum", detail::latex(value),
+                                "series.geometric");
+                return out;
             }
 
             // Finite polynomial sum through the Bernoulli/Faulhaber identity.
@@ -1232,7 +1283,8 @@ public:
             const std::string var = detail::trim(spec.substr(0, eq));
             detail::ParsedInput rep = detail::parseInput(spec.substr(eq + 1), req.variable);
             if (var.empty() || !rep.ok) return {};
-            Ex value = detail::simplifyExact(ode::substitute(sub.expr, var, rep.expr));
+            Ex prepared = evalNestedDiff(sub.expr, var);
+            Ex value = detail::simplifyExact(ode::substitute(prepared, var, rep.expr));
             auto out = detail::outcomeFor(req, value);
             detail::addStep(out, "Substitute", detail::latex(value), "calculus.subs");
             return out;

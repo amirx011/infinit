@@ -62,6 +62,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
   double _fieldA = 0;
   double _fieldB = 1;
   String? _fieldPoint;
+  String _fieldX = 'x';
 
   @override
   void initState() {
@@ -139,6 +140,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
 
   Future<void> _run() async {
     if (_busy) return;
+    if (_result != null) setState(() => _result = null);
     final engine = widget.engine;
     final l = widget.l10n;
     if (engine == null) {
@@ -169,6 +171,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
       _fieldA = a;
       _fieldB = b;
       _fieldPoint = _point.text.trim();
+      _fieldX = xVar;
     });
     try {
       final lang = l.isFa ? 'fa' : 'en';
@@ -612,7 +615,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
     final l = widget.l10n;
     final c = context.colors;
     final f = _fieldF!;
-    final xVar = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
+    final xVar = _fieldX;
 
     if (widget.mode == TheoremMode.lhopital) {
       final point = double.tryParse((_fieldPoint ?? '0').replaceAll('−', '-'));

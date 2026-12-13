@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../app_version.dart';
 import '../design.dart';
 import '../l10n.dart';
+import '../navigation/page_ids.dart';
 import '../scanner/capture_tile.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -25,6 +26,7 @@ class _SettingsDestination {
 
 const _startPages = <(int, String)>[
   (0, 'ui.home'),
+  (1, 'linalg.home.overview'),
   (2, 'nav.2.label'),
   (3, 'ui.wronskian'),
   (5, 'nav.5.label'),
@@ -36,6 +38,11 @@ const _startPages = <(int, String)>[
   (24, 'ui.integral_applications'),
   (25, 'ui.partial_derivatives'),
   (26, 'ui.series_convergence'),
+  (kUniversalSolverPage, 'ui.solve_anything'),
+  (kNotebookPage, 'ui.notebook'),
+  (kGeometryHomePage, 'ui.area.geometry'),
+  (kDiscreteHomePage, 'ui.area.discrete'),
+  (kProbabilityHomePage, 'ui.area.probability'),
 ];
 
 class SettingsPage extends StatefulWidget {
@@ -613,7 +620,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _data(BuildContext context, AppSettings s, L10n l) {
-    final favorites = s.favorites.length;
+    final favorites = s.favorites.length + s.moduleFavorites.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1000,9 +1007,7 @@ class _QuickChip extends StatelessWidget {
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(100),
               border: Border.all(
-                color: selected
-                    ? c.accent.withValues(alpha: 0.55)
-                    : c.line,
+                color: selected ? c.accent.withValues(alpha: 0.55) : c.line,
                 width: selected ? 1.3 : 1,
               ),
             ),
@@ -1250,14 +1255,10 @@ class _OptionTile extends StatelessWidget {
             duration: OdeMotion.of(context, const Duration(milliseconds: 170)),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
-              color: selected
-                  ? c.accent.withValues(alpha: 0.08)
-                  : c.cardAlt,
+              color: selected ? c.accent.withValues(alpha: 0.08) : c.cardAlt,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: selected
-                    ? c.accent.withValues(alpha: 0.6)
-                    : c.line,
+                color: selected ? c.accent.withValues(alpha: 0.6) : c.line,
                 width: selected ? 1.3 : 1,
               ),
             ),
@@ -1340,14 +1341,10 @@ class _PaletteTile extends StatelessWidget {
             duration: OdeMotion.of(context, const Duration(milliseconds: 170)),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
             decoration: BoxDecoration(
-              color: selected
-                  ? c.accent.withValues(alpha: 0.08)
-                  : c.cardAlt,
+              color: selected ? c.accent.withValues(alpha: 0.08) : c.cardAlt,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: selected
-                    ? c.accent.withValues(alpha: 0.6)
-                    : c.line,
+                color: selected ? c.accent.withValues(alpha: 0.6) : c.line,
                 width: selected ? 1.3 : 1,
               ),
             ),

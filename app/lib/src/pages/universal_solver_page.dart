@@ -44,6 +44,10 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
   ExView? _livePreview;
   String? _livePreviewFor;
 
+  /// Parenthesised readings the human parser offered for an ambiguous input,
+  /// such as `1/(2*x)` for `1/2x`.  They are suggestions, never applied.
+  List<({String labelLatex, String expression})> _ambiguities = const [];
+
   static const _examples = <String>[
     'x^2 - 4 = 0',
     'log(8, 2)',
@@ -105,26 +109,58 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
       setState(() {
         _livePreview = null;
         _livePreviewFor = null;
+        _ambiguities = const [];
       });
       return;
     }
     _previewTimer = Timer(const Duration(milliseconds: 350), () async {
       final engine = widget.engine;
       if (engine == null) return;
+      final parsed = engine.parseHumanSync(text);
+      final nextAmbiguities = <({String labelLatex, String expression})>[];
+      if (parsed != null && parsed['ambiguities'] is List) {
+        for (final item in parsed['ambiguities'] as List) {
+          if (item is Map &&
+              item['label_latex'] is String &&
+              item['expression'] is String) {
+            nextAmbiguities.add((
+              labelLatex: item['label_latex'] as String,
+              expression: item['expression'] as String,
+            ));
+          }
+        }
+      }
+      final canonical =
+          (parsed?['ok'] == true &&
+              parsed?['canonical_expr'] is String &&
+              (parsed!['canonical_expr'] as String).isNotEmpty)
+          ? parsed['canonical_expr'] as String
+          : text;
       try {
         final result = await engine.solveAsync({
           'mode': 'format',
-          'input': text,
+          'input': canonical,
           'lang': widget.l10n.isFa ? 'fa' : 'en',
         });
         if (!mounted || generation != _previewGeneration) return;
-        if (result.latex.trim().isEmpty) return;
         setState(() {
-          _livePreview = ExView(plain: text, pretty: text, latex: result.latex);
-          _livePreviewFor = text;
+          _ambiguities = nextAmbiguities;
+          if (result.latex.trim().isNotEmpty) {
+            _livePreview = ExView(
+              plain: text,
+              pretty: text,
+              latex: result.latex,
+            );
+            _livePreviewFor = text;
+          } else {
+            _livePreview = null;
+            _livePreviewFor = null;
+          }
         });
       } catch (_) {
         // A preview never blocks the typed text.
+        if (!mounted || generation != _previewGeneration) return;
+        setState(() => _ambiguities = nextAmbiguities);
       }
     });
   }
@@ -220,30 +256,134 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
   /// workbenches, so a document call must reach `solveAnythingAsync` first
   /// instead of being re-parsed (and mis-parsed) by them.
   bool _isKernelCall(String text) {
-    const actions = <String>{
-      'simplify', 'expand', 'factor', 'factorize', 'solve', 'roots',
-      'inequality', 'diff', 'derivative', 'differentiate', 'integral',
-      'integrate', 'int', 'lim', 'limit', 'sum', 'series', 'product', 'gcd',
-      'lcm', 'prime_factor', 'factor_integer', 'isprime', 'sqrt', 'root',
-      'apart', 'partial_fractions', 'det', 'inverse', 'rank', 'transpose',
-      'multiply', 'product_matrix', 'ode', 'dsolve',
-      // Discrete mathematics and probability actions.
-      'comb', 'perm', 'crt', 'modinv', 'stirling2', 'bell', 'catalan',
-      'partition', 'recurrence', 'truth_table', 'graph_shortest', 'graph_mst',
-      'graph_maxflow', 'graph_trees', 'bayes', 'total_prob', 'binom_pmf',
-      'binom_cdf', 'geom_pmf', 'geom_cdf', 'negbinom_pmf', 'hypergeom_pmf',
-      'poisson_pmf', 'poisson_cdf', 'norm_pdf', 'norm_cdf', 'norm_quantile',
-      'gamma_cdf', 'beta_cdf', 'chi2_cdf', 't_cdf', 'f_cdf', 'describe',
-      'pearson', 'spearman', 'linreg', 'ztest', 'ttest1', 'ttest2',
-      'chisq_gof', 'chisq_ind', 'anova', 'ci_mean', 'markov', 'markov_power',
-      'mgf_binom', 'moments',
-    };
     final value = text.trim();
     final open = value.indexOf('(');
     if (open <= 0) return false;
-    if (!actions.contains(value.substring(0, open).trim().toLowerCase())) {
-      return false;
-    }
+    final name = value.substring(0, open).trim().toLowerCase();
+    // The kernel registry knows every alias; the fallback keeps an older
+    // native library working.
+    final dynamicActions =
+        widget.engine?.kernelActionNames() ?? const <String>{};
+    const fallback = <String>{
+      'simplify',
+      'expand',
+      'factor',
+      'factorize',
+      'solve',
+      'roots',
+      'inequality',
+      'solve_system',
+      'diff',
+      'derivative',
+      'differentiate',
+      'integral',
+      'integrate',
+      'int',
+      'lim',
+      'limit',
+      'sum',
+      'series',
+      'product',
+      'taylor',
+      'maclaurin',
+      'subs',
+      'evalf',
+      'gcd',
+      'lcm',
+      'prime_factor',
+      'factor_integer',
+      'isprime',
+      'sqrt',
+      'root',
+      'apart',
+      'partial_fractions',
+      'det',
+      'inverse',
+      'rank',
+      'transpose',
+      'multiply',
+      'product_matrix',
+      'rref',
+      'trace',
+      'eigenvalues',
+      'ode',
+      'dsolve',
+      'comb',
+      'perm',
+      'crt',
+      'modinv',
+      'stirling1',
+      'stirling2',
+      'derangement',
+      'bell',
+      'catalan',
+      'partition',
+      'fib',
+      'lucas',
+      'euler_phi',
+      'carmichael',
+      'jacobi',
+      'primitive_root',
+      'recurrence',
+      'berlekamp_massey',
+      'truth_table',
+      'relation_analyze',
+      'graph_shortest',
+      'graph_mst',
+      'graph_maxflow',
+      'graph_trees',
+      'graph_scc',
+      'graph_bridges',
+      'graph_bipartite',
+      'graph_chromatic',
+      'graph_bellman_ford',
+      'bayes',
+      'total_prob',
+      'binom_pmf',
+      'binom_cdf',
+      'geom_pmf',
+      'geom_cdf',
+      'negbinom_pmf',
+      'hypergeom_pmf',
+      'poisson_pmf',
+      'poisson_cdf',
+      'norm_pdf',
+      'norm_cdf',
+      'norm_quantile',
+      'gamma_cdf',
+      'beta_cdf',
+      'chi2_cdf',
+      't_cdf',
+      'f_cdf',
+      'exp_cdf',
+      'weibull_cdf',
+      'lognormal_cdf',
+      't_quantile',
+      'chi2_quantile',
+      'f_quantile',
+      'gamma_quantile',
+      'beta_quantile',
+      'describe',
+      'pearson',
+      'spearman',
+      'linreg',
+      'multireg',
+      'ztest',
+      'ttest1',
+      'ttest2',
+      'chisq_gof',
+      'chisq_ind',
+      'anova',
+      'ci_mean',
+      'markov',
+      'markov_power',
+      'mgf_binom',
+      'mgf_pmf',
+      'jacobian_det',
+      'moments',
+    };
+    final allowed = dynamicActions.isNotEmpty ? dynamicActions : fallback;
+    if (!allowed.contains(name)) return false;
     final suffix = value.substring(open);
     return suffix.length >= 2 &&
         suffix.endsWith(')') &&
@@ -435,16 +575,41 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
     }
   }
 
+  /// Returns the first argument of a call, honouring nested commas such as
+  /// `diff(log(x, 2), x)`.
+  String _firstTopLevelArg(String body) {
+    var paren = 0, bracket = 0, brace = 0;
+    for (var i = 0; i < body.length; i++) {
+      final c = body[i];
+      if (c == '(')
+        paren++;
+      else if (c == ')')
+        paren--;
+      else if (c == '[')
+        bracket++;
+      else if (c == ']')
+        bracket--;
+      else if (c == '{')
+        brace++;
+      else if (c == '}')
+        brace--;
+      else if (c == ',' && paren == 0 && bracket == 0 && brace == 0) {
+        return body.substring(0, i).trim();
+      }
+    }
+    return body.trim();
+  }
+
   /// Strips one layer of a document call so a follow-up action works on the
   /// expression the reader means, not on `factor(diff(...))`.
   String _bareExpression(String raw) {
     final call = RegExp(
-      r'^\s*(?:factor|expand|diff|derivative|integral|integrate|int)\s*\((.*)\)\s*$',
+      r'^\s*(?:factor|expand|diff|derivative|integral|integrate|int|simplify)\s*\((.*)\)\s*$',
       caseSensitive: false,
       dotAll: true,
     ).firstMatch(raw);
     if (call == null) return raw;
-    return call.group(1)!.split(',').first.trim();
+    return _firstTopLevelArg(call.group(1)!);
   }
 
   void _runAction(String text) {
@@ -464,6 +629,25 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
           caseSensitive: false,
         ).hasMatch(raw)) {
       return const SizedBox.shrink();
+    }
+    // A complete kernel call such as solve(...) or a probability query has no
+    // expression to offer factor/diff chips for; only the wrappers that
+    // return an expression keep the follow-up row.
+    if (_isKernelCall(raw)) {
+      final name = raw.substring(0, raw.indexOf('(')).trim().toLowerCase();
+      const expressionWrappers = <String>{
+        'simplify',
+        'expand',
+        'factor',
+        'factorize',
+        'diff',
+        'derivative',
+        'differentiate',
+        'integral',
+        'integrate',
+        'int',
+      };
+      if (!expressionWrappers.contains(name)) return const SizedBox.shrink();
     }
     final inner = _bareExpression(raw);
     final hasEquation = raw.contains('=');
@@ -530,6 +714,35 @@ class _UniversalSolverPageState extends State<UniversalSolverPage> {
                   ?.copyWith(fontSize: 11, letterSpacing: 0.2, color: c.muted),
             ),
             MathBlock(math: _livePreview!, size: 17),
+          ],
+          if (_ambiguities.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  l.t('ui.did_you_mean'),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: c.warning),
+                ),
+                for (final opt in _ambiguities)
+                  ActionChip(
+                    label: MathText(
+                      '\$${opt.labelLatex}\$',
+                      interactive: false,
+                    ),
+                    onPressed: () {
+                      _input.text = opt.expression;
+                      _input.selection = TextSelection.collapsed(
+                        offset: opt.expression.length,
+                      );
+                      _solve();
+                    },
+                  ),
+              ],
+            ),
           ],
           const SizedBox(height: 10),
           Wrap(

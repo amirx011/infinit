@@ -272,7 +272,7 @@ bool linearArg(const Ex& arg, const std::string& var, Ex* slope, Ex* offset) {
     Ex a = ode::diff(arg, var);
     if (!a || ode::dependsOn(a, var)) return false;
     a = ode::simplifyStrong(a);
-    if (!a->isNum()) return false;
+    if (!a || isZeroExact(a)) return false;
     Ex b = ode::simplifyStrong(ode::Add(arg, ode::Mul(ode::Num(-1), ode::Mul(a, ode::Sym(var)))));
     if (!b || ode::dependsOn(b, var)) return false;
     *slope = a;
@@ -560,7 +560,8 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
     if (power == 1) {
         targets = {c};
     } else if (power % 2 == 0) {
-        if (c->isNum() && c->num.n < 0) {
+        const auto cv = tryApprox(c);
+        if ((c->isNum() && c->num.n < 0) || (cv && *cv < -1e-12)) {
             emptyRealSolutionSet(&out);
             return out;
         }
@@ -1856,31 +1857,25 @@ public:
         if (!p.ok) return {};
 
         std::string var = req.variable;
-        if (p.is_call && p.call == "inequality") {
+        // The variable is part of the call: read it before parsing the body so
+        // `solve(..., y)` builds its polynomial in y.
+        if (p.is_call && (p.call == "inequality" || p.call == "solve" ||
+                          p.call == "roots")) {
             if (p.call_args.empty()) return {};
-            detail::ParsedInput sub = detail::parseInput(p.call_args[0], var);
-            if (!sub.ok) return {};
             if (p.call_args.size() >= 2) {
                 std::string candidate = detail::trim(p.call_args[1]);
                 if (!candidate.empty()) var = candidate;
             }
-            p = sub;
-        }
-        if (p.is_call && (p.call == "solve" || p.call == "roots")) {
-            if (p.call_args.empty()) return {};
             detail::ParsedInput sub = detail::parseInput(p.call_args[0], var);
             if (!sub.ok) return {};
-            if (p.call_args.size() >= 2) {
-                std::string candidate = detail::trim(p.call_args[1]);
-                if (!candidate.empty()) var = candidate;
-            }
             p = sub;
         }
         // Dispatching also differentiates equations from the notebook, where a
         // prime expands to `diff(body, x)` before the polynomial solver runs.
         p.lhs = evaluateDerivatives(p.lhs, var);
         p.rhs = evaluateDerivatives(p.rhs, var);
-        p.expr = evaluateDerivatives(p.expr, var);        if (!p.is_relation) {
+        p.expr = evaluateDerivatives(p.expr, var);
+        if (!p.is_relation) {
             // A bare expression: solve expr = 0.
             p.is_relation = true;
             p.relation = "=";
@@ -1967,7 +1962,7 @@ public:
                 if (e->isMul()) {
                     for (const auto& a : e->args) walk(a, inDen);
                 } else if (e->isPow() && e->args.size() == 2 && e->args[1]->isNum() &&
-                           e->args[1]->num.n < 0) {
+                           e->args[1]->num.isInt() && e->args[1]->num.n < 0) {
                     walk(e->args[0], !inDen);
                 } else {
                     (inDen ? dens : nums).push_back(e);

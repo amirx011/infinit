@@ -35,6 +35,18 @@ class MathEditorController extends ChangeNotifier {
 
   /// Inserts a character, applying the fraction and power shortcuts.
   void insertText(String ch) {
+    // `h` after sin/cos/tan upgrades the operator to its hyperbolic form.
+    if (ch == 'h' && _cursor.index > 0) {
+      final prev = _cursor.slot.children[_cursor.index - 1];
+      if (prev is OperatorNode &&
+          const {'sin', 'cos', 'tan'}.contains(prev.name)) {
+        _cursor.slot.children[_cursor.index - 1] = OperatorNode(
+          '${prev.name}h',
+        );
+        notifyListeners();
+        return;
+      }
+    }
     if (ch == '/') {
       insertFractionFromPreceding();
       return;
@@ -104,9 +116,8 @@ class MathEditorController extends ChangeNotifier {
       }
     }
     if (start == end) return;
-    final word = [
-      for (var i = start; i < end; i++) (list[i] as GlyphNode).text,
-    ].join();
+    final word = [for (var i = start; i < end; i++) (list[i] as GlyphNode).text]
+        .join();
 
     if (word == 'sqrt') {
       list.removeRange(start, end);
@@ -117,14 +128,7 @@ class MathEditorController extends ChangeNotifier {
       list.removeRange(start, end);
       list.insert(start, GlyphNode(word == 'pi' ? 'π' : '∞'));
       _cursor = EditorCursor(_cursor.slot, start + 1);
-    } else if (const {
-      'sin',
-      'cos',
-      'tan',
-      'ln',
-      'log',
-      'exp',
-    }.contains(word)) {
+    } else if (const {'sin', 'cos', 'tan', 'ln', 'log', 'exp'}.contains(word)) {
       list.removeRange(start, end);
       list.insert(start, OperatorNode(word));
       _cursor = EditorCursor(_cursor.slot, start + 1);
@@ -212,6 +216,55 @@ class MathEditorController extends ChangeNotifier {
     }
   }
 
+  /// Delete removes the node to the right; on a structured node it enters the
+  /// node first, matching the caret behaviour of the other arrows.
+  void deleteForward() {
+    if (_cursor.index < _cursor.slot.children.length) {
+      final next = _cursor.slot.children[_cursor.index];
+      if (next.slots.isEmpty || next.slots.every((s) => s.isEmpty)) {
+        _cursor.slot.children.removeAt(_cursor.index);
+        notifyListeners();
+      } else {
+        _cursor = EditorCursor(next.slots.first, 0);
+        notifyListeners();
+      }
+    }
+  }
+
+  /// ArrowUp moves from a denominator to its numerator and from a big
+  /// operator's body or lower bound to its upper bound.
+  void moveUp() {
+    final parent = _findParentOf(_cursor.slot, root);
+    if (parent == null) return;
+    final (_, _, node) = parent;
+    if (node is FracNode && identical(_cursor.slot, node.denominator)) {
+      setCursor(node.numerator, node.numerator.children.length);
+    } else if (node is BigOpNode) {
+      if (identical(_cursor.slot, node.lower) && node.upper != null) {
+        setCursor(node.upper!, node.upper!.children.length);
+      } else if (identical(_cursor.slot, node.body) && node.upper != null) {
+        setCursor(node.upper!, node.upper!.children.length);
+      }
+    }
+  }
+
+  /// ArrowDown moves from a numerator to its denominator and from an upper
+  /// bound to the body of a big operator.
+  void moveDown() {
+    final parent = _findParentOf(_cursor.slot, root);
+    if (parent == null) return;
+    final (_, _, node) = parent;
+    if (node is FracNode && identical(_cursor.slot, node.numerator)) {
+      setCursor(node.denominator, node.denominator.children.length);
+    } else if (node is BigOpNode) {
+      if (identical(_cursor.slot, node.upper) && node.lower != null) {
+        setCursor(node.lower!, node.lower!.children.length);
+      } else if (identical(_cursor.slot, node.body) && node.lower != null) {
+        setCursor(node.lower!, node.lower!.children.length);
+      }
+    }
+  }
+
   /// Moves one position to the right, entering a slot when possible.
   void moveRight() {
     if (_cursor.index < _cursor.slot.children.length) {
@@ -273,11 +326,16 @@ class MathEditorController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Replaces the tree with canonical text.  The LaTeX loader still accepts
-  /// the linear form, so a reader who switches from text to 2D keeps their
-  /// input instead of losing it.
+  /// Replaces the tree with canonical text.  A linear reading such as
+  /// `integral(x^2, x, 0, 1)` becomes a real fraction/integral tree instead of
+  /// being handed to the LaTeX loader as-is.
   void loadFromCanonical(String text) {
-    loadFromLatex(text);
+    final parsed = parseCanonicalToSlot(text);
+    root.children
+      ..clear()
+      ..addAll(parsed.children);
+    _cursor = EditorCursor(root, root.children.length);
+    notifyListeners();
   }
 
   (MathSlot, int, EditNode)? _findParentOf(MathSlot target, MathSlot current) {

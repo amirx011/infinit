@@ -57,6 +57,18 @@ class _MathEditorViewState extends State<MathEditorView> {
       widget.controller.moveLeft();
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.delete) {
+      widget.controller.deleteForward();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      widget.controller.moveUp();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      widget.controller.moveDown();
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
       widget.onSubmitted?.call();
@@ -79,6 +91,7 @@ class _MathEditorViewState extends State<MathEditorView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
+    final onFocus = _focus.requestFocus;
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Column(
@@ -94,7 +107,9 @@ class _MathEditorViewState extends State<MathEditorView> {
                 builder: (context, _) {
                   return Container(
                     width: double.infinity,
-                    constraints: BoxConstraints(minHeight: widget.fontSize * 2.4),
+                    constraints: BoxConstraints(
+                      minHeight: widget.fontSize * 2.4,
+                    ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 14,
@@ -102,9 +117,7 @@ class _MathEditorViewState extends State<MathEditorView> {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: _focus.hasFocus
-                            ? accent
-                            : theme.dividerColor,
+                        color: _focus.hasFocus ? accent : theme.dividerColor,
                         width: _focus.hasFocus ? 1.6 : 1.0,
                       ),
                     ),
@@ -114,6 +127,7 @@ class _MathEditorViewState extends State<MathEditorView> {
                         slot: widget.controller.root,
                         controller: widget.controller,
                         fontSize: widget.fontSize,
+                        onFocus: onFocus,
                       ),
                     ),
                   );
@@ -161,7 +175,13 @@ class _EditorPalette extends StatelessWidget {
     (label: '0', insert: '0'),
     (label: '.', insert: '.'),
     (label: 'x', insert: 'x'),
+    (label: 'y', insert: 'y'),
+    (label: 't', insert: 't'),
+    (label: 'n', insert: 'n'),
     (label: '+', insert: '+'),
+    (label: ',', insert: ','),
+    (label: '→', insert: '→'),
+    (label: '∞', insert: '∞'),
     (label: 'π', insert: 'π'),
     (label: '√', insert: '√'),
     (label: '^', insert: '^'),
@@ -258,11 +278,15 @@ class _SlotWidget extends StatelessWidget {
     required this.slot,
     required this.controller,
     required this.fontSize,
+    required this.onFocus,
   });
 
   final MathSlot slot;
   final MathEditorController controller;
   final double fontSize;
+
+  /// Called after a tap moves the caret so the keyboard keeps its focus.
+  final VoidCallback onFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -271,7 +295,10 @@ class _SlotWidget extends StatelessWidget {
 
     if (slot.isEmpty) {
       return GestureDetector(
-        onTap: () => controller.setCursor(slot, 0),
+        onTap: () {
+          controller.setCursor(slot, 0);
+          onFocus();
+        },
         child: Container(
           width: fontSize * 0.75,
           height: fontSize * 1.1,
@@ -298,7 +325,10 @@ class _SlotWidget extends StatelessWidget {
         final node = slot.children[i];
         items.add(
           GestureDetector(
-            onTap: () => controller.setCursor(slot, i + 1),
+            onTap: () {
+              controller.setCursor(slot, i + 1);
+              onFocus();
+            },
             child: _buildNode(context, node),
           ),
         );
@@ -345,6 +375,7 @@ class _SlotWidget extends StatelessWidget {
               _SlotWidget(
                 slot: numerator,
                 controller: controller,
+                onFocus: onFocus,
                 fontSize: fontSize * 0.82,
               ),
               Container(
@@ -355,6 +386,7 @@ class _SlotWidget extends StatelessWidget {
               _SlotWidget(
                 slot: denominator,
                 controller: controller,
+                onFocus: onFocus,
                 fontSize: fontSize * 0.82,
               ),
             ],
@@ -366,6 +398,7 @@ class _SlotWidget extends StatelessWidget {
         child: _SlotWidget(
           slot: exponent,
           controller: controller,
+          onFocus: onFocus,
           fontSize: fontSize * 0.7,
         ),
       ),
@@ -379,6 +412,7 @@ class _SlotWidget extends StatelessWidget {
               child: _SlotWidget(
                 slot: index,
                 controller: controller,
+                onFocus: onFocus,
                 fontSize: fontSize * 0.55,
               ),
             ),
@@ -390,15 +424,13 @@ class _SlotWidget extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2, left: 2, right: 2),
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(
-                  color: textColor ?? Colors.black,
-                  width: 1.3,
-                ),
+                top: BorderSide(color: textColor ?? Colors.black, width: 1.3),
               ),
             ),
             child: _SlotWidget(
               slot: radicand,
               controller: controller,
+              onFocus: onFocus,
               fontSize: fontSize * 0.92,
             ),
           ),
@@ -421,6 +453,7 @@ class _SlotWidget extends StatelessWidget {
                   _SlotWidget(
                     slot: upper,
                     controller: controller,
+                    onFocus: onFocus,
                     fontSize: fontSize * 0.6,
                   ),
                 Text(
@@ -431,12 +464,18 @@ class _SlotWidget extends StatelessWidget {
                   _SlotWidget(
                     slot: lower,
                     controller: controller,
+                    onFocus: onFocus,
                     fontSize: fontSize * 0.6,
                   ),
               ],
             ),
             const SizedBox(width: 4),
-            _SlotWidget(slot: body, controller: controller, fontSize: fontSize),
+            _SlotWidget(
+              slot: body,
+              controller: controller,
+              onFocus: onFocus,
+              fontSize: fontSize,
+            ),
             if (op == 'integral' && diffVar != null) ...[
               const SizedBox(width: 4),
               Text(
@@ -450,6 +489,7 @@ class _SlotWidget extends StatelessWidget {
               _SlotWidget(
                 slot: diffVar,
                 controller: controller,
+                onFocus: onFocus,
                 fontSize: fontSize,
               ),
             ],

@@ -75,6 +75,7 @@ class _TaylorPageState extends State<TaylorPage> {
 
   Future<void> _run() async {
     if (_busy) return;
+    if (_result != null) setState(() => _result = null);
     final engine = widget.engine;
     final l = widget.l10n;
     if (engine == null) {

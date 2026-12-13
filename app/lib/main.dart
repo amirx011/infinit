@@ -194,6 +194,20 @@ class _InfinitAppState extends State<InfinitApp> {
   }
 }
 
+/// Stable value hash for a field map, used in page keys.
+///
+/// `Object.hashAll(fields.entries)` hashes the `MapEntry` objects themselves,
+/// and those compare by identity, so the key would change on every rebuild and
+/// reset the page under the reader.  Hashing the sorted key/value pairs keeps
+/// the key stable while still changing when a scanner reading reseeds a field.
+int _fieldsKey(Map<String, String>? fields) {
+  if (fields == null || fields.isEmpty) return 0;
+  final keys = fields.keys.toList()..sort();
+  return Object.hashAll([
+    for (final key in keys) Object.hash(key, fields[key]),
+  ]);
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.settings});
 
@@ -475,6 +489,20 @@ class HomeScreenState extends State<HomeScreen> {
   /// cards can show the same label and icon the drawer uses.
   _DrawerEntry? _navEntryFor(int page) {
     final l10n = L10n(widget.settings.locale);
+    if (page == kUniversalSolverPage) {
+      return _DrawerEntry.link(
+        index: kUniversalSolverPage,
+        icon: Icons.auto_awesome_rounded,
+        label: l10n.t('ui.solve_anything'),
+      );
+    }
+    if (page == kNotebookPage) {
+      return _DrawerEntry.link(
+        index: kNotebookPage,
+        icon: Icons.menu_book_outlined,
+        label: l10n.t('ui.notebook'),
+      );
+    }
     for (final entry in _flattenNav(_navSections(l10n))) {
       if (entry.index == page) return entry;
     }
@@ -672,7 +700,7 @@ class HomeScreenState extends State<HomeScreen> {
     final topicId = kTopicPages[_index];
     if (topicId != null) {
       return TopicWorkbenchPage(
-        key: ValueKey('topic-$topicId-$_index-${_scanFields?.hashCode ?? 0}'),
+        key: ValueKey('topic-$topicId-$_index-${_fieldsKey(_scanFields)}'),
         spec: kTopicCatalog[topicId]!,
         engine: _engine,
         l10n: l10n,
@@ -802,21 +830,33 @@ class HomeScreenState extends State<HomeScreen> {
           initial: _seedExpression,
         );
       case 6:
-        return IntegralPage(
-          key: ValueKey('integral-${_scanFields?.hashCode ?? 0}'),
-          engine: _engine,
-          engineError: _engineError,
-          l10n: l10n,
-          initial: _scanFields,
-        );
+        {
+          final fields = <String, String>{
+            if (_seedExpression != null) 'integrand': _seedExpression!,
+            ...?_scanFields,
+          };
+          return IntegralPage(
+            key: ValueKey('integral-${_fieldsKey(fields)}'),
+            engine: _engine,
+            engineError: _engineError,
+            l10n: l10n,
+            initial: fields.isEmpty ? null : fields,
+          );
+        }
       case 7:
-        return LimitPage(
-          key: ValueKey('limit-${_scanFields?.hashCode ?? 0}'),
-          engine: _engine,
-          engineError: _engineError,
-          l10n: l10n,
-          initial: _scanFields,
-        );
+        {
+          final fields = <String, String>{
+            if (_seedExpression != null) 'expression': _seedExpression!,
+            ...?_scanFields,
+          };
+          return LimitPage(
+            key: ValueKey('limit-${_fieldsKey(fields)}'),
+            engine: _engine,
+            engineError: _engineError,
+            l10n: l10n,
+            initial: fields.isEmpty ? null : fields,
+          );
+        }
       case 8:
         return ContinuityPage(
           key: ValueKey('continuity-${_seedExpression ?? ''}'),
@@ -960,13 +1000,19 @@ class HomeScreenState extends State<HomeScreen> {
           initial: _seedExpression,
         );
       case 26:
-        return SeriesPage(
-          key: ValueKey('series-${_scanFields?.hashCode ?? 0}'),
-          engine: _engine,
-          engineError: _engineError,
-          l10n: l10n,
-          initial: _scanFields,
-        );
+        {
+          final fields = <String, String>{
+            if (_seedExpression != null) 'term': _seedExpression!,
+            ...?_scanFields,
+          };
+          return SeriesPage(
+            key: ValueKey('series-${_fieldsKey(fields)}'),
+            engine: _engine,
+            engineError: _engineError,
+            l10n: l10n,
+            initial: fields.isEmpty ? null : fields,
+          );
+        }
       default:
         return _HomePage(
           l10n: l10n,
@@ -3433,6 +3479,20 @@ class _LibrarySection extends StatelessWidget {
     final nav = _flattenNav(_navSections(l10n));
 
     _DrawerEntry? entryFor(int page) {
+      if (page == kUniversalSolverPage) {
+        return _DrawerEntry.link(
+          index: kUniversalSolverPage,
+          icon: Icons.auto_awesome_rounded,
+          label: l10n.t('ui.solve_anything'),
+        );
+      }
+      if (page == kNotebookPage) {
+        return _DrawerEntry.link(
+          index: kNotebookPage,
+          icon: Icons.menu_book_outlined,
+          label: l10n.t('ui.notebook'),
+        );
+      }
       for (final entry in nav) {
         if (entry.index == page) return entry;
       }

@@ -104,4 +104,36 @@ void main() {
       expect(slot.toLatex(), r'x^{2}');
     });
   });
+
+  test('operator followed by variable wraps argument cleanly', () {
+    final c = MathEditorController();
+    for (final ch in 'sinx'.split('')) {
+      c.insertText(ch);
+    }
+    expect(c.canonicalText, 'sin(x)');
+  });
+
+  test('typing h after sin upgrades to sinh', () {
+    final c = MathEditorController();
+    for (final ch in 'sinh'.split('')) {
+      c.insertText(ch);
+    }
+    expect(c.root.children.single, isA<OperatorNode>());
+    expect((c.root.children.single as OperatorNode).name, 'sinh');
+  });
+
+  test('canonical fraction and integral convert to 2D nodes', () {
+    final fracSlot = parseCanonicalToSlot('1/2');
+    expect(fracSlot.children.single, isA<FracNode>());
+
+    final intSlot = parseCanonicalToSlot('integral(x^2, x, 0, 1)');
+    expect(intSlot.children.single, isA<BigOpNode>());
+  });
+
+  test('canonical division keeps left-to-right precedence', () {
+    // `1/2*x` is (1/2)*x; loading it must not turn it into 1/(2*x).
+    expect(parseCanonicalToSlot('1/2*x').toCanonical(), '(1)/(2)*x');
+    // A top-level sum is not a single fraction.
+    expect(parseCanonicalToSlot('x/2 + 1').toCanonical(), 'x/2+1');
+  });
 }

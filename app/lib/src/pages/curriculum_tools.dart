@@ -472,6 +472,11 @@ class _DifferenceState extends State<_Difference> {
   List<double>? _values;
   String? _error;
 
+  /// The parameters behind the displayed table, frozen at the last run.
+  double? _solvedA;
+  double? _solvedB;
+  double? _solvedY0;
+
   @override
   void dispose() {
     _a.dispose();
@@ -500,6 +505,9 @@ class _DifferenceState extends State<_Difference> {
     setState(() {
       _error = null;
       _values = values;
+      _solvedA = a;
+      _solvedB = b;
+      _solvedY0 = y0;
     });
   }
 
@@ -516,10 +524,12 @@ class _DifferenceState extends State<_Difference> {
   Widget build(BuildContext context) {
     final l = widget.l10n;
     final c = context.colors;
-    final a = double.tryParse(_a.text.trim());
-    final b = double.tryParse(_b.text.trim());
-    final y0 = double.tryParse(_y0.text.trim());
     final values = _values;
+    // The conclusion belongs to the table that is on screen, so it uses the
+    // parameters frozen at the last run, not the live field text.
+    final a = _solvedA;
+    final b = _solvedB;
+    final y0 = _solvedY0;
     // The fixed point of y_{n+1} = a y_n + b is b / (1 - a).
     final fixedPoint = a != null && b != null && (a - 1).abs() > 1e-12
         ? b / (1 - a)

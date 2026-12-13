@@ -240,6 +240,13 @@ Ex simplifyRadicals(const Ex& e) {
                             b = m;
                             c = r->args[0];
                         }
+                    } else if (term->isPow() && term->args.size() == 2 &&
+                               term->args[0]->isNum() && term->args[1]->isNum() &&
+                               term->args[1]->num.n == 1 &&
+                               term->args[1]->num.d == 2) {
+                        // `a + sqrt(c)` has an implicit coefficient of one.
+                        b = ode::Num(1);
+                        c = term->args[0];
                     }
                 }
                 if (a && b && c) {
@@ -271,13 +278,17 @@ Ex simplifyRadicals(const Ex& e) {
 }
 
 std::string primeFactorText(long long n, Ex* expr, std::string* latex) {
-    if (n == 0) {
-        *expr = ode::Num(0);
-        if (latex) *latex = "0";
-        return "0";
+    if (n == 0 || n == 1 || n == -1) {
+        *expr = ode::Num(n);
+        if (latex) *latex = std::to_string(n);
+        return std::to_string(n);
     }
     const bool neg = n < 0;
-    std::uint64_t absN = std::uint64_t(neg ? -n : n);
+    // Negating INT64_MIN is undefined, so take the magnitude in unsigned
+    // arithmetic instead.
+    const std::uint64_t absN = neg
+        ? (std::uint64_t(0) - static_cast<std::uint64_t>(n))
+        : static_cast<std::uint64_t>(n);
     std::map<std::uint64_t, int> f;
     factor64(absN, f);
     std::string text = neg ? "-1" : "";

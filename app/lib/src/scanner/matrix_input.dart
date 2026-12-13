@@ -320,11 +320,13 @@ class _MatrixInputState extends State<MatrixInput> {
   }
 
   void _clear() {
+    _syncing = true;
     for (final row in _cells) {
       for (final cell in row) {
         cell.text = '';
       }
     }
+    _syncing = false;
     _pushToField();
   }
 

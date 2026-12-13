@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
+import '../ux/math_editor_field.dart';
 import '../widgets.dart';
 
 /// One notebook cell: its text, the last answer and the current run state.
@@ -16,6 +17,7 @@ class NotebookCell {
   final TextEditingController controller;
   SolveResult? result;
   String? definitionNote;
+  String? error;
   bool busy = false;
 
   void dispose() => controller.dispose();
@@ -24,11 +26,7 @@ class NotebookCell {
 /// A reactive notebook: definitions in earlier cells feed later cells through
 /// the kernel's `env`, and editing a cell recomputes it and every cell below.
 class NotebookPage extends StatefulWidget {
-  const NotebookPage({
-    super.key,
-    required this.engine,
-    required this.l10n,
-  });
+  const NotebookPage({super.key, required this.engine, required this.l10n});
 
   final NativeEngine? engine;
   final L10n l10n;
@@ -66,6 +64,16 @@ class _NotebookPageState extends State<NotebookPage> {
     final cell = NotebookCell(id: 'c${_nextCellId++}', initial: initial);
     cell.controller.addListener(() => _onCellChanged(cell));
     return cell;
+  }
+
+  @override
+  void didUpdateWidget(covariant NotebookPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The answer text is localised, so a language switch has to recompute
+    // every cell with the new locale.
+    if (oldWidget.l10n.code != widget.l10n.code) {
+      _evaluateFrom(0);
+    }
   }
 
   @override
@@ -128,7 +136,11 @@ class _NotebookPageState extends State<NotebookPage> {
     final variables = <String, String>{};
     final functions = <String, Map<String, dynamic>>{};
     for (var i = 0; i < start; i++) {
-      _collectDefinition(_cells[i].controller.text.trim(), variables, functions);
+      _collectDefinition(
+        _cells[i].controller.text.trim(),
+        variables,
+        functions,
+      );
     }
 
     for (var i = start; i < _cells.length; i++) {
@@ -141,6 +153,7 @@ class _NotebookPageState extends State<NotebookPage> {
           cell.result = null;
           cell.definitionNote = null;
           cell.busy = false;
+          cell.error = null;
         });
         continue;
       }
@@ -152,6 +165,7 @@ class _NotebookPageState extends State<NotebookPage> {
             'definition': text,
           });
           cell.busy = false;
+          cell.error = null;
         });
         continue;
       }
@@ -160,6 +174,7 @@ class _NotebookPageState extends State<NotebookPage> {
         cell.busy = true;
         cell.result = null;
         cell.definitionNote = null;
+        cell.error = null;
       });
 
       try {
@@ -176,9 +191,12 @@ class _NotebookPageState extends State<NotebookPage> {
           cell.result = result;
           cell.busy = false;
         });
-      } catch (_) {
+      } catch (e) {
         if (!mounted || generation != _generation) return;
-        setState(() => cell.busy = false);
+        setState(() {
+          cell.error = engineFailureMessage(e, widget.l10n);
+          cell.busy = false;
+        });
       }
     }
   }
@@ -206,10 +224,7 @@ class _NotebookPageState extends State<NotebookPage> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l.t('ui.notebook_hint'),
-          style: theme.textTheme.bodyMedium,
-        ),
+        Text(l.t('ui.notebook_hint'), style: theme.textTheme.bodyMedium),
         const SizedBox(height: 14),
         for (var i = 0; i < _cells.length; i++) ...[
           SoftCard(
@@ -219,20 +234,17 @@ class _NotebookPageState extends State<NotebookPage> {
               children: [
                 Row(
                   children: [
-                    Text(
-                      '[${i + 1}]',
-                      style: theme.textTheme.bodySmall,
-                    ),
+                    Text('[${i + 1}]', style: theme.textTheme.bodySmall),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: TextField(
-                        controller: _cells[i].controller,
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 15,
-                        ),
-                        onSubmitted: (_) => _evaluateFrom(i),
+                      child: MathEditorField(
+                        plainController: _cells[i].controller,
+                        l10n: l,
+                        engine: widget.engine,
+                        compact: true,
+                        showScanner: false,
+                        initialMode2D: false,
+                        onSubmitted: () => _evaluateFrom(i),
                       ),
                     ),
                     IconButton(
@@ -258,6 +270,15 @@ class _NotebookPageState extends State<NotebookPage> {
                 if (_cells[i].busy) ...[
                   const SizedBox(height: 12),
                   const LinearProgressIndicator(minHeight: 2),
+                ],
+                if (_cells[i].error != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    _cells[i].error!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 ],
                 if (_cells[i].result != null) ...[
                   const SizedBox(height: 12),

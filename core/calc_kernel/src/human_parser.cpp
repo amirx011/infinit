@@ -141,16 +141,19 @@ std::string insertImplicitMultiplication(const std::string& s) {
         if (!curDigitOrClose || !nextAlphaOrOpen) continue;
 
         // A digit that ends an identifier (`stirling2(...)`, `ttest1(...)`,
-        // `log2(...)`) is part of the call name, not a coefficient.
-        if (std::isdigit(static_cast<unsigned char>(cur)) && i > 0 &&
-            (std::isalnum(static_cast<unsigned char>(s[i - 1])) ||
-             s[i - 1] == '_'))
-            continue;
+        // `log2(...)`) is part of the call name, not a coefficient.  Scan
+        // back over the whole digit run first: in `12x` the previous character
+        // is a digit, but the number is still a coefficient.
+        if (std::isdigit(static_cast<unsigned char>(cur))) {
+            std::size_t j = i;
+            while (j > 0 && std::isdigit(static_cast<unsigned char>(s[j - 1])))
+                --j;
+            if (j > 0 && (std::isalpha(static_cast<unsigned char>(s[j - 1])) ||
+                          s[j - 1] == '_'))
+                continue;
 
-        // Keep scientific notation such as 1e-5 intact.
-        if (std::isdigit(static_cast<unsigned char>(cur)) &&
-            (next == 'e' || next == 'E')) {
-            if (i + 2 < s.size() &&
+            // Keep scientific notation such as 1e-5 intact.
+            if ((next == 'e' || next == 'E') && i + 2 < s.size() &&
                 (s[i + 2] == '+' || s[i + 2] == '-' ||
                  std::isdigit(static_cast<unsigned char>(s[i + 2]))))
                 continue;
@@ -185,6 +188,58 @@ bool balanced(const std::string& s) {
         }
     }
     return stack.empty();
+}
+
+// Finds `name(arg)` or `name'(arg)` with balanced parentheses, so a nested
+// argument such as `f(sin(x))` is replaced as a whole instead of being dropped.
+bool findBalancedCall(const std::string& s, const std::string& name, bool prime,
+                      std::size_t* startOut, std::size_t* endOut,
+                      std::string* argOut) {
+    std::size_t pos = 0;
+    while ((pos = s.find(name, pos)) != std::string::npos) {
+        const bool leftOk =
+            pos == 0 || !(std::isalnum(static_cast<unsigned char>(s[pos - 1])) ||
+                          s[pos - 1] == '_');
+        std::size_t p = pos + name.size();
+        if (!leftOk) {
+            ++pos;
+            continue;
+        }
+        if (prime) {
+            if (p >= s.size() || s[p] != '\'') {
+                ++pos;
+                continue;
+            }
+            ++p;
+        } else if (p < s.size() && s[p] == '\'') {
+            ++pos;
+            continue;
+        }
+        while (p < s.size() && std::isspace(static_cast<unsigned char>(s[p])))
+            ++p;
+        if (p >= s.size() || s[p] != '(') {
+            ++pos;
+            continue;
+        }
+        int depth = 0;
+        std::size_t close = std::string::npos;
+        for (std::size_t i = p; i < s.size(); ++i) {
+            if (s[i] == '(') ++depth;
+            else if (s[i] == ')' && --depth == 0) {
+                close = i;
+                break;
+            }
+        }
+        if (close == std::string::npos) {
+            ++pos;
+            continue;
+        }
+        *startOut = pos;
+        *endOut = close + 1;
+        *argOut = trimCopy(s.substr(p + 1, close - p - 1));
+        return true;
+    }
+    return false;
 }
 
 } // namespace
@@ -228,17 +283,15 @@ std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,
         // A named derivative f'(x) -> diff(body, param), then substitute.
         for (const auto& [name, def] : env.functions) {
             if (def.params.size() != 1 || name.empty()) continue;
-            const std::regex primeRx("\\b" + name + "'\\s*\\(([^()]*)\\)");
-            std::smatch m;
-            if (std::regex_search(cur, m, primeRx)) {
-                const std::string arg = trimCopy(m[1].str());
+            std::size_t st = 0, en = 0;
+            std::string arg;
+            if (findBalancedCall(cur, name, /*prime=*/true, &st, &en, &arg)) {
                 std::string expanded =
                     "diff(" + def.body + ", " + def.params[0] + ")";
                 if (arg != def.params[0])
                     expanded = "subs(" + expanded + ", " + def.params[0] +
                                "=" + arg + ")";
-                cur = std::regex_replace(cur, primeRx, "(" + expanded + ")",
-                                         std::regex_constants::format_first_only);
+                cur.replace(st, en - st, "(" + expanded + ")");
                 changed = true;
             }
         }
@@ -246,25 +299,26 @@ std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,
         // f(2) -> body with the parameter replaced by (2).
         for (const auto& [name, def] : env.functions) {
             if (def.params.size() != 1 || name.empty()) continue;
-            const std::regex callRx("\\b" + name + "\\s*\\(([^()]*)\\)");
-            std::smatch m;
-            if (std::regex_search(cur, m, callRx)) {
-                const std::string arg = trimCopy(m[1].str());
+            std::size_t st = 0, en = 0;
+            std::string arg;
+            if (findBalancedCall(cur, name, /*prime=*/false, &st, &en, &arg)) {
                 std::string body = def.body;
                 if (arg != def.params[0]) {
                     body = std::regex_replace(
                         body, std::regex("\\b" + def.params[0] + "\\b"),
                         "(" + arg + ")");
                 }
-                cur = std::regex_replace(cur, callRx, "(" + body + ")",
-                                         std::regex_constants::format_first_only);
+                cur.replace(st, en - st, "(" + body + ")");
                 changed = true;
             }
         }
 
-        // User variables never shadow a known function name.
+        // User variables never shadow a known function name, a function
+        // definition, or a variable bound by a call such as sum(..., k, ...).
         for (const auto& [var, val] : env.variables) {
-            if (knownFunctions().count(var)) continue;
+            if (knownFunctions().count(var) || env.functions.count(var)) continue;
+            const std::regex boundRx(",\\s*" + var + "\\s*(?:[,\\)=]|->)");
+            if (std::regex_search(cur, boundRx)) continue;
             const std::regex varRx("\\b" + var + "\\b");
             if (std::regex_search(cur, varRx)) {
                 cur = std::regex_replace(cur, varRx, "(" + val + ")");

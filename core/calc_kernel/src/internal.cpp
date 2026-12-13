@@ -74,7 +74,25 @@ std::string trim(const std::string& text) {
 
 bool splitTopLevelCall(const std::string& text, std::string* name,
                        std::vector<std::string>* args) {
-    const std::string t = trim(text);
+    std::string t = trim(text);
+    // A notebook may expand a definition into `(diff(...))`; the outer pair is
+    // grouping, not part of the call name.
+    while (t.size() >= 2 && t.front() == '(' && t.back() == ')') {
+        int d = 0;
+        bool wrapsAll = true;
+        for (size_t i = 0; i < t.size(); ++i) {
+            if (t[i] == '(') ++d;
+            else if (t[i] == ')') {
+                --d;
+                if (d == 0 && i != t.size() - 1) {
+                    wrapsAll = false;
+                    break;
+                }
+            }
+        }
+        if (!wrapsAll || d != 0) break;
+        t = trim(t.substr(1, t.size() - 2));
+    }
     const size_t open = t.find('(');
     if (open == std::string::npos || t.back() != ')') return false;
     // The parenthesis opened after the name must close at the very end;

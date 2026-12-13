@@ -50,6 +50,21 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
   String? _error;
   bool _busy = false;
   String? _fieldRelation;
+  String _fieldQ = 'x';
+  String _fieldW = 'y';
+
+  @override
+  void initState() {
+    super.initState();
+    // The axis labels read the variable fields live, so a rename repaints the
+    // plot headers without waiting for the next run.
+    _varQ.addListener(_onVariableChanged);
+    _varW.addListener(_onVariableChanged);
+  }
+
+  void _onVariableChanged() {
+    if (mounted) setState(() {});
+  }
 
   static const _examples = <String>[
     'x^2 + y^2 = 25',
@@ -115,6 +130,8 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
       _busy = true;
       _error = null;
       _fieldRelation = text;
+      _fieldQ = q;
+      _fieldW = w;
     });
     try {
       final r = await engine.relatedRatesAsync(
@@ -304,16 +321,17 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
   Widget _plot(SolveResult r) {
     final l = widget.l10n;
     final c = context.colors;
-    final q = _varQ.text.trim().isEmpty ? 'x' : _varQ.text.trim();
-    final w = _varW.text.trim().isEmpty ? 'y' : _varW.text.trim();
+    final q = _fieldQ;
+    final w = _fieldW;
     final qv = _number(_qValue);
     final wv = _number(_wValue);
     final coefficient = exToDouble(r.slope);
 
     // The engine reports dq/dw. The plot puts q on the x-axis and w on the
     // y-axis, so the level curve's slope there is dw/dq = 1 / (dq/dw).
-    final plotSlope =
-        coefficient == null || coefficient == 0 ? null : 1 / coefficient;
+    final plotSlope = coefficient == null || coefficient == 0
+        ? null
+        : 1 / coefficient;
 
     // When the instant is known the relation becomes a local straight-line
     // model: the tangent to the level curve at that point.
