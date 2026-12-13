@@ -390,10 +390,7 @@ void main() {
 
     final absolute = await engine.solveAnythingAsync('abs(x - 1) = 3');
     expect(absolute.ok, isTrue);
-    expect(
-      absolute.roots.map((root) => root.plain),
-      containsAll(['-2', '4']),
-    );
+    expect(absolute.roots.map((root) => root.plain), containsAll(['-2', '4']));
 
     final logBaseEquation = await engine.solveAnythingAsync('log(x, 10) = 3');
     expect(logBaseEquation.ok, isTrue);
@@ -477,7 +474,9 @@ void main() {
     expect(integral.ok, isTrue);
     expect(integral.solution?.plain, '1/3');
 
-    final determinant = await engine.solveAnythingAsync('det([[1, 2], [3, 4]])');
+    final determinant = await engine.solveAnythingAsync(
+      'det([[1, 2], [3, 4]])',
+    );
     expect(determinant.ok, isTrue);
     expect(determinant.solution?.plain, contains('-2'));
 
@@ -500,5 +499,80 @@ void main() {
     final integral = await engine.solveAnythingAsync('integral(x^2, x)');
     expect(integral.ok, isTrue);
     expect(integral.steps.any((step) => step.math != null), isTrue);
+  });
+
+  test('discrete kernel actions stay exact', () async {
+    final combinations = await engine.solveAnythingAsync('comb(10,3)');
+    expect(combinations.ok, isTrue);
+    expect(combinations.solution?.plain, '120');
+    expect(combinations.closedForm, isTrue);
+
+    final stirling = await engine.solveAnythingAsync('stirling2(6,3)');
+    expect(stirling.ok, isTrue);
+    expect(stirling.solution?.plain, '90');
+
+    final truth = await engine.solveAnythingAsync('truth_table(p | !p)');
+    expect(truth.ok, isTrue);
+    expect(truth.solution?.plain, contains('tautology'));
+
+    final crt = await engine.solveAnythingAsync('crt(2,3;3,5)');
+    expect(crt.ok, isTrue);
+    expect(crt.solution?.plain, contains('8'));
+  });
+
+  test('probability kernel actions separate exact from numeric', () async {
+    final pmf = await engine.solveAnythingAsync('binom_pmf(10,5,1/2)');
+    expect(pmf.ok, isTrue);
+    expect(pmf.solution?.plain, '63/256');
+
+    final bayes = await engine.solveAnythingAsync('bayes(1/3,2/3;1/2,1/4)');
+    expect(bayes.ok, isTrue);
+    expect(bayes.solution?.plain, contains('1/2'));
+
+    final stationary = await engine.solveAnythingAsync(
+      'markov(2;1/2,1/2;1/3,2/3)',
+    );
+    expect(stationary.ok, isTrue);
+    expect(stationary.solution?.plain, contains('2/5'));
+    expect(stationary.closedForm, isTrue);
+
+    // A normal CDF has no elementary closed form, so StrictExact blocks it
+    // instead of returning an unlabelled decimal.
+    final normal = await engine.solveAnythingAsync('norm_cdf(1)');
+    expect(normal.ok, isFalse);
+    expect(normal.errorCode, contains('numeric_blocked'));
+  });
+
+  test('discrete and probability workbenches answer by topic id', () async {
+    final combinations = await engine.topicAsync(
+      'discrete_combinations',
+      params: {'n': 10, 'k': 3},
+    );
+    expect(combinations.ok, isTrue);
+    expect(combinations.solution?.plain, '120');
+    expect(combinations.steps, isNotEmpty);
+
+    final recurrence = await engine.topicAsync(
+      'discrete_recurrence',
+      params: {'coeffs': '1,1', 'initials': '0,1', 'index': 10},
+    );
+    expect(recurrence.ok, isTrue);
+    expect(recurrence.solution?.plain, '55');
+
+    final normal = await engine.topicAsync(
+      'prob_normal',
+      params: {'x': 1.0, 'mu': 0.0, 'sigma': 1.0, 'kind': 'cdf'},
+    );
+    expect(normal.ok, isTrue);
+    expect(normal.closedForm, isFalse);
+    expect(normal.numericValue, closeTo(0.8413447, 1e-6));
+
+    final markov = await engine.topicAsync(
+      'prob_markov',
+      params: {'matrix': '1/2,1/2;1/3,2/3'},
+    );
+    expect(markov.ok, isTrue);
+    expect(markov.closedForm, isTrue);
+    expect(markov.solution?.plain, contains('3/5'));
   });
 }

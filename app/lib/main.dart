@@ -137,29 +137,35 @@ class _InfinitAppState extends State<InfinitApp> {
                   const SingleActivator(
                     LogicalKeyboardKey.keyK,
                     control: true,
-                  ): () => _home.currentState?.openSearch(),
+                  ): () =>
+                      _home.currentState?.openSearch(),
                   const SingleActivator(
                     LogicalKeyboardKey.keyK,
                     meta: true,
-                  ): () => _home.currentState?.openSearch(),
+                  ): () =>
+                      _home.currentState?.openSearch(),
                   const SingleActivator(
                     LogicalKeyboardKey.comma,
                     control: true,
-                  ): () => _home.currentState?.openSettings(),
+                  ): () =>
+                      _home.currentState?.openSettings(),
                   const SingleActivator(
                     LogicalKeyboardKey.comma,
                     meta: true,
-                  ): () => _home.currentState?.openSettings(),
+                  ): () =>
+                      _home.currentState?.openSettings(),
                   const SingleActivator(LogicalKeyboardKey.f1): () =>
                       _home.currentState?.openShortcuts(),
                   const SingleActivator(
                     LogicalKeyboardKey.keyB,
                     control: true,
-                  ): () => _home.currentState?.toggleSidebar(),
+                  ): () =>
+                      _home.currentState?.toggleSidebar(),
                   const SingleActivator(
                     LogicalKeyboardKey.keyB,
                     meta: true,
-                  ): () => _home.currentState?.toggleSidebar(),
+                  ): () =>
+                      _home.currentState?.toggleSidebar(),
                 },
                 child: Focus(
                   autofocus: true,
@@ -248,7 +254,8 @@ class HomeScreenState extends State<HomeScreen> {
   /// launch is reported without disturbing the current page.
   Future<void> _openStudySite({String? articleId}) async {
     final l10n = L10n(widget.settings.locale);
-    final dark = widget.settings.themeMode == ThemeMode.dark ||
+    final dark =
+        widget.settings.themeMode == ThemeMode.dark ||
         (widget.settings.themeMode == ThemeMode.system &&
             MediaQuery.platformBrightnessOf(context) == Brightness.dark);
     if (StudySiteLauncher.supportsInAppWebView) {
@@ -269,9 +276,8 @@ class HomeScreenState extends State<HomeScreen> {
       darkMode: dark,
     );
     if (opened || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.t('ui.study_site_failed'))),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.t('ui.study_site_failed'))));
   }
 
   /// Routes an expression from a worked example into the universal solver.
@@ -484,6 +490,8 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == kApplicationsHomePage) return l10n.t('ui.area.applications');
     if (_index == kSeriesHomePage) return l10n.t('ui.series_convergence');
     if (_index == kGeometryHomePage) return l10n.t('ui.area.geometry');
+    if (_index == kDiscreteHomePage) return l10n.t('ui.area.discrete');
+    if (_index == kProbabilityHomePage) return l10n.t('ui.area.probability');
     if (_index == kGeometryLinePage) {
       return l10n.t('topic.geom_line_2d.title');
     }
@@ -582,6 +590,8 @@ class HomeScreenState extends State<HomeScreen> {
         ],
       ),
       kGeometryHomePage => _geometryGroup(l10n),
+      kDiscreteHomePage => _discreteGroup(l10n),
+      kProbabilityHomePage => _probabilityGroup(l10n),
       _ => null,
     };
     if (group == null) {
@@ -740,7 +750,7 @@ class HomeScreenState extends State<HomeScreen> {
         initial: _odeSeed,
       );
     }
-    if (_index >= kDeHomePage && _index <= kGeometryHomePage) {
+    if (_index >= kDeHomePage && _index <= kProbabilityHomePage) {
       return _sectionHome(_index, l10n);
     }
     switch (_index) {
@@ -1007,9 +1017,7 @@ class HomeScreenState extends State<HomeScreen> {
                         // changes with width.
                         return Center(
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              maxWidth: 1120,
-                            ),
+                            constraints: const BoxConstraints(maxWidth: 1120),
                             // The header stays put while the page scrolls:
                             // on a phone the back button and the menu used
                             // to scroll away behind a long solution, and a
@@ -1028,8 +1036,8 @@ class HomeScreenState extends State<HomeScreen> {
                                     l10n: l10n,
                                     title: _screenTitle(l10n),
                                     isHome: _index == 0,
-                                    onMenu: () => _scaffoldKey.currentState
-                                        ?.openDrawer(),
+                                    onMenu: () =>
+                                        _scaffoldKey.currentState?.openDrawer(),
                                     onBack: _index == 0 ? null : _goBack,
                                     onSearch: _openSearch,
                                     onSettings: () => _open(22),
@@ -1053,34 +1061,24 @@ class HomeScreenState extends State<HomeScreen> {
                                     ),
                                     children: [
                                       AnimatedSwitcher(
-                                        duration: widget
-                                            .settings
-                                            .reduceMotion
+                                        duration: widget.settings.reduceMotion
                                             ? Duration.zero
-                                            : const Duration(
-                                                milliseconds: 240,
-                                              ),
+                                            : const Duration(milliseconds: 240),
                                         switchInCurve: Curves.easeOutCubic,
                                         switchOutCurve: Curves.easeInCubic,
-                                        transitionBuilder:
-                                            (child, animation) =>
-                                                FadeTransition(
-                                                  opacity: animation,
-                                                  child: SlideTransition(
-                                                    position: Tween<Offset>(
-                                                      begin: const Offset(
-                                                        0,
-                                                        0.02,
-                                                      ),
-                                                      end: Offset.zero,
-                                                    ).animate(animation),
-                                                    child: child,
-                                                  ),
-                                                ),
+                                        transitionBuilder: (child, animation) =>
+                                            FadeTransition(
+                                              opacity: animation,
+                                              child: SlideTransition(
+                                                position: Tween<Offset>(
+                                                  begin: const Offset(0, 0.02),
+                                                  end: Offset.zero,
+                                                ).animate(animation),
+                                                child: child,
+                                              ),
+                                            ),
                                         child: SolveJournal(
-                                          key: ValueKey(
-                                            'journal-$_index',
-                                          ),
+                                          key: ValueKey('journal-$_index'),
                                           page: _index,
                                           child: _page(l10n),
                                         ),
@@ -1525,6 +1523,18 @@ class _AppDrawer extends StatelessWidget {
                       kGeometryHomePage,
                       Icons.join_inner_rounded,
                       'ui.area.geometry',
+                    ),
+                    _quick(
+                      context,
+                      kDiscreteHomePage,
+                      Icons.calculate_rounded,
+                      'ui.area.discrete',
+                    ),
+                    _quick(
+                      context,
+                      kProbabilityHomePage,
+                      Icons.insights_rounded,
+                      'ui.area.probability',
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
@@ -2171,10 +2181,70 @@ List<_DrawerEntry> _collapseSingleChildGroups(List<_DrawerEntry> entries) {
   return result;
 }
 
-_DrawerEntry _geometryGroup(
-  L10n l10n, {
-  bool includeTrajectoryLinks = true,
-}) {
+_DrawerEntry _discreteGroup(L10n l10n) {
+  _DrawerEntry link(int page, IconData icon, String labelKey) =>
+      _DrawerEntry.link(index: page, icon: icon, label: l10n.t(labelKey));
+
+  return _DrawerEntry.group(
+    icon: Icons.calculate_rounded,
+    label: l10n.t('ui.area.discrete'),
+    hint: l10n.t('ui.area.discrete.blurb'),
+    children: [
+      link(221, Icons.calculate_rounded, 'topic.discrete_combinations.title'),
+      link(222, Icons.swap_horiz_rounded, 'topic.discrete_permutations.title'),
+      link(223, Icons.shuffle_rounded, 'topic.discrete_derangements.title'),
+      link(224, Icons.account_tree_rounded, 'topic.discrete_stirling.title'),
+      link(225, Icons.bubble_chart_rounded, 'topic.discrete_bell.title'),
+      link(226, Icons.polyline_rounded, 'topic.discrete_catalan.title'),
+      link(227, Icons.grid_view_rounded, 'topic.discrete_partitions.title'),
+      link(228, Icons.repeat_rounded, 'topic.discrete_recurrence.title'),
+      link(229, Icons.rule_rounded, 'topic.discrete_crt.title'),
+      link(230, Icons.lock_rounded, 'topic.discrete_modinv.title'),
+      link(231, Icons.toggle_on_rounded, 'topic.discrete_boolean.title'),
+      link(232, Icons.route_rounded, 'topic.discrete_graph_paths.title'),
+      link(233, Icons.hub_rounded, 'topic.discrete_graph_structure.title'),
+    ],
+  );
+}
+
+_DrawerEntry _probabilityGroup(L10n l10n) {
+  _DrawerEntry link(int page, IconData icon, String labelKey) =>
+      _DrawerEntry.link(index: page, icon: icon, label: l10n.t(labelKey));
+
+  return _DrawerEntry.group(
+    icon: Icons.insights_rounded,
+    label: l10n.t('ui.area.probability'),
+    hint: l10n.t('ui.area.probability.blurb'),
+    children: [
+      link(234, Icons.call_split_rounded, 'topic.prob_bayes.title'),
+      link(235, Icons.merge_type_rounded, 'topic.prob_total.title'),
+      link(236, Icons.bar_chart_rounded, 'topic.prob_binomial.title'),
+      link(237, Icons.stairs_rounded, 'topic.prob_geometric.title'),
+      link(238, Icons.repeat_on_rounded, 'topic.prob_negbinom.title'),
+      link(239, Icons.inventory_2_rounded, 'topic.prob_hypergeometric.title'),
+      link(240, Icons.scatter_plot_rounded, 'topic.prob_poisson.title'),
+      link(241, Icons.ssid_chart_rounded, 'topic.prob_normal.title'),
+      link(242, Icons.waves_rounded, 'topic.prob_gamma.title'),
+      link(243, Icons.water_drop_rounded, 'topic.prob_beta.title'),
+      link(244, Icons.functions_rounded, 'topic.prob_chi2.title'),
+      link(245, Icons.compare_arrows_rounded, 'topic.prob_t.title'),
+      link(246, Icons.balance_rounded, 'topic.prob_f.title'),
+      link(247, Icons.summarize_rounded, 'topic.prob_describe.title'),
+      link(248, Icons.timeline_rounded, 'topic.prob_correlation.title'),
+      link(249, Icons.show_chart_rounded, 'topic.prob_regression.title'),
+      link(250, Icons.straighten_rounded, 'topic.prob_ztest.title'),
+      link(251, Icons.linear_scale_rounded, 'topic.prob_ttest.title'),
+      link(252, Icons.compare_arrows_rounded, 'topic.prob_ttest2.title'),
+      link(253, Icons.checklist_rounded, 'topic.prob_chisq_gof.title'),
+      link(254, Icons.stacked_bar_chart_rounded, 'topic.prob_anova.title'),
+      link(255, Icons.vertical_align_center_rounded, 'topic.prob_ci.title'),
+      link(256, Icons.alt_route_rounded, 'topic.prob_markov.title'),
+      link(257, Icons.functions_rounded, 'topic.prob_mgf.title'),
+    ],
+  );
+}
+
+_DrawerEntry _geometryGroup(L10n l10n, {bool includeTrajectoryLinks = true}) {
   _DrawerEntry link(int page, IconData icon, String labelKey) =>
       _DrawerEntry.link(index: page, icon: icon, label: l10n.t(labelKey));
 
@@ -2931,6 +3001,8 @@ List<_DrawerEntry> _navSections(L10n l10n) {
       ],
     ),
     _geometryGroup(l10n, includeTrajectoryLinks: false),
+    _discreteGroup(l10n),
+    _probabilityGroup(l10n),
   ]);
 }
 
@@ -4050,14 +4122,7 @@ class _Examples extends StatelessWidget {
         kGeomTriangleCentersPage,
         r'A(0,0),\ B(4,0),\ C(0,3)',
         'topic.geom_triangle_centers.title',
-        {
-          'x1': '0',
-          'y1': '0',
-          'x2': '4',
-          'y2': '0',
-          'x3': '0',
-          'y3': '3',
-        },
+        {'x1': '0', 'y1': '0', 'x2': '4', 'y2': '0', 'x3': '0', 'y3': '3'},
       ),
       (
         kGeomCircleTheoremsPage,

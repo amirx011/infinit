@@ -8,8 +8,14 @@
 #
 # fa has two entries by design: LaTeX is a proper noun, and the home entry
 # placeholder stays "Type here…" in every language (D-105).
+#
+# The discrete/probability catalogue adds two entries to de/es/fr: the proper
+# nouns Pearson and Spearman, which are not translated.  French contributes two
+# more, because « Quantile » and « Permutations » are spelled exactly as in
+# English.  Russian gains none.  German adds one because « Matrix » is the
+# German word for a matrix as well.
 fa	2
-de	2010
-es	1987
-fr	2014
+de	2013
+es	1989
+fr	2018
 ru	1975

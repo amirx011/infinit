@@ -1,0 +1,214 @@
+// Infinit Lab — exact and certified probability & statistics.
+// SPDX-License-Identifier: Apache-2.0
+//
+// Exact Rational is used wherever the answer is rational (conditioning,
+// discrete PMFs/CDFs for small parameters, Markov stationary distributions).
+// Continuous CDFs and p-values are numerical by nature and are returned as
+// labelled doubles; callers must present them as numeric, never as a closed
+// form.
+#pragma once
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include "expr.hpp"
+
+namespace infinit {
+namespace probability {
+
+using ode::Rational;
+
+// ---------------------------------------------------------------- conditioning
+
+bool totalProbability(const std::vector<Rational>& priors,
+                      const std::vector<Rational>& conditionals,
+                      Rational* out);
+
+bool bayesPosterior(const std::vector<Rational>& priors,
+                    const std::vector<Rational>& likelihoods,
+                    std::vector<Rational>* posterior);
+
+bool independent(const Rational& p_a, const Rational& p_b,
+                 const Rational& p_ab, bool* out);
+
+// ---------------------------------------------------------------- discrete PMF
+
+bool binomialPmf(int n, int k, const Rational& p, Rational* out);
+bool binomialCdf(int n, int k, const Rational& p, Rational* out);
+bool geometricPmf(int k, const Rational& p, Rational* out);
+bool geometricCdf(int k, const Rational& p, Rational* out);
+// X = number of failures before r successes.
+bool negativeBinomialPmf(int failures, int successes, const Rational& p,
+                         Rational* out);
+bool hypergeometricPmf(int population, int successes, int draws,
+                       int observed, Rational* out);
+
+// Exact mean/variance with the shape moments that follow from them.  The
+// rational families keep mean and variance as exact Rational values; the
+// skewness and excess kurtosis are real numbers and are reported as doubles.
+struct MomentSummary {
+    bool ok{false};
+    bool exact{false};
+    Rational meanExact;
+    Rational varianceExact;
+    double mean{0.0};
+    double variance{0.0};
+    double skewness{0.0};
+    double excessKurtosis{0.0};
+};
+
+MomentSummary binomialMoments(int n, const Rational& p);
+MomentSummary geometricMoments(const Rational& p);
+MomentSummary negativeBinomialMoments(int successes, const Rational& p);
+MomentSummary poissonMoments(double lambda);
+MomentSummary normalMoments(double mean, double sd);
+MomentSummary exponentialMoments(double rate);
+
+// Log-space PMFs for large n.  Return -infinity outside the support.
+double logBinomialPmf(int n, int k, double p);
+double logPoissonPmf(int k, double lambda);
+double poissonPmf(int k, double lambda);
+double poissonCdf(int k, double lambda);
+
+// ------------------------------------------------------------ continuous CDFs
+
+double normalPdf(double x, double mean = 0.0, double sd = 1.0);
+double normalCdf(double x, double mean = 0.0, double sd = 1.0);
+double normalQuantile(double p, double mean = 0.0, double sd = 1.0);
+
+double regularizedIncompleteGamma(double a, double x);
+double regularizedIncompleteBeta(double x, double a, double b);
+
+double exponentialPdf(double x, double rate);
+double exponentialCdf(double x, double rate);
+double gammaPdf(double x, double shape, double rate);
+double gammaCdf(double x, double shape, double rate);
+double betaPdf(double x, double a, double b);
+double betaCdf(double x, double a, double b);
+double chiSquarePdf(double x, double df);
+double chiSquareCdf(double x, double df);
+double studentTPdf(double x, double df);
+double studentTCdf(double x, double df);
+double fPdf(double x, double df1, double df2);
+double fCdf(double x, double df1, double df2);
+double weibullPdf(double x, double shape, double scale);
+double weibullCdf(double x, double shape, double scale);
+double lognormalPdf(double x, double mu, double sigma);
+double lognormalCdf(double x, double mu, double sigma);
+double cauchyPdf(double x, double location, double scale);
+double cauchyCdf(double x, double location, double scale);
+double uniformPdf(double x, double a, double b);
+double uniformCdf(double x, double a, double b);
+
+double gammaQuantile(double p, double shape, double rate);
+double betaQuantile(double p, double a, double b);
+double chiSquareQuantile(double p, double df);
+double studentTQuantile(double p, double df);
+double fQuantile(double p, double df1, double df2);
+
+// ---------------------------------------------------------------- statistics
+
+struct WelfordStats {
+    std::size_t n{0};
+    double mean{0.0};
+    double m2{0.0};
+    double minimum{0.0};
+    double maximum{0.0};
+    bool has_values{false};
+
+    void push(double x);
+    double sampleVariance() const;
+    double populationVariance() const;
+    double sampleSd() const;
+};
+
+struct WelfordBivariate {
+    std::size_t n{0};
+    double meanX{0.0};
+    double meanY{0.0};
+    double m2X{0.0};
+    double m2Y{0.0};
+    double cXY{0.0};
+
+    void push(double x, double y);
+    double sampleVarianceX() const;
+    double sampleVarianceY() const;
+    double sampleCovariance() const;
+    double correlation() const;
+};
+
+double pearsonCorrelation(const std::vector<double>& x,
+                          const std::vector<double>& y);
+double spearmanCorrelation(const std::vector<double>& x,
+                           const std::vector<double>& y);
+
+struct RegressionResult {
+    bool ok{false};
+    std::vector<double> coefficients; // intercept first
+    std::vector<double> standardErrors;
+    double rSquared{0.0};
+    double residualStandardError{0.0};
+    std::size_t observations{0};
+};
+
+bool simpleLinearRegression(const std::vector<double>& x,
+                            const std::vector<double>& y,
+                            RegressionResult* out);
+
+// X rows are observations, columns are predictors (an intercept is added).
+bool multipleLinearRegression(const std::vector<std::vector<double>>& x,
+                              const std::vector<double>& y,
+                              RegressionResult* out);
+
+struct TestResult {
+    bool ok{false};
+    double statistic{0.0};
+    double pValue{0.0};
+    double degreesOfFreedom{0.0};
+    double estimate{0.0};
+    double standardError{0.0};
+};
+
+bool zTest(const std::vector<double>& sample, double nullMean, double sigma,
+           TestResult* out);
+bool oneSampleTTest(const std::vector<double>& sample, double nullMean,
+                    TestResult* out);
+bool twoSampleTTest(const std::vector<double>& a, const std::vector<double>& b,
+                    bool paired, TestResult* out);
+bool chiSquareGoodnessOfFit(const std::vector<double>& observed,
+                            const std::vector<double>& expected,
+                            TestResult* out);
+bool chiSquareIndependence(const std::vector<std::vector<double>>& table,
+                           TestResult* out);
+bool oneWayAnova(const std::vector<std::vector<double>>& groups,
+                 TestResult* out);
+bool confidenceIntervalMean(const std::vector<double>& sample,
+                            double confidence, double* lower, double* upper);
+
+// ---------------------------------------------------------------- Markov chains
+
+struct MarkovChainResult {
+    bool ok{false};
+    bool stochastic{false};
+    bool unique{false};
+    std::vector<std::vector<Rational>> stationary; // one per closed class
+    std::vector<std::vector<int>> closedClasses;
+};
+
+bool analyzeMarkovChain(const std::vector<std::vector<Rational>>& transition,
+                        MarkovChainResult* out);
+
+bool markovPower(const std::vector<std::vector<Rational>>& transition,
+                 int steps, std::vector<std::vector<Rational>>* out);
+
+// ---------------------------------------------------------------- symbolic hooks
+
+ode::Ex jacobianDeterminant(const std::vector<ode::Ex>& functions,
+                            const std::vector<std::string>& variables);
+ode::Ex mgfFromPmf(const std::vector<Rational>& values,
+                   const std::vector<Rational>& probabilities);
+ode::Ex binomialMgf(int n, const Rational& p);
+
+} // namespace probability
+} // namespace infinit

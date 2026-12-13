@@ -8,13 +8,15 @@
 /// 66–115 are the curriculum placeholders, 126 is the Gauss/Cramer
 /// linear-system workbench, 127–130 are the linear-algebra workbenches,
 /// 131–136 are the vector-space workbenches, 171–205 are the geometry
-/// workbenches, and 213–218 are the 3D curve, parametric-surface and
-/// computational-geometry pages.
+/// workbenches, 213–218 are the 3D curve, parametric-surface and
+/// computational-geometry pages, 219 and 220 are the discrete-mathematics and
+/// probability section homes, and 221–257 are the discrete/probability
+/// workbenches.
 ///
 /// The former study-library indices are retired: 19 and 61–64, 116–125,
 /// 157–162 and 207–212. They are never routed again, and persisted start or
 /// resume values that point at them are reset on load.
-const int kLastPageIndex = 218;
+const int kLastPageIndex = 257;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -27,6 +29,8 @@ const int kCalculusHomePage = 167;
 const int kApplicationsHomePage = 168;
 const int kSeriesHomePage = 169;
 const int kGeometryHomePage = 170;
+const int kDiscreteHomePage = 219;
+const int kProbabilityHomePage = 220;
 const int kGeometryLinePage = 171;
 const int kGeomTriangleSolverPage = 172;
 const int kGeomTriangleCentersPage = 173;
@@ -214,4 +218,41 @@ const Map<int, String> kTopicPages = <int, String>{
   216: 'geom_polygon_clip',
   217: 'geom_convex_hull',
   218: 'geom_mesh_simplify',
+  221: 'discrete_combinations',
+  222: 'discrete_permutations',
+  223: 'discrete_derangements',
+  224: 'discrete_stirling',
+  225: 'discrete_bell',
+  226: 'discrete_catalan',
+  227: 'discrete_partitions',
+  228: 'discrete_recurrence',
+  229: 'discrete_crt',
+  230: 'discrete_modinv',
+  231: 'discrete_boolean',
+  232: 'discrete_graph_paths',
+  233: 'discrete_graph_structure',
+  234: 'prob_bayes',
+  235: 'prob_total',
+  236: 'prob_binomial',
+  237: 'prob_geometric',
+  238: 'prob_negbinom',
+  239: 'prob_hypergeometric',
+  240: 'prob_poisson',
+  241: 'prob_normal',
+  242: 'prob_gamma',
+  243: 'prob_beta',
+  244: 'prob_chi2',
+  245: 'prob_t',
+  246: 'prob_f',
+  247: 'prob_describe',
+  248: 'prob_correlation',
+  249: 'prob_regression',
+  250: 'prob_ztest',
+  251: 'prob_ttest',
+  252: 'prob_ttest2',
+  253: 'prob_chisq_gof',
+  254: 'prob_anova',
+  255: 'prob_ci',
+  256: 'prob_markov',
+  257: 'prob_mgf',
 };

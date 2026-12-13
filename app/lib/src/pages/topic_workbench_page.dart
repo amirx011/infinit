@@ -126,7 +126,8 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       final text = _controllers[field.key]?.text.trim() ?? '';
       if (text.isEmpty) continue;
       if (field.numeric) {
-        final geometryField = widget.spec.scene ||
+        final geometryField =
+            widget.spec.scene ||
             widget.spec.solid ||
             widget.spec.backendId.startsWith('geom_');
         if (geometryField) {
@@ -221,8 +222,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
     final range = _sliderRange(field)!;
     final controller = _controllers[field.key]!;
     final parsed = parseScalar(controller.text);
-    final value = (parsed ?? range.min).clamp(range.min, range.max)
-        .toDouble();
+    final value = (parsed ?? range.min).clamp(range.min, range.max).toDouble();
     return Row(
       children: [
         Icon(Icons.tune_rounded, size: 16, color: context.colors.muted),
@@ -287,6 +287,8 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
     if (widget.spec.solid) {
       children.add(SolidPreview(params: _params, l10n: l));
     }
+    final chart = _chart(l);
+    if (chart != null) children.add(chart);
     if (children.isEmpty) return null;
     if (children.length == 1) return children.first;
     return Column(
@@ -297,6 +299,52 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         ],
       ],
     );
+  }
+
+  /// The catalogue decides which figure a topic gets; this only hands the
+  /// current inputs to the matching chart.
+  Widget? _chart(L10n l) {
+    final spec = widget.spec;
+    final params = _params;
+    switch (spec.chart) {
+      case 'discrete':
+        return DiscreteDistributionChart(
+          family: spec.chartFamily ?? 'binomial',
+          params: params,
+          l10n: l,
+        );
+      case 'continuous':
+        final kind = params['kind']?.toString() ?? 'cdf';
+        final raw = params['x'];
+        final mark = kind == 'quantile'
+            ? null
+            : (raw is num
+                  ? raw.toDouble()
+                  : double.tryParse(raw?.toString() ?? ''));
+        return ContinuousPdfCdfChart(
+          family: spec.chartFamily ?? 'normal',
+          params: params,
+          l10n: l,
+          markX: mark,
+        );
+      case 'regression':
+        return RegressionScatterChart(
+          xText: params['x']?.toString() ?? '',
+          yText: params['y']?.toString() ?? '',
+          l10n: l,
+        );
+      case 'graph':
+        final raw = params['n'];
+        final count = raw is num
+            ? raw.toInt()
+            : int.tryParse(raw?.toString() ?? '') ?? 0;
+        return GraphTopologyView(
+          vertexCount: count,
+          edgesText: params['edges']?.toString() ?? '',
+          l10n: l,
+        );
+    }
+    return null;
   }
 
   @override
@@ -454,11 +502,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
           const SizedBox(height: 18),
           Container(
             key: _resultKey,
-            child: ResultView(
-              result: r,
-              l10n: l,
-              visual: _visual(r, l),
-            ),
+            child: ResultView(result: r, l10n: l, visual: _visual(r, l)),
           ),
         ],
       ],

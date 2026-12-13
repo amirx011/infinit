@@ -14,6 +14,7 @@ std::unique_ptr<ISolverPlugin> makeTrigFuPlugin();
 std::unique_ptr<ISolverPlugin> makeSolvesetPlugin();
 std::unique_ptr<ISolverPlugin> makeCalculusPlugin();
 std::unique_ptr<ISolverPlugin> makeWorkbenchBridgePlugin();
+std::unique_ptr<ISolverPlugin> makeDiscreteProbabilityPlugin();
 
 // Evaluate one JSON request.  This is the implementation behind the C ABI and
 // is exported for the native tests.

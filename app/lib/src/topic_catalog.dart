@@ -46,6 +46,8 @@ class TopicSpec {
     this.sceneMode,
     this.profile = false,
     this.solid = false,
+    this.chart,
+    this.chartFamily,
     String? backendId,
     String? keyPrefix,
   }) : backendId = backendId ?? id,
@@ -76,6 +78,14 @@ class TopicSpec {
 
   /// When true the result also draws a schematic 3D preview of the solid.
   final bool solid;
+
+  /// Optional result figure: `discrete`, `continuous`, `regression` or
+  /// `graph`.  The catalogue chooses the drawing; the workbench only renders
+  /// it, so a new topic needs no page code.
+  final String? chart;
+
+  /// Distribution/plot family for [chart] (binomial, normal, gamma, ...).
+  final String? chartFamily;
 
   String get titleKey => 'topic.$keyPrefix.title';
   String get blurbKey => 'topic.$keyPrefix.blurb';
@@ -126,7 +136,69 @@ const _oscillatorFields = <TopicField>[
   ),
 ];
 
-const kTopicCatalog = <String, TopicSpec>{
+// Field builders for the discrete and probability catalogue.  The labels are
+// shared across workbenches because the symbols (n, k, p, σ) are shared.
+TopicField _numField(String key, String initial) => TopicField(
+  key,
+  labelKey: 'topic.field.$key',
+  initial: initial,
+  numeric: true,
+);
+
+TopicField _textField(String key, String initial) =>
+    TopicField(key, labelKey: 'topic.field.$key', initial: initial);
+
+/// A field whose label already exists under another catalogue key.
+TopicField _textFieldWithKey(String key, String initial, String labelKey) =>
+    TopicField(key, labelKey: labelKey, initial: initial);
+
+TopicField _choiceField(
+  String key,
+  String initial,
+  List<TopicChoice> choices,
+) => TopicField(
+  key,
+  labelKey: 'topic.field.$key',
+  initial: initial,
+  choices: choices,
+);
+
+const _pmfCdfChoices = [
+  TopicChoice('pmf', 'topic.choice.pmf'),
+  TopicChoice('cdf', 'topic.choice.cdf'),
+];
+
+const _normalKindChoices = [
+  TopicChoice('pdf', 'topic.choice.pdf'),
+  TopicChoice('cdf', 'topic.choice.cdf'),
+  TopicChoice('quantile', 'topic.choice.quantile'),
+];
+
+const _stirlingKindChoices = [
+  TopicChoice('second', 'topic.choice.second_kind'),
+  TopicChoice('first', 'topic.choice.first_kind'),
+];
+
+const _graphTaskChoices = [
+  TopicChoice('shortest', 'topic.choice.shortest'),
+  TopicChoice('mst', 'topic.choice.mst'),
+  TopicChoice('maxflow', 'topic.choice.maxflow'),
+];
+
+const _structTaskChoices = [
+  TopicChoice('connectivity', 'topic.choice.connectivity'),
+  TopicChoice('bipartite', 'topic.choice.bipartite'),
+  TopicChoice('eulerian', 'topic.choice.eulerian'),
+  TopicChoice('chromatic', 'topic.choice.chromatic'),
+  TopicChoice('trees', 'topic.choice.trees'),
+];
+
+const _corrMethodChoices = [
+  TopicChoice('pearson', 'topic.choice.pearson'),
+  TopicChoice('spearman', 'topic.choice.spearman'),
+];
+
+final kTopicCatalog = <String, TopicSpec>{
   'growth_decay': TopicSpec(
     id: 'growth_decay',
     icon: Icons.trending_up_rounded,
@@ -3636,10 +3708,7 @@ const kTopicCatalog = <String, TopicSpec>{
             'plane2lines',
             'topic.geom_line_plane_3d.case.plane2lines',
           ),
-          TopicChoice(
-            'line_plane',
-            'topic.geom_line_plane_3d.case.line_plane',
-          ),
+          TopicChoice('line_plane', 'topic.geom_line_plane_3d.case.line_plane'),
           TopicChoice(
             'plane_plane',
             'topic.geom_line_plane_3d.case.plane_plane',
@@ -3817,10 +3886,7 @@ const kTopicCatalog = <String, TopicSpec>{
             'tangent_plane',
             'topic.geom_sphere_3d.case.tangent_plane',
           ),
-          TopicChoice(
-            'plane_circle',
-            'topic.geom_sphere_3d.case.plane_circle',
-          ),
+          TopicChoice('plane_circle', 'topic.geom_sphere_3d.case.plane_circle'),
           TopicChoice(
             'sphere_circle',
             'topic.geom_sphere_3d.case.sphere_circle',
@@ -4090,10 +4156,7 @@ const kTopicCatalog = <String, TopicSpec>{
         labelKey: 'topic.geom_curve_2d_diff.field.form.label',
         initial: 'parametric',
         choices: [
-          TopicChoice(
-            'parametric',
-            'topic.geom_curve_2d_diff.form.parametric',
-          ),
+          TopicChoice('parametric', 'topic.geom_curve_2d_diff.form.parametric'),
           TopicChoice('explicit', 'topic.geom_curve_2d_diff.form.explicit'),
           TopicChoice('polar', 'topic.geom_curve_2d_diff.form.polar'),
         ],
@@ -4732,7 +4795,10 @@ const kTopicCatalog = <String, TopicSpec>{
         labelKey: 'topic.geom_surface_tangent.field.form.label',
         initial: 'parametric',
         choices: [
-          TopicChoice('parametric', 'topic.geom_surface_tangent.form.parametric'),
+          TopicChoice(
+            'parametric',
+            'topic.geom_surface_tangent.form.parametric',
+          ),
           TopicChoice('graph', 'topic.geom_surface_tangent.form.graph'),
         ],
       ),
@@ -4782,7 +4848,10 @@ const kTopicCatalog = <String, TopicSpec>{
         labelKey: 'topic.geom_first_fundamental.field.form.label',
         initial: 'parametric',
         choices: [
-          TopicChoice('parametric', 'topic.geom_first_fundamental.form.parametric'),
+          TopicChoice(
+            'parametric',
+            'topic.geom_first_fundamental.form.parametric',
+          ),
           TopicChoice('graph', 'topic.geom_first_fundamental.form.graph'),
         ],
       ),
@@ -4832,7 +4901,10 @@ const kTopicCatalog = <String, TopicSpec>{
         labelKey: 'topic.geom_second_fundamental.field.form.label',
         initial: 'parametric',
         choices: [
-          TopicChoice('parametric', 'topic.geom_second_fundamental.form.parametric'),
+          TopicChoice(
+            'parametric',
+            'topic.geom_second_fundamental.form.parametric',
+          ),
           TopicChoice('graph', 'topic.geom_second_fundamental.form.graph'),
         ],
       ),
@@ -4882,7 +4954,10 @@ const kTopicCatalog = <String, TopicSpec>{
         labelKey: 'topic.geom_surface_curvature.field.form.label',
         initial: 'parametric',
         choices: [
-          TopicChoice('parametric', 'topic.geom_surface_curvature.form.parametric'),
+          TopicChoice(
+            'parametric',
+            'topic.geom_surface_curvature.form.parametric',
+          ),
           TopicChoice('graph', 'topic.geom_surface_curvature.form.graph'),
         ],
       ),
@@ -4932,7 +5007,10 @@ const kTopicCatalog = <String, TopicSpec>{
         labelKey: 'topic.geom_surface_curves.field.form.label',
         initial: 'parametric',
         choices: [
-          TopicChoice('parametric', 'topic.geom_surface_curves.form.parametric'),
+          TopicChoice(
+            'parametric',
+            'topic.geom_surface_curves.form.parametric',
+          ),
           TopicChoice('graph', 'topic.geom_surface_curves.form.graph'),
         ],
       ),
@@ -5243,10 +5321,7 @@ const kTopicCatalog = <String, TopicSpec>{
         labelKey: 'topic.geom_projective_2d.field.case.label',
         initial: 'homography',
         choices: [
-          TopicChoice(
-            'homography',
-            'topic.geom_projective_2d.case.homography',
-          ),
+          TopicChoice('homography', 'topic.geom_projective_2d.case.homography'),
           TopicChoice('duality', 'topic.geom_projective_2d.case.duality'),
         ],
       ),
@@ -5366,10 +5441,7 @@ const kTopicCatalog = <String, TopicSpec>{
         labelKey: 'topic.geom_resultant_elim.field.case.label',
         initial: 'resultant',
         choices: [
-          TopicChoice(
-            'resultant',
-            'topic.geom_resultant_elim.case.resultant',
-          ),
+          TopicChoice('resultant', 'topic.geom_resultant_elim.case.resultant'),
           TopicChoice(
             'implicitize',
             'topic.geom_resultant_elim.case.implicitize',
@@ -5494,13 +5566,15 @@ const kTopicCatalog = <String, TopicSpec>{
       TopicField(
         'vertices',
         labelKey: 'topic.geom_mesh_simplify.field.vertices.label',
-        initial: '-1,-1,-1; 1,-1,-1; 1,1,-1; -1,1,-1; '
+        initial:
+            '-1,-1,-1; 1,-1,-1; 1,1,-1; -1,1,-1; '
             '-1,-1,1; 1,-1,1; 1,1,1; -1,1,1',
       ),
       TopicField(
         'faces',
         labelKey: 'topic.geom_mesh_simplify.field.faces.label',
-        initial: '1,3,2; 1,4,3; 5,6,7; 5,7,8; 1,2,6; 1,6,5; '
+        initial:
+            '1,3,2; 1,4,3; 5,6,7; 5,7,8; 1,2,6; 1,6,5; '
             '4,7,3; 4,8,7; 1,5,8; 1,8,4; 2,3,7; 2,7,6',
       ),
       TopicField(
@@ -5515,5 +5589,324 @@ const kTopicCatalog = <String, TopicSpec>{
       'target face count eight',
       'closed mesh with quadric error',
     ],
+  ),
+
+  'discrete_combinations': TopicSpec(
+    id: 'discrete_combinations',
+    icon: Icons.calculate_rounded,
+    fields: [_numField('n', '10'), _numField('k', '3')],
+    examples: ['C(10, 3) = 120'],
+  ),
+  'discrete_permutations': TopicSpec(
+    id: 'discrete_permutations',
+    icon: Icons.swap_horiz_rounded,
+    fields: [_numField('n', '10'), _numField('r', '3')],
+    examples: ['P(10, 3) = 720'],
+  ),
+  'discrete_derangements': TopicSpec(
+    id: 'discrete_derangements',
+    icon: Icons.shuffle_rounded,
+    fields: [_numField('n', '5')],
+    examples: ['!5 = 44'],
+  ),
+  'discrete_stirling': TopicSpec(
+    id: 'discrete_stirling',
+    icon: Icons.account_tree_rounded,
+    fields: [
+      _numField('n', '6'),
+      _numField('k', '3'),
+      _choiceField('kind', 'second', _stirlingKindChoices),
+    ],
+    examples: ['S(6, 3) = 90'],
+  ),
+  'discrete_bell': TopicSpec(
+    id: 'discrete_bell',
+    icon: Icons.bubble_chart_rounded,
+    fields: [_numField('n', '8')],
+    examples: ['B(8) = 4140'],
+  ),
+  'discrete_catalan': TopicSpec(
+    id: 'discrete_catalan',
+    icon: Icons.polyline_rounded,
+    fields: [_numField('n', '8')],
+    examples: ['C₈ = 1430'],
+  ),
+  'discrete_partitions': TopicSpec(
+    id: 'discrete_partitions',
+    icon: Icons.grid_view_rounded,
+    fields: [_numField('n', '20')],
+    examples: ['p(20) = 627'],
+  ),
+  'discrete_recurrence': TopicSpec(
+    id: 'discrete_recurrence',
+    icon: Icons.repeat_rounded,
+    fields: [
+      _textFieldWithKey('coeffs', '1,1', 'ui.coefficients'),
+      _textField('initials', '0,1'),
+      _numField('index', '10'),
+    ],
+    examples: ['Fibonacci, n = 10 → 55'],
+  ),
+  'discrete_crt': TopicSpec(
+    id: 'discrete_crt',
+    icon: Icons.rule_rounded,
+    fields: [_textField('moduli', '3,5,7'), _textField('residues', '2,3,2')],
+    examples: ['x ≡ 23 (mod 105)'],
+  ),
+  'discrete_modinv': TopicSpec(
+    id: 'discrete_modinv',
+    icon: Icons.lock_rounded,
+    fields: [_numField('a', '3'), _numField('m', '11')],
+    examples: ['3⁻¹ ≡ 4 (mod 11)'],
+  ),
+  'discrete_boolean': TopicSpec(
+    id: 'discrete_boolean',
+    icon: Icons.toggle_on_rounded,
+    fields: [_textField('formula', 'p & (q | !p)')],
+    examples: ['p & (q | !p)'],
+  ),
+  'discrete_graph_paths': TopicSpec(
+    id: 'discrete_graph_paths',
+    icon: Icons.route_rounded,
+    fields: [
+      _numField('n', '4'),
+      _textField('edges', '0-1:1,1-2:1,2-3:1,0-2:4'),
+      _numField('source', '0'),
+      _numField('sink', '3'),
+      _choiceField('task', 'shortest', _graphTaskChoices),
+    ],
+    chart: 'graph',
+    examples: ['shortest 0 → 3 = 3'],
+  ),
+  'discrete_graph_structure': TopicSpec(
+    id: 'discrete_graph_structure',
+    icon: Icons.hub_rounded,
+    fields: [
+      _numField('n', '4'),
+      _textField('edges', '0-1,1-2,2-3,3-0'),
+      _choiceField('task', 'connectivity', _structTaskChoices),
+    ],
+    chart: 'graph',
+    examples: ['a square is connected'],
+  ),
+  'prob_bayes': TopicSpec(
+    id: 'prob_bayes',
+    icon: Icons.call_split_rounded,
+    fields: [
+      _textField('priors', '1/2,1/3,1/6'),
+      _textField('likelihoods', '1/5,1/4,1/2'),
+    ],
+    examples: ['three hypotheses'],
+  ),
+  'prob_total': TopicSpec(
+    id: 'prob_total',
+    icon: Icons.merge_type_rounded,
+    fields: [
+      _textField('priors', '1/2,1/3,1/6'),
+      _textField('likelihoods', '1/5,1/4,1/2'),
+    ],
+    examples: ['P(E) = 4/15'],
+  ),
+  'prob_binomial': TopicSpec(
+    id: 'prob_binomial',
+    icon: Icons.bar_chart_rounded,
+    fields: [
+      _numField('n', '10'),
+      _numField('k', '5'),
+      _textField('p', '1/2'),
+      _choiceField('kind', 'pmf', _pmfCdfChoices),
+    ],
+    chart: 'discrete',
+    chartFamily: 'binomial',
+    examples: ['Binomial(10, ½) at 5'],
+  ),
+  'prob_geometric': TopicSpec(
+    id: 'prob_geometric',
+    icon: Icons.stairs_rounded,
+    fields: [
+      _numField('k', '5'),
+      _textField('p', '1/3'),
+      _choiceField('kind', 'pmf', _pmfCdfChoices),
+    ],
+    chart: 'discrete',
+    chartFamily: 'geometric',
+    examples: ['Geometric(⅓) at 5'],
+  ),
+  'prob_negbinom': TopicSpec(
+    id: 'prob_negbinom',
+    icon: Icons.repeat_on_rounded,
+    fields: [
+      _numField('failures', '4'),
+      _numField('successes', '2'),
+      _textField('p', '1/2'),
+    ],
+    chart: 'discrete',
+    chartFamily: 'negbinom',
+    examples: ['4 failures before 2 successes'],
+  ),
+  'prob_hypergeometric': TopicSpec(
+    id: 'prob_hypergeometric',
+    icon: Icons.inventory_2_rounded,
+    fields: [
+      _numField('population', '50'),
+      _numField('successes', '10'),
+      _numField('draws', '5'),
+      _numField('k', '2'),
+    ],
+    chart: 'discrete',
+    chartFamily: 'hypergeometric',
+    examples: ['N = 50, K = 10, n = 5, k = 2'],
+  ),
+  'prob_poisson': TopicSpec(
+    id: 'prob_poisson',
+    icon: Icons.scatter_plot_rounded,
+    fields: [
+      _numField('k', '3'),
+      _numField('lambda', '2.5'),
+      _choiceField('kind', 'pmf', _pmfCdfChoices),
+    ],
+    chart: 'discrete',
+    chartFamily: 'poisson',
+    examples: ['Poisson(2.5) at 3'],
+  ),
+  'prob_normal': TopicSpec(
+    id: 'prob_normal',
+    icon: Icons.ssid_chart_rounded,
+    fields: [
+      _textField('x', '1'),
+      _numField('mu', '0'),
+      _numField('sigma', '1'),
+      _choiceField('kind', 'cdf', _normalKindChoices),
+    ],
+    chart: 'continuous',
+    chartFamily: 'normal',
+    examples: ['Φ(1) ≈ 0.8413'],
+  ),
+  'prob_gamma': TopicSpec(
+    id: 'prob_gamma',
+    icon: Icons.waves_rounded,
+    fields: [
+      _textField('x', '2'),
+      _numField('shape', '3'),
+      _numField('rate', '2'),
+    ],
+    chart: 'continuous',
+    chartFamily: 'gamma',
+    examples: ['Gamma(3, 2) at 2'],
+  ),
+  'prob_beta': TopicSpec(
+    id: 'prob_beta',
+    icon: Icons.water_drop_rounded,
+    fields: [_textField('x', '0.4'), _numField('a', '2'), _numField('b', '3')],
+    chart: 'continuous',
+    chartFamily: 'beta',
+    examples: ['Beta(2, 3) at 0.4'],
+  ),
+  'prob_chi2': TopicSpec(
+    id: 'prob_chi2',
+    icon: Icons.functions_rounded,
+    fields: [_textField('x', '3.5'), _numField('df', '4')],
+    chart: 'continuous',
+    chartFamily: 'chi2',
+    examples: ['χ²(4) at 3.5'],
+  ),
+  'prob_t': TopicSpec(
+    id: 'prob_t',
+    icon: Icons.compare_arrows_rounded,
+    fields: [_textField('x', '1.5'), _numField('df', '10')],
+    chart: 'continuous',
+    chartFamily: 't',
+    examples: ['t(10) at 1.5'],
+  ),
+  'prob_f': TopicSpec(
+    id: 'prob_f',
+    icon: Icons.balance_rounded,
+    fields: [
+      _textField('x', '2'),
+      _numField('df1', '5'),
+      _numField('df2', '10'),
+    ],
+    chart: 'continuous',
+    chartFamily: 'f',
+    examples: ['F(5, 10) at 2'],
+  ),
+  'prob_describe': TopicSpec(
+    id: 'prob_describe',
+    icon: Icons.summarize_rounded,
+    fields: [_textField('data', '2,4,4,4,5,5,7,9')],
+    examples: ['eight observations'],
+  ),
+  'prob_correlation': TopicSpec(
+    id: 'prob_correlation',
+    icon: Icons.timeline_rounded,
+    fields: [
+      _textField('x', '1,2,3,4,5'),
+      _textField('y', '2,4,5,4,5'),
+      _choiceField('method', 'pearson', _corrMethodChoices),
+    ],
+    chart: 'regression',
+    examples: ['r ≈ 0.775'],
+  ),
+  'prob_regression': TopicSpec(
+    id: 'prob_regression',
+    icon: Icons.show_chart_rounded,
+    fields: [_textField('x', '1,2,3,4,5'), _textField('y', '2,4,5,4,5')],
+    chart: 'regression',
+    examples: ['y = 0.6x + 2.2'],
+  ),
+  'prob_ztest': TopicSpec(
+    id: 'prob_ztest',
+    icon: Icons.straighten_rounded,
+    fields: [
+      _textField('data', '1,2,3,4,5'),
+      _numField('mu0', '0'),
+      _numField('sigma', '1'),
+    ],
+    examples: ['z-test for the mean'],
+  ),
+  'prob_ttest': TopicSpec(
+    id: 'prob_ttest',
+    icon: Icons.linear_scale_rounded,
+    fields: [_textField('data', '1,2,3,4,5'), _numField('mu0', '0')],
+    examples: ['one-sample t-test'],
+  ),
+  'prob_ttest2': TopicSpec(
+    id: 'prob_ttest2',
+    icon: Icons.swap_horiz_rounded,
+    fields: [_textField('data', '1,2,3,4,5'), _textField('data2', '2,3,4,5,6')],
+    examples: ['two-sample t-test'],
+  ),
+  'prob_chisq_gof': TopicSpec(
+    id: 'prob_chisq_gof',
+    icon: Icons.checklist_rounded,
+    fields: [
+      _textField('observed', '10,20,30,40'),
+      _textField('expected', '25,25,25,25'),
+    ],
+    examples: ['goodness of fit'],
+  ),
+  'prob_anova': TopicSpec(
+    id: 'prob_anova',
+    icon: Icons.stacked_bar_chart_rounded,
+    fields: [_textField('groups', '1,2,3;4,5,6;7,8,9')],
+    examples: ['three groups'],
+  ),
+  'prob_ci': TopicSpec(
+    id: 'prob_ci',
+    icon: Icons.vertical_align_center_rounded,
+    fields: [_textField('data', '1,2,3,4,5'), _numField('level', '0.95')],
+    examples: ['95% interval'],
+  ),
+  'prob_markov': TopicSpec(
+    id: 'prob_markov',
+    icon: Icons.alt_route_rounded,
+    fields: [_textField('matrix', '1/2,1/2;1/3,2/3')],
+    examples: ['π = (2/5, 3/5)'],
+  ),
+  'prob_mgf': TopicSpec(
+    id: 'prob_mgf',
+    icon: Icons.functions_rounded,
+    fields: [_numField('n', '2'), _textField('p', '1/2')],
+    examples: ['M_X(t) = ¼(e^t + 1)²'],
   ),
 };

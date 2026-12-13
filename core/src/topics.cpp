@@ -12,6 +12,7 @@
 #include "special_series.hpp"
 #include "pde_series.hpp"
 #include "calculus_topics.hpp"
+#include "topics_discrete.hpp"
 
 #include "calculus_ext.hpp"
 #include "expr.hpp"
@@ -1106,7 +1107,6 @@ Result linearSystem(const TopicRequest& req, bool en) {
     r.solution = xSol;
     r.functionF = xSol;
     r.functionG = ySol;
-    r.typeId = kindEn;
     r.typeId = kindCode;
     addStep(r, "step.title.write_the_general_solution", xSol,
             "step.note.second_component_is", "", "y(t) = " + toPretty(ySol));
@@ -5409,6 +5409,12 @@ Result solveTopic(const TopicRequest& req) {
     const bool en = req.lang != "fa";
     const std::string& t = req.topic;
     try {
+        if (isDiscreteTopic(t) || isProbabilityTopic(t)) {
+            Result r = isDiscreteTopic(t) ? solveDiscreteTopic(req)
+                                          : solveProbabilityTopic(req);
+            syncVerified(r);
+            return r;
+        }
         if (t.rfind("geom_", 0) == 0) {
             Result r = solveGeometryTopic(req);
             syncVerified(r);

@@ -101,6 +101,25 @@ int main() {
                std::string(input) + " solution verified by substitution");
     }
 
+    // Every result type the UI can receive needs an English fallback label: the
+    // badge uses it when a translation is missing.  The core itself stays
+    // language-free (L0), so the Persian label must come from the app
+    // catalogue (`ui.type.*`) and `typeNameFa` stays empty.
+    for (const char* id : {"derivative", "derivative_implicit", "integral",
+                           "integral_definite", "integral_multiple",
+                           "integral_multiple_definite", "limit", "continuity",
+                           "equation", "expression", "factored", "matrix",
+                           "pde_hyperbolic", "pde_elliptic", "pde_parabolic"}) {
+        expect(!typeNameEn(id).empty(), std::string("a name exists for ") + id);
+    }
+    expect(typeNameEn("separable") == "Separable", "the type name is English");
+    expect(typeNameFa("separable").empty(),
+           "the core carries no Persian text (L0)");
+    expect(typeNameEn("prob_binomial").empty() && typeNameFa("prob_binomial").empty(),
+           "a topic id has no badge name");
+    expect(typeNameEn("").empty() && typeNameFa("").empty(),
+           "an empty id has no name");
+
     if (failures == 0) {
         std::cout << "All ODE policy tests passed.\n";
         return 0;

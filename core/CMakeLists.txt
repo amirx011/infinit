@@ -31,6 +31,7 @@ set(ODE_SOURCES
     src/calculus_more.cpp
     src/limits.cpp
     src/topics.cpp
+    src/topics_discrete.cpp
     src/geometry.cpp
     src/geometry_basic.cpp
     src/geometry_3d.cpp
@@ -47,6 +48,8 @@ set(ODE_SOURCES
     src/special_series.cpp
     src/pde_series.cpp
     src/calculus_topics.cpp
+    src/discrete.cpp
+    src/probability.cpp
 )
 
 # The math scanner ships inside the same shared library, so the app loads one
@@ -269,6 +272,15 @@ if(ODE_BUILD_TESTS)
   add_executable(odetest_latex_doc test/test_latex_doc.cpp)
   target_link_libraries(odetest_latex_doc PRIVATE odecore)
 
+  add_executable(odetest_discrete test/discrete_test.cpp)
+  target_link_libraries(odetest_discrete PRIVATE odecore)
+
+  add_executable(odetest_probability test/probability_test.cpp)
+  target_link_libraries(odetest_probability PRIVATE odecore)
+
+  add_executable(odetest_discrete_topics test/discrete_topics_test.cpp)
+  target_link_libraries(odetest_discrete_topics PRIVATE odecore)
+
   if(INFINIT_SCANNER_ONNX)
     add_executable(odetest_tokenizer ${INFINIT_SCANNER_DIR}/tests/test_tokenizer.cpp)
     target_link_libraries(odetest_tokenizer PRIVATE odecore)
@@ -313,6 +325,9 @@ if(ODE_BUILD_TESTS)
   add_test(NAME geometry COMMAND odetest_geometry)
   add_test(NAME latex_conv COMMAND odetest_latex_conv)
   add_test(NAME latex_doc COMMAND odetest_latex_doc)
+  add_test(NAME discrete_test COMMAND odetest_discrete)
+  add_test(NAME probability_test COMMAND odetest_probability)
+  add_test(NAME discrete_topics_test COMMAND odetest_discrete_topics)
   if(INFINIT_SCANNER_ONNX)
     add_test(NAME tokenizer COMMAND odetest_tokenizer)
   endif()

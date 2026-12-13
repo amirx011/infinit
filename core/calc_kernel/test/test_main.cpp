@@ -93,6 +93,177 @@ int main() {
     check(eval("prime_factor(360)"), "prime_factor(360)", "2^3 * 3^2 * 5",
           "prime factorization");
 
+    // ------------------------------------------------------- discrete actions
+    check(eval("comb(10,3)"), "comb(10,3)", "120", "binomial coefficient");
+    check(eval("perm(10,3)"), "perm(10,3)", "720", "permutation count");
+    check(eval("stirling2(5,2)"), "stirling2(5,2)", "15",
+          "Stirling number of the second kind");
+    check(eval("bell(5)"), "bell(5)", "52", "Bell number");
+    check(eval("catalan(10)"), "catalan(10)", "16796", "Catalan number");
+    check(eval("partition(100)"), "partition(100)", "190569292",
+          "integer partition number");
+    check(eval("crt(2,3;3,5)"), "crt(2,3;3,5)", "8",
+          "general CRT with coprime moduli");
+    check(eval("crt(1,4;3,6)"), "crt(1,4;3,6)", "9",
+          "general CRT with non-coprime moduli");
+    check(eval("modinv(3,11)"), "modinv(3,11)", "4", "modular inverse");
+    check(eval("recurrence(1,1;0,1;10)"), "recurrence(1,1;0,1;10)", "55",
+          "Fibonacci through the recurrence action");
+
+    {
+        Json r = eval("truth_table(a & b)");
+        expect(flag(r, "closed_form"), "truth table is exact");
+        const std::string text = field(r, "result_expr");
+        expect(text.find("satisfiable=true") != std::string::npos,
+               "AND is satisfiable");
+        expect(text.find("minimal=a & b") != std::string::npos,
+               "minimal SOP of AND");
+    }
+    {
+        Json r = eval("truth_table(a | !a)");
+        expect(field(r, "result_expr").find("tautology=true") != std::string::npos,
+               "excluded middle is reported as a tautology");
+    }
+
+    check(eval("graph_shortest(4;0-1:1,1-2:2,0-2:5;0;2)"),
+          "graph_shortest",
+          "distance=3; path=0->1->2", "Dijkstra shortest path");
+    check(eval("graph_mst(3;0-1:1,1-2:2,0-2:5)"), "graph_mst",
+          "weight=3; edges=0-1,1-2:2", "Kruskal minimum spanning tree");
+    check(eval("graph_maxflow(4;0-1:3,0-2:2,1-2:1,1-3:2,2-3:3;0;3)"),
+          "graph_maxflow", "5", "Edmonds–Karp maximum flow");
+    check(eval("graph_trees(3;0-1,1-2,0-2)"), "graph_trees", "3",
+          "Kirchhoff spanning tree count");
+
+    // ------------------------------------------------ probability & statistics
+    check(eval("bayes(1/3,2/3;1/2,1/4)"), "bayes", "posterior=[1/2,1/2]",
+          "Bayes posterior");
+    check(eval("total_prob(1/3,2/3;1/2,1/4)"), "total_prob", "1/3",
+          "law of total probability");
+    check(eval("binom_pmf(10,5,1/2)"), "binom_pmf", "63/256",
+          "binomial PMF is exact");
+    check(eval("binom_cdf(10,5,1/2)"), "binom_cdf", "319/512",
+          "binomial CDF is exact");
+    check(eval("geom_pmf(3,1/2)"), "geom_pmf", "1/8", "geometric PMF");
+    check(eval("geom_cdf(3,1/2)"), "geom_cdf", "7/8", "geometric CDF");
+    check(eval("negbinom_pmf(3,2,1/2)"), "negbinom_pmf", "1/8",
+          "negative binomial PMF");
+    check(eval("hypergeom_pmf(10,5,3,2)"), "hypergeom_pmf", "5/12",
+          "hypergeometric PMF");
+    check(eval("mgf_binom(2,1/2)"), "mgf_binom", "1/4*(exp(t) + 1)^2",
+          "binomial MGF is symbolic and exact");
+
+    {
+        Json r = eval("binom_pmf(10,5,1/2)");
+        expect(flag(r, "closed_form") && !flag(r, "numeric_only"),
+               "an exact PMF is a closed form, never numeric-only");
+    }
+    // A numeric result is refused in StrictExact and reported with a clear
+    // diagnostic instead of a silent approximation.
+    {
+        Json r = eval("norm_cdf(1.96)");
+        expect(field(r, "diagnostic_code") ==
+                   "policy_violation.numeric_blocked_in_general_calc",
+               "StrictExact blocks a numeric-only normal CDF");
+    }
+    {
+        Json r = eval("norm_cdf(1.96)", "auto", "explicit_numeric");
+        expect(flag(r, "numeric_only") && !flag(r, "closed_form"),
+               "a normal CDF is numeric-only in explicit mode");
+        expect(std::fabs(std::stod(field(r, "result_expr")) -
+                         0.9750021048517795) < 1e-9,
+               "the normal CDF at 1.96");
+    }
+    {
+        Json r = eval("norm_quantile(0.975)", "auto", "explicit_numeric");
+        expect(flag(r, "numeric_only"), "a normal quantile is numeric-only");
+        expect(std::fabs(std::stod(field(r, "result_expr")) -
+                         1.959963984540054) < 1e-9,
+               "the 97.5th normal quantile");
+    }
+    {
+        Json r = eval("poisson_cdf(3,2)", "auto", "explicit_numeric");
+        expect(flag(r, "numeric_only"), "a Poisson CDF is numeric-only");
+    }
+    {
+        Json r = eval("t_cdf(2.228138851986274,10)", "auto",
+                      "explicit_numeric");
+        expect(flag(r, "numeric_only"), "a t CDF is numeric-only");
+        expect(std::fabs(std::stod(field(r, "result_expr")) - 0.975) < 1e-8,
+               "the t 97.5% point with 10 df");
+    }
+    {
+        Json r = eval("chi2_cdf(3.841458820694124,1)", "auto",
+                      "explicit_numeric");
+        expect(std::fabs(std::stod(field(r, "result_expr")) - 0.95) < 1e-8,
+               "the chi-square 95% point with 1 df");
+    }
+    {
+        Json r = eval("describe(2,4,4,4,5,5,7,9)", "auto", "explicit_numeric");
+        expect(flag(r, "numeric_only"), "descriptive statistics are numeric");
+        expect(field(r, "result_expr").find("mean=5") != std::string::npos,
+               "the sample mean is five");
+        expect(field(r, "result_expr").find("n=8") != std::string::npos,
+               "the sample size is reported");
+    }
+    {
+        Json r = eval("pearson(1,2,3,4,5;2,4,6,8,10)", "auto",
+                      "explicit_numeric");
+        expect(std::fabs(std::stod(field(r, "result_expr")) - 1.0) < 1e-9,
+               "a perfect line has Pearson r = 1");
+    }
+    {
+        Json r = eval("linreg(1,2,3,4,5;2,4,6,8,10)", "auto",
+                      "explicit_numeric");
+        expect(field(r, "result_expr").find("slope=2") != std::string::npos,
+               "the OLS slope is two");
+        expect(field(r, "result_expr").find("r2=1") != std::string::npos,
+               "a perfect line has R^2 = 1");
+    }
+    {
+        Json r = eval("ttest1(1,2,3,4,5;3)", "auto", "explicit_numeric");
+        expect(flag(r, "numeric_only"), "a t-test is numeric-only");
+        expect(field(r, "result_expr").find("statistic=0") != std::string::npos,
+               "the t statistic at the mean is zero");
+    }
+    {
+        Json r = eval("chisq_gof(10,20,30;20,20,20)", "auto",
+                      "explicit_numeric");
+        expect(field(r, "result_expr").find("statistic=10") != std::string::npos,
+               "the goodness-of-fit statistic");
+        expect(field(r, "result_expr").find("df=2") != std::string::npos,
+               "two degrees of freedom");
+    }
+    check(eval("moments(binomial;10,1/2)"), "moments",
+          "mean=5; variance=5/2; skewness=0; excess_kurtosis=-0.2",
+          "exact binomial moments");
+    {
+        Json r = eval("moments(binomial;10,1/2)");
+        expect(flag(r, "closed_form"), "exact moments are a closed form");
+        expect(field(r, "result_expr").find("variance=5/2") != std::string::npos,
+               "the binomial variance is exact");
+    }
+    {
+        Json r = eval("moments(poisson;4)", "auto", "explicit_numeric");
+        expect(flag(r, "numeric_only"), "Poisson moments are numeric-only");
+        expect(field(r, "result_expr").find("mean=4") != std::string::npos,
+               "the Poisson mean is lambda");
+    }
+    {
+        Json r = eval("markov(2;7/10,3/10;2/5,3/5)");
+        expect(flag(r, "closed_form") && !flag(r, "numeric_only"),
+               "a stationary distribution is exact");
+        expect(field(r, "result_expr").find("4/7") != std::string::npos,
+               "pi_1 = 4/7");
+        expect(field(r, "result_expr").find("3/7") != std::string::npos,
+               "pi_2 = 3/7");
+    }
+    {
+        Json r = eval("markov_power(2;7/10,3/10;2/5,3/5;2)");
+        expect(field(r, "result_expr").find("61/100") != std::string::npos,
+               "P^2[0][0] = 61/100");
+    }
+
     // ------------------------------------------------------------- polynomial
     check(eval("factor(x^2 - 1)", "factor"), "factor(x^2 - 1)", "(x - 1)*(x + 1)",
           "difference of squares");

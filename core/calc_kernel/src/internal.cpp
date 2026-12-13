@@ -104,7 +104,17 @@ bool isActionCall(const std::string& name) {
         "integrate", "int", "lim", "limit", "sum", "series", "product",
         "gcd", "lcm", "prime_factor", "factor_integer", "isprime", "sqrt",
         "root", "apart", "partial_fractions", "det", "inverse", "rank",
-        "transpose", "multiply", "product_matrix", "ode", "dsolve"};
+        "transpose", "multiply", "product_matrix", "ode", "dsolve",
+        "comb", "perm", "crt", "modinv", "stirling2", "bell", "catalan",
+        "partition", "recurrence", "truth_table", "graph_shortest",
+        "graph_mst", "graph_maxflow", "graph_trees",
+            "bayes", "total_prob", "binom_pmf", "binom_cdf", "geom_pmf",
+            "geom_cdf", "negbinom_pmf", "hypergeom_pmf", "poisson_pmf",
+            "poisson_cdf", "norm_pdf", "norm_cdf", "norm_quantile",
+            "gamma_cdf", "beta_cdf", "chi2_cdf", "t_cdf", "f_cdf",
+            "describe", "pearson", "spearman", "linreg", "ztest", "ttest1",
+            "ttest2", "chisq_gof", "chisq_ind", "anova", "ci_mean", "markov",
+            "markov_power", "mgf_binom", "moments",        };
     for (const char* n : kNames)
         if (name == n) return true;
     return false;

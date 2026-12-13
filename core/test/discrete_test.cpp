@@ -1,0 +1,500 @@
+// Exact discrete mathematics: combinatorics, number theory and recurrences.
+// Every expected value is an independent reference number, not a copy of an
+// engine intermediate.
+#include "infinit/discrete.hpp"
+
+#include "numeric.hpp"
+
+#include <cmath>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <string>
+#include <vector>
+
+using namespace infinit::discrete;
+
+static int failures = 0;
+
+static void expect(bool condition, const std::string& what) {
+    if (!condition) {
+        ++failures;
+        std::cout << "FAIL: " << what << "\n";
+    }
+}
+
+static void expectEq(long long actual, long long expected,
+                     const std::string& what) {
+    expect(actual == expected, what + " (got " + std::to_string(actual) +
+                                   ", want " + std::to_string(expected) + ")");
+}
+
+static double evalAt(const ode::Ex& expression, const std::string& var,
+                     double value) {
+    std::map<std::string, double> vars;
+    vars[var] = value;
+    bool ok = false;
+    const double result = ode::evalReal(expression, vars, &ok);
+    return ok ? result : std::numeric_limits<double>::quiet_NaN();
+}
+
+static void testCombinatorics() {
+    long long v = 0;
+    expect(safeBinomial(10, 3, &v), "C(10,3) is computed");
+    expectEq(v, 120, "C(10,3)");
+    expect(safeBinomial(52, 5, &v), "C(52,5) is computed");
+    expectEq(v, 2598960, "C(52,5)");
+    expect(safeBinomial(60, 30, &v), "C(60,30) fits int64");
+    expectEq(v, 118264581564861424LL, "C(60,30)");
+    expect(safeBinomial(10, 20, &v), "C(n,k>n) is zero");
+    expectEq(v, 0, "C(10,20)");
+    expect(!safeBinomial(200, 100, &v), "C(200,100) overflows loudly");
+    expect(!safeBinomial(-1, 0, &v), "a negative n is rejected");
+
+    expect(permutationCount(10, 3, &v), "P(10,3) is computed");
+    expectEq(v, 720, "P(10,3)");
+    expect(permutationCount(5, 6, &v) && v == 0, "P(5,6) is zero, not a refusal");
+    expect(!permutationCount(-1, 2, &v), "a negative permutation count is refused");
+
+    expect(multisetPermutationCount({3, 3, 2, 2}, &v),
+           "a multiset permutation is computed");
+    expectEq(v, 25200, "10!/(3!3!2!2!)");
+
+    expect(multisetCombinationCount(5, 3, &v), "C(n+k-1,k) is computed");
+    expectEq(v, 35, "C(7,3)");
+
+    expect(derangementCount(5, &v), "!5 is computed");
+    expectEq(v, 44, "!5");
+    expect(derangementCount(6, &v), "!6 is computed");
+    expectEq(v, 265, "!6");
+
+    expect(stirlingFirstKind(5, 2, &v), "s(5,2) is computed");
+    expectEq(v, -50, "s(5,2)");
+    expect(stirlingSecondKind(5, 2, &v), "S(5,2) is computed");
+    expectEq(v, 15, "S(5,2)");
+    expect(stirlingSecondKind(10, 5, &v), "S(10,5) is computed");
+    expectEq(v, 42525, "S(10,5)");
+
+    expect(stirlingFirstKind(5, 1, &v), "s(n,1) is computed");
+    expectEq(v, 24, "s(5,1) = 4!");
+    expect(stirlingFirstKind(4, 1, &v), "s(n,1) keeps its sign");
+    expectEq(v, -6, "s(4,1) = -3!");
+    expect(stirlingSecondKind(2000000000LL, 1, &v),
+           "S(n,1) is one for any n");
+    expectEq(v, 1, "S(2e9,1)");
+    expect(stirlingFirstKind(2000000000LL, 2000000000LL, &v),
+           "s(n,n) is one for any n");
+    expectEq(v, 1, "s(n,n)");
+    // A table indexed by n must never reach the allocator or wrap n + 1.
+    const long long huge = std::numeric_limits<long long>::max();
+    expect(!bellNumber(huge, &v), "a huge Bell index is refused");
+    expect(!partitionNumber(huge, &v), "a huge partition index is refused");
+    expect(!stirlingFirstKind(huge, 2, &v), "a huge Stirling index is refused");
+    expect(!stirlingSecondKind(huge, 2, &v), "a huge Stirling index is refused");
+
+    expect(bellNumber(5, &v), "B5 is computed");
+    expectEq(v, 52, "B5");
+    expect(bellNumber(10, &v), "B10 is computed");
+    expectEq(v, 115975, "B10");
+
+    expect(catalanNumber(10, &v), "C10 is computed");
+    expectEq(v, 16796, "Catalan(10)");
+
+    expect(partitionNumber(10, &v), "p(10) is computed");
+    expectEq(v, 42, "p(10)");
+    expect(partitionNumber(100, &v), "p(100) is computed");
+    expectEq(v, 190569292, "p(100)");
+
+    expect(ballotNumber(5, 3, &v), "the ballot number is computed");
+    expectEq(v, 28, "ballot(5,3)");
+    expect(ballotNumber(3, 5, &v) && v == 0, "ballot(3,5) is zero");
+
+    expect(inclusionExclusionUnion({24, 8, 2}, &v),
+           "inclusion-exclusion is computed");
+    expectEq(v, 18, "24 - 8 + 2");
+}
+
+static void testNumberTheory() {
+    long long g = 0, x = 0, y = 0;
+    expect(extendedGcd(240, 46, &g, &x, &y), "extended gcd is computed");
+    expectEq(g, 2, "gcd(240,46)");
+    expectEq(240 * x + 46 * y, 2, "the Bezout identity holds");
+
+    long long v = 0;
+    expect(modPow(2, 10, 1000, &v), "modular exponentiation is computed");
+    expectEq(v, 24, "2^10 mod 1000");
+    expect(modInverse(3, 11, &v), "the modular inverse exists");
+    expectEq(v, 4, "3^-1 mod 11");
+
+    Congruence c;
+    expect(solveLinearCongruence(4, 2, 6, &c), "a linear congruence is solved");
+    expectEq(c.rem, 2, "4x=2 mod 6 has x=2");
+    expectEq(c.mod, 3, "the solution class has modulus 3");
+
+    expect(solveGeneralCRT({{2, 3}, {3, 5}}, &c), "CRT with coprime moduli");
+    expectEq(c.rem, 8, "x = 8 mod 15");
+    expectEq(c.mod, 15, "CRT modulus 15");
+    expect(solveGeneralCRT({{1, 4}, {3, 6}}, &c),
+           "CRT with non-coprime moduli");
+    expectEq(c.rem, 9, "x = 9 mod 12");
+    expectEq(c.mod, 12, "CRT modulus 12");
+    expect(!solveGeneralCRT({{0, 2}, {1, 4}}, &c),
+           "an inconsistent CRT system is refused");
+
+    expect(isPrime(2305843009213693951ULL), "2^61-1 is prime");
+    expect(!isPrime(2305843009213693953ULL), "the next number is composite");
+    expect(!isPrime(1), "1 is not prime");
+
+    std::map<long long, int> factors;
+    expect(factorize(360, &factors), "360 is factorized");
+    expect(factors[2] == 3 && factors[3] == 2 && factors[5] == 1,
+           "360 = 2^3 * 3^2 * 5");
+    expect(factorize(1000003LL * 1000033LL, &factors),
+           "a product of two large primes is factorized");
+    expect(factors.size() == 2, "Pollard's Rho finds both factors");
+
+    expect(eulerPhi(36, &v), "phi(36) is computed");
+    expectEq(v, 12, "phi(36)");
+    expect(carmichaelLambda(36, &v), "lambda(36) is computed");
+    expectEq(v, 6, "lambda(36)");
+
+    expect(legendreSymbol(2, 7) == 1, "(2/7) = 1");
+    expect(legendreSymbol(3, 7) == -1, "(3/7) = -1");
+    expect(jacobiSymbol(2, 15) == 1, "(2/15) = 1");
+
+    expect(primitiveRoot(7, &v), "a primitive root mod 7 exists");
+    expectEq(v, 3, "the smallest primitive root mod 7 is 3");
+
+    expect(fibonacciNumber(90, &v), "F90 is computed");
+    expectEq(v, 2880067194370816120LL, "F90");
+    expect(fibonacciNumber(92, &v), "F92 fits int64");
+    expectEq(v, 7540113804746346429LL, "F92");
+    expect(!fibonacciNumber(93, &v), "F93 overflows loudly");
+    expect(lucasNumber(10, &v), "L10 is computed");
+    expectEq(v, 123, "L10");
+}
+
+static void testRecurrences() {
+    using ode::Rational;
+    Rational r(0);
+
+    const std::vector<Rational> fib_c{1, 1};
+    const std::vector<Rational> fib_i{0, 1};
+    expect(linearRecurrenceNth(fib_c, fib_i, 10, &r), "F10 is computed");
+    expect(r == Rational(55), "F10 = 55");
+    expect(linearRecurrenceNth(fib_c, fib_i, 90, &r), "F90 is computed");
+    expect(r == Rational(2880067194370816120LL), "the recurrence matches F90");
+
+    const std::vector<Rational> repeated_c{3, -3, 1};
+    const std::vector<Rational> repeated_i{1, 4, 9};
+    expect(linearRecurrenceNth(repeated_c, repeated_i, 10, &r),
+           "the repeated-root recurrence is evaluated");
+    expect(r == Rational(121), "(n+1)^2 at n=10");
+
+    ClosedForm fib = solveLinearRecurrence(fib_c, fib_i);
+    expect(fib.ok, "Fibonacci has a closed form");
+    expect(!fib.plain.empty(), "the Fibonacci closed form is printable");
+    expect(std::fabs(evalAt(fib.expression, "n", 10) - 55.0) < 1e-6,
+           "the Fibonacci closed form gives 55 at n=10");
+    expect(std::fabs(evalAt(fib.expression, "n", 20) - 6765.0) < 1e-6,
+           "the Fibonacci closed form gives 6765 at n=20");
+
+    ClosedForm repeated = solveLinearRecurrence(repeated_c, repeated_i);
+    expect(repeated.ok, "the repeated-root recurrence has a closed form");
+    expect(std::fabs(evalAt(repeated.expression, "n", 10) - 121.0) < 1e-6,
+           "the repeated-root closed form gives 121 at n=10");
+
+    ClosedForm geometric = solveLinearRecurrence({2}, {1});
+    expect(geometric.ok, "a_n = 2 a_{n-1} has a closed form");
+    expect(std::fabs(evalAt(geometric.expression, "n", 20) - 1048576.0) < 1e-6,
+           "the geometric closed form gives 2^20");
+
+    ClosedForm complex = solveLinearRecurrence({0, -1}, {1, 0});
+    expect(complex.ok, "a_n = -a_{n-2} has a complex-root closed form");
+    expect(std::fabs(evalAt(complex.expression, "n", 10) - (-1.0)) < 1e-6,
+           "cos(5*pi) = -1");
+
+    // A general complex pair, not just the case where the sine coefficient
+    // vanishes: a_n = 2a_{n-1} - 2a_{n-2} has roots 1 ± i.
+    ClosedForm rotated = solveLinearRecurrence({2, -2}, {1, 0});
+    expect(rotated.ok, "a_n = 2a_{n-1} - 2a_{n-2} has a closed form");
+    expect(std::fabs(evalAt(rotated.expression, "n", 2) - (-2.0)) < 1e-9,
+           "the complex closed form gives -2 at n=2");
+    expect(std::fabs(evalAt(rotated.expression, "n", 4) - (-4.0)) < 1e-9,
+           "the complex closed form gives -4 at n=4");
+
+    // The rotation angle is acos(-p/2 / r); a two-argument acos silently
+    // evaluated to acos(1) = 0 and divided by sin(0).
+    ClosedForm spiral = solveLinearRecurrence({-2, -2}, {2, -4});
+    expect(spiral.ok, "a_n = -2a_{n-1} - 2a_{n-2} has a closed form");
+    expect(std::fabs(evalAt(spiral.expression, "n", 5) - 16.0) < 1e-9,
+           "the spiral closed form gives 16 at n=5");
+
+    // A characteristic value outside int64 must be refused, never thrown.
+    ClosedForm refused = solveLinearRecurrence(
+        {Rational(1LL << 62), Rational(1LL << 62)}, {Rational(1), Rational(1)});
+    expect(!refused.ok, "an overflowing characteristic is refused, not thrown");
+
+    const long long mod = 1000000007LL;
+    std::vector<long long> sequence;
+    long long a = 0, b = 1;
+    for (int i = 0; i < 24; ++i) {
+        sequence.push_back(a);
+        const long long next = (a + b) % mod;
+        a = b;
+        b = next;
+    }
+    const auto found = berlekampMassey(sequence, mod);
+    expect(found.size() == 2 && found[0] == 1 && found[1] == 1,
+           "Berlekamp–Massey recovers Fibonacci");
+
+    std::vector<Rational> exact;
+    for (int i = 0; i < 16; ++i) exact.push_back(Rational(sequence[static_cast<std::size_t>(i)]));
+    const auto rational_found = berlekampMasseyRational(exact);
+    expect(rational_found.size() == 2 && rational_found[0] == Rational(1) &&
+               rational_found[1] == Rational(1),
+           "exact Berlekamp–Massey recovers Fibonacci");
+
+    std::vector<Rational> p, q;
+    expect(recurrenceGeneratingFunction(fib_c, fib_i, &p, &q),
+           "the Fibonacci generating function is built");
+    expect(q.size() == 3 && q[0] == Rational(1) && q[1] == Rational(-1) &&
+               q[2] == Rational(-1),
+           "Q(x) = 1 - x - x^2");
+    expect(p.size() == 2 && p[0] == Rational(0) && p[1] == Rational(1),
+           "P(x) = x");
+}
+
+static void testLogic() {
+    infinit::discrete::TruthTable table;
+    std::string error;
+    expect(truthTable("a & b", &table, &error), "a & b has a truth table");
+    expect(table.variables.size() == 2, "two variables are recognised");
+    expect(table.outputs == std::vector<int>({0, 0, 0, 1}), "AND truth table");
+    expect(table.satisfiable && !table.tautology && !table.contradiction,
+           "AND is satisfiable but not a tautology");
+
+    expect(truthTable("a | !a", &table, &error), "a | !a has a truth table");
+    expect(table.tautology, "a | !a is a tautology");
+    expect(table.outputs == std::vector<int>({1, 1}),
+           "excluded middle is true on every row");
+
+    expect(truthTable("a & !a", &table, &error), "a & !a has a truth table");
+    expect(table.contradiction, "a & !a is a contradiction");
+
+    expect(truthTable("a ^ b", &table, &error), "XOR has a truth table");
+    expect(canonicalDnf(table) == "!a & b | a & !b", "XOR canonical DNF");
+    expect(minimalSop(table) == "!a & b | a & !b", "XOR minimal SOP");
+
+    expect(truthTable("a & b | a & !b", &table, &error),
+           "the redundant formula has a truth table");
+    expect(minimalSop(table) == "a", "Quine–McCluskey removes the b literal");
+
+    expect(truthTable("a | b & c", &table, &error), "precedence parses");
+    expect(table.variables.size() == 3, "three variables are recognised");
+    // a | (b & c): false only for 000.
+    expect(table.outputs[0] == 0 && table.outputs[1] == 0 &&
+               table.outputs[2] == 0,
+           "the rows without a and without b&c are false");
+    expect(table.outputs[3] == 1 && table.outputs[4] == 1 &&
+               table.outputs[7] == 1,
+           "a or b&c makes the formula true");
+
+    expect(truthTable("(a -> b) <-> (!a | b)", &table, &error),
+           "implication equivalence parses");
+    expect(table.tautology, "(a -> b) <-> (!a | b) is a tautology");
+
+    std::string longFormula;
+    for (int i = 0; i < 13; ++i) {
+        if (i) longFormula += " & ";
+        longFormula += "v" + std::to_string(i);
+    }
+    expect(!truthTable(longFormula, &table, &error),
+           "more than twelve variables is refused");
+}
+
+static void testRelations() {
+    using Matrix = std::vector<std::vector<int>>;
+    infinit::discrete::RelationAnalysis analysis;
+
+    Matrix equivalence = {{1, 1, 0}, {1, 1, 0}, {0, 0, 1}};
+    expect(analyzeRelation(equivalence, &analysis), "equivalence is analysed");
+    expect(analysis.equivalence, "the relation is an equivalence");
+    expect(analysis.equivalenceClasses.size() == 2,
+           "there are two equivalence classes");
+    expect(analysis.equivalenceClasses[0] == std::vector<int>({0, 1}),
+           "the first class is {0,1}");
+
+    Matrix divisibility = {
+        {1, 1, 1, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}, {0, 0, 0, 1}};
+    expect(analyzeRelation(divisibility, &analysis), "a poset is analysed");
+    expect(analysis.partialOrder, "divisibility is a partial order");
+    expect(!analysis.totalOrder, "divisibility is not a total order");
+    expect(analysis.minimal == std::vector<int>({0}), "1 is the least element");
+    expect(analysis.greatest == std::vector<int>({3}), "6 is the greatest");
+    expect(analysis.hasseEdges.size() == 4, "the Hasse diagram has four covers");
+    expect(analysis.lattice, "the divisor lattice is a lattice");
+
+    Matrix chain = {{1, 1, 1}, {0, 1, 1}, {0, 0, 1}};
+    expect(analyzeRelation(chain, &analysis), "a chain is analysed");
+    expect(analysis.totalOrder && analysis.lattice, "a chain is a total order");
+
+    Matrix closure = {{0, 1, 0}, {0, 0, 1}, {0, 0, 0}};
+    expect(analyzeRelation(closure, &analysis), "a closure is analysed");
+    expect(analysis.transitiveClosure[0][2] == 1, "Warshall adds 0 -> 2");
+    expect(!analysis.transitive, "the original relation is not transitive");
+
+    // Warshall is cubic; an enormous matrix is refused rather than left to
+    // run for hours.
+    Matrix oversized(600, std::vector<int>(600, 0));
+    expect(!analyzeRelation(oversized, &analysis),
+           "a 600x600 relation is refused");
+}
+
+static void testGraphSizeGuards() {
+    const int huge = std::numeric_limits<int>::max();
+    std::vector<long long> distance;
+    std::vector<int> parent;
+    expect(!dijkstra(huge, {}, 0, &distance, &parent),
+           "dijkstra refuses an impossible vertex count");
+    expect(!bellmanFord(huge, {}, 0, &distance, &parent, nullptr),
+           "bellman-Ford refuses an impossible vertex count");
+    expect(!isConnectedUndirected(huge, {}),
+           "connectivity refuses an impossible vertex count");
+    expect(stronglyConnectedComponents(huge, {}).empty(),
+           "SCC refuses an impossible vertex count");
+    bool flag = false;
+    expect(!isBipartite(huge, {}, &flag),
+           "bipartiteness refuses an impossible vertex count");
+    expect(!hasEulerianCircuit(huge, {}, &flag),
+           "Euler refuses an impossible vertex count");
+    long long trees = 0;
+    expect(!kirchhoffSpanningTrees(huge, {}, &trees),
+           "Kirchhoff refuses an impossible vertex count");
+}
+
+static void expectDist(const std::vector<long long>& values,
+                       const std::vector<long long>& expected,
+                       const std::string& what) {
+    expect(values == expected, what);
+}
+
+static void testGraphs() {
+    using infinit::discrete::WeightedEdge;
+    using Edge = std::pair<int, int>;
+    std::vector<long long> distance;
+    std::vector<int> parent;
+
+    std::vector<WeightedEdge> shortest = {
+        {0, 1, 1}, {1, 2, 2}, {0, 2, 5}, {2, 3, 1}};
+    expect(dijkstra(4, shortest, 0, &distance, &parent), "Dijkstra runs");
+    expectDist(distance, {0, 1, 3, 4}, "Dijkstra distances");
+    expect(parent[2] == 1, "the shortest path to 2 goes through 1");
+    expect(!dijkstra(4, {{0, 1, -1}}, 0, &distance, &parent),
+           "a negative edge is refused by Dijkstra");
+
+    bool negative = false;
+    std::vector<WeightedEdge> negative_edges = {{0, 1, 2}, {1, 2, -1}};
+    expect(bellmanFord(4, negative_edges, 0, &distance, &parent, &negative),
+           "Bellman–Ford runs");
+    expect(!negative, "there is no negative cycle");
+    expectDist(distance, {0, 2, 1, std::numeric_limits<long long>::max()},
+               "Bellman–Ford distances");
+    std::vector<WeightedEdge> cycle = {{0, 1, 1}, {1, 0, -2}};
+    expect(bellmanFord(2, cycle, 0, &distance, &parent, &negative),
+           "Bellman–Ford detects a reachable cycle");
+    expect(negative, "the negative cycle is reported");
+
+    std::vector<WeightedEdge> square = {
+        {0, 1, 1}, {1, 2, 2}, {2, 3, 3}, {0, 3, 4}};
+    std::vector<WeightedEdge> tree;
+    long long total = 0;
+    expect(kruskal(4, square, &tree, &total), "Kruskal builds a spanning tree");
+    expectEq(total, 6, "the minimum spanning weight");
+    expect(tree.size() == 3, "the tree has n-1 edges");
+
+    std::vector<infinit::discrete::FlowEdge> flow_edges = {
+        {0, 1, 3, 0}, {0, 2, 2, 0}, {1, 2, 1, 0},
+        {1, 3, 2, 0}, {2, 3, 3, 0}};
+    long long flow = 0;
+    expect(edmondsKarp(4, &flow_edges, 0, 3, &flow), "Edmonds–Karp runs");
+    expectEq(flow, 5, "the maximum flow is 5");
+
+    auto components = stronglyConnectedComponents(
+        4, {{0, 1}, {1, 2}, {2, 0}, {2, 3}});
+    expect(components.size() == 2, "there are two strongly connected components");
+    expect(components[0] == std::vector<int>({0, 1, 2}),
+           "the cycle is one component");
+
+    auto bridges = infinit::discrete::bridges(4, {{0, 1}, {1, 2}, {2, 3}});
+    expect(bridges.size() == 3, "a path has three bridges");
+    auto cyclic = infinit::discrete::bridges(3, {{0, 1}, {1, 2}, {2, 0}});
+    expect(cyclic.empty(), "a triangle has no bridge");
+
+    expect(isConnectedUndirected(4, {{0, 1}, {1, 2}, {2, 3}}),
+           "a path is connected");
+    expect(!isConnectedUndirected(3, {{0, 1}}), "an isolated vertex disconnects");
+
+    std::vector<std::vector<long long>> k4(4, std::vector<long long>(4, 0));
+    std::vector<std::vector<long long>> c4(4, std::vector<long long>(4, 0));
+    for (int i = 0; i < 4; ++i)
+        for (int j = i + 1; j < 4; ++j) {
+            k4[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] = 1;
+            k4[static_cast<std::size_t>(j)][static_cast<std::size_t>(i)] = 1;
+        }
+    for (int i = 0; i < 4; ++i) {
+        const int j = (i + 1) % 4;
+        c4[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] = 1;
+        c4[static_cast<std::size_t>(j)][static_cast<std::size_t>(i)] = 1;
+    }
+    long long trees = 0;
+    expect(kirchhoffSpanningTrees(4, k4, &trees), "K4 is counted");
+    expectEq(trees, 16, "K4 has 16 spanning trees");
+    expect(kirchhoffSpanningTrees(4, c4, &trees), "C4 is counted");
+    expectEq(trees, 4, "C4 has 4 spanning trees");
+
+    bool flag = false;
+    expect(hasEulerianCircuit(3, {{0, 1}, {1, 2}, {2, 0}}, &flag),
+           "Eulerian check runs");
+    expect(flag, "a triangle is Eulerian");
+    expect(hasEulerianCircuit(3, {{0, 1}, {1, 2}}, &flag), "path check runs");
+    expect(!flag, "a path is not Eulerian");
+    expect(hasEulerianCircuit(4, {{0, 1}, {1, 2}, {2, 0}}, &flag),
+           "an Eulerian triangle with an isolated vertex");
+    expect(flag, "isolated vertices do not break an Eulerian circuit");
+
+    expect(isBipartite(4, {{0, 1}, {1, 2}, {2, 3}, {3, 0}}, &flag),
+           "bipartite check runs");
+    expect(flag, "C4 is bipartite");
+    expect(isBipartite(3, {{0, 1}, {1, 2}, {2, 0}}, &flag),
+           "triangle check runs");
+    expect(!flag, "a triangle is not bipartite");
+
+    expectEq(chromaticNumberSmall(3, {{0, 1}, {1, 2}, {2, 0}}), 3,
+             "the chromatic number of K3");
+    expectEq(chromaticNumberSmall(4, {{0, 1}, {1, 2}, {2, 3}, {3, 0}}), 2,
+             "the chromatic number of C4");
+
+    expect(hasHamiltonianCycle(4, {{0, 1}, {1, 2}, {2, 3}, {3, 0}}, &flag),
+           "Hamiltonian check runs");
+    expect(flag, "C4 has a Hamiltonian cycle");
+    expect(hasHamiltonianCycle(4, {{0, 1}, {0, 2}, {0, 3}}, &flag),
+           "star check runs");
+    expect(!flag, "a star has no Hamiltonian cycle");
+}
+
+int main() {
+    testCombinatorics();
+    testNumberTheory();
+    testRecurrences();
+    testLogic();
+    testRelations();
+    testGraphSizeGuards();
+    testGraphs();
+    if (failures == 0) {
+        std::cout << "discrete_test: all checks passed\n";
+        return 0;
+    }
+    std::cout << "discrete_test: " << failures << " failure(s)\n";
+    return 1;
+}

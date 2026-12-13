@@ -3919,9 +3919,130 @@ Ex parseODE(const std::string& input, const std::string& x, std::string* dep) {
 
 bool isClosedForm(const Ex& e) { return !hasUnevaluatedIntegral(e); }
 
-std::string typeNameFa(const std::string&) { return std::string(); }
+namespace {
 
-std::string typeNameEn(const std::string&) { return std::string(); }
+// Human-readable names for the result types the engine can report.  The UI
+// prefers its own translation (`ui.type.*`) and falls back to these strings,
+// so a missing translation must never produce an empty badge.  The table is
+// immutable and shared by every thread.
+struct TypeName {
+    const char* id;
+    const char* en;
+};
+
+constexpr TypeName kTypeNames[] = {
+    {"separable", "Separable"},
+    {"linear", "First-order linear"},
+    {"bernoulli", "Bernoulli"},
+    {"exact", "Exact"},
+    {"homogeneous", "Homogeneous"},
+    {"integrating_factor", "Integrating factor"},
+    {"riccati", "Riccati"},
+    {"clairaut", "Clairaut"},
+    {"lagrange", "Lagrange"},
+    {"envelope", "Envelope of a family"},
+    {"quadrature", "Quadrature"},
+    {"direct_integration", "Direct integration"},
+    {"linear_sub", "Linear substitution"},
+    // Higher-order ODEs.
+    {"linear_cc", "Linear, constant coefficients"},
+    {"linear_higher", "Linear higher order"},
+    {"higher_order", "Higher order"},
+    {"reduction_missing_x", "Reduction (x missing)"},
+    {"reduction_missing_y", "Reduction (y missing)"},
+    {"degenerate", "Degenerate (non-hyperbolic)"},
+    {"wronskian", "Wronskian"},
+    {"series", "Series solution"},
+    // Numerical and applied solvers.
+    {"numeric_first_order", "Numerical first order"},
+    {"numeric_second_order", "Numerical second order"},
+    {"numeric_higher_order", "Numerical higher order"},
+    {"predator_prey", "Predator-prey system"},
+    {"critical_points", "Critical points & stability"},
+    {"unclassified", "Unclassified"},
+    // Equilibrium classification.
+    {"saddle", "Saddle"},
+    {"center", "Centre"},
+    {"stable_node", "Stable node"},
+    {"unstable_node", "Unstable node"},
+    {"stable_spiral", "Stable spiral"},
+    {"unstable_spiral", "Unstable spiral"},
+    {"stable_degenerate_node", "Stable degenerate node"},
+    {"unstable_degenerate_node", "Unstable degenerate node"},
+    {"oblique", "Oblique trajectories"},
+    {"orthogonal", "Orthogonal trajectories"},
+    // Calculus workbenches.
+    {"behaviour", "Function behaviour"},
+    {"tangent", "Tangent line"},
+    {"optimize", "Optimisation"},
+    {"related_rates", "Related rates"},
+    {"mvt", "Mean value theorem"},
+    {"cauchy", "Cauchy's mean value theorem"},
+    {"lhopital", "L'Hopital's rule"},
+    {"maclaurin", "Maclaurin series"},
+    {"taylor", "Taylor series"},
+    {"arc_length", "Arc length"},
+    {"volume", "Volume of revolution"},
+    {"area", "Area between two curves"},
+    {"partial", "Partial derivative"},
+    {"derivative", "Derivative"},
+    {"derivative_implicit", "Implicit derivative"},
+    {"integral", "Indefinite integral"},
+    {"integral_definite", "Definite integral"},
+    {"integral_multiple", "Multiple integral"},
+    {"integral_multiple_definite", "Definite multiple integral"},
+    {"limit", "Limit"},
+    {"continuity", "Continuity"},
+    // Algebra and linear algebra.
+    {"equation", "Equation solution"},
+    {"expression", "Simplified expression"},
+    {"factored", "Factored form"},
+    {"matrix", "Matrix"},
+    {"format", "Formatted expression"},
+    {"parse", "Parsed expression"},
+    {"linear_system", "Linear system"},
+    // PDE classification.
+    {"pde_hyperbolic", "Hyperbolic PDE"},
+    {"pde_elliptic", "Elliptic PDE"},
+    {"pde_parabolic", "Parabolic PDE"},
+    {"heat", "Heat equation"},
+    {"wave", "Wave equation"},
+    {"laplace", "Laplace transform"},
+    {"laplace_pde", "Laplace equation"},
+    {"inverse_laplace", "Inverse Laplace transform"},
+    {"fourier_series", "Fourier series"},
+    // Numerical ODE methods and applied models.
+    {"euler", "Euler method"},
+    {"heun", "Improved Euler (Heun)"},
+    {"rk4", "Runge-Kutta (RK4)"},
+    {"growth_decay", "Exponential growth or decay"},
+    {"cooling", "Newton's law of cooling"},
+    {"logistic", "Logistic growth"},
+    {"mixing", "Mixing problem"},
+    {"spring_mass", "Spring-mass system"},
+    {"circuit", "Electrical circuit"},
+    {"falling_body", "Falling body with linear drag"},
+};
+
+const TypeName* findTypeName(const std::string& id) {
+    for (const TypeName& entry : kTypeNames)
+        if (id == entry.id) return &entry;
+    return nullptr;
+}
+
+} // namespace
+
+std::string typeNameFa(const std::string& id) {
+    // The engine is language-free: Persian labels ship in the app catalogue
+    // (`ui.type.*`), which the UI consults before falling back to these names.
+    (void)id;
+    return std::string();
+}
+
+std::string typeNameEn(const std::string& id) {
+    const TypeName* entry = findTypeName(id);
+    return entry ? std::string(entry->en) : std::string();
+}
 
 namespace {
 struct InitialCondition {

@@ -24,7 +24,26 @@ std::string normaliseAction(std::string action) {
         action == "inequality" || action == "roots" || action == "differentiate" ||
         action == "integrate" || action == "limit" || action == "sum" ||
         action == "product" || action == "prime_factor" || action == "isprime" ||
-        action == "gcd" || action == "lcm" || action == "matrix" || action == "ode")
+        action == "gcd" || action == "lcm" || action == "matrix" || action == "ode" ||
+        action == "comb" || action == "perm" || action == "crt" ||
+        action == "modinv" || action == "stirling2" || action == "bell" ||
+        action == "catalan" || action == "partition" || action == "recurrence" ||
+        action == "truth_table" || action == "graph_shortest" ||
+        action == "graph_mst" || action == "graph_maxflow" ||
+        action == "graph_trees" || action == "bayes" ||
+        action == "total_prob" || action == "binom_pmf" ||
+        action == "binom_cdf" || action == "geom_pmf" || action == "geom_cdf" ||
+        action == "negbinom_pmf" || action == "hypergeom_pmf" ||
+        action == "poisson_pmf" || action == "poisson_cdf" ||
+        action == "norm_pdf" || action == "norm_cdf" ||
+        action == "norm_quantile" || action == "gamma_cdf" ||
+        action == "beta_cdf" || action == "chi2_cdf" || action == "t_cdf" ||
+        action == "f_cdf" || action == "describe" || action == "pearson" ||
+        action == "spearman" || action == "linreg" || action == "ztest" ||
+        action == "ttest1" || action == "ttest2" || action == "chisq_gof" ||
+        action == "chisq_ind" || action == "anova" || action == "ci_mean" ||
+        action == "markov" || action == "markov_power" ||
+        action == "mgf_binom" || action == "moments")
         return action;
     return {};
 }
@@ -52,6 +71,23 @@ std::string resolveAction(const SolveRequest& req, const ParsedInput& p) {
             c == "multiply" || c == "product_matrix")
             return "matrix";
         if (c == "ode" || c == "dsolve") return "ode";
+        if (c == "comb" || c == "perm" || c == "crt" || c == "modinv" ||
+            c == "stirling2" || c == "bell" || c == "catalan" ||
+            c == "partition" || c == "recurrence" || c == "truth_table" ||
+            c == "graph_shortest" || c == "graph_mst" ||
+            c == "graph_maxflow" || c == "graph_trees" || c == "bayes" ||
+            c == "total_prob" || c == "binom_pmf" || c == "binom_cdf" ||
+            c == "geom_pmf" || c == "geom_cdf" || c == "negbinom_pmf" ||
+            c == "hypergeom_pmf" || c == "poisson_pmf" || c == "poisson_cdf" ||
+            c == "norm_pdf" || c == "norm_cdf" || c == "norm_quantile" ||
+            c == "gamma_cdf" || c == "beta_cdf" || c == "chi2_cdf" ||
+            c == "t_cdf" || c == "f_cdf" || c == "describe" ||
+            c == "pearson" || c == "spearman" || c == "linreg" ||
+            c == "ztest" || c == "ttest1" || c == "ttest2" ||
+            c == "chisq_gof" || c == "chisq_ind" || c == "anova" ||
+            c == "ci_mean" || c == "markov" || c == "markov_power" ||
+            c == "mgf_binom" || c == "moments")
+            return c;
     }
     if (p.is_relation)
         return p.relation == "=" ? "solve" : "inequality";
@@ -129,6 +165,7 @@ std::string evalJson(const std::string& request_json) {
         built.register_plugin(makePolyAlgebraPlugin());
         built.register_plugin(makeTrigFuPlugin());
         built.register_plugin(makeNumberTheoryPlugin());
+        built.register_plugin(makeDiscreteProbabilityPlugin());
         built.register_plugin(makeWorkbenchBridgePlugin());
         return built;
     }();
