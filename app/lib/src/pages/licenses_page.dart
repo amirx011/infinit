@@ -23,6 +23,7 @@ class LicencesPage extends StatefulWidget {
 
 class _LicencesPageState extends State<LicencesPage> {
   String? _appLicence;
+  String? _studyNotices;
 
   @override
   void initState() {
@@ -32,8 +33,12 @@ class _LicencesPageState extends State<LicencesPage> {
 
   Future<void> _load() async {
     final app = await _read('assets/legal/LICENSE');
+    final study = await _read('assets/legal/STUDY_NOTICES.txt');
     if (!mounted) return;
-    setState(() => _appLicence = app);
+    setState(() {
+      _appLicence = app;
+      _studyNotices = study;
+    });
   }
 
   Future<String?> _read(String asset) async {
@@ -125,6 +130,39 @@ class _LicencesPageState extends State<LicencesPage> {
                         const SizedBox(height: OdeSpace.sm),
                         Text(
                           l.t('ui.licences_font_note'),
+                          style: theme.bodySmall?.copyWith(color: c.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: OdeSpace.md),
+                  _card(
+                    icon: Icons.menu_book_outlined,
+                    title: l.t('ui.licences_study'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'three.js · React · htm',
+                                style: theme.bodyMedium,
+                              ),
+                            ),
+                            if (_studyNotices != null)
+                              TextButton(
+                                onPressed: () => _show(
+                                  l.t('ui.licences_study_notice'),
+                                  _studyNotices!,
+                                ),
+                                child: Text(l.t('ui.licences_view')),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: OdeSpace.sm),
+                        Text(
+                          l.t('ui.licences_study_note'),
                           style: theme.bodySmall?.copyWith(color: c.muted),
                         ),
                       ],

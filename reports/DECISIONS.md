@@ -1273,3 +1273,27 @@ the same rows in place. The rows are removed from the tree while closed (an
 `AnimatedSize`, not a cross-fade) so screen readers and `find.text` do not see
 hidden examples. The header uses the section-label type scale, so the card still
 lines up with Areas above it.
+
+## D-121 — The study library source moves to a private repository
+
+The site source (articles, build, scenes, tests) now lives in the private
+`amirx011/infinit-study` repository. The public repo keeps the placeholder,
+`scripts/stage_study_site.sh`, `scripts/audit/check_study_site.sh` and
+`docs/study/library.md`. Every release downloads the pinned `STUDY_SITE_REF`
+asset, verifies its SHA-256 with `STUDY_REPO_TOKEN`, and runs
+`RELEASE=1 check_study_site.sh` before Flutter builds, so a placeholder cannot
+ship. Public pull requests skip the five real-site tests with a clear message;
+`main` and releases run the full suite. The library inside a published APK is
+still plain, extractable HTML: this is a maintenance boundary, not content
+protection.
+
+## D-122 — Twelve study demos share one geometry layer and one poster
+
+Each demo is a pure module returning lines, meshes, points and arrows. The build
+projects that data to a static SVG poster and the runtime feeds the same data to
+three.js, so a scene is described once and a device without WebGL2 still sees
+the figure. Each scene carries its own yaw, pitch and field of view, and the
+camera distance is solved from the geometry's bounds instead of tuned by hand.
+Demos mount lazily, render on demand, and dispose every renderer resource,
+observer and listener. Rotation is opt-in and disabled under
+`prefers-reduced-motion`; drag, wheel and a real Reset button remain.

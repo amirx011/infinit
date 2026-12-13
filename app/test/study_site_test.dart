@@ -47,12 +47,22 @@ void main() {
     'geom_projective',
   ];
 
+  final siteFile = File('assets/study/study_site.html');
+  final hasRealSite =
+      siteFile.existsSync() &&
+      siteFile.lengthSync() >= 900 * 1024 &&
+      !siteFile.readAsStringSync().contains('infinit-placeholder');
+  final siteSkip = hasRealSite
+      ? false
+      : 'study library not staged; run scripts/stage_study_site.sh';
+
   test('the bundled study site is one offline, complete document', () {
     final file = File('assets/study/study_site.html');
     expect(file.existsSync(), isTrue, reason: 'run site/build.mjs');
     final html = file.readAsStringSync();
 
     expect(html.length, greaterThan(600000));
+    expect(html.length, lessThan(2200 * 1024));
     expect(html, contains('<html'));
     expect(html, contains('"id":"derivative"'));
 
@@ -69,7 +79,44 @@ void main() {
     expect(html, isNot(contains('lang-banner')));
     expect(html, isNot(contains('English edition')));
     expect(html, contains('<html lang="en" dir="ltr"'));
-  });
+  }, skip: siteSkip);
+
+  test('every study demo ships its scene and its offline poster', () {
+    final file = File('assets/study/study_site.html');
+    expect(file.existsSync(), isTrue, reason: 'run site/build.mjs');
+    final html = file.readAsStringSync();
+
+    final demos = RegExp(r'"demo":\{"scene":"([a-z0-9-]+)"')
+        .allMatches(html)
+        .map((match) => match.group(1)!)
+        .toList();
+    expect(demos, hasLength(12));
+    expect(demos.toSet(), hasLength(12));
+    expect(
+      demos.toSet(),
+      containsAll(<String>[
+        'surface-tangent',
+        'frenet-frame',
+        'conic-slice',
+        'det-volume',
+        'matrix-grid',
+        'span-plane',
+        'projection',
+        'phase-portrait',
+        'damped-orbit',
+        'solid-revolution',
+        'slope-field-3d',
+        'geodesic',
+      ]),
+    );
+
+    expect(html, contains('window.__INFINIT_SCENES__'));
+    expect(html, contains('webglcontextlost'));
+    expect(html, contains('prefers-reduced-motion'));
+    expect(html, contains('--demo-a:'));
+    expect(html, contains('demo-poster'));
+    expect(html, contains('three.js r187 | MIT'));
+  }, skip: siteSkip);
 
   test(
     'stages the site once per version and reuses the stamped copy',
@@ -101,6 +148,7 @@ void main() {
       expect(reused.path, file.path);
       expect(reused.readAsStringSync(), contains('offline test page'));
     },
+    skip: siteSkip,
   );
 
   test('serves the study file over loopback and shuts down cleanly', () async {
@@ -151,7 +199,7 @@ void main() {
       _rawRequest(base.host, base.port, '/study_site.html'),
       throwsA(isA<SocketException>()),
     );
-  });
+  }, skip: siteSkip);
 
   test('reuses the loopback origin across relaunches', () async {
     final root = await Directory.systemTemp.createTemp('infinit-study-');
@@ -173,6 +221,33 @@ void main() {
     // A stable origin is what keeps `localStorage` reading progress across
     // app launches; an ephemeral port would silently start from scratch.
     expect(second.uri.port, firstPort);
+  }, skip: siteSkip);
+
+  test('the placeholder loads without network and reports its state', () async {
+    final root = await Directory.systemTemp.createTemp('infinit-study-');
+    addTearDown(() => root.delete(recursive: true));
+
+    final session = await StudySiteLauncher.startSession(
+      bundle: _PlaceholderBundle(),
+      rootDir: root,
+      articleId: 'laplace',
+    );
+    addTearDown(session.dispose);
+
+    expect(session.isPlaceholder, isTrue);
+    final body = session.file.readAsStringSync();
+    expect(body, contains('infinit-placeholder'));
+    expect(body, contains('not bundled in this build'));
+    expect(body, isNot(contains('http://')));
+    expect(body, isNot(contains('https://')));
+
+    final page = await _rawRequest(
+      session.uri.host,
+      session.uri.port,
+      '/study_site.html',
+    );
+    expect(page, startsWith('HTTP/1.1 200'));
+    expect(page, contains('not bundled in this build'));
   });
 
   testWidgets('falls back gracefully when the WebView is unavailable', (
@@ -196,7 +271,8 @@ void main() {
 final Uint8List _page = Uint8List.fromList(
   utf8.encode(
     '<!doctype html><html><head><title>offline test page</title></head>'
-    '<body>offline test page</body></html>',
+    '<body>offline test page</body></html>'
+    '<!--${'x' * 930000}-->',
   ),
 );
 
@@ -236,5 +312,17 @@ class _ThrowingBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) {
     throw StateError('the staged copy must be reused');
+  }
+}
+
+/// Mimics a public build: the full site is absent, the placeholder is bundled.
+class _PlaceholderBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async {
+    if (!key.endsWith('placeholder.html')) {
+      throw StateError('study_site.html is not bundled in a public build');
+    }
+    final bytes = await File('assets/study/placeholder.html').readAsBytes();
+    return ByteData.view(bytes.buffer);
   }
 }

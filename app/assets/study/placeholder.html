@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="infinit-placeholder" content="1">
+<title>Study library · Infinit Lab</title>
+<style>
+  :root {
+    --paper: #f6f3ec;
+    --ink: #181a20;
+    --ink-2: #3c414d;
+    --muted: #6d7280;
+    --line: #ddd6c8;
+    --accent: #2f57c8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #111318;
+      --ink: #eceef2;
+      --ink-2: #c3c7d1;
+      --muted: #858b98;
+      --line: #2a2f39;
+      --accent: #8aa8ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: grid;
+    place-items: center;
+    padding: 32px 24px;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main {
+    max-width: 34rem;
+    padding: 32px 32px 30px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--paper) 88%, var(--ink) 12%);
+  }
+  .mark {
+    width: 34px;
+    height: 34px;
+    margin-bottom: 18px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+  }
+  h1 {
+    margin: 0 0 12px;
+    font-size: 1.4rem;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  p {
+    margin: 0 0 12px;
+    color: var(--ink-2);
+  }
+  p.note {
+    margin: 18px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="mark" aria-hidden="true"></div>
+  <h1>The study library is not bundled in this build.</h1>
+  <p>This build was compiled from the public source tree, which does not contain the library source.</p>
+  <p>Official releases of Infinit Lab include the complete, offline study library: twenty-five articles with formulas, worked examples and interactive figures.</p>
+  <p class="note">Nothing on this page uses the network.</p>
+</main>
+</body>
+</html>

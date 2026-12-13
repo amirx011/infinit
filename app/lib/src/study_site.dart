@@ -16,11 +16,20 @@ import 'app_version.dart';
 
 /// One loopback server that serves the staged study library.
 class StudySiteSession {
-  StudySiteSession({required this.uri, required this.file, this.server});
+  StudySiteSession({
+    required this.uri,
+    required this.file,
+    this.server,
+    this.isPlaceholder = false,
+  });
 
   final Uri uri;
   final File file;
   final HttpServer? server;
+
+  /// True when the public build staged the small "not bundled" page instead of
+  /// the full library. The browser page then simply shows that page.
+  final bool isPlaceholder;
 
   Future<void> dispose() async {
     await server?.close(force: true);
@@ -31,9 +40,14 @@ class StudySiteLauncher {
   const StudySiteLauncher._();
 
   static const String _asset = 'assets/study/study_site.html';
+  static const String _placeholderAsset = 'assets/study/placeholder.html';
   static const String _fileName = 'study_site.html';
   static const String _stampName = '.study_site.stamp';
   static const MethodChannel _channel = MethodChannel('ir.infinit/settings');
+
+  /// Anything smaller cannot be the generated library with 25 articles; the
+  /// placeholder is a few kilobytes and the real file is well over a megabyte.
+  static const int minimumStudyBytes = 900 * 1024;
 
   // A stable port keeps the WebView origin, and with it the reading progress in
   // localStorage, identical across launches. The range is only a fallback for
@@ -89,7 +103,40 @@ class StudySiteLauncher {
     return Directory.systemTemp;
   }
 
+  /// Loads the full library when it is bundled, otherwise the placeholder.
+  ///
+  /// Public builds do not ship `study_site.html`, so the fallback keeps the
+  /// study screen working with an honest message instead of an empty WebView.
+  static Future<Uint8List> _loadSource(AssetBundle source) async {
+    try {
+      final data = await source.load(_asset);
+      final bytes = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      if (bytes.length >= minimumStudyBytes) {
+        return bytes;
+      }
+    } catch (_) {
+      // Asset absent: fall through to the placeholder.
+    }
+    final data = await source.load(_placeholderAsset);
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  }
+
+  /// True when [file] is the small placeholder rather than the full library.
+  static Future<bool> isPlaceholderFile(File file) async {
+    try {
+      return await file.length() < minimumStudyBytes;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Stages `study_site.html` once per app version and frees the asset buffer.
+  ///
+  /// When the full library is not part of the build, the placeholder page is
+  /// staged under the same name so the loopback URL stays stable.
   ///
   /// Passing [bundle] or [rootDir] is intended for tests; the production call
   /// uses the root bundle and the platform cache directory.
@@ -114,13 +161,9 @@ class StudySiteLauncher {
     }
 
     final source = bundle ?? rootBundle;
+    final bytes = await _loadSource(source);
     final staging = File('${file.path}.tmp');
     try {
-      final data = await source.load(_asset);
-      final bytes = data.buffer.asUint8List(
-        data.offsetInBytes,
-        data.lengthInBytes,
-      );
       await staging.writeAsBytes(bytes, flush: true);
       if (await file.exists()) {
         await file.delete();
@@ -135,6 +178,9 @@ class StudySiteLauncher {
       }
       try {
         source.evict(_asset);
+      } catch (_) {}
+      try {
+        source.evict(_placeholderAsset);
       } catch (_) {}
     }
     return file;
@@ -162,6 +208,7 @@ class StudySiteLauncher {
     Directory? rootDir,
   }) async {
     final file = await ensureStaged(bundle: bundle, rootDir: rootDir);
+    final isPlaceholder = await isPlaceholderFile(file);
     final server = await _bindLoopback();
     server.listen((HttpRequest request) async {
       try {
@@ -211,7 +258,12 @@ class StudySiteLauncher {
       queryParameters: query,
       fragment: fragment,
     );
-    return StudySiteSession(uri: uri, file: file, server: server);
+    return StudySiteSession(
+      uri: uri,
+      file: file,
+      server: server,
+      isPlaceholder: isPlaceholder,
+    );
   }
 
   /// External browser fallback when the in-app WebView is unavailable.

@@ -78,6 +78,7 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.licences_app` `ui.licences_font_note` `ui.licences_fonts`
 `ui.licences_offline` `ui.licences_packages`
 `ui.licences_packages_subtitle` `ui.licences_page_title` `ui.licences_subtitle`
+`ui.licences_study` `ui.licences_study_note` `ui.licences_study_notice`
 `ui.licences_view` `ui.method` `ui.method.bernoulli` `ui.method.cauchy_euler`
 `ui.method.characteristic_equation` `ui.method.clairaut` `ui.method.direct_integration`
 `ui.method.exact` `ui.method.homogeneous_substitution` `ui.method.implicit`

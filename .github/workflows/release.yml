@@ -3,8 +3,13 @@ name: Release builds
 # Builds every shipping file on GitHub-hosted runners and publishes a release:
 # the Linux tarball, .deb, RPM and AppImage, the universal Android APK plus one APK
 # per phone architecture, and the Windows installer with its portable zip.
-# The Android APKs and splits carry the ONNX formula recognizer; the desktop
-# bundles stay on the classical reader.
+# Every build bundles the ONNX formula recognizer; the desktop camera remains
+# optional because it pulls in OpenCV and FFmpeg.
+#
+# The English study library is not in this repository. Each build downloads the
+# pinned release asset from the private infinit-study repository, verifies its
+# SHA-256 and stages it before Flutter runs. The release fails when the token or
+# the pinned ref is missing, so a placeholder can never ship.
 #
 # Run it from the Actions tab and it moves app/pubspec.yaml to the next version
 # (1.0.1, 1.0.2, ... 1.0.9, 1.1.0, ... 1.9.9, 2.0.0), commits that, tags it and
@@ -46,6 +51,7 @@ env:
   # Pinned to the toolchain the widget tests run against; the stable channel
   # moves, and a newer Flutter has to pass `flutter test` first.
   FLUTTER_VERSION: "3.47.8"
+  STUDY_REPO_SLUG: amirx011/infinit-study
 
 jobs:
   prepare:
@@ -56,10 +62,24 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       sha: ${{ steps.version.outputs.sha }}
+      study_ref: ${{ steps.study.outputs.ref }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Read the pinned study library
+        id: study
+        env:
+          STUDY_SITE_REF: ${{ vars.STUDY_SITE_REF }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${STUDY_SITE_REF:-}" ]]; then
+            echo "::error title=Study library ref missing::Set the repository variable STUDY_SITE_REF to a site-v* tag in $STUDY_REPO_SLUG."
+            exit 1
+          fi
+          echo "Study library: $STUDY_SITE_REF"
+          echo "ref=$STUDY_SITE_REF" >> "$GITHUB_OUTPUT"
 
       - name: Pick the version
         id: version
@@ -125,6 +145,14 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
 
+      - name: Stage the study library
+        env:
+          STUDY_REPO_TOKEN: ${{ secrets.STUDY_REPO_TOKEN }}
+          STUDY_SITE_REF: ${{ needs.prepare.outputs.study_ref }}
+        run: |
+          ./scripts/stage_study_site.sh
+          RELEASE=1 ./scripts/audit/check_study_site.sh
+
       - name: Install the GTK toolchain
         run: |
           sudo apt-get update
@@ -186,6 +214,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Stage the study library
+        env:
+          STUDY_REPO_TOKEN: ${{ secrets.STUDY_REPO_TOKEN }}
+          STUDY_SITE_REF: ${{ needs.prepare.outputs.study_ref }}
+        run: |
+          ./scripts/stage_study_site.sh
+          RELEASE=1 ./scripts/audit/check_study_site.sh
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -286,6 +322,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Stage the study library
+        shell: bash
+        env:
+          STUDY_REPO_TOKEN: ${{ secrets.STUDY_REPO_TOKEN }}
+          STUDY_SITE_REF: ${{ needs.prepare.outputs.study_ref }}
+        run: |
+          ./scripts/stage_study_site.sh
+          RELEASE=1 ./scripts/audit/check_study_site.sh
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -407,6 +452,21 @@ jobs:
           cat SHA256SUMS-* > SHA256SUMS
           ls -l
 
+      - name: Record the study library checksum
+        id: study
+        env:
+          GH_TOKEN: ${{ secrets.STUDY_REPO_TOKEN }}
+          STUDY_SITE_REF: ${{ needs.prepare.outputs.study_ref }}
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          gh release download "$STUDY_SITE_REF" -R "$STUDY_REPO_SLUG" \
+            -p study_site.html -p study_site.html.sha256 \
+            --clobber -D "$tmp"
+          (cd "$tmp" && sha256sum -c study_site.html.sha256)
+          echo "sha=$(sha256sum "$tmp/study_site.html" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+          echo "bytes=$(wc -c <"$tmp/study_site.html" | tr -d ' ')" >> "$GITHUB_OUTPUT"
+
       # An earlier run may have attached the Myket build before the guard
       # existed.  Delete it here with the workflow token so the release page
       # only ever carries the public builds.
@@ -435,6 +495,9 @@ jobs:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: Infinit Lab ${{ needs.prepare.outputs.version }}
           generate_release_notes: true
+          body: |
+            **Study library:** `${{ needs.prepare.outputs.study_ref }}` from the private `infinit-study` repository.
+            SHA-256: `${{ steps.study.outputs.sha }}` (${{ steps.study.outputs.bytes }} bytes)
           files: |
             dist/*.tar.gz
             dist/*.deb

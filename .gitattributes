@@ -1,0 +1,2 @@
+# Windows checkouts must keep the release scripts byte-identical to Linux.
+*.sh text eol=lf

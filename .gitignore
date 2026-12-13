@@ -59,5 +59,6 @@ scripts/build_android_fa.sh
 # Intermediate store captures; regenerate with scripts/make_store_assets.py
 /docs/store/captures/
 
-# Study site build dependencies
-site/node_modules/
+# The study library is a release asset from the private infinit-study repo;
+# scripts/stage_study_site.sh writes it here before a build.
+app/assets/study/study_site.html
