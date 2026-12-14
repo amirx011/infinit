@@ -4996,5 +4996,10 @@
  "error.prob.mgf_diverges": "تابع مولد گشتاور در این t واگرا می‌شود.",
  "error.prob.moment_undefined": "این گشتاور برای این پارامترها وجود ندارد.",
  "topic.field.lower": "کران پایین بازه a",
- "topic.field.upper": "کران بالای بازه b"
+ "topic.field.upper": "کران بالای بازه b",
+ "topic.choice.normal_approx": "تقریب نرمال",
+ "topic.choice.with_correction": "با تصحیح پیوستگی",
+ "topic.choice.without_correction": "بدون تصحیح پیوستگی",
+ "topic.choice.lower_tail": "دُم پایین P(X ≤ k)",
+ "topic.choice.upper_tail": "دُم بالا P(X ≥ k)"
 }

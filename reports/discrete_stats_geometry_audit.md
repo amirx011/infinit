@@ -167,7 +167,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | Plan item | Status | Evidence |
 | --- | --- | --- |
 | `prob_describe` quartile definition choice, box plot, fences, skew/kurtosis, z-scores, histogram | **partial** | Type-7 quantiles only, mean/sd/median/Q1/Q3/range. No definition selector, five-number summary, fences, moments, frequency table or binning. |
-| Distribution pmf/pdf, CDF, survival, quantile, mean, variance, mgf, interval | **partial** | The five discrete families accept `kind=survival` (strict upper tail), `mean` and `variance` from their closed forms, exact while the rational fits and numeric otherwise. Every continuous workbench now also accepts `survival`, `mean`, `variance`, `mgf` (with `t`) and `interval` (with `lower`/`upper`): normal/gamma/chi-square use closed-form MGFs, beta integrates `e^{tx} f(x)` by adaptive Gauss–Kronrod, and Student t/F report the coded truth that their MGF does not exist. Undefined t/F moments and divergent gamma/chi-square MGFs are coded. The continuity correction for normal approximations is still open. |
+| Distribution pmf/pdf, CDF, survival, quantile, mean, variance, mgf, interval | **present** | The five discrete families accept `kind=survival` (strict upper tail), `mean` and `variance` from their closed forms, exact while the rational fits and numeric otherwise. Every continuous workbench now also accepts `survival`, `mean`, `variance`, `mgf` (with `t`) and `interval` (with `lower`/`upper`): normal/gamma/chi-square use closed-form MGFs, beta integrates `e^{tx} f(x)` by adaptive Gauss–Kronrod, and Student t/F report the coded truth that their MGF does not exist. Undefined t/F moments and divergent gamma/chi-square MGFs are coded. The binomial and Poisson workbenches add `kind=normal_approx` with `correction=true|false` and `tail=lower|upper`: the boundary is `k + 1/2` for the lower tail and `k - 1/2` for the upper tail, the uncorrected option uses `k`, and the answer prints the z value it used. |
 | `prob_ztest`, `ttest`, `ttest2` sidedness, Welch/pooled, paired, effect size, power | **partial** | `alternative=two_sided|less|greater` recomputes the p-value from the correct tail and prints the rejection region at `alpha`. `prob_ttest2` selects Welch, pooled or paired, and every test reports Cohen's d and Hedges' g. Every test now prints the normal-approximation power at the observed (or known-sigma) effect and the sample size for 80% power; the z-test standardises by `sigma` and two-sample planning is per group, paired planning per pair. The shaded p-value graph is still open. |
 | `prob_chisq_gof` / `chisq_indep` expected<5 warning, contribution table | **present** | Both report the expected counts, the per-cell `(O-E)^2/E` contributions, a check that the contributions sum to the statistic, and `warning.prob_low_expected_count` when any expected count is below 5. |
 | `prob_anova` full table, Tukey HSD, assumptions | **partial** | The full SS/df/MS/F table, group means and the assumptions note are printed, with checks that the sums of squares decompose and F equals MS_between/MS_within. Tukey HSD post-hoc comparisons are still open. |
@@ -460,6 +460,7 @@ the history of each gap remains visible.
 | `prob_markov` | Exposes exact `P^k`, an optional initial distribution evolved to `initial P^k`, closed-class periods and the absorbing-chain block `N`, `B` and expected steps. | `626d848` |
 | `prob_ztest`/`ttest`/`ttest2` | Print normal-approximation power at the observed effect and the sample size needed for 80% power; the z-test uses the known sigma, and two-sample planning is per group. | `626d848` |
 | Continuous distributions | Add `survival`, `mean`, `variance`, `mgf` and `interval` to normal, gamma, beta, chi-square, Student t and F, with coded undefined moments and divergent/nonexistent MGFs. | `db35934` |
+| Binomial/Poisson normal approximation | `kind=normal_approx` with a `correction` switch and a `tail` selector, printing the half-step-adjusted z. | pending |
 
 ### Gate after these landings
 
@@ -492,7 +493,6 @@ No count dropped.
 - Distribution workbenches: survival, mean, variance, mgf and interval
   probability for every family; continuity correction.
 - Statistical tests: the shaded rejection-region graph; ANOVA post-hoc
-  (Tukey HSD); exact rational regression output and multiple regression;
-  continuity correction for normal approximations of binomial/Poisson.
+  (Tukey HSD); exact rational regression output and multiple regression.
 - Geometry: general B-splines/NURBS, lines of curvature, Dupin indicatrix,
   Meusnier/Euler cards, closed-form geodesics on the sphere and cylinder.

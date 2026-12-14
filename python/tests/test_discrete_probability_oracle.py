@@ -390,6 +390,34 @@ def test_discrete_distributions_match_scipy(engine: Engine) -> None:
     close(value(topic(engine, "prob_poisson", **{"lambda": lam,
                                                  "kind": "variance"})), lam)
 
+    # Normal approximation with and without the half-step continuity
+    # correction, for the lower and upper tails.
+    for n, k, prob in ((10, 5, 0.5), (40, 7, 0.2)):
+        mean, sd = n * prob, np.sqrt(n * prob * (1 - prob))
+        for correction in (True, False):
+            close(value(topic(engine, "prob_binomial", n=n, k=k, p=prob,
+                              kind="normal_approx",
+                              correction=str(correction).lower())),
+                  stats.norm.cdf((k + (0.5 if correction else 0.0) - mean) / sd))
+            close(value(topic(engine, "prob_binomial", n=n, k=k, p=prob,
+                              kind="normal_approx", tail="upper",
+                              correction=str(correction).lower())),
+                  stats.norm.sf((k - (0.5 if correction else 0.0) - mean) / sd))
+    for rate, k in ((2.5, 3), (11.0, 8)):
+        sd = np.sqrt(rate)
+        for correction in (True, False):
+            close(value(topic(engine, "prob_poisson", **{"lambda": rate, "k": k},
+                              kind="normal_approx", correction=str(correction).lower())),
+                  stats.norm.cdf((k + (0.5 if correction else 0.0) - rate) / sd))
+            close(value(topic(engine, "prob_poisson", **{"lambda": rate, "k": k},
+                              kind="normal_approx", tail="upper",
+                              correction=str(correction).lower())),
+                  stats.norm.sf((k - (0.5 if correction else 0.0) - rate) / sd))
+    assert not topic(engine, "prob_binomial", n=10, k=5, p=0,
+                     kind="normal_approx")["ok"]
+    assert not topic(engine, "prob_poisson", k=3, **{"lambda": 2.5},
+                     kind="normal_approx", correction="maybe")["ok"]
+
 
 def test_continuous_distributions_match_scipy(engine: Engine) -> None:
     cases = [

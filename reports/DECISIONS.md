@@ -1427,3 +1427,14 @@ undefined F moments (`df2 <= 2`, `df2 <= 4`) return coded failures
 (`prob.mgf_does_not_exist`, `prob.moment_undefined`), and a gamma/chi-square MGF
 outside its convergence half-line returns `prob.mgf_diverges`. The default
 `kind=cdf` and every existing answer are unchanged.
+
+## D-134 — Normal approximations expose the continuity correction
+
+`prob_binomial` and `prob_poisson` accept `kind=normal_approx`. The lower tail
+`P(X <= k)` evaluates `Phi((k + 1/2 - mu)/sigma)` and the upper tail
+`P(X >= k)` evaluates `1 - Phi((k - 1/2 - mu)/sigma)` when
+`correction=true` (the default); with `correction=false` the boundary is `k`.
+`mu` and `sigma` are `n p` and `sqrt(n p (1-p))` for the binomial and
+`lambda` and `sqrt(lambda)` for the Poisson. The answer states the z value and
+whether the correction was applied. A degenerate binomial (`p = 0` or `1`),
+an unknown `tail` or an unrecognised boolean is `bad_arguments`.

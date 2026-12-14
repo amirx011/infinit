@@ -293,6 +293,26 @@ int main() {
     expectNear(r.numericValue, 0.0007978843608, 1e-12,
                "binomial pmf at the mean with a million trials");
 
+    // The normal approximation is the textbook bridge to the continuous law;
+    // the continuity correction moves the boundary by half a lattice step.
+    r = run("prob_binomial", {{"n", 10}, {"k", 5}},
+            {{"p", "1/2"}, {"kind", "normal_approx"}});
+    expectNear(r.numericValue, 0.624085183, 1e-9,
+               "binomial normal approximation with correction");
+    r = run("prob_binomial", {{"n", 10}, {"k", 5}},
+            {{"p", "1/2"}, {"kind", "normal_approx"},
+             {"correction", "false"}});
+    expectNear(r.numericValue, 0.5, 1e-12,
+               "switching the correction off removes the half step");
+    r = run("prob_binomial", {{"n", 10}, {"k", 5}},
+            {{"p", "1/2"}, {"kind", "normal_approx"}, {"tail", "upper"}});
+    expectNear(r.numericValue, 0.624085183, 1e-9,
+               "the upper tail uses the symmetric boundary");
+    r = run("prob_binomial", {{"n", 10}, {"k", 5}},
+            {{"p", "0"}, {"kind", "normal_approx"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a degenerate normal approximation is refused");
+
     // Evaluating the PMF in log space keeps a large case finite: the binomial
     // coefficient C(1499, 750) is about 1e449, which overflows a double while
     // the probability itself is an ordinary 0.0103.
@@ -319,6 +339,19 @@ int main() {
     r = run("prob_poisson", {{"k", 1000}, {"lambda", 1000}}, {{"kind", "cdf"}});
     expectNear(r.numericValue, 0.5084093672, 1e-9,
                "Poisson(1000) cdf at 1000");
+    r = run("prob_poisson", {{"k", 3}, {"lambda", 2.5}},
+            {{"kind", "normal_approx"}});
+    expectNear(r.numericValue, 0.7364553716, 1e-9,
+               "Poisson normal approximation with correction");
+    r = run("prob_poisson", {{"k", 3}, {"lambda", 2.5}},
+            {{"kind", "normal_approx"}, {"correction", "false"},
+             {"tail", "upper"}});
+    expectNear(r.numericValue, 0.375914817, 1e-8,
+               "the uncorrected upper tail starts at k");
+    r = run("prob_poisson", {{"k", 3}, {"lambda", 2.5}},
+            {{"kind", "normal_approx"}, {"correction", "maybe"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown correction setting is refused");
 
     // Survival is the strict upper tail, and the moments are the closed forms
     // for each family rather than a numeric sum of the PMF.

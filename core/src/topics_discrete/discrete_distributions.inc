@@ -15,6 +15,45 @@ Result numericDistribution(Result& r, const std::string& label, double value) {
     return r;
 }
 
+bool parseBooleanText(const std::string& text, bool* out) {
+    const std::string value = lowerCopy(trimCopy(text));
+    if (value == "true" || value == "yes" || value == "1") {
+        *out = true;
+        return true;
+    }
+    if (value == "false" || value == "no" || value == "0") {
+        *out = false;
+        return true;
+    }
+    return false;
+}
+
+/// Normal approximation of a lattice CDF with an optional continuity
+/// correction.  `upper` evaluates P(X >= k), whose boundary is k - 1/2.
+Result normalApproximation(Result& r, const TopicRequest& req, double mean,
+                           double sd, long long k) {
+    if (!(sd > 0.0) || !std::isfinite(mean) || !std::isfinite(sd))
+        return codedFailure("bad_arguments");
+    bool correction = true;
+    if (!parseBooleanText(req.text("correction", "true"), &correction))
+        return codedFailure("bad_arguments");
+    const std::string tail = lowerCopy(req.text("tail", "lower"));
+    if (tail != "lower" && tail != "upper")
+        return codedFailure("bad_arguments");
+    const double boundary =
+        static_cast<double>(k) + (correction ? (tail == "upper" ? -0.5 : 0.5) : 0.0);
+    const double z = (boundary - mean) / sd;
+    const double value = tail == "upper"
+                             ? 1.0 - infinit::probability::normalCdf(z)
+                             : infinit::probability::normalCdf(z);
+    const std::string label =
+        std::string(tail == "upper" ? "P(X \\ge " : "P(X \\le ") +
+        std::to_string(k) + ") \\approx \\Phi(" +
+        formatNumber(z, 6, 0.0) + ")" +
+        (correction ? " with continuity correction" : " without correction");
+    return numericDistribution(r, label, value);
+}
+
 // Log-space helpers: exact rationals stop fitting in int64 once n or k grows,
 // but the probability itself is still well defined.
 double logChooseD(int n, int k) {
@@ -178,6 +217,12 @@ Result binomialTopic(const TopicRequest& req) {
     if (kind == "variance") {
         return exactMoment(r, "Var(X) = n p (1-p)",
                            Rational(n) * p * (Rational(1) - p));
+    }
+    if (kind == "normal_approx") {
+        if (k < 0 || k > n) return codedFailure("bad_arguments");
+        return normalApproximation(
+            r, req, static_cast<double>(n) * pd,
+            std::sqrt(static_cast<double>(n) * pd * (1.0 - pd)), k);
     }
     const bool cdf = kind == "cdf";
     const bool survival = kind == "survival";
@@ -411,6 +456,9 @@ Result poissonTopic(const TopicRequest& req) {
     const std::string kind = lowerCopy(req.text("kind", "pmf"));
     if (kind == "mean") return numericMoment(r, "E[X] = lambda", lambda);
     if (kind == "variance") return numericMoment(r, "Var(X) = lambda", lambda);
+    if (kind == "normal_approx") {
+        return normalApproximation(r, req, lambda, std::sqrt(lambda), k);
+    }
     const bool cdf = kind == "cdf";
     const bool survival = kind == "survival";
     if ((!cdf && !survival && kind != "pmf") || k < 0 || k > 1000000)

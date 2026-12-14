@@ -4996,5 +4996,10 @@
  "error.prob.mgf_diverges": "The moment generating function diverges at this t.",
  "error.prob.moment_undefined": "That moment does not exist for these parameters.",
  "topic.field.lower": "Interval lower bound a",
- "topic.field.upper": "Interval upper bound b"
+ "topic.field.upper": "Interval upper bound b",
+ "topic.choice.normal_approx": "Normal approximation",
+ "topic.choice.with_correction": "Continuity correction on",
+ "topic.choice.without_correction": "Continuity correction off",
+ "topic.choice.lower_tail": "Lower tail P(X ≤ k)",
+ "topic.choice.upper_tail": "Upper tail P(X ≥ k)"
 }

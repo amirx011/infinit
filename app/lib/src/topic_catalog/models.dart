@@ -186,6 +186,21 @@ const _pmfCdfChoices = [
   TopicChoice('variance', 'topic.choice.variance'),
 ];
 
+const _binomialPoissonChoices = [
+  ..._pmfCdfChoices,
+  TopicChoice('normal_approx', 'topic.choice.normal_approx'),
+];
+
+const _correctionChoices = [
+  TopicChoice('true', 'topic.choice.with_correction'),
+  TopicChoice('false', 'topic.choice.without_correction'),
+];
+
+const _tailChoices = [
+  TopicChoice('lower', 'topic.choice.lower_tail'),
+  TopicChoice('upper', 'topic.choice.upper_tail'),
+];
+
 const _normalKindChoices = [
   TopicChoice('pdf', 'topic.choice.pdf'),
   TopicChoice('cdf', 'topic.choice.cdf'),
