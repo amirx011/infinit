@@ -472,7 +472,7 @@ the history of each gap remains visible.
 | Surface theorem cards | Lines of curvature, Dupin indicatrix, Meusnier and Euler, each tied to a printed value and check. | `a4112d5` |
 | Geodesic closed form and RK4 error | Sphere Clairaut invariant, cylinder straight-line solution and the h vs h/2 endpoint difference. | `b2c147d` |
 | Primality and factorization limits | 64-bit range, compositeness witness and Carmichael explanation on both pages. | `38ea6cc` |
-| Prim and residual cut | Prim tree with its order, per-edge flow, and the minimum cut read from the residual network. | pending |
+| Prim and residual cut | Prim tree with its order, per-edge flow, and the minimum cut read from the residual network. | `1d6d02d` |
 
 ### Gate after these landings
 
