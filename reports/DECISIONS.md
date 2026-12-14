@@ -1494,3 +1494,16 @@ coverage is self-consistent. An unknown family or a level outside `(0, 1)` is
 probability module: 48-node Gauss–Legendre quadrature over both the normal
 range and the chi distribution, with `k = 2` reducing to `2 F_t(q/√2) - 1`.
 Invalid families or degrees of freedom return NaN, matching the quantile.
+
+## D-139 — The z/t tests draw the rejection region the engine reported
+
+The `prob_ztest`, `prob_ttest` and `prob_ttest2` pages gain a rejection-region
+chart. It is not an independent recomputation: the page reads the statistic from
+the answer and the critical value from the `critical value = …` line, then
+shades the null normal (z) or Student t (t) density beyond the critical point.
+`less` shades only the lower tail, `greater` only the upper tail and
+`two_sided` both; the observed statistic is a marker and the critical points are
+guides. The degrees of freedom come from the sample sizes: `n - 1` one-sample
+and paired, `n1 + n2 - 2` pooled, Welch–Satterthwaite for Welch. The chart is
+silent when the engine refuses the request, and the window expands to keep a
+large statistic visible.

@@ -5023,5 +5023,7 @@
  "step.note.tukey_hsd": "میانگین‌های جفتی با توزیع دامنهٔ دانشجوشده در سطح خانوادهٔ انتخابی مقایسه می‌شوند.",
  "check.tukey_critical_value": "مقدار بحرانی وارون تابع توزیع دامنهٔ دانشجوشده است",
  "check.tukey_p_values": "هر p-value توکی یک احتمال است",
- "check.tukey_intervals": "هر بازهٔ توکی اختلاف میانگین خود را در بر می‌گیرد"
+ "check.tukey_intervals": "هر بازهٔ توکی اختلاف میانگین خود را در بر می‌گیرد",
+ "plot.rejection_region": "ناحیهٔ رد",
+ "plot.observed_statistic": "آمارهٔ مشاهده‌شده"
 }

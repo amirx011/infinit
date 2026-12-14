@@ -394,6 +394,8 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
           l10n: l,
           markX: mark,
         );
+      case 'rejection':
+        return _rejectionChart(l);
       case 'regression':
         return RegressionScatterChart(
           xText: params['x']?.toString() ?? '',
@@ -412,6 +414,86 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         );
     }
     return null;
+  }
+
+  /// The z/t tests shade the rejection region of the null density and mark
+  /// the statistic the engine just computed.
+  Widget? _rejectionChart(L10n l) {
+    final r = _result;
+    if (r == null || !r.ok) return null;
+    final match = RegExp(r'^[zt]\s*=\s*(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)')
+        .firstMatch(r.solution?.plain ?? '');
+    final statistic = match == null ? null : double.tryParse(match.group(1)!);
+    if (statistic == null) return null;
+    double? critical;
+    for (final line in r.functions) {
+      final found = RegExp(
+        r'critical value\s*=\s*(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)',
+      ).firstMatch(line);
+      if (found != null) {
+        critical = double.tryParse(found.group(1)!);
+        break;
+      }
+    }
+    if (critical == null) return null;
+    final alternative = _params['alternative']?.toString() ?? 'two_sided';
+    if (widget.spec.id == 'prob_ztest') {
+      return RejectionRegionChart(
+        density: 'normal',
+        statistic: statistic,
+        critical: critical,
+        alternative: alternative,
+        l10n: l,
+      );
+    }
+    final first = _numbers(_controllers['data']?.text ?? '');
+    double? df;
+    if (widget.spec.id == 'prob_ttest') {
+      df = first.length - 1.0;
+    } else {
+      final second = _numbers(_controllers['data2']?.text ?? '');
+      final method = _params['method']?.toString() ?? 'welch';
+      if (method == 'paired') {
+        df = math.min(first.length, second.length) - 1.0;
+      } else if (method == 'pooled') {
+        df = first.length + second.length - 2.0;
+      } else {
+        df = _welchDegreesOfFreedom(first, second);
+      }
+    }
+    if (df == null || !df.isFinite || df < 1) return null;
+    return RejectionRegionChart(
+      density: 't',
+      statistic: statistic,
+      critical: critical,
+      alternative: alternative,
+      df: df,
+      l10n: l,
+    );
+  }
+
+  List<double> _numbers(String text) => [
+    for (final token in text.split(RegExp(r'[,;\s]+')))
+      if (double.tryParse(token) != null) double.parse(token),
+  ];
+
+  double? _welchDegreesOfFreedom(List<double> first, List<double> second) {
+    if (first.length < 2 || second.length < 2) return null;
+    double variance(List<double> values) {
+      final mean = values.reduce((a, b) => a + b) / values.length;
+      var sum = 0.0;
+      for (final value in values) {
+        sum += (value - mean) * (value - mean);
+      }
+      return sum / (values.length - 1);
+    }
+
+    final v1 = variance(first) / first.length;
+    final v2 = variance(second) / second.length;
+    final denominator =
+        v1 * v1 / (first.length - 1) + v2 * v2 / (second.length - 1);
+    if (denominator <= 0) return null;
+    return (v1 + v2) * (v1 + v2) / denominator;
   }
 
   @override

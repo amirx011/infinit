@@ -147,6 +147,82 @@ void main() {
     expect(band.interval.hi, 3.0);
   });
 
+  Future<void> pumpRejection(
+    WidgetTester tester, {
+    required String density,
+    required double statistic,
+    required double critical,
+    required String alternative,
+    double? df,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: RejectionRegionChart(
+              density: density,
+              statistic: statistic,
+              critical: critical,
+              alternative: alternative,
+              df: df,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('a two-sided z test shades both tails', (tester) async {
+    await pumpRejection(
+      tester,
+      density: 'normal',
+      statistic: 6.7082039,
+      critical: 1.959964,
+      alternative: 'two_sided',
+    );
+    final spec = tester.widget<MathPlot>(find.byType(MathPlot)).spec;
+    expect(spec.series.where((s) => s.fill), hasLength(2));
+    expect(spec.guides, contains(-1.959964));
+    expect(spec.guides, contains(1.959964));
+    final marker = spec.markers.singleWhere(
+      (m) => m.label == 'Observed statistic',
+    );
+    expect(marker.x, 6.7082039);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a one-sided t test shades only its tail', (tester) async {
+    await pumpRejection(
+      tester,
+      density: 't',
+      statistic: 4.2426407,
+      critical: 2.1318468,
+      alternative: 'less',
+      df: 4,
+    );
+    final spec = tester.widget<MathPlot>(find.byType(MathPlot)).spec;
+    expect(spec.series.where((s) => s.fill), hasLength(1));
+    expect(spec.guides, [-2.1318468]);
+    expect(spec.markers.single.x, 4.2426407);
+  });
+
+  testWidgets('a one-degree-of-freedom t density stays finite', (tester) async {
+    await pumpRejection(
+      tester,
+      density: 't',
+      statistic: 12.0,
+      critical: 12.7062047,
+      alternative: 'two_sided',
+      df: 1,
+    );
+    final spec = tester.widget<MathPlot>(find.byType(MathPlot)).spec;
+    expect(spec.series.every((s) => s.ys.every((y) => y.isFinite)), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a heavy-tailed t density omits the infinite band', (
     tester,
   ) async {

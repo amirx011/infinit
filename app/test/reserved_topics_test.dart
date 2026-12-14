@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:infinit/src/charts.dart';
 import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/l10n.dart';
 import 'package:infinit/src/native_engine.dart';
@@ -103,6 +104,24 @@ void main() {
 
   // One run per module family proves the workbench renders the answer, the
   // numeric evidence and the engine tables, not just the input form.
+  testWidgets('a t test page draws the rejection region', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_host(kTopicCatalog['prob_ttest']!));
+    await tester.pump();
+
+    final button = find.text('Show the answer and steps');
+    await tester.ensureVisible(button);
+    await tester.pump();
+    await tester.tap(button);
+    await _awaitEngine(tester, find.text('Simplest answer'));
+    await tester.pump();
+    await tester.tap(find.text('Graph'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RejectionRegionChart), findsOneWidget);
+  });
+
   for (final id in <String>[
     'series_power',
     'system_theory',

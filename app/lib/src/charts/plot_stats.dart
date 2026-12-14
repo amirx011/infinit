@@ -522,6 +522,137 @@ class ContinuousPdfCdfChart extends StatelessWidget {
   }
 }
 
+/// Density of the test statistic under the null hypothesis, with the
+/// rejection region shaded and the observed statistic marked.
+class RejectionRegionChart extends StatelessWidget {
+  const RejectionRegionChart({
+    super.key,
+    required this.density,
+    required this.statistic,
+    required this.critical,
+    required this.alternative,
+    required this.l10n,
+    this.df,
+    this.height = 280,
+  });
+
+  /// `normal` for the z test, `t` for the t tests.
+  final String density;
+  final double statistic;
+  final double critical;
+  final String alternative;
+  final double? df;
+  final L10n l10n;
+  final double height;
+
+  double _pdf(double x) {
+    if (density != 't') {
+      return math.exp(-0.5 * x * x) / math.sqrt(2 * math.pi);
+    }
+    final v = math.max(df ?? 10.0, 0.5);
+    final logNorm =
+        _lgamma((v + 1) / 2) - _lgamma(v / 2) - 0.5 * math.log(v * math.pi);
+    return math.exp(logNorm - ((v + 1) / 2) * math.log(1 + x * x / v));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final cutoff = critical.abs();
+    if (!statistic.isFinite || !cutoff.isFinite || cutoff <= 0) {
+      return const SizedBox.shrink();
+    }
+    final span = math
+        .max(4.2, math.max(statistic.abs(), cutoff) * 1.25)
+        .clamp(3.0, 14.0);
+    const samples = 240;
+    final xs = <double>[];
+    final ys = <double>[];
+    for (var i = 0; i <= samples; i++) {
+      final x = -span + 2 * span * i / samples;
+      xs.add(x);
+      ys.add(_pdf(x));
+    }
+
+    List<PlotSeries> tail({
+      required double from,
+      required double to,
+      required String label,
+      bool labelled = false,
+    }) {
+      final tailXs = <double>[];
+      final tailYs = <double>[];
+      const steps = 120;
+      for (var i = 0; i <= steps; i++) {
+        final x = from + (to - from) * i / steps;
+        tailXs.add(x);
+        tailYs.add(_pdf(x));
+      }
+      return [
+        PlotSeries(
+          xs: tailXs,
+          ys: tailYs,
+          color: c.accent.withValues(alpha: 0.32),
+          fill: true,
+          width: 0,
+          label: labelled ? label : null,
+        ),
+      ];
+    }
+
+    final label = l10n.t('plot.rejection_region');
+    final series = <PlotSeries>[
+      PlotSeries(
+        xs: xs,
+        ys: ys,
+        color: c.accent,
+        label: l10n.t('plot.pdf'),
+        width: 2.2,
+      ),
+    ];
+    final side = alternative.toLowerCase();
+    final guides = <double>[];
+    if (side == 'less') {
+      guides.add(-cutoff);
+      series.addAll(
+        tail(from: -span, to: -cutoff, label: label, labelled: true),
+      );
+    } else if (side == 'greater') {
+      guides.add(cutoff);
+      series.addAll(tail(from: cutoff, to: span, label: label, labelled: true));
+    } else {
+      guides.addAll([-cutoff, cutoff]);
+      series.addAll(
+        tail(from: -span, to: -cutoff, label: label, labelled: true),
+      );
+      series.addAll(tail(from: cutoff, to: span, label: label));
+    }
+
+    final maxY = ys.reduce(math.max) * 1.18;
+    return MathPlot(
+      height: height,
+      spec: PlotSpec(
+        series: series,
+        markers: [
+          PlotMarker(
+            x: statistic.clamp(-span, span),
+            y: _pdf(statistic.clamp(-span, span)),
+            color: c.creative,
+            label: l10n.t('plot.observed_statistic'),
+          ),
+        ],
+        guides: guides,
+        xMin: -span,
+        xMax: span,
+        yMin: 0,
+        yMax: maxY,
+        xLabel: density == 't' ? 't' : 'z',
+        yLabel: 'f',
+      ),
+    );
+  }
+}
+
 /// Scatter of the observations with the ordinary-least-squares line.
 class RegressionScatterChart extends StatelessWidget {
   const RegressionScatterChart({

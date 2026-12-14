@@ -5748,6 +5748,7 @@ final kTopicCatalog = <String, TopicSpec>{
       _choiceField('alternative', 'two_sided', _testSideChoices),
       _numField('alpha', '0.05'),
     ],
+    chart: 'rejection',
     examples: ['z-test for the mean'],
   ),
   'prob_ttest': TopicSpec(
@@ -5759,6 +5760,7 @@ final kTopicCatalog = <String, TopicSpec>{
       _choiceField('alternative', 'two_sided', _testSideChoices),
       _numField('alpha', '0.05'),
     ],
+    chart: 'rejection',
     examples: ['one-sample t-test'],
   ),
   'prob_ttest2': TopicSpec(
@@ -5771,6 +5773,7 @@ final kTopicCatalog = <String, TopicSpec>{
       _choiceField('alternative', 'two_sided', _testSideChoices),
       _numField('alpha', '0.05'),
     ],
+    chart: 'rejection',
     examples: ['two-sample t-test'],
   ),
   'prob_chisq_gof': TopicSpec(

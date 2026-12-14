@@ -5023,5 +5023,7 @@
  "step.note.tukey_hsd": "Pairwise means are compared with the studentized range distribution at the chosen family-wise level.",
  "check.tukey_critical_value": "The critical value inverts the studentized range CDF",
  "check.tukey_p_values": "Every Tukey p-value is a probability",
- "check.tukey_intervals": "Every Tukey interval contains its mean difference"
+ "check.tukey_intervals": "Every Tukey interval contains its mean difference",
+ "plot.rejection_region": "Rejection region",
+ "plot.observed_statistic": "Observed statistic"
 }
