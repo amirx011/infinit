@@ -457,8 +457,8 @@ the history of each gap remains visible.
 | `prob_chisq_gof`/`chisq_indep` | Expected-count tables, per-cell contributions with a sum check, and the low-expected-count warning are printed for both chi-square tests. | `a567d97` |
 | `prob_anova` | The answer prints the full SS/df/MS/F table, the group means and the assumptions note, with decomposition and F-ratio certificates. | `27af1ee` |
 | `prob_regression` | Adds the normal equations, coefficient standard errors, t/p values, 95% intervals, adjusted R², a residual table and an optional `x0` with mean and prediction intervals. | `70e5ac4` |
-| `prob_markov` | Exposes exact `P^k`, an optional initial distribution evolved to `initial P^k`, closed-class periods and the absorbing-chain block `N`, `B` and expected steps. | pending |
-| `prob_ztest`/`ttest`/`ttest2` | Print normal-approximation power at the observed effect and the sample size needed for 80% power; the z-test uses the known sigma, and two-sample planning is per group. | pending |
+| `prob_markov` | Exposes exact `P^k`, an optional initial distribution evolved to `initial P^k`, closed-class periods and the absorbing-chain block `N`, `B` and expected steps. | `626d848` |
+| `prob_ztest`/`ttest`/`ttest2` | Print normal-approximation power at the observed effect and the sample size needed for 80% power; the z-test uses the known sigma, and two-sample planning is per group. | `626d848` |
 
 ### Gate after these landings
 
