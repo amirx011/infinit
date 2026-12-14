@@ -382,6 +382,79 @@ def test_describe_matches_numpy(engine: Engine) -> None:
     assert f"s = {np.std(data, ddof=1):.8g}" in body
     assert f"median = {np.median(data):.8g}" in body
 
+    expected = np.quantile(data, [0.25, 0.5, 0.75])
+    five = [float(term) for term in
+            re.search(r"five-number = \[([^\]]+)\]", body).group(1).split(", ")]
+    assert np.allclose(five, [min(data), *expected, max(data)])
+    iqr = expected[2] - expected[0]
+    assert f"IQR = {iqr:.8g}" in body
+    fences = [float(term) for term in
+              re.search(r"fences = \[([^\]]+)\]", body).group(1).split(", ")]
+    assert np.allclose(fences, [expected[0] - 1.5 * iqr,
+                                expected[2] + 1.5 * iqr])
+    assert "Outliers: 9" in result["functions"][0]
+
+    skew_pop = float(re.search(r"skewness = ([^ ]+) \(pop\)", body).group(1))
+    kurt_pop = float(re.search(r"excess kurtosis = ([^ ]+) \(pop\)", body).group(1))
+    sample_moments = re.findall(r"\), ([^ ]+) \(sample\)", body)
+    assert len(sample_moments) == 2
+    skew_sample, kurt_sample = map(float, sample_moments)
+    close(skew_pop, stats.skew(data, bias=True), 1e-7)
+    close(skew_sample, stats.skew(data, bias=False), 1e-7)
+    close(kurt_pop, stats.kurtosis(data, bias=True), 1e-7)
+    close(kurt_sample, stats.kurtosis(data, bias=False), 1e-7)
+
+    z_values = [float(term) for term in
+                result["functions"][2].split(":", 1)[1].split()]
+    assert np.allclose(z_values,
+                       (np.array(data) - np.mean(data)) / np.std(data, ddof=1),
+                       atol=1e-5)
+    # The table is printed to six significant digits, so its sum is zero only
+    # to display precision; the engine's check uses the full-precision values.
+    close(sum(z_values), 0.0, 1e-5)
+
+    counts = [int(line.rsplit(":", 1)[1])
+              for line in result["functions"][4].splitlines()[1:]]
+    assert sum(counts) == len(data)
+    fd_bins = len(np.histogram_bin_edges(data, bins="fd")) - 1
+    assert f"Histogram (fd, {fd_bins} bins)" in result["functions"][4]
+
+    sturges = topic(engine, "prob_describe", data="2,4,4,4,5,5,7,9",
+                    bin_rule="sturges")
+    check(sturges)
+    sturges_bins = len(np.histogram_bin_edges(data, bins="sturges")) - 1
+    assert f"Histogram (sturges, {sturges_bins} bins)" in sturges["functions"][4]
+
+    scott = topic(engine, "prob_describe", data="2,4,4,4,5,5,7,9",
+                  bin_rule="scott")
+    check(scott)
+    width = 3.5 * np.std(data, ddof=1) / np.cbrt(len(data))
+    scott_bins = int(np.ceil((max(data) - min(data)) / width))
+    assert f"Histogram (scott, {scott_bins} bins)" in scott["functions"][4]
+
+    # All nine Hyndman-Fan definitions agree with NumPy, including the
+    # discontinuous ones that select an order statistic.
+    methods = [
+        "inverted_cdf", "averaged_inverted_cdf", "closest_observation",
+        "interpolated_inverted_cdf", "hazen", "weibull", "linear",
+        "median_unbiased", "normal_unbiased",
+    ]
+    sample = [1, 2, 3, 4, 5, 6, 7]
+    for method in methods:
+        selected = topic(engine, "prob_describe",
+                         data="1,2,3,4,5,6,7", method=method)
+        check(selected)
+        text = text_of(selected)
+        got = [float(re.search(rf"{name} = ([^,]+)", text).group(1))
+               for name in ("Q1", "median", "Q3")]
+        want = np.quantile(sample, [0.25, 0.5, 0.75], method=method)
+        assert np.allclose(got, want, rtol=1e-7), (method, got, want)
+
+    constant = topic(engine, "prob_describe", data="5,5")
+    check(constant)
+    assert "skewness = undefined" in text_of(constant)
+    assert "z-scores: undefined (zero spread)" in constant["functions"][2]
+
 
 def test_correlation_and_regression_match_scipy(engine: Engine) -> None:
     x = [1, 2, 3, 4, 5]

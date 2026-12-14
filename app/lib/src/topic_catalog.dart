@@ -5685,7 +5685,11 @@ final kTopicCatalog = <String, TopicSpec>{
   'prob_describe': TopicSpec(
     id: 'prob_describe',
     icon: Icons.summarize_rounded,
-    fields: [_textField('data', '2,4,4,4,5,5,7,9', sample: true)],
+    fields: [
+      _textField('data', '2,4,4,4,5,5,7,9', sample: true),
+      _choiceField('method', 'linear', _quantileMethodChoices),
+      _choiceField('bin_rule', 'fd', _binRuleChoices),
+    ],
     examples: ['eight observations'],
   ),
   'prob_correlation': TopicSpec(

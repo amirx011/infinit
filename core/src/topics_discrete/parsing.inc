@@ -333,14 +333,110 @@ bool intParam(const TopicRequest& req, const std::string& key, long long fallbac
     return true;
 }
 
-double quantileType7(const std::vector<double>& sorted, double p) {
+// Hyndman–Fan quantile definitions 1–9.  The names match the methods NumPy
+// exposes, so the oracle can compare them one-to-one.
+enum class QuantileMethod {
+    InvertedCdf,
+    AveragedInvertedCdf,
+    ClosestObservation,
+    InterpolatedInvertedCdf,
+    Hazen,
+    Weibull,
+    Linear,
+    MedianUnbiased,
+    NormalUnbiased,
+};
+
+bool parseQuantileMethod(const std::string& raw, QuantileMethod* out) {
+    std::string name;
+    for (const char c : trimCopy(raw))
+        name.push_back(static_cast<char>(
+            std::tolower(static_cast<unsigned char>(c))));
+    if (name == "inverted_cdf" || name == "type1" || name == "1") {
+        *out = QuantileMethod::InvertedCdf;
+    } else if (name == "averaged_inverted_cdf" || name == "type2" ||
+               name == "2") {
+        *out = QuantileMethod::AveragedInvertedCdf;
+    } else if (name == "closest_observation" || name == "type3" ||
+               name == "3") {
+        *out = QuantileMethod::ClosestObservation;
+    } else if (name == "interpolated_inverted_cdf" || name == "type4" ||
+               name == "4") {
+        *out = QuantileMethod::InterpolatedInvertedCdf;
+    } else if (name == "hazen" || name == "type5" || name == "5") {
+        *out = QuantileMethod::Hazen;
+    } else if (name == "weibull" || name == "type6" || name == "6") {
+        *out = QuantileMethod::Weibull;
+    } else if (name == "linear" || name == "type7" || name == "7") {
+        *out = QuantileMethod::Linear;
+    } else if (name == "median_unbiased" || name == "type8" || name == "8") {
+        *out = QuantileMethod::MedianUnbiased;
+    } else if (name == "normal_unbiased" || name == "type9" || name == "9") {
+        *out = QuantileMethod::NormalUnbiased;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+double quantileSorted(const std::vector<double>& sorted, double p,
+                      QuantileMethod method) {
     if (sorted.empty()) return std::numeric_limits<double>::quiet_NaN();
-    if (p <= 0.0) return sorted.front();
+    const std::size_t n = sorted.size();
+    if (n == 1 || p <= 0.0) return sorted.front();
     if (p >= 1.0) return sorted.back();
-    const double h = (static_cast<double>(sorted.size()) - 1.0) * p;
-    const std::size_t lo = static_cast<std::size_t>(std::floor(h));
-    const std::size_t hi = std::min(lo + 1, sorted.size() - 1);
-    return sorted[lo] + (h - static_cast<double>(lo)) * (sorted[hi] - sorted[lo]);
+    const double np = static_cast<double>(n) * p;
+
+    // The two step-function definitions choose an order statistic rather than
+    // interpolating.  `closest_observation` breaks a tie toward the even
+    // one-based rank, exactly as Hyndman–Fan define type 3.
+    if (method == QuantileMethod::InvertedCdf ||
+        method == QuantileMethod::ClosestObservation) {
+        const double index = method == QuantileMethod::InvertedCdf
+                                 ? np - 1.0
+                                 : np - 1.5;
+        const double lower = std::floor(index);
+        const double gamma = index - lower;
+        const long long previous = static_cast<long long>(lower);
+        const long long next = previous + 1;
+        const bool choosePrevious =
+            method == QuantileMethod::InvertedCdf
+                ? gamma == 0.0
+                : gamma == 0.0 && previous % 2 != 0;
+        long long chosen = choosePrevious ? previous : next;
+        if (chosen < 0) chosen = 0;
+        if (chosen >= static_cast<long long>(n))
+            chosen = static_cast<long long>(n) - 1;
+        return sorted[static_cast<std::size_t>(chosen)];
+    }
+
+    double index = 0.0;
+    switch (method) {
+        case QuantileMethod::AveragedInvertedCdf: index = np - 1.0; break;
+        case QuantileMethod::InterpolatedInvertedCdf: index = np - 1.0; break;
+        case QuantileMethod::Hazen: index = np - 0.5; break;
+        case QuantileMethod::Weibull: index = np + p - 1.0; break;
+        case QuantileMethod::Linear: index = static_cast<double>(n - 1) * p; break;
+        case QuantileMethod::MedianUnbiased:
+            index = (static_cast<double>(n) + 1.0 / 3.0) * p - 2.0 / 3.0;
+            break;
+        case QuantileMethod::NormalUnbiased:
+            index = (static_cast<double>(n) + 1.0 / 4.0) * p - 5.0 / 8.0;
+            break;
+        default: break;
+    }
+    if (index < 0.0) return sorted.front();
+    if (index >= static_cast<double>(n - 1)) return sorted.back();
+    const std::size_t lo = static_cast<std::size_t>(std::floor(index));
+    const double gamma = index - static_cast<double>(lo);
+    double weight = gamma;
+    if (method == QuantileMethod::AveragedInvertedCdf)
+        weight = gamma == 0.0 ? 0.5 : 1.0;
+    return sorted[lo] + weight * (sorted[lo + 1] - sorted[lo]);
+}
+
+double quantileType7(const std::vector<double>& sorted, double p) {
+    return quantileSorted(sorted, p, QuantileMethod::Linear);
 }
 
 std::string joinRationals(const std::vector<Rational>& values) {

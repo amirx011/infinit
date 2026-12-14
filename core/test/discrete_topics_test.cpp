@@ -416,6 +416,56 @@ int main() {
     r = run("prob_describe", {}, {{"data", "5,5"}});
     expect(r.ok && plain(r).find("s = 0") != std::string::npos,
            "two equal observations have zero spread");
+    expect(plain(r).find("five-number = [5, 5, 5, 5, 5]") != std::string::npos &&
+               plain(r).find("skewness = undefined") != std::string::npos,
+           "a constant sample has an ordered summary and undefined moments");
+    expect(checkPassed(r, "check.values_are_consistent") &&
+               checkPassed(r, "check.describe_histogram_total"),
+           "the constant-sample certificates still pass");
+
+    r = run("prob_describe");
+    expect(r.ok &&
+               plain(r).find("five-number = [2, 4, 4.5, 5.5, 9]") !=
+                   std::string::npos,
+           "the default sample has the five-number summary");
+    expect(plain(r).find("IQR = 1.5") != std::string::npos &&
+               plain(r).find("fences = [1.75, 7.75]") != std::string::npos,
+           "the fences follow from the interquartile range");
+    expect(plain(r).find("outliers = 1") != std::string::npos,
+           "nine lies beyond the upper fence");
+    expect(r.steps.size() == 5 && r.functions.size() == 5,
+           "describe emits five steps and five tables");
+    expect(r.functions[0].find("Outliers: 9") != std::string::npos,
+           "the outlier value is listed");
+    expect(r.functions[4].find("Histogram (fd, 5 bins)") != std::string::npos,
+           "the histogram uses the requested rule");
+    expect(checkPassed(r, "check.values_are_consistent") &&
+               checkPassed(r, "check.describe_fences") &&
+               checkPassed(r, "check.describe_z_scores") &&
+               checkPassed(r, "check.describe_histogram_total"),
+           "the descriptive certificates pass");
+
+    r = run("prob_describe", {}, {{"data", "1,2,3,4,5"}, {"method", "weibull"}});
+    expect(r.ok && plain(r).find("Q1 = 1.5") != std::string::npos &&
+               plain(r).find("Q3 = 4.5") != std::string::npos,
+           "the Weibull quantile definition is selectable");
+    r = run("prob_describe", {}, {{"data", "1,2,3,4,5"}, {"method", "3"}});
+    expect(r.ok && plain(r).find("median = 2") != std::string::npos,
+           "numeric quantile types are accepted");
+    r = run("prob_describe", {}, {{"data", "1,2,3,4,5"}, {"method", "nope"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown quantile definition is refused");
+    r = run("prob_describe", {}, {{"data", "1,2,3,4,5"}, {"bin_rule", "nope"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown binning rule is refused");
+    r = run("prob_describe",
+            {}, {{"data", "1,2,3,4,5"}, {"bin_rule", "sturges"}});
+    expect(r.ok && plain(r).find("histogram = 4 bins (sturges)") !=
+                        std::string::npos,
+           "Sturges chooses ceil(log2 n) + 1 bins");
+    r = run("prob_describe", {}, {{"data", "1,2,3,4,5"}, {"bin_rule", "scott"}});
+    expect(r.ok && plain(r).find("bins (scott)") != std::string::npos,
+           "the Scott rule is available");
 
     r = run("prob_regression");
     expect(r.ok, "regression runs");

@@ -212,3 +212,24 @@ const _corrMethodChoices = [
   TopicChoice('pearson', 'topic.choice.pearson'),
   TopicChoice('spearman', 'topic.choice.spearman'),
 ];
+
+const _quantileMethodChoices = [
+  TopicChoice('linear', 'topic.choice.quantile_linear'),
+  TopicChoice('inverted_cdf', 'topic.choice.quantile_inverted_cdf'),
+  TopicChoice('averaged_inverted_cdf', 'topic.choice.quantile_averaged_inverted_cdf'),
+  TopicChoice('closest_observation', 'topic.choice.quantile_closest_observation'),
+  TopicChoice(
+    'interpolated_inverted_cdf',
+    'topic.choice.quantile_interpolated_inverted_cdf',
+  ),
+  TopicChoice('hazen', 'topic.choice.quantile_hazen'),
+  TopicChoice('weibull', 'topic.choice.quantile_weibull'),
+  TopicChoice('median_unbiased', 'topic.choice.quantile_median_unbiased'),
+  TopicChoice('normal_unbiased', 'topic.choice.quantile_normal_unbiased'),
+];
+
+const _binRuleChoices = [
+  TopicChoice('fd', 'topic.choice.bin_fd'),
+  TopicChoice('sturges', 'topic.choice.bin_sturges'),
+  TopicChoice('scott', 'topic.choice.bin_scott'),
+];

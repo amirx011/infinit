@@ -11,29 +11,222 @@ Result describeTopic(const TopicRequest& req) {
     // The sample standard deviation needs at least two observations; a single
     // value has no spread, and reporting s = 0 would be a wrong answer.
     if (data.size() < 2) return codedFailure("bad_arguments");
+
+    QuantileMethod method = QuantileMethod::Linear;
+    const std::string methodInput = req.text("method", "linear");
+    if (!parseQuantileMethod(methodInput, &method)) {
+        return codedFailure("bad_arguments");
+    }
+    std::string methodName;
+    for (const char c : trimCopy(methodInput))
+        methodName.push_back(static_cast<char>(
+            std::tolower(static_cast<unsigned char>(c))));
+    if (methodName.size() == 1 && methodName[0] >= '1' && methodName[0] <= '9')
+        methodName = "type" + methodName;
+    const std::string binRuleInput = req.text("bin_rule", "fd");
+    std::string binRule;
+    for (const char c : trimCopy(binRuleInput))
+        binRule.push_back(static_cast<char>(
+            std::tolower(static_cast<unsigned char>(c))));
+    if (binRule != "fd" && binRule != "sturges" && binRule != "scott")
+        return codedFailure("bad_arguments");
+
     WelfordStats stats;
     for (const double v : data) stats.push(v);
     std::vector<double> sorted = data;
     std::sort(sorted.begin(), sorted.end());
+    const std::size_t n = data.size();
     const double mean = stats.mean;
     const double sd = stats.sampleSd();
-    const double q1 = quantileType7(sorted, 0.25);
-    const double median = quantileType7(sorted, 0.5);
-    const double q3 = quantileType7(sorted, 0.75);
+    const double q1 = quantileSorted(sorted, 0.25, method);
+    const double median = quantileSorted(sorted, 0.5, method);
+    const double q3 = quantileSorted(sorted, 0.75, method);
+    const double iqr = q3 - q1;
+    const double lowerFence = q1 - 1.5 * iqr;
+    const double upperFence = q3 + 1.5 * iqr;
+    std::vector<double> outliers;
+    for (const double value : sorted)
+        if (value < lowerFence || value > upperFence) outliers.push_back(value);
+
+    // Moments: population central moments and the unbiased sample
+    // (adjusted Fisher–Pearson) forms used by SciPy with bias=False.
+    const double populationSd = std::sqrt(stats.populationVariance());
+    double m3 = 0.0, m4 = 0.0;
+    for (const double value : data) {
+        const double d = value - mean;
+        m3 += d * d * d;
+        m4 += d * d * d * d;
+    }
+    const bool hasSpread = populationSd > 0.0;
+    const double skewPopulation =
+        hasSpread ? (m3 / static_cast<double>(n)) /
+                        (populationSd * populationSd * populationSd)
+                  : std::numeric_limits<double>::quiet_NaN();
+    const double kurtosisPopulation =
+        hasSpread ? (m4 / static_cast<double>(n)) /
+                            (populationSd * populationSd * populationSd *
+                             populationSd) -
+                        3.0
+                  : std::numeric_limits<double>::quiet_NaN();
+    const double skewSample =
+        hasSpread && n >= 3
+            ? std::sqrt(static_cast<double>(n) * static_cast<double>(n - 1)) /
+                  static_cast<double>(n - 2) * skewPopulation
+            : std::numeric_limits<double>::quiet_NaN();
+    const double kurtosisSample =
+        hasSpread && n >= 4
+            ? ((static_cast<double>(n) + 1.0) * kurtosisPopulation + 6.0) *
+                  static_cast<double>(n - 1) /
+                  (static_cast<double>(n - 2) * static_cast<double>(n - 3))
+            : std::numeric_limits<double>::quiet_NaN();
+
+    auto fmtOrUndefined = [](double value) {
+        return std::isfinite(value) ? formatNumber(value, 8, 0.0)
+                                    : std::string("undefined");
+    };
+
+    // Histogram binning: choose the count from the requested rule and fall
+    // back to Sturges when the data give a zero-width bin.
+    const double range = stats.maximum - stats.minimum;
+    std::string ruleUsed = binRule;
+    int bins = 1;
+    if (range <= 0.0) {
+        bins = 1;
+    } else {
+        const double cbrtN =
+            std::cbrt(static_cast<double>(n));
+        double width = 0.0;
+        if (binRule == "sturges") {
+            bins = static_cast<int>(std::ceil(std::log2(static_cast<double>(n)))) + 1;
+        } else {
+            width = binRule == "scott" ? 3.5 * sd / cbrtN : 2.0 * iqr / cbrtN;
+            if (width > 0.0 && std::isfinite(width)) {
+                bins = static_cast<int>(std::ceil(range / width));
+            } else {
+                bins = static_cast<int>(std::ceil(std::log2(static_cast<double>(n)))) + 1;
+                ruleUsed = "sturges";
+            }
+        }
+        if (bins < 1) bins = 1;
+        if (bins > static_cast<int>(n)) bins = static_cast<int>(n);
+    }
+    std::vector<int> counts(static_cast<std::size_t>(bins), 0);
+    const double binWidth = bins > 1 ? range / static_cast<double>(bins) : 0.0;
+    for (const double value : data) {
+        int index = 0;
+        if (bins > 1 && binWidth > 0.0)
+            index = static_cast<int>(std::floor((value - stats.minimum) / binWidth));
+        if (index < 0) index = 0;
+        if (index >= bins) index = bins - 1;
+        ++counts[static_cast<std::size_t>(index)];
+    }
+
     std::ostringstream plain;
-    plain << "n = " << data.size() << ", mean = " << formatNumber(mean, 8, 0.0)
+    plain << "n = " << n << ", mean = " << formatNumber(mean, 8, 0.0)
           << ", s = " << formatNumber(sd, 8, 0.0)
           << ", median = " << formatNumber(median, 8, 0.0)
           << ", Q1 = " << formatNumber(q1, 8, 0.0)
           << ", Q3 = " << formatNumber(q3, 8, 0.0)
           << ", range = [" << formatNumber(stats.minimum, 8, 0.0) << ", "
-          << formatNumber(stats.maximum, 8, 0.0) << "]";
+          << formatNumber(stats.maximum, 8, 0.0) << "]"
+          << ", five-number = [" << formatNumber(stats.minimum, 8, 0.0)
+          << ", " << formatNumber(q1, 8, 0.0) << ", "
+          << formatNumber(median, 8, 0.0) << ", "
+          << formatNumber(q3, 8, 0.0) << ", "
+          << formatNumber(stats.maximum, 8, 0.0) << "]"
+          << ", IQR = " << formatNumber(iqr, 8, 0.0)
+          << ", fences = [" << formatNumber(lowerFence, 8, 0.0) << ", "
+          << formatNumber(upperFence, 8, 0.0) << "]"
+          << ", outliers = " << outliers.size()
+          << ", skewness = " << fmtOrUndefined(skewPopulation) << " (pop), "
+          << fmtOrUndefined(skewSample) << " (sample)"
+          << ", excess kurtosis = " << fmtOrUndefined(kurtosisPopulation)
+          << " (pop), " << fmtOrUndefined(kurtosisSample) << " (sample)"
+          << ", quantile method = " << methodName
+          << ", histogram = " << bins << " bins (" << ruleUsed << ")";
+
     addStep(r, "step.title.read_the_inputs",
-            Sym(std::to_string(data.size()) + " observations"),
+            Sym(std::to_string(n) + " observations"),
             "step.note.algorithm_runs_on_the_given_data");
+    addStep(r, "step.title.describe_five_number",
+            Sym("Q1 = q(" + methodName + ", 0.25),  Q3 = q(" + methodName +
+                ", 0.75),  fences = Q1 - 1.5 IQR, Q3 + 1.5 IQR"),
+            "step.note.describe_five_number");
+    addStep(r, "step.title.describe_moments",
+            Sym("g1 = m3 / (n sigma^3),  g2 = m4 / (n sigma^4) - 3"),
+            "step.note.describe_moments");
+    addStep(r, "step.title.describe_histogram",
+            Sym("bins = " + std::to_string(bins) + " (" + ruleUsed + ")"),
+            "step.note.describe_histogram");
     addStep(r, "step.title.assemble_the_answer",
             Sym("mean = sum x_i / n,  s^2 = sum (x_i - mean)^2 / (n - 1)"),
             "step.note.result_rounded_for_display");
+
+    // The detailed tables live in functions so the main answer stays one line.
+    {
+        std::ostringstream five;
+        five << "Five-number summary: " << formatNumber(stats.minimum, 8, 0.0)
+             << ", " << formatNumber(q1, 8, 0.0) << ", "
+             << formatNumber(median, 8, 0.0) << ", "
+             << formatNumber(q3, 8, 0.0) << ", "
+             << formatNumber(stats.maximum, 8, 0.0)
+             << "\nIQR = " << formatNumber(iqr, 8, 0.0)
+             << ", fences = [" << formatNumber(lowerFence, 8, 0.0) << ", "
+             << formatNumber(upperFence, 8, 0.0) << "]\nOutliers:";
+        if (outliers.empty()) five << " none";
+        for (const double value : outliers)
+            five << ' ' << formatNumber(value, 8, 0.0);
+        r.functions.push_back(five.str());
+    }
+    {
+        std::ostringstream moments;
+        moments << "Moments: skewness = " << fmtOrUndefined(skewPopulation)
+                << " (pop), " << fmtOrUndefined(skewSample)
+                << " (sample); excess kurtosis = "
+                << fmtOrUndefined(kurtosisPopulation) << " (pop), "
+                << fmtOrUndefined(kurtosisSample) << " (sample)";
+        r.functions.push_back(moments.str());
+    }
+    {
+        std::ostringstream zscores;
+        if (sd > 0.0) {
+            zscores << "z-scores (sample s):";
+            for (const double value : data)
+                zscores << ' ' << formatNumber((value - mean) / sd, 6, 0.0);
+        } else {
+            zscores << "z-scores: undefined (zero spread)";
+        }
+        r.functions.push_back(zscores.str());
+    }
+    {
+        std::ostringstream freq;
+        freq << "Frequency:";
+        std::size_t i = 0;
+        while (i < sorted.size()) {
+            std::size_t j = i + 1;
+            while (j < sorted.size() && sorted[j] == sorted[i]) ++j;
+            freq << "\n  " << formatNumber(sorted[i], 8, 0.0) << ": "
+                 << (j - i);
+            i = j;
+        }
+        r.functions.push_back(freq.str());
+    }
+    {
+        std::ostringstream hist;
+        hist << "Histogram (" << ruleUsed << ", " << bins << " bins):";
+        for (int b = 0; b < bins; ++b) {
+            const double lo =
+                stats.minimum + static_cast<double>(b) * binWidth;
+            const double hi = b + 1 == bins ? stats.maximum
+                                            : lo + binWidth;
+            hist << "\n  [" << formatNumber(lo, 8, 0.0) << ", "
+                 << formatNumber(hi, 8, 0.0)
+                 << ((b + 1 == bins) ? "] : " : ") : ")
+                 << counts[static_cast<std::size_t>(b)];
+        }
+        r.functions.push_back(hist.str());
+    }
+
     r.closedForm = false;
     r.hasNumeric = true;
     r.numericValue = mean;
@@ -41,8 +234,23 @@ Result describeTopic(const TopicRequest& req) {
     r.solutionLatex =
         "\\bar{x} = " + formatNumber(mean, 8, 0.0) + ",\\quad s = " +
         formatNumber(sd, 8, 0.0) + ",\\quad \\tilde{x} = " +
-        formatNumber(median, 8, 0.0);
-    addCheck(r, "check.values_are_consistent", data.size() >= 2);
+        formatNumber(median, 8, 0.0) + ",\\quad \\mathrm{IQR} = " +
+        formatNumber(iqr, 8, 0.0);
+    addCheck(r, "check.values_are_consistent",
+             stats.minimum <= q1 && q1 <= median && median <= q3 &&
+                 q3 <= stats.maximum);
+    addCheck(r, "check.describe_fences",
+             lowerFence <= q1 && q3 <= upperFence);
+    if (sd > 0.0) {
+        double zsum = 0.0;
+        for (const double value : data) zsum += (value - mean) / sd;
+        addCheck(r, "check.describe_z_scores",
+                 std::fabs(zsum) <= 1e-9 * static_cast<double>(n));
+    }
+    int totalCount = 0;
+    for (const int c : counts) totalCount += c;
+    addCheck(r, "check.describe_histogram_total",
+             totalCount == static_cast<int>(n));
     return r;
 }
 
