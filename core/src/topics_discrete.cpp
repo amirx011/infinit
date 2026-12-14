@@ -10,6 +10,7 @@
 #include "topics_discrete.hpp"
 
 #include "topic_common.hpp"
+#include "numeric.hpp"
 
 #include "infinit/discrete.hpp"
 #include "infinit/probability.hpp"

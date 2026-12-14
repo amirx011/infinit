@@ -179,7 +179,42 @@ Result recurrenceTopic(const TopicRequest& req) {
         latex += ",\\qquad a_n = " + form.latex;
     }
     answerExact(r, value, latex);
-    addCheck(r, "check.values_are_consistent", true);
+
+    // Verify the returned term against the defining recurrence (or the initial
+    // values when the index lies inside the seed).  The closed form is checked
+    // numerically at n = index as well when it can be evaluated finitely.
+    bool consistent = true;
+    if (index < static_cast<long long>(initials.size())) {
+        consistent = value == initials[static_cast<std::size_t>(index)];
+    } else {
+        Rational expected(0);
+        for (std::size_t i = 0; i < coeffs.size() && consistent; ++i) {
+            Rational previous;
+            if (!infinit::discrete::linearRecurrenceNth(
+                    coeffs, initials,
+                    static_cast<unsigned long long>(index - 1 -
+                                                    static_cast<long long>(i)),
+                    &previous)) {
+                consistent = false;
+                break;
+            }
+            expected = expected + coeffs[i] * previous;
+        }
+        consistent = consistent && expected == value;
+    }
+    if (consistent && form.ok) {
+        bool evaluated = false;
+        const double at = evalReal(form.expression,
+                                   {{"n", static_cast<double>(index)}},
+                                   &evaluated);
+        if (evaluated && std::isfinite(at)) {
+            const double want = value.toDouble();
+            consistent = std::fabs(at - want) <=
+                         1e-9 * std::max(1.0, std::fabs(want));
+        }
+    }
+    addCheck(r, "check.values_are_consistent", consistent, "", "",
+             "a_{n} = c_1 a_{n-1} + ... + c_k a_{n-k}");
     return r;
 }
 

@@ -67,7 +67,12 @@ Result mgfTopic(const TopicRequest& req) {
             "step.note.standard_definition");
     r.solution = mgf;
     r.solutionLatex = toLatex(mgf);
-    addCheck(r, "check.definition_applies", true);
+    // Every moment generating function takes the value 1 at t = 0.
+    bool evaluated = false;
+    const double atZero = evalReal(mgf, {{"t", 0.0}}, &evaluated);
+    addCheck(r, "check.definition_applies",
+             evaluated && std::isfinite(atZero) && std::fabs(atZero - 1.0) <= 1e-12,
+             "", "", "M_X(0) = 1");
     return r;
 }
 

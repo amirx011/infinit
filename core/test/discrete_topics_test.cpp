@@ -3,6 +3,7 @@
 // the exact answers are checked against independent reference values.
 #include "topics.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <string>
@@ -39,6 +40,18 @@ static std::string plain(const ode::Result& r) {
     return r.solution ? ode::toPlain(r.solution) : std::string();
 }
 
+static bool checkPassed(const ode::Result& r, const std::string& key) {
+    for (const auto& c : r.checks) {
+        if (c.nameKey == key) return c.ok;
+    }
+    return false;
+}
+
+static bool hasFn(const ode::Result& r, const std::string& entry) {
+    return std::find(r.functions.begin(), r.functions.end(), entry) !=
+           r.functions.end();
+}
+
 int main() {
     // ------------------------------------------------------------ combinatorics
     ode::Result r = run("discrete_combinations", {{"n", 10}, {"k", 3}});
@@ -72,6 +85,21 @@ int main() {
     expect(r.ok && plain(r) == "55", "Fibonacci F(10) = 55");
     expect(r.closedForm && r.solutionLatex.find("sqrt") != std::string::npos,
            "the recurrence also reports the Binet closed form");
+    expect(checkPassed(r, "check.values_are_consistent"),
+           "the returned term satisfies the defining recurrence");
+
+    // No rational roots, so no closed form, but the recurrence check still
+    // runs against the neighbouring terms.
+    r = run("discrete_recurrence", {{"index", 6}},
+            {{"coeffs", "1,1,1"}, {"initials", "1,2,3"}});
+    expect(r.ok && checkPassed(r, "check.values_are_consistent"),
+           "an irreducible recurrence is still checked");
+
+    r = run("discrete_recurrence", {{"index", 0}},
+            {{"coeffs", "1,1"}, {"initials", "0,1"}});
+    expect(r.ok && plain(r) == "0" &&
+               checkPassed(r, "check.values_are_consistent"),
+           "an index inside the seed matches the initial value");
 
     // ------------------------------------------------------------ number theory
     r = run("discrete_crt", {}, {{"moduli", "3,5,7"}, {"residues", "2,3,2"}});
@@ -381,6 +409,8 @@ int main() {
     expect(r.ok && r.closedForm, "binomial MGF is exact");
     expect(r.solutionLatex.find("t") != std::string::npos,
            "the MGF is a function of t");
+    expect(checkPassed(r, "check.definition_applies"),
+           "the MGF takes the value 1 at t = 0");
 
     // ------------------------------------------- number theory and relations
     r = run("discrete_isprime", {{"n", 97}});
@@ -403,9 +433,36 @@ int main() {
     r = run("discrete_relation", {}, {{"matrix", "1,0;0,1"}});
     expect(r.ok && plain(r).find("equivalence relation") != std::string::npos,
            "the diagonal relation is an equivalence");
+    expect(hasFn(r, "transitive_closure = [[1, 0], [0, 1]]"),
+           "the diagonal relation is already closed");
+    expect(hasFn(r, "equivalence_classes = {0}, {1}"),
+           "the diagonal relation has singleton classes");
+    expect(checkPassed(r, "check.discrete_relation_closure_contains_input") &&
+               checkPassed(r, "check.discrete_relation_closure_transitive") &&
+               checkPassed(r, "check.discrete_relation_flags_match"),
+           "the relation certificates pass");
+
     r = run("discrete_relation", {}, {{"matrix", "1,1;0,1"}});
     expect(r.ok && plain(r).find("total order") != std::string::npos,
            "an upper-triangular 0/1 matrix is a total order");
+    expect(plain(r).find("symmetric=no; witness (0,1)") != std::string::npos,
+           "the first symmetry violation is named");
+    expect(hasFn(r, "least = {0}") && hasFn(r, "greatest = {1}") &&
+               hasFn(r, "lattice = yes"),
+           "the order extremes and lattice test are reported");
+
+    r = run("discrete_relation", {}, {{"matrix", "1,1,0;1,1,0;0,0,1"}});
+    expect(r.ok && hasFn(r, "equivalence_classes = {0, 1}, {2}"),
+           "a block diagonal relation has the expected classes");
+
+    r = run("discrete_relation", {}, {{"matrix", "1,1,0;0,1,1;0,0,1"}});
+    expect(r.ok && plain(r).find("transitive=no; witness (0,2)") !=
+                        std::string::npos,
+           "the first transitivity violation is named");
+    expect(hasFn(r, "transitive_closure = [[1, 1, 1], [0, 1, 1], [0, 0, 1]]"),
+           "Warshall adds the missing transitive edge");
+    expect(checkPassed(r, "check.discrete_relation_closure_transitive"),
+           "the completed closure is transitive");
     r = run("discrete_relation", {}, {{"matrix", "1,0;0"}});
     expect(!r.ok && r.errorCode == "bad_arguments",
            "a ragged relation matrix is refused");

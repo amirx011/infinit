@@ -13,6 +13,7 @@ import json
 import pathlib
 import re
 
+import networkx as nx
 import numpy as np
 import pytest
 import sympy as sp
@@ -153,6 +154,40 @@ def test_relation_analysis_matches_definition(engine: Engine) -> None:
     body = text_of(result)
     assert "equivalence relation" in body
     assert "reflexive=yes, symmetric=yes, transitive=yes" in body
+
+    # A relation with one missing transitive edge: networkx computes the same
+    # closure, and the engine names the offending pair.
+    matrix = [[1, 1, 0], [0, 1, 1], [0, 0, 1]]
+    graph = nx.DiGraph()
+    graph.add_nodes_from(range(3))
+    graph.add_edges_from((i, j) for i in range(3) for j in range(3)
+                         if matrix[i][j])
+    closure = nx.transitive_closure(graph)
+    expected = [[1 if closure.has_edge(i, j) else 0 for j in range(3)]
+                for i in range(3)]
+    broken = topic(engine, "discrete_relation", matrix="1,1,0;0,1,1;0,0,1")
+    check(broken)
+    assert any(entry == f"transitive_closure = {expected}"
+               for entry in broken["functions"])
+    functions = broken["functions"]
+    assert any(entry.startswith("transitive = no; witness (0,2)")
+               for entry in functions)
+
+    # Equivalence classes match the connected components of the symmetric
+    # relation, read as an undirected graph.
+    block = [[1, 1, 0], [1, 1, 0], [0, 0, 1]]
+    undirected = nx.Graph()
+    undirected.add_nodes_from(range(3))
+    undirected.add_edges_from((i, j) for i in range(3) for j in range(3)
+                              if block[i][j])
+    components = sorted(sorted(group) for group in nx.connected_components(undirected))
+    equivalent = topic(engine, "discrete_relation", matrix="1,1,0;1,1,0;0,0,1")
+    check(equivalent)
+    assert any(entry ==
+               "equivalence_classes = " +
+               ", ".join("{" + ", ".join(map(str, group)) + "}"
+                         for group in components)
+               for entry in equivalent["functions"])
 
 
 def test_graph_algorithms_match_reference(engine: Engine) -> None:
