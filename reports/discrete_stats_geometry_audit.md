@@ -476,7 +476,7 @@ the history of each gap remains visible.
 | Exact rational regression | Rational coefficients, R² and normal-equation check alongside the numeric fit. | `e37739d` |
 | Forced recurrences | Polynomial times r^n forcing with the root-multiplicity shift and exact verification. | `aef6421` |
 | B-splines and NURBS | Cox–de Boor basis, de Boor evaluation, Böhm knot insertion, Bézier extraction and degree elevation, checked exactly, plus sampled basis functions for the app chart. | `0829918` |
-| Higher-order complex recurrences | Exact rational and quadratic factorisation of the characteristic polynomial, conjugate-pair terms with the multiplicity multiplier, numerically recovered constants verified against the first terms. | pending |
+| Higher-order complex recurrences | Exact rational and quadratic factorisation of the characteristic polynomial, conjugate-pair terms with the multiplicity multiplier, numerically recovered constants verified against the first terms. | `0a88536` |
 
 ### Gate after these landings
 
