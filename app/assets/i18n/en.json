@@ -5061,5 +5061,14 @@
  "step.title.discrete_factorize_method": "Select the factorization method",
  "step.note.discrete_factorize_method": "Miller-Rabin splits primes from composites exactly; Pollard-Brent finds a factor of each remaining composite. Only 64-bit inputs are accepted.",
  "check.discrete_factorize_product": "The prime powers multiply back to n",
- "check.discrete_factorize_prime_factors": "Every factor in the answer is prime"
+ "check.discrete_factorize_prime_factors": "Every factor in the answer is prime",
+ "step.title.discrete_prim": "Grow the tree with Prim",
+ "step.note.discrete_prim": "Prim starts at vertex 0 and repeatedly adds the lightest edge that leaves the visited set; like Kruskal it returns a minimum spanning tree.",
+ "check.discrete_mst_tree": "The answer is a spanning tree whose weights sum to the total",
+ "check.discrete_mst_cut": "Every tree edge is the lightest edge across its cut",
+ "check.discrete_mst_matches_kruskal": "Prim and Kruskal find the same minimum weight",
+ "step.title.discrete_mincut": "Read off the minimum cut",
+ "step.note.discrete_mincut": "After the maximum flow, the residual network has no s-t path. The vertices still reachable from the source form S, and the capacity of the edges leaving S equals the maximum flow.",
+ "check.discrete_maxflow_conservation": "The flow respects every capacity and is conserved at every inner vertex",
+ "check.discrete_maxflow_mincut": "The cut capacity equals the maximum flow and every cut edge is saturated"
 }

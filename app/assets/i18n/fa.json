@@ -5061,5 +5061,14 @@
  "step.title.discrete_factorize_method": "انتخاب روش تجزیه",
  "step.note.discrete_factorize_method": "میلر-رابین اول‌ها را دقیق از مرکب‌ها جدا می‌کند و پولارد-برنت برای هر مرکب باقی‌مانده یک عامل می‌یابد. فقط ورودی ۶۴بیتی پذیرفته می‌شود.",
  "check.discrete_factorize_product": "توان‌های اول در ضرب به n می‌رسند",
- "check.discrete_factorize_prime_factors": "هر عامل نوشته‌شده در پاسخ اول است"
+ "check.discrete_factorize_prime_factors": "هر عامل نوشته‌شده در پاسخ اول است",
+ "step.title.discrete_prim": "رشد درخت با الگوریتم پریم",
+ "step.note.discrete_prim": "پریم از رأس ۰ آغاز می‌شود و هر بار سبک‌ترین یالی را که از مجموعهٔ بازدیدشده بیرون می‌رود اضافه می‌کند؛ مانند کروسکال درخت پوشای کمینه می‌دهد.",
+ "check.discrete_mst_tree": "پاسخ یک درخت پوشاست و مجموع وزن‌هایش با مقدار گزارش‌شده می‌خواند",
+ "check.discrete_mst_cut": "هر یال درخت، سبک‌ترین یال گذرنده از برش خودش است",
+ "check.discrete_mst_matches_kruskal": "پریم و کروسکال به کمینهٔ وزن یکسان می‌رسند",
+ "step.title.discrete_mincut": "خواندن برش کمینه",
+ "step.note.discrete_mincut": "پس از جریان بیشینه، شبکهٔ باقی‌مانده مسیر s-t ندارد. رأس‌های هنوز دسترس‌پذیر از مبدأ مجموعهٔ S را می‌سازند و ظرفیت یال‌های خارج‌شونده از S برابر جریان بیشینه است.",
+ "check.discrete_maxflow_conservation": "جریان همهٔ ظرفیت‌ها را رعایت می‌کند و در هر رأس داخلی پایسته است",
+ "check.discrete_maxflow_mincut": "ظرفیت برش برابر جریان بیشینه است و همهٔ یال‌های برش اشباع‌اند"
 }

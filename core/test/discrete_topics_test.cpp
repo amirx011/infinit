@@ -282,6 +282,34 @@ int main() {
     r = run("discrete_graph_paths", {{"n", 4}},
             {{"edges", "0-1:1,1-2:1,2-3:1,0-2:4"}, {"task", "mst"}});
     expect(r.ok && plain(r).find("3") != std::string::npos, "MST weight is 3");
+    expect(checkPassed(r, "check.discrete_mst_tree") &&
+               checkPassed(r, "check.discrete_mst_cut"),
+           "the Kruskal tree and its cut certificate verify");
+    r = run("discrete_graph_paths", {{"n", 4}},
+            {{"edges", "0-1:1,1-2:1,2-3:1,0-2:4"}, {"task", "mst"},
+             {"method", "prim"}});
+    expect(r.ok && plain(r) == "MST weight = 3 (Prim order: 0-1, 1-2, 2-3)",
+           "Prim grows the tree from vertex 0");
+    expect(checkPassed(r, "check.discrete_mst_matches_kruskal") &&
+               checkPassed(r, "check.discrete_mst_tree") &&
+               checkPassed(r, "check.discrete_mst_cut"),
+           "Prim agrees with Kruskal and is certified");
+    r = run("discrete_graph_paths", {{"n", 4}},
+            {{"edges", "0-1:1,1-2:1,2-3:1,0-2:4"}, {"task", "mst"},
+             {"method", "boruvka"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown MST method is refused");
+    r = run("discrete_graph_paths", {{"n", 4}},
+            {{"edges", "0-1:1,1-2:1,2-3:1,0-2:4"}, {"task", "maxflow"}});
+    expect(r.ok && plain(r) == "max flow = 1", "max flow is 1");
+    expect(hasFn(r, "min_cut_S = {0, 1, 2}") &&
+               hasFn(r, "min_cut_edges = 2-3 (1)") &&
+               hasFn(r, "flow 2-3 = 1/1") &&
+               hasFn(r, "flow 0-2 = 1/4"),
+           "the residual cut and per-edge flow are printed");
+    expect(checkPassed(r, "check.discrete_maxflow_conservation") &&
+               checkPassed(r, "check.discrete_maxflow_mincut"),
+           "the flow and its minimum cut certify the value");
 
     // BFS and DFS traces: discovery order plus the queue or active path.
     r = run("discrete_graph_paths", {{"n", 4}, {"source", 0}},

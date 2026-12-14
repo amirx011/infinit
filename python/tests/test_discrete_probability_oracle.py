@@ -389,10 +389,40 @@ def test_graph_algorithms_match_reference(engine: Engine) -> None:
     check(mst)
     assert text_of(mst).startswith("MST weight = 3")
 
+    prim = topic(engine, "discrete_graph_paths", task="mst", method="prim",
+                 n=4, edges="0-1:1,1-2:1,2-3:1,0-2:4")
+    check(prim)
+    assert text_of(prim) == "MST weight = 3 (Prim order: 0-1, 1-2, 2-3)"
+    reference = nx.Graph()
+    reference.add_weighted_edges_from(
+        [(0, 1, 1), (1, 2, 1), (2, 3, 1), (0, 2, 4)])
+    expected_weight = sum(
+        data["weight"] for _, _, data in
+        nx.minimum_spanning_tree(reference).edges(data=True))
+    assert expected_weight == 3
+    assert any(item["name_key"] == "check.discrete_mst_matches_kruskal"
+               and item["ok"] for item in prim["checks"])
+
     flow = topic(engine, "discrete_graph_paths", task="maxflow", n=4,
                  edges="0-1:1,1-2:1,2-3:1,0-2:4")
     check(flow)
     assert exact(flow) == 1
+    flow_functions = flow["functions"]
+    assert "min_cut_S = {0, 1, 2}" in flow_functions
+    assert "min_cut_edges = 2-3 (1)" in flow_functions
+    assert "min_cut_capacity = 1" in flow_functions
+    assert "flow 2-3 = 1/1" in flow_functions
+    assert "flow 0-2 = 1/4" in flow_functions
+    directed = nx.DiGraph()
+    for source, sink, capacity in ((0, 1, 1), (1, 2, 1), (2, 3, 1),
+                                   (0, 2, 4)):
+        directed.add_edge(source, sink, capacity=capacity)
+    cut_value, _ = nx.minimum_cut(directed, 0, 3)
+    assert cut_value == 1
+    assert any(item["name_key"] == "check.discrete_maxflow_conservation"
+               and item["ok"] for item in flow["checks"])
+    assert any(item["name_key"] == "check.discrete_maxflow_mincut"
+               and item["ok"] for item in flow["checks"])
 
     structure = topic(engine, "discrete_graph_structure", n=4,
                       edges="0-1,1-2,2-3,3-0", task="eulerian")

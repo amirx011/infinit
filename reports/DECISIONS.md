@@ -1594,3 +1594,23 @@ test fails) for squarefree `n <= 10^12`. `check.discrete_factorize_product` and
 `check.discrete_factorize_prime_factors` re-multiply and re-test the printed
 factors. The library gains `millerRabinWitness`; `isPrime` is unchanged, and
 neither page changes its answer for any previously accepted input.
+
+## D-146 — Prim and the residual minimum cut are printed with certificates
+
+`discrete_graph_paths` keeps `task=mst` with `method=kruskal` as the default and
+adds `method=prim`, which runs `prim` (start at vertex 0, ties broken by
+weight/from/to) and answers `MST weight = w (Prim order: ...)`. Both methods
+print `method` and `order`, and `check.discrete_mst_tree` re-checks that the
+answer has `n - 1` acyclic edges, spans every vertex and sums to the total.
+`check.discrete_mst_cut` certifies optimality: for every tree edge, the lightest
+graph edge crossing the cut obtained by deleting it weighs at least as much.
+Prim also sets `check.discrete_mst_matches_kruskal` (equal total weight); the
+trees themselves may differ on ties.
+
+`task=maxflow` now prints every edge as `flow u-v = f/c`, then `min_cut_S`,
+`min_cut_edges` and `min_cut_capacity` from the residual network (forward
+`capacity - flow`, backward `flow`), with a step card. `check.
+discrete_maxflow_conservation` re-checks capacity bounds, conservation at every
+inner vertex and the source/sink net flow; `check.discrete_maxflow_mincut`
+requires cut capacity = max flow and every cut edge saturated. The library gains
+`prim` and `minCutFromFlow` (`MinCut`), and the answer line is unchanged.

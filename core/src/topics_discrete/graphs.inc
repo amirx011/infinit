@@ -48,16 +48,114 @@ Result graphPathsTopic(const TopicRequest& req) {
             Sym(std::to_string(n) + " vertices, " + std::to_string(edges.size()) +
                 " edges"), "step.note.algorithm_runs_on_the_given_data");
     if (task == "mst") {
-        std::vector<WeightedEdge> tree;
-        long long total = 0;
-        if (!infinit::discrete::kruskal(n, edges, &tree, &total)) {
+        const std::string method = req.text("method", "kruskal");
+        if (method != "kruskal" && method != "prim") {
             return codedFailure("bad_arguments");
+        }
+        std::vector<WeightedEdge> reference;
+        long long referenceTotal = 0;
+        if (!infinit::discrete::kruskal(n, edges, &reference,
+                                        &referenceTotal)) {
+            return codedFailure("bad_arguments");
+        }
+        std::vector<WeightedEdge> tree = reference;
+        long long total = referenceTotal;
+        if (method == "prim") {
+            if (!infinit::discrete::prim(n, edges, &tree, &total)) {
+                return codedFailure("bad_arguments");
+            }
+            addStep(r, "step.title.discrete_prim",
+                    Sym("start at 0; repeatedly add the lightest edge that "
+                        "leaves the visited set"),
+                    "step.note.discrete_prim");
         }
         std::ostringstream plain;
         plain << "MST weight = " << total;
-        for (const auto& e : tree) plain << ", " << e.from << "-" << e.to;
+        plain << (method == "prim" ? " (Prim order: " : ", ");
+        for (std::size_t i = 0; i < tree.size(); ++i) {
+            if (i) plain << ", ";
+            plain << tree[i].from << "-" << tree[i].to;
+        }
+        if (method == "prim") plain << ")";
         answerText(r, plain.str(),
                    "w(\\mathrm{MST}) = " + std::to_string(total));
+        r.functions.push_back("method = " + method);
+        r.functions.push_back("order = " + [&] {
+            std::ostringstream row;
+            for (std::size_t i = 0; i < tree.size(); ++i) {
+                if (i) row << ", ";
+                row << tree[i].from << "-" << tree[i].to;
+            }
+            return row.str();
+        }());
+
+        // The answer is a tree: n - 1 edges, no cycle, connected, and its
+        // weights sum to the reported total.
+        bool treeOk = static_cast<int>(tree.size()) == n - 1;
+        std::vector<int> parent(static_cast<std::size_t>(n));
+        for (int v = 0; v < n; ++v) parent[static_cast<std::size_t>(v)] = v;
+        auto findRoot = [&](int v) {
+            while (parent[static_cast<std::size_t>(v)] != v) {
+                const int next = parent[static_cast<std::size_t>(v)];
+                parent[static_cast<std::size_t>(v)] =
+                    parent[static_cast<std::size_t>(next)];
+                v = next;
+            }
+            return v;
+        };
+        long long sum = 0;
+        for (const auto& e : tree) {
+            const int a = findRoot(e.from), b = findRoot(e.to);
+            if (a == b) treeOk = false;
+            else parent[static_cast<std::size_t>(a)] = b;
+            if (__builtin_add_overflow(sum, e.weight, &sum)) treeOk = false;
+        }
+        if (sum != total) treeOk = false;
+        if (n > 1 && !tree.empty()) {
+            const int root = findRoot(0);
+            for (int v = 1; v < n; ++v)
+                if (findRoot(v) != root) treeOk = false;
+        }
+        addCheck(r, "check.discrete_mst_tree", treeOk, "", "",
+                 "n - 1 edges, acyclic, connected, weights sum to the total");
+
+        // Cut-optimality certificate: for every tree edge, the lightest graph
+        // edge crossing the cut induced by removing it weighs at least as much.
+        bool cutOk = true;
+        for (std::size_t skip = 0; skip < tree.size(); ++skip) {
+            std::vector<int> side(static_cast<std::size_t>(n), 0);
+            std::vector<std::vector<int>> kept(static_cast<std::size_t>(n));
+            for (std::size_t i = 0; i < tree.size(); ++i) {
+                if (i == skip) continue;
+                kept[static_cast<std::size_t>(tree[i].from)].push_back(
+                    tree[i].to);
+                kept[static_cast<std::size_t>(tree[i].to)].push_back(
+                    tree[i].from);
+            }
+            std::vector<int> queue{tree[skip].from};
+            side[static_cast<std::size_t>(tree[skip].from)] = 1;
+            for (std::size_t head = 0; head < queue.size(); ++head) {
+                const int v = queue[head];
+                for (int w : kept[static_cast<std::size_t>(v)]) {
+                    if (side[static_cast<std::size_t>(w)]) continue;
+                    side[static_cast<std::size_t>(w)] = 1;
+                    queue.push_back(w);
+                }
+            }
+            for (const auto& e : edges) {
+                if (!side[static_cast<std::size_t>(e.from)] ||
+                    side[static_cast<std::size_t>(e.to)])
+                    continue;
+                if (e.weight < tree[skip].weight) cutOk = false;
+            }
+        }
+        addCheck(r, "check.discrete_mst_cut", cutOk, "", "",
+                 "every tree edge is the lightest edge across its cut");
+        if (method == "prim") {
+            addCheck(r, "check.discrete_mst_matches_kruskal",
+                     total == referenceTotal, "", "",
+                     "Prim and Kruskal agree on the minimum weight");
+        }
         addCheck(r, "check.algorithm_completed", true);
         return r;
     }
@@ -74,6 +172,85 @@ Result graphPathsTopic(const TopicRequest& req) {
         }
         answerText(r, "max flow = " + std::to_string(value),
                    "f_{\\max} = " + std::to_string(value));
+
+        // Per-edge flow, and the minimum cut that certifies the value.
+        for (const auto& e : flow) {
+            if (e.from == e.to) continue;
+            r.functions.push_back("flow " + std::to_string(e.from) + "-" +
+                                  std::to_string(e.to) + " = " +
+                                  std::to_string(e.flow) + "/" +
+                                  std::to_string(e.capacity));
+        }
+        infinit::discrete::MinCut cut;
+        const bool cutOk = infinit::discrete::minCutFromFlow(
+            static_cast<int>(n), flow, static_cast<int>(source),
+            static_cast<int>(sink), &cut);
+        if (!cutOk) {
+            addCheck(r, "check.discrete_maxflow_mincut", false, "", "",
+                     "the residual network has no s-t path");
+            return r;
+        }
+        std::ostringstream sideText;
+        sideText << "{";
+        for (std::size_t i = 0; i < cut.sourceSide.size(); ++i) {
+            if (i) sideText << ", ";
+            sideText << cut.sourceSide[i];
+        }
+        sideText << "}";
+        std::ostringstream cutText;
+        for (std::size_t i = 0; i < cut.cutEdges.size(); ++i) {
+            if (i) cutText << ", ";
+            cutText << cut.cutEdges[i].from << "-" << cut.cutEdges[i].to <<
+                " (" << cut.cutEdges[i].weight << ")";
+        }
+        r.functions.push_back("min_cut_S = " + sideText.str());
+        r.functions.push_back("min_cut_edges = " + cutText.str());
+        r.functions.push_back("min_cut_capacity = " +
+                              std::to_string(cut.value));
+        addStep(r, "step.title.discrete_mincut",
+                Sym("S = " + sideText.str() + ", capacity " +
+                    std::to_string(cut.value)),
+                "step.note.discrete_mincut");
+
+        // Conservation and capacity bounds over the printed flow, with the
+        // value as the net outflow of the source.
+        std::vector<long long> net(static_cast<std::size_t>(n), 0);
+        bool flowOk = true;
+        for (const auto& e : flow) {
+            if (e.from == e.to) continue;
+            if (e.flow < 0 || e.flow > e.capacity) flowOk = false;
+            if (__builtin_add_overflow(net[static_cast<std::size_t>(e.from)],
+                                       e.flow,
+                                       &net[static_cast<std::size_t>(e.from)]) ||
+                __builtin_sub_overflow(net[static_cast<std::size_t>(e.to)],
+                                       e.flow,
+                                       &net[static_cast<std::size_t>(e.to)])) {
+                flowOk = false;
+            }
+        }
+        for (int v = 0; v < n; ++v) {
+            if (v == source || v == sink) continue;
+            if (net[static_cast<std::size_t>(v)] != 0) flowOk = false;
+        }
+        if (net[static_cast<std::size_t>(source)] != value) flowOk = false;
+        if (net[static_cast<std::size_t>(sink)] != -value) flowOk = false;
+        addCheck(r, "check.discrete_maxflow_conservation", flowOk, "", "",
+                 "capacity bounds and flow conservation at every vertex");
+        // The cut is saturated: no forward edge leaves S with spare capacity.
+        bool saturated = true;
+        for (const auto& e : flow) {
+            if (e.from == e.to) continue;
+            const bool fromSide =
+                std::find(cut.sourceSide.begin(), cut.sourceSide.end(),
+                          e.from) != cut.sourceSide.end();
+            const bool toSide =
+                std::find(cut.sourceSide.begin(), cut.sourceSide.end(), e.to) !=
+                cut.sourceSide.end();
+            if (fromSide && !toSide && e.flow != e.capacity) saturated = false;
+        }
+        addCheck(r, "check.discrete_maxflow_mincut",
+                 cut.value == value && saturated, "", "",
+                 "cut capacity = max flow and every cut edge is saturated");
         addCheck(r, "check.algorithm_completed", true);
         return r;
     }

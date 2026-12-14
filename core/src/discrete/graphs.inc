@@ -377,6 +377,59 @@ bool kruskal(int n, const std::vector<WeightedEdge>& edges,
     return static_cast<int>(mst->size()) == n - 1;
 }
 
+bool prim(int n, const std::vector<WeightedEdge>& edges,
+          std::vector<WeightedEdge>* mst, long long* total_weight) {
+    if (!mst || !total_weight || !graphSizeFits(n) || n < 1) return false;
+    for (const auto& e : edges)
+        if (e.from < 0 || e.from >= n || e.to < 0 || e.to >= n) return false;
+    mst->clear();
+    long long total = 0;
+    if (n == 1) {
+        *total_weight = 0;
+        return true;
+    }
+    struct Arc {
+        int to;
+        long long weight;
+    };
+    std::vector<std::vector<Arc>> adjacency(static_cast<std::size_t>(n));
+    for (const auto& e : edges) {
+        if (e.from == e.to) continue;
+        adjacency[static_cast<std::size_t>(e.from)].push_back({e.to, e.weight});
+        adjacency[static_cast<std::size_t>(e.to)].push_back({e.from, e.weight});
+    }
+    std::vector<bool> used(static_cast<std::size_t>(n), false);
+    struct Item {
+        long long weight;
+        int from;
+        int to;
+    };
+    struct Greater {
+        bool operator()(const Item& a, const Item& b) const {
+            if (a.weight != b.weight) return a.weight > b.weight;
+            if (a.from != b.from) return a.from > b.from;
+            return a.to > b.to;
+        }
+    };
+    std::priority_queue<Item, std::vector<Item>, Greater> queue;
+    used[0] = true;
+    for (const auto& arc : adjacency[0]) queue.push({arc.weight, 0, arc.to});
+    while (!queue.empty() && static_cast<int>(mst->size()) < n - 1) {
+        const Item item = queue.top();
+        queue.pop();
+        if (used[static_cast<std::size_t>(item.to)]) continue;
+        used[static_cast<std::size_t>(item.to)] = true;
+        mst->push_back(WeightedEdge{item.from, item.to, item.weight});
+        if (addOverflows(total, item.weight, &total)) return false;
+        for (const auto& arc : adjacency[static_cast<std::size_t>(item.to)]) {
+            if (!used[static_cast<std::size_t>(arc.to)])
+                queue.push({arc.weight, item.to, arc.to});
+        }
+    }
+    *total_weight = total;
+    return static_cast<int>(mst->size()) == n - 1;
+}
+
 bool edmondsKarp(int n, std::vector<FlowEdge>* edges, int source, int sink,
                  long long* max_flow) {
     if (!edges || !max_flow || !graphSizeFits(n) || source < 0 ||
@@ -469,6 +522,55 @@ bool edmondsKarp(int n, std::vector<FlowEdge>* edges, int source, int sink,
         (*edges)[i].flow = e.capacity - residual;
     }
     *max_flow = flow;
+    return true;
+}
+
+bool minCutFromFlow(int n, const std::vector<FlowEdge>& edges, int source,
+                    int sink, MinCut* cut) {
+    if (!cut || !graphSizeFits(n) || source < 0 || source >= n || sink < 0 ||
+        sink >= n || source == sink)
+        return false;
+    for (const auto& e : edges) {
+        if (e.from < 0 || e.from >= n || e.to < 0 || e.to >= n) return false;
+        if (e.capacity < 0 || e.flow < 0 || e.flow > e.capacity) return false;
+    }
+    std::vector<std::vector<int>> residual(static_cast<std::size_t>(n));
+    for (const auto& e : edges) {
+        if (e.from == e.to) continue;
+        if (e.capacity - e.flow > 0)
+            residual[static_cast<std::size_t>(e.from)].push_back(e.to);
+        if (e.flow > 0)
+            residual[static_cast<std::size_t>(e.to)].push_back(e.from);
+    }
+    std::vector<bool> reachable(static_cast<std::size_t>(n), false);
+    std::deque<int> queue;
+    reachable[static_cast<std::size_t>(source)] = true;
+    queue.push_back(source);
+    while (!queue.empty()) {
+        const int v = queue.front();
+        queue.pop_front();
+        for (int w : residual[static_cast<std::size_t>(v)]) {
+            if (reachable[static_cast<std::size_t>(w)]) continue;
+            reachable[static_cast<std::size_t>(w)] = true;
+            queue.push_back(w);
+        }
+    }
+    if (reachable[static_cast<std::size_t>(sink)]) return false;
+    cut->value = 0;
+    cut->sourceSide.clear();
+    cut->cutEdges.clear();
+    for (int v = 0; v < n; ++v) {
+        if (reachable[static_cast<std::size_t>(v)]) cut->sourceSide.push_back(v);
+    }
+    for (const auto& e : edges) {
+        if (e.from == e.to) continue;
+        if (!reachable[static_cast<std::size_t>(e.from)] ||
+            reachable[static_cast<std::size_t>(e.to)])
+            continue;
+        if (addOverflows(cut->value, e.capacity, &cut->value)) return false;
+        cut->cutEdges.push_back(
+            WeightedEdge{e.from, e.to, e.capacity});
+    }
     return true;
 }
 

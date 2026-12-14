@@ -179,9 +179,46 @@ static void testNumberTheory() {
     expect(factorize(360, &factors), "360 is factorized");
     expect(factors[2] == 3 && factors[3] == 2 && factors[5] == 1,
            "360 = 2^3 * 3^2 * 5");
+    {
+        std::vector<WeightedEdge> edges = {
+            {0, 1, 1}, {1, 2, 1}, {2, 3, 1}, {0, 2, 4}};
+        std::vector<WeightedEdge> kruskalTree, primTree;
+        long long kruskalTotal = 0, primTotal = 0;
+        expect(kruskal(4, edges, &kruskalTree, &kruskalTotal) &&
+                   prim(4, edges, &primTree, &primTotal),
+               "Kruskal and Prim both find a tree");
+        expectEq(kruskalTotal, 3LL, "Kruskal weight 3");
+        expectEq(primTotal, 3LL, "Prim weight 3");
+        expect(primTree.size() == 3 && primTree[0].from == 0 &&
+                   primTree[0].to == 1,
+               "Prim starts at 0 and adds the lightest edge first");
+        std::vector<WeightedEdge> disconnected = {{0, 1, 1}};
+        expect(!prim(3, disconnected, &primTree, &primTotal),
+               "Prim refuses a disconnected graph");
+    }
     expect(factorize(1000003LL * 1000033LL, &factors),
            "a product of two large primes is factorized");
     expect(factors.size() == 2, "Pollard's Rho finds both factors");
+
+    {
+        std::vector<FlowEdge> flow = {
+            {0, 1, 1, 0}, {1, 2, 1, 0}, {2, 3, 1, 0}, {0, 2, 4, 0}};
+        long long value = 0;
+        expect(edmondsKarp(4, &flow, 0, 3, &value), "the flow is solved");
+        expectEq(value, 1LL, "max flow is 1");
+        MinCut cut;
+        expect(minCutFromFlow(4, flow, 0, 3, &cut),
+               "the residual network defines a cut");
+        expectEq(cut.value, value, "cut capacity equals the max flow");
+        expect(cut.sourceSide == std::vector<int>({0, 1, 2}),
+               "the source side is {0, 1, 2}");
+        expect(cut.cutEdges.size() == 1 && cut.cutEdges[0].from == 2 &&
+                   cut.cutEdges[0].to == 3,
+               "only 2-3 leaves the source side");
+        std::vector<FlowEdge> broken = {{0, 1, 1, 2}};
+        expect(!minCutFromFlow(2, broken, 0, 1, &cut),
+               "a flow above capacity is refused");
+    }
 
     expect(eulerPhi(36, &v), "phi(36) is computed");
     expectEq(v, 12, "phi(36)");

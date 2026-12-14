@@ -309,6 +309,12 @@ bool floydWarshall(int n, const std::vector<WeightedEdge>& edges,
 bool kruskal(int n, const std::vector<WeightedEdge>& edges,
              std::vector<WeightedEdge>* mst, long long* total_weight);
 
+// Prim's algorithm on the same undirected edge list, started at vertex 0.
+// The tree is returned in the order Prim adds it; ties are broken by
+// (weight, from, to) so the order is reproducible.
+bool prim(int n, const std::vector<WeightedEdge>& edges,
+          std::vector<WeightedEdge>* mst, long long* total_weight);
+
 struct FlowEdge {
     int from{0};
     int to{0};
@@ -320,6 +326,18 @@ struct FlowEdge {
 // of `edges[i].flow` equals `*max_flow`.  A self-loop carries no s-t flow.
 bool edmondsKarp(int n, std::vector<FlowEdge>* edges, int source, int sink,
                  long long* max_flow);
+
+// The minimum s-t cut read off a maximum flow: the vertices reachable from
+// `source` in the residual network (capacity - flow forward, flow backward),
+// and the forward edges that leave that set.  `value` is the cut capacity,
+// which equals the maximum flow.
+struct MinCut {
+    long long value{0};
+    std::vector<int> sourceSide;
+    std::vector<WeightedEdge> cutEdges;
+};
+bool minCutFromFlow(int n, const std::vector<FlowEdge>& edges, int source,
+                    int sink, MinCut* cut);
 
 std::vector<std::vector<int>> stronglyConnectedComponents(
     int n, const std::vector<std::pair<int, int>>& edges);
