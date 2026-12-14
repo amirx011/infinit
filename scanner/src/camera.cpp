@@ -217,7 +217,10 @@ bool cameraRunning() { return false; }
 int cameraWidth() { return 0; }
 int cameraHeight() { return 0; }
 
-long cameraCopyFrame(std::uint8_t*, std::size_t) { return -2; }
+long cameraCopyFrame(std::uint8_t* out, std::size_t) {
+  // A null destination is a caller bug in every build, not "no frame yet".
+  return out == nullptr ? -1 : -2;
+}
 std::size_t cameraFrameCapacity() { return 0; }
 
 std::string cameraError() { return "this build has no camera support"; }
