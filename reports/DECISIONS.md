@@ -1666,3 +1666,30 @@ samples are drawn by `SplineBasisChart` through the existing `MathPlot`.
 Exact rational arithmetic still has the engine's 64-bit limit: a NURBS
 parameter with a large denominator can exceed it, in which case the topic
 returns the coded `integer_overflow` failure instead of a rounded value.
+
+## D-150 — Higher-order recurrences split the characteristic polynomial into exact quadratic factors
+
+`discrete_recurrence` no longer stops at complex characteristic roots of order
+two. `factorCharacteristic` removes the rational roots with the exact divisor
+search, then splits the remaining monic integer polynomial into monic integer
+quadratic factors: the roots from Durand–Kerner only propose a factor and every
+proposal is accepted only after the exact synthetic division in
+`deflateQuadratic` leaves a zero remainder. A repeated quadratic factor falls
+back to a bounded exact search over `x^2 + b x + c` because Durand–Kerner
+splits a double root into a cloud, and duplicate factors are merged so the
+confluent basis stays independent.
+
+Each negative discriminant contributes the pair `r e^{±iθ}` with
+`r = sqrt(c)` and `cos θ = -b/(2 sqrt(c))`; its terms are `n^t r^n cos nθ` and
+`n^t r^n sin nθ`, with the `n^t` multiplier from the factor multiplicity. A
+positive discriminant contributes two real surds. The roots, the radius and the
+trigonometric argument stay exact; only the `k` constants are recovered from
+the initial values numerically (the same trade-off as the legacy order-two
+complex branch). `complexFactorClosedForm` writes the expression, marks the note
+`quadratic_factors`, and the topic probes the constants on the first terms when
+the requested index is larger than six so round-off cannot fail the check; the
+requested term itself remains the exact rational from the ring buffer. Forced
+recurrences with a complex homogeneous part propagate the note as
+`forced_quadratic_factors` through the same probe. A characteristic polynomial
+with no rational or quadratic factor (for example an irreducible cubic) still
+returns no closed form and only the exact term.

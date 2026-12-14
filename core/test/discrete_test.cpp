@@ -305,6 +305,49 @@ static void testRecurrences() {
         {Rational(1LL << 62), Rational(1LL << 62)}, {Rational(1), Rational(1)});
     expect(!refused.ok, "an overflowing characteristic is refused, not thrown");
 
+    // Complex roots of order greater than two: one conjugate pair beside a
+    // rational root (a_n = 2^n + cos(n*pi/2)), and two pairs at once.
+    ClosedForm cubicComplex = solveLinearRecurrence(
+        {Rational(2), Rational(-1), Rational(2)},
+        {Rational(2), Rational(2), Rational(3)});
+    expect(cubicComplex.ok && cubicComplex.note == "quadratic_factors",
+           "a cubic with one complex pair has a closed form");
+    expect(std::fabs(evalAt(cubicComplex.expression, "n", 6) - 63.0) < 1e-9,
+           "the cubic complex closed form gives 63 at n=6");
+
+    ClosedForm twoPairs =
+        solveLinearRecurrence({Rational(5), Rational(-7), Rational(5),
+                               Rational(-6)},
+                              {Rational(3), Rational(5), Rational(12),
+                               Rational(35)});
+    expect(twoPairs.ok, "a quartic with two complex pairs has a closed form");
+    expect(std::fabs(evalAt(twoPairs.expression, "n", 10) - 60072.0) < 1e-9,
+           "the two-pair closed form gives 60072 at n=10");
+
+    // A repeated complex factor needs the n^t multiplier: (x^2 + 1)^2 gives
+    // a_n = (C + D n) cos(n*pi/2) + (E + F n) sin(n*pi/2).
+    ClosedForm repeatedComplex =
+        solveLinearRecurrence({Rational(0), Rational(-2), Rational(0),
+                               Rational(-1)},
+                              {Rational(1), Rational(1), Rational(-1),
+                               Rational(-3)});
+    expect(repeatedComplex.ok,
+           "a repeated complex factor has a closed form");
+    expect(std::fabs(evalAt(repeatedComplex.expression, "n", 7) - (-7.0)) <
+               1e-9 &&
+               std::fabs(evalAt(repeatedComplex.expression, "n", 9) - 9.0) <
+                   1e-9,
+           "the repeated complex closed form gives -7 and 9");
+
+    // A real irrational pair is equally supported: (x^2 - 2)(x - 1).
+    ClosedForm realSurd =
+        solveLinearRecurrence({Rational(1), Rational(2), Rational(-2)},
+                              {Rational(3), Rational(1), Rational(5)});
+    expect(realSurd.ok && realSurd.note == "quadratic_factors",
+           "a real irrational quadratic factor has a closed form");
+    expect(std::fabs(evalAt(realSurd.expression, "n", 4) - 9.0) < 1e-9,
+           "the surd closed form gives 9 at n=4");
+
     const long long mod = 1000000007LL;
     std::vector<long long> sequence;
     long long a = 0, b = 1;

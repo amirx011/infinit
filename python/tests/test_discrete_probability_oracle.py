@@ -193,6 +193,53 @@ def test_recurrence_matches_sympy(engine: Engine) -> None:
     assert "\\sqrt{5}" in result["solution"]["latex"]
 
 
+def test_complex_recurrence_closed_forms_match_reference(engine: Engine) -> None:
+    def sequence(coeffs, initials, count):
+        terms = list(initials)
+        for n in range(len(initials), count):
+            terms.append(sum(coefficient * terms[n - 1 - i]
+                             for i, coefficient in enumerate(coeffs)))
+        return terms
+
+    cases = [
+        ([2, -1, 2], [2, 2, 3], 6),
+        ([5, -7, 5, -6], [3, 5, 12, 35], 10),
+        ([0, -2, 0, -1], [1, 1, -1, -3], 9),
+        ([1, 2, -2], [3, 1, 5], 4),
+    ]
+    n = sp.Symbol("n")
+    for coeffs, initials, index in cases:
+        reference = sequence(coeffs, initials, index + 1)
+        result = topic(
+            engine,
+            "discrete_recurrence",
+            coeffs=",".join(map(str, coeffs)),
+            initials=",".join(map(str, initials)),
+            index=str(index),
+        )
+        check(result)
+        assert exact(result) == reference[index]
+        step = next(
+            item for item in result["steps"]
+            if item["title_key"] == "step.title.assemble_the_answer"
+        )
+        closed = sp.sympify(step["math"]["plain"].replace("^", "**"))
+        for probe in range(min(index + 1, 7)):
+            got = complex(sp.N(closed.subs(n, probe)))
+            assert abs(got - reference[probe]) < 1e-7 * max(1, abs(reference[probe]))
+
+    # SymPy's rsolve agrees with the iterative reference for the cubic case.
+    a = sp.Function("a")
+    solution = sp.rsolve(
+        a(n) - 2 * a(n - 1) + a(n - 2) - 2 * a(n - 3),
+        a(n),
+        {a(0): 2, a(1): 2, a(2): 3},
+    )
+    assert [sp.simplify(solution.subs(n, k)) for k in range(7)] == [
+        2, 2, 3, 8, 17, 32, 63,
+    ]
+
+
 def test_forced_recurrence_matches_reference(engine: Engine) -> None:
     def terms(coeffs, initials, forcing, base, count):
         sequence = list(initials)

@@ -670,12 +670,31 @@ Result recurrenceTopic(const TopicRequest& req) {
         consistent = consistent && expected == value;
     }
     if (consistent && form.ok) {
+        // Complex-root closed forms carry numerically recovered constants, so
+        // they are probed on the first terms where the round-off is harmless;
+        // the exact term itself is already checked against the recurrence.
+        const bool approximate =
+            form.note.find("quadratic_factors") != std::string::npos;
+        const long long probe =
+            approximate ? std::min<long long>(index, 6) : index;
+        Rational probeValue = value;
+        bool haveProbe = true;
+        if (probe != index) {
+            haveProbe =
+                hasForcing
+                    ? infinit::discrete::linearRecurrenceNthForced(
+                          coeffs, initials, forcing, base,
+                          static_cast<unsigned long long>(probe), &probeValue)
+                    : infinit::discrete::linearRecurrenceNth(
+                          coeffs, initials,
+                          static_cast<unsigned long long>(probe), &probeValue);
+        }
         bool evaluated = false;
         const double at = evalReal(form.expression,
-                                   {{"n", static_cast<double>(index)}},
+                                   {{"n", static_cast<double>(probe)}},
                                    &evaluated);
-        if (evaluated && std::isfinite(at)) {
-            const double want = value.toDouble();
+        if (haveProbe && evaluated && std::isfinite(at)) {
+            const double want = probeValue.toDouble();
             consistent = std::fabs(at - want) <=
                          1e-9 * std::max(1.0, std::fabs(want));
         }

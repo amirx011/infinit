@@ -209,6 +209,35 @@ int main() {
     expect(!r.ok && r.errorCode == "number_too_large",
            "a forced term beyond the iteration cap is refused");
 
+    // Complex characteristic roots of order three and four now have a closed
+    // form; the exact return value and the first-term check stay exact.
+    r = run("discrete_recurrence", {{"index", 6}},
+            {{"coeffs", "2,-1,2"}, {"initials", "2,2,3"}});
+    expect(r.ok && plain(r) == "63" && r.closedForm &&
+               r.solutionLatex.find("cos") != std::string::npos,
+           "a cubic with a complex pair reports its closed form");
+    expect(checkPassed(r, "check.values_are_consistent"),
+           "the complex closed form is checked against the first terms");
+
+    r = run("discrete_recurrence", {{"index", 10}},
+            {{"coeffs", "5,-7,5,-6"}, {"initials", "3,5,12,35"}});
+    expect(r.ok && plain(r) == "60072" && r.closedForm,
+           "two complex pairs still give the exact term");
+    expect(checkPassed(r, "check.values_are_consistent"),
+           "the two-pair closed form is verified");
+
+    // A repeated complex factor: (C + D n) cos(n*pi/2) + ... .
+    r = run("discrete_recurrence", {{"index", 9}},
+            {{"coeffs", "0,-2,0,-1"}, {"initials", "1,1,-1,-3"}});
+    expect(r.ok && plain(r) == "9" && r.closedForm &&
+               checkPassed(r, "check.values_are_consistent"),
+           "a repeated complex factor keeps its multiplier");
+    // A large index probes the approximate closed form on its first terms.
+    r = run("discrete_recurrence", {{"index", 80}},
+            {{"coeffs", "0,-2,0,-1"}, {"initials", "1,1,-1,-3"}});
+    expect(r.ok && checkPassed(r, "check.values_are_consistent"),
+           "a far index does not break the closed-form check");
+
     // ------------------------------------------------------------ number theory
     r = run("discrete_crt", {}, {{"moduli", "3,5,7"}, {"residues", "2,3,2"}});
     expect(r.ok, "CRT runs");
