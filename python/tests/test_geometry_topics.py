@@ -1527,6 +1527,13 @@ def test_surface_tangent_and_forms_match_sympy(engine: Engine) -> None:
     assert cf["principal_1"] == "principal_1 = -1"
     assert cf["principal_2"] == "principal_2 = -1"
     assert cf["umbilic"] == "umbilic = yes"
+    # Euler: the normal curvature in each principal direction is k_i.
+    assert any(item["name_key"] == "check.geom_surface_euler" and item["ok"]
+               for item in curvature["checks"])
+    assert any(item["name_key"] == "check.geom_surface_lines_of_curvature"
+               and item["ok"] for item in curvature["checks"])
+    assert "ellipse" in next(v for k, v in cf.items()
+                             if k.startswith("Dupin indicatrix"))
 
 
 def test_surface_curvature_graph_and_cylinder(engine: Engine) -> None:
@@ -1553,6 +1560,13 @@ def test_surface_curvature_graph_and_cylinder(engine: Engine) -> None:
     assert plain(native["solution"]) == "type = hyperbolic"
     assert sp.simplify(rhs(got["principal_1"]) - (H - sp.sqrt(H**2 - K))) == 0
     assert sp.simplify(rhs(got["principal_2"]) - (H + sp.sqrt(H**2 - K))) == 0
+    # The curvature-line ODE and Euler's formula agree with the exact forms.
+    assert any(item["name_key"] == "check.geom_surface_lines_of_curvature"
+               and item["ok"] for item in native["checks"])
+    assert any(item["name_key"] == "check.geom_surface_euler" and item["ok"]
+               for item in native["checks"])
+    assert "hyperbola" in next(v for k, v in got.items()
+                               if k.startswith("Dupin indicatrix"))
 
     cylinder = topic(
         engine, "geom_surface_curvature",

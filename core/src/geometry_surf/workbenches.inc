@@ -275,6 +275,36 @@ Result geomSurfaceCurvatureTopicImpl(const TopicRequest& req) {
     const std::string type = curvatureType(L);
     r.solution = Sym("type = " + type);
 
+    // The curvature lines are the integral curves of the two principal
+    // direction fields; in the (u, v) chart they satisfy
+    // (E f - F e) du^2 + (E g - G e) du dv + (F g - G f) dv^2 = 0.
+    const Ex lineA = simplifyStrong(
+        Add({Mul(L.E, L.f), Mul(Num(-1), Mul(L.F, L.e))}));
+    const Ex lineB = simplifyStrong(
+        Add({Mul(L.E, L.g), Mul(Num(-1), Mul(L.G, L.e))}));
+    const Ex lineC = simplifyStrong(
+        Add({Mul(L.F, L.g), Mul(Num(-1), Mul(L.G, L.f))}));
+    geom::addStep(r, "step.title.geom_surface_lines_of_curvature",
+                  Sym("(" + toPlain(lineA) + ") du^2 + (" +
+                      toPlain(lineB) + ") du dv + (" + toPlain(lineC) +
+                      ") dv^2 = 0"),
+                  "step.note.geom_surface_lines_of_curvature");
+
+    const std::string dupinType =
+        type == "elliptic"     ? "ellipse"
+        : type == "hyperbolic" ? "hyperbola"
+        : type == "parabolic"  ? "parallel lines"
+                               : "no indicatrix";
+    geom::addStep(r, "step.title.geom_surface_dupin",
+                  Sym("k1 x^2 + k2 y^2 = \u00b11"),
+                  "step.note.geom_surface_dupin");
+    geom::addStep(r, "step.title.geom_surface_meusnier",
+                  Sym("k_n = kappa cos(phi)"),
+                  "step.note.geom_surface_meusnier");
+    geom::addStep(r, "step.title.geom_surface_euler",
+                  Sym("k_n(phi) = k1 cos(phi)^2 + k2 sin(phi)^2"),
+                  "step.note.geom_surface_euler");
+
     r.functions.push_back("type = " + type);
     r.functions.push_back("K = " + toPlain(K));
     r.functions.push_back("H = " + toPlain(H));
@@ -358,6 +388,83 @@ Result geomSurfaceCurvatureTopicImpl(const TopicRequest& req) {
                  directionOk, "", "", "S v_i ~ k_i v_i");
     }
 
+    // Lines of curvature: both principal directions annihilate the ODE.
+    {
+        bool okCoefficients = true;
+        const double A = geom::realValue(lineA, &okCoefficients);
+        const double B = geom::realValue(lineB, &okCoefficients);
+        const double C = geom::realValue(lineC, &okCoefficients);
+        bool okDirections = true;
+        double a1 = 0, b1 = 0, a2 = 0, b2 = 0;
+        if (p.exact && dirs.exact) {
+            a1 = geom::realValue(dirs.a1, &okDirections);
+            b1 = geom::realValue(dirs.b1, &okDirections);
+            a2 = geom::realValue(dirs.a2, &okDirections);
+            b2 = geom::realValue(dirs.b2, &okDirections);
+        } else {
+            a1 = dirs.na1;
+            b1 = dirs.nb1;
+            a2 = dirs.na2;
+            b2 = dirs.nb2;
+        }
+        bool linesOk = false;
+        if (okCoefficients && okDirections) {
+            auto onLine = [&](double a, double b) {
+                const double value = A * a * a + B * a * b + C * b * b;
+                const double scale = std::fabs(A * a * a) +
+                                     std::fabs(B * a * b) +
+                                     std::fabs(C * b * b);
+                return std::fabs(value) <= 1e-9 * std::max(1.0, scale);
+            };
+            linesOk = onLine(a1, b1) && onLine(a2, b2);
+        }
+        addCheck(r, "check.geom_surface_lines_of_curvature", linesOk, "",
+                 "", "A a^2 + B a b + C b^2 = 0");
+    }
+
+    // Euler's formula: the normal curvature of each principal direction is
+    // its principal curvature.
+    {
+        bool okForms = true;
+        const double E = geom::realValue(L.E, &okForms);
+        const double F = geom::realValue(L.F, &okForms);
+        const double G = geom::realValue(L.G, &okForms);
+        const double e = geom::realValue(L.e, &okForms);
+        const double f = geom::realValue(L.f, &okForms);
+        const double g = geom::realValue(L.g, &okForms);
+        bool okDirections = true;
+        double a1 = 0, b1 = 0, a2 = 0, b2 = 0;
+        if (p.exact && dirs.exact) {
+            a1 = geom::realValue(dirs.a1, &okDirections);
+            b1 = geom::realValue(dirs.b1, &okDirections);
+            a2 = geom::realValue(dirs.a2, &okDirections);
+            b2 = geom::realValue(dirs.b2, &okDirections);
+        } else {
+            a1 = dirs.na1;
+            b1 = dirs.nb1;
+            a2 = dirs.na2;
+            b2 = dirs.nb2;
+        }
+        bool eulerOk = false;
+        if (okForms && okDirections) {
+            auto curvatureAt = [&](double a, double b) {
+                const double den = E * a * a + 2.0 * F * a * b + G * b * b;
+                if (std::fabs(den) <= 1e-15) return 1e300;
+                return (e * a * a + 2.0 * f * a * b + g * b * b) / den;
+            };
+            const double target1 = geom::realValue(p.k1);
+            const double target2 = geom::realValue(p.k2);
+            auto agrees = [&](double got, double want) {
+                return std::fabs(got - want) <=
+                       1e-8 * std::max(1.0, std::fabs(want));
+            };
+            eulerOk = agrees(curvatureAt(a1, b1), target1) &&
+                      agrees(curvatureAt(a2, b2), target2);
+        }
+        addCheck(r, "check.geom_surface_euler", eulerOk, "", "",
+                 "k_n(v_i) = k_i");
+    }
+
     if (p.exact) {
         addCheck(r, "check.geom_surface_gauss",
                  geom::isZeroEx(Add({K, Mul(Num(-1), Mul(p.k1, p.k2))})),
@@ -378,6 +485,19 @@ Result geomSurfaceCurvatureTopicImpl(const TopicRequest& req) {
                  std::fabs(h - (p.n1 + p.n2) / 2.0) <=
                      1e-8 * std::max(1.0, std::fabs(h)),
                  "", "", "H ~ (k_1 + k_2)/2");
+    }
+    {
+        const std::string k1Text =
+            p.exact ? toPlain(p.k1) : geom::decimalText(p.n1, 6);
+        const std::string k2Text =
+            p.exact ? toPlain(p.k2) : geom::decimalText(p.n2, 6);
+        r.functions.push_back("Dupin indicatrix: k1 x^2 + k2 y^2 = \u00b11 "
+                              "with k1 = " + k1Text + ", k2 = " + k2Text +
+                              " (" + dupinType + ")");
+        r.functions.push_back("Euler: k_n(phi) = k1 cos(phi)^2 + "
+                              "k2 sin(phi)^2 with k1 = " + k1Text +
+                              ", k2 = " + k2Text);
+        r.functions.push_back("Meusnier: k_n = kappa cos(phi)");
     }
     addRegularityChecks(r, L);
     return r;

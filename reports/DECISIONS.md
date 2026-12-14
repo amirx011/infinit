@@ -1547,3 +1547,16 @@ plus the conjugate column heights, and `check.discrete_partition_ferrers`
 re-sums the rows and columns. Diagrams are omitted above `n = 40` to keep the
 report readable. An unknown restriction, a negative `k`, and `k > 400` are
 `bad_arguments`; the default output for `n = 20` is unchanged.
+
+## D-143 — The surface curvature page prints the classical theorem cards
+
+`geom_surface_curvature` now emits four theorem steps at the queried point:
+the curvature-line ODE `(E f - F e) du^2 + (E g - G e) du dv + (F g - G f) dv^2
+= 0`, the Dupin indicatrix `k1 x^2 + k2 y^2 = ±1` with its type (ellipse,
+hyperbola, parallel lines or none), the Meusnier relation `k_n = κ cos φ`, and
+Euler's formula `k_n(φ) = k1 cos²φ + k2 sin²φ`. Two checks make them testable:
+`check.geom_surface_lines_of_curvature` substitutes both principal directions
+into the ODE, and `check.geom_surface_euler` recomputes `II(v_i,v_i)/I(v_i,v_i)`
+and compares it with `k_i`. The function table prints the Dupin classification
+with the numeric or exact principal curvatures. The answer, the existing checks
+and every previously accepted input are unchanged.

@@ -1666,6 +1666,18 @@ int main() {
         expect(hasFnContaining(r, "principal_direction_1 = ") &&
                    hasCheck(r, "check.geom_surface_principal_direction"),
                "the umbilic principal directions solve S v = k v");
+        expect(hasCheck(r, "check.geom_surface_lines_of_curvature") &&
+                   hasCheck(r, "check.geom_surface_euler"),
+               "the umbilic lines of curvature and Euler formula verify");
+        expect(hasFn(r, "Dupin indicatrix: k1 x^2 + k2 y^2 = \u00b11 "
+                        "with k1 = -1, k2 = -1 (ellipse)") &&
+                   hasFn(r, "Meusnier: k_n = kappa cos(phi)"),
+               "the sphere prints its Dupin indicatrix and Meusnier card");
+        expect(std::any_of(r.steps.begin(), r.steps.end(), [](const auto& s) {
+                   return s.titleKey ==
+                          "step.title.geom_surface_lines_of_curvature";
+               }),
+               "the curvature-line equation is a visible step");
     }
 
     {
@@ -1688,8 +1700,15 @@ int main() {
         expect(hasFn(r, "principal_direction_1 = (0, -12/25*sqrt(5))") &&
                    hasFn(r, "principal_direction_2 = (12/25*sqrt(5), 0)"),
                "the saddle principal directions are exact");
-        expect(hasCheck(r, "check.geom_surface_principal_direction"),
-               "the saddle principal directions satisfy S v = k v");
+        expect(hasCheck(r, "check.geom_surface_principal_direction") &&
+                   hasCheck(r, "check.geom_surface_lines_of_curvature") &&
+                   hasCheck(r, "check.geom_surface_euler"),
+               "the saddle principal directions satisfy S v = k v and the "
+               "curvature-line/Euler checks");
+        expect(hasFn(r, "Dupin indicatrix: k1 x^2 + k2 y^2 = \u00b11 "
+                        "with k1 = -2/5*sqrt(5), k2 = 2/25*sqrt(5) "
+                        "(hyperbola)"),
+               "the saddle indicatrix is a hyperbola");
     }
 
     {
@@ -1707,6 +1726,12 @@ int main() {
         expect(hasFn(r, "K = 0") && hasFn(r, "principal_1 = -1") &&
                    hasFn(r, "principal_2 = 0"),
                "the cylinder has one vanishing principal curvature");
+        expect(hasCheck(r, "check.geom_surface_lines_of_curvature") &&
+                   hasCheck(r, "check.geom_surface_euler") &&
+                   hasFn(r, "Dupin indicatrix: k1 x^2 + k2 y^2 = \u00b11 "
+                            "with k1 = -1, k2 = 0 (parallel lines)"),
+               "the parabolic cylinder keeps the curvature checks and prints "
+               "parallel lines");
     }
 
     {

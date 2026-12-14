@@ -5040,5 +5040,15 @@
  "step.note.discrete_partitions_generating": "تابع مولد هر افراز را به یک تک‌جمله تبدیل می‌کند.",
  "check.discrete_partition_count": "شمارش جدول با یک شمارش مستقل موافق است",
  "check.discrete_partition_restriction": "اتحاد افراز متناسب با این محدودیت برقرار است",
- "check.discrete_partition_ferrers": "سطرهای فرس به n جمع می‌شوند و با ارتفاع ستون‌ها می‌خوانند"
+ "check.discrete_partition_ferrers": "سطرهای فرس به n جمع می‌شوند و با ارتفاع ستون‌ها می‌خوانند",
+ "step.title.geom_surface_lines_of_curvature": "خطوط انحنای اصلی",
+ "step.note.geom_surface_lines_of_curvature": "دو میدان جهت اصلی، مماس‌های خطوط انحنا هستند؛ معادلهٔ دیفرانسیل آن‌ها (E f - F e) du^2 + (E g - G e) du dv + (F g - G f) dv^2 = 0 است.",
+ "step.title.geom_surface_dupin": "مکان‌نمای دوپن",
+ "step.note.geom_surface_dupin": "در مختصات اصلی، مکان‌نمای دوپن k1 x^2 + k2 y^2 = ±1 است؛ بیضی، هذلولی و خطوط موازی با علامت K می‌خوانند.",
+ "step.title.geom_surface_meusnier": "قضیهٔ موسنیر",
+ "step.note.geom_surface_meusnier": "برای هر خم روی سطح، k_n = κ cos φ که φ زاویهٔ بین عمود خم و عمود سطح است.",
+ "step.title.geom_surface_euler": "فرمول انحنای اویلر",
+ "step.note.geom_surface_euler": "اویلر: k_n(φ) = k1 cos²φ + k2 sin²φ که φ از جهت اصلی اول اندازه گرفته می‌شود.",
+ "check.geom_surface_lines_of_curvature": "هر دو جهت اصلی در معادلهٔ خط انحنا صدق می‌کنند",
+ "check.geom_surface_euler": "انحنای نرمال هر جهت اصلی برابر انحنای اصلی آن است"
 }
