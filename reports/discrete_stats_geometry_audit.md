@@ -477,6 +477,7 @@ the history of each gap remains visible.
 | Forced recurrences | Polynomial times r^n forcing with the root-multiplicity shift and exact verification. | `aef6421` |
 | B-splines and NURBS | Cox–de Boor basis, de Boor evaluation, Böhm knot insertion, Bézier extraction and degree elevation, checked exactly, plus sampled basis functions for the app chart. | `0829918` |
 | Higher-order complex recurrences | Exact rational and quadratic factorisation of the characteristic polynomial, conjugate-pair terms with the multiplicity multiplier, numerically recovered constants verified against the first terms. | `0a88536` |
+| Master theorem and Akra–Bazzi | `task=master|akra` on `discrete_recurrence`: exact watershed comparison, the three growth cases, exponent and case-3 regularity certificates, a sampled growth check that says when it cannot measure, and coded failures for every malformed input. | `3a87763` |
 
 ### Gate after these landings
 
@@ -486,10 +487,10 @@ the history of each gap remains visible.
 | Gate | Baseline (§2) | Now |
 | --- | --- | --- |
 | Native `ctest` | 277/277 | **277/277** |
-| Python `pytest` | 806 passed, 5 skipped | **833 passed, 5 skipped** |
+| Python `pytest` | 806 passed, 5 skipped | **847 passed, 5 skipped** |
 | ODE oracle | 68 passed, 1 skipped | **68 passed, 1 skipped** |
 | LaTeX oracle | 324/324 | **324/324** |
-| Flutter | 695 passed, 13 skipped | **702 passed, 13 skipped** |
+| Flutter | 695 passed, 13 skipped | **703 passed, 13 skipped** |
 | Audits | 10/10 | **10/10** |
 
 No count dropped.
