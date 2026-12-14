@@ -449,6 +449,7 @@ the history of each gap remains visible.
 | `discrete_relation` | Violating pairs, Warshall closure, equivalence classes, Hasse covers, minimal/maximal/least/greatest, lattice test; three real checks; four steps. | `5de3d53` |
 | `discrete_crt` | Non-coprime systems merge with the extended Euclidean algorithm, one step per merge showing `gcd` and the inverse; contradictory systems return `inconsistent_congruences` with the offending residues and gcd; `check.discrete_crt_solution` and `check.discrete_crt_modulus` verify the result. | `1ec70b7` |
 | `discrete_boolean` | Canonical DNF/CNF, exact minimum SOP **and** POS by Quine–McCluskey, Gray-code Karnaugh map for up to four variables, and an optional `formula2` equivalence check whose first differing row is the counter-example. Minimal forms are re-parsed and checked against the truth table. | `72c5d5c` |
+| `prob_describe` | All nine Hyndman–Fan quantile definitions (named as in NumPy, plus `type1`…`type9`), five-number summary, 1.5·IQR fences and outlier list, population and adjusted-sample skewness/kurtosis, z-scores, frequency table, and a histogram with Sturges, Scott or Freedman–Diaconis binning. The default answer keeps the old mean/s/median prefix; five tables and four certificates are attached. | `7b67681` |
 
 ### Gate after these landings
 
@@ -478,8 +479,6 @@ No count dropped.
   Carmichael/pseudoprime notes; arbitrary precision remains absent.
 - `discrete_graph_paths`/`graph_structure`: BFS/DFS/Bellman–Ford/Floyd–Warshall
   trace tables, Prim and residual/min-cut output.
-- `prob_describe`: quartile-definition selector, five-number summary, fences,
-  skewness/kurtosis, frequency table, z-scores and histogram binning.
 - Distribution workbenches: survival, mean, variance, mgf and interval
   probability for every family; continuity correction.
 - Statistical tests: sidedness, Welch/pooled, paired t, effect size, power;
