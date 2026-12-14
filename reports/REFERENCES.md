@@ -78,3 +78,30 @@ The engine stays exact-first. The books supply derivations, standard forms and
 the degenerate-case catalogue; every reported expression still needs the native
 `check` identities and the SymPy oracle. A numeric recipe from a book never
 bypasses `simplifyStrong`, `verified`, or the exact-first gate.
+
+## Discrete, probability and statistics (2026-12-14)
+
+The gap-fill plan adds three more subject folders next to the geometry books:
+`discrete/`, `probability/`, `statistics/`, plus computational-geometry lectures,
+graph corpora and NIST StRD datasets. The full inventory, the per-plan-area
+substitute map and the list of titles still to source are in
+`reports/reference_intake.md`. The local master index is
+`../infinit-things/references/README.md`.
+
+Working map used before the new audit lands:
+
+| Plan area | Local source |
+|---|---|
+| sums, recurrences, generating functions | Wilf, *A=B*, Flajolet–Sedgewick, Keller–Trotter |
+| logic, sets, counting | Hammack, Levin, Lehman–Leighton–Meyer |
+| graph theory and algorithms | Diestel, Erickson |
+| number theory, primality, codes | Shoup, HAC, Milne, Judson |
+| probability and Markov chains | Grinstead–Snell, Levin–Peres–Wilmer |
+| inference, regression, ANOVA | ISLR, ESL, CASI, Faraway, NIST StRD |
+| special functions | Abramowitz–Stegun, SciPy, DLMF (online) |
+| computational geometry | Mount, Erickson, Shewchuk |
+| splines and NURBS | Shene notes |
+| projective and conic geometry | Veblen–Young, Salmon, Fuller |
+
+No PDF enters the repository; `reference_intake.md` records provenance and the
+copyright status of each item.
