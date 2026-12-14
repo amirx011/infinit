@@ -394,6 +394,8 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
           l10n: l,
           markX: mark,
         );
+      case 'spline':
+        return SplineBasisChart.fromResult(_result, l);
       case 'rejection':
         return _rejectionChart(l);
       case 'regression':

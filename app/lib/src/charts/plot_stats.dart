@@ -841,3 +841,84 @@ class _GraphTopologyPainter extends CustomPainter {
       oldDelegate.edges.length != edges.length ||
       oldDelegate.colors != colors;
 }
+
+/// The basis functions of the B-spline the engine just evaluated.
+///
+/// The native topic prints `basis_grid` and one `basis_i` line per control
+/// point; the chart only plots those samples, so it never recomputes a curve.
+class SplineBasisChart extends StatelessWidget {
+  const SplineBasisChart({
+    super.key,
+    required this.grid,
+    required this.basis,
+    required this.l10n,
+    this.height = 260,
+  });
+
+  final List<double> grid;
+  final List<List<double>> basis;
+  final L10n l10n;
+  final double height;
+
+  static List<double> _numbers(String text) => [
+    for (final token in text.split(','))
+      if (double.tryParse(token.trim()) != null) double.parse(token.trim()),
+  ];
+
+  static SplineBasisChart? fromResult(SolveResult? result, L10n l10n) {
+    if (result == null || !result.ok) return null;
+    List<double>? grid;
+    final curves = <List<double>>[];
+    for (final line in result.functions) {
+      final split = line.indexOf(' = ');
+      if (split < 0) continue;
+      final name = line.substring(0, split);
+      if (name == 'basis_grid') {
+        grid = _numbers(line.substring(split + 3));
+      } else if (name.startsWith('basis_')) {
+        final values = _numbers(line.substring(split + 3));
+        if (values.length >= 2) curves.add(values);
+      }
+    }
+    if (grid == null || grid.length < 2 || curves.isEmpty) return null;
+    return SplineBasisChart(grid: grid, basis: curves, l10n: l10n);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = [
+      context.colors.accent,
+      context.colors.accentAlt,
+      context.colors.info,
+      context.colors.creative,
+      context.colors.success,
+      context.colors.warning,
+    ];
+    final series = <PlotSeries>[];
+    for (var i = 0; i < basis.length; i++) {
+      final count = math.min(grid.length, basis[i].length);
+      if (count < 2) continue;
+      series.add(
+        PlotSeries(
+          xs: grid.sublist(0, count),
+          ys: basis[i].sublist(0, count),
+          color: colors[i % colors.length],
+          label: 'N$i',
+          width: 1.8,
+        ),
+      );
+    }
+    if (series.isEmpty) return const SizedBox.shrink();
+    return MathPlot(
+      height: height,
+      spec: PlotSpec(
+        series: series,
+        xLabel: 't',
+        yLabel: 'N',
+        yMin: 0,
+        yMax: 1.05,
+      ),
+      caption: l10n.t('plot.spline_basis'),
+    );
+  }
+}

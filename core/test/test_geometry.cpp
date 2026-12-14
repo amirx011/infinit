@@ -2494,6 +2494,140 @@ int main() {
     }
 
     {
+        // A quadratic B-spline with one interior knot.  The basis is exact at
+        // t = 1/4 and the extra basis samples feed the app chart.
+        TopicRequest req;
+        req.topic = "geom_bezier_spline";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 2,2; 4,0"},
+                    {"degree", "1"},
+                    {"knots", "0,0,1/2,1,1"},
+                    {"t", "1/4"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "point = (1, 1)") &&
+                   hasFn(r, "basis = 1/2, 1/2, 0") &&
+                   hasFn(r, "segment_control = (0, 0), (2, 2)") &&
+                   hasFn(r, "elevated_control = (0, 0), (1, 1), (2, 2)"),
+               "a linear B-spline evaluates piecewise linearly");
+        expect(hasCheck(r, "check.geom_bspline_partition") &&
+                   hasCheck(r, "check.geom_bspline_basis") &&
+                   hasCheck(r, "check.geom_bspline_elevation"),
+               "the spline identities hold exactly");
+        expect(hasFnContaining(r, "basis_grid = 0, "),
+               "the basis functions are sampled for the chart");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_bezier_spline";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 2,2; 4,0"},
+                    {"degree", "2"},
+                    {"weights", "1,2,1"},
+                    {"t", "1/2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "point = (2, 4/3)") &&
+                   hasFn(r, "weights = 1, 2, 1") &&
+                   hasFn(r, "elevated_weights = 1, 5/3, 5/3, 1") &&
+                   hasFn(r, "curvature = -1"),
+               "a rational quadratic NURBS stays exact");
+        expect(hasCheck(r, "check.geom_bspline_basis") &&
+                   hasCheck(r, "check.geom_bspline_elevation"),
+               "the NURBS basis and elevation are verified");
+    }
+
+    {
+        // Clamped knots make the degree-three spline the original Bezier.
+        TopicRequest req;
+        req.topic = "geom_bezier_spline";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 1,2; 2,2; 3,0"}, {"degree", "3"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "point = (3/2, 3/2)") &&
+                   hasFn(r, "basis = 1/8, 3/8, 3/8, 1/8") &&
+                   hasFn(r, "curvature = -4/3"),
+               "clamped knots reproduce the cubic Bezier");
+        expect(hasFnContaining(r, "elevated_control = (0, 0), (3/4, 3/2)"),
+               "the cubic segment is elevated to a quartic");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_bezier_spline";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 1,2; 2,2; 3,0"},
+                    {"degree", "2"},
+                    {"knots", "0,0,0,1/2,1,1,1"},
+                    {"t", "1/3"},
+                    {"insert", "1/4"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasFn(r, "point = (10/9, 16/9)") &&
+                   hasFn(r, "inserted_knots = 0, 0, 0, 1/4, 1/2, 1, 1, 1") &&
+                   hasFn(r,
+                         "inserted_control = (0, 0), (1/2, 1), (5/4, 2), "
+                         "(2, 2), (3, 0)"),
+               "Bohm insertion adds one control point");
+        expect(hasCheck(r, "check.geom_bspline_insertion"),
+               "the inserted curve is the same curve");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_bezier_spline";
+        req.lang = "en";
+        req.strs = {{"points", "0,0; 2,0"}, {"degree", "1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok &&
+                   hasFn(r, "elevated_control = (0, 0), (1, 0), (2, 0)"),
+               "degree elevation of a line splits it at the midpoint");
+    }
+
+    {
+        // Invalid spline inputs are coded failures, never wrong figures.
+        auto fails = [](const std::map<std::string, std::string>& strings,
+                        const std::string& code) {
+            TopicRequest req;
+            req.topic = "geom_bezier_spline";
+            req.lang = "en";
+            req.strs = strings;
+            const Result r = solveTopic(req);
+            return !r.ok && r.errorCode == code;
+        };
+        expect(fails({{"points", "0,0; 1,1"}, {"degree", "0"}},
+                     "geom_bad_data"),
+               "a zero degree is refused");
+        expect(fails({{"points", "0,0; 1,1"}, {"degree", "3"}},
+                     "geom_bad_data"),
+               "a degree above n is refused");
+        expect(fails({{"points", "0,0; 1,1; 2,0"},
+                      {"degree", "2"},
+                      {"knots", "0,0,0,1,1"}},
+                     "geom_bad_data"),
+               "a knot vector of the wrong size is refused");
+        expect(fails({{"points", "0,0; 1,1; 2,0"},
+                      {"degree", "2"},
+                      {"knots", "0,0,0,1,1/2,1"}},
+                     "geom_bad_data"),
+               "a decreasing knot vector is refused");
+        expect(fails({{"points", "0,0; 1,1; 2,0"},
+                      {"degree", "2"},
+                      {"weights", "1,-1,1"}},
+                     "geom_bad_data"),
+               "a negative NURBS weight is refused");
+        expect(fails({{"points", "0,0; 1,1; 2,0"},
+                      {"degree", "2"},
+                      {"knots", ""}},
+                     "geom_bad_data"),
+               "an explicit empty knot vector is refused");
+        expect(fails({{"points", "0,0; 1,1; 2,0; 3,1"},
+                      {"degree", "2"},
+                      {"knots", "0,0,0,1/2,1,1,1"},
+                      {"t", "2"}},
+                     "geom_bad_parameter"),
+               "a parameter outside the knot domain is refused");
+    }
+
+    {
         TopicRequest req;
         req.topic = "geom_voronoi_delaunay";
         req.lang = "en";

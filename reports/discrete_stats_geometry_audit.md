@@ -75,12 +75,12 @@ steps/checks emitted with defaults, coded failures, test references
 | `discrete_partitions` | n | exact rational | 1/1 | bad_arguments, integer_overflow | 1 | 0 | 0 |
 | `discrete_permutations` | n, r | exact rational | 1/1 | bad_arguments, integer_overflow | 1 | 0 | 0 |
 | `discrete_phi` | n | exact rational | 1/1 | bad_arguments, number_too_large | 2 | 0 | 1 |
-| `discrete_recurrence` | coeffs, index, initials | exact rational | 2/1 | bad_arguments, integer_overflow, number_too_large | 1 | 0 | 1 |
+| `discrete_recurrence` | base, coeffs, forcing, index, initials | exact rational | 3/2 | bad_arguments, integer_overflow, number_too_large | 2 | 0 | 1 |
 | `discrete_relation` | (dynamic keys) | exact rational | 1/1 | bad_arguments | 4 | 0 | 1 |
 | `discrete_stirling` | k, kind, n | exact rational | 1/1 | bad_arguments, integer_overflow | 2 | 0 | 0 |
 | `geom_arc_reparam` | t0, t1, var | exact symbolic | 2/2 | geom_bad_parameter, geom_non_regular_curve | 3 | 3 | 0 |
 | `geom_barycentric` | a, b, c, case, p, tri, weights | exact symbolic | 2/5 | geom_bad_data, geom_degenerate_triangle, geom_unknown_case | 7 | 6 | 0 |
-| `geom_bezier_spline` | points, t | exact symbolic | 2/6 | geom_bad_data, geom_bad_parameter | 6 | 4 | 0 |
+| `geom_bezier_spline` | degree, insert, knots, points, t, weights | exact rational (B-spline/NURBS); exact symbolic (Bézier) | 6/6 | geom_bad_data, geom_bad_parameter | 12 | 5 | 1 |
 | `geom_christoffel` | u0, v0 | exact symbolic | 2/3 | geom_singular_surface | 2 | 1 | 0 |
 | `geom_circle_theorems` | h1, h2, h3, k1, k2, k3, r1, r2, …(+3) | exact symbolic | 7/9 | geom_circles_do_not_intersect, geom_coincident_circles, geom_concentric_circles, geom_no_radical_center …(+1) | 2 | 2 | 0 |
 | `geom_conic_classify` | (dynamic keys) | exact symbolic | 3/5 | — | 8 | 5 | 0 |
@@ -181,7 +181,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | Plan item | Status | Evidence |
 | --- | --- | --- |
 | Hull/Delaunay/clipping exact predicates, duplicates/collinear, coded degeneracy | **present** | `voronoi.inc` uses exact `orient2d`/`incircle` determinants; hull and clipping return `geom_degenerate_polygon`, `geom_self_intersecting_polygon`, `geom_nonconvex_window`. Hull sorting and polygon-metrics convexity use a double tolerance, so the predicate is exact but the ordering helper is not. |
-| `geom_bezier_spline` B-splines/NURBS, Cox–de Boor, knot insertion, subdivision, elevation | **partial** | Bernstein basis and de Casteljau for Bézier only; no knots, B-spline basis, NURBS or elevation. |
+| `geom_bezier_spline` B-splines/NURBS, Cox–de Boor, knot insertion, subdivision, elevation | **present** | `degree`, `knots` and `weights` select the general branch: exact Cox–de Boor basis values, de Boor evaluation in homogeneous coordinates, derivatives and curvature through the quotient rule, Böhm knot insertion (`insert`), Bézier extraction of the span at `t` and degree elevation. Checks verify the partition of unity, the basis expansion against de Boor, insertion invariance at three parameters and that the segment and its elevation both reproduce `C(t)`; `basis_grid`/`basis_i` samples feed the Flutter `SplineBasisChart`. The default Bézier output is unchanged and now also prints its Bernstein basis samples. |
 | `geom_triangle_solver` ambiguous SSA lists both solutions or none | **present** | When both SSA candidates are triangles, the answer states both, lists the second solution's angles, side, area and perimeter, and adds `check.geom_ssa_two_solutions`; an impossible SSA still returns `geom_no_solution_ssa`. |
 | `geom_conic_classify` centre, axes, foci, eccentricity, directrix, rotation, canonical form | **present** | Exact classification, centre, rotation angle, canonical form, eccentricity, foci and directrices (numeric labels where irrational). Axes are implied by the canonical form rather than printed as a separate row. |
 | Surface workbenches principal directions, lines of curvature, asymptotic, Dupin, Meusnier/Euler, Theorema Egregium | **present** | Principal curvatures/directions, normal curvature, asymptotic directions, Gauss–Bonnet and a numeric Theorema Egregium check exist. `geom_surface_curvature` adds the curvature-line ODE with a check that both principal directions satisfy it, the Dupin indicatrix with its type, the Meusnier card, and Euler's formula with `check.geom_surface_euler` (`k_n(v_i) = k_i`). |
@@ -475,6 +475,7 @@ the history of each gap remains visible.
 | Prim and residual cut | Prim tree with its order, per-edge flow, and the minimum cut read from the residual network. | `1d6d02d` |
 | Exact rational regression | Rational coefficients, R² and normal-equation check alongside the numeric fit. | `e37739d` |
 | Forced recurrences | Polynomial times r^n forcing with the root-multiplicity shift and exact verification. | `aef6421` |
+| B-splines and NURBS | Cox–de Boor basis, de Boor evaluation, Böhm knot insertion, Bézier extraction and degree elevation, checked exactly, plus sampled basis functions for the app chart. | pending |
 
 ### Gate after these landings
 

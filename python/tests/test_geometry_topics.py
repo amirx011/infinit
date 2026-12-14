@@ -2219,6 +2219,177 @@ def test_bezier_spline_matches_sympy(engine: Engine) -> None:
     assert bad["error_code"] == "geom_bad_parameter"
 
 
+def control_points(entry: str) -> list[sp.Tuple]:
+    """The (x, y) tuples of a `control = ...` style function entry."""
+    return [
+        sp.sympify(piece.replace("^", "**"))
+        for piece in re.findall(r"\(([^()]*)\)", entry.split(" = ", 1)[1])
+    ]
+
+
+def scipy_curve(knots, controls, degree, weights=None):
+    """A float BSpline of the homogeneous coordinates, divided by w."""
+    np = pytest.importorskip("numpy")
+    from scipy.interpolate import BSpline
+
+    points = np.array(controls, dtype=float)
+    if weights is None:
+        return (
+            BSpline(knots, points[:, 0], degree),
+            BSpline(knots, points[:, 1], degree),
+            None,
+        )
+    weights = np.array(weights, dtype=float)
+    homogeneous = np.column_stack([points * weights[:, None], weights])
+    return (
+        BSpline(knots, homogeneous[:, 0], degree),
+        BSpline(knots, homogeneous[:, 1], degree),
+        BSpline(knots, homogeneous[:, 2], degree),
+    )
+
+
+def evaluate(curve, t_value: float) -> tuple[float, float]:
+    x_curve, y_curve, w_curve = curve
+    if w_curve is None:
+        return float(x_curve(t_value)), float(y_curve(t_value))
+    weight = float(w_curve(t_value))
+    return float(x_curve(t_value)) / weight, float(y_curve(t_value)) / weight
+
+
+def test_bspline_nurbs_match_scipy(engine: Engine) -> None:
+    pytest.importorskip("scipy")
+
+    points = [(0, 0), (1, 2), (2, 2), (3, 0)]
+    knots = [0.0, 0.0, 0.0, 0.5, 1.0, 1.0, 1.0]
+    native = topic(
+        engine,
+        "geom_bezier_spline",
+        points="0,0; 1,2; 2,2; 3,0",
+        degree="2",
+        knots="0,0,0,1/2,1,1,1",
+        t="1/3",
+    )
+    assert_checks(native)
+    f = functions(native)
+    assert f["degree"] == "degree = 2"
+    curve = scipy_curve(knots, points, 2)
+    for entry, expected in (
+        ("point", evaluate(curve, 1 / 3)),
+        ("derivative", evaluate(
+            (curve[0].derivative(), curve[1].derivative(), None), 1 / 3)),
+        ("second_derivative", evaluate(
+            (curve[0].derivative(2), curve[1].derivative(2), None), 1 / 3)),
+    ):
+        got = point(f[entry])
+        assert abs(float(got[0]) - expected[0]) < 1e-9
+        assert abs(float(got[1]) - expected[1]) < 1e-9
+    assert f["basis"] == "basis = 1/9, 2/3, 2/9, 0"
+    assert f["basis_grid"].startswith("basis_grid = 0, ")
+
+    # Clamped cubic with one interior knot.
+    cubic_points = [(0, 0), (1, 2), (2, 2), (3, 0), (4, 1)]
+    cubic_knots = [0, 0, 0, 0, 0.5, 1, 1, 1, 1]
+    cubic = topic(
+        engine,
+        "geom_bezier_spline",
+        points="0,0; 1,2; 2,2; 3,0; 4,1",
+        degree="3",
+        knots="0,0,0,0,1/2,1,1,1,1",
+        t="3/4",
+    )
+    assert_checks(cubic)
+    cf = functions(cubic)
+    cubic_curve = scipy_curve(cubic_knots, cubic_points, 3)
+    got = point(cf["point"])
+    want = evaluate(cubic_curve, 0.75)
+    assert abs(float(got[0]) - want[0]) < 1e-9
+    assert abs(float(got[1]) - want[1]) < 1e-9
+
+    # Rational quadratic through SymPy and SciPy: point (2, 4/3) at t = 1/2.
+    nurbs = topic(
+        engine,
+        "geom_bezier_spline",
+        points="0,0; 2,2; 4,0",
+        degree="2",
+        weights="1,2,1",
+        t="1/2",
+    )
+    assert_checks(nurbs)
+    nf = functions(nurbs)
+    assert nf["point"] == "point = (2, 4/3)"
+    assert nf["weights"] == "weights = 1, 2, 1"
+    rational = scipy_curve([0, 0, 0, 1, 1, 1], [(0, 0), (2, 2), (4, 0)], 2,
+                           weights=[1, 2, 1])
+    got = point(nf["point"])
+    want = evaluate(rational, 0.5)
+    assert abs(float(got[0]) - want[0]) < 1e-12
+    assert abs(float(got[1]) - want[1]) < 1e-12
+    # The derivative of a rational curve is (A' w - A w') / w^2.
+    homogeneous = scipy_curve([0, 0, 0, 1, 1, 1], [(0, 0), (2, 2), (4, 0)], 2,
+                              weights=[1, 2, 1])
+    wx = homogeneous[2]
+    expected_d = (
+        (homogeneous[0].derivative()(0.5) * wx(0.5)
+         - homogeneous[0](0.5) * wx.derivative()(0.5)) / wx(0.5) ** 2,
+        (homogeneous[1].derivative()(0.5) * wx(0.5)
+         - homogeneous[1](0.5) * wx.derivative()(0.5)) / wx(0.5) ** 2,
+    )
+    derivative = point(nf["derivative"])
+    assert abs(float(derivative[0]) - expected_d[0]) < 1e-12
+    assert abs(float(derivative[1]) - expected_d[1]) < 1e-12
+
+    # Knot insertion: the inserted control polygon is the same curve.
+    inserted = topic(
+        engine,
+        "geom_bezier_spline",
+        points="0,0; 1,2; 2,2; 3,0",
+        degree="2",
+        knots="0,0,0,1/2,1,1,1",
+        t="1/3",
+        insert="1/4",
+    )
+    assert_checks(inserted)
+    inf = functions(inserted)
+    inserted_knots = [float(value) for value in rhs(inf["inserted_knots"])]
+    inserted_controls = [
+        (float(pair[0]), float(pair[1]))
+        for pair in control_points(inf["inserted_control"])
+    ]
+    inserted_curve = scipy_curve(inserted_knots, inserted_controls, 2)
+    for probe in (0.0, 1 / 3, 0.5, 1.0):
+        assert evaluate(inserted_curve, probe) == pytest.approx(
+            evaluate(curve, probe), abs=1e-12
+        )
+
+    # Degree elevation: the elevated Bezier segment reproduces C(1/2).
+    elevated = topic(
+        engine, "geom_bezier_spline", points="0,0; 1,2; 2,2; 3,0",
+        degree="3",
+    )
+    assert_checks(elevated)
+    ef = functions(elevated)
+    segment = control_points(ef["segment_control"])
+    raised = control_points(ef["elevated_control"])
+    assert len(raised) == len(segment) + 1
+    half = sp.Rational(1, 2)
+    bx = sum(
+        sp.binomial(4, i) * half**i * (1 - half) ** (4 - i) * raised[i][0]
+        for i in range(5)
+    )
+    by = sum(
+        sp.binomial(4, i) * half**i * (1 - half) ** (4 - i) * raised[i][1]
+        for i in range(5)
+    )
+    assert same_point(point(ef["point"]), sp.Tuple(bx, by))
+
+    bad = topic(
+        engine, "geom_bezier_spline", points="0,0; 1,1; 2,0", degree="2",
+        knots="0,0,0,1,1",
+    )
+    assert not bad["ok"]
+    assert bad["error_code"] == "geom_bad_data"
+
+
 def test_voronoi_delaunay_matches_sympy(engine: Engine) -> None:
     native = topic(engine, "geom_voronoi_delaunay")
     assert_checks(native)

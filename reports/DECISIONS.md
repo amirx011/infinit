@@ -1644,3 +1644,25 @@ empty `forcing` is invalid, a zero polynomial is refused, and a characteristic
 polynomial outside the homogeneous solver sets `warning.recurrence_no_closed_form`
 while still returning the exact term. The no-forcing path is byte-for-byte the
 previous behavior.
+
+## D-149 — `geom_bezier_spline` gains exact B-spline and NURBS parameters
+
+Providing `degree`, `knots` or `weights` switches the topic to a general
+B-spline / NURBS branch; omitting all three keeps the Bézier output unchanged
+(the clamped degree-`n` Bézier is the same curve, and the legacy branch now
+also prints `basis_grid`/`basis_i` samples of its Bernstein basis). Knots,
+weights and parameters are rationals parsed exactly; knots must have
+`n + p + 2` non-decreasing entries with no multiplicity above `p + 1`, weights
+must be positive and `t` must lie in `[U_p, U_{n+1}]` (the default is the
+domain midpoint). Evaluation uses de Boor in homogeneous coordinates
+`(w x, w y, w)`, so derivatives use the quotient rule exactly.
+`insert` applies one Böhm knot insertion and prints `inserted_knots` and
+`inserted_control`; the span at `t` is extracted as a Bézier segment by
+raising both ends to multiplicity `p`, and `elevated_control` is its
+degree-`p+1` elevation. Checks `check.geom_bspline_partition`,
+`check.geom_bspline_basis`, `check.geom_bspline_insertion` and
+`check.geom_bspline_elevation` verify the identities exactly. The basis
+samples are drawn by `SplineBasisChart` through the existing `MathPlot`.
+Exact rational arithmetic still has the engine's 64-bit limit: a NURBS
+parameter with a large denominator can exceed it, in which case the topic
+returns the coded `integer_overflow` failure instead of a rounded value.
