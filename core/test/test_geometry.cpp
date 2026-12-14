@@ -393,8 +393,16 @@ int main() {
         req.strs = {{"givens", "ssa"}, {"a", "3"}, {"b", "4"},
                     {"alpha", "30"}};
         const Result r = solveTopic(req);
-        expect(!r.ok && r.errorCode == "geom_ambiguous_ssa",
-               "SSA with two triangles reports geom_ambiguous_ssa");
+        expect(r.ok && r.verified,
+               "SSA with two triangles answers instead of refusing");
+        expect(toPlain(r.solution).find("two triangles") != std::string::npos,
+               "the answer names both triangles");
+        expect(hasFnContaining(r, "solution 2: B ="),
+               "the second triangle is listed with its own angle");
+        expect(r.functions.size() == 15,
+               "the second solution adds one row");
+        expect(hasCheck(r, "check.geom_ssa_two_solutions"),
+               "both candidates pass the SSA certificate");
     }
 
     {

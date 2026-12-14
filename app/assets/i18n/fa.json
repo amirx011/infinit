@@ -4933,5 +4933,8 @@
  "topic.choice.quantile_normal_unbiased": "نوع ۹ (نرمال نااریب)",
  "topic.choice.bin_sturges": "استرجز",
  "topic.choice.bin_scott": "اسکات",
- "topic.choice.bin_fd": "فریدمن-دیاکونیس"
+ "topic.choice.bin_fd": "فریدمن-دیاکونیس",
+ "check.geom_ssa_two_solutions": "هر دو جواب SSA در قاعدهٔ سینوس، جمع زاویه‌ها و نامساوی مثلث صدق می‌کنند.",
+ "step.title.geom_ssa_candidates": "فهرست کردن هر دو جواب حالت SSA",
+ "step.note.geom_ssa_candidates": "با زاویهٔ تندِ داده‌شده و a < b، قاعدهٔ سینوس دو زاویهٔ مکمل برای B می‌دهد و هر کدام یک مثلث معتبر می‌سازد."
 }

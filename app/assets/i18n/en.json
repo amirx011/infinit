@@ -4933,5 +4933,8 @@
  "topic.choice.quantile_normal_unbiased": "Type 9 (normal-unbiased)",
  "topic.choice.bin_sturges": "Sturges",
  "topic.choice.bin_scott": "Scott",
- "topic.choice.bin_fd": "Freedman-Diaconis"
+ "topic.choice.bin_fd": "Freedman-Diaconis",
+ "check.geom_ssa_two_solutions": "Both SSA candidates satisfy the sine rule, the angle sum and the triangle inequality",
+ "step.title.geom_ssa_candidates": "List both SSA candidates",
+ "step.note.geom_ssa_candidates": "With an acute given angle and a < b, the sine rule gives two supplementary angles B; each produces a valid triangle."
 }

@@ -373,8 +373,17 @@ def test_triangle_solver_sas_and_failures(engine: Engine) -> None:
 
     ambiguous = topic(engine, "geom_triangle_solver", givens="ssa", a=3, b=4,
                       alpha=30)
-    assert not ambiguous["ok"]
-    assert ambiguous["error_code"] == "geom_ambiguous_ssa"
+    assert_checks(ambiguous)
+    assert "two triangles" in ambiguous["solution"]["plain"]
+    second = next(e for e in ambiguous["functions"]
+                  if e.startswith("solution 2: B ="))
+    assert float(re.search(r"B = ([^ ]+) deg", second).group(1)) > 90
+    sin_b = sp.Rational(4 * sp.sin(sp.pi / 6), 3)
+    beta = sp.pi - sp.asin(sin_b)
+    gamma = sp.pi - sp.pi / 6 - beta
+    c2 = 3 * sp.sin(gamma) / sp.sin(sp.pi / 6)
+    c2_text = second.split("c = ", 1)[1].split(",", 1)[0]
+    assert abs(float(sp.sympify(c2_text)) - float(c2)) < 1e-6
 
     impossible = topic(engine, "geom_triangle_solver", givens="ssa", a=3, b=4,
                        alpha=90)

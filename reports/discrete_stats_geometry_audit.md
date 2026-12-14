@@ -114,7 +114,7 @@ steps/checks emitted with defaults, coded failures, test references
 | `geom_transform_2d` | a, angle, axis, b, c, d, kind, kx, …(+7) | exact symbolic | 2/4 | geom_unknown_transform | 2 | 3 | 0 |
 | `geom_transform_3d` | angle, axis, kind, m, order, pitch, px, py, …(+13) | exact symbolic | 2/6 | geom_unknown_euler_order, geom_unknown_transform | 4 | 5 | 0 |
 | `geom_triangle_centers` | x1, x2, x3, y1, y2, y3 | exact symbolic | 6/8 | geom_collinear_points | 2 | 2 | 0 |
-| `geom_triangle_solver` | a, alpha, b, beta, c, givens | exact symbolic | 4/6 | geom_ambiguous_ssa, geom_invalid_angle, geom_invalid_triangle, geom_no_solution_ssa …(+2) | 4 | 5 | 0 |
+| `geom_triangle_solver` | a, alpha, b, beta, c, givens | exact symbolic | 4/6, 5/7 ambiguous | geom_invalid_angle, geom_invalid_triangle, geom_no_solution_ssa …(+2) | 4 | 5 | 0 |
 | `geom_vectors_3d` | u1, u2, u3, v1, v2, v3, w1, w2, …(+1) | exact symbolic | 3/8 | geom_zero_vector | 2 | 2 | 0 |
 | `geom_voronoi_delaunay` | points | exact predicates, integer sites only | 2/5 | geom_bad_data, geom_collinear_points | 6 | 4 | 0 |
 | `prob_anova` | groups | numeric | 1/1 | bad_arguments, not_evaluable | 1 | 0 | 0 |
@@ -182,7 +182,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | --- | --- | --- |
 | Hull/Delaunay/clipping exact predicates, duplicates/collinear, coded degeneracy | **present** | `voronoi.inc` uses exact `orient2d`/`incircle` determinants; hull and clipping return `geom_degenerate_polygon`, `geom_self_intersecting_polygon`, `geom_nonconvex_window`. Hull sorting and polygon-metrics convexity use a double tolerance, so the predicate is exact but the ordering helper is not. |
 | `geom_bezier_spline` B-splines/NURBS, Cox–de Boor, knot insertion, subdivision, elevation | **partial** | Bernstein basis and de Casteljau for Bézier only; no knots, B-spline basis, NURBS or elevation. |
-| `geom_triangle_solver` ambiguous SSA lists both solutions or none | **partial** | The ambiguous case returns `geom_ambiguous_ssa` (correctly a coded refusal) but does not list the two candidate solutions. |
+| `geom_triangle_solver` ambiguous SSA lists both solutions or none | **present** | When both SSA candidates are triangles, the answer states both, lists the second solution's angles, side, area and perimeter, and adds `check.geom_ssa_two_solutions`; an impossible SSA still returns `geom_no_solution_ssa`. |
 | `geom_conic_classify` centre, axes, foci, eccentricity, directrix, rotation, canonical form | **present** | Exact classification, centre, rotation angle, canonical form, eccentricity, foci and directrices (numeric labels where irrational). Axes are implied by the canonical form rather than printed as a separate row. |
 | Surface workbenches principal directions, lines of curvature, asymptotic, Dupin, Meusnier/Euler, Theorema Egregium | **partial** | Principal curvatures/directions, normal curvature, asymptotic directions, Gauss–Bonnet and a numeric Theorema Egregium check exist. No lines of curvature, Dupin indicatrix, Meusnier/Euler theorem cards. |
 | `geom_geodesics` ODE system, RK4 with error, sphere/cylinder closed form | **partial** | Geodesic equations, RK4 path, constant-speed and Euler–Lagrange checks exist. There is no closed-form sphere/cylinder comparison and no step-error report. |
@@ -450,6 +450,7 @@ the history of each gap remains visible.
 | `discrete_crt` | Non-coprime systems merge with the extended Euclidean algorithm, one step per merge showing `gcd` and the inverse; contradictory systems return `inconsistent_congruences` with the offending residues and gcd; `check.discrete_crt_solution` and `check.discrete_crt_modulus` verify the result. | `1ec70b7` |
 | `discrete_boolean` | Canonical DNF/CNF, exact minimum SOP **and** POS by Quine–McCluskey, Gray-code Karnaugh map for up to four variables, and an optional `formula2` equivalence check whose first differing row is the counter-example. Minimal forms are re-parsed and checked against the truth table. | `72c5d5c` |
 | `prob_describe` | All nine Hyndman–Fan quantile definitions (named as in NumPy, plus `type1`…`type9`), five-number summary, 1.5·IQR fences and outlier list, population and adjusted-sample skewness/kurtosis, z-scores, frequency table, and a histogram with Sturges, Scott or Freedman–Diaconis binning. The default answer keeps the old mean/s/median prefix; five tables and four certificates are attached. | `7b67681` |
+| `geom_triangle_solver` | Ambiguous SSA lists both triangles: the primary fields hold the first, a `solution 2` row holds the second's angles, side, area and perimeter, and `check.geom_ssa_two_solutions` verifies it against the sine rule, angle sum and triangle inequality. Impossible SSA still returns `geom_no_solution_ssa`. | pending |
 
 ### Gate after these landings
 
@@ -486,6 +487,5 @@ No count dropped.
   regression standard errors/t/R²/adj-R²/intervals; automatic z-vs-t and
   proportion/variance intervals.
 - `prob_markov`: n-step powers, periodicity, absorption analysis.
-- Geometry: general B-splines/NURBS, both SSA solutions, lines of curvature,
-  Dupin indicatrix, Meusnier/Euler cards, closed-form geodesics on the sphere
-  and cylinder.
+- Geometry: general B-splines/NURBS, lines of curvature, Dupin indicatrix,
+  Meusnier/Euler cards, closed-form geodesics on the sphere and cylinder.

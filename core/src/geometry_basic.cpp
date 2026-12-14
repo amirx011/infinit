@@ -278,6 +278,13 @@ Result geomTriangleSolverTopic(const TopicRequest& req) {
     Ex angleA = nullptr;
     Ex angleB = nullptr;
     Ex angleC = nullptr;
+    // The ambiguous SSA case has two valid triangles.  Keep the second one
+    // alongside the primary so the answer can list both instead of refusing.
+    Ex secondBeta = nullptr;
+    Ex secondGamma = nullptr;
+    Ex secondC = nullptr;
+    double secondBetaValue = 0.0;
+    bool ambiguous = false;
 
     if (mode == "sss") {
         if (!geom::positive(a) || !geom::positive(b) || !geom::positive(c)) {
@@ -389,11 +396,15 @@ Result geomTriangleSolverTopic(const TopicRequest& req) {
             geom::failCode(r, "geom_no_solution_ssa");
             return r;
         }
-        if (valid1 && valid2 && alphaValue < 90.0 &&
-            geom::realValue(a) < geom::realValue(b)) {
-            geom::failCode(r, "geom_ambiguous_ssa");
-            return r;
-        }
+        bool beta1Ok = false;
+        bool beta2Ok = false;
+        const double beta1Value = geom::realValue(beta1, &beta1Ok);
+        const double beta2Value = geom::realValue(beta2, &beta2Ok);
+        // Two distinct triangles exist when both candidate angles are valid
+        // (the given angle is acute and a < b) and the candidates differ.
+        ambiguous = valid1 && valid2 && beta1Ok && beta2Ok &&
+                    std::fabs(beta1Value - beta2Value) > 1e-12 &&
+                    alphaValue < 90.0 && geom::realValue(a) < geom::realValue(b);
         const Ex chosenBeta = valid1 ? beta1 : beta2;
         const Ex chosenGamma = valid1 ? gamma1 : gamma2;
         c = simplifyStrong(
@@ -401,6 +412,13 @@ Result geomTriangleSolverTopic(const TopicRequest& req) {
         angleA = alpha;
         angleB = chosenBeta;
         angleC = chosenGamma;
+        if (ambiguous) {
+            secondBeta = beta2;
+            secondGamma = gamma2;
+            secondBetaValue = beta2Value;
+            secondC = simplifyStrong(
+                Mul(a, geom::sinDeg(gamma2), Pow(geom::sinDeg(alpha), Num(-1))));
+        }
         geom::addStep(r, "step.title.geom_law_of_sines", sinBeta,
                       "step.note.geom_law_of_sines");
     } else {
@@ -442,6 +460,23 @@ Result geomTriangleSolverTopic(const TopicRequest& req) {
     const Ex heightB = simplifyStrong(Mul(Num(2), area, Pow(b, Num(-1))));
     const Ex heightC = simplifyStrong(Mul(Num(2), area, Pow(c, Num(-1))));
 
+    Ex secondArea = nullptr;
+    Ex secondPerimeter = nullptr;
+    if (ambiguous) {
+        secondPerimeter = simplifyStrong(Add({a, b, secondC}));
+        const Ex s2 = simplifyStrong(Mul(Num(Rational(1, 2)), secondPerimeter));
+        const Ex areaSq2 = simplifyStrong(
+            Mul({s2, Add(s2, Mul(Num(-1), a)), Add(s2, Mul(Num(-1), b)),
+                 Add(s2, Mul(Num(-1), secondC))}));
+        bool areaSq2Ok = false;
+        const double areaSq2Value = geom::realValue(areaSq2, &areaSq2Ok);
+        if (!areaSq2Ok || areaSq2Value <= 0.0) {
+            geom::failCode(r, "geom_invalid_triangle");
+            return r;
+        }
+        secondArea = simplifyStrong(Sqrt(areaSq2));
+    }
+
     bool angleOk = false;
     const double angleAValue = geom::realValue(angleA, &angleOk);
     const double angleBValue = geom::realValue(angleB, &angleOk);
@@ -451,7 +486,10 @@ Result geomTriangleSolverTopic(const TopicRequest& req) {
         return r;
     }
 
-    r.solution = Sym("area = " + toPlain(area));
+    r.solution = ambiguous
+                     ? Sym("two triangles: area = " + toPlain(area) + " or " +
+                           toPlain(secondArea))
+                     : Sym("area = " + toPlain(area));
     r.functions.push_back("A = " + geom::degreesText(angleAValue));
     r.functions.push_back("B = " + geom::degreesText(angleBValue));
     r.functions.push_back("C = " + geom::degreesText(angleCValue));
@@ -466,6 +504,39 @@ Result geomTriangleSolverTopic(const TopicRequest& req) {
     r.functions.push_back("h_a = " + toPlain(heightA));
     r.functions.push_back("h_b = " + toPlain(heightB));
     r.functions.push_back("h_c = " + toPlain(heightC));
+    if (ambiguous) {
+        bool secondCOk = false;
+        bool secondGammaOk = false;
+        const double secondCValue = geom::realValue(secondC, &secondCOk);
+        const double secondGammaValue =
+            geom::realValue(secondGamma, &secondGammaOk);
+        r.functions.push_back(
+            "solution 2: B = " + geom::degreesText(secondBetaValue) +
+            ", C = " + geom::degreesText(secondGammaValue) +
+            ", c = " + toPlain(secondC) +
+            ", area = " + toPlain(secondArea) +
+            ", perimeter = " + toPlain(secondPerimeter));
+        geom::addStep(r, "step.title.geom_ssa_candidates",
+                      Sym("B = " + geom::degreesText(angleBValue) + " or B = " +
+                          geom::degreesText(secondBetaValue)),
+                      "step.note.geom_ssa_candidates");
+        const bool lawOfSines2 =
+            secondCOk && secondGammaOk &&
+            std::fabs(secondCValue *
+                          std::sin(angleAValue * geom::kPi / 180.0) -
+                      av * std::sin(secondGammaValue * geom::kPi / 180.0)) <=
+                1e-7 * std::max(1.0, std::fabs(secondCValue));
+        const bool triangle2 =
+            secondCOk && av + bv > secondCValue &&
+            av + secondCValue > bv && bv + secondCValue > av;
+        const bool angleSum2 =
+            secondGammaOk &&
+            std::fabs(angleAValue + secondBetaValue + secondGammaValue -
+                      180.0) < 1e-7;
+        addCheck(r, "check.geom_ssa_two_solutions",
+                 lawOfSines2 && triangle2 && angleSum2, "", "",
+                 "c_1 = " + toPlain(c) + ", c_2 = " + toPlain(secondC));
+    }
 
     geom::addStep(r, "step.title.geom_triangle_given",
                   Sym("givens = " + mode), "step.note.geom_triangle_given");

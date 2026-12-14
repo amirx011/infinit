@@ -1310,3 +1310,15 @@ closed. Twenty module pages share the widget, so the layout cannot drift page by
 page. The home Examples list went back to its always-visible rows: the
 disclosure belongs to the long, per-module lists, not the nine home examples
 that act as the page's catalogue.
+
+## D-124 — Ambiguous SSA answers with both triangles
+
+`geom_triangle_solver` in `ssa` mode no longer refuses the ambiguous case with
+`geom_ambiguous_ssa`. When both supplementary angles for `B` give a positive
+`C`, the primary fields describe the first triangle and an extra
+`solution 2` row reports the second triangle's `B`, `C`, `c`, area and
+perimeter. A sixth step lists the two candidates and a seventh certificate,
+`check.geom_ssa_two_solutions`, checks the second triangle against the sine
+rule, the angle sum and the triangle inequality. The impossible case keeps
+`geom_no_solution_ssa`, and the old error key remains in the catalogues for
+older clients.
