@@ -267,13 +267,53 @@ Result chiSquareIndependenceTopic(const TopicRequest& req) {
     addStep(r, "step.title.apply_the_formula",
             Sym("chi^2 = sum (O - E)^2 / E"),
             "step.note.no_elementary_closed_form");
+    addStep(r, "step.title.chisq_expected_table",
+            Sym("E_ij = row_i col_j / total"),
+            "step.note.chisq_expected_table");
     answerNumeric(r, test.pValue,
                   "p \\approx " + formatNumber(test.pValue, 10, 0.0));
     r.functions.push_back("\\chi^2 = " + formatNumber(test.statistic, 8, 0.0));
     r.functions.push_back("df = " +
                           formatNumber(test.degreesOfFreedom, 0, 0.0));
+
+    std::vector<double> rowTotals(table.size(), 0.0);
+    std::vector<double> columnTotals(table[0].size(), 0.0);
+    double total = 0.0;
+    for (std::size_t i = 0; i < table.size(); ++i) {
+        for (std::size_t j = 0; j < table[i].size(); ++j) {
+            rowTotals[i] += table[i][j];
+            columnTotals[j] += table[i][j];
+            total += table[i][j];
+        }
+    }
+    double contributionSum = 0.0;
+    bool lowExpected = false;
+    std::string expectedLine = "expected:";
+    std::string contributionLine = "contributions:";
+    for (std::size_t i = 0; i < table.size(); ++i) {
+        if (i > 0) {
+            expectedLine += ";";
+            contributionLine += ";";
+        }
+        for (std::size_t j = 0; j < table[i].size(); ++j) {
+            const double expected = rowTotals[i] * columnTotals[j] / total;
+            if (expected < 5.0) lowExpected = true;
+            const double contribution =
+                (table[i][j] - expected) * (table[i][j] - expected) / expected;
+            contributionSum += contribution;
+            expectedLine += " " + formatNumber(expected, 8, 0.0);
+            contributionLine += " " + formatNumber(contribution, 8, 0.0);
+        }
+    }
+    r.functions.push_back(expectedLine);
+    r.functions.push_back(contributionLine);
+    if (lowExpected)
+        r.warnings.push_back("warning.prob_low_expected_count");
     addCheck(r, "check.probability_is_valid",
              test.pValue >= 0.0 && test.pValue <= 1.0);
+    addCheck(r, "check.chisq_contributions_sum",
+             std::fabs(contributionSum - test.statistic) <=
+                 1e-9 * std::max(1.0, std::fabs(test.statistic)));
     return r;
 }
 

@@ -591,13 +591,39 @@ def test_hypothesis_tests_match_scipy(engine: Engine) -> None:
 
     observed = [10, 20, 30, 40]
     expected = [25, 25, 25, 25]
-    close(value(topic(engine, "prob_chisq_gof", observed="10,20,30,40",
-                      expected="25,25,25,25")),
-          stats.chisquare(observed, expected).pvalue)
+    gof = topic(engine, "prob_chisq_gof", observed="10,20,30,40",
+                expected="25,25,25,25")
+    close(value(gof), stats.chisquare(observed, expected).pvalue)
+    check(gof)
+    contributions = [(o - e) ** 2 / e for o, e in zip(observed, expected)]
+    assert "contributions: " + " ".join(
+        f"{c:.8g}" for c in contributions) in gof["functions"]
+    assert "expected: 25 25 25 25" in gof["functions"]
+
+    small = topic(engine, "prob_chisq_gof", observed="1,2,3,2",
+                  expected="2,2,2,2")
+    check(small)
+    assert "warning.prob_low_expected_count" in small["warnings"]
 
     table = [[10, 20], [30, 40]]
-    close(value(topic(engine, "prob_chisq_indep", table="10,20;30,40")),
-          stats.chi2_contingency(table, correction=False).pvalue)
+    statistic, pvalue, dof, expected_table = stats.chi2_contingency(
+        table, correction=False)
+    indep = topic(engine, "prob_chisq_indep", table="10,20;30,40")
+    close(value(indep), pvalue)
+    check(indep)
+    assert f"\\chi^2 = {statistic:.8g}" in indep["functions"]
+    expected_line = "expected: " + "; ".join(
+        " ".join(f"{x:.8g}" for x in row) for row in expected_table)
+    assert expected_line in indep["functions"]
+    cell = [(o - e) ** 2 / e
+            for o_row, e_row in zip(table, expected_table)
+            for o, e in zip(o_row, e_row)]
+    assert abs(sum(cell) - statistic) < 1e-9
+
+    small_table = [[5, 0], [0, 5]]
+    small_indep = topic(engine, "prob_chisq_indep", table="5,0;0,5")
+    check(small_indep)
+    assert "warning.prob_low_expected_count" in small_indep["warnings"]
 
     groups = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
     close(value(topic(engine, "prob_anova", groups="1,2,3;4,5,6;7,8,9")),

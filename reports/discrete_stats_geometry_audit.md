@@ -122,8 +122,8 @@ steps/checks emitted with defaults, coded failures, test references
 | `prob_beta` | kind | numeric (10 dp) | 1/1 | bad_arguments | 3 | 0 | 0 |
 | `prob_binomial` | k, kind, n, p | exact rational (n<=200) else numeric | 1/1 | bad_arguments | 9 | 0 | 0 |
 | `prob_chi2` | kind | numeric (10 dp) | 1/1 | bad_arguments | 3 | 0 | 0 |
-| `prob_chisq_gof` | expected, observed | numeric | 1/1 | bad_arguments, not_evaluable | 1 | 0 | 0 |
-| `prob_chisq_indep` | table | numeric | 1/1 | bad_arguments, not_evaluable | 3 | 0 | 1 |
+| `prob_chisq_gof` | expected, observed | numeric | 2/2 | bad_arguments, not_evaluable | 1 | 0 | 0 |
+| `prob_chisq_indep` | table | numeric | 2/2 | bad_arguments, not_evaluable | 3 | 0 | 1 |
 | `prob_ci` | data, data2, level, method, n, parameter, sigma, successes | numeric | 2/2, 2/3 proportion | bad_arguments, not_evaluable | 1 | 1 | 0 |
 | `prob_correlation` | method, x, y | numeric | 1/1 | bad_arguments, not_evaluable | 1 | 0 | 0 |
 | `prob_describe` | data | numeric | 2/1 | bad_arguments | 2 | 0 | 0 |
@@ -169,7 +169,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | `prob_describe` quartile definition choice, box plot, fences, skew/kurtosis, z-scores, histogram | **partial** | Type-7 quantiles only, mean/sd/median/Q1/Q3/range. No definition selector, five-number summary, fences, moments, frequency table or binning. |
 | Distribution pmf/pdf, CDF, survival, quantile, mean, variance, mgf, interval | **partial** | The five discrete families now accept `kind=survival` (strict upper tail), `mean` and `variance` from their closed forms, exact while the rational fits and numeric otherwise. Continuous handlers still accept only `pdf|cdf|quantile`; mgf and intervals remain open, and there is no continuity correction. |
 | `prob_ztest`, `ttest`, `ttest2` sidedness, Welch/pooled, paired, effect size, power | **partial** | `alternative=two_sided|less|greater` recomputes the p-value from the correct tail and prints the rejection region at `alpha`. `prob_ttest2` selects Welch, pooled or paired, and every test reports Cohen's d and Hedges' g. Power, required sample size and the shaded graph are still open. |
-| `prob_chisq_gof` / `chisq_indep` expected<5 warning, contribution table | **partial** | Statistic, df and p-value only. No expected table, cell contributions or low-count warning. |
+| `prob_chisq_gof` / `chisq_indep` expected<5 warning, contribution table | **present** | Both report the expected counts, the per-cell `(O-E)^2/E` contributions, a check that the contributions sum to the statistic, and `warning.prob_low_expected_count` when any expected count is below 5. |
 | `prob_anova` full table, Tukey HSD, assumptions | **partial** | One-way F and p only (`TestResult`); no SS/df/MS table, post-hoc or assumptions. |
 | `prob_regression` normal equations, SE/t/R²/adj-R², intervals | **partial** | `RegressionResult` carries coefficients, standard errors, R² and residual SE, but the handler exposes only slope, intercept and R². No t-statistics, adjusted R², residual table or prediction intervals. Multiple regression exists in the library and is not exposed. |
 | `prob_ci` automatic z/t, proportion/variance/difference intervals | **present** | A mean interval uses z when `sigma` is supplied and t otherwise, with the reason and degrees of freedom printed. Proportion intervals support Wald, Wilson and Clopper–Pearson (also from a binary sample), variance uses the chi-square pivot, and the difference uses Welch's standard error and Welch–Satterthwaite df. |
@@ -454,6 +454,7 @@ the history of each gap remains visible.
 | `prob_ci` | Mean intervals choose z from a supplied `sigma` or t from the sample with the reason shown; proportion intervals add Wald, Wilson and Clopper–Pearson (from `successes`/`n` or a binary sample), variance uses the chi-square interval, and the difference of means uses Welch's standard error and degrees of freedom. | `93793bc` |
 | `prob_binomial`/`geometric`/`negbinom`/`hypergeometric`/`poisson` | Each family accepts `kind=survival` for the strict upper tail (incomplete beta/gamma in the large-count path) and `kind=mean`/`variance` from its closed form, exact rationals where they fit, plus the shared choice list in the app. | `d25daf6` |
 | `prob_ztest`/`ttest`/`ttest2` | One- and two-sided alternatives recompute the p-value from the chosen tail and print the rejection region; `prob_ttest2` adds pooled and paired models beside Welch; every test reports Cohen's d, Hedges' g and a sign certificate. | `4e1c100` |
+| `prob_chisq_gof`/`chisq_indep` | Expected-count tables, per-cell contributions with a sum check, and the low-expected-count warning are printed for both chi-square tests. | pending |
 
 ### Gate after these landings
 
@@ -485,9 +486,8 @@ No count dropped.
   trace tables, Prim and residual/min-cut output.
 - Distribution workbenches: survival, mean, variance, mgf and interval
   probability for every family; continuity correction.
-- Statistical tests: sidedness, Welch/pooled, paired t, effect size, power;
-  chi-square expected tables and low-count warnings; the full ANOVA table;
-  regression standard errors/t/R²/adj-R²/intervals.
+- Statistical tests: power and required sample size;
+  the full ANOVA table and post-hoc; regression standard errors/t/R²/adj-R²/intervals.
 - `prob_markov`: n-step powers, periodicity, absorption analysis.
 - Geometry: general B-splines/NURBS, lines of curvature, Dupin indicatrix,
   Meusnier/Euler cards, closed-form geodesics on the sphere and cylinder.

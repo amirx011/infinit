@@ -4965,5 +4965,9 @@
  "topic.choice.method_pooled": "Pooled",
  "topic.choice.method_paired": "Paired",
  "check.p_value_matches_decision": "The p-value agrees with the rejection region",
- "check.effect_size_sign_matches_statistic": "The effect size has the same sign as the statistic"
+ "check.effect_size_sign_matches_statistic": "The effect size has the same sign as the statistic",
+ "step.title.chisq_expected_table": "Build the expected-count table",
+ "step.note.chisq_expected_table": "Each expected count is the table total scaled by its row and column shares; the contributions are (O-E)^2/E.",
+ "warning.prob_low_expected_count": "An expected count is below 5, so the chi-square approximation may be inaccurate.",
+ "check.chisq_contributions_sum": "The cell contributions add up to the chi-square statistic"
 }

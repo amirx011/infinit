@@ -4965,5 +4965,9 @@
  "topic.choice.method_pooled": "تجمیعی",
  "topic.choice.method_paired": "زوجی",
  "check.p_value_matches_decision": "مقدار p با ناحیهٔ رد سازگار است.",
- "check.effect_size_sign_matches_statistic": "اندازهٔ اثر همان علامت آمارهٔ آزمون را دارد."
+ "check.effect_size_sign_matches_statistic": "اندازهٔ اثر همان علامت آمارهٔ آزمون را دارد.",
+ "step.title.chisq_expected_table": "ساخت جدول فراوانی‌های مورد انتظار",
+ "step.note.chisq_expected_table": "هر فراوانی مورد انتظار از سهم سطر و ستون در کل جدول به دست می‌آید و سهم هر خانه (O-E)^2/E است.",
+ "warning.prob_low_expected_count": "یک فراوانی مورد انتظار کمتر از ۵ است، بنابراین تقریب خی‌دو ممکن است نادقیق باشد.",
+ "check.chisq_contributions_sum": "سهم خانه‌ها با آمارهٔ خی‌دو جمع می‌شود."
 }

@@ -614,6 +614,17 @@ int main() {
     r = run("prob_chisq_gof");
     expect(r.ok, "chi-square goodness of fit runs");
     expectNear(r.numericValue, 1.7e-4, 1e-5, "goodness-of-fit p-value");
+    expect(hasFn(r, "expected: 25 25 25 25") &&
+               hasFn(r, "contributions: 9 1 1 9"),
+           "the expected counts and cell contributions are listed");
+    expect(checkPassed(r, "check.chisq_contributions_sum"),
+           "the contributions add up to the statistic");
+
+    r = run("prob_chisq_gof", {},
+            {{"observed", "1,2,3,2"}, {"expected", "2,2,2,2"}});
+    expect(r.ok && r.warnings.size() == 1 &&
+               r.warnings[0] == "warning.prob_low_expected_count",
+           "an expected count below five raises the small-count warning");
 
     r = run("prob_anova");
     expect(r.ok && r.numericValue < 0.01, "ANOVA detects the group shift");
@@ -789,10 +800,22 @@ int main() {
 
     // ------------------------------------------------- independence test
     r = run("prob_chisq_indep", {}, {{"table", "10,20;30,40"}});
-    expect(r.ok && !r.closedForm && r.functions.size() == 2,
-           "chi-square independence reports the statistic and df");
+    expect(r.ok && !r.closedForm && r.functions.size() == 4,
+           "chi-square independence reports the statistic, df and tables");
     expectNear(r.numericValue, 0.3729984836, 1e-8,
                "independence p-value for a 2x2 table");
+    expect(hasFn(r, "expected: 12 18; 28 42") &&
+               hasFn(r,
+                     "contributions: 0.33333333 0.22222222; 0.14285714 "
+                     "0.095238095"),
+           "the expected table and contributions are listed");
+    expect(checkPassed(r, "check.chisq_contributions_sum"),
+           "the independence contributions add up to the statistic");
+
+    r = run("prob_chisq_indep", {}, {{"table", "5,0;0,5"}});
+    expect(r.ok && r.warnings.size() == 1 &&
+               r.warnings[0] == "warning.prob_low_expected_count",
+           "a small independence table raises the low-count warning");
     r = run("prob_chisq_indep", {}, {{"table", "10,20"}});
     expect(!r.ok && r.errorCode == "bad_arguments",
            "a single-row table is refused");

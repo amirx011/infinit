@@ -1357,3 +1357,13 @@ equal-variance standard error and `n1+n2-2` degrees of freedom; paired tests the
 differences and needs equal lengths. All three tests report Cohen's d and the
 small-sample Hedges' g, with a check that the effect size has the statistic's
 sign. Power and sample-size planning remain a later slice.
+
+## D-128 — Chi-square workbenches show their tables
+
+`prob_chisq_gof` prints the expected counts and each cell's contribution
+`(O-E)^2/E`; `prob_chisq_indep` derives the expected table
+`E_ij = row_i col_j / total` and prints the contribution table as well. Both
+add `check.chisq_contributions_sum` (the contributions reproduce the reported
+statistic) and emit `warning.prob_low_expected_count` when an expected count is
+below 5, where the chi-square approximation is unreliable. The p-value is
+unchanged.

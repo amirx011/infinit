@@ -559,7 +559,31 @@ Result chiSquareGofTopic(const TopicRequest& req) {
     if (!infinit::probability::chiSquareGoodnessOfFit(observed, expected, &test)) {
         return codedFailure("not_evaluable");
     }
-    return testAnswer(r, test, "\\chi^2");
+    Result out = testAnswer(r, test, "\\chi^2");
+    addStep(out, "step.title.chisq_expected_table",
+            Sym("E_i = n p_i,  c_i = (O_i - E_i)^2 / E_i"),
+            "step.note.chisq_expected_table");
+    double contributionSum = 0.0;
+    bool lowExpected = false;
+    std::string expectedLine = "expected:";
+    std::string contributionLine = "contributions:";
+    for (std::size_t i = 0; i < observed.size(); ++i) {
+        const double contribution =
+            (observed[i] - expected[i]) * (observed[i] - expected[i]) /
+            expected[i];
+        contributionSum += contribution;
+        if (expected[i] < 5.0) lowExpected = true;
+        expectedLine += " " + formatNumber(expected[i], 8, 0.0);
+        contributionLine += " " + formatNumber(contribution, 8, 0.0);
+    }
+    out.functions.push_back(expectedLine);
+    out.functions.push_back(contributionLine);
+    if (lowExpected)
+        out.warnings.push_back("warning.prob_low_expected_count");
+    addCheck(out, "check.chisq_contributions_sum",
+             std::fabs(contributionSum - test.statistic) <=
+                 1e-9 * std::max(1.0, std::fabs(test.statistic)));
+    return out;
 }
 
 Result anovaTopic(const TopicRequest& req) {
