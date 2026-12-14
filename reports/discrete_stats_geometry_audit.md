@@ -160,7 +160,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | `discrete_isprime` / `factorize` deterministic Miller–Rabin, Pollard rho, limits | **partial** | Deterministic 64-bit Miller–Rabin with the seven bases and Pollard–Brent are implemented (`core/src/discrete/modular_math.inc`). The step names the methods but no size limit is stated; no Carmichael/pseudoprime explanation. Beyond-64-bit is absent. |
 | `discrete_boolean` CNF/DNF, Quine–McCluskey, K-map, equivalence counter-example | **partial** | Truth table plus canonical DNF and tautology/contradiction/satisfiable classification. No CNF, minimization, K-map, or equivalence witness. |
 | `discrete_relation` violating pair, closures, classes, lattice | **partial** | `RelationAnalysis` computes reflexive/symmetric/antisymmetric/transitive, Warshall closure, classes, Hasse edges, min/max/least/greatest and lattice. The handler prints only reflexive/symmetric/transitive and Hasse edges; no violating pair, closures or classes are surfaced. |
-| `discrete_graph_paths` / `graph_structure` algorithm audit and traces | **partial** | Paths: Dijkstra, Kruskal (`task=mst`), Edmonds–Karp (`task=maxflow`), and BFS/DFS traces (`task=bfs|dfs`) with the visit order and the queue or recursion path after every discovery. Structure: connectivity, bipartite, Euler circuit, exact chromatic number (small n), Kirchhoff spanning-tree count. Bellman–Ford and Floyd–Warshall trace tables remain open. |
+| `discrete_graph_paths` / `graph_structure` algorithm audit and traces | **present** | Paths: Dijkstra, Kruskal (`task=mst`), Edmonds–Karp (`task=maxflow`), BFS/DFS traces (`task=bfs|dfs`) with the visit order and the queue or recursion path after every discovery, the Bellman–Ford distance vector after every relaxation pass (`task=bellman_ford`) and the Floyd–Warshall all-pairs matrix (`task=floyd`). Negative cycles are reported and fail `check.no_negative_cycle`. Structure: connectivity, bipartite, Euler circuit, exact chromatic number (small n), Kirchhoff spanning-tree count. |
 
 ### 4.2 Phase 1 — probability and statistics
 
@@ -463,6 +463,7 @@ the history of each gap remains visible.
 | Binomial/Poisson normal approximation | `kind=normal_approx` with a `correction` switch and a `tail` selector, printing the half-step-adjusted z. | `1828abd` |
 | Bayesian sequential update | `prob_bayes` and `prob_total` accept `evidence` rounds, print the per-round posterior/conditional evidence, and certify the sequential result against the joint likelihood product. | `c425403` |
 | Graph traversal traces | `task=bfs|dfs` reports the discovery order and the queue (BFS) or active recursion path (DFS); neighbours are visited in ascending vertex order. | `8b9afdf` |
+| Graph relaxation traces | `task=bellman_ford` prints the distance vector after every pass; `task=floyd` prints the all-pairs matrix. Both report negative cycles through the answer and a failed check. | pending |
 
 ### Gate after these landings
 
@@ -490,8 +491,6 @@ No count dropped.
   diagrams.
 - `discrete_isprime`/`factorize`: state the 64-bit limit in the output and add
   Carmichael/pseudoprime notes; arbitrary precision remains absent.
-- `discrete_graph_paths`/`graph_structure`: Bellman–Ford and Floyd–Warshall
-  trace tables.
   trace tables, Prim and residual/min-cut output.
 - Distribution workbenches: survival, mean, variance, mgf and interval
   probability for every family; continuity correction.

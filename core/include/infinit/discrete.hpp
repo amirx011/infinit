@@ -272,6 +272,26 @@ bool bellmanFord(int n, const std::vector<WeightedEdge>& edges, int source,
                  std::vector<long long>* distance, std::vector<int>* parent,
                  bool* negative_cycle);
 
+// One full relaxation pass, for the step-by-step trace table.
+struct BellmanFordRound {
+    std::vector<long long> distance;
+    bool changed{false};
+};
+
+// Same relaxation as `bellmanFord`, but keeps the distance vector after every
+// pass (including the pass that changes nothing).
+bool bellmanFordRounds(int n, const std::vector<WeightedEdge>& edges,
+                       int source, std::vector<BellmanFordRound>* rounds,
+                       std::vector<long long>* distance,
+                       std::vector<int>* parent, bool* negative_cycle);
+
+// All-pairs shortest paths; `distance[i][j]` is LLONG_MAX when j is
+// unreachable from i.  A negative cycle is reported when some diagonal entry
+// becomes negative.
+bool floydWarshall(int n, const std::vector<WeightedEdge>& edges,
+                   std::vector<std::vector<long long>>* distance,
+                   bool* negative_cycle);
+
 bool kruskal(int n, const std::vector<WeightedEdge>& edges,
              std::vector<WeightedEdge>* mst, long long* total_weight);
 

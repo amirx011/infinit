@@ -186,9 +186,18 @@ bool dijkstra(int n, const std::vector<WeightedEdge>& edges, int source,
 bool bellmanFord(int n, const std::vector<WeightedEdge>& edges, int source,
                  std::vector<long long>* distance, std::vector<int>* parent,
                  bool* negative_cycle) {
+    return bellmanFordRounds(n, edges, source, nullptr, distance, parent,
+                             negative_cycle);
+}
+
+bool bellmanFordRounds(int n, const std::vector<WeightedEdge>& edges,
+                       int source, std::vector<BellmanFordRound>* rounds,
+                       std::vector<long long>* distance,
+                       std::vector<int>* parent, bool* negative_cycle) {
     if (!distance || !parent || !negative_cycle || !graphSizeFits(n) ||
         source < 0 || source >= n)
         return false;
+    if (rounds) rounds->clear();
     distance->assign(static_cast<std::size_t>(n),
                      std::numeric_limits<long long>::max());
     parent->assign(static_cast<std::size_t>(n), -1);
@@ -208,6 +217,7 @@ bool bellmanFord(int n, const std::vector<WeightedEdge>& edges, int source,
                 changed = true;
             }
         }
+        if (rounds) rounds->push_back({*distance, changed});
         if (!changed) break;
     }
     for (const auto& e : edges) {
@@ -216,6 +226,54 @@ bool bellmanFord(int n, const std::vector<WeightedEdge>& edges, int source,
         long long next = 0;
         if (addOverflows(base, e.weight, &next)) continue;
         if (next < (*distance)[static_cast<std::size_t>(e.to)]) {
+            *negative_cycle = true;
+            break;
+        }
+    }
+    return true;
+}
+
+bool floydWarshall(int n, const std::vector<WeightedEdge>& edges,
+                   std::vector<std::vector<long long>>* distance,
+                   bool* negative_cycle) {
+    if (!distance || !negative_cycle || !graphSizeFits(n)) return false;
+    const long long infinity = std::numeric_limits<long long>::max();
+    distance->assign(static_cast<std::size_t>(n),
+                     std::vector<long long>(static_cast<std::size_t>(n),
+                                            infinity));
+    for (std::size_t i = 0; i < static_cast<std::size_t>(n); ++i)
+        (*distance)[i][i] = 0;
+    for (const auto& e : edges) {
+        if (e.from < 0 || e.from >= n || e.to < 0 || e.to >= n) return false;
+        long long& cell = (*distance)[static_cast<std::size_t>(e.from)]
+                                    [static_cast<std::size_t>(e.to)];
+        if (e.weight < cell) cell = e.weight;
+    }
+    // An overflowing path is treated as unreachable; a shorter finite path
+    // through another intermediate vertex can still be recorded later.
+    for (int k = 0; k < n; ++k) {
+        for (int i = 0; i < n; ++i) {
+            const long long through =
+                (*distance)[static_cast<std::size_t>(i)]
+                           [static_cast<std::size_t>(k)];
+            if (through == infinity) continue;
+            for (int j = 0; j < n; ++j) {
+                const long long rest =
+                    (*distance)[static_cast<std::size_t>(k)]
+                               [static_cast<std::size_t>(j)];
+                if (rest == infinity) continue;
+                long long candidate = 0;
+                if (addOverflows(through, rest, &candidate)) continue;
+                long long& cell = (*distance)[static_cast<std::size_t>(i)]
+                                            [static_cast<std::size_t>(j)];
+                if (candidate < cell) cell = candidate;
+            }
+        }
+    }
+    *negative_cycle = false;
+    for (int i = 0; i < n; ++i) {
+        if ((*distance)[static_cast<std::size_t>(i)]
+                       [static_cast<std::size_t>(i)] < 0) {
             *negative_cycle = true;
             break;
         }

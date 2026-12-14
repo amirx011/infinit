@@ -229,6 +229,52 @@ int main() {
     expect(!r.ok && r.errorCode == "bad_arguments",
            "a traversal refuses an out-of-range edge");
 
+    // Bellman–Ford prints the distance vector after every relaxation pass.
+    r = run("discrete_graph_paths", {{"n", 3}, {"source", 0}},
+            {{"edges", "1-2:1,0-1:1"}, {"task", "bellman_ford"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "Bellman-Ford from 0: round 1: [0, 1, inf]; round 2: "
+                   "[0, 1, 2]; no negative cycle",
+           "Bellman–Ford reports every relaxation round");
+    expect(checkPassed(r, "check.no_negative_cycle"),
+           "Bellman–Ford certifies the absence of a negative cycle");
+
+    r = run("discrete_graph_paths", {{"n", 2}, {"source", 0}},
+            {{"edges", "0-1:1,1-0:-2"}, {"task", "bellman_ford"}});
+    expect(r.ok && plain(r).find("reachable negative cycle") != std::string::npos,
+           "Bellman–Ford reports a reachable negative cycle");
+    expect(!checkPassed(r, "check.no_negative_cycle"),
+           "the negative-cycle certificate fails");
+
+    // Floyd–Warshall prints the full matrix, inf for unreachable pairs.
+    r = run("discrete_graph_paths", {{"n", 4}},
+            {{"edges", "0-1:1,1-2:2,0-2:5,2-3:1"}, {"task", "floyd"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "Floyd-Warshall: [0, 1, 3, 4]; [inf, 0, 2, 3]; [inf, inf, "
+                   "0, 1]; [inf, inf, inf, 0]; no negative cycle",
+           "Floyd–Warshall reports the all-pairs matrix");
+    expect(checkPassed(r, "check.no_negative_cycle"),
+           "Floyd–Warshall certifies the absence of a negative cycle");
+
+    r = run("discrete_graph_paths", {{"n", 3}},
+            {{"edges", "0-1:1"}, {"task", "floyd"}});
+    expect(r.ok && plain(r).find("[inf, 0, inf]") != std::string::npos,
+           "Floyd–Warshall marks unreachable pairs as inf");
+
+    r = run("discrete_graph_paths", {{"n", 2}},
+            {{"edges", "0-1:1,1-0:-2"}, {"task", "floyd"}});
+    expect(r.ok && plain(r).find("negative cycle") != std::string::npos,
+           "Floyd–Warshall reports a negative cycle");
+    expect(!checkPassed(r, "check.no_negative_cycle"),
+           "the matrix negative-cycle certificate fails");
+
+    r = run("discrete_graph_paths", {{"n", 4}},
+            {{"edges", "0-1:1,0-9:1"}, {"task", "floyd"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "Floyd–Warshall refuses an out-of-range edge");
+
     r = run("discrete_graph_structure", {{"n", 4}},
             {{"edges", "0-1,1-2,2-3,3-0"}, {"task", "eulerian"}});
     expect(r.ok && plain(r).find("Eulerian circuit") != std::string::npos,

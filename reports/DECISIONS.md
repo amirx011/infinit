@@ -1467,3 +1467,15 @@ not yet expanded) and the active recursion path for DFS. A check certifies that
 every vertex reachable from `source` appears exactly once. An out-of-range edge
 or source is `bad_arguments`; the existing Dijkstra, Kruskal and Edmonds–Karp
 tasks are unchanged.
+
+## D-137 — Bellman–Ford and Floyd–Warshall expose their relaxation traces
+
+`discrete_graph_paths` accepts `task=bellman_ford` and `task=floyd`.
+Bellman–Ford runs at most `n - 1` relaxation passes, stops when a pass changes
+nothing, and prints the distance vector after every executed pass with `inf`
+for unreachable vertices; a reachable negative cycle is reported and fails
+`check.no_negative_cycle`. Floyd–Warshall prints the full all-pairs matrix
+(parallel edges keep the minimum weight) and reports a negative cycle when a
+diagonal entry becomes negative. Both answers keep `check.algorithm_completed`.
+The existing `bellmanFord` entry point now delegates to the round-trace
+implementation with a null trace, so its results and signature are unchanged.

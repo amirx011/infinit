@@ -303,6 +303,45 @@ def test_graph_traversals_match_networkx(engine: Engine) -> None:
                     in text_of(result)), (task, source, order)
 
 
+def test_bellman_ford_and_floyd_match_networkx(engine: Engine) -> None:
+    edges = [(0, 1, 4), (0, 2, 5), (1, 2, -3), (2, 3, 2)]
+    graph = nx.DiGraph()
+    graph.add_nodes_from(range(4))
+    for source, sink, weight in edges:
+        graph.add_edge(source, sink, weight=weight)
+    spec = ",".join(f"{source}-{sink}:{weight}"
+                    for source, sink, weight in edges)
+
+    result = topic(engine, "discrete_graph_paths", n=4, edges=spec, source=0,
+                   task="bellman_ford")
+    check(result)
+    lengths = nx.single_source_bellman_ford_path_length(graph, 0)
+    final = "[" + ", ".join(
+        "inf" if vertex not in lengths else str(lengths[vertex])
+        for vertex in range(4)) + "]"
+    assert final in text_of(result)
+
+    matrix_result = topic(engine, "discrete_graph_paths", n=4, edges=spec,
+                          task="floyd")
+    check(matrix_result)
+    reference = nx.floyd_warshall(graph)
+    rows = []
+    for source in range(4):
+        row = ["inf" if np.isinf(reference[source][sink])
+               else str(int(reference[source][sink]))
+               for sink in range(4)]
+        rows.append("[" + ", ".join(row) + "]")
+    assert text_of(matrix_result).startswith(
+        "Floyd-Warshall: " + "; ".join(rows))
+
+    # A negative cycle is reported through the answer and a failed check.
+    negative = topic(engine, "discrete_graph_paths", n=2,
+                     edges="0-1:1,1-0:-2", source=0, task="bellman_ford")
+    assert negative["ok"]
+    assert "reachable negative cycle" in text_of(negative)
+    assert not all(item["ok"] for item in negative["checks"])
+
+
 # ------------------------------------------------------------------ probability
 
 

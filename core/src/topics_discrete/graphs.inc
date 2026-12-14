@@ -2,6 +2,23 @@
 // linkage and behavior are unchanged.
 // ------------------------------------------------------------------- graphs
 
+// Distances print as integers; LLONG_MAX is the unreachable sentinel.
+std::string renderDistanceRow(const std::vector<long long>& row, bool latex) {
+    const long long infinity = std::numeric_limits<long long>::max();
+    std::ostringstream out;
+    out << (latex ? "(" : "[");
+    for (std::size_t i = 0; i < row.size(); ++i) {
+        if (i) out << (latex ? ",\\ " : ", ");
+        if (row[i] == infinity) {
+            out << (latex ? "\\infty" : "inf");
+        } else {
+            out << std::to_string(row[i]);
+        }
+    }
+    out << (latex ? ")" : "]");
+    return out.str();
+}
+
 Result graphPathsTopic(const TopicRequest& req) {
     Result r = baseResult("discrete_graph_paths");
     long long n = 0;
@@ -58,6 +75,73 @@ Result graphPathsTopic(const TopicRequest& req) {
         answerText(r, "max flow = " + std::to_string(value),
                    "f_{\\max} = " + std::to_string(value));
         addCheck(r, "check.algorithm_completed", true);
+        return r;
+    }
+    if (task == "bellman_ford") {
+        std::vector<infinit::discrete::BellmanFordRound> rounds;
+        std::vector<long long> distance;
+        std::vector<int> parent;
+        bool negative = false;
+        if (!infinit::discrete::bellmanFordRounds(
+                static_cast<int>(n), edges, static_cast<int>(source), &rounds,
+                &distance, &parent, &negative)) {
+            return codedFailure("bad_arguments");
+        }
+        std::ostringstream plain;
+        std::ostringstream latex;
+        plain << "Bellman-Ford from " << source << ": ";
+        latex << "\\text{Bellman-Ford from } " << source << ":\\ ";
+        for (std::size_t r = 0; r < rounds.size(); ++r) {
+            if (r) {
+                plain << "; ";
+                latex << ",\\ ";
+            }
+            plain << "round " << (r + 1) << ": "
+                  << renderDistanceRow(rounds[r].distance, false);
+            latex << "\\text{round } " << (r + 1) << ": "
+                  << renderDistanceRow(rounds[r].distance, true);
+        }
+        plain << (negative ? "; reachable negative cycle"
+                           : "; no negative cycle");
+        latex << (negative ? ";\\ \\text{reachable negative cycle}"
+                           : ";\\ \\text{no negative cycle}");
+        addStep(r, "step.title.relax_the_edges",
+                Sym("relaxation rounds: " + std::to_string(rounds.size())),
+                "step.note.algorithm_runs_on_the_given_data");
+        answerText(r, plain.str(), latex.str());
+        addCheck(r, "check.algorithm_completed", true);
+        addCheck(r, "check.no_negative_cycle", !negative);
+        return r;
+    }
+    if (task == "floyd") {
+        std::vector<std::vector<long long>> matrix;
+        bool negative = false;
+        if (!infinit::discrete::floydWarshall(
+                static_cast<int>(n), edges, &matrix, &negative)) {
+            return codedFailure("bad_arguments");
+        }
+        std::ostringstream plain;
+        std::ostringstream latex;
+        plain << "Floyd-Warshall: ";
+        latex << "\\text{Floyd-Warshall}:\\ ";
+        for (std::size_t i = 0; i < matrix.size(); ++i) {
+            if (i) {
+                plain << "; ";
+                latex << ",\\ ";
+            }
+            plain << renderDistanceRow(matrix[i], false);
+            latex << renderDistanceRow(matrix[i], true);
+        }
+        plain << (negative ? "; negative cycle" : "; no negative cycle");
+        latex << (negative ? ";\\ \\text{negative cycle}"
+                           : ";\\ \\text{no negative cycle}");
+        addStep(r, "step.title.compare_every_pair",
+                Sym("all-pairs distance matrix, " +
+                    std::to_string(matrix.size()) + " vertices"),
+                "step.note.algorithm_runs_on_the_given_data");
+        answerText(r, plain.str(), latex.str());
+        addCheck(r, "check.algorithm_completed", true);
+        addCheck(r, "check.no_negative_cycle", !negative);
         return r;
     }
     if (task == "bfs" || task == "dfs") {

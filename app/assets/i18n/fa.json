@@ -5010,5 +5010,10 @@
  "topic.choice.bfs": "جست‌وجوی سطح‌اول",
  "topic.choice.dfs": "جست‌وجوی عمق‌اول",
  "step.title.run_the_traversal": "اجرای پیمایش",
- "check.traversal_covers_reachable_vertices": "پیمایش هر رأس دسترس‌پذیر را دقیقاً یک بار می‌بیند"
+ "check.traversal_covers_reachable_vertices": "پیمایش هر رأس دسترس‌پذیر را دقیقاً یک بار می‌بیند",
+ "topic.choice.bellman_ford": "ردیابی بلمن–فورد",
+ "topic.choice.floyd": "ماتریس فلوید–وارشال",
+ "step.title.relax_the_edges": "شل‌کردن یال‌ها",
+ "step.title.compare_every_pair": "مقایسهٔ هر جفت رأس",
+ "check.no_negative_cycle": "چرخهٔ منفی وجود ندارد"
 }

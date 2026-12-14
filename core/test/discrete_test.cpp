@@ -514,6 +514,38 @@ static void testGraphs() {
     expect(!depthFirstTrace(4, directed, 4, &dfs),
            "DFS refuses an out-of-range source");
 
+    std::vector<BellmanFordRound> rounds;
+    std::vector<WeightedEdge> chain = {{1, 2, 1}, {0, 1, 1}};
+    const long long unreachable = std::numeric_limits<long long>::max();
+    expect(bellmanFordRounds(3, chain, 0, &rounds, &distance, &parent,
+                             &negative),
+           "round-trace Bellman–Ford runs");
+    expect(rounds.size() == 2, "two relaxation passes run");
+    expect(rounds[0].distance ==
+               std::vector<long long>({0, 1, unreachable}) &&
+               rounds[0].changed,
+           "the first pass relaxes 0 -> 1");
+    expect(rounds[1].distance == std::vector<long long>({0, 1, 2}) &&
+               rounds[1].changed,
+           "the second pass relaxes 1 -> 2");
+
+    std::vector<std::vector<long long>> matrix;
+    std::vector<WeightedEdge> pairs = {
+        {0, 1, 1}, {1, 2, 2}, {0, 2, 5}, {2, 3, 1}};
+    expect(floydWarshall(4, pairs, &matrix, &negative),
+           "Floyd–Warshall runs");
+    expect(matrix[0] == std::vector<long long>({0, 1, 3, 4}),
+           "row 0 of the distance matrix");
+    expect(matrix[1] == std::vector<long long>({unreachable, 0, 2, 3}),
+           "row 1 of the distance matrix");
+    expect(!negative, "the matrix has no negative cycle");
+    std::vector<WeightedEdge> negative_cycle_edges = {{0, 1, 1}, {1, 0, -2}};
+    expect(floydWarshall(2, negative_cycle_edges, &matrix, &negative),
+           "Floyd–Warshall runs on a negative cycle");
+    expect(negative, "the negative diagonal entry is detected");
+    expect(!floydWarshall(0, {}, &matrix, &negative),
+           "Floyd–Warshall refuses an empty graph");
+
     std::vector<infinit::discrete::FlowEdge> flow_edges = {
         {0, 1, 3, 0}, {0, 2, 2, 0}, {1, 2, 1, 0},
         {1, 3, 2, 0}, {2, 3, 3, 0}};

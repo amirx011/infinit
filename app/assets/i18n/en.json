@@ -5010,5 +5010,10 @@
  "topic.choice.bfs": "Breadth-first search",
  "topic.choice.dfs": "Depth-first search",
  "step.title.run_the_traversal": "Run the traversal",
- "check.traversal_covers_reachable_vertices": "The traversal visits every reachable vertex once"
+ "check.traversal_covers_reachable_vertices": "The traversal visits every reachable vertex once",
+ "topic.choice.bellman_ford": "Bellman–Ford trace",
+ "topic.choice.floyd": "Floyd–Warshall matrix",
+ "step.title.relax_the_edges": "Relax the edges",
+ "step.title.compare_every_pair": "Compare every pair",
+ "check.no_negative_cycle": "There is no negative cycle"
 }
