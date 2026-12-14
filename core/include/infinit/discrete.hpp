@@ -161,6 +161,31 @@ ClosedForm solveLinearRecurrence(
     const std::vector<ode::Rational>& coefficients,
     const std::vector<ode::Rational>& initial);
 
+// Closed form of a_n = c_1 a_{n-1} + ... + c_k a_{n-k} + f(n) r^n, where f is
+// a rational polynomial written with ascending coefficients and r = base.
+// The particular solution is r^n n^s g(n) with s the multiplicity of r in the
+// characteristic polynomial and deg g = deg f.  `particular` receives g and
+// `shift` receives s; both are optional.
+bool solveForcedLinearRecurrence(
+    const std::vector<ode::Rational>& coefficients,
+    const std::vector<ode::Rational>& initial,
+    const std::vector<ode::Rational>& forcing, const ode::Rational& base,
+    ClosedForm* form, std::vector<ode::Rational>* particular = nullptr,
+    int* shift = nullptr);
+
+// The first `count` terms of the forced recurrence, and one term by ring
+// buffer, both exact.  The caller caps `count`/`n`.
+bool linearRecurrenceTermsForced(
+    const std::vector<ode::Rational>& coefficients,
+    const std::vector<ode::Rational>& initial,
+    const std::vector<ode::Rational>& forcing, const ode::Rational& base,
+    unsigned long long count, std::vector<ode::Rational>* out);
+bool linearRecurrenceNthForced(
+    const std::vector<ode::Rational>& coefficients,
+    const std::vector<ode::Rational>& initial,
+    const std::vector<ode::Rational>& forcing, const ode::Rational& base,
+    unsigned long long n, ode::Rational* out);
+
 // Berlekamp–Massey over a prime field.  Returns c1..ck with
 // s[n] = c1*s[n-1] + ... + ck*s[n-k], or an empty vector for the zero
 // sequence.

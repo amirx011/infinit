@@ -175,6 +175,40 @@ int main() {
                checkPassed(r, "check.values_are_consistent"),
            "an index inside the seed matches the initial value");
 
+    // Forced recurrences: polynomial and exponential right-hand sides.
+    r = run("discrete_recurrence", {{"index", 5}},
+            {{"coeffs", "1"}, {"initials", "0"}, {"forcing", "1"},
+             {"base", "1"}});
+    expect(r.ok && plain(r) == "5", "a_n = a_{n-1} + 1 gives a_5 = 5");
+    expect(checkPassed(r, "check.recurrence_forcing") &&
+               checkPassed(r, "check.values_are_consistent"),
+           "the forced closed form is verified term by term");
+    r = run("discrete_recurrence", {{"index", 5}},
+            {{"coeffs", "2"}, {"initials", "0"}, {"forcing", "0,1"}});
+    expect(r.ok && plain(r) == "57",
+           "a_n = 2 a_{n-1} + n gives a_5 = 57");
+    r = run("discrete_recurrence", {{"index", 3}},
+            {{"coeffs", "1"}, {"initials", "0"}, {"forcing", "1"},
+             {"base", "2"}});
+    expect(r.ok && plain(r) == "14",
+           "a_n = a_{n-1} + 2^n gives a_3 = 14");
+    // A double root at r = 1 uplifts the ansatz to n^2.
+    r = run("discrete_recurrence", {{"index", 4}},
+            {{"coeffs", "2,-1"}, {"initials", "0,1"}, {"forcing", "1"}});
+    expect(r.ok && plain(r) == "10" &&
+               checkPassed(r, "check.recurrence_forcing"),
+           "a_n = 2 a_{n-1} - a_{n-2} + 1 gives a_4 = 10");
+    expect(r.solutionLatex.find("n") != std::string::npos,
+           "the forced answer carries a closed form");
+    r = run("discrete_recurrence", {{"index", 3}},
+            {{"coeffs", "1"}, {"initials", "0"}, {"forcing", ""}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an explicitly empty forcing list is refused");
+    r = run("discrete_recurrence", {{"index", 100001}},
+            {{"coeffs", "1"}, {"initials", "0"}, {"forcing", "1"}});
+    expect(!r.ok && r.errorCode == "number_too_large",
+           "a forced term beyond the iteration cap is refused");
+
     // ------------------------------------------------------------ number theory
     r = run("discrete_crt", {}, {{"moduli", "3,5,7"}, {"residues", "2,3,2"}});
     expect(r.ok, "CRT runs");

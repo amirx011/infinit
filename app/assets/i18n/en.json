@@ -5071,5 +5071,9 @@
  "step.note.discrete_mincut": "After the maximum flow, the residual network has no s-t path. The vertices still reachable from the source form S, and the capacity of the edges leaving S equals the maximum flow.",
  "check.discrete_maxflow_conservation": "The flow respects every capacity and is conserved at every inner vertex",
  "check.discrete_maxflow_mincut": "The cut capacity equals the maximum flow and every cut edge is saturated",
- "check.prob_regression_exact": "The exact rational coefficients satisfy both normal equations"
+ "check.prob_regression_exact": "The exact rational coefficients satisfy both normal equations",
+ "step.title.recurrence_forcing_ansatz": "Guess the particular solution",
+ "step.note.recurrence_forcing_ansatz": "For the forcing f(n) r^n the ansatz is r^n n^s g(n), where s is the multiplicity of r in the characteristic polynomial and deg g = deg f; substitution gives the coefficients of g.",
+ "check.recurrence_forcing": "The closed form reproduces the forced sequence term by term",
+ "warning.recurrence_no_closed_form": "No exact closed form for this characteristic polynomial; only the requested term is reported"
 }

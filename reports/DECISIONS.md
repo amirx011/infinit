@@ -1627,3 +1627,20 @@ by substituting them into both normal equations
 `11/5` and `3/5`. The numeric answer, standard errors, intervals, residual table
 and prediction output are unchanged, and non-rational data simply omits the
 exact lines.
+
+## D-148 — Forced recurrences use the uplifted undetermined-coefficients ansatz
+
+`discrete_recurrence` accepts `forcing` (the polynomial f(n), ascending
+coefficients) and `base` (r, default 1), adding f(n) r^n to
+`a_n = c_1 a_{n-1} + ... + c_k a_{n-k}`. `solveForcedLinearRecurrence` computes
+s, the multiplicity of r in the characteristic polynomial, then solves the
+determined system for g in the ansatz r^n n^s g(n) with deg g = deg f, adds it
+to the homogeneous closed form solved from the corrected initials, and prints
+the ansatz and its coefficients. `check.recurrence_forcing` evaluates the closed
+form at the first terms and compares them with
+`linearRecurrenceTermsForced`; the requested term itself uses
+`linearRecurrenceNthForced` (ring buffer, capped at index 100000). An explicit
+empty `forcing` is invalid, a zero polynomial is refused, and a characteristic
+polynomial outside the homogeneous solver sets `warning.recurrence_no_closed_form`
+while still returning the exact term. The no-forcing path is byte-for-byte the
+previous behavior.

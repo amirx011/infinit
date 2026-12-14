@@ -193,6 +193,52 @@ def test_recurrence_matches_sympy(engine: Engine) -> None:
     assert "\\sqrt{5}" in result["solution"]["latex"]
 
 
+def test_forced_recurrence_matches_reference(engine: Engine) -> None:
+    def terms(coeffs, initials, forcing, base, count):
+        sequence = list(initials)
+        for n in range(len(initials), count):
+            value = sum(coefficient * sequence[n - 1 - i]
+                        for i, coefficient in enumerate(coeffs))
+            polynomial = sum(coefficient * n**i
+                             for i, coefficient in enumerate(forcing))
+            sequence.append(value + polynomial * base**n)
+        return sequence
+
+    cases = [
+        ([1], [0], [1], 1),
+        ([2], [0], [0, 1], 1),
+        ([1], [0], [1], 2),
+        ([2, -1], [0, 1], [1], 1),
+        ([1], [1], [2, 3], 1),
+    ]
+    for coeffs, initials, forcing, base in cases:
+        reference = terms(coeffs, initials, forcing, base, 9)
+        specs = {
+            "coeffs": ",".join(map(str, coeffs)),
+            "initials": ",".join(map(str, initials)),
+            "forcing": ",".join(map(str, forcing)),
+            "base": str(base),
+            "index": 8,
+        }
+        result = topic(engine, "discrete_recurrence", **specs)
+        check(result)
+        assert exact(result) == reference[8]
+        assert any(item["name_key"] == "check.recurrence_forcing"
+                   and item["ok"] for item in result["checks"])
+        assert any(entry.startswith("particular = ")
+                   for entry in result["functions"])
+        assert any(entry.startswith("root_multiplicity = ")
+                   for entry in result["functions"])
+
+    # SymPy agrees on the closed-form sequence for the repeated-root case.
+    n = sp.symbols("n")
+    solution = sp.rsolve(
+        sp.Function("a")(n) - 2 * sp.Function("a")(n - 1)
+        + sp.Function("a")(n - 2) - 1,
+        sp.Function("a")(n), {sp.Function("a")(0): 0, sp.Function("a")(1): 1})
+    assert [sp.simplify(solution.subs(n, k)) for k in range(5)] == [0, 1, 3, 6, 10]
+
+
 # --------------------------------------------------------------- number theory
 
 

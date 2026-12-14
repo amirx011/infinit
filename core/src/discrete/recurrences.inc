@@ -169,6 +169,216 @@ ClosedForm solveLinearRecurrence(const std::vector<Rational>& coefficients,
     }
 }
 
+namespace {
+
+Rational rationalPower(const Rational& base, long long exponent) {
+    Rational result(1);
+    const long long magnitude = exponent < 0 ? -exponent : exponent;
+    for (long long i = 0; i < magnitude; ++i) result = result * base;
+    return exponent < 0 ? Rational(1) / result : result;
+}
+
+Rational binomialSmall(long long n, long long k) {
+    if (n < 0 || k < 0 || k > n) return Rational(0);
+    if (k > n - k) k = n - k;
+    long long result = 1;
+    for (long long i = 1; i <= k; ++i) result = result * (n - k + i) / i;
+    return Rational(result);
+}
+
+// How often (x - root) divides x^k - c_1 x^{k-1} - ... - c_k.
+int rootMultiplicity(const std::vector<Rational>& coefficients,
+                     const Rational& root) {
+    const std::size_t k = coefficients.size();
+    std::vector<Rational> poly(k + 1, Rational(0));
+    poly[0] = Rational(1);
+    for (std::size_t i = 0; i < k; ++i) poly[i + 1] = -coefficients[i];
+    int multiplicity = 0;
+    while (poly.size() > 1) {
+        const std::size_t degree = poly.size() - 1;
+        std::vector<Rational> quotient(degree, Rational(0));
+        quotient[0] = poly[0];
+        for (std::size_t i = 1; i < degree; ++i)
+            quotient[i] = poly[i] + root * quotient[i - 1];
+        const Rational remainder = poly[degree] + root * quotient[degree - 1];
+        if (!remainder.isZero()) break;
+        poly = quotient;
+        ++multiplicity;
+    }
+    return multiplicity;
+}
+
+Rational forcingPolynomial(const std::vector<Rational>& forcing, long long n) {
+    Rational value(0);
+    Rational power(1);
+    for (const Rational& coefficient : forcing) {
+        value = value + coefficient * power;
+        power = power * Rational(n);
+    }
+    return value;
+}
+
+}  // namespace
+
+bool solveForcedLinearRecurrence(
+    const std::vector<Rational>& coefficients,
+    const std::vector<Rational>& initial,
+    const std::vector<Rational>& forcing, const Rational& base,
+    ClosedForm* form, std::vector<Rational>* particular, int* shift) {
+    if (!form || coefficients.empty() || initial.size() != coefficients.size() ||
+        forcing.empty())
+        return false;
+    *form = ClosedForm{};
+    if (particular) particular->clear();
+    if (shift) *shift = 0;
+    std::size_t degree = forcing.size();
+    while (degree > 0 && forcing[degree - 1].isZero()) --degree;
+    if (degree == 0) return false;
+    --degree;
+    const std::size_t k = coefficients.size();
+    const int multiplicity = rootMultiplicity(coefficients, base);
+    if (degree + static_cast<std::size_t>(multiplicity) > 40) return false;
+
+    const std::size_t unknowns = degree + 1;
+    Matrix system(unknowns, std::vector<Rational>(unknowns, Rational(0)));
+    std::vector<Rational> rhs(unknowns, Rational(0));
+    for (std::size_t q = 0; q <= degree; ++q) {
+        rhs[q] = forcing[q];
+        for (std::size_t j = 0; j <= degree; ++j) {
+            const long long power =
+                static_cast<long long>(j) + multiplicity;
+            Rational value =
+                (q == static_cast<std::size_t>(power)) ? Rational(1)
+                                                       : Rational(0);
+            for (std::size_t i = 1; i <= k; ++i) {
+                const long long gap = power - static_cast<long long>(q);
+                Rational term = coefficients[i - 1] *
+                                rationalPower(base, -static_cast<long long>(i)) *
+                                binomialSmall(power, static_cast<long long>(q)) *
+                                rationalPower(Rational(static_cast<long long>(i)),
+                                              gap);
+                if (gap % 2 == 1) term = term * Rational(-1);
+                value = value - term;
+            }
+            system[q][j] = value;
+        }
+    }
+    std::vector<Rational> coefficientsOut;
+    if (!solveRationalSystem(std::move(system), std::move(rhs),
+                             &coefficientsOut))
+        return false;
+
+    auto particularAt = [&](long long n) {
+        Rational poly(0);
+        Rational power(1);
+        for (std::size_t j = 0; j <= degree; ++j) {
+            poly = poly + coefficientsOut[j] * power;
+            power = power * Rational(n);
+        }
+        return poly * rationalPower(base, n) *
+               rationalPower(Rational(n), multiplicity);
+    };
+
+    std::vector<Rational> homogeneousInitial(k, Rational(0));
+    for (std::size_t j = 0; j < k; ++j)
+        homogeneousInitial[j] =
+            initial[j] - particularAt(static_cast<long long>(j));
+    const ClosedForm homogeneous =
+        solveLinearRecurrence(coefficients, homogeneousInitial);
+    if (!homogeneous.ok) return false;
+
+    const ode::Ex nSym = ode::Sym("n");
+    ode::Ex polynomial = ode::Num(0);
+    ode::Ex nPower = ode::Num(1);
+    for (std::size_t j = 0; j <= degree; ++j) {
+        polynomial = ode::Add(
+            {polynomial, ode::Mul(ode::Num(coefficientsOut[j]), nPower)});
+        nPower = ode::Mul(nPower, nSym);
+    }
+    ode::Ex term = polynomial;
+    if (multiplicity > 0)
+        term = ode::Mul(term, ode::Pow(nSym, ode::Num(multiplicity)));
+    // 1^n is 1; printing it would clutter the closed form.
+    if (!(base == Rational(1)))
+        term = ode::Mul(term, ode::Pow(ode::Num(base), nSym));
+    form->expression = ode::simplify(ode::Add({homogeneous.expression, term}));
+    if (!form->expression) return false;
+    form->ok = true;
+    form->plain = ode::toPlain(form->expression);
+    form->latex = ode::toLatex(form->expression);
+    form->note = "forced_particular_solution";
+    if (particular) *particular = coefficientsOut;
+    if (shift) *shift = multiplicity;
+    return true;
+}
+
+bool linearRecurrenceTermsForced(
+    const std::vector<Rational>& coefficients,
+    const std::vector<Rational>& initial,
+    const std::vector<Rational>& forcing, const Rational& base,
+    unsigned long long count, std::vector<Rational>* out) {
+    if (!out || coefficients.empty() || initial.size() != coefficients.size() ||
+        forcing.empty())
+        return false;
+    const std::size_t k = coefficients.size();
+    out->assign(static_cast<std::size_t>(count), Rational(0));
+    Rational basePower(1);
+    for (unsigned long long n = 0; n < count; ++n) {
+        if (n < k) {
+            (*out)[static_cast<std::size_t>(n)] =
+                initial[static_cast<std::size_t>(n)];
+            basePower = basePower * base;
+            continue;
+        }
+        Rational value(0);
+        for (std::size_t i = 0; i < k; ++i)
+            value = value +
+                    coefficients[i] *
+                        (*out)[static_cast<std::size_t>(n - 1 - i)];
+        value = value + forcingPolynomial(forcing, static_cast<long long>(n)) *
+                            basePower;
+        (*out)[static_cast<std::size_t>(n)] = value;
+        basePower = basePower * base;
+    }
+    return true;
+}
+
+bool linearRecurrenceNthForced(
+    const std::vector<Rational>& coefficients,
+    const std::vector<Rational>& initial,
+    const std::vector<Rational>& forcing, const Rational& base,
+    unsigned long long n, Rational* out) {
+    if (!out || coefficients.empty() || initial.size() != coefficients.size() ||
+        forcing.empty())
+        return false;
+    const std::size_t k = coefficients.size();
+    if (n < k) {
+        *out = initial[static_cast<std::size_t>(n)];
+        return true;
+    }
+    std::vector<Rational> window(k, Rational(0));
+    Rational basePower(1);
+    for (std::size_t i = 0; i < k; ++i) {
+        window[i] = initial[i];
+        basePower = basePower * base;
+    }
+    Rational value(0);
+    for (unsigned long long m = k; m <= n; ++m) {
+        value = Rational(0);
+        for (std::size_t i = 0; i < k; ++i)
+            value = value +
+                    coefficients[i] *
+                        window[(m - 1 - i) % k];
+        value = value +
+                forcingPolynomial(forcing, static_cast<long long>(m)) *
+                    basePower;
+        window[m % k] = value;
+        basePower = basePower * base;
+    }
+    *out = value;
+    return true;
+}
+
 std::vector<long long> berlekampMassey(const std::vector<long long>& sequence,
                                        long long modulus) {
     if (sequence.empty() || modulus <= 1) return {};

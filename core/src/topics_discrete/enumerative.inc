@@ -515,9 +515,49 @@ Result recurrenceTopic(const TopicRequest& req) {
         return codedFailure("bad_arguments");
     }
     if (coeffs.size() > 8) return codedFailure("number_too_large");
+
+    // Optional forcing f(n) r^n, with f a rational polynomial in ascending n.
+    const std::string forcingText = trimCopy(req.listText("forcing", ""));
+    if (req.strs.count("forcing") && forcingText.empty()) {
+        return codedFailure("bad_arguments");
+    }
+    const bool hasForcing = !forcingText.empty();
+    std::vector<Rational> forcing;
+    Rational base(1);
+    if (hasForcing) {
+        if (!parseRationalList(forcingText, &forcing) || forcing.empty()) {
+            return codedFailure("bad_arguments");
+        }
+        bool nonzero = false;
+        for (const auto& coefficient : forcing)
+            if (!coefficient.isZero()) nonzero = true;
+        if (!nonzero) return codedFailure("bad_arguments");
+        const std::string baseText = trimCopy(req.text("base", "1"));
+        if (baseText.empty() || !parseRationalToken(baseText, &base)) {
+            return codedFailure("bad_arguments");
+        }
+        if (index > 100000) return codedFailure("number_too_large");
+    }
+    auto forcingAt = [&](long long n) {
+        Rational total(0);
+        Rational power(1);
+        for (const auto& coefficient : forcing) {
+            total = total + coefficient * power;
+            power = power * Rational(n);
+        }
+        return total;
+    };
+
     Rational value;
-    if (!infinit::discrete::linearRecurrenceNth(
-            coeffs, initials, static_cast<unsigned long long>(index), &value)) {
+    if (hasForcing) {
+        if (!infinit::discrete::linearRecurrenceNthForced(
+                coeffs, initials, forcing, base,
+                static_cast<unsigned long long>(index), &value)) {
+            return codedFailure("integer_overflow");
+        }
+    } else if (!infinit::discrete::linearRecurrenceNth(
+                   coeffs, initials, static_cast<unsigned long long>(index),
+                   &value)) {
         return codedFailure("integer_overflow");
     }
     std::ostringstream relation;
@@ -526,16 +566,69 @@ Result recurrenceTopic(const TopicRequest& req) {
         if (i) relation << " + ";
         relation << toPlain(Num(coeffs[i])) << " a_{n-" << (i + 1) << "}";
     }
+    if (hasForcing) {
+        relation << " + (";
+        for (std::size_t i = 0; i < forcing.size(); ++i) {
+            if (i) relation << " + ";
+            relation << toPlain(Num(forcing[i])) << " n^" << i;
+        }
+        relation << ")";
+        if (!(base == Rational(1)))
+            relation << " * " << toPlain(Num(base)) << "^n";
+    }
     addStep(r, "step.title.read_the_inputs", Sym(relation.str()),
             "step.note.standard_definition");
-    const ClosedForm form =
-        infinit::discrete::solveLinearRecurrence(coeffs, initials);
+    std::vector<Rational> particular;
+    int shift = 0;
+    ClosedForm form;
+    if (hasForcing) {
+        ClosedForm forcedForm;
+        const bool forcedOk = infinit::discrete::solveForcedLinearRecurrence(
+            coeffs, initials, forcing, base, &forcedForm, &particular, &shift);
+        if (forcedOk) form = forcedForm;
+        if (!form.ok) r.warnings.push_back("warning.recurrence_no_closed_form");
+    } else {
+        form = infinit::discrete::solveLinearRecurrence(coeffs, initials);
+    }
     std::string latex = "a_{" + std::to_string(index) + "} = " +
                         toPlain(Num(value));
     if (form.ok && !form.latex.empty()) {
         addStep(r, "step.title.assemble_the_answer",
                 form.expression, "step.note.standard_definition");
         latex += ",\\qquad a_n = " + form.latex;
+    }
+    if (hasForcing && form.ok && !particular.empty()) {
+        auto polynomialText = [&] {
+            std::ostringstream body;
+            for (std::size_t i = 0; i < particular.size(); ++i) {
+                const Rational coefficient = particular[i];
+                const bool negative = coefficient.isNeg();
+                if (i == 0) {
+                    if (negative) body << "-";
+                } else {
+                    body << (negative ? " - " : " + ");
+                }
+                const Rational magnitude =
+                    negative ? coefficient * Rational(-1) : coefficient;
+                if (!(i > 0 && magnitude == Rational(1)))
+                    body << toPlain(Num(magnitude)) << (i > 0 ? " " : "");
+                if (i == 1) body << "n";
+                else if (i > 1) body << "n^" << i;
+            }
+            return body.str();
+        }();
+        std::ostringstream ansatz;
+        ansatz << "a_n^p = ";
+        if (shift == 1) ansatz << "n * ";
+        else if (shift > 1) ansatz << "n^" << shift << " * ";
+        if (!(base == Rational(1)))
+            ansatz << toPlain(Num(base)) << "^n * ";
+        ansatz << "(" << polynomialText << ")";
+        addStep(r, "step.title.recurrence_forcing_ansatz",
+                Sym(ansatz.str()), "step.note.recurrence_forcing_ansatz");
+        r.functions.push_back("forcing_base = " + toPlain(Num(base)));
+        r.functions.push_back("root_multiplicity = " + std::to_string(shift));
+        r.functions.push_back("particular = " + ansatz.str());
     }
     answerExact(r, value, latex);
 
@@ -549,15 +642,30 @@ Result recurrenceTopic(const TopicRequest& req) {
         Rational expected(0);
         for (std::size_t i = 0; i < coeffs.size() && consistent; ++i) {
             Rational previous;
-            if (!infinit::discrete::linearRecurrenceNth(
-                    coeffs, initials,
-                    static_cast<unsigned long long>(index - 1 -
-                                                    static_cast<long long>(i)),
-                    &previous)) {
+            const bool ok = hasForcing
+                                ? infinit::discrete::linearRecurrenceNthForced(
+                                      coeffs, initials, forcing, base,
+                                      static_cast<unsigned long long>(
+                                          index - 1 -
+                                          static_cast<long long>(i)),
+                                      &previous)
+                                : infinit::discrete::linearRecurrenceNth(
+                                      coeffs, initials,
+                                      static_cast<unsigned long long>(
+                                          index - 1 -
+                                          static_cast<long long>(i)),
+                                      &previous);
+            if (!ok) {
                 consistent = false;
                 break;
             }
             expected = expected + coeffs[i] * previous;
+        }
+        if (hasForcing) {
+            Rational basePower(1);
+            for (long long step = 0; step < index; ++step)
+                basePower = basePower * base;
+            expected = expected + forcingAt(index) * basePower;
         }
         consistent = consistent && expected == value;
     }
@@ -574,6 +682,30 @@ Result recurrenceTopic(const TopicRequest& req) {
     }
     addCheck(r, "check.values_are_consistent", consistent, "", "",
              "a_{n} = c_1 a_{n-1} + ... + c_k a_{n-k}");
+
+    // The closed form must reproduce the first terms of the forced sequence.
+    if (hasForcing && form.ok) {
+        const unsigned long long count =
+            static_cast<unsigned long long>(std::min<long long>(index, 6)) + 1;
+        std::vector<Rational> terms;
+        bool matches = infinit::discrete::linearRecurrenceTermsForced(
+            coeffs, initials, forcing, base, count, &terms);
+        for (unsigned long long n = 0; matches && n < count; ++n) {
+            bool evaluated = false;
+            const double at = evalReal(form.expression,
+                                       {{"n", static_cast<double>(n)}},
+                                       &evaluated);
+            if (!evaluated || !std::isfinite(at)) {
+                matches = false;
+                break;
+            }
+            const double want = terms[static_cast<std::size_t>(n)].toDouble();
+            if (std::fabs(at - want) > 1e-9 * std::max(1.0, std::fabs(want)))
+                matches = false;
+        }
+        addCheck(r, "check.recurrence_forcing", matches, "", "",
+                 "the closed form reproduces the forced sequence");
+    }
     return r;
 }
 

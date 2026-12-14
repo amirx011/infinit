@@ -153,7 +153,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 
 | Plan item | Status | Evidence |
 | --- | --- | --- |
-| `discrete_recurrence` any order, distinct/repeated/complex roots | **partial** | `core/src/discrete/recurrences.inc` handles repeated roots of any order, but complex conjugate roots only for order 2. No polynomial/exponential forcing, no Master theorem/Akra–Bazzi. The final check is a hardcoded `true`, not a substitution of the returned sequence. |
+| `discrete_recurrence` any order, distinct/repeated/complex roots | **partial** | `core/src/discrete/recurrences.inc` handles repeated roots of any order, but complex conjugate roots only for order 2. Forcing is now supported: `forcing` gives the polynomial f(n) and `base` gives r in f(n) r^n; the particular solution r^n n^s g(n) (`s` the multiplicity of r) is solved exactly, added to the homogeneous closed form, and `check.recurrence_forcing` reproduces the first terms of the forced sequence. No Master theorem/Akra–Bazzi task yet. |
 | `discrete_stirling` both kinds, signed/unsigned, table, factorial identity | **present** | `kind=second|first|first_unsigned`; the requested row of the defining recurrence is printed (all rows for `n <= 12`, the last three otherwise, omitted when a cell exceeds 64 bits), and two checks verify the adjacent-term recurrence and the falling/rising-factorial identity coefficient by coefficient. |
 | `discrete_partitions` restricted partitions, Ferrers diagram | **present** | `restriction=none|distinct|odd|atmost` with an optional `k` bound; exact counts by overflow-checked tables, an independent small-`n` enumeration, Euler's distinct-equals-odd identity, and the Ferrers rows plus conjugate column heights (`n <= 40`). |
 | `discrete_crt` non-coprime, extended-Euclid steps | **present** | `solveGeneralCRT` merges non-coprime systems; an unsolvable pair returns `inconsistent_congruences` with both congruences, their difference and the gcd. Every merge prints the extended-Euclid division table for its reduced pair and `check.discrete_crt_inverse` multiplies each inverse back to one. |
@@ -474,6 +474,7 @@ the history of each gap remains visible.
 | Primality and factorization limits | 64-bit range, compositeness witness and Carmichael explanation on both pages. | `38ea6cc` |
 | Prim and residual cut | Prim tree with its order, per-edge flow, and the minimum cut read from the residual network. | `1d6d02d` |
 | Exact rational regression | Rational coefficients, R² and normal-equation check alongside the numeric fit. | `e37739d` |
+| Forced recurrences | Polynomial times r^n forcing with the root-multiplicity shift and exact verification. | pending |
 
 ### Gate after these landings
 

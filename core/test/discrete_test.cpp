@@ -314,6 +314,46 @@ static void testRecurrences() {
         a = b;
         b = next;
     }
+    {
+        const std::vector<Rational> coeffs = {1};
+        const std::vector<Rational> initial = {0};
+        const std::vector<Rational> forcing = {1};
+        ClosedForm form;
+        std::vector<Rational> particular;
+        int shift = -1;
+        expect(solveForcedLinearRecurrence(coeffs, initial, forcing,
+                                           Rational(1), &form, &particular,
+                                           &shift),
+               "the forced recurrence has a closed form");
+        expect(shift == 1 && particular.size() == 1 &&
+                   particular[0] == Rational(1),
+               "the particular solution is n");
+        std::vector<Rational> terms;
+        expect(linearRecurrenceTermsForced(coeffs, initial, forcing,
+                                           Rational(1), 5, &terms) &&
+                   terms[4] == Rational(4),
+               "the forced sequence is 0, 1, 2, 3, 4");
+        Rational nth;
+        expect(linearRecurrenceNthForced(coeffs, initial, forcing,
+                                         Rational(1), 4, &nth) &&
+                   nth == Rational(4),
+               "the ring buffer returns the same term");
+
+        const std::vector<Rational> repeated = {2, -1};
+        const std::vector<Rational> repeatedInitial = {0, 1};
+        expect(solveForcedLinearRecurrence(repeated, repeatedInitial, forcing,
+                                           Rational(1), &form, &particular,
+                                           &shift),
+               "a repeated root is handled");
+        expect(shift == 2 && particular.size() == 1 &&
+                   particular[0] == Rational(1, 2),
+               "the double root uplifts the ansatz to n^2 / 2");
+        expect(linearRecurrenceNthForced(repeated, repeatedInitial, forcing,
+                                         Rational(1), 4, &nth) &&
+                   nth == Rational(10),
+               "n(n+1)/2 at n = 4 is 10");
+    }
+
     const auto found = berlekampMassey(sequence, mod);
     expect(found.size() == 2 && found[0] == 1 && found[1] == 1,
            "Berlekamp–Massey recovers Fibonacci");
