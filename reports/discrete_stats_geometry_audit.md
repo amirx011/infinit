@@ -469,7 +469,7 @@ the history of each gap remains visible.
 | Stirling recurrence table | `kind=first_unsigned` adds the cycle-number convention; the recurrence row and the factorial identity are printed and checked. | `c91aac6` |
 | CRT Euclid tables | Every merge prints the division chain for its reduced pair; contradictory systems name both residues and the gcd. | `dec94b3` |
 | Restricted partitions | Distinct, odd and at-most-k counts with Ferrers/Young diagrams and their conjugates. | `0f1568a` |
-| Surface theorem cards | Lines of curvature, Dupin indicatrix, Meusnier and Euler, each tied to a printed value and check. | pending |
+| Surface theorem cards | Lines of curvature, Dupin indicatrix, Meusnier and Euler, each tied to a printed value and check. | `a4112d5` |
 
 ### Gate after these landings
 
