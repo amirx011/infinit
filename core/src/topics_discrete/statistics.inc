@@ -8,7 +8,9 @@ Result describeTopic(const TopicRequest& req) {
     if (!parseDoubleList(req.text("data", "2,4,4,4,5,5,7,9"), &data)) {
         return codedFailure("bad_arguments");
     }
-    if (data.empty()) return codedFailure("bad_arguments");
+    // The sample standard deviation needs at least two observations; a single
+    // value has no spread, and reporting s = 0 would be a wrong answer.
+    if (data.size() < 2) return codedFailure("bad_arguments");
     WelfordStats stats;
     for (const double v : data) stats.push(v);
     std::vector<double> sorted = data;

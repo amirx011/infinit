@@ -327,6 +327,14 @@ int main() {
     expect(plain(r).find("n = 8") != std::string::npos,
            "the pasted column has eight observations");
 
+    r = run("prob_describe", {}, {{"data", "5"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a single observation has no sample standard deviation");
+
+    r = run("prob_describe", {}, {{"data", "5,5"}});
+    expect(r.ok && plain(r).find("s = 0") != std::string::npos,
+           "two equal observations have zero spread");
+
     r = run("prob_regression");
     expect(r.ok, "regression runs");
     expect(plain(r).find("0.6") != std::string::npos, "slope is 0.6");

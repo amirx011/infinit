@@ -399,11 +399,18 @@ def test_l2_used_keys_exist_and_report_unused():
     engine_key = re.compile(
         r'"((?:ode|step|check|error|note|ui|plot|topic)\.[a-z][a-z0-9_.]*)"'
     )
-    for path in (ROOT / "core" / "src").rglob("*.cpp"):
-        text = path.read_text(encoding="utf-8")
-        used.update(engine_key.findall(text))
-        for code in re.findall(r'errorCode\s*=\s*"([a-z0-9_]+)"', text):
-            used.add(f"error.{code}")
+    # `.inc` fragments are included by the facades and hold most topic code,
+    # so they carry the same obligation as the `.cpp` files.
+    failure_code = re.compile(
+        r'(?:errorCode\s*=\s*|codedFailure\s*\(\s*'
+        r'|failCode\s*\(\s*(?:r\s*,\s*)?|EngineError\s*\(\s*)"([a-z0-9_]+)"'
+    )
+    for suffix in ("*.cpp", "*.inc"):
+        for path in (ROOT / "core" / "src").rglob(suffix):
+            text = path.read_text(encoding="utf-8")
+            used.update(engine_key.findall(text))
+            for code in failure_code.findall(text):
+                used.add(f"error.{code}")
     # Dynamic prefixes are keys by construction, not by a literal lookup.
     for prefix in (
         "ui.type.",

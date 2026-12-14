@@ -394,6 +394,15 @@ Result geomSurfaceCurvesTopicImpl(const TopicRequest& req) {
     Local L;
     if (!buildLocal(s, u0, v0, &L, r)) return r;
 
+    const std::string point =
+        "(" + toPlain(u0) + ", " + toPlain(v0) + ")";
+    geom::addStep(r, "step.title.geom_surface_parametrization",
+                  Sym("r" + point),
+                  "step.note.geom_surface_parametrization");
+    geom::addStep(r, "step.title.geom_surface_derivatives",
+                  Sym("E, F, G and e, f, g at " + point),
+                  "step.note.geom_surface_derivatives");
+
     const Ex c = geom::cosDeg(theta);
     const Ex sn = geom::sinDeg(theta);
     const Ex c2 = Mul(c, c);

@@ -1762,6 +1762,8 @@ int main() {
         const Result r = solveTopic(req);
         expect(r.ok && r.verified && r.closedForm,
                "the normal section is exact");
+        expect(r.steps.size() == 2,
+               "the normal section shows its parametrization and derivatives");
         expect(hasFn(r, "principal_1 = -2/5*sqrt(5)") &&
                    hasFn(r, "principal_2 = 2/25*sqrt(5)"),
                "the principal curvatures match the curvature workbench");
