@@ -5050,5 +5050,7 @@
  "step.title.geom_surface_euler": "Euler curvature formula",
  "step.note.geom_surface_euler": "Euler: k_n(φ) = k1 cos²φ + k2 sin²φ, with φ measured from the first principal direction.",
  "check.geom_surface_lines_of_curvature": "Both principal directions satisfy the curvature-line equation",
- "check.geom_surface_euler": "The normal curvature of each principal direction is its principal curvature"
+ "check.geom_surface_euler": "The normal curvature of each principal direction is its principal curvature",
+ "check.geom_geodesic_closed_form": "The integrated path satisfies the closed-form first integral",
+ "check.geom_geodesic_step_error": "Refining the RK4 step leaves the endpoint unchanged"
 }

@@ -185,7 +185,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | `geom_triangle_solver` ambiguous SSA lists both solutions or none | **present** | When both SSA candidates are triangles, the answer states both, lists the second solution's angles, side, area and perimeter, and adds `check.geom_ssa_two_solutions`; an impossible SSA still returns `geom_no_solution_ssa`. |
 | `geom_conic_classify` centre, axes, foci, eccentricity, directrix, rotation, canonical form | **present** | Exact classification, centre, rotation angle, canonical form, eccentricity, foci and directrices (numeric labels where irrational). Axes are implied by the canonical form rather than printed as a separate row. |
 | Surface workbenches principal directions, lines of curvature, asymptotic, Dupin, Meusnier/Euler, Theorema Egregium | **present** | Principal curvatures/directions, normal curvature, asymptotic directions, Gauss–Bonnet and a numeric Theorema Egregium check exist. `geom_surface_curvature` adds the curvature-line ODE with a check that both principal directions satisfy it, the Dupin indicatrix with its type, the Meusnier card, and Euler's formula with `check.geom_surface_euler` (`k_n(v_i) = k_i`). |
-| `geom_geodesics` ODE system, RK4 with error, sphere/cylinder closed form | **partial** | Geodesic equations, RK4 path, constant-speed and Euler–Lagrange checks exist. There is no closed-form sphere/cylinder comparison and no step-error report. |
+| `geom_geodesics` ODE system, RK4 with error, sphere/cylinder closed form | **present** | Geodesic equations, RK4 path, constant-speed and Euler–Lagrange checks exist. The page reports the endpoint after one `h/2` refinement as `rk4_endpoint_error` with `check.geom_geodesic_step_error`, and compares the path with a closed form where the metric admits one: `G(u) v' = h` (Clairaut) on a sphere, straight lines in the chart for a constant metric (cylinder). The Euler–Lagrange comparison is lowered with the metric, so graph charts with `F != 0` verify as well. |
 
 ### 4.4 Phase 2 — proposed workbenches
 
@@ -470,6 +470,7 @@ the history of each gap remains visible.
 | CRT Euclid tables | Every merge prints the division chain for its reduced pair; contradictory systems name both residues and the gcd. | `dec94b3` |
 | Restricted partitions | Distinct, odd and at-most-k counts with Ferrers/Young diagrams and their conjugates. | `0f1568a` |
 | Surface theorem cards | Lines of curvature, Dupin indicatrix, Meusnier and Euler, each tied to a printed value and check. | `a4112d5` |
+| Geodesic closed form and RK4 error | Sphere Clairaut invariant, cylinder straight-line solution and the h vs h/2 endpoint difference. | pending |
 
 ### Gate after these landings
 

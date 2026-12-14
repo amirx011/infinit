@@ -1692,6 +1692,12 @@ def test_geodesics_numeric_path(engine: Engine) -> None:
         entry for entry in native["functions"] if entry.startswith("speed ~ ")
     )
     assert abs(float(speed_entry.split("~", 1)[1]) - 1.0) < 1e-5
+    assert any(item["name_key"] == "check.geom_geodesic_closed_form"
+               and item["ok"] for item in native["checks"])
+    assert any(item["name_key"] == "check.geom_geodesic_step_error"
+               and item["ok"] for item in native["checks"])
+    assert any(entry.startswith("closed_form = Clairaut")
+               for entry in native["functions"])
 
     cylinder = topic(
         engine, "geom_geodesics",
@@ -1706,6 +1712,24 @@ def test_geodesics_numeric_path(engine: Engine) -> None:
     for pu, pv in cpath:
         assert abs(pu - pv) < 1e-6
         assert pu >= 0.0
+    # The cylinder is flat in the chart: u = t/sqrt(2), v = t/sqrt(2),
+    # so the final sample is exactly (tmax/sqrt(2), tmax/sqrt(2)).
+    assert abs(cpath[-1][0] - 3.0 / sp.sqrt(2).evalf()) < 1e-5
+    assert abs(cpath[-1][1] - cpath[-1][0]) < 1e-6
+    assert any(entry.startswith("closed_form = u = ")
+               for entry in cylinder["functions"])
+    assert any(item["name_key"] == "check.geom_geodesic_closed_form"
+               and item["ok"] for item in cylinder["checks"])
+
+    # A graph chart has F != 0: the equations still match Euler-Lagrange,
+    # but there is no closed-form first integral to claim.
+    paraboloid = topic(
+        engine, "geom_geodesics",
+        form="graph", f="u^2 + v^2", u0="1", v0="0",
+    )
+    assert_checks(paraboloid)
+    assert not any(entry.startswith("closed_form")
+                   for entry in paraboloid["functions"])
 
 
 def test_global_surface_theory(engine: Engine) -> None:

@@ -5050,5 +5050,7 @@
  "step.title.geom_surface_euler": "فرمول انحنای اویلر",
  "step.note.geom_surface_euler": "اویلر: k_n(φ) = k1 cos²φ + k2 sin²φ که φ از جهت اصلی اول اندازه گرفته می‌شود.",
  "check.geom_surface_lines_of_curvature": "هر دو جهت اصلی در معادلهٔ خط انحنا صدق می‌کنند",
- "check.geom_surface_euler": "انحنای نرمال هر جهت اصلی برابر انحنای اصلی آن است"
+ "check.geom_surface_euler": "انحنای نرمال هر جهت اصلی برابر انحنای اصلی آن است",
+ "check.geom_geodesic_closed_form": "مسیر انتگرال‌گیری‌شده در انتگرال اول بستهٔ فرمول صدق می‌کند",
+ "check.geom_geodesic_step_error": "نصف‌کردن گام RK4 نقطهٔ پایانی را تغییر نمی‌دهد"
 }

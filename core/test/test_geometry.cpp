@@ -1852,6 +1852,11 @@ int main() {
                    hasCheck(r, "check.geom_geodesic_speed") &&
                    hasCheck(r, "check.geom_geodesic_constant_speed"),
                "the initial state and constant speed are verified");
+        expect(hasCheck(r, "check.geom_geodesic_closed_form") &&
+                   hasCheck(r, "check.geom_geodesic_step_error") &&
+                   hasFnContaining(r, "closed_form = Clairaut: G(u) v' = 0"),
+               "the sphere path matches the Clairaut closed form and the "
+               "refined step");
     }
 
     {
@@ -1867,8 +1872,11 @@ int main() {
         expect(hasFn(r, "geodesic_u = u'' = 0") &&
                    hasFn(r, "geodesic_v = v'' = 0"),
                "the cylinder geodesic equations are trivial");
-        expect(hasCheck(r, "check.geom_geodesic_speed"),
-               "the cylinder geodesic keeps constant speed");
+        expect(hasCheck(r, "check.geom_geodesic_speed") &&
+                   hasCheck(r, "check.geom_geodesic_closed_form") &&
+                   hasCheck(r, "check.geom_geodesic_step_error") &&
+                   hasFnContaining(r, "closed_form = u = 0 + 0.707107 t"),
+               "the cylinder geodesic matches its straight-line closed form");
     }
 
     {
@@ -1880,6 +1888,19 @@ int main() {
         const Result r = solveTopic(req);
         expect(!r.ok && r.errorCode == "geom_singular_surface",
                "a constant map is refused as singular");
+    }
+
+    {
+        // A graph chart generally has F != 0, so the Euler-Lagrange
+        // comparison has to be lowered with the metric.
+        TopicRequest req;
+        req.topic = "geom_geodesics";
+        req.lang = "en";
+        req.strs = {{"form", "graph"}, {"f", "u^2 + v^2"},
+                    {"u0", "1"}, {"v0", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && hasCheck(r, "check.geom_geodesic_equations"),
+               "the paraboloid geodesic equations match Euler-Lagrange");
     }
 
     {

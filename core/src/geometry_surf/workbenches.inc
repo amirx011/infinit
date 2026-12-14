@@ -860,9 +860,14 @@ Result geomGeodesicsTopicImpl(const TopicRequest& req) {
         return witness(1.3, -0.7, 0.4, -0.2) &&
                witness(-0.9, 1.7, 0.8, 1.1);
     };
+    // The Euler-Lagrange equations are the geodesic equations lowered with
+    // the metric: EL_i = 2 (E gu + F gv, F gu + G gv)_i.  Comparing the raw
+    // coordinate equation would only work on an orthonormal chart.
+    const Ex covU = Add({Mul(m.E, guEx), Mul(m.F, gvEx)});
+    const Ex covV = Add({Mul(m.F, guEx), Mul(m.G, gvEx)});
     const bool eulerOk =
-        identityHolds(Add({Mul(Num(2), guEx), Mul(Num(-1), elU)})) &&
-        identityHolds(Add({Mul(Num(2), gvEx), Mul(Num(-1), elV)}));
+        identityHolds(Add({Mul(Num(2), covU), Mul(Num(-1), elU)})) &&
+        identityHolds(Add({Mul(Num(2), covV), Mul(Num(-1), elV)}));
 
     bool okTheta = false, okSpeed = false, okTmax = false;
     const double th = geom::realValue(theta, &okTheta);
@@ -922,58 +927,51 @@ Result geomGeodesicsTopicImpl(const TopicRequest& req) {
         return r;
     }
 
-    const double h = tmax / static_cast<double>(steps);
-    std::array<double, 4> y{uu0, vv0, du0, dv0};
+    auto integrate = [&](int stepCount,
+                         std::vector<std::array<double, 4>>* out,
+                         double* maxSpeedErrorOut) {
+        const double h = tmax / static_cast<double>(stepCount);
+        std::array<double, 4> y{uu0, vv0, du0, dv0};
+        out->clear();
+        out->push_back(y);
+        double speedError = 0.0;
+        for (int step = 0; step < stepCount; ++step) {
+            const std::array<double, 4> y0 = y;
+            std::array<double, 4> k1{}, k2{}, k3{}, k4{};
+            double a = 0.0, b = 0.0;
+            if (!acceleration(y0, &a, &b)) return false;
+            k1 = {y0[2], y0[3], a, b};
+            std::array<double, 4> yt{};
+            for (int i = 0; i < 4; ++i) yt[i] = y0[i] + 0.5 * h * k1[i];
+            if (!acceleration(yt, &a, &b)) return false;
+            k2 = {yt[2], yt[3], a, b};
+            for (int i = 0; i < 4; ++i) yt[i] = y0[i] + 0.5 * h * k2[i];
+            if (!acceleration(yt, &a, &b)) return false;
+            k3 = {yt[2], yt[3], a, b};
+            for (int i = 0; i < 4; ++i) yt[i] = y0[i] + h * k3[i];
+            if (!acceleration(yt, &a, &b)) return false;
+            k4 = {yt[2], yt[3], a, b};
+            for (int i = 0; i < 4; ++i)
+                y[i] = y0[i] + h * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] +
+                                    k4[i]) / 6.0;
+            if (!std::isfinite(y[0]) || !std::isfinite(y[1]) ||
+                !std::isfinite(y[2]) || !std::isfinite(y[3])) {
+                return false;
+            }
+            const double speed = surfaceSpeed(y[0], y[1], y[2], y[3]);
+            if (speed < 0.0) return false;
+            speedError = std::max(
+                speedError, std::fabs(speed - initialSpeed) /
+                                std::max(1.0, initialSpeed));
+            out->push_back(y);
+        }
+        if (maxSpeedErrorOut) *maxSpeedErrorOut = speedError;
+        return true;
+    };
+
     std::vector<std::array<double, 4>> path;
-    path.push_back(y);
-    bool numericOk = true;
     double maxSpeedError = 0.0;
-    for (int step = 0; step < steps; ++step) {
-        const std::array<double, 4> y0 = y;
-        std::array<double, 4> k1{}, k2{}, k3{}, k4{};
-        double a = 0.0, b = 0.0;
-        if (!acceleration(y0, &a, &b)) {
-            numericOk = false;
-            break;
-        }
-        k1 = {y0[2], y0[3], a, b};
-        std::array<double, 4> yt{};
-        for (int i = 0; i < 4; ++i) yt[i] = y0[i] + 0.5 * h * k1[i];
-        if (!acceleration(yt, &a, &b)) {
-            numericOk = false;
-            break;
-        }
-        k2 = {yt[2], yt[3], a, b};
-        for (int i = 0; i < 4; ++i) yt[i] = y0[i] + 0.5 * h * k2[i];
-        if (!acceleration(yt, &a, &b)) {
-            numericOk = false;
-            break;
-        }
-        k3 = {yt[2], yt[3], a, b};
-        for (int i = 0; i < 4; ++i) yt[i] = y0[i] + h * k3[i];
-        if (!acceleration(yt, &a, &b)) {
-            numericOk = false;
-            break;
-        }
-        k4 = {yt[2], yt[3], a, b};
-        for (int i = 0; i < 4; ++i)
-            y[i] = y0[i] + h * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] +
-                                k4[i]) / 6.0;
-        if (!std::isfinite(y[0]) || !std::isfinite(y[1]) ||
-            !std::isfinite(y[2]) || !std::isfinite(y[3])) {
-            numericOk = false;
-            break;
-        }
-        const double speed = surfaceSpeed(y[0], y[1], y[2], y[3]);
-        if (speed < 0.0) {
-            numericOk = false;
-            break;
-        }
-        maxSpeedError = std::max(maxSpeedError,
-                                 std::fabs(speed - initialSpeed) /
-                                     std::max(1.0, initialSpeed));
-        path.push_back(y);
-    }
+    const bool numericOk = integrate(steps, &path, &maxSpeedError);
 
     if (!numericOk) {
         r.closedForm = false;
@@ -1022,6 +1020,86 @@ Result geomGeodesicsTopicImpl(const TopicRequest& req) {
                  geom::decimalText(maxSpeedError, 3));
     addCheck(r, "check.geom_geodesic_equations", eulerOk, "",
              "", "the geodesic equations are the Euler-Lagrange equations");
+
+    // RK4 step error: the endpoint after one refinement (h/2) should agree
+    // with the coarse run; their difference estimates the integration error.
+    std::vector<std::array<double, 4>> refined;
+    double refinedSpeedError = 0.0;
+    const bool refinedOk = integrate(2 * steps, &refined, &refinedSpeedError);
+    double endpointError = 0.0;
+    if (refinedOk) {
+        const auto& coarse = path.back();
+        const auto& fine = refined.back();
+        endpointError = std::hypot(coarse[0] - fine[0], coarse[1] - fine[1]) /
+                        std::max(1.0, std::hypot(fine[0], fine[1]));
+        r.functions.push_back(
+            "endpoint = (" + geom::decimalText(path.back()[0], 6) + ", " +
+            geom::decimalText(path.back()[1], 6) + ")");
+        r.functions.push_back("rk4_endpoint_error ~ " +
+                              geom::decimalText(endpointError, 3));
+    }
+
+    // Closed forms for the two standard metrics: a constant metric is flat
+    // in the chart, and a sphere has the Clairaut first integral
+    // G(u) v' = h (great circles are exactly its integral curves).
+    bool closedFormApplicable = false;
+    bool closedFormOk = false;
+    const Ex sinU = Fn("sin", {U()});
+    const bool constantMetric =
+        geom::isZeroEx(m.F) && geom::isZeroEx(diff(m.E, kU)) &&
+        geom::isZeroEx(diff(m.E, kV)) && geom::isZeroEx(diff(m.G, kU)) &&
+        geom::isZeroEx(diff(m.G, kV));
+    const bool sphereMetric =
+        !constantMetric && geom::isZeroEx(m.F) &&
+        geom::isZeroEx(diff(m.E, kU)) && geom::isZeroEx(diff(m.E, kV)) &&
+        geom::isZeroEx(diff(m.G, kV)) &&
+        geom::isZeroEx(Add(
+            {m.G, Mul(Num(-1), Mul(m.E, Pow(sinU, Num(2))))}));
+    if (constantMetric) {
+        closedFormApplicable = true;
+        double maxError = 0.0;
+        for (std::size_t i = 0; i < path.size(); ++i) {
+            const double t = tmax * static_cast<double>(i) /
+                             static_cast<double>(path.size() - 1);
+            maxError = std::max(
+                maxError, std::hypot(path[i][0] - (uu0 + du0 * t),
+                                     path[i][1] - (vv0 + dv0 * t)));
+        }
+        r.functions.push_back(
+            "closed_form = u = " + geom::decimalText(uu0, 6) + " + " +
+            geom::decimalText(du0, 6) + " t, v = " +
+            geom::decimalText(vv0, 6) + " + " + geom::decimalText(dv0, 6) +
+            " t (max error ~ " + geom::decimalText(maxError, 3) + ")");
+        closedFormOk = maxError <= 1e-6 * std::max(1.0, std::hypot(uu0, vv0));
+    } else if (sphereMetric) {
+        closedFormApplicable = true;
+        double h0 = 0.0, maxDrift = 0.0;
+        for (std::size_t i = 0; i < path.size(); ++i) {
+            bool ok = true;
+            const double Gv = realAt(m.G, path[i][0], path[i][1], &ok);
+            if (!ok || !std::isfinite(Gv)) {
+                closedFormOk = false;
+                break;
+            }
+            const double invariant = Gv * path[i][3];
+            if (i == 0) h0 = invariant;
+            maxDrift = std::max(maxDrift,
+                                std::fabs(invariant - h0) /
+                                    std::max(1.0, std::fabs(h0)));
+        }
+        r.functions.push_back(
+            "closed_form = Clairaut: G(u) v' = " + geom::decimalText(h0, 6) +
+            " on a sphere (max drift ~ " + geom::decimalText(maxDrift, 3) +
+            ")");
+        closedFormOk = maxDrift <= 1e-4;
+    }
+    if (closedFormApplicable) {
+        addCheck(r, "check.geom_geodesic_closed_form", closedFormOk, "", "",
+                 "RK4 against the closed-form first integral");
+    }
+    addCheck(r, "check.geom_geodesic_step_error",
+             refinedOk && endpointError <= 1e-4, "", "",
+             "endpoint difference between h and h/2");
     return r;
 }
 

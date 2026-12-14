@@ -1560,3 +1560,21 @@ into the ODE, and `check.geom_surface_euler` recomputes `II(v_i,v_i)/I(v_i,v_i)`
 and compares it with `k_i`. The function table prints the Dupin classification
 with the numeric or exact principal curvatures. The answer, the existing checks
 and every previously accepted input are unchanged.
+
+## D-144 — Geodesics report their RK4 error and their closed form
+
+The RK4 loop is factored into one `integrate(stepCount, ...)` lambda so the page
+can integrate once at `steps` and once at `2*steps`. The endpoint difference,
+relative to the endpoint size, is printed as `rk4_endpoint_error` and checked by
+`check.geom_geodesic_step_error` against `1e-4`; `endpoint` is printed for the
+same run. Where the metric admits a closed form, the path is compared with it:
+a constant metric (the cylinder chart) gives `u = u0 + du0 t`, `v = v0 + dv0 t`
+with the maximum coordinate error; a sphere metric `E = R^2`, `G = E sin^2 u`
+gives the Clairaut invariant `G(u) v' = h`, whose maximum drift is reported.
+Both set `check.geom_geodesic_closed_form`. The Euler–Lagrange comparison now
+lowers the geodesic equations with the metric, `2(E gu + F gv) = EL_u` and
+`2(F gu + G gv) = EL_v`, instead of comparing the raw coordinate equation; the
+old comparison was only valid on an orthonormal chart, so graph surfaces with
+`F != 0` failed `check.geom_geodesic_equations` before. Surfaces with no closed
+form keep the previous output and simply omit the closed-form line and check;
+the answer, the warning, the path samples and the other checks are unchanged.
