@@ -1614,3 +1614,16 @@ discrete_maxflow_conservation` re-checks capacity bounds, conservation at every
 inner vertex and the source/sink net flow; `check.discrete_maxflow_mincut`
 requires cut capacity = max flow and every cut edge saturated. The library gains
 `prim` and `minCutFromFlow` (`MinCut`), and the answer line is unchanged.
+
+## D-147 — Regression keeps exact rational coefficients when the data is rational
+
+When both `x` and `y` parse as rational lists, `prob_regression` additionally
+prints `exact slope`, `exact intercept` and `exact R^2` from
+`exactLinearRegression` (sample covariance form, no division by a zero pivot:
+constant `x` and constant `y` are refused). The exact coefficients are checked
+by substituting them into both normal equations
+`n b0 + b1 sum x = sum y` and `b0 sum x + b1 sum x^2 = sum x y`
+(`check.prob_regression_exact`). For the default data the lines read `3/5`,
+`11/5` and `3/5`. The numeric answer, standard errors, intervals, residual table
+and prediction output are unchanged, and non-rational data simply omits the
+exact lines.

@@ -314,6 +314,26 @@ static void testStatistics() {
     expectNear(fit.coefficients[0], 1.0, 1e-12, "the intercept is one");
     expectNear(fit.coefficients[1], 2.0, 1e-12, "the slope is two");
 
+    {
+        // The same data with exact rational arithmetic: 3/5 x + 11/5, R^2 3/5.
+        const std::vector<Rational> exactX = {1, 2, 3, 4, 5};
+        const std::vector<Rational> exactY = {2, 4, 5, 4, 5};
+        Rational exactSlope, exactIntercept, exactR2;
+        expect(exactLinearRegression(exactX, exactY, &exactSlope,
+                                     &exactIntercept, &exactR2),
+               "exact regression runs");
+        expectRational(exactSlope, Rational(3, 5), "the exact slope is 3/5");
+        expectRational(exactIntercept, Rational(11, 5),
+                       "the exact intercept is 11/5");
+        expectRational(exactR2, Rational(3, 5), "the exact R^2 is 3/5");
+        expect(!exactLinearRegression({2, 2, 2, 2}, {1, 2, 3, 4},
+                                      &exactSlope, &exactIntercept, &exactR2),
+               "exact regression refuses a constant predictor");
+        expect(!exactLinearRegression({1, 2, 3}, {2, 2, 2}, &exactSlope,
+                                      &exactIntercept, &exactR2),
+               "exact regression refuses a constant response");
+    }
+
     // A constant predictor makes the design rank-deficient.  The fit must fail
     // with the structured reason instead of dividing by a zero pivot.
     expect(!simpleLinearRegression({2.0, 2.0, 2.0, 2.0}, {1.0, 2.0, 3.0, 4.0},

@@ -920,6 +920,11 @@ int main() {
                checkPassed(r, "check.regression_normal_equations") &&
                checkPassed(r, "check.regression_adj_r2_bounds"),
            "the regression certificates pass");
+    expect(hasFn(r, "exact slope = 3/5") &&
+               hasFn(r, "exact intercept = 11/5") &&
+               hasFn(r, "exact R^2 = 3/5") &&
+               checkPassed(r, "check.prob_regression_exact"),
+           "rational data keeps exact regression coefficients");
 
     r = run("prob_regression", {}, {{"x0", "6"}});
     expect(hasFn(r,

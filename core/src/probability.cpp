@@ -1233,6 +1233,32 @@ bool simpleLinearRegression(const std::vector<double>& x,
     return multipleLinearRegression(matrix, y, out);
 }
 
+bool exactLinearRegression(const std::vector<Rational>& x,
+                           const std::vector<Rational>& y, Rational* slope,
+                           Rational* intercept, Rational* rSquared) {
+    if (!slope || !intercept || !rSquared || x.size() != y.size() ||
+        x.size() < 2)
+        return false;
+    const Rational n(static_cast<long long>(x.size()));
+    Rational sumX(0), sumY(0), sumXX(0), sumXY(0), sumYY(0);
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        sumX = sumX + x[i];
+        sumY = sumY + y[i];
+        sumXX = sumXX + x[i] * x[i];
+        sumXY = sumXY + x[i] * y[i];
+        sumYY = sumYY + y[i] * y[i];
+    }
+    const Rational sxx = sumXX - sumX * sumX / n;
+    if (sxx.isZero()) return false;
+    const Rational sxy = sumXY - sumX * sumY / n;
+    const Rational syy = sumYY - sumY * sumY / n;
+    if (syy.isZero()) return false;
+    *slope = sxy / sxx;
+    *intercept = (sumY - (*slope) * sumX) / n;
+    *rSquared = sxy * sxy / (sxx * syy);
+    return true;
+}
+
 bool multipleLinearRegression(const std::vector<std::vector<double>>& x,
                               const std::vector<double>& y,
                               RegressionResult* out) {

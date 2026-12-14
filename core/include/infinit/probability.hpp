@@ -175,6 +175,13 @@ bool simpleLinearRegression(const std::vector<double>& x,
                             const std::vector<double>& y,
                             RegressionResult* out);
 
+// Exact ordinary least squares for rational data: y = intercept + slope x,
+// with R^2 = Sxy^2 / (Sxx Syy).  Refuses a constant x vector (Sxx = 0) and a
+// constant y vector (R^2 is undefined).
+bool exactLinearRegression(const std::vector<Rational>& x,
+                           const std::vector<Rational>& y, Rational* slope,
+                           Rational* intercept, Rational* rSquared);
+
 // X rows are observations, columns are predictors (an intercept is added).
 bool multipleLinearRegression(const std::vector<std::vector<double>>& x,
                               const std::vector<double>& y,

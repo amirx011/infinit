@@ -340,6 +340,35 @@ Result regressionTopic(const TopicRequest& req) {
         1.0 - (1.0 - fit.rSquared) * (n - 1.0) / (n - 2.0);
     r.functions.push_back("adjusted R^2 = " + formatNumber(adjusted, 8, 0.0));
 
+    // Rational data keeps its coefficients exact next to the numeric answer.
+    std::vector<Rational> exactX, exactY;
+    if (parseRationalList(req.listText("x", "1,2,3,4,5"), &exactX) &&
+        parseRationalList(req.listText("y", "2,4,5,4,5"), &exactY) &&
+        exactX.size() == x.size() && exactY.size() == y.size()) {
+        Rational exactSlope, exactIntercept, exactR2;
+        if (infinit::probability::exactLinearRegression(
+                exactX, exactY, &exactSlope, &exactIntercept, &exactR2)) {
+            r.functions.push_back("exact slope = " +
+                                  toPlain(Num(exactSlope)));
+            r.functions.push_back("exact intercept = " +
+                                  toPlain(Num(exactIntercept)));
+            r.functions.push_back("exact R^2 = " + toPlain(Num(exactR2)));
+            const Rational exactN(static_cast<long long>(exactX.size()));
+            Rational sumX(0), sumY(0), sumXX(0), sumXY(0);
+            for (std::size_t i = 0; i < exactX.size(); ++i) {
+                sumX = sumX + exactX[i];
+                sumY = sumY + exactY[i];
+                sumXX = sumXX + exactX[i] * exactX[i];
+                sumXY = sumXY + exactX[i] * exactY[i];
+            }
+            const bool normalEquations =
+                exactN * exactIntercept + exactSlope * sumX == sumY &&
+                exactIntercept * sumX + exactSlope * sumXX == sumXY;
+            addCheck(r, "check.prob_regression_exact", normalEquations, "",
+                     "", "both normal equations hold exactly");
+        }
+    }
+
     const double critical = infinit::probability::studentTQuantile(0.975, df);
     const std::size_t count =
         std::min<std::size_t>(fit.coefficients.size(),

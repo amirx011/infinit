@@ -5070,5 +5070,6 @@
  "step.title.discrete_mincut": "Read off the minimum cut",
  "step.note.discrete_mincut": "After the maximum flow, the residual network has no s-t path. The vertices still reachable from the source form S, and the capacity of the edges leaving S equals the maximum flow.",
  "check.discrete_maxflow_conservation": "The flow respects every capacity and is conserved at every inner vertex",
- "check.discrete_maxflow_mincut": "The cut capacity equals the maximum flow and every cut edge is saturated"
+ "check.discrete_maxflow_mincut": "The cut capacity equals the maximum flow and every cut edge is saturated",
+ "check.prob_regression_exact": "The exact rational coefficients satisfy both normal equations"
 }

@@ -914,6 +914,11 @@ def test_correlation_and_regression_match_scipy(engine: Engine) -> None:
     assert f"y = {slope:.8g} x" in body
     assert f"R^2 = {stats.pearsonr(x, y).statistic ** 2:.8g}" in body
     close(value(result), slope)
+    assert "exact slope = 3/5" in result["functions"]
+    assert "exact intercept = 11/5" in result["functions"]
+    assert "exact R^2 = 3/5" in result["functions"]
+    assert any(item["name_key"] == "check.prob_regression_exact"
+               and item["ok"] for item in result["checks"])
 
     reg = stats.linregress(x, y)
     critical = stats.t.ppf(0.975, len(x) - 2)
