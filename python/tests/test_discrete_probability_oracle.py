@@ -626,8 +626,21 @@ def test_hypothesis_tests_match_scipy(engine: Engine) -> None:
     assert "warning.prob_low_expected_count" in small_indep["warnings"]
 
     groups = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
-    close(value(topic(engine, "prob_anova", groups="1,2,3;4,5,6;7,8,9")),
-          stats.f_oneway(*groups).pvalue)
+    anova = topic(engine, "prob_anova", groups="1,2,3;4,5,6;7,8,9")
+    close(value(anova), stats.f_oneway(*groups).pvalue)
+    check(anova)
+    arrays = [np.array(group, dtype=float) for group in groups]
+    grand = np.concatenate(arrays).mean()
+    ss_between = sum(len(g) * (g.mean() - grand) ** 2 for g in arrays)
+    ss_within = sum(((g - g.mean()) ** 2).sum() for g in arrays)
+    assert (f"SS between = {ss_between:.8g}, df = {len(groups) - 1}, "
+            f"MS = {ss_between / (len(groups) - 1):.8g}") in anova["functions"]
+    assert (f"SS within = {ss_within:.8g}, "
+            f"df = {sum(map(len, groups)) - len(groups)}, "
+            f"MS = {ss_within / (sum(map(len, groups)) - len(groups)):.8g}") \
+        in anova["functions"]
+    assert "group means: " + " ".join(
+        f"{g.mean():.8g}" for g in arrays) in anova["functions"]
 
 
 def test_explicit_empty_list_is_invalid(engine: Engine) -> None:

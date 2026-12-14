@@ -1367,3 +1367,12 @@ add `check.chisq_contributions_sum` (the contributions reproduce the reported
 statistic) and emit `warning.prob_low_expected_count` when an expected count is
 below 5, where the chi-square approximation is unreliable. The p-value is
 unchanged.
+
+## D-129 — ANOVA prints its table and its assumptions
+
+`prob_anova` keeps the F statistic and p-value from `oneWayAnova`, then prints
+the complete table: between, within and total sums of squares, their degrees of
+freedom, mean squares, the F ratio and the group means. Two checks guard the
+arithmetic (`SS_between + SS_within = SS_total` and `F = MS_between /
+MS_within`) and the answer states the independence, normality and equal-variance
+assumptions. Tukey HSD post-hoc comparisons are a later slice.

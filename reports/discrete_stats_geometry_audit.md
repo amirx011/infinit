@@ -117,7 +117,7 @@ steps/checks emitted with defaults, coded failures, test references
 | `geom_triangle_solver` | a, alpha, b, beta, c, givens | exact symbolic | 4/6, 5/7 ambiguous | geom_invalid_angle, geom_invalid_triangle, geom_no_solution_ssa …(+2) | 4 | 5 | 0 |
 | `geom_vectors_3d` | u1, u2, u3, v1, v2, v3, w1, w2, …(+1) | exact symbolic | 3/8 | geom_zero_vector | 2 | 2 | 0 |
 | `geom_voronoi_delaunay` | points | exact predicates, integer sites only | 2/5 | geom_bad_data, geom_collinear_points | 6 | 4 | 0 |
-| `prob_anova` | groups | numeric | 1/1 | bad_arguments, not_evaluable | 1 | 0 | 0 |
+| `prob_anova` | groups | numeric | 2/3 | bad_arguments, not_evaluable | 1 | 0 | 0 |
 | `prob_bayes` | likelihoods, priors | exact rational | 2/1 | bad_arguments | 1 | 0 | 0 |
 | `prob_beta` | kind | numeric (10 dp) | 1/1 | bad_arguments | 3 | 0 | 0 |
 | `prob_binomial` | k, kind, n, p | exact rational (n<=200) else numeric | 1/1 | bad_arguments | 9 | 0 | 0 |
@@ -170,7 +170,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | Distribution pmf/pdf, CDF, survival, quantile, mean, variance, mgf, interval | **partial** | The five discrete families now accept `kind=survival` (strict upper tail), `mean` and `variance` from their closed forms, exact while the rational fits and numeric otherwise. Continuous handlers still accept only `pdf|cdf|quantile`; mgf and intervals remain open, and there is no continuity correction. |
 | `prob_ztest`, `ttest`, `ttest2` sidedness, Welch/pooled, paired, effect size, power | **partial** | `alternative=two_sided|less|greater` recomputes the p-value from the correct tail and prints the rejection region at `alpha`. `prob_ttest2` selects Welch, pooled or paired, and every test reports Cohen's d and Hedges' g. Power, required sample size and the shaded graph are still open. |
 | `prob_chisq_gof` / `chisq_indep` expected<5 warning, contribution table | **present** | Both report the expected counts, the per-cell `(O-E)^2/E` contributions, a check that the contributions sum to the statistic, and `warning.prob_low_expected_count` when any expected count is below 5. |
-| `prob_anova` full table, Tukey HSD, assumptions | **partial** | One-way F and p only (`TestResult`); no SS/df/MS table, post-hoc or assumptions. |
+| `prob_anova` full table, Tukey HSD, assumptions | **partial** | The full SS/df/MS/F table, group means and the assumptions note are printed, with checks that the sums of squares decompose and F equals MS_between/MS_within. Tukey HSD post-hoc comparisons are still open. |
 | `prob_regression` normal equations, SE/t/R²/adj-R², intervals | **partial** | `RegressionResult` carries coefficients, standard errors, R² and residual SE, but the handler exposes only slope, intercept and R². No t-statistics, adjusted R², residual table or prediction intervals. Multiple regression exists in the library and is not exposed. |
 | `prob_ci` automatic z/t, proportion/variance/difference intervals | **present** | A mean interval uses z when `sigma` is supplied and t otherwise, with the reason and degrees of freedom printed. Proportion intervals support Wald, Wilson and Clopper–Pearson (also from a binary sample), variance uses the chi-square pivot, and the difference uses Welch's standard error and Welch–Satterthwaite df. |
 | `prob_markov` stochastic validation, n-step, classes, periodicity, absorption | **partial** | Exact stationary distribution per closed class, stochasticity validated with `bad_arguments`. `markovPower` exists but is not exposed; no n-step, periodicity or absorption analysis. |
@@ -455,6 +455,7 @@ the history of each gap remains visible.
 | `prob_binomial`/`geometric`/`negbinom`/`hypergeometric`/`poisson` | Each family accepts `kind=survival` for the strict upper tail (incomplete beta/gamma in the large-count path) and `kind=mean`/`variance` from its closed form, exact rationals where they fit, plus the shared choice list in the app. | `d25daf6` |
 | `prob_ztest`/`ttest`/`ttest2` | One- and two-sided alternatives recompute the p-value from the chosen tail and print the rejection region; `prob_ttest2` adds pooled and paired models beside Welch; every test reports Cohen's d, Hedges' g and a sign certificate. | `4e1c100` |
 | `prob_chisq_gof`/`chisq_indep` | Expected-count tables, per-cell contributions with a sum check, and the low-expected-count warning are printed for both chi-square tests. | `a567d97` |
+| `prob_anova` | The answer prints the full SS/df/MS/F table, the group means and the assumptions note, with decomposition and F-ratio certificates. | pending |
 
 ### Gate after these landings
 
@@ -486,8 +487,8 @@ No count dropped.
   trace tables, Prim and residual/min-cut output.
 - Distribution workbenches: survival, mean, variance, mgf and interval
   probability for every family; continuity correction.
-- Statistical tests: power and required sample size;
-  the full ANOVA table and post-hoc; regression standard errors/t/R²/adj-R²/intervals.
+- Statistical tests: power and required sample size; ANOVA post-hoc
+  (Tukey HSD); regression standard errors/t/R²/adj-R²/intervals.
 - `prob_markov`: n-step powers, periodicity, absorption analysis.
 - Geometry: general B-splines/NURBS, lines of curvature, Dupin indicatrix,
   Meusnier/Euler cards, closed-form geodesics on the sphere and cylinder.

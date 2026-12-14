@@ -628,6 +628,14 @@ int main() {
 
     r = run("prob_anova");
     expect(r.ok && r.numericValue < 0.01, "ANOVA detects the group shift");
+    expect(hasFn(r, "SS between = 54, df = 2, MS = 27") &&
+               hasFn(r, "SS within = 6, df = 6, MS = 1") &&
+               hasFn(r, "SS total = 60, df = 8") &&
+               hasFn(r, "group means: 2 5 8"),
+           "the full ANOVA table lists sums of squares, degrees of freedom and means");
+    expect(checkPassed(r, "check.anova_ss_decomposition") &&
+               checkPassed(r, "check.anova_f_ratio"),
+           "the ANOVA table certificates pass");
 
     r = run("prob_ci");
     expect(r.ok, "confidence interval runs");

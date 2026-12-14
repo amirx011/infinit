@@ -600,7 +600,58 @@ Result anovaTopic(const TopicRequest& req) {
     if (!infinit::probability::oneWayAnova(groups, &test)) {
         return codedFailure("not_evaluable");
     }
-    return testAnswer(r, test, "F");
+    Result out = testAnswer(r, test, "F");
+    addStep(out, "step.title.anova_table",
+            Sym("SS_total = SS_between + SS_within"),
+            "step.note.anova_assumptions");
+
+    std::size_t totalCount = 0;
+    double grandSum = 0.0;
+    for (const auto& group : groups) {
+        totalCount += group.size();
+        for (const double value : group) grandSum += value;
+    }
+    const double grandMean = grandSum / static_cast<double>(totalCount);
+    double between = 0.0, within = 0.0;
+    std::string meansLine = "group means:";
+    for (const auto& group : groups) {
+        double sum = 0.0;
+        for (const double value : group) sum += value;
+        const double mean = sum / static_cast<double>(group.size());
+        between += static_cast<double>(group.size()) * (mean - grandMean) *
+                   (mean - grandMean);
+        for (const double value : group) within += (value - mean) * (value - mean);
+        meansLine += " " + formatNumber(mean, 8, 0.0);
+    }
+    const double total = between + within;
+    const double dfBetween = static_cast<double>(groups.size() - 1);
+    const double dfWithin = static_cast<double>(totalCount - groups.size());
+    const double msBetween = between / dfBetween;
+    const double msWithin = within / dfWithin;
+    const double fRatio = msBetween / msWithin;
+
+    out.functions.push_back(
+        "SS between = " + formatNumber(between, 8, 0.0) +
+        ", df = " + formatNumber(dfBetween, 0, 0.0) +
+        ", MS = " + formatNumber(msBetween, 8, 0.0));
+    out.functions.push_back(
+        "SS within = " + formatNumber(within, 8, 0.0) +
+        ", df = " + formatNumber(dfWithin, 0, 0.0) +
+        ", MS = " + formatNumber(msWithin, 8, 0.0));
+    out.functions.push_back(
+        "SS total = " + formatNumber(total, 8, 0.0) +
+        ", df = " + formatNumber(dfBetween + dfWithin, 0, 0.0));
+    out.functions.push_back(meansLine);
+    out.functions.push_back(
+        "assumptions: independent observations, normal residuals in each "
+        "group, and equal group variances");
+    addCheck(out, "check.anova_ss_decomposition",
+             std::fabs(between + within - total) <=
+                 1e-9 * std::max(1.0, std::fabs(total)));
+    addCheck(out, "check.anova_f_ratio",
+             std::fabs(fRatio - test.statistic) <=
+                 1e-9 * std::max(1.0, std::fabs(test.statistic)));
+    return out;
 }
 
 Result confidenceIntervalTopic(const TopicRequest& req) {
