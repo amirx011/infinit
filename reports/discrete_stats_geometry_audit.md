@@ -465,7 +465,7 @@ the history of each gap remains visible.
 | Graph traversal traces | `task=bfs|dfs` reports the discovery order and the queue (BFS) or active recursion path (DFS); neighbours are visited in ascending vertex order. | `8b9afdf` |
 | Graph relaxation traces | `task=bellman_ford` prints the distance vector after every pass; `task=floyd` prints the all-pairs matrix. Both report negative cycles through the answer and a failed check. | `d6bad80` |
 | Tukey HSD | `prob_anova` `posthoc=tukey` prints every pairwise difference, Tukey SE, q, p and the family-wise interval; the studentized range CDF is 48-node Gauss–Legendre quadrature. | `9172f7e` |
-| Test rejection graph | The z/t test pages shade the rejecting tails of the null density at the engine's own critical value and mark the observed statistic; the window expands to include it. | pending |
+| Test rejection graph | The z/t test pages shade the rejecting tails of the null density at the engine's own critical value and mark the observed statistic; the window expands to include it. | `830d682` |
 
 ### Gate after these landings
 
