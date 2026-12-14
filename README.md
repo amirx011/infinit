@@ -70,6 +70,10 @@ Six of the study library's articles cover fields, vector spaces, linear transfor
 
 Linear systems and phase portraits, critical points and stability, Lotka–Volterra, Laplace and inverse Laplace transforms, discontinuous forcing and impulses, convolution, Fourier series and transform, Euler, Heun, RK4 and Adams–Bashforth methods with error and convergence, growth and decay, Newton cooling, logistic growth, mixing, spring-mass systems, damped oscillation, circuits, free fall. A partial-differential-equations group covers transport, characteristics, classification, separation of variables, and the heat, wave and Laplace equations on a rectangle.
 
+### Discrete mathematics and probability
+
+Counting, Stirling and Bell numbers, partitions with Ferrers diagrams, CRT and modular inverses, primality and 64-bit factorisation, truth tables with Quine–McCluskey minimisation, relations and graph algorithms, plus the binomial, Poisson, hypergeometric, geometric and negative-binomial families, Bayesian updating, descriptive statistics, correlation and regression, hypothesis tests with a shaded rejection region, ANOVA and Markov chains. Linear recurrences report the exact term and a closed form for rational, repeated and complex roots; the same page solves divide-and-conquer recurrences with the Master theorem or Akra–Bazzi and returns the Θ growth class with its case.
+
 ### Geometry
 
 A geometry section of 39 workbenches, each with a worked example and a drawing or numeric report, grouped by subject:

@@ -238,6 +238,130 @@ int main() {
     expect(r.ok && checkPassed(r, "check.values_are_consistent"),
            "a far index does not break the closed-form check");
 
+    // ------------------------------------------------- divide-and-conquer growth
+    // Master theorem: the three cases, exact log_b(a) when a is a power of b,
+    // a fractional comparison, and the extra logarithm that case 2 adds.
+    r = run("discrete_recurrence", {},
+            {{"task", "master"}, {"a", "2"}, {"b", "2"}, {"p", "1"}});
+    expect(r.ok && plain(r) == "T(n) = \xce\x98(n log n)" && r.closedForm,
+           "T(n) = 2T(n/2) + n gives Theta(n log n)");
+    expect(checkPassed(r, "check.recurrence_master_exponent") &&
+               checkPassed(r, "check.recurrence_master_growth"),
+           "the exponent identity and the growth sample both pass");
+
+    r = run("discrete_recurrence", {},
+            {{"task", "master"}, {"a", "1"}, {"b", "2"}, {"p", "0"}});
+    expect(r.ok && plain(r) == "T(n) = \xce\x98(log n)",
+           "a zero exponent is a logarithm, not 1 log n");
+
+    r = run("discrete_recurrence", {},
+            {{"task", "master"}, {"a", "8"}, {"b", "2"}, {"p", "2"}});
+    expect(r.ok && plain(r) == "T(n) = \xce\x98(n^3)",
+           "T(n) = 8T(n/2) + n^2 is dominated by the leaves");
+
+    r = run("discrete_recurrence", {},
+            {{"task", "master"}, {"a", "2"}, {"b", "2"}, {"p", "2"}});
+    expect(r.ok && plain(r) == "T(n) = \xce\x98(n^2)",
+           "T(n) = 2T(n/2) + n^2 is dominated by the forcing");
+    expect(checkPassed(r, "check.recurrence_master_regularity"),
+           "case 3 reports the regularity certificate a / b^p < 1");
+
+    r = run("discrete_recurrence", {},
+            {{"task", "master"}, {"a", "2"}, {"b", "4"}, {"p", "1/2"}});
+    expect(r.ok && plain(r) == "T(n) = \xce\x98(n^(1/2) log n)",
+           "log_4(2) = 1/2 equals p, so case 2 adds one logarithm");
+
+    r = run("discrete_recurrence", {},
+            {{"task", "master"},
+             {"a", "2"},
+             {"b", "2"},
+             {"p", "1"},
+             {"log_power", "2"}});
+    expect(r.ok && plain(r) == "T(n) = \xce\x98(n log^3 n)",
+           "a log^2 n forcing raises the case-2 logarithm to the third power");
+
+    r = run("discrete_recurrence", {},
+            {{"task", "master"}, {"a", "0"}, {"b", "2"}, {"p", "1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a zero number of subproblems is refused");
+    r = run("discrete_recurrence", {},
+            {{"task", "master"}, {"a", "2"}, {"b", "1"}, {"p", "1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a shrink factor of one is refused");
+    r = run("discrete_recurrence", {},
+            {{"task", "master"}, {"a", "2000000"}, {"b", "2"}, {"p", "1"}});
+    expect(!r.ok && r.errorCode == "number_too_large",
+           "an oversized branching factor is refused");
+    r = run("discrete_recurrence", {},
+            {{"task", "master"},
+             {"a", "2"},
+             {"b", "2"},
+             {"p", "1"},
+             {"log_power", "-1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a negative logarithm power is refused");
+
+    // Akra-Bazzi: several shrinking subproblems and fractional shrink factors.
+    r = run("discrete_recurrence", {},
+            {{"task", "akra"}, {"a", "2"}, {"b", "1/2"}, {"p", "1"}});
+    expect(r.ok && plain(r) == "T(n) = \xce\x98(n log n)" &&
+               checkPassed(r, "check.recurrence_akra_exponent"),
+           "a single 1/2 subproblem reproduces Master case 2");
+
+    r = run("discrete_recurrence", {},
+            {{"task", "akra"},
+             {"a", "2,2"},
+             {"b", "1/2,1/2"},
+             {"p", "2"}});
+    expect(r.ok && plain(r) == "T(n) = \xce\x98(n^2 log n)",
+           "two equal 1/2 subproblems solve to p* = 2");
+    expect(checkPassed(r, "check.recurrence_akra_growth"),
+           "the two-term growth sample is stable");
+
+    // A shrink factor too close to one needs thousands of levels; the sample
+    // gives up and says so instead of pretending to have measured it.
+    r = run("discrete_recurrence", {},
+            {{"task", "akra"}, {"a", "1"}, {"b", "99/100"}, {"p", "1"}});
+    expect(r.ok && plain(r) == "T(n) = \xce\x98(n)",
+           "T(n) = T(99n/100) + n is Theta(n)");
+    expect(!r.warnings.empty(),
+           "an unmeasurable growth sample is skipped with a warning, not faked");
+
+    r = run("discrete_recurrence", {},
+            {{"task", "akra"}, {"a", "2"}, {"b", "1/3"}, {"p", "1"}});
+    expect(r.ok && plain(r) == "T(n) = \xce\x98(n)",
+           "p* = log_3(2) < 1 puts T(n) = 2T(n/3) + n in the forcing class");
+
+    r = run("discrete_recurrence", {},
+            {{"task", "akra"}, {"a", "2"}, {"b", "1/2"}, {"p", "0"}});
+    expect(r.ok && plain(r) == "T(n) = \xce\x98(n)",
+           "p = 0 below p* = 1 leaves Theta(n)");
+
+    r = run("discrete_recurrence", {},
+            {{"task", "akra"},
+             {"a", "1,1"},
+             {"b", "1/2,1/2"},
+             {"p", "0"}});
+    expect(r.ok && plain(r) == "T(n) = \xce\x98(n)",
+           "two unit subproblems at p = 0 still give Theta(n)");
+
+    r = run("discrete_recurrence", {},
+            {{"task", "akra"}, {"a", "2,3"}, {"b", "1/2"}, {"p", "1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "coefficient and shrink lists must have the same length");
+    r = run("discrete_recurrence", {},
+            {{"task", "akra"}, {"a", "2"}, {"b", "1"}, {"p", "1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a non-shrinking subproblem is refused");
+    r = run("discrete_recurrence", {},
+            {{"task", "akra"}, {"a", ""}, {"b", "1/2"}, {"p", "1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an explicitly empty coefficient list is refused");
+    r = run("discrete_recurrence", {},
+            {{"task", "bogus"}, {"a", "2"}, {"b", "2"}, {"p", "1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown recurrence task is refused");
+
     // ------------------------------------------------------------ number theory
     r = run("discrete_crt", {}, {{"moduli", "3,5,7"}, {"residues", "2,3,2"}});
     expect(r.ok, "CRT runs");

@@ -104,6 +104,26 @@ void main() {
 
   // One run per module family proves the workbench renders the answer, the
   // numeric evidence and the engine tables, not just the input form.
+  testWidgets('a recurrence page solves a Master theorem instance', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_host(kTopicCatalog['discrete_recurrence']!));
+    await tester.pump();
+
+    await tester.tap(find.text(_en('topic.choice.master')));
+    await tester.pump();
+    final button = find.text('Show the answer and steps');
+    await tester.ensureVisible(button);
+    await tester.pump();
+    await tester.tap(button);
+    await _awaitEngine(tester, find.text('Simplest answer'));
+    await tester.pump();
+
+    expect(find.textContaining('Θ(n log n)'), findsWidgets);
+  });
+
   testWidgets('a t test page draws the rejection region', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));

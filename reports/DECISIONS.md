@@ -1693,3 +1693,36 @@ recurrences with a complex homogeneous part propagate the note as
 `forced_quadratic_factors` through the same probe. A characteristic polynomial
 with no rational or quadratic factor (for example an irreducible cubic) still
 returns no closed form and only the exact term.
+
+## D-151 — `discrete_recurrence` adds Master theorem and Akra–Bazzi growth classes
+
+`discrete_recurrence` takes an optional `task` selector: `linear` (the default,
+byte-for-byte the previous workbench), `master` and `akra`. The new handlers
+live in `core/src/topics_discrete/divide_conquer.inc`, included by the
+`topics_discrete.cpp` facade, so linkage and the C ABI are unchanged.
+
+`task=master` solves `T(n) = a T(n/b) + n^p log^k n` with integer `a >= 1`,
+integer `b >= 2`, rational `p` and integer `0 <= k <= 6`. `log_b(a)` is computed
+exactly when `a` is a power of `b` and otherwise as a decimal. `task=akra`
+solves `T(n) = sum_i a_i T(b_i n) + n^p log^k n` with equal-length rational
+lists `a` and `b`, integer coefficients `1 <= a_i <= 10^6` and `0 < b_i <
+999/1000`; the exponent `p*` solves `sum a_i b_i^{p*} = 1` by bisection, and a
+missing root is `number_too_large`.
+
+Both answers are a Theta class, not a term. The comparison of `p` with the
+watershed (`log_b a` or `p*`) selects one of three cases: a smaller `p` gives
+`Theta(n^watershed)`, equality gives `Theta(n^p log^{k+1} n)`, and a larger `p`
+gives `Theta(n^p log^k n)`. The comparison uses an explicit relative tolerance,
+so a rational `p` exactly equal to an integer watershed is case 2.
+`check.recurrence_master_exponent` (or `check.recurrence_akra_exponent`) tests
+the defining identity, `check.recurrence_master_regularity` tests `a / b^p < 1`
+in case 3, and `check.recurrence_*_growth` samples `T(b^m)` or `T(n)` at three
+large sizes, divides by the predicted order, and requires the ratio to settle.
+A shrink factor too close to one needs more levels than the sampler allows; the
+class is still returned and `warning.recurrence_akra_numeric_skipped` says the
+sample was skipped rather than pretending a failed measurement passed.
+
+Invalid input is coded: non-integer or non-positive `a`, `b < 2` in the Master
+path, mismatched or empty lists, a non-shrinking `b_i`, a `p` outside
+`[-100, 100]`, a negative or oversized `log_power`, and an unknown `task` all
+return `bad_arguments`, while oversized counts return `number_too_large`.

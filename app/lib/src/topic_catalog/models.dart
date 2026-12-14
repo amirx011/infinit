@@ -224,6 +224,12 @@ const _partitionRestrictionChoices = [
   TopicChoice('atmost', 'topic.choice.partition_atmost'),
 ];
 
+const _recurrenceTaskChoices = [
+  TopicChoice('linear', 'topic.choice.linear'),
+  TopicChoice('master', 'topic.choice.master'),
+  TopicChoice('akra', 'topic.choice.akra'),
+];
+
 const _stirlingKindChoices = [
   TopicChoice('second', 'topic.choice.second_kind'),
   TopicChoice('first', 'topic.choice.first_kind'),

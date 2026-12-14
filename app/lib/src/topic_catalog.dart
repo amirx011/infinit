@@ -5457,11 +5457,20 @@ final kTopicCatalog = <String, TopicSpec>{
     id: 'discrete_recurrence',
     icon: Icons.repeat_rounded,
     fields: [
+      _choiceField('task', 'linear', _recurrenceTaskChoices),
       _textFieldWithKey('coeffs', '1,1', 'ui.coefficients'),
       _textField('initials', '0,1'),
       _numField('index', '10'),
+      _textField('a', '2'),
+      _textField('b', '2'),
+      _textField('p', '1'),
+      _numField('log_power', '0'),
     ],
-    examples: ['Fibonacci, n = 10 → 55'],
+    examples: [
+      'Fibonacci, n = 10 → 55',
+      'Master: 2T(n/2) + n → Θ(n log n)',
+      'Akra–Bazzi: a = 2, b = 1/2 → Θ(n log n)',
+    ],
   ),
   'discrete_crt': TopicSpec(
     id: 'discrete_crt',

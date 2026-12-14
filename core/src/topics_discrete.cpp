@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <iomanip>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -33,6 +34,7 @@ namespace ode {
 namespace {
 
 #include "topics_discrete/parsing.inc"
+#include "topics_discrete/divide_conquer.inc"
 #include "topics_discrete/enumerative.inc"
 #include "topics_discrete/number_theory.inc"
 #include "topics_discrete/logic.inc"

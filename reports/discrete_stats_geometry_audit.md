@@ -75,7 +75,7 @@ steps/checks emitted with defaults, coded failures, test references
 | `discrete_partitions` | n | exact rational | 1/1 | bad_arguments, integer_overflow | 1 | 0 | 0 |
 | `discrete_permutations` | n, r | exact rational | 1/1 | bad_arguments, integer_overflow | 1 | 0 | 0 |
 | `discrete_phi` | n | exact rational | 1/1 | bad_arguments, number_too_large | 2 | 0 | 1 |
-| `discrete_recurrence` | base, coeffs, forcing, index, initials | exact rational term; complex closed-form constants numeric | 3/2 | bad_arguments, integer_overflow, number_too_large | 3 | 1 | 1 |
+| `discrete_recurrence` | a, b, base, coeffs, forcing, index, initials, log_power, p, task | exact rational term; complex closed-form constants numeric; growth is a Theta class | 3/2 | bad_arguments, integer_overflow, number_too_large | 3 | 1 | 1 |
 | `discrete_relation` | (dynamic keys) | exact rational | 1/1 | bad_arguments | 4 | 0 | 1 |
 | `discrete_stirling` | k, kind, n | exact rational | 1/1 | bad_arguments, integer_overflow | 2 | 0 | 0 |
 | `geom_arc_reparam` | t0, t1, var | exact symbolic | 2/2 | geom_bad_parameter, geom_non_regular_curve | 3 | 3 | 0 |
@@ -153,7 +153,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 
 | Plan item | Status | Evidence |
 | --- | --- | --- |
-| `discrete_recurrence` any order, distinct/repeated/complex roots | **present** | `core/src/discrete/recurrences.inc` handles repeated roots of any order. `factorCharacteristic` splits the monic integer characteristic polynomial into rational and exact quadratic factors; a conjugate pair contributes `n^t r^n cos nθ` and `n^t r^n sin nθ`, a real surd contributes two exponential terms, and the constants are recovered numerically while the roots stay exact. Every quadratic guess is confirmed by exact synthetic division, and a repeated factor falls back to a bounded exact search. An irreducible cubic still has no closed form. Forcing is supported: `forcing` gives f(n) and `base` gives r, the particular solution r^n n^s g(n) is exact, and `check.recurrence_forcing` reproduces the forced sequence. No Master theorem/Akra–Bazzi task yet. |
+| `discrete_recurrence` any order, distinct/repeated/complex roots | **present** | `core/src/discrete/recurrences.inc` handles repeated roots of any order. `factorCharacteristic` splits the monic integer characteristic polynomial into rational and exact quadratic factors; a conjugate pair contributes `n^t r^n cos nθ` and `n^t r^n sin nθ`, a real surd contributes two exponential terms, and the constants are recovered numerically while the roots stay exact. Every quadratic guess is confirmed by exact synthetic division, and a repeated factor falls back to a bounded exact search. An irreducible cubic still has no closed form. Forcing is supported: `forcing` gives f(n) and `base` gives r, the particular solution r^n n^s g(n) is exact, and `check.recurrence_forcing` reproduces the forced sequence. `task=master|akra` adds divide-and-conquer growth: the Master theorem for `a T(n/b) + n^p log^k n` and Akra–Bazzi for `sum a_i T(b_i n) + n^p log^k n`, each returning the Theta class and its case, with the watershed identity, the case-3 regularity condition and a sampled growth certificate. |
 | `discrete_stirling` both kinds, signed/unsigned, table, factorial identity | **present** | `kind=second|first|first_unsigned`; the requested row of the defining recurrence is printed (all rows for `n <= 12`, the last three otherwise, omitted when a cell exceeds 64 bits), and two checks verify the adjacent-term recurrence and the falling/rising-factorial identity coefficient by coefficient. |
 | `discrete_partitions` restricted partitions, Ferrers diagram | **present** | `restriction=none|distinct|odd|atmost` with an optional `k` bound; exact counts by overflow-checked tables, an independent small-`n` enumeration, Euler's distinct-equals-odd identity, and the Ferrers rows plus conjugate column heights (`n <= 40`). |
 | `discrete_crt` non-coprime, extended-Euclid steps | **present** | `solveGeneralCRT` merges non-coprime systems; an unsolvable pair returns `inconsistent_congruences` with both congruences, their difference and the gcd. Every merge prints the extended-Euclid division table for its reduced pair and `check.discrete_crt_inverse` multiplies each inverse back to one. |
@@ -496,8 +496,6 @@ No count dropped.
 
 ### Still open in Phase 1
 
-- `discrete_recurrence`: Master theorem and Akra–Bazzi.
-- `prob_ztest`/`ttest`/`ttest2`: the shaded p-value graph.
 - `prob_regression`: expose the existing multiple-regression library
   (Phase 2 workbench).
 - Arbitrary-precision arithmetic beyond the documented 64-bit integer range.

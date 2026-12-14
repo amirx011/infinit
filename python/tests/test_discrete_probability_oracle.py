@@ -11,14 +11,18 @@ from __future__ import annotations
 import ctypes
 import itertools
 import json
+import math
 import pathlib
+import random
 import re
+from fractions import Fraction
 
 import networkx as nx
 import numpy as np
 import pytest
 import sympy as sp
 from scipy import stats
+from scipy.optimize import brentq
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_LIB = ROOT / "core" / "build" / "lib" / "libodecore.so"
@@ -284,6 +288,161 @@ def test_forced_recurrence_matches_reference(engine: Engine) -> None:
         + sp.Function("a")(n - 2) - 1,
         sp.Function("a")(n), {sp.Function("a")(0): 0, sp.Function("a")(1): 1})
     assert [sp.simplify(solution.subs(n, k)) for k in range(5)] == [0, 1, 3, 6, 10]
+
+
+# ------------------------------------------------- divide-and-conquer growth
+
+_GROWTH = re.compile(r"Θ\((.*)\)$")
+_GROWTH_POWER = re.compile(r"n(?:\^\(?([0-9]+(?:\.[0-9]+)?(?:/[0-9]+)?)\)?)?")
+_GROWTH_LOG = re.compile(r"log(?:\^([0-9]+))? n")
+
+
+def growth_class(result: dict) -> tuple[float, int]:
+    """Read the Theta class the engine reported back as (exponent, log power)."""
+    entry = next(e for e in result["functions"] if e.startswith("growth = "))
+    body = _GROWTH.search(entry).group(1)
+    if body == "1":
+        return 0.0, 0
+    exponent = 0.0
+    rest = body
+    power = _GROWTH_POWER.match(body)
+    if power:
+        exponent = float(Fraction(power.group(1))) if power.group(1) else 1.0
+        rest = body[power.end():].strip()
+    if not rest:
+        return exponent, 0
+    log = _GROWTH_LOG.fullmatch(rest)
+    assert log, body
+    return exponent, int(log.group(1)) if log.group(1) else 1
+
+
+def expected_class(p: float, star: float, log_power: int) -> tuple[float, int]:
+    tolerance = 1e-6 * max(1.0, abs(p), abs(star))
+    if p < star - tolerance:
+        return star, 0
+    if p > star + tolerance:
+        return p, log_power
+    return p, log_power + 1
+
+
+@pytest.mark.parametrize(
+    "a,b,p,k",
+    [(2, 2, "1", 0), (8, 2, "2", 0), (2, 2, "2", 0),
+     (2, 4, "1/2", 0), (2, 2, "1", 2), (3, 2, "2", 0)],
+)
+def test_master_theorem_matches_the_statement(engine: Engine, a, b, p, k) -> None:
+    result = topic(engine, "discrete_recurrence", task="master",
+                   a=str(a), b=str(b), p=p, log_power=str(k))
+    check(result)
+    star = math.log(a) / math.log(b)
+    exponent, log_power = growth_class(result)
+    want_exponent, want_log = expected_class(float(Fraction(p)), star, k)
+    close(exponent, want_exponent, 1e-4)
+    assert log_power == want_log, (result["solution"]["plain"], want_log)
+
+
+def test_master_theorem_names_the_textbook_classes(engine: Engine) -> None:
+    cases = [
+        (2, 2, "1", 0, "T(n) = Θ(n log n)"),
+        (8, 2, "2", 0, "T(n) = Θ(n^3)"),
+        (2, 2, "2", 0, "T(n) = Θ(n^2)"),
+        (2, 4, "1/2", 0, "T(n) = Θ(n^(1/2) log n)"),
+        (2, 2, "1", 2, "T(n) = Θ(n log^3 n)"),
+    ]
+    for a, b, p, k, plain in cases:
+        result = topic(engine, "discrete_recurrence", task="master",
+                       a=str(a), b=str(b), p=p, log_power=str(k))
+        check(result)
+        assert result["solution"]["plain"] == plain
+
+
+@pytest.mark.parametrize(
+    "a,b,p,k",
+    [([2], [sp.Rational(1, 2)], "1", 0),
+     ([2, 2], [sp.Rational(1, 2), sp.Rational(1, 2)], "2", 0),
+     ([2], [sp.Rational(1, 3)], "1", 0),
+     ([1, 1], [sp.Rational(1, 2), sp.Rational(1, 2)], "0", 0),
+     ([1], [sp.Rational(1, 3)], "2", 1)],
+)
+def test_akra_bazzi_matches_the_exponent_equation(engine: Engine, a, b, p, k) -> None:
+    result = topic(
+        engine, "discrete_recurrence", task="akra",
+        a=",".join(map(str, a)), b=",".join(map(str, b)),
+        p=p, log_power=str(k),
+    )
+    check(result)
+    coefficients = [float(value) for value in a]
+    shrinks = [float(value) for value in b]
+
+    def equation(x: float) -> float:
+        return sum(ai * bi**x for ai, bi in zip(coefficients, shrinks)) - 1.0
+
+    star = 0.0 if abs(equation(0.0)) < 1e-12 else brentq(equation, 0.0, 200.0)
+    exponent, log_power = growth_class(result)
+    want_exponent, want_log = expected_class(float(Fraction(p)), star, k)
+    close(exponent, want_exponent, 1e-4)
+    assert log_power == want_log, (result["solution"]["plain"], want_log)
+
+
+def test_divide_and_conquer_fuzz(engine: Engine) -> None:
+    """Random valid and invalid inputs: no crash, hang or silent wrong class."""
+    rng = random.Random(20261215)
+    coded = {"bad_arguments", "number_too_large", "integer_overflow"}
+
+    for _ in range(220):
+        a = rng.choice([-3, 0, 1, 2, 3, 4, 8, 27, 100, 999999, 1000001])
+        b = rng.choice([-2, 1, 2, 3, 4, 10, 1000000])
+        p = sp.Rational(rng.randint(-120, 120), rng.randint(1, 5))
+        k = rng.choice([-1, 0, 0, 1, 2, 6, 7])
+        result = topic(engine, "discrete_recurrence", task="master",
+                       a=str(a), b=str(b), p=str(p), log_power=str(k))
+        if not result["ok"]:
+            assert result["error_code"] in coded, result
+            continue
+        star = math.log(a) / math.log(b)
+        exponent, log_power = growth_class(result)
+        want_exponent, want_log = expected_class(float(p), star, k)
+        close(exponent, want_exponent, 1e-4)
+        assert log_power == want_log
+
+    for _ in range(200):
+        count = rng.randint(0, 7)
+        coefficients = [rng.choice([0, 1, 2, 3, 10, 1000001])
+                        for _ in range(count)]
+        shrinks = [sp.Rational(rng.choice([0, 1, 1, 997, 999, 1000]),
+                               rng.choice([2, 3, 4, 1000]))
+                   for _ in range(count + (1 if rng.random() < 0.15 else 0))]
+        p = sp.Rational(rng.randint(-120, 120), rng.randint(1, 5))
+        k = rng.choice([-1, 0, 1, 3, 7])
+        result = topic(
+            engine, "discrete_recurrence", task="akra",
+            a=",".join(map(str, coefficients)),
+            b=",".join(str(value) for value in shrinks),
+            p=str(p), log_power=str(k),
+        )
+        if not result["ok"]:
+            assert result["error_code"] in coded, result
+            continue
+        coefficients_f = [float(value) for value in coefficients]
+        shrinks_f = [float(value) for value in shrinks]
+
+        def equation(x: float) -> float:
+            return sum(ai * bi**x
+                       for ai, bi in zip(coefficients_f, shrinks_f)) - 1.0
+
+        star = 0.0 if abs(equation(0.0)) < 1e-12 else brentq(equation, 0.0, 200.0)
+        exponent, log_power = growth_class(result)
+        want_exponent, want_log = expected_class(float(p), star, k)
+        close(exponent, want_exponent, 1e-4)
+        assert log_power == want_log
+
+
+def test_akra_bazzi_skips_an_unmeasurable_growth_sample(engine: Engine) -> None:
+    result = topic(engine, "discrete_recurrence", task="akra",
+                   a="1", b="99/100", p="1")
+    check(result)
+    assert result["solution"]["plain"] == "T(n) = Θ(n)"
+    assert "warning.recurrence_akra_numeric_skipped" in result["warnings"]
 
 
 # --------------------------------------------------------------- number theory

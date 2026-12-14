@@ -503,6 +503,11 @@ Result partitionsTopic(const TopicRequest& req) {
 }
 
 Result recurrenceTopic(const TopicRequest& req) {
+    const std::string task = trimCopy(req.text("task", "linear"));
+    if (task == "master") return masterTheoremTopic(req);
+    if (task == "akra") return akraBazziTopic(req);
+    if (!task.empty() && task != "linear") return codedFailure("bad_arguments");
+
     Result r = baseResult("discrete_recurrence");
     std::vector<Rational> coeffs, initials;
     if (!parseRationalList(req.listText("coeffs", "1,1"), &coeffs) ||
