@@ -463,7 +463,7 @@ the history of each gap remains visible.
 | Binomial/Poisson normal approximation | `kind=normal_approx` with a `correction` switch and a `tail` selector, printing the half-step-adjusted z. | `1828abd` |
 | Bayesian sequential update | `prob_bayes` and `prob_total` accept `evidence` rounds, print the per-round posterior/conditional evidence, and certify the sequential result against the joint likelihood product. | `c425403` |
 | Graph traversal traces | `task=bfs|dfs` reports the discovery order and the queue (BFS) or active recursion path (DFS); neighbours are visited in ascending vertex order. | `8b9afdf` |
-| Graph relaxation traces | `task=bellman_ford` prints the distance vector after every pass; `task=floyd` prints the all-pairs matrix. Both report negative cycles through the answer and a failed check. | pending |
+| Graph relaxation traces | `task=bellman_ford` prints the distance vector after every pass; `task=floyd` prints the all-pairs matrix. Both report negative cycles through the answer and a failed check. | `d6bad80` |
 
 ### Gate after these landings
 
