@@ -5031,5 +5031,14 @@
  "check.discrete_stirling_factorial": "The factorial identity expands coefficient by coefficient",
  "step.title.discrete_crt_euclid": "Run the extended Euclidean algorithm",
  "step.note.discrete_crt_euclid": "Each division row narrows the gcd; the coefficients of the last row give the inverse.",
- "check.discrete_crt_inverse": "Every modular inverse multiplies back to one"
+ "check.discrete_crt_inverse": "Every modular inverse multiplies back to one",
+ "topic.choice.partition_none": "All partitions",
+ "topic.choice.partition_distinct": "Distinct parts",
+ "topic.choice.partition_odd": "Odd parts",
+ "topic.choice.partition_atmost": "At most k parts",
+ "topic.field.restriction": "Restriction",
+ "step.note.discrete_partitions_generating": "The generating function turns each partition into exactly one monomial.",
+ "check.discrete_partition_count": "The table count agrees with an independent enumeration",
+ "check.discrete_partition_restriction": "The partition identity for this restriction holds",
+ "check.discrete_partition_ferrers": "The Ferrers rows sum to n and match their column heights"
 }

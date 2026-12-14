@@ -299,21 +299,206 @@ Result catalanTopic(const TopicRequest& req) {
     return r;
 }
 
+// A compact partition of n used to draw the Ferrers diagram.  It satisfies
+// the requested restriction, so the drawing also documents the family:
+// the staircase for unrestricted/distinct, `n-1, 1` for odd n even, and the
+// balanced split for at most k parts.
+std::vector<long long> canonicalFerrersPartition(long long n,
+                                                const std::string& restriction,
+                                                long long k) {
+    std::vector<long long> parts;
+    if (n <= 0) return parts;
+    if (restriction == "odd") {
+        if (n % 2 == 1) {
+            parts.push_back(n);
+        } else {
+            parts.push_back(n - 1);
+            parts.push_back(1);
+        }
+        return parts;
+    }
+    if (restriction == "atmost") {
+        if (k <= 0) return parts;
+        const long long base = n / k;
+        const long long extra = n % k;
+        for (long long i = 0; i < k; ++i) {
+            parts.push_back(base + (i < extra ? 1 : 0));
+        }
+        while (!parts.empty() && parts.back() == 0) parts.pop_back();
+        return parts;
+    }
+    // Staircase m, m-1, ..., 1 with the leftover added to the largest part;
+    // it stays distinct because the largest part only grows.
+    long long m = 1;
+    while ((m + 1) * (m + 2) / 2 <= n) ++m;
+    long long leftover = n - m * (m + 1) / 2;
+    for (long long part = m; part >= 1; --part) parts.push_back(part);
+    parts.front() += leftover;
+    return parts;
+}
+
+// Independent recursive count of the partitions of `n` into parts no larger
+// than `maxPart`.  `mode` is 0 (all), 1 (distinct) or 2 (odd); used only for
+// small n as a cross-check of the table routines.
+long long brutePartitions(long long n, long long maxPart, int mode) {
+    if (n == 0) return 1;
+    if (n < 0 || maxPart <= 0) return 0;
+    long long total = 0;
+    for (long long part = std::min(n, maxPart); part >= 1; --part) {
+        if (mode == 2 && part % 2 == 0) continue;
+        total += brutePartitions(n - part, mode == 1 ? part - 1 : part, mode);
+    }
+    return total;
+}
+
 Result partitionsTopic(const TopicRequest& req) {
     Result r = baseResult("discrete_partitions");
-    long long n = 0;
-    if (!intParam(req, "n", 20, &n)) return codedFailure("bad_arguments");
-    if (n < 0 || n > 400) return codedFailure("bad_arguments");
-    long long value = 0;
-    if (!infinit::discrete::partitionNumber(n, &value)) {
-        return codedFailure("integer_overflow");
+    long long n = 0, k = 0;
+    if (!intParam(req, "n", 20, &n) || !intParam(req, "k", 3, &k)) {
+        return codedFailure("bad_arguments");
     }
-    addStep(r, "step.title.apply_the_formula",
-            Sym("p(n) via Euler's pentagonal number recurrence"),
+    if (n < 0 || n > 400) return codedFailure("bad_arguments");
+    const std::string restriction = req.text("restriction", "none");
+    if (restriction != "none" && restriction != "distinct" &&
+        restriction != "odd" && restriction != "atmost") {
+        return codedFailure("bad_arguments");
+    }
+    if (restriction == "atmost" && (k < 0 || k > 400)) {
+        return codedFailure("bad_arguments");
+    }
+    long long value = 0;
+    bool ok = false;
+    std::string label;
+    std::string generating;
+    long long brute = 0;
+    if (restriction == "distinct") {
+        ok = infinit::discrete::partitionsIntoDistinctParts(n, &value);
+        label = "q(" + std::to_string(n) + ")";
+        generating = "prod_{i>=1} (1 + x^i)";
+        brute = brutePartitions(n, n, 1);
+    } else if (restriction == "odd") {
+        ok = infinit::discrete::partitionsIntoOddParts(n, &value);
+        label = "p_odd(" + std::to_string(n) + ")";
+        generating = "prod_{i odd} 1/(1 - x^i)";
+        brute = brutePartitions(n, n, 2);
+    } else if (restriction == "atmost") {
+        ok = infinit::discrete::partitionsWithAtMostKParts(n, k, &value);
+        label = "p(" + std::to_string(n) + ", <= " + std::to_string(k) +
+                " parts)";
+        generating = "prod_{i=1.." + std::to_string(k) + "} 1/(1 - x^i)";
+        brute = brutePartitions(n, k, 0);
+    } else {
+        ok = infinit::discrete::partitionNumber(n, &value);
+        label = "p(" + std::to_string(n) + ")";
+        generating = "prod_{i>=1} 1/(1 - x^i)";
+        brute = brutePartitions(n, n, 0);
+    }
+    if (!ok) return codedFailure("integer_overflow");
+
+    addStep(r, "step.title.read_the_inputs",
+            Sym("n = " + std::to_string(n) + ", restriction = " +
+                restriction +
+                (restriction == "atmost" ? ", k = " + std::to_string(k)
+                                         : "")),
             "step.note.standard_definition");
+    addStep(r, "step.title.apply_the_formula", Sym(generating),
+            "step.note.discrete_partitions_generating");
     answerExact(r, Rational(value),
-                "p(" + std::to_string(n) + ") = " + std::to_string(value));
+                label + " = " + std::to_string(value));
     addCheck(r, "check.definition_applies", true);
+
+    // The table routine is independent of the small-n recursion, so compare
+    // them where the recursion is cheap.
+    if (n <= 40) {
+        addCheck(r, "check.discrete_partition_count", brute == value, "", "",
+                 "brute force = " + std::to_string(brute));
+    }
+
+    // Euler's theorem and the monotonicity of "at most k parts" are cheap
+    // identities that catch a wrong table.
+    bool identityOk = true;
+    std::string identity = "p(n) >= p(n, <= k parts)";
+    if (restriction == "distinct" || restriction == "odd") {
+        long long distinct = 0, odd = 0;
+        identityOk =
+            infinit::discrete::partitionsIntoDistinctParts(n, &distinct) &&
+            infinit::discrete::partitionsIntoOddParts(n, &odd) &&
+            distinct == odd && distinct == value;
+        identity = "q(n) = p_odd(n)";
+    } else if (restriction == "atmost") {
+        long long all = 0;
+        identityOk = infinit::discrete::partitionNumber(n, &all) &&
+                     value <= all;
+    }
+    addCheck(r, "check.discrete_partition_restriction", identityOk, "", "",
+             identity);
+
+    // Ferrers/Young diagram of the canonical partition and its conjugate.
+    const std::vector<long long> parts =
+        canonicalFerrersPartition(n, restriction, k);
+    bool diagramOk = true;
+    long long sum = 0;
+    bool nonIncreasing = true;
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        sum += parts[i];
+        if (i > 0 && parts[i] > parts[i - 1]) nonIncreasing = false;
+    }
+    diagramOk = sum == n && nonIncreasing;
+    if (restriction == "distinct") {
+        for (std::size_t i = 1; i < parts.size(); ++i) {
+            if (parts[i] == parts[i - 1]) diagramOk = false;
+        }
+    } else if (restriction == "odd") {
+        for (long long part : parts) {
+            if (part % 2 == 0) diagramOk = false;
+        }
+    } else if (restriction == "atmost") {
+        if (static_cast<long long>(parts.size()) > k) diagramOk = false;
+    }
+    long long diagramSum = 0;
+    std::string conjugate;
+    if (n <= 40) {
+        if (n == 0) {
+            r.functions.push_back(
+                "empty partition: the Ferrers diagram has no rows");
+        } else if (value == 0) {
+            // No partition satisfies the restriction, so there is no diagram
+            // to contradict the count.
+            r.functions.push_back("no partition exists");
+            diagramOk = true;
+        } else {
+            std::string list;
+            for (std::size_t i = 0; i < parts.size(); ++i) {
+                if (i) list += ", ";
+                list += std::to_string(parts[i]);
+            }
+            r.functions.push_back("Ferrers diagram of " + list + ":");
+            std::vector<long long> columns(
+                static_cast<std::size_t>(parts.empty() ? 0 : parts.front()),
+                0);
+            for (long long part : parts) {
+                r.functions.push_back(std::string(
+                    static_cast<std::size_t>(part), '#'));
+                for (long long j = 0; j < part; ++j) {
+                    columns[static_cast<std::size_t>(j)] += 1;
+                }
+            }
+            for (std::size_t i = 0; i < columns.size(); ++i) {
+                if (i) conjugate += ", ";
+                conjugate += std::to_string(columns[i]);
+            }
+            r.functions.push_back("conjugate partition (column heights): " +
+                                  conjugate);
+            for (long long height : columns) diagramSum += height;
+        }
+    } else {
+        r.functions.push_back(
+            "Ferrers diagram omitted: restrict n <= 40 to draw it");
+        if (value == 0) diagramOk = true;
+    }
+    addCheck(r, "check.discrete_partition_ferrers",
+             diagramOk && (value == 0 || n > 40 || diagramSum == n), "", "",
+             conjugate);
     return r;
 }
 

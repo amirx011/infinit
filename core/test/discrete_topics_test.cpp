@@ -104,6 +104,55 @@ int main() {
 
     r = run("discrete_partitions", {{"n", 20}});
     expect(r.ok && plain(r) == "627", "p(20) = 627");
+    expect(hasFn(r, "Ferrers diagram of 10, 4, 3, 2, 1:") &&
+               hasFn(r, "##########") &&
+               hasFn(r, "conjugate partition (column heights): "
+                        "5, 4, 3, 2, 1, 1, 1, 1, 1, 1"),
+           "p(20) draws the staircase partition and its conjugate");
+    expect(checkPassed(r, "check.discrete_partition_count") &&
+               checkPassed(r, "check.discrete_partition_ferrers"),
+           "the unrestricted count and diagram are verified");
+
+    r = run("discrete_partitions", {{"n", 20}},
+            {{"restriction", "distinct"}});
+    expect(r.ok && plain(r) == "64", "q(20) = 64 distinct parts");
+    expect(checkPassed(r, "check.discrete_partition_count") &&
+               checkPassed(r, "check.discrete_partition_restriction"),
+           "distinct partitions match the brute force and Euler's theorem");
+
+    r = run("discrete_partitions", {{"n", 20}}, {{"restriction", "odd"}});
+    expect(r.ok && plain(r) == "64", "p_odd(20) = 64 odd parts");
+    expect(checkPassed(r, "check.discrete_partition_restriction"),
+           "Euler's odd-equals-distinct identity holds in both directions");
+
+    r = run("discrete_partitions", {{"n", 7}},
+            {{"restriction", "distinct"}});
+    expect(r.ok && plain(r) == "5" &&
+               hasFn(r, "Ferrers diagram of 4, 2, 1:") &&
+               hasFn(r, "conjugate partition (column heights): 3, 2, 1, 1"),
+           "q(7) = 5 and its Ferrers diagram is exact");
+
+    r = run("discrete_partitions", {{"n", 20}, {"k", 3}},
+            {{"restriction", "atmost"}});
+    expect(r.ok && plain(r) == "44", "p(20, at most 3 parts) = 44");
+    expect(hasFn(r, "Ferrers diagram of 7, 7, 6:") &&
+               checkPassed(r, "check.discrete_partition_count") &&
+               checkPassed(r, "check.discrete_partition_restriction"),
+           "the balanced three-row diagram and the count check agree");
+
+    r = run("discrete_partitions", {{"n", 0}, {"k", 0}},
+            {{"restriction", "atmost"}});
+    expect(r.ok && plain(r) == "1", "the empty partition is counted once");
+
+    r = run("discrete_partitions", {{"n", 5}},
+            {{"restriction", "bogus"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown partition restriction is refused");
+
+    r = run("discrete_partitions", {{"n", 5}, {"k", -1}},
+            {{"restriction", "atmost"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a negative part bound is refused");
 
     r = run("discrete_recurrence", {{"index", 10}},
             {{"coeffs", "1,1"}, {"initials", "0,1"}});

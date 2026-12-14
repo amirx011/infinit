@@ -5438,8 +5438,12 @@ final kTopicCatalog = <String, TopicSpec>{
   'discrete_partitions': TopicSpec(
     id: 'discrete_partitions',
     icon: Icons.grid_view_rounded,
-    fields: [_numField('n', '20')],
-    examples: ['p(20) = 627'],
+    fields: [
+      _numField('n', '20'),
+      _choiceField('restriction', 'none', _partitionRestrictionChoices),
+      _numField('k', '3'),
+    ],
+    examples: ['p(20) = 627', 'q(20) = 64'],
   ),
   'discrete_recurrence': TopicSpec(
     id: 'discrete_recurrence',

@@ -217,6 +217,13 @@ const _normalKindChoices = [
   TopicChoice('interval', 'topic.choice.interval'),
 ];
 
+const _partitionRestrictionChoices = [
+  TopicChoice('none', 'topic.choice.partition_none'),
+  TopicChoice('distinct', 'topic.choice.partition_distinct'),
+  TopicChoice('odd', 'topic.choice.partition_odd'),
+  TopicChoice('atmost', 'topic.choice.partition_atmost'),
+];
+
 const _stirlingKindChoices = [
   TopicChoice('second', 'topic.choice.second_kind'),
   TopicChoice('first', 'topic.choice.first_kind'),

@@ -1532,3 +1532,18 @@ trivially). Contradictory systems keep returning `inconsistent_congruences`
 with both congruences, their difference and the gcd. The answer and modulus are
 unchanged; only the visible steps and the extra check are new, so the step-count
 tests were updated to five (default) and three (the 4, 6 example).
+
+## D-142 — Partitions expose their restrictions and their Ferrers diagram
+
+`discrete_partitions` accepts `restriction=none|distinct|odd|atmost` and, for
+`atmost`, `k` (default 3). The counts come from overflow-checked tables:
+0/1 knapsack for distinct parts, unbounded coin change over odd parts, and by
+conjugation unbounded coin change over the parts `1..k` for at most `k` parts.
+`check.discrete_partition_count` compares the table with an independent
+recursion for `n <= 40`; `check.discrete_partition_restriction` verifies Euler's
+`q(n) = p_odd(n)` or the monotonicity `p(n, <= k) <= p(n)`. The topic prints
+the Ferrers diagram of a canonical partition that satisfies the restriction
+plus the conjugate column heights, and `check.discrete_partition_ferrers`
+re-sums the rows and columns. Diagrams are omitted above `n = 40` to keep the
+report readable. An unknown restriction, a negative `k`, and `k > 400` are
+`bad_arguments`; the default output for `n = 20` is unchanged.

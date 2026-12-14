@@ -5031,5 +5031,14 @@
  "check.discrete_stirling_factorial": "اتحاد فاکتوریل جمله‌به‌جمله باز می‌شود",
  "step.title.discrete_crt_euclid": "اجرای الگوریتم اقلیدس تعمیم‌یافته",
  "step.note.discrete_crt_euclid": "هر سطر تقسیم، ب.م.م را تنگ‌تر می‌کند؛ ضرایب سطر آخر وارون را می‌دهند.",
- "check.discrete_crt_inverse": "هر وارون همنهشتی در ضرب به یک می‌رسد"
+ "check.discrete_crt_inverse": "هر وارون همنهشتی در ضرب به یک می‌رسد",
+ "topic.choice.partition_none": "همهٔ افرازها",
+ "topic.choice.partition_distinct": "اجزای متمایز",
+ "topic.choice.partition_odd": "اجزای فرد",
+ "topic.choice.partition_atmost": "حداکثر k جزء",
+ "topic.field.restriction": "محدودیت",
+ "step.note.discrete_partitions_generating": "تابع مولد هر افراز را به یک تک‌جمله تبدیل می‌کند.",
+ "check.discrete_partition_count": "شمارش جدول با یک شمارش مستقل موافق است",
+ "check.discrete_partition_restriction": "اتحاد افراز متناسب با این محدودیت برقرار است",
+ "check.discrete_partition_ferrers": "سطرهای فرس به n جمع می‌شوند و با ارتفاع ستون‌ها می‌خوانند"
 }

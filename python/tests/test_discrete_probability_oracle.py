@@ -109,6 +109,53 @@ def test_counting_matches_sympy(engine: Engine) -> None:
     assert exact(topic(engine, "discrete_partitions", n=20)) == sp.partition(20)
 
 
+def test_restricted_partitions_match_sympy(engine: Engine) -> None:
+    def partitions(n: int, max_part: int | None = None):
+        if n == 0:
+            yield []
+            return
+        top = n if max_part is None else min(n, max_part)
+        for part in range(top, 0, -1):
+            for rest in partitions(n - part, part):
+                yield [part] + rest
+
+    for n in (0, 1, 7, 20, 30):
+        base = topic(engine, "discrete_partitions", n=n)
+        check(base)
+        assert exact(base) == sp.partition(n)
+        rows = [row for row in base["functions"]
+                if row and set(row) == {"#"}]
+        assert sum(len(row) for row in rows) == n
+        for restriction, predicate in (
+            ("distinct", lambda p: len(set(p)) == len(p)),
+            ("odd", lambda p: all(part % 2 for part in p)),
+        ):
+            result = topic(engine, "discrete_partitions", n=n,
+                           restriction=restriction)
+            check(result)
+            expected = sum(1 for p in partitions(n) if predicate(p))
+            assert exact(result) == expected
+        for k in (0, 1, 3):
+            result = topic(engine, "discrete_partitions", n=n, k=k,
+                           restriction="atmost")
+            check(result)
+            expected = sum(1 for p in partitions(n) if len(p) <= k)
+            assert exact(result) == expected
+
+    # One concrete Ferrers diagram and its conjugate, row by row.
+    diagram = topic(engine, "discrete_partitions", n=20, restriction="distinct")
+    check(diagram)
+    rows = [row for row in diagram["functions"] if row and set(row) == {"#"}]
+    assert [len(row) for row in rows] == [10, 4, 3, 2, 1]
+    heights = [sum(1 for row in rows if len(row) > column)
+               for column in range(len(rows[0]))]
+    conjugate = next(row for row in diagram["functions"]
+                     if row.startswith("conjugate partition"))
+    assert conjugate.endswith(", ".join(map(str, heights)))
+    assert any(item.get("name_key") == "check.discrete_partition_ferrers"
+               and item["ok"] for item in diagram["checks"])
+
+
 def test_stirling_table_and_identities_match_sympy(engine: Engine) -> None:
     for n, k, kind in ((6, 3, "second"), (6, 3, "first"),
                        (7, 3, "first_unsigned"), (9, 4, "second"),

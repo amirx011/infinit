@@ -253,6 +253,73 @@ bool partitionNumber(long long n, long long* out) {
     return true;
 }
 
+bool partitionsIntoDistinctParts(long long n, long long* out) {
+    if (!out || n < 0) return false;
+    if (!tableIndexFits(n)) return false;
+    // 0/1 knapsack: each part 1..n is used at most once.
+    std::vector<long long> p(static_cast<std::size_t>(n + 1), 0);
+    p[0] = 1;
+    for (long long part = 1; part <= n; ++part) {
+        for (long long s = n; s >= part; --s) {
+            if (addOverflows(p[static_cast<std::size_t>(s)],
+                             p[static_cast<std::size_t>(s - part)],
+                             &p[static_cast<std::size_t>(s)])) {
+                return false;
+            }
+        }
+    }
+    *out = p[static_cast<std::size_t>(n)];
+    return true;
+}
+
+bool partitionsIntoOddParts(long long n, long long* out) {
+    if (!out || n < 0) return false;
+    if (!tableIndexFits(n)) return false;
+    // Unbounded coin change over the odd parts.
+    std::vector<long long> p(static_cast<std::size_t>(n + 1), 0);
+    p[0] = 1;
+    for (long long part = 1; part <= n; part += 2) {
+        for (long long s = part; s <= n; ++s) {
+            if (addOverflows(p[static_cast<std::size_t>(s)],
+                             p[static_cast<std::size_t>(s - part)],
+                             &p[static_cast<std::size_t>(s)])) {
+                return false;
+            }
+        }
+    }
+    *out = p[static_cast<std::size_t>(n)];
+    return true;
+}
+
+bool partitionsWithAtMostKParts(long long n, long long k, long long* out) {
+    if (!out || n < 0 || k < 0) return false;
+    if (n == 0) {
+        *out = 1;
+        return true;
+    }
+    if (k == 0) {
+        // A positive integer cannot be written with no parts at all.
+        *out = 0;
+        return true;
+    }
+    if (!tableIndexFits(n)) return false;
+    const long long bound = std::min(k, n);
+    // Conjugation turns "at most k parts" into "parts no larger than k".
+    std::vector<long long> p(static_cast<std::size_t>(n + 1), 0);
+    p[0] = 1;
+    for (long long part = 1; part <= bound; ++part) {
+        for (long long s = part; s <= n; ++s) {
+            if (addOverflows(p[static_cast<std::size_t>(s)],
+                             p[static_cast<std::size_t>(s - part)],
+                             &p[static_cast<std::size_t>(s)])) {
+                return false;
+            }
+        }
+    }
+    *out = p[static_cast<std::size_t>(n)];
+    return true;
+}
+
 bool ballotNumber(long long a, long long b, long long* out) {
     if (!out || a < 0 || b < 0) return false;
     // With more B votes than A votes every path touches the axis, so the

@@ -105,6 +105,19 @@ static void testCombinatorics() {
     expect(partitionNumber(100, &v), "p(100) is computed");
     expectEq(v, 190569292, "p(100)");
 
+    expect(partitionsIntoDistinctParts(20, &v) && v == 64,
+           "q(20) = 64 distinct-part partitions");
+    expect(partitionsIntoOddParts(20, &v) && v == 64,
+           "20 has as many odd-part partitions as distinct ones");
+    expect(partitionsIntoDistinctParts(0, &v) && v == 1,
+           "the empty partition is counted once");
+    expect(partitionsWithAtMostKParts(20, 3, &v) && v == 44,
+           "p(20, at most 3 parts) = 44");
+    expect(partitionsWithAtMostKParts(20, 0, &v) && v == 0,
+           "no positive integer has zero parts");
+    expect(partitionsWithAtMostKParts(20, 400, &v) && v == 627,
+           "a bound above n leaves every partition");
+
     expect(ballotNumber(5, 3, &v), "the ballot number is computed");
     expectEq(v, 28, "ballot(5,3)");
     expect(ballotNumber(3, 5, &v) && v == 0, "ballot(3,5) is zero");

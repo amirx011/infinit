@@ -56,6 +56,16 @@ bool catalanNumber(long long n, long long* out);
 // Integer partition number p(n), Euler's pentagonal recurrence.
 bool partitionNumber(long long n, long long* out);
 
+// Partitions of n into distinct parts, Euler's q(n).
+bool partitionsIntoDistinctParts(long long n, long long* out);
+
+// Partitions of n into odd parts (equal to q(n) by Euler's theorem).
+bool partitionsIntoOddParts(long long n, long long* out);
+
+// Partitions of n into at most k parts.  By conjugation this equals the
+// partitions whose largest part is at most k.
+bool partitionsWithAtMostKParts(long long n, long long k, long long* out);
+
 // Exact ballot / Bertrand number: (a - b + 1)/(a + 1) * binom(a + b, b).
 bool ballotNumber(long long a, long long b, long long* out);
 
