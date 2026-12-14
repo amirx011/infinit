@@ -67,3 +67,16 @@ app/test/failures/
 # The study library is a release asset from the private infinit-study repo;
 # scripts/stage_study_site.sh writes it here before a build.
 app/assets/study/study_site.html
+
+# The reference library (books, scans, notes) lives outside the repository in
+# ~/Desktop/infinit-things/references and is linked, never committed or
+# shipped.  Ignore it and every book/scan format in case a copy is dropped in.
+references/
+infinit-things/
+*.pdf
+*.epub
+*.djvu
+*.mobi
+*.azw
+*.azw3
+*.chm
