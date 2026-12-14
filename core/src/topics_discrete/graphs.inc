@@ -60,6 +60,77 @@ Result graphPathsTopic(const TopicRequest& req) {
         addCheck(r, "check.algorithm_completed", true);
         return r;
     }
+    if (task == "bfs" || task == "dfs") {
+        std::vector<std::pair<int, int>> pairs;
+        pairs.reserve(specs.size());
+        for (const auto& e : specs) pairs.push_back({e.from, e.to});
+        infinit::discrete::TraversalTrace trace;
+        const int start = static_cast<int>(source);
+        const bool ran =
+            task == "bfs"
+                ? infinit::discrete::breadthFirstTrace(
+                      static_cast<int>(n), pairs, start, &trace)
+                : infinit::discrete::depthFirstTrace(
+                      static_cast<int>(n), pairs, start, &trace);
+        if (!ran) return codedFailure("bad_arguments");
+        std::ostringstream plain;
+        plain << (task == "bfs" ? "BFS" : "DFS") << " from " << source
+              << ": visit order ";
+        for (std::size_t i = 0; i < trace.order.size(); ++i) {
+            if (i) plain << ", ";
+            plain << trace.order[i];
+        }
+        plain << "; " << (task == "bfs" ? "queue" : "stack")
+              << " after each visit: ";
+        for (std::size_t i = 0; i < trace.frontier.size(); ++i) {
+            if (i) plain << " | ";
+            plain << "[";
+            for (std::size_t j = 0; j < trace.frontier[i].size(); ++j) {
+                if (j) plain << ", ";
+                plain << trace.frontier[i][j];
+            }
+            plain << "]";
+        }
+        std::string orderLatex;
+        for (std::size_t i = 0; i < trace.order.size(); ++i) {
+            if (i) orderLatex += ",";
+            orderLatex += std::to_string(trace.order[i]);
+        }
+        addStep(r, "step.title.run_the_traversal",
+                Sym("visit order: " + orderLatex),
+                "step.note.algorithm_runs_on_the_given_data");
+        answerText(r, plain.str(),
+                   "\\text{" + std::string(task == "bfs" ? "BFS" : "DFS") +
+                       " from } " + std::to_string(source) + ":\\ " +
+                       orderLatex);
+        // Certify the trace: every reachable vertex appears exactly once.
+        std::vector<std::vector<int>> adjacency(static_cast<std::size_t>(n));
+        for (const auto& e : pairs)
+            adjacency[static_cast<std::size_t>(e.first)].push_back(e.second);
+        std::vector<char> reachable(static_cast<std::size_t>(n), 0);
+        std::vector<int> pending{start};
+        reachable[static_cast<std::size_t>(start)] = 1;
+        while (!pending.empty()) {
+            const int vertex = pending.back();
+            pending.pop_back();
+            for (const int next : adjacency[static_cast<std::size_t>(vertex)]) {
+                if (reachable[static_cast<std::size_t>(next)]) continue;
+                reachable[static_cast<std::size_t>(next)] = 1;
+                pending.push_back(next);
+            }
+        }
+        bool covers = true;
+        std::vector<char> seen(static_cast<std::size_t>(n), 0);
+        for (const int vertex : trace.order) {
+            if (seen[static_cast<std::size_t>(vertex)]) covers = false;
+            seen[static_cast<std::size_t>(vertex)] = 1;
+        }
+        for (std::size_t v = 0; v < static_cast<std::size_t>(n); ++v) {
+            if (reachable[v] != seen[v]) covers = false;
+        }
+        addCheck(r, "check.traversal_covers_reachable_vertices", covers);
+        return r;
+    }
     std::vector<long long> distance;
     std::vector<int> parent;
     if (!infinit::discrete::dijkstra(n, edges, static_cast<int>(source),

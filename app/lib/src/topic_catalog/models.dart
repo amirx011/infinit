@@ -221,6 +221,8 @@ const _graphTaskChoices = [
   TopicChoice('shortest', 'topic.choice.shortest'),
   TopicChoice('mst', 'topic.choice.mst'),
   TopicChoice('maxflow', 'topic.choice.maxflow'),
+  TopicChoice('bfs', 'topic.choice.bfs'),
+  TopicChoice('dfs', 'topic.choice.dfs'),
 ];
 
 const _structTaskChoices = [

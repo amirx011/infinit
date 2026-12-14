@@ -285,6 +285,24 @@ def test_graph_algorithms_match_reference(engine: Engine) -> None:
     assert exact(chromatic) == 2
 
 
+def test_graph_traversals_match_networkx(engine: Engine) -> None:
+    edges = [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)]
+    graph = nx.DiGraph()
+    graph.add_nodes_from(range(5))
+    for source, sink in sorted(edges):
+        graph.add_edge(source, sink)
+    spec = ",".join(f"{source}-{sink}:1" for source, sink in edges)
+    for task, reference in (("bfs", nx.bfs_tree),
+                            ("dfs", nx.dfs_preorder_nodes)):
+        for source in (0, 2, 4):
+            result = topic(engine, "discrete_graph_paths", n=5, edges=spec,
+                           source=source, task=task)
+            check(result)
+            order = list(reference(graph, source))
+            assert ("visit order " + ", ".join(map(str, order))
+                    in text_of(result)), (task, source, order)
+
+
 # ------------------------------------------------------------------ probability
 
 

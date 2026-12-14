@@ -494,6 +494,26 @@ static void testGraphs() {
     expect(!kruskal(0, {}, &tree, &total),
            "an empty graph is refused like every other graph routine");
 
+    std::vector<Edge> directed = {{0, 1}, {0, 2}, {1, 3}, {2, 3}};
+    TraversalTrace bfs;
+    expect(breadthFirstTrace(4, directed, 0, &bfs), "BFS runs");
+    expect(bfs.order == std::vector<int>({0, 1, 2, 3}), "BFS discovery order");
+    expect(bfs.frontier.size() == 4 &&
+               bfs.frontier[0] == std::vector<int>({1, 2}),
+           "BFS records the queue after each discovery");
+    expect(bfs.parent[3] == 1, "BFS parents form the discovery tree");
+    TraversalTrace dfs;
+    expect(depthFirstTrace(4, directed, 0, &dfs), "DFS runs");
+    expect(dfs.order == std::vector<int>({0, 1, 3, 2}),
+           "DFS preorder visits the deep branch first");
+    expect(dfs.frontier.size() == 4 &&
+               dfs.frontier[3] == std::vector<int>({0, 2}),
+           "DFS records the active recursion path");
+    expect(!breadthFirstTrace(4, {{0, 9}}, 0, &bfs),
+           "BFS refuses an out-of-range edge");
+    expect(!depthFirstTrace(4, directed, 4, &dfs),
+           "DFS refuses an out-of-range source");
+
     std::vector<infinit::discrete::FlowEdge> flow_edges = {
         {0, 1, 3, 0}, {0, 2, 2, 0}, {1, 2, 1, 0},
         {1, 3, 2, 0}, {2, 3, 3, 0}};

@@ -5006,5 +5006,9 @@
  "step.title.update_with_the_evidence": "به‌روزرسانی با شواهد",
  "step.note.sequential_update": "هر دور، پسین قبلی را با درست‌نمایی جدید وزن‌دهی و دوباره نرمال می‌کند.",
  "step.title.multiply_the_branch_probabilities": "ضرب احتمال‌های شاخه‌ها",
- "check.sequential_update_matches_joint": "به‌روزرسانی ترتیبی با پسین حاصل از درست‌نمایی مشترک برابر است"
+ "check.sequential_update_matches_joint": "به‌روزرسانی ترتیبی با پسین حاصل از درست‌نمایی مشترک برابر است",
+ "topic.choice.bfs": "جست‌وجوی سطح‌اول",
+ "topic.choice.dfs": "جست‌وجوی عمق‌اول",
+ "step.title.run_the_traversal": "اجرای پیمایش",
+ "check.traversal_covers_reachable_vertices": "پیمایش هر رأس دسترس‌پذیر را دقیقاً یک بار می‌بیند"
 }

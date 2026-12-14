@@ -251,6 +251,21 @@ struct WeightedEdge {
 bool dijkstra(int n, const std::vector<WeightedEdge>& edges, int source,
               std::vector<long long>* distance, std::vector<int>* parent);
 
+// Breadth-first and depth-first discovery from `source` over directed edges.
+// Neighbours are visited in ascending vertex order, so the trace is
+// deterministic for any edge order.  `frontier` is the queue (BFS) or the
+// active recursion path (DFS) recorded after each discovery.
+struct TraversalTrace {
+    std::vector<int> order;
+    std::vector<int> parent;
+    std::vector<std::vector<int>> frontier;
+};
+
+bool breadthFirstTrace(int n, const std::vector<std::pair<int, int>>& edges,
+                       int source, TraversalTrace* trace);
+bool depthFirstTrace(int n, const std::vector<std::pair<int, int>>& edges,
+                     int source, TraversalTrace* trace);
+
 // Returns true when distances are final; `negative_cycle` reports a reachable
 // cycle of negative total weight.
 bool bellmanFord(int n, const std::vector<WeightedEdge>& edges, int source,

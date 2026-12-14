@@ -1455,3 +1455,15 @@ whole evidence sequence under conditional independence given the hypothesis.
 A ragged or empty round, a likelihood outside `[0, 1]` and a round with zero
 probability are `bad_arguments`. Omitting `evidence` keeps `likelihoods` and
 every previous answer unchanged.
+
+## D-136 — Graph traversals report a deterministic frontier trace
+
+`discrete_graph_paths` accepts `task=bfs` and `task=dfs`. Edges are directed,
+as in the Dijkstra workbench, and every parallel edge is collapsed. Neighbours
+are visited in ascending vertex order, so the trace does not depend on the
+order the edges were typed. The answer prints the discovery order and, after
+every visited vertex, the frontier: the queue for BFS (vertices discovered but
+not yet expanded) and the active recursion path for DFS. A check certifies that
+every vertex reachable from `source` appears exactly once. An out-of-range edge
+or source is `bad_arguments`; the existing Dijkstra, Kruskal and Edmonds–Karp
+tasks are unchanged.

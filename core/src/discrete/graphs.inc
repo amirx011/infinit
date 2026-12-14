@@ -223,6 +223,77 @@ bool bellmanFord(int n, const std::vector<WeightedEdge>& edges, int source,
     return true;
 }
 
+static bool buildTraversalAdjacency(
+    int n, const std::vector<std::pair<int, int>>& edges,
+    std::vector<std::vector<int>>* adjacency) {
+    if (!adjacency || !graphSizeFits(n)) return false;
+    adjacency->assign(static_cast<std::size_t>(n), {});
+    for (const auto& edge : edges) {
+        if (edge.first < 0 || edge.first >= n || edge.second < 0 ||
+            edge.second >= n)
+            return false;
+        (*adjacency)[static_cast<std::size_t>(edge.first)].push_back(edge.second);
+    }
+    for (auto& row : *adjacency) {
+        std::sort(row.begin(), row.end());
+        row.erase(std::unique(row.begin(), row.end()), row.end());
+    }
+    return true;
+}
+
+bool breadthFirstTrace(int n, const std::vector<std::pair<int, int>>& edges,
+                       int source, TraversalTrace* trace) {
+    if (!trace || source < 0 || source >= n) return false;
+    std::vector<std::vector<int>> adjacency;
+    if (!buildTraversalAdjacency(n, edges, &adjacency)) return false;
+    trace->order.clear();
+    trace->parent.assign(static_cast<std::size_t>(n), -1);
+    trace->frontier.clear();
+    std::vector<char> discovered(static_cast<std::size_t>(n), 0);
+    std::deque<int> queue;
+    queue.push_back(source);
+    discovered[static_cast<std::size_t>(source)] = 1;
+    while (!queue.empty()) {
+        const int vertex = queue.front();
+        queue.pop_front();
+        trace->order.push_back(vertex);
+        for (const int next : adjacency[static_cast<std::size_t>(vertex)]) {
+            if (discovered[static_cast<std::size_t>(next)]) continue;
+            discovered[static_cast<std::size_t>(next)] = 1;
+            trace->parent[static_cast<std::size_t>(next)] = vertex;
+            queue.push_back(next);
+        }
+        trace->frontier.emplace_back(queue.begin(), queue.end());
+    }
+    return true;
+}
+
+bool depthFirstTrace(int n, const std::vector<std::pair<int, int>>& edges,
+                     int source, TraversalTrace* trace) {
+    if (!trace || source < 0 || source >= n) return false;
+    std::vector<std::vector<int>> adjacency;
+    if (!buildTraversalAdjacency(n, edges, &adjacency)) return false;
+    trace->order.clear();
+    trace->parent.assign(static_cast<std::size_t>(n), -1);
+    trace->frontier.clear();
+    std::vector<char> discovered(static_cast<std::size_t>(n), 0);
+    std::vector<int> path;
+    std::function<void(int)> visit = [&](int vertex) {
+        discovered[static_cast<std::size_t>(vertex)] = 1;
+        trace->order.push_back(vertex);
+        path.push_back(vertex);
+        trace->frontier.push_back(path);
+        for (const int next : adjacency[static_cast<std::size_t>(vertex)]) {
+            if (discovered[static_cast<std::size_t>(next)]) continue;
+            trace->parent[static_cast<std::size_t>(next)] = vertex;
+            visit(next);
+        }
+        path.pop_back();
+    };
+    visit(source);
+    return true;
+}
+
 bool kruskal(int n, const std::vector<WeightedEdge>& edges,
              std::vector<WeightedEdge>* mst, long long* total_weight) {
     if (!mst || !total_weight || !graphSizeFits(n)) return false;

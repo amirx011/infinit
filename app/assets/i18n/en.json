@@ -5006,5 +5006,9 @@
  "step.title.update_with_the_evidence": "Update with the evidence",
  "step.note.sequential_update": "Each round reweights the previous posterior by the new likelihood and renormalises.",
  "step.title.multiply_the_branch_probabilities": "Multiply the branch probabilities",
- "check.sequential_update_matches_joint": "The sequential update equals the joint-likelihood posterior"
+ "check.sequential_update_matches_joint": "The sequential update equals the joint-likelihood posterior",
+ "topic.choice.bfs": "Breadth-first search",
+ "topic.choice.dfs": "Depth-first search",
+ "step.title.run_the_traversal": "Run the traversal",
+ "check.traversal_covers_reachable_vertices": "The traversal visits every reachable vertex once"
 }

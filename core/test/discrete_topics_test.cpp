@@ -197,6 +197,38 @@ int main() {
             {{"edges", "0-1:1,1-2:1,2-3:1,0-2:4"}, {"task", "mst"}});
     expect(r.ok && plain(r).find("3") != std::string::npos, "MST weight is 3");
 
+    // BFS and DFS traces: discovery order plus the queue or active path.
+    r = run("discrete_graph_paths", {{"n", 4}, {"source", 0}},
+            {{"edges", "0-1:1,0-2:1,1-3:1,2-3:1"}, {"task", "bfs"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "BFS from 0: visit order 0, 1, 2, 3; queue after each "
+                   "visit: [1, 2] | [2, 3] | [3] | []",
+           "BFS reports the visit order and queue trace");
+    expect(checkPassed(r, "check.traversal_covers_reachable_vertices"),
+           "BFS reaches every reachable vertex exactly once");
+
+    r = run("discrete_graph_paths", {{"n", 4}, {"source", 0}},
+            {{"edges", "2-3:1,0-2:1,1-3:1,0-1:1"}, {"task", "dfs"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "DFS from 0: visit order 0, 1, 3, 2; stack after each "
+                   "visit: [0] | [0, 1] | [0, 1, 3] | [0, 2]",
+           "DFS is deterministic for any edge order");
+    expect(checkPassed(r, "check.traversal_covers_reachable_vertices"),
+           "DFS reaches every reachable vertex exactly once");
+
+    r = run("discrete_graph_paths", {{"n", 4}, {"source", 3}},
+            {{"edges", "0-1:1,0-2:1,1-3:1,2-3:1"}, {"task", "bfs"}});
+    expect(r.ok && plain(r) ==
+                       "BFS from 3: visit order 3; queue after each visit: []",
+           "a sink-only source yields a one-vertex trace");
+
+    r = run("discrete_graph_paths", {{"n", 4}, {"source", 0}},
+            {{"edges", "0-1:1,0-9:1"}, {"task", "bfs"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a traversal refuses an out-of-range edge");
+
     r = run("discrete_graph_structure", {{"n", 4}},
             {{"edges", "0-1,1-2,2-3,3-0"}, {"task", "eulerian"}});
     expect(r.ok && plain(r).find("Eulerian circuit") != std::string::npos,
