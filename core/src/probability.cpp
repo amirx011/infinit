@@ -1215,6 +1215,39 @@ bool twoSampleTTest(const std::vector<double>& a, const std::vector<double>& b,
     return true;
 }
 
+bool pooledTTest(const std::vector<double>& a, const std::vector<double>& b,
+                 TestResult* out) {
+    if (!out) return false;
+    *out = TestResult{};
+    if (a.size() < 2 || b.size() < 2 || !allFinite(a) || !allFinite(b))
+        return false;
+    WelfordStats sa, sb;
+    for (double value : a) sa.push(value);
+    for (double value : b) sb.push(value);
+    const double df =
+        static_cast<double>(a.size() + b.size() - 2);
+    const double pooledVariance =
+        (static_cast<double>(a.size() - 1) * sa.sampleVariance() +
+         static_cast<double>(b.size() - 1) * sb.sampleVariance()) /
+        df;
+    if (!(pooledVariance > 0.0)) return false;
+    const double se =
+        std::sqrt(pooledVariance * (1.0 / static_cast<double>(a.size()) +
+                                    1.0 / static_cast<double>(b.size())));
+    if (!(se > 0.0)) return false;
+    const double t = (sa.mean - sb.mean) / se;
+    TestResult result;
+    result.ok = true;
+    result.statistic = t;
+    result.pValue = std::min(1.0, 2.0 * studentTUpperTail(std::fabs(t), df));
+    result.degreesOfFreedom = df;
+    result.estimate = sa.mean - sb.mean;
+    result.standardError = se;
+    if (!finiteTestResult(result)) return false;
+    *out = result;
+    return true;
+}
+
 bool chiSquareGoodnessOfFit(const std::vector<double>& observed,
                             const std::vector<double>& expected,
                             TestResult* out) {

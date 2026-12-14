@@ -560,6 +560,57 @@ int main() {
     expect(r.ok && r.numericValue >= 0.0 && r.numericValue <= 1.0,
            "two-sample t-test p-value");
 
+    // Sidedness, variance models, pairing and the effect size are all visible
+    // in the answer rather than implied by the default.
+    r = run("prob_ttest", {}, {{"alternative", "greater"}});
+    expectNear(r.numericValue, 0.0066177998, 1e-9,
+               "the upper-tail t-test p-value is half the two-sided one");
+    expect(hasFn(r, "alternative: greater (upper tail)") &&
+               hasFn(r, "rejection region: t > 2.1318468"),
+           "the rejection region follows the chosen side");
+    expect(hasFn(r, "effect size: large (Cohen's d = 1.8973666)"),
+           "Cohen's d uses the sample standard deviation");
+    expect(hasFn(r, "Hedges' g = 1.379903"),
+           "the small-sample effect size is corrected");
+    expect(checkPassed(r, "check.p_value_matches_decision") &&
+               checkPassed(r, "check.effect_size_sign_matches_statistic"),
+           "the sided decision and effect-size certificates pass");
+
+    r = run("prob_ttest", {}, {{"alternative", "less"}});
+    expectNear(r.numericValue, 0.9933822, 1e-7,
+               "the lower-tail p-value is the complementary tail");
+
+    r = run("prob_ttest2");
+    expect(hasFn(r, "method: Welch (unequal variances)") &&
+               hasFn(r, "effect size: medium (Cohen's d = -0.63245553)"),
+           "the two-sample default is Welch with a pooled effect size");
+    r = run("prob_ttest2", {},
+            {{"data2", "2,4,5,4,5"}, {"method", "pooled"}});
+    expectNear(r.numericValue, 0.2959993, 1e-7,
+               "the pooled t-test uses n1+n2-2 degrees of freedom");
+    expect(hasFn(r, "method: pooled (equal variances assumed)"),
+           "the pooled model is named");
+    r = run("prob_ttest2", {},
+            {{"data2", "2,4,5,4,5"}, {"method", "paired"}});
+    expectNear(r.numericValue, 0.089009343, 1e-8,
+               "the paired t-test uses the differences");
+    expect(hasFn(r, "method: paired (differences)") &&
+               hasFn(r, "effect size: large (Cohen's d = -1)"),
+           "the paired model reports the difference effect size");
+
+    r = run("prob_ttest", {}, {{"alternative", "both"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown alternative is refused");
+    r = run("prob_ttest", {{"alpha", 0.0}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a zero significance level is refused");
+    r = run("prob_ttest2", {}, {{"method", "bayes"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown two-sample model is refused");
+    r = run("prob_ttest2", {}, {{"method", "paired"}, {"data2", "2,3,4"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a paired test needs equal sample sizes");
+
     r = run("prob_chisq_gof");
     expect(r.ok, "chi-square goodness of fit runs");
     expectNear(r.numericValue, 1.7e-4, 1e-5, "goodness-of-fit p-value");

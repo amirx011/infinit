@@ -351,6 +351,18 @@ static void testStatistics() {
     expectNear(result.statistic, -2.0 * std::sqrt(3.0), 1e-12,
                "the paired t statistic");
 
+    expect(pooledTTest({1.0, 2.0, 3.0, 4.0, 5.0},
+                       {2.0, 4.0, 5.0, 4.0, 5.0}, &result),
+           "the pooled two-sample t-test runs");
+    expectNear(result.statistic, -1.11803399, 1e-8, "the pooled t statistic");
+    expectNear(result.pValue, 0.29599930, 1e-8, "the pooled p-value");
+    expectNear(result.degreesOfFreedom, 8.0, 0.0,
+               "the pooled test has n1+n2-2 df");
+    expect(!pooledTTest({1.0, 2.0},
+                        {1.0, std::numeric_limits<double>::quiet_NaN()},
+                        &result),
+           "a NaN pooled sample is refused");
+
     expect(chiSquareGoodnessOfFit({10.0, 20.0, 30.0}, {20.0, 20.0, 20.0},
                                   &result),
            "goodness of fit runs");

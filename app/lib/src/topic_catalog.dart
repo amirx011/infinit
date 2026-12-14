@@ -5720,6 +5720,8 @@ final kTopicCatalog = <String, TopicSpec>{
       _textField('data', '1,2,3,4,5', sample: true),
       _numField('mu0', '0'),
       _numField('sigma', '1'),
+      _choiceField('alternative', 'two_sided', _testSideChoices),
+      _numField('alpha', '0.05'),
     ],
     examples: ['z-test for the mean'],
   ),
@@ -5729,6 +5731,8 @@ final kTopicCatalog = <String, TopicSpec>{
     fields: [
       _textField('data', '1,2,3,4,5', sample: true),
       _numField('mu0', '0'),
+      _choiceField('alternative', 'two_sided', _testSideChoices),
+      _numField('alpha', '0.05'),
     ],
     examples: ['one-sample t-test'],
   ),
@@ -5738,6 +5742,9 @@ final kTopicCatalog = <String, TopicSpec>{
     fields: [
       _textField('data', '1,2,3,4,5', sample: true),
       _textField('data2', '2,3,4,5,6', sample: true),
+      _choiceField('method', 'welch', _twoSampleMethodChoices),
+      _choiceField('alternative', 'two_sided', _testSideChoices),
+      _numField('alpha', '0.05'),
     ],
     examples: ['two-sample t-test'],
   ),

@@ -4955,5 +4955,15 @@
  "topic.choice.method_clopper_pearson": "Clopper-Pearson",
  "topic.choice.survival": "Survival P(X > k)",
  "topic.choice.mean": "Mean",
- "topic.choice.variance": "Variance"
+ "topic.choice.variance": "Variance",
+ "topic.field.alternative": "Alternative",
+ "topic.field.alpha": "Significance level",
+ "topic.choice.side_two_sided": "Two-sided",
+ "topic.choice.side_less": "Less (lower tail)",
+ "topic.choice.side_greater": "Greater (upper tail)",
+ "topic.choice.method_welch": "Welch",
+ "topic.choice.method_pooled": "Pooled",
+ "topic.choice.method_paired": "Paired",
+ "check.p_value_matches_decision": "The p-value agrees with the rejection region",
+ "check.effect_size_sign_matches_statistic": "The effect size has the same sign as the statistic"
 }

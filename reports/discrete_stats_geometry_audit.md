@@ -139,9 +139,9 @@ steps/checks emitted with defaults, coded failures, test references
 | `prob_regression` | x, y | numeric | 1/1 | bad_arguments | 2 | 0 | 0 |
 | `prob_t` | kind | numeric (10 dp) | 1/1 | bad_arguments | 3 | 0 | 1 |
 | `prob_total` | likelihoods, priors | exact rational | 1/1 | bad_arguments | 1 | 0 | 0 |
-| `prob_ttest` | data | numeric | 1/1 | bad_arguments, not_evaluable | 1 | 0 | 0 |
-| `prob_ttest2` | data, data2 | numeric | 1/1 | bad_arguments, not_evaluable | 1 | 0 | 0 |
-| `prob_ztest` | data | numeric | 1/1 | bad_arguments, not_evaluable | 1 | 0 | 0 |
+| `prob_ttest` | alpha, alternative, data, mu0 | numeric | 2/2 | bad_arguments, not_evaluable | 1 | 0 | 0 |
+| `prob_ttest2` | alpha, alternative, data, data2, method | numeric | 2/2 | bad_arguments, not_evaluable | 1 | 0 | 0 |
+| `prob_ztest` | alpha, alternative, data, mu0, sigma | numeric | 2/2 | bad_arguments, not_evaluable | 1 | 0 | 0 |
 
 All 81 topics return `ok: true` and the PDF-verification flag `verified: true`
 with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
@@ -168,7 +168,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | --- | --- | --- |
 | `prob_describe` quartile definition choice, box plot, fences, skew/kurtosis, z-scores, histogram | **partial** | Type-7 quantiles only, mean/sd/median/Q1/Q3/range. No definition selector, five-number summary, fences, moments, frequency table or binning. |
 | Distribution pmf/pdf, CDF, survival, quantile, mean, variance, mgf, interval | **partial** | The five discrete families now accept `kind=survival` (strict upper tail), `mean` and `variance` from their closed forms, exact while the rational fits and numeric otherwise. Continuous handlers still accept only `pdf|cdf|quantile`; mgf and intervals remain open, and there is no continuity correction. |
-| `prob_ztest`, `ttest`, `ttest2` sidedness, Welch/pooled, paired, effect size, power | **partial** | One-sample z/t and two-sample t exist. `twoSampleTTest(..., false, ...)` is called with `paired=false`; no pooled/Welch choice, sidedness, paired handler, Cohen's d, power or graph. |
+| `prob_ztest`, `ttest`, `ttest2` sidedness, Welch/pooled, paired, effect size, power | **partial** | `alternative=two_sided|less|greater` recomputes the p-value from the correct tail and prints the rejection region at `alpha`. `prob_ttest2` selects Welch, pooled or paired, and every test reports Cohen's d and Hedges' g. Power, required sample size and the shaded graph are still open. |
 | `prob_chisq_gof` / `chisq_indep` expected<5 warning, contribution table | **partial** | Statistic, df and p-value only. No expected table, cell contributions or low-count warning. |
 | `prob_anova` full table, Tukey HSD, assumptions | **partial** | One-way F and p only (`TestResult`); no SS/df/MS table, post-hoc or assumptions. |
 | `prob_regression` normal equations, SE/t/R²/adj-R², intervals | **partial** | `RegressionResult` carries coefficients, standard errors, R² and residual SE, but the handler exposes only slope, intercept and R². No t-statistics, adjusted R², residual table or prediction intervals. Multiple regression exists in the library and is not exposed. |
@@ -453,6 +453,7 @@ the history of each gap remains visible.
 | `geom_triangle_solver` | Ambiguous SSA lists both triangles: the primary fields hold the first, a `solution 2` row holds the second's angles, side, area and perimeter, and `check.geom_ssa_two_solutions` verifies it against the sine rule, angle sum and triangle inequality. Impossible SSA still returns `geom_no_solution_ssa`. | `9605580` |
 | `prob_ci` | Mean intervals choose z from a supplied `sigma` or t from the sample with the reason shown; proportion intervals add Wald, Wilson and Clopper–Pearson (from `successes`/`n` or a binary sample), variance uses the chi-square interval, and the difference of means uses Welch's standard error and degrees of freedom. | `93793bc` |
 | `prob_binomial`/`geometric`/`negbinom`/`hypergeometric`/`poisson` | Each family accepts `kind=survival` for the strict upper tail (incomplete beta/gamma in the large-count path) and `kind=mean`/`variance` from its closed form, exact rationals where they fit, plus the shared choice list in the app. | `d25daf6` |
+| `prob_ztest`/`ttest`/`ttest2` | One- and two-sided alternatives recompute the p-value from the chosen tail and print the rejection region; `prob_ttest2` adds pooled and paired models beside Welch; every test reports Cohen's d, Hedges' g and a sign certificate. | pending |
 
 ### Gate after these landings
 

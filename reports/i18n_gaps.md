@@ -5,7 +5,7 @@ four fallback catalogues never show a raw key because missing values resolve to
 English, but they lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,368 such keys today (5,472 strings over four
+   English value. There are 1,378 such keys today (5,492 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
    catalogues translate the main UI, but 1,975 to 2,014 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (4,957 keys).
+- `en.json` — source language (4,967 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,10 +28,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 3,589 | 1,368 | 2,010 |
-| `es` | 3,589 | 1,368 | 1,987 |
-| `fr` | 3,589 | 1,368 | 2,014 |
-| `ru` | 3,589 | 1,368 | 1,975 |
+| `de` | 3,589 | 1,378 | 2,010 |
+| `es` | 3,589 | 1,378 | 1,987 |
+| `fr` | 3,589 | 1,378 | 2,014 |
+| `ru` | 3,589 | 1,378 | 1,975 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,
@@ -40,7 +40,7 @@ smaller groups. The Phase 2 geometry workbenches and the global surface
 workbench add topic, field, choice, step, check, warning and error strings to
 the same groups.
 
-The 1,368 missing keys are the work of recent UI work: shell, input
+The 1,378 missing keys are the work of recent UI work: shell, input
 workbench, result actions, method names and reasons, curriculum topics,
 Persian numerals and the geometry campaign workbenches. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -701,4 +701,4 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `topic.geom_polygon_clip.title` `topic.geom_polygon_clip.blurb` `topic.geom_polygon_clip.field.subject.label` `topic.geom_polygon_clip.field.window.label` `ui.type.geom_polygon_clip` `step.title.geom_clip_window` `step.note.geom_clip_window` `step.title.geom_clip_halfplanes` `step.note.geom_clip_halfplanes` `step.title.geom_clip_result` `step.note.geom_clip_result` `check.geom_clip_inside_window` `check.geom_clip_area_bounds` `check.geom_clip_subject_contains` `warning.geom_clip_degenerate`
 
 `topic.geom_convex_hull.title` `topic.geom_convex_hull.blurb` `topic.geom_convex_hull.field.points.label` `ui.type.geom_convex_hull` `step.title.geom_hull_sort` `step.note.geom_hull_sort` `step.title.geom_hull_chain` `step.note.geom_hull_chain` `step.title.geom_hull_result` `step.note.geom_hull_result` `check.geom_hull_contains_input` `check.geom_hull_convex` `check.geom_hull_vertices_from_input` `check.geom_hull_area_bound` `warning.geom_hull_duplicates` `warning.geom_hull_collinear` `warning.geom_hull_degenerate` `topic.geom_mesh_simplify.title` `topic.geom_mesh_simplify.blurb` `topic.geom_mesh_simplify.field.vertices.label` `topic.geom_mesh_simplify.field.faces.label` `topic.geom_mesh_simplify.field.target.label` `ui.type.geom_mesh_simplify` `step.title.geom_mesh_validate` `step.note.geom_mesh_validate` `step.title.geom_mesh_quadrics` `step.note.geom_mesh_quadrics` `step.title.geom_mesh_collapse` `step.note.geom_mesh_collapse` `step.title.geom_mesh_result` `step.note.geom_mesh_result` `check.geom_mesh_closed` `check.geom_mesh_consistent` `check.geom_mesh_no_degenerate_faces` `check.geom_mesh_volume_sign` `check.geom_mesh_bounds` `check.geom_mesh_reduced` `check.geom_mesh_target` `warning.geom_mesh_numeric` `warning.geom_mesh_target_unreached` `warning.geom_mesh_unchanged`
-`error.geom_nonconvex_window` `error.geom_self_intersecting_polygon` `error.invalid_number` `error.missing_argument` `check.discrete_relation_closure_contains_input` `check.discrete_relation_closure_transitive` `check.discrete_relation_flags_match` `step.note.discrete_relation_closure` `step.note.discrete_relation_matrix` `step.note.discrete_relation_order` `step.note.discrete_relation_properties` `step.title.discrete_relation_closure` `step.title.discrete_relation_matrix` `step.title.discrete_relation_order` `step.title.discrete_relation_properties` `check.discrete_crt_modulus` `check.discrete_crt_solution` `error.inconsistent_congruences` `step.note.discrete_crt_merge` `step.title.discrete_crt_merge` `check.discrete_boolean_equivalent` `check.discrete_boolean_minimal_pos` `check.discrete_boolean_minimal_sop` `step.title.discrete_boolean_forms` `step.note.discrete_boolean_forms` `step.title.discrete_boolean_minimal` `step.note.discrete_boolean_minimal` `step.title.discrete_boolean_kmap` `step.note.discrete_boolean_kmap` `step.title.discrete_boolean_equivalence` `step.note.discrete_boolean_equivalence` `check.describe_fences` `check.describe_z_scores` `check.describe_histogram_total` `step.title.describe_five_number` `step.note.describe_five_number` `step.title.describe_moments` `step.note.describe_moments` `step.title.describe_histogram` `step.note.describe_histogram` `topic.field.bin_rule` `topic.choice.quantile_inverted_cdf` `topic.choice.quantile_averaged_inverted_cdf` `topic.choice.quantile_closest_observation` `topic.choice.quantile_interpolated_inverted_cdf` `topic.choice.quantile_hazen` `topic.choice.quantile_weibull` `topic.choice.quantile_linear` `topic.choice.quantile_median_unbiased` `topic.choice.quantile_normal_unbiased` `topic.choice.bin_sturges` `topic.choice.bin_scott` `topic.choice.bin_fd` `check.geom_ssa_two_solutions` `step.title.geom_ssa_candidates` `step.note.geom_ssa_candidates` `step.title.choose_the_interval` `step.note.ci_choose_t` `step.note.ci_choose_z` `step.note.ci_choose_proportion` `step.note.ci_choose_variance` `step.note.ci_choose_difference` `check.ci_contains_estimate` `check.ci_probability_bounds` `topic.field.parameter` `topic.choice.parameter_mean` `topic.choice.parameter_proportion` `topic.choice.parameter_variance` `topic.choice.parameter_difference` `topic.choice.method_wald` `topic.choice.method_wilson` `topic.choice.method_clopper_pearson` `topic.choice.survival` `topic.choice.mean` `topic.choice.variance`
+`error.geom_nonconvex_window` `error.geom_self_intersecting_polygon` `error.invalid_number` `error.missing_argument` `check.discrete_relation_closure_contains_input` `check.discrete_relation_closure_transitive` `check.discrete_relation_flags_match` `step.note.discrete_relation_closure` `step.note.discrete_relation_matrix` `step.note.discrete_relation_order` `step.note.discrete_relation_properties` `step.title.discrete_relation_closure` `step.title.discrete_relation_matrix` `step.title.discrete_relation_order` `step.title.discrete_relation_properties` `check.discrete_crt_modulus` `check.discrete_crt_solution` `error.inconsistent_congruences` `step.note.discrete_crt_merge` `step.title.discrete_crt_merge` `check.discrete_boolean_equivalent` `check.discrete_boolean_minimal_pos` `check.discrete_boolean_minimal_sop` `step.title.discrete_boolean_forms` `step.note.discrete_boolean_forms` `step.title.discrete_boolean_minimal` `step.note.discrete_boolean_minimal` `step.title.discrete_boolean_kmap` `step.note.discrete_boolean_kmap` `step.title.discrete_boolean_equivalence` `step.note.discrete_boolean_equivalence` `check.describe_fences` `check.describe_z_scores` `check.describe_histogram_total` `step.title.describe_five_number` `step.note.describe_five_number` `step.title.describe_moments` `step.note.describe_moments` `step.title.describe_histogram` `step.note.describe_histogram` `topic.field.bin_rule` `topic.choice.quantile_inverted_cdf` `topic.choice.quantile_averaged_inverted_cdf` `topic.choice.quantile_closest_observation` `topic.choice.quantile_interpolated_inverted_cdf` `topic.choice.quantile_hazen` `topic.choice.quantile_weibull` `topic.choice.quantile_linear` `topic.choice.quantile_median_unbiased` `topic.choice.quantile_normal_unbiased` `topic.choice.bin_sturges` `topic.choice.bin_scott` `topic.choice.bin_fd` `check.geom_ssa_two_solutions` `step.title.geom_ssa_candidates` `step.note.geom_ssa_candidates` `step.title.choose_the_interval` `step.note.ci_choose_t` `step.note.ci_choose_z` `step.note.ci_choose_proportion` `step.note.ci_choose_variance` `step.note.ci_choose_difference` `check.ci_contains_estimate` `check.ci_probability_bounds` `topic.field.parameter` `topic.choice.parameter_mean` `topic.choice.parameter_proportion` `topic.choice.parameter_variance` `topic.choice.parameter_difference` `topic.choice.method_wald` `topic.choice.method_wilson` `topic.choice.method_clopper_pearson` `topic.choice.survival` `topic.choice.mean` `topic.choice.variance` `topic.field.alternative` `topic.field.alpha` `topic.choice.side_two_sided` `topic.choice.side_less` `topic.choice.side_greater` `topic.choice.method_welch` `topic.choice.method_pooled` `topic.choice.method_paired` `check.p_value_matches_decision` `check.effect_size_sign_matches_statistic`

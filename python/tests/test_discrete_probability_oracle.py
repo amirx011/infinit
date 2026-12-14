@@ -539,10 +539,55 @@ def test_hypothesis_tests_match_scipy(engine: Engine) -> None:
     close(value(topic(engine, "prob_ttest", data="1,2,3,4,5", mu0=0)),
           stats.ttest_1samp(sample, 0).pvalue)
 
+    for alternative in ("less", "greater"):
+        close(value(topic(engine, "prob_ttest", data="1,2,3,4,5", mu0=0,
+                          alternative=alternative)),
+              stats.ttest_1samp(sample, 0,
+                                alternative=alternative).pvalue)
+        close(value(topic(engine, "prob_ztest", data="1,2,3,4,5", mu0=0,
+                          sigma=1, alternative=alternative)),
+              stats.norm.cdf(np.mean(sample) / (1 / np.sqrt(5)))
+              if alternative == "less"
+              else stats.norm.sf(np.mean(sample) / (1 / np.sqrt(5))))
+
+    d = np.mean(sample) / np.std(sample, ddof=1)
+    one = topic(engine, "prob_ttest", data="1,2,3,4,5", mu0=0)
+    check(one)
+    assert f"Cohen's d = {d:.8g}" in " ".join(one["functions"])
+    assert f"Hedges' g = {d * (1 - 3 / (4 * len(sample) - 9)):.8g}" \
+        in " ".join(one["functions"])
+
     a = [1, 2, 3, 4, 5]
     b = [2, 3, 4, 5, 6]
     close(value(topic(engine, "prob_ttest2", data="1,2,3,4,5", data2="2,3,4,5,6")),
           stats.ttest_ind(a, b, equal_var=False).pvalue)
+    close(value(topic(engine, "prob_ttest2", data="1,2,3,4,5",
+                      data2="2,3,4,5,6", method="pooled")),
+          stats.ttest_ind(a, b, equal_var=True).pvalue)
+    paired_b = [2, 4, 5, 4, 5]
+    close(value(topic(engine, "prob_ttest2", data="1,2,3,4,5",
+                      data2="2,4,5,4,5", method="paired")),
+          stats.ttest_rel(a, paired_b).pvalue)
+    for alternative in ("less", "greater"):
+        close(value(topic(engine, "prob_ttest2", data="1,2,3,4,5",
+                          data2="2,3,4,5,6", method="pooled",
+                          alternative=alternative)),
+              stats.ttest_ind(a, b, equal_var=True,
+                              alternative=alternative).pvalue)
+
+    # Cohen's d for two independent samples uses the pooled standard
+    # deviation, independent of which variance model the test assumes.
+    a_arr, b_arr = np.array(a, dtype=float), np.array(b, dtype=float)
+    pooled = np.sqrt(((len(a) - 1) * np.var(a_arr, ddof=1)
+                      + (len(b) - 1) * np.var(b_arr, ddof=1))
+                     / (len(a) + len(b) - 2))
+    d2 = (a_arr.mean() - b_arr.mean()) / pooled
+    two = topic(engine, "prob_ttest2", data="1,2,3,4,5",
+                data2="2,3,4,5,6")
+    check(two)
+    assert f"Cohen's d = {d2:.8g}" in " ".join(two["functions"])
+    assert f"Hedges' g = {d2 * (1 - 3 / (4 * (len(a) + len(b)) - 9)):.8g}" \
+        in " ".join(two["functions"])
 
     observed = [10, 20, 30, 40]
     expected = [25, 25, 25, 25]

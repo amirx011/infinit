@@ -255,3 +255,15 @@ const _proportionMethodChoices = [
   TopicChoice('wald', 'topic.choice.method_wald'),
   TopicChoice('clopper_pearson', 'topic.choice.method_clopper_pearson'),
 ];
+
+const _testSideChoices = [
+  TopicChoice('two_sided', 'topic.choice.side_two_sided'),
+  TopicChoice('less', 'topic.choice.side_less'),
+  TopicChoice('greater', 'topic.choice.side_greater'),
+];
+
+const _twoSampleMethodChoices = [
+  TopicChoice('welch', 'topic.choice.method_welch'),
+  TopicChoice('pooled', 'topic.choice.method_pooled'),
+  TopicChoice('paired', 'topic.choice.method_paired'),
+];

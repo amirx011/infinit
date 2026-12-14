@@ -310,26 +310,147 @@ Result regressionTopic(const TopicRequest& req) {
 
 // ------------------------------------------------------------ hypothesis tests
 
-Result testAnswer(Result& r, const TestResult& test, const std::string& statisticName) {
+enum class TestSide { TwoSided, Less, Greater };
+
+bool parseTestSide(const TopicRequest& req, TestSide* out) {
+    const std::string text = lowerCopy(req.text("alternative", "two_sided"));
+    if (text == "two_sided" || text == "two-sided" || text == "two") {
+        *out = TestSide::TwoSided;
+        return true;
+    }
+    if (text == "less" || text == "left" || text == "lower") {
+        *out = TestSide::Less;
+        return true;
+    }
+    if (text == "greater" || text == "right" || text == "upper") {
+        *out = TestSide::Greater;
+        return true;
+    }
+    return false;
+}
+
+std::string sideName(TestSide side) {
+    switch (side) {
+        case TestSide::Less:
+            return "less (lower tail)";
+        case TestSide::Greater:
+            return "greater (upper tail)";
+        default:
+            return "two-sided";
+    }
+}
+
+double sidedPValue(const TestResult& test, TestSide side, bool normal) {
+    if (side == TestSide::TwoSided) return test.pValue;
+    const double cdf = normal
+                           ? infinit::probability::normalCdf(test.statistic)
+                           : infinit::probability::studentTCdf(
+                                 test.statistic, test.degreesOfFreedom);
+    const double p = side == TestSide::Less ? cdf : 1.0 - cdf;
+    return std::max(0.0, std::min(1.0, p));
+}
+
+Result testAnswer(Result& r, const TestResult& test, const std::string& statisticName,
+                  bool symmetric = false,
+                  TestSide side = TestSide::TwoSided, bool normal = false,
+                  double alpha = 0.05,
+                  const std::vector<std::string>& extras = {}) {
     if (!test.ok || !std::isfinite(test.statistic) || !std::isfinite(test.pValue)) {
         return codedFailure("not_evaluable");
     }
+    if (symmetric && !(alpha > 0.0 && alpha < 1.0))
+        return codedFailure("bad_arguments");
+    const double p = symmetric ? sidedPValue(test, side, normal) : test.pValue;
     addStep(r, "step.title.compute_the_statistic",
             Sym(statisticName + ",  df = " + formatNumber(test.degreesOfFreedom, 6, 0.0)),
             "step.note.no_elementary_closed_form");
     std::ostringstream plain;
     plain << statisticName << " = " << formatNumber(test.statistic, 8, 0.0)
-          << ", p = " << formatNumber(test.pValue, 8, 0.0);
+          << ", p = " << formatNumber(p, 8, 0.0);
     r.closedForm = false;
     r.hasNumeric = true;
-    r.numericValue = test.pValue;
+    r.numericValue = p;
     r.solution = Sym(plain.str());
     r.solutionLatex =
         statisticName + " = " + formatNumber(test.statistic, 8, 0.0) +
-        ",\\quad p = " + formatNumber(test.pValue, 8, 0.0);
-    addCheck(r, "check.probability_is_valid",
-             test.pValue >= 0.0 && test.pValue <= 1.0);
+        ",\\quad p = " + formatNumber(p, 8, 0.0);
+    addCheck(r, "check.probability_is_valid", p >= 0.0 && p <= 1.0);
+
+    if (symmetric) {
+        r.functions.push_back("alternative: " + sideName(side));
+        const double quantile =
+            side == TestSide::TwoSided
+                ? (normal ? infinit::probability::normalQuantile(1.0 - alpha / 2.0)
+                          : infinit::probability::studentTQuantile(
+                                1.0 - alpha / 2.0, test.degreesOfFreedom))
+                : (normal ? infinit::probability::normalQuantile(1.0 - alpha)
+                          : infinit::probability::studentTQuantile(
+                                1.0 - alpha, test.degreesOfFreedom));
+        const std::string region =
+            side == TestSide::TwoSided
+                ? "|" + statisticName + "| > " + formatNumber(quantile, 8, 0.0)
+                : (side == TestSide::Less
+                       ? statisticName + " < -" + formatNumber(quantile, 8, 0.0)
+                       : statisticName + " > " + formatNumber(quantile, 8, 0.0));
+        r.functions.push_back("critical value = " + formatNumber(quantile, 8, 0.0) +
+                              " at alpha = " + formatNumber(alpha, 4, 0.0));
+        r.functions.push_back("rejection region: " + region);
+        const bool rejected =
+            side == TestSide::TwoSided
+                ? std::fabs(test.statistic) > quantile
+                : (side == TestSide::Less ? test.statistic < -quantile
+                                          : test.statistic > quantile);
+        addCheck(r, "check.p_value_matches_decision",
+                 std::fabs(p - alpha) < 1e-12 || (p <= alpha) == rejected);
+    }
+    for (const std::string& line : extras) r.functions.push_back(line);
     return r;
+}
+
+std::string effectMagnitude(double d) {
+    const double magnitude = std::fabs(d);
+    if (magnitude < 0.2) return "negligible";
+    if (magnitude < 0.5) return "small";
+    if (magnitude < 0.8) return "medium";
+    return "large";
+}
+
+void addEffectSize(Result& r, double d, double totalSize, double statistic) {
+    if (!std::isfinite(d)) return;
+    r.functions.push_back("effect size: " + effectMagnitude(d) +
+                          " (Cohen's d = " + formatNumber(d, 8, 0.0) + ")");
+    const double correction =
+        totalSize > 2.0 ? 1.0 - 3.0 / (4.0 * totalSize - 9.0) : 1.0;
+    r.functions.push_back("Hedges' g = " +
+                          formatNumber(d * correction, 8, 0.0));
+    addCheck(r, "check.effect_size_sign_matches_statistic",
+             (d > 0.0) == (statistic > 0.0) || d == 0.0 || statistic == 0.0);
+}
+
+bool sampleEffectSize(const std::vector<double>& sample, double nullMean,
+                      double* d) {
+    WelfordStats stats;
+    for (const double value : sample) stats.push(value);
+    const double sd = stats.sampleSd();
+    if (!(sd > 0.0)) return false;
+    *d = (stats.mean - nullMean) / sd;
+    return std::isfinite(*d);
+}
+
+bool pooledEffectSize(const std::vector<double>& a, const std::vector<double>& b,
+                      double* d) {
+    if (a.size() < 2 || b.size() < 2) return false;
+    WelfordStats sa, sb;
+    for (const double value : a) sa.push(value);
+    for (const double value : b) sb.push(value);
+    const double df = static_cast<double>(a.size() + b.size() - 2);
+    const double pooledVariance =
+        (static_cast<double>(a.size() - 1) * sa.sampleVariance() +
+         static_cast<double>(b.size() - 1) * sb.sampleVariance()) /
+        df;
+    if (!(pooledVariance > 0.0)) return false;
+    *d = (sa.mean - sb.mean) / std::sqrt(pooledVariance);
+    return std::isfinite(*d);
 }
 
 Result zTestTopic(const TopicRequest& req) {
@@ -340,12 +461,20 @@ Result zTestTopic(const TopicRequest& req) {
     }
     const double mu0 = req.number("mu0", 0.0);
     const double sigma = req.number("sigma", 1.0);
-    if (sample.size() < 2 || !(sigma > 0.0)) return codedFailure("bad_arguments");
+    const double alpha = req.number("alpha", 0.05);
+    TestSide side;
+    if (sample.size() < 2 || !(sigma > 0.0) || !parseTestSide(req, &side))
+        return codedFailure("bad_arguments");
     TestResult test;
     if (!infinit::probability::zTest(sample, mu0, sigma, &test)) {
         return codedFailure("not_evaluable");
     }
-    return testAnswer(r, test, "z");
+    Result out = testAnswer(r, test, "z", true, side, true, alpha);
+    double d = 0.0;
+    if (sampleEffectSize(sample, mu0, &d))
+        addEffectSize(out, d, static_cast<double>(sample.size()),
+                      test.statistic);
+    return out;
 }
 
 Result tTestOneTopic(const TopicRequest& req) {
@@ -355,12 +484,20 @@ Result tTestOneTopic(const TopicRequest& req) {
         return codedFailure("bad_arguments");
     }
     const double mu0 = req.number("mu0", 0.0);
-    if (sample.size() < 2) return codedFailure("bad_arguments");
+    const double alpha = req.number("alpha", 0.05);
+    TestSide side;
+    if (sample.size() < 2 || !parseTestSide(req, &side))
+        return codedFailure("bad_arguments");
     TestResult test;
     if (!infinit::probability::oneSampleTTest(sample, mu0, &test)) {
         return codedFailure("not_evaluable");
     }
-    return testAnswer(r, test, "t");
+    Result out = testAnswer(r, test, "t", true, side, false, alpha);
+    double d = 0.0;
+    if (sampleEffectSize(sample, mu0, &d))
+        addEffectSize(out, d, static_cast<double>(sample.size()),
+                      test.statistic);
+    return out;
 }
 
 Result tTestTwoTopic(const TopicRequest& req) {
@@ -370,12 +507,42 @@ Result tTestTwoTopic(const TopicRequest& req) {
         !parseDoubleList(req.listText("data2", "2,3,4,5,6"), &b)) {
         return codedFailure("bad_arguments");
     }
-    if (a.size() < 2 || b.size() < 2) return codedFailure("bad_arguments");
-    TestResult test;
-    if (!infinit::probability::twoSampleTTest(a, b, false, &test)) {
-        return codedFailure("not_evaluable");
+    const double alpha = req.number("alpha", 0.05);
+    const std::string method = lowerCopy(req.text("method", "welch"));
+    TestSide side;
+    if (a.size() < 2 || b.size() < 2 || !parseTestSide(req, &side) ||
+        (method != "welch" && method != "pooled" && method != "paired")) {
+        return codedFailure("bad_arguments");
     }
-    return testAnswer(r, test, "t");
+    TestResult test;
+    const bool paired = method == "paired";
+    if (paired && a.size() != b.size())
+        return codedFailure("bad_arguments");
+    const bool ok =
+        method == "pooled"
+            ? infinit::probability::pooledTTest(a, b, &test)
+            : infinit::probability::twoSampleTTest(a, b, paired, &test);
+    if (!ok) return codedFailure("not_evaluable");
+
+    const std::string label = method == "welch"
+                                  ? "Welch (unequal variances)"
+                                  : (method == "pooled"
+                                         ? "pooled (equal variances assumed)"
+                                         : "paired (differences)");
+    Result out = testAnswer(r, test, "t", true, side, false, alpha,
+                            {"method: " + label});
+    double d = 0.0;
+    if (paired) {
+        std::vector<double> difference(a.size());
+        for (std::size_t i = 0; i < a.size(); ++i)
+            difference[i] = a[i] - b[i];
+        if (sampleEffectSize(difference, 0.0, &d))
+            addEffectSize(out, d, static_cast<double>(a.size()), test.statistic);
+    } else if (pooledEffectSize(a, b, &d)) {
+        addEffectSize(out, d, static_cast<double>(a.size() + b.size()),
+                      test.statistic);
+    }
+    return out;
 }
 
 Result chiSquareGofTopic(const TopicRequest& req) {

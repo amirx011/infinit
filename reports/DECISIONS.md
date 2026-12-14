@@ -1342,3 +1342,18 @@ choice list. Survival is the strict upper tail `P(X > k)`, evaluated exactly
 from the complement CDF while the rational fits and through the incomplete
 beta/gamma otherwise. Mean and variance use each family's closed form, so they
 stay exact for any admissible parameter instead of summing the support.
+
+## D-127 — Hypothesis tests name the tail and the variance model
+
+`prob_ztest`, `prob_ttest` and `prob_ttest2` accept
+`alternative=two_sided|less|greater`. The library still returns the two-sided
+p-value; the handler recomputes the requested tail from the statistic and the
+degrees of freedom using the normal or Student's t CDF, so a monotone
+transformation never changes the decision. The answer prints the alternative,
+the critical value at `alpha` (default 0.05) and the rejection region.
+
+`prob_ttest2` now selects `method=welch|pooled|paired`. Pooled uses the
+equal-variance standard error and `n1+n2-2` degrees of freedom; paired tests the
+differences and needs equal lengths. All three tests report Cohen's d and the
+small-sample Hedges' g, with a check that the effect size has the statistic's
+sign. Power and sample-size planning remain a later slice.

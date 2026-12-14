@@ -600,6 +600,14 @@ void main() {
     expect(mean.ok, isTrue);
     expect(mean.numericValue, closeTo(2.5, 1e-12));
 
+    final pooled = await engine.topicAsync(
+      'prob_ttest2',
+      params: {'method': 'pooled', 'alternative': 'greater'},
+    );
+    expect(pooled.ok, isTrue);
+    expect(pooled.numericValue, closeTo(0.8267032465, 1e-9));
+    expect(pooled.functions, contains(contains('pooled')));
+
     // Number-theory fields travel as text, so a 64-bit modulus keeps all of
     // its digits instead of being rounded through a double.
     final inverse = await engine.topicAsync(

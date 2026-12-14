@@ -4955,5 +4955,15 @@
  "topic.choice.method_clopper_pearson": "کلوپر-پیرسون",
  "topic.choice.survival": "تابع بقا P(X > k)",
  "topic.choice.mean": "میانگین",
- "topic.choice.variance": "واریانس"
+ "topic.choice.variance": "واریانس",
+ "topic.field.alternative": "فرض مقابل",
+ "topic.field.alpha": "سطح معناداری",
+ "topic.choice.side_two_sided": "دوطرفه",
+ "topic.choice.side_less": "کمتر (دامنهٔ پایین)",
+ "topic.choice.side_greater": "بیشتر (دامنهٔ بالا)",
+ "topic.choice.method_welch": "ولش",
+ "topic.choice.method_pooled": "تجمیعی",
+ "topic.choice.method_paired": "زوجی",
+ "check.p_value_matches_decision": "مقدار p با ناحیهٔ رد سازگار است.",
+ "check.effect_size_sign_matches_statistic": "اندازهٔ اثر همان علامت آمارهٔ آزمون را دارد."
 }

@@ -188,6 +188,10 @@ bool oneSampleTTest(const std::vector<double>& sample, double nullMean,
                     TestResult* out);
 bool twoSampleTTest(const std::vector<double>& a, const std::vector<double>& b,
                     bool paired, TestResult* out);
+/// Two-sample t-test assuming equal population variances: the pooled standard
+/// deviation and n1+n2-2 degrees of freedom.
+bool pooledTTest(const std::vector<double>& a, const std::vector<double>& b,
+                 TestResult* out);
 bool chiSquareGoodnessOfFit(const std::vector<double>& observed,
                             const std::vector<double>& expected,
                             TestResult* out);
