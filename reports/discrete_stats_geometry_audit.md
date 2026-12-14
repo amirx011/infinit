@@ -470,7 +470,7 @@ the history of each gap remains visible.
 | CRT Euclid tables | Every merge prints the division chain for its reduced pair; contradictory systems name both residues and the gcd. | `dec94b3` |
 | Restricted partitions | Distinct, odd and at-most-k counts with Ferrers/Young diagrams and their conjugates. | `0f1568a` |
 | Surface theorem cards | Lines of curvature, Dupin indicatrix, Meusnier and Euler, each tied to a printed value and check. | `a4112d5` |
-| Geodesic closed form and RK4 error | Sphere Clairaut invariant, cylinder straight-line solution and the h vs h/2 endpoint difference. | pending |
+| Geodesic closed form and RK4 error | Sphere Clairaut invariant, cylinder straight-line solution and the h vs h/2 endpoint difference. | `b2c147d` |
 
 ### Gate after these landings
 
