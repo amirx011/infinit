@@ -475,7 +475,7 @@ the history of each gap remains visible.
 | Prim and residual cut | Prim tree with its order, per-edge flow, and the minimum cut read from the residual network. | `1d6d02d` |
 | Exact rational regression | Rational coefficients, R² and normal-equation check alongside the numeric fit. | `e37739d` |
 | Forced recurrences | Polynomial times r^n forcing with the root-multiplicity shift and exact verification. | `aef6421` |
-| B-splines and NURBS | Cox–de Boor basis, de Boor evaluation, Böhm knot insertion, Bézier extraction and degree elevation, checked exactly, plus sampled basis functions for the app chart. | pending |
+| B-splines and NURBS | Cox–de Boor basis, de Boor evaluation, Böhm knot insertion, Bézier extraction and degree elevation, checked exactly, plus sampled basis functions for the app chart. | `0829918` |
 
 ### Gate after these landings
 
@@ -485,27 +485,19 @@ the history of each gap remains visible.
 | Gate | Baseline (§2) | Now |
 | --- | --- | --- |
 | Native `ctest` | 277/277 | **277/277** |
-| Python `pytest` | 806 passed, 5 skipped | **830 passed, 5 skipped** |
+| Python `pytest` | 806 passed, 5 skipped | **832 passed, 5 skipped** |
 | ODE oracle | 68 passed, 1 skipped | **68 passed, 1 skipped** |
 | LaTeX oracle | 324/324 | **324/324** |
-| Flutter | 695 passed, 13 skipped | **699 passed, 13 skipped** |
+| Flutter | 695 passed, 13 skipped | **702 passed, 13 skipped** |
 | Audits | 10/10 | **10/10** |
 
 No count dropped.
 
 ### Still open in Phase 1
 
-- `discrete_recurrence`: polynomial/exponential forcing, complex roots of order
-  greater than two, Master theorem and Akra–Bazzi.
-- `discrete_stirling`: recurrence table and the falling/rising-factorial
-  identity (kind and sign selectors exist).
-- `discrete_partitions`: distinct/odd/at-most-k restrictions and Ferrers
-  diagrams.
-- `discrete_isprime`/`factorize`: state the 64-bit limit in the output and add
-  Carmichael/pseudoprime notes; arbitrary precision remains absent.
-- Graph workbenches: Prim's algorithm and residual/min-cut output.
-- Distribution workbenches: survival, mean, variance, mgf and interval
-  probability for every family; continuity correction.
-- Statistical tests: exact rational regression output and multiple regression.
-- Geometry: general B-splines/NURBS, lines of curvature, Dupin indicatrix,
-  Meusnier/Euler cards, closed-form geodesics on the sphere and cylinder.
+- `discrete_recurrence`: complex characteristic roots of order greater than
+  two, Master theorem and Akra–Bazzi.
+- `prob_ztest`/`ttest`/`ttest2`: the shaded p-value graph.
+- `prob_regression`: expose the existing multiple-regression library
+  (Phase 2 workbench).
+- Arbitrary-precision arithmetic beyond the documented 64-bit integer range.
