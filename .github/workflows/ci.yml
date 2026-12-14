@@ -77,7 +77,10 @@ jobs:
 
       - name: Analyze
         working-directory: app
-        run: flutter analyze
+        # Info-level lints are not failures; warnings and errors still are.
+        # This matches scripts/run_tests.sh and keeps the gate meaningful on
+        # Flutter versions whose analyzer defaults differ.
+        run: flutter analyze --no-fatal-infos
 
       # The scanner now lives in the same library, and the widget suite reads
       # through it. Without OpenCV the engine still builds, but the scanner
