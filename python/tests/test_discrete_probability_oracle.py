@@ -109,6 +109,35 @@ def test_counting_matches_sympy(engine: Engine) -> None:
     assert exact(topic(engine, "discrete_partitions", n=20)) == sp.partition(20)
 
 
+def test_stirling_table_and_identities_match_sympy(engine: Engine) -> None:
+    for n, k, kind in ((6, 3, "second"), (6, 3, "first"),
+                       (7, 3, "first_unsigned"), (9, 4, "second"),
+                       (8, 5, "first")):
+        result = topic(engine, "discrete_stirling", n=n, k=k, kind=kind)
+        check(result)
+        if kind == "second":
+            expected = [sp.functions.combinatorial.numbers.stirling(n, j, kind=2)
+                        for j in range(k + 1)]
+            symbol = "S"
+        else:
+            magnitude = [abs(sp.functions.combinatorial.numbers.stirling(n, j, kind=1))
+                         for j in range(k + 1)]
+            if kind == "first_unsigned":
+                expected = magnitude
+                symbol = "c"
+            else:
+                expected = [(-1) ** (n - j) * value
+                            for j, value in enumerate(magnitude)]
+                symbol = "s"
+        assert exact(result) == expected[k]
+        row = next(entry for entry in result["functions"]
+                   if entry.startswith(f"{symbol}({n}, 0..{k}) ="))
+        assert [int(token) for token in row.split("=", 1)[1].split(",")] == expected
+        # The identity check is present for small n and passes.
+        assert any(item.get("name_key") == "check.discrete_stirling_factorial"
+                   and item["ok"] for item in result["checks"])
+
+
 def test_recurrence_matches_sympy(engine: Engine) -> None:
     # Fibonacci: a_n = a_{n-1} + a_{n-2}, a_0 = 0, a_1 = 1.
     result = topic(engine, "discrete_recurrence", coeffs="1,1", initials="0,1", index=10)

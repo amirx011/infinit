@@ -1507,3 +1507,16 @@ guides. The degrees of freedom come from the sample sizes: `n - 1` one-sample
 and paired, `n1 + n2 - 2` pooled, Welch–Satterthwaite for Welch. The chart is
 silent when the engine refuses the request, and the window expands to keep a
 large statistic visible.
+
+## D-140 — Stirling numbers show their recurrence row and factorial identity
+
+`discrete_stirling` accepts `kind=second|first|first_unsigned`. The unsigned
+convention is the absolute value of the signed first-kind number (the number of
+permutations with exactly `k` cycles). Besides the exact answer, the topic
+prints the requested row of the defining recurrence (all rows when `n <= 12`,
+the last three for larger `n`, and an explicit omission when a cell does not
+fit in 64 bits) and two checks: the value rebuilt from its two adjacent library
+values, and the factorial identity expanded coefficient by coefficient for
+`n <= 12` — `(x)_n = sum s(n,k) x^k`, the rising factorial for the unsigned
+convention, and `x^n = sum S(n,k) (x)_k` for the second kind. An unknown `kind`
+is `bad_arguments`; no previously accepted input changes meaning.

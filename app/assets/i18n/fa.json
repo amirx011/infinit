@@ -5025,5 +5025,8 @@
  "check.tukey_p_values": "هر p-value توکی یک احتمال است",
  "check.tukey_intervals": "هر بازهٔ توکی اختلاف میانگین خود را در بر می‌گیرد",
  "plot.rejection_region": "ناحیهٔ رد",
- "plot.observed_statistic": "آمارهٔ مشاهده‌شده"
+ "plot.observed_statistic": "آمارهٔ مشاهده‌شده",
+ "topic.choice.first_kind_unsigned": "نوع اول (بدون علامت)",
+ "check.discrete_stirling_recurrence": "مقدار در رابطهٔ بازگشتی تعریف‌کننده صدق می‌کند",
+ "check.discrete_stirling_factorial": "اتحاد فاکتوریل جمله‌به‌جمله باز می‌شود"
 }

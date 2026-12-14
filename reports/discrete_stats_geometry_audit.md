@@ -154,7 +154,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | Plan item | Status | Evidence |
 | --- | --- | --- |
 | `discrete_recurrence` any order, distinct/repeated/complex roots | **partial** | `core/src/discrete/recurrences.inc` handles repeated roots of any order, but complex conjugate roots only for order 2. No polynomial/exponential forcing, no Master theorem/Akra–Bazzi. The final check is a hardcoded `true`, not a substitution of the returned sequence. |
-| `discrete_stirling` both kinds, signed/unsigned, table, factorial identity | **partial** | `stirlingTopic` supports first/second kind and sign convention, one line of formula only. No recurrence table, no falling/rising-factorial identity. |
+| `discrete_stirling` both kinds, signed/unsigned, table, factorial identity | **present** | `kind=second|first|first_unsigned`; the requested row of the defining recurrence is printed (all rows for `n <= 12`, the last three otherwise, omitted when a cell exceeds 64 bits), and two checks verify the adjacent-term recurrence and the falling/rising-factorial identity coefficient by coefficient. |
 | `discrete_partitions` restricted partitions, Ferrers diagram | **partial** | Only `p(n)` via Euler's pentagonal recurrence; no distinct/odd/at-most-k restrictions, no diagram. |
 | `discrete_crt` non-coprime, extended-Euclid steps | **partial** | `solveGeneralCRT` handles non-coprime systems and reports unsolvable ones only as `bad_arguments`; no reason and no per-inverse Euclid table. |
 | `discrete_isprime` / `factorize` deterministic Miller–Rabin, Pollard rho, limits | **partial** | Deterministic 64-bit Miller–Rabin with the seven bases and Pollard–Brent are implemented (`core/src/discrete/modular_math.inc`). The step names the methods but no size limit is stated; no Carmichael/pseudoprime explanation. Beyond-64-bit is absent. |
@@ -466,6 +466,7 @@ the history of each gap remains visible.
 | Graph relaxation traces | `task=bellman_ford` prints the distance vector after every pass; `task=floyd` prints the all-pairs matrix. Both report negative cycles through the answer and a failed check. | `d6bad80` |
 | Tukey HSD | `prob_anova` `posthoc=tukey` prints every pairwise difference, Tukey SE, q, p and the family-wise interval; the studentized range CDF is 48-node Gauss–Legendre quadrature. | `9172f7e` |
 | Test rejection graph | The z/t test pages shade the rejecting tails of the null density at the engine's own critical value and mark the observed statistic; the window expands to include it. | `830d682` |
+| Stirling recurrence table | `kind=first_unsigned` adds the cycle-number convention; the recurrence row and the factorial identity are printed and checked. | pending |
 
 ### Gate after these landings
 
@@ -475,10 +476,10 @@ the history of each gap remains visible.
 | Gate | Baseline (§2) | Now |
 | --- | --- | --- |
 | Native `ctest` | 277/277 | **277/277** |
-| Python `pytest` | 806 passed, 5 skipped | **823 passed, 5 skipped** |
+| Python `pytest` | 806 passed, 5 skipped | **829 passed, 5 skipped** |
 | ODE oracle | 68 passed, 1 skipped | **68 passed, 1 skipped** |
 | LaTeX oracle | 324/324 | **324/324** |
-| Flutter | 695 passed, 13 skipped | **695 passed, 13 skipped** |
+| Flutter | 695 passed, 13 skipped | **699 passed, 13 skipped** |
 | Audits | 10/10 | **10/10** |
 
 No count dropped.

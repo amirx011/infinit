@@ -5025,5 +5025,8 @@
  "check.tukey_p_values": "Every Tukey p-value is a probability",
  "check.tukey_intervals": "Every Tukey interval contains its mean difference",
  "plot.rejection_region": "Rejection region",
- "plot.observed_statistic": "Observed statistic"
+ "plot.observed_statistic": "Observed statistic",
+ "topic.choice.first_kind_unsigned": "First kind (unsigned)",
+ "check.discrete_stirling_recurrence": "The value satisfies its defining recurrence",
+ "check.discrete_stirling_factorial": "The factorial identity expands coefficient by coefficient"
 }

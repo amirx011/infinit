@@ -70,6 +70,31 @@ int main() {
     expect(r.ok && plain(r) == "90", "S(6,3) = 90");
     r = run("discrete_stirling", {{"n", 6}, {"k", 3}}, {{"kind", "first"}});
     expect(r.ok && plain(r) == "-225", "s(6,3) = -225 (signed)");
+    expect(hasFn(r, "s(6, 0..3) = 0, -120, 274, -225"),
+           "the signed recurrence table ends at the requested row");
+    expect(checkPassed(r, "check.discrete_stirling_recurrence") &&
+               checkPassed(r, "check.discrete_stirling_factorial"),
+           "the signed value obeys the recurrence and the falling factorial");
+
+    r = run("discrete_stirling", {{"n", 6}, {"k", 3}},
+            {{"kind", "first_unsigned"}});
+    expect(r.ok && plain(r) == "225", "c(6,3) = 225 (unsigned)");
+    expect(hasFn(r, "c(6, 0..3) = 0, 120, 274, 225"),
+           "the unsigned recurrence table is positive");
+    expect(checkPassed(r, "check.discrete_stirling_factorial"),
+           "the rising factorial identity is verified");
+
+    r = run("discrete_stirling", {{"n", 7}, {"k", 3}},
+            {{"kind", "second"}});
+    expect(r.ok && hasFn(r, "S(7, 0..3) = 0, 1, 63, 301") &&
+               checkPassed(r, "check.discrete_stirling_recurrence") &&
+               checkPassed(r, "check.discrete_stirling_factorial"),
+           "the second-kind row matches x^n = sum S(n,k) (x)_k");
+
+    r = run("discrete_stirling", {{"n", 6}, {"k", 3}},
+            {{"kind", "bogus"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown Stirling kind is refused");
 
     r = run("discrete_bell", {{"n", 8}});
     expect(r.ok && plain(r) == "4140", "B(8) = 4140");

@@ -220,6 +220,7 @@ const _normalKindChoices = [
 const _stirlingKindChoices = [
   TopicChoice('second', 'topic.choice.second_kind'),
   TopicChoice('first', 'topic.choice.first_kind'),
+  TopicChoice('first_unsigned', 'topic.choice.first_kind_unsigned'),
 ];
 
 const _graphTaskChoices = [
