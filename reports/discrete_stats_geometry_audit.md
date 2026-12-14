@@ -461,7 +461,7 @@ the history of each gap remains visible.
 | `prob_ztest`/`ttest`/`ttest2` | Print normal-approximation power at the observed effect and the sample size needed for 80% power; the z-test uses the known sigma, and two-sample planning is per group. | `626d848` |
 | Continuous distributions | Add `survival`, `mean`, `variance`, `mgf` and `interval` to normal, gamma, beta, chi-square, Student t and F, with coded undefined moments and divergent/nonexistent MGFs. | `db35934` |
 | Binomial/Poisson normal approximation | `kind=normal_approx` with a `correction` switch and a `tail` selector, printing the half-step-adjusted z. | `1828abd` |
-| Bayesian sequential update | `prob_bayes` and `prob_total` accept `evidence` rounds, print the per-round posterior/conditional evidence, and certify the sequential result against the joint likelihood product. | pending |
+| Bayesian sequential update | `prob_bayes` and `prob_total` accept `evidence` rounds, print the per-round posterior/conditional evidence, and certify the sequential result against the joint likelihood product. | `c425403` |
 
 ### Gate after these landings
 
