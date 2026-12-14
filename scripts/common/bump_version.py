@@ -12,9 +12,9 @@ still be followed by a larger one, so the next release uses whichever is
 greater: the formula or the current build plus one.  Android therefore always
 receives an installable update.
 
-    python3 scripts/bump_version.py            # write the next version
-    python3 scripts/bump_version.py --dry-run  # print it, change nothing
-    python3 scripts/bump_version.py --show     # print the current one
+    python3 scripts/common/bump_version.py            # write the next version
+    python3 scripts/common/bump_version.py --dry-run  # print it, change nothing
+    python3 scripts/common/bump_version.py --show     # print the current one
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import re
 import subprocess
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 PUBSPEC = ROOT / "app" / "pubspec.yaml"
 
 VERSION_RE = re.compile(r"^version:\s*(\d+)\.(\d+)\.(\d+)\+(\d+)\s*$", re.MULTILINE)
@@ -115,7 +115,7 @@ def main(argv: list[str]) -> int:
         # generator's confirmation goes to stderr: callers capture this
         # script's stdout as the version string.
         subprocess.run(
-            ["bash", str(ROOT / "scripts" / "gen_app_version.sh")],
+            ["bash", str(ROOT / "scripts" / "common" / "gen_app_version.sh")],
             check=True,
             stdout=sys.stderr,
         )

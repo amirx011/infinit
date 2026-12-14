@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Build libodecore.so for the Android ABIs and (optionally) package the APK.
 #
-#   scripts/build_android.sh              # native engine + APK
-#   scripts/build_android.sh --core-only  # native engine only (used by Gradle)
+#   scripts/android/build_android.sh              # native engine + APK
+#   scripts/android/build_android.sh --core-only  # native engine only (used by Gradle)
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ANDROID_SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
 FLUTTER_BIN="${FLUTTER_BIN:-$HOME/toolchains/flutter-sdk/bin}"
 
@@ -59,10 +59,10 @@ RECOGNIZER="${INFINIT_RECOGNIZER:-1}"
 export INFINIT_RECOGNIZER="$RECOGNIZER"
 ORT_ROOT="$ROOT/scanner/third_party/onnxruntime"
 if [[ "$RECOGNIZER" == 1 ]]; then
-  "$ROOT/scripts/fetch_onnxruntime_android.sh"
-  INFINIT_RECOGNIZER=1 "$ROOT/scripts/stage_scanner_model.sh"
+  "$ROOT/scripts/android/fetch_onnxruntime_android.sh"
+  INFINIT_RECOGNIZER=1 "$ROOT/scripts/common/stage_scanner_model.sh"
 else
-  INFINIT_RECOGNIZER=0 "$ROOT/scripts/stage_scanner_model.sh"
+  INFINIT_RECOGNIZER=0 "$ROOT/scripts/common/stage_scanner_model.sh"
 fi
 
 # Flutter packages every directory under jniLibs, not only the ABIs in
@@ -159,5 +159,5 @@ if [[ -f "$APK" ]]; then
   mkdir -p "$ROOT/release"
   cp "$APK" "$ROOT/release/infinit-lab-$VERSION-android.apk"
   echo "Release APK: $ROOT/release/infinit-lab-$VERSION-android.apk"
-  "$ROOT/scripts/verify_apk_signature.sh" "$ROOT/release/infinit-lab-$VERSION-android.apk"
+  "$ROOT/scripts/android/verify_apk_signature.sh" "$ROOT/release/infinit-lab-$VERSION-android.apk"
 fi

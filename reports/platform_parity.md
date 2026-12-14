@@ -34,7 +34,7 @@ install/uninstall pass is deferred with the release work. What was checked:
 
 - `scripts/audit/check_versions.sh` passes: file-name examples, generated app
   version and engine version all agree with `pubspec.yaml` 1.0.7.
-- `scripts/verify_apk_signature.sh` is unchanged and still targets the
+- `scripts/android/verify_apk_signature.sh` is unchanged and still targets the
   release keystore path; it was not run because no fresh APK was produced.
 
 ## Verdict

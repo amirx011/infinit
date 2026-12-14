@@ -28,7 +28,7 @@ From the repository root, with the pinned Flutter SDK:
 
 ```bash
 cd app && INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
-cd .. && python3 scripts/make_store_assets.py
+cd .. && python3 scripts/common/make_store_assets.py
 ```
 
 The first command deletes and rewrites the intermediate captures under
@@ -41,7 +41,7 @@ writing.
 The GitHub images are built separately, in English:
 
 ```bash
-scripts/regenerate_github_images.sh
+scripts/common/regenerate_github_images.sh
 ```
 
 That script captures the app again and rebuilds `docs/images/overview.png`,
@@ -57,7 +57,7 @@ between runs; it is the only part of the set that is not byte-stable.
 
 - The APK on Myket must be built from the same commit as these screenshots,
   with the version in `app/pubspec.yaml`, and signed with
-  `app/android/infinit-release.jks` (`scripts/verify_apk_signature.sh`).
+  `app/android/infinit-release.jks` (`scripts/android/verify_apk_signature.sh`).
 - Myket's panel sizes were not checked in this pass: the owner waived them.
   If the panel rejects a size, re-export from the same script at the size it
   asks for rather than editing an image by hand.

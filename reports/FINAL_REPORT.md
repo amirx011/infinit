@@ -41,7 +41,7 @@ build or packaging was run in this campaign.
 | Geometry property harness | not available | 399 clip + 400 hull + mesh + surface, 0 failures |
 | UI overflow sweep, 320 dp at 1.25, six catalogues | 106 overflows in en/fa alone, more in the other catalogues | 0 |
 | UI overflow sweep, 390 dp at 1.0, six catalogues | 21 (Russian scan labels) | 0 |
-| `scripts/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) | exit 0, `All checks completed.` | exit 0, `All checks completed.` |
+| `scripts/common/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) | exit 0, `All checks completed.` | exit 0, `All checks completed.` |
 | Flutter `test` (local 3.50.0) | 526 passed / 19 skipped | 529 passed / 19 skipped |
 | Flutter `analyze` (local 3.50.0) | 0 errors / 0 warnings, 111 infos | 0 errors / 0 warnings, info-only notices |
 | Audit guards | all OK | all OK |
@@ -133,14 +133,14 @@ record the design choices.
 
 ```sh
 cd /home/RooTx/Desktop/infinit
-./scripts/build_core.sh
+./scripts/common/build_core.sh
 ctest --test-dir core/build --output-on-failure
 cd python && python3 -m pytest -q
 python3 tests/compare_cpp.py
 python3 bughunt/classify_ode.py
 python3 tests/compare_latex.py --random 300
 python3 bughunt/geometry_hunt.py
-cd .. && FLUTTER_BIN=/tmp/opencode/flutterwrap INFINIT_FULL_AUDIT=1 ./scripts/run_tests.sh
+cd .. && FLUTTER_BIN=/tmp/opencode/flutterwrap INFINIT_FULL_AUDIT=1 ./scripts/common/run_tests.sh
 ```
 
 The authoritative full-suite log for this report is
@@ -310,7 +310,7 @@ product ceiling it left open is 200%, measured and guarded.
 
 ## 16. Full suite
 
-`scripts/run_tests.sh` with `INFINIT_FULL_AUDIT=1`, log
+`scripts/common/run_tests.sh` with `INFINIT_FULL_AUDIT=1`, log
 `/tmp/opencode/full_suite_math_final.log`, exit 0 (`All checks completed.`):
 
 | Check | Result |

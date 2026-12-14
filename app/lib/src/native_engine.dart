@@ -286,7 +286,7 @@ class NativeEngine {
     }
     final hint = Platform.isAndroid
         ? '\n\nHint: the APK must contain libodecore.so for the device ABI '
-              '(build with scripts/build_android.sh or through Gradle).'
+              '(build with scripts/android/build_android.sh or through Gradle).'
         : '';
     throw EngineUnavailable(
       '${Platform.isWindows ? 'odecore.dll' : 'libodecore.so'} was not found. '

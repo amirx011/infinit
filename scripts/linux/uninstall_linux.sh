@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Remove an Infinit Lab installation from a user prefix.
 #
-#   ./scripts/uninstall_linux.sh
-#   ./scripts/uninstall_linux.sh --purge
-#   PREFIX=/opt/infinit ./scripts/uninstall_linux.sh --dry-run
+#   ./scripts/linux/uninstall_linux.sh
+#   ./scripts/linux/uninstall_linux.sh --purge
+#   PREFIX=/opt/infinit ./scripts/linux/uninstall_linux.sh --dry-run
 #
 # The paths mirror install_linux.sh. Settings live outside the prefix, so
 # --purge is required to delete them.

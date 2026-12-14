@@ -202,7 +202,7 @@ the radical is typeset and no parser error appears.
 `store_screens_test.dart` captures the real screens with fixed inputs and
 settings, gated by `INFINIT_CAPTURE=1`, instead of photographing a device by
 hand. Captions live in `docs/store/myket/captions.json` because the i18n guard
-keeps Persian out of Python; `scripts/make_store_assets.py` only frames and
+keeps Persian out of Python; `scripts/common/make_store_assets.py` only frames and
 composites. Raw captures are intermediate and ignored by Git.
 
 ## UI-026 — Numeric runs are isolated inside translated sentences

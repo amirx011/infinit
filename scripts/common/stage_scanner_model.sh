@@ -7,9 +7,9 @@
 # asked to include.  With the switch off it removes any stale copy; that build
 # has no scanner, because there is no classical fallback.
 #
-#   INFINIT_RECOGNIZER=1 scripts/stage_scanner_model.sh
+#   INFINIT_RECOGNIZER=1 scripts/common/stage_scanner_model.sh
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SRC="$ROOT/scanner/data/model_v2"
 DEST="$ROOT/app/assets/scanner/model_v2"
 
@@ -24,7 +24,7 @@ fi
 for name in encoder_model.onnx decoder_model.onnx vocab.txt; do
   if [[ ! -s "$SRC/$name" ]]; then
     echo "Formula weights missing; fetching them (one time, ~31 MB)..." >&2
-    "$ROOT/scripts/fetch_scanner_model.sh"
+    "$ROOT/scripts/common/fetch_scanner_model.sh"
     break
   fi
 done
@@ -37,7 +37,7 @@ Missing $SRC/$name.
 The release asset is at:
   https://github.com/amirx011/infinit/releases/tag/scanner-model-v2-int8
 or run:
-  scripts/fetch_scanner_model.sh
+  scripts/common/fetch_scanner_model.sh
 EOF
     exit 1
   fi

@@ -10,7 +10,7 @@ is the upload checklist.
 | | |
 |---|---|
 | Package | `ir.infinit` |
-| Version | `MAJOR.MINOR.PATCH` from `app/pubspec.yaml`, moved on by `scripts/bump_version.py` |
+| Version | `MAJOR.MINOR.PATCH` from `app/pubspec.yaml`, moved on by `scripts/common/bump_version.py` |
 | File for Myket | `release/infinit-lab-<version>-android-fa.apk` |
 | File for everyone else | `release/infinit-lab-<version>-android.apk` |
 | Size | about 230 MB, one universal APK (the per-ABI files are smaller) |
@@ -25,7 +25,7 @@ engine are identical.
 Check the signature before uploading; Myket rejects a debug-signed APK:
 
 ```bash
-scripts/verify_apk_signature.sh release/infinit-lab-*-android-fa.apk
+scripts/android/verify_apk_signature.sh release/infinit-lab-*-android-fa.apk
 ```
 
 It must print `CN=Infinit Lab` and exit zero. Keep `app/android/infinit-release.jks`
@@ -70,7 +70,7 @@ the same name in both sets, so the story is the same in either theme.
 | `docs/store/myket/banner/social-preview-1280x640.png` | 1280 × 640 | Cover / social preview |
 
 Myket's panel was not read in this pass (the owner waived it); if it rejects a
-size, re-export from `scripts/make_store_assets.py` rather than editing an
+size, re-export from `scripts/common/make_store_assets.py` rather than editing an
 image by hand.
 
 ## GitHub images
@@ -81,7 +81,7 @@ The repository keeps two README images (`docs/images/overview.png` and
 Persian; GitHub is English.
 
 ```bash
-scripts/regenerate_github_images.sh
+scripts/common/regenerate_github_images.sh
 ```
 
 The script captures the English widget screens, then rebuilds the hero, the
@@ -91,7 +91,7 @@ phone pair and the gallery.
 
 ```bash
 cd app && INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
-cd .. && python3 scripts/make_store_assets.py
+cd .. && python3 scripts/common/make_store_assets.py
 ```
 
 Captions live in `docs/store/myket/captions.json`. Raw captures land in

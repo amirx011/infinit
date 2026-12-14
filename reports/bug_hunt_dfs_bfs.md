@@ -42,10 +42,10 @@ platform runners. They were not dismissed; the leaf list was read directly.
 
 **Leaves that no test names** (the highest-value DFS targets):
 
-`scripts/run_tests.sh`, `core/src/step_hints.hpp`,
-`app/lib/src/scanner/prototype_store.dart`, `scripts/build_linux.sh`,
+`scripts/common/run_tests.sh`, `core/src/step_hints.hpp`,
+`app/lib/src/scanner/prototype_store.dart`, `scripts/linux/build_linux.sh`,
 `app/lib/src/tool_links.dart`, `app/lib/src/scanner/perspective.dart`,
-`app/lib/src/julia_bridge.dart`, `scripts/build_android.sh`,
+`app/lib/src/julia_bridge.dart`, `scripts/android/build_android.sh`,
 `app/lib/src/scanner/board_store.dart`.
 
 `step_hints`, `tool_links` and the build scripts are data/glue and were read:
@@ -76,7 +76,7 @@ No shallow finding was a bug on its own; the sweep only chose where to DFS.
 | BUG-049 | `app/lib/src/scanner/prototype_store.dart` | the ink bank used `ink_samples` while Android handles `load_ink_samples`/`save_ink_samples`/`clear_ink_samples`; calibration was lost on restart | S2 data loss |
 | BUG-050 | `app/lib/src/scanner/board.dart` | `dispose()` cancelled the 700 ms autosave timer without flushing; leaving the board immediately dropped the last stroke | S3 |
 | BUG-051 | `app/lib/src/scanner/perspective.dart` | a self-intersecting (bow-tie) crop was warped through the line at infinity into a folded image; the sampler had no non-finite guard | S3 |
-| BUG-052 | `scripts/install_linux.sh`, `scripts/verify_apk_signature.sh`, `docs/android-emulator.md` | four `infinit-lab-1.0.9` example names survived the 1.1.0 bump and made `check_versions.sh` fail | S3 guard |
+| BUG-052 | `scripts/linux/install_linux.sh`, `scripts/android/verify_apk_signature.sh`, `docs/android-emulator.md` | four `infinit-lab-1.0.9` example names survived the 1.1.0 bump and made `check_versions.sh` fail | S3 guard |
 | BUG-053 | `app/lib/main.dart`, `app/lib/src/scanner/scan_flow.dart` | deleting the standalone scanner page removed the only `infinit/import` Dart handler, so the Linux/Windows runners' `drop` call had no listener and Ctrl+V never called `paste`; desktop import was silently dead | S2 feature regression |
 
 Regression tests: `app/test/scanner_persistence_test.dart` (3),

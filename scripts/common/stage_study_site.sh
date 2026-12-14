@@ -14,7 +14,7 @@
 set -euo pipefail
 
 REPO_SLUG="${STUDY_REPO_SLUG:-amirx011/infinit-study}"
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TARGET_DIR="$ROOT/app/assets/study"
 TARGET="$TARGET_DIR/study_site.html"
 MIN_BYTES=$((900 * 1024))

@@ -51,7 +51,7 @@ instead of claiming a percentage.
 1. **KV cache.** The decoder re-runs the token prefix every step. Greedy reads
    are still about 0.8 s on the measured phone, so this is a latency
    optimisation, not a correctness gap.
-2. **Windows packaging.** `scripts/build_windows.ps1` stages the win-x64
+2. **Windows packaging.** `scripts/windows/build_windows.ps1` stages the win-x64
    runtime and the weights, builds `odecore.dll` with `ODE_SCANNER_ONNX=ON`,
    passes the neural Dart defines and bundles `onnxruntime.dll` when
    `INFINIT_RECOGNIZER=1`. The release workflow still builds Windows without

@@ -23,7 +23,7 @@ class Engine:
         path = pathlib.Path(path)
         if not path.exists():
             raise SystemExit(
-                f"native library not found: {path}\nrun scripts/build_core.sh first"
+                f"native library not found: {path}\nrun scripts/common/build_core.sh first"
             )
         self.lib = ctypes.CDLL(str(path))
         self.last_request: dict = {}

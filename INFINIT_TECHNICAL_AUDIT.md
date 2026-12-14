@@ -618,7 +618,7 @@ Run from the repository root unless noted.
 
 | Command | Result |
 | --- | --- |
-| `./scripts/build_core.sh` | success, static and shared libraries built |
+| `./scripts/common/build_core.sh` | success, static and shared libraries built |
 | `ctest --test-dir core/build --output-on-failure` | **6/6 suites passed** |
 | `cd python && python3 -m pytest -q` | **34 passed** |
 | `python3 python/tests/compare_cpp.py` | **68 passed, 1 skipped, 0 failures** |

@@ -143,9 +143,9 @@ The tests are `scanner_ink`, `scanner_camera` and `scanner_tokenizer`;
 From the repository root:
 
 ```sh
-scripts/fetch_onnxruntime.sh      # Linux x86_64 runtime
-scripts/fetch_scanner_model.sh    # verified INT8 pair + vocab, ~31 MB
-scripts/run_tests.sh              # native, oracle, audits and Flutter
+scripts/common/fetch_onnxruntime.sh      # Linux x86_64 runtime
+scripts/common/fetch_scanner_model.sh    # verified INT8 pair + vocab, ~31 MB
+scripts/common/run_tests.sh              # native, oracle, audits and Flutter
 ```
 
 ## Model files
@@ -160,7 +160,7 @@ fetched, never committed:
 | `vocab.txt` | tokenizer vocabulary |
 | `model_meta.json` | input size, special ids, thread defaults |
 
-`scripts/fetch_scanner_model.sh` verifies the SHA-256 of all three files.
+`scripts/common/fetch_scanner_model.sh` verifies the SHA-256 of all three files.
 `tools/mfr_spike/` contains the export and quantisation scripts used to build
 this pair.
 
@@ -176,7 +176,7 @@ python3 tools/metrics.py              # corpus metrics
 ### Measured corpus
 
 `corpus/` holds 50 typed solver cases and 50 rendered formulas, each as a
-clean and a photo-like page. `scripts/run_corpus.sh` rebuilds the pages, runs
+clean and a photo-like page. `scripts/common/run_corpus.sh` rebuilds the pages, runs
 the typed half through the exact solver and the rendered half through the
 shipped INT8 reader, then solves whatever text came back. The committed
 report is `reports/scanner_corpus.md`. On the maintainer's machine it records

@@ -2,13 +2,13 @@
 # Package the release Linux bundle as a Debian package for Debian, Ubuntu and
 # Mint.
 #
-#   scripts/package_deb.sh
+#   scripts/linux/package_deb.sh
 #
 # The bundle is installed under /usr/lib/infinit with /usr/bin/infinit as a
 # symlink, because the Flutter runner loads lib/ and data/ from the directory
 # of the executable, and /proc/self/exe resolves the symlink back there.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MODE="${MODE:-release}"
 VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' "$ROOT/app/pubspec.yaml")"
 # A rebuilt bundle with the same version and revision is byte-different but has
@@ -23,7 +23,7 @@ PACKAGE="infinit-lab_${VERSION}-${REVISION}_${ARCH}"
 [[ -n "$VERSION" ]] || { echo "Could not read the version from pubspec.yaml." >&2; exit 1; }
 if [[ ! -x "$BUNDLE/infinit" ]]; then
   echo "Bundle not found: $BUNDLE" >&2
-  echo "Run scripts/build_linux.sh first." >&2
+  echo "Run scripts/linux/build_linux.sh first." >&2
   exit 1
 fi
 if ! command -v dpkg-deb > /dev/null 2>&1; then

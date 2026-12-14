@@ -33,15 +33,15 @@ probability actions (`comb`, `isprime`, `prime_factor`, `binom_pmf`, `bayes`,
 From the repository root:
 
 ```bash
-./scripts/build_linux.sh
-./scripts/build_android.sh
-./scripts/run_tests.sh
+./scripts/linux/build_linux.sh
+./scripts/android/build_android.sh
+./scripts/common/run_tests.sh
 ```
 
 On Windows:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
+powershell -ExecutionPolicy Bypass -File scripts\windows\build_windows.ps1
 ```
 
 Or inside this directory:
@@ -55,6 +55,6 @@ flutter build apk --release
 flutter build windows --release
 ```
 
-The native library must be in the Linux bundle, in `app/android/app/src/main/jniLibs/` for Android, or next to `infinit.exe` for Windows. Override its path with `INFINIT_LIB`. ONNX Runtime has to be on the loader path when the recognizer is enabled; `scripts/run_tests.sh` sets it.
+The native library must be in the Linux bundle, in `app/android/app/src/main/jniLibs/` for Android, or next to `infinit.exe` for Windows. Override its path with `INFINIT_LIB`. ONNX Runtime has to be on the loader path when the recognizer is enabled; `scripts/common/run_tests.sh` sets it.
 
 Full documentation: [`../README.md`](../README.md)

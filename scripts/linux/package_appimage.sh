@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Package the release Linux bundle as a single-file AppImage.
 #
-#   scripts/package_appimage.sh
+#   scripts/linux/package_appimage.sh
 #
 # The bundle keeps its Flutter layout inside usr/lib/infinit, because the
 # runner looks for lib/ and data/ next to the executable.  AppRun hands over to
 # that binary, so nothing has to be moved around at start time.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MODE="${MODE:-release}"
 VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' "$ROOT/app/pubspec.yaml")"
 BUNDLE="$ROOT/app/build/linux/x64/$MODE/bundle"
@@ -19,7 +19,7 @@ DESKTOP="$ROOT/scripts/linux/infinit.desktop"
 [[ -n "$VERSION" ]] || { echo "Could not read the version from pubspec.yaml." >&2; exit 1; }
 if [[ ! -x "$BUNDLE/infinit" ]]; then
   echo "Bundle not found: $BUNDLE" >&2
-  echo "Run scripts/build_linux.sh first." >&2
+  echo "Run scripts/linux/build_linux.sh first." >&2
   exit 1
 fi
 

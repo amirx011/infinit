@@ -18,7 +18,7 @@ exactly what the existing workbenches take?
 | `scanner/data/model_v2/model_meta.json` | Image size, special ids and the measured thread counts (committed). |
 
 The weights (`encoder_model.onnx`, `decoder_model.onnx`, 31.1 MB together with
-INT8) stay out of git.  `scripts/fetch_scanner_model.sh` downloads them from
+INT8) stay out of git.  `scripts/common/fetch_scanner_model.sh` downloads them from
 the `scanner-model-v2-int8` release asset and verifies each SHA-256; if that
 asset is unreachable it falls back to `scanner/tools/mfr_spike/fetch_model.py`
 plus `quantize.py`, which needs a Python with `onnxruntime`.
@@ -109,7 +109,7 @@ review alternatives only.
 
 The recognizer is additive in the app too:
 
-- `scripts/stage_scanner_model.sh` copies `vocab.txt` and the two INT8 graphs
+- `scripts/common/stage_scanner_model.sh` copies `vocab.txt` and the two INT8 graphs
   into `app/assets/scanner/model_v2/` when `INFINIT_RECOGNIZER=1`, and removes
   stale weights otherwise. Missing weights fail the build when the switch is on.
 - `ScannerModelAssets` stages the bundled files once per install into the app's
@@ -132,16 +132,16 @@ The recognizer is additive in the app too:
 Android packages `libonnxruntime.so` beside `libodecore.so` per ABI and turns on
 `useLegacyPackaging`, matching the measured 36.4 MB growth. ONNX Runtime and
 the weights remain outside git; `scripts/fetch_onnxruntime*.sh`,
-`scripts/fetch_scanner_model.sh` and the quantize step recreate them.
+`scripts/common/fetch_scanner_model.sh` and the quantize step recreate them.
 
 The Linux bundle copies `libonnxruntime.so.1` beside `libodecore.so` and links
 the SONAME with relative symlinks.  Following `ldd` alone would miss it: the
 host has no search path for the runtime, only the build's `$ORIGIN` rpath, so
 the dependency looked resolved-to-nothing and the bundle shipped without it.
-A full `INFINIT_RECOGNIZER=1 ./scripts/build_linux.sh` build was checked: the
+A full `INFINIT_RECOGNIZER=1 ./scripts/linux/build_linux.sh` build was checked: the
 bundle contains the INT8 pair and `vocab.txt` under `data/flutter_assets`, and
 `ldd lib/libodecore.so.0` resolves `libonnxruntime.so.1` from the bundle.
-`scripts/fetch_onnxruntime.sh` now reuses an already staged runtime instead of
+`scripts/common/fetch_onnxruntime.sh` now reuses an already staged runtime instead of
 re-downloading 34 MB.
 
 `app/test/scanner_neural_read_test.dart` exercises the path the app uses --
@@ -195,7 +195,7 @@ the compact converter has never claimed unknown-function application.
   standalone bench.  No phone was attached to this machine, so only the APK
   sizes in that report were measured after packaging.  The local x86_64
   emulators crash during startup (qemu SIGSEGV), so they could not stand in.
-- Packaging exists for Android, Linux and Windows.  `scripts/build_windows.ps1`
+- Packaging exists for Android, Linux and Windows.  `scripts/windows/build_windows.ps1`
   stages the win-x64 runtime and the weights, passes `INFINIT_NEURAL_SCANNER`
   and bundles `onnxruntime.dll` when `INFINIT_RECOGNIZER=1`; the release
   workflow still builds Windows classical, so that path has not been run on a

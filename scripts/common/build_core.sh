@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the native exact-ODE engine.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 BUILD_DIR="${BUILD_DIR:-$ROOT/core/build}"
 BUILD_TYPE="${BUILD_TYPE:-Release}"

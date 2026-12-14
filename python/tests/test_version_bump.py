@@ -1,4 +1,4 @@
-"""The release version carousel in scripts/bump_version.py.
+"""The release version carousel in scripts/common/bump_version.py.
 
 Each part after the major counts 0 to 9 and carries, so the sequence is
 1.0.9 -> 1.1.0 and 1.9.9 -> 2.0.0, and the build number never goes backwards.
@@ -13,7 +13,7 @@ import pathlib
 import shutil
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "bump_version.py"
+SCRIPT = ROOT / "scripts" / "common" / "bump_version.py"
 
 spec = importlib.util.spec_from_file_location("bump_version", SCRIPT)
 bump_version = importlib.util.module_from_spec(spec)
@@ -79,10 +79,10 @@ def test_the_formula_still_wins_when_it_is_ahead():
 def test_main_prints_only_the_version(tmp_path, monkeypatch):
     """The release workflow captures stdout as the tag name."""
     (tmp_path / "app" / "lib" / "src").mkdir(parents=True)
-    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "common").mkdir(parents=True)
     shutil.copy(
-        ROOT / "scripts" / "gen_app_version.sh",
-        tmp_path / "scripts" / "gen_app_version.sh",
+        ROOT / "scripts" / "common" / "gen_app_version.sh",
+        tmp_path / "scripts" / "common" / "gen_app_version.sh",
     )
     pubspec = tmp_path / "app" / "pubspec.yaml"
     pubspec.write_text("version: 1.0.9+112\n", encoding="utf-8")

@@ -137,7 +137,7 @@ const char* ode_core_version(void);
 
 یک ماژول، درون `libodecore`:
 
-- **بازشناس عصبی (`libodecore/scanner`)**: یک خوانندهٔ ONNX روی همان `libodecore`. عکس با `stb_image` رمزگشایی و بدون باینری‌سازی به ورودی ۳۸۴×۳۸۴ تبدیل می‌شود؛ رمزگذار بینایی، رمزگشای greedy و در صورت نیاز `top_n > 1` برای نوار «خوانش‌های دیگر». خروجی LaTeX است که در هسته با `latexToDocument` به متن سازگار با پارسر، `kind` و `parts` تبدیل می‌شود. تختهٔ دست‌نویس، ضربه‌ها را با `renderInkClean` روی یک صفحهٔ تمیز می‌کشد و از همان مدل می‌خواند. ONNX Runtime و وزن‌های INT8 در git نیستند و با `scripts/fetch_onnxruntime*.sh` و `scripts/fetch_scanner_model.sh` آماده می‌شوند.
+- **بازشناس عصبی (`libodecore/scanner`)**: یک خوانندهٔ ONNX روی همان `libodecore`. عکس با `stb_image` رمزگشایی و بدون باینری‌سازی به ورودی ۳۸۴×۳۸۴ تبدیل می‌شود؛ رمزگذار بینایی، رمزگشای greedy و در صورت نیاز `top_n > 1` برای نوار «خوانش‌های دیگر». خروجی LaTeX است که در هسته با `latexToDocument` به متن سازگار با پارسر، `kind` و `parts` تبدیل می‌شود. تختهٔ دست‌نویس، ضربه‌ها را با `renderInkClean` روی یک صفحهٔ تمیز می‌کشد و از همان مدل می‌خواند. ONNX Runtime و وزن‌های INT8 در git نیستند و با `scripts/common/fetch_onnxruntime.sh`، `scripts/android/fetch_onnxruntime_android.sh` و `scripts/common/fetch_scanner_model.sh` آماده می‌شوند.
 
 ```c
 char*       scanner_read(const unsigned char* data, size_t size);

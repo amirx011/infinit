@@ -240,7 +240,7 @@ measured fuzz session is kept in `reports/fuzz_asan.log`.
 ## D-048 — Goldens are generated with the CI-pinned Flutter
 Flutter 3.47.8 and 3.50.0 shape the same Arabic/Persian home text about 0.1%
 differently in eight RTL images. The golden matrix is a CI contract, and CI and
-`scripts/run_tests.sh` both use 3.47.8, so the images were regenerated with
+`scripts/common/run_tests.sh` both use 3.47.8, so the images were regenerated with
 3.47.8. Running the goldens with a newer local SDK can show those eight diffs;
 that is toolchain drift, not a UI regression, and `AN-017` records it.
 
@@ -269,11 +269,11 @@ CI job is the verification.
 ## D-051 — Android takes ONNX Runtime from the Maven AAR
 `onnxruntime-android:1.32.0` is published on Maven Central and contains the
 arm64-v8a, armeabi-v7a and x86_64 libraries; `onnxruntime-mobile` has no 1.32.0
-artifact. `scripts/fetch_onnxruntime_android.sh` downloads and unpacks the AAR,
-and `scripts/build_android.sh` builds `libmathrecog.so` per ABI and stages both
+artifact. `scripts/android/fetch_onnxruntime_android.sh` downloads and unpacks the AAR,
+and `scripts/android/build_android.sh` builds `libmathrecog.so` per ABI and stages both
 libraries in `jniLibs`. The cost is size: the universal APK grows to 230 MB
 because three ORT builds travel in it. Split APKs stay available through
-`scripts/build_android_apks.sh`.
+`scripts/android/build_android_apks.sh`.
 
 ## D-052 — no bottom dock and no first-run dialog
 Phones and narrow desktop windows no longer carry a bottom `NavigationBar`.
@@ -874,7 +874,7 @@ silently reused a classical `libodecore.so` and, separately, a bundle with no
 model.  `ODE_SCANNER_ONNX` is an explicit CMake option because a build
 directory configured once with ONNX Runtime keeps the cached
 `ONNXRUNTIME_INCLUDE_DIR`/`ONNXRUNTIME_LIBRARY`, and the scripts now pass it OFF
-when the switch is off; `scripts/build_core.sh` and the Android script both do
+when the switch is off; `scripts/common/build_core.sh` and the Android script both do
 this.  Measured on arm64-v8a from the same tree: classical 18.5 MB, recognizer
 54.9 MB, +36.4 MB (weights 22.6 MB gzipped, runtime 13.7 MB gzipped), and the
 classical APK carries neither the runtime nor a model.  Because a universal APK
@@ -884,16 +884,16 @@ as its primary Android artifact; the universal build remains the classical one.
 ## D-095 — A desktop recognizer bundle copies its runtime explicitly
 `libodecore.so` needs `libonnxruntime.so.1`, but the host has no search path for
 it (only the build's `$ORIGIN` rpath), so `ldd` reports it as missing and the
-dependency walker cannot copy it.  `scripts/build_linux.sh` now copies the real
+dependency walker cannot copy it.  `scripts/linux/build_linux.sh` now copies the real
 runtime and recreates the `.so.1`/`.so` symlinks before that walk, and fails
-loudly when the staged library is absent.  `scripts/fetch_onnxruntime.sh`
+loudly when the staged library is absent.  `scripts/common/fetch_onnxruntime.sh`
 reuses an already staged runtime unless `FORCE_FETCH=1`.  Verified with a full
-`INFINIT_RECOGNIZER=1 INFINIT_NEURAL_REVIEW=1 ./scripts/build_linux.sh`:
+`INFINIT_RECOGNIZER=1 INFINIT_NEURAL_REVIEW=1 ./scripts/linux/build_linux.sh`:
 `ldd` resolves the runtime from the bundle and the weights are in
 `data/flutter_assets/assets/scanner/model_v2/`.
 
 ## D-096 — Windows can build the recognizer, but its release job stays classical
-`scripts/build_windows.ps1` now mirrors the other build scripts when
+`scripts/windows/build_windows.ps1` now mirrors the other build scripts when
 `INFINIT_RECOGNIZER=1`: it stages ONNX Runtime for win-x64 (GitHub release zip,
 NuGet fallback), verifies and stages the INT8 weights, configures the core with
 `ODE_SCANNER_ONNX=ON`, passes `INFINIT_NEURAL_SCANNER`, bundles
@@ -923,7 +923,7 @@ deviation rather than an implied completion.
 The recognizer was opt-in because of the ~36 MB runtime and the ~22 MB
 compressed weights, and a recognizer release was restricted to per-ABI splits so
 a universal APK would not carry three runtimes.  Size is no longer a
-constraint: `scripts/build_android.sh` and `scripts/build_android_apks.sh`
+constraint: `scripts/android/build_android.sh` and `scripts/android/build_android_apks.sh`
 default `INFINIT_RECOGNIZER` to 1, the release workflow builds the universal APK
 with the recognizer too, and the scripts no longer warn about the per-ABI cost.
 `INFINIT_RECOGNIZER=0` still produces the classical build.  The switch is
@@ -1159,7 +1159,7 @@ recovers the reading instead of failing the page.
 ## D-114 — The scanner corpus is measured, not asserted
 
 `scanner/corpus/` holds 50 typed solver cases and 50 rendered formulas, each
-rendered clean and photo-like. `scripts/run_corpus.sh` runs the typed half
+rendered clean and photo-like. `scripts/common/run_corpus.sh` runs the typed half
 through the exact solver and the rendered half through the shipped INT8 ONNX
 reader, then the recovered text through the solver. The measured report lands
 in `reports/scanner_corpus.md`; on this machine it records 50/50 typed,
@@ -1256,10 +1256,10 @@ a release.
 
 Ten scenes are captured per theme: home, solved equation, direction field,
 scan review, ink board, matrix determinant, 3D curve, parametric surface,
-settings and about. `scripts/make_store_assets.py` frames the Persian light and
+settings and about. `scripts/common/make_store_assets.py` frames the Persian light and
 dark sets for Myket (and keeps an English reference set) and clears the old
 framed files first. GitHub images have their own entry point,
-`scripts/regenerate_github_images.sh`: it captures the English screens, keeps
+`scripts/common/regenerate_github_images.sh`: it captures the English screens, keeps
 the two README composites (`overview.png`, `mobile.png`) and writes the ten-shot
 gallery under `docs/images/github/` - five phone shots and five desktop shots.
 Myket stays Persian; GitHub stays English.
@@ -1279,7 +1279,7 @@ visible again, and the disclosure moved to the per-module lists.
 
 The site source (articles, build, scenes, tests) now lives in the private
 `amirx011/infinit-study` repository. The public repo keeps the placeholder,
-`scripts/stage_study_site.sh`, `scripts/audit/check_study_site.sh` and
+`scripts/common/stage_study_site.sh`, `scripts/audit/check_study_site.sh` and
 `docs/study/library.md`. Every release downloads the pinned `STUDY_SITE_REF`
 asset, verifies its SHA-256 with `STUDY_REPO_TOKEN`, and runs
 `RELEASE=1 check_study_site.sh` before Flutter builds, so a placeholder cannot

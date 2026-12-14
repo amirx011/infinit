@@ -186,7 +186,7 @@ gzipped and runtime 13.7 MB gzipped.  The classical APK contains neither
 `DT_NEEDED` entry for the runtime.
 
 The per-ABI release build (`INFINIT_RECOGNIZER=1
-./scripts/build_android_apks.sh`) was checked end to end:
+./scripts/android/build_android_apks.sh`) was checked end to end:
 
 | Split | APK | `libonnxruntime.so` |
 |---|---|---|

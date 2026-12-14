@@ -8,8 +8,8 @@
 // longer exists cannot leave a stale image behind. Ten scenes are captured in
 // four sets - Persian light/dark for Myket, English light/dark for the English
 // reference - and the English extras add one README hero, a result/graph pair
-// and five desktop workbenches. scripts/make_store_assets.py and
-// scripts/make_github_assets.py frame them.
+// and five desktop workbenches. scripts/common/make_store_assets.py and
+// scripts/common/make_github_assets.py frame them.
 import 'dart:io';
 import 'dart:ui' as ui;
 

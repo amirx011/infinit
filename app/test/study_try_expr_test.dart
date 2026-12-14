@@ -9,7 +9,7 @@ import 'package:infinit/src/native_engine.dart';
 void main() {
   final data = _loadSiteData();
   final skip = data == null
-      ? 'study library not staged; run scripts/stage_study_site.sh'
+      ? 'study library not staged; run scripts/common/stage_study_site.sh'
       : false;
 
   test('every study tryExpr is accepted by the universal solver', () async {

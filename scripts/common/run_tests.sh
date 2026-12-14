@@ -2,11 +2,11 @@
 # Run every automated check: native regression tests, SymPy oracle tests,
 # native/oracle cross-checks and Flutter widget tests.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FLUTTER_BIN="${FLUTTER_BIN:-$HOME/toolchains/flutter-sdk/bin}"
 
 echo "== native build =="
-"$ROOT/scripts/build_core.sh"
+"$ROOT/scripts/common/build_core.sh"
 
 echo
 echo "== native tests =="
@@ -14,7 +14,7 @@ ctest --test-dir "$ROOT/core/build" --output-on-failure
 
 echo
 echo "== app version single source =="
-"$ROOT/scripts/gen_app_version.sh" --check
+"$ROOT/scripts/common/gen_app_version.sh" --check
 
 echo
 echo "== audit guards =="

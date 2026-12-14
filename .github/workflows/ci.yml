@@ -78,7 +78,7 @@ jobs:
       - name: Analyze
         working-directory: app
         # Info-level lints are not failures; warnings and errors still are.
-        # This matches scripts/run_tests.sh and keeps the gate meaningful on
+        # This matches scripts/common/run_tests.sh and keeps the gate meaningful on
         # Flutter versions whose analyzer defaults differ.
         run: flutter analyze --no-fatal-infos
 

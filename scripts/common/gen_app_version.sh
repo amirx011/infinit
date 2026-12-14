@@ -6,11 +6,11 @@
 # screen and the licence page then drift from the package that was actually
 # built.
 #
-#   scripts/gen_app_version.sh           # rewrite the generated file
-#   scripts/gen_app_version.sh --check   # fail when the file is stale
+#   scripts/common/gen_app_version.sh           # rewrite the generated file
+#   scripts/common/gen_app_version.sh --check   # fail when the file is stale
 set -euo pipefail
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 pubspec="$root/app/pubspec.yaml"
 target="$root/app/lib/src/app_version.dart"
 
@@ -29,7 +29,7 @@ fi
 generated="$(mktemp)"
 trap 'rm -f "$generated"' EXIT
 cat > "$generated" <<EOF
-// Generated from app/pubspec.yaml by scripts/gen_app_version.sh.
+// Generated from app/pubspec.yaml by scripts/common/gen_app_version.sh.
 // Do not edit by hand: run the script after bumping the version.
 const String kAppVersion = '$name';
 const int kAppBuildNumber = $build;
@@ -37,7 +37,7 @@ EOF
 
 if [[ "${1:-}" == "--check" ]]; then
   if ! diff -u "$target" "$generated" > /dev/null; then
-    echo "gen_app_version: $target is stale; run scripts/gen_app_version.sh" >&2
+    echo "gen_app_version: $target is stale; run scripts/common/gen_app_version.sh" >&2
     diff -u "$target" "$generated" >&2 || true
     exit 1
   fi

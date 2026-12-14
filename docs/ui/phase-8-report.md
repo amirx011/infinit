@@ -14,7 +14,7 @@ graph-paper tile and regenerated every launcher size. What phase 8 checked:
   pre-redesign icon remains.
 - Android adaptive, monochrome and legacy icons, the Linux `.desktop` entry
   and the Windows `.ico` all point at the new files.
-- `scripts/install_linux.sh`, `package_appimage.sh` and `package_rpm.sh` still
+- `scripts/linux/install_linux.sh`, `scripts/linux/package_appimage.sh` and `scripts/linux/package_rpm.sh` still
   reference `infinit-icon-256.png` and the SVG, which exist.
 - In-app `InfinitMark` is a `BlendMode.srcIn` tint of the same path, so the
   header and the About page cannot drift from the launcher tile.
@@ -40,7 +40,7 @@ They are intermediate and ignored by Git.
 
 ## 3. Store and README assets
 
-`scripts/make_store_assets.py` frames the raws, draws the captions and exports
+`scripts/common/make_store_assets.py` frames the raws, draws the captions and exports
 everything. Captions live in `docs/store/myket/captions.json` (Persian and
 English), not in the script, because the i18n guard forbids Persian in Python.
 

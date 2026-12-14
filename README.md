@@ -136,7 +136,7 @@ Nothing is uploaded and no image leaves the device. The runtime and the INT8 wei
 
 ### Study library
 
-A standalone English library of 25 articles with key ideas, the full explanation, two worked examples and a list of common mistakes, covering calculus, differential equations, transforms, series, systems, numerics, linear algebra and geometry. Twelve articles carry an interactive 3D figure, and every figure keeps a static SVG poster when WebGL2 is unavailable. It is one self-contained HTML file (`app/assets/study/study_site.html`) opened in the app's offline in-app browser from the drawer, so it works offline and keeps the app shell free of article chrome. Desktop platforms without a WebView implementation fall back to the system browser. The source lives in the private [`amirx011/infinit-study`](https://github.com/amirx011/infinit-study) repository; `scripts/stage_study_site.sh` stages a verified release asset before a build (see [`docs/study/library.md`](docs/study/library.md)).
+A standalone English library of 25 articles with key ideas, the full explanation, two worked examples and a list of common mistakes, covering calculus, differential equations, transforms, series, systems, numerics, linear algebra and geometry. Twelve articles carry an interactive 3D figure, and every figure keeps a static SVG poster when WebGL2 is unavailable. It is one self-contained HTML file (`app/assets/study/study_site.html`) opened in the app's offline in-app browser from the drawer, so it works offline and keeps the app shell free of article chrome. Desktop platforms without a WebView implementation fall back to the system browser. The source lives in the private [`amirx011/infinit-study`](https://github.com/amirx011/infinit-study) repository; `scripts/common/stage_study_site.sh` stages a verified release asset before a build (see [`docs/study/library.md`](docs/study/library.md)).
 
 The site is built in the private `infinit-study` repository with React and three.js inlined into the output; KaTeX renders every formula to MathML at build time, so the page makes no network request. Article links use stable IDs (`#/article/laplace`), and older bookmarks that point at the retired in-app pages fall back to Home. Worked examples can hand an expression back to the solver through `infinit://solve?expr=...`.
 
@@ -164,7 +164,7 @@ Navigation lives in the header and the hamburger drawer: **Lab**, **Search**, **
 </p>
 
 The English set above is five phone shots and five desktop shots, rebuilt with
-`scripts/regenerate_github_images.sh` alongside the two hero images. The
+`scripts/common/regenerate_github_images.sh` alongside the two hero images. The
 Persian set for Myket lives in `docs/store/myket/`.
 
 ## Limitations
@@ -199,10 +199,10 @@ Install the runtime once if it is missing: `sudo apt install libgtk-3-0` on Debi
 To put the tarball on your `PATH` with a menu entry, without root:
 
 ```bash
-./scripts/install_linux.sh infinit-lab-<version>-linux-x64.tar.gz
+./scripts/linux/install_linux.sh infinit-lab-<version>-linux-x64.tar.gz
 ```
 
-This writes `~/.local/bin/infinit` and an **Infinit Lab** entry. Remove it with `./scripts/uninstall_linux.sh`; add `--purge` to delete the saved settings too.
+This writes `~/.local/bin/infinit` and an **Infinit Lab** entry. Remove it with `./scripts/linux/uninstall_linux.sh`; add `--purge` to delete the saved settings too.
 
 ### Windows
 
@@ -210,7 +210,7 @@ Run `InfinitLab-<version>-Setup.exe` and follow the wizard. It does not need adm
 
 The portable zip needs no installation: unpack it anywhere and keep `odecore.dll` next to `infinit.exe`, together with the runtime DLLs the zip ships (`onnxruntime.dll` when the recognizer is included, and `opencv_*.dll` for the desktop camera). Settings live in `%APPDATA%\infinit\settings.json`.
 
-The published Windows build does not include the recognizer yet, because the Windows runtime staging has not been exercised on a release runner. That build has no scanner: photo and handwriting entry points report that the reader is unavailable. Build one with `$env:INFINIT_RECOGNIZER = '1'` before running `scripts\build_windows.ps1`.
+The published Windows build does not include the recognizer yet, because the Windows runtime staging has not been exercised on a release runner. That build has no scanner: photo and handwriting entry points report that the reader is unavailable. Build one with `$env:INFINIT_RECOGNIZER = '1'` before running `scripts\windows\build_windows.ps1`.
 
 ### Android
 
@@ -235,9 +235,9 @@ Android 7.0 or newer.
 You need Flutter 3.47.8 or newer with Dart 3.13.7 or newer, CMake 3.16 or newer, and a C++17 compiler. Linux desktop builds also need `clang`, `ninja`, `pkg-config` and the GTK 3 development files; Android builds need the Android SDK and NDK; Windows builds need Visual Studio 2022 C++ tools and Inno Setup. The Python tests use `sympy` and `pytest`.
 
 ```bash
-./scripts/build_linux.sh          # Linux bundle
-./scripts/build_android.sh        # universal Android APK
-powershell -File scripts\build_windows.ps1   # Windows app and installer
+./scripts/linux/build_linux.sh                        # Linux bundle
+./scripts/android/build_android.sh                    # universal Android APK
+powershell -File scripts\windows\build_windows.ps1    # Windows app and installer
 ```
 
 The Android builds ship the ONNX formula recognizer by default: the runtime and
@@ -245,9 +245,9 @@ the INT8 weights are fetched, verified and bundled.  Size is not capped; the
 universal APK carries one runtime per ABI and is simply larger.
 
 ```bash
-scripts/fetch_scanner_model.sh                          # verified INT8 pair, ~31 MB
-./scripts/build_android_apks.sh                         # one APK per CPU
-INFINIT_NEURAL_REVIEW=1 ./scripts/build_android_apks.sh # + beam alternatives
+scripts/common/fetch_scanner_model.sh                           # verified INT8 pair, ~31 MB
+./scripts/android/build_android_apks.sh                          # one APK per CPU
+INFINIT_NEURAL_REVIEW=1 ./scripts/android/build_android_apks.sh  # + beam alternatives
 ```
 
 `INFINIT_RECOGNIZER=1` is the default on Android and Linux: it fetches ONNX
@@ -258,23 +258,23 @@ then unavailable in that build (useful only for CI that exercises the rest of
 the app).
 
 ```bash
-INFINIT_NEURAL_REVIEW=1 ./scripts/build_linux.sh
+INFINIT_NEURAL_REVIEW=1 ./scripts/linux/build_linux.sh
 ```
 
 Windows keeps the recognizer opt-in for now:
 
 ```powershell
 $env:INFINIT_RECOGNIZER = '1'
-powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
+powershell -ExecutionPolicy Bypass -File scripts\windows\build_windows.ps1
 ```
 
-Linux needs a local GTK sysroot when the distribution ships only the runtime: `./scripts/setup_gtk_sysroot.sh` builds one without root access. Android release APKs are signed with `app/android/infinit-release.jks` through `app/android/key.properties`; both files are ignored by Git, and `scripts/verify_apk_signature.sh` checks the result.
+Linux needs a local GTK sysroot when the distribution ships only the runtime: `./scripts/linux/setup_gtk_sysroot.sh` builds one without root access. Android release APKs are signed with `app/android/infinit-release.jks` through `app/android/key.properties`; both files are ignored by Git, and `scripts/android/verify_apk_signature.sh` checks the result.
 
-Run the whole test suite with `./scripts/run_tests.sh`. The store screenshots are regenerated from the real widget tree:
+Run the whole test suite with `./scripts/common/run_tests.sh`. The store screenshots are regenerated from the real widget tree:
 
 ```bash
 cd app && INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
-python3 scripts/make_store_assets.py
+python3 scripts/common/make_store_assets.py
 ```
 
 ## Project structure
@@ -326,7 +326,7 @@ Current results:
   without it), **3 / 3** scanner tests, and **706** Flutter widget tests (13
   skipped).
 
-Run the contract tests with `core/build/calc_kernel/calc_kernel_test`, or the full suite with `./scripts/run_tests.sh`. The detailed report is [reports/calc_kernel_accuracy.md](reports/calc_kernel_accuracy.md).
+Run the contract tests with `core/build/calc_kernel/calc_kernel_test`, or the full suite with `./scripts/common/run_tests.sh`. The detailed report is [reports/calc_kernel_accuracy.md](reports/calc_kernel_accuracy.md).
 
 ## License
 

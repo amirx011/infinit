@@ -4,22 +4,22 @@ SHELL := /usr/bin/bash
 all: core
 
 core:
-	./scripts/build_core.sh
+	./scripts/common/build_core.sh
 
 test:
-	./scripts/run_tests.sh
+	./scripts/common/run_tests.sh
 
 linux:
-	./scripts/build_linux.sh
+	./scripts/linux/build_linux.sh
 
 android:
-	./scripts/build_android.sh
+	./scripts/android/build_android.sh
 
 install:
-	./scripts/install_linux.sh
+	./scripts/linux/install_linux.sh
 
 uninstall:
-	./scripts/uninstall_linux.sh
+	./scripts/linux/uninstall_linux.sh
 
 clean:
 	rm -rf core/build core/build-android

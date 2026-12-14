@@ -43,7 +43,7 @@ class Engine:
         if not path.exists():
             raise SystemExit(
                 f"native library not found: {path}\n"
-                "build it first, e.g. ./scripts/build_core.sh (or pass --lib PATH)"
+                "build it first, e.g. ./scripts/common/build_core.sh (or pass --lib PATH)"
             )
         self.lib = ctypes.CDLL(str(path))
         self.lib.ode_solve.argtypes = [ctypes.c_char_p]

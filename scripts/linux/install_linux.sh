@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Install Infinit Lab for the current user (no root required).
 #
-#   ./scripts/install_linux.sh
-#   ./scripts/install_linux.sh dist/infinit-lab-1.1.4-linux-x64.tar.gz
-#   ./scripts/install_linux.sh --uninstall
+#   ./scripts/linux/install_linux.sh
+#   ./scripts/linux/install_linux.sh dist/infinit-lab-1.1.4-linux-x64.tar.gz
+#   ./scripts/linux/install_linux.sh --uninstall
 #
 # Installs into ~/.local (override with PREFIX=/some/prefix).
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PREFIX="${PREFIX:-$HOME/.local}"
 APP_DIR="$PREFIX/share/infinit"
 BIN_DIR="$PREFIX/bin"
@@ -39,8 +39,8 @@ uninstall() {
 }
 
 if [[ "${1:-}" == "--uninstall" ]]; then
-  if [[ -x "$ROOT/scripts/uninstall_linux.sh" ]]; then
-    exec "$ROOT/scripts/uninstall_linux.sh" "${@:2}"
+  if [[ -x "$ROOT/scripts/linux/uninstall_linux.sh" ]]; then
+    exec "$ROOT/scripts/linux/uninstall_linux.sh" "${@:2}"
   fi
   uninstall
   exit 0
@@ -64,10 +64,10 @@ else
 No Linux bundle found.
 
 Build it first:
-  ./scripts/build_linux.sh
+  ./scripts/linux/build_linux.sh
 
 or pass the packaged archive:
-  ./scripts/install_linux.sh dist/infinit-lab-1.1.4-linux-x64.tar.gz
+  ./scripts/linux/install_linux.sh dist/infinit-lab-1.1.4-linux-x64.tar.gz
 EOF
   exit 1
 fi

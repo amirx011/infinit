@@ -100,7 +100,7 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
-# Exact ODE engine (built separately by scripts/build_core.sh).
+# Exact ODE engine (built separately by scripts/common/build_core.sh).
 set(ODECORE_LIB "${CMAKE_CURRENT_SOURCE_DIR}/../../core/build/lib/libodecore.so"
   CACHE FILEPATH "Path to libodecore shared library")
 if(EXISTS "${ODECORE_LIB}")

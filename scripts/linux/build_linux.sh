@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the Linux desktop bundle.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TOOLCHAINS="${TOOLCHAINS:-$HOME/toolchains}"
 FLUTTER_BIN="${FLUTTER_BIN:-$TOOLCHAINS/flutter-sdk/bin}"
 MODE="${MODE:-release}"
@@ -20,12 +20,12 @@ export INFINIT_RECOGNIZER="${INFINIT_RECOGNIZER:-1}"
 #    without a reader, which is only useful for CI that exercises the rest of
 #    the app.
 if [[ "$INFINIT_RECOGNIZER" == 1 ]]; then
-  "$ROOT/scripts/fetch_onnxruntime.sh"
-  INFINIT_RECOGNIZER=1 "$ROOT/scripts/stage_scanner_model.sh"
+  "$ROOT/scripts/common/fetch_onnxruntime.sh"
+  INFINIT_RECOGNIZER=1 "$ROOT/scripts/common/stage_scanner_model.sh"
 else
-  INFINIT_RECOGNIZER=0 "$ROOT/scripts/stage_scanner_model.sh"
+  INFINIT_RECOGNIZER=0 "$ROOT/scripts/common/stage_scanner_model.sh"
 fi
-"$ROOT/scripts/build_core.sh"
+"$ROOT/scripts/common/build_core.sh"
 
 # 2. GTK development files.
 #    Fedora ships the GTK runtime without the -devel packages, so the local flow
@@ -40,7 +40,7 @@ if [[ -z "$PKG_CONFIG" ]]; then
   fi
 fi
 if ! "$PKG_CONFIG" --exists gtk+-3.0 2>/dev/null; then
-  "$ROOT/scripts/setup_gtk_sysroot.sh"
+  "$ROOT/scripts/linux/setup_gtk_sysroot.sh"
   PKG_CONFIG="$TOOLCHAINS/bin/pkg-config"
 fi
 
@@ -81,7 +81,7 @@ if [[ "$INFINIT_RECOGNIZER" == 1 ]]; then
   ort_lib="$ROOT/scanner/third_party/onnxruntime/lib"
   if [[ ! -e "$ort_lib/libonnxruntime.so" ]]; then
     echo "ONNX Runtime library missing from $ort_lib" >&2
-    echo "Run scripts/fetch_onnxruntime.sh or point ONNXRUNTIME_ROOT at it." >&2
+    echo "Run scripts/common/fetch_onnxruntime.sh or point ONNXRUNTIME_ROOT at it." >&2
     exit 1
   fi
   ort_real="$(readlink -f "$ort_lib/libonnxruntime.so")"
@@ -202,7 +202,7 @@ fi
 # The path is meaningless on a reader's machine and rpmbuild's check-rpaths
 # rejects it, so point every plugin at its own directory when patchelf is
 # available.  Local machines without patchelf can still package an RPM:
-# scripts/package_rpm.sh tells rpmbuild to ignore this one check.
+# scripts/linux/package_rpm.sh tells rpmbuild to ignore this one check.
 if command -v patchelf > /dev/null 2>&1; then
   while IFS= read -r so; do
     # `grep` exits 1 when the object simply has no RPATH/RUNPATH, which is

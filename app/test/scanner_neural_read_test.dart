@@ -206,7 +206,7 @@ void main() {
     },
     skip: File('assets/scanner/model_v2/encoder_model.onnx').existsSync()
         ? null
-        : 'run INFINIT_RECOGNIZER=1 scripts/stage_scanner_model.sh first',
+        : 'run INFINIT_RECOGNIZER=1 scripts/common/stage_scanner_model.sh first',
   );
 
   test('read() routes through the loader once the model is loaded', () async {

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Package the release Linux bundle as an RPM for Fedora, RHEL and openSUSE.
 #
-#   scripts/package_rpm.sh
+#   scripts/linux/package_rpm.sh
 #
 # The bundle is installed under /usr/lib/infinit with /usr/bin/infinit as a
 # symlink, because the Flutter runner loads lib/ and data/ from the directory
 # of the executable, and /proc/self/exe resolves the symlink back there.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MODE="${MODE:-release}"
 VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' "$ROOT/app/pubspec.yaml")"
 # A rebuilt bundle with the same version and release is byte-different but has
@@ -22,7 +22,7 @@ ARCH="${RPM_ARCH:-x86_64}"
 [[ -n "$VERSION" ]] || { echo "Could not read the version from pubspec.yaml." >&2; exit 1; }
 if [[ ! -x "$BUNDLE/infinit" ]]; then
   echo "Bundle not found: $BUNDLE" >&2
-  echo "Run scripts/build_linux.sh first." >&2
+  echo "Run scripts/linux/build_linux.sh first." >&2
   exit 1
 fi
 if ! command -v rpmbuild > /dev/null 2>&1; then
@@ -84,7 +84,7 @@ SPECFILE
 # the private GTK sysroot can leave the build directory inside a Flutter
 # plugin.  That path is ignored by the loader on a reader's machine, and CI
 # builds do not have it at all, so this packaging step may skip the check.
-# scripts/build_linux.sh sets $ORIGIN on those plugins when patchelf is there.
+# scripts/linux/build_linux.sh sets $ORIGIN on those plugins when patchelf is there.
 QA_RPATHS=$(( 0x0002 )) \
   rpmbuild -bb --define "_topdir $TOPDIR" "$SPEC" > "$WORK/rpmbuild.log" 2>&1 || {
   echo "rpmbuild failed; the log follows." >&2

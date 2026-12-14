@@ -53,7 +53,7 @@ Counts are lines containing Persian/Arabic characters (L0 pattern).
 | `core/src/ode.cpp` | 523 | engine |
 | `core/src/topics.cpp` | 57 | engine |
 | `core/test/test_regression.cpp` | 1 | test |
-| `scripts/install_linux.sh` | 1 | script |
+| `scripts/linux/install_linux.sh` | 1 | script |
 | `testdata/brief_cases.json` | 1 | fixture |
 
 ## Architecture (current)

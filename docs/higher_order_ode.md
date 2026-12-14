@@ -185,9 +185,9 @@ Some answers are exact quadratures such as `Integral(1/sqrt(...), y)` when the a
 
 ## Reproducing the audit
 
-The audit driver is `scripts/audit_higher_order.py`. It calls the shared library through `ctypes` and runs each equation in a child process:
+The audit driver is `scripts/common/audit_higher_order.py`. It calls the shared library through `ctypes` and runs each equation in a child process:
 
 ```bash
-./scripts/build_core.sh
-python3 scripts/audit_higher_order.py
+./scripts/common/build_core.sh
+python3 scripts/common/audit_higher_order.py
 ```

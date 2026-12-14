@@ -15,7 +15,7 @@ Everything is drawn from the same palette as the app, so the frames cannot
 drift from the product. Persian captions use Vazirmatn with libraqm shaping;
 if Raqm is missing the script stops instead of drawing disconnected letters.
 
-    python3 scripts/make_store_assets.py
+    python3 scripts/common/make_store_assets.py
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ import shutil
 
 from PIL import Image, ImageDraw, ImageFilter
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 CAPTURES = ROOT / "docs" / "store" / "captures"
 STORE = ROOT / "docs" / "store" / "myket"
 OUT = STORE / "screenshots"

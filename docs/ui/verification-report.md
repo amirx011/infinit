@@ -28,7 +28,7 @@ asset pack. Phase 6 is the only phase with gaps; they are listed in
 | Artifacts guard | `scripts/audit/check_artifacts.sh` | OK (1.0.9) |
 | Routes guard | `scripts/audit/check_routes.sh` | OK (quick) |
 | Store capture | `INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart` | 11 tests, 14 raw PNGs |
-| Store assets | `python3 scripts/make_store_assets.py` | 8 + 6 framed shots, icon, banner, 5 README images, contact sheet |
+| Store assets | `python3 scripts/common/make_store_assets.py` | 8 + 6 framed shots, icon, banner, 5 README images, contact sheet |
 
 Test count did not drop: navigation, results, library, ambiguity, user-flow and
 a11y tests were updated to the new drawer/palette paths rather than removed.

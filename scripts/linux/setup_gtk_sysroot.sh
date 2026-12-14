@@ -8,7 +8,7 @@
 # runtime libraries in /usr/lib64.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TOOLCHAINS="${TOOLCHAINS:-$HOME/toolchains}"
 RPMDIR="${RPMDIR:-$TOOLCHAINS/rpms}"
 SYSROOT="${SYSROOT:-$TOOLCHAINS/gtk-sysroot}"

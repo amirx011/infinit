@@ -3,7 +3,7 @@
 # The script installs what is missing instead of failing: Flutter, the Visual
 # Studio C++ toolchain, CMake/Ninja and Inno Setup.  Run it from PowerShell:
 #
-#   powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
+#   powershell -ExecutionPolicy Bypass -File scripts\windows\build_windows.ps1
 #
 # Options:
 #   -SkipInstaller   build the app bundle only
@@ -13,7 +13,7 @@
 # The formula recognizer is opt-in on Windows:
 #
 #   $env:INFINIT_RECOGNIZER = '1'
-#   powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
+#   powershell -ExecutionPolicy Bypass -File scripts\windows\build_windows.ps1
 #
 # That fetches ONNX Runtime and the INT8 weights, builds odecore.dll against
 # the runtime and bundles onnxruntime.dll next to it.  INFINIT_NEURAL_REVIEW=1
@@ -34,7 +34,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$Root = Split-Path -Parent $PSScriptRoot
+$Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $AppDir = Join-Path $Root 'app'
 $CoreDir = Join-Path $Root 'core'
 $CoreBuild = Join-Path $CoreDir 'build-windows'
@@ -426,7 +426,7 @@ try {
         "/DAppVersion=$Version" `
         "/DSourceDir=$bundle" `
         "/DOutputDir=$ReleaseDir" `
-        (Join-Path $PSScriptRoot 'windows\installer.iss')
+        (Join-Path $PSScriptRoot 'installer.iss')
     if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed.' }
 
     $setup = Join-Path $ReleaseDir "InfinitLab-$Version-Setup.exe"

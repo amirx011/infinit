@@ -9,7 +9,7 @@ It works offline and has no runtime network access.
 The source is private, in [`amirx011/infinit-study`](https://github.com/amirx011/infinit-study).
 The public `infinit` repository keeps only:
 
-- `scripts/stage_study_site.sh` — fetches or builds the artifact;
+- `scripts/common/stage_study_site.sh` — fetches or builds the artifact;
 - `scripts/audit/check_study_site.sh` — proves the artifact is the real library;
 - `app/assets/study/placeholder.html` — what a public build shows instead;
 - this document — the schema and build contract.
@@ -41,13 +41,13 @@ the three.js scene bundle. `npm run check` runs the scene tests.
 
 ```sh
 # Prebuilt file (normal local development)
-INFINIT_STUDY_SITE=/path/to/study_site.html ./scripts/stage_study_site.sh
+INFINIT_STUDY_SITE=/path/to/study_site.html ./scripts/common/stage_study_site.sh
 
 # Build from a local clone
-INFINIT_STUDY_REPO=/path/to/infinit-study ./scripts/stage_study_site.sh
+INFINIT_STUDY_REPO=/path/to/infinit-study ./scripts/common/stage_study_site.sh
 
 # Verified release asset
-STUDY_REPO_TOKEN=... STUDY_SITE_REF=site-v1.1.0 ./scripts/stage_study_site.sh
+STUDY_REPO_TOKEN=... STUDY_SITE_REF=site-v1.1.0 ./scripts/common/stage_study_site.sh
 ```
 
 The release path downloads `study_site.html` and `study_site.html.sha256` from

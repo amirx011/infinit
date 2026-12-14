@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Optional split build: one release APK per Android ABI in release/.
 #
-#   scripts/build_android_apks.sh            # arm64-v8a, armeabi-v7a, x86_64
-#   scripts/build_android_apks.sh --clean    # remove build/ and jniLibs first
+#   scripts/android/build_android_apks.sh            # arm64-v8a, armeabi-v7a, x86_64
+#   scripts/android/build_android_apks.sh --clean    # remove build/ and jniLibs first
 #
 # Each APK carries just its own libodecore.so, so it is smaller than the
 # universal APK, but someone has to pick the right one: arm64-v8a for current
@@ -11,7 +11,7 @@
 # INFINIT_RECOGNIZER=0 produces splits without a scanner.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FLUTTER_BIN="${FLUTTER_BIN:-$HOME/toolchains/flutter-sdk/bin}"
 RELEASE="$ROOT/release"
 ABIS=(arm64-v8a armeabi-v7a x86_64)
@@ -79,7 +79,7 @@ for abi in "${ABIS[@]}"; do
     echo "Warning: $dst does not contain lib/$abi/libodecore.so" >&2
   fi
   printf '  %-16s %s\n' "$abi" "$(du -h "$dst" | cut -f1)  $(basename "$dst")"
-  "$ROOT/scripts/verify_apk_signature.sh" "$dst"
+  "$ROOT/scripts/android/verify_apk_signature.sh" "$dst"
 done
 
 echo

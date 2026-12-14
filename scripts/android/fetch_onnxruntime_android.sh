@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fetch the Android ONNX Runtime libraries used by the formula recognizer.
 #
-#   scripts/fetch_onnxruntime_android.sh [version]
+#   scripts/android/fetch_onnxruntime_android.sh [version]
 #
 # Microsoft publishes the Android build as an AAR on Maven Central.  The AAR
 # carries the headers and one libonnxruntime.so per ABI.  Everything lands in
@@ -9,7 +9,7 @@
 set -euo pipefail
 
 VERSION="${1:-1.32.0}"
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEST="$ROOT/scanner/third_party/onnxruntime/android"
 HEADERS="$ROOT/scanner/third_party/onnxruntime/include"
 

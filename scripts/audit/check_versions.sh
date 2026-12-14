@@ -29,7 +29,7 @@ echo "app version: $APP_VERSION+$APP_BUILD"
 echo "1. generated Dart copy"
 GEN=app/lib/src/app_version.dart
 if [[ ! -f "$GEN" ]]; then
-  bad "$GEN is missing (run scripts/gen_app_version.sh)"
+  bad "$GEN is missing (run scripts/common/gen_app_version.sh)"
 else
   grep -q "kAppVersion = '$APP_VERSION';" "$GEN" || bad "$GEN does not match $APP_VERSION"
   grep -q "kAppBuildNumber = $APP_BUILD;" "$GEN" || bad "$GEN build number does not match $APP_BUILD"

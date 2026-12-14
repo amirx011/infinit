@@ -129,7 +129,7 @@ val buildOdeCoreAndroid by tasks.registering {
     group = "build"
     description = "Cross-compiles libodecore.so for Android and stages it in jniLibs."
 
-    val script = rootProject.file("../../scripts/build_android.sh")
+    val script = rootProject.file("../../scripts/android/build_android.sh")
     val coreDir = rootProject.file("../../core")
     val jniDir = file("src/main/jniLibs")
 
@@ -178,7 +178,7 @@ val buildOdeCoreAndroid by tasks.registering {
             throw GradleException(
                 "libodecore.so could not be built for Android (exit code $code).\n" +
                     "Install the NDK and the host cmake/ninja, or run " +
-                    "scripts/build_android.sh manually.",
+                    "scripts/android/build_android.sh manually.",
             )
         }
     }

@@ -54,7 +54,7 @@ void main() {
       !siteFile.readAsStringSync().contains('infinit-placeholder');
   final siteSkip = hasRealSite
       ? false
-      : 'study library not staged; run scripts/stage_study_site.sh';
+      : 'study library not staged; run scripts/common/stage_study_site.sh';
 
   test('the bundled study site is one offline, complete document', () {
     final file = File('assets/study/study_site.html');

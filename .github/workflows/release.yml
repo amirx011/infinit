@@ -95,7 +95,7 @@ jobs:
             # its commit for every build job.
             git fetch --tags --force origin "$tag"
             git checkout --detach "$tag"
-            if [[ "$(python3 scripts/bump_version.py --show)" != "$version" ]]; then
+            if [[ "$(python3 scripts/common/bump_version.py --show)" != "$version" ]]; then
               echo "::error title=Version mismatch::The tag $tag does not match app/pubspec.yaml."
               exit 1
             fi
@@ -104,14 +104,14 @@ jobs:
           elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
             tag="$GITHUB_REF_NAME"
             version="${tag#v}"
-            if [[ "$(python3 scripts/bump_version.py --show)" != "$version" ]]; then
+            if [[ "$(python3 scripts/common/bump_version.py --show)" != "$version" ]]; then
               echo "::error title=Version mismatch::The tag $tag does not match app/pubspec.yaml."
               exit 1
             fi
             sha="$GITHUB_SHA"
             echo "Building the tagged version $version."
           else
-            version="$(python3 scripts/bump_version.py)"
+            version="$(python3 scripts/common/bump_version.py)"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             # bump_version.py also regenerates app_version.dart and moves the
@@ -154,14 +154,14 @@ jobs:
           # Tags cut before the study migration predate these two scripts.
           # Read them from the workflow commit so rebuilding an old tag still
           # stages and verifies the pinned library instead of failing.
-          if [ ! -f scripts/stage_study_site.sh ]; then
+          if [ ! -f scripts/common/stage_study_site.sh ]; then
             git fetch --depth=1 origin "${GITHUB_SHA}" ||
               git fetch --depth=1 origin "${GITHUB_REF_NAME}"
-            mkdir -p scripts/audit
-            git show "${GITHUB_SHA}:scripts/stage_study_site.sh" > scripts/stage_study_site.sh
+            mkdir -p scripts/common scripts/audit
+            git show "${GITHUB_SHA}:scripts/common/stage_study_site.sh" > scripts/common/stage_study_site.sh
             git show "${GITHUB_SHA}:scripts/audit/check_study_site.sh" > scripts/audit/check_study_site.sh
           fi
-          bash scripts/stage_study_site.sh
+          bash scripts/common/stage_study_site.sh
           RELEASE=1 bash scripts/audit/check_study_site.sh
 
       - name: Install the GTK toolchain
@@ -183,19 +183,19 @@ jobs:
       - name: Build the bundle
         env:
           ODE_SCANNER_VIDEO: "OFF"
-        run: ./scripts/build_linux.sh
+        run: ./scripts/linux/build_linux.sh
 
       - name: Package the tarball
-        run: ./scripts/package_linux.sh
+        run: ./scripts/linux/package_linux.sh
 
       - name: Build the Debian package
-        run: ./scripts/package_deb.sh
+        run: ./scripts/linux/package_deb.sh
 
       - name: Build the RPM
-        run: ./scripts/package_rpm.sh
+        run: ./scripts/linux/package_rpm.sh
 
       - name: Build the AppImage
-        run: ./scripts/package_appimage.sh
+        run: ./scripts/linux/package_appimage.sh
 
       - name: Write the checksums
         run: |
@@ -234,14 +234,14 @@ jobs:
           # Tags cut before the study migration predate these two scripts.
           # Read them from the workflow commit so rebuilding an old tag still
           # stages and verifies the pinned library instead of failing.
-          if [ ! -f scripts/stage_study_site.sh ]; then
+          if [ ! -f scripts/common/stage_study_site.sh ]; then
             git fetch --depth=1 origin "${GITHUB_SHA}" ||
               git fetch --depth=1 origin "${GITHUB_REF_NAME}"
-            mkdir -p scripts/audit
-            git show "${GITHUB_SHA}:scripts/stage_study_site.sh" > scripts/stage_study_site.sh
+            mkdir -p scripts/common scripts/audit
+            git show "${GITHUB_SHA}:scripts/common/stage_study_site.sh" > scripts/common/stage_study_site.sh
             git show "${GITHUB_SHA}:scripts/audit/check_study_site.sh" > scripts/audit/check_study_site.sh
           fi
-          bash scripts/stage_study_site.sh
+          bash scripts/common/stage_study_site.sh
           RELEASE=1 bash scripts/audit/check_study_site.sh
 
       - name: Set up Java
@@ -299,7 +299,7 @@ jobs:
           INFINIT_NEURAL_REVIEW: "1"
         run: |
           set -o pipefail
-          ./scripts/build_android.sh 2>&1 | tee /tmp/apk.log
+          ./scripts/android/build_android.sh 2>&1 | tee /tmp/apk.log
 
       - name: Surface the Android failure
         if: failure()
@@ -316,7 +316,7 @@ jobs:
         env:
           INFINIT_RECOGNIZER: "1"
           INFINIT_NEURAL_REVIEW: "1"
-        run: ./scripts/build_android_apks.sh
+        run: ./scripts/android/build_android_apks.sh
 
       - name: Write the checksums
         run: |
@@ -353,14 +353,14 @@ jobs:
           # Tags cut before the study migration predate these two scripts.
           # Read them from the workflow commit so rebuilding an old tag still
           # stages and verifies the pinned library instead of failing.
-          if [ ! -f scripts/stage_study_site.sh ]; then
+          if [ ! -f scripts/common/stage_study_site.sh ]; then
             git fetch --depth=1 origin "${GITHUB_SHA}" ||
               git fetch --depth=1 origin "${GITHUB_REF_NAME}"
-            mkdir -p scripts/audit
-            git show "${GITHUB_SHA}:scripts/stage_study_site.sh" > scripts/stage_study_site.sh
+            mkdir -p scripts/common scripts/audit
+            git show "${GITHUB_SHA}:scripts/common/stage_study_site.sh" > scripts/common/stage_study_site.sh
             git show "${GITHUB_SHA}:scripts/audit/check_study_site.sh" > scripts/audit/check_study_site.sh
           fi
-          bash scripts/stage_study_site.sh
+          bash scripts/common/stage_study_site.sh
           RELEASE=1 bash scripts/audit/check_study_site.sh
 
       - name: Set up Flutter
@@ -406,7 +406,7 @@ jobs:
         run: |
           $log = Join-Path $env:RUNNER_TEMP 'build-windows.log'
           try {
-            ./scripts/build_windows.ps1 -NoBootstrap *>&1 | Tee-Object -FilePath $log
+            ./scripts/windows/build_windows.ps1 -NoBootstrap *>&1 | Tee-Object -FilePath $log
           } catch {
             $_ | Out-String | Add-Content -Path $log
             throw

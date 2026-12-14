@@ -2,11 +2,11 @@
 # Rebuild the English GitHub images: the README hero, the light/dark phone
 # pair and the ten-shot gallery under docs/images/github.
 #
-#   scripts/regenerate_github_images.sh
+#   scripts/common/regenerate_github_images.sh
 #
 # INFINIT_REPO points at another checkout and FLUTTER_SDK at another Flutter.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 if [[ -n "${FLUTTER_SDK:-}" ]]; then
   FLUTTER_BIN="$FLUTTER_SDK/bin"
@@ -30,6 +30,6 @@ echo "Flutter: $("$FLUTTER_BIN/flutter" --version | head -1)"
 cd "$ROOT/app"
 INFINIT_CAPTURE=1 "$FLUTTER_BIN/flutter" test --no-pub test/store_screens_test.dart
 cd "$ROOT"
-python3 scripts/make_github_assets.py
+python3 scripts/common/make_github_assets.py
 
 echo "GitHub images rebuilt in docs/images."

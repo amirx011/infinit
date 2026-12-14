@@ -4,7 +4,7 @@ Ten minutes, about fourteen small tasks. Every task says what to do and what
 should happen. Tick a box only when the result matches; write the actual result
 next to a failure instead of guessing.
 
-Build to test with: `./scripts/build_linux.sh` (or the APK you normally
+Build to test with: `./scripts/linux/build_linux.sh` (or the APK you normally
 install). Everything below works offline.
 
 ## First launch and language

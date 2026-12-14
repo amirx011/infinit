@@ -12,7 +12,7 @@ Measured on the feature branch before phase 1 changes:
 Note: the 266 count includes the 250 one-per-case sweep tests.
 
 Toolchain: Flutter 3.47.8 (the version pinned in `.github/workflows/ci.yml`
-and in `scripts/run_tests.sh`) with Dart 3.13.7; a local Flutter 3.50.0 with
+and in `scripts/common/run_tests.sh`) with Dart 3.13.7; a local Flutter 3.50.0 with
 Dart 3.14.0 also builds the app. Goldens are generated with the pinned 3.47.8
 (AN-017).
 
@@ -30,7 +30,7 @@ Measured on `main` at `45197e6` before the geometry hardening fixes:
 - Flutter (3.50.0 local; CI pinned to 3.47.8): `flutter test` 526 passed,
   19 skipped; `flutter analyze` 111 info-only `deprecated_member_use` notices,
   0 warnings, 0 errors (AN-002).
-- `scripts/run_tests.sh` (`INFINIT_FULL_AUDIT=1`): exit 0,
+- `scripts/common/run_tests.sh` (`INFINIT_FULL_AUDIT=1`): exit 0,
   `All checks completed.`
 - Audit guards individually: `check_versions`, `check_license`, `check_i18n`
   (6 tests), `check_todos`, `check_docs` (0 problems), `check_contract`

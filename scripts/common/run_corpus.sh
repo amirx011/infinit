@@ -5,7 +5,7 @@
 # to the shipped INT8 recognizer and then to the solver.  Needs the ONNX
 # Runtime shared library and a core built with INFINIT_WITH_ONNX.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 python3 scanner/tools/build_corpus.py

@@ -73,7 +73,7 @@ and dark, English, Persian, Arabic and German.
 ## 3. Tests and measurements
 
 Run on 30 November 2026, Linux. Tests and goldens use Flutter 3.47.8, the
-version pinned in CI and in `scripts/run_tests.sh`; the performance harness was
+version pinned in CI and in `scripts/common/run_tests.sh`; the performance harness was
 last run with Flutter 3.50.0 and records that version itself.
 
 - **469** widget and integration tests pass (`cd app && flutter test`), of
@@ -102,7 +102,7 @@ cd app && flutter test                                  # 468 tests, 36 goldens
 cd app && flutter test --update-goldens test/ux_matrix_test.dart
 cd app && UX_OUT=after flutter test tool/ux_screenshots_test.dart
 cd app && flutter test tool/ux_perf_test.dart           # rewrites reports/ux_perf.md
-./scripts/run_tests.sh                                  # everything; INFINIT_UX_REPORTS=1 adds the two harnesses
+./scripts/common/run_tests.sh                                  # everything; INFINIT_UX_REPORTS=1 adds the two harnesses
 ```
 
 ## 4. What could not be verified here

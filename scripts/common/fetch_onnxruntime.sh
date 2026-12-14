@@ -5,15 +5,15 @@
 # is tens of megabytes and differs per platform, so the repository only keeps
 # this script and the version number.
 #
-#   scripts/fetch_onnxruntime.sh [version] [platform]
+#   scripts/common/fetch_onnxruntime.sh [version] [platform]
 #
 # platform defaults to "linux-x64".  Android uses
-# scripts/fetch_onnxruntime_android.sh instead.
+# scripts/android/fetch_onnxruntime_android.sh instead.
 set -euo pipefail
 
 VERSION="${1:-1.32.0}"
 PLATFORM="${2:-linux-x64}"
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEST="$ROOT/scanner/third_party/onnxruntime"
 
 mkdir -p "$DEST/include" "$DEST/lib"

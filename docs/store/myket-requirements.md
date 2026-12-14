@@ -14,7 +14,7 @@ screenshot set that can be uploaded as they are.
 | Cover / social preview | 1280 × 640, PNG | Also used as the GitHub social preview. |
 
 If the panel asks for something else, the sizes come from one script
-(`scripts/make_store_assets.py`) and can be re-exported at the requested size;
+(`scripts/common/make_store_assets.py`) and can be re-exported at the requested size;
 no manual retouching is needed.
 
 ## Listing text limits (assumed, not verified)

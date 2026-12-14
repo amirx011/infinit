@@ -1,7 +1,7 @@
 # Permanent guards (phase 7)
 
 Every script lives in `scripts/audit/` and is called from
-`./scripts/run_tests.sh`. Cheap guards run on every suite; the two expensive
+`./scripts/common/run_tests.sh`. Cheap guards run on every suite; the two expensive
 ones are opt-in.
 
 | Guard | Runs | Catches |

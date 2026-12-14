@@ -54,9 +54,9 @@ recognizer/third_party/onnxruntime/
 
 
 # Persian-default Myket build: local only, never in the repository.
-scripts/build_android_fa.sh
+scripts/android/build_android_fa.sh
 
-# Intermediate store captures; regenerate with scripts/make_store_assets.py
+# Intermediate store captures; regenerate with scripts/common/make_store_assets.py
 /docs/store/captures/
 
 # Python bytecode and test-suite debris.
@@ -65,7 +65,7 @@ __pycache__/
 app/test/failures/
 
 # The study library is a release asset from the private infinit-study repo;
-# scripts/stage_study_site.sh writes it here before a build.
+# scripts/common/stage_study_site.sh writes it here before a build.
 app/assets/study/study_site.html
 
 # The reference library (books, scans, notes) lives outside the repository in

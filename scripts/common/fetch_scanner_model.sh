@@ -6,14 +6,14 @@
 # `scanner-model-v2-int8` release asset so a clean checkout (and CI) does not
 # have to quantize the 118 MB fp32 pair.
 #
-#   scripts/fetch_scanner_model.sh
+#   scripts/common/fetch_scanner_model.sh
 #
 # If the release asset is unreachable, the script falls back to downloading the
 # fp32 model from Hugging Face and quantizing it, which needs a Python with
 # `onnxruntime` (set PYTHON to choose one).  The fallback is slower and larger
 # on the wire but produces the same files.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEST="$ROOT/scanner/data/model_v2"
 TAG="scanner-model-v2-int8"
 REPO="amirx011/infinit"

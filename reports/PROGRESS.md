@@ -190,9 +190,9 @@ point in plain language. It is used by the derivative, integral, limit, ODE,
 series and Taylor workbenches. Recent and favourite problems live in the
 existing settings file, capped at 12 and deduplicated by page and input.
 
-The app version now has one source: `scripts/gen_app_version.sh` reads
+The app version now has one source: `scripts/common/gen_app_version.sh` reads
 `app/pubspec.yaml` and writes `app/lib/src/app_version.dart`;
-`scripts/bump_version.py` regenerates it, `run_tests.sh` checks for drift and
+`scripts/common/bump_version.py` regenerates it, `run_tests.sh` checks for drift and
 `app/test/app_version_test.dart` guards it.
 
 Tests: 403 widget tests (388 before this phase), including the library,
@@ -428,7 +428,7 @@ performance numbers, and states what was not verified: physical devices,
 release raster, other platform builds, real screen readers and the 152
 translation gaps.
 
-`scripts/run_tests.sh` still runs `flutter test` (goldens included); the two
+`scripts/common/run_tests.sh` still runs `flutter test` (goldens included); the two
 report-writing harnesses are opt-in behind `INFINIT_UX_REPORTS=1` so a test
 run never rewrites reviewed screenshots.
 
@@ -471,7 +471,7 @@ available here (`reports/platform_parity.md`, `reports/perf_solves.md`,
 **Phase 7 — permanent guards.** `scripts/audit/` now holds `check_versions`,
 `check_license`, `check_i18n`, `check_todos`, `check_docs`, `check_contract`,
 `check_artifacts` and `check_routes`, plus the opt-in `fuzz_api`. The cheap ones
-run in `scripts/run_tests.sh`; full route flows and fuzzing sit behind
+run in `scripts/common/run_tests.sh`; full route flows and fuzzing sit behind
 `INFINIT_FULL_AUDIT` and `INFINIT_FUZZ_SECONDS`. The app now registers its own
 Apache-2.0 licence, and `NOTICE` / `THIRD_PARTY_NOTICES.md` list every bundled
 component. `reports/guards.md` documents each guard and its deliberate limits.
@@ -502,7 +502,7 @@ empty `std::array<GeomRoute, 0>` because a zero-size C array is ill-formed C++.
 **Results after Phase 0.** `odetest_geometry` all checks passed; `ctest`
 270/270; `pytest` 734 passed; `compare_cpp.py` 68 passed / 1 skipped; all audit
 guards OK; `flutter analyze --no-pub --no-fatal-infos` no issues; `flutter test
---no-pub` 474 passed / 19 skipped. A final `./scripts/run_tests.sh` exited 0
+--no-pub` 474 passed / 19 skipped. A final `./scripts/common/run_tests.sh` exited 0
 with `All checks completed.`
 
 **Flutter environment note.** The first full run failed with `Type 'Hyphens'
@@ -542,7 +542,7 @@ Graph tab and waits for the painted scene.
 **Results.** `odotest_geometry` all checks passed; `ctest` 270/270; `pytest`
 739 passed (five new geometry cases); `compare_cpp.py` 68 passed / 1 skipped;
 all audit guards OK; `flutter analyze --no-pub --no-fatal-infos` no issues;
-`flutter test --no-pub` 478 passed / 19 skipped; `./scripts/run_tests.sh`
+`flutter test --no-pub` 478 passed / 19 skipped; `./scripts/common/run_tests.sh`
 exited 0 with `All checks completed.`
 
 **Open items.** Phase 1's remaining Group 0/1 workbenches (triangles, circles,
@@ -583,7 +583,7 @@ coordinate conversions, and pins the four new 2D scenes.
 **Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
 751 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
 `flutter analyze` no issues; `flutter test` 488 passed / 19 skipped;
-`./scripts/run_tests.sh` exited 0 with `All checks completed.`
+`./scripts/common/run_tests.sh` exited 0 with `All checks completed.`
 
 **Open items.** Phase 2 and later (analytic geometry, linear-algebra geometry
 and the remaining campaign phases) are not started. The 2D painter still draws
@@ -630,7 +630,7 @@ scene painter and the curvature profile.
 758 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
 `flutter analyze --no-pub --no-fatal-infos` no errors or warnings (the
 pre-existing `material.dart` infos remain); `flutter test --no-pub` 495 passed
-/ 19 skipped; `./scripts/run_tests.sh` exited 0 with `All checks completed.`
+/ 19 skipped; `./scripts/common/run_tests.sh` exited 0 with `All checks completed.`
 The suite was run with `FLUTTER_BIN=/home/RooTx/flutter/bin` because the
 `~/toolchains/flutter-sdk` copy (3.47.8) cannot compile its own framework on
 this machine; the PATH SDK (3.50.0) is healthy. The JSON ABI fuzz driver now
@@ -660,7 +660,7 @@ nonlinear saddle `f = x - xy`, `g = y - xy` at `(1, 1)` (Jacobian
 `[[0, -1], [-1, 0]]`, six checks), the non-equilibrium refusal, and the circle
 JSON fields. The SymPy oracle re-derives the Jacobian and checks the nonlinear
 scene roles and equilibrium marker; `plot_geometry_test.dart` parses a circle
-primitive. `./scripts/run_tests.sh` now runs `flutter pub get` first so a
+primitive. `./scripts/common/run_tests.sh` now runs `flutter pub get` first so a
 checkout resolved against another SDK cannot feed the pinned engine a stale
 `package_config.json`.
 
@@ -747,7 +747,7 @@ the geodesic path.
 **Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
 770 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
 `flutter analyze` no errors or warnings (the pre-existing `material.dart` infos
-remain); `flutter test` 508 passed / 19 skipped; `./scripts/run_tests.sh`
+remain); `flutter test` 508 passed / 19 skipped; `./scripts/common/run_tests.sh`
 exited 0 with `All checks completed.`
 
 **Open items.** Global surface theory (Gauss-Bonnet, parallel transport,
@@ -807,7 +807,7 @@ conditions.
 **Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
 775 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
 `flutter analyze` no errors or warnings (the pre-existing `material.dart` infos
-remain); `flutter test` 513 passed / 19 skipped; `./scripts/run_tests.sh`
+remain); `flutter test` 513 passed / 19 skipped; `./scripts/common/run_tests.sh`
 exited 0 with `All checks completed.`
 
 **Open items.** Global surface theory (Gauss-Bonnet, parallel transport,
@@ -894,7 +894,7 @@ Geometry home and the curve/surface study articles link to them, and
 **Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
 778 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
 ASan/UBSan fuzz 2,192 iterations with no finding; `flutter analyze` no errors or
-warnings; `flutter test` 519 passed / 19 skipped; `./scripts/run_tests.sh`
+warnings; `flutter test` 519 passed / 19 skipped; `./scripts/common/run_tests.sh`
 exited 0 with `All checks completed.`
 
 **Open items.** The Phase 5 exit gate now has all four graph modes
@@ -951,7 +951,7 @@ fallback catalogues stay on the documented gap list, which grows from 1,315 to
 796 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
 ASan/UBSan fuzz 9,591 iterations with no finding; `flutter analyze` 111 infos
 and no warnings or errors; `flutter test` 522 passed / 19 skipped;
-`./scripts/run_tests.sh` exited 0 with `All checks completed.`
+`./scripts/common/run_tests.sh` exited 0 with `All checks completed.`
 
 **Open items.** Phase 6 remains: global surface theory (Gauss–Bonnet, parallel
 transport, minimal surfaces) and the computational-geometry workbenches
@@ -982,7 +982,7 @@ ship an Arabic catalogue.
 **Results.** `ctest` 270/270; `pytest` 796 passed; `compare_cpp.py` 68 passed /
 1 skipped; all eight audit guards OK; `flutter analyze` 111 infos and no
 warnings or errors; `flutter test` 522 passed / 19 skipped;
-`./scripts/run_tests.sh` exited 0 with `All checks completed.` No native or
+`./scripts/common/run_tests.sh` exited 0 with `All checks completed.` No native or
 JSON change was needed, and `core/src/linalg.cpp` remains untouched.
 
 ## Geometry campaign — global surface theory (2026-12-06)
@@ -1043,7 +1043,7 @@ PDE zero, and the non-minimal sphere and paraboloid.
 **Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
 797 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards OK;
 `flutter analyze` 111 infos and no warnings or errors; `flutter test` 523 passed
-/ 19 skipped; `./scripts/run_tests.sh` exited 0 with `All checks completed.` No
+/ 19 skipped; `./scripts/common/run_tests.sh` exited 0 with `All checks completed.` No
 release build or packaging was run, and `core/src/linalg.cpp` remains untouched.
 
 **Open items.** The computational-geometry workbenches (convex hull, clipping,
@@ -1088,7 +1088,7 @@ cases, then repeats the error cases.
 **Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
 798 passed; all eight audit guards OK; `flutter analyze` 111 infos and no
 warnings or errors; `flutter test` 524 passed / 19 skipped;
-`./scripts/run_tests.sh` exited 0 with `All checks completed.` No release build
+`./scripts/common/run_tests.sh` exited 0 with `All checks completed.` No release build
 or packaging was run, and `core/src/linalg.cpp` remains untouched.
 
 **Open items.** Convex hull as a standalone workbench and mesh simplification
@@ -1139,9 +1139,9 @@ bad-target refusals.
 **Results.** `odetest_geometry` all checks passed; `ctest` 270/270; `pytest`
 800 passed; `compare_cpp.py` 68 passed / 1 skipped; all eight audit guards and
 the full route audit OK; `flutter analyze` no issues; `flutter test` 526 passed
-/ 19 skipped; `./scripts/run_tests.sh` exited 0 with `All checks completed.` The Linux
+/ 19 skipped; `./scripts/common/run_tests.sh` exited 0 with `All checks completed.` The Linux
 release bundle was then built with `FLUTTER_BIN=/home/RooTx/flutter/bin
-./scripts/build_linux.sh` and produced
+./scripts/linux/build_linux.sh` and produced
 `app/build/linux/x64/release/bundle/infinit`; `ldd` reports no missing
 libraries. No packaging was run, and `core/src/linalg.cpp` remains untouched.
 
@@ -1157,7 +1157,7 @@ no release build or packaging was run in this campaign.
 **Baseline.** `ctest` 270/270; `pytest` 800 passed; `compare_cpp.py` 68 passed /
 1 skipped; `classify_ode.py` 406/406 = 100.0%; `compare_latex.py --random 300`
 324/324 = 100.0%; Flutter 526 passed / 19 skipped; all eight audit guards and
-the quick route audit OK; `scripts/run_tests.sh` exit 0. The measured table is
+the quick route audit OK; `scripts/common/run_tests.sh` exit 0. The measured table is
 in `reports/baseline.md`.
 
 **Existing harnesses.** `linalg_hunt.py` exits 0 with 1,000/1,000 in every
@@ -1211,7 +1211,7 @@ evidence; those were harness bugs, not engine bugs.
 passed / 1 skipped; `classify_ode.py` 406/406; `compare_latex.py --random 300`
 324/324; all eight audit guards and the quick route audit OK; the 39 geometry
 topics with default requests are all `ok` and `verified`. The authoritative
-`scripts/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) run is recorded in
+`scripts/common/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) run is recorded in
 `reports/FINAL_REPORT.md`.
 
 **Remaining and unverified.** The convex hull still refuses coordinate
@@ -1290,7 +1290,7 @@ the existing math-text, localized-widget, a11y, navigation, user-flow and
 two-pane tests remain green (34/34), as do the UX matrix and design goldens
 (7/7). `flutter analyze --no-fatal-infos` reports 0 errors and 0 warnings, with
 only the tracked info-level `deprecated_member_use` notices (AN-002). The
-authoritative `scripts/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) result is
+authoritative `scripts/common/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) result is
 recorded in `reports/FINAL_REPORT.md`.
 
 **Remaining and unverified.** The in-app ceiling was still 1.25 at the end of
@@ -1359,7 +1359,7 @@ fails on a parse or layout error. Throwaway probes were deleted.
 
 **8. Analysis.** `flutter analyze --no-fatal-infos`: 0 errors, 0
 warnings, only the tracked info-level `deprecated_member_use` notices (AN-002).
-The authoritative `scripts/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) result is
+The authoritative `scripts/common/run_tests.sh` (`INFINIT_FULL_AUDIT=1`) result is
 recorded below and in `reports/FINAL_REPORT.md`.
 
 **Reports updated.** `reports/bugs/BUG-036.md` … `BUG-039.md`,
@@ -1398,7 +1398,7 @@ text; both had changed. The finders now use "All modules" and
 `reports/ux/after/` with `UX_OUT=after flutter test tool/ux_screenshots_test.dart`
 (8/8) and the store set with `INFINIT_CAPTURE=1 flutter test --no-pub
 test/store_screens_test.dart` (19/19), then `python3
-scripts/make_store_assets.py` (exit 0). `05-ink.png` now shows the board filling
+scripts/common/make_store_assets.py` (exit 0). `05-ink.png` now shows the board filling
 the phone.
 
 **3. Recognition: what was actually wrong.** The shipped reader is the classical
@@ -1478,7 +1478,7 @@ expressions. The gains that are real are printed expression reading (12/12 on
 both printed sets) and handwriting symbol recognition (about three times
 top-1); no 90–100% handwritten expression claim is made.
 
-**5. Reproduce.** Build with `./scripts/build_core.sh` and
+**5. Reproduce.** Build with `./scripts/common/build_core.sh` and
 `cmake --build scanner/build -j8`; run `ctest --test-dir scanner/build
 --output-on-failure` (9/9), `flutter test test/board_test.dart` (7/7) and
 `flutter test test/scanner_engine_test.dart` (16/16). The evaluation harness
@@ -1534,7 +1534,7 @@ the release workflow would then have bumped the name to `1.1.0` with the
 formula's build `110`, which Android treats as a downgrade. The prepare step
 also committed only `pubspec.yaml` even though the bump regenerates
 `app_version.dart`, so the built package would have named `1.0.9` on its About
-screen. `scripts/bump_version.py` now takes
+screen. `scripts/common/bump_version.py` now takes
 `max(formula, current_build + 1)`; the workflow commits both version files.
 `test_version_bump.py` covers `1.0.9+112 → 1.1.0+113` and the unchanged
 formula-ahead path (BUG-046, AN-046).

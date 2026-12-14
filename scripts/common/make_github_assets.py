@@ -17,7 +17,7 @@ The captures come from the same run as the Myket set:
 
     INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
 
-    python3 scripts/make_github_assets.py
+    python3 scripts/common/make_github_assets.py
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ from make_store_assets import (
     tilted,
 )
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 IMAGES = ROOT / "docs" / "images"
 GALLERY = IMAGES / "github"
 
