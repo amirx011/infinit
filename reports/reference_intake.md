@@ -67,7 +67,7 @@ needs.
 
 | File | Pages | Text | Source / status |
 |---|---:|---:|---|
-| `James_ISLR.pdf` | — | 1.3 MB | authors, free (statlearning.com) |
+| `James_ISLR.pdf` | 441 | 961 KB | authors, free (statlearning.com) |
 | `Hastie_ESL2.pdf` | 764 | 1.8 MB | authors, free |
 | `Efron_Hastie_CASI.pdf` | 493 | 919 KB | authors, free |
 | `Faraway_Practical_Regression_and_ANOVA.pdf` | 213 | 390 KB | author, free |
