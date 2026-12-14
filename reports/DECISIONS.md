@@ -1726,3 +1726,20 @@ Invalid input is coded: non-integer or non-positive `a`, `b < 2` in the Master
 path, mismatched or empty lists, a non-shrinking `b_i`, a `p` outside
 `[-100, 100]`, a negative or oversized `log_power`, and an unknown `task` all
 return `bad_arguments`, while oversized counts return `number_too_large`.
+
+## D-152 — Home subject map and the Colab-style notebook
+
+The home entry page is a subject map with six cards: differential equations,
+linear algebra, applications, geometry, discrete mathematics, and probability
+and statistics. Calculus keeps its section home and drawer quick links but no
+longer takes a card, and the standalone "Workbenches" card (the module
+directory) is gone; the directory remains in the drawer.
+
+The notebook is now Jupyter-shaped: a new notebook opens with one empty cell,
+each cell carries `In [n]` / `Out [n]`, and it runs on its button, `Ctrl+Enter`
+or **Run all**. `f(x) := ...` and `a := 2` definitions still feed the cells
+below, but the notebook no longer seeds example expressions or recomputes on
+every keystroke. The human parser accepts the textbook
+`integral(EXPR)dx` (and `∫(EXPR)dx`, with an optional `from a to b`) and
+rewrites it to `integral(EXPR, x)`, so the notation in the README works
+verbatim.

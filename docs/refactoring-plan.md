@@ -10,7 +10,7 @@ unchanged. A facade file stays in place when existing imports depend on it.
 Recorded before the first extraction, at `e633ccd`:
 
 - Native: `ctest --test-dir core/build` — 277/277 passed.
-- Flutter: `flutter test` — 695 passed, 13 skipped.
+- Flutter: `flutter test` — 706 passed, 13 skipped.
 - Analyze: 0 errors, 0 warnings, 158 informational deprecation notices.
 - Audits: all `scripts/audit/check_*.sh` passed.
 - Python oracle: 801 passed, 5 skipped, 4 pre-existing failures in

@@ -114,11 +114,11 @@ void main() {
     final heights = <double>{};
     for (final key in const [
       'ui.area.de',
-      'ui.area.calculus',
       'ui.area.linalg',
       'ui.area.applications',
       'ui.area.geometry',
-      'ui.area.workbenches',
+      'ui.area.discrete',
+      'ui.area.probability',
     ]) {
       final title = find.text(l10n.t(key));
       expect(title, findsOneWidget, reason: key);
@@ -127,9 +127,13 @@ void main() {
     }
     // A one-line blurb used to make its card shorter than the rest.
     expect(heights, hasLength(1), reason: 'card heights: $heights');
+
+    // The home map is not a directory: calculus keeps its section and drawer
+    // links, but it no longer takes an area tile.
+    expect(find.text(l10n.t('ui.area.calculus')), findsNothing);
   });
 
-  testWidgets('the home examples open their workbenches with their values', (
+  testWidgets('the home examples open their tool pages with their values', (
     tester,
   ) async {
     final settings = await uxSettings(locale: const Locale('en'));

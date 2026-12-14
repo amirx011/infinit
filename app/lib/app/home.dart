@@ -193,7 +193,6 @@ class _HomePage extends StatelessWidget {
   const _HomePage({
     required this.l10n,
     required this.onOpen,
-    required this.onBrowse,
     required this.onScan,
     required this.onSaved,
   });
@@ -201,7 +200,6 @@ class _HomePage extends StatelessWidget {
   final L10n l10n;
   final void Function(int index, {String? seed, Map<String, String>? fields})
   onOpen;
-  final VoidCallback onBrowse;
   final ValueChanged<ScanSource> onScan;
   final VoidCallback onSaved;
 
@@ -236,7 +234,7 @@ class _HomePage extends StatelessWidget {
         // the tool a reader already knows, while the example list is longer.
         SectionLabel(l.t('ui.areas'), icon: Icons.grid_view_rounded),
         const SizedBox(height: 12),
-        _Areas(l10n: l, onOpen: onOpen, onBrowse: onBrowse),
+        _Areas(l10n: l, onOpen: onOpen),
         const SizedBox(height: 28),
         SectionLabel(l.t('ui.examples'), icon: Icons.lightbulb_outline_rounded),
         const SizedBox(height: 12),
@@ -472,17 +470,16 @@ class _PathAction extends StatelessWidget {
 }
 
 /// Six areas, each with the plain-language one-liner the plan asks for.
+///
+/// The entry page is the subject map, not a directory: discrete mathematics
+/// and probability share it with the original four areas. Calculus keeps its
+/// drawer and quick-area links but no longer takes a card here.
 class _Areas extends StatelessWidget {
-  const _Areas({
-    required this.l10n,
-    required this.onOpen,
-    required this.onBrowse,
-  });
+  const _Areas({required this.l10n, required this.onOpen});
 
   final L10n l10n;
   final void Function(int index, {String? seed, Map<String, String>? fields})
   onOpen;
-  final VoidCallback onBrowse;
 
   @override
   Widget build(BuildContext context) {
@@ -494,13 +491,6 @@ class _Areas extends StatelessWidget {
         l10n.t('ui.area.de.blurb'),
         c.accent,
         () => onOpen(kDeHomePage),
-      ),
-      _Area(
-        Icons.architecture_rounded,
-        l10n.t('ui.area.calculus'),
-        l10n.t('ui.area.calculus.blurb'),
-        c.info,
-        () => onOpen(kCalculusHomePage),
       ),
       _Area(
         Icons.grid_on_rounded,
@@ -524,18 +514,25 @@ class _Areas extends StatelessWidget {
         () => onOpen(kGeometryHomePage),
       ),
       _Area(
-        Icons.science_outlined,
-        l10n.t('ui.area.workbenches'),
-        l10n.t('ui.area.workbenches.blurb'),
+        Icons.calculate_rounded,
+        l10n.t('ui.area.discrete'),
+        l10n.t('ui.area.discrete.blurb'),
         c.accentAlt,
-        onBrowse,
+        () => onOpen(kDiscreteHomePage),
+      ),
+      _Area(
+        Icons.insights_rounded,
+        l10n.t('ui.area.probability'),
+        l10n.t('ui.area.probability.blurb'),
+        c.info,
+        () => onOpen(kProbabilityHomePage),
       ),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        // Two word columns inside a 272 dp content box cut "Workbenches" in
-        // half, so the narrowest phones get full-width rows instead.
+        // Two word columns inside a 272 dp content box clip long area names,
+        // so the narrowest phones get full-width rows instead.
         final columns = width >= 900 ? 3 : (width < 300 ? 1 : 2);
         // On a phone the six blurbs were six extra lines of prose between the
         // reader and the thing they tapped. The icon and the name survive; the

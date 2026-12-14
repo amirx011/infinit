@@ -20,7 +20,7 @@ Infinit Lab solves differential equations and calculus problems symbolically in 
 - **Taylor and Maclaurin series** with the remainder.
 - **Area between curves, volumes of revolution and arc length.**
 - **Extrema, tangent and normal lines, related rates, the mean value theorems and L'Hôpital's rule.**
-- **Linear algebra with 30 workbenches in six groups:** rank, determinant, inverse and LU; vector spaces, independence, basis and coordinates; projection, Gram–Schmidt, QR and least squares; eigenvalues, diagonalisation and the matrix exponential; positive definiteness and the SVD; norms, conditioning, iterative solvers and linear programming.
+- **Linear algebra with 30 tools in six groups:** rank, determinant, inverse and LU; vector spaces, independence, basis and coordinates; projection, Gram–Schmidt, QR and least squares; eigenvalues, diagonalisation and the matrix exponential; positive definiteness and the SVD; norms, conditioning, iterative solvers and linear programming.
 - **Laplace and inverse Laplace, Fourier series and transform, convolution.**
 - **Numerical methods:** Euler, Heun, RK4 and Adams–Bashforth with error and convergence.
 - **Models:** phase portraits, Lotka–Volterra, growth and decay, Newton cooling, logistic growth, spring–mass, circuits and free fall.
@@ -29,7 +29,7 @@ Infinit Lab solves differential equations and calculus problems symbolically in 
 
 Type an equation and it first names the type and shows why, then walks to the answer one step at a time. Every step carries a short explanation, not a bare line of algebra. The graph tab draws the direction field and a family of solution curves for first-order equations, and sampled RK4 trajectories for higher order.
 
-Nineteen self-contained articles are built in: key idea, full explanation, two worked examples and a list of common mistakes. Each article links to the workbench that puts the method to use.
+Nineteen self-contained articles are built in: key idea, full explanation, two worked examples and a list of common mistakes. Each article links to the tool page that puts the method to use.
 
 ### Type it, photograph it or write it
 
@@ -52,7 +52,7 @@ English, Spanish, French, German, Persian and Russian. Persian flips the whole l
 - A new look with header and drawer navigation; no bottom dock and no first-run tour.
 - The handwriting board and scan review now name the reader that produced the reading.
 - The matrix editor behaves like a spreadsheet: Tab and arrow keys move, a block can be pasted.
-- A workbench that reads top to bottom on every screen: problem, answer, then graph.
+- A tool page that reads top to bottom on every screen: problem, answer, then graph.
 - The study library is an offline site of 25 English articles, opened in the app's reader from the drawer.
 
 ## Keywords

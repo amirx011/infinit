@@ -46,6 +46,26 @@ int main() {
                    "definite integral rewrites");
     }
     {
+        // The notebook accepts the textbook trailing differential on a call:
+        // `integral(x^5 + x^2 y)dx` with or without a space before dx.
+        const auto r = parseHumanMath("integral(x^5 + x^2 y)dx");
+        check(r.ok, "call integral with a trailing differential parses");
+        checkEqual(r.canonical_expr, "integral(x^5 + x^2 y, x)",
+                   "call integral keeps the integrand intact");
+    }
+    {
+        const auto r = parseHumanMath("\u222B(x^2)dx");
+        check(r.ok, "the integral sign with a call parses");
+        checkEqual(r.canonical_expr, "integral(x^2, x)",
+                   "the integral sign rewrites to a call");
+    }
+    {
+        const auto r = parseHumanMath("integral(x^2) dx from 0 to 1");
+        check(r.ok, "a definite call integral parses");
+        checkEqual(r.canonical_expr, "integral(x^2, x, 0, 1)",
+                   "the from/to limits become a definite integral");
+    }
+    {
         const auto r = parseHumanMath("d/dx (x^3 * sin(x))");
         check(r.ok, "derivative parses");
         checkEqual(r.canonical_expr, "diff((x^3 * sin(x)), x)",

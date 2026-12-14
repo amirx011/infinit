@@ -634,7 +634,6 @@ class HomeScreenState extends State<HomeScreen> {
       return _HomePage(
         l10n: l10n,
         onOpen: _open,
-        onBrowse: _openModuleDirectory,
         onScan: _scanFromHome,
         onSaved: () => _open(kSavedPage),
       );
@@ -1023,7 +1022,6 @@ class HomeScreenState extends State<HomeScreen> {
         return _HomePage(
           l10n: l10n,
           onOpen: _open,
-          onBrowse: _openModuleDirectory,
           onScan: _scanFromHome,
           onSaved: () => _open(kSavedPage),
         );

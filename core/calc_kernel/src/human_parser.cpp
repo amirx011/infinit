@@ -97,6 +97,21 @@ std::string rewriteNaturalCommands(std::string s) {
         return "integral(" + m[1].str() + ", " + m[2].str() + ")";
     }
 
+    // Function-call notation with a trailing differential: `integral(x^2) dx`
+    // and `∫(x^2)dx`.  A space before dx is optional; the closing parenthesis
+    // separates the integrand from the differential.  A trailing `from a to b`
+    // makes it definite.
+    static const std::regex kCallInt(
+        R"(^\s*(?:int|integrate|integral)\s*\((.+)\)\s*\*?\s*d\s*([a-zA-Z])(?:\s+from\s+([^\s]+)\s+to\s+([^\s]+))?\s*$)",
+        std::regex::icase);
+    if (std::regex_match(s, m, kCallInt)) {
+        if (m[3].matched && m[4].matched) {
+            return "integral(" + m[1].str() + ", " + m[2].str() + ", " +
+                   m[3].str() + ", " + m[4].str() + ")";
+        }
+        return "integral(" + m[1].str() + ", " + m[2].str() + ")";
+    }
+
     static const std::regex kDiffOp(
         R"(^\s*d(?:\^(\d+))?\s*/\s*d([a-zA-Z])(?:\^\d+)?\s*(.+)$)");
     if (std::regex_match(s, m, kDiffOp)) {

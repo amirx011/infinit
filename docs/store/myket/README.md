@@ -19,7 +19,7 @@ uploads the files.
 The screenshots are framed on the app's own paper palette with one plain
 Persian caption; the frame is a vector rounded rectangle, not a phone brand
 mock-up. The ten scenes are the Lab home, a solved equation, the direction
-field, scan review, the ink board, a matrix workbench, a 3D curve, a
+field, scan review, the ink board, a matrix tool page, a 3D curve, a
 parametric surface, settings and about. The dark set repeats them in order.
 
 ## Regenerate

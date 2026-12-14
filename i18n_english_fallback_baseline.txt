@@ -15,7 +15,7 @@
 # English.  Russian gains none.  German adds one because « Matrix » is the
 # German word for a matrix as well.
 fa	2
-de	2013
-es	1989
-fr	2018
-ru	1975
+de	2011
+es	1987
+fr	2016
+ru	1973

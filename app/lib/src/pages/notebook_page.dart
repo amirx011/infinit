@@ -1,30 +1,46 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../design.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../native_engine.dart';
-import '../ux/math_editor_field.dart';
+import '../theme.dart';
 import '../widgets.dart';
 
-/// One notebook cell: its text, the last answer and the current run state.
+/// One notebook cell: its text, the last answer and its own run state.
 class NotebookCell {
   NotebookCell({required this.id, String initial = ''})
     : controller = TextEditingController(text: initial);
 
   final String id;
   final TextEditingController controller;
+  final FocusNode focus = FocusNode();
   SolveResult? result;
   String? definitionNote;
   String? error;
   bool busy = false;
 
-  void dispose() => controller.dispose();
+  /// The execution number shown in `In [n]` / `Out [n]`, or null before the
+  /// cell has run.
+  int? executionCount;
+
+  /// Guards an in-flight run so a slower earlier request can never overwrite
+  /// the answer of a newer one.
+  int runToken = 0;
+
+  void dispose() {
+    controller.dispose();
+    focus.dispose();
+  }
 }
 
-/// A reactive notebook: definitions in earlier cells feed later cells through
-/// the kernel's `env`, and editing a cell recomputes it and every cell below.
+/// A Jupyter-style math notebook.
+///
+/// Every cell holds one plain-text expression. Earlier `name := value` and
+/// `f(x) := body` definitions are folded into the environment of later cells,
+/// so a reader can build a calculation one line at a time. Cells run on
+/// demand, like Colab: the run button, Ctrl+Enter, or Run all.
 class NotebookPage extends StatefulWidget {
   const NotebookPage({super.key, required this.engine, required this.l10n});
 
@@ -38,9 +54,8 @@ class NotebookPage extends StatefulWidget {
 class _NotebookPageState extends State<NotebookPage> {
   final _cells = <NotebookCell>[];
   int _nextCellId = 1;
-  int _generation = 0;
-  int? _dirtyFrom;
-  Timer? _debounce;
+  int _executionCounter = 0;
+  bool _runningAll = false;
 
   static final _fnDefRx = RegExp(
     r'^\s*([a-zA-Z]\w*)\s*\(([a-zA-Z]\w*)\)\s*:=\s*(.+)$',
@@ -50,53 +65,33 @@ class _NotebookPageState extends State<NotebookPage> {
   @override
   void initState() {
     super.initState();
-    _cells.addAll([
-      _newCell('f(x) := x^3 - 3*x'),
-      _newCell("solve(f'(x) = 0)"),
-      _newCell('integral(f(x), x, -1, 1)'),
-      _newCell('a := 2'),
-      _newCell('a^3 + f(1)'),
-    ]);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _evaluateFrom(0));
+    // A new notebook starts empty. The reader types the first expression; no
+    // example is preloaded into a cell.
+    _cells.add(_newCell());
   }
 
-  NotebookCell _newCell(String initial) {
-    final cell = NotebookCell(id: 'c${_nextCellId++}', initial: initial);
-    cell.controller.addListener(() => _onCellChanged(cell));
-    return cell;
+  NotebookCell _newCell() {
+    return NotebookCell(id: 'c${_nextCellId++}');
   }
 
   @override
   void didUpdateWidget(covariant NotebookPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // The answer text is localised, so a language switch has to recompute
-    // every cell with the new locale.
+    // The answer text is localised, so a language switch recomputes every
+    // cell that has already run with the new locale.
     if (oldWidget.l10n.code != widget.l10n.code) {
-      _evaluateFrom(0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _runAll();
+      });
     }
   }
 
   @override
   void dispose() {
-    _debounce?.cancel();
     for (final cell in _cells) {
       cell.dispose();
     }
     super.dispose();
-  }
-
-  void _onCellChanged(NotebookCell cell) {
-    final index = _cells.indexOf(cell);
-    if (index < 0) return;
-    _dirtyFrom = _dirtyFrom == null
-        ? index
-        : (index < _dirtyFrom! ? index : _dirtyFrom);
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 650), () {
-      final from = _dirtyFrom ?? index;
-      _dirtyFrom = null;
-      _evaluateFrom(from);
-    });
   }
 
   bool _collectDefinition(
@@ -120,181 +115,413 @@ class _NotebookPageState extends State<NotebookPage> {
     return false;
   }
 
-  /// Recomputes the notebook from [fromIndex] down.
-  ///
-  /// Definitions above the start are folded into the environment first; each
-  /// later cell then either extends that environment or asks the kernel with
-  /// it attached.  A stale run is dropped as soon as a newer one starts.
-  Future<void> _evaluateFrom(int fromIndex) async {
-    final engine = widget.engine;
-    if (engine == null) return;
-    final start = fromIndex < 0
-        ? 0
-        : (fromIndex > _cells.length ? _cells.length : fromIndex);
-    final generation = ++_generation;
-
+  /// Definitions from every cell above [index], in notebook order.
+  ({Map<String, String> variables, Map<String, Map<String, dynamic>> functions})
+  _environmentBefore(int index) {
     final variables = <String, String>{};
     final functions = <String, Map<String, dynamic>>{};
-    for (var i = 0; i < start; i++) {
+    for (var i = 0; i < index && i < _cells.length; i++) {
       _collectDefinition(
         _cells[i].controller.text.trim(),
         variables,
         functions,
       );
     }
+    return (variables: variables, functions: functions);
+  }
 
-    for (var i = start; i < _cells.length; i++) {
-      if (generation != _generation) return;
-      final cell = _cells[i];
-      final text = cell.controller.text.trim();
+  Map<String, dynamic> _envPayload(
+    Map<String, String> variables,
+    Map<String, Map<String, dynamic>> functions,
+  ) {
+    return {
+      'variables': Map<String, String>.from(variables),
+      'functions': Map<String, dynamic>.from(functions),
+    };
+  }
 
-      if (text.isEmpty) {
-        setState(() {
-          cell.result = null;
-          cell.definitionNote = null;
-          cell.busy = false;
-          cell.error = null;
-        });
-        continue;
-      }
+  void _setBusy(NotebookCell cell, int token) {
+    if (!mounted || cell.runToken != token) return;
+    setState(() {
+      cell.busy = true;
+      cell.result = null;
+      cell.definitionNote = null;
+      cell.error = null;
+      cell.executionCount = ++_executionCounter;
+    });
+  }
 
-      if (_collectDefinition(text, variables, functions)) {
-        setState(() {
-          cell.result = null;
-          cell.definitionNote = widget.l10n.t('ui.notebook_defined', {
-            'definition': text,
-          });
-          cell.busy = false;
-          cell.error = null;
-        });
-        continue;
-      }
+  void _clearCell(NotebookCell cell) {
+    setState(() {
+      cell.busy = false;
+      cell.result = null;
+      cell.definitionNote = null;
+      cell.error = null;
+      cell.executionCount = null;
+    });
+  }
 
+  Future<void> _runCell(int index) async {
+    final engine = widget.engine;
+    if (engine == null || index < 0 || index >= _cells.length) return;
+    final cell = _cells[index];
+    final text = cell.controller.text.trim();
+    final token = ++cell.runToken;
+
+    if (text.isEmpty) {
+      _clearCell(cell);
+      return;
+    }
+
+    final env = _environmentBefore(index);
+    if (_collectDefinition(text, env.variables, env.functions)) {
       setState(() {
-        cell.busy = true;
+        cell.busy = false;
         cell.result = null;
-        cell.definitionNote = null;
         cell.error = null;
+        cell.definitionNote = widget.l10n.t('ui.notebook_defined', {
+          'definition': text,
+        });
+        cell.executionCount = ++_executionCounter;
       });
+      return;
+    }
 
-      try {
-        final result = await engine.solveAnythingAsync(
-          text,
-          lang: widget.l10n.isFa ? 'fa' : 'en',
-          env: {
-            'variables': Map<String, String>.from(variables),
-            'functions': Map<String, dynamic>.from(functions),
-          },
-        );
-        if (!mounted || generation != _generation) return;
-        setState(() {
-          cell.result = result;
-          cell.busy = false;
-        });
-      } catch (e) {
-        if (!mounted || generation != _generation) return;
-        setState(() {
-          cell.error = engineFailureMessage(e, widget.l10n);
-          cell.busy = false;
-        });
-      }
+    _setBusy(cell, token);
+    try {
+      final result = await engine.solveAnythingAsync(
+        text,
+        lang: widget.l10n.isFa ? 'fa' : 'en',
+        env: _envPayload(env.variables, env.functions),
+      );
+      if (!mounted || cell.runToken != token) return;
+      setState(() {
+        cell.result = result;
+        cell.busy = false;
+      });
+    } catch (e) {
+      if (!mounted || cell.runToken != token) return;
+      setState(() {
+        cell.error = engineFailureMessage(e, widget.l10n);
+        cell.busy = false;
+      });
     }
   }
 
-  void _addCell() {
-    final cell = _newCell('');
+  /// Runs every cell from top to bottom, carrying definitions forward.
+  Future<void> _runAll() async {
+    final engine = widget.engine;
+    if (engine == null || _runningAll) return;
+    setState(() => _runningAll = true);
+    final variables = <String, String>{};
+    final functions = <String, Map<String, dynamic>>{};
+    try {
+      for (var i = 0; i < _cells.length; i++) {
+        if (!mounted) return;
+        final cell = _cells[i];
+        final text = cell.controller.text.trim();
+        final token = ++cell.runToken;
+        if (text.isEmpty) {
+          _clearCell(cell);
+          continue;
+        }
+        if (_collectDefinition(text, variables, functions)) {
+          setState(() {
+            cell.busy = false;
+            cell.result = null;
+            cell.error = null;
+            cell.definitionNote = widget.l10n.t('ui.notebook_defined', {
+              'definition': text,
+            });
+            cell.executionCount = ++_executionCounter;
+          });
+          continue;
+        }
+        _setBusy(cell, token);
+        try {
+          final result = await engine.solveAnythingAsync(
+            text,
+            lang: widget.l10n.isFa ? 'fa' : 'en',
+            env: _envPayload(variables, functions),
+          );
+          if (!mounted || cell.runToken != token) return;
+          setState(() {
+            cell.result = result;
+            cell.busy = false;
+          });
+        } catch (e) {
+          if (!mounted || cell.runToken != token) return;
+          setState(() {
+            cell.error = engineFailureMessage(e, widget.l10n);
+            cell.busy = false;
+          });
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _runningAll = false);
+    }
+  }
+
+  void _addCell({bool focus = true}) {
+    final cell = _newCell();
     setState(() => _cells.add(cell));
+    if (focus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) cell.focus.requestFocus();
+      });
+    }
   }
 
   void _removeCell(NotebookCell cell) {
     if (_cells.length <= 1) return;
     final index = _cells.indexOf(cell);
     if (index < 0) return;
-    setState(() => _cells.removeAt(index));
-    cell.dispose();
-    final from = index > _cells.length - 1 ? _cells.length - 1 : index;
-    _evaluateFrom(from);
+    final removed = _cells[index];
+    setState(() {
+      _cells.removeAt(index);
+      // A request still in flight must not write into a removed cell.
+      removed.runToken++;
+    });
+    removed.dispose();
+  }
+
+  void _clearOutputs() {
+    setState(() {
+      for (final cell in _cells) {
+        // Invalidate a request that is still in flight, so clearing cannot be
+        // overwritten by its answer a moment later.
+        cell.runToken++;
+        cell.result = null;
+        cell.definitionNote = null;
+        cell.error = null;
+        cell.busy = false;
+        cell.executionCount = null;
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final l = widget.l10n;
     final theme = Theme.of(context);
+    final c = context.colors;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(l.t('ui.notebook_hint'), style: theme.textTheme.bodyMedium),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: _runningAll ? null : _runAll,
+              icon: const Icon(Icons.play_arrow_rounded, size: 18),
+              label: Text(l.t('ui.notebook_run_all')),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _addCell(),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(l.t('ui.notebook_add_cell')),
+            ),
+            TextButton.icon(
+              onPressed: _clearOutputs,
+              icon: const Icon(Icons.layers_clear_rounded, size: 18),
+              label: Text(l.t('ui.notebook_clear_outputs')),
+            ),
+          ],
+        ),
         const SizedBox(height: 14),
         for (var i = 0; i < _cells.length; i++) ...[
-          SoftCard(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text('[${i + 1}]', style: theme.textTheme.bodySmall),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: MathEditorField(
-                        plainController: _cells[i].controller,
-                        l10n: l,
-                        engine: widget.engine,
-                        compact: true,
-                        showScanner: false,
-                        initialMode2D: false,
-                        onSubmitted: () => _evaluateFrom(i),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      tooltip: l.t('ui.editor_evaluate'),
-                      onPressed: () => _evaluateFrom(i),
-                    ),
-                    if (_cells.length > 1)
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline_rounded),
-                        tooltip: l.t('ui.clear'),
-                        onPressed: () => _removeCell(_cells[i]),
-                      ),
-                  ],
-                ),
-                if (_cells[i].definitionNote != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _cells[i].definitionNote!,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-                if (_cells[i].busy) ...[
-                  const SizedBox(height: 12),
-                  const LinearProgressIndicator(minHeight: 2),
-                ],
-                if (_cells[i].error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    _cells[i].error!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ],
-                if (_cells[i].result != null) ...[
-                  const SizedBox(height: 12),
-                  ResultView(result: _cells[i].result!, l10n: l),
-                ],
-              ],
-            ),
+          _CellCard(
+            l10n: l,
+            cell: _cells[i],
+            canDelete: _cells.length > 1,
+            onRun: () => _runCell(i),
+            onDelete: () => _removeCell(_cells[i]),
+            colors: c,
           ),
           const SizedBox(height: 12),
         ],
         OutlinedButton.icon(
-          onPressed: _addCell,
+          onPressed: () => _addCell(),
           icon: const Icon(Icons.add_rounded),
           label: Text(l.t('ui.notebook_add_cell')),
         ),
       ],
+    );
+  }
+}
+
+/// One code cell with a Colab-like input prompt and output pane.
+class _CellCard extends StatelessWidget {
+  const _CellCard({
+    required this.l10n,
+    required this.cell,
+    required this.canDelete,
+    required this.onRun,
+    required this.onDelete,
+    required this.colors,
+  });
+
+  final L10n l10n;
+  final NotebookCell cell;
+  final bool canDelete;
+  final VoidCallback onRun;
+  final VoidCallback onDelete;
+  final OdeColors colors;
+
+  static const _mono = TextStyle(
+    fontFamily: 'DejaVu Sans Mono',
+    fontFamilyFallback: ['monospace', 'Vazirmatn'],
+    fontSize: 14,
+    height: 1.5,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // The blank execution counter keeps the Jupyter `In [ ]` shape before the
+    // first run.
+    final prompt = cell.executionCount?.toString() ?? ' ';
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(OdeRadius.lg),
+        border: Border.all(color: cell.busy ? colors.accent : colors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: colors.accentSoft.withValues(alpha: 0.45),
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 4, 4),
+            child: Row(
+              children: [
+                _PromptBadge(text: 'In [$prompt]', colors: colors),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.t('ui.notebook'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.muted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                  tooltip: l10n.t('ui.editor_evaluate'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: cell.busy ? null : onRun,
+                ),
+                if (canDelete)
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    tooltip: l10n.t('ui.delete'),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onDelete,
+                  ),
+              ],
+            ),
+          ),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.enter, control: true):
+                    onRun,
+                const SingleActivator(LogicalKeyboardKey.enter, meta: true):
+                    onRun,
+              },
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 8),
+                child: TextField(
+                  controller: cell.controller,
+                  focusNode: cell.focus,
+                  maxLines: null,
+                  minLines: 1,
+                  keyboardType: TextInputType.multiline,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.left,
+                  style: _mono,
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    hintText: l10n.t('ui.notebook_cell_hint'),
+                    hintStyle: _mono.copyWith(color: colors.muted),
+                  ),
+                  onTapOutside: (_) => cell.focus.unfocus(),
+                ),
+              ),
+            ),
+          ),
+          if (cell.busy)
+            const LinearProgressIndicator(minHeight: 2)
+          else if (cell.error != null ||
+              cell.definitionNote != null ||
+              cell.result != null) ...[
+            Divider(height: 1, color: colors.line),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _PromptBadge(text: 'Out [$prompt]', colors: colors),
+                  const SizedBox(height: 8),
+                  if (cell.error != null)
+                    Text(
+                      cell.error!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.error,
+                      ),
+                    )
+                  else if (cell.definitionNote != null)
+                    Text(
+                      cell.definitionNote!,
+                      style: theme.textTheme.bodySmall,
+                    )
+                  else if (cell.result != null)
+                    ResultView(result: cell.result!, l10n: l10n),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The `In [n]` / `Out [n]` marker, in the notebook's monospace voice.
+class _PromptBadge extends StatelessWidget {
+  const _PromptBadge({required this.text, required this.colors});
+
+  final String text;
+  final OdeColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: colors.line),
+      ),
+      child: Text(
+        text,
+        textDirection: TextDirection.ltr,
+        style: const TextStyle(
+          fontFamily: 'DejaVu Sans Mono',
+          fontFamilyFallback: ['monospace', 'Vazirmatn'],
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

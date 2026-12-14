@@ -13,7 +13,10 @@
 
 Infinit Lab is a desktop and mobile workbench for differential equations, calculus, linear algebra and a general exact calculator. It solves a problem symbolically in a native C++17 engine, then shows the answer together with its graph and the steps that produced it: the family it recognised, the substitution it used, and the check that puts the result back into the equation. There is no hidden numeric guess behind a symbolic answer; when no exact method fits, the app says so, and for non-linear second-order equations it offers a clearly labelled RK4 approximation instead.
 
-The same engine and the same interface run on Linux, Windows and Android.
+The same engine and the same interface run on Linux, Windows and Android. A
+Colab-style notebook sits beside the tool pages for calculations that grow one
+line at a time: type `diff(x^2)`, `integral(x^5 + x^2*y)dx`, a matrix
+determinant, a probability mass or a differential equation in a cell and run it.
 
 <p align="center">
   <img src="docs/images/mobile.png" alt="The same solved equation on a phone in light mode and in dark mode, two tilted phone frames side by side" width="100%">
@@ -51,11 +54,49 @@ Monotonicity, concavity, inflection points and asymptotes; tangent and normal li
 
 The calculator runs inside the same native engine and the same six-language interface as the rest of the app. It communicates through one small C ABI, so the Flutter layer never re-parses a result to decide what to show next.
 
+### Notebook
+
+The notebook is a Colab-style scratchpad for exact math. Every cell holds one
+plain-text expression, earlier definitions feed later cells, and a cell runs on
+demand: its run button, `Ctrl+Enter`, or **Run all**. A new notebook opens
+empty; no example is preloaded into a cell.
+
+Write `f(x) := x^3 - 3*x` or `a := 2` to define a function or a variable. A
+single `=` is kept for equations, so `x^2 - 4 = 0` solves instead of assigning.
+The same engine and the same exact-only policy as the rest of the app answer the
+cells.
+
+| Subject | What to type | Example |
+|---|---|---|
+| Derivative | `diff(expr)`, `diff(expr, x)`, `diff(expr, x, order)` | `diff(x^2)` → `2*x` |
+| Integral | `integral(expr, x)`, `integral(expr, x, a, b)`, or the textbook form `integral(expr)dx` | `integral(x^5 + x^2*y)dx` |
+| Limit | `lim(expr, x->a)` | `lim(sin(x)/x, x->0)` |
+| Series | `taylor(expr, x, a, order)` | `taylor(sin(x), x, 0, 3)` |
+| Equation | `solve(equation)` or the equation on its own | `solve(x^2 - 4 = 0)` |
+| Matrix | `[[row], [row]]` inside `det`, `inverse`, `rank`, `rref`, `transpose`, `eigenvalues` | `det([[1, 2], [3, 4]])` → `-2` |
+| Discrete | `comb`, `perm`, `derangement`, `bell`, `catalan`, `stirling1`, `stirling2`, `partition`, `isprime`, `prime_factor`, `gcd`, `lcm`, `modinv`, `crt` | `comb(5, 2)` → `10` |
+| Probability | `binom_pmf`, `binom_cdf`, `geom_pmf`, `poisson_cdf`, `norm_cdf`, `bayes`, `total_prob` | `binom_pmf(10, 5, 1/2)` → `63/256` |
+| Statistics | `describe`, `pearson`, `linreg`, `ttest1`, `chisq_gof`, `ci_mean` | `linreg(1,2,3,4,5;2,4,6,8,10)` |
+| Differential equation | `dsolve(equation)` | `dsolve(y' = x*y)` |
+| Geometry | coordinate algebra and determinants; dedicated drawings stay on the geometry pages | `det([[0,0,1],[4,0,1],[0,3,1]])` → `12` |
+
+Rules for a cell:
+
+- Type plain text, not LaTeX. `^` is a power, `*` or juxtaposition multiplies,
+  `pi` and `e` are constants, and brackets group.
+- Arguments are separated by commas. A semicolon separates the paired samples
+  in `pearson(1,2,3;4,5,6)` and in `linreg(...)`.
+- The integral differential is optional and may be attached or spaced:
+  `integral(x^2, x)`, `integral(x^2) dx` and `integral(x^2)dx` are the same
+  request. Add `from 0 to 1` for a definite integral.
+- A cell that has no closed form reports a coded diagnostic instead of a
+  rounded guess, exactly like the calculator.
+
 ### Linear algebra
 
-A standalone section with **30 workbenches in six groups**, each with a worked example and a graph or matrix output:
+A standalone section with **30 tools in six groups**, each with a worked example and a graph or matrix output:
 
-| Group | Workbenches |
+| Group | Tools |
 |---|---|
 | Matrices | rank, exact determinant, inverse, LU |
 | Vector spaces | span, independence, basis, coordinates, change of basis, subspaces, the graph of a matrix |
@@ -66,7 +107,7 @@ A standalone section with **30 workbenches in six groups**, each with a worked e
 
 Six of the study library's articles cover fields, vector spaces, linear transformations, determinants, rational and Jordan forms, and inner-product spaces.
 
-### Workbenches for models and transforms
+### Models and transforms
 
 Linear systems and phase portraits, critical points and stability, Lotka–Volterra, Laplace and inverse Laplace transforms, discontinuous forcing and impulses, convolution, Fourier series and transform, Euler, Heun, RK4 and Adams–Bashforth methods with error and convergence, growth and decay, Newton cooling, logistic growth, mixing, spring-mass systems, damped oscillation, circuits, free fall. A partial-differential-equations group covers transport, characteristics, classification, separation of variables, and the heat, wave and Laplace equations on a rectangle.
 
@@ -76,7 +117,7 @@ Counting, Stirling and Bell numbers, partitions with Ferrers diagrams, CRT and m
 
 ### Geometry
 
-A geometry section of 39 workbenches, each with a worked example and a drawing or numeric report, grouped by subject:
+A geometry section of 39 tools, each with a worked example and a drawing or numeric report, grouped by subject:
 
 - **Plane geometry:** lines, the triangle solver and its centres, circle theorems, polygon metrics, similarity ratios, 2D transformations, and conic classification.
 - **Solids and coordinates:** solids, 3D vectors, line–plane intersections, the sphere, coordinate conversion, quadric classification, and quadratic forms.
@@ -89,7 +130,7 @@ The **3D engine** meshes an implicit surface `F(x, y, z) = 0` into triangles, sa
 
 ### Math scanner
 
-Handwriting and photos are read on the device by one neural formula recognizer: the page is decoded to grayscale without binarization, an INT8 ONNX vision encoder reads it, and a greedy decoder emits LaTeX that a deterministic converter turns into the app's expression syntax, `kind` and workbench fields. The in-app handwriting board renders strokes onto a clean page and sends it through the same model. Whole-expression alternatives come from an optional second beam request on the review screen.
+Handwriting and photos are read on the device by one neural formula recognizer: the page is decoded to grayscale without binarization, an INT8 ONNX vision encoder reads it, and a greedy decoder emits LaTeX that a deterministic converter turns into the app's expression syntax, `kind` and module fields. The in-app handwriting board renders strokes onto a clean page and sends it through the same model. Whole-expression alternatives come from an optional second beam request on the review screen.
 
 Nothing is uploaded and no image leaves the device. The runtime and the INT8 weights ship with the app, so it works offline from the first launch.
 
@@ -103,7 +144,7 @@ The site is built in the private `infinit-study` repository with React and three
 
 Dark, light and system themes with six accent palettes, high-contrast mode, reduced motion and four text sizes. Six languages (English, Spanish, French, German, Persian and Russian), with Persian switching the whole layout to right-to-left. On desktop the header carries a command palette (`Ctrl K`) and a side-by-side workbench that can be resized; on phones the same workbench stacks into one column. Keyboard shortcuts, a spreadsheet-style matrix editor and touch-first controls share the same screens.
 
-Navigation lives in the header and the hamburger drawer: **Lab**, **Search**, **All modules**, **Study library**, **Favorites**, **Settings** and **About**, followed by quick links to the main areas. There is no bottom dock, no permanent sidebar and no first-run tour. Everything is offline: preferences stay on the device and nothing is sent anywhere.
+Navigation lives in the header and the hamburger drawer: **Lab**, **Search**, **All modules**, **Study library**, **Favorites**, **Notebook**, **Settings** and **About**, followed by quick links to the main areas. The Lab home is the subject map: differential equations, linear algebra, integrals and series, geometry, discrete mathematics, and probability and statistics each get one card. The notebook opens from the same drawer. There is no bottom dock, no permanent sidebar and no first-run tour. Everything is offline: preferences stay on the device and nothing is sent anywhere.
 
 ## Screens
 
@@ -250,7 +291,7 @@ app/lib/
   src/widgets.dart           shared-widget facade
   src/widgets/               result view, steps, learning cards, feedback states
   src/scanner/               scan flow and handwriting board, each a facade plus parts
-  src/pages/                 one file per workbench page
+  src/pages/                 one file per tool page, plus the Colab-style notebook
   test/                      widget, golden and scanner UI tests
 core/
   src/*.cpp                  translation-unit facades such as ode.cpp, topics.cpp
@@ -282,8 +323,8 @@ Current results:
 - **100 / 100** indefinite and **35 / 35** definite integrals.
 - **48 / 48** trigonometric equations.
 - **277 / 277** tests through `ctest` with the ONNX recognizer enabled (276
-  without it), **3 / 3** scanner tests, and **695** Flutter widget tests (13
-  skipped; 688 passed and 20 skipped when the recognizer is left out).
+  without it), **3 / 3** scanner tests, and **706** Flutter widget tests (13
+  skipped).
 
 Run the contract tests with `core/build/calc_kernel/calc_kernel_test`, or the full suite with `./scripts/run_tests.sh`. The detailed report is [reports/calc_kernel_accuracy.md](reports/calc_kernel_accuracy.md).
 

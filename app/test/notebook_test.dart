@@ -1,43 +1,133 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/i18n/catalog.dart';
 import 'package:infinit/src/l10n.dart';
+import 'package:infinit/src/native_engine.dart';
 import 'package:infinit/src/pages/notebook_page.dart';
 import 'package:infinit/src/theme.dart';
+
+/// Native calls run on a background isolate, so a widget test has to let the
+/// real event loop deliver the answer before it pumps a frame.
+Future<void> _awaitEngine(WidgetTester tester, Finder done) async {
+  for (var attempt = 0; attempt < 50; attempt++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    if (done.evaluate().isNotEmpty) return;
+  }
+  fail('The native engine did not finish within 5 seconds.');
+}
+
+Widget _page({NativeEngine? engine}) {
+  return MaterialApp(
+    theme: buildOdeTheme(dark: false),
+    home: Scaffold(
+      body: SingleChildScrollView(
+        child: NotebookPage(
+          engine: engine,
+          l10n: const L10n(Locale('en')),
+        ),
+      ),
+    ),
+  );
+}
 
 void main() {
   setUpAll(() async {
     I18n.instance = await I18n.load();
   });
 
-  testWidgets('the notebook opens with its example cells and adds one', (
+  testWidgets('a new notebook is empty and adds a cell', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+
+    // No example is preloaded: the first cell has no text at all.
+    final fields = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .map((field) => field.controller?.text)
+        .toList();
+    expect(fields, hasLength(1));
+    expect(fields.single, isEmpty);
+    expect(find.text('Run all'), findsOneWidget);
+    expect(find.text('Clear outputs'), findsOneWidget);
+    expect(find.text('In [ ]'), findsOneWidget);
+
+    await tester.tap(find.text('Add a cell').first);
+    await tester.pump();
+    expect(find.byType(TextField), findsNWidgets(2));
+  });
+
+  testWidgets('a typed derivative runs in its cell', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page(engine: NativeEngine.instance));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'diff(x^2)');
+    await tester.tap(find.byTooltip('Evaluate this cell'));
+    await _awaitEngine(tester, find.text('Out [1]'));
+
+    expect(find.text('Out [1]'), findsOneWidget);
+    expect(find.byType(Math), findsWidgets);
+  });
+
+  testWidgets('a trailing differential is accepted in a cell', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page(engine: NativeEngine.instance));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField).first,
+      'integral(x^5 + x^2*y)dx',
+    );
+    await tester.tap(find.byTooltip('Evaluate this cell'));
+    await _awaitEngine(tester, find.text('Out [1]'));
+
+    expect(find.text('Out [1]'), findsOneWidget);
+    expect(find.byType(Math), findsWidgets);
+  });
+
+  testWidgets('matrix, probability and dsolve run through the kernel', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildOdeTheme(dark: false),
-        home: const Scaffold(
-          body: SingleChildScrollView(
-            child: NotebookPage(engine: null, l10n: L10n(Locale('en'))),
-          ),
-        ),
-      ),
-    );
+    await tester.pumpWidget(_page(engine: NativeEngine.instance));
     await tester.pumpAndSettle();
 
-    // The example notebook defines a function, uses its derivative, then adds
-    // a variable definition and reads it in the last cell.
-    expect(find.widgetWithText(TextField, 'f(x) := x^3 - 3*x'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'a := 2'), findsOneWidget);
-    expect(find.text('Add a cell'), findsOneWidget);
-
-    final before = find.byType(TextField).evaluate().length;
-    await tester.ensureVisible(find.text('Add a cell'));
-    await tester.tap(find.text('Add a cell'));
+    await tester.enterText(
+      find.byType(TextField).first,
+      'det([[1, 2], [3, 4]])',
+    );
+    await tester.tap(find.text('Add a cell').first);
     await tester.pump();
-    expect(find.byType(TextField).evaluate().length, before + 1);
+    await tester.enterText(
+      find.byType(TextField).at(1),
+      'binom_pmf(10, 5, 1/2)',
+    );
+    await tester.tap(find.text('Add a cell').first);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).at(2), "dsolve(y' = x*y)");
+
+    await tester.ensureVisible(find.text('Run all'));
+    await tester.tap(find.text('Run all'));
+    await _awaitEngine(tester, find.text('Out [3]'));
+
+    expect(find.text('In [1]'), findsOneWidget);
+    expect(find.text('In [2]'), findsOneWidget);
+    expect(find.text('In [3]'), findsOneWidget);
+    expect(find.text('Out [1]'), findsOneWidget);
+    expect(find.text('Out [2]'), findsOneWidget);
+    expect(find.text('Out [3]'), findsOneWidget);
+    expect(find.byType(Math), findsWidgets);
   });
 }
