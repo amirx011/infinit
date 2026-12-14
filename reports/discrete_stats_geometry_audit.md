@@ -455,7 +455,7 @@ the history of each gap remains visible.
 | `prob_binomial`/`geometric`/`negbinom`/`hypergeometric`/`poisson` | Each family accepts `kind=survival` for the strict upper tail (incomplete beta/gamma in the large-count path) and `kind=mean`/`variance` from its closed form, exact rationals where they fit, plus the shared choice list in the app. | `d25daf6` |
 | `prob_ztest`/`ttest`/`ttest2` | One- and two-sided alternatives recompute the p-value from the chosen tail and print the rejection region; `prob_ttest2` adds pooled and paired models beside Welch; every test reports Cohen's d, Hedges' g and a sign certificate. | `4e1c100` |
 | `prob_chisq_gof`/`chisq_indep` | Expected-count tables, per-cell contributions with a sum check, and the low-expected-count warning are printed for both chi-square tests. | `a567d97` |
-| `prob_anova` | The answer prints the full SS/df/MS/F table, the group means and the assumptions note, with decomposition and F-ratio certificates. | pending |
+| `prob_anova` | The answer prints the full SS/df/MS/F table, the group means and the assumptions note, with decomposition and F-ratio certificates. | `27af1ee` |
 
 ### Gate after these landings
 
