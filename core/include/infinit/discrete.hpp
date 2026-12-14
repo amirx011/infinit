@@ -113,6 +113,10 @@ bool solveGeneralCRT(const std::vector<Congruence>& equations, Congruence* out);
 // Deterministic Miller–Rabin for the full unsigned 64-bit range.
 bool isPrime(unsigned long long n);
 
+// The first deterministic Miller-Rabin base (from the seven-base set) that
+// proves n composite, or false when n is prime.  n must be within 64 bits.
+bool millerRabinWitness(unsigned long long n, unsigned long long* witness);
+
 // Prime factorization with Pollard's Rho and Brent cycle detection.
 // `out` maps prime -> exponent.  False only for n == 0 or arithmetic refusal.
 bool factorize(long long n, std::map<long long, int>* out);

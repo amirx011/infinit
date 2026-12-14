@@ -164,6 +164,14 @@ static void testNumberTheory() {
            "an inconsistent CRT system is refused");
 
     expect(isPrime(2305843009213693951ULL), "2^61-1 is prime");
+    unsigned long long witness = 0;
+    expect(!millerRabinWitness(2305843009213693951ULL, &witness),
+           "a prime has no Miller-Rabin witness");
+    expect(millerRabinWitness(561ULL, &witness) && witness == 3,
+           "561 is witnessed composite by base 3");
+    expect(millerRabinWitness(2305843009213693953ULL, &witness) &&
+               witness != 0,
+           "the composite neighbour has a witness base");
     expect(!isPrime(2305843009213693953ULL), "the next number is composite");
     expect(!isPrime(1), "1 is not prime");
 

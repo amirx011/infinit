@@ -1209,9 +1209,47 @@ int main() {
     r = run("discrete_isprime", {{"n", 91}});
     expect(r.ok && plain(r) == "91 is not prime", "91 is composite");
 
+    r = run("discrete_isprime", {{"n", 561}});
+    expect(r.ok && plain(r) == "561 is not prime",
+           "561 is composite");
+    expect(hasFn(r, "witness_base = 3") &&
+               checkPassed(r, "check.discrete_isprime_witness"),
+           "the smallest factor witnesses compositeness");
+    r = run("discrete_isprime", {{"n", 1000000007.0}});
+    expect(r.ok && plain(r) == "1000000007 is prime",
+           "1000000007 is prime");
+    expect(std::none_of(r.functions.begin(), r.functions.end(),
+                        [](const std::string& entry) {
+                            return entry.rfind("witness_base =", 0) == 0;
+                        }),
+           "a prime has no witness base");
+    expect(hasFn(r, "range = 0 <= n <= 9223372036854775807"),
+           "the 64-bit input limit is printed");
+
     r = run("discrete_factorize", {{"n", 360}});
     expect(r.ok && plain(r) == "360 = 2^3 * 3^2 * 5",
            "360 factors into primes");
+    expect(checkPassed(r, "check.discrete_factorize_product") &&
+               checkPassed(r, "check.discrete_factorize_prime_factors"),
+           "the factorization certificates pass");
+    r = run("discrete_factorize", {{"n", 561}});
+    expect(r.ok && hasFn(r, "carmichael = yes"),
+           "561 is flagged as a Carmichael number");
+    r = run("discrete_factorize", {{"n", 1000000007.0}});
+    expect(r.ok && hasFn(r, "prime_input = yes"),
+           "a prime input is reported as such");
+    // A typed integer keeps its full 64-bit value through the text path.
+    r = run("discrete_isprime", {}, {{"n", "2305843009213693951"}});
+    expect(r.ok && plain(r) == "2305843009213693951 is prime",
+           "2^61 - 1 is prime when typed exactly");
+    expect(std::none_of(r.functions.begin(), r.functions.end(),
+                        [](const std::string& entry) {
+                            return entry.rfind("witness_base =", 0) == 0;
+                        }),
+           "the exact prime has no witness base");
+    r = run("discrete_factorize", {}, {{"n", "2305843009213693951"}});
+    expect(r.ok && hasFn(r, "prime_input = yes"),
+           "the exact prime input is reported as such");
     r = run("discrete_factorize", {{"n", 1}});
     expect(!r.ok && r.errorCode == "bad_arguments",
            "one has no prime factorization");

@@ -5052,5 +5052,14 @@
  "check.geom_surface_lines_of_curvature": "Both principal directions satisfy the curvature-line equation",
  "check.geom_surface_euler": "The normal curvature of each principal direction is its principal curvature",
  "check.geom_geodesic_closed_form": "The integrated path satisfies the closed-form first integral",
- "check.geom_geodesic_step_error": "Refining the RK4 step leaves the endpoint unchanged"
+ "check.geom_geodesic_step_error": "Refining the RK4 step leaves the endpoint unchanged",
+ "step.title.discrete_isprime_method": "Select the primality test",
+ "step.note.discrete_isprime_method": "Seven bases make Miller-Rabin deterministic for every 64-bit input, so no pseudoprime or Carmichael number can pass; the input is limited to signed 64-bit integers.",
+ "step.title.discrete_isprime_witness": "Exhibit the compositeness witness",
+ "step.note.discrete_isprime_witness": "A base that fails the strong probable-prime test proves n composite without any factorization.",
+ "check.discrete_isprime_witness": "The witness base proves that n is composite",
+ "step.title.discrete_factorize_method": "Select the factorization method",
+ "step.note.discrete_factorize_method": "Miller-Rabin splits primes from composites exactly; Pollard-Brent finds a factor of each remaining composite. Only 64-bit inputs are accepted.",
+ "check.discrete_factorize_product": "The prime powers multiply back to n",
+ "check.discrete_factorize_prime_factors": "Every factor in the answer is prime"
 }

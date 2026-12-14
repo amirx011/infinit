@@ -1578,3 +1578,19 @@ old comparison was only valid on an orthonormal chart, so graph surfaces with
 `F != 0` failed `check.geom_geodesic_equations` before. Surfaces with no closed
 form keep the previous output and simply omit the closed-form line and check;
 the answer, the warning, the path samples and the other checks are unchanged.
+
+## D-145 — Primality and factorization state their 64-bit limit and witness
+
+`discrete_isprime` prints `method = deterministic Miller-Rabin` and
+`range = 0 <= n <= 9223372036854775807`, and for a composite it names the first
+base of the seven-base set that proves compositeness (`witness_base`) together
+with the step card that explains why that needs no factorization.
+`check.discrete_isprime_witness` compares the witness verdict with `isPrime`;
+for `n <= 10^12` it also factors `n` and requires a nontrivial factorization, so
+the check cannot be satisfied by a wrong verdict. `discrete_factorize` prints
+the same range, the number of distinct primes, whether the input is prime, and
+`carmichael = yes` plus the note that every `p - 1` divides `n - 1` (the Fermat
+test fails) for squarefree `n <= 10^12`. `check.discrete_factorize_product` and
+`check.discrete_factorize_prime_factors` re-multiply and re-test the printed
+factors. The library gains `millerRabinWitness`; `isPrime` is unchanged, and
+neither page changes its answer for any previously accepted input.

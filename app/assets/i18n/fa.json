@@ -5052,5 +5052,14 @@
  "check.geom_surface_lines_of_curvature": "هر دو جهت اصلی در معادلهٔ خط انحنا صدق می‌کنند",
  "check.geom_surface_euler": "انحنای نرمال هر جهت اصلی برابر انحنای اصلی آن است",
  "check.geom_geodesic_closed_form": "مسیر انتگرال‌گیری‌شده در انتگرال اول بستهٔ فرمول صدق می‌کند",
- "check.geom_geodesic_step_error": "نصف‌کردن گام RK4 نقطهٔ پایانی را تغییر نمی‌دهد"
+ "check.geom_geodesic_step_error": "نصف‌کردن گام RK4 نقطهٔ پایانی را تغییر نمی‌دهد",
+ "step.title.discrete_isprime_method": "انتخاب آزمون اول‌بودن",
+ "step.note.discrete_isprime_method": "هفت پایه، میلر-رابین را برای همهٔ ورودی‌های ۶۴بیتی قطعی می‌کند؛ پس هیچ شبه‌اول یا عدد کارمایکل نمی‌تواند بگذرد. ورودی به اعداد صحیح ۶۴بیتی علامت‌دار محدود است.",
+ "step.title.discrete_isprime_witness": "ارائهٔ شاهد مرکب‌بودن",
+ "step.note.discrete_isprime_witness": "پایه‌ای که در آزمون قوی اول‌بودن شکست بخورد، بدون تجزیه ثابت می‌کند n مرکب است.",
+ "check.discrete_isprime_witness": "پایهٔ شاهد، مرکب‌بودن n را ثابت می‌کند",
+ "step.title.discrete_factorize_method": "انتخاب روش تجزیه",
+ "step.note.discrete_factorize_method": "میلر-رابین اول‌ها را دقیق از مرکب‌ها جدا می‌کند و پولارد-برنت برای هر مرکب باقی‌مانده یک عامل می‌یابد. فقط ورودی ۶۴بیتی پذیرفته می‌شود.",
+ "check.discrete_factorize_product": "توان‌های اول در ضرب به n می‌رسند",
+ "check.discrete_factorize_prime_factors": "هر عامل نوشته‌شده در پاسخ اول است"
 }

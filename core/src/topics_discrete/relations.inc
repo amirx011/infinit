@@ -11,10 +11,40 @@ Result isPrimeTopic(const TopicRequest& req) {
         infinit::discrete::isPrime(static_cast<unsigned long long>(n));
     const std::string plain =
         std::to_string(n) + (prime ? " is prime" : " is not prime");
-    addStep(r, "step.title.run_the_algorithm", Sym("Miller-Rabin"),
-            "step.note.algorithm_runs_on_the_given_data");
+    addStep(r, "step.title.discrete_isprime_method",
+            Sym("deterministic Miller-Rabin, bases {2, 325, 9375, 28178, "
+                "450775, 9780504, 1795265022}"),
+            "step.note.discrete_isprime_method");
+    unsigned long long witness = 0;
+    const bool composite =
+        infinit::discrete::millerRabinWitness(
+            static_cast<unsigned long long>(n), &witness);
+    if (composite) {
+        addStep(r, "step.title.discrete_isprime_witness",
+                Sym("no base in the set proves " + std::to_string(n) +
+                    " prime; base " + std::to_string(witness) +
+                    " witnesses compositeness"),
+                "step.note.discrete_isprime_witness");
+    }
+    r.functions.push_back("method = deterministic Miller-Rabin");
+    r.functions.push_back("range = 0 <= n <= 9223372036854775807");
+    if (composite) {
+        r.functions.push_back("witness_base = " + std::to_string(witness));
+    }
     answerText(r, plain, "\\text{" + plain + "}");
     addCheck(r, "check.algorithm_completed", true);
+    // For small composites the factorization itself certifies the verdict;
+    // larger inputs rely on the deterministic base set.
+    bool witnessOk = composite == !prime;
+    if (n < 2) witnessOk = !prime;
+    if (n >= 2 && composite && n <= 1000000000000LL) {
+        std::map<long long, int> factors;
+        witnessOk = witnessOk && infinit::discrete::factorize(n, &factors) &&
+                    (factors.size() > 1 ||
+                     (!factors.empty() && factors.begin()->second > 1));
+    }
+    addCheck(r, "check.discrete_isprime_witness", witnessOk, "", "",
+             "a witness base proves compositeness");
     return r;
 }
 
@@ -55,11 +85,57 @@ Result factorizeTopic(const TopicRequest& req) {
         }
     }
     coherent = coherent && product == n;
-    addStep(r, "step.title.run_the_algorithm",
-            Sym("trial division and Pollard-Brent"),
-            "step.note.algorithm_runs_on_the_given_data");
+    addStep(r, "step.title.discrete_factorize_method",
+            Sym("Miller-Rabin primality + Pollard-Brent factorization"),
+            "step.note.discrete_factorize_method");
+    r.functions.push_back("method = Miller-Rabin + Pollard-Brent");
+    r.functions.push_back("range = 2 <= n <= 9223372036854775807");
+    bool allPrime = true;
+    long long distinct = 0, withMultiplicity = 0;
+    for (const auto& [prime, exponent] : factors) {
+        allPrime = allPrime &&
+                   infinit::discrete::isPrime(
+                       static_cast<unsigned long long>(prime));
+        ++distinct;
+        withMultiplicity += exponent;
+    }
+    r.functions.push_back("distinct_primes = " + std::to_string(distinct));
+    r.functions.push_back("prime_factors_with_multiplicity = " +
+                          std::to_string(withMultiplicity));
+    r.functions.push_back("prime_input = " +
+                          std::string(distinct == 1 && withMultiplicity == 1
+                                          ? "yes"
+                                          : "no"));
+    // A Carmichael number is squarefree and p - 1 divides n - 1 for every
+    // prime factor.  It defeats the Fermat test but not this one; the
+    // factorization is only attempted for small inputs where it is cheap.
+    bool carmichael = false;
+    if (!(distinct == 1 && withMultiplicity == 1) && n <= 1000000000000LL) {
+        bool squarefree = true;
+        for (const auto& [prime, exponent] : factors) {
+            (void)prime;
+            if (exponent != 1) squarefree = false;
+        }
+        if (squarefree) {
+            carmichael = true;
+            for (const auto& [prime, exponent] : factors) {
+                (void)exponent;
+                if ((n - 1) % (prime - 1) != 0) carmichael = false;
+            }
+        }
+        if (carmichael) {
+            r.functions.push_back("carmichael = yes");
+            r.functions.push_back(
+                "note = every p - 1 divides n - 1, so the Fermat test fails; "
+                "the deterministic base set still detects compositeness");
+        }
+    }
     answerText(r, plain.str(), latex.str());
     addCheck(r, "check.algorithm_completed", coherent);
+    addCheck(r, "check.discrete_factorize_product", coherent, "", "",
+             "product of the prime powers = n");
+    addCheck(r, "check.discrete_factorize_prime_factors", allPrime, "", "",
+             "every printed factor is prime");
     return r;
 }
 

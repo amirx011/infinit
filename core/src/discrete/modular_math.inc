@@ -136,6 +136,45 @@ bool isPrimeUnsigned(unsigned long long n) {
     return true;
 }
 
+bool millerRabinWitnessUnsigned(unsigned long long n, unsigned long long* witness) {
+    if (!witness) return false;
+    *witness = 0;
+    if (n < 2) return false;
+    for (unsigned long long p : {2ULL, 3ULL, 5ULL, 7ULL, 11ULL, 13ULL, 17ULL,
+                                 19ULL, 23ULL, 29ULL, 31ULL, 37ULL}) {
+        if (n % p == 0) {
+            if (n == p) return false;
+            *witness = p;
+            return true;
+        }
+    }
+    unsigned long long d = n - 1;
+    int s = 0;
+    while ((d & 1ULL) == 0) {
+        d >>= 1;
+        ++s;
+    }
+    for (unsigned long long a : {2ULL, 325ULL, 9375ULL, 28178ULL, 450775ULL,
+                                 9780504ULL, 1795265022ULL}) {
+        if (a % n == 0) continue;
+        unsigned long long x = powModUnsigned(a, d, n);
+        if (x == 1 || x == n - 1) continue;
+        bool composite = true;
+        for (int i = 1; i < s; ++i) {
+            x = mulModUnsigned(x, x, n);
+            if (x == n - 1) {
+                composite = false;
+                break;
+            }
+        }
+        if (composite) {
+            *witness = a % n;
+            return true;
+        }
+    }
+    return false;
+}
+
 unsigned long long pollardBrent(unsigned long long n) {
     if (n % 2 == 0) return 2;
     if (n % 3 == 0) return 3;

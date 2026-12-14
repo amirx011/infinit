@@ -204,6 +204,31 @@ def test_number_theory_matches_sympy(engine: Engine) -> None:
     factors = text_of(topic(engine, "discrete_factorize", n=360))
     assert factors == "360 = 2^3 * 3^2 * 5"
 
+    # Carmichael numbers defeat the Fermat test, not the deterministic bases.
+    carmichael = topic(engine, "discrete_isprime", n=561)
+    check(carmichael)
+    assert "not prime" in text_of(carmichael)
+    assert any(entry == "witness_base = 3"
+               for entry in carmichael["functions"])
+    carmichael_factors = topic(engine, "discrete_factorize", n=561)
+    check(carmichael_factors)
+    assert any(entry == "carmichael = yes"
+               for entry in carmichael_factors["functions"])
+    assert text_of(carmichael_factors) == "561 = 3 * 11 * 17"
+
+    mersenne = 2**61 - 1
+    prime_topic = topic(engine, "discrete_isprime", n=str(mersenne))
+    check(prime_topic)
+    assert "is prime" in text_of(prime_topic)
+    assert not any(entry.startswith("witness_base")
+                   for entry in prime_topic["functions"])
+    assert text_of(topic(engine, "discrete_factorize", n=str(mersenne))) == \
+        f"{mersenne} = {mersenne}"
+
+    fermat = topic(engine, "discrete_factorize", n=2**32 + 1)
+    check(fermat)
+    assert text_of(fermat) == "4294967297 = 641 * 6700417"
+
     assert exact(topic(engine, "discrete_phi", n=36)) == sp.totient(36)
     assert exact(topic(engine, "discrete_modinv", a=3, m=11)) == 4
 

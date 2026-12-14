@@ -144,6 +144,10 @@ bool solveGeneralCRT(const std::vector<Congruence>& equations, Congruence* out) 
 
 bool isPrime(unsigned long long n) { return isPrimeUnsigned(n); }
 
+bool millerRabinWitness(unsigned long long n, unsigned long long* witness) {
+    return millerRabinWitnessUnsigned(n, witness);
+}
+
 bool factorize(long long n, std::map<long long, int>* out) {
     if (!out || n == 0 || n == std::numeric_limits<long long>::min()) return false;
     out->clear();
