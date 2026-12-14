@@ -4952,5 +4952,8 @@
  "topic.choice.parameter_difference": "تفاضل میانگین‌ها",
  "topic.choice.method_wald": "والد",
  "topic.choice.method_wilson": "ویلسون",
- "topic.choice.method_clopper_pearson": "کلوپر-پیرسون"
+ "topic.choice.method_clopper_pearson": "کلوپر-پیرسون",
+ "topic.choice.survival": "تابع بقا P(X > k)",
+ "topic.choice.mean": "میانگین",
+ "topic.choice.variance": "واریانس"
 }

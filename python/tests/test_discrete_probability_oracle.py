@@ -332,6 +332,64 @@ def test_discrete_distributions_match_scipy(engine: Engine) -> None:
         close(value(topic(engine, "prob_poisson", **{"k": k, "lambda": 2.5})),
               stats.poisson.pmf(k, 2.5))
 
+    # Survival is the strict upper tail, and the moments come from the closed
+    # forms rather than from a numeric sum over the support.
+    n, p = 20, 1 / 3
+    for k in (0, 5, 10, 20):
+        close(value(topic(engine, "prob_binomial", n=n, k=k, p="1/3",
+                          kind="survival")),
+              stats.binom.sf(k, n, p))
+    close(value(topic(engine, "prob_binomial", n=n, p="1/3", kind="mean")),
+          n * p)
+    close(value(topic(engine, "prob_binomial", n=n, p="1/3", kind="variance")),
+          n * p * (1 - p))
+
+    p = 1 / 4
+    for k in (1, 2, 5):
+        close(value(topic(engine, "prob_geometric", k=k, p="1/4",
+                          kind="survival")),
+              stats.geom.sf(k, p))
+    close(value(topic(engine, "prob_geometric", p="1/4", kind="mean")), 1 / p)
+    close(value(topic(engine, "prob_geometric", p="1/4", kind="variance")),
+          (1 - p) / p ** 2)
+
+    successes, p = 3, 1 / 2
+    for failures in (0, 2, 5):
+        close(value(topic(engine, "prob_negbinom", failures=failures,
+                          successes=successes, p="1/2", kind="survival")),
+              stats.nbinom.sf(failures, successes, p))
+    close(value(topic(engine, "prob_negbinom", successes=successes, p="1/2",
+                      kind="mean")),
+          successes * (1 - p) / p)
+    close(value(topic(engine, "prob_negbinom", successes=successes, p="1/2",
+                      kind="variance")),
+          successes * (1 - p) / p ** 2)
+
+    population, successes, draws, k = 50, 10, 5, 2
+    for k in (0, 2, 3, 4, 5):
+        close(value(topic(engine, "prob_hypergeometric", population=population,
+                          successes=successes, draws=draws, k=k,
+                          kind="survival")),
+              stats.hypergeom.sf(k, population, successes, draws))
+    mean = draws * successes / population
+    close(value(topic(engine, "prob_hypergeometric", population=population,
+                      successes=successes, draws=draws, kind="mean")),
+          mean)
+    close(value(topic(engine, "prob_hypergeometric", population=population,
+                      successes=successes, draws=draws, kind="variance")),
+          draws * (successes / population) * (1 - successes / population)
+          * (population - draws) / (population - 1))
+
+    lam = 2.5
+    for k in (0, 3, 7):
+        close(value(topic(engine, "prob_poisson", **{"k": k, "lambda": lam,
+                                                     "kind": "survival"})),
+              stats.poisson.sf(k, lam))
+    close(value(topic(engine, "prob_poisson", **{"lambda": lam,
+                                                 "kind": "mean"})), lam)
+    close(value(topic(engine, "prob_poisson", **{"lambda": lam,
+                                                 "kind": "variance"})), lam)
+
 
 def test_continuous_distributions_match_scipy(engine: Engine) -> None:
     cases = [

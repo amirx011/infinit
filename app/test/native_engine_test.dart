@@ -586,6 +586,20 @@ void main() {
     expect(interval.solution?.plain, contains('0.49016247'));
     expect(interval.functions, contains(contains('Wilson score interval')));
 
+    final survival = await engine.topicAsync(
+      'prob_binomial',
+      params: {'n': '10', 'k': '6', 'p': '1/2', 'kind': 'survival'},
+    );
+    expect(survival.ok, isTrue);
+    expect(survival.solution?.plain, '11/64');
+
+    final mean = await engine.topicAsync(
+      'prob_poisson',
+      params: {'lambda': '2.5', 'kind': 'mean'},
+    );
+    expect(mean.ok, isTrue);
+    expect(mean.numericValue, closeTo(2.5, 1e-12));
+
     // Number-theory fields travel as text, so a 64-bit modulus keeps all of
     // its digits instead of being rounded through a double.
     final inverse = await engine.topicAsync(

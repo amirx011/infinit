@@ -4952,5 +4952,8 @@
  "topic.choice.parameter_difference": "Difference of means",
  "topic.choice.method_wald": "Wald",
  "topic.choice.method_wilson": "Wilson",
- "topic.choice.method_clopper_pearson": "Clopper-Pearson"
+ "topic.choice.method_clopper_pearson": "Clopper-Pearson",
+ "topic.choice.survival": "Survival P(X > k)",
+ "topic.choice.mean": "Mean",
+ "topic.choice.variance": "Variance"
 }

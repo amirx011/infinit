@@ -138,6 +138,25 @@ Result exactDistribution(Result& r, const std::string& label,
     return r;
 }
 
+/// A mean or variance is a scalar like a probability, but it is not bounded by
+/// one; the definition check replaces the probability check.
+Result exactMoment(Result& r, const std::string& label, const Rational& value) {
+    addStep(r, "step.title.apply_the_formula", Sym(label),
+            "step.note.exact_rational_arithmetic");
+    answerExact(r, value, label + " = " + toLatex(Num(value)));
+    addCheck(r, "check.definition_applies", true);
+    return r;
+}
+
+Result numericMoment(Result& r, const std::string& label, double value) {
+    if (!std::isfinite(value)) return codedFailure("not_evaluable");
+    addStep(r, "step.title.apply_the_formula", Sym(label),
+            "step.note.result_rounded_for_display");
+    answerNumeric(r, value, label + " \\approx " + formatNumber(value, 10, 0.0));
+    addCheck(r, "check.definition_applies", value >= 0.0);
+    return r;
+}
+
 Result binomialTopic(const TopicRequest& req) {
     Result r = baseResult("prob_binomial");
     long long n = 0, k = 0;
@@ -148,33 +167,54 @@ Result binomialTopic(const TopicRequest& req) {
     if (!parseRationalToken(req.text("p", "1/2"), &p)) {
         return codedFailure("bad_arguments");
     }
-    if (n < 0 || k < 0 || k > n || n > 1000000) {
-        return codedFailure("bad_arguments");
+    if (n < 0 || n > 1000000) return codedFailure("bad_arguments");
+    const double pd = p.toDouble();
+    if (!(pd >= 0.0 && pd <= 1.0)) return codedFailure("bad_arguments");
+    const std::string kind = lowerCopy(req.text("kind", "pmf"));
+
+    if (kind == "mean") {
+        return exactMoment(r, "E[X] = n p", Rational(n) * p);
     }
-    const bool cdf = req.text("kind", "pmf") == "cdf";
+    if (kind == "variance") {
+        return exactMoment(r, "Var(X) = n p (1-p)",
+                           Rational(n) * p * (Rational(1) - p));
+    }
+    const bool cdf = kind == "cdf";
+    const bool survival = kind == "survival";
+    if (!cdf && !survival && kind != "pmf") return codedFailure("bad_arguments");
+    if (k < 0 || k > n) return codedFailure("bad_arguments");
+
     Rational value;
     // Exact rationals stop fitting long before n does; above 200 trials the
     // numeric path is the only meaningful one, and it is evaluated in log
     // space so n = 10^6 still answers.
     const bool exact =
         n <= 200 &&
-        (cdf ? infinit::probability::binomialCdf(
+        (cdf || survival
+             ? infinit::probability::binomialCdf(
                    static_cast<int>(n), static_cast<int>(k), p, &value)
              : infinit::probability::binomialPmf(
                    static_cast<int>(n), static_cast<int>(k), p, &value));
-    const std::string label = std::string(cdf ? "P(X \\le " : "P(X = ") +
-                              std::to_string(k) + ")";
+    const std::string label =
+        std::string(survival ? "P(X > " : cdf ? "P(X \\le " : "P(X = ") +
+        std::to_string(k) + ")";
     if (!exact) {
-        const double pd = p.toDouble();
-        if (!(pd >= 0.0 && pd <= 1.0)) return codedFailure("bad_arguments");
-        const double numeric =
-            cdf ? infinit::probability::binomialCdfNumeric(
-                      static_cast<int>(n), static_cast<int>(k), pd)
-                : binomialPmfNumeric(static_cast<int>(n), static_cast<int>(k),
-                                     pd);
+        double numeric = 0.0;
+        if (survival) {
+            numeric = k >= n ? 0.0
+                             : infinit::probability::regularizedIncompleteBeta(
+                                   pd, static_cast<double>(k + 1),
+                                   static_cast<double>(n - k));
+        } else {
+            numeric = cdf ? infinit::probability::binomialCdfNumeric(
+                                static_cast<int>(n), static_cast<int>(k), pd)
+                          : binomialPmfNumeric(static_cast<int>(n),
+                                               static_cast<int>(k), pd);
+        }
         return numericDistribution(r, label, numeric);
     }
-    return exactDistribution(r, label, value);
+    return exactDistribution(r, label,
+                             survival ? Rational(1) - value : value);
 }
 
 Result geometricTopic(const TopicRequest& req) {
@@ -185,22 +225,39 @@ Result geometricTopic(const TopicRequest& req) {
     if (!parseRationalToken(req.text("p", "1/3"), &p)) {
         return codedFailure("bad_arguments");
     }
-    if (k < 1 || k > 200000) return codedFailure("bad_arguments");
-    const bool cdf = req.text("kind", "pmf") == "cdf";
-    Rational value;
-    const bool ok = cdf ? infinit::probability::geometricCdf(static_cast<int>(k), p, &value)
-                        : infinit::probability::geometricPmf(static_cast<int>(k), p, &value);
-    const std::string label = std::string(cdf ? "P(X \\le " : "P(X = ") +
-                              std::to_string(k) + ")";
-    if (!ok) {
-        const double pd = p.toDouble();
-        if (pd <= 0.0 || pd > 1.0) return codedFailure("bad_arguments");
-        return numericDistribution(
-            r, label,
-            cdf ? geometricCdfNumeric(static_cast<int>(k), pd)
-                : geometricPmfNumeric(static_cast<int>(k), pd));
+    const double pd = p.toDouble();
+    if (!(pd > 0.0 && pd <= 1.0)) return codedFailure("bad_arguments");
+    const std::string kind = lowerCopy(req.text("kind", "pmf"));
+    if (kind == "mean") {
+        return exactMoment(r, "E[X] = 1/p", Rational(1) / p);
     }
-    return exactDistribution(r, label, value);
+    if (kind == "variance") {
+        return exactMoment(r, "Var(X) = (1-p)/p^2",
+                           (Rational(1) - p) / (p * p));
+    }
+    const bool cdf = kind == "cdf";
+    const bool survival = kind == "survival";
+    if ((!cdf && !survival && kind != "pmf") || k < 1 || k > 200000)
+        return codedFailure("bad_arguments");
+
+    Rational value;
+    const bool ok =
+        cdf || survival
+            ? infinit::probability::geometricCdf(static_cast<int>(k), p, &value)
+            : infinit::probability::geometricPmf(static_cast<int>(k), p, &value);
+    const std::string label =
+        std::string(survival ? "P(X > " : cdf ? "P(X \\le " : "P(X = ") +
+        std::to_string(k) + ")";
+    if (!ok) {
+        const double numeric =
+            survival
+                ? std::pow(1.0 - pd, static_cast<double>(k))
+                : (cdf ? geometricCdfNumeric(static_cast<int>(k), pd)
+                       : geometricPmfNumeric(static_cast<int>(k), pd));
+        return numericDistribution(r, label, numeric);
+    }
+    return exactDistribution(r, label,
+                             survival ? Rational(1) - value : value);
 }
 
 Result negativeBinomialTopic(const TopicRequest& req) {
@@ -218,21 +275,46 @@ Result negativeBinomialTopic(const TopicRequest& req) {
         successes > 1000000) {
         return codedFailure("bad_arguments");
     }
-    Rational value;
-    const bool cdf = req.text("kind", "pmf") == "cdf";
-    const std::string label = std::string(cdf ? "P(X \\le " : "P(X = ") +
-                              std::to_string(failures) + ")";
     const double pd = p.toDouble();
     if (!(pd >= 0.0 && pd <= 1.0)) return codedFailure("bad_arguments");
-    if (cdf) {
+    const std::string kind = lowerCopy(req.text("kind", "pmf"));
+    if (kind == "mean") {
+        if (pd <= 0.0) return codedFailure("bad_arguments");
+        return exactMoment(r, "E[X] = r (1-p)/p",
+                           Rational(successes) * (Rational(1) - p) / p);
+    }
+    if (kind == "variance") {
+        if (pd <= 0.0) return codedFailure("bad_arguments");
+        return exactMoment(r, "Var(X) = r (1-p)/p^2",
+                           Rational(successes) * (Rational(1) - p) / (p * p));
+    }
+    const bool cdf = kind == "cdf";
+    const bool survival = kind == "survival";
+    if (!cdf && !survival && kind != "pmf") return codedFailure("bad_arguments");
+
+    Rational value;
+    const std::string label =
+        std::string((survival ? "P(X > " : cdf ? "P(X \\le " : "P(X = ")) +
+        std::to_string(failures) + ")";
+    if (cdf || survival) {
         // The CDF is a finite sum of rational PMF terms, so it stays exact
         // while the denominator fits; only a long or overflowing tail falls
         // back to the incomplete beta.
         if (exactNegativeBinomialCdf(static_cast<int>(failures),
                                      static_cast<int>(successes), p, &value)) {
-            return exactDistribution(r, label, value);
+            return exactDistribution(r, label,
+                                     survival ? Rational(1) - value : value);
         }
         if (pd <= 0.0) return codedFailure("bad_arguments");
+        if (survival) {
+            const double numeric =
+                pd >= 1.0
+                    ? 0.0
+                    : infinit::probability::regularizedIncompleteBeta(
+                          1.0 - pd, static_cast<double>(failures + 1),
+                          static_cast<double>(successes));
+            return numericDistribution(r, label, numeric);
+        }
         return numericDistribution(
             r, label,
             infinit::probability::negativeBinomialCdfNumeric(
@@ -257,32 +339,53 @@ Result hypergeometricTopic(const TopicRequest& req) {
         !intParam(req, "draws", 5, &draws) || !intParam(req, "k", 2, &k)) {
         return codedFailure("bad_arguments");
     }
-    if (population < 0 || successes < 0 || draws < 0 || k < 0 ||
-        successes > population || draws > population || k > draws ||
-        k > successes) {
+    if (population < 0 || successes < 0 || draws < 0 ||
+        successes > population || draws > population) {
         return codedFailure("bad_arguments");
     }
     // Counts beyond this leave both the exact coefficients and the int-based
     // numeric fallback meaningless, so they are refused up front.
     if (population > 1000000) return codedFailure("number_too_large");
+    const std::string kind = lowerCopy(req.text("kind", "pmf"));
+    if (kind == "mean" || kind == "variance") {
+        if (population == 0)
+            return exactMoment(r, kind == "mean" ? "E[X] = n K/N"
+                                                 : "Var(X) = 0",
+                               Rational(0));
+        const Rational share = Rational(successes) / Rational(population);
+        if (kind == "mean")
+            return exactMoment(r, "E[X] = n K/N", Rational(draws) * share);
+        Rational variance = Rational(draws) * share * (Rational(1) - share);
+        if (population > 1)
+            variance = variance *
+                       Rational(population - draws, population - 1);
+        return exactMoment(
+            r, "Var(X) = n (K/N)(1-K/N)(N-n)/(N-1)", variance);
+    }
+    const bool cdf = kind == "cdf";
+    const bool survival = kind == "survival";
+    if (!cdf && !survival && kind != "pmf") return codedFailure("bad_arguments");
+    if (k < 0 || k > draws || k > successes) return codedFailure("bad_arguments");
+
     Rational value;
-    const bool cdf = req.text("kind", "pmf") == "cdf";
-    const std::string label = std::string(cdf ? "P(X \\le " : "P(X = ") +
-                              std::to_string(k) + ")";
-    if (cdf) {
+    const std::string label =
+        std::string((survival ? "P(X > " : cdf ? "P(X \\le " : "P(X = ")) +
+        std::to_string(k) + ")";
+    if (cdf || survival) {
         // The support is finite, so the CDF is an exact rational sum until its
         // denominator overflows; the log-space recurrence covers the rest.
         if (exactHypergeometricCdf(static_cast<int>(population),
                                    static_cast<int>(successes),
                                    static_cast<int>(draws), static_cast<int>(k),
                                    &value)) {
-            return exactDistribution(r, label, value);
+            return exactDistribution(r, label,
+                                     survival ? Rational(1) - value : value);
         }
-        return numericDistribution(
-            r, label,
-            infinit::probability::hypergeometricCdfNumeric(
-                static_cast<int>(population), static_cast<int>(successes),
-                static_cast<int>(draws), static_cast<int>(k)));
+        double numeric = infinit::probability::hypergeometricCdfNumeric(
+            static_cast<int>(population), static_cast<int>(successes),
+            static_cast<int>(draws), static_cast<int>(k));
+        if (survival) numeric = std::max(0.0, std::min(1.0, 1.0 - numeric));
+        return numericDistribution(r, label, numeric);
     }
     if (!infinit::probability::hypergeometricPmf(
             static_cast<int>(population), static_cast<int>(successes),
@@ -302,20 +405,35 @@ Result poissonTopic(const TopicRequest& req) {
     long long k = 0;
     if (!intParam(req, "k", 3, &k)) return codedFailure("bad_arguments");
     const double lambda = req.number("lambda", 2.5);
-    if (k < 0 || k > 1000000 || !(lambda > 0.0) || !std::isfinite(lambda)) {
+    if (!(lambda > 0.0) || !std::isfinite(lambda)) {
         return codedFailure("bad_arguments");
     }
-    const bool cdf = req.text("kind", "pmf") == "cdf";
-    const double value = cdf
-                             ? infinit::probability::poissonCdf(static_cast<int>(k), lambda)
-                             : infinit::probability::poissonPmf(static_cast<int>(k), lambda);
+    const std::string kind = lowerCopy(req.text("kind", "pmf"));
+    if (kind == "mean") return numericMoment(r, "E[X] = lambda", lambda);
+    if (kind == "variance") return numericMoment(r, "Var(X) = lambda", lambda);
+    const bool cdf = kind == "cdf";
+    const bool survival = kind == "survival";
+    if ((!cdf && !survival && kind != "pmf") || k < 0 || k > 1000000)
+        return codedFailure("bad_arguments");
+    const double value =
+        survival
+            ? infinit::probability::regularizedIncompleteGamma(
+                  static_cast<double>(k + 1), lambda)
+            : (cdf ? infinit::probability::poissonCdf(static_cast<int>(k),
+                                                      lambda)
+                   : infinit::probability::poissonPmf(static_cast<int>(k),
+                                                      lambda));
     if (!std::isfinite(value)) return codedFailure("not_evaluable");
     addStep(r, "step.title.apply_the_formula",
-            Sym("P(X = k) = exp(-lambda) lambda^k / k!"),
+            Sym(survival ? "P(X > k) = sum_{j=k+1} exp(-lambda) lambda^j / j!"
+                         : cdf ? "P(X <= k) = sum_{j=0}^k exp(-lambda) lambda^j / j!"
+                               : "P(X = k) = exp(-lambda) lambda^k / k!"),
             "step.note.no_elementary_closed_form");
-    answerNumeric(r, value, std::string(cdf ? "P(X \\le " : "P(X = ") +
-                                 std::to_string(k) + ") \\approx " +
-                                 formatNumber(value, 10, 0.0));
+    answerNumeric(r, value,
+                  std::string((survival ? "P(X > " : cdf ? "P(X \\le "
+                                                           : "P(X = ")) +
+                      std::to_string(k) + ") \\approx " +
+                      formatNumber(value, 10, 0.0));
     addCheck(r, "check.probability_is_valid", value >= 0.0 && value <= 1.0);
     return r;
 }

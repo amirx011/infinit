@@ -167,7 +167,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | Plan item | Status | Evidence |
 | --- | --- | --- |
 | `prob_describe` quartile definition choice, box plot, fences, skew/kurtosis, z-scores, histogram | **partial** | Type-7 quantiles only, mean/sd/median/Q1/Q3/range. No definition selector, five-number summary, fences, moments, frequency table or binning. |
-| Distribution pmf/pdf, CDF, survival, quantile, mean, variance, mgf, interval | **partial** | Discrete handlers accept `kind=pmf|cdf`; continuous handlers accept `pdf|cdf|quantile`. No survival/mean/variance/mgf/interval and no continuity correction. |
+| Distribution pmf/pdf, CDF, survival, quantile, mean, variance, mgf, interval | **partial** | The five discrete families now accept `kind=survival` (strict upper tail), `mean` and `variance` from their closed forms, exact while the rational fits and numeric otherwise. Continuous handlers still accept only `pdf|cdf|quantile`; mgf and intervals remain open, and there is no continuity correction. |
 | `prob_ztest`, `ttest`, `ttest2` sidedness, Welch/pooled, paired, effect size, power | **partial** | One-sample z/t and two-sample t exist. `twoSampleTTest(..., false, ...)` is called with `paired=false`; no pooled/Welch choice, sidedness, paired handler, Cohen's d, power or graph. |
 | `prob_chisq_gof` / `chisq_indep` expected<5 warning, contribution table | **partial** | Statistic, df and p-value only. No expected table, cell contributions or low-count warning. |
 | `prob_anova` full table, Tukey HSD, assumptions | **partial** | One-way F and p only (`TestResult`); no SS/df/MS table, post-hoc or assumptions. |
@@ -452,6 +452,7 @@ the history of each gap remains visible.
 | `prob_describe` | All nine Hyndman–Fan quantile definitions (named as in NumPy, plus `type1`…`type9`), five-number summary, 1.5·IQR fences and outlier list, population and adjusted-sample skewness/kurtosis, z-scores, frequency table, and a histogram with Sturges, Scott or Freedman–Diaconis binning. The default answer keeps the old mean/s/median prefix; five tables and four certificates are attached. | `7b67681` |
 | `geom_triangle_solver` | Ambiguous SSA lists both triangles: the primary fields hold the first, a `solution 2` row holds the second's angles, side, area and perimeter, and `check.geom_ssa_two_solutions` verifies it against the sine rule, angle sum and triangle inequality. Impossible SSA still returns `geom_no_solution_ssa`. | `9605580` |
 | `prob_ci` | Mean intervals choose z from a supplied `sigma` or t from the sample with the reason shown; proportion intervals add Wald, Wilson and Clopper–Pearson (from `successes`/`n` or a binary sample), variance uses the chi-square interval, and the difference of means uses Welch's standard error and degrees of freedom. | `93793bc` |
+| `prob_binomial`/`geometric`/`negbinom`/`hypergeometric`/`poisson` | Each family accepts `kind=survival` for the strict upper tail (incomplete beta/gamma in the large-count path) and `kind=mean`/`variance` from its closed form, exact rationals where they fit, plus the shared choice list in the app. | pending |
 
 ### Gate after these landings
 

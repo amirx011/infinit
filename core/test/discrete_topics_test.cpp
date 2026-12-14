@@ -320,6 +320,75 @@ int main() {
     expectNear(r.numericValue, 0.5084093672, 1e-9,
                "Poisson(1000) cdf at 1000");
 
+    // Survival is the strict upper tail, and the moments are the closed forms
+    // for each family rather than a numeric sum of the PMF.
+    r = run("prob_binomial", {{"n", 10}, {"k", 6}},
+            {{"p", "1/2"}, {"kind", "survival"}});
+    expect(r.ok && r.closedForm && plain(r) == "11/64",
+           "binomial survival P(X > 6) = 11/64");
+    r = run("prob_binomial", {{"n", 10}}, {{"p", "1/2"}, {"kind", "mean"}});
+    expect(r.ok && r.closedForm && plain(r) == "5", "binomial mean is n p");
+    r = run("prob_binomial", {{"n", 10}},
+            {{"p", "1/2"}, {"kind", "variance"}});
+    expect(r.ok && r.closedForm && plain(r) == "5/2",
+           "binomial variance is n p (1-p)");
+
+    r = run("prob_geometric", {{"k", 5}},
+            {{"p", "1/3"}, {"kind", "survival"}});
+    expect(r.ok && r.closedForm && plain(r) == "32/243",
+           "geometric survival P(X > 5) = (1-p)^5");
+    r = run("prob_geometric", {}, {{"p", "1/3"}, {"kind", "mean"}});
+    expect(r.ok && r.closedForm && plain(r) == "3", "geometric mean is 1/p");
+    r = run("prob_geometric", {}, {{"p", "1/3"}, {"kind", "variance"}});
+    expect(r.ok && r.closedForm && plain(r) == "6",
+           "geometric variance is (1-p)/p^2");
+
+    r = run("prob_negbinom", {{"failures", 4}, {"successes", 2}},
+            {{"p", "1/2"}, {"kind", "survival"}});
+    expect(r.ok && r.closedForm && plain(r) == "7/64",
+           "negative binomial survival at 4 failures");
+    r = run("prob_negbinom", {{"successes", 2}},
+            {{"p", "1/2"}, {"kind", "mean"}});
+    expect(r.ok && r.closedForm && plain(r) == "2",
+           "negative binomial mean is r(1-p)/p");
+    r = run("prob_negbinom", {{"successes", 2}},
+            {{"p", "1/2"}, {"kind", "variance"}});
+    expect(r.ok && r.closedForm && plain(r) == "4",
+           "negative binomial variance is r(1-p)/p^2");
+
+    r = run("prob_hypergeometric",
+            {{"population", 50}, {"successes", 10}, {"draws", 5}, {"k", 3}},
+            {{"kind", "survival"}});
+    expect(r.ok && r.closedForm && plain(r) == "309/75670",
+           "hypergeometric survival at 3 successes");
+    r = run("prob_hypergeometric",
+            {{"population", 50}, {"successes", 10}, {"draws", 5}},
+            {{"kind", "mean"}});
+    expect(r.ok && r.closedForm && plain(r) == "1",
+           "hypergeometric mean is n K/N");
+    r = run("prob_hypergeometric",
+            {{"population", 50}, {"successes", 10}, {"draws", 5}},
+            {{"kind", "variance"}});
+    expect(r.ok && r.closedForm && plain(r) == "36/49",
+           "hypergeometric variance includes the finite-population factor");
+
+    r = run("prob_poisson", {{"k", 3}},
+            {{"lambda", "2.5"}, {"kind", "survival"}});
+    expectNear(r.numericValue, 0.2424238669, 1e-9,
+               "Poisson survival P(X > 3)");
+    r = run("prob_poisson", {}, {{"lambda", "2.5"}, {"kind", "mean"}});
+    expectNear(r.numericValue, 2.5, 1e-12, "Poisson mean is lambda");
+    r = run("prob_poisson", {}, {{"lambda", "2.5"}, {"kind", "variance"}});
+    expectNear(r.numericValue, 2.5, 1e-12, "Poisson variance is lambda");
+
+    r = run("prob_binomial", {{"n", 1000000}, {"k", 300000}},
+            {{"p", "0.3"}, {"kind", "survival"}});
+    expectNear(r.numericValue, 0.4995066805, 1e-9,
+               "the large binomial survival uses the incomplete beta");
+    r = run("prob_poisson", {}, {{"kind", "median"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown distribution kind is refused");
+
     // Counts are narrowed to int and feed exact coefficients; an out-of-range
     // request is refused instead of being truncated into a different problem.
     r = run("prob_poisson", {{"k", 5e18}, {"lambda", 2.5}});

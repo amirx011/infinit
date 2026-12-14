@@ -1333,3 +1333,12 @@ Wilson and Clopper–Pearson, taking `successes`/`n` or a 0/1 sample. Variance
 intervals use the chi-square pivot, and the difference of means uses the Welch
 standard error and Welch–Satterthwaite degrees of freedom. The old
 `data`/`level` request still selects the t mean interval and keeps its answer.
+
+## D-126 — Discrete families share one `kind` vocabulary
+
+`prob_binomial`, `prob_geometric`, `prob_negbinom`, `prob_hypergeometric` and
+`prob_poisson` accept `kind=pmf|cdf|survival|mean|variance` from the same app
+choice list. Survival is the strict upper tail `P(X > k)`, evaluated exactly
+from the complement CDF while the rational fits and through the incomplete
+beta/gamma otherwise. Mean and variance use each family's closed form, so they
+stay exact for any admissible parameter instead of summing the support.

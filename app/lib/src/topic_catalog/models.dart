@@ -181,6 +181,9 @@ TopicField _choiceField(
 const _pmfCdfChoices = [
   TopicChoice('pmf', 'topic.choice.pmf'),
   TopicChoice('cdf', 'topic.choice.cdf'),
+  TopicChoice('survival', 'topic.choice.survival'),
+  TopicChoice('mean', 'topic.choice.mean'),
+  TopicChoice('variance', 'topic.choice.variance'),
 ];
 
 const _normalKindChoices = [
