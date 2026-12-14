@@ -8,7 +8,7 @@ Result graphPathsTopic(const TopicRequest& req) {
     if (!intParam(req, "n", 4, &n)) return codedFailure("bad_arguments");
     if (n < 1 || n > 200) return codedFailure("bad_arguments");
     std::vector<EdgeSpec> specs;
-    if (!parseEdges(req.text("edges", "0-1:1,1-2:1,2-3:1,0-2:4"), &specs)) {
+    if (!parseEdges(req.listText("edges", "0-1:1,1-2:1,2-3:1,0-2:4"), &specs)) {
         return codedFailure("bad_arguments");
     }
     long long source = 0, sink = 0;
@@ -90,7 +90,7 @@ Result graphStructureTopic(const TopicRequest& req) {
     if (!intParam(req, "n", 4, &n)) return codedFailure("bad_arguments");
     if (n < 1 || n > 64) return codedFailure("bad_arguments");
     std::vector<EdgeSpec> specs;
-    if (!parseEdges(req.text("edges", "0-1,1-2,2-3,3-0"), &specs)) {
+    if (!parseEdges(req.listText("edges", "0-1,1-2,2-3,3-0"), &specs)) {
         return codedFailure("bad_arguments");
     }
     std::vector<std::pair<int, int>> edges;

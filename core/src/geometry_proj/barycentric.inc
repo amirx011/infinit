@@ -31,7 +31,7 @@ Result geomBarycentricTopicImpl(const TopicRequest& req) {
     Vec2 point{Num(0), Num(0)};
     if (mode == "trilinear") {
         const std::vector<Ex> tri =
-            parseNumbers(req.text("tri", "1, 1, 1"), "tri");
+            parseNumbers(req.listText("tri", "1, 1, 1"), "tri");
         if (tri.size() != 3) {
             geom::failCode(r, "geom_bad_data",
                            "three trilinear coordinates are required");
@@ -53,7 +53,7 @@ Result geomBarycentricTopicImpl(const TopicRequest& req) {
                                      Mul(gamma, c.y)}))};
     } else if (mode == "weights") {
         const std::vector<Ex> w =
-            parseNumbers(req.text("weights", "1/3, 1/3, 1/3"), "weights");
+            parseNumbers(req.listText("weights", "1/3, 1/3, 1/3"), "weights");
         if (w.size() != 3) {
             geom::failCode(r, "geom_bad_data",
                            "three barycentric weights are required");

@@ -145,7 +145,7 @@ Result geomTransform3dTopicImpl(const TopicRequest& req) {
     Transform3 t{identity3(), Num(0), Num(0), Num(0)};
 
     if (kind == "matrix") {
-        const std::string raw = req.text("m", "1 0 0; 0 1 0; 0 0 1");
+        const std::string raw = req.listText("m", "1 0 0; 0 1 0; 0 0 1");
         t.m = parseMatrix3(raw);
         const std::vector<Ex> all = parseScalarList(raw, "m");
         if (all.size() == 12) {

@@ -184,9 +184,9 @@ Result geomPolygonClipTopicImpl(const TopicRequest& req) {
     Result r;
     geom::baseId(r, req.topic, "x");
     const std::vector<Vec2> subject =
-        parsePoints(req.text("subject", "0,0; 4,0; 4,4; 0,4"), "subject");
+        parsePoints(req.listText("subject", "0,0; 4,0; 4,4; 0,4"), "subject");
     const std::vector<Vec2> window =
-        parsePoints(req.text("window", "1,1; 3,1; 3,3; 1,3"), "window");
+        parsePoints(req.listText("window", "1,1; 3,1; 3,3; 1,3"), "window");
     if (subject.size() < 3 || subject.size() > 20) {
         geom::failCode(r, "geom_bad_data",
                        "the subject polygon needs 3 to 20 vertices");

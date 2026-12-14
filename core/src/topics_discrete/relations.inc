@@ -122,7 +122,7 @@ Result relationTopic(const TopicRequest& req) {
 Result chiSquareIndependenceTopic(const TopicRequest& req) {
     Result r = baseResult("prob_chisq_indep");
     std::vector<std::vector<double>> table;
-    if (!parseTable(req.text("table", "10,20;30,40"), &table)) {
+    if (!parseTable(req.listText("table", "10,20;30,40"), &table)) {
         return codedFailure("bad_arguments");
     }
     infinit::probability::TestResult test;

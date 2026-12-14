@@ -56,7 +56,7 @@ Result geomProjective2dTopicImpl(const TopicRequest& req) {
         // pole of l is C^{-1} l.  Symmetrising keeps C^T = C, which is what
         // makes polarity preserve incidence.
         auto conic = parseMatrix3(
-            req.text("conic", "1, 0, 0, 0, 1, 0, 0, 0, -1"), "conic");
+            req.listText("conic", "1, 0, 0, 0, 1, 0, 0, 0, -1"), "conic");
         for (int i = 0; i < 3; ++i) {
             for (int j = i; j < 3; ++j) {
                 const Ex s = simplifyStrong(Mul(
@@ -81,7 +81,7 @@ Result geomProjective2dTopicImpl(const TopicRequest& req) {
                                                [static_cast<size_t>(j)]));
         const Vec2 point = parsePoint(req, "p", "1, 1");
         const std::vector<Ex> lineNumbers =
-            parseNumbers(req.text("line", "1, 0, 0"), "line");
+            parseNumbers(req.listText("line", "1, 0, 0"), "line");
         if (lineNumbers.size() != 3) {
             geom::failCode(r, "geom_bad_data",
                            "a line needs three coefficients");
@@ -170,8 +170,8 @@ Result geomProjective2dTopicImpl(const TopicRequest& req) {
     std::vector<Vec2> givenSrc;
     std::vector<Vec2> givenDst;
     if (givens == "correspondences") {
-        givenSrc = parsePoints(req.text("src", "0,0; 1,0; 1,1; 0,1"), "src");
-        givenDst = parsePoints(req.text("dst", "0,0; 2,0; 3,2; 0,1"), "dst");
+        givenSrc = parsePoints(req.listText("src", "0,0; 1,0; 1,1; 0,1"), "src");
+        givenDst = parsePoints(req.listText("dst", "0,0; 2,0; 3,2; 0,1"), "dst");
         if (givenSrc.size() != 4 || givenDst.size() != 4) {
             geom::failCode(r, "geom_bad_data",
                            "four source and four target points are required");
@@ -183,7 +183,7 @@ Result geomProjective2dTopicImpl(const TopicRequest& req) {
             return r;
         }
     } else if (givens == "matrix") {
-        h = parseMatrix3(req.text("h", "1, 0, 0, 0, 1, 0, 1, 0, 1"), "h");
+        h = parseMatrix3(req.listText("h", "1, 0, 0, 0, 1, 0, 1, 0, 1"), "h");
     } else {
         geom::failCode(r, "geom_bad_data",
                        "givens must be matrix or correspondences");
@@ -197,7 +197,7 @@ Result geomProjective2dTopicImpl(const TopicRequest& req) {
     const auto inv = inverse3(h, det);
     const Vec2 point = parsePoint(req, "p", "0, 1");
     const std::vector<Ex> lineNumbers =
-        parseNumbers(req.text("line", "1, 0, 0"), "line");
+        parseNumbers(req.listText("line", "1, 0, 0"), "line");
     if (lineNumbers.size() != 3) {
         geom::failCode(r, "geom_bad_data", "a line needs three coefficients");
         return r;

@@ -329,6 +329,26 @@ def test_hypothesis_tests_match_scipy(engine: Engine) -> None:
           stats.f_oneway(*groups).pvalue)
 
 
+def test_explicit_empty_list_is_invalid(engine: Engine) -> None:
+    # The Flutter form omits empty fields, so an explicit empty string can only
+    # come from an API caller; it must not fall back to the demo data.
+    cases = [
+        ("prob_describe", {"data": ""}, "bad_arguments"),
+        ("prob_bayes", {"priors": "", "likelihoods": "1/2"}, "bad_arguments"),
+        ("discrete_graph_paths", {"edges": ""}, "bad_arguments"),
+        ("geom_convex_hull", {"points": ""}, "geom_bad_data"),
+        ("geom_polygon_clip", {"window": ""}, "geom_bad_data"),
+    ]
+    for name, params, code in cases:
+        result = topic(engine, name, **params)
+        assert not result["ok"], name
+        assert result["error_code"] == code, (name, result["error_code"])
+
+    # Omitting the key still selects the documented default.
+    assert topic(engine, "prob_describe")["ok"]
+    assert topic(engine, "geom_convex_hull")["ok"]
+
+
 def test_confidence_interval_matches_scipy(engine: Engine) -> None:
     sample = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
     result = topic(engine, "prob_ci", data="1,2,3,4,5", level=0.95)

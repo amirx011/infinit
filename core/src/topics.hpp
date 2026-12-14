@@ -53,11 +53,24 @@ struct TopicRequest {
         return fallback;
     }
 
-    // Matrix text keeps an explicit empty string: an empty matrix is invalid
-    // input, not a request for the topic's default matrix.
-    std::string matrixText(const std::string& key, const std::string& fallback) const {
+    // List and matrix text keep an explicit empty string: an empty data column,
+    // point list or matrix is invalid input, not a request for the topic's
+    // default.  `text` above keeps the fallback for scalar selectors and
+    // expressions, where a blank field means "use the default".
+    std::string listText(const std::string& key, const std::string& fallback = "") const {
         auto it = strs.find(key);
-        return it == strs.end() ? fallback : it->second;
+        if (it != strs.end()) return it->second;
+        auto numIt = nums.find(key);
+        if (numIt != nums.end() && std::isfinite(numIt->second)) {
+            std::ostringstream out;
+            out << std::setprecision(15) << numIt->second;
+            return out.str();
+        }
+        return fallback;
+    }
+
+    std::string matrixText(const std::string& key, const std::string& fallback) const {
+        return listText(key, fallback);
     }
 };
 

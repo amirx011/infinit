@@ -168,7 +168,7 @@ Result geomBezierSplineTopicImpl(const TopicRequest& req) {
     Result r;
     geom::baseId(r, req.topic, "t");
     const std::vector<Vec2> points =
-        parsePoints(req.text("points", "0,0; 1,2; 2,2; 3,0"), "points");
+        parsePoints(req.listText("points", "0,0; 1,2; 2,2; 3,0"), "points");
     if (points.size() < 2 || points.size() > 20) {
         geom::failCode(r, "geom_bad_data",
                        "a Bezier curve needs between 2 and 20 control points");

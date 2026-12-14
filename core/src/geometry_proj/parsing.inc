@@ -29,7 +29,7 @@ std::vector<Vec2> parsePoints(const std::string& raw, const std::string& key) {
 
 Vec2 parsePoint(const TopicRequest& req, const std::string& key,
                 const std::string& fallback) {
-    const std::vector<Ex> v = parseNumbers(req.text(key, fallback), key);
+    const std::vector<Ex> v = parseNumbers(req.listText(key, fallback), key);
     if (v.size() != 2)
         throw EngineError("geom_bad_data", "a point needs two coordinates", key);
     return {v[0], v[1]};

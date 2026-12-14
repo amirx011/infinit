@@ -13,7 +13,7 @@ Result geomQuadraticFormTopicImpl(const TopicRequest& req) {
         return r;
     }
     const std::string fallback = n == 2 ? "1 0; 0 1" : "1 0 0; 0 1 0; 0 0 1";
-    const std::vector<Ex> entries = parseScalarList(req.text("m", fallback), "m");
+    const std::vector<Ex> entries = parseScalarList(req.listText("m", fallback), "m");
     if (entries.size() != static_cast<size_t>(n * n)) {
         geom::failCode(r, "geom_bad_matrix",
                        "expected " + std::to_string(n * n) + " entries");

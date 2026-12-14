@@ -427,6 +427,21 @@ int main() {
            "a negative count is refused");
 
     // ---------------------------------------------------------- invalid inputs
+    // An explicitly empty list is invalid input, not a request for the topic's
+    // demo data.  The UI omits empty fields, so only API callers see this.
+    r = run("prob_describe", {}, {{"data", ""}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an empty data column is refused");
+    r = run("prob_bayes", {}, {{"priors", ""}, {"likelihoods", "1/2"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an empty prior list is refused");
+    r = run("discrete_graph_paths", {}, {{"edges", ""}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an empty edge list is refused");
+    r = run("prob_chisq_indep", {}, {{"table", ""}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an empty contingency table is refused");
+
     r = run("discrete_combinations", {{"n", 3}, {"k", 5}});
     expect(!r.ok && r.errorCode == "bad_arguments", "k > n is refused");
 

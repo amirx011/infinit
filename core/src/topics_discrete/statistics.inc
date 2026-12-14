@@ -5,7 +5,7 @@
 Result describeTopic(const TopicRequest& req) {
     Result r = baseResult("prob_describe");
     std::vector<double> data;
-    if (!parseDoubleList(req.text("data", "2,4,4,4,5,5,7,9"), &data)) {
+    if (!parseDoubleList(req.listText("data", "2,4,4,4,5,5,7,9"), &data)) {
         return codedFailure("bad_arguments");
     }
     // The sample standard deviation needs at least two observations; a single
@@ -49,8 +49,8 @@ Result describeTopic(const TopicRequest& req) {
 Result correlationTopic(const TopicRequest& req) {
     Result r = baseResult("prob_correlation");
     std::vector<double> x, y;
-    if (!parseDoubleList(req.text("x", "1,2,3,4,5"), &x) ||
-        !parseDoubleList(req.text("y", "2,4,5,4,5"), &y)) {
+    if (!parseDoubleList(req.listText("x", "1,2,3,4,5"), &x) ||
+        !parseDoubleList(req.listText("y", "2,4,5,4,5"), &y)) {
         return codedFailure("bad_arguments");
     }
     if (x.size() != y.size() || x.size() < 3) return codedFailure("bad_arguments");
@@ -71,8 +71,8 @@ Result correlationTopic(const TopicRequest& req) {
 Result regressionTopic(const TopicRequest& req) {
     Result r = baseResult("prob_regression");
     std::vector<double> x, y;
-    if (!parseDoubleList(req.text("x", "1,2,3,4,5"), &x) ||
-        !parseDoubleList(req.text("y", "2,4,5,4,5"), &y)) {
+    if (!parseDoubleList(req.listText("x", "1,2,3,4,5"), &x) ||
+        !parseDoubleList(req.listText("y", "2,4,5,4,5"), &y)) {
         return codedFailure("bad_arguments");
     }
     if (x.size() != y.size() || x.size() < 3) return codedFailure("bad_arguments");
@@ -127,7 +127,7 @@ Result testAnswer(Result& r, const TestResult& test, const std::string& statisti
 Result zTestTopic(const TopicRequest& req) {
     Result r = baseResult("prob_ztest");
     std::vector<double> sample;
-    if (!parseDoubleList(req.text("data", "1,2,3,4,5"), &sample)) {
+    if (!parseDoubleList(req.listText("data", "1,2,3,4,5"), &sample)) {
         return codedFailure("bad_arguments");
     }
     const double mu0 = req.number("mu0", 0.0);
@@ -143,7 +143,7 @@ Result zTestTopic(const TopicRequest& req) {
 Result tTestOneTopic(const TopicRequest& req) {
     Result r = baseResult("prob_ttest");
     std::vector<double> sample;
-    if (!parseDoubleList(req.text("data", "1,2,3,4,5"), &sample)) {
+    if (!parseDoubleList(req.listText("data", "1,2,3,4,5"), &sample)) {
         return codedFailure("bad_arguments");
     }
     const double mu0 = req.number("mu0", 0.0);
@@ -158,8 +158,8 @@ Result tTestOneTopic(const TopicRequest& req) {
 Result tTestTwoTopic(const TopicRequest& req) {
     Result r = baseResult("prob_ttest2");
     std::vector<double> a, b;
-    if (!parseDoubleList(req.text("data", "1,2,3,4,5"), &a) ||
-        !parseDoubleList(req.text("data2", "2,3,4,5,6"), &b)) {
+    if (!parseDoubleList(req.listText("data", "1,2,3,4,5"), &a) ||
+        !parseDoubleList(req.listText("data2", "2,3,4,5,6"), &b)) {
         return codedFailure("bad_arguments");
     }
     if (a.size() < 2 || b.size() < 2) return codedFailure("bad_arguments");
@@ -173,8 +173,8 @@ Result tTestTwoTopic(const TopicRequest& req) {
 Result chiSquareGofTopic(const TopicRequest& req) {
     Result r = baseResult("prob_chisq_gof");
     std::vector<double> observed, expected;
-    if (!parseDoubleList(req.text("observed", "10,20,30,40"), &observed) ||
-        !parseDoubleList(req.text("expected", "25,25,25,25"), &expected)) {
+    if (!parseDoubleList(req.listText("observed", "10,20,30,40"), &observed) ||
+        !parseDoubleList(req.listText("expected", "25,25,25,25"), &expected)) {
         return codedFailure("bad_arguments");
     }
     if (observed.size() != expected.size() || observed.empty()) {
@@ -189,7 +189,7 @@ Result chiSquareGofTopic(const TopicRequest& req) {
 
 Result anovaTopic(const TopicRequest& req) {
     Result r = baseResult("prob_anova");
-    const std::string raw = req.text("groups", "1,2,3;4,5,6;7,8,9");
+    const std::string raw = req.listText("groups", "1,2,3;4,5,6;7,8,9");
     std::vector<std::vector<double>> groups;
     for (const auto& token : splitOn(raw, ';', '\n')) {
         std::vector<double> group;
@@ -207,7 +207,7 @@ Result anovaTopic(const TopicRequest& req) {
 Result confidenceIntervalTopic(const TopicRequest& req) {
     Result r = baseResult("prob_ci");
     std::vector<double> sample;
-    if (!parseDoubleList(req.text("data", "1,2,3,4,5"), &sample)) {
+    if (!parseDoubleList(req.listText("data", "1,2,3,4,5"), &sample)) {
         return codedFailure("bad_arguments");
     }
     const double level = req.number("level", 0.95);

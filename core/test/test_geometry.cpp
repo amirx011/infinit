@@ -3291,6 +3291,28 @@ int main() {
                "a short face list is refused");
     }
 
+    {
+        // An explicitly empty list is invalid input, not a request for the
+        // workbench's demo points.
+        TopicRequest req;
+        req.topic = "geom_convex_hull";
+        req.lang = "en";
+        req.strs = {{"points", ""}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "an empty point list is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_polygon_clip";
+        req.lang = "en";
+        req.strs = {{"window", ""}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "an empty clip window is refused");
+    }
+
     if (failures == 0) {
         std::cout << "geometry: all checks passed\n";
         return 0;

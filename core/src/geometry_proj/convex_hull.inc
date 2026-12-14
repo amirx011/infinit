@@ -97,7 +97,7 @@ Result geomConvexHullTopicImpl(const TopicRequest& req) {
     Result r;
     geom::baseId(r, req.topic, "x");
     const std::vector<Vec2> points =
-        parsePoints(req.text("points", "0,0; 4,0; 4,4; 0,4; 2,2"), "points");
+        parsePoints(req.listText("points", "0,0; 4,0; 4,4; 0,4; 2,2"), "points");
     if (points.size() < 3 || points.size() > 60) {
         geom::failCode(r, "geom_bad_data",
                        "the point set needs 3 to 60 points");

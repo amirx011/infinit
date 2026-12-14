@@ -96,7 +96,7 @@ Result geomVoronoiDelaunayTopicImpl(const TopicRequest& req) {
     Result r;
     geom::baseId(r, req.topic, "x");
     const std::vector<Vec2> parsed =
-        parsePoints(req.text("points", "0,0; 1,0; 1,1; 0,1"), "points");
+        parsePoints(req.listText("points", "0,0; 1,0; 1,1; 0,1"), "points");
     if (parsed.size() < 3 || parsed.size() > 40) {
         geom::failCode(r, "geom_bad_data",
                        "Delaunay needs between 3 and 40 sites");

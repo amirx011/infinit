@@ -146,8 +146,8 @@ Result partitionsTopic(const TopicRequest& req) {
 Result recurrenceTopic(const TopicRequest& req) {
     Result r = baseResult("discrete_recurrence");
     std::vector<Rational> coeffs, initials;
-    if (!parseRationalList(req.text("coeffs", "1,1"), &coeffs) ||
-        !parseRationalList(req.text("initials", "0,1"), &initials)) {
+    if (!parseRationalList(req.listText("coeffs", "1,1"), &coeffs) ||
+        !parseRationalList(req.listText("initials", "0,1"), &initials)) {
         return codedFailure("bad_arguments");
     }
     long long index = 0;

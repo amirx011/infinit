@@ -5,8 +5,8 @@
 Result crtTopic(const TopicRequest& req) {
     Result r = baseResult("discrete_crt");
     std::vector<Rational> moduli, residues;
-    if (!parseRationalList(req.text("moduli", "3,5,7"), &moduli) ||
-        !parseRationalList(req.text("residues", "2,3,2"), &residues)) {
+    if (!parseRationalList(req.listText("moduli", "3,5,7"), &moduli) ||
+        !parseRationalList(req.listText("residues", "2,3,2"), &residues)) {
         return codedFailure("bad_arguments");
     }
     if (moduli.empty() || moduli.size() != residues.size()) {

@@ -5,8 +5,8 @@
 Result bayesTopic(const TopicRequest& req) {
     Result r = baseResult("prob_bayes");
     std::vector<Rational> priors, likelihoods;
-    if (!parseRationalList(req.text("priors", "1/2,1/3,1/6"), &priors) ||
-        !parseRationalList(req.text("likelihoods", "1/5,1/4,1/2"),
+    if (!parseRationalList(req.listText("priors", "1/2,1/3,1/6"), &priors) ||
+        !parseRationalList(req.listText("likelihoods", "1/5,1/4,1/2"),
                            &likelihoods)) {
         return codedFailure("bad_arguments");
     }
@@ -43,8 +43,8 @@ Result bayesTopic(const TopicRequest& req) {
 Result totalProbabilityTopic(const TopicRequest& req) {
     Result r = baseResult("prob_total");
     std::vector<Rational> priors, likelihoods;
-    if (!parseRationalList(req.text("priors", "1/2,1/3,1/6"), &priors) ||
-        !parseRationalList(req.text("likelihoods", "1/5,1/4,1/2"),
+    if (!parseRationalList(req.listText("priors", "1/2,1/3,1/6"), &priors) ||
+        !parseRationalList(req.listText("likelihoods", "1/5,1/4,1/2"),
                            &likelihoods)) {
         return codedFailure("bad_arguments");
     }
