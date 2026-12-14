@@ -456,7 +456,7 @@ the history of each gap remains visible.
 | `prob_ztest`/`ttest`/`ttest2` | One- and two-sided alternatives recompute the p-value from the chosen tail and print the rejection region; `prob_ttest2` adds pooled and paired models beside Welch; every test reports Cohen's d, Hedges' g and a sign certificate. | `4e1c100` |
 | `prob_chisq_gof`/`chisq_indep` | Expected-count tables, per-cell contributions with a sum check, and the low-expected-count warning are printed for both chi-square tests. | `a567d97` |
 | `prob_anova` | The answer prints the full SS/df/MS/F table, the group means and the assumptions note, with decomposition and F-ratio certificates. | `27af1ee` |
-| `prob_regression` | Adds the normal equations, coefficient standard errors, t/p values, 95% intervals, adjusted R², a residual table and an optional `x0` with mean and prediction intervals. | pending |
+| `prob_regression` | Adds the normal equations, coefficient standard errors, t/p values, 95% intervals, adjusted R², a residual table and an optional `x0` with mean and prediction intervals. | `70e5ac4` |
 
 ### Gate after these landings
 
