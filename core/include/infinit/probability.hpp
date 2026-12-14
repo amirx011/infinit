@@ -235,6 +235,7 @@ struct MarkovChainResult {
     bool unique{false};
     std::vector<std::vector<Rational>> stationary; // one per closed class
     std::vector<std::vector<int>> closedClasses;
+    std::vector<int> periods; // aligned with closedClasses
 };
 
 bool analyzeMarkovChain(const std::vector<std::vector<Rational>>& transition,
@@ -242,6 +243,21 @@ bool analyzeMarkovChain(const std::vector<std::vector<Rational>>& transition,
 
 bool markovPower(const std::vector<std::vector<Rational>>& transition,
                  int steps, std::vector<std::vector<Rational>>* out);
+
+struct MarkovAbsorptionResult {
+    bool ok{false};
+    bool absorbing{false};
+    std::vector<int> transientStates;
+    std::vector<int> absorbingStates;
+    // N = (I-Q)^{-1}: expected visits to each transient state.
+    std::vector<std::vector<Rational>> expectedVisits;
+    // B = N R: absorption probabilities, transient rows, absorbing columns.
+    std::vector<std::vector<Rational>> absorptionProbabilities;
+    std::vector<Rational> expectedSteps;
+};
+
+bool markovAbsorption(const std::vector<std::vector<Rational>>& transition,
+                      MarkovAbsorptionResult* out);
 
 // ---------------------------------------------------------------- symbolic hooks
 

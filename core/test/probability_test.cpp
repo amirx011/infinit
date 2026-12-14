@@ -543,6 +543,40 @@ static void testMarkov() {
     expect(markovPower(chain, 0, &power), "the zeroth power runs");
     expectRational(power[0][0], Rational(1), "P^0 is the identity");
     expectRational(power[0][1], Rational(0), "P^0 has zero off-diagonal");
+
+    expect(analyzeMarkovChain(periodic, &analysis), "periods are analysed");
+    expect(analysis.periods.size() == 1 && analysis.periods[0] == 2,
+           "the two-cycle has period two");
+    expect(analyzeMarkovChain(chain, &analysis), "aperiodicity is analysed");
+    expect(analysis.periods.size() == 1 && analysis.periods[0] == 1,
+           "a self-loop makes the class aperiodic");
+
+    // Absorbing chain: transient state 1 moves to absorbing 0 or 2 with 1/2.
+    Matrix absorbingChain = {
+        {Rational(1), Rational(0), Rational(0)},
+        {Rational(1, 2), Rational(0), Rational(1, 2)},
+        {Rational(0), Rational(0), Rational(1)}};
+    MarkovAbsorptionResult absorption;
+    expect(markovAbsorption(absorbingChain, &absorption),
+           "the absorbing chain is analysed");
+    expect(absorption.absorbing && absorption.transientStates.size() == 1 &&
+               absorption.transientStates[0] == 1,
+           "state 1 is the only transient state");
+    expect(absorption.absorbingStates.size() == 2,
+           "states 0 and 2 are absorbing");
+    expectRational(absorption.expectedVisits[0][0], Rational(1),
+                   "N = (I-Q)^{-1} = 1");
+    expectRational(absorption.absorptionProbabilities[0][0], Rational(1, 2),
+                   "absorption at 0 has probability 1/2");
+    expectRational(absorption.absorptionProbabilities[0][1], Rational(1, 2),
+                   "absorption at 2 has probability 1/2");
+    expectRational(absorption.expectedSteps[0], Rational(1),
+                   "absorption takes one step in expectation");
+
+    // A chain with a closed transient class is not absorbing: (I-Q) is singular.
+    Matrix recurrent = {{Rational(0), Rational(1)}, {Rational(1), Rational(0)}};
+    expect(markovAbsorption(recurrent, &absorption) && !absorption.absorbing,
+           "a recurrent chain reports no absorption block");
 }
 
 // ---------------------------------------------------------------- symbolic

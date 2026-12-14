@@ -4979,5 +4979,14 @@
  "step.note.regression_normal_equations": "ضرایب کمترین مربعات دستگاه X^T X b = X^T y را حل می‌کنند؛ برای یک پیش‌بین همان دستگاه ۲×۲ نمایش داده می‌شود.",
  "check.regression_residuals_sum_zero": "مجموع باقی‌مانده‌ها صفر است.",
  "check.regression_normal_equations": "شیب معادلهٔ نرمال را برآورده می‌کند.",
- "check.regression_adj_r2_bounds": "R^2 تعدیل‌شده از R^2 بیشتر نمی‌شود."
+ "check.regression_adj_r2_bounds": "R^2 تعدیل‌شده از R^2 بیشتر نمی‌شود.",
+ "topic.field.steps": "تعداد گام k (خالی: نمای پایا)",
+ "topic.field.initial": "توزیع اولیه (اختیاری)",
+ "check.markov_power_stochastic": "مجموع هر سطر P^k برابر یک است.",
+ "check.markov_initial_stochastic": "مجموع توزیع تکامل‌یافته برابر یک است.",
+ "check.markov_absorption_rows_sum_one": "احتمال‌های جذب برای هر حالت گذرا به یک جمع می‌شوند.",
+ "check.markov_period_positive": "دورهٔ هر کلاس بسته، اندازهٔ آن کلاس را می‌شمارد.",
+ "step.title.power_analysis": "برآورد توان و برنامه‌ریزی حجم نمونه",
+ "step.note.power_normal_approximation": "توان از تقریب نرمال آزمون غیرمرکزی، یعنی فرمول استاندارد برنامه‌ریزی، به دست می‌آید و توان دقیق t نیست.",
+ "check.power_is_probability": "توان برآوردشده یک احتمال است."
 }

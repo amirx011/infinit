@@ -419,6 +419,47 @@ def test_markov_stationary_matches_sympy(engine: Engine) -> None:
     assert pi0 == sp.Rational(2, 5)
 
 
+def test_markov_powers_and_absorption_match_sympy(engine: Engine) -> None:
+    transition = sp.Matrix([[sp.Rational(1, 2), sp.Rational(1, 2)],
+                            [sp.Rational(1, 3), sp.Rational(2, 3)]])
+
+    power = topic(engine, "prob_markov", matrix="1/2,1/2;1/3,2/3", steps=2)
+    check(power)
+    square = transition**2
+    expected = "; ".join(
+        ", ".join(str(square[i, j]) for j in range(2)) for i in range(2))
+    assert f"P^2: {expected}" in power["functions"]
+
+    evolved = topic(engine, "prob_markov", matrix="1/2,1/2;1/3,2/3",
+                    initial="1/2,1/2", steps=3)
+    check(evolved)
+    row = sp.Matrix([[sp.Rational(1, 2), sp.Rational(1, 2)]]) * transition**3
+    assert text_of(evolved) == (
+        f"distribution after 3 steps = ({row[0, 0]}, {row[0, 1]})")
+
+    absorbing = sp.Matrix([[1, 0, 0],
+                           [sp.Rational(1, 2), 0, sp.Rational(1, 2)],
+                           [0, 0, 1]])
+    q = absorbing[1:2, 1:2]
+    r = absorbing[1:2, [0, 2]]
+    expected_visits = (sp.eye(1) - q).inv()
+    absorption = expected_visits * r
+    result = topic(engine, "prob_markov", matrix="1,0,0;1/2,0,1/2;0,0,1")
+    check(result)
+    assert f"expected visits: {expected_visits[0, 0]}" in result["functions"]
+    assert (f"absorption probabilities: {absorption[0, 0]}, "
+            f"{absorption[0, 1]}") in result["functions"]
+    steps = sum(expected_visits[0, j] for j in range(expected_visits.cols))
+    assert f"expected steps to absorption: {steps}" in result["functions"]
+
+    cycle = topic(engine, "prob_markov", matrix="0,1;1,0")
+    check(cycle)
+    assert "period 2" in " ".join(cycle["functions"])
+
+    assert not topic(engine, "prob_markov", steps=-1)["ok"]
+    assert not topic(engine, "prob_markov", initial="1,1")["ok"]
+
+
 def test_mgf_matches_definition(engine: Engine) -> None:
     result = topic(engine, "prob_mgf", n=3, p="1/2")
     check(result)
@@ -594,6 +635,19 @@ def test_hypothesis_tests_match_scipy(engine: Engine) -> None:
     assert f"Hedges' g = {d * (1 - 3 / (4 * len(sample) - 9)):.8g}" \
         in " ".join(one["functions"])
 
+    def normal_power(effect: float, n: float, two_sample: bool = False) -> float:
+        critical = stats.norm.ppf(0.975)
+        lam = effect * np.sqrt(n / 2 if two_sample else n)
+        return stats.norm.cdf(abs(lam) - critical) + \
+            stats.norm.cdf(-abs(lam) - critical)
+
+    assert f"power (normal approximation) = {normal_power(d, len(sample)):.6f}" \
+        in one["functions"]
+    z = topic(engine, "prob_ztest", data="1,2,3,4,5", mu0=0, sigma=1)
+    assert (f"power (normal approximation) = "
+            f"{normal_power(np.mean(sample), len(sample)):.6f}") \
+        in z["functions"]
+
     a = [1, 2, 3, 4, 5]
     b = [2, 3, 4, 5, 6]
     close(value(topic(engine, "prob_ttest2", data="1,2,3,4,5", data2="2,3,4,5,6")),
@@ -625,6 +679,17 @@ def test_hypothesis_tests_match_scipy(engine: Engine) -> None:
     assert f"Cohen's d = {d2:.8g}" in " ".join(two["functions"])
     assert f"Hedges' g = {d2 * (1 - 3 / (4 * (len(a) + len(b)) - 9)):.8g}" \
         in " ".join(two["functions"])
+    effective = 2 * len(a) * len(b) / (len(a) + len(b))
+    assert (f"power (normal approximation) = "
+            f"{normal_power(d2, effective, True):.6f}") in two["functions"]
+    paired_d = np.mean(np.array(a) - np.array(paired_b)) / np.std(
+        np.array(a) - np.array(paired_b), ddof=1)
+    paired_result = topic(engine, "prob_ttest2", data="1,2,3,4,5",
+                          data2="2,4,5,4,5", method="paired")
+    check(paired_result)
+    assert (f"power (normal approximation) = "
+            f"{normal_power(paired_d, len(a)):.6f}") \
+        in paired_result["functions"]
 
     observed = [10, 20, 30, 40]
     expected = [25, 25, 25, 25]

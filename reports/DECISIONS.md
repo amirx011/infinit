@@ -1387,3 +1387,28 @@ standard error and the leverage term. Checks confirm that the residuals sum to
 zero, the slope satisfies `Sxy = b1 Sxx`, and adjusted R^2 does not exceed R^2.
 The coefficients remain doubles; exact rational regression output is a later
 slice.
+
+## D-131 — Markov chains expose powers, periods and absorption
+
+`prob_markov` keeps its default stationary answer. Two optional inputs extend
+it: `steps` returns the exact transition matrix `P^k`, and `initial` (a rational
+distribution over the states) returns the exact distribution after `k` steps
+(defaulting `k` to 1 when only `initial` is given). Every answer also reports
+the closed classes with their period, computed as the gcd of
+`level(u) + 1 - level(v)` over edges inside each strongly connected class.
+When every closed class is a single absorbing state, the handler builds `Q`
+and `R` on the transient/absorbing partition and reports exact
+`N = (I-Q)^-1` (expected visits), `B = N R` (absorption probabilities) and the
+expected steps to absorption. Negative or oversized step counts, wrong-length
+initial vectors and non-distributions are refused with `bad_arguments`.
+
+## D-132 — Tests report power and plan the sample size
+
+Every hypothesis-test answer now states the achieved power under the normal
+approximation to the noncentral test and the sample size needed for 80% power.
+The z-test standardises the effect by the known `sigma` (not the sample
+standard deviation); one-sample and paired tests use `d sqrt(n)`, and a
+two-sample test uses the effective `2 n1 n2 / (n1 + n2)` so unequal groups are
+handled. The answer labels the estimate "normal approximation" and the step
+note repeats that it is the planning formula, not an exact noncentral-t power.
+A check keeps the estimate inside `[0, 1]`.

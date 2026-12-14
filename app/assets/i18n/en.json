@@ -4979,5 +4979,14 @@
  "step.note.regression_normal_equations": "The least-squares coefficients solve X^T X b = X^T y; for one predictor this is the 2x2 system shown.",
  "check.regression_residuals_sum_zero": "The residuals sum to zero",
  "check.regression_normal_equations": "The slope satisfies the normal equation",
- "check.regression_adj_r2_bounds": "Adjusted R^2 does not exceed R^2"
+ "check.regression_adj_r2_bounds": "Adjusted R^2 does not exceed R^2",
+ "topic.field.steps": "Steps k (blank keeps the stationary view)",
+ "topic.field.initial": "Initial distribution (optional)",
+ "check.markov_power_stochastic": "Every row of P^k sums to one",
+ "check.markov_initial_stochastic": "The evolved distribution sums to one",
+ "check.markov_absorption_rows_sum_one": "Absorption probabilities sum to one",
+ "check.markov_period_positive": "Each closed-class period divides its class size",
+ "step.title.power_analysis": "Estimate power and plan the sample size",
+ "step.note.power_normal_approximation": "Power uses the normal approximation to the noncentral test, the standard planning formula; it is not an exact t power.",
+ "check.power_is_probability": "The estimated power is a probability"
 }

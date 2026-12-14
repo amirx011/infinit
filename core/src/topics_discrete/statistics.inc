@@ -529,6 +529,45 @@ void addEffectSize(Result& r, double d, double totalSize, double statistic) {
              (d > 0.0) == (statistic > 0.0) || d == 0.0 || statistic == 0.0);
 }
 
+// Post-hoc power and the sample size needed for 80% power.  Both use the
+// normal approximation to the noncentral test, which is the standard planning
+// formula; the answer says so instead of presenting it as exact.
+void addPower(Result& r, double d, double n, TestSide side, double alpha,
+              bool twoSample) {
+    if (!r.ok || !std::isfinite(d) || !(n > 0.0) || !(alpha > 0.0 && alpha < 1.0))
+        return;
+    const double zAlpha = infinit::probability::normalQuantile(
+        side == TestSide::TwoSided ? 1.0 - alpha / 2.0 : 1.0 - alpha);
+    const double scale = twoSample ? std::sqrt(n / 2.0) : std::sqrt(n);
+    const double lambda = d * scale;
+    double power = 0.0;
+    if (side == TestSide::TwoSided) {
+        power = infinit::probability::normalCdf(std::fabs(lambda) - zAlpha) +
+                infinit::probability::normalCdf(-std::fabs(lambda) - zAlpha);
+    } else if (side == TestSide::Greater) {
+        power = infinit::probability::normalCdf(lambda - zAlpha);
+    } else {
+        power = infinit::probability::normalCdf(-lambda - zAlpha);
+    }
+    power = std::max(0.0, std::min(1.0, power));
+    r.functions.push_back(
+        "power (normal approximation) = " + formatNumber(power, 6, 0.0));
+    if (std::fabs(d) > 0.0) {
+        const double target = infinit::probability::normalQuantile(0.8);
+        const double needed = (zAlpha + target) * (zAlpha + target) /
+                              (d * d) * (twoSample ? 2.0 : 1.0);
+        const long long count = static_cast<long long>(std::ceil(needed));
+        r.functions.push_back(
+            std::string("required ") +
+            (twoSample ? "n per group" : "n") +
+            " for 80% power = " + std::to_string(std::max<long long>(2, count)));
+    }
+    addCheck(r, "check.power_is_probability", power >= 0.0 && power <= 1.0);
+    addStep(r, "step.title.power_analysis",
+            Sym("1 - beta = Phi(|delta| sqrt(n) / sigma - z_{1-alpha/2})"),
+            "step.note.power_normal_approximation");
+}
+
 bool sampleEffectSize(const std::vector<double>& sample, double nullMean,
                       double* d) {
     WelfordStats stats;
@@ -572,10 +611,17 @@ Result zTestTopic(const TopicRequest& req) {
         return codedFailure("not_evaluable");
     }
     Result out = testAnswer(r, test, "z", true, side, true, alpha);
-    double d = 0.0;
-    if (sampleEffectSize(sample, mu0, &d))
+    // A z-test assumes sigma is known, so the standardised effect and the
+    // power calculation use sigma, not the sample standard deviation.
+    WelfordStats stats;
+    for (const double value : sample) stats.push(value);
+    const double d = (stats.mean - mu0) / sigma;
+    if (std::isfinite(d)) {
         addEffectSize(out, d, static_cast<double>(sample.size()),
                       test.statistic);
+        addPower(out, d, static_cast<double>(sample.size()), side, alpha,
+                 false);
+    }
     return out;
 }
 
@@ -596,9 +642,12 @@ Result tTestOneTopic(const TopicRequest& req) {
     }
     Result out = testAnswer(r, test, "t", true, side, false, alpha);
     double d = 0.0;
-    if (sampleEffectSize(sample, mu0, &d))
+    if (sampleEffectSize(sample, mu0, &d)) {
         addEffectSize(out, d, static_cast<double>(sample.size()),
                       test.statistic);
+        addPower(out, d, static_cast<double>(sample.size()), side, alpha,
+                 false);
+    }
     return out;
 }
 
@@ -638,11 +687,16 @@ Result tTestTwoTopic(const TopicRequest& req) {
         std::vector<double> difference(a.size());
         for (std::size_t i = 0; i < a.size(); ++i)
             difference[i] = a[i] - b[i];
-        if (sampleEffectSize(difference, 0.0, &d))
+        if (sampleEffectSize(difference, 0.0, &d)) {
             addEffectSize(out, d, static_cast<double>(a.size()), test.statistic);
+            addPower(out, d, static_cast<double>(a.size()), side, alpha, false);
+        }
     } else if (pooledEffectSize(a, b, &d)) {
         addEffectSize(out, d, static_cast<double>(a.size() + b.size()),
                       test.statistic);
+        const double n = static_cast<double>(a.size() * b.size() * 2) /
+                         static_cast<double>(a.size() + b.size());
+        addPower(out, d, n, side, alpha, true);
     }
     return out;
 }

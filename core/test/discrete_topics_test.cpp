@@ -581,10 +581,19 @@ int main() {
     r = run("prob_ztest");
     expect(r.ok && r.numericValue >= 0.0 && r.numericValue <= 1.0,
            "z-test p-value is a probability");
+    expect(hasFn(r, "effect size: large (Cohen's d = 3)") &&
+               hasFn(r, "power (normal approximation) = 0.999999") &&
+               hasFn(r, "required n for 80% power = 2"),
+           "the z-test standardises by the known sigma and plans the sample");
+    expect(checkPassed(r, "check.power_is_probability"),
+           "the power estimate is a probability");
 
     r = run("prob_ttest");
     expect(r.ok, "one-sample t-test runs");
     expectNear(r.numericValue, 0.013237, 1e-5, "one-sample t-test p-value");
+    expect(hasFn(r, "power (normal approximation) = 0.988775") &&
+               hasFn(r, "required n for 80% power = 3"),
+           "the one-sample t-test reports power and a sample size");
 
     r = run("prob_ttest2");
     expect(r.ok && r.numericValue >= 0.0 && r.numericValue <= 1.0,
@@ -614,6 +623,9 @@ int main() {
     expect(hasFn(r, "method: Welch (unequal variances)") &&
                hasFn(r, "effect size: medium (Cohen's d = -0.63245553)"),
            "the two-sample default is Welch with a pooled effect size");
+    expect(hasFn(r, "power (normal approximation) = 0.170075") &&
+               hasFn(r, "required n per group for 80% power = 40"),
+           "the two-sample power is planned per group");
     r = run("prob_ttest2", {},
             {{"data2", "2,4,5,4,5"}, {"method", "pooled"}});
     expectNear(r.numericValue, 0.2959993, 1e-7,
@@ -627,6 +639,9 @@ int main() {
     expect(hasFn(r, "method: paired (differences)") &&
                hasFn(r, "effect size: large (Cohen's d = -1)"),
            "the paired model reports the difference effect size");
+    expect(hasFn(r, "power (normal approximation) = 0.608779") &&
+               hasFn(r, "required n for 80% power = 8"),
+           "pairing uses pairs, not pooled groups, for power");
 
     r = run("prob_ttest", {}, {{"alternative", "both"}});
     expect(!r.ok && r.errorCode == "bad_arguments",
@@ -770,6 +785,47 @@ int main() {
                plain(r).find("3/5") != std::string::npos,
            "stationary distribution is (2/5, 3/5)");
     expect(r.closedForm, "stationary distribution is exact");
+    expect(hasFn(r, "closed classes: {0,1} period 1"),
+           "the chain is one aperiodic closed class");
+    expect(checkPassed(r, "check.markov_period_positive"),
+           "the reported period divides the class size");
+
+    r = run("prob_markov", {}, {{"matrix", "0,1;1,0"}});
+    expect(r.ok && hasFn(r, "closed classes: {0,1} period 2"),
+           "a two-cycle has period two");
+
+    r = run("prob_markov", {}, {{"steps", "2"}});
+    expect(r.ok && hasFn(r, "P^2: 5/12, 7/12; 7/18, 11/18"),
+           "the two-step transition matrix is exact");
+    expect(checkPassed(r, "check.markov_power_stochastic"),
+           "every row of the power is a distribution");
+
+    r = run("prob_markov", {}, {{"initial", "1/2,1/2"}, {"steps", "3"}});
+    expect(r.ok && plain(r) == "distribution after 3 steps = (173/432, 259/432)",
+           "an initial distribution is evolved exactly");
+    expect(checkPassed(r, "check.markov_initial_stochastic"),
+           "the evolved distribution stays a distribution");
+
+    r = run("prob_markov", {}, {{"matrix", "1,0,0;1/2,0,1/2;0,0,1"}});
+    expect(r.ok, "an absorbing chain runs");
+    expect(hasFn(r, "absorbing states: 0 2") &&
+               hasFn(r, "transient states: 1") &&
+               hasFn(r, "expected visits: 1") &&
+               hasFn(r, "absorption probabilities: 1/2, 1/2") &&
+               hasFn(r, "expected steps to absorption: 1"),
+           "the absorption quantities are exact");
+    expect(checkPassed(r, "check.markov_absorption_rows_sum_one"),
+           "absorption probabilities sum to one");
+
+    r = run("prob_markov", {}, {{"steps", "-1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a negative step count is refused");
+    r = run("prob_markov", {}, {{"initial", "1,0,1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an initial vector of the wrong length is refused");
+    r = run("prob_markov", {}, {{"initial", "1,1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an initial vector that is not a distribution is refused");
 
     r = run("prob_mgf", {{"n", 2}});
     expect(r.ok && r.closedForm, "binomial MGF is exact");
