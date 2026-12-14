@@ -474,7 +474,7 @@ the history of each gap remains visible.
 | Primality and factorization limits | 64-bit range, compositeness witness and Carmichael explanation on both pages. | `38ea6cc` |
 | Prim and residual cut | Prim tree with its order, per-edge flow, and the minimum cut read from the residual network. | `1d6d02d` |
 | Exact rational regression | Rational coefficients, R² and normal-equation check alongside the numeric fit. | `e37739d` |
-| Forced recurrences | Polynomial times r^n forcing with the root-multiplicity shift and exact verification. | pending |
+| Forced recurrences | Polynomial times r^n forcing with the root-multiplicity shift and exact verification. | `aef6421` |
 
 ### Gate after these landings
 
