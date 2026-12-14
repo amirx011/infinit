@@ -5709,6 +5709,7 @@ final kTopicCatalog = <String, TopicSpec>{
     fields: [
       _textField('x', '1,2,3,4,5', sample: true),
       _textField('y', '2,4,5,4,5', sample: true),
+      _numField('x0', ''),
     ],
     chart: 'regression',
     examples: ['y = 0.6x + 2.2'],

@@ -531,6 +531,43 @@ def test_correlation_and_regression_match_scipy(engine: Engine) -> None:
     assert f"R^2 = {stats.pearsonr(x, y).statistic ** 2:.8g}" in body
     close(value(result), slope)
 
+    reg = stats.linregress(x, y)
+    critical = stats.t.ppf(0.975, len(x) - 2)
+    assert (f"slope = {reg.slope:.8g}, SE = {reg.stderr:.8g}, "
+            f"t = {reg.slope / reg.stderr:.8g}, p = {reg.pvalue:.8g}, "
+            f"95% CI = [{reg.slope - critical * reg.stderr:.8g}, "
+            f"{reg.slope + critical * reg.stderr:.8g}]") in result["functions"]
+    assert (f"intercept = {reg.intercept:.8g}, SE = "
+            f"{reg.intercept_stderr:.8g}, t = "
+            f"{reg.intercept / reg.intercept_stderr:.8g}, "
+            f"p = {2 * stats.t.sf(abs(reg.intercept / reg.intercept_stderr), len(x) - 2):.8g}, "
+            f"95% CI = [{reg.intercept - critical * reg.intercept_stderr:.8g}, "
+            f"{reg.intercept + critical * reg.intercept_stderr:.8g}]") \
+        in result["functions"]
+    adjusted = 1 - (1 - reg.rvalue ** 2) * (len(x) - 1) / (len(x) - 2)
+    assert f"adjusted R^2 = {adjusted:.8g}" in result["functions"]
+
+    x0 = 6.0
+    xa, ya = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    fitted = reg.intercept + reg.slope * x0
+    residual_se = np.sqrt(
+        np.sum((ya - (reg.intercept + reg.slope * xa)) ** 2) / (len(x) - 2))
+    x_mean = np.mean(xa)
+    sxx = np.sum((xa - x_mean) ** 2)
+    se_mean = residual_se * np.sqrt(1 / len(x) + (x0 - x_mean) ** 2 / sxx)
+    se_prediction = residual_se * np.sqrt(
+        1 + 1 / len(x) + (x0 - x_mean) ** 2 / sxx)
+    prediction = topic(engine, "prob_regression", x="1,2,3,4,5",
+                       y="2,4,5,4,5", x0=x0)
+    check(prediction)
+    assert (f"prediction at x0 = {x0:.8g}: fitted = {fitted:.8g}, "
+            f"mean CI = [{fitted - critical * se_mean:.8g}, "
+            f"{fitted + critical * se_mean:.8g}], prediction interval = "
+            f"[{fitted - critical * se_prediction:.8g}, "
+            f"{fitted + critical * se_prediction:.8g}]") \
+        in prediction["functions"]
+    assert not topic(engine, "prob_regression", x0="nope")["ok"]
+
 
 def test_hypothesis_tests_match_scipy(engine: Engine) -> None:
     sample = [1, 2, 3, 4, 5]

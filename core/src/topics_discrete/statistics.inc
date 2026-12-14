@@ -290,12 +290,21 @@ Result regressionTopic(const TopicRequest& req) {
     }
     const double slope = fit.coefficients.size() > 1 ? fit.coefficients[1] : 0.0;
     const double intercept = fit.coefficients.empty() ? 0.0 : fit.coefficients[0];
+    const std::string x0Text = trimCopy(req.text("x0", ""));
+    double x0 = 0.0;
+    const bool hasX0 = !x0Text.empty();
+    if (hasX0 && !parseDoubleToken(x0Text, &x0))
+        return codedFailure("bad_arguments");
+
     std::ostringstream plain;
     plain << "y = " << formatNumber(slope, 8, 0.0) << " x "
           << (intercept < 0 ? "- " : "+ ") << formatNumber(std::fabs(intercept), 8, 0.0)
           << ", R^2 = " << formatNumber(fit.rSquared, 8, 0.0);
     addStep(r, "step.title.compute_the_statistic",
             Sym("ordinary least squares"), "step.note.algorithm_runs_on_the_given_data");
+    addStep(r, "step.title.regression_normal_equations",
+            Sym("X^T X b = X^T y"),
+            "step.note.regression_normal_equations");
     r.closedForm = false;
     r.hasNumeric = true;
     r.numericValue = slope;
@@ -304,7 +313,100 @@ Result regressionTopic(const TopicRequest& req) {
         "\\hat{y} = " + formatNumber(slope, 8, 0.0) + "x " +
         (intercept < 0 ? "- " : "+ ") + formatNumber(std::fabs(intercept), 8, 0.0) +
         ",\\quad R^2 = " + formatNumber(fit.rSquared, 8, 0.0);
+
+    const double n = static_cast<double>(x.size());
+    const double df = n - 2.0;
+    double sumX = 0.0, sumY = 0.0, sumXX = 0.0, sumXY = 0.0;
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        sumX += x[i];
+        sumY += y[i];
+        sumXX += x[i] * x[i];
+        sumXY += x[i] * y[i];
+    }
+    const double xMean = sumX / n;
+    const double yMean = sumY / n;
+    double sxx = 0.0, sxy = 0.0;
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        sxx += (x[i] - xMean) * (x[i] - xMean);
+        sxy += (x[i] - xMean) * (y[i] - yMean);
+    }
+    r.functions.push_back(
+        "normal equations: " + formatNumber(n, 0, 0.0) + " b0 + " +
+        formatNumber(sumX, 8, 0.0) + " b1 = " + formatNumber(sumY, 8, 0.0) +
+        "; " + formatNumber(sumX, 8, 0.0) + " b0 + " +
+        formatNumber(sumXX, 8, 0.0) + " b1 = " + formatNumber(sumXY, 8, 0.0));
+
+    const double adjusted =
+        1.0 - (1.0 - fit.rSquared) * (n - 1.0) / (n - 2.0);
+    r.functions.push_back("adjusted R^2 = " + formatNumber(adjusted, 8, 0.0));
+
+    const double critical = infinit::probability::studentTQuantile(0.975, df);
+    const std::size_t count =
+        std::min<std::size_t>(fit.coefficients.size(),
+                              fit.standardErrors.size());
+    for (std::size_t i = 0; i < count; ++i) {
+        const std::string name = i == 0 ? "intercept" : "slope";
+        const double se = fit.standardErrors[i];
+        if (se > 0.0) {
+            const double t = fit.coefficients[i] / se;
+            const double p = std::max(
+                0.0, std::min(1.0, 2.0 * (1.0 - infinit::probability::studentTCdf(
+                                                   std::fabs(t), df))));
+            const double margin = critical * se;
+            r.functions.push_back(
+                name + " = " + formatNumber(fit.coefficients[i], 8, 0.0) +
+                ", SE = " + formatNumber(se, 8, 0.0) + ", t = " +
+                formatNumber(t, 8, 0.0) + ", p = " +
+                formatNumber(p, 8, 0.0) + ", 95% CI = [" +
+                formatNumber(fit.coefficients[i] - margin, 8, 0.0) + ", " +
+                formatNumber(fit.coefficients[i] + margin, 8, 0.0) + "]");
+        } else {
+            r.functions.push_back(name + " = " +
+                                  formatNumber(fit.coefficients[i], 8, 0.0) +
+                                  " (standard error is zero)");
+        }
+    }
+
+    double residualSum = 0.0, fittedSum = 0.0;
+    std::string residualLine = "residuals:";
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        const double fitted = intercept + slope * x[i];
+        const double residual = y[i] - fitted;
+        residualSum += residual;
+        fittedSum += fitted;
+        residualLine += " (" + formatNumber(x[i], 6, 0.0) + ", " +
+                        formatNumber(y[i], 6, 0.0) + ", " +
+                        formatNumber(fitted, 6, 0.0) + ", " +
+                        formatNumber(residual, 6, 0.0) + ")";
+    }
+    r.functions.push_back(residualLine);
+
+    if (hasX0) {
+        const double fitted = intercept + slope * x0;
+        const double seMean =
+            fit.residualStandardError *
+            std::sqrt(1.0 / n + (x0 - xMean) * (x0 - xMean) / sxx);
+        const double sePrediction =
+            fit.residualStandardError *
+            std::sqrt(1.0 + 1.0 / n + (x0 - xMean) * (x0 - xMean) / sxx);
+        r.functions.push_back(
+            "prediction at x0 = " + formatNumber(x0, 8, 0.0) +
+            ": fitted = " + formatNumber(fitted, 8, 0.0) + ", mean CI = [" +
+            formatNumber(fitted - critical * seMean, 8, 0.0) + ", " +
+            formatNumber(fitted + critical * seMean, 8, 0.0) +
+            "], prediction interval = [" +
+            formatNumber(fitted - critical * sePrediction, 8, 0.0) + ", " +
+            formatNumber(fitted + critical * sePrediction, 8, 0.0) + "]");
+    }
+
     addCheck(r, "check.values_are_consistent", fit.rSquared >= 0.0);
+    addCheck(r, "check.regression_residuals_sum_zero",
+             std::fabs(residualSum) <= 1e-9 * std::max(1.0, std::fabs(fittedSum)));
+    addCheck(r, "check.regression_normal_equations",
+             std::fabs(sxy - slope * sxx) <=
+                 1e-9 * std::max(1.0, std::fabs(sxy)));
+    addCheck(r, "check.regression_adj_r2_bounds",
+             adjusted <= fit.rSquared + 1e-12);
     return r;
 }
 

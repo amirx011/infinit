@@ -4973,5 +4973,11 @@
  "step.title.anova_table": "Build the ANOVA table",
  "step.note.anova_assumptions": "ANOVA assumes independent observations, normal residuals within each group, and equal group variances.",
  "check.anova_ss_decomposition": "The between and within sums of squares add up to the total",
- "check.anova_f_ratio": "F equals MS_between divided by MS_within"
+ "check.anova_f_ratio": "F equals MS_between divided by MS_within",
+ "topic.field.x0": "Prediction point x0",
+ "step.title.regression_normal_equations": "Write the normal equations",
+ "step.note.regression_normal_equations": "The least-squares coefficients solve X^T X b = X^T y; for one predictor this is the 2x2 system shown.",
+ "check.regression_residuals_sum_zero": "The residuals sum to zero",
+ "check.regression_normal_equations": "The slope satisfies the normal equation",
+ "check.regression_adj_r2_bounds": "Adjusted R^2 does not exceed R^2"
 }

@@ -4973,5 +4973,11 @@
  "step.title.anova_table": "ساخت جدول تحلیل واریانس",
  "step.note.anova_assumptions": "تحلیل واریانس مشاهدات مستقل، باقی‌مانده‌های نرمال در هر گروه و واریانس‌های برابر گروه‌ها را فرض می‌کند.",
  "check.anova_ss_decomposition": "مجموع مربعات بین‌گروهی و درون‌گروهی با مجموع کل برابر است.",
- "check.anova_f_ratio": "آمارهٔ F برابر نسبت MS بین‌گروهی به MS درون‌گروهی است."
+ "check.anova_f_ratio": "آمارهٔ F برابر نسبت MS بین‌گروهی به MS درون‌گروهی است.",
+ "topic.field.x0": "نقطهٔ پیش‌بینی x0",
+ "step.title.regression_normal_equations": "نوشتن معادلات نرمال",
+ "step.note.regression_normal_equations": "ضرایب کمترین مربعات دستگاه X^T X b = X^T y را حل می‌کنند؛ برای یک پیش‌بین همان دستگاه ۲×۲ نمایش داده می‌شود.",
+ "check.regression_residuals_sum_zero": "مجموع باقی‌مانده‌ها صفر است.",
+ "check.regression_normal_equations": "شیب معادلهٔ نرمال را برآورده می‌کند.",
+ "check.regression_adj_r2_bounds": "R^2 تعدیل‌شده از R^2 بیشتر نمی‌شود."
 }

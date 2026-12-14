@@ -1376,3 +1376,14 @@ freedom, mean squares, the F ratio and the group means. Two checks guard the
 arithmetic (`SS_between + SS_within = SS_total` and `F = MS_between /
 MS_within`) and the answer states the independence, normality and equal-variance
 assumptions. Tukey HSD post-hoc comparisons are a later slice.
+
+## D-130 — Regression reports the model, not just the line
+
+`prob_regression` now prints the normal equations, adjusted R^2, the standard
+error, t statistic, p-value and 95% interval for both coefficients, and the
+residual table `(x, y, fitted, residual)`. An optional `x0` adds the fitted
+value with its mean-response and prediction intervals, using the residual
+standard error and the leverage term. Checks confirm that the residuals sum to
+zero, the slope satisfies `Sxy = b1 Sxx`, and adjusted R^2 does not exceed R^2.
+The coefficients remain doubles; exact rational regression output is a later
+slice.

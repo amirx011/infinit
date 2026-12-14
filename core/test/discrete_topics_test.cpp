@@ -539,10 +539,40 @@ int main() {
     r = run("prob_regression");
     expect(r.ok, "regression runs");
     expect(plain(r).find("0.6") != std::string::npos, "slope is 0.6");
+    expect(hasFn(r, "normal equations: 5 b0 + 15 b1 = 20; 15 b0 + 55 b1 = 66"),
+           "the normal equations are written out");
+    expect(hasFn(r, "adjusted R^2 = 0.46666667"),
+           "adjusted R^2 penalises the extra parameter");
+    expect(hasFn(r,
+                 "slope = 0.6, SE = 0.28284271, t = 2.1213203, "
+                 "p = 0.12402706, 95% CI = [-0.30013175, 1.5001317]"),
+           "the slope reports its standard error, t, p and interval");
+    expect(hasFn(r,
+                 "intercept = 2.2, SE = 0.93808315, t = 2.3452079, "
+                 "p = 0.10074346, 95% CI = [-0.78539926, 5.1853993]"),
+           "the intercept reports its inference");
+    expect(hasFn(r,
+                 "residuals: (1, 2, 2.8, -0.8) (2, 4, 3.4, 0.6) "
+                 "(3, 5, 4, 1) (4, 4, 4.6, -0.6) (5, 5, 5.2, -0.2)"),
+           "the residual table lists x, y, fitted and residual");
+    expect(checkPassed(r, "check.regression_residuals_sum_zero") &&
+               checkPassed(r, "check.regression_normal_equations") &&
+               checkPassed(r, "check.regression_adj_r2_bounds"),
+           "the regression certificates pass");
+
+    r = run("prob_regression", {}, {{"x0", "6"}});
+    expect(hasFn(r,
+                 "prediction at x0 = 6: fitted = 5.8, mean CI = "
+                 "[2.8146007, 8.7853993], prediction interval = "
+                 "[1.6750781, 9.9249219]"),
+           "the prediction at x0 reports both intervals");
 
     r = run("prob_regression", {}, {{"x", "2,2,2,2"}, {"y", "1,2,3,4"}});
     expect(!r.ok && r.errorCode == "prob.collinear_design_matrix",
            "a constant predictor reports the collinear-design code");
+    r = run("prob_regression", {}, {{"x0", "nope"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a non-numeric prediction point is refused");
 
     r = run("prob_correlation");
     expect(r.ok && r.numericValue > 0.77 && r.numericValue < 0.78,

@@ -136,7 +136,7 @@ steps/checks emitted with defaults, coded failures, test references
 | `prob_negbinom` | failures, kind, p, successes | exact rational within int64 else numeric | 1/1 | bad_arguments | 5 | 0 | 0 |
 | `prob_normal` | kind | numeric (10 dp) | 1/1 | bad_arguments | 3 | 0 | 1 |
 | `prob_poisson` | k, kind | numeric (10 dp) | 1/1 | bad_arguments, not_evaluable | 4 | 0 | 0 |
-| `prob_regression` | x, y | numeric | 1/1 | bad_arguments | 2 | 0 | 0 |
+| `prob_regression` | x, x0, y | numeric | 2/4 | bad_arguments | 2 | 0 | 0 |
 | `prob_t` | kind | numeric (10 dp) | 1/1 | bad_arguments | 3 | 0 | 1 |
 | `prob_total` | likelihoods, priors | exact rational | 1/1 | bad_arguments | 1 | 0 | 0 |
 | `prob_ttest` | alpha, alternative, data, mu0 | numeric | 2/2 | bad_arguments, not_evaluable | 1 | 0 | 0 |
@@ -171,7 +171,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | `prob_ztest`, `ttest`, `ttest2` sidedness, Welch/pooled, paired, effect size, power | **partial** | `alternative=two_sided|less|greater` recomputes the p-value from the correct tail and prints the rejection region at `alpha`. `prob_ttest2` selects Welch, pooled or paired, and every test reports Cohen's d and Hedges' g. Power, required sample size and the shaded graph are still open. |
 | `prob_chisq_gof` / `chisq_indep` expected<5 warning, contribution table | **present** | Both report the expected counts, the per-cell `(O-E)^2/E` contributions, a check that the contributions sum to the statistic, and `warning.prob_low_expected_count` when any expected count is below 5. |
 | `prob_anova` full table, Tukey HSD, assumptions | **partial** | The full SS/df/MS/F table, group means and the assumptions note are printed, with checks that the sums of squares decompose and F equals MS_between/MS_within. Tukey HSD post-hoc comparisons are still open. |
-| `prob_regression` normal equations, SE/t/R²/adj-R², intervals | **partial** | `RegressionResult` carries coefficients, standard errors, R² and residual SE, but the handler exposes only slope, intercept and R². No t-statistics, adjusted R², residual table or prediction intervals. Multiple regression exists in the library and is not exposed. |
+| `prob_regression` normal equations, SE/t/R²/adj-R², intervals | **partial** | The handler prints the normal equations, slope/intercept standard errors, t and p values, 95% intervals, adjusted R² and the residual table; an optional `x0` adds the fitted value with mean and prediction intervals. Coefficients are still numeric even for rational data. Multiple regression exists in the library and is not exposed. |
 | `prob_ci` automatic z/t, proportion/variance/difference intervals | **present** | A mean interval uses z when `sigma` is supplied and t otherwise, with the reason and degrees of freedom printed. Proportion intervals support Wald, Wilson and Clopper–Pearson (also from a binary sample), variance uses the chi-square pivot, and the difference uses Welch's standard error and Welch–Satterthwaite df. |
 | `prob_markov` stochastic validation, n-step, classes, periodicity, absorption | **partial** | Exact stationary distribution per closed class, stochasticity validated with `bad_arguments`. `markovPower` exists but is not exposed; no n-step, periodicity or absorption analysis. |
 | `prob_bayes` / `prob_total` tree, multiple hypotheses, sequential update | **partial** | Exact multiple-hypothesis posterior and total probability. No tree output and no sequential-update mode. |
@@ -456,6 +456,7 @@ the history of each gap remains visible.
 | `prob_ztest`/`ttest`/`ttest2` | One- and two-sided alternatives recompute the p-value from the chosen tail and print the rejection region; `prob_ttest2` adds pooled and paired models beside Welch; every test reports Cohen's d, Hedges' g and a sign certificate. | `4e1c100` |
 | `prob_chisq_gof`/`chisq_indep` | Expected-count tables, per-cell contributions with a sum check, and the low-expected-count warning are printed for both chi-square tests. | `a567d97` |
 | `prob_anova` | The answer prints the full SS/df/MS/F table, the group means and the assumptions note, with decomposition and F-ratio certificates. | `27af1ee` |
+| `prob_regression` | Adds the normal equations, coefficient standard errors, t/p values, 95% intervals, adjusted R², a residual table and an optional `x0` with mean and prediction intervals. | pending |
 
 ### Gate after these landings
 
@@ -488,7 +489,7 @@ No count dropped.
 - Distribution workbenches: survival, mean, variance, mgf and interval
   probability for every family; continuity correction.
 - Statistical tests: power and required sample size; ANOVA post-hoc
-  (Tukey HSD); regression standard errors/t/R²/adj-R²/intervals.
+  (Tukey HSD); exact rational regression output and multiple regression.
 - `prob_markov`: n-step powers, periodicity, absorption analysis.
 - Geometry: general B-splines/NURBS, lines of curvature, Dupin indicatrix,
   Meusnier/Euler cards, closed-form geodesics on the sphere and cylinder.
