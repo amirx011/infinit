@@ -80,3 +80,8 @@ infinit-things/
 *.azw
 *.azw3
 *.chm
+
+# Reference index and provenance notes: kept locally with the library, not in
+# the public repository.
+reports/REFERENCES.md
+reports/reference_intake.md
