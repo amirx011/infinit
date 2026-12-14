@@ -42,6 +42,7 @@ needs.
 
 | File | Pages | Text | Source / status |
 |---|---:|---:|---|
+| `Graham_Knuth_Patashnik_Concrete_Mathematics.pdf` | 692 | 1.4 MB | supplied by the owner; 2nd ed., scan + OCR |
 | `Wilf_generatingfunctionology.pdf` | 231 | 423 KB | author, free |
 | `Petkovsek_Wilf_Zeilberger_A_eq_B.pdf` | 217 | 386 KB | author (Rutgers), free |
 | `Flajolet_Sedgewick_Analytic_Combinatorics.pdf` | 826 | 2.1 MB | authors, free |
@@ -67,11 +68,19 @@ needs.
 
 | File | Pages | Text | Source / status |
 |---|---:|---:|---|
+| `Casella_Berger_Statistical_Inference.pdf` | 686 | — | supplied by the owner; 2nd ed., image-only scan (no text layer) |
+| `Kutner_Applied_Linear_Statistical_Models.pdf` | 1415 | 3.3 MB | supplied by the owner; 5th ed., OCR |
 | `James_ISLR.pdf` | 441 | 961 KB | authors, free (statlearning.com) |
 | `Hastie_ESL2.pdf` | 764 | 1.8 MB | authors, free |
 | `Efron_Hastie_CASI.pdf` | 493 | 919 KB | authors, free |
 | `Faraway_Practical_Regression_and_ANOVA.pdf` | 213 | 390 KB | author, free |
 | `Abramowitz_Stegun_Handbook.pdf` | 1060 | 3.1 MB | Network Theory Ltd verbatim-copy edition, text layer present |
+
+### Differential geometry
+
+| File | Pages | Text | Source / status |
+|---|---:|---:|---|
+| `Lee_Introduction_to_Riemannian_Manifolds_2ed.pdf` | 447 | 1.0 MB | supplied by the owner; GTM 176, corrected 2nd ed. (2018) |
 
 ### Computational geometry and modelling
 
@@ -88,6 +97,12 @@ Fuller–Tarwater 1954 (public domain), Shifrin, Crane, EGMO solutions/errata,
 Salmon *Treatise on Conic Sections*, Veblen–Young *Projective Geometry* vol. 1,
 plus the three linear-algebra books in `infinit-things/linear algebra`.
 
+Also supplied: `Hartley_Zisserman_CVPR1999_Multiple_View_Geometry_tutorial.pdf`
+(240 slides, 66 KB text). This is the authors' 1999 CVPR tutorial, **not** the
+*Multiple View Geometry in Computer Vision* book; it covers the camera model,
+the fundamental matrix and two-view geometry at survey depth, but not the DLT
+chapter, the 3D reconstruction algorithms or the self-calibration material.
+
 ## 3. Coverage against the plan
 
 The plan's own rule is that a book supplies derivations and the standard-form
@@ -97,22 +112,22 @@ the working source and the missing title is only a cross-check.
 
 | Plan area | Working source now | Still missing (cross-check only) |
 |---|---|---|
-| Sums, recurrences, generating functions | Wilf, *A=B*, Flajolet–Sedgewick, Keller–Trotter, LLM ch. 1–5 | Graham–Knuth–Patashnik, *Concrete Mathematics* |
+| Sums, recurrences, generating functions | Concrete Mathematics, Wilf, *A=B*, Flajolet–Sedgewick, Keller–Trotter | — |
 | Logic, sets, relations, counting | Hammack, Levin, LLM | Rosen; Huth–Ryan (SAT) |
 | Graph algorithms | Diestel (theory), Erickson (algorithms), Mount (geometry) | Cormen; West; Bondy–Murty |
 | Number theory and primality | Shoup, HAC, Milne | Niven–Zuckerman–Montgomery; Crandall–Pomerance |
 | Groups, rings, fields, coding | Judson (incl. coding-theory chapter) | Dummit–Foote; Gallian; MacWilliams–Sloane |
 | Probability and conditional probability | Grinstead–Snell | Blitzstein–Hwang; Ross *A First Course* |
 | Markov chains, hitting times | Levin–Peres–Wilmer | Norris; Ross *Probability Models* (queues, renewal) |
-| Statistical inference, power | ISLR, ESL, CASI | Casella–Berger; Wasserman; Lehmann |
-| Regression, ANOVA, diagnostics | Faraway, ESL, NIST StRD | Kutner et al. |
+| Statistical inference, power | Casella–Berger (image-only scan), ISLR, ESL, CASI | Wasserman; Lehmann |
+| Regression, ANOVA, diagnostics | Kutner, Faraway, ESL, NIST StRD | — |
 | Categorical data | Faraway (partial), SciPy oracle | Agresti |
 | Distribution formulae and special functions | A&S (text), SciPy source, DLMF online | Johnson–Kotz; Press *Numerical Recipes* |
 | Computational geometry | Mount, Erickson, Shewchuk | de Berg; O'Rourke; Preparata–Shamos |
 | NURBS and splines | Shene notes (Cox–de Boor, knot insertion, NURBS) | Piegl–Tiller; Farin; de Boor |
-| Projective and conic geometry | Veblen–Young, Salmon, Fuller | Coxeter *Introduction to Geometry*; Hartley–Zisserman |
+| Projective and conic geometry | Veblen–Young, Salmon, Fuller, Hartley–Zisserman CVPR tutorial (survey only) | Hartley–Zisserman book; Coxeter *Introduction to Geometry* |
 | Surface theory and geodesics | Shifrin, Crane, Eberly notes | Pressley; do Carmo; Gray et al. |
-| Riemannian metrics, Ricci, scalar | Eberly `RiemannianGeodesics` (partial) | Lee, *Introduction to Riemannian Manifolds* |
+| Riemannian metrics, Ricci, scalar | Lee, *Introduction to Riemannian Manifolds*; Eberly `RiemannianGeodesics` | — |
 | Algebraic curves, Gröbner, resultants | (none locally) | Cox–Little–O'Shea |
 
 Consequences for sequencing:
@@ -120,18 +135,24 @@ Consequences for sequencing:
 - Phase 0 and Phase 1 need **no new book**; the audit reads code, and the
   fixes are pinned by tests and the existing oracle.
 - `discrete_genfunc`, `discrete_binomial_sums`, `discrete_recurrence` are fully
-  covered by Wilf/*A=B*/Flajolet–Sedgewick.
+  covered by Concrete Mathematics plus Wilf/*A=B*/Flajolet–Sedgewick.
 - `discrete_group`, `discrete_ring_field`, `discrete_coding` are covered by
   Judson; Dummit–Foote would only add a second worked-example source.
 - `prob_markov` state classification and absorption are covered by
   Levin–Peres–Wilmer; queues and renewal theory (`prob_queue`,
   `prob_poisson_process`) are the one probability gap that no local book fills.
-- `prob_regression_multiple` and `prob_anova` can start from Faraway + NIST;
-  Kutner is the reference for the diagnostics chapter and the exact ANOVA table
-  layout.
-- `geom_riemann_metric` is the weakest area: Eberly's note covers the geodesic
-  equations on a metric, not Ricci/scalar. Lee is the one geometry book that
-  materially changes the implementation notes.
+- `prob_regression_multiple` and `prob_anova` are covered by Kutner (diagnostics
+  chapter and exact ANOVA table layout) plus Faraway and NIST StRD.
+- `geom_riemann_metric` is now covered by Lee ch. 4–5 (connection, curvature,
+  Ricci, scalar, geodesics); Eberly's note stays as the numerical cross-check.
+  The supplied copy is the corrected 2nd edition with a text layer.
+- Casella–Berger is the inference reference but the supplied scan has **no text
+  layer** (one byte per page). It can be read page by page; a searchable copy
+  would speed up the `prob_estimation`/`prob_power` work but is not blocking.
+- The Hartley–Zisserman PDF is the 1999 CVPR tutorial, not the book. It is
+  enough for the camera model and two-view epipolar geometry but not for the
+  DLT/homography chapter (`geom_projective_adv`) or 3D reconstruction. The book
+  remains the one priority-A item still missing.
 - B-spline/NURBS can be implemented from Shene; Piegl–Tiller is the
   algorithm-level authority for degree elevation and knot insertion edge cases.
 - `geom_groebner` and `geom_algebraic_curves` should stay deferred until
@@ -140,59 +161,43 @@ Consequences for sequencing:
 
 ## 4. Books to source
 
-Only the titles below are not local. Everything else in the plan's two main
-lists is either present or has a working local substitute.
+The owner supplied the five priority-A files on 2026-12-14. Four are the right
+book and edition:
 
-**Highest value (changes what can be implemented well):**
+- Concrete Mathematics, 2nd ed. — complete (692 pdf pages, back cover and
+  index), searchable OCR.
+- Casella–Berger, 2nd ed. — complete (index ends at printed 660), but the scan
+  has no text layer.
+- Kutner et al., 5th ed. — complete (index ends at printed 1396), OCR.
+- Lee, *Introduction to Riemannian Manifolds*, corrected 2nd ed. (2018) —
+  complete (index ends at 437), text layer.
 
-1. Graham, Knuth, Patashnik — *Concrete Mathematics* — recurrence and binomial
-   identity tables; the canonical cross-check for Phase 1 `discrete_recurrence`
-   and Phase 2 `discrete_genfunc`.
-2. Casella, Berger — *Statistical Inference* — power, sufficiency, interval
-   derivations for `prob_ztest`/`prob_ttest`/`prob_ci`/`prob_power`.
-3. Kutner et al. — *Applied Linear Statistical Models* — ANOVA table, multiple
-   regression diagnostics, VIF, prediction intervals.
-4. de Berg et al. — *Computational Geometry* — degeneracy catalogue for hull,
-   Delaunay/Voronoi, sweep line, triangulation.
-5. Lee — *Introduction to Riemannian Manifolds* — Ricci and scalar curvature,
-   geodesic equations for an abstract metric.
-6. Hartley, Zisserman — *Multiple View Geometry* — DLT, homography
-   decomposition, projective 3D for `geom_projective_adv`.
-7. Piegl, Tiller — *The NURBS Book* — knot insertion, degree elevation, rational
-   basis algorithms.
-8. Pressley or do Carmo — *Elementary Differential Geometry* /
-   *Differential Geometry of Curves and Surfaces* — second source for the
-   surface and geodesic workbenches.
+The fifth file, `tutorial.pdf`, is **not** the Hartley–Zisserman book; it is the
+authors' 240-slide CVPR 1999 tutorial. It is useful as a companion but does not
+replace the book.
 
-**Useful second sources (not blocking):**
+**Still worth sourcing:**
 
-9. Ross — *Introduction to Probability Models* — queues, renewal, Poisson
-   process.
-10. Cormen et al. — *Introduction to Algorithms* — graph algorithm presentation
-    and trace conventions.
-11. Dummit, Foote — *Abstract Algebra* — group/ring worked examples and coding
-    theory.
-12. Rosen — *Discrete Mathematics and Its Applications* — curriculum ordering
-    and exercise sets.
-13. Blitzstein, Hwang — *Introduction to Probability* — conditional-probability
-    intuition and examples.
-14. Coxeter — *Introduction to Geometry* — classical, projective and
-    non-Euclidean synthesis.
-15. Niven–Zuckerman–Montgomery or Ireland–Rosen — number-theory reference.
-16. Crandall, Pomerance — *Prime Numbers* — Miller–Rabin and Pollard-rho
-    analysis.
-17. Agresti — *Categorical Data Analysis* — proportion tests, Fisher, logistic.
-18. Johnson, Kotz, Balakrishnan — *Univariate Distributions* — distribution
-    definitions and moment tables.
-19. Press et al. — *Numerical Recipes* — special-function evaluation recipes.
-20. O'Rourke — *Computational Geometry in C*; Edelsbrunner — *Geometry and
-    Topology for Mesh Generation*; Farin — *Curves and Surfaces for CAGD*;
-    de Boor — *A Practical Guide to Splines*; Cox–Little–O'Shea — *Ideals,
-    Varieties, and Algorithms*; Huth–Ryan — *Logic in Computer Science*.
+1. Hartley, Zisserman — *Multiple View Geometry in Computer Vision* (2nd ed.) —
+   the DLT/homography chapter, 3D reconstruction and self-calibration for
+   `geom_projective_adv`. Highest-value remaining title.
+2. A searchable copy of Casella–Berger (optional; the current scan is readable
+   but image-only).
+3. Ross — *Introduction to Probability Models* — queues, renewal, Poisson
+   process (`prob_queue`, `prob_poisson_process`); the only probability topic
+   with no local book.
+4. de Berg et al. — *Computational Geometry* — degeneracy catalogue and sweep
+   line; Mount covers the algorithms but not the full case analysis.
+5. Piegl, Tiller — *The NURBS Book* — degree elevation and rational-basis edge
+   cases; Shene covers the normal path.
+6. Pressley or do Carmo — second source for surfaces and geodesics.
 
-The last group can wait until its topic is scheduled. If a title cannot be
-obtained, the report for that topic will name the chapter that was needed and
-the substitute that was used instead.
+Everything else in the plan's lists has an adequate local substitute. The
+remaining second sources (Cormen, Dummit–Foote, Rosen, Blitzstein–Hwang,
+Coxeter, Niven/Ireland–Rosen, Crandall–Pomerance, Agresti, Johnson–Kotz, Press,
+O'Rourke, Edelsbrunner, Farin, de Boor, Cox–Little–O'Shea, Huth–Ryan) can wait
+until their topic is scheduled. `geom_groebner` and `geom_algebraic_curves`
+stay deferred until Cox–Little–O'Shea is available.
 
 ## 5. Format and intake rules
 
@@ -227,3 +232,9 @@ the substitute that was used instead.
   files at `lls/data/LINKS/DATA/<name>.dat`.
 - SNAP and DIMACS: direct downloads from the Stanford SNAP and CMU COLOR
   instance pages.
+- Owner-supplied on 2026-12-14: Graham–Knuth–Patashnik 2nd ed. (scan+OCR),
+  Casella–Berger 2nd ed. (image-only scan), Kutner et al. 5th ed. (OCR),
+  Lee GTM 176 corrected 2nd ed. (text), Hartley–Zisserman CVPR 1999 tutorial
+  slides. These were checked for the title page, edition, final index page and
+  page-count consistency before being moved into the subject folders; no file
+  was incomplete or truncated.
