@@ -9,6 +9,7 @@ tolerance rather than string equality.
 from __future__ import annotations
 
 import ctypes
+import itertools
 import json
 import pathlib
 import re
@@ -146,6 +147,18 @@ def test_number_theory_matches_sympy(engine: Engine) -> None:
     assert broken["error_code"] == "inconsistent_congruences"
 
 
+def sympy_logic(text: str) -> sp.Expr:
+    """Parse the engine's !, &, | notation with SymPy's logic parser."""
+    return sp.sympify(text.replace("!", "~"))
+
+
+def truth_values(expr: sp.Expr, names: list[sp.Symbol]) -> list[bool]:
+    values = []
+    for bits in itertools.product([False, True], repeat=len(names)):
+        values.append(bool(expr.subs(dict(zip(names, bits)))))
+    return values
+
+
 def test_boolean_matches_truth_table(engine: Engine) -> None:
     result = topic(engine, "discrete_boolean", formula="p & (q | !p)")
     check(result)
@@ -153,9 +166,48 @@ def test_boolean_matches_truth_table(engine: Engine) -> None:
     assert "satisfiable" in body
     assert "DNF = p & q" in body
 
+    p, q = sp.symbols("p q")
+    source = p & (q | ~p)
+    sop_text = re.search(r"SOP = (.+?), POS = ", body).group(1)
+    pos_text = re.search(r"POS = (.+)$", body).group(1)
+    expected = truth_values(source, [p, q])
+    assert truth_values(sympy_logic(sop_text), [p, q]) == expected
+    assert truth_values(sympy_logic(pos_text), [p, q]) == expected
+
+    xor = topic(engine, "discrete_boolean", formula="p ^ q")
+    check(xor)
+    xor_body = text_of(xor)
+    assert "SOP = !p & q | p & !q" in xor_body
+    assert "POS = (p | q) & (!p | !q)" in xor_body
+    xor_source = sp.Xor(p, q)
+    assert truth_values(
+        sympy_logic(re.search(r"SOP = (.+?), POS = ", xor_body).group(1)),
+        [p, q]) == truth_values(xor_source, [p, q])
+
     tautology = topic(engine, "discrete_boolean", formula="p | !p")
     check(tautology)
     assert "tautology" in text_of(tautology)
+
+
+def test_boolean_equivalence_counterexample(engine: Engine) -> None:
+    same = topic(engine, "discrete_boolean", formula="p -> q",
+                 formula2="!p | q")
+    check(same)
+    assert "second formula equivalent" in text_of(same)
+
+    different = topic(engine, "discrete_boolean", formula="p | q",
+                      formula2="p")
+    assert different["ok"] and not different["verified"]
+    assert "differs at p=0, q=1" in text_of(different)
+    failed = [c for c in different["checks"]
+              if c["name_key"] == "check.discrete_boolean_equivalent"]
+    assert failed and not failed[0]["ok"]
+
+    p, q = sp.symbols("p q")
+    # SymPy agrees that p -> q and !p | q are the same function, and that
+    # p | q differs from p at the same first row.
+    assert sp.simplify_logic(sp.Equivalent(p >> q, ~p | q)) is sp.true
+    assert sp.simplify_logic(sp.Equivalent(p | q, p)) is not sp.true
 
 
 def test_relation_analysis_matches_definition(engine: Engine) -> None:

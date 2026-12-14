@@ -11,6 +11,7 @@
 #include <numeric>
 #include <queue>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 

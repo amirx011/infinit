@@ -152,6 +152,41 @@ int main() {
     expect(!r.functions.empty() && r.functions[0].find("| 1") != std::string::npos &&
                r.functions[0].find('\n') != std::string::npos,
            "the truth table rows are included, not only the header");
+    expect(plain(r).find("SOP = 1") != std::string::npos &&
+               plain(r).find("POS = 1") != std::string::npos,
+           "a tautology minimizes to the constant one");
+    expect(checkPassed(r, "check.discrete_boolean_minimal_sop") &&
+               checkPassed(r, "check.discrete_boolean_minimal_pos"),
+           "the minimal forms define the same function");
+    expect(r.steps.size() == 4,
+           "a default formula shows the table, canonical, minimal and map");
+    expect(r.functions.size() == 2 &&
+               r.functions[1].find("K-map:") != std::string::npos,
+           "the Karnaugh map is included with the truth table");
+
+    r = run("discrete_boolean", {}, {{"formula", "p & q"}});
+    expect(r.ok && plain(r).find("SOP = p & q") != std::string::npos &&
+               plain(r).find("POS = (p) & (q)") != std::string::npos,
+           "AND minimizes to one product and two clauses");
+
+    r = run("discrete_boolean", {},
+            {{"formula", "p -> q"}, {"formula2", "!p | q"}});
+    expect(r.ok && plain(r).find("second formula equivalent") != std::string::npos,
+           "material implication matches its disjunctive form");
+    expect(checkPassed(r, "check.discrete_boolean_equivalent"),
+           "the equivalence certificate passes");
+
+    r = run("discrete_boolean", {},
+            {{"formula", "p | q"}, {"formula2", "p"}});
+    expect(r.ok && plain(r).find("differs at p=0, q=1") != std::string::npos,
+           "a non-equivalence names the first counter-example");
+    expect(!checkPassed(r, "check.discrete_boolean_equivalent"),
+           "the equivalence certificate fails on a real difference");
+
+    r = run("discrete_boolean", {},
+            {{"formula", "p"}, {"formula2", "p &"}});
+    expect(!r.ok && r.errorCode == "bad_expression",
+           "a malformed second formula is refused");
 
     // ------------------------------------------------------------------ graphs
     r = run("discrete_graph_paths", {{"n", 4}, {"source", 0}, {"sink", 3}},

@@ -200,6 +200,18 @@ std::string canonicalDnf(const TruthTable& table);
 std::string canonicalCnf(const TruthTable& table);
 // Exact minimum sum-of-products via Quine–McCluskey for n <= 6.
 std::string minimalSop(const TruthTable& table);
+// Exact minimum product-of-sums: Quine–McCluskey on the complement.
+std::string minimalPos(const TruthTable& table);
+// Karnaugh map for n <= 4, with Gray-code row and column labels.
+std::string karnaughMap(const TruthTable& table);
+
+// Compare two formulas over the union of their variables.  On a mismatch the
+// first differing assignment is written to `counterexample` in the form
+// "p=1, q=0".  Returns false only when a formula does not parse or the union
+// has more than twelve variables.
+bool booleanEquivalent(const std::string& first, const std::string& second,
+                       bool* equivalent, std::string* counterexample,
+                       std::string* error);
 
 // ---------------------------------------------------------------- relations
 

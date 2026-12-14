@@ -4900,5 +4900,16 @@
  "ui.notebook_hint": "Define a function or variable, or ask a question.",
  "ui.editor_2d": "2D editor",
  "ui.editor_text": "Text input",
- "ui.editor_evaluate": "Evaluate this cell"
+ "ui.editor_evaluate": "Evaluate this cell",
+ "check.discrete_boolean_equivalent": "The two formulas agree on every row of the truth table",
+ "check.discrete_boolean_minimal_pos": "The minimal product of sums defines the same function",
+ "check.discrete_boolean_minimal_sop": "The minimal sum of products defines the same function",
+ "step.title.discrete_boolean_forms": "Write the canonical forms",
+ "step.note.discrete_boolean_forms": "The DNF collects the true rows; the CNF collects the false rows.",
+ "step.title.discrete_boolean_minimal": "Minimize with Quine-McCluskey",
+ "step.note.discrete_boolean_minimal": "Prime implicants are merged greedily and covered exactly, giving the minimum literal count.",
+ "step.title.discrete_boolean_kmap": "Draw the Karnaugh map",
+ "step.note.discrete_boolean_kmap": "Gray-code rows and columns place adjacent minterms next to each other, so a group is a single implicant.",
+ "step.title.discrete_boolean_equivalence": "Compare the two formulas",
+ "step.note.discrete_boolean_equivalence": "Both formulas are evaluated on the union of their variables; the first differing row is the counter-example."
 }

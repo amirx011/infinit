@@ -323,35 +323,48 @@ std::string canonicalCnf(const TruthTable& table) {
     return out;
 }
 
-std::string minimalSop(const TruthTable& table) {
+namespace {
+
+struct CoverCube {
+    int value{0};
+    int dash{0};
+    bool operator<(const CoverCube& other) const {
+        return value != other.value ? value < other.value : dash < other.dash;
+    }
+};
+
+// Exact minimum cover of the rows whose output equals `desired`.  An empty
+// result means no row has that output; a single cube with every bit dashed
+// means the function is constant.
+std::vector<CoverCube> minimumCover(const TruthTable& table, int desired) {
     const std::size_t n = table.variables.size();
     if (n > 6) return {};
     std::vector<int> minterms;
     for (std::size_t row = 0; row < table.outputs.size(); ++row)
-        if (table.outputs[row]) {
+        if (table.outputs[row] == desired) {
             int term = 0;
             for (std::size_t v = 0; v < n; ++v)
                 if (table.assignments[row][v])
                     term |= 1 << (n - 1 - v);
             minterms.push_back(term);
         }
-    if (minterms.empty()) return "0";
-    if (minterms.size() == (std::size_t(1) << n)) return "1";
+    if (minterms.empty()) return {};
+    const int allBits = (1 << n) - 1;
+    if (minterms.size() == (std::size_t(1) << n))
+        return {{0, allBits}};
 
-    struct Term { int value; int dash; bool operator<(const Term& o) const {
-        return value != o.value ? value < o.value : dash < o.dash;
-    } };
-    std::vector<Term> current;
+    std::vector<CoverCube> current;
     for (int m : minterms) current.push_back({m, 0});
     std::sort(current.begin(), current.end());
     current.erase(std::unique(current.begin(), current.end(),
-                              [](const Term& a, const Term& b) {
-                                  return a.value == b.value && a.dash == b.dash;
+                              [](const CoverCube& a, const CoverCube& b) {
+                                  return a.value == b.value &&
+                                         a.dash == b.dash;
                               }),
                   current.end());
-    std::vector<Term> primes;
+    std::vector<CoverCube> primes;
     while (!current.empty()) {
-        std::vector<Term> next;
+        std::vector<CoverCube> next;
         std::vector<char> used(current.size(), 0);
         for (std::size_t i = 0; i < current.size(); ++i) {
             for (std::size_t j = i + 1; j < current.size(); ++j) {
@@ -368,17 +381,18 @@ std::string minimalSop(const TruthTable& table) {
             if (!used[i]) primes.push_back(current[i]);
         std::sort(next.begin(), next.end());
         next.erase(std::unique(next.begin(), next.end(),
-                               [](const Term& a, const Term& b) {
-                                   return a.value == b.value && a.dash == b.dash;
+                               [](const CoverCube& a, const CoverCube& b) {
+                                   return a.value == b.value &&
+                                          a.dash == b.dash;
                                }),
                    next.end());
         current.swap(next);
     }
-    // Deduplicate primes.
     std::sort(primes.begin(), primes.end());
     primes.erase(std::unique(primes.begin(), primes.end(),
-                             [](const Term& a, const Term& b) {
-                                 return a.value == b.value && a.dash == b.dash;
+                             [](const CoverCube& a, const CoverCube& b) {
+                                 return a.value == b.value &&
+                                        a.dash == b.dash;
                              }),
                  primes.end());
 
@@ -409,8 +423,6 @@ std::string minimalSop(const TruthTable& table) {
                 }
                 return;
             }
-            // A cover with more terms than the incumbent cannot win, and an
-            // equal-term cover can only win with fewer literals.
             if (!best.empty() &&
                 (chosen.size() > best.size() ||
                  (chosen.size() == best.size() && literals >= bestLiterals)))
@@ -435,32 +447,173 @@ std::string minimalSop(const TruthTable& table) {
                 search(covered | cover[p],
                        literals + static_cast<std::size_t>(
                                       popcount32(static_cast<unsigned>(
-                                          (~primes[p].dash) & ((1 << n) - 1)))));
+                                          (~primes[p].dash) & allBits))));
                 chosen.pop_back();
             }
         };
     search(0, 0);
-    if (best.empty()) return canonicalDnf(table);
+    std::vector<CoverCube> chosenCubes;
+    for (int index : best)
+        chosenCubes.push_back(primes[static_cast<std::size_t>(index)]);
+    return chosenCubes;
+}
 
-    std::vector<std::string> terms;
-    for (int index : best) {
-        const Term& term = primes[static_cast<std::size_t>(index)];
-        const int fixed = (~term.dash) & ((1 << n) - 1);
-        if (fixed == 0) return "1";
-        std::string text;
-        for (std::size_t v = 0; v < n; ++v) {
-            const int bit = 1 << (n - 1 - v);
-            if (!(fixed & bit)) continue;
-            if (!text.empty()) text += " & ";
-            text += literal(table, v, (term.value & bit) != 0);
-        }
-        terms.push_back(text);
+std::string renderCube(const TruthTable& table, const CoverCube& cube,
+                       bool positive) {
+    const std::size_t n = table.variables.size();
+    const int fixed = (~cube.dash) & ((1 << n) - 1);
+    if (fixed == 0) return positive ? "1" : "0";
+    std::string text;
+    for (std::size_t v = 0; v < n; ++v) {
+        const int bit = 1 << (n - 1 - v);
+        if (!(fixed & bit)) continue;
+        if (!text.empty()) text += positive ? " & " : " | ";
+        const bool value = (cube.value & bit) != 0;
+        text += literal(table, v, positive ? value : !value);
     }
+    return text;
+}
+
+std::vector<int> grayOrder(std::size_t width) {
+    std::vector<int> order;
+    const std::size_t count = std::size_t(1) << width;
+    for (std::size_t i = 0; i < count; ++i)
+        order.push_back(static_cast<int>(i ^ (i >> 1)));
+    return order;
+}
+
+std::string bitsOf(int value, std::size_t width) {
+    std::string bits(width, '0');
+    for (std::size_t i = 0; i < width; ++i)
+        if (value & (1 << (width - 1 - i))) bits[i] = '1';
+    return bits;
+}
+
+bool evaluateWithNames(const BoolExprPtr& expr,
+                       const std::vector<std::string>& names,
+                       const std::vector<std::string>& order,
+                       const std::vector<int>& assignment) {
+    std::vector<int> local(names.size(), 0);
+    for (std::size_t i = 0; i < names.size(); ++i)
+        for (std::size_t j = 0; j < order.size(); ++j)
+            if (order[j] == names[i]) {
+                local[i] = assignment[j];
+                break;
+            }
+    return evalBool(expr, local);
+}
+
+} // namespace
+
+std::string minimalSop(const TruthTable& table) {
+    if (table.variables.size() > 6) return {};
+    const std::vector<CoverCube> cubes = minimumCover(table, 1);
+    if (cubes.empty()) return "0";
+    const int allBits = (1 << table.variables.size()) - 1;
+    if (cubes.size() == 1 && cubes[0].dash == allBits) return "1";
     std::string out;
-    for (std::size_t i = 0; i < terms.size(); ++i) {
+    for (std::size_t i = 0; i < cubes.size(); ++i) {
         if (i) out += " | ";
-        out += terms[i];
+        out += renderCube(table, cubes[i], true);
     }
     return out;
 }
 
+std::string minimalPos(const TruthTable& table) {
+    if (table.variables.size() > 6) return {};
+    const std::vector<CoverCube> cubes = minimumCover(table, 0);
+    if (cubes.empty()) return "1";
+    const int allBits = (1 << table.variables.size()) - 1;
+    if (cubes.size() == 1 && cubes[0].dash == allBits) return "0";
+    std::string out;
+    for (std::size_t i = 0; i < cubes.size(); ++i) {
+        if (i) out += " & ";
+        out += "(" + renderCube(table, cubes[i], false) + ")";
+    }
+    return out;
+}
+
+std::string karnaughMap(const TruthTable& table) {
+    const std::size_t n = table.variables.size();
+    if (n > 4) return {};
+    const std::size_t rowBits = n >= 4 ? 2 : (n == 0 ? 0 : 1);
+    const std::size_t colBits = n - rowBits;
+    const std::vector<int> rows = grayOrder(rowBits);
+    const std::vector<int> cols = grayOrder(colBits);
+    std::ostringstream out;
+    if (colBits > 0) {
+        out << std::string(rowBits + 2, ' ');
+        for (std::size_t v = rowBits; v < n; ++v)
+            out << table.variables[v] << ' ';
+        out << "\n" << std::string(rowBits + 2, ' ');
+        for (int c : cols) out << bitsOf(c, colBits) << ' ';
+        out << "\n";
+    }
+    for (int r : rows) {
+        out << bitsOf(r, rowBits) << " |";
+        for (int c : cols) {
+            const std::size_t index =
+                (static_cast<std::size_t>(r) << colBits) |
+                static_cast<std::size_t>(c);
+            out << ' ' << (index < table.outputs.size()
+                               ? table.outputs[index]
+                               : 0);
+        }
+        out << "\n";
+    }
+    return out.str();
+}
+
+bool booleanEquivalent(const std::string& first, const std::string& second,
+                       bool* equivalent, std::string* counterexample,
+                       std::string* error) {
+    if (equivalent) *equivalent = false;
+    if (counterexample) counterexample->clear();
+    std::vector<std::string> firstVars;
+    std::vector<std::string> secondVars;
+    std::string parseError;
+    const BoolExprPtr a = parseBoolFormula(first, &firstVars, &parseError);
+    if (!a) {
+        if (error) *error = parseError.empty() ? "invalid formula" : parseError;
+        return false;
+    }
+    const BoolExprPtr b = parseBoolFormula(second, &secondVars, &parseError);
+    if (!b) {
+        if (error) *error = parseError.empty() ? "invalid formula" : parseError;
+        return false;
+    }
+    std::vector<std::string> order = firstVars;
+    for (const auto& name : secondVars) {
+        if (std::find(order.begin(), order.end(), name) == order.end())
+            order.push_back(name);
+    }
+    if (order.size() > 12) {
+        if (error) *error = "truth tables are limited to 12 variables";
+        return false;
+    }
+    const std::size_t rows = std::size_t(1) << order.size();
+    for (std::size_t row = 0; row < rows; ++row) {
+        std::vector<int> assignment(order.size(), 0);
+        for (std::size_t bit = 0; bit < order.size(); ++bit)
+            assignment[bit] = int((row >> (order.size() - 1 - bit)) & 1);
+        const bool left = evaluateWithNames(a, firstVars, order, assignment);
+        const bool right = evaluateWithNames(b, secondVars, order, assignment);
+        if (left != right) {
+            if (counterexample) {
+                if (order.empty()) {
+                    *counterexample = "no variables";
+                } else {
+                    std::ostringstream witness;
+                    for (std::size_t i = 0; i < order.size(); ++i) {
+                        if (i) witness << ", ";
+                        witness << order[i] << "=" << assignment[i];
+                    }
+                    *counterexample = witness.str();
+                }
+            }
+            return true;
+        }
+    }
+    if (equivalent) *equivalent = true;
+    return true;
+}

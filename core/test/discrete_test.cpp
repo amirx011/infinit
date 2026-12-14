@@ -360,6 +360,36 @@ static void testLogic() {
     }
     expect(!truthTable(longFormula, &table, &error),
            "more than twelve variables is refused");
+
+    expect(truthTable("a ^ b", &table, &error), "XOR has a truth table");
+    expect(minimalPos(table) == "(a | b) & (!a | !b)",
+           "XOR minimal product of sums");
+    expect(truthTable("a & b", &table, &error), "AND has a truth table");
+    expect(minimalPos(table) == "(a) & (b)",
+           "AND minimal product of sums has one clause per variable");
+
+    expect(truthTable("a ^ b", &table, &error), "XOR has a truth table");
+    const std::string kmap = karnaughMap(table);
+    expect(kmap == "   b \n   0 1 \n0 | 0 1\n1 | 1 0\n",
+           "the Karnaugh map uses Gray-code columns");
+    expect(truthTable("a & b & c & d & e", &table, &error),
+           "a five-variable formula has a truth table");
+    expect(karnaughMap(table).empty(),
+           "a map beyond four variables is not attempted");
+
+    bool equivalent = false;
+    std::string witness;
+    expect(booleanEquivalent("a & b", "b & a", &equivalent, &witness, &error) &&
+               equivalent,
+           "commutativity is proved by the truth table");
+    expect(booleanEquivalent("a | b", "a", &equivalent, &witness, &error) &&
+               !equivalent && witness == "a=0, b=1",
+           "the first differing row is the counter-example");
+    expect(booleanEquivalent("a", "a | b", &equivalent, &witness, &error) &&
+               !equivalent && witness == "a=0, b=1",
+           "variables missing from one formula still join the table");
+    expect(!booleanEquivalent("a &", "a", &equivalent, &witness, &error),
+           "an unparsable formula is refused");
 }
 
 static void testRelations() {

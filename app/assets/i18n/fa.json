@@ -4900,5 +4900,16 @@
  "ui.notebook_hint": "یک تابع یا متغیر تعریف کنید یا پرسشی بنویسید.",
  "ui.editor_2d": "ویرایشگر دوبعدی",
  "ui.editor_text": "ورودی متنی",
- "ui.editor_evaluate": "ارزیابی این سلول"
+ "ui.editor_evaluate": "ارزیابی این سلول",
+ "check.discrete_boolean_equivalent": "دو فرمول در همهٔ سطرهای جدول درستی یکسان‌اند.",
+ "check.discrete_boolean_minimal_pos": "حاصل‌ضرب کمینهٔ جمع‌ها همان تابع را تعریف می‌کند.",
+ "check.discrete_boolean_minimal_sop": "جمع کمینهٔ حاصل‌ضرب‌ها همان تابع را تعریف می‌کند.",
+ "step.title.discrete_boolean_forms": "نوشتن صورت‌های متعارف",
+ "step.note.discrete_boolean_forms": "صورت نرمال فصلی سطرهای درست و صورت نرمال عطفی سطرهای نادرست را جمع می‌کند.",
+ "step.title.discrete_boolean_minimal": "کمینه‌سازی با کواین-مک‌کلاسکی",
+ "step.note.discrete_boolean_minimal": "مستلزم‌های اول با هم ادغام و دقیقاً پوشش داده می‌شوند و کمترین شمار لیترال به دست می‌آید.",
+ "step.title.discrete_boolean_kmap": "رسم نقشهٔ کارنو",
+ "step.note.discrete_boolean_kmap": "سطرها و ستون‌ها با کد گری چیده می‌شوند تا مینترم‌های مجاور کنار هم بیفتند و هر گروه یک مستلزم باشد.",
+ "step.title.discrete_boolean_equivalence": "مقایسهٔ دو فرمول",
+ "step.note.discrete_boolean_equivalence": "هر دو فرمول روی اجتماع متغیرهایشان ارزیابی می‌شوند؛ نخستین سطر متفاوت، نمونهٔ نقض است."
 }
