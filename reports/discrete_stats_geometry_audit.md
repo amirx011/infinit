@@ -462,7 +462,7 @@ the history of each gap remains visible.
 | Continuous distributions | Add `survival`, `mean`, `variance`, `mgf` and `interval` to normal, gamma, beta, chi-square, Student t and F, with coded undefined moments and divergent/nonexistent MGFs. | `db35934` |
 | Binomial/Poisson normal approximation | `kind=normal_approx` with a `correction` switch and a `tail` selector, printing the half-step-adjusted z. | `1828abd` |
 | Bayesian sequential update | `prob_bayes` and `prob_total` accept `evidence` rounds, print the per-round posterior/conditional evidence, and certify the sequential result against the joint likelihood product. | `c425403` |
-| Graph traversal traces | `task=bfs|dfs` reports the discovery order and the queue (BFS) or active recursion path (DFS); neighbours are visited in ascending vertex order. | pending |
+| Graph traversal traces | `task=bfs|dfs` reports the discovery order and the queue (BFS) or active recursion path (DFS); neighbours are visited in ascending vertex order. | `8b9afdf` |
 
 ### Gate after these landings
 
