@@ -473,7 +473,7 @@ the history of each gap remains visible.
 | Geodesic closed form and RK4 error | Sphere Clairaut invariant, cylinder straight-line solution and the h vs h/2 endpoint difference. | `b2c147d` |
 | Primality and factorization limits | 64-bit range, compositeness witness and Carmichael explanation on both pages. | `38ea6cc` |
 | Prim and residual cut | Prim tree with its order, per-edge flow, and the minimum cut read from the residual network. | `1d6d02d` |
-| Exact rational regression | Rational coefficients, R² and normal-equation check alongside the numeric fit. | pending |
+| Exact rational regression | Rational coefficients, R² and normal-equation check alongside the numeric fit. | `e37739d` |
 
 ### Gate after these landings
 
