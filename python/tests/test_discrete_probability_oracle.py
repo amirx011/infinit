@@ -1,0 +1,340 @@
+"""Oracle tests for the discrete and probability workbenches.
+
+Every check compares the native topic response with an independent SymPy,
+SciPy or NumPy computation.  The engine prints exact rationals where it can and
+ten-decimal numerics otherwise, so numeric comparisons use a relative
+tolerance rather than string equality.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import json
+import pathlib
+import re
+
+import numpy as np
+import pytest
+import sympy as sp
+from scipy import stats
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+DEFAULT_LIB = ROOT / "core" / "build" / "lib" / "libodecore.so"
+
+
+class Engine:
+    def __init__(self, path: pathlib.Path) -> None:
+        if not path.exists():
+            pytest.skip(f"native library not built: {path}")
+        self.lib = ctypes.CDLL(str(path))
+        self.lib.ode_solve.argtypes = [ctypes.c_char_p]
+        self.lib.ode_solve.restype = ctypes.c_void_p
+        self.lib.ode_free.argtypes = [ctypes.c_void_p]
+
+    def call(self, request: dict) -> dict:
+        pointer = self.lib.ode_solve(json.dumps(request).encode("utf-8"))
+        if not pointer:
+            raise AssertionError("native engine returned a null response")
+        try:
+            return json.loads(ctypes.string_at(pointer).decode("utf-8"))
+        finally:
+            self.lib.ode_free(pointer)
+
+
+@pytest.fixture(scope="module")
+def engine() -> Engine:
+    return Engine(DEFAULT_LIB)
+
+
+def topic(engine: Engine, name: str, **params) -> dict:
+    request = {"mode": "topic", "topic": name, "lang": "en"}
+    request.update(params)
+    return engine.call(request)
+
+
+def value(result: dict) -> float:
+    assert result["ok"], result.get("error_code")
+    if result.get("has_numeric"):
+        return float(result["numeric_value"])
+    text = (result.get("solution") or {}).get("plain", "").strip()
+    text = text.split(" = ", 1)[-1].strip()
+    text = text.replace("x \u2261 ", "").split(" (mod", 1)[0]
+    return float(sp.N(sp.sympify(text)))
+
+
+def text_of(result: dict) -> str:
+    assert result["ok"], result.get("error_code")
+    return (result.get("solution") or {}).get("plain", "")
+
+
+def exact(result: dict) -> sp.Expr:
+    """The exact right-hand side of a text answer, as a SymPy expression."""
+    text = text_of(result).split(" = ", 1)[-1].strip()
+    return sp.sympify(text)
+
+
+def close(got: float, want: float, rel: float = 1e-8) -> None:
+    assert abs(got - want) <= rel * max(1.0, abs(want)), (got, want)
+
+
+def check(result: dict) -> None:
+    assert result["ok"], result.get("error_code")
+    assert result["verified"]
+    assert result["checks"]
+    for item in result["checks"]:
+        assert item["ok"], (item.get("name_key"), item.get("detail_math"))
+
+
+# ------------------------------------------------------------------ counting
+
+
+def test_counting_matches_sympy(engine: Engine) -> None:
+    n, k = 12, 5
+    check(topic(engine, "discrete_combinations", n=n, k=k))
+    assert exact(topic(engine, "discrete_combinations", n=n, k=k)) == sp.binomial(n, k)
+    assert exact(topic(engine, "discrete_permutations", n=10, r=3)) == 720
+
+    # SymPy's subfactorial is the derangement count.
+    assert exact(topic(engine, "discrete_derangements", n=6)) == sp.subfactorial(6)
+
+    for kind, fn in (("second", lambda a, b: sp.functions.combinatorial.numbers.stirling(a, b, kind=2)),
+                     ("first", lambda a, b: abs(sp.functions.combinatorial.numbers.stirling(a, b, kind=1)))):
+        got = exact(topic(engine, "discrete_stirling", n=7, k=3, kind=kind))
+        assert got == fn(7, 3)
+
+    assert exact(topic(engine, "discrete_bell", n=8)) == sp.functions.combinatorial.numbers.bell(8)
+    assert exact(topic(engine, "discrete_catalan", n=8)) == sp.catalan(8)
+    assert exact(topic(engine, "discrete_partitions", n=20)) == sp.partition(20)
+
+
+def test_recurrence_matches_sympy(engine: Engine) -> None:
+    # Fibonacci: a_n = a_{n-1} + a_{n-2}, a_0 = 0, a_1 = 1.
+    result = topic(engine, "discrete_recurrence", coeffs="1,1", initials="0,1", index=10)
+    check(result)
+    assert exact(result) == sp.fibonacci(10)
+    assert "\\sqrt{5}" in result["solution"]["latex"]
+
+
+# --------------------------------------------------------------- number theory
+
+
+def test_number_theory_matches_sympy(engine: Engine) -> None:
+    check(topic(engine, "discrete_isprime", n=104729))
+    assert "is prime" in text_of(topic(engine, "discrete_isprime", n=104729))
+    assert "not prime" in text_of(topic(engine, "discrete_isprime", n=104730))
+
+    factors = text_of(topic(engine, "discrete_factorize", n=360))
+    assert factors == "360 = 2^3 * 3^2 * 5"
+
+    assert exact(topic(engine, "discrete_phi", n=36)) == sp.totient(36)
+    assert exact(topic(engine, "discrete_modinv", a=3, m=11)) == 4
+
+    crt = text_of(topic(engine, "discrete_crt", moduli="3,5,7", residues="2,3,2"))
+    assert crt == "x \u2261 23 (mod 105)"
+
+
+def test_boolean_matches_truth_table(engine: Engine) -> None:
+    result = topic(engine, "discrete_boolean", formula="p & (q | !p)")
+    check(result)
+    body = text_of(result)
+    assert "satisfiable" in body
+    assert "DNF = p & q" in body
+
+    tautology = topic(engine, "discrete_boolean", formula="p | !p")
+    check(tautology)
+    assert "tautology" in text_of(tautology)
+
+
+def test_relation_analysis_matches_definition(engine: Engine) -> None:
+    # The default matrix is the identity: an equivalence with two singleton
+    # classes and a partial order with no comparabilities.
+    result = topic(engine, "discrete_relation")
+    check(result)
+    body = text_of(result)
+    assert "equivalence relation" in body
+    assert "reflexive=yes, symmetric=yes, transitive=yes" in body
+
+
+def test_graph_algorithms_match_reference(engine: Engine) -> None:
+    # Default: 0-1:1, 1-2:1, 2-3:1, 0-2:4.
+    shortest = text_of(topic(engine, "discrete_graph_paths"))
+    assert shortest == "distance(0 -> 3) = 3"
+
+    mst = topic(engine, "discrete_graph_paths", task="mst", n=4,
+                edges="0-1:1,1-2:1,2-3:1,0-2:4")
+    check(mst)
+    assert text_of(mst).startswith("MST weight = 3")
+
+    flow = topic(engine, "discrete_graph_paths", task="maxflow", n=4,
+                 edges="0-1:1,1-2:1,2-3:1,0-2:4")
+    check(flow)
+    assert exact(flow) == 1
+
+    structure = topic(engine, "discrete_graph_structure", n=4,
+                      edges="0-1,1-2,2-3,3-0", task="eulerian")
+    check(structure)
+    assert "Eulerian circuit" in text_of(structure)
+
+    trees = topic(engine, "discrete_graph_structure", n=4,
+                  edges="0-1,1-2,2-3", task="trees")
+    check(trees)
+    assert exact(trees) == 1
+
+    chromatic = topic(engine, "discrete_graph_structure", n=4,
+                      edges="0-1,1-2,2-3,3-0", task="chromatic")
+    check(chromatic)
+    assert exact(chromatic) == 2
+
+
+# ------------------------------------------------------------------ probability
+
+
+def test_conditioning_matches_bayes(engine: Engine) -> None:
+    priors = [sp.Rational(1, 2), sp.Rational(1, 3), sp.Rational(1, 6)]
+    likelihoods = [sp.Rational(1, 5), sp.Rational(1, 4), sp.Rational(1, 2)]
+    posterior = topic(engine, "prob_bayes", priors="1/2,1/3,1/6",
+                      likelihoods="1/5,1/4,1/2")
+    check(posterior)
+    body = text_of(posterior)
+    expected = [p * l for p, l in zip(priors, likelihoods)]
+    total = sum(expected)
+    for index, fraction in enumerate(expected):
+        want = sp.nsimplify(fraction / total)
+        assert f"P(H{index + 1}|E) = {want}" in body
+    assert exact(topic(engine, "prob_total", priors="1/2,1/3,1/6",
+                       likelihoods="1/5,1/4,1/2")) == sp.Rational(4, 15)
+
+
+def test_discrete_distributions_match_scipy(engine: Engine) -> None:
+    n, p = 20, 1 / 3
+    for k in (0, 5, 10, 20):
+        close(value(topic(engine, "prob_binomial", n=n, k=k, p="1/3")),
+              stats.binom.pmf(k, n, p))
+        close(value(topic(engine, "prob_binomial", n=n, k=k, p="1/3", kind="cdf")),
+              stats.binom.cdf(k, n, p))
+
+    p = 1 / 4
+    for k in (1, 2, 5):
+        close(value(topic(engine, "prob_geometric", k=k, p="1/4")),
+              stats.geom.pmf(k, p))
+
+    successes, p = 3, 1 / 2
+    for failures in (0, 2, 5):
+        close(value(topic(engine, "prob_negbinom", failures=failures,
+                         successes=successes, p="1/2")),
+              stats.nbinom.pmf(failures, successes, p))
+
+    population, successes, draws, k = 50, 10, 5, 2
+    close(value(topic(engine, "prob_hypergeometric", population=population,
+                     successes=successes, draws=draws, k=k)),
+          stats.hypergeom.pmf(k, population, successes, draws))
+
+    for k in (0, 3, 7):
+        close(value(topic(engine, "prob_poisson", **{"k": k, "lambda": 2.5})),
+              stats.poisson.pmf(k, 2.5))
+
+
+def test_continuous_distributions_match_scipy(engine: Engine) -> None:
+    cases = [
+        ("prob_normal", dict(x=1.0, mu=0, sigma=1), "pdf", stats.norm.pdf(1.0)),
+        ("prob_normal", dict(x=0.0, mu=0, sigma=1), "cdf", stats.norm.cdf(0.0)),
+        ("prob_normal", dict(x=0.975, mu=0, sigma=1), "quantile", stats.norm.ppf(0.975)),
+        ("prob_gamma", dict(x=2.0, shape=3, rate=2), "cdf", stats.gamma.cdf(2.0, 3, scale=0.5)),
+        ("prob_gamma", dict(x=0.9, shape=3, rate=2), "quantile", stats.gamma.ppf(0.9, 3, scale=0.5)),
+        ("prob_beta", dict(x=0.4, a=2, b=3), "cdf", stats.beta.cdf(0.4, 2, 3)),
+        ("prob_chi2", dict(x=3.5, df=4), "cdf", stats.chi2.cdf(3.5, 4)),
+        ("prob_t", dict(x=1.5, df=10), "cdf", stats.t.cdf(1.5, 10)),
+        ("prob_f", dict(x=2.0, df1=5, df2=10), "cdf", stats.f.cdf(2.0, 5, 10)),
+    ]
+    for name, params, kind, want in cases:
+        close(value(topic(engine, name, kind=kind, **params)), want)
+
+
+def test_markov_stationary_matches_sympy(engine: Engine) -> None:
+    result = topic(engine, "prob_markov", matrix="1/2,1/2;1/3,2/3")
+    check(result)
+    body = text_of(result)
+    pi0, pi1 = [sp.Rational(term.strip()) for term in
+                re.search(r"\(([^)]*)\)", body).group(1).split(",")]
+    assert pi0 + pi1 == 1
+    # pi P = pi
+    assert pi0 == pi0 * sp.Rational(1, 2) + pi1 * sp.Rational(1, 3)
+    assert pi0 == sp.Rational(2, 5)
+
+
+def test_mgf_matches_definition(engine: Engine) -> None:
+    result = topic(engine, "prob_mgf", n=3, p="1/2")
+    check(result)
+    latex = result["solution"]["plain"]
+    t = sp.symbols("t")
+    got = sp.sympify(latex.replace("^", "**"))
+    assert sp.simplify(got - (sp.Rational(1, 2) + sp.Rational(1, 2) * sp.exp(t)) ** 3) == 0
+
+
+# ------------------------------------------------------------------- statistics
+
+
+def test_describe_matches_numpy(engine: Engine) -> None:
+    data = [2, 4, 4, 4, 5, 5, 7, 9]
+    result = topic(engine, "prob_describe", data="2,4,4,4,5,5,7,9")
+    check(result)
+    body = text_of(result)
+    assert f"mean = {np.mean(data):.8g}" in body
+    assert f"s = {np.std(data, ddof=1):.8g}" in body
+    assert f"median = {np.median(data):.8g}" in body
+
+
+def test_correlation_and_regression_match_scipy(engine: Engine) -> None:
+    x = [1, 2, 3, 4, 5]
+    y = [2, 4, 5, 4, 5]
+    close(value(topic(engine, "prob_correlation", x="1,2,3,4,5", y="2,4,5,4,5")),
+          stats.pearsonr(x, y).statistic)
+    close(value(topic(engine, "prob_correlation", x="1,2,3,4,5", y="2,4,5,4,5",
+                      method="spearman")),
+          stats.spearmanr(x, y).statistic)
+
+    result = topic(engine, "prob_regression", x="1,2,3,4,5", y="2,4,5,4,5")
+    check(result)
+    slope, intercept = np.polyfit(x, y, 1)
+    body = text_of(result)
+    assert f"y = {slope:.8g} x" in body
+    assert f"R^2 = {stats.pearsonr(x, y).statistic ** 2:.8g}" in body
+    close(value(result), slope)
+
+
+def test_hypothesis_tests_match_scipy(engine: Engine) -> None:
+    sample = [1, 2, 3, 4, 5]
+    close(value(topic(engine, "prob_ztest", data="1,2,3,4,5", mu0=0, sigma=1)),
+          2 * stats.norm.sf(abs(np.mean(sample) / (1 / np.sqrt(5)))))
+    close(value(topic(engine, "prob_ttest", data="1,2,3,4,5", mu0=0)),
+          stats.ttest_1samp(sample, 0).pvalue)
+
+    a = [1, 2, 3, 4, 5]
+    b = [2, 3, 4, 5, 6]
+    close(value(topic(engine, "prob_ttest2", data="1,2,3,4,5", data2="2,3,4,5,6")),
+          stats.ttest_ind(a, b, equal_var=False).pvalue)
+
+    observed = [10, 20, 30, 40]
+    expected = [25, 25, 25, 25]
+    close(value(topic(engine, "prob_chisq_gof", observed="10,20,30,40",
+                      expected="25,25,25,25")),
+          stats.chisquare(observed, expected).pvalue)
+
+    table = [[10, 20], [30, 40]]
+    close(value(topic(engine, "prob_chisq_indep", table="10,20;30,40")),
+          stats.chi2_contingency(table, correction=False).pvalue)
+
+    groups = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+    close(value(topic(engine, "prob_anova", groups="1,2,3;4,5,6;7,8,9")),
+          stats.f_oneway(*groups).pvalue)
+
+
+def test_confidence_interval_matches_scipy(engine: Engine) -> None:
+    sample = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
+    result = topic(engine, "prob_ci", data="1,2,3,4,5", level=0.95)
+    check(result)
+    low, high = [float(term) for term in
+                 re.search(r"\[([^,]+),([^\]]+)\]", text_of(result)).groups()]
+    half = stats.t.ppf(0.975, len(sample) - 1) * np.std(sample, ddof=1) / np.sqrt(len(sample))
+    close(low, sample.mean() - half, rel=1e-7)
+    close(high, sample.mean() + half, rel=1e-7)
