@@ -174,7 +174,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | `prob_regression` normal equations, SE/t/R²/adj-R², intervals | **partial** | The handler prints the normal equations, slope/intercept standard errors, t and p values, 95% intervals, adjusted R² and the residual table; an optional `x0` adds the fitted value with mean and prediction intervals. Coefficients are still numeric even for rational data. Multiple regression exists in the library and is not exposed. |
 | `prob_ci` automatic z/t, proportion/variance/difference intervals | **present** | A mean interval uses z when `sigma` is supplied and t otherwise, with the reason and degrees of freedom printed. Proportion intervals support Wald, Wilson and Clopper–Pearson (also from a binary sample), variance uses the chi-square pivot, and the difference uses Welch's standard error and Welch–Satterthwaite df. |
 | `prob_markov` stochastic validation, n-step, classes, periodicity, absorption | **present** | Exact stationary distribution per closed class, closed classes with their period (gcd of cycle lengths via BFS levels), optional `steps` for exact `P^k`, optional `initial` vector for exact `initial * P^k`, and an absorbing-chain analysis via `N = (I-Q)^-1` and `B = N R` (expected visits, absorption probabilities, expected steps). Checks cover stochastic rows, the active distribution and absorption rows. |
-| `prob_bayes` / `prob_total` tree, multiple hypotheses, sequential update | **partial** | Exact multiple-hypothesis posterior and total probability. No tree output and no sequential-update mode. |
+| `prob_bayes` / `prob_total` tree, multiple hypotheses, sequential update | **present** | Exact multiple-hypothesis posterior and total probability. `evidence` takes `;`-separated rounds of `,`-separated likelihoods: `prob_bayes` prints the posterior after every round, the conditional evidence probability, and certifies the final answer against the one-shot product of likelihoods; `prob_total` prints the conditional evidence probability per round, the branch products and their sum. |
 
 ### 4.3 Phase 1 — geometry
 
@@ -461,6 +461,7 @@ the history of each gap remains visible.
 | `prob_ztest`/`ttest`/`ttest2` | Print normal-approximation power at the observed effect and the sample size needed for 80% power; the z-test uses the known sigma, and two-sample planning is per group. | `626d848` |
 | Continuous distributions | Add `survival`, `mean`, `variance`, `mgf` and `interval` to normal, gamma, beta, chi-square, Student t and F, with coded undefined moments and divergent/nonexistent MGFs. | `db35934` |
 | Binomial/Poisson normal approximation | `kind=normal_approx` with a `correction` switch and a `tail` selector, printing the half-step-adjusted z. | `1828abd` |
+| Bayesian sequential update | `prob_bayes` and `prob_total` accept `evidence` rounds, print the per-round posterior/conditional evidence, and certify the sequential result against the joint likelihood product. | pending |
 
 ### Gate after these landings
 

@@ -304,6 +304,48 @@ def test_conditioning_matches_bayes(engine: Engine) -> None:
                        likelihoods="1/5,1/4,1/2")) == sp.Rational(4, 15)
 
 
+def test_sequential_bayes_matches_joint_likelihood(engine: Engine) -> None:
+    priors = [sp.Rational(1, 2), sp.Rational(1, 3), sp.Rational(1, 6)]
+    rounds = [
+        [sp.Rational(1, 5), sp.Rational(1, 4), sp.Rational(1, 2)],
+        [sp.Rational(1, 2), sp.Rational(1, 3), sp.Rational(1, 6)],
+        [sp.Rational(1, 2), sp.Rational(1, 2), sp.Rational(1, 2)],
+    ]
+    evidence = ";".join(",".join(str(value) for value in row) for row in rounds)
+    result = topic(engine, "prob_bayes", priors="1/2,1/3,1/6",
+                   evidence=evidence)
+    check(result)
+    body = text_of(result)
+
+    # Walk the same sequential update SymPy does and compare every posterior.
+    posterior = priors
+    for round_index, likelihoods in enumerate(rounds, start=1):
+        unnormalised = [p * l for p, l in zip(posterior, likelihoods)]
+        total = sum(unnormalised)
+        posterior = [value / total for value in unnormalised]
+        label = "E1" if round_index == 1 else "E1," + ",".join(
+            f"E{index}" for index in range(2, round_index + 1))
+        for index, value in enumerate(posterior):
+            assert (f"P(H{index + 1}|{label}) = {sp.nsimplify(value)}"
+                    in body)
+
+    joint = [prior * sp.prod([row[index] for row in rounds])
+             for index, prior in enumerate(priors)]
+    joint_total = sum(joint)
+    assert exact(topic(engine, "prob_total", priors="1/2,1/3,1/6",
+                       evidence=evidence)) == joint_total
+
+    # The joint-likelihood posterior is the same as the sequential one.
+    for index, value in enumerate(joint):
+        assert sp.nsimplify(value / joint_total) == posterior[index]
+
+    for bad in ("1/5,1/4", "1/5,1/4,1/2;", "2,1/4,1/2", "0,0,0"):
+        assert not topic(engine, "prob_bayes", priors="1/2,1/3,1/6",
+                         evidence=bad)["ok"], bad
+    assert not topic(engine, "prob_total", priors="1/2,1/3,1/6",
+                     evidence="1/5,1/4,1/2;0,0,0")["ok"]
+
+
 def test_discrete_distributions_match_scipy(engine: Engine) -> None:
     n, p = 20, 1 / 3
     for k in (0, 5, 10, 20):

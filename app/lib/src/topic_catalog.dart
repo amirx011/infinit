@@ -5530,6 +5530,7 @@ final kTopicCatalog = <String, TopicSpec>{
     fields: [
       _textField('priors', '1/2,1/3,1/6'),
       _textField('likelihoods', '1/5,1/4,1/2'),
+      _textField('evidence', ''),
     ],
     examples: ['three hypotheses'],
   ),
@@ -5539,6 +5540,7 @@ final kTopicCatalog = <String, TopicSpec>{
     fields: [
       _textField('priors', '1/2,1/3,1/6'),
       _textField('likelihoods', '1/5,1/4,1/2'),
+      _textField('evidence', ''),
     ],
     examples: ['P(E) = 4/15'],
   ),

@@ -216,6 +216,60 @@ int main() {
     r = run("prob_total");
     expect(r.ok && plain(r) == "4/15", "P(E) = 4/15");
 
+    // Sequential evidence: each round reweights the posterior, and the last
+    // answer must agree with the one-shot product of the likelihoods.
+    r = run("prob_bayes", {},
+            {{"evidence", "1/5,1/4,1/2;1/2,1/3,1/6"}});
+    expect(r.ok, "sequential Bayes runs");
+    expect(plain(r).find("P(H1|E1) = 3/8") != std::string::npos,
+           "the first round reports its posterior");
+    expect(plain(r).find("P(E2|E1) = 11/32") != std::string::npos,
+           "the second round reports the conditional evidence");
+    expect(plain(r).find("P(H1|E1,E2) = 6/11") != std::string::npos,
+           "the second round updates to the joint posterior");
+    expect(!plain(r).empty() && r.closedForm, "sequential Bayes stays exact");
+    expect(checkPassed(r, "check.sequential_update_matches_joint"),
+           "the sequential posterior equals the joint-likelihood form");
+
+    r = run("prob_bayes", {}, {{"evidence", "1/5,1/4,1/2"}});
+    expect(plain(r) ==
+               "P(H1|E) = 3/8, P(H2|E) = 5/16, P(H3|E) = 5/16",
+           "a one-round evidence list matches the likelihoods field");
+
+    r = run("prob_bayes", {}, {{"evidence", "1/2,1/3,1/6"}});
+    expect(plain(r).find("P(H1|E) = 9/14") != std::string::npos,
+           "a single evidence round uses the new likelihoods");
+
+    r = run("prob_bayes", {},
+            {{"evidence", "1/5,1/4,1/2;1/2,1/3,1/6;1/2,1/2,1/2"}});
+    expect(plain(r).find("P(H1|E1,E2,E3) = 6/11") != std::string::npos,
+           "a neutral third round leaves the posterior unchanged");
+
+    r = run("prob_bayes", {}, {{"evidence", "1/5,1/4"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a ragged evidence row is refused");
+    r = run("prob_bayes", {}, {{"evidence", "1/5,1/4,1/2;"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an empty trailing evidence round is refused");
+    r = run("prob_bayes", {}, {{"evidence", "2,1/4,1/2"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a likelihood above one is refused");
+    r = run("prob_bayes", {}, {{"evidence", "0,0,0"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "evidence with zero probability is refused");
+
+    r = run("prob_total", {},
+            {{"evidence", "1/5,1/4,1/2;1/2,1/3,1/6"}});
+    expect(r.ok && plain(r) == "11/120",
+           "the evidence sequence multiplies the branch probabilities");
+    r = run("prob_total", {}, {{"evidence", "1/5,1/4,1/2"}});
+    expect(r.ok && plain(r) == "4/15",
+           "a one-round total matches the likelihoods field");
+    r = run("prob_total", {},
+            {{"evidence", "1/5,1/4,1/2;0,0,0"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a zero-probability round cannot be conditioned on");
+
     // ------------------------------------------------- discrete distributions
     r = run("prob_binomial");
     expect(r.ok && plain(r) == "63/256", "Binomial(10,1/2) pmf at 5");

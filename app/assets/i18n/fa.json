@@ -5001,5 +5001,10 @@
  "topic.choice.with_correction": "با تصحیح پیوستگی",
  "topic.choice.without_correction": "بدون تصحیح پیوستگی",
  "topic.choice.lower_tail": "دُم پایین P(X ≤ k)",
- "topic.choice.upper_tail": "دُم بالا P(X ≥ k)"
+ "topic.choice.upper_tail": "دُم بالا P(X ≥ k)",
+ "topic.field.evidence": "دورهای شواهد (درست‌نمایی‌ها؛ دورها را با نقطه‌ویرگول جدا کنید)",
+ "step.title.update_with_the_evidence": "به‌روزرسانی با شواهد",
+ "step.note.sequential_update": "هر دور، پسین قبلی را با درست‌نمایی جدید وزن‌دهی و دوباره نرمال می‌کند.",
+ "step.title.multiply_the_branch_probabilities": "ضرب احتمال‌های شاخه‌ها",
+ "check.sequential_update_matches_joint": "به‌روزرسانی ترتیبی با پسین حاصل از درست‌نمایی مشترک برابر است"
 }

@@ -1438,3 +1438,20 @@ outside its convergence half-line returns `prob.mgf_diverges`. The default
 `lambda` and `sqrt(lambda)` for the Poisson. The answer states the z value and
 whether the correction was applied. A degenerate binomial (`p = 0` or `1`),
 an unknown `tail` or an unrecognised boolean is `bad_arguments`.
+
+## D-135 — Bayesian conditioning accepts a sequence of evidence rounds
+
+`prob_bayes` and `prob_total` accept an optional `evidence` string. Rounds are
+separated by `;` and each round lists one likelihood per hypothesis separated by
+`,`, for example `1/5,1/4,1/2;1/2,1/3,1/6`. `prob_bayes` updates the posterior
+one round at a time and prints, for every round, the likelihood row, the
+conditional evidence probability `P(E_r | E_1..E_{r-1})` and the posterior
+`P(H_i | E_1..E_r)`. After the last round it certifies the sequential posterior
+against `prior_i * prod_r P(E_r|H_i) / sum_j ...` and reports
+`check.sequential_update_matches_joint`. `prob_total` reports the conditional
+evidence probability after every round, the branch products
+`prior_i * prod_r P(E_r|H_i)`, and their sum, which is the probability of the
+whole evidence sequence under conditional independence given the hypothesis.
+A ragged or empty round, a likelihood outside `[0, 1]` and a round with zero
+probability are `bad_arguments`. Omitting `evidence` keeps `likelihoods` and
+every previous answer unchanged.
