@@ -66,6 +66,27 @@ std::string trimCopy(std::string s) {
     return s;
 }
 
+std::string lowerCopy(std::string s) {
+    for (char& c : s)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+/// One finite decimal token.  Used for optional scalars that must be told
+/// apart from an absent field.
+bool parseDoubleToken(const std::string& text, double* out) {
+    const std::string t = trimCopy(text);
+    if (t.empty()) return false;
+    errno = 0;
+    char* end = nullptr;
+    const double value = std::strtod(t.c_str(), &end);
+    if (errno == ERANGE || end == t.c_str() || *end != '\0' ||
+        !std::isfinite(value))
+        return false;
+    *out = value;
+    return true;
+}
+
 std::vector<std::string> splitOn(const std::string& text, char a, char b) {
     std::vector<std::string> out;
     std::string current;

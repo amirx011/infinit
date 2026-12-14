@@ -578,6 +578,14 @@ void main() {
     expect(markov.closedForm, isTrue);
     expect(markov.solution?.plain, contains('3/5'));
 
+    final interval = await engine.topicAsync(
+      'prob_ci',
+      params: {'parameter': 'proportion', 'successes': '8', 'n': '10'},
+    );
+    expect(interval.ok, isTrue);
+    expect(interval.solution?.plain, contains('0.49016247'));
+    expect(interval.functions, contains(contains('Wilson score interval')));
+
     // Number-theory fields travel as text, so a 64-bit modulus keeps all of
     // its digits instead of being rounded through a double.
     final inverse = await engine.topicAsync(

@@ -377,6 +377,52 @@ static void testStatistics() {
     // a successful test, and a failure must not leave an old result behind.
     const double nan = std::numeric_limits<double>::quiet_NaN();
     const double inf = std::numeric_limits<double>::infinity();
+
+    // Every interval family refuses invalid inputs and reports finite bounds.
+    const std::vector<double> ciSample = {1.0, 2.0, 3.0, 4.0, 5.0};
+    expect(confidenceIntervalMeanKnownSigma(ciSample, 1.0, 0.95, &lower,
+                                            &upper),
+           "a known-sigma mean interval runs");
+    expectNear(lower, 2.12347753, 1e-7, "the z lower bound");
+    expectNear(upper, 3.87652247, 1e-7, "the z upper bound");
+    expect(!confidenceIntervalMeanKnownSigma(ciSample, 0.0, 0.95, &lower,
+                                             &upper),
+           "a zero sigma is refused");
+
+    expect(confidenceIntervalProportion(
+               8, 10, 0.95, ProportionIntervalMethod::Wald, &lower, &upper),
+           "a Wald proportion interval runs");
+    expectNear(lower, 0.55208199, 1e-7, "the Wald lower bound");
+    expectNear(upper, 1.04791801, 1e-7, "the Wald upper bound");
+    expect(confidenceIntervalProportion(
+               8, 10, 0.95, ProportionIntervalMethod::ClopperPearson, &lower,
+               &upper),
+           "a Clopper-Pearson interval runs");
+    expectNear(lower, 0.44390454, 1e-7, "the exact lower bound");
+    expectNear(upper, 0.97478927, 1e-7, "the exact upper bound");
+    expect(!confidenceIntervalProportion(
+               11, 10, 0.95, ProportionIntervalMethod::Wilson, &lower, &upper),
+           "more successes than trials is refused");
+
+    expect(confidenceIntervalVariance(ciSample, 0.95, &lower, &upper),
+           "a variance interval runs");
+    expectNear(lower, 0.89740131, 1e-7, "the variance lower bound");
+    expectNear(upper, 20.6433054, 1e-7, "the variance upper bound");
+    expect(!confidenceIntervalVariance({1.0, nan, 3.0}, 0.95, &lower, &upper),
+           "a NaN variance sample is refused");
+
+    double df = 0.0;
+    expect(confidenceIntervalMeanDifference(
+               {1.0, 2.0, 3.0, 4.0, 5.0}, {2.0, 4.0, 5.0, 4.0, 5.0}, 0.95,
+               &lower, &upper, &df),
+           "a Welch difference interval runs");
+    expectNear(lower, -3.0852082, 1e-7, "the difference lower bound");
+    expectNear(upper, 1.0852082, 1e-7, "the difference upper bound");
+    expectNear(df, 7.52941176, 1e-7, "the Welch degrees of freedom");
+    expect(!confidenceIntervalMeanDifference(
+               {1.0, nan, 3.0}, {2.0, 3.0, 4.0}, 0.95, &lower, &upper, &df),
+           "a NaN difference sample is refused");
+
     expect(zTest({1.0, 2.0, 3.0}, 0.0, 1.0, &result), "a finite z-test runs");
     expect(!zTest({1.0, nan, 3.0}, 0.0, 1.0, &result),
            "a NaN sample is refused");

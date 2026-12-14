@@ -216,8 +216,14 @@ const _corrMethodChoices = [
 const _quantileMethodChoices = [
   TopicChoice('linear', 'topic.choice.quantile_linear'),
   TopicChoice('inverted_cdf', 'topic.choice.quantile_inverted_cdf'),
-  TopicChoice('averaged_inverted_cdf', 'topic.choice.quantile_averaged_inverted_cdf'),
-  TopicChoice('closest_observation', 'topic.choice.quantile_closest_observation'),
+  TopicChoice(
+    'averaged_inverted_cdf',
+    'topic.choice.quantile_averaged_inverted_cdf',
+  ),
+  TopicChoice(
+    'closest_observation',
+    'topic.choice.quantile_closest_observation',
+  ),
   TopicChoice(
     'interpolated_inverted_cdf',
     'topic.choice.quantile_interpolated_inverted_cdf',
@@ -232,4 +238,17 @@ const _binRuleChoices = [
   TopicChoice('fd', 'topic.choice.bin_fd'),
   TopicChoice('sturges', 'topic.choice.bin_sturges'),
   TopicChoice('scott', 'topic.choice.bin_scott'),
+];
+
+const _ciParameterChoices = [
+  TopicChoice('mean', 'topic.choice.parameter_mean'),
+  TopicChoice('proportion', 'topic.choice.parameter_proportion'),
+  TopicChoice('variance', 'topic.choice.parameter_variance'),
+  TopicChoice('difference', 'topic.choice.parameter_difference'),
+];
+
+const _proportionMethodChoices = [
+  TopicChoice('wilson', 'topic.choice.method_wilson'),
+  TopicChoice('wald', 'topic.choice.method_wald'),
+  TopicChoice('clopper_pearson', 'topic.choice.method_clopper_pearson'),
 ];

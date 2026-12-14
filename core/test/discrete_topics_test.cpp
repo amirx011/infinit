@@ -501,6 +501,99 @@ int main() {
     r = run("prob_ci");
     expect(r.ok, "confidence interval runs");
     expect(plain(r).find("1.036") != std::string::npos, "lower bound ~1.037");
+    expect(hasFn(r, "method: t interval (population sigma unknown, s estimates it)"),
+           "the default mean interval explains why t is used");
+    expect(hasFn(r, "df = 4"), "the t interval reports its degrees of freedom");
+    expect(checkPassed(r, "check.ci_contains_estimate"),
+           "the default interval contains the sample mean");
+
+    r = run("prob_ci", {{"level", 0.95}},
+            {{"parameter", "mean"}, {"data", "1,2,3,4,5"}, {"sigma", "1"}});
+    expect(r.ok && plain(r).find("2.1234775") != std::string::npos &&
+               plain(r).find("3.8765225") != std::string::npos,
+           "a known sigma selects the z interval");
+    expect(hasFn(r, "method: z interval (population sigma = 1 is known)"),
+           "the z interval shows the known sigma");
+    expect(checkPassed(r, "check.ci_contains_estimate"),
+           "the z interval contains the mean");
+
+    r = run("prob_ci", {{"level", 0.95}},
+            {{"parameter", "proportion"}, {"successes", "8"}, {"n", "10"}});
+    expect(r.ok && plain(r).find("0.49016247") != std::string::npos &&
+               plain(r).find("0.94331785") != std::string::npos,
+           "the Wilson interval matches the score formula");
+    expect(hasFn(r, "method: Wilson score interval") &&
+               checkPassed(r, "check.ci_probability_bounds"),
+           "the Wilson interval reports its method and stays in [0, 1]");
+
+    r = run("prob_ci", {{"level", 0.95}},
+            {{"parameter", "proportion"},
+             {"successes", "8"},
+             {"n", "10"},
+             {"method", "wald"}});
+    expect(r.ok && plain(r).find("0.55208199") != std::string::npos &&
+               plain(r).find("1.047918") != std::string::npos,
+           "the Wald interval uses the normal approximation");
+    expect(!hasFn(r, "method: Wilson score interval"),
+           "the Wald interval is labelled as Wald");
+
+    r = run("prob_ci", {{"level", 0.95}},
+            {{"parameter", "proportion"},
+             {"successes", "8"},
+             {"n", "10"},
+             {"method", "clopper_pearson"}});
+    expect(r.ok && plain(r).find("0.44390454") != std::string::npos &&
+               plain(r).find("0.97478927") != std::string::npos,
+           "the Clopper-Pearson interval matches the beta quantiles");
+    expect(checkPassed(r, "check.ci_probability_bounds"),
+           "the exact proportion interval stays in [0, 1]");
+
+    r = run("prob_ci", {{"level", 0.95}},
+            {{"parameter", "proportion"}, {"data", "1,1,1,0"}});
+    expect(r.ok && plain(r).find("0.30064184") != std::string::npos,
+           "a binary sample supplies the proportion interval inputs");
+
+    r = run("prob_ci", {{"level", 0.95}},
+            {{"parameter", "proportion"},
+             {"successes", "0"},
+             {"n", "10"},
+             {"method", "clopper_pearson"}});
+    expect(r.ok && plain(r).find("[0,") != std::string::npos &&
+               plain(r).find("0.30849711") != std::string::npos,
+           "the exact interval at zero successes starts at zero");
+
+    r = run("prob_ci", {{"level", 0.95}},
+            {{"parameter", "variance"}, {"data", "1,2,3,4,5"}});
+    expect(r.ok && plain(r).find("0.8974013") != std::string::npos &&
+               plain(r).find("20.643305") != std::string::npos,
+           "the variance interval uses the chi-square quantiles");
+    expect(checkPassed(r, "check.ci_contains_estimate"),
+           "the variance interval contains s^2");
+
+    r = run("prob_ci", {{"level", 0.95}},
+            {{"parameter", "difference"},
+             {"data", "1,2,3,4,5"},
+             {"data2", "2,4,5,4,5"}});
+    expect(r.ok && plain(r).find("-3.0852082") != std::string::npos &&
+               plain(r).find("1.0852082") != std::string::npos,
+           "the difference interval uses Welch's standard error");
+    expect(hasFn(r, "method: Welch interval for the difference of means") &&
+               checkPassed(r, "check.ci_contains_estimate"),
+           "the difference interval reports Welch and contains the estimate");
+
+    r = run("prob_ci", {}, {{"parameter", "median"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown interval parameter is refused");
+    r = run("prob_ci", {}, {{"sigma", "0"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a zero known sigma is refused");
+    r = run("prob_ci", {}, {{"parameter", "proportion"},
+                            {"successes", "8"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "successes without trials are refused");
+    r = run("prob_ci", {}, {{"parameter", "proportion"}, {"data", "1,2,0"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a non-binary proportion sample is refused");
 
     r = run("prob_markov");
     expect(r.ok, "Markov chain runs");

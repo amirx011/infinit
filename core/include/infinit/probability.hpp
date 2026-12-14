@@ -197,6 +197,31 @@ bool oneWayAnova(const std::vector<std::vector<double>>& groups,
                  TestResult* out);
 bool confidenceIntervalMean(const std::vector<double>& sample,
                             double confidence, double* lower, double* upper);
+/// Mean interval with a known population standard deviation (normal critical
+/// value instead of Student's t).
+bool confidenceIntervalMeanKnownSigma(const std::vector<double>& sample,
+                                      double sigma, double confidence,
+                                      double* lower, double* upper);
+
+enum class ProportionIntervalMethod { Wald, Wilson, ClopperPearson };
+
+/// Interval for a binomial proportion from `successes` out of `trials`.
+bool confidenceIntervalProportion(int successes, int trials,
+                                  double confidence,
+                                  ProportionIntervalMethod method,
+                                  double* lower, double* upper);
+
+/// Chi-square interval for the variance of a normal sample.
+bool confidenceIntervalVariance(const std::vector<double>& sample,
+                                double confidence, double* lower, double* upper);
+
+/// Welch interval for the difference of two means; `degreesOfFreedom` carries
+/// the Welch–Satterthwaite value that was used.
+bool confidenceIntervalMeanDifference(const std::vector<double>& a,
+                                      const std::vector<double>& b,
+                                      double confidence, double* lower,
+                                      double* upper,
+                                      double* degreesOfFreedom = nullptr);
 
 // ---------------------------------------------------------------- Markov chains
 

@@ -521,12 +521,102 @@ def test_explicit_empty_list_is_invalid(engine: Engine) -> None:
     assert topic(engine, "geom_convex_hull")["ok"]
 
 
+def _interval(result: dict) -> tuple[float, float]:
+    low, high = re.search(r"\[([^,]+),([^\]]+)\]",
+                          text_of(result)).groups()
+    return float(low), float(high)
+
+
 def test_confidence_interval_matches_scipy(engine: Engine) -> None:
     sample = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
     result = topic(engine, "prob_ci", data="1,2,3,4,5", level=0.95)
     check(result)
-    low, high = [float(term) for term in
-                 re.search(r"\[([^,]+),([^\]]+)\]", text_of(result)).groups()]
+    low, high = _interval(result)
     half = stats.t.ppf(0.975, len(sample) - 1) * np.std(sample, ddof=1) / np.sqrt(len(sample))
     close(low, sample.mean() - half, rel=1e-7)
     close(high, sample.mean() + half, rel=1e-7)
+    assert "t interval" in result["functions"][0]
+    assert "df = 4" in result["functions"][2]
+
+    known = topic(engine, "prob_ci", parameter="mean", data="1,2,3,4,5",
+                  sigma=1, level=0.95)
+    check(known)
+    low, high = _interval(known)
+    half = stats.norm.ppf(0.975) * 1 / np.sqrt(len(sample))
+    close(low, sample.mean() - half, rel=1e-7)
+    close(high, sample.mean() + half, rel=1e-7)
+    assert "z interval" in known["functions"][0]
+
+    trials, successes = 10, 8
+    p = successes / trials
+    z = stats.norm.ppf(0.975)
+    wilson = topic(engine, "prob_ci", parameter="proportion",
+                   successes=successes, n=trials, method="wilson")
+    check(wilson)
+    low, high = _interval(wilson)
+    denominator = 1 + z * z / trials
+    centre = (p + z * z / (2 * trials)) / denominator
+    half = z * np.sqrt(p * (1 - p) / trials
+                       + z * z / (4 * trials * trials)) / denominator
+    close(low, centre - half, rel=1e-7)
+    close(high, centre + half, rel=1e-7)
+    assert "Wilson" in wilson["functions"][0]
+
+    wald = topic(engine, "prob_ci", parameter="proportion",
+                 successes=successes, n=trials, method="wald")
+    check(wald)
+    low, high = _interval(wald)
+    half = z * np.sqrt(p * (1 - p) / trials)
+    close(low, p - half, rel=1e-7)
+    close(high, p + half, rel=1e-7)
+    assert "Wald" in wald["functions"][0]
+
+    exact = topic(engine, "prob_ci", parameter="proportion",
+                  successes=successes, n=trials, method="clopper_pearson")
+    check(exact)
+    low, high = _interval(exact)
+    close(low, stats.beta.ppf(0.025, successes, trials - successes + 1),
+          rel=1e-7)
+    close(high, stats.beta.ppf(0.975, successes + 1, trials - successes),
+          rel=1e-7)
+    assert "Clopper-Pearson" in exact["functions"][0]
+
+    binary = topic(engine, "prob_ci", parameter="proportion",
+                   data="1,1,1,0")
+    check(binary)
+    low, high = _interval(binary)
+    assert low < 0.75 < high
+
+    variance = topic(engine, "prob_ci", parameter="variance",
+                     data="1,2,3,4,5")
+    check(variance)
+    low, high = _interval(variance)
+    df = len(sample) - 1
+    squared = np.var(sample, ddof=1)
+    close(low, df * squared / stats.chi2.ppf(0.975, df), rel=1e-7)
+    close(high, df * squared / stats.chi2.ppf(0.025, df), rel=1e-7)
+
+    a = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
+    b = np.array([2.0, 4.0, 5.0, 4.0, 5.0])
+    difference = topic(engine, "prob_ci", parameter="difference",
+                       data="1,2,3,4,5", data2="2,4,5,4,5")
+    check(difference)
+    low, high = _interval(difference)
+    va = np.var(a, ddof=1) / len(a)
+    vb = np.var(b, ddof=1) / len(b)
+    se = np.sqrt(va + vb)
+    welch_df = (va + vb) ** 2 / (va ** 2 / (len(a) - 1)
+                                 + vb ** 2 / (len(b) - 1))
+    half = stats.t.ppf(0.975, welch_df) * se
+    close(low, a.mean() - b.mean() - half, rel=1e-7)
+    close(high, a.mean() - b.mean() + half, rel=1e-7)
+    assert "Welch" in difference["functions"][0]
+
+    for params in (
+        {"parameter": "median"},
+        {"sigma": 0},
+        {"parameter": "proportion", "successes": 8},
+        {"parameter": "proportion", "data": "1,2,0"},
+        {"parameter": "proportion", "successes": 11, "n": 10},
+    ):
+        assert not topic(engine, "prob_ci", **params)["ok"], params

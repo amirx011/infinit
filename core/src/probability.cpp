@@ -1342,6 +1342,157 @@ bool confidenceIntervalMean(const std::vector<double>& sample,
     return true;
 }
 
+bool confidenceIntervalMeanKnownSigma(const std::vector<double>& sample,
+                                      double sigma, double confidence,
+                                      double* lower, double* upper) {
+    if (!lower || !upper) return false;
+    *lower = 0.0;
+    *upper = 0.0;
+    if (sample.empty() || !allFinite(sample) || !(sigma > 0.0) ||
+        !std::isfinite(sigma) || !(confidence > 0.0) ||
+        !(confidence < 1.0))
+        return false;
+    WelfordStats stats;
+    for (double value : sample) stats.push(value);
+    const double critical = normalQuantile(0.5 + confidence / 2.0);
+    const double margin =
+        critical * sigma / std::sqrt(static_cast<double>(sample.size()));
+    *lower = stats.mean - margin;
+    *upper = stats.mean + margin;
+    if (!std::isfinite(*lower) || !std::isfinite(*upper)) {
+        *lower = 0.0;
+        *upper = 0.0;
+        return false;
+    }
+    return true;
+}
+
+bool confidenceIntervalProportion(int successes, int trials,
+                                  double confidence,
+                                  ProportionIntervalMethod method,
+                                  double* lower, double* upper) {
+    if (!lower || !upper) return false;
+    *lower = 0.0;
+    *upper = 0.0;
+    if (trials <= 0 || successes < 0 || successes > trials ||
+        !(confidence > 0.0) || !(confidence < 1.0))
+        return false;
+    const double n = static_cast<double>(trials);
+    const double p = static_cast<double>(successes) / n;
+    const double alpha = 1.0 - confidence;
+    const double z = normalQuantile(1.0 - alpha / 2.0);
+    switch (method) {
+    case ProportionIntervalMethod::Wald: {
+        const double margin = z * std::sqrt(p * (1.0 - p) / n);
+        *lower = p - margin;
+        *upper = p + margin;
+        break;
+    }
+    case ProportionIntervalMethod::Wilson: {
+        const double z2 = z * z;
+        const double denominator = 1.0 + z2 / n;
+        const double centre = (p + z2 / (2.0 * n)) / denominator;
+        const double half =
+            z * std::sqrt(p * (1.0 - p) / n + z2 / (4.0 * n * n)) /
+            denominator;
+        *lower = centre - half;
+        *upper = centre + half;
+        break;
+    }
+    case ProportionIntervalMethod::ClopperPearson: {
+        *lower = successes == 0
+                     ? 0.0
+                     : betaQuantile(alpha / 2.0, static_cast<double>(successes),
+                                    static_cast<double>(trials - successes + 1));
+        *upper = successes == trials
+                     ? 1.0
+                     : betaQuantile(1.0 - alpha / 2.0,
+                                    static_cast<double>(successes + 1),
+                                    static_cast<double>(trials - successes));
+        break;
+    }
+    }
+    if (!std::isfinite(*lower) || !std::isfinite(*upper) || *lower > *upper) {
+        *lower = 0.0;
+        *upper = 0.0;
+        return false;
+    }
+    return true;
+}
+
+bool confidenceIntervalVariance(const std::vector<double>& sample,
+                                double confidence, double* lower,
+                                double* upper) {
+    if (!lower || !upper) return false;
+    *lower = 0.0;
+    *upper = 0.0;
+    if (sample.size() < 2 || !allFinite(sample) || !(confidence > 0.0) ||
+        !(confidence < 1.0))
+        return false;
+    WelfordStats stats;
+    for (double value : sample) stats.push(value);
+    const double df = static_cast<double>(sample.size() - 1);
+    const double variance = stats.sampleVariance();
+    const double alpha = 1.0 - confidence;
+    const double lowerCritical = chiSquareQuantile(1.0 - alpha / 2.0, df);
+    const double upperCritical = chiSquareQuantile(alpha / 2.0, df);
+    if (!(lowerCritical > 0.0) || !(upperCritical > 0.0)) return false;
+    *lower = df * variance / lowerCritical;
+    *upper = df * variance / upperCritical;
+    if (!std::isfinite(*lower) || !std::isfinite(*upper) || *lower > *upper) {
+        *lower = 0.0;
+        *upper = 0.0;
+        return false;
+    }
+    return true;
+}
+
+bool confidenceIntervalMeanDifference(const std::vector<double>& a,
+                                      const std::vector<double>& b,
+                                      double confidence, double* lower,
+                                      double* upper,
+                                      double* degreesOfFreedom) {
+    if (!lower || !upper) return false;
+    *lower = 0.0;
+    *upper = 0.0;
+    if (degreesOfFreedom) *degreesOfFreedom = 0.0;
+    if (a.size() < 2 || b.size() < 2 || !allFinite(a) || !allFinite(b) ||
+        !(confidence > 0.0) || !(confidence < 1.0))
+        return false;
+    WelfordStats first;
+    WelfordStats second;
+    for (double value : a) first.push(value);
+    for (double value : b) second.push(value);
+    const double na = static_cast<double>(a.size());
+    const double nb = static_cast<double>(b.size());
+    const double va = first.sampleVariance() / na;
+    const double vb = second.sampleVariance() / nb;
+    const double difference = first.mean - second.mean;
+    const double standardError = std::sqrt(va + vb);
+    if (!std::isfinite(difference) || !std::isfinite(standardError))
+        return false;
+    if (standardError == 0.0) {
+        *lower = difference;
+        *upper = difference;
+        return true;
+    }
+    const double denominator = va * va / (na - 1.0) + vb * vb / (nb - 1.0);
+    if (!(denominator > 0.0)) return false;
+    const double df = (va + vb) * (va + vb) / denominator;
+    if (!(df > 0.0) || !std::isfinite(df)) return false;
+    const double critical = studentTQuantile(0.5 + confidence / 2.0, df);
+    const double margin = critical * standardError;
+    *lower = difference - margin;
+    *upper = difference + margin;
+    if (!std::isfinite(*lower) || !std::isfinite(*upper) || *lower > *upper) {
+        *lower = 0.0;
+        *upper = 0.0;
+        return false;
+    }
+    if (degreesOfFreedom) *degreesOfFreedom = df;
+    return true;
+}
+
 // ---------------------------------------------------------------- Markov chains
 
 bool analyzeMarkovChain(const std::vector<std::vector<Rational>>& transition,

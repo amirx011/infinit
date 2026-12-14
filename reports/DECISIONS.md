@@ -1322,3 +1322,14 @@ perimeter. A sixth step lists the two candidates and a seventh certificate,
 rule, the angle sum and the triangle inequality. The impossible case keeps
 `geom_no_solution_ssa`, and the old error key remains in the catalogues for
 older clients.
+
+## D-125 — One interval workbench reports its own method
+
+`prob_ci` now has a `parameter` selector. A mean interval uses the normal
+critical value when `sigma` is supplied and Student's t otherwise; the result
+prints the method, the estimate, the degrees of freedom and the critical value
+so the choice is visible rather than implied. Proportion intervals offer Wald,
+Wilson and Clopper–Pearson, taking `successes`/`n` or a 0/1 sample. Variance
+intervals use the chi-square pivot, and the difference of means uses the Welch
+standard error and Welch–Satterthwaite degrees of freedom. The old
+`data`/`level` request still selects the t mean interval and keeps its answer.

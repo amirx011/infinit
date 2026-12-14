@@ -414,22 +414,165 @@ Result anovaTopic(const TopicRequest& req) {
 
 Result confidenceIntervalTopic(const TopicRequest& req) {
     Result r = baseResult("prob_ci");
-    std::vector<double> sample;
-    if (!parseDoubleList(req.listText("data", "1,2,3,4,5"), &sample)) {
-        return codedFailure("bad_arguments");
-    }
     const double level = req.number("level", 0.95);
-    if (sample.size() < 2 || !(level > 0.0 && level < 1.0)) {
+    if (!(level > 0.0 && level < 1.0)) return codedFailure("bad_arguments");
+
+    const std::string parameter = lowerCopy(req.text("parameter", "mean"));
+    if (parameter != "mean" && parameter != "proportion" &&
+        parameter != "variance" && parameter != "difference") {
         return codedFailure("bad_arguments");
     }
+
     double lower = 0.0, upper = 0.0;
-    if (!infinit::probability::confidenceIntervalMean(sample, level, &lower,
-                                                      &upper)) {
-        return codedFailure("not_evaluable");
+    double estimate = 0.0;
+    double df = 0.0;
+    double critical = 0.0;
+    std::string method;
+    std::string formula;
+    std::string note;
+    bool probabilityBounds = false;
+
+    if (parameter == "mean") {
+        std::vector<double> sample;
+        if (!parseDoubleList(req.listText("data", "1,2,3,4,5"), &sample)) {
+            return codedFailure("bad_arguments");
+        }
+        const std::string sigmaText = trimCopy(req.text("sigma", ""));
+        if (sigmaText.empty()) {
+            if (sample.size() < 2) return codedFailure("bad_arguments");
+            if (!infinit::probability::confidenceIntervalMean(
+                    sample, level, &lower, &upper)) {
+                return codedFailure("not_evaluable");
+            }
+            WelfordStats stats;
+            for (const double value : sample) stats.push(value);
+            estimate = stats.mean;
+            df = static_cast<double>(sample.size() - 1);
+            critical = infinit::probability::studentTQuantile(
+                0.5 + level / 2.0, df);
+            method = "t interval (population sigma unknown, s estimates it)";
+            formula = "mean +/- t_{1-alpha/2,n-1} * s / sqrt(n)";
+            note = "step.note.ci_choose_t";
+        } else {
+            double sigma = 0.0;
+            if (!parseDoubleToken(sigmaText, &sigma) || !(sigma > 0.0))
+                return codedFailure("bad_arguments");
+            if (!infinit::probability::confidenceIntervalMeanKnownSigma(
+                    sample, sigma, level, &lower, &upper)) {
+                return codedFailure("not_evaluable");
+            }
+            WelfordStats stats;
+            for (const double value : sample) stats.push(value);
+            estimate = stats.mean;
+            critical = infinit::probability::normalQuantile(0.5 + level / 2.0);
+            method = "z interval (population sigma = " +
+                     formatNumber(sigma, 8, 0.0) + " is known)";
+            formula = "mean +/- z_{1-alpha/2} * sigma / sqrt(n)";
+            note = "step.note.ci_choose_z";
+        }
+    } else if (parameter == "proportion") {
+        const std::string methodText = lowerCopy(req.text("method", "wilson"));
+        infinit::probability::ProportionIntervalMethod kind =
+            infinit::probability::ProportionIntervalMethod::Wilson;
+        if (methodText == "wald") {
+            kind = infinit::probability::ProportionIntervalMethod::Wald;
+            method = "Wald normal approximation";
+        } else if (methodText == "wilson") {
+            method = "Wilson score interval";
+        } else if (methodText == "clopper_pearson" ||
+                   methodText == "clopper-pearson" || methodText == "exact") {
+            kind = infinit::probability::ProportionIntervalMethod::ClopperPearson;
+            method = "Clopper-Pearson exact interval";
+        } else {
+            return codedFailure("bad_arguments");
+        }
+
+        long long successes = 0, trials = 0;
+        const bool hasSuccesses = !trimCopy(req.text("successes", "")).empty();
+        const bool hasTrials = !trimCopy(req.text("n", "")).empty();
+        if (hasSuccesses || hasTrials) {
+            if (!hasSuccesses || !hasTrials ||
+                !intParam(req, "successes", 0, &successes) ||
+                !intParam(req, "n", 0, &trials)) {
+                return codedFailure("bad_arguments");
+            }
+        } else {
+            std::vector<double> sample;
+            if (!parseDoubleList(req.listText("data", "1,2,3,4,5"), &sample))
+                return codedFailure("bad_arguments");
+            for (const double value : sample) {
+                if (value != 0.0 && value != 1.0)
+                    return codedFailure("bad_arguments");
+                if (value == 1.0) ++successes;
+            }
+            trials = static_cast<long long>(sample.size());
+        }
+        if (trials <= 0 || successes < 0 || successes > trials ||
+            trials > 1000000000LL) {
+            return codedFailure("bad_arguments");
+        }
+        if (!infinit::probability::confidenceIntervalProportion(
+                static_cast<int>(successes), static_cast<int>(trials), level,
+                kind, &lower, &upper)) {
+            return codedFailure("not_evaluable");
+        }
+        estimate = static_cast<double>(successes) /
+                   static_cast<double>(trials);
+        if (kind != infinit::probability::ProportionIntervalMethod::ClopperPearson)
+            critical = infinit::probability::normalQuantile(0.5 + level / 2.0);
+        formula = kind == infinit::probability::ProportionIntervalMethod::Wald
+                      ? "p_hat +/- z * sqrt(p_hat(1-p_hat)/n)"
+                      : (kind ==
+                                 infinit::probability::ProportionIntervalMethod::
+                                     Wilson
+                             ? "Wilson score interval for p"
+                             : "Beta(alpha/2; x, n-x+1) to Beta(1-alpha/2; x+1, n-x)");
+        note = "step.note.ci_choose_proportion";
+        probabilityBounds =
+            kind != infinit::probability::ProportionIntervalMethod::Wald;
+    } else if (parameter == "variance") {
+        std::vector<double> sample;
+        if (!parseDoubleList(req.listText("data", "1,2,3,4,5"), &sample)) {
+            return codedFailure("bad_arguments");
+        }
+        if (sample.size() < 2 ||
+            !infinit::probability::confidenceIntervalVariance(
+                sample, level, &lower, &upper)) {
+            return codedFailure("bad_arguments");
+        }
+        WelfordStats stats;
+        for (const double value : sample) stats.push(value);
+        estimate = stats.sampleVariance();
+        df = static_cast<double>(sample.size() - 1);
+        method = "chi-square interval for the variance";
+        formula = "(n-1)s^2 / chi^2_{1-alpha/2} to (n-1)s^2 / chi^2_{alpha/2}";
+        note = "step.note.ci_choose_variance";
+    } else {
+        std::vector<double> a, b;
+        if (!parseDoubleList(req.listText("data", "1,2,3,4,5"), &a) ||
+            !parseDoubleList(req.listText("data2", "2,3,4,5,6"), &b)) {
+            return codedFailure("bad_arguments");
+        }
+        if (a.size() < 2 || b.size() < 2 ||
+            !infinit::probability::confidenceIntervalMeanDifference(
+                a, b, level, &lower, &upper, &df)) {
+            return codedFailure("not_evaluable");
+        }
+        WelfordStats first, second;
+        for (const double value : a) first.push(value);
+        for (const double value : b) second.push(value);
+        estimate = first.mean - second.mean;
+        critical = infinit::probability::studentTQuantile(0.5 + level / 2.0,
+                                                          df);
+        method = "Welch interval for the difference of means";
+        formula = "mean_1 - mean_2 +/- t_{df} * sqrt(s_1^2/n_1 + s_2^2/n_2)";
+        note = "step.note.ci_choose_difference";
     }
+
+    addStep(r, "step.title.choose_the_interval", Sym(formula), note);
     addStep(r, "step.title.compute_the_statistic",
-            Sym("mean +/- t * s / sqrt(n)"),
-            "step.note.no_elementary_closed_form");
+            Sym("estimate = " + formatNumber(estimate, 8, 0.0)),
+            "step.note.result_rounded_for_display");
     r.closedForm = false;
     r.hasNumeric = true;
     r.numericValue = (lower + upper) / 2.0;
@@ -437,7 +580,22 @@ Result confidenceIntervalTopic(const TopicRequest& req) {
                      formatNumber(upper, 8, 0.0) + "]");
     r.solutionLatex = "\\left[" + formatNumber(lower, 8, 0.0) + ",\\ " +
                       formatNumber(upper, 8, 0.0) + "\\right]";
+    r.functions.push_back("method: " + method);
+    r.functions.push_back("estimate = " + formatNumber(estimate, 8, 0.0));
+    if (df > 0.0)
+        r.functions.push_back("df = " + formatNumber(df, 8, 0.0));
+    if (critical > 0.0)
+        r.functions.push_back("critical value = " +
+                              formatNumber(critical, 8, 0.0));
     addCheck(r, "check.values_are_consistent", lower <= upper);
+    addCheck(r, "check.ci_contains_estimate",
+             estimate >= lower - 1e-12 && estimate <= upper + 1e-12, "", "",
+             "estimate in [" + formatNumber(lower, 8, 0.0) + ", " +
+                 formatNumber(upper, 8, 0.0) + "]");
+    if (probabilityBounds) {
+        addCheck(r, "check.ci_probability_bounds",
+                 lower >= -1e-12 && upper <= 1.0 + 1e-12);
+    }
     return r;
 }
 
