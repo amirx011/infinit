@@ -1520,3 +1520,15 @@ values, and the factorial identity expanded coefficient by coefficient for
 `n <= 12` — `(x)_n = sum s(n,k) x^k`, the rising factorial for the unsigned
 convention, and `x^n = sum S(n,k) (x)_k` for the second kind. An unknown `kind`
 is `bad_arguments`; no previously accepted input changes meaning.
+
+## D-141 — Each CRT merge prints its extended-Euclid chain
+
+Every pairwise merge is preceded by `step.title.discrete_crt_euclid`, whose
+math is the division chain of the reduced pair `(M/g, m/g)` — `a = q b + r` per
+row, ending with the gcd and the inverse used by the merge. A new
+`check.discrete_crt_inverse` recomputes each inverse from the final modulus and
+verifies that it multiplies back to one (a modulus reduced to one is accepted
+trivially). Contradictory systems keep returning `inconsistent_congruences`
+with both congruences, their difference and the gcd. The answer and modulus are
+unchanged; only the visible steps and the extra check are new, so the step-count
+tests were updated to five (default) and three (the 4, 6 example).

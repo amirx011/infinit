@@ -34,6 +34,7 @@ Result crtTopic(const TopicRequest& req) {
     // r - R.  Keeping the merge here lets each inverse be shown as a step.
     long long M = equations[0].mod;
     long long R = ((equations[0].rem % M) + M) % M;
+    bool allInversesOk = true;
     for (std::size_t i = 1; i < equations.size(); ++i) {
         const long long m = equations[i].mod;
         const long long residue = ((equations[i].rem % m) + m) % m;
@@ -60,6 +61,30 @@ Result crtTopic(const TopicRequest& req) {
         }
         inverse %= mg;
         if (inverse < 0) inverse += mg;
+        const bool inverseOk =
+            mg == 1 ||
+            (static_cast<__int128>(Mg) * inverse) % mg == 1;
+        if (!inverseOk) return codedFailure("integer_overflow");
+        allInversesOk = allInversesOk && inverseOk;
+
+        // The extended-Euclid table behind this inverse, one line per
+        // division.  It uses the same pair as `extendedGcd`, independently.
+        std::ostringstream euclid;
+        euclid << "extended Euclid(" << Mg << ", " << mg << "): ";
+        long long euclidA = Mg, euclidB = mg;
+        while (euclidB != 0) {
+            const long long quotient = euclidA / euclidB;
+            const long long remainder = euclidA % euclidB;
+            euclid << euclidA << " = " << quotient << "*" << euclidB
+                   << (remainder < 0 ? " - " : " + ")
+                   << std::llabs(remainder) << "; ";
+            euclidA = euclidB;
+            euclidB = remainder;
+        }
+        euclid << "gcd = " << euclidA << ", inverse of " << Mg << " mod "
+               << mg << " = " << inverse;
+        addStep(r, "step.title.discrete_crt_euclid", Sym(euclid.str()),
+                "step.note.discrete_crt_euclid");
         __int128 coeff = delta / g;
         coeff %= mg;
         if (coeff < 0) coeff += mg;
@@ -103,6 +128,7 @@ Result crtTopic(const TopicRequest& req) {
                    std::to_string(M) + "}");
     addCheck(r, "check.discrete_crt_solution", satisfies);
     addCheck(r, "check.discrete_crt_modulus", agrees && M > 0);
+    addCheck(r, "check.discrete_crt_inverse", allInversesOk);
     return r;
 }
 

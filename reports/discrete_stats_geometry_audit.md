@@ -156,7 +156,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | `discrete_recurrence` any order, distinct/repeated/complex roots | **partial** | `core/src/discrete/recurrences.inc` handles repeated roots of any order, but complex conjugate roots only for order 2. No polynomial/exponential forcing, no Master theorem/Akra–Bazzi. The final check is a hardcoded `true`, not a substitution of the returned sequence. |
 | `discrete_stirling` both kinds, signed/unsigned, table, factorial identity | **present** | `kind=second|first|first_unsigned`; the requested row of the defining recurrence is printed (all rows for `n <= 12`, the last three otherwise, omitted when a cell exceeds 64 bits), and two checks verify the adjacent-term recurrence and the falling/rising-factorial identity coefficient by coefficient. |
 | `discrete_partitions` restricted partitions, Ferrers diagram | **partial** | Only `p(n)` via Euler's pentagonal recurrence; no distinct/odd/at-most-k restrictions, no diagram. |
-| `discrete_crt` non-coprime, extended-Euclid steps | **partial** | `solveGeneralCRT` handles non-coprime systems and reports unsolvable ones only as `bad_arguments`; no reason and no per-inverse Euclid table. |
+| `discrete_crt` non-coprime, extended-Euclid steps | **present** | `solveGeneralCRT` merges non-coprime systems; an unsolvable pair returns `inconsistent_congruences` with both congruences, their difference and the gcd. Every merge prints the extended-Euclid division table for its reduced pair and `check.discrete_crt_inverse` multiplies each inverse back to one. |
 | `discrete_isprime` / `factorize` deterministic Miller–Rabin, Pollard rho, limits | **partial** | Deterministic 64-bit Miller–Rabin with the seven bases and Pollard–Brent are implemented (`core/src/discrete/modular_math.inc`). The step names the methods but no size limit is stated; no Carmichael/pseudoprime explanation. Beyond-64-bit is absent. |
 | `discrete_boolean` CNF/DNF, Quine–McCluskey, K-map, equivalence counter-example | **partial** | Truth table plus canonical DNF and tautology/contradiction/satisfiable classification. No CNF, minimization, K-map, or equivalence witness. |
 | `discrete_relation` violating pair, closures, classes, lattice | **partial** | `RelationAnalysis` computes reflexive/symmetric/antisymmetric/transitive, Warshall closure, classes, Hasse edges, min/max/least/greatest and lattice. The handler prints only reflexive/symmetric/transitive and Hasse edges; no violating pair, closures or classes are surfaced. |
@@ -467,6 +467,7 @@ the history of each gap remains visible.
 | Tukey HSD | `prob_anova` `posthoc=tukey` prints every pairwise difference, Tukey SE, q, p and the family-wise interval; the studentized range CDF is 48-node Gauss–Legendre quadrature. | `9172f7e` |
 | Test rejection graph | The z/t test pages shade the rejecting tails of the null density at the engine's own critical value and mark the observed statistic; the window expands to include it. | `830d682` |
 | Stirling recurrence table | `kind=first_unsigned` adds the cycle-number convention; the recurrence row and the factorial identity are printed and checked. | `c91aac6` |
+| CRT Euclid tables | Every merge prints the division chain for its reduced pair; contradictory systems name both residues and the gcd. | pending |
 
 ### Gate after these landings
 

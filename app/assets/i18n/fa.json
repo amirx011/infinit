@@ -5028,5 +5028,8 @@
  "plot.observed_statistic": "آمارهٔ مشاهده‌شده",
  "topic.choice.first_kind_unsigned": "نوع اول (بدون علامت)",
  "check.discrete_stirling_recurrence": "مقدار در رابطهٔ بازگشتی تعریف‌کننده صدق می‌کند",
- "check.discrete_stirling_factorial": "اتحاد فاکتوریل جمله‌به‌جمله باز می‌شود"
+ "check.discrete_stirling_factorial": "اتحاد فاکتوریل جمله‌به‌جمله باز می‌شود",
+ "step.title.discrete_crt_euclid": "اجرای الگوریتم اقلیدس تعمیم‌یافته",
+ "step.note.discrete_crt_euclid": "هر سطر تقسیم، ب.م.م را تنگ‌تر می‌کند؛ ضرایب سطر آخر وارون را می‌دهند.",
+ "check.discrete_crt_inverse": "هر وارون همنهشتی در ضرب به یک می‌رسد"
 }

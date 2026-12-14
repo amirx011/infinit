@@ -171,6 +171,30 @@ def test_number_theory_matches_sympy(engine: Engine) -> None:
     check(noncoprime)
     assert f"x \u2261 {expected} (mod {modulus})" in text_of(noncoprime)
 
+    # Every merge prints its extended-Euclid division chain; SymPy's gcdex
+    # gives the same inverse for the reduced pair.
+    for moduli, residues, pairs in (
+        ("3,5,7", "2,3,2", [(3, 5), (15, 7)]),
+        ("4,6", "2,4", [(2, 3)]),
+        ("5,7,11", "1,2,3", [(5, 7), (35, 11)]),
+    ):
+        result = topic(engine, "discrete_crt", moduli=moduli, residues=residues)
+        check(result)
+        chains = [step["math"]["plain"] for step in result["steps"]
+                  if step.get("title_key") == "step.title.discrete_crt_euclid"]
+        assert len(chains) == len(pairs)
+        for chain, (a, b) in zip(chains, pairs):
+            # Rebuild the chain from SymPy's own Euclidean remainders.
+            rows, x, y = [], a, b
+            while y:
+                q, r = divmod(x, y)
+                rows.append(f"{x} = {q}*{y} + {r}")
+                x, y = y, r
+            g = x
+            assert rows[0] in chain
+            coefficient = sp.gcdex(a, b)[0] % b
+            assert f"gcd = {g}, inverse of {a} mod {b} = {coefficient}" in chain
+
     broken = topic(engine, "discrete_crt", moduli="4,6", residues="1,2")
     assert not broken["ok"]
     assert broken["error_code"] == "inconsistent_congruences"

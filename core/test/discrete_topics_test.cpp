@@ -132,19 +132,31 @@ int main() {
     expect(plain(r).find("23") != std::string::npos &&
                plain(r).find("105") != std::string::npos,
            "CRT gives x = 23 mod 105");
-    expect(r.steps.size() == 3,
-           "the default CRT shows the read step and two merges");
+    expect(r.steps.size() == 5,
+           "the default CRT shows the read step, two merges and two Euclid tables");
+    expect(std::any_of(r.steps.begin(), r.steps.end(), [](const auto& step) {
+               return step.math &&
+                      ode::toPlain(step.math).find(
+                          "extended Euclid(15, 7): 15 = 2*7 + 1") !=
+                          std::string::npos;
+           }),
+           "the second merge prints its extended-Euclid divisions");
     expect(checkPassed(r, "check.discrete_crt_solution") &&
-               checkPassed(r, "check.discrete_crt_modulus"),
-           "the CRT residue satisfies every congruence");
+               checkPassed(r, "check.discrete_crt_modulus") &&
+               checkPassed(r, "check.discrete_crt_inverse"),
+           "the CRT residue satisfies every congruence and the inverses are genuine");
 
     r = run("discrete_crt", {}, {{"moduli", "4,6"}, {"residues", "2,4"}});
     expect(r.ok && plain(r) == "x \u2261 10 (mod 12)",
            "a non-coprime solvable CRT gives x = 10 mod 12");
-    expect(r.steps.size() == 2 && r.steps[1].math &&
-               ode::toPlain(r.steps[1].math).find("gcd(4, 6) = 2") !=
+    expect(r.steps.size() == 3 && r.steps[2].math &&
+               ode::toPlain(r.steps[2].math).find("gcd(4, 6) = 2") !=
                    std::string::npos,
            "the non-coprime merge shows the gcd and inverse");
+    expect(r.steps[1].math &&
+               ode::toPlain(r.steps[1].math).find(
+                   "extended Euclid(2, 3): 2 = 0*3 + 2") != std::string::npos,
+           "the reduced pair has its own Euclid table");
 
     r = run("discrete_crt", {}, {{"moduli", "4,6"}, {"residues", "1,2"}});
     expect(!r.ok && r.errorCode == "inconsistent_congruences",
