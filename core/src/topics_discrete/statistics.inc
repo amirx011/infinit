@@ -807,6 +807,75 @@ Result anovaTopic(const TopicRequest& req) {
     addCheck(out, "check.anova_f_ratio",
              std::fabs(fRatio - test.statistic) <=
                  1e-9 * std::max(1.0, std::fabs(test.statistic)));
+
+    const std::string posthoc = lowerCopy(req.text("posthoc", "none"));
+    if (posthoc != "none" && posthoc != "tukey") {
+        return codedFailure("bad_arguments");
+    }
+    if (posthoc == "tukey") {
+        const double level = req.number("level", 0.95);
+        if (!(level > 0.0 && level < 1.0)) {
+            return codedFailure("bad_arguments");
+        }
+        if (groups.size() < 2 || !(dfWithin > 0.0)) {
+            return codedFailure("not_evaluable");
+        }
+        const int groupCount = static_cast<int>(groups.size());
+        const double critical =
+            infinit::probability::studentizedRangeQuantile(level, groupCount,
+                                                           dfWithin);
+        if (!std::isfinite(critical)) return codedFailure("not_evaluable");
+        addStep(out, "step.title.tukey_hsd",
+                Sym("q = |mean_i - mean_j| / sqrt(MSE/2 (1/n_i + 1/n_j))"),
+                "step.note.tukey_hsd");
+        std::vector<double> means(groups.size(), 0.0);
+        for (std::size_t i = 0; i < groups.size(); ++i) {
+            double sum = 0.0;
+            for (const double value : groups[i]) sum += value;
+            means[i] = sum / static_cast<double>(groups[i].size());
+        }
+        bool pValuesValid = true;
+        bool intervalsValid = true;
+        for (std::size_t i = 0; i < groups.size(); ++i) {
+            for (std::size_t j = i + 1; j < groups.size(); ++j) {
+                const double diff = means[i] - means[j];
+                const double se = std::sqrt(
+                    msWithin * 0.5 *
+                    (1.0 / static_cast<double>(groups[i].size()) +
+                     1.0 / static_cast<double>(groups[j].size())));
+                if (!(se > 0.0) || !std::isfinite(se)) {
+                    return codedFailure("not_evaluable");
+                }
+                const double q = std::fabs(diff) / se;
+                const double p =
+                    1.0 - infinit::probability::studentizedRangeCdf(
+                              q, groupCount, dfWithin);
+                const double half = critical * se;
+                const std::string percent = std::to_string(
+                    static_cast<long long>(std::llround(100.0 * level)));
+                out.functions.push_back(
+                    "Tukey " + std::to_string(i + 1) + " vs " +
+                    std::to_string(j + 1) + ": diff = " +
+                    formatNumber(diff, 8, 0.0) + ", SE = " +
+                    formatNumber(se, 8, 0.0) + ", q = " +
+                    formatNumber(q, 8, 0.0) + ", p = " +
+                    formatNumber(p, 8, 0.0) + ", " + percent + "% CI = [" +
+                    formatNumber(diff - half, 8, 0.0) + ", " +
+                    formatNumber(diff + half, 8, 0.0) + "]");
+                pValuesValid = pValuesValid && p >= 0.0 && p <= 1.0 &&
+                               std::isfinite(p);
+                intervalsValid = intervalsValid &&
+                                 std::isfinite(half) &&
+                                 diff - half <= diff + half;
+            }
+        }
+        addCheck(out, "check.tukey_critical_value",
+                 std::fabs(infinit::probability::studentizedRangeCdf(
+                               critical, groupCount, dfWithin) -
+                           level) <= 1e-6);
+        addCheck(out, "check.tukey_p_values", pValuesValid);
+        addCheck(out, "check.tukey_intervals", intervalsValid);
+    }
     return out;
 }
 

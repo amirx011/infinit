@@ -5015,5 +5015,13 @@
  "topic.choice.floyd": "ماتریس فلوید–وارشال",
  "step.title.relax_the_edges": "شل‌کردن یال‌ها",
  "step.title.compare_every_pair": "مقایسهٔ هر جفت رأس",
- "check.no_negative_cycle": "چرخهٔ منفی وجود ندارد"
+ "check.no_negative_cycle": "چرخهٔ منفی وجود ندارد",
+ "topic.choice.no_posthoc": "بدون مقایسهٔ پس‌ازوقوع",
+ "topic.choice.tukey": "آزمون HSD توکی",
+ "topic.field.posthoc": "مقایسه‌های پس‌ازوقوع",
+ "step.title.tukey_hsd": "اجرای HSD توکی",
+ "step.note.tukey_hsd": "میانگین‌های جفتی با توزیع دامنهٔ دانشجوشده در سطح خانوادهٔ انتخابی مقایسه می‌شوند.",
+ "check.tukey_critical_value": "مقدار بحرانی وارون تابع توزیع دامنهٔ دانشجوشده است",
+ "check.tukey_p_values": "هر p-value توکی یک احتمال است",
+ "check.tukey_intervals": "هر بازهٔ توکی اختلاف میانگین خود را در بر می‌گیرد"
 }

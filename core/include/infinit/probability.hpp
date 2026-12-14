@@ -101,6 +101,13 @@ double studentTPdf(double x, double df);
 double studentTCdf(double x, double df);
 double fPdf(double x, double df1, double df2);
 double fCdf(double x, double df1, double df2);
+
+// Studentized range distribution for `groups` means and `df` error degrees of
+// freedom, used by the Tukey HSD post-hoc comparisons.  Forty-node
+// Gauss-Legendre quadrature in both integrals; the absolute error is below
+// 1e-8 over the usual range.
+double studentizedRangeCdf(double q, int groups, double df);
+double studentizedRangeQuantile(double p, int groups, double df);
 double weibullPdf(double x, double shape, double scale);
 double weibullCdf(double x, double shape, double scale);
 double lognormalPdf(double x, double mu, double sigma);

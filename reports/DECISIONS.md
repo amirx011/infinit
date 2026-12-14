@@ -1479,3 +1479,18 @@ for unreachable vertices; a reachable negative cycle is reported and fails
 diagonal entry becomes negative. Both answers keep `check.algorithm_completed`.
 The existing `bellmanFord` entry point now delegates to the round-trace
 implementation with a null trace, so its results and signature are unchanged.
+
+## D-138 — Tukey HSD follows the F test on request
+
+`prob_anova` accepts `posthoc=none|tukey` (default `none`) and `level`
+(default `0.95`). With `tukey`, every pair of group means is compared with
+`q = |mean_i - mean_j| / sqrt(MSE/2 (1/n_i + 1/n_j))`; the p-value is the upper
+tail of the studentized range with `k` groups and `df_within` error degrees of
+freedom, and the printed interval is `diff ± q_critical * SE` at the
+family-wise `level`. The critical value inverts the same CDF, so the reported
+coverage is self-consistent. An unknown family or a level outside `(0, 1)` is
+`bad_arguments`; fewer than two groups or no error degrees of freedom is
+`not_evaluable`. `studentizedRangeCdf`/`studentizedRangeQuantile` live in the
+probability module: 48-node Gauss–Legendre quadrature over both the normal
+range and the chi distribution, with `k = 2` reducing to `2 F_t(q/√2) - 1`.
+Invalid families or degrees of freedom return NaN, matching the quantile.

@@ -798,6 +798,45 @@ def test_correlation_and_regression_match_scipy(engine: Engine) -> None:
     assert not topic(engine, "prob_regression", x0="nope")["ok"]
 
 
+def test_tukey_hsd_matches_scipy(engine: Engine) -> None:
+    groups = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+    result = topic(engine, "prob_anova", posthoc="tukey")
+    check(result)
+    k = len(groups)
+    n = sum(len(group) for group in groups)
+    grand = np.mean([value for group in groups for value in group])
+    ss_within = sum(np.sum((np.asarray(group) - np.mean(group)) ** 2)
+                    for group in groups)
+    mse = ss_within / (n - k)
+    critical = stats.studentized_range.ppf(0.95, k, n - k)
+    for i in range(k):
+        for j in range(i + 1, k):
+            diff = np.mean(groups[i]) - np.mean(groups[j])
+            se = np.sqrt(mse / 2 * (1 / len(groups[i]) + 1 / len(groups[j])))
+            q = abs(diff) / se
+            p_value = stats.studentized_range.sf(q, k, n - k)
+            half = critical * se
+            line = next(item for item in result["functions"]
+                        if item.startswith(f"Tukey {i + 1} vs {j + 1}:"))
+            fields = re.search(
+                r"diff = (\S+), SE = (\S+), q = (\S+), p = (\S+), "
+                r"95% CI = \[(\S+), (\S+)\]", line)
+            assert fields, line
+            got_diff, got_se, got_q, got_p, got_low, got_high = (
+                float(token) for token in fields.groups())
+            for got, want in ((got_diff, diff), (got_se, se), (got_q, q),
+                              (got_p, p_value), (got_low, diff - half),
+                              (got_high, diff + half)):
+                close(got, want, 1e-7)
+            assert "95% CI" in line
+
+    narrower = topic(engine, "prob_anova", posthoc="tukey", level=0.9)
+    check(narrower)
+    assert "90% CI" in " ".join(narrower["functions"])
+    assert not topic(engine, "prob_anova", posthoc="bogus")["ok"]
+    assert not topic(engine, "prob_anova", posthoc="tukey", level=1.2)["ok"]
+
+
 def test_hypothesis_tests_match_scipy(engine: Engine) -> None:
     sample = [1, 2, 3, 4, 5]
     close(value(topic(engine, "prob_ztest", data="1,2,3,4,5", mu0=0, sigma=1)),

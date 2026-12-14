@@ -170,7 +170,7 @@ with their default inputs. Two id sets are exposed: 17 `discrete_*`, 25
 | Distribution pmf/pdf, CDF, survival, quantile, mean, variance, mgf, interval | **present** | The five discrete families accept `kind=survival` (strict upper tail), `mean` and `variance` from their closed forms, exact while the rational fits and numeric otherwise. Every continuous workbench now also accepts `survival`, `mean`, `variance`, `mgf` (with `t`) and `interval` (with `lower`/`upper`): normal/gamma/chi-square use closed-form MGFs, beta integrates `e^{tx} f(x)` by adaptive Gauss–Kronrod, and Student t/F report the coded truth that their MGF does not exist. Undefined t/F moments and divergent gamma/chi-square MGFs are coded. The binomial and Poisson workbenches add `kind=normal_approx` with `correction=true|false` and `tail=lower|upper`: the boundary is `k + 1/2` for the lower tail and `k - 1/2` for the upper tail, the uncorrected option uses `k`, and the answer prints the z value it used. |
 | `prob_ztest`, `ttest`, `ttest2` sidedness, Welch/pooled, paired, effect size, power | **partial** | `alternative=two_sided|less|greater` recomputes the p-value from the correct tail and prints the rejection region at `alpha`. `prob_ttest2` selects Welch, pooled or paired, and every test reports Cohen's d and Hedges' g. Every test now prints the normal-approximation power at the observed (or known-sigma) effect and the sample size for 80% power; the z-test standardises by `sigma` and two-sample planning is per group, paired planning per pair. The shaded p-value graph is still open. |
 | `prob_chisq_gof` / `chisq_indep` expected<5 warning, contribution table | **present** | Both report the expected counts, the per-cell `(O-E)^2/E` contributions, a check that the contributions sum to the statistic, and `warning.prob_low_expected_count` when any expected count is below 5. |
-| `prob_anova` full table, Tukey HSD, assumptions | **partial** | The full SS/df/MS/F table, group means and the assumptions note are printed, with checks that the sums of squares decompose and F equals MS_between/MS_within. Tukey HSD post-hoc comparisons are still open. |
+| `prob_anova` full table, Tukey HSD, assumptions | **present** | The full SS/df/MS/F table, group means and the assumptions note are printed, with checks that the sums of squares decompose and F equals MS_between/MS_within. `posthoc=tukey` adds every pairwise comparison: mean difference, Tukey standard error, studentized range statistic, p-value and the family-wise interval at `level`, plus critical-value, p-value and interval checks. The studentized range CDF and quantile use 48-node Gauss–Legendre quadrature in both integrals. |
 | `prob_regression` normal equations, SE/t/R²/adj-R², intervals | **partial** | The handler prints the normal equations, slope/intercept standard errors, t and p values, 95% intervals, adjusted R² and the residual table; an optional `x0` adds the fitted value with mean and prediction intervals. Coefficients are still numeric even for rational data. Multiple regression exists in the library and is not exposed. |
 | `prob_ci` automatic z/t, proportion/variance/difference intervals | **present** | A mean interval uses z when `sigma` is supplied and t otherwise, with the reason and degrees of freedom printed. Proportion intervals support Wald, Wilson and Clopper–Pearson (also from a binary sample), variance uses the chi-square pivot, and the difference uses Welch's standard error and Welch–Satterthwaite df. |
 | `prob_markov` stochastic validation, n-step, classes, periodicity, absorption | **present** | Exact stationary distribution per closed class, closed classes with their period (gcd of cycle lengths via BFS levels), optional `steps` for exact `P^k`, optional `initial` vector for exact `initial * P^k`, and an absorbing-chain analysis via `N = (I-Q)^-1` and `B = N R` (expected visits, absorption probabilities, expected steps). Checks cover stochastic rows, the active distribution and absorption rows. |
@@ -464,6 +464,7 @@ the history of each gap remains visible.
 | Bayesian sequential update | `prob_bayes` and `prob_total` accept `evidence` rounds, print the per-round posterior/conditional evidence, and certify the sequential result against the joint likelihood product. | `c425403` |
 | Graph traversal traces | `task=bfs|dfs` reports the discovery order and the queue (BFS) or active recursion path (DFS); neighbours are visited in ascending vertex order. | `8b9afdf` |
 | Graph relaxation traces | `task=bellman_ford` prints the distance vector after every pass; `task=floyd` prints the all-pairs matrix. Both report negative cycles through the answer and a failed check. | `d6bad80` |
+| Tukey HSD | `prob_anova` `posthoc=tukey` prints every pairwise difference, Tukey SE, q, p and the family-wise interval; the studentized range CDF is 48-node Gauss–Legendre quadrature. | pending |
 
 ### Gate after these landings
 
@@ -491,10 +492,10 @@ No count dropped.
   diagrams.
 - `discrete_isprime`/`factorize`: state the 64-bit limit in the output and add
   Carmichael/pseudoprime notes; arbitrary precision remains absent.
-  trace tables, Prim and residual/min-cut output.
+- Graph workbenches: Prim's algorithm and residual/min-cut output.
 - Distribution workbenches: survival, mean, variance, mgf and interval
   probability for every family; continuity correction.
-- Statistical tests: the shaded rejection-region graph; ANOVA post-hoc
-  (Tukey HSD); exact rational regression output and multiple regression.
+- Statistical tests: the shaded rejection-region graph; exact rational
+  regression output and multiple regression.
 - Geometry: general B-splines/NURBS, lines of curvature, Dupin indicatrix,
   Meusnier/Euler cards, closed-form geodesics on the sphere and cylinder.

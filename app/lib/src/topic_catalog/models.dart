@@ -201,6 +201,11 @@ const _tailChoices = [
   TopicChoice('upper', 'topic.choice.upper_tail'),
 ];
 
+const _posthocChoices = [
+  TopicChoice('none', 'topic.choice.no_posthoc'),
+  TopicChoice('tukey', 'topic.choice.tukey'),
+];
+
 const _normalKindChoices = [
   TopicChoice('pdf', 'topic.choice.pdf'),
   TopicChoice('cdf', 'topic.choice.cdf'),

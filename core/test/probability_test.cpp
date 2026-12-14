@@ -379,6 +379,22 @@ static void testStatistics() {
     expect(result.statistic > 0.0, "a positive F statistic");
     expectNear(result.degreesOfFreedom, 1.0, 0.0, "between-group df");
 
+    // Studentized range reference values from SciPy
+    // (studentized_range.cdf / ppf), independent of the quadrature here.
+    expectNear(studentizedRangeCdf(3.0, 3, 6.0), 0.8345403482804729, 1e-8,
+               "studentized range CDF at q = 3");
+    expectNear(studentizedRangeCdf(5.196152422706632, 3, 6.0),
+               0.9757709465875758, 1e-8, "studentized range CDF at q = 5.196");
+    expectNear(studentizedRangeQuantile(0.95, 3, 6.0), 4.339195476520278,
+               1e-7, "studentized range 95% critical value");
+    // With two groups Q = sqrt(2) |t_df|, so the CDF is 2 F_t(q/sqrt2) - 1.
+    expectNear(studentizedRangeCdf(3.0, 2, 4.0), 0.8988084927817046, 1e-8,
+               "two groups reduce to the two-sided t tail");
+    expect(std::isnan(studentizedRangeCdf(1.0, 1, 6.0)),
+           "a single group has no studentized range");
+    expect(std::isnan(studentizedRangeQuantile(1.0, 3, 6.0)),
+           "a degenerate quantile level is refused");
+
     double lower = 0.0, upper = 0.0;
     expect(confidenceIntervalMean(sample, 0.95, &lower, &upper),
            "confidence interval runs");

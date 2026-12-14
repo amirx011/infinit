@@ -929,6 +929,42 @@ int main() {
                checkPassed(r, "check.anova_f_ratio"),
            "the ANOVA table certificates pass");
 
+    // Tukey HSD: q = |mean difference| / sqrt(MSE/2 (1/n_i + 1/n_j)).
+    r = run("prob_anova", {}, {{"posthoc", "tukey"}});
+    expect(r.ok, "Tukey HSD runs after the F test");
+    expect(hasFn(r, "Tukey 1 vs 2: diff = -3, SE = 0.57735027, "
+                    "q = 5.1961524, p = 0.024229054, 95% CI = "
+                    "[-5.5052357, -0.49476432]"),
+           "the first pairwise comparison reports q, p and the interval");
+    expect(hasFn(r, "Tukey 1 vs 3: diff = -6, SE = 0.57735027, "
+                    "q = 10.392305, p = 0.00079422045, 95% CI = "
+                    "[-8.5052357, -3.4947643]"),
+           "the widest gap is the most significant comparison");
+    expect(checkPassed(r, "check.tukey_critical_value") &&
+               checkPassed(r, "check.tukey_p_values") &&
+               checkPassed(r, "check.tukey_intervals"),
+           "the Tukey certificates pass");
+
+    r = run("prob_anova", {{"level", 0.9}}, {{"posthoc", "tukey"}});
+    expect(r.ok && hasFn(r, "Tukey 1 vs 2: diff = -3, SE = 0.57735027, "
+                            "q = 5.1961524, p = 0.024229054, 90% CI = "
+                            "[-5.0544268, -0.9455732]"),
+           "the family-wise level changes the Tukey interval");
+
+    r = run("prob_anova", {}, {{"posthoc", "tukey"},
+                               {"groups", "1,2,3,4;5,6,7,8"}});
+    expect(r.ok && hasFn(r, "Tukey 1 vs 2: diff = -4, SE = 0.64549722, "
+                            "q = 6.1967734, p = 0.0046592158, 95% CI = "
+                            "[-6.2337147, -1.7662853]"),
+           "unequal group sizes use their own standard error");
+
+    r = run("prob_anova", {}, {{"posthoc", "bogus"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown post-hoc family is refused");
+    r = run("prob_anova", {{"level", 1.2}}, {{"posthoc", "tukey"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a Tukey level outside (0, 1) is refused");
+
     r = run("prob_ci");
     expect(r.ok, "confidence interval runs");
     expect(plain(r).find("1.036") != std::string::npos, "lower bound ~1.037");

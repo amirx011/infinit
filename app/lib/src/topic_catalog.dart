@@ -5798,7 +5798,11 @@ final kTopicCatalog = <String, TopicSpec>{
   'prob_anova': TopicSpec(
     id: 'prob_anova',
     icon: Icons.stacked_bar_chart_rounded,
-    fields: [_textField('groups', '1,2,3;4,5,6;7,8,9', sample: true)],
+    fields: [
+      _textField('groups', '1,2,3;4,5,6;7,8,9', sample: true),
+      _choiceField('posthoc', 'none', _posthocChoices),
+      _numField('level', '0.95'),
+    ],
     examples: ['three groups'],
   ),
   'prob_ci': TopicSpec(

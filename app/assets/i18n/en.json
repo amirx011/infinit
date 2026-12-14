@@ -5015,5 +5015,13 @@
  "topic.choice.floyd": "Floyd–Warshall matrix",
  "step.title.relax_the_edges": "Relax the edges",
  "step.title.compare_every_pair": "Compare every pair",
- "check.no_negative_cycle": "There is no negative cycle"
+ "check.no_negative_cycle": "There is no negative cycle",
+ "topic.choice.no_posthoc": "No post-hoc comparisons",
+ "topic.choice.tukey": "Tukey HSD",
+ "topic.field.posthoc": "Post-hoc comparisons",
+ "step.title.tukey_hsd": "Run Tukey's HSD",
+ "step.note.tukey_hsd": "Pairwise means are compared with the studentized range distribution at the chosen family-wise level.",
+ "check.tukey_critical_value": "The critical value inverts the studentized range CDF",
+ "check.tukey_p_values": "Every Tukey p-value is a probability",
+ "check.tukey_intervals": "Every Tukey interval contains its mean difference"
 }

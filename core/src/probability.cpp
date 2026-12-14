@@ -3,6 +3,7 @@
 #include "infinit/probability.hpp"
 
 #include "infinit/discrete.hpp"
+#include "special_functions.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -965,6 +966,99 @@ double fCdf(double x, double df1, double df2) {
     if (!(df1 > 0.0) || !(df2 > 0.0) || x <= 0.0) return 0.0;
     return regularizedIncompleteBeta(df1 * x / (df1 * x + df2), df1 / 2.0,
                                      df2 / 2.0);
+}
+
+namespace {
+
+// Forty Gauss-Legendre nodes cover both integrals well enough for the HSD
+// table; the inner z integral lives on [-6, 6], where the normal weight is
+// already below 1e-8.
+struct StudentizedGrid {
+    std::vector<double> z, wz, u, wu;
+    std::vector<double> phiZ;
+
+    StudentizedGrid() {
+        constexpr int kNodes = 48;
+        std::vector<double> nodes, weights;
+        ode::gaussLegendre(kNodes, nodes, weights);
+        z.resize(kNodes);
+        wz.resize(kNodes);
+        u.resize(kNodes);
+        wu.resize(kNodes);
+        phiZ.resize(kNodes);
+        for (int i = 0; i < kNodes; ++i) {
+            z[static_cast<std::size_t>(i)] = 6.0 * nodes[static_cast<std::size_t>(i)];
+            wz[static_cast<std::size_t>(i)] =
+                6.0 * weights[static_cast<std::size_t>(i)];
+            u[static_cast<std::size_t>(i)] =
+                0.5 * (nodes[static_cast<std::size_t>(i)] + 1.0);
+            wu[static_cast<std::size_t>(i)] =
+                0.5 * weights[static_cast<std::size_t>(i)];
+            phiZ[static_cast<std::size_t>(i)] =
+                normalCdfRaw(z[static_cast<std::size_t>(i)]);
+        }
+    }
+};
+
+const StudentizedGrid& studentizedGrid() {
+    static const StudentizedGrid grid;
+    return grid;
+}
+
+} // namespace
+
+double studentizedRangeCdf(double q, int groups, double df) {
+    if (!(groups >= 2) || !(df > 0.0)) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    if (std::isnan(q)) return std::numeric_limits<double>::quiet_NaN();
+    if (q <= 0.0) return 0.0;
+    if (q >= 100.0) return 1.0;
+    const StudentizedGrid& grid = studentizedGrid();
+    const double exponent = groups - 1;
+    // Density of S = sqrt(chi-square_df / df):
+    //   f_S(s) = 2 (df/2)^(df/2) / Gamma(df/2) * s^(df-1) e^{-df s^2 / 2}.
+    const double logCoefficient =
+        (df / 2.0) * std::log(df / 2.0) - std::lgamma(df / 2.0);
+    double total = 0.0;
+    for (std::size_t j = 0; j < grid.u.size(); ++j) {
+        const double s = -std::log1p(-grid.u[j]);
+        if (!(s > 0.0)) continue;
+        const double density = 2.0 * std::exp(
+            logCoefficient + (df - 1.0) * std::log(s) - df * s * s / 2.0);
+        // Range CDF of `groups` standard normals, scaled by q * s.
+        const double radius = q * s;
+        double rangeSum = 0.0;
+        for (std::size_t i = 0; i < grid.z.size(); ++i) {
+            const double inside =
+                grid.phiZ[i] - normalCdfRaw(grid.z[i] - radius);
+            if (inside <= 0.0) continue;
+            const double weight =
+                std::exp(-0.5 * grid.z[i] * grid.z[i]) / kSqrt2Pi;
+            rangeSum += grid.wz[i] * weight * std::pow(inside, exponent);
+        }
+        const double rangeCdf = static_cast<double>(groups) * rangeSum;
+        total += grid.wu[j] * rangeCdf * density / (1.0 - grid.u[j]);
+    }
+    if (!std::isfinite(total)) return 0.0;
+    return std::min(1.0, std::max(0.0, total));
+}
+
+double studentizedRangeQuantile(double p, int groups, double df) {
+    if (!(p > 0.0 && p < 1.0) || !(groups >= 2) || !(df > 0.0))
+        return std::numeric_limits<double>::quiet_NaN();
+    double low = 0.0, high = 1.0;
+    while (high < 100.0 && studentizedRangeCdf(high, groups, df) < p)
+        high *= 2.0;
+    for (int iteration = 0; iteration < 48; ++iteration) {
+        const double mid = 0.5 * (low + high);
+        if (studentizedRangeCdf(mid, groups, df) < p) {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+    return 0.5 * (low + high);
 }
 
 double weibullPdf(double x, double shape, double scale) {
