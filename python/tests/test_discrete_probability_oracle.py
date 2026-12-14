@@ -406,6 +406,67 @@ def test_continuous_distributions_match_scipy(engine: Engine) -> None:
     for name, params, kind, want in cases:
         close(value(topic(engine, name, kind=kind, **params)), want)
 
+    # Survival, moments, the MGF and an interval probability use the same
+    # scipy objects as the densities and CDFs above.
+    extras = [
+        ("prob_normal", dict(x=1.0, mu=0, sigma=1), stats.norm,
+         dict(t=0.1, lower=-1.0, upper=1.0)),
+        ("prob_gamma", dict(x=2.0, shape=3, rate=2),
+         stats.gamma, dict(t=0.1, lower=0.5, upper=1.5)),
+        ("prob_beta", dict(x=0.4, a=2, b=3), stats.beta,
+         dict(t=0.1, lower=0.2, upper=0.6)),
+        ("prob_chi2", dict(x=3.5, df=4), stats.chi2,
+         dict(t=0.1, lower=1.0, upper=3.0)),
+        ("prob_t", dict(x=1.0, df=10), stats.t, dict(lower=-1.0, upper=1.0)),
+        ("prob_f", dict(x=2.0, df1=5, df2=10), stats.f,
+         dict(lower=1.0, upper=3.0)),
+    ]
+    for name, params, dist, probes in extras:
+        args = tuple(params[key] for key in
+                     ("mu", "sigma", "shape", "a", "b", "df", "df1", "df2")
+                     if key in params)
+        # scipy's gamma and F take shape/scale or dfn/dfd positionally; build
+        # the frozen law from the same parameters the workbench receives.
+        if name == "prob_normal":
+            law = dist(params["mu"], params["sigma"])
+        elif name == "prob_gamma":
+            law = dist(params["shape"], scale=1.0 / params["rate"])
+        elif name == "prob_beta":
+            law = dist(params["a"], params["b"])
+        elif name == "prob_chi2":
+            law = dist(params["df"])
+        elif name == "prob_t":
+            law = dist(params["df"])
+        else:
+            law = dist(params["df1"], params["df2"])
+        assert law.mean() == pytest.approx(
+            value(topic(engine, name, kind="mean", **params)), rel=1e-9,
+            abs=1e-12)
+        assert law.var() == pytest.approx(
+            value(topic(engine, name, kind="variance", **params)), rel=1e-9,
+            abs=1e-12)
+        close(value(topic(engine, name, kind="survival", **params)),
+              law.sf(params["x"]))
+        close(value(topic(engine, name, kind="interval",
+                          lower=probes["lower"], upper=probes["upper"],
+                          **params)),
+              law.cdf(probes["upper"]) - law.cdf(probes["lower"]))
+        if name in ("prob_t", "prob_f"):
+            assert not topic(engine, name, kind="mgf", **params)["ok"]
+            continue
+        mgf = ((1.0 - 2.0 * probes["t"]) ** (-params["df"] / 2.0)
+               if name == "prob_chi2"
+               else law.expect(lambda y: np.exp(probes["t"] * y)))
+        close(value(topic(engine, name, kind="mgf", t=probes["t"], **params)),
+              mgf)
+
+    assert not topic(engine, "prob_gamma", shape=3, rate=2, t=3,
+                     kind="mgf")["ok"]
+    assert not topic(engine, "prob_t", df=1, kind="mean")["ok"]
+    assert not topic(engine, "prob_f", df1=5, df2=2, kind="mean")["ok"]
+    assert not topic(engine, "prob_normal", kind="interval",
+                     lower=1.0, upper=1.0)["ok"]
+
 
 def test_markov_stationary_matches_sympy(engine: Engine) -> None:
     result = topic(engine, "prob_markov", matrix="1/2,1/2;1/3,2/3")

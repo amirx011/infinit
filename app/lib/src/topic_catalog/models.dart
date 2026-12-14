@@ -189,7 +189,12 @@ const _pmfCdfChoices = [
 const _normalKindChoices = [
   TopicChoice('pdf', 'topic.choice.pdf'),
   TopicChoice('cdf', 'topic.choice.cdf'),
+  TopicChoice('survival', 'topic.choice.survival'),
   TopicChoice('quantile', 'topic.choice.quantile'),
+  TopicChoice('mean', 'topic.choice.mean'),
+  TopicChoice('variance', 'topic.choice.variance'),
+  TopicChoice('mgf', 'topic.choice.mgf'),
+  TopicChoice('interval', 'topic.choice.interval'),
 ];
 
 const _stirlingKindChoices = [

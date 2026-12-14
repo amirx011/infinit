@@ -1412,3 +1412,18 @@ two-sample test uses the effective `2 n1 n2 / (n1 + n2)` so unequal groups are
 handled. The answer labels the estimate "normal approximation" and the step
 note repeats that it is the planning formula, not an exact noncentral-t power.
 A check keeps the estimate inside `[0, 1]`.
+
+## D-133 — Every continuous law exposes the full measure set
+
+The six continuous workbenches (`prob_normal`, `prob_gamma`, `prob_beta`,
+`prob_chi2`, `prob_t`, `prob_f`) now share one `kind` selector with `pdf`,
+`cdf`, `quantile`, `survival`, `mean`, `variance`, `mgf` and `interval`.
+`survival` is `1 - F(x)`, `interval` is `F(upper) - F(lower)` with the explicit
+`lower`/`upper` keys (beta already uses `a`/`b` for its shape parameters), and
+`mgf` evaluates at `t`. Normal, gamma and chi-square use closed-form MGFs; beta
+integrates `e^{t x} f(x)` with adaptive Gauss–Kronrod, so its answer is numeric.
+Student t and F have no MGF, undefined t moments (`df <= 1`, `df <= 2`) and
+undefined F moments (`df2 <= 2`, `df2 <= 4`) return coded failures
+(`prob.mgf_does_not_exist`, `prob.moment_undefined`), and a gamma/chi-square MGF
+outside its convergence half-line returns `prob.mgf_diverges`. The default
+`kind=cdf` and every existing answer are unchanged.

@@ -11,6 +11,7 @@
 
 #include "topic_common.hpp"
 #include "numeric.hpp"
+#include "calculus_ext.hpp"
 
 #include "infinit/discrete.hpp"
 #include "infinit/probability.hpp"
@@ -20,6 +21,7 @@
 #include <cerrno>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <limits>
 #include <map>
 #include <numeric>

@@ -4988,5 +4988,13 @@
  "check.markov_period_positive": "دورهٔ هر کلاس بسته، اندازهٔ آن کلاس را می‌شمارد.",
  "step.title.power_analysis": "برآورد توان و برنامه‌ریزی حجم نمونه",
  "step.note.power_normal_approximation": "توان از تقریب نرمال آزمون غیرمرکزی، یعنی فرمول استاندارد برنامه‌ریزی، به دست می‌آید و توان دقیق t نیست.",
- "check.power_is_probability": "توان برآوردشده یک احتمال است."
+ "check.power_is_probability": "توان برآوردشده یک احتمال است.",
+ "topic.choice.mgf": "تابع مولد گشتاور",
+ "topic.choice.interval": "احتمال بازه‌ای P(a < X < b)",
+ "topic.field.t": "آرگومان تابع مولد t",
+ "error.prob.mgf_does_not_exist": "این توزیع برای t ناصفر تابع مولد گشتاور ندارد.",
+ "error.prob.mgf_diverges": "تابع مولد گشتاور در این t واگرا می‌شود.",
+ "error.prob.moment_undefined": "این گشتاور برای این پارامترها وجود ندارد.",
+ "topic.field.lower": "کران پایین بازه a",
+ "topic.field.upper": "کران بالای بازه b"
 }

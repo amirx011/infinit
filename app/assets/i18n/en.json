@@ -4988,5 +4988,13 @@
  "check.markov_period_positive": "Each closed-class period divides its class size",
  "step.title.power_analysis": "Estimate power and plan the sample size",
  "step.note.power_normal_approximation": "Power uses the normal approximation to the noncentral test, the standard planning formula; it is not an exact t power.",
- "check.power_is_probability": "The estimated power is a probability"
+ "check.power_is_probability": "The estimated power is a probability",
+ "topic.choice.mgf": "Moment generating function",
+ "topic.choice.interval": "Interval probability P(a < X < b)",
+ "topic.field.t": "MGF argument t",
+ "error.prob.mgf_does_not_exist": "This distribution has no moment generating function for nonzero t.",
+ "error.prob.mgf_diverges": "The moment generating function diverges at this t.",
+ "error.prob.moment_undefined": "That moment does not exist for these parameters.",
+ "topic.field.lower": "Interval lower bound a",
+ "topic.field.upper": "Interval upper bound b"
 }

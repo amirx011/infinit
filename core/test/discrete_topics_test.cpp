@@ -454,6 +454,88 @@ int main() {
             {{"kind", "quantile"}});
     expectNear(r.numericValue, 3.3258345304, 1e-6, "F(5,10) 95% quantile");
 
+    // Every continuous law offers the survival function, its moments, the MGF
+    // where it exists and an interval probability.
+    r = run("prob_normal", {{"x", 1}}, {{"kind", "survival"}});
+    expectNear(r.numericValue, 0.1586552539, 1e-9, "normal survival at 1");
+    r = run("prob_normal", {{"x", 1}, {"lower", -1}, {"upper", 1}},
+            {{"kind", "interval"}});
+    expectNear(r.numericValue, 0.6826894921, 1e-9, "normal P(-1 < X < 1)");
+    r = run("prob_normal", {}, {{"kind", "mean"}});
+    expectNear(r.numericValue, 0, 1e-12, "normal mean");
+    r = run("prob_normal", {}, {{"kind", "variance"}});
+    expectNear(r.numericValue, 1, 1e-12, "normal variance");
+    r = run("prob_normal", {{"t", 0.1}}, {{"kind", "mgf"}});
+    expectNear(r.numericValue, 1.005012521, 1e-9, "normal MGF at 0.1");
+
+    r = run("prob_gamma", {{"x", 2}, {"shape", 3}, {"rate", 2}},
+            {{"kind", "survival"}});
+    expectNear(r.numericValue, 0.2381033056, 1e-9, "gamma survival at 2");
+    r = run("prob_gamma", {{"shape", 3}, {"rate", 2}}, {{"kind", "mean"}});
+    expectNear(r.numericValue, 1.5, 1e-12, "gamma mean");
+    r = run("prob_gamma", {{"shape", 3}, {"rate", 2}}, {{"kind", "variance"}});
+    expectNear(r.numericValue, 0.75, 1e-12, "gamma variance");
+    r = run("prob_gamma", {{"shape", 3}, {"rate", 2}, {"t", 0.1}},
+            {{"kind", "mgf"}});
+    expectNear(r.numericValue, 1.16635078, 1e-8, "gamma MGF at 0.1");
+    r = run("prob_gamma", {{"shape", 3}, {"rate", 2}, {"t", 3}},
+            {{"kind", "mgf"}});
+    expect(!r.ok && r.errorCode == "prob.mgf_diverges",
+           "a gamma MGF beyond the rate diverges");
+
+    r = run("prob_beta", {{"x", 0.4}, {"a", 2}, {"b", 3}},
+            {{"kind", "survival"}});
+    expectNear(r.numericValue, 0.4752, 1e-9, "beta survival at 0.4");
+    r = run("prob_beta", {{"x", 0.4}, {"a", 2}, {"b", 3}, {"lower", 0.2},
+                           {"upper", 0.6}},
+            {{"kind", "interval"}});
+    expectNear(r.numericValue, 0.64, 1e-12, "beta interval probability");
+    r = run("prob_beta", {{"a", 2}, {"b", 3}}, {{"kind", "mean"}});
+    expectNear(r.numericValue, 0.4, 1e-12, "beta mean");
+    r = run("prob_beta", {{"a", 2}, {"b", 3}}, {{"kind", "variance"}});
+    expectNear(r.numericValue, 0.04, 1e-12, "beta variance");
+    r = run("prob_beta", {{"a", 2}, {"b", 3}, {"t", 0.1}},
+            {{"kind", "mgf"}});
+    expectNear(r.numericValue, 1.041019349, 1e-8, "beta MGF by quadrature");
+
+    r = run("prob_chi2", {{"x", 3.5}, {"df", 4}}, {{"kind", "survival"}});
+    expectNear(r.numericValue, 0.4778783445, 1e-9, "chi-square survival");
+    r = run("prob_chi2", {{"df", 4}}, {{"kind", "mean"}});
+    expectNear(r.numericValue, 4, 1e-12, "chi-square mean");
+    r = run("prob_chi2", {{"df", 4}}, {{"kind", "variance"}});
+    expectNear(r.numericValue, 8, 1e-12, "chi-square variance");
+    r = run("prob_chi2", {{"df", 4}, {"t", 0.1}}, {{"kind", "mgf"}});
+    expectNear(r.numericValue, 1.5625, 1e-12, "chi-square MGF");
+
+    r = run("prob_t", {{"df", 10}}, {{"kind", "mean"}});
+    expectNear(r.numericValue, 0, 1e-12, "t mean");
+    r = run("prob_t", {{"df", 10}}, {{"kind", "variance"}});
+    expectNear(r.numericValue, 1.25, 1e-12, "t variance");
+    r = run("prob_t", {{"x", 1}, {"df", 10}}, {{"kind", "survival"}});
+    expectNear(r.numericValue, 0.1704465662, 1e-7, "t survival at 1");
+    r = run("prob_t", {{"df", 1}}, {{"kind", "mean"}});
+    expect(!r.ok && r.errorCode == "prob.moment_undefined",
+           "the Cauchy mean is undefined");
+    r = run("prob_t", {{"df", 10}}, {{"kind", "mgf"}});
+    expect(!r.ok && r.errorCode == "prob.mgf_does_not_exist",
+           "Student t has no MGF");
+
+    r = run("prob_f", {{"df1", 5}, {"df2", 10}}, {{"kind", "mean"}});
+    expectNear(r.numericValue, 1.25, 1e-12, "F mean");
+    r = run("prob_f", {{"df1", 5}, {"df2", 10}}, {{"kind", "variance"}});
+    expectNear(r.numericValue, 1.354166667, 1e-9, "F variance");
+    r = run("prob_f", {{"df1", 5}, {"df2", 2}}, {{"kind", "mean"}});
+    expect(!r.ok && r.errorCode == "prob.moment_undefined",
+           "an F mean needs df2 > 2");
+    r = run("prob_f", {{"df1", 5}, {"df2", 10}}, {{"kind", "mgf"}});
+    expect(!r.ok && r.errorCode == "prob.mgf_does_not_exist",
+           "the F MGF does not exist");
+
+    r = run("prob_normal", {{"lower", 1}, {"upper", 1}},
+            {{"kind", "interval"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an empty interval is refused");
+
     // A quantile at the end of the unit interval is a limit, not a number;
     // an unknown selector is a bad request, never silently a CDF.
     r = run("prob_gamma", {{"x", 0}}, {{"kind", "quantile"}});
