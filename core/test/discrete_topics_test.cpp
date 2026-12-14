@@ -107,6 +107,25 @@ int main() {
     expect(plain(r).find("23") != std::string::npos &&
                plain(r).find("105") != std::string::npos,
            "CRT gives x = 23 mod 105");
+    expect(r.steps.size() == 3,
+           "the default CRT shows the read step and two merges");
+    expect(checkPassed(r, "check.discrete_crt_solution") &&
+               checkPassed(r, "check.discrete_crt_modulus"),
+           "the CRT residue satisfies every congruence");
+
+    r = run("discrete_crt", {}, {{"moduli", "4,6"}, {"residues", "2,4"}});
+    expect(r.ok && plain(r) == "x \u2261 10 (mod 12)",
+           "a non-coprime solvable CRT gives x = 10 mod 12");
+    expect(r.steps.size() == 2 && r.steps[1].math &&
+               ode::toPlain(r.steps[1].math).find("gcd(4, 6) = 2") !=
+                   std::string::npos,
+           "the non-coprime merge shows the gcd and inverse");
+
+    r = run("discrete_crt", {}, {{"moduli", "4,6"}, {"residues", "1,2"}});
+    expect(!r.ok && r.errorCode == "inconsistent_congruences",
+           "a contradictory CRT is refused with a reason");
+    expect(r.errorDetail.find("gcd = 2") != std::string::npos,
+           "the contradiction names the gcd");
 
     r = run("discrete_modinv", {{"a", 3}, {"m", 11}});
     expect(r.ok && plain(r) == "4", "3^-1 mod 11 = 4");

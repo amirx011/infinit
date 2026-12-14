@@ -130,8 +130,20 @@ def test_number_theory_matches_sympy(engine: Engine) -> None:
     assert exact(topic(engine, "discrete_phi", n=36)) == sp.totient(36)
     assert exact(topic(engine, "discrete_modinv", a=3, m=11)) == 4
 
-    crt = text_of(topic(engine, "discrete_crt", moduli="3,5,7", residues="2,3,2"))
-    assert crt == "x \u2261 23 (mod 105)"
+    from sympy.ntheory.modular import crt as sympy_crt
+
+    expected, modulus = sympy_crt([3, 5, 7], [2, 3, 2])
+    assert text_of(topic(engine, "discrete_crt", moduli="3,5,7",
+                          residues="2,3,2")) == f"x \u2261 {expected} (mod {modulus})"
+
+    expected, modulus = sympy_crt([4, 6], [2, 4], check=True)
+    noncoprime = topic(engine, "discrete_crt", moduli="4,6", residues="2,4")
+    check(noncoprime)
+    assert f"x \u2261 {expected} (mod {modulus})" in text_of(noncoprime)
+
+    broken = topic(engine, "discrete_crt", moduli="4,6", residues="1,2")
+    assert not broken["ok"]
+    assert broken["error_code"] == "inconsistent_congruences"
 
 
 def test_boolean_matches_truth_table(engine: Engine) -> None:

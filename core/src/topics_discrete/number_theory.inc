@@ -20,10 +20,6 @@ Result crtTopic(const TopicRequest& req) {
         if (moduli[i].n <= 0) return codedFailure("bad_arguments");
         equations.push_back(Congruence{residues[i].n, moduli[i].n});
     }
-    Congruence solution;
-    if (!infinit::discrete::solveGeneralCRT(equations, &solution)) {
-        return codedFailure("bad_arguments");
-    }
     std::string system;
     for (std::size_t i = 0; i < equations.size(); ++i) {
         if (i) system += ", ";
@@ -32,12 +28,81 @@ Result crtTopic(const TopicRequest& req) {
     }
     addStep(r, "step.title.read_the_inputs", Sym(system),
             "step.note.standard_definition");
-    answerText(r, "x \u2261 " + std::to_string(solution.rem) + " (mod " +
-                      std::to_string(solution.mod) + ")",
-               "x \\equiv " + std::to_string(solution.rem) + " \\pmod{" +
-                   std::to_string(solution.mod) + "}");
-    addCheck(r, "check.values_are_consistent", solution.mod > 0, "", "{}",
-             "modulus " + std::to_string(solution.mod));
+
+    // Merge the congruences pairwise.  The running modulus is the lcm of the
+    // moduli seen so far; a pair is solvable exactly when gcd(M, m) divides
+    // r - R.  Keeping the merge here lets each inverse be shown as a step.
+    long long M = equations[0].mod;
+    long long R = ((equations[0].rem % M) + M) % M;
+    for (std::size_t i = 1; i < equations.size(); ++i) {
+        const long long m = equations[i].mod;
+        const long long residue = ((equations[i].rem % m) + m) % m;
+        const long long g = std::gcd(M, m);
+        const __int128 delta =
+            static_cast<__int128>(residue) - static_cast<__int128>(R);
+        if (delta % g != 0) {
+            Result fail = codedFailure("inconsistent_congruences");
+            fail.errorDetail =
+                "x = " + std::to_string(R) + " (mod " + std::to_string(M) +
+                ") and x = " + std::to_string(residue) + " (mod " +
+                std::to_string(m) + ") differ by " +
+                std::to_string(static_cast<long long>(delta)) +
+                ", which is not a multiple of gcd = " + std::to_string(g);
+            return fail;
+        }
+        const long long Mg = M / g;
+        const long long mg = m / g;
+        long long inverse = 0, coefficient = 0, gcdValue = 0;
+        if (!infinit::discrete::extendedGcd(Mg, mg, &gcdValue, &inverse,
+                                            &coefficient) ||
+            gcdValue != 1) {
+            return codedFailure("integer_overflow");
+        }
+        inverse %= mg;
+        if (inverse < 0) inverse += mg;
+        __int128 coeff = delta / g;
+        coeff %= mg;
+        if (coeff < 0) coeff += mg;
+        __int128 k = (coeff * static_cast<__int128>(inverse)) % mg;
+        if (k < 0) k += mg;
+        const __int128 lcm = static_cast<__int128>(Mg) * m;
+        if (lcm > std::numeric_limits<long long>::max()) {
+            return codedFailure("integer_overflow");
+        }
+        __int128 merged = (static_cast<__int128>(R) + k * M) % lcm;
+        if (merged < 0) merged += lcm;
+
+        addStep(r, "step.title.discrete_crt_merge",
+                Sym("gcd(" + std::to_string(M) + ", " + std::to_string(m) +
+                    ") = " + std::to_string(g) + ", inverse of " +
+                    std::to_string(Mg) + " mod " + std::to_string(mg) +
+                    " = " + std::to_string(inverse) + ", x = " +
+                    std::to_string(static_cast<long long>(merged)) +
+                    " (mod " + std::to_string(static_cast<long long>(lcm)) +
+                    ")"),
+                "step.note.discrete_crt_merge");
+        M = static_cast<long long>(lcm);
+        R = static_cast<long long>(merged);
+    }
+
+    // The same system through the library must agree with the traced merge.
+    Congruence solution;
+    if (!infinit::discrete::solveGeneralCRT(equations, &solution)) {
+        return codedFailure("inconsistent_congruences");
+    }
+    const bool agrees = solution.rem == R && solution.mod == M;
+    bool satisfies = agrees;
+    for (const auto& equation : equations) {
+        const long long residue =
+            ((equation.rem % equation.mod) + equation.mod) % equation.mod;
+        if (R % equation.mod != residue) satisfies = false;
+    }
+    answerText(r, "x \u2261 " + std::to_string(R) + " (mod " +
+                      std::to_string(M) + ")",
+               "x \\equiv " + std::to_string(R) + " \\pmod{" +
+                   std::to_string(M) + "}");
+    addCheck(r, "check.discrete_crt_solution", satisfies);
+    addCheck(r, "check.discrete_crt_modulus", agrees && M > 0);
     return r;
 }
 
