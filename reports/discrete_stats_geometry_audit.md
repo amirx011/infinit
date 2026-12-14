@@ -460,7 +460,7 @@ the history of each gap remains visible.
 | `prob_markov` | Exposes exact `P^k`, an optional initial distribution evolved to `initial P^k`, closed-class periods and the absorbing-chain block `N`, `B` and expected steps. | `626d848` |
 | `prob_ztest`/`ttest`/`ttest2` | Print normal-approximation power at the observed effect and the sample size needed for 80% power; the z-test uses the known sigma, and two-sample planning is per group. | `626d848` |
 | Continuous distributions | Add `survival`, `mean`, `variance`, `mgf` and `interval` to normal, gamma, beta, chi-square, Student t and F, with coded undefined moments and divergent/nonexistent MGFs. | `db35934` |
-| Binomial/Poisson normal approximation | `kind=normal_approx` with a `correction` switch and a `tail` selector, printing the half-step-adjusted z. | pending |
+| Binomial/Poisson normal approximation | `kind=normal_approx` with a `correction` switch and a `tail` selector, printing the half-step-adjusted z. | `1828abd` |
 
 ### Gate after these landings
 
