@@ -409,3 +409,84 @@ capability that is more complete than the plan assumed is 3D rotation
 single-observation statistics answer, the empty-input/default ambiguity, the
 `.inc` i18n blind spot, and the total absence of oracle coverage for discrete
 and probability.
+
+---
+
+## Appendix — Phase 1 progress
+
+This appendix records what has landed since the audit, with the commit that
+made each change. The Phase 0 sections above stay as the baseline snapshot, so
+the history of each gap remains visible.
+
+### Wrong answers and contract defects (§7.1–7.6)
+
+| Item | Change | Commit |
+| --- | --- | --- |
+| `prob_describe` one observation | `data` with fewer than two values fails with `bad_arguments`; no `s = 0` answer. | `27e8751` |
+| Empty vs default | Explicit empty `data`/`list`/`matrix`/`points`/`table`/`edges` is invalid (`bad_arguments` or `geom_bad_data`); an absent key still uses the topic default. Docs and the shared `TopicRequest` contract state the rule. | `ca2aa95` |
+| `geom_surface_curves` zero steps | The definition/read step and the normal/geodesic derivation steps are emitted. | `27e8751` |
+| Missing error codes | `error.geom_nonconvex_window`, `error.geom_self_intersecting_polygon`, `error.invalid_number`, `error.missing_argument` are localized in EN and FA. | `27e8751` |
+| i18n guard blind spot | L2 now scans `.inc` fragments and `codedFailure`/`failCode`/`EngineError` literals, not only `.cpp` files and `errorCode = "..."`. | `27e8751` |
+
+### Verification gaps (§7.7–7.9)
+
+- `python/tests/test_discrete_probability_oracle.py` now covers all 42
+  `discrete_*` and `prob_*` ids with SymPy, SciPy, NumPy and NetworkX oracles
+  (15 tests in the first landing, 17 now). This closes the "no oracle at all"
+  gap.
+- The recurrence check substitutes the returned sequence back into the
+  recurrence and evaluates the closed form numerically; the MGF check verifies
+  `M(0) = 1`.
+- Boolean minimal forms are verified by re-parsing the emitted expression and
+  comparing it row by row with the input formula.
+
+### Feature work landed
+
+| Topic | What is now exposed | Commit |
+| --- | --- | --- |
+| `discrete_recurrence` | The consistency check is a real substitution of the returned term, not a constant `true`. | `5de3d53` |
+| `prob_mgf` | `M(0) = 1` is checked as the definition requires. | `5de3d53` |
+| `discrete_relation` | Violating pairs, Warshall closure, equivalence classes, Hasse covers, minimal/maximal/least/greatest, lattice test; three real checks; four steps. | `5de3d53` |
+| `discrete_crt` | Non-coprime systems merge with the extended Euclidean algorithm, one step per merge showing `gcd` and the inverse; contradictory systems return `inconsistent_congruences` with the offending residues and gcd; `check.discrete_crt_solution` and `check.discrete_crt_modulus` verify the result. | `1ec70b7` |
+| `discrete_boolean` | Canonical DNF/CNF, exact minimum SOP **and** POS by Quine–McCluskey, Gray-code Karnaugh map for up to four variables, and an optional `formula2` equivalence check whose first differing row is the counter-example. Minimal forms are re-parsed and checked against the truth table. | `72c5d5c` |
+
+### Gate after these landings
+
+`INFINIT_RECOGNIZER=1 ./scripts/run_tests.sh` with
+`LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib`:
+
+| Gate | Baseline (§2) | Now |
+| --- | --- | --- |
+| Native `ctest` | 277/277 | **277/277** |
+| Python `pytest` | 806 passed, 5 skipped | **823 passed, 5 skipped** |
+| ODE oracle | 68 passed, 1 skipped | **68 passed, 1 skipped** |
+| LaTeX oracle | 324/324 | **324/324** |
+| Flutter | 695 passed, 13 skipped | **695 passed, 13 skipped** |
+| Audits | 10/10 | **10/10** |
+
+No count dropped.
+
+### Still open in Phase 1
+
+- `discrete_recurrence`: polynomial/exponential forcing, complex roots of order
+  greater than two, Master theorem and Akra–Bazzi.
+- `discrete_stirling`: recurrence table and the falling/rising-factorial
+  identity (kind and sign selectors exist).
+- `discrete_partitions`: distinct/odd/at-most-k restrictions and Ferrers
+  diagrams.
+- `discrete_isprime`/`factorize`: state the 64-bit limit in the output and add
+  Carmichael/pseudoprime notes; arbitrary precision remains absent.
+- `discrete_graph_paths`/`graph_structure`: BFS/DFS/Bellman–Ford/Floyd–Warshall
+  trace tables, Prim and residual/min-cut output.
+- `prob_describe`: quartile-definition selector, five-number summary, fences,
+  skewness/kurtosis, frequency table, z-scores and histogram binning.
+- Distribution workbenches: survival, mean, variance, mgf and interval
+  probability for every family; continuity correction.
+- Statistical tests: sidedness, Welch/pooled, paired t, effect size, power;
+  chi-square expected tables and low-count warnings; the full ANOVA table;
+  regression standard errors/t/R²/adj-R²/intervals; automatic z-vs-t and
+  proportion/variance intervals.
+- `prob_markov`: n-step powers, periodicity, absorption analysis.
+- Geometry: general B-splines/NURBS, both SSA solutions, lines of curvature,
+  Dupin indicatrix, Meusnier/Euler cards, closed-form geodesics on the sphere
+  and cylinder.
