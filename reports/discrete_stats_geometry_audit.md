@@ -242,7 +242,7 @@ intent.
 | `prob_tests_variance` | absent | — |
 | `prob_nonparametric` | partial | Spearman via `prob_correlation`; no Wilcoxon/Mann–Whitney/Kruskal–Wallis/KS/Kendall. |
 | `prob_power` | absent | — |
-| `prob_regression_multiple` | partial | `multipleLinearRegression` is implemented but not exposed. |
+| `prob_regression_multiple` | **present** | `prob_regression_multiple` exposes `multipleLinearRegression` behind `task` ∈ `fit`, `tests`, `vif`, `poly`, `logistic`, with a design matrix in `x`, a response in `y`, a polynomial `degree` and an exact `alpha`. `fit` reports the coefficients, R², adjusted R², the residual standard error, the overall F and the residuals; `tests` adds the coefficient t-tests and the t-quantile intervals; `vif` regresses each predictor on the others; `poly` fits the requested degree on the first column; `logistic` runs IRLS by weighted normal equations. The certificates are independent of the factorisation: every design column must be orthogonal to the residual, the residuals must sum to zero, R² must match `1 - SSE/Syy`, the polynomial residual must be orthogonal to every power of x, and the logistic score equations `Xᵀ(y - μ)` must vanish. Coefficients are numeric by nature (`closedForm = false`); a rank-deficient design, an all-zero or all-one binary response, and a non-convergent IRLS are `not_evaluable`, malformed input is `bad_arguments`, and the design is capped at 200 observations and 6 predictors. |
 | `prob_bayes_inference` | partial | Exact single-update Bayes; no conjugate families or credible intervals. |
 | `prob_bootstrap` | absent | — |
 | `prob_monte_carlo` | absent | — |

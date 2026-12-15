@@ -3309,3 +3309,167 @@ def test_proportion_refuses_invalid_input(engine: Engine) -> None:
         {"test": "two_proportion", "successes": "11", "n": "10"},
     ):
         assert not topic(engine, "prob_tests_proportion", **params)["ok"], params
+
+
+# ------------------------------------------------------- multiple regression
+
+
+def _coefficients(text: str) -> list[float]:
+    body = text.split("b = (", 1)[1].split(")", 1)[0]
+    return [float(token) for token in body.split(",")]
+
+
+def _regression_design() -> tuple[np.ndarray, np.ndarray]:
+    x = np.array([[1, 2], [2, 1], [2, 3], [3, 2], [3, 4], [4, 3], [4, 5], [5, 4]],
+                 dtype=float)
+    y = np.array([0, 1, 1, 0, 1, 0, 1, 1], dtype=float)
+    return x, y
+
+
+def test_multiple_regression_matches_statsmodels(engine: Engine) -> None:
+    import statsmodels.api as sm
+
+    x, y = _regression_design()
+    reference = sm.OLS(y, sm.add_constant(x)).fit()
+    result = topic(engine, "prob_regression_multiple")
+    check(result)
+    assert not result["closed_form"]
+    coefficients = _coefficients(text_of(result))
+    for got, want in zip(coefficients, reference.params):
+        close(got, float(want), 1e-6)
+    close(_numeric_answer(result), float(reference.rsquared), 1e-8)
+    steps = _steps(result)
+    assert "adjusted R^2 = %.6f" % float(reference.rsquared_adj) in \
+        result["functions"][0]
+    residual_se = float(np.sqrt(reference.mse_resid))
+    assert "%.6f" % residual_se in steps["step.title.reg_fit"]
+    f_statistic = float(reference.fvalue)
+    f_p = float(reference.f_pvalue)
+    assert "F = %.5f" % f_statistic in result["functions"][1]
+    assert "%.8f" % f_p in result["functions"][1]
+
+
+def test_multiple_regression_coefficient_tests_match_statsmodels(engine: Engine) -> None:
+    import statsmodels.api as sm
+
+    x, y = _regression_design()
+    reference = sm.OLS(y, sm.add_constant(x)).fit()
+    for alpha in (0.05, 0.10):
+        result = topic(engine, "prob_regression_multiple", task="tests",
+                       alpha=str(alpha))
+        check(result)
+        steps = _steps(result)
+        rows = [line for line in steps["step.title.reg_tests"].splitlines()
+                if line.strip().startswith("b_")]
+        assert len(rows) == 3
+        for j, row in enumerate(rows):
+            fields = dict(part.split(" = ") for part in row.split(", ")[1:])
+            fields = {key.strip(): value for key, value in fields.items()}
+            close(float(row.split("=")[1].split(",")[0]), float(reference.params[j]), 1e-6)
+            close(float(fields["se"]), float(reference.bse[j]), 1e-5)
+            close(float(fields["t"]), float(reference.tvalues[j]), 1e-5)
+            close(float(fields["p"]), float(reference.pvalues[j]), 1e-4)
+        critical = float(stats.t.ppf(1 - alpha / 2, reference.df_resid))
+        assert "critical t = %.5f" % critical in result["functions"]
+        close(float(result["functions"][0].split(" = ")[1]), critical, 1e-6)
+        assert "alpha = %s" % sp.Rational(str(alpha)) in \
+            steps["step.title.reg_intervals"]
+
+
+def test_multiple_regression_f_test_matches_scipy(engine: Engine) -> None:
+    x, y = _regression_design()
+    design = np.column_stack([np.ones(len(y)), x])
+    beta, *_ = np.linalg.lstsq(design, y, rcond=None)
+    residual = y - design @ beta
+    sse = float(residual @ residual)
+    syy = float(((y - y.mean()) ** 2).sum())
+    r_squared = 1 - sse / syy
+    df1, df2 = 2, len(y) - 3
+    f_statistic = (r_squared / df1) / ((1 - r_squared) / df2)
+    reference = float(stats.f.sf(f_statistic, df1, df2))
+    result = topic(engine, "prob_regression_multiple")
+    check(result)
+    assert "p = %.8f" % reference in result["functions"][1]
+    close(_numeric_answer(result), r_squared, 1e-8)
+
+
+def test_multiple_regression_vif_matches_statsmodels(engine: Engine) -> None:
+    from statsmodels.stats.outliers_influence import variance_inflation_factor
+    import statsmodels.api as sm
+
+    x, y = _regression_design()
+    design = sm.add_constant(x)
+    reference = [variance_inflation_factor(design, j) for j in (1, 2)]
+    result = topic(engine, "prob_regression_multiple", task="vif")
+    check(result)
+    steps = _steps(result)
+    for j, want in enumerate(reference, start=1):
+        assert "x_%d: R^2" % j in steps["step.title.reg_vif"]
+        close(float(steps["step.title.reg_vif"].split(
+            "x_%d: R^2 = " % j)[1].split(",")[0]),
+              1 - 1 / want, 1e-6)
+        close(float(steps["step.title.reg_vif"].split(
+            "x_%d: R^2" % j)[1].split("VIF = ")[1].split("\n")[0]), want, 1e-5)
+
+
+def test_multiple_regression_polynomial_matches_numpy(engine: Engine) -> None:
+    x, y = _regression_design()
+    column = x[:, 0]
+    for degree in (2, 3):
+        result = topic(engine, "prob_regression_multiple", task="poly",
+                       x=";".join(str(int(value)) for value in column),
+                       y=",".join(str(int(value)) for value in y),
+                       degree=str(degree))
+        check(result)
+        reference = np.polyfit(column, y, degree)
+        got = _coefficients(text_of(result))
+        # The engine prints the intercept first; polyfit prints the highest
+        # power first.
+        for value, want in zip(got, reference[::-1]):
+            close(value, float(want), 1e-5)
+        design = np.column_stack([column ** power
+                                  for power in range(degree + 1)])
+        beta, *_ = np.linalg.lstsq(design, y, rcond=None)
+        residual = y - design @ beta
+        r_squared = 1 - float(residual @ residual) / float(((y - y.mean()) ** 2).sum())
+        close(_numeric_answer(result), r_squared, 1e-6)
+
+
+def test_multiple_regression_logistic_matches_statsmodels(engine: Engine) -> None:
+    import statsmodels.api as sm
+
+    x, y = _regression_design()
+    reference = sm.Logit(y, sm.add_constant(x)).fit(disp=False)
+    result = topic(engine, "prob_regression_multiple", task="logistic")
+    check(result)
+    coefficients = _coefficients(_steps(result)["step.title.reg_logistic"])
+    for got, want in zip(coefficients, reference.params):
+        close(got, float(want), 1e-4)
+    close(_numeric_answer(result), -2.0 * float(reference.llf), 1e-5)
+    odds = _steps(result)["step.title.reg_odds"]
+    for j, want in enumerate(np.exp(reference.params[1:]), start=1):
+        close(float(odds.split("x_%d: " % j)[1].split("\n")[0]), float(want), 1e-4)
+    assert result["warnings"] == ["warning.reg_logistic_numeric"]
+    # The reported coefficients must reproduce the fitted probabilities.
+    mu = 1 / (1 + np.exp(-(sm.add_constant(x) @ np.array(coefficients))))
+    deviance = -2 * float((y * np.log(mu) + (1 - y) * np.log(1 - mu)).sum())
+    close(_numeric_answer(result), deviance, 1e-6)
+
+
+def test_multiple_regression_refuses_invalid_designs(engine: Engine) -> None:
+    for params in (
+        {"task": "bogus"},
+        {"x": "1,2;3"},
+        {"y": "1,2,3,4,5,6,7,8,9"},
+        {"x": "1;2", "y": "1,2"},
+        {"x": "1,2,3,4,5,6,7;1,2,3,4,5,6,7;1,2,3,4,5,6,7",
+         "y": "1,2,3"},
+        {"task": "poly", "degree": "0"},
+        {"task": "poly", "degree": "9"},
+        {"task": "logistic", "y": "0,1,2,0,1,0,1,1"},
+        {"task": "logistic", "y": "1,1,1,1,1,1,1,1"},
+        {"task": "vif", "x": "1,2;2,4;3,6;4,8;5,10", "y": "1,2,3,4,5"},
+        {"alpha": "0"},
+        {"alpha": "2"},
+    ):
+        assert not topic(engine, "prob_regression_multiple", **params)["ok"], params

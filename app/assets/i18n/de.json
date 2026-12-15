@@ -3694,5 +3694,14 @@
  "topic.field.p0": "Nullanteil p0",
  "topic.field.successes2": "Erfolge (zweite Stichprobe)",
  "topic.field.n2": "Zweiter Stichprobenumfang",
- "topic.field.discordant": "Diskordante Paare"
+ "topic.field.discordant": "Diskordante Paare",
+ "topic.prob_regression_multiple.title": "Multiple Regression",
+ "topic.prob_regression_multiple.blurb": "Gewöhnliche kleinste Quadrate auf einem kleinen Design mit Koeffiziententests, globalem F, Varianzinflationsfaktoren, polynomialer Regression und logistischer Regression über IRLS; die Koeffizienten sind numerisch und jede Anpassung wird über die Normalgleichungen geprüft.",
+ "topic.choice.reg_fit": "Anpassung",
+ "topic.choice.reg_tests": "Koeffiziententests",
+ "topic.choice.reg_vif": "Kollinearität (VIF)",
+ "topic.choice.reg_poly": "Polynom",
+ "topic.choice.reg_logistic": "Logistisch",
+ "topic.field.predictors": "Prädiktoren",
+ "topic.field.response": "Zielgröße"
 }

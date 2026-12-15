@@ -3694,5 +3694,14 @@
  "topic.field.p0": "Нулевая доля p0",
  "topic.field.successes2": "Успехи (вторая выборка)",
  "topic.field.n2": "Объём второй выборки",
- "topic.field.discordant": "Несогласованные пары"
+ "topic.field.discordant": "Несогласованные пары",
+ "topic.prob_regression_multiple.title": "Множественная регрессия",
+ "topic.prob_regression_multiple.blurb": "Обычный метод наименьших квадратов на небольшом плане с тестами коэффициентов, общим F, факторами инфляции дисперсии, полиномиальной регрессией и логистической регрессией через IRLS; коэффициенты численные, и каждая подгонка проверяется нормальными уравнениями.",
+ "topic.choice.reg_fit": "Подгонка",
+ "topic.choice.reg_tests": "Тесты коэффициентов",
+ "topic.choice.reg_vif": "Коллинеарность (VIF)",
+ "topic.choice.reg_poly": "Полиномиальная",
+ "topic.choice.reg_logistic": "Логистическая",
+ "topic.field.predictors": "Предикторы",
+ "topic.field.response": "Отклик"
 }

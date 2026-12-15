@@ -52,6 +52,11 @@ static bool hasFn(const ode::Result& r, const std::string& entry) {
            r.functions.end();
 }
 
+static bool hasWarning(const ode::Result& r, const std::string& key) {
+    return std::find(r.warnings.begin(), r.warnings.end(), key) !=
+           r.warnings.end();
+}
+
 int main() {
     // ------------------------------------------------------------ combinatorics
     ode::Result r = run("discrete_combinations", {{"n", 10}, {"k", 3}});
@@ -1854,6 +1859,98 @@ int main() {
              {"successes2", "0"}, {"n2", "10"}});
     expect(!r.ok && r.errorCode == "not_evaluable",
            "two all-zero samples have no pooled variance");
+
+    // ------------------------------------------------ multiple regression
+    r = run("prob_regression_multiple");
+    expect(r.ok && !r.closedForm && r.hasNumeric,
+           "the regression answers numerically, not as a closed form");
+    expect(plain(r).rfind("b = (0.175, -0.05, 0.2)", 0) == 0,
+           "the design 1,2 .. 5,4 with y = 0,1,1,0,1,0,1,1 gives b = (0.175, -0.05, 0.2)");
+    expectNear(r.numericValue, 0.1866666667, 1e-8,
+               "the multiple regression R^2 is 0.1867");
+    expect(r.steps.size() >= 5,
+           "the fit reports the model, coefficients, quality, F and residuals");
+    expect(checkPassed(r, "check.reg_normal_equations") &&
+               checkPassed(r, "check.reg_residual_sum") &&
+               checkPassed(r, "check.reg_r_squared"),
+           "the coefficients solve the normal equations and the residuals sum to zero");
+    expect(hasFn(r, "adjusted R^2 = -0.138667"),
+           "the adjusted R^2 is reported for the five residual degrees of freedom");
+
+    r = run("prob_regression_multiple", {}, {{"task", "tests"}});
+    expect(r.ok && !r.closedForm &&
+               plain(r).find("t-tests for 3 coefficients with df = 5") == 0,
+           "the coefficient tests answer with the t-table");
+    expect(r.steps.size() >= 4 && hasFn(r, "critical t = 2.57058"),
+           "df = 5 at alpha = 0.05 gives the critical t = 2.5706");
+    expect(checkPassed(r, "check.reg_se_positive") &&
+               checkPassed(r, "check.reg_t_statistic"),
+           "every standard error is positive and t = b/se holds");
+
+    r = run("prob_regression_multiple", {}, {{"task", "vif"}});
+    expect(r.ok && checkPassed(r, "check.reg_vif"),
+           "the default design is not collinear and every VIF is at least one");
+    r = run("prob_regression_multiple", {},
+            {{"task", "vif"}, {"x", "1,2;2,4;3,6;4,8;5,10"},
+             {"y", "1,2,3,4,5"}});
+    expect(!r.ok && r.errorCode == "not_evaluable",
+           "an exactly collinear design has an undefined VIF");
+
+    r = run("prob_regression_multiple", {}, {{"task", "poly"}});
+    expect(r.ok && r.hasNumeric,
+           "the polynomial fit answers numerically");
+    expect(plain(r).rfind("b = (0.166667, 0.25, -0.0277778)", 0) == 0,
+           "the quadratic fit of the default data is 1/6 + x/4 - x^2/36");
+    expectNear(r.numericValue, 0.0518518519, 1e-8,
+               "the quadratic R^2 is 0.0519");
+    expect(checkPassed(r, "check.reg_polynomial_fit"),
+           "the polynomial residual is orthogonal to every power of x");
+
+    r = run("prob_regression_multiple", {}, {{"task", "poly"}, {"degree", "3"}});
+    expect(r.ok && plain(r).rfind("b = (-2.83333, 4.25, -1.52778, 0.166667)", 0) == 0,
+           "the cubic fit adds the x^3 term");
+    expect(checkPassed(r, "check.reg_r_squared"),
+           "the cubic R^2 also stays inside [0, 1]");
+
+    r = run("prob_regression_multiple", {}, {{"task", "logistic"}});
+    expect(r.ok && r.hasNumeric,
+           "the logistic fit answers numerically through IRLS");
+    expect(plain(r).rfind("b = (-1.62866, -0.258109, 1.01282)", 0) == 0,
+           "the logistic coefficients are the IRLS fixed point");
+    expectNear(r.numericValue, 8.9662751, 1e-6,
+               "the logistic deviance is 8.9663");
+    expect(checkPassed(r, "check.reg_logistic_gradient") &&
+               checkPassed(r, "check.reg_logistic_deviance"),
+           "the logistic score equations vanish and the deviance is non-negative");
+    expect(hasWarning(r, "warning.reg_logistic_numeric"),
+           "the iterative logistic fit says it is numeric");
+
+    // Refusals.
+    r = run("prob_regression_multiple", {}, {{"task", "bogus"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown regression task is refused");
+    r = run("prob_regression_multiple", {}, {{"x", "1,2;3"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a ragged design matrix is refused");
+    r = run("prob_regression_multiple", {},
+            {{"y", "1,2,3,4,5,6,7,8,9"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a response whose length differs from the design is refused");
+    r = run("prob_regression_multiple", {},
+            {{"x", "1;2"}, {"y", "1,2"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "two observations cannot fit an intercept and a slope");
+    r = run("prob_regression_multiple", {}, {{"task", "poly"}, {"degree", "0"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a polynomial of degree zero is refused");
+    r = run("prob_regression_multiple", {},
+            {{"task", "logistic"}, {"y", "0,1,2,0,1,0,1,1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "the logistic response must be binary");
+    r = run("prob_regression_multiple", {},
+            {{"task", "logistic"}, {"y", "0,0,0,0,0,0,0,0"}});
+    expect(!r.ok && r.errorCode == "not_evaluable",
+           "an all-zero logistic response has no finite MLE");
 
     // ------------------------------------------------------------ conditioning
     r = run("prob_bayes");

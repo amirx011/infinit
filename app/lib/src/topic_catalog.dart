@@ -5962,6 +5962,23 @@ final kTopicCatalog = <String, TopicSpec>{
       'efficiency = 5/6 for S^2 with six observations',
     ],
   ),
+  'prob_regression_multiple': TopicSpec(
+    id: 'prob_regression_multiple',
+    icon: Icons.multiline_chart_rounded,
+    fields: [
+      _choiceFieldWithKey('task', 'fit', _regressionTaskChoices, 'topic.field.task'),
+      _textFieldWithKey('x', '1,2;2,1;2,3;3,2;3,4;4,3;4,5;5,4',
+                        'topic.field.predictors'),
+      _textFieldWithKey('y', '0,1,1,0,1,0,1,1', 'topic.field.response'),
+      _numField('degree', '2'),
+      _numField('alpha', '0.05'),
+    ],
+    examples: [
+      'two predictors, b = (0.175, -0.05, 0.2), R^2 = 0.1867',
+      't-tests and the overall F on five residual degrees of freedom',
+      'logistic IRLS with deviance 8.9663',
+    ],
+  ),
   'prob_tests_proportion': TopicSpec(
     id: 'prob_tests_proportion',
     icon: Icons.rule_rounded,

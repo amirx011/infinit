@@ -19,7 +19,7 @@
 /// The former study-library indices are retired: 19 and 61–64, 116–125,
 /// 157–162 and 207–212. They are never routed again, and persisted start or
 /// resume values that point at them are reset on load.
-const int kLastPageIndex = 271;
+const int kLastPageIndex = 272;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -272,4 +272,5 @@ const Map<int, String> kTopicPages = <int, String>{
   269: 'prob_more_distributions',
   270: 'prob_estimation',
   271: 'prob_tests_proportion',
+  272: 'prob_regression_multiple',
 };

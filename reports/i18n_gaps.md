@@ -5,7 +5,7 @@ four fallback catalogues never show a raw key because missing values resolve to
 English, but they lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,813 such keys today (7,300 strings over four
+   English value. There are 1,858 such keys today (7,432 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
    catalogues translate the main UI, but 1,975 to 2,014 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,509 keys).
+- `en.json` — source language (5,563 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,10 +28,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 3,696 | 1,813 | 2,011 |
-| `es` | 3,696 | 1,813 | 1,987 |
-| `fr` | 3,696 | 1,813 | 2,016 |
-| `ru` | 3,696 | 1,813 | 1,973 |
+| `de` | 3,705 | 1,858 | 2,011 |
+| `es` | 3,705 | 1,858 | 1,987 |
+| `fr` | 3,705 | 1,858 | 2,016 |
+| `ru` | 3,705 | 1,858 | 1,973 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,
@@ -40,7 +40,7 @@ smaller groups. The geometry tool pages and the global surface module add
 topic, field, choice, step, check, warning and error strings to the same
 groups.
 
-The 1,813 missing keys are the work of recent UI work: shell, the calculator
+The 1,858 missing keys are the work of recent UI work: shell, the calculator
 input, result actions, method names and reasons, curriculum topics, Persian
 numerals and the geometry campaign tool pages. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -714,3 +714,4 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `step.title.prob_more_law` `step.title.prob_more_certificate` `step.title.prob_more_moments` `step.title.prob_more_variance_identity` `step.title.prob_more_mean_tail` `step.title.prob_more_memoryless` `step.title.prob_more_quantile_definition` `step.title.prob_more_relation_exponential` `step.title.prob_more_relation_chi2` `step.title.prob_more_relation_beta` `step.title.prob_more_relation_uniform` `step.title.prob_more_relation_normal_square` `step.note.prob_more_law_uniform` `step.note.prob_more_law_uniform_disc` `step.note.prob_more_law_exponential` `step.note.prob_more_law_weibull` `step.note.prob_more_law_lognormal` `step.note.prob_more_law_cauchy` `step.note.prob_more_law_laplace` `step.note.prob_more_law_pareto` `step.note.prob_more_law_multinomial` `step.note.prob_more_law_bivariate` `step.note.prob_more_moments_exact` `step.note.prob_more_moments_gamma` `step.note.prob_more_moments_lognormal` `step.note.prob_more_moments_multinomial` `step.note.prob_more_moments_bivariate` `step.note.prob_more_multinomial_singular` `step.note.prob_more_variance_identity` `step.note.prob_more_mean_tail` `step.note.prob_more_pdf_cdf` `step.note.prob_more_pmf_sum` `step.note.prob_more_memoryless` `step.note.prob_more_memoryless_exponential` `step.note.prob_more_memoryless_weibull` `step.note.prob_more_memoryless_pareto` `step.note.prob_more_memoryless_certificate` `step.note.prob_more_quantile_definition` `step.note.prob_more_plackett` `step.note.prob_more_bivariate_marginal` `step.note.prob_more_bivariate_covariance` `step.note.prob_more_multinomial_counts` `step.note.prob_more_relation_exponential` `step.note.prob_more_relation_chi2` `step.note.prob_more_relation_beta` `step.note.prob_more_relation_uniform` `step.note.prob_more_relation_normal_square` `check.prob_more_pdf_cdf_consistent` `check.prob_more_pmf_normalized` `check.prob_more_counts_sum` `check.prob_more_mean_tail` `check.prob_more_variance_identity` `check.prob_more_variance_nonnegative` `check.prob_more_mean_sum` `check.prob_more_memoryless` `check.prob_more_quantile_inverts` `check.prob_more_bivariate_marginal` `check.prob_more_frechet_bound` `check.prob_more_relation_exponential` `check.prob_more_relation_chi2` `check.prob_more_relation_beta` `check.prob_more_relation_uniform` `check.prob_more_relation_normal_square` `warning.prob_more_pmf_rounded`
 `step.title.prob_estimation_sample` `step.note.prob_estimation_sample` `step.title.prob_estimation_moments` `step.note.prob_estimation_moments` `step.title.prob_estimation_moments_check` `step.note.prob_estimation_moments_check` `step.title.prob_estimation_mle` `step.note.prob_estimation_mle` `step.title.prob_estimation_score` `step.note.prob_estimation_score` `step.title.prob_estimation_score_value` `step.note.prob_estimation_score_value` `step.title.prob_estimation_constant_sample` `step.note.prob_estimation_constant_sample` `step.title.prob_estimation_bias` `step.note.prob_estimation_bias` `step.title.prob_estimation_mse` `step.note.prob_estimation_mse` `step.title.prob_estimation_fisher` `step.note.prob_estimation_fisher` `step.title.prob_estimation_certificate` `step.note.prob_estimation_fisher_certificate` `step.note.prob_estimation_irregular_certificate` `step.title.prob_estimation_crlb` `step.note.prob_estimation_crlb` `step.title.prob_estimation_efficiency` `step.note.prob_estimation_efficiency` `step.note.prob_estimation_irregular_bound` `step.title.prob_estimation_statistic` `step.note.prob_estimation_statistic` `step.title.prob_estimation_factorisation` `step.note.prob_estimation_factorisation` `step.title.prob_estimation_sufficiency_ratio` `step.note.prob_estimation_sufficiency` `check.prob_estimation_moments` `check.prob_estimation_moments_feasible` `check.prob_estimation_score` `check.prob_estimation_boundary` `check.prob_estimation_boundary_grid` `check.prob_estimation_constant_sample` `check.prob_estimation_mse_identity` `check.prob_estimation_variance_positive` `check.prob_estimation_fisher` `check.prob_estimation_irregular` `check.prob_estimation_fisher_positive` `check.prob_estimation_crlb` `check.prob_estimation_efficiency_positive` `check.prob_estimation_superefficient` `check.prob_estimation_sufficiency` `check.prob_estimation_statistic_finite` `warning.prob_estimation_irregular`
 `step.title.prop_test_hypotheses` `step.note.prop_test_hypotheses` `step.title.prop_test_statistic` `step.note.prop_test_statistic_exact` `step.note.prop_test_statistic_normal` `step.title.prop_test_pvalue` `step.note.prop_test_pvalue_exact` `step.note.prop_test_pvalue_normal` `step.title.prop_test_decision` `step.note.prop_test_decision` `check.prob_prop_size` `check.prob_prop_statistic` `check.prob_prop_decision` `check.prob_prop_tail_complement` `check.prob_prop_margins` `check.prob_prop_tail_pair` `check.prob_prop_symmetry` `check.prob_prop_chi_square` `warning.prob_prop_approximation`
+`step.title.reg_model` `step.note.reg_model_ols` `step.note.reg_model_vif` `step.note.reg_model_poly` `step.note.reg_model_logistic` `step.title.reg_coefficients` `step.note.reg_coefficients` `step.title.reg_fit` `step.note.reg_fit` `step.title.reg_f_test` `step.note.reg_f_test` `step.title.reg_residuals` `step.note.reg_residuals` `step.title.reg_tests` `step.note.reg_tests` `step.title.reg_intervals` `step.note.reg_intervals` `step.title.reg_vif` `step.note.reg_vif` `step.title.reg_vif_rule` `step.note.reg_vif_rule` `step.title.reg_polynomial` `step.note.reg_polynomial` `step.note.reg_polynomial_fit` `step.title.reg_logistic` `step.note.reg_logistic` `step.title.reg_logistic_fit` `step.note.reg_logistic_fit` `step.title.reg_logistic_check` `step.note.reg_logistic_check` `step.title.reg_odds` `step.note.reg_odds` `check.reg_normal_equations` `check.reg_residual_sum` `check.reg_r_squared` `check.reg_f_identity` `check.reg_se_positive` `check.reg_t_statistic` `check.reg_interval_width` `check.reg_vif` `check.reg_polynomial_fit` `check.reg_logistic_gradient` `check.reg_logistic_deviance` `check.reg_logistic_probabilities` `warning.reg_logistic_numeric`

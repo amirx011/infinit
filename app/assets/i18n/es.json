@@ -3694,5 +3694,14 @@
  "topic.field.p0": "Proporción nula p0",
  "topic.field.successes2": "Éxitos (segunda muestra)",
  "topic.field.n2": "Tamaño de la segunda muestra",
- "topic.field.discordant": "Pares discordantes"
+ "topic.field.discordant": "Pares discordantes",
+ "topic.prob_regression_multiple.title": "Regresión múltiple",
+ "topic.prob_regression_multiple.blurb": "Mínimos cuadrados ordinarios sobre un diseño pequeño con pruebas de coeficientes, la F global, factores de inflación de la varianza, regresión polinómica y regresión logística por IRLS; los coeficientes son numéricos y cada ajuste se certifica con las ecuaciones normales.",
+ "topic.choice.reg_fit": "Ajuste",
+ "topic.choice.reg_tests": "Pruebas de coeficientes",
+ "topic.choice.reg_vif": "Colinealidad (VIF)",
+ "topic.choice.reg_poly": "Polinómico",
+ "topic.choice.reg_logistic": "Logístico",
+ "topic.field.predictors": "Predictores",
+ "topic.field.response": "Respuesta"
 }

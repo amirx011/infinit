@@ -2008,3 +2008,42 @@ SciPy (`stats.binomtest`, `stats.fisher_exact`) and the z-tails with
 `stats.norm.sf`. Reference: Casella–Berger, *Statistical Inference*, ch. 8 and
 10; Agresti, *Categorical Data Analysis*, ch. 1 and 3; Conover, *Practical
 Nonparametric Statistics*, ch. 3.
+
+## D-164 — Multiple regression certifies the fit independently of the factorisation
+
+`prob_regression_multiple` exposes the existing `multipleLinearRegression`
+kernel behind five tasks: `fit`, `tests`, `vif`, `poly` and `logistic`. The
+design matrix arrives in `x` with rows separated by `;` and the response in
+`y`; the intercept column is added by the workbench and never typed. The
+coefficients are numeric by nature, so every answer is `closedForm = false`,
+but the certificates share no algebra with the Householder factorisation.
+Every column of the design must be orthogonal to the residual vector (the
+normal equations, recomputed from the residuals and the raw design), the
+residuals must sum to zero, R² must agree with `1 - SSE/Syy`, the polynomial
+residual must be orthogonal to every power of x up to the requested degree
+rather than only to the columns that were factorised, and the logistic score
+equations `Xᵀ(y - μ)` must vanish at the IRLS fixed point. The VIF task instead
+regresses each predictor on the others and refuses an exact linear dependence
+with `not_evaluable`, because the auxiliary R² is then one and the VIF is
+infinite.
+
+The F test and the coefficient tests reuse `fCdf` and `studentTQuantile` only
+for the tails; the statistics themselves are recomputed from the coefficients
+and the residual variance, and a check verifies `t = b/se` from the printed
+table. The logistic path solves the weighted normal equations with a dense
+Gaussian elimination instead of calling the Householder kernel, so the IRLS
+loop stays inside the fragment and the design limit stays small (200
+observations, 6 predictors). A binary response that is all zeros or all ones,
+a rank-deficient design and a non-convergent IRLS are `not_evaluable`; a
+malformed matrix, a mismatched response and a polynomial degree outside
+`1..5` are `bad_arguments`. Alpha is parsed as an exact rational, so
+`p <= alpha` in the proportion workbench and the t quantile here both see
+`1/20` rather than a binary approximation. The logistic answer carries
+`warning.reg_logistic_numeric` because the last digits depend on the
+convergence tolerance. The oracle compares the fit with `statsmodels.OLS`
+(coefficients, standard errors, t, p, F, R², VIF), the polynomial with
+`numpy.polyfit`, and the logistic fit with `statsmodels.Logit` (coefficients,
+deviance, odds ratios). Reference: Seber–Lee, *Linear Regression Analysis*,
+ch. 3–4; Hosmer–Lemeshow–Sturdivant, *Applied Logistic Regression*, ch. 1 and
+4; Montgomery–Peck–Vining, *Introduction to Linear Regression Analysis*, ch. 7
+and 9.

@@ -283,6 +283,14 @@ const _moreFamilyChoices = [
   TopicChoice('bivariate_normal', 'topic.choice.more_bivariate'),
 ];
 
+const _regressionTaskChoices = [
+  TopicChoice('fit', 'topic.choice.reg_fit'),
+  TopicChoice('tests', 'topic.choice.reg_tests'),
+  TopicChoice('vif', 'topic.choice.reg_vif'),
+  TopicChoice('poly', 'topic.choice.reg_poly'),
+  TopicChoice('logistic', 'topic.choice.reg_logistic'),
+];
+
 const _proportionTestChoices = [
   TopicChoice('one_proportion', 'topic.choice.prop_one'),
   TopicChoice('two_proportion', 'topic.choice.prop_two'),
