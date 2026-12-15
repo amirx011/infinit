@@ -646,6 +646,75 @@ static void testSymbolic() {
     expect(jacobian != nullptr, "the Jacobian determinant is built");
 }
 
+static void testDiscreteLaw() {
+    std::vector<Rational> values{Rational(0), Rational(1), Rational(2)};
+    std::vector<Rational> probabilities{Rational(1, 4), Rational(1, 2),
+                                       Rational(1, 4)};
+    DiscreteLawAnalysis law;
+    bool overflow = true;
+    expect(analyzeDiscreteLaw(values, probabilities, &law, &overflow),
+           "the Bin(2, 1/2) table is a valid law");
+    expect(!overflow, "a small law does not overflow");
+    expectRational(law.mean, Rational(1), "the mean is 1");
+    expectRational(law.secondMoment, Rational(3, 2), "E[X^2] is 3/2");
+    expectRational(law.thirdMoment, Rational(5, 2), "E[X^3] is 5/2");
+    expectRational(law.variance, Rational(1, 2), "the variance is 1/2");
+
+    const ode::Ex mgf =
+        discreteMomentGeneratingFunction(values, probabilities);
+    expect(mgf != nullptr, "the mgf is built");
+    expect(mgf && ode::simplify(ode::substitute(mgf, "t", ode::Num(0)))
+                      ->isOne(),
+           "M(0) = 1");
+    expect(mgf && ode::toPlain(mgf).find("exp(2*t)") != std::string::npos,
+           "the mgf carries the exp(2t) term");
+    const ode::Ex cgf =
+        discreteCumulantGeneratingFunction(values, probabilities);
+    expect(cgf && ode::toPlain(cgf).rfind("ln(", 0) == 0,
+           "the cgf is the log of the mgf");
+
+    // A degenerate law has a constant mgf.
+    std::vector<Rational> point{Rational(3)};
+    std::vector<Rational> certain{Rational(1)};
+    expect(analyzeDiscreteLaw(point, certain, &law, nullptr),
+           "a point mass is a valid law");
+    expectRational(law.mean, Rational(3), "the point mass sits at 3");
+    expectRational(law.variance, Rational(0), "a point mass has zero variance");
+    const ode::Ex constantMgf = discreteMomentGeneratingFunction(
+        {Rational(0)}, {Rational(1)});
+    expect(constantMgf && constantMgf->isNum() && constantMgf->num.isOne(),
+           "a point mass at 0 has M(t) = 1");
+
+    // Invalid laws: empty, mismatched, negative, unnormalised, repeated.
+    expect(!analyzeDiscreteLaw({}, {}, &law, nullptr),
+           "an empty law is refused");
+    expect(!analyzeDiscreteLaw(values, {Rational(1, 2)}, &law, nullptr),
+           "a length mismatch is refused");
+    expect(!analyzeDiscreteLaw({Rational(0), Rational(1)},
+                               {Rational(3, 2), Rational(-1, 2)}, &law,
+                               nullptr),
+           "a negative probability is refused");
+    expect(!analyzeDiscreteLaw({Rational(0), Rational(1)},
+                               {Rational(1, 2), Rational(1, 3)}, &law,
+                               nullptr),
+           "a law whose mass is not one is refused");
+    expect(!analyzeDiscreteLaw({Rational(0), Rational(0)},
+                               {Rational(1, 2), Rational(1, 2)}, &law,
+                               nullptr),
+           "a repeated value is refused");
+    expect(!discreteMomentGeneratingFunction({}, {}),
+           "an invalid law has no mgf");
+
+    // A product beyond int64 is reported as overflow, not wrapped.
+    overflow = false;
+    const Rational huge(9223372036854775783LL, 1);
+    expect(!analyzeDiscreteLaw({huge, Rational(0)},
+                               {Rational(1, 2), Rational(1, 2)}, &law,
+                               &overflow) &&
+               overflow,
+           "an overflowing third moment is reported as overflow");
+}
+
 int main() {
     testConditioning();
     testDiscretePmf();
@@ -654,6 +723,7 @@ int main() {
     testStatistics();
     testExactOverflow();
     testMarkov();
+    testDiscreteLaw();
     testSymbolic();
     if (failures == 0) {
         std::cout << "probability_test: all checks passed\n";

@@ -3629,5 +3629,16 @@
  "topic.choice.joint_summary": "Совместная сводка",
  "topic.choice.joint_conditional": "Условное распределение",
  "topic.choice.joint_independence": "Проверка независимости",
- "topic.choice.joint_lotus": "Ожидание g(X,Y)"
+ "topic.choice.joint_lotus": "Ожидание g(X,Y)",
+ "topic.prob_expectation.title": "Математическое ожидание и производящие функции",
+ "topic.prob_expectation.blurb": "Точные моменты по дискретному распределению или плотности: E[X], E[X^2], дисперсия, E[g(X)] по LOTUS и производящие функции моментов и кумулянтов.",
+ "topic.field.pmf_values": "Значения x с P(X = x) > 0",
+ "topic.field.pmf_probs": "Вероятности (той же длины, что и значения)",
+ "topic.field.pdf": "Плотность f(x)",
+ "topic.choice.expect_source_pmf": "Конечное дискретное распределение",
+ "topic.choice.expect_source_pdf": "Плотность на [a, b]",
+ "topic.choice.expect_moments": "Моменты",
+ "topic.choice.expect_lotus": "Ожидание g(X)",
+ "topic.choice.expect_mgf": "Производящая функция моментов",
+ "topic.choice.expect_cgf": "Производящая функция кумулянтов"
 }

@@ -11,6 +11,7 @@
 
 #include "topic_common.hpp"
 #include "numeric.hpp"
+#include "special_functions.hpp"
 #include "calculus_ext.hpp"
 
 #include "infinit/discrete.hpp"
@@ -48,6 +49,7 @@ namespace {
 #include "topics_discrete/markov_moments.inc"
 #include "topics_discrete/relations.inc"
 #include "topics_discrete/joint.inc"
+#include "topics_discrete/expectation.inc"
 } // namespace
 
 bool isDiscreteTopic(const std::string& topic) {
@@ -72,7 +74,7 @@ bool isProbabilityTopic(const std::string& topic) {
         "prob_regression",  "prob_ztest",      "prob_ttest",
         "prob_ttest2",      "prob_chisq_gof",  "prob_anova",
         "prob_ci",          "prob_markov",     "prob_mgf",
-        "prob_chisq_indep", "prob_joint"};
+        "prob_chisq_indep", "prob_joint", "prob_expectation"};
     return std::find(ids.begin(), ids.end(), topic) != ids.end();
 }
 
@@ -129,6 +131,7 @@ Result solveProbabilityTopic(const TopicRequest& req) {
     if (t == "prob_mgf") return mgfTopic(req);
     if (t == "prob_chisq_indep") return chiSquareIndependenceTopic(req);
     if (t == "prob_joint") return jointTopic(req);
+    if (t == "prob_expectation") return expectationTopic(req);
     return codedFailure("unknown_topic");
 }
 

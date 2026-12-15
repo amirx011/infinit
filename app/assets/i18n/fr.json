@@ -3629,5 +3629,16 @@
  "topic.choice.joint_summary": "Résumé conjoint",
  "topic.choice.joint_conditional": "Loi conditionnelle",
  "topic.choice.joint_independence": "Test d'indépendance",
- "topic.choice.joint_lotus": "Espérance de g(X,Y)"
+ "topic.choice.joint_lotus": "Espérance de g(X,Y)",
+ "topic.prob_expectation.title": "Espérance et fonctions génératrices",
+ "topic.prob_expectation.blurb": "Moments exacts d'une loi discrète ou d'une densité : E[X], E[X^2], la variance, E[g(X)] par LOTUS et les fonctions génératrices des moments et des cumulants.",
+ "topic.field.pmf_values": "Valeurs x avec P(X = x) > 0",
+ "topic.field.pmf_probs": "Probabilités (même longueur que les valeurs)",
+ "topic.field.pdf": "Densité f(x)",
+ "topic.choice.expect_source_pmf": "Loi discrète finie",
+ "topic.choice.expect_source_pdf": "Densité sur [a, b]",
+ "topic.choice.expect_moments": "Moments",
+ "topic.choice.expect_lotus": "Espérance de g(X)",
+ "topic.choice.expect_mgf": "Fonction génératrice des moments",
+ "topic.choice.expect_cgf": "Fonction génératrice des cumulants"
 }

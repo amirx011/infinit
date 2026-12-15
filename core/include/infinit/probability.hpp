@@ -68,6 +68,34 @@ bool analyzeJointPmf(const JointPmfTable& table, JointPmfAnalysis* out);
 // as a double and is refused when either variance is zero.
 bool jointCorrelation(const JointPmfAnalysis& analysis, double* out);
 
+// ---------------------------------------------------------- discrete laws
+
+// A finite discrete law: values[i] carries probabilities[i].  The lists must
+// have equal length (at most 64 points), distinct values, non-negative
+// probabilities and a total of exactly one.  Moments are accumulated in exact
+// rational arithmetic; an int64 overflow is reported through `overflow` instead
+// of returning a wrapped moment.
+struct DiscreteLawAnalysis {
+    Rational mean;
+    Rational secondMoment;
+    Rational thirdMoment;
+    Rational variance;
+};
+
+bool analyzeDiscreteLaw(const std::vector<Rational>& values,
+                        const std::vector<Rational>& probabilities,
+                        DiscreteLawAnalysis* out, bool* overflow = nullptr);
+
+// M(t) = sum p_i exp(t x_i) and K(t) = ln M(t), kept symbolic so the caller can
+// print the law's generating functions.  Both return nullptr when the law is
+// invalid (the moment analysis above states the same conditions).
+ode::Ex discreteMomentGeneratingFunction(
+    const std::vector<Rational>& values,
+    const std::vector<Rational>& probabilities);
+ode::Ex discreteCumulantGeneratingFunction(
+    const std::vector<Rational>& values,
+    const std::vector<Rational>& probabilities);
+
 // ---------------------------------------------------------------- discrete PMF
 
 bool binomialPmf(int n, int k, const Rational& p, Rational* out);

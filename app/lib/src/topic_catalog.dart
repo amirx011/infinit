@@ -5892,6 +5892,26 @@ final kTopicCatalog = <String, TopicSpec>{
       'E[x^2 + y^2] = 3/4',
     ],
   ),
+  'prob_expectation': TopicSpec(
+    id: 'prob_expectation',
+    icon: Icons.calculate_rounded,
+    fields: [
+      _choiceField('task', 'moments', _expectationTaskChoices),
+      _choiceField('source', 'pmf', _expectationSourceChoices),
+      _textFieldWithKey('values', '0,1,2', 'topic.field.pmf_values'),
+      _textFieldWithKey('probs', '1/4,1/2,1/4', 'topic.field.pmf_probs'),
+      _textFieldWithKey('pdf', '3*x^2', 'topic.field.pdf'),
+      _textFieldWithKey('a', '0', 'topic.field.a'),
+      _textFieldWithKey('b', '1', 'topic.field.b'),
+      _textFieldWithKey('g', 'x^2', 'topic.field.formula'),
+      _textFieldWithKey('t', '1', 'topic.field.t'),
+    ],
+    examples: [
+      'E[X] = 1, Var(X) = 1/2 for the default pmf',
+      'E[x^2] = 3/5 for the density 3x^2 on [0, 1]',
+      'M(t) = 1/4 (e^{2t} + 2e^t + 1) for the default pmf',
+    ],
+  ),
   'prob_anova': TopicSpec(
     id: 'prob_anova',
     icon: Icons.stacked_bar_chart_rounded,

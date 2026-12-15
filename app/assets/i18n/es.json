@@ -3629,5 +3629,16 @@
  "topic.choice.joint_summary": "Resumen conjunto",
  "topic.choice.joint_conditional": "Distribución condicional",
  "topic.choice.joint_independence": "Contraste de independencia",
- "topic.choice.joint_lotus": "Esperanza de g(X,Y)"
+ "topic.choice.joint_lotus": "Esperanza de g(X,Y)",
+ "topic.prob_expectation.title": "Esperanza y funciones generatrices",
+ "topic.prob_expectation.blurb": "Momentos exactos de una masa o una densidad: E[X], E[X^2], la varianza, E[g(X)] por LOTUS y las funciones generatrices de momentos y cumulantes.",
+ "topic.field.pmf_values": "Valores x con P(X = x) > 0",
+ "topic.field.pmf_probs": "Probabilidades (misma longitud que los valores)",
+ "topic.field.pdf": "Densidad f(x)",
+ "topic.choice.expect_source_pmf": "Masa finita",
+ "topic.choice.expect_source_pdf": "Densidad en [a, b]",
+ "topic.choice.expect_moments": "Momentos",
+ "topic.choice.expect_lotus": "Esperanza de g(X)",
+ "topic.choice.expect_mgf": "Función generatriz de momentos",
+ "topic.choice.expect_cgf": "Función generatriz de cumulantes"
 }

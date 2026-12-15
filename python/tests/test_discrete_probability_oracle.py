@@ -25,6 +25,7 @@ from sympy.combinatorics import Permutation as SymPermutation
 from sympy.combinatorics import PermutationGroup
 from sympy.combinatorics.named_groups import DihedralGroup, SymmetricGroup
 from scipy import stats
+from scipy.integrate import quad
 from scipy.optimize import brentq
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -2390,3 +2391,239 @@ def test_joint_refuses_invalid_input(engine: Engine) -> None:
         {"task": "nonsense"},
     ):
         assert not topic(engine, "prob_joint", **params)["ok"], params
+
+
+# ------------------------------------------------------------ expectation
+
+_T = sp.Symbol("t")
+_X = sp.Symbol("x")
+
+
+def _sympy_expr(text: str) -> sp.Expr:
+    return sp.sympify(
+        text.replace("^", "**"),
+        locals={
+            "t": _T,
+            "x": _X,
+            "pi": sp.pi,
+            "e": sp.E,
+            "exp": sp.exp,
+            "ln": sp.log,
+            "erf": sp.erf,
+            "sqrt": sp.sqrt,
+            "sin": sp.sin,
+            "cos": sp.cos,
+        },
+    )
+
+
+def _moment_answer(result: dict) -> list[sp.Expr]:
+    match = re.fullmatch(
+        r"E\[X\] = (.+), E\[X\^2\] = (.+), E\[X\^3\] = (.+), "
+        r"Var\(X\) = (.+)",
+        text_of(result),
+    )
+    assert match, text_of(result)
+    return [_sympy_expr(group) for group in match.groups()]
+
+
+def _pmf_reference(values, probabilities):
+    values = [sp.Rational(str(v)) for v in values]
+    probabilities = [sp.Rational(str(p)) for p in probabilities]
+    mean = sum(x * p for x, p in zip(values, probabilities))
+    second = sum(x ** 2 * p for x, p in zip(values, probabilities))
+    third = sum(x ** 3 * p for x, p in zip(values, probabilities))
+    return values, probabilities, mean, second, third, second - mean ** 2
+
+
+PMF_LAWS = [
+    ([0, 1, 2], [sp.Rational(1, 4), sp.Rational(1, 2), sp.Rational(1, 4)]),
+    ([-2, 0, 3], [sp.Rational(1, 4), sp.Rational(1, 2), sp.Rational(1, 4)]),
+    ([sp.Rational(1, 2), sp.Rational(3, 2)],
+     [sp.Rational(1, 3), sp.Rational(2, 3)]),
+    ([0], [1]),
+]
+
+
+@pytest.mark.parametrize("values,probabilities", PMF_LAWS)
+def test_expectation_pmf_moments_match_fractions(engine: Engine, values,
+                                                probabilities) -> None:
+    result = topic(
+        engine,
+        "prob_expectation",
+        task="moments",
+        source="pmf",
+        values=",".join(str(v) for v in values),
+        probs=",".join(str(p) for p in probabilities),
+    )
+    check(result)
+    _, _, mean, second, third, variance = _pmf_reference(values, probabilities)
+    answer = _moment_answer(result)
+    assert answer == [mean, second, third, variance]
+    assert result["closed_form"]
+    names = {c["name_key"]: c["ok"] for c in result["checks"]}
+    assert names["check.prob_expectation_normalization"]
+
+
+@pytest.mark.parametrize("values,probabilities", PMF_LAWS)
+def test_expectation_pmf_mgf_and_cgf_match_sympy(engine: Engine, values,
+                                                 probabilities) -> None:
+    values_s, probabilities_s, mean, second, _, variance = _pmf_reference(
+        values, probabilities)
+    mgf_reference = sum(p * sp.exp(_T * x)
+                        for x, p in zip(values_s, probabilities_s))
+
+    result = topic(
+        engine, "prob_expectation", task="mgf", source="pmf",
+        values=",".join(str(v) for v in values),
+        probs=",".join(str(p) for p in probabilities))
+    check(result)
+    match = re.fullmatch(r"M\(t\) = (.+), M\(1\) = ([0-9.eE+-]+)",
+                         text_of(result))
+    assert match, text_of(result)
+    assert sp.simplify(_sympy_expr(match.group(1)) - mgf_reference) == 0
+    close(float(match.group(2)), float(mgf_reference.subs(_T, 1)), 1e-9)
+    assert sp.simplify(mgf_reference.subs(_T, 0)) == 1
+
+    result = topic(
+        engine, "prob_expectation", task="cgf", source="pmf",
+        values=",".join(str(v) for v in values),
+        probs=",".join(str(p) for p in probabilities))
+    check(result)
+    match = re.fullmatch(
+        r"K\(t\) = (.+); K'\(0\) = ([0-9.eE+-]+), K''\(0\) = "
+        r"([0-9.eE+-]+); E\[X\] = (.+), Var\(X\) = (.+)",
+        text_of(result),
+    )
+    assert match, text_of(result)
+    cgf = _sympy_expr(match.group(1))
+    assert sp.simplify(cgf - sp.log(mgf_reference)) == 0
+    first = float(sp.limit(sp.diff(cgf, _T), _T, 0))
+    second_derivative = float(sp.limit(sp.diff(cgf, _T, 2), _T, 0))
+    close(float(match.group(2)), first, 1e-5)
+    close(float(match.group(3)), second_derivative, 1e-4)
+    assert _sympy_expr(match.group(4)) == mean
+    assert _sympy_expr(match.group(5)) == variance
+
+
+@pytest.mark.parametrize("values,probabilities", PMF_LAWS)
+@pytest.mark.parametrize("formula", ["x^2", "x^2 + x", "3*x - 1"])
+def test_expectation_pmf_lotus_matches_sympy(engine: Engine, values,
+                                             probabilities, formula) -> None:
+    values_s, probabilities_s, _, _, _, _ = _pmf_reference(values,
+                                                           probabilities)
+    result = topic(
+        engine, "prob_expectation", task="lotus", source="pmf", g=formula,
+        values=",".join(str(v) for v in values),
+        probs=",".join(str(p) for p in probabilities))
+    check(result)
+    g = _sympy_expr(formula)
+    expected = sum(p * g.subs(_X, x)
+                   for x, p in zip(values_s, probabilities_s))
+    match = re.fullmatch(r"E\[.+\] = (.+)", text_of(result))
+    assert match
+    assert _sympy_expr(match.group(1)) == expected
+    assert result["closed_form"]
+
+
+PDF_LAWS = [
+    ("3*x^2", 0, 1),
+    ("1", 0, 1),
+    ("2*x", 0, 1),
+    ("4/(pi*(1+x^2))", 0, 1),
+    ("1/2", -1, 1),
+]
+
+
+@pytest.mark.parametrize("pdf,a,b", PDF_LAWS)
+def test_expectation_pdf_moments_match_sympy(engine: Engine, pdf, a, b) -> None:
+    result = topic(engine, "prob_expectation", task="moments", source="pdf",
+                   pdf=pdf, a=str(a), b=str(b))
+    check(result)
+    density = _sympy_expr(pdf)
+    assert sp.integrate(density, (_X, a, b)) == 1
+    mean = sp.integrate(_X * density, (_X, a, b))
+    second = sp.integrate(_X ** 2 * density, (_X, a, b))
+    third = sp.integrate(_X ** 3 * density, (_X, a, b))
+    variance = sp.simplify(second - mean ** 2)
+    answer = _moment_answer(result)
+    for got, want in zip(answer, [mean, second, third, variance]):
+        assert sp.simplify(got - want) == 0
+    assert result["closed_form"]
+
+
+@pytest.mark.parametrize("pdf,a,b", PDF_LAWS)
+def test_expectation_pdf_lotus_matches_sympy(engine: Engine, pdf, a, b) -> None:
+    for formula in ("x^2 + x", "3*x - 1"):
+        result = topic(engine, "prob_expectation", task="lotus", source="pdf",
+                       pdf=pdf, a=str(a), b=str(b), g=formula)
+        check(result)
+        density = _sympy_expr(pdf)
+        g = _sympy_expr(formula)
+        expected = sp.integrate(g * density, (_X, a, b))
+        match = re.fullmatch(r"E\[.+\] = (.+)", text_of(result))
+        assert match
+        assert sp.simplify(_sympy_expr(match.group(1)) - expected) == 0
+
+
+@pytest.mark.parametrize("pdf,a,b", [("3*x^2", 0, 1), ("1", 0, 1)])
+def test_expectation_pdf_mgf_matches_sympy(engine: Engine, pdf, a, b) -> None:
+    result = topic(engine, "prob_expectation", task="mgf", source="pdf",
+                   pdf=pdf, a=str(a), b=str(b))
+    check(result)
+    density = _sympy_expr(pdf)
+    reference = sp.integrate(sp.exp(_T * _X) * density, (_X, a, b))
+    match = re.fullmatch(r"M\(t\) = (.+), M\(1\) = ([0-9.eE+-]+)",
+                         text_of(result))
+    assert match, text_of(result)
+    # SymPy returns a Piecewise in t for a symbolic upper limit; compare at a
+    # few positive arguments instead of forcing an assumption on t.
+    engine_mgf = _sympy_expr(match.group(1))
+    for point in (sp.Rational(1, 2), 1, 2):
+        close(float(engine_mgf.subs(_T, point).evalf()),
+              float(reference.subs(_T, point).evalf()), 1e-9)
+    close(float(match.group(2)), float(reference.subs(_T, 1).evalf()), 1e-9)
+
+
+def test_expectation_pdf_mgf_falls_back_to_quadrature(engine: Engine) -> None:
+    result = topic(engine, "prob_expectation", task="mgf", source="pdf",
+                   pdf="4/(pi*(1+x^2))", a="0", b="1")
+    check(result)
+    assert not result["closed_form"]
+    reference, _ = quad(lambda x: math.exp(x) * 4 / (math.pi * (1 + x ** 2)),
+                        0, 1)
+    close(result["numeric_value"], reference, 1e-8)
+
+
+def test_expectation_pdf_cgf_matches_sympy(engine: Engine) -> None:
+    for pdf, a, b in [("3*x^2", 0, 1), ("1", 0, 1),
+                      ("4/(pi*(1+x^2))", 0, 1)]:
+        result = topic(engine, "prob_expectation", task="cgf", source="pdf",
+                       pdf=pdf, a=str(a), b=str(b))
+        check(result)
+        assert any(c["name_key"] == "check.prob_expectation_cgf_zero" and
+                   c["ok"] for c in result["checks"])
+        assert any(c["name_key"] == "check.prob_expectation_cgf_moments" and
+                   c["ok"] for c in result["checks"])
+
+
+def test_expectation_refuses_invalid_input(engine: Engine) -> None:
+    for params in (
+        {"task": "moments", "probs": "1/2,1/3"},
+        {"task": "moments", "values": "0,0"},
+        {"task": "moments", "values": "0,1", "probs": "1/2"},
+        {"task": "moments", "values": "0,1", "probs": "3/2,-1/2"},
+        {"task": "lotus", "g": "x/y"},
+        {"task": "lotus", "g": "foo"},
+        {"task": "moments", "source": "pdf", "pdf": "1/2"},
+        {"task": "moments", "source": "pdf", "a": "1", "b": "1"},
+        {"task": "moments", "source": "pdf", "pdf": "x", "a": "-1",
+         "b": "1"},
+        {"task": "moments", "source": "pdf", "pdf": "1", "a": "0",
+         "b": "10001"},
+        {"task": "mgf", "t": "30"},
+        {"task": "mgf", "values": "0,100", "probs": "1/2,1/2", "t": "10"},
+        {"task": "nonsense"},
+        {"task": "moments", "source": "no"},
+    ):
+        assert not topic(engine, "prob_expectation", **params)["ok"], params

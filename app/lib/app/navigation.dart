@@ -904,6 +904,7 @@ _DrawerEntry _probabilityGroup(L10n l10n) {
       link(257, Icons.functions_rounded, 'topic.prob_mgf.title'),
       link(262, Icons.grid_on_rounded, 'topic.prob_chisq_indep.title'),
       link(267, Icons.table_chart_rounded, 'topic.prob_joint.title'),
+      link(268, Icons.calculate_rounded, 'topic.prob_expectation.title'),
     ],
   );
 }

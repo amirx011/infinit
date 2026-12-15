@@ -14,8 +14,10 @@
 # more, because « Quantile » and « Permutations » are spelled exactly as in
 # English.  Russian gains none.  German adds one because « Matrix » is the
 # German word for a matrix as well.
+# The expectation catalogue adds one more French entry: « Moments » is the
+# French word for moments and is spelled exactly as in English.
 fa	2
 de	2011
 es	1987
-fr	2016
+fr	2017
 ru	1973

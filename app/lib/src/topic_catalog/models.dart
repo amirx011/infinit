@@ -262,6 +262,18 @@ const _jointTaskChoices = [
   TopicChoice('lotus', 'topic.choice.joint_lotus'),
 ];
 
+const _expectationTaskChoices = [
+  TopicChoice('moments', 'topic.choice.expect_moments'),
+  TopicChoice('lotus', 'topic.choice.expect_lotus'),
+  TopicChoice('mgf', 'topic.choice.expect_mgf'),
+  TopicChoice('cgf', 'topic.choice.expect_cgf'),
+];
+
+const _expectationSourceChoices = [
+  TopicChoice('pmf', 'topic.choice.expect_source_pmf'),
+  TopicChoice('pdf', 'topic.choice.expect_source_pdf'),
+];
+
 const _stirlingKindChoices = [
   TopicChoice('second', 'topic.choice.second_kind'),
   TopicChoice('first', 'topic.choice.first_kind'),

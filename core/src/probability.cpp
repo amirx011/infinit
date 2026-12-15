@@ -1992,6 +1992,7 @@ ode::Ex binomialMgf(int n, const Rational& p) {
 }
 
 #include "probability/joint.inc"
+#include "probability/expectation.inc"
 
 } // namespace probability
 } // namespace infinit

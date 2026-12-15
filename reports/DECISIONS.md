@@ -1869,3 +1869,25 @@ a value from a different direction (means from the marginals, covariance from
 and compares marginals, moments, conditionals and LOTUS cell sums. Reference:
 Ross, *A First Course in Probability*, ch. 6; Bertsekas–Tsitsiklis,
 *Introduction to Probability*, §4.2–4.3.
+
+## D-160 — The expectation workbench separates the exact law from its numerical certificates
+
+`prob_expectation` accepts one law at a time: a finite pmf (≤ 64 atoms, distinct
+rational values, non-negative rational masses totalling one) or a density on a
+finite interval whose integral is one. The pmf path is pure rational arithmetic
+through `analyzeDiscreteLaw`, which reports an int64 overflow separately from an
+invalid law, so the topic can answer `integer_overflow` instead of blaming the
+input. The density path integrates through the calculus engine; a density that
+does not normalise is `bad_arguments`, while an integrand whose antiderivative
+keeps an `Integral` node is `not_integrable`. `M(t)` and `K(t)` are built
+symbolically (`discreteMomentGeneratingFunction` / `...Cumulant...`) and every
+answer is checked against a different evaluation: Gauss–Legendre quadrature
+(96 nodes) for the exact integrals, a floating-point replay of the pmf sums, a
+fresh product table for LOTUS, and Richardson-extrapolated central differences
+for `K'(0)`/`K''(0)` with `K(0)=0` taken from normalisation so a removable 0/0
+(the uniform cgf) never reaches `limitAt`. A density whose mgf has no closed
+form is reported numerically with `closedForm = false` and a warning; nothing
+is called exact because a quadrature agreed. Oracle tests integrate the same
+densities and differentiate the same cgf with SymPy. Reference: Ross, *A First
+Course in Probability*, ch. 4 and 7; Casella–Berger, *Statistical Inference*,
+§2.2–2.3.

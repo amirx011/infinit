@@ -632,3 +632,26 @@ $E[g(X,Y)]=\sum g(x,y)P(x,y)$ با گروه‌بندی برج (به‌ازای �
 `bad_arguments` می‌گیرد. مرجع: Ross، *A First Course in Probability*،
 فصل ۶؛ Bertsekas–Tsitsiklis، *Introduction to Probability*، §۴.۲–۴.۳؛
 Hogg–McKean–Craig، *Introduction to Mathematical Statistics*، §۲.۳.
+
+کارگاه `prob_expectation` گشتاورها و توابع مولد را از یک قانون می‌سازد. با
+`source=pmf` دو فهرست `values` و `probs` خوانده می‌شود: احتمال‌ها گویا و
+نامنفی‌اند، جمعشان دقیقاً یک است، مقادیر یکتا هستند و تا ۶۴ اتم پذیرفته
+می‌شود. `task=moments` مقدارهای دقیق $E[X]$، $E[X^2]$، $E[X^3]$ و واریانس را
+می‌دهد. با `source=pdf` عبارت `pdf` روی بازهٔ متناهی `[a, b]` گرفته می‌شود؛
+چگالی باید روی بازه متناهی و نامنفی باشد، انتگرالش با موتور حساب دقیق حساب و
+برابر یک بررسی می‌شود و اگر فرم بسته‌اش ساده نشود، یکسانی عددی با دقت
+$10^{-10}$ پذیرفته و `warning.prob_expectation_normalized_numerically`
+گزارش می‌شود. `task=lotus` مقدار $E[g(X)]$ را می‌آورد: برای pmf چندجمله‌ای
+`g` دقیق است و تابع غیرچندجمله‌ای (مثل `exp(x)`) عددی با
+`closedForm = false` گزارش می‌شود؛ برای چگالی، انتگرال $g f$ باید فرم بسته
+داشته باشد و در غیر این صورت `not_integrable` برمی‌گردد. `task=mgf` تابع
+$M(t)=\sum p_i e^{t x_i}$ یا $\int e^{t x}f(x)\,dx$ را نمادین می‌سازد؛ اگر
+انتگرال بسته نشود، $M(t)$ با کوادراتور ۹۶گره‌ای گاوس–لژاندر حساب و عددی
+گزارش می‌شود. `task=cgf` تابع $K(t)=\ln M(t)$ و مشتق‌های $K'(0)=E[X]$ و
+$K''(0)=\operatorname{Var}(X)$ را می‌آورد (مشتق‌ها با تفاضل مرکزی و
+ریچاردسون تأیید می‌شوند). نقطهٔ ارزیابی `t` باید در بازهٔ $[-20,20]$ باشد و
+نمایی بیرون از محدودهٔ double با `number_too_large` رد می‌شود؛ عبارت نامفهوم
+یا نماد ناشناخته، جدول نابهنجار و بازهٔ خالی `bad_arguments` می‌گیرند.
+مرجع: Ross، *A First Course in Probability*، فصل‌های ۴ و ۷؛
+Casella–Berger، *Statistical Inference*، §۲.۲–۲.۳؛ Billingsley،
+*Probability and Measure*، §۲۱ برای تابع مولد گشتاور.

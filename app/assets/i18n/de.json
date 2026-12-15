@@ -3629,5 +3629,16 @@
  "topic.choice.joint_summary": "Gemeinsame Übersicht",
  "topic.choice.joint_conditional": "Bedingte Verteilung",
  "topic.choice.joint_independence": "Unabhängigkeitstest",
- "topic.choice.joint_lotus": "Erwartung von g(X,Y)"
+ "topic.choice.joint_lotus": "Erwartung von g(X,Y)",
+ "topic.prob_expectation.title": "Erwartungswert und erzeugende Funktionen",
+ "topic.prob_expectation.blurb": "Exakte Momente aus einer Zähldichte oder einer Dichte: E[X], E[X^2], Varianz, E[g(X)] über LOTUS sowie moment- und kumulantenerzeugende Funktion.",
+ "topic.field.pmf_values": "Werte x mit P(X = x) > 0",
+ "topic.field.pmf_probs": "Wahrscheinlichkeiten (gleiche Länge wie die Werte)",
+ "topic.field.pdf": "Dichte f(x)",
+ "topic.choice.expect_source_pmf": "Endliche Zähldichte",
+ "topic.choice.expect_source_pdf": "Dichte auf [a, b]",
+ "topic.choice.expect_moments": "Momente",
+ "topic.choice.expect_lotus": "Erwartung von g(X)",
+ "topic.choice.expect_mgf": "Momentenerzeugende Funktion",
+ "topic.choice.expect_cgf": "Kumulantenerzeugende Funktion"
 }

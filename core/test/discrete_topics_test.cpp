@@ -1159,6 +1159,157 @@ int main() {
     expect(!r.ok && r.errorCode == "bad_arguments",
            "an unknown task is refused");
 
+    // ------------------------------------------------------- expectation
+    r = run("prob_expectation", {}, {});
+    expect(r.ok &&
+               plain(r) ==
+                   "E[X] = 1, E[X^2] = 3/2, E[X^3] = 5/2, Var(X) = 1/2",
+           "the default pmf gives the exact binomial moments");
+    expect(checkPassed(r, "check.prob_expectation_normalization") &&
+               checkPassed(r, "check.prob_expectation_mean") &&
+               checkPassed(r, "check.prob_expectation_second_moment") &&
+               checkPassed(r, "check.prob_expectation_variance") &&
+               checkPassed(r, "check.prob_expectation_mean_numeric"),
+           "every pmf moment certificate holds");
+
+    r = run("prob_expectation", {}, {{"task", "lotus"}});
+    expect(r.ok && plain(r) == "E[x^2] = 3/2" && r.closedForm,
+           "LOTUS is exact for a polynomial g");
+    expect(checkPassed(r, "check.prob_expectation_lotus") &&
+               checkPassed(r, "check.prob_expectation_lotus_numeric"),
+           "the LOTUS certificates hold");
+
+    r = run("prob_expectation", {}, {{"task", "lotus"}, {"g", "exp(x)"}});
+    expect(r.ok && !r.closedForm && r.hasNumeric &&
+               std::fabs(r.numericValue - 3.456404939) < 1e-8,
+           "a non-polynomial g is reported numerically with closedForm false");
+
+    r = run("prob_expectation", {}, {{"task", "mgf"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "M(t) = 1/4*(exp(2*t) + 2*exp(t) + 1), "
+                   "M(1) = 3.456404939",
+           "the pmf mgf is symbolic and evaluated at t");
+    expect(checkPassed(r, "check.prob_expectation_mgf_one") &&
+               checkPassed(r, "check.prob_expectation_mgf_value") &&
+               checkPassed(r, "check.prob_expectation_mgf_positive"),
+           "the mgf certificates hold");
+
+    r = run("prob_expectation", {}, {{"task", "cgf"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "K(t) = ln(1/4*(exp(2*t) + 2*exp(t) + 1)); "
+                   "K'(0) = 1, K''(0) = 0.5; E[X] = 1, Var(X) = 1/2",
+           "the cgf exposes K and recovers the mean and variance");
+    expect(checkPassed(r, "check.prob_expectation_cgf_zero") &&
+               checkPassed(r, "check.prob_expectation_cgf_moments"),
+           "the cgf certificates hold");
+
+    r = run("prob_expectation", {}, {{"task", "moments"}, {"source", "pdf"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "E[X] = 3/4, E[X^2] = 3/5, E[X^3] = 1/2, Var(X) = 3/80",
+           "the default density 3x^2 on [0,1] integrates exactly");
+    expect(checkPassed(r, "check.prob_expectation_normalization") &&
+               checkPassed(r, "check.prob_expectation_mean") &&
+               checkPassed(r, "check.prob_expectation_second_moment") &&
+               checkPassed(r, "check.prob_expectation_variance"),
+           "every density moment certificate holds");
+
+    r = run("prob_expectation", {},
+            {{"task", "lotus"}, {"source", "pdf"}, {"g", "x^2 + x"}});
+    expect(r.ok && plain(r) == "E[x^2 + x] = 27/20" && r.closedForm,
+           "LOTUS integrates g f exactly");
+    expect(checkPassed(r, "check.prob_expectation_lotus"),
+           "the density LOTUS certificate holds");
+
+    r = run("prob_expectation", {},
+            {{"task", "moments"}, {"source", "pdf"}, {"pdf", "1"},
+             {"a", "0"}, {"b", "1"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "E[X] = 1/2, E[X^2] = 1/3, E[X^3] = 1/4, Var(X) = 1/12",
+           "the uniform moments are exact");
+
+    r = run("prob_expectation", {}, {{"task", "mgf"}, {"source", "pdf"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "M(t) = 3*(exp(t)*(t^2 - 2*t + 2) - 2)/t^3, "
+                   "M(1) = 2.154845485",
+           "the density mgf integrates exp(t x) f exactly");
+    expect(checkPassed(r, "check.prob_expectation_mgf_one") &&
+               checkPassed(r, "check.prob_expectation_mgf_value"),
+           "the density mgf certificates hold");
+
+    r = run("prob_expectation", {}, {{"task", "cgf"}, {"source", "pdf"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "K(t) = ln(3*(exp(t)*(t^2 - 2*t + 2) - 2)/t^3); "
+                   "K'(0) = 0.75, K''(0) = 0.0375; E[X] = 3/4, "
+                   "Var(X) = 3/80",
+           "the density cgf recovers the moments numerically");
+    expect(checkPassed(r, "check.prob_expectation_cgf_zero") &&
+               checkPassed(r, "check.prob_expectation_cgf_moments"),
+           "the density cgf certificates hold");
+
+    r = run("prob_expectation", {},
+            {{"task", "cgf"}, {"source", "pdf"}, {"pdf", "1"},
+             {"a", "0"}, {"b", "1"}});
+    expect(r.ok &&
+               plain(r).find("K(t) = ln((exp(t) - 1)/t)") !=
+                   std::string::npos,
+           "the uniform cgf handles its removable singularity");
+
+    r = run("prob_expectation", {},
+            {{"task", "mgf"}, {"source", "pdf"},
+             {"pdf", "4/(pi*(1+x^2))"}, {"a", "0"}, {"b", "1"}});
+    expect(r.ok && !r.closedForm && r.hasNumeric &&
+               std::fabs(r.numericValue - 1.617936225) < 1e-8,
+           "a non-elementary density mgf falls back to labelled quadrature");
+    expect(std::find(r.warnings.begin(), r.warnings.end(),
+                     "warning.prob_expectation_mgf_numeric") !=
+               r.warnings.end(),
+           "the numeric mgf is announced as a warning");
+
+    // Refusals: the law is validated before any answer is produced.
+    r = run("prob_expectation", {}, {{"task", "moments"}, {"source", "pdf"},
+                                     {"pdf", "1/2"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unnormalised density is refused");
+    r = run("prob_expectation", {}, {{"task", "moments"}, {"source", "pdf"},
+                                     {"a", "1"}, {"b", "1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an empty support is refused");
+    r = run("prob_expectation", {}, {{"task", "moments"}, {"source", "pdf"},
+                                     {"pdf", "x"}, {"a", "-1"}, {"b", "1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a density that is negative somewhere is refused");
+    r = run("prob_expectation", {}, {{"task", "moments"}, {"probs", "1/2,1/3"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a pmf whose mass is not one is refused");
+    r = run("prob_expectation", {}, {{"task", "moments"}, {"values", "0,0"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a repeated pmf value is refused");
+    r = run("prob_expectation", {}, {{"task", "lotus"}, {"g", "x/y"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a division by a variable is refused on the exact path");
+    r = run("prob_expectation", {}, {{"task", "lotus"}, {"g", "foo"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown symbol is refused");
+    r = run("prob_expectation", {}, {{"task", "mgf"}, {"t", "30"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a t outside the documented range is refused");
+    r = run("prob_expectation", {}, {{"task", "mgf"}, {"values", "0,100"},
+                                     {"probs", "1/2,1/2"}, {"t", "10"}});
+    expect(!r.ok && r.errorCode == "number_too_large",
+           "an overflowing mgf exponent is refused");
+    r = run("prob_expectation", {}, {{"task", "nonsense"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown task is refused");
+    r = run("prob_expectation", {}, {{"task", "moments"}, {"source", "no"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown law source is refused");
+
     // ------------------------------------------------------------ conditioning
     r = run("prob_bayes");
     expect(r.ok, "Bayes runs");
