@@ -3619,5 +3619,15 @@
  "topic.choice.zn": "Z_n (cyclique)",
  "topic.choice.znstar": "Z_n^* (unités)",
  "topic.choice.sn": "S_n (symétrique)",
- "topic.choice.dn": "D_n (diédral)"
+ "topic.choice.dn": "D_n (diédral)",
+ "topic.prob_joint.title": "Distributions conjointes",
+ "topic.prob_joint.blurb": "Table de probabilité conjointe : marginales, loi conditionnelle, test d'indépendance, covariance et corrélation, et E[g(X,Y)] par LOTUS.",
+ "topic.field.joint_table": "Probabilité conjointe (lignes X, colonnes Y)",
+ "topic.field.x_values": "Valeurs de X (vide : 0, 1, ...)",
+ "topic.field.y_values": "Valeurs de Y (vide : 0, 1, ...)",
+ "topic.field.given": "Conditionné à X =",
+ "topic.choice.joint_summary": "Résumé conjoint",
+ "topic.choice.joint_conditional": "Loi conditionnelle",
+ "topic.choice.joint_independence": "Test d'indépendance",
+ "topic.choice.joint_lotus": "Espérance de g(X,Y)"
 }

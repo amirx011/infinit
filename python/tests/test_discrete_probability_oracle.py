@@ -2211,3 +2211,182 @@ def test_group_refuses_invalid_input(engine: Engine) -> None:
         {"task": "nonsense"},
     ):
         assert not topic(engine, "discrete_group", **params)["ok"], params
+
+
+# ------------------------------------------------------- joint probability
+
+
+def _joint_reference(table, xs, ys):
+    rows, columns = len(table), len(table[0])
+    x_marginal = [sum(table[i][j] for j in range(columns))
+                  for i in range(rows)]
+    y_marginal = [sum(table[i][j] for i in range(rows))
+                  for j in range(columns)]
+    expected_x = sum(xs[i] * x_marginal[i] for i in range(rows))
+    expected_y = sum(ys[j] * y_marginal[j] for j in range(columns))
+    variance_x = (sum(xs[i] ** 2 * x_marginal[i] for i in range(rows))
+                  - expected_x ** 2)
+    variance_y = (sum(ys[j] ** 2 * y_marginal[j] for j in range(columns))
+                  - expected_y ** 2)
+    expected_xy = sum(table[i][j] * xs[i] * ys[j]
+                      for i in range(rows) for j in range(columns))
+    covariance = expected_xy - expected_x * expected_y
+    witness = None
+    for i in range(rows):
+        for j in range(columns):
+            product = x_marginal[i] * y_marginal[j]
+            if table[i][j] != product:
+                witness = (i, j, table[i][j], product)
+                break
+        if witness:
+            break
+    return {
+        "x_marginal": x_marginal,
+        "y_marginal": y_marginal,
+        "expected_x": expected_x,
+        "expected_y": expected_y,
+        "variance_x": variance_x,
+        "variance_y": variance_y,
+        "expected_xy": expected_xy,
+        "covariance": covariance,
+        "witness": witness,
+    }
+
+
+def _table_text(table):
+    return ";".join(",".join(str(cell) for cell in row) for row in table)
+
+
+def _engine_call(engine, table, xs, ys, task="summary", **extra):
+    params = {"task": task, "table": _table_text(table),
+              "x": ",".join(str(x) for x in xs),
+              "y": ",".join(str(y) for y in ys)}
+    params.update(extra)
+    return topic(engine, "prob_joint", **params)
+
+
+JOINT_CASES = [
+    ([[sp.Rational(1, 2), sp.Rational(1, 4)],
+      [sp.Rational(0), sp.Rational(1, 4)]], [0, 1], [0, 1]),
+    ([[sp.Rational(1, 3), sp.Rational(0)],
+      [sp.Rational(0), sp.Rational(2, 3)]], [0, 1], [0, 1]),
+    ([[sp.Rational(1, 6)] * 3, [sp.Rational(1, 6)] * 3],
+     [0, 1], [1, 2, 3]),
+    ([[sp.Rational(1, 8), sp.Rational(1, 8)],
+      [sp.Rational(1, 4), sp.Rational(1, 2)]], [-1, 2], [1, 5]),
+]
+
+
+@pytest.mark.parametrize("table,xs,ys", JOINT_CASES)
+def test_joint_summary_matches_fractions(engine: Engine, table, xs, ys) -> None:
+    result = _engine_call(engine, table, xs, ys)
+    check(result)
+    reference = _joint_reference(table, xs, ys)
+    steps = _steps(result)
+    moments = re.search(
+        r"E\[X\] = ([^,]+), E\[Y\] = ([^;]+); Var\(X\) = ([^,]+), "
+        r"Var\(Y\) = (.+)", steps["step.title.prob_joint_moments"])
+    assert moments
+    pairs = [sp.Rational(token) for token in moments.groups()]
+    assert pairs == [reference["expected_x"], reference["expected_y"],
+                     reference["variance_x"], reference["variance_y"]]
+    covariance = re.search(
+        r"E\[XY\] = ([^;]+); Cov = ([^;]+)", steps["step.title.prob_joint_covariance"])
+    assert covariance
+    assert sp.Rational(covariance.group(1)) == reference["expected_xy"]
+    assert sp.Rational(covariance.group(2)) == reference["covariance"]
+    if reference["variance_x"] and reference["variance_y"]:
+        expected_correlation = float(reference["covariance"]) / math.sqrt(
+            float(reference["variance_x"]) * float(reference["variance_y"]))
+        shown = re.search(r"corr = ([0-9.eE+-]+)",
+                          steps["step.title.prob_joint_covariance"])
+        assert shown
+        close(float(shown.group(1)), expected_correlation, 1e-9)
+    if reference["witness"] is None:
+        assert "independent" in text_of(result)
+        assert not reference["witness"]
+    else:
+        assert "not independent" in text_of(result)
+
+
+@pytest.mark.parametrize("table,xs,ys", JOINT_CASES)
+def test_joint_conditional_matches_fractions(engine: Engine, table, xs, ys) -> None:
+    reference = _joint_reference(table, xs, ys)
+    for given in range(len(xs)):
+        if reference["x_marginal"][given] == 0:
+            assert not _engine_call(engine, table, xs, ys, task="conditional",
+                                    given=xs[given])["ok"]
+            continue
+        result = _engine_call(engine, table, xs, ys, task="conditional",
+                              given=xs[given])
+        check(result)
+        row = [table[given][j] / reference["x_marginal"][given]
+               for j in range(len(ys))]
+        mean = sum(ys[j] * row[j] for j in range(len(ys)))
+        variance = sum(ys[j] ** 2 * row[j] for j in range(len(ys))) - mean ** 2
+        assert text_of(result) == "P(Y | X = %s): %s; E[Y | X = %s] = %s, Var = %s" % (
+            xs[given],
+            ", ".join("P(Y = %s) = %s" % (ys[j], row[j])
+                      for j in range(len(ys))),
+            xs[given], mean, variance)
+        assert sp.Rational(str(mean)) == mean
+
+
+@pytest.mark.parametrize("table,xs,ys", JOINT_CASES)
+def test_joint_independence_matches_products(engine: Engine, table, xs, ys) -> None:
+    result = _engine_call(engine, table, xs, ys, task="independence")
+    check(result)
+    reference = _joint_reference(table, xs, ys)
+    if reference["witness"] is None:
+        assert text_of(result).startswith("independent")
+    else:
+        i, j, joint, product = reference["witness"]
+        assert text_of(result) == (
+            "not independent: P(X = %s, Y = %s) = %s but P(X = %s) P(Y = %s) = %s"
+            % (xs[i], ys[j], joint, xs[i], ys[j], product))
+
+
+@pytest.mark.parametrize("table,xs,ys", JOINT_CASES)
+def test_joint_lotus_matches_sympy(engine: Engine, table, xs, ys) -> None:
+    x, y = sp.symbols("x y")
+    reference = _joint_reference(table, xs, ys)
+    for written, expression in [
+        ("x*y", x * y),
+        ("x^2 + y^2", x ** 2 + y ** 2),
+        ("x - 3*y", x - 3 * y),
+    ]:
+        result = _engine_call(engine, table, xs, ys, task="lotus", g=written)
+        check(result)
+        expected = sum(table[i][j] *
+                       sp.expand(expression).subs({x: xs[i], y: ys[j]})
+                       for i in range(len(table)) for j in range(len(ys)))
+        assert sp.Rational(expected) == sp.sympify(
+            text_of(result).split(" = ", 1)[1])
+        # The tower grouping in the steps must agree with the same sum.
+        tower = _steps(result)["step.title.prob_joint_tower"]
+        assert "E[g] = " in tower
+        assert sp.Rational(tower.rsplit(" = ", 1)[1]) == sp.Rational(expected)
+
+    numeric = _engine_call(engine, table, xs, ys, task="lotus", g="sin(x) + y^2")
+    assert numeric["ok"] and not numeric["closed_form"]
+    expected_numeric = sum(float(table[i][j]) *
+                           (math.sin(xs[i]) + ys[j] ** 2)
+                           for i in range(len(table)) for j in range(len(ys)))
+    close(numeric["numeric_value"], expected_numeric, 1e-9)
+
+
+def test_joint_refuses_invalid_input(engine: Engine) -> None:
+    for params in (
+        {"task": "summary", "table": "1/2,1;0,1/4"},
+        {"task": "summary", "table": "1/2,1/2;1/2,-1/2"},
+        {"task": "summary", "table": "a,b;c,d"},
+        {"task": "summary", "table": "1/2,0;1/2"},
+        {"task": "summary", "table": "1/2;1/2", "x": "0,0"},
+        {"task": "summary", "table": "1/4,1/4;1/4,1/4", "x": "0,1,2"},
+        {"task": "conditional", "given": "7"},
+        {"task": "conditional", "table": "1,0;0,0", "given": "1"},
+        {"task": "lotus", "g": "x/y"},
+        {"task": "lotus", "g": "not a formula"},
+        {"task": "nonsense"},
+    ):
+        assert not topic(engine, "prob_joint", **params)["ok"], params

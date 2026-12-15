@@ -2,6 +2,7 @@
 // Every expected value is an independent reference number, not a copy of an
 // engine intermediate.
 #include "infinit/discrete.hpp"
+#include "infinit/probability.hpp"
 
 #include "numeric.hpp"
 
@@ -1132,6 +1133,96 @@ static void testGroups() {
            "a table above eight elements is refused");
 }
 
+static void testJointPmf() {
+    using ode::Rational;
+    using infinit::probability::JointPmfTable;
+    using infinit::probability::JointPmfAnalysis;
+
+    // P(0,0) = 1/2, P(0,1) = 1/4, P(1,0) = 0, P(1,1) = 1/4.
+    JointPmfTable table;
+    table.xValues = {Rational(0), Rational(1)};
+    table.yValues = {Rational(0), Rational(1)};
+    table.probabilities = {{Rational(1, 2), Rational(1, 4)},
+                           {Rational(0), Rational(1, 4)}};
+    JointPmfAnalysis analysis;
+    expect(infinit::probability::analyzeJointPmf(table, &analysis),
+           "the default joint table is valid");
+    expect(analysis.xMarginal ==
+               std::vector<Rational>({Rational(3, 4), Rational(1, 4)}),
+           "the X marginal is 3/4, 1/4");
+    expect(analysis.yMarginal ==
+               std::vector<Rational>({Rational(1, 2), Rational(1, 2)}),
+           "the Y marginal is 1/2, 1/2");
+    expect(analysis.expectedX.n == 1 && analysis.expectedX.d == 4,
+           "E[X] is 1/4");
+    expect(analysis.expectedY.n == 1 && analysis.expectedY.d == 2,
+           "E[Y] is 1/2");
+    expect(analysis.varianceX.n == 3 && analysis.varianceX.d == 16,
+           "Var(X) is 3/16");
+    expect(analysis.varianceY.n == 1 && analysis.varianceY.d == 4,
+           "Var(Y) is 1/4");
+    expect(analysis.covariance.n == 1 && analysis.covariance.d == 8,
+           "Cov(X,Y) is 1/8");
+    expect(!analysis.independent, "the table is dependent");
+    expect(analysis.witnessX == 0 && analysis.witnessY == 0,
+           "the first failing cell is (0, 0)");
+    expect(analysis.witnessJoint.n == 1 && analysis.witnessJoint.d == 2 &&
+               analysis.witnessProduct.n == 3 &&
+               analysis.witnessProduct.d == 8,
+           "the witness reports 1/2 against 3/8");
+    double correlation = 0.0;
+    expect(infinit::probability::jointCorrelation(analysis, &correlation),
+           "the correlation exists");
+    expect(std::fabs(correlation - 0.5773502691896258) < 1e-12,
+           "the correlation is 1/sqrt(3)");
+
+    // Independent uniform table.
+    table.probabilities = {{Rational(1, 4), Rational(1, 4)},
+                           {Rational(1, 4), Rational(1, 4)}};
+    expect(infinit::probability::analyzeJointPmf(table, &analysis),
+           "the uniform table is valid");
+    expect(analysis.independent, "the uniform table is independent");
+    expect(analysis.covariance.isZero(), "independence forces zero covariance");
+    expect(analysis.witnessX == -1 && analysis.witnessY == -1,
+           "an independent table has no witness");
+
+    // Degenerate table: one variance is zero, so no correlation.
+    table.probabilities = {{Rational(1), Rational(0)},
+                           {Rational(0), Rational(0)}};
+    expect(infinit::probability::analyzeJointPmf(table, &analysis),
+           "the degenerate table is valid");
+    expect(analysis.independent, "a one-point distribution is independent");
+    expect(!infinit::probability::jointCorrelation(analysis, &correlation),
+           "the correlation is refused when a variance is zero");
+
+    // Non-unit total, negative entry, duplicate label, ragged rows, caps.
+    table.probabilities = {{Rational(1, 2), Rational(1, 2)},
+                           {Rational(1, 2), Rational(1, 2)}};
+    expect(!infinit::probability::analyzeJointPmf(table, &analysis),
+           "a table whose mass is two is refused");
+    table.probabilities = {{Rational(3, 2), Rational(-1, 2)}};
+    table.xValues = {Rational(0)};
+    table.yValues = {Rational(0), Rational(1)};
+    expect(!infinit::probability::analyzeJointPmf(table, &analysis),
+           "a negative probability is refused");
+    table.probabilities = {{Rational(1, 2), Rational(1, 2)},
+                           {Rational(0), Rational(0)}};
+    table.xValues = {Rational(0), Rational(0)};
+    table.yValues = {Rational(0), Rational(1)};
+    expect(!infinit::probability::analyzeJointPmf(table, &analysis),
+           "a duplicate X label is refused");
+    table.xValues = {Rational(0), Rational(1)};
+    table.probabilities = {{Rational(1, 2)},
+                           {Rational(1, 4), Rational(1, 4)}};
+    expect(!infinit::probability::analyzeJointPmf(table, &analysis),
+           "a ragged table is refused");
+    table.probabilities.assign(13, std::vector<Rational>(1, Rational(0)));
+    table.xValues.assign(13, Rational(0));
+    table.yValues = {Rational(0)};
+    expect(!infinit::probability::analyzeJointPmf(table, &analysis),
+           "a table above twelve rows is refused");
+}
+
 int main() {
     testCombinatorics();
     testNumberTheory();
@@ -1141,6 +1232,7 @@ int main() {
     testGraphSizeGuards();
     testGraphs();
     testGroups();
+    testJointPmf();
     if (failures == 0) {
         std::cout << "discrete_test: all checks passed\n";
         return 0;

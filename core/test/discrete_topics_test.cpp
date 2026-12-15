@@ -1026,6 +1026,139 @@ int main() {
     expect(!r.ok && r.errorCode == "bad_arguments",
            "an unknown task is refused");
 
+    // --------------------------------------------------------------- joint pmf
+    r = run("prob_joint", {}, {});
+    expect(r.ok &&
+               plain(r) ==
+                   "E[X] = 1/4, E[Y] = 1/2, Var(X) = 3/16, Var(Y) = 1/4, "
+                   "Cov = 1/8, corr = 0.5773502692, not independent",
+           "the joint summary reports the exact moments and the numeric correlation");
+    expect(std::find_if(r.steps.begin(), r.steps.end(),
+                        [](const ode::Step& s) {
+                            return s.titleKey ==
+                                       "step.title.prob_joint_marginals" &&
+                                   s.math &&
+                                   ode::toPlain(s.math) ==
+                                       "P(X = (0, 1)) = 3/4, 1/4; "
+                                       "P(Y = (0, 1)) = 1/2, 1/2";
+                        }) != r.steps.end(),
+           "both marginals are printed");
+    expect(std::find_if(r.steps.begin(), r.steps.end(),
+                        [](const ode::Step& s) {
+                            return s.titleKey ==
+                                       "step.title.prob_joint_independence" &&
+                                   s.math &&
+                                   ode::toPlain(s.math).find(
+                                       "P(X = 0, Y = 0) = 1/2") !=
+                                       std::string::npos;
+                        }) != r.steps.end(),
+           "the independence step names the witness cell");
+    expect(checkPassed(r, "check.prob_joint_means") &&
+               checkPassed(r, "check.prob_joint_covariance") &&
+               checkPassed(r, "check.prob_joint_marginals") &&
+               checkPassed(r, "check.prob_joint_independence") &&
+               checkPassed(r, "check.prob_joint_witness") &&
+               checkPassed(r, "check.prob_joint_correlation_bounds"),
+           "every summary certificate holds");
+
+    r = run("prob_joint", {},
+            {{"task", "summary"}, {"table", "1/4,1/4;1/4,1/4"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "E[X] = 1/2, E[Y] = 1/2, Var(X) = 1/4, Var(Y) = 1/4, "
+                   "Cov = 0, corr = 0, independent",
+           "a uniform table is independent with zero covariance");
+
+    r = run("prob_joint", {},
+            {{"task", "summary"}, {"table", "1,0;0,0"}});
+    expect(r.ok && plain(r).find("corr") == std::string::npos,
+           "a zero variance omits the correlation");
+    expect(std::find(r.warnings.begin(), r.warnings.end(),
+                     "warning.prob_joint_zero_variance") != r.warnings.end(),
+           "the zero variance is reported as a warning");
+    expect(!checkPassed(r, "check.prob_joint_correlation_bounds"),
+           "the correlation check is absent when it is undefined");
+
+    r = run("prob_joint", {}, {{"task", "conditional"}, {"given", "1"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "P(Y | X = 1): P(Y = 0) = 0, P(Y = 1) = 1; "
+                   "E[Y | X = 1] = 1, Var = 0",
+           "the conditional row is normalized");
+    expect(checkPassed(r, "check.prob_joint_conditional_sums") &&
+               checkPassed(r, "check.prob_joint_conditional_mean") &&
+               checkPassed(r, "check.prob_joint_tower"),
+           "the conditional certificates hold");
+
+    r = run("prob_joint", {}, {{"task", "independence"}});
+    expect(r.ok &&
+               plain(r) ==
+                   "not independent: P(X = 0, Y = 0) = 1/2 but "
+                   "P(X = 0) P(Y = 0) = 3/8",
+           "the independence task names the first failing cell");
+    expect(std::find_if(r.steps.begin(), r.steps.end(),
+                        [](const ode::Step& s) {
+                            return s.titleKey ==
+                                       "step.title.prob_joint_product_table" &&
+                                   s.math &&
+                                   ode::toPlain(s.math) ==
+                                       "P(X = (0, 1)) P(Y = (0, 1)) table "
+                                       "3/8, 3/8; 1/8, 1/8";
+                        }) != r.steps.end(),
+           "the product table is printed");
+    expect(checkPassed(r, "check.prob_joint_witness"),
+           "the witness check passes");
+
+    r = run("prob_joint", {}, {{"task", "lotus"}, {"g", "x^2 + y^2"}});
+    expect(r.ok && plain(r) == "E[x^2 + y^2] = 3/4" && r.closedForm,
+           "LOTUS gives the exact quadratic expectation");
+    expect(std::find_if(r.steps.begin(), r.steps.end(),
+                        [](const ode::Step& s) {
+                            return s.titleKey ==
+                                       "step.title.prob_joint_tower" &&
+                                   s.math &&
+                                   ode::toPlain(s.math) ==
+                                       "E[g | Y = 0] = 0; E[g | Y = 1] = 3/2; "
+                                       "E[g] = 3/4";
+                        }) != r.steps.end(),
+           "the tower step groups by Y");
+    expect(checkPassed(r, "check.prob_joint_expectation") &&
+               checkPassed(r, "check.prob_joint_g_values"),
+           "the expectation and the pointwise g values verify");
+
+    r = run("prob_joint", {}, {{"task", "lotus"}, {"g", "sin(x)"}});
+    expect(r.ok && !r.closedForm && r.hasNumeric &&
+               std::fabs(r.numericValue - 0.2103677462) < 1e-9,
+           "a non-polynomial g is reported numerically with closedForm false");
+
+    r = run("prob_joint", {}, {{"task", "lotus"}, {"g", "x/y"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a non-polynomial g is refused on the exact path");
+    r = run("prob_joint", {}, {{"task", "summary"}, {"table", "1/2,1;0,1/4"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a table whose mass is not one is refused");
+    r = run("prob_joint", {},
+            {{"task", "summary"}, {"table", "1/2,1/2;1/2,-1/2"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a negative probability is refused");
+    r = run("prob_joint", {}, {{"task", "summary"}, {"table", "a,b;c,d"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "unreadable cells are refused");
+    r = run("prob_joint", {},
+            {{"task", "summary"}, {"table", "1/2;1/2"}, {"x", "0,0"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "duplicate labels are refused");
+    r = run("prob_joint", {}, {{"task", "conditional"}, {"given", "7"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "conditioning on an absent X value is refused");
+    r = run("prob_joint", {},
+            {{"task", "conditional"}, {"table", "1,0;0,0"}, {"given", "1"}});
+    expect(!r.ok && r.errorCode == "not_evaluable",
+           "conditioning on a zero-probability value is refused");
+    r = run("prob_joint", {}, {{"task", "nonsense"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown task is refused");
+
     // ------------------------------------------------------------ conditioning
     r = run("prob_bayes");
     expect(r.ok, "Bayes runs");

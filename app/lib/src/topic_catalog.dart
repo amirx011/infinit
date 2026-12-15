@@ -5871,6 +5871,27 @@ final kTopicCatalog = <String, TopicSpec>{
     ],
     examples: ['a 2 × 2 contingency table'],
   ),
+  'prob_joint': TopicSpec(
+    id: 'prob_joint',
+    icon: Icons.table_chart_rounded,
+    fields: [
+      _choiceField('task', 'summary', _jointTaskChoices),
+      _textFieldWithKey(
+        'table',
+        '1/2,1/4;0,1/4',
+        'topic.field.joint_table',
+      ),
+      _textFieldWithKey('x', '0,1', 'topic.field.x_values'),
+      _textFieldWithKey('y', '0,1', 'topic.field.y_values'),
+      _textFieldWithKey('given', '1', 'topic.field.given'),
+      _textFieldWithKey('g', 'x*y', 'topic.field.formula'),
+    ],
+    examples: [
+      'E[X] = 1/4, Cov = 1/8, corr ≈ 0.577',
+      'P(Y | X = 1) for the default table',
+      'E[x^2 + y^2] = 3/4',
+    ],
+  ),
   'prob_anova': TopicSpec(
     id: 'prob_anova',
     icon: Icons.stacked_bar_chart_rounded,

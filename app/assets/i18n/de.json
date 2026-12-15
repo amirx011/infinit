@@ -3619,5 +3619,15 @@
  "topic.choice.zn": "Z_n (zyklisch)",
  "topic.choice.znstar": "Z_n^* (Einheiten)",
  "topic.choice.sn": "S_n (symmetrisch)",
- "topic.choice.dn": "D_n (Diedergruppe)"
+ "topic.choice.dn": "D_n (Diedergruppe)",
+ "topic.prob_joint.title": "Gemeinsame Verteilungen",
+ "topic.prob_joint.blurb": "Gemeinsame Wahrscheinlichkeitstafel: Randverteilungen, bedingte Verteilung, Unabhängigkeitstest, Kovarianz und Korrelation sowie E[g(X,Y)] über LOTUS.",
+ "topic.field.joint_table": "Gemeinsame Wahrscheinlichkeit (Zeilen X, Spalten Y)",
+ "topic.field.x_values": "X-Werte (leer: 0, 1, ...)",
+ "topic.field.y_values": "Y-Werte (leer: 0, 1, ...)",
+ "topic.field.given": "Bedingt auf X =",
+ "topic.choice.joint_summary": "Gemeinsame Übersicht",
+ "topic.choice.joint_conditional": "Bedingte Verteilung",
+ "topic.choice.joint_independence": "Unabhängigkeitstest",
+ "topic.choice.joint_lotus": "Erwartung von g(X,Y)"
 }

@@ -255,6 +255,13 @@ const _groupFamilyChoices = [
   TopicChoice('dn', 'topic.choice.dn'),
 ];
 
+const _jointTaskChoices = [
+  TopicChoice('summary', 'topic.choice.joint_summary'),
+  TopicChoice('conditional', 'topic.choice.joint_conditional'),
+  TopicChoice('independence', 'topic.choice.joint_independence'),
+  TopicChoice('lotus', 'topic.choice.joint_lotus'),
+];
+
 const _stirlingKindChoices = [
   TopicChoice('second', 'topic.choice.second_kind'),
   TopicChoice('first', 'topic.choice.first_kind'),

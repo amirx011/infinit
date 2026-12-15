@@ -1848,3 +1848,24 @@ topic re-derives that witness independently. `Permutation`, `GroupTable`,
 cycle notation, orders, cosets and group recognition with SymPy
 `Permutation`/`PermutationGroup`. Reference: Dummit–Foote, *Abstract Algebra*,
 §1.1–1.4 and §3.1–3.2; Jacobson, *Basic Algebra I*, §1.3–1.4.
+
+## D-159 — The joint-distribution workbench reads one exact table and refuses everything else
+
+`prob_joint` takes a joint pmf as a grid of rationals (rows `X`, columns `Y`,
+at most 12 × 12), with optional value labels. The library entry point is
+`analyzeJointPmf` (marginals, exact means, variances, covariance, independence
+flag with the first failing cell and both values) plus `jointCorrelation`, which
+returns a double because the correlation has a square root; a zero variance
+suppresses the correlation and raises `warning.prob_joint_zero_variance`.
+Conditioning on a row of mass zero is `not_evaluable`, not a division by zero.
+The `lotus` task evaluates `g` exactly when it is a polynomial in `x` and `y`
+(capped exponent, no functions) and otherwise falls back to the labelled
+numeric path with `closedForm = false`; symbols outside `{x, y}` are refused
+because `parseExpr` would otherwise accept a bare word and evaluate it as zero.
+The tower property recomputes `E[g]` grouped by `Y` and every check re-derives
+a value from a different direction (means from the marginals, covariance from
+`E[XY]`, the witness cell from the product table, `g` pointwise with
+`evalReal`). The Python oracle repeats the whole table with `fractions`/SymPy
+and compares marginals, moments, conditionals and LOTUS cell sums. Reference:
+Ross, *A First Course in Probability*, ch. 6; Bertsekas–Tsitsiklis,
+*Introduction to Probability*, §4.2–4.3.

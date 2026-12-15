@@ -3619,5 +3619,15 @@
  "topic.choice.zn": "Z_n (циклическая)",
  "topic.choice.znstar": "Z_n^* (единицы)",
  "topic.choice.sn": "S_n (симметрическая)",
- "topic.choice.dn": "D_n (диэдральная)"
+ "topic.choice.dn": "D_n (диэдральная)",
+ "topic.prob_joint.title": "Совместные распределения",
+ "topic.prob_joint.blurb": "Таблица совместной вероятности: маргинальные ряды, условное распределение, проверка независимости, ковариация и корреляция, E[g(X,Y)] по LOTUS.",
+ "topic.field.joint_table": "Совместная вероятность (строки X, столбцы Y)",
+ "topic.field.x_values": "Значения X (пусто: 0, 1, ...)",
+ "topic.field.y_values": "Значения Y (пусто: 0, 1, ...)",
+ "topic.field.given": "При условии X =",
+ "topic.choice.joint_summary": "Совместная сводка",
+ "topic.choice.joint_conditional": "Условное распределение",
+ "topic.choice.joint_independence": "Проверка независимости",
+ "topic.choice.joint_lotus": "Ожидание g(X,Y)"
 }

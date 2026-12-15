@@ -32,6 +32,42 @@ bool bayesPosterior(const std::vector<Rational>& priors,
 bool independent(const Rational& p_a, const Rational& p_b,
                  const Rational& p_ab, bool* out);
 
+// ---------------------------------------------------------------- joint PMF
+
+// A joint pmf over the grid xValues x yValues; probabilities[i][j] is
+// P(X = xValues[i], Y = yValues[j]).  The grid is capped at 12 x 12 cells so the
+// printed tables stay readable, labels must be distinct, entries must be
+// non-negative rationals and their total must be exactly one.
+struct JointPmfTable {
+    std::vector<Rational> xValues;
+    std::vector<Rational> yValues;
+    std::vector<std::vector<Rational>> probabilities;
+};
+
+struct JointPmfAnalysis {
+    std::vector<Rational> xMarginal;
+    std::vector<Rational> yMarginal;
+    Rational expectedX;
+    Rational expectedY;
+    Rational varianceX;
+    Rational varianceY;
+    Rational covariance;
+    bool independent{false};
+    // First cell where P(X=x, Y=y) differs from the product of the marginals;
+    // -1 when the variables are independent.  The pair is the witness the
+    // topic prints and re-checks.
+    int witnessX{-1};
+    int witnessY{-1};
+    Rational witnessJoint;
+    Rational witnessProduct;
+};
+
+bool analyzeJointPmf(const JointPmfTable& table, JointPmfAnalysis* out);
+
+// Covariance is exact; the correlation needs a square root, so it is returned
+// as a double and is refused when either variance is zero.
+bool jointCorrelation(const JointPmfAnalysis& analysis, double* out);
+
 // ---------------------------------------------------------------- discrete PMF
 
 bool binomialPmf(int n, int k, const Rational& p, Rational* out);

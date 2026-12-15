@@ -3619,5 +3619,15 @@
  "topic.choice.zn": "Z_n (cíclico)",
  "topic.choice.znstar": "Z_n^* (unidades)",
  "topic.choice.sn": "S_n (simétrico)",
- "topic.choice.dn": "D_n (diedral)"
+ "topic.choice.dn": "D_n (diedral)",
+ "topic.prob_joint.title": "Distribuciones conjuntas",
+ "topic.prob_joint.blurb": "Tabla de probabilidad conjunta: marginales, distribución condicional, contraste de independencia, covarianza y correlación, y E[g(X,Y)] por LOTUS.",
+ "topic.field.joint_table": "Probabilidad conjunta (filas X, columnas Y)",
+ "topic.field.x_values": "Valores de X (vacío: 0, 1, ...)",
+ "topic.field.y_values": "Valores de Y (vacío: 0, 1, ...)",
+ "topic.field.given": "Condicionado a X =",
+ "topic.choice.joint_summary": "Resumen conjunto",
+ "topic.choice.joint_conditional": "Distribución condicional",
+ "topic.choice.joint_independence": "Contraste de independencia",
+ "topic.choice.joint_lotus": "Esperanza de g(X,Y)"
 }

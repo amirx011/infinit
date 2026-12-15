@@ -227,7 +227,7 @@ intent.
 
 | Proposed id | Status | Where it lives / what is missing |
 | --- | --- | --- |
-| `prob_joint` | absent | — |
+| `prob_joint` | **present** | `prob_joint` reads an exact joint table (≤ 12 × 12) and reports marginals, means, variances, covariance and the independence witness; `task=conditional` renormalises a row, `task=lotus` evaluates `E[g(X,Y)]` exactly for polynomials and numerically otherwise. The correlation is numeric by nature and omitted when a variance is zero. Oracle tests replay the table with SymPy rationals. |
 | `prob_expectation` | partial | `mgfFromPmf`/`binomialMgf`; topic `prob_mgf` is binomial-only. |
 | `prob_transform` | absent | — |
 | `prob_inequalities` | absent | — |
