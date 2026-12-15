@@ -5,11 +5,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/scanner/board.dart';
-import 'package:infinit/src/scanner/board_store.dart';
-import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/features/scanner/board/board.dart';
+import 'package:infinit/src/features/scanner/board/board_store.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 
 class _RecordingBoardStore extends BoardStore {
   _RecordingBoardStore({this.initial}) : super(android: true);

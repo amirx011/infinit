@@ -7,12 +7,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/pages/topic_workbench_page.dart';
-import 'package:infinit/src/theme.dart';
-import 'package:infinit/src/topic_catalog.dart';
-import 'package:infinit/src/widgets.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/shared/workbenches/topic_workbench_page.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
+import 'package:infinit/src/shared/catalog/topic_catalog.dart';
+import 'package:infinit/src/shared/widgets/widgets.dart';
 
 Future<void> _pumpTopic(
   WidgetTester tester, {

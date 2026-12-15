@@ -8,4 +8,4 @@
 # Paths are relative to the repository root.  Persian digit literals are data,
 # not UI copy: the digit table in DigitStyle is what the Persian-numerals
 # option maps to, and the percent sign belongs to the same table.
-app/lib/src/l10n.dart	2
+app/lib/src/shared/i18n/l10n.dart	2

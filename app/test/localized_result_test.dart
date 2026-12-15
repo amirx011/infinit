@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/result.dart';
+import 'package:infinit/src/shared/i18n/result.dart';
 
 void main() {
   test('step accepts a plain math string', () {

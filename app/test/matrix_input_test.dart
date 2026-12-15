@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/calc_widgets.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/theme.dart';
-import 'package:infinit/src/scanner/matrix_input.dart';
+import 'package:infinit/src/shared/widgets/calc_widgets.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
+import 'package:infinit/src/features/scanner/matrix/matrix_input.dart';
 
 /// Stands in for the platform clipboard during a widget test.
 void _mockClipboard(WidgetTester tester, String text) {

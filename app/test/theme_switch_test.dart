@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 
 /// A selected switch used to paint its whole track with the accent colour,
 /// which made every settings row look like a solid coloured pill.  The track

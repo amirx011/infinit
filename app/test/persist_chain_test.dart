@@ -5,8 +5,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/app_state.dart';
-import 'package:infinit/src/settings_store.dart';
+import 'package:infinit/app/shell/app_state.dart';
+import 'package:infinit/src/features/settings/settings_store.dart';
 
 /// The first save blocks until [release] is called; later saves complete at
 /// once. Recording the completion order makes an unsynchronised writer fail.

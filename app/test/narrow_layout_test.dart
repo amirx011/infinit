@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
-import 'package:infinit/src/app_state.dart';
-import 'package:infinit/src/calc_widgets.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/models.dart';
-import 'package:infinit/src/settings_store.dart';
-import 'package:infinit/src/theme.dart';
-import 'package:infinit/src/widgets.dart';
+import 'package:infinit/app/shell/app_state.dart';
+import 'package:infinit/src/shared/widgets/calc_widgets.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/shared/models/models.dart';
+import 'package:infinit/src/features/settings/settings_store.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
+import 'package:infinit/src/shared/widgets/widgets.dart';
 
 /// Regression guards for the small-phone layout bugs found in the UI audit.
 ///

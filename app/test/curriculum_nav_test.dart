@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
-import 'package:infinit/src/curriculum_articles.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
+import 'package:infinit/src/features/study/data/curriculum_articles.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
 
 /// Guards for the textbook-traceability navigation pass.
 void main() {

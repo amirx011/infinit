@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/scanner/model_assets.dart';
+import 'package:infinit/src/features/scanner/model/model_assets.dart';
 
 class _FakeBundle extends CachingAssetBundle {
   _FakeBundle({this.drop = '', this.padding = ''});

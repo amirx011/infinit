@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/scanner/desktop_import.dart';
+import 'package:infinit/src/features/scanner/capture/desktop_import.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

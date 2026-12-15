@@ -2,11 +2,11 @@
 // key itself showed `ode.n.numeric_second_order` instead of a sentence.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/models.dart';
-import 'package:infinit/src/theme.dart';
-import 'package:infinit/src/widgets.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/shared/models/models.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
+import 'package:infinit/src/shared/widgets/widgets.dart';
 
 void main() {
   setUp(() {

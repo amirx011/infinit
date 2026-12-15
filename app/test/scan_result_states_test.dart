@@ -6,11 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/scanner/scan_flow.dart';
-import 'package:infinit/src/scanner_engine.dart';
-import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/features/scanner/flow/scan_flow.dart';
+import 'package:infinit/src/features/scanner/engine/scanner_engine.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 
 /// A white page big enough to pass the "too small" guard in the flow.
 Uint8List whitePage() {

@@ -285,13 +285,12 @@ stay where callers expect them:
 ```
 app/lib/
   main.dart                  shell facade: InfinitApp, HomeScreen and its state
-  app/                       navigation, command palette, header, home, status bar
-  src/charts.dart            chart facade (models are re-exported)
-  src/charts/                plot models, canvas/painter, 2D/3D/statistics plots
-  src/widgets.dart           shared-widget facade
-  src/widgets/               result view, steps, learning cards, feedback states
-  src/scanner/               scan flow and handwriting board, each a facade plus parts
-  src/pages/                 one file per tool page, plus the Colab-style notebook
+  app/shell/                 navigation, command palette, header, home, status bar, state
+  src/shared/                cross-domain models, catalog, widgets, charts, editor, i18n, UI/UX
+  src/engine/                FFI/isolate bridge to the native engine
+  src/domains/               vertical slices: calculus, differential_equations,
+                             linear_algebra, geometry (each owns its pages/data/widgets)
+  src/features/              scanner, study, notebook, saved, settings, about
   test/                      widget, golden and scanner UI tests
 core/
   src/foundation/            AST/parser/poly, numeric evaluator, LaTeX/localization

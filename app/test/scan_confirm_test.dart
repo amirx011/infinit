@@ -5,11 +5,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/scanner/scan_confirm.dart';
-import 'package:infinit/src/scanner_engine.dart';
-import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/features/scanner/flow/scan_confirm.dart';
+import 'package:infinit/src/features/scanner/engine/scanner_engine.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 
 // A 1x1 transparent PNG, small enough to decode in a widget test.
 final _pixel = Uint8List.fromList(const [

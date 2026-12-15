@@ -21,14 +21,22 @@ Recorded before the first extraction, at `e633ccd`:
 
 ## Flutter (`app/lib`)
 
+The tree is organized by vertical mathematical domain, with a narrow shared
+core. A domain owns its pages, data and domain-only widgets; anything used by
+two or more domains stays in `src/shared/`; the app shell lives in
+`app/shell/`; the native bridge lives in `src/engine/`; and non-mathematical
+product areas live in `src/features/`.
+
 | File | Responsibility | Proposed modules | Status |
 | --- | --- | --- | --- |
-| `src/charts.dart` | Plot data, layout, painters, chart widgets | `charts/plot_models.dart` (data types), `charts/plot_canvas.dart` (frame, MathPlot, painter), `charts/plot_widgets.dart` (curve/field/multi/ODE plots), `charts/plot_3d.dart` (surface/geometry), `charts/plot_stats.dart` (distribution/regression/graph) | complete |
-| `src/widgets.dart` | Shared result and teaching widgets | `widgets/learning.dart`, `widgets/result_view.dart`, `widgets/steps.dart`, `widgets/feedback.dart` | complete |
-| `main.dart` | App shell, routing, drawer, command palette, page factory | `app/navigation.dart`, `app/command_palette.dart`, `app/header.dart`, `app/home.dart`, `app/status_bar.dart`; shell and `HomeScreenState` stay in `main.dart` | complete |
-| `src/topic_catalog.dart` | Topic metadata and workbench specs | `topic_catalog/models.dart` for spec/field types and shared field builders; the catalog map stays one data literal so entries cannot drift between fragments | complete |
-| `src/scanner/scan_flow.dart` | Capture, recognition, review, validation | `scanner/scan_entry.dart` (sources and entry), `scanner/scan_flow_page.dart`, `scanner/scan_stages.dart`, `scanner/scan_crop.dart`, `scanner/scan_result.dart` | complete |
-| `src/scanner/board.dart` | Board rendering and gestures | `scanner/board_page.dart` (state, gestures, recognition), `scanner/board_ink.dart` (typed keys and ink painter) | complete |
+| `src/charts.dart` | Plot data, layout, painters, chart widgets | `src/shared/charts/`: `plot_models.dart` (data types), `plot_canvas.dart` (frame, MathPlot, painter), `plot_widgets.dart` (curve/field/multi/ODE plots), `plot_3d.dart` (surface/geometry), `plot_stats.dart` (distribution/regression/graph) | complete |
+| `src/widgets.dart` | Shared result and teaching widgets | `src/shared/widgets/`: `learning.dart`, `result_view.dart`, `steps.dart`, `feedback.dart`, `choice_picker.dart`, `math_text.dart` | complete |
+| `main.dart` | App shell, routing, drawer, command palette, page factory | `app/shell/`: `navigation/navigation.dart`, `navigation/page_ids.dart`, `command_palette.dart`, `header.dart`, `home.dart`, `status_bar.dart`, `app_state.dart`, `desktop_viewport.dart`; `main.dart` keeps the entry point and `HomeScreenState` | complete |
+| `src/topic_catalog.dart` | Topic metadata and workbench specs | `src/shared/catalog/topic_catalog.dart` and `models.dart`; the catalog map stays one data literal so duplicate keys fail at analysis time | complete |
+| `src/scanner/scan_flow.dart` | Capture, recognition, review, validation | `src/features/scanner/flow/`: `scan_entry.dart` (sources and entry), `scan_flow_page.dart`, `scan_stages.dart`, `scan_crop.dart`, `scan_result.dart`, `scan_button.dart`, `scan_confirm.dart`, `scan_flow.dart` | complete |
+| `src/scanner/board.dart` | Board rendering and gestures | `src/features/scanner/board/`: `board_page.dart` (state, gestures, recognition), `board_ink.dart` (typed keys and ink painter), `board_store.dart` | complete |
+| tool pages (`src/pages/`) | One file per workbench | `src/domains/<domain>/pages/` for calculus, differential equations, linear algebra and geometry; generic workbenches stay in `src/shared/workbenches/` | complete |
+| product areas | Scanner UI, study library, notebook, saved problems, settings, about | `src/features/<area>/` | complete |
 
 Rules for every Flutter slice:
 
@@ -36,6 +44,8 @@ Rules for every Flutter slice:
 - Move code without renaming public widgets, routes, or state semantics.
 - Do not change state-management patterns, async cancellation, or layout.
 - Run widget tests, plot tests, and goldens after each slice.
+- Update every `part`, `part of`, `import`, `export`, audit script and test
+  import that names a moved path in the same change.
 
 ## C++ (`core`)
 
@@ -56,15 +66,37 @@ Rules for every Flutter slice:
 
 Files reviewed and deliberately left intact:
 
-- `app/lib/src/topic_catalog.dart` still holds the catalogue as one data
-  literal. Splitting it into spreads would let a duplicate key silently win at
-  runtime, which a single literal rejects at analysis time. The spec types
-  already live in `topic_catalog/models.dart`.
-- `app/lib/src/widgets/result_view.dart` is one stateful widget whose private
-  helpers are methods on `_ResultViewState`. Moving them out would change the
-  class structure and state access, not just the file layout.
-- `app/lib/app/navigation.dart` is a coherent drawer/route table; further
-  splitting would separate entries from the routes they point at.
+- `app/lib/src/shared/catalog/topic_catalog.dart` still holds the catalogue as
+  one data literal. Splitting it into spreads would let a duplicate key
+  silently win at runtime, which a single literal rejects at analysis time. The
+  spec types already live in `topic_catalog/models.dart`.
+- `app/lib/src/shared/widgets/result_view.dart` is one stateful widget whose
+  private helpers are methods on `_ResultViewState`. Moving them out would
+  change the class structure and state access, not just the file layout.
+- `app/lib/app/shell/navigation/navigation.dart` is a coherent drawer/route
+  table; further splitting would separate entries from the routes they point
+  at.
+
+## Dart domain map
+
+`app/lib` is a vertical-slice tree. Each domain owns its pages and data;
+`main.dart`/`page_ids.dart` map navigation entries to those pages, and
+`src/shared/catalog/topic_catalog.dart` stays a single shared data literal so a
+duplicate topic id fails at analysis time instead of silently winning at
+runtime. Adding a domain means adding its `src/domains/<domain>/` slice and a
+navigation arm, not another dispatcher inside the catalog.
+
+- `src/domains/calculus/` — limits, derivatives, integrals, series, behaviour,
+  tangent/related rates, optimization, partial derivatives, theorems.
+- `src/domains/differential_equations/` — ODE and Wronskian workbenches.
+- `src/domains/linear_algebra/` — matrix and linear-system workbench.
+- `src/domains/geometry/` — 3D curve/surface pages and their painters.
+- `src/shared/workbenches/` — `topic_workbench_page`, `universal_solver_page`
+  and `coming_soon_page`, which dispatch across domains.
+- `src/shared/models/`, `catalog/`, `widgets/`, `charts/`, `editor/`, `i18n/`,
+  `ui/`, `ux/` — narrow shared core.
+- `src/engine/native_engine.dart` — the one FFI/isolate bridge.
+- `src/features/` — scanner, study, notebook, saved, settings and about.
 
 Rules for every C++ slice:
 

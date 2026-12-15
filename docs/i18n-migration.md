@@ -14,38 +14,38 @@ Counts are lines containing Persian/Arabic characters (L0 pattern).
 | file | lines | category |
 | --- | --- | --- |
 | `app/lib/main.dart` | 47 | UI |
-| `app/lib/src/charts.dart` | 6 | UI |
-| `app/lib/src/l10n.dart` | 58 | translation table |
+| `app/lib/src/shared/charts/charts.dart` | 6 | UI |
+| `app/lib/src/shared/i18n/l10n.dart` | 58 | translation table |
 | `app/lib/src/l10n/ar.dart` | 232 | translation table |
 | `app/lib/src/l10n/fa.dart` | 179 | translation table |
 | `app/lib/src/l10n/de_topics.dart` | 90 | translation table |
-| `app/lib/src/models.dart` | 1 | UI |
-| `app/lib/src/native_engine.dart` | 10 | engine bridge |
-| `app/lib/src/pages/behaviour_page.dart` | 1 | UI |
-| `app/lib/src/pages/continuity_page.dart` | 2 | UI |
-| `app/lib/src/pages/derivative_page.dart` | 2 | UI |
-| `app/lib/src/pages/domain_range_page.dart` | 4 | UI |
-| `app/lib/src/pages/envelope_page.dart` | 2 | UI |
-| `app/lib/src/pages/integral_apps_page.dart` | 1 | UI |
-| `app/lib/src/pages/integral_page.dart` | 1 | UI |
-| `app/lib/src/pages/limit_page.dart` | 2 | UI |
-| `app/lib/src/pages/linear_algebra_page.dart` | 6 | UI |
-| `app/lib/src/pages/ode_page.dart` | 1 | UI |
-| `app/lib/src/pages/optimize_page.dart` | 1 | UI |
-| `app/lib/src/pages/partial_page.dart` | 1 | UI |
-| `app/lib/src/pages/related_rates_page.dart` | 2 | UI |
-| `app/lib/src/pages/series_page.dart` | 1 | UI |
-| `app/lib/src/pages/settings_page.dart` | 12 | UI |
-| `app/lib/src/pages/tangent_page.dart` | 1 | UI |
-| `app/lib/src/pages/taylor_page.dart` | 1 | UI |
-| `app/lib/src/pages/theorems_page.dart` | 1 | UI |
-| `app/lib/src/pages/topic_workbench_page.dart` | 2 | UI |
-| `app/lib/src/pages/wronskian_page.dart` | 1 | UI |
+| `app/lib/src/shared/models/models.dart` | 1 | UI |
+| `app/lib/src/engine/native_engine.dart` | 10 | engine bridge |
+| `app/lib/src/domains/calculus/pages/behaviour_page.dart` | 1 | UI |
+| `app/lib/src/domains/calculus/pages/continuity_page.dart` | 2 | UI |
+| `app/lib/src/domains/calculus/pages/derivative_page.dart` | 2 | UI |
+| `app/lib/src/domains/calculus/pages/domain_range_page.dart` | 4 | UI |
+| `app/lib/src/domains/calculus/pages/envelope_page.dart` | 2 | UI |
+| `app/lib/src/domains/calculus/pages/integral_apps_page.dart` | 1 | UI |
+| `app/lib/src/domains/calculus/pages/integral_page.dart` | 1 | UI |
+| `app/lib/src/domains/calculus/pages/limit_page.dart` | 2 | UI |
+| `app/lib/src/domains/linear_algebra/pages/linear_algebra_page.dart` | 6 | UI |
+| `app/lib/src/domains/differential_equations/pages/ode_page.dart` | 1 | UI |
+| `app/lib/src/domains/calculus/pages/optimize_page.dart` | 1 | UI |
+| `app/lib/src/domains/calculus/pages/partial_page.dart` | 1 | UI |
+| `app/lib/src/domains/calculus/pages/related_rates_page.dart` | 2 | UI |
+| `app/lib/src/domains/calculus/pages/series_page.dart` | 1 | UI |
+| `app/lib/src/features/settings/pages/settings_page.dart` | 12 | UI |
+| `app/lib/src/domains/calculus/pages/tangent_page.dart` | 1 | UI |
+| `app/lib/src/domains/calculus/pages/taylor_page.dart` | 1 | UI |
+| `app/lib/src/domains/calculus/pages/theorems_page.dart` | 1 | UI |
+| `app/lib/src/shared/workbenches/topic_workbench_page.dart` | 2 | UI |
+| `app/lib/src/domains/differential_equations/pages/wronskian_page.dart` | 1 | UI |
 | `app/lib/src/study_articles.dart` | 88 | content / UI |
-| `app/lib/src/theme.dart` | 6 | UI |
-| `app/lib/src/theorems.dart` | 149 | content / UI |
-| `app/lib/src/topic_catalog.dart` | 118 | content / UI |
-| `app/lib/src/widgets.dart` | 12 | UI |
+| `app/lib/src/shared/ui/theme.dart` | 6 | UI |
+| `app/lib/src/domains/calculus/data/theorems.dart` | 149 | content / UI |
+| `app/lib/src/shared/catalog/topic_catalog.dart` | 118 | content / UI |
+| `app/lib/src/shared/widgets/widgets.dart` | 12 | UI |
 | `app/test/native_engine_test.dart` | 1 | test |
 | `app/test/widget_test.dart` | 21 | test |
 | `core/src/calculus_api.cpp` | 113 | engine |
@@ -67,8 +67,8 @@ UI (Flutter)       ->  L10n.t(key, params), direction and math widgets
 math               ->  ExView / LaTeX, never inside a translated sentence
 ```
 
-- `app/lib/src/i18n/catalog.dart` loads every `assets/i18n/<code>.json`.
-- `app/lib/src/l10n.dart` is the only lookup entry point:
+- `app/lib/src/shared/i18n/catalog.dart` loads every `assets/i18n/<code>.json`.
+- `app/lib/src/shared/i18n/l10n.dart` is the only lookup entry point:
   `t(key, [params])` and `tList(prefix)`.
 - A language file carries its own metadata (`__meta.english_name`,
   `__meta.native_name`, `__meta.rtl`, `__meta.order`), so adding a language

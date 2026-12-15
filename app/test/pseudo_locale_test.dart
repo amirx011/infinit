@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
-import 'package:infinit/src/app_state.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/settings_store.dart';
+import 'package:infinit/app/shell/app_state.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/features/settings/settings_store.dart';
 
 /// Pseudo-localization: every English sentence is lengthened before it reaches
 /// the widgets, the way German or Finnish would expand it. The screens must

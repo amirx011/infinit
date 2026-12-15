@@ -4,8 +4,8 @@
 // coefficient equation showed the Cauchy–Euler form even when the closed form
 // was a Bessel or Airy function.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/models.dart';
-import 'package:infinit/src/solution_plan.dart';
+import 'package:infinit/src/shared/models/models.dart';
+import 'package:infinit/src/shared/models/solution_plan.dart';
 
 SolveResult _result({
   required String typeId,

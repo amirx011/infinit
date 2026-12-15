@@ -5,8 +5,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
-import 'package:infinit/src/app_state.dart';
-import 'package:infinit/src/settings_store.dart';
+import 'package:infinit/app/shell/app_state.dart';
+import 'package:infinit/src/features/settings/settings_store.dart';
 
 /// Shared plumbing for the screenshot, golden and performance harnesses.
 ///

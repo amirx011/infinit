@@ -3,7 +3,7 @@
 // from these fields, so a value that parses here must be the value the form
 // then sends to the engine.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/calc_widgets.dart';
+import 'package:infinit/src/shared/widgets/calc_widgets.dart';
 
 void main() {
   group('parseScalar', () {

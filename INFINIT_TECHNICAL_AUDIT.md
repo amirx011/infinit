@@ -22,12 +22,12 @@ requirement; step-by-step explanations second; UI/cosmetic work last.
 | Second-order ODEs | Non-homogeneous constant-coefficient support added | `core/src/ode.cpp` |
 | Wronskian | Matrix, expansions, numeric cross-check, interpretation | `core/src/ode.cpp` |
 | Trajectories | Dedicated orthogonal and oblique backends, API modes, and UI pages | `core/src/ode.cpp`, `core/src/api.cpp`, app |
-| Formula layout | `.pretty` text rows replaced by LaTeX-backed inline/block widgets | `app/lib/src/widgets.dart`, `calc_widgets.dart`, `theorems_page.dart` |
-| Settings | Language, system/light/dark theme, text size and motion on a dedicated page | `app/lib/src/pages/settings_page.dart`, `app_state.dart` |
+| Formula layout | `.pretty` text rows replaced by LaTeX-backed inline/block widgets | `app/lib/src/shared/widgets/widgets.dart`, `calc_widgets.dart`, `theorems_page.dart` |
+| Settings | Language, system/light/dark theme, text size and motion on a dedicated page | `app/lib/src/features/settings/pages/settings_page.dart`, `app_state.dart` |
 | Clairaut vs Lagrange | Two distinct procedures with their own derivations | `core/src/ode.cpp` |
 | Envelope | Tangency verification added | `core/src/ode.cpp` |
 | Regression tests | Parser, root blow-up, ODE, orthogonal/oblique trajectories, API, UI | `core/test/`, `app/test/` |
-| Graph rendering | Engine sampling/domain/field audited; no engine failure reproduced | `core/src/graph.cpp`, `app/lib/src/charts.dart` |
+| Graph rendering | Engine sampling/domain/field audited; no engine failure reproduced | `core/src/graph.cpp`, `app/lib/src/shared/charts/charts.dart` |
 | Documentation | This file and `docs/expressions.md` | repository root |
 
 All changes are in the working tree (uncommitted) at the time of writing.
@@ -667,15 +667,15 @@ solve; it is marked as a skip, not a failure.
 | `core/src/api.cpp` | `orthogonal`/`oblique` dispatch, `trajectory*` and `orthogonal_slope`/`family_branches` serialization |
 | `core/test/test_calculus_apps.cpp` | parser, root blow-up, orthogonal and oblique API regressions |
 | `core/test/test_regression.cpp` | non-homogeneous, orthogonal, oblique, nonlinear-parameter regressions |
-| `app/lib/src/pages/envelope_page.dart` | envelope/orthogonal/oblique modes, angle input, examples, graph before steps |
-| `app/lib/src/pages/settings_page.dart` | dedicated language/theme/display settings page |
-| `app/lib/src/app_state.dart` | system/light/dark theme, text scale, reduce motion, defaults |
-| `app/lib/src/widgets.dart` | `MathInline`, trajectory answer card, `ResultView.beforeSteps` |
-| `app/lib/src/calc_widgets.dart` | point table rendered with `MathInline` |
-| `app/lib/src/pages/theorems_page.dart` | verification rows rendered with `MathInline` |
-| `app/lib/src/charts.dart` | `FieldPlot.extraCurves`, `PlotCurveSpec.constants` |
-| `app/lib/src/native_engine.dart` | `oblique`/`obliqueAsync`, `sampleAsync(constants:)` |
-| `app/lib/src/models.dart` | `trajectory*` fields, `orthogonalSlope`, `familyBranches` |
+| `app/lib/src/domains/calculus/pages/envelope_page.dart` | envelope/orthogonal/oblique modes, angle input, examples, graph before steps |
+| `app/lib/src/features/settings/pages/settings_page.dart` | dedicated language/theme/display settings page |
+| `app/lib/app/shell/app_state.dart` | system/light/dark theme, text scale, reduce motion, defaults |
+| `app/lib/src/shared/widgets/widgets.dart` | `MathInline`, trajectory answer card, `ResultView.beforeSteps` |
+| `app/lib/src/shared/widgets/calc_widgets.dart` | point table rendered with `MathInline` |
+| `app/lib/src/domains/calculus/pages/theorems_page.dart` | verification rows rendered with `MathInline` |
+| `app/lib/src/shared/charts/charts.dart` | `FieldPlot.extraCurves`, `PlotCurveSpec.constants` |
+| `app/lib/src/engine/native_engine.dart` | `oblique`/`obliqueAsync`, `sampleAsync(constants:)` |
+| `app/lib/src/shared/models/models.dart` | `trajectory*` fields, `orthogonalSlope`, `familyBranches` |
 | `app/lib/main.dart` | trajectory and settings drawer entries, cases 20–22, settings shortcut |
 | `app/test/widget_test.dart` | orthogonal, oblique, and settings widget tests |
 | `python/infinit_engine/engine.py` | SymPy `oblique()` reference slope |

@@ -3,10 +3,10 @@
 // zero and lay the child out at Infinity.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/desktop_viewport.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/theme.dart';
+import 'package:infinit/app/shell/desktop_viewport.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

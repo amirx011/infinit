@@ -3,12 +3,12 @@
 // in t must read slot x instead of looking up `_lo['t']`.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/native_engine.dart';
-import 'package:infinit/src/pages/integral_page.dart';
-import 'package:infinit/src/theme.dart';
-import 'package:infinit/src/widgets.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/engine/native_engine.dart';
+import 'package:infinit/src/domains/calculus/pages/integral_page.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
+import 'package:infinit/src/shared/widgets/widgets.dart';
 
 Future<void> _waitFor(WidgetTester tester, Finder finder) async {
   for (var attempt = 0; attempt < 80; attempt++) {

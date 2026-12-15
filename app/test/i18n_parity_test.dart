@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
 
 const _allLanguages = [
   'en',

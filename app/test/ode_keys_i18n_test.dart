@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/models.dart';
-import 'package:infinit/src/native_engine.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/models/models.dart';
+import 'package:infinit/src/engine/native_engine.dart';
 
 /// Guard: every key the exact-ODE engine emits must resolve in the catalogue.
 void main() {

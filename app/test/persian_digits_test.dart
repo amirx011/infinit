@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
-import 'package:infinit/src/app_state.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/settings_store.dart';
+import 'package:infinit/app/shell/app_state.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/features/settings/settings_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

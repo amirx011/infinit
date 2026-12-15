@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/input_ambiguity.dart';
+import 'package:infinit/src/shared/ux/input_ambiguity.dart';
 
 void main() {
   test('suggests parentheses for a bare denominator followed by a term', () {

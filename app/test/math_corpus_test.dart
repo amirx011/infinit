@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/theorems.dart';
-import 'package:infinit/src/widgets.dart';
+import 'package:infinit/src/domains/calculus/data/theorems.dart';
+import 'package:infinit/src/shared/widgets/widgets.dart';
 
 /// Every formula the app can show must typeset.
 ///

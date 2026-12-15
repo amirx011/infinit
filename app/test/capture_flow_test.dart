@@ -7,12 +7,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/scanner/capture_store.dart';
-import 'package:infinit/src/scanner/scan_flow.dart';
-import 'package:infinit/src/scanner_engine.dart';
-import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/features/scanner/capture/capture_store.dart';
+import 'package:infinit/src/features/scanner/flow/scan_flow.dart';
+import 'package:infinit/src/features/scanner/engine/scanner_engine.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 
 class _RecordingStore extends CaptureStore {
   _RecordingStore({this.enabled = true}) : super(android: true);

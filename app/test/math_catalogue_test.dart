@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/curriculum_articles.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/pages/curriculum_article_page.dart';
-import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/features/study/data/curriculum_articles.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/features/study/pages/curriculum_article_page.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 
 Widget _curriculum(CurriculumArticle article, String code) => MaterialApp(
   theme: buildOdeTheme(dark: false),

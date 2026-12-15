@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 
 /// WCAG 2.1 relative luminance.
 double _luminance(Color color) {

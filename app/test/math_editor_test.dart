@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/editor/edit_tree.dart';
-import 'package:infinit/src/editor/latex_to_edit_tree.dart';
-import 'package:infinit/src/editor/math_editor_controller.dart';
+import 'package:infinit/src/shared/editor/edit_tree.dart';
+import 'package:infinit/src/shared/editor/latex_to_edit_tree.dart';
+import 'package:infinit/src/shared/editor/math_editor_controller.dart';
 
 void main() {
   group('MathEditorController', () {

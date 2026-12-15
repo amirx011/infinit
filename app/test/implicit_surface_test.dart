@@ -2,11 +2,11 @@
 // is attached and the triangle count is reported.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/native_engine.dart';
-import 'package:infinit/src/pages/implicit_surface_page.dart';
-import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/engine/native_engine.dart';
+import 'package:infinit/src/domains/geometry/pages/implicit_surface_page.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 
 Future<void> _waitFor(WidgetTester tester, Finder finder) async {
   for (var attempt = 0; attempt < 80; attempt++) {

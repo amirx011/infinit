@@ -12,7 +12,7 @@ lives. It is written for the next agent as much as for the author, so it also
 records the wiring steps that turn a specification into a working page.
 
 Index numbers are the stable menu indices in `app/lib/main.dart`. Every id
-mentioned here is a `topic` id in `app/lib/src/topic_catalog.dart`, unless it
+mentioned here is a `topic` id in `app/lib/src/shared/catalog/topic_catalog.dart`, unless it
 says "reuse".
 
 ---
@@ -141,7 +141,7 @@ checks the numerically reported values against SymPy/mpmath.
 1. Implement the engine handler and register the topic id in
    `core/src/workbenches/topics.cpp`.
 2. Add a `TopicSpec` (inputs, defaults, labels, examples) to
-   `app/lib/src/topic_catalog.dart`.
+   `app/lib/src/shared/catalog/topic_catalog.dart`.
 3. Add `_topicPages[index] = id` in `app/lib/main.dart` and wire the drawer
    entry with `topic(index, icon, 'topic.<id>.title')`. Do not reuse an index
    for a different topic and do not leave the slot in `kComingSoonIndices`.
@@ -928,7 +928,7 @@ Every handler added from this document must provide:
 
 Every slot left `ComingSoonPage`:
 
-1. A `TopicSpec` exists for all 31 ids in `app/lib/src/topic_catalog.dart`
+1. A `TopicSpec` exists for all 31 ids in `app/lib/src/shared/catalog/topic_catalog.dart`
    with the engine's input keys, defaults and worked examples.
 2. Slot 35 was added to the Series drawer and `_topicPages` maps all 31
    indices. `kComingSoonIndices` is now empty.

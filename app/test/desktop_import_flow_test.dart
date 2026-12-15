@@ -5,11 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
-import 'package:infinit/src/app_state.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/scanner/desktop_import.dart';
-import 'package:infinit/src/scanner/scan_flow.dart';
-import 'package:infinit/src/settings_store.dart';
+import 'package:infinit/app/shell/app_state.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/features/scanner/capture/desktop_import.dart';
+import 'package:infinit/src/features/scanner/flow/scan_flow.dart';
+import 'package:infinit/src/features/settings/settings_store.dart';
 
 /// A one-pixel PNG: enough for the review page to decode and then reject it
 /// as too small, without depending on the native scanner or an image codec.

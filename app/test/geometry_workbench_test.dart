@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/charts.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/native_engine.dart';
-import 'package:infinit/src/pages/topic_workbench_page.dart';
-import 'package:infinit/src/solid_preview.dart';
-import 'package:infinit/src/theme.dart';
-import 'package:infinit/src/topic_catalog.dart';
-import 'package:infinit/src/view3d.dart';
+import 'package:infinit/src/shared/charts/charts.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/engine/native_engine.dart';
+import 'package:infinit/src/shared/workbenches/topic_workbench_page.dart';
+import 'package:infinit/src/domains/geometry/widgets/solid_preview.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
+import 'package:infinit/src/shared/catalog/topic_catalog.dart';
+import 'package:infinit/src/domains/geometry/widgets/view3d.dart';
 
 Future<void> _waitFor(WidgetTester tester, Finder finder) async {
   for (var attempt = 0; attempt < 60; attempt++) {

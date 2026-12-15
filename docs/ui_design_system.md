@@ -21,7 +21,7 @@ screen. Everything here is implemented in `app/lib/src/` and tested in
 
 ## 2. Colour roles
 
-Colours are defined once in `OdeColors` (`app/lib/src/theme.dart`) and reached
+Colours are defined once in `OdeColors` (`app/lib/src/shared/ui/theme.dart`) and reached
 through `context.colors`. A screen must not construct a colour from `Colors.*`
 except for transparency.
 
@@ -49,7 +49,7 @@ contrast table keeps holding for every palette.
 
 ## 3. Spacing
 
-`OdeSpace` (`app/lib/src/design.dart`) is a 4 dp scale. Use the name, not the
+`OdeSpace` (`app/lib/src/shared/ui/design.dart`) is a 4 dp scale. Use the name, not the
 number.
 
 | Token | Value | Typical use |
@@ -108,7 +108,7 @@ height around text that can grow.
 
 ## 6. Components
 
-All live in `app/lib/src/widgets.dart` unless noted.
+All live in `app/lib/src/shared/widgets/widgets.dart` unless noted.
 
 | Component | Responsibility | States |
 |---|---|---|
@@ -256,7 +256,7 @@ rasteriser.
 
 ## 10a. The workbench layout and the keyboard
 
-`TwoPaneWorkbench` (`app/lib/src/ux/two_pane.dart`) is the shared wrapper for
+`TwoPaneWorkbench` (`app/lib/src/shared/ux/two_pane.dart`) is the shared wrapper for
 every solver page: the problem, the answer and the graph follow each other in
 one scroll at every width. A wide window gets the full plot width instead of a
 narrow column, and a phone reads the same order without a breakpoint. The name

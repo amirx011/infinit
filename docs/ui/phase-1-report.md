@@ -15,7 +15,7 @@ than rewritten.
   all six palettes, monochrome icon, round icons, splash logo, Windows `.ico`.
 - Flattened the Android adaptive background to `#0F1B33` and removed the
   gradient from the foreground generator (`app/tool/generate_brand_icons.py`).
-- `InfinitMark` moved to `app/lib/src/brand.dart`, fixed at the 1024 × 512
+- `InfinitMark` moved to `app/lib/src/shared/ui/brand.dart`, fixed at the 1024 × 512
   aspect ratio, tinted flat with the active palette.
 - Header uses the mark on the Lab and nowhere else; the old decorative hero mark
   and the `_SideNav` duplicate were deleted.

@@ -18,11 +18,11 @@ grep -q "LicenseRegistry.addLicense" "$ROOT/app/lib/main.dart" || \
 # The licence entry point may live in Settings or About; both are reachable
 # from the drawer.  About uses showLicensePage, which includes the app's own
 # Apache-2.0 entry registered by registerAppLicence().
-if ! grep -q "LicencesPage" "$ROOT/app/lib/src/pages/settings_page.dart" && \
-   ! grep -q "showLicensePage" "$ROOT/app/lib/src/pages/about_page.dart"; then
+if ! grep -q "LicencesPage" "$ROOT/app/lib/src/features/settings/pages/settings_page.dart" && \
+   ! grep -q "showLicensePage" "$ROOT/app/lib/src/features/about/pages/about_page.dart"; then
   fail "neither Settings nor About opens the licence page"
 fi
-grep -q "showLicensePage" "$ROOT/app/lib/src/pages/licenses_page.dart" || \
+grep -q "showLicensePage" "$ROOT/app/lib/src/features/about/pages/licenses_page.dart" || \
   fail "the licence page does not list the third-party packages"
 
 for component in Flutter flutter_math_fork ffi file_selector image Vazirmatn \

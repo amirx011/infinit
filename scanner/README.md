@@ -120,7 +120,7 @@ for ABI compatibility.
 
 ## Flutter side
 
-`app/lib/src/scanner_engine.dart` stages the three model files once in
+`app/lib/src/features/scanner/engine/scanner_engine.dart` stages the three model files once in
 `load()` and runs each read in a background isolate. Reads are serialised
 because the native engine keeps a single ONNX session. `app/lib/src/scanner/`
 holds the shared flow: source sheet, four-corner crop, review screen,

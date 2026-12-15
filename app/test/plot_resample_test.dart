@@ -3,11 +3,11 @@
 // painter kept the old points because `didUpdateWidget` compared too little.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/charts.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/native_engine.dart';
-import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/shared/charts/charts.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/engine/native_engine.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 
 final _l10n = L10n(const Locale('en'));
 

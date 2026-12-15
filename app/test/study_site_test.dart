@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/pages/study_browser_page.dart';
-import 'package:infinit/src/study_site.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/features/study/pages/study_browser_page.dart';
+import 'package:infinit/src/features/study/study_site.dart';
 
 /// The study library is a single generated file, so these checks guard the
 /// migration boundary: the asset is present, carries every article, never

@@ -2,11 +2,11 @@
 // the switch, the count and the export/clear gates are part of the contract.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/scanner/capture_store.dart';
-import 'package:infinit/src/scanner/capture_tile.dart';
-import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/features/scanner/capture/capture_store.dart';
+import 'package:infinit/src/features/scanner/capture/capture_tile.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 
 class _FakeStore extends CaptureStore {
   _FakeStore({this.enabled = false, this.stored = 0}) : super(android: true);

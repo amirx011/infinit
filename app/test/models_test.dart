@@ -1,7 +1,7 @@
 // The engine reports `exp(x)` but the UI reads `e^x`.  Rewriting the spelling
 // must not change the expression: `exp(x)^2` is (e^x)^2, not e^(x^2).
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/models.dart';
+import 'package:infinit/src/shared/models/models.dart';
 
 void main() {
   group('withoutExp', () {

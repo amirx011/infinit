@@ -2,7 +2,7 @@
 // These tests pin the JSON -> object direction and the copy that picking an
 // alternative performs, without touching FFI or the model.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/scanner_engine.dart';
+import 'package:infinit/src/features/scanner/engine/scanner_engine.dart';
 
 Map<String, dynamic> neuralJson() => {
   'ok': true,

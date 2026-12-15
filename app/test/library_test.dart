@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
-import 'package:infinit/src/app_state.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/library.dart';
-import 'package:infinit/src/settings_store.dart';
-import 'package:infinit/src/widgets.dart';
+import 'package:infinit/app/shell/app_state.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/models/library.dart';
+import 'package:infinit/src/features/settings/settings_store.dart';
+import 'package:infinit/src/shared/widgets/widgets.dart';
 
 Future<AppSettings> _settings([SettingsPersistence? persistence]) async {
   final settings = AppSettings(

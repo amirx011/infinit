@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/pages/about_page.dart';
-import 'package:infinit/src/pages/licenses_page.dart';
-import 'package:infinit/src/theme.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/features/about/pages/about_page.dart';
+import 'package:infinit/src/features/about/pages/licenses_page.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

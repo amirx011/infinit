@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/models.dart';
-import 'package:infinit/src/native_engine.dart';
-import 'package:infinit/src/topic_catalog.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/models/models.dart';
+import 'package:infinit/src/engine/native_engine.dart';
+import 'package:infinit/src/shared/catalog/topic_catalog.dart';
 
 /// Runs the whole engine corpus in English and Persian and checks that the
 /// answer is the same while the language around it changes.

@@ -9,10 +9,10 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/native_engine.dart';
-import 'package:infinit/src/recognition/scan_router.dart';
-import 'package:infinit/src/scanner/model_assets.dart';
-import 'package:infinit/src/scanner_engine.dart';
+import 'package:infinit/src/engine/native_engine.dart';
+import 'package:infinit/src/features/scanner/recognition/scan_router.dart';
+import 'package:infinit/src/features/scanner/model/model_assets.dart';
+import 'package:infinit/src/features/scanner/engine/scanner_engine.dart';
 
 typedef _InfoNative = Pointer<Utf8> Function();
 typedef _InfoDart = Pointer<Utf8> Function();

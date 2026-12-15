@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/design.dart';
-import 'package:infinit/src/theme.dart';
-import 'package:infinit/src/widgets.dart';
+import 'package:infinit/src/shared/ui/design.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
+import 'package:infinit/src/shared/widgets/widgets.dart';
 
 Widget _host(Widget child, {double width = 420}) => MaterialApp(
   theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),

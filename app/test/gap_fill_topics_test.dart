@@ -5,13 +5,13 @@
 // the app (or a page that throws before solving) fails the gate.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/i18n/catalog.dart';
-import 'package:infinit/src/l10n.dart';
-import 'package:infinit/src/native_engine.dart';
-import 'package:infinit/src/navigation/page_ids.dart';
-import 'package:infinit/src/pages/topic_workbench_page.dart';
-import 'package:infinit/src/theme.dart';
-import 'package:infinit/src/topic_catalog.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/engine/native_engine.dart';
+import 'package:infinit/app/shell/navigation/page_ids.dart';
+import 'package:infinit/src/shared/workbenches/topic_workbench_page.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
+import 'package:infinit/src/shared/catalog/topic_catalog.dart';
 
 /// Every workbench added by the plan, with the page index it is routed on.
 const _gapFillTopics = <String, int>{

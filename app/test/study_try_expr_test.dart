@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinit/src/native_engine.dart';
+import 'package:infinit/src/engine/native_engine.dart';
 
 /// Every "Try in Infinit" button is a promise: the kernel call it carries must
 /// be accepted by the universal solver without a detour through the UI.
