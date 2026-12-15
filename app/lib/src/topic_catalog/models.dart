@@ -283,6 +283,13 @@ const _moreFamilyChoices = [
   TopicChoice('bivariate_normal', 'topic.choice.more_bivariate'),
 ];
 
+const _riemannTaskChoices = [
+  TopicChoice('all', 'topic.geom_riemann_metric.task.all'),
+  TopicChoice('christoffel', 'topic.geom_riemann_metric.task.christoffel'),
+  TopicChoice('curvature', 'topic.geom_riemann_metric.task.curvature'),
+  TopicChoice('geodesic', 'topic.geom_riemann_metric.task.geodesic'),
+];
+
 const _conicPropertyChoices = [
   TopicChoice('elements', 'topic.choice.conic_elements'),
   TopicChoice('polar', 'topic.choice.conic_polar'),

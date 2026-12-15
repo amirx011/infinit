@@ -2088,3 +2088,38 @@ circle). A point that does not satisfy the conic equation within tolerance is
 `geom_degenerate_conic`, and an unknown task is `geom_bad_data`. Reference:
 Brannan–Esplen–Gray, *Geometry*, ch. 3; Coxeter, *Introduction to Geometry*,
 ch. 6 and 8.
+
+## D-166 — Riemannian metrics are intrinsic and certified by Brioschi and Euler-Lagrange
+
+`geom_riemann_metric` takes the three metric components `guu`, `guv` and `gvv`
+as expressions in `u` and `v` and never assumes an ambient surface; this is
+the difference from `geom_christoffel`, which differentiates an embedding.
+Any other free symbol in a component is refused as `geom_bad_expression`, and
+a vanishing determinant at the evaluation point is `geom_singular_metric`.
+The six Christoffel symbols use the same combination of the first derivatives
+as the surface workbench, but from the metric alone; the inverse is the
+cofactor matrix divided by `W = EG - F^2`, so the printed symbols are
+`1/(2W)` times the usual numerators.
+
+The Riemann tensor is built with the full index loop
+`R^k_{ijl} = d_j Gamma^k_il - d_l Gamma^k_ij + Gamma^k_jm Gamma^m_il -
+Gamma^k_lm Gamma^m_ij`, then contracted with the metric to `R_uvuv` and
+traced twice for the Ricci tensor and the scalar curvature. In two dimensions
+there is one independent Riemann component, so the workbench prints
+`R_uvuv` and `K = R_uvuv / W`. Exactness is structural: no square root ever
+enters the formulas, so the response is `closedForm = true`, with the value of
+`K` and `R` at `(u0, v0)` printed for the numeric readers.
+
+Two certificates share no algebra with the main derivation. Brioschi's
+formula computes `K` from `E`, `F`, `G` and their first and second derivatives
+as a ratio of two 3x3 determinants, and the workbench checks it against the
+Riemann contraction at the evaluation point. The geodesic equations are
+compared with the Euler-Lagrange equations of `L = E u'^2 + 2F u'v' +
+G v'^2`, after lowering the coordinate equations with the metric:
+`EL_i = 2(E gu + F gv, F gu + G gv)_i`. The remaining checks are the symmetry
+of the lower index pair and metric compatibility `nabla_k g_ij = 0`, both
+evaluated symbolically at the point. The `task` field restricts the output to
+`christoffel`, `curvature` or `geodesic`, while `all` shows the six steps.
+Reference: do Carmo, *Riemannian Geometry*, ch. 2-3; Lee, *Introduction to
+Riemannian Manifolds*, ch. 4 and 7; Struik, *Lectures on Classical
+Differential Geometry*, ch. 4 for Brioschi's formula.

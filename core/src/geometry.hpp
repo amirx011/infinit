@@ -47,6 +47,7 @@ Result geomSurfaceCurvesTopic(const TopicRequest& req);
 Result geomChristoffelTopic(const TopicRequest& req);
 Result geomGeodesicsTopic(const TopicRequest& req);
 Result geomGlobalSurfaceTopic(const TopicRequest& req);
+Result geomRiemannMetricTopic(const TopicRequest& req);
 
 // Phase 5 — Projective, Algebraic & Computational Geometry (Group 6)
 Result geomProjective2dTopic(const TopicRequest& req);

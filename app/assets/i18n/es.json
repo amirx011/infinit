@@ -3714,5 +3714,16 @@
  "topic.field.conic_e": "e",
  "topic.field.conic_f": "f",
  "topic.field.point_x": "Abscisa",
- "topic.field.point_y": "Ordenada"
+ "topic.field.point_y": "Ordenada",
+ "topic.geom_riemann_metric.title": "Métricas riemannianas",
+ "topic.geom_riemann_metric.blurb": "Una métrica dada directamente por g_uu, g_uv y g_vv como funciones de u y v: los símbolos de Christoffel, el tensor de Riemann, el tensor de Ricci, la curvatura escalar y las ecuaciones geodésicas se deducen de la métrica y sus derivadas, y la curvatura se contrasta con la fórmula de Brioschi y las geodésicas con las ecuaciones de Euler-Lagrange.",
+ "topic.geom_riemann_metric.task.all": "Todo",
+ "topic.geom_riemann_metric.task.christoffel": "Símbolos de Christoffel",
+ "topic.geom_riemann_metric.task.curvature": "Curvatura",
+ "topic.geom_riemann_metric.task.geodesic": "Ecuaciones geodésicas",
+ "topic.geom_riemann_metric.field.guu": "Componente g_uu",
+ "topic.geom_riemann_metric.field.guv": "Componente g_uv",
+ "topic.geom_riemann_metric.field.gvv": "Componente g_vv",
+ "topic.geom_riemann_metric.field.u0": "Parámetro u0",
+ "topic.geom_riemann_metric.field.v0": "Parámetro v0"
 }

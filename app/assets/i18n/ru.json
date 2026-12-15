@@ -3714,5 +3714,16 @@
  "topic.field.conic_e": "e",
  "topic.field.conic_f": "f",
  "topic.field.point_x": "Абсцисса",
- "topic.field.point_y": "Ордината"
+ "topic.field.point_y": "Ордината",
+ "topic.geom_riemann_metric.title": "Римановы метрики",
+ "topic.geom_riemann_metric.blurb": "Метрика, заданная непосредственно компонентами g_uu, g_uv и g_vv как функциями u и v: символы Кристоффеля, тензор Римана, тензор Риччи, скалярная кривизна и уравнения геодезических выводятся из метрики и её производных, а кривизна сверяется по формуле Бриоски, геодезические — по уравнениям Эйлера–Лагранжа.",
+ "topic.geom_riemann_metric.task.all": "Всё",
+ "topic.geom_riemann_metric.task.christoffel": "Символы Кристоффеля",
+ "topic.geom_riemann_metric.task.curvature": "Кривизна",
+ "topic.geom_riemann_metric.task.geodesic": "Уравнения геодезических",
+ "topic.geom_riemann_metric.field.guu": "Компонента g_uu",
+ "topic.geom_riemann_metric.field.guv": "Компонента g_uv",
+ "topic.geom_riemann_metric.field.gvv": "Компонента g_vv",
+ "topic.geom_riemann_metric.field.u0": "Параметр u0",
+ "topic.geom_riemann_metric.field.v0": "Параметр v0"
 }

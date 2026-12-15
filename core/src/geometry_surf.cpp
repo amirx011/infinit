@@ -26,6 +26,7 @@ namespace {
 #include "geometry_surf/helpers.inc"
 #include "geometry_surf/workbenches.inc"
 #include "geometry_surf/global_surface.inc"
+#include "geometry_surf/riemann_metric.inc"
 }  // namespace
 
 Result geomSurfaceTangentTopic(const TopicRequest& req) {
@@ -51,6 +52,9 @@ Result geomGeodesicsTopic(const TopicRequest& req) {
 }
 Result geomGlobalSurfaceTopic(const TopicRequest& req) {
     return geomGlobalSurfaceTopicImpl(req);
+}
+Result geomRiemannMetricTopic(const TopicRequest& req) {
+    return geomRiemannMetricTopicImpl(req);
 }
 
 }  // namespace ode

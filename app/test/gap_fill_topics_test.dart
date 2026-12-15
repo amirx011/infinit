@@ -25,6 +25,7 @@ const _gapFillTopics = <String, int>{
   'prob_tests_proportion': 271,
   'prob_regression_multiple': 272,
   'geom_conic_properties': 273,
+  'geom_riemann_metric': 274,
 };
 
 Future<void> _awaitEngine(WidgetTester tester, Finder done) async {

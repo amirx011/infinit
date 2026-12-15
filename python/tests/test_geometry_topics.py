@@ -3298,3 +3298,156 @@ def test_conic_properties_refuse_bad_input(engine: Engine) -> None:
     symbolic = topic(engine, "geom_conic_properties", a="sqrt(2)")
     assert not symbolic["ok"]
     assert symbolic["error_code"] == "geom_nonrational_coefficient"
+
+
+# ------------------------------------------------------- Riemannian metrics
+
+U, V = sp.symbols("u v", real=True)
+
+
+def metric_symbols(entry: str) -> sp.Expr:
+    body = entry.split(" = ", 1)[1]
+    body = body.replace("^", "**")
+    return sp.sympify(body, locals={"u": U, "v": V})
+
+
+def riemann_components(E: sp.Expr, F: sp.Expr, G: sp.Expr):
+    """Christoffel symbols, R_uvuv, K, Ricci and the scalar curvature."""
+    g = sp.Matrix([[E, F], [F, G]])
+    ginv = sp.simplify(g.inv())
+    coords = [U, V]
+    gamma = {}
+    for k in range(2):
+        for i in range(2):
+            for j in range(2):
+                total = 0
+                for l in range(2):
+                    total += ginv[k, l] * (
+                        sp.diff(g[j, l], coords[i])
+                        + sp.diff(g[i, l], coords[j])
+                        - sp.diff(g[i, j], coords[l])
+                    )
+                gamma[(k, i, j)] = sp.simplify(total / 2)
+
+    def christoffel(k, i, j):
+        return gamma[(k, i, j)]
+
+    def riemann(k, i, j, l):
+        value = sp.diff(christoffel(k, i, l), coords[j]) - sp.diff(
+            christoffel(k, i, j), coords[l])
+        for m in range(2):
+            value += (christoffel(k, j, m) * christoffel(m, i, l)
+                      - christoffel(k, l, m) * christoffel(m, i, j))
+        return sp.simplify(value)
+
+    riemann_tensor = {(k, i, j, l): riemann(k, i, j, l)
+                      for k in range(2) for i in range(2)
+                      for j in range(2) for l in range(2)}
+    ruvuv = sp.simplify(
+        E * riemann_tensor[(0, 1, 0, 1)] + F * riemann_tensor[(1, 1, 0, 1)])
+    det = sp.simplify(E * G - F * F)
+    curvature = sp.simplify(ruvuv / det)
+
+    ricci = {}
+    for i in range(2):
+        for l in range(2):
+            value = 0
+            for k in range(2):
+                value += sp.diff(christoffel(k, i, l), coords[k]) - sp.diff(
+                    christoffel(k, i, k), coords[l])
+                for m in range(2):
+                    value += (christoffel(k, k, m) * christoffel(m, i, l)
+                              - christoffel(k, l, m) * christoffel(m, i, k))
+            ricci[(i, l)] = sp.simplify(value)
+
+    scalar = sp.simplify(
+        ginv[0, 0] * ricci[(0, 0)] + 2 * ginv[0, 1] * ricci[(0, 1)]
+        + ginv[1, 1] * ricci[(1, 1)])
+    return gamma, riemann_tensor, ruvuv, curvature, ricci, scalar
+
+
+def test_riemann_metric_sphere_matches_sympy(engine: Engine) -> None:
+    native = topic(engine, "geom_riemann_metric")
+    assert_checks(native)
+    assert native["closed_form"]
+    assert len(native["steps"]) == 6
+    f = functions(native)
+    E, F, G = sp.Integer(1), sp.Integer(0), sp.sin(U) ** 2
+    gamma, _, ruvuv, curvature, ricci, scalar = riemann_components(E, F, G)
+    names = {("0", "0", "0"): "Gamma^u_uu", ("0", "0", "1"): "Gamma^u_uv",
+             ("0", "1", "1"): "Gamma^u_vv", ("1", "0", "0"): "Gamma^v_uu",
+             ("1", "0", "1"): "Gamma^v_uv", ("1", "1", "1"): "Gamma^v_vv"}
+    for (k, i, j), name in names.items():
+        assert sp.simplify(metric_symbols(f[name]) - gamma[(int(k), int(i), int(j))]) == 0, name
+    assert sp.simplify(metric_symbols(f["R_uvuv"]) - ruvuv) == 0
+    assert sp.simplify(metric_symbols(f["K"]) - curvature) == 0
+    assert sp.simplify(curvature - 1) == 0
+    assert sp.simplify(metric_symbols(f["Ricci_uu"]) - ricci[(0, 0)]) == 0
+    assert sp.simplify(metric_symbols(f["R_scalar"]) - scalar) == 0
+    assert sp.simplify(scalar - 2) == 0
+    assert abs(native["numeric_value"] - 1.0) < 1e-12
+
+
+def test_riemann_metric_flat_and_hyperbolic(engine: Engine) -> None:
+    flat = topic(engine, "geom_riemann_metric", guu=1, guv=0, gvv="u^2")
+    assert_checks(flat)
+    curvature = riemann_components(sp.Integer(1), sp.Integer(0), U**2)[3]
+    assert sp.simplify(curvature) == 0
+    assert functions(flat)["K"] == "K = 0"
+
+    half = topic(engine, "geom_riemann_metric", guu="1/v^2", guv=0,
+                 gvv="1/v^2")
+    assert_checks(half)
+    E = G = 1 / V**2
+    curvature = riemann_components(E, sp.Integer(0), G)[3]
+    assert sp.simplify(curvature + 1) == 0
+    assert functions(half)["K"] == "K = -1"
+    assert functions(half)["R_scalar"] == "R_scalar = -2"
+
+
+def test_riemann_metric_with_cross_term_matches_sympy(engine: Engine) -> None:
+    # A non-diagonal metric exercises g_uv in every formula.
+    native = topic(engine, "geom_riemann_metric", guu=1, guv="u",
+                   gvv="1 + u^2 + v^2")
+    assert_checks(native)
+    E = sp.Integer(1)
+    F = U
+    G = 1 + U**2 + V**2
+    _, _, ruvuv, curvature, ricci, scalar = riemann_components(E, F, G)
+    f = functions(native)
+    assert sp.simplify(metric_symbols(f["K"]) - curvature) == 0
+    assert sp.simplify(metric_symbols(f["R_uvuv"]) - ruvuv) == 0
+    assert sp.simplify(metric_symbols(f["R_scalar"]) - scalar) == 0
+    assert sp.simplify(metric_symbols(f["Ricci_uv"]) - ricci[(0, 1)]) == 0
+
+
+def test_riemann_geodesic_matches_sympy(engine: Engine) -> None:
+    native = topic(engine, "geom_riemann_metric", task="geodesic")
+    assert_checks(native)
+    assert len(native["steps"]) == 3
+    u = U
+    du, dv, ddu, ddv = sp.symbols("du dv ddu ddv", real=True)
+    E, F, G = sp.Integer(1), sp.Integer(0), sp.sin(U) ** 2
+    gamma = riemann_components(E, F, G)[0]
+    # The coordinate equations of an independent Christoffel computation.
+    gu = (ddu + gamma[(0, 0, 0)] * du**2 + 2 * gamma[(0, 0, 1)] * du * dv
+          + gamma[(0, 1, 1)] * dv**2)
+    gv = (ddv + gamma[(1, 0, 0)] * du**2 + 2 * gamma[(1, 0, 1)] * du * dv
+          + gamma[(1, 1, 1)] * dv**2)
+    assert sp.simplify(gu - (ddu - sp.cos(u) * sp.sin(u) * dv**2)) == 0
+    assert sp.simplify(gv - (ddv + 2 * sp.cos(u) / sp.sin(u) * du * dv)) == 0
+    printed = functions(native)
+    assert printed["geodesic_u"].startswith(
+        "geodesic_u = u'' + (-cos(u)*sin(u)) v'^2 = 0")
+    assert printed["geodesic_v"].startswith(
+        "geodesic_v = v'' + (2*cos(u)/sin(u)) u' v' = 0")
+
+
+def test_riemann_metric_refuses_bad_input(engine: Engine) -> None:
+    singular = topic(engine, "geom_riemann_metric", guu=1, guv="u", gvv=1)
+    assert not singular["ok"]
+    assert singular["error_code"] == "geom_singular_metric"
+    foreign = topic(engine, "geom_riemann_metric", guu="x^2")
+    assert not foreign["ok"] and foreign["error_code"] == "geom_bad_expression"
+    unknown = topic(engine, "geom_riemann_metric", task="zap")
+    assert not unknown["ok"] and unknown["error_code"] == "geom_bad_data"

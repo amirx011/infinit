@@ -4438,6 +4438,25 @@ final kTopicCatalog = <String, TopicSpec>{
       'unit quaternion (w, x, y, z)',
     ],
   ),
+  'geom_riemann_metric': TopicSpec(
+    id: 'geom_riemann_metric',
+    icon: Icons.public_rounded,
+    fields: [
+      _choiceFieldWithKey('task', 'all', _riemannTaskChoices,
+                          'topic.field.task'),
+      _textFieldWithKey('guu', '1', 'topic.geom_riemann_metric.field.guu'),
+      _textFieldWithKey('guv', '0', 'topic.geom_riemann_metric.field.guv'),
+      _textFieldWithKey('gvv', 'sin(u)^2',
+                        'topic.geom_riemann_metric.field.gvv'),
+      _textFieldWithKey('u0', '1', 'topic.geom_riemann_metric.field.u0'),
+      _textFieldWithKey('v0', '0.5', 'topic.geom_riemann_metric.field.v0'),
+    ],
+    examples: [
+      'unit sphere metric: K = 1',
+      'Poincare half-plane: K = -1',
+      'flat polar chart: K = 0',
+    ],
+  ),
   'geom_conic_properties': TopicSpec(
     id: 'geom_conic_properties',
     icon: Icons.architecture_rounded,

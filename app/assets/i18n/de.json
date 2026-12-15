@@ -3714,5 +3714,16 @@
  "topic.field.conic_e": "e",
  "topic.field.conic_f": "f",
  "topic.field.point_x": "Abszisse",
- "topic.field.point_y": "Ordinate"
+ "topic.field.point_y": "Ordinate",
+ "topic.geom_riemann_metric.title": "Riemannsche Metriken",
+ "topic.geom_riemann_metric.blurb": "Eine Metrik, die direkt durch g_uu, g_uv und g_vv als Funktionen von u und v gegeben ist: Christoffel-Symbole, Riemann-Tensor, Ricci-Tensor, Krümmungsskalar und Geodätengleichungen folgen aus der Metrik und ihren Ableitungen; die Krümmung wird mit Brioschis Formel und die Geodäten mit den Euler-Lagrange-Gleichungen gegengeprüft.",
+ "topic.geom_riemann_metric.task.all": "Alles",
+ "topic.geom_riemann_metric.task.christoffel": "Christoffel-Symbole",
+ "topic.geom_riemann_metric.task.curvature": "Krümmung",
+ "topic.geom_riemann_metric.task.geodesic": "Geodätengleichungen",
+ "topic.geom_riemann_metric.field.guu": "Komponente g_uu",
+ "topic.geom_riemann_metric.field.guv": "Komponente g_uv",
+ "topic.geom_riemann_metric.field.gvv": "Komponente g_vv",
+ "topic.geom_riemann_metric.field.u0": "u0-Parameter",
+ "topic.geom_riemann_metric.field.v0": "v0-Parameter"
 }

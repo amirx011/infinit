@@ -5,7 +5,7 @@ four fallback catalogues never show a raw key because missing values resolve to
 English, but they lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,901 such keys today (7,604 strings over four
+   English value. There are 1,922 such keys today (7,688 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
    catalogues translate the main UI, but 1,975 to 2,014 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,617 keys).
+- `en.json` — source language (5,649 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,10 +28,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 3,716 | 1,901 | 2,011 |
-| `es` | 3,716 | 1,901 | 1,987 |
-| `fr` | 3,716 | 1,901 | 2,016 |
-| `ru` | 3,716 | 1,901 | 1,973 |
+| `de` | 3,727 | 1,922 | 2,011 |
+| `es` | 3,727 | 1,922 | 1,987 |
+| `fr` | 3,727 | 1,922 | 2,016 |
+| `ru` | 3,727 | 1,922 | 1,973 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,
@@ -40,7 +40,7 @@ smaller groups. The geometry tool pages and the global surface module add
 topic, field, choice, step, check, warning and error strings to the same
 groups.
 
-The 1,901 missing keys are the work of recent UI work: shell, the calculator
+The 1,922 missing keys are the work of recent UI work: shell, the calculator
 input, result actions, method names and reasons, curriculum topics, Persian
 numerals and the geometry campaign tool pages. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -716,3 +716,5 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `step.title.prop_test_hypotheses` `step.note.prop_test_hypotheses` `step.title.prop_test_statistic` `step.note.prop_test_statistic_exact` `step.note.prop_test_statistic_normal` `step.title.prop_test_pvalue` `step.note.prop_test_pvalue_exact` `step.note.prop_test_pvalue_normal` `step.title.prop_test_decision` `step.note.prop_test_decision` `check.prob_prop_size` `check.prob_prop_statistic` `check.prob_prop_decision` `check.prob_prop_tail_complement` `check.prob_prop_margins` `check.prob_prop_tail_pair` `check.prob_prop_symmetry` `check.prob_prop_chi_square` `warning.prob_prop_approximation`
 `step.title.reg_model` `step.note.reg_model_ols` `step.note.reg_model_vif` `step.note.reg_model_poly` `step.note.reg_model_logistic` `step.title.reg_coefficients` `step.note.reg_coefficients` `step.title.reg_fit` `step.note.reg_fit` `step.title.reg_f_test` `step.note.reg_f_test` `step.title.reg_residuals` `step.note.reg_residuals` `step.title.reg_tests` `step.note.reg_tests` `step.title.reg_intervals` `step.note.reg_intervals` `step.title.reg_vif` `step.note.reg_vif` `step.title.reg_vif_rule` `step.note.reg_vif_rule` `step.title.reg_polynomial` `step.note.reg_polynomial` `step.note.reg_polynomial_fit` `step.title.reg_logistic` `step.note.reg_logistic` `step.title.reg_logistic_fit` `step.note.reg_logistic_fit` `step.title.reg_logistic_check` `step.note.reg_logistic_check` `step.title.reg_odds` `step.note.reg_odds` `check.reg_normal_equations` `check.reg_residual_sum` `check.reg_r_squared` `check.reg_f_identity` `check.reg_se_positive` `check.reg_t_statistic` `check.reg_interval_width` `check.reg_vif` `check.reg_polynomial_fit` `check.reg_logistic_gradient` `check.reg_logistic_deviance` `check.reg_logistic_probabilities` `warning.reg_logistic_numeric`
 `step.title.geom_conic_props_type` `step.note.geom_conic_props_type` `step.title.geom_conic_props_axes` `step.note.geom_conic_props_axes` `step.title.geom_conic_props_foci` `step.note.geom_conic_props_foci` `step.title.geom_conic_props_directrix` `step.note.geom_conic_props_directrix` `step.title.geom_conic_props_metric` `step.note.geom_conic_props_metric` `step.title.geom_conic_props_polar` `step.note.geom_conic_props_polar` `step.title.geom_conic_props_polar_line` `step.note.geom_conic_props_polar_line` `step.title.geom_conic_props_polar_tangent_line` `step.note.geom_conic_props_polar_tangent_line` `step.title.geom_conic_props_polar_chord` `step.note.geom_conic_props_polar_chord` `step.title.geom_conic_props_chord` `step.note.geom_conic_props_chord` `step.title.geom_conic_props_contact` `step.note.geom_conic_props_contact` `step.title.geom_conic_props_tangent_lines` `step.note.geom_conic_props_tangent_lines` `step.title.geom_conic_props_reflection_tangent` `step.note.geom_conic_props_reflection_tangent` `step.title.geom_conic_props_reflection_ray` `step.note.geom_conic_props_reflection_ray` `step.title.geom_conic_props_reflection_check` `step.note.geom_conic_props_reflection_check` `check.geom_conic_props_eccentricity` `check.geom_conic_props_focus_directrix` `check.geom_conic_props_latus_rectum` `check.geom_conic_props_polar_incidence` `check.geom_conic_props_polar_symmetry` `check.geom_conic_props_polar_tangent` `check.geom_conic_props_tangent_contact` `check.geom_conic_props_tangent_incidence` `check.geom_conic_props_tangent_discriminant` `check.geom_conic_props_point_on_conic` `check.geom_conic_props_reflection` `check.geom_conic_props_reflection_angle` `warning.geom_conic_props_numeric`
+`step.title.geom_riemann_metric` `step.note.geom_riemann_metric` `step.title.geom_riemann_inverse` `step.note.geom_riemann_inverse` `step.title.geom_riemann_symbols` `step.note.geom_riemann_symbols` `step.title.geom_riemann_tensor` `step.note.geom_riemann_tensor` `step.title.geom_riemann_ricci` `step.note.geom_riemann_ricci` `step.title.geom_riemann_geodesic` `step.note.geom_riemann_geodesic` `check.geom_riemann_symmetry` `check.geom_riemann_compatibility` `check.geom_riemann_brioschi` `check.geom_riemann_scalar_trace` `check.geom_riemann_geodesic_euler`
+`error.geom_singular_metric` `error.geom_no_real_tangents` `error.geom_point_off_conic` `error.geom_degenerate_conic`

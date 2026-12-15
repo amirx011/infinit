@@ -3656,6 +3656,121 @@ int main() {
                "an imaginary conic has no properties");
     }
 
+    // ------------------------------------------------------ Riemann metric
+    {
+        // The unit-sphere metric diag(1, sin^2 u): K = 1 and R = 2.
+        TopicRequest req;
+        req.topic = "geom_riemann_metric";
+        req.lang = "en";
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the sphere metric verifies");
+        expect(r.steps.size() == 6,
+               "the full answer states the metric, its inverse, the symbols, "
+               "the Riemann tensor, the Ricci tensor and the geodesics");
+        expect(r.closedForm, "the metric workbench is exact symbolic");
+        expect(hasFn(r, "K = 1"), "the Gaussian curvature is one");
+        expect(hasFn(r, "Gamma^u_vv = -cos(u)*sin(u)") &&
+                   hasFn(r, "Gamma^v_uv = cos(u)/sin(u)"),
+               "the two non-zero sphere symbols are exact");
+        expect(hasCheck(r, "check.geom_riemann_symmetry") &&
+                   hasCheck(r, "check.geom_riemann_compatibility") &&
+                   hasCheck(r, "check.geom_riemann_brioschi") &&
+                   hasCheck(r, "check.geom_riemann_scalar_trace") &&
+                   hasCheck(r, "check.geom_riemann_geodesic_euler"),
+               "all five independent certificates hold");
+        expect(r.hasNumeric && std::fabs(r.numericValue - 1.0) < 1e-12,
+               "the curvature at (1, 1/2) is one");
+        expect(hasFn(r, "R_at_point = 2") && hasFn(r, "K_at_point = 1"),
+               "the scalar and Gaussian curvatures are reported at the point");
+    }
+
+    {
+        // The flat polar chart dr = dr, r dtheta: K = 0.
+        TopicRequest req;
+        req.topic = "geom_riemann_metric";
+        req.lang = "en";
+        req.strs = {{"guu", "1"}, {"guv", "0"}, {"gvv", "u^2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the flat polar metric verifies");
+        expect(hasFn(r, "K = 0") && hasFn(r, "R_uvuv = 0"),
+               "the polar plane is flat");
+        expect(hasFn(r, "Gamma^u_vv = -u") && hasFn(r, "Gamma^v_uv = 1/u"),
+               "the polar symbols are the familiar ones");
+    }
+
+    {
+        // The Poincare half-plane metric (du^2 + dv^2)/v^2: K = -1, R = -2.
+        TopicRequest req;
+        req.topic = "geom_riemann_metric";
+        req.lang = "en";
+        req.strs = {{"guu", "1/v^2"}, {"guv", "0"}, {"gvv", "1/v^2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the hyperbolic metric verifies");
+        expect(hasFn(r, "K = -1") && hasFn(r, "R_scalar = -2"),
+               "the half-plane has constant negative curvature");
+        expect(hasFn(r, "Ricci_uu = -1/v^2") && hasFn(r, "Ricci_vv = -1/v^2"),
+               "the Ricci tensor is minus the metric");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_riemann_metric";
+        req.lang = "en";
+        req.strs = {{"task", "christoffel"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.steps.size() == 3,
+               "the Christoffel task states the metric, its inverse and the "
+               "symbols");
+        expect(hasFn(r, "Gamma^u_vv = -cos(u)*sin(u)"),
+               "the symbols are printed");
+        expect(!hasFn(r, "K = 1"), "the curvature is left to the curvature task");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_riemann_metric";
+        req.lang = "en";
+        req.strs = {{"task", "geodesic"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified && r.steps.size() == 3,
+               "the geodesic task keeps three steps");
+        expect(hasFn(r, "geodesic_u = u'' + (-cos(u)*sin(u)) v'^2 = 0") &&
+                   hasFn(r, "geodesic_v = v'' + (2*cos(u)/sin(u)) u' v' = 0"),
+               "the two geodesic equations are exact");
+        expect(hasCheck(r, "check.geom_riemann_geodesic_euler"),
+               "the Euler-Lagrange certificate holds");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_riemann_metric";
+        req.lang = "en";
+        req.strs = {{"guu", "1"}, {"guv", "u"}, {"gvv", "1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_singular_metric",
+               "a vanishing Gram determinant at the point is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_riemann_metric";
+        req.lang = "en";
+        req.strs = {{"guu", "x^2"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_expression",
+               "a foreign variable in the metric is refused");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_riemann_metric";
+        req.lang = "en";
+        req.strs = {{"task", "zap"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "an unknown metric task is refused");
+    }
+
     {
         // An explicitly empty list is invalid input, not a request for the
         // workbench's demo points.

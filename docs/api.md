@@ -810,3 +810,22 @@ $Q$ از هادی باید برابر $e$ باشد، طول وتر کانونی 
 `geom_bad_data` می‌گیرد. مرجع: Brannan، Esplen و Gray، *Geometry*، فصل ۳؛
 Coxeter، *Introduction to Geometry*، فصل‌های ۶ و ۸؛ Lawrence، *A Catalog
 of Special Plane Curves*، بخش مقاطع مخروطی.
+
+کارگاه `geom_riemann_metric` یک متریک ریمانی دوبعدی را مستقیم از مؤلفه‌های
+`guu`، `guv` و `gvv` می‌گیرد که توابعی از `u` و `v`اند (متغیر دیگری
+`geom_bad_expression` می‌گیرد) و همهٔ کمیت‌های ذاتی را از همان متریک
+می‌سازد: نمادهای کریستوفل $\Gamma^k_{ij}$، تانسور ریمان
+$R^k{}_{ijl}$، مؤلفهٔ مستقل $R_{uvuv}$، انحنای گاوسی
+$K=R_{uvuv}/\det g$، تانسور ریچی، انحنای اسکالر و معادلات ژئودزیک
+$u''^k+\Gamma^k_{ij}u'^i u'^j=0$. `task` یکی از `all` (پیش‌فرض)،
+`christoffel`، `curvature` و `geodesic` است و بر همین اساس گام‌ها انتخاب
+می‌شوند؛ `all` شش گام دارد. پاسخ کاملاً نمادین و دقیق است
+(`closedForm = true`)، ولی مقدار $K$ و $R$ در نقطهٔ `u0, v0` هم به‌صورت
+عددی چاپ می‌شود. تصدیق‌ها مستقل‌اند: تقارن دو اندیس پایین نمادها، صفر بودن
+مشتق هم‌ورد متریک $\nabla_k g_{ij}=0$، هم‌خوانی $K$ با فرمول بریوسکی که
+هیچ نماد کریستوفلی نمی‌سازد، رابطهٔ $R=2K$ در دو بعد، و برابری معادلات
+ژئودزیک با معادلات اویلر–لاگرانژ انرژی جنبشی متریک. دترمینان صفر در نقطهٔ
+بررسی `geom_singular_metric` و `task` ناشناخته `geom_bad_data` می‌گیرد.
+مرجع: do Carmo، *Riemannian Geometry*، فصل‌های ۲ و ۳؛ Lee، *Introduction to
+Riemannian Manifolds*، فصل‌های ۴ و ۷؛ Brioschi در Struik، *Lectures on
+Classical Differential Geometry*، فصل ۴ برای فرمول انحنا از متریک.

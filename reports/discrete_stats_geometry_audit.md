@@ -263,7 +263,7 @@ intent.
 | `geom_offset_involute` | absent | — |
 | `geom_surface_classes` | partial | Principal data and curvature; no minimal/ruled/developable classification. |
 | `geom_gauss_bonnet` | **present** | `geom_global_surface` `case=gauss_bonnet`. |
-| `geom_riemann_metric` | partial | Christoffel symbols for embedded surfaces; no arbitrary user metric/Riemann/Ricci. |
+| `geom_riemann_metric` | present | User metric in coordinates: Christoffel symbols, Riemann and Ricci tensors, scalar curvature, geodesic equations, with Brioschi and Euler-Lagrange certificates. |
 | `geom_algebraic_curves` | partial | Resultant elimination; no singular points/inflection. |
 | `geom_groebner` | absent | — |
 | `geom_projective_adv` | partial | `geom_projective_2d`: homography, duality, cross-ratio; no Desargues/Pappus/vanishing points beyond the homography. |
