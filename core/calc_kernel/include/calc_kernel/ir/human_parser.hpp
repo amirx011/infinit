@@ -46,4 +46,11 @@ HumanParseResult parseHumanMath(const std::string& raw);
 std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,
                              int max_depth = 16);
 
+// Same expansion with the notebook `env` object still in JSON form.  Returns
+// false when the envelope is malformed (non-identifier names, non-string
+// bodies, functions without parameters), so the caller can report an error
+// instead of silently keeping session names symbolic.
+bool expandSessionEnvJson(const std::string& expression,
+                          const std::string& env_json, std::string* expanded);
+
 } // namespace calc_kernel

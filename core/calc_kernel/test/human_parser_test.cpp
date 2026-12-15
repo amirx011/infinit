@@ -146,6 +146,30 @@ int main() {
         check(expanded.size() < 100000, "cyclic env is bounded");
     }
 
+    // The JSON form used by the ODE workbench entry shares one decoder with
+    // the kernel, so a malformed envelope is rejected rather than ignored.
+    {
+        std::string expanded;
+        check(expandSessionEnvJson(
+                  "y' = a*y + f(x)",
+                  "{\"variables\":{\"a\":\"2\"},\"functions\":{\"f\":"
+                  "{\"params\":[\"x\"],\"body\":\"x + 1\"}}}",
+                  &expanded),
+              "JSON session env expands");
+        check(expanded.find("(2)") != std::string::npos &&
+                  expanded.find("x + 1") != std::string::npos,
+              "JSON session env substitutes variables and functions");
+        check(!expandSessionEnvJson("y' = a*y",
+                                    "{\"variables\":{\"bad name\":\"2\"}}",
+                                    &expanded),
+              "non-identifier session name is rejected");
+        check(!expandSessionEnvJson("y' = a*y", "{not json}", &expanded),
+              "malformed session env JSON is rejected");
+        check(expandSessionEnvJson("y' = a*y", "{}", &expanded) &&
+                  expanded == "y' = a*y",
+              "an empty env leaves the expression unchanged");
+    }
+
     // The notebook sends the expanded equation to the kernel, so a derivative
     // inside `solve(...)` must be differentiated rather than rejected.
     {

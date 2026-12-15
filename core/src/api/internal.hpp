@@ -194,6 +194,8 @@ std::string esc(const std::string& s);
 
 std::string q(const std::string& s);
 
+std::string jvalToJson(const JVal& v);
+
 std::string sanitizeUtf8(const std::string& in);
 
 std::string numJson(double v);

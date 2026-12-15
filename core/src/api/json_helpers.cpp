@@ -50,6 +50,40 @@ std::string esc(const std::string& s) {
 
 std::string q(const std::string& s) { return "\"" + esc(s) + "\""; }
 
+std::string jvalToJson(const JVal& v) {
+    switch (v.kind) {
+    case JVal::Null: return "null";
+    case JVal::Bool: return v.b ? "true" : "false";
+    case JVal::Num: {
+        std::ostringstream out;
+        out << std::setprecision(17) << v.n;
+        return out.str();
+    }
+    case JVal::Str: return q(v.s);
+    case JVal::Arr: {
+        std::string out = "[";
+        for (size_t i = 0; i < v.arr.size(); ++i) {
+            if (i) out += ",";
+            out += jvalToJson(v.arr[i]);
+        }
+        out += "]";
+        return out;
+    }
+    case JVal::Obj: {
+        std::string out = "{";
+        bool first = true;
+        for (const auto& [key, value] : v.obj) {
+            if (!first) out += ",";
+            first = false;
+            out += q(key) + ":" + jvalToJson(value);
+        }
+        out += "}";
+        return out;
+    }
+    }
+    return "null";
+}
+
 // The C ABI promises a valid UTF-8 document.  Parsing is byte-oriented, so a
 // malformed sequence in the request can be echoed back (the interpreted input,
 // for example); replacing each invalid byte with U+FFFD keeps the response

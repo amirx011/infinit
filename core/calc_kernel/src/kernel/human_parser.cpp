@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <optional>
 #include <regex>
 #include <unordered_set>
 
@@ -292,6 +293,24 @@ std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,
                              int max_depth) {
     std::string cur = expr;
     if (max_depth <= 0) return cur;
+
+    // The step loop revisits the same names, and compiling two regexes per
+    // variable per step used to dominate the cost of a large session.  The
+    // patterns depend only on the name, so compile each one on first use: a
+    // session usually defines far more names than any single cell reads.
+    struct VariablePattern {
+        std::string name;
+        const std::string* value = nullptr;
+        std::optional<std::regex> bound;
+        std::optional<std::regex> word;
+    };
+    std::vector<VariablePattern> patterns;
+    patterns.reserve(env.variables.size());
+    for (const auto& [var, val] : env.variables) {
+        if (knownFunctions().count(var) || env.functions.count(var)) continue;
+        patterns.push_back({var, &val, std::nullopt, std::nullopt});
+    }
+
     for (int step = 0; step < max_depth; ++step) {
         bool changed = false;
 
@@ -330,13 +349,19 @@ std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,
 
         // User variables never shadow a known function name, a function
         // definition, or a variable bound by a call such as sum(..., k, ...).
-        for (const auto& [var, val] : env.variables) {
-            if (knownFunctions().count(var) || env.functions.count(var)) continue;
-            const std::regex boundRx(",\\s*" + var + "\\s*(?:[,\\)=]|->)");
-            if (std::regex_search(cur, boundRx)) continue;
-            const std::regex varRx("\\b" + var + "\\b");
-            if (std::regex_search(cur, varRx)) {
-                cur = std::regex_replace(cur, varRx, "(" + val + ")");
+        for (auto& pattern : patterns) {
+            // A plain substring test rejects most names for free; the regex
+            // still decides word boundaries and bound variables.
+            if (cur.find(pattern.name) == std::string::npos) continue;
+            if (!pattern.bound)
+                pattern.bound.emplace(
+                    ",\\s*" + pattern.name + "\\s*(?:[,\\)=]|->)");
+            if (!pattern.word)
+                pattern.word.emplace("\\b" + pattern.name + "\\b");
+            if (std::regex_search(cur, *pattern.bound)) continue;
+            if (std::regex_search(cur, *pattern.word)) {
+                cur = std::regex_replace(cur, *pattern.word,
+                                         "(" + *pattern.value + ")");
                 changed = true;
             }
         }

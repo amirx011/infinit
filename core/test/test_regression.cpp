@@ -811,6 +811,45 @@ int main() {
                "C ABI reports the independent variable");
         ode_free(raw);
     }
+    // A notebook session reaches the ODE entry through the same optional
+    // `env` object as the kernel: a variable and a one-parameter function are
+    // both expanded before classification.
+    raw = ode_solve(
+        "{\"mode\":\"ode\",\"input\":\"y' = a*y\",\"env\":"
+        "{\"variables\":{\"a\":\"2\"}}}");
+    expect(raw != nullptr, "C ABI ODE with env answers");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"ok\":true") != std::string::npos,
+               "C ABI ODE with env is ok");
+        expect(response.find("2*x") != std::string::npos &&
+                   response.find("a*x") == std::string::npos,
+               "C ABI ODE substitutes a session variable");
+        ode_free(raw);
+    }
+    raw = ode_solve(
+        "{\"mode\":\"ode\",\"input\":\"y' = f(x)*y\",\"env\":"
+        "{\"functions\":{\"f\":{\"params\":[\"x\"],\"body\":\"2*x + 1\"}}}}");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"ok\":true") != std::string::npos &&
+                   response.find("f(x)") == std::string::npos,
+               "C ABI ODE substitutes a session function");
+        ode_free(raw);
+    } else {
+        expect(false, "C ABI ODE with function env answers");
+    }
+    raw = ode_solve(
+        "{\"mode\":\"ode\",\"input\":\"y' = a*y\",\"env\":"
+        "{\"variables\":{\"bad name\":\"2\"}}}");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"bad_environment\"") != std::string::npos,
+               "C ABI ODE rejects a malformed session env");
+        ode_free(raw);
+    } else {
+        expect(false, "C ABI ODE malformed env answers");
+    }
     raw = ode_solve("{\"mode\":\"wronskian\",\"functions\":[\"x\",\"2x\"]}");
     expect(raw != nullptr, "C ABI Wronskian response");
     if (raw) {

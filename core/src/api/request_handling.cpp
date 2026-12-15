@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "api/internal.hpp"
+#include "calc_kernel/ir/human_parser.hpp"
 
 using namespace api_detail;
 
@@ -413,7 +414,23 @@ ode::Result handleRaw(const JVal& req) {
     opt.y = req.str("y", "y");
     opt.particular = req.str("particular");
     opt.lang = req.str("lang", "en");
-    ode::Result r = ode::solveODE(req.str("input"), opt);
+    std::string input = req.str("input");
+    if (const JVal* env = req.get("env")) {
+        // A differential equation is the one workbench path that still takes
+        // bare text.  Expand the notebook session first so `a := 2` and
+        // `f(x) := x^2` reach the ODE solver instead of staying symbolic.
+        std::string expanded;
+        if (!calc_kernel::expandSessionEnvJson(input, api_detail::jvalToJson(*env),
+                                               &expanded)) {
+            ode::Result r;
+            r.mode = "ode";
+            r.errorCode = "bad_environment";
+            r.error = "env must contain variables and one-parameter functions";
+            return r;
+        }
+        input = std::move(expanded);
+    }
+    ode::Result r = ode::solveODE(input, opt);
     // docs/api.md promises the independent variable on every ODE answer; the
     // solver works on opt.x but does not copy it back.
     if (r.variable.empty()) r.variable = opt.x;

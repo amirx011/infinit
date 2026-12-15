@@ -396,3 +396,20 @@ bool sessionEnvFromJson(const Json& value, SessionEnv* env) {
 }
 
 } // namespace calc_kernel::detail
+
+namespace calc_kernel {
+
+bool expandSessionEnvJson(const std::string& expression,
+                          const std::string& env_json, std::string* expanded) {
+    if (!expanded) return false;
+    *expanded = expression;
+    detail::Json envelope;
+    if (!detail::parseJson(env_json, &envelope, nullptr)) return false;
+    SessionEnv env;
+    if (!detail::sessionEnvFromJson(envelope, &env)) return false;
+    if (!env.variables.empty() || !env.functions.empty())
+        *expanded = expandSessionEnv(expression, env);
+    return true;
+}
+
+} // namespace calc_kernel
