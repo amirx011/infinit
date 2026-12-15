@@ -47,8 +47,90 @@ class NativeKernelClient implements KernelClient {
   /// sends these to the ODE entry of the same exact engine.  Document calls
   /// such as `dsolve(...)` never match this pattern.
   static final _differential = RegExp(
-    r"y\s*'|y\s*[″‴]|y''|dy\s*/\s*d[xy]|d\^?\d*y\s*/\s*d[xy]\^?\d*",
+    r"y\s*['′’″‴⁗]|y\s*\^\s*\(\s*\d+\s*\)|dy\s*/\s*d[xy]|d\^?\d*y\s*/\s*d[xy]\^?\d*|d[²³]\s*y\s*/\s*d[xy][²³]",
   );
+
+  /// Explicit partial-derivative notation: subscript forms such as `u_t` and
+  /// `u_{xx}`, or the partial sign itself.
+  static final _subscriptDeriv = RegExp(
+    r'[A-Za-z]\w*\s*_\s*(?:\{[^}]*[xyt][^}]*\}|[xyt]+)(?![A-Za-z0-9_])',
+  );
+
+  /// Leibniz partial derivatives (`d²u/dx²`, `du/dt`).  One coordinate alone
+  /// is an ODE; two distinct coordinates mean a PDE.
+  static final _leibnizDeriv = RegExp(
+    r'(?:^|[^A-Za-z0-9_])d\s*(?:\^\s*\{?\s*\d+\s*\}?|[²³⁴⁵⁶⁷⁸⁹])?\s*[A-Za-z]\w*\s*/\s*d\s*([xyt])\s*(?:\^\s*\{?\s*\d+\s*\}?|[²³⁴⁵⁶⁷⁸⁹])?',
+  );
+
+  static final _wrapperCall = RegExp(
+    r'^\s*(dsolve|ode|pde)\s*\(',
+    caseSensitive: false,
+  );
+
+  /// Strip a function-style wrapper when its closing parenthesis is the last
+  /// character.  Inner commas (initial conditions) are preserved.
+  static String? _unwrapCall(String text) {
+    final match = _wrapperCall.firstMatch(text);
+    if (match == null || !text.endsWith(')')) return null;
+    var depth = 0;
+    for (var i = match.end - 1; i < text.length; i++) {
+      final c = text[i];
+      if (c == '(') {
+        depth++;
+      } else if (c == ')') {
+        depth--;
+        if (depth == 0) {
+          if (i != text.length - 1) return null;
+          return text.substring(match.end, i).trim();
+        }
+      }
+    }
+    return null;
+  }
+
+  static bool _looksLikePde(String text) {
+    if (text.contains('∂') ||
+        text.contains(r'\partial') ||
+        _subscriptDeriv.hasMatch(text)) {
+      return true;
+    }
+    final vars = <String>{};
+    for (final match in _leibnizDeriv.allMatches(text)) {
+      final v = match.group(1);
+      if (v != null) vars.add(v);
+    }
+    return vars.length >= 2;
+  }
+
+  Future<KernelResult> _evaluatePde(
+    String text, {
+    required String lang,
+    required SessionEnvironment env,
+  }) async {
+    final result = await engine.solveAsync({
+      'mode': 'pde',
+      'input': text,
+      'lang': lang,
+      if (!env.isEmpty) 'env': env.toJson(),
+    });
+    return _fromSolveResult(result, action: 'pde', kind: 'pde');
+  }
+
+  Future<KernelResult> _evaluateOde(
+    String text, {
+    required String lang,
+    required SessionEnvironment env,
+  }) async {
+    return _fromSolveResult(
+      await engine.solveOdeAsync(
+        text,
+        lang: lang,
+        env: env.isEmpty ? null : env.toJson(),
+      ),
+      action: 'ode',
+      kind: 'ode',
+    );
+  }
 
   @override
   Future<KernelResult> evaluate(
@@ -58,16 +140,22 @@ class NativeKernelClient implements KernelClient {
     SessionEnvironment env = SessionEnvironment.empty,
   }) async {
     final text = expression.trim();
-    if (_differential.hasMatch(text)) {
-      return _fromSolveResult(
-        await engine.solveOdeAsync(
-          text,
-          lang: lang,
-          env: env.isEmpty ? null : env.toJson(),
-        ),
-        action: 'ode',
-        kind: 'ode',
-      );
+    final wrapper = _wrapperCall.firstMatch(text);
+    final wrapperName = wrapper?.group(1)?.toLowerCase();
+    final unwrapped = wrapper == null ? null : _unwrapCall(text);
+    if (wrapperName == 'pde' && unwrapped != null) {
+      return _evaluatePde(unwrapped, lang: lang, env: env);
+    }
+    if (wrapperName == 'ode' || wrapperName == 'dsolve') {
+      if (unwrapped != null) {
+        return _evaluateOde(unwrapped, lang: lang, env: env);
+      }
+      // A malformed wrapper goes to the kernel so it reports its own parse
+      // error instead of being mistaken for a bare differential equation.
+    } else if (wrapperName == null && _looksLikePde(text)) {
+      return _evaluatePde(text, lang: lang, env: env);
+    } else if (wrapperName == null && _differential.hasMatch(text)) {
+      return _evaluateOde(text, lang: lang, env: env);
     }
     if (_looksLikeMatrix(text)) {
       return _fromSolveResult(
@@ -164,6 +252,10 @@ class NativeKernelClient implements KernelClient {
             latex: step.math?.latex ?? '',
             note: step.note,
             rule: '',
+            titleKey: step.titleKey,
+            noteKey: step.noteKey,
+            params: step.params,
+            noteMath: step.noteMath?.latex ?? '',
           ),
       ],
     );

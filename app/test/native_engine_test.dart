@@ -61,6 +61,90 @@ void main() {
     expect(result.resultExpr, isNot(contains('a*x')));
   });
 
+  test(
+    'the notebook client routes typographic primes to the ODE entry',
+    () async {
+      final client = NativeKernelClient(engine);
+      for (final source in [
+        'y′ = y',
+        'y″ - 3*y′ + 2*y = 0',
+        'y‴ = 6',
+        'y^(4) = exp(x)',
+        'd²y/dx² + y = 0',
+      ]) {
+        final result = await client.evaluate(source);
+        expect(result.ok, isTrue, reason: source);
+        expect(result.action, 'ode', reason: source);
+      }
+    },
+  );
+
+  test('the notebook client routes PDE notation to the PDE entry', () async {
+    final client = NativeKernelClient(engine);
+
+    final heat = await client.evaluate(
+      'u_t = u_xx, u(x,0)=sin(x), u(0,t)=u(pi,t)=0',
+    );
+    expect(heat.ok, isTrue);
+    expect(heat.action, 'pde');
+    expect(heat.kind, 'pde');
+    expect(heat.typeId, 'heat');
+    expect(heat.resultExpr, contains('sin(x)'));
+    expect(heat.resultExpr, contains('e^(-t)'));
+    expect(heat.steps, isNotEmpty);
+    expect(heat.steps.first.titleKey, 'step.title.separate_the_variables');
+    expect(heat.steps.first.noteKey, isNotEmpty);
+
+    final wave = await client.evaluate(
+      'pde(u_tt = 4*u_xx, u(x,0)=sin(x), u_t(x,0)=0)',
+    );
+    expect(wave.ok, isTrue);
+    expect(wave.action, 'pde');
+    expect(wave.typeId, 'wave');
+    expect(wave.resultExpr, contains('cos(2*t)'));
+
+    final laplace = await client.evaluate(
+      '∂²u/∂x² + ∂²u/∂y² = 0, u(0,y)=0, u(pi,y)=0, u(x,0)=0, '
+      'u(x,pi)=sin(x)',
+    );
+    expect(laplace.ok, isTrue);
+    expect(laplace.typeId, 'laplace_pde');
+    expect(laplace.resultExpr, contains('sinh'));
+
+    final transport = await client.evaluate('u_t + 2*u_x = 0, u(x,0)=sin(x)');
+    expect(transport.ok, isTrue);
+    expect(transport.typeId, 'pde_first_order');
+    expect(transport.resultExpr, contains('sin'));
+
+    final nonlinear = await client.evaluate('u_x^2 + u_yy = 0');
+    expect(nonlinear.ok, isFalse);
+    expect(nonlinear.action, 'pde');
+    expect(nonlinear.diagnosticCode, 'unsupported_form');
+  });
+
+  test('the notebook client keeps IC clauses in wrapper calls', () async {
+    final client = NativeKernelClient(engine);
+    for (final source in ["dsolve(y' = y, y(0)=2)", "ode(y' = y, y(0)=2)"]) {
+      final result = await client.evaluate(source);
+      expect(result.ok, isTrue, reason: source);
+      expect(result.action, 'ode', reason: source);
+      expect(result.resultExpr, isNotEmpty, reason: source);
+    }
+  });
+
+  test('the kernel action handles pde and dsolve calls', () async {
+    final pde = await engine.solveAnythingAsync(
+      'pde(u_t = u_xx, u(x,0)=sin(x))',
+    );
+    expect(pde.ok, isTrue);
+    expect(pde.solution?.plain, contains('sin(x)'));
+    expect(pde.solution?.plain, contains('e^(-t)'));
+
+    final ode = await engine.solveAnythingAsync("dsolve(y'=y, y(0)=2)");
+    expect(ode.ok, isTrue);
+    expect(ode.solution?.plain, isNotEmpty);
+  });
+
   test('solves a constant-coefficient second-order equation', () {
     final result = engine.solveOde("y'' - 3y' + 2y = 0");
     expect(result.ok, isTrue);

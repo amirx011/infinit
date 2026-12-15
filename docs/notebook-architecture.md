@@ -201,6 +201,58 @@ is an additive field on the existing `ode_solve` request JSON, not a new C
 ABI entry point; a malformed envelope is rejected with `bad_environment`
 instead of silently keeping session names symbolic.
 
+Free-form partial differential equations use the same request JSON with
+`mode: "pde"` and one `input` string (plus the same optional `env`). The
+front-end lives in the exact C++ engine (`solvePDE`); the app does not parse
+PDE notation itself. It accepts subscript notation (`u_t`, `u_xx`, `u_xy`,
+`u_{xx}`), partial and Leibniz notation (`∂²u/∂x²`, `∂²u/∂x∂y`, `du/dx`,
+`d²u/dx²`), equations followed by comma- or semicolon-separated conditions
+(`u(x,0)=sin(x)`, `u(0,t)=u(L,t)=0`, `u_t(x,0)=0`, `u(x,pi)=sin(x)`), and
+dispatches constant-coefficient forms to the existing PDE workbenches:
+
+- heat `u_t = alpha u_xx` with zero end values in `x`;
+- wave `u_tt = a^2 u_xx` with zero end values and zero initial velocity;
+- Laplace `u_xx + u_yy = 0` on a rectangle with three zero sides and top data;
+- general separation `A u_xx + C u_yy = 0` with zero `x` end values;
+- first-order `a u_x + b u_y = c u + d` with data on `y = 0`, mapped to
+  `(x, t)` when the equation is written in time;
+- second-order classification for the general discriminant
+  `A u_xx + B u_xy + C u_yy + D u_x + E u_y + F u = 0`.
+
+Examples that solve in the notebook:
+
+```text
+u_t = 4*u_xx, u(x,0)=sin(2*x), u(0,t)=u(pi,t)=0
+∂u/∂t = ∂²u/∂x², u(x,0)=sin(pi*x), u(0,t)=u(1,t)=0
+u_tt = 4*u_xx, u(x,0)=sin(3*x), u_t(x,0)=0, u(0,t)=u(L,t)=0
+u_xx + u_yy = 0, u(0,y)=0, u(pi,y)=0, u(x,0)=0, u(x,pi)=sin(x)
+u_xx + u_yy = 0, u(0,y)=0, u(L,y)=0, u(x,0)=0, u(x,pi)=sin(pi*x/L)
+2*u_xx + u_yy = 0, u(0,y)=0, u(pi,y)=0
+u_x + u_y = 2, u(x,0)=sin(x)
+u_t + 2*u_x = 0, u(x,0)=sin(x)
+u_x + u_y = u + 1, u(x,0)=x
+u_xx + 4*u_xy + 4*u_yy = 0
+```
+
+Nonlinear, variable-coefficient, higher-order, nonzero homogeneous-data and
+unsupported-condition forms are refused with the existing stable error codes
+(`unsupported_form`, `degenerate_characteristics`, `bad_principal_part`,
+`bad_length`, `bad_sides`, `bad_profile`, `bad_environment`) instead of a
+guessed answer. Results use mode `pde` and carry `type_id` plus the same
+localized proof steps (`title_key` / `note_key` / `params` / `note_math`).
+The notebook renders those keys with `LocalizedSentence`; raw legacy steps
+fall back to `MathText`. The kernel also registers a `pde(...)` document call,
+and `dsolve(...)` / `ode(...)` calls keep all comma-separated initial
+conditions instead of dropping arguments after the first.
+
+The notebook client recognizes wrappers (`dsolve(...)`, `ode(...)`,
+`pde(...)`), explicit PDE derivative notation, and ODE derivative notation
+(ASCII and typographic primes, `y^(n)`, `y⁽ⁿ⁾`, `dy/dx`, `d²y/dx²`). Wrapper
+contents are unwrapped without losing condition clauses; malformed wrappers
+stay on the kernel path so the parser reports the error. Typographic prime and
+superscript-order normalization happens in the exact parser, so both notebook
+and guided workbenches accept the same notation.
+
 ---
 
 ## 5. Research snapshot

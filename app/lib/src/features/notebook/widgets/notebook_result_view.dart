@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/charts/charts.dart';
 import '../../../shared/i18n/l10n.dart';
+import '../../../shared/i18n/sentence.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
@@ -323,11 +324,23 @@ class _KernelStepsState extends State<_KernelSteps> {
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: MathText(
-                              widget.steps[i].title,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
+                            child: widget.steps[i].titleKey.isNotEmpty
+                                ? LocalizedSentence(
+                                    l10n: l,
+                                    messageKey: widget.steps[i].titleKey,
+                                    params: widget.steps[i].params,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  )
+                                : MathText(
+                                    widget.steps[i].title,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
                           ),
                         ],
                       ),
@@ -342,12 +355,32 @@ class _KernelStepsState extends State<_KernelSteps> {
                           size: 17,
                         ),
                       ],
-                      if (widget.steps[i].note.isNotEmpty) ...[
+                      if (widget.steps[i].noteKey.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        LocalizedSentence(
+                          l10n: l,
+                          messageKey: widget.steps[i].noteKey,
+                          params: widget.steps[i].params,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(height: 1.55, color: c.muted),
+                        ),
+                      ] else if (widget.steps[i].note.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         MathText(
                           widget.steps[i].note,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(height: 1.55, color: c.muted),
+                        ),
+                      ],
+                      if (widget.steps[i].noteMath.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        MathBlock(
+                          math: ExView(
+                            plain: widget.steps[i].noteMath,
+                            pretty: widget.steps[i].noteMath,
+                            latex: widget.steps[i].noteMath,
+                          ),
+                          size: 15,
                         ),
                       ],
                     ],

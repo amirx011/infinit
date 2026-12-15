@@ -25,6 +25,10 @@ class KernelStep {
     required this.latex,
     required this.note,
     required this.rule,
+    this.titleKey = '',
+    this.noteKey = '',
+    this.params = const {},
+    this.noteMath = '',
   });
 
   final String title;
@@ -35,12 +39,33 @@ class KernelStep {
   /// diagnostics read [rule].
   final String rule;
 
+  /// Catalogue keys for a localized step title and note.  Empty for the
+  /// legacy/raw steps whose text is already final.
+  final String titleKey;
+  final String noteKey;
+
+  /// Plain numeric parameters substituted into [titleKey] and [noteKey].
+  final Map<String, Object?> params;
+
+  /// Optional LaTeX formula for the note, separate from the prose.
+  final String noteMath;
+
   factory KernelStep.fromJson(Map<String, dynamic> json) {
+    final rawParams = json['params'];
     return KernelStep(
       title: (json['title'] ?? '').toString(),
       latex: (json['latex'] ?? '').toString(),
       note: (json['note'] ?? '').toString(),
       rule: (json['rule_id'] ?? json['rule'] ?? '').toString(),
+      titleKey: (json['title_key'] ?? '').toString(),
+      noteKey: (json['note_key'] ?? '').toString(),
+      params: rawParams is Map
+          ? {
+              for (final entry in rawParams.entries)
+                entry.key.toString(): entry.value,
+            }
+          : const {},
+      noteMath: (json['note_math'] ?? '').toString(),
     );
   }
 
@@ -49,6 +74,10 @@ class KernelStep {
     'latex': latex,
     'note': note,
     'rule_id': rule,
+    if (titleKey.isNotEmpty) 'title_key': titleKey,
+    if (noteKey.isNotEmpty) 'note_key': noteKey,
+    if (params.isNotEmpty) 'params': params,
+    if (noteMath.isNotEmpty) 'note_math': noteMath,
   };
 }
 
