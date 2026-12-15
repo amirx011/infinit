@@ -204,17 +204,16 @@ class _Curve3DPageState extends State<Curve3DPage> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
-              SegmentedButton<int>(
-                segments: [
-                  ButtonSegment(value: 120, label: Text(l.t('ui.fast'))),
-                  ButtonSegment(value: 240, label: Text(l.t('ui.balanced'))),
-                  ButtonSegment(value: 480, label: Text(l.t('ui.fine'))),
-                  ButtonSegment(value: 960, label: Text(l.t('ui.ultra'))),
+              ChoicePicker<int>(
+                options: [
+                  (120, l.t('ui.fast')),
+                  (240, l.t('ui.balanced')),
+                  (480, l.t('ui.fine')),
+                  (960, l.t('ui.ultra')),
                 ],
-                selected: {_samples},
-                showSelectedIcon: false,
-                onSelectionChanged: (value) {
-                  setState(() => _samples = value.first);
+                selected: _samples,
+                onSelected: (value) {
+                  setState(() => _samples = value);
                   _draw();
                 },
               ),

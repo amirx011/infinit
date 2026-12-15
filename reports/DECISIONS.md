@@ -1743,3 +1743,19 @@ every keystroke. The human parser accepts the textbook
 `integral(EXPR)dx` (and `∫(EXPR)dx`, with an optional `from a to b`) and
 rewrites it to `integral(EXPR, x)`, so the notation in the README works
 verbatim.
+
+## D-153 — Choice pickers wrap instead of squeezing
+
+A `SegmentedButton` divides its width between its segments. The curriculum
+workbenches put five to nine localized task labels in a 300 px box, so each
+segment ended up narrower than a word and Persian labels stood one letter per
+line; the seven graph tasks were unreadable on a phone. `ChoicePicker` replaces
+that control on the topic pages and on the three 3D resolution selectors and the
+curvature selector: a `Wrap` of intrinsic-width `ChoiceChip`s, full row width,
+selection repeated by weight and border so colour is not the only cue. Labels
+go through `MathText`, which also stops the curvature labels from printing
+their `$K$` / `$H$` markers literally. `app/test/choice_picker_test.dart` pumps
+every topic with a choice field at 320 dp and 1280 dp in Persian and English and
+fails when a chip label wraps. The two probability workbenches were also
+missing their `topic.field.correction` and `topic.field.tail` labels, now
+present in all six catalogues.

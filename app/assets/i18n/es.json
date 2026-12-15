@@ -3502,6 +3502,8 @@
  "topic.field.k": "k",
  "topic.field.r": "r",
  "topic.field.kind": "Cantidad",
+ "topic.field.correction": "Corrección de continuidad",
+ "topic.field.tail": "Cola",
  "topic.field.initials": "Valores iniciales",
  "topic.field.index": "Índice n",
  "topic.field.moduli": "Módulos",

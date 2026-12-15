@@ -250,17 +250,16 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
-              SegmentedButton<int>(
-                segments: [
-                  ButtonSegment(value: 16, label: Text(l.t('ui.fast'))),
-                  ButtonSegment(value: 24, label: Text(l.t('ui.balanced'))),
-                  ButtonSegment(value: 32, label: Text(l.t('ui.fine'))),
-                  ButtonSegment(value: 48, label: Text(l.t('ui.ultra'))),
+              ChoicePicker<int>(
+                options: [
+                  (16, l.t('ui.fast')),
+                  (24, l.t('ui.balanced')),
+                  (32, l.t('ui.fine')),
+                  (48, l.t('ui.ultra')),
                 ],
-                selected: {_resolution},
-                showSelectedIcon: false,
-                onSelectionChanged: (value) {
-                  setState(() => _resolution = value.first);
+                selected: _resolution,
+                onSelected: (value) {
+                  setState(() => _resolution = value);
                   _draw();
                 },
               ),
@@ -270,25 +269,15 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
-              SegmentedButton<CurvatureMode>(
-                segments: [
-                  ButtonSegment(
-                    value: CurvatureMode.none,
-                    label: Text(l.t('ui.curvature_none')),
-                  ),
-                  ButtonSegment(
-                    value: CurvatureMode.gaussian,
-                    label: Text(l.t('ui.gaussian_curvature')),
-                  ),
-                  ButtonSegment(
-                    value: CurvatureMode.mean,
-                    label: Text(l.t('ui.mean_curvature')),
-                  ),
+              ChoicePicker<CurvatureMode>(
+                options: [
+                  (CurvatureMode.none, l.t('ui.curvature_none')),
+                  (CurvatureMode.gaussian, l.t('ui.gaussian_curvature')),
+                  (CurvatureMode.mean, l.t('ui.mean_curvature')),
                 ],
-                selected: {_curvatureMode},
-                showSelectedIcon: false,
-                onSelectionChanged: (value) {
-                  setState(() => _curvatureMode = value.first);
+                selected: _curvatureMode,
+                onSelected: (value) {
+                  setState(() => _curvatureMode = value);
                 },
               ),
               const SizedBox(height: 14),

@@ -573,33 +573,31 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
                 children: [
                   for (final field in spec.fields)
                     if (field.choices.isNotEmpty)
+                      // The task picker can carry eight or nine localized
+                      // labels. Give it the whole row and let the chips wrap;
+                      // a fixed 300 px box squeezed each segment until the
+                      // text stood one letter per line.
                       SizedBox(
-                        width: 300,
+                        width: double.infinity,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             fieldLabel(field.labelKey),
-                            SegmentedButton<String>(
-                              showSelectedIcon: false,
-                              segments: [
+                            ChoicePicker(
+                              options: [
                                 for (final choice in field.choices)
-                                  ButtonSegment<String>(
-                                    value: choice.value,
-                                    label: Text(l.t(choice.labelKey)),
-                                  ),
+                                  (choice.value, l.t(choice.labelKey)),
                               ],
-                              selected: {
-                                field.choices.any(
-                                      (choice) =>
-                                          choice.value ==
-                                          _controllers[field.key]!.text,
-                                    )
-                                    ? _controllers[field.key]!.text
-                                    : field.initial,
-                              },
-                              onSelectionChanged: (values) {
+                              selected: field.choices.any(
+                                    (choice) =>
+                                        choice.value ==
+                                        _controllers[field.key]!.text,
+                                  )
+                                  ? _controllers[field.key]!.text
+                                  : field.initial,
+                              onSelected: (value) {
                                 setState(() {
-                                  _controllers[field.key]!.text = values.first;
+                                  _controllers[field.key]!.text = value;
                                 });
                               },
                             ),

@@ -3502,6 +3502,8 @@
  "topic.field.k": "k",
  "topic.field.r": "r",
  "topic.field.kind": "Величина",
+ "topic.field.correction": "Поправка на непрерывность",
+ "topic.field.tail": "Хвост",
  "topic.field.initials": "Начальные значения",
  "topic.field.index": "Индекс n",
  "topic.field.moduli": "Модули",

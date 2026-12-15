@@ -3502,6 +3502,8 @@
  "topic.field.k": "k",
  "topic.field.r": "r",
  "topic.field.kind": "Größe",
+ "topic.field.correction": "Kontinuitätskorrektur",
+ "topic.field.tail": "Schwanz",
  "topic.field.initials": "Anfangswerte",
  "topic.field.index": "Laufindex n",
  "topic.field.moduli": "Moduln",

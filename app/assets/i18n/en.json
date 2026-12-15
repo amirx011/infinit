@@ -4813,6 +4813,8 @@
  "topic.field.k": "k",
  "topic.field.r": "r",
  "topic.field.kind": "Quantity",
+ "topic.field.correction": "Continuity correction",
+ "topic.field.tail": "Tail",
  "topic.field.initials": "Initial values",
  "topic.field.index": "Index n",
  "topic.field.moduli": "Moduli",

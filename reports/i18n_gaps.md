@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,108 keys).
+- `en.json` — source language (5,110 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,10 +28,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 3,589 | 1,519 | 2,011 |
-| `es` | 3,589 | 1,519 | 1,987 |
-| `fr` | 3,589 | 1,519 | 2,016 |
-| `ru` | 3,589 | 1,519 | 1,973 |
+| `de` | 3,591 | 1,519 | 2,011 |
+| `es` | 3,591 | 1,519 | 1,987 |
+| `fr` | 3,591 | 1,519 | 2,016 |
+| `ru` | 3,591 | 1,519 | 1,973 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,

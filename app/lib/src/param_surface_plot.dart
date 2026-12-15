@@ -169,7 +169,11 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
       padding: const EdgeInsets.only(top: 10),
       child: Row(
         children: [
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          MathText(
+            label,
+            interactive: false,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Container(

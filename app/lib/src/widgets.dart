@@ -17,6 +17,7 @@ import 'ux/solve_journal.dart';
 
 export 'widgets/math_text.dart';
 
+part 'widgets/choice_picker.dart';
 part 'widgets/learning.dart';
 part 'widgets/result_view.dart';
 part 'widgets/steps.dart';
