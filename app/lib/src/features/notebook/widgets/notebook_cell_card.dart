@@ -10,11 +10,14 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../controller/notebook_controller.dart';
 import '../model/notebook_document.dart';
+import 'notebook_markdown.dart';
 import 'notebook_result_view.dart';
 
 /// One code cell: editor, live preview, ambiguity chips, templates and the
 /// kernel-native output.  All durable state lives in the controller; the text
 /// controller and focus node here are view state keyed by the cell id.
+enum _CellMenu { code, markdown, duplicate, delete }
+
 class NotebookCellCard extends StatefulWidget {
   const NotebookCellCard({
     super.key,
@@ -81,7 +84,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
     if (oldWidget.l10n.code != widget.l10n.code) {
       _preview = null;
       _previewFor = null;
-      _schedulePreview();
+      if (!widget.cell.isMarkdown) _schedulePreview();
     }
     _maybeFocus();
   }
@@ -109,7 +112,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
 
   void _onChanged(String value) {
     widget.controller.updateSource(widget.cell.id, value);
-    _schedulePreview();
+    if (!widget.cell.isMarkdown) _schedulePreview();
   }
 
   /// A debounced display preview.  It never solves: `mode: "format"` only
@@ -191,10 +194,12 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
   }
 
   void _run() {
+    if (widget.cell.isMarkdown) return;
     widget.controller.runCell(widget.cell.id);
   }
 
   void _runAndAdvance() {
+    if (widget.cell.isMarkdown) return;
     _run();
     final index = widget.controller.document.indexOf(widget.cell.id);
     if (index >= 0 && index + 1 < widget.controller.cells.length) {
@@ -226,8 +231,9 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
     final theme = Theme.of(context);
     final l = widget.l10n;
     final cell = widget.cell;
+    final isMarkdown = cell.isMarkdown;
     final prompt = cell.executionCount?.toString() ?? ' ';
-    final stale = widget.controller.isStale(cell);
+    final stale = !isMarkdown && widget.controller.isStale(cell);
     final border = switch (cell.state) {
       NotebookCellState.running => c.accent,
       NotebookCellState.error => c.warning,
@@ -235,6 +241,8 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
       NotebookCellState.edited => c.info,
       _ => stale ? c.warning : c.line,
     };
+    final showEditor =
+        !isMarkdown || _focus.hasFocus || _source.text.trim().isEmpty;
 
     return Container(
       decoration: BoxDecoration(
@@ -251,72 +259,135 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
             padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 4, 4),
             child: Row(
               children: [
-                _PromptBadge(text: 'In [$prompt]', colors: c),
+                _PromptBadge(
+                  text: isMarkdown ? 'MD' : 'In [$prompt]',
+                  colors: c,
+                ),
                 const SizedBox(width: 8),
-                _StateDot(state: cell.state, stale: stale),
-                const SizedBox(width: 8),
+                if (!isMarkdown) ...[
+                  _StateDot(state: cell.state, stale: stale),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: Text(
-                    l.t('ui.notebook'),
+                    l.t(isMarkdown ? 'ui.notebook_markdown' : 'ui.notebook'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: c.muted,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                  tooltip: l.t('ui.editor_evaluate'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: widget.controller.canRun ? _run : null,
-                ),
-                if (widget.canDelete)
+                if (!isMarkdown)
                   IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    tooltip: l.t('ui.delete'),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                    tooltip: l.t('ui.editor_evaluate'),
                     visualDensity: VisualDensity.compact,
-                    onPressed:
-                        widget.onDelete ??
-                        () => widget.controller.removeCell(cell.id),
+                    onPressed: widget.controller.canRun ? _run : null,
+                  )
+                else
+                  IconButton(
+                    icon: Icon(
+                      showEditor
+                          ? Icons.visibility_outlined
+                          : Icons.edit_outlined,
+                      size: 19,
+                    ),
+                    tooltip: l.t(
+                      showEditor
+                          ? 'ui.notebook_preview_markdown'
+                          : 'ui.notebook_edit_markdown',
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () =>
+                        showEditor ? _focus.unfocus() : _focus.requestFocus(),
                   ),
+                PopupMenuButton<_CellMenu>(
+                  tooltip: l.t('ui.notebook_cell_type'),
+                  icon: const Icon(Icons.more_vert_rounded, size: 18),
+                  padding: EdgeInsets.zero,
+                  onSelected: _onMenu,
+                  itemBuilder: (context) => [
+                    CheckedPopupMenuItem(
+                      value: _CellMenu.code,
+                      checked: !isMarkdown,
+                      child: Text(l.t('ui.notebook_code')),
+                    ),
+                    CheckedPopupMenuItem(
+                      value: _CellMenu.markdown,
+                      checked: isMarkdown,
+                      child: Text(l.t('ui.notebook_markdown')),
+                    ),
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: _CellMenu.duplicate,
+                      child: Text(l.t('ui.notebook_duplicate')),
+                    ),
+                    PopupMenuItem(
+                      value: _CellMenu.delete,
+                      enabled: widget.canDelete,
+                      child: Text(l.t('ui.delete')),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.enter, control: true):
-                    _run,
-                const SingleActivator(LogicalKeyboardKey.enter, meta: true):
-                    _run,
-                const SingleActivator(LogicalKeyboardKey.enter, shift: true):
-                    _runAndAdvance,
-              },
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 4),
-                child: TextField(
-                  controller: _source,
-                  focusNode: _focus,
-                  maxLines: null,
-                  minLines: 1,
-                  keyboardType: TextInputType.multiline,
-                  textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.left,
-                  style: _mono,
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    hintText: l.t('ui.notebook_cell_hint'),
-                    hintStyle: _mono.copyWith(color: c.muted),
+          if (showEditor)
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(
+                    LogicalKeyboardKey.enter,
+                    control: true,
+                  ): _run,
+                  const SingleActivator(LogicalKeyboardKey.enter, meta: true):
+                      _run,
+                  const SingleActivator(LogicalKeyboardKey.enter, shift: true):
+                      _runAndAdvance,
+                },
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 4),
+                  child: TextField(
+                    controller: _source,
+                    focusNode: _focus,
+                    maxLines: null,
+                    minLines: 1,
+                    keyboardType: TextInputType.multiline,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.left,
+                    style: isMarkdown ? _mono.copyWith(fontSize: 13.5) : _mono,
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      isDense: true,
+                      hintText: l.t(
+                        isMarkdown
+                            ? 'ui.notebook_markdown_hint'
+                            : 'ui.notebook_cell_hint',
+                      ),
+                      hintStyle: _mono.copyWith(color: c.muted),
+                    ),
+                    onChanged: _onChanged,
+                    onTapOutside: (_) => _focus.unfocus(),
                   ),
-                  onChanged: _onChanged,
-                  onTapOutside: (_) => _focus.unfocus(),
+                ),
+              ),
+            )
+          else if (isMarkdown)
+            Tooltip(
+              message: l.t('ui.notebook_edit_markdown'),
+              child: GestureDetector(
+                onTap: () => _focus.requestFocus(),
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 14, 10),
+                  child: NotebookMarkdown(_source.text),
                 ),
               ),
             ),
-          ),
-          if (_preview != null && _previewFor == _source.text.trim()) ...[
+          if (!isMarkdown &&
+              _preview != null &&
+              _previewFor == _source.text.trim()) ...[
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 6),
               child: Column(
@@ -335,7 +406,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
               ),
             ),
           ],
-          if (_ambiguities.isNotEmpty)
+          if (!isMarkdown && _ambiguities.isNotEmpty)
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 6),
               child: Wrap(
@@ -360,7 +431,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                 ],
               ),
             ),
-          if (_focus.hasFocus || _source.text.trim().isEmpty)
+          if (!isMarkdown && (_focus.hasFocus || _source.text.trim().isEmpty))
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 10, 6),
               child: Wrap(
@@ -377,9 +448,9 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                 ],
               ),
             ),
-          if (cell.state == NotebookCellState.running)
+          if (!isMarkdown && cell.state == NotebookCellState.running)
             const LinearProgressIndicator(minHeight: 2)
-          else if (cell.hasOutputs || stale) ...[
+          else if (!isMarkdown && (cell.hasOutputs || stale)) ...[
             Divider(height: 1, color: c.line),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 14, 12),
@@ -422,6 +493,28 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
       ),
     );
   }
+
+  void _onMenu(_CellMenu value) {
+    switch (value) {
+      case _CellMenu.code:
+        widget.controller.setKind(widget.cell.id, NotebookCellKind.code);
+        return;
+      case _CellMenu.markdown:
+        widget.controller.setKind(widget.cell.id, NotebookCellKind.markdown);
+        return;
+      case _CellMenu.duplicate:
+        widget.controller.duplicateCellAfter(widget.cell.id);
+        return;
+      case _CellMenu.delete:
+        if (!widget.canDelete) return;
+        if (widget.onDelete != null) {
+          widget.onDelete!();
+        } else {
+          widget.controller.removeCell(widget.cell.id);
+        }
+        return;
+    }
+  }
 }
 
 class _Output extends StatelessWidget {
@@ -452,6 +545,7 @@ class _Output extends StatelessWidget {
           l10n: l10n,
           variable: result.variable,
           source: cell.source,
+          onSample: controller.sample,
           onAction: (source) =>
               controller.insertAfter(cell.id, source, run: true),
         );

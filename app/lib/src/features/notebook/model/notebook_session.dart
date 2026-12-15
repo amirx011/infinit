@@ -176,6 +176,29 @@ class NotebookSession {
     return SessionEnvironment(variables: variables, functions: functions);
   }
 
+  /// The current value of one name, or null when the name is not defined.
+  /// The form distinguishes a variable from a function so a cell that read
+  /// `a` notices when `a` becomes `a(x)`.
+  String? fingerprint(String name) {
+    for (var i = _commits.length - 1; i >= 0; i--) {
+      final commit = _commits[i];
+      if (commit.name != name) continue;
+      if (commit.kind == DefinitionKind.variable) return 'v:${commit.body}';
+      return 'f:${commit.parameter ?? 'x'}:${commit.body}';
+    }
+    return null;
+  }
+
+  /// Numeric definitions the sampling endpoint can substitute, for plots.
+  Map<String, double> numericVariables() {
+    final out = <String, double>{};
+    for (final entry in snapshot().variables.entries) {
+      final value = double.tryParse(entry.value.trim());
+      if (value != null && value.isFinite) out[entry.key] = value;
+    }
+    return out;
+  }
+
   EnvironmentStamp stamp() =>
       EnvironmentStamp(version: _version, digest: snapshot().digest);
 

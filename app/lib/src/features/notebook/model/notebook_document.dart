@@ -109,10 +109,11 @@ class NotebookCell {
     this.outputs = const [],
     this.state = NotebookCellState.idle,
     this.producedUnder,
+    this.dependencies,
   });
 
   final String id;
-  final NotebookCellKind kind;
+  NotebookCellKind kind;
   String source;
   int sourceRevision;
   int? executionCount;
@@ -120,10 +121,18 @@ class NotebookCell {
   NotebookCellState state;
   EnvironmentStamp? producedUnder;
 
+  /// Names this cell read, mapped to the definition fingerprint it saw.  A
+  /// null map means the cell predates precise tracking; the environment stamp
+  /// is then the conservative fallback.  An empty map means the cell read no
+  /// session name and cannot go stale.
+  Map<String, String>? dependencies;
+
   /// View-side guard.  A response whose token no longer matches is dropped.
   int runToken = 0;
 
   bool get hasOutputs => outputs.isNotEmpty;
+
+  bool get isMarkdown => kind == NotebookCellKind.markdown;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -138,6 +147,8 @@ class NotebookCell {
         'version': producedUnder!.version,
         'digest': producedUnder!.digest,
       },
+    if (dependencies != null)
+      'dependencies': Map<String, String>.from(dependencies!),
   };
 
   factory NotebookCell.fromJson(Map<String, dynamic> json) {
@@ -171,6 +182,12 @@ class NotebookCell {
               version: (rawStamp['version'] as num?)?.toInt() ?? 0,
               digest: (rawStamp['digest'] ?? '').toString(),
             )
+          : null,
+      dependencies: json['dependencies'] is Map
+          ? {
+              for (final entry in (json['dependencies'] as Map).entries)
+                entry.key.toString(): entry.value.toString(),
+            }
           : null,
     );
   }
@@ -213,9 +230,14 @@ class NotebookDocument {
     return -1;
   }
 
-  NotebookCell addCell({String source = '', int? afterIndex}) {
+  NotebookCell addCell({
+    String source = '',
+    int? afterIndex,
+    NotebookCellKind kind = NotebookCellKind.code,
+  }) {
     final cell = NotebookCell(
       id: _freeId(),
+      kind: kind,
       source: source,
       sourceRevision: revision,
     );
@@ -250,7 +272,14 @@ class NotebookDocument {
     return true;
   }
 
-  void touch() => revision++;
+  /// Switches a cell between code and markdown.  The caller is responsible for
+  /// clearing outputs and removing definitions when this changes the meaning.
+  bool setKind(NotebookCell cell, NotebookCellKind kind) {
+    if (cell.kind == kind) return false;
+    cell.kind = kind;
+    revision++;
+    return true;
+  }
 
   String _freeId() {
     while (true) {

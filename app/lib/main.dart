@@ -35,6 +35,7 @@ import 'src/features/saved/pages/saved_page.dart';
 import 'src/domains/calculus/pages/integral_page.dart';
 import 'src/domains/calculus/pages/limit_page.dart';
 import 'src/domains/linear_algebra/pages/linear_algebra_page.dart';
+import 'src/features/notebook/data/notebook_store.dart';
 import 'src/features/notebook/pages/notebook_page.dart';
 import 'src/domains/differential_equations/pages/ode_page.dart';
 import 'src/features/settings/pages/settings_page.dart';
@@ -80,13 +81,18 @@ Future<void> main() async {
   I18n.instance = await I18n.load();
   final settings = AppSettings();
   await settings.load();
-  runApp(InfinitApp(settings: settings));
+  runApp(
+    InfinitApp(settings: settings, notebookStore: NotebookStore.platform()),
+  );
 }
 
 class InfinitApp extends StatefulWidget {
-  const InfinitApp({super.key, required this.settings});
+  const InfinitApp({super.key, required this.settings, this.notebookStore});
 
   final AppSettings settings;
+
+  /// The notebook store is injectable so widget tests never touch the disk.
+  final NotebookStore? notebookStore;
 
   @override
   State<InfinitApp> createState() => _InfinitAppState();
@@ -96,6 +102,8 @@ class _InfinitAppState extends State<InfinitApp> {
   /// Lets the desktop toolbar reach search and settings even though it is
   /// drawn above the navigator.
   final _home = GlobalKey<HomeScreenState>();
+  late final NotebookStore _notebookStore =
+      widget.notebookStore ?? NotebookStore.memory();
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +200,11 @@ class _InfinitAppState extends State<InfinitApp> {
               ),
             );
           },
-          home: HomeScreen(key: _home, settings: settings),
+          home: HomeScreen(
+            key: _home,
+            settings: settings,
+            notebookStore: _notebookStore,
+          ),
         );
       },
     );
@@ -214,9 +226,14 @@ int _fieldsKey(Map<String, String>? fields) {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.settings});
+  const HomeScreen({
+    super.key,
+    required this.settings,
+    required this.notebookStore,
+  });
 
   final AppSettings settings;
+  final NotebookStore notebookStore;
 
   @override
   State<HomeScreen> createState() => HomeScreenState();
@@ -775,6 +792,7 @@ class HomeScreenState extends State<HomeScreen> {
         engineError: _engineError,
         l10n: l10n,
         initial: _odeSeed,
+        store: widget.notebookStore,
       );
     }
     if (_index >= kDeHomePage && _index <= kProbabilityHomePage) {

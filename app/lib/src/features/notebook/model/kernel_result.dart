@@ -190,6 +190,42 @@ class KernelResult {
     return ExView(plain: solutionSet, pretty: solutionSet, latex: solutionSet);
   }
 
+  /// A list-of-lists IR is a matrix and can be shown as a table instead of a
+  /// literal such as `[[1, 3], [2, 4]]`.  Null for every other shape.
+  List<List<String>>? get matrixRows {
+    final ir = resultIr;
+    if (ir is! Map) return null;
+    if (ir['kind'] != 'list') return null;
+    final rows = ir['args'];
+    if (rows is! List || rows.isEmpty) return null;
+    final out = <List<String>>[];
+    for (final row in rows) {
+      if (row is! Map || row['kind'] != 'list' || row['args'] is! List) {
+        return null;
+      }
+      out.add([for (final cell in row['args'] as List) _irText(cell)]);
+    }
+    if (out.length == 1 && out.first.length == 1) return null;
+    return out;
+  }
+
+  static String _irText(Object? value) {
+    if (value is Map) {
+      final kind = value['kind'];
+      if (kind == 'number') return (value['value'] ?? '').toString();
+      if (kind == 'symbol') return (value['name'] ?? '').toString();
+      if (kind == 'list') {
+        final args = value['args'];
+        if (args is List) {
+          return '[${[for (final item in args) _irText(item)].join(', ')}]';
+        }
+      }
+      final text = value['value'] ?? value['name'];
+      if (text != null) return text.toString();
+    }
+    return value?.toString() ?? '';
+  }
+
   /// Plain text a follow-up action can consume.
   String get actionExpression {
     if (resultExpr.isNotEmpty) return resultExpr;

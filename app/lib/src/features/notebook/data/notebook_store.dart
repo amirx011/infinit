@@ -1,0 +1,323 @@
+// Notebook persistence.
+//
+// The document model already serializes itself; this file decides where the
+// bytes live.  Desktop keeps a small JSON file beside the settings file,
+// Android stores one string in the existing settings channel, and tests use an
+// in-memory storage.  The store never parses math and never touches the
+// kernel.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+import '../model/notebook_document.dart';
+
+class NotebookFormatException implements Exception {
+  const NotebookFormatException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'NotebookFormatException: $message';
+}
+
+abstract class NotebookStorage {
+  Future<String?> read();
+  Future<void> write(String data);
+}
+
+class MemoryNotebookStorage implements NotebookStorage {
+  MemoryNotebookStorage([this.data]);
+
+  String? data;
+
+  @override
+  Future<String?> read() async => data;
+
+  @override
+  Future<void> write(String data) async {
+    this.data = data;
+  }
+}
+
+class FileNotebookStorage implements NotebookStorage {
+  FileNotebookStorage({File? file}) : _override = file;
+
+  final File? _override;
+
+  @override
+  Future<String?> read() async {
+    try {
+      final file = _file();
+      if (!await file.exists()) return null;
+      return await file.readAsString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> write(String data) async {
+    final file = _file();
+    await file.parent.create(recursive: true);
+    final temporary = File('${file.path}.tmp');
+    await temporary.writeAsString(data, flush: true);
+    await temporary.rename(file.path);
+  }
+
+  File _file() {
+    if (_override != null) return _override;
+    if (Platform.isWindows) {
+      final appData = Platform.environment['APPDATA'];
+      final base = (appData != null && appData.isNotEmpty) ? appData : '.';
+      return File('$base\\infinit\\notebooks.json');
+    }
+    final xdg = Platform.environment['XDG_CONFIG_HOME'];
+    final home = Platform.environment['HOME'];
+    final base = (xdg != null && xdg.isNotEmpty)
+        ? xdg
+        : (home != null && home.isNotEmpty ? '$home/.config' : '.config');
+    return File('$base/infinit/notebooks.json');
+  }
+}
+
+/// Android already ships a key-value channel that merges the keys it receives,
+/// so a document can live beside the preferences without a native change.
+class ChannelNotebookStorage implements NotebookStorage {
+  static const MethodChannel _channel = MethodChannel('ir.infinit/settings');
+  static const String _key = 'notebook_store';
+
+  @override
+  Future<String?> read() async {
+    try {
+      final values = await _channel.invokeMapMethod<String, String>('load');
+      return values?[_key];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> write(String data) async {
+    await _channel.invokeMethod<void>('save', {_key: data});
+  }
+}
+
+class SavedNotebook {
+  const SavedNotebook({
+    required this.id,
+    required this.name,
+    required this.updatedAt,
+    required this.document,
+  });
+
+  final String id;
+  final String name;
+  final DateTime updatedAt;
+  final NotebookDocument document;
+}
+
+/// The saved list plus the one autosaved working document.
+class NotebookStore {
+  NotebookStore(this._storage);
+
+  factory NotebookStore.memory([String? initial]) =>
+      NotebookStore(MemoryNotebookStorage(initial));
+
+  factory NotebookStore.platform() => NotebookStore(
+    Platform.isAndroid ? ChannelNotebookStorage() : FileNotebookStorage(),
+  );
+
+  static const storageSchema = 'infinit.notebook-store/1';
+
+  final NotebookStorage _storage;
+  final List<SavedNotebook> _saved = [];
+  NotebookDocument? _autosave;
+  String? _autosaveId;
+  String? _autosaveName;
+  bool _loaded = false;
+
+  bool get loaded => _loaded;
+  NotebookDocument? get autosaveDocument => _autosave;
+
+  /// The saved record the working document belongs to, when it has one.  The
+  /// page uses this to restore the title and to update the same record after a
+  /// relaunch instead of creating a duplicate.
+  String? get autosaveId => _autosaveId;
+  String? get autosaveName => _autosaveName;
+  List<SavedNotebook> get saved => List.unmodifiable(_saved);
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    final raw = await _storage.read();
+    if (raw == null || raw.trim().isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      final schema = (decoded['schema'] ?? '').toString();
+      if (schema != storageSchema) return;
+      final saved = decoded['saved'];
+      if (saved is List) {
+        for (final item in saved) {
+          if (item is! Map) continue;
+          final document = item['document'];
+          if (document is! Map) continue;
+          final id = (item['id'] ?? '').toString();
+          final name = (item['name'] ?? '').toString();
+          if (id.isEmpty || name.isEmpty) continue;
+          try {
+            _saved.add(
+              SavedNotebook(
+                id: id,
+                name: name,
+                updatedAt:
+                    DateTime.tryParse((item['updated_at'] ?? '').toString()) ??
+                    DateTime.fromMillisecondsSinceEpoch(0),
+                document: NotebookDocument.fromJson({
+                  for (final entry in document.entries)
+                    entry.key.toString(): entry.value,
+                }),
+              ),
+            );
+          } catch (_) {
+            // One unreadable notebook must not hide the rest of the list.
+          }
+        }
+      }
+      _autosaveId = decoded['autosave_id']?.toString();
+      _autosaveName = decoded['autosave_name']?.toString();
+      final autosave = decoded['autosave'];
+      if (autosave is Map) {
+        try {
+          _autosave = NotebookDocument.fromJson({
+            for (final entry in autosave.entries)
+              entry.key.toString(): entry.value,
+          });
+        } catch (_) {
+          _autosave = null;
+          _autosaveId = null;
+          _autosaveName = null;
+        }
+      }
+    } catch (_) {
+      // A corrupt file starts an empty store instead of blocking the page.
+    }
+  }
+
+  Future<SavedNotebook> save({
+    String? id,
+    required String name,
+    required NotebookDocument document,
+  }) async {
+    final trimmed = name.trim();
+    final now = DateTime.now();
+    final existing = id == null
+        ? null
+        : _saved.cast<SavedNotebook?>().firstWhere(
+            (entry) => entry?.id == id,
+            orElse: () => null,
+          );
+    final saved = SavedNotebook(
+      id: existing?.id ?? _newId(),
+      name: trimmed,
+      updatedAt: now,
+      document: NotebookDocument.fromJson(document.toJson()),
+    );
+    if (existing != null) {
+      final index = _saved.indexOf(existing);
+      _saved[index] = saved;
+    } else {
+      _saved.insert(0, saved);
+    }
+    _autosave = saved.document;
+    _autosaveId = saved.id;
+    _autosaveName = saved.name;
+    await _persist();
+    return saved;
+  }
+
+  /// Keeps the working document for the next launch.  When it belongs to a
+  /// saved notebook, that record is updated in place so Open shows the latest
+  /// state rather than the last explicit save.
+  Future<void> autosave(
+    NotebookDocument document, {
+    String? savedId,
+    String? name,
+  }) async {
+    _autosave = NotebookDocument.fromJson(document.toJson());
+    _autosaveId = savedId;
+    _autosaveName = name;
+    if (savedId != null) {
+      for (var i = 0; i < _saved.length; i++) {
+        if (_saved[i].id != savedId) continue;
+        _saved[i] = SavedNotebook(
+          id: savedId,
+          name: (name ?? _saved[i].name).trim(),
+          updatedAt: DateTime.now(),
+          document: NotebookDocument.fromJson(document.toJson()),
+        );
+        break;
+      }
+    }
+    await _persist();
+  }
+
+  Future<void> delete(String id) async {
+    _saved.removeWhere((entry) => entry.id == id);
+    await _persist();
+  }
+
+  String export(NotebookDocument document) =>
+      const JsonEncoder.withIndent(' ').convert(document.toJson());
+
+  NotebookDocument import(String raw) {
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException catch (error) {
+      throw NotebookFormatException('invalid JSON: ${error.message}');
+    }
+    if (decoded is! Map) {
+      throw const NotebookFormatException('notebook is not an object');
+    }
+    final schema = (decoded['schema'] ?? '').toString();
+    if (schema != NotebookDocument.schemaVersion) {
+      throw NotebookFormatException('unknown schema: $schema');
+    }
+    final cells = decoded['cells'];
+    if (cells is! List || cells.isEmpty) {
+      throw const NotebookFormatException('notebook has no cells');
+    }
+    return NotebookDocument.fromJson({
+      for (final entry in decoded.entries) entry.key.toString(): entry.value,
+    });
+  }
+
+  String _newId() {
+    var id = 'n${DateTime.now().microsecondsSinceEpoch}';
+    while (_saved.any((entry) => entry.id == id)) {
+      id = '$id-1';
+    }
+    return id;
+  }
+
+  Future<void> _persist() async {
+    final data = <String, Object?>{
+      'schema': storageSchema,
+      if (_autosave != null) 'autosave': _autosave!.toJson(),
+      if (_autosaveId != null) 'autosave_id': _autosaveId,
+      if (_autosaveName != null) 'autosave_name': _autosaveName,
+      'saved': [
+        for (final entry in _saved)
+          {
+            'id': entry.id,
+            'name': entry.name,
+            'updated_at': entry.updatedAt.toIso8601String(),
+            'document': entry.document.toJson(),
+          },
+      ],
+    };
+    await _storage.write(jsonEncode(data));
+  }
+}

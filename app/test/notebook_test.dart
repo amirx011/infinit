@@ -59,6 +59,31 @@ void main() {
     expect(find.byType(TextField), findsNWidgets(2));
   });
 
+  testWidgets('a markdown cell renders text and never asks the kernel', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Add a markdown cell'));
+    await tester.pump();
+
+    expect(find.text('MD'), findsOneWidget);
+    // An empty markdown cell still shows its editor so the reader can type.
+    await tester.enterText(
+      find.byType(TextField).last,
+      '# Notes\n\nUse \$x^2\$ here.',
+    );
+    await tester.tap(find.byTooltip('Preview markdown'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notes'), findsOneWidget);
+    expect(find.text('In [ ]'), findsOneWidget);
+  });
+
   testWidgets('a typed derivative runs in its cell', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));

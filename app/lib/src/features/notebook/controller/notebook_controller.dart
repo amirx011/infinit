@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../engine/native_engine.dart';
 import '../../../shared/i18n/l10n.dart';
+import '../../../shared/models/models.dart';
 import '../data/kernel_client.dart';
 import '../model/kernel_result.dart';
 import '../model/notebook_document.dart';
@@ -22,7 +23,7 @@ class NotebookController extends ChangeNotifier {
     this.engineError,
   });
 
-  final NotebookDocument document;
+  NotebookDocument document;
   final KernelClient? client;
   final String? engineError;
   L10n l10n;
@@ -38,7 +39,8 @@ class NotebookController extends ChangeNotifier {
     r'^\s*([A-Za-z_]\w*)\s*\(\s*([A-Za-z_]\w*)\s*\)\s*:=\s*(.+)$',
   );
   static final _variableDefinition = RegExp(r'^\s*([A-Za-z_]\w*)\s*:=\s*(.+)$');
-  static final _identifier = RegExp(r'^[A-Za-z_]\w*$');
+  static final _identifier = RegExp(r'[A-Za-z_]\w*');
+  static final _namePattern = RegExp(r'^[A-Za-z_]\w*$');
 
   List<NotebookCell> get cells => document.cells;
   bool get runningAll => _runningAll;
@@ -64,7 +66,43 @@ class NotebookController extends ChangeNotifier {
     )) {
       return false;
     }
+    final dependencies = cell.dependencies;
+    if (dependencies != null) {
+      for (final entry in dependencies.entries) {
+        if ((session.fingerprint(entry.key) ?? '') != entry.value) return true;
+      }
+      return false;
+    }
+    // Phase 1 documents carry no dependency map; the environment stamp is the
+    // conservative fallback until they run again.
     return stamp != session.stamp();
+  }
+
+  /// Replaces the whole document, as Open, Import and autosave restore do.
+  void replaceDocument(NotebookDocument next) {
+    document = next;
+    _epoch++;
+    _lastRemoval = null;
+    _focusRequest = null;
+    session.reset();
+    _refreshStale();
+    _notify();
+  }
+
+  void setKind(String cellId, NotebookCellKind kind) {
+    final cell = byId(cellId);
+    if (cell == null) return;
+    if (!document.setKind(cell, kind)) return;
+    // A markdown cell has no outputs and contributes no definition.
+    cell.runToken++;
+    cell.outputs = [];
+    cell.executionCount = null;
+    cell.producedUnder = null;
+    cell.dependencies = null;
+    cell.state = NotebookCellState.idle;
+    final removed = session.removeCell(cell.id);
+    if (removed.isNotEmpty) _refreshStale();
+    _notify();
   }
 
   void setL10n(L10n value) {
@@ -83,8 +121,16 @@ class NotebookController extends ChangeNotifier {
     _notify();
   }
 
-  NotebookCell addCell({String source = '', int? afterIndex}) {
-    final cell = document.addCell(source: source, afterIndex: afterIndex);
+  NotebookCell addCell({
+    String source = '',
+    int? afterIndex,
+    NotebookCellKind kind = NotebookCellKind.code,
+  }) {
+    final cell = document.addCell(
+      source: source,
+      afterIndex: afterIndex,
+      kind: kind,
+    );
     _focusRequest = cell.id;
     _notify();
     return cell;
@@ -93,7 +139,11 @@ class NotebookController extends ChangeNotifier {
   NotebookCell? duplicateCellAfter(String cellId) {
     final index = document.indexOf(cellId);
     if (index < 0) return null;
-    return addCell(source: document.cells[index].source, afterIndex: index);
+    return addCell(
+      source: document.cells[index].source,
+      afterIndex: index,
+      kind: document.cells[index].kind,
+    );
   }
 
   Future<NotebookCell> insertAfter(
@@ -171,6 +221,7 @@ class NotebookController extends ChangeNotifier {
       cell.outputs = [];
       cell.executionCount = null;
       cell.producedUnder = null;
+      cell.dependencies = null;
       cell.state = NotebookCellState.idle;
     }
     session.reset();
@@ -199,6 +250,7 @@ class NotebookController extends ChangeNotifier {
       cell.outputs = [];
       cell.executionCount = null;
       cell.producedUnder = null;
+      cell.dependencies = null;
       cell.state = NotebookCellState.idle;
     }
     session.reset();
@@ -229,11 +281,37 @@ class NotebookController extends ChangeNotifier {
       cell.outputs = [];
       cell.executionCount = null;
       cell.producedUnder = null;
+      cell.dependencies = null;
       _notify();
       return;
     }
 
-    final definition = parseDefinition(source);
+    if (cell.isMarkdown) {
+      if (!_current(cell, token, epoch)) return;
+      cell.state = NotebookCellState.idle;
+      cell.outputs = [];
+      cell.executionCount = null;
+      cell.producedUnder = null;
+      cell.dependencies = null;
+      _notify();
+      return;
+    }
+
+    final resolved = _resolveOut(source);
+    if (resolved.error != null) {
+      _writeError(
+        cell,
+        resolved.error!,
+        stamp: session.stamp(),
+        token: token,
+        epoch: epoch,
+        code: 'notebook.out_reference',
+      );
+      return;
+    }
+    final expression = resolved.text;
+
+    final definition = parseDefinition(expression);
     if (definition != null) {
       await _commitDefinition(cell, definition, token: token, epoch: epoch);
       return;
@@ -247,6 +325,7 @@ class NotebookController extends ChangeNotifier {
 
     final env = session.snapshot();
     final stamp = session.stamp();
+    final dependencies = _dependenciesFor(expression);
     final kernel = client;
     if (kernel == null) {
       _writeError(
@@ -255,14 +334,15 @@ class NotebookController extends ChangeNotifier {
         stamp: stamp,
         token: token,
         epoch: epoch,
+        dependencies: dependencies,
       );
       return;
     }
 
     try {
       final result = await kernel.evaluate(
-        source,
-        variable: variableFor(source),
+        expression,
+        variable: variableFor(expression),
         lang: l10n.isFa ? 'fa' : 'en',
         env: env,
       );
@@ -271,6 +351,7 @@ class NotebookController extends ChangeNotifier {
       cell.executionCount = count;
       cell.outputs = [NotebookOutput.result(result, stamp: stamp)];
       cell.producedUnder = stamp;
+      cell.dependencies = dependencies;
       cell.state = result.ok ? NotebookCellState.ok : NotebookCellState.error;
       session.record(
         NotebookHistoryEntry(
@@ -291,6 +372,7 @@ class NotebookController extends ChangeNotifier {
         token: token,
         epoch: epoch,
         code: 'calc.protocol',
+        dependencies: dependencies,
       );
     } catch (error) {
       if (!_current(cell, token, epoch)) return;
@@ -300,6 +382,7 @@ class NotebookController extends ChangeNotifier {
         stamp: stamp,
         token: token,
         epoch: epoch,
+        dependencies: dependencies,
       );
     }
   }
@@ -322,7 +405,7 @@ class NotebookController extends ChangeNotifier {
       return;
     }
 
-    if (!_identifier.hasMatch(definition.name)) {
+    if (!_namePattern.hasMatch(definition.name)) {
       _writeError(
         cell,
         l10n.t('ui.notebook_invalid_definition'),
@@ -333,7 +416,7 @@ class NotebookController extends ChangeNotifier {
       return;
     }
     if (definition.parameter != null &&
-        !_identifier.hasMatch(definition.parameter!)) {
+        !_namePattern.hasMatch(definition.parameter!)) {
       _writeError(
         cell,
         l10n.t('ui.notebook_invalid_definition'),
@@ -422,12 +505,14 @@ class NotebookController extends ChangeNotifier {
     required int token,
     required int epoch,
     String code = '',
+    Map<String, String>? dependencies,
   }) {
     if (!_current(cell, token, epoch)) return;
     final count = session.allocateExecutionCount();
     cell.executionCount = count;
     cell.outputs = [NotebookOutput.error(message, code: code)];
     cell.producedUnder = stamp;
+    if (dependencies != null) cell.dependencies = dependencies;
     cell.state = NotebookCellState.error;
     session.record(
       NotebookHistoryEntry(
@@ -442,7 +527,6 @@ class NotebookController extends ChangeNotifier {
   }
 
   void _refreshStale() {
-    final current = session.stamp();
     for (final cell in cells) {
       if (cell.state == NotebookCellState.running ||
           cell.state == NotebookCellState.queued) {
@@ -469,9 +553,9 @@ class NotebookController extends ChangeNotifier {
             (output.kind == NotebookOutputKind.result &&
                 output.result?.ok == false),
       );
-      cell.state = stamp == current
-          ? (failed ? NotebookCellState.error : NotebookCellState.ok)
-          : NotebookCellState.stale;
+      cell.state = isStale(cell)
+          ? NotebookCellState.stale
+          : (failed ? NotebookCellState.error : NotebookCellState.ok);
     }
   }
 
@@ -480,6 +564,106 @@ class NotebookController extends ChangeNotifier {
     if (cell.runToken != token) return false;
     if (_epoch != epoch) return false;
     return document.byId(cell.id) != null;
+  }
+
+  /// Resolves `Out[n]` references against this session before the kernel sees
+  /// the cell.  An unknown reference is an error the reader can fix, not a
+  /// silent free symbol.
+  ({String text, String? error}) _resolveOut(String source) {
+    final pattern = RegExp(r'Out\s*\[\s*(\d+)\s*\]');
+    final matches = pattern.allMatches(source).toList();
+    if (matches.isEmpty) return (text: source, error: null);
+    var text = source;
+    for (final match in matches.reversed) {
+      final number = int.parse(match.group(1)!);
+      NotebookHistoryEntry? entry;
+      for (final item in session.history) {
+        if (item.executionCount == number) {
+          entry = item;
+          break;
+        }
+      }
+      if (entry == null) {
+        return (
+          text: source,
+          error: l10n.t('ui.notebook_out_missing', {'n': '$number'}),
+        );
+      }
+      final value = entry.result?.actionExpression ?? '';
+      if (value.isEmpty) {
+        return (
+          text: source,
+          error: l10n.t('ui.notebook_out_empty', {'n': '$number'}),
+        );
+      }
+      text = text.replaceRange(match.start, match.end, '($value)');
+    }
+    return (text: text, error: null);
+  }
+
+  /// The session names a cell reads, with the fingerprint each had when the
+  /// cell ran.  Function calls are followed through their bodies, so a cell
+  /// that calls `f` also depends on the names `f` reads.
+  Map<String, String> _dependenciesFor(String source) {
+    final definition = parseDefinition(source);
+    final text = definition?.body ?? source;
+    final excluded = <String>{};
+    if (definition != null) {
+      excluded.add(definition.name);
+      final parameter = definition.parameter;
+      if (parameter != null) excluded.add(parameter);
+    }
+
+    final names = <String>{};
+    final pending = <String>[];
+    final env = session.snapshot();
+    void add(String name) {
+      if (name.isEmpty || excluded.contains(name)) return;
+      if (names.add(name)) pending.add(name);
+    }
+
+    for (final match in _identifier.allMatches(text)) {
+      add(match.group(0)!);
+    }
+    while (pending.isNotEmpty) {
+      final name = pending.removeLast();
+      final function = env.functions[name];
+      if (function != null) {
+        for (final match in _identifier.allMatches(function.body)) {
+          final identifier = match.group(0)!;
+          if (identifier == function.parameter) continue;
+          add(identifier);
+        }
+        continue;
+      }
+      final variable = env.variables[name];
+      if (variable == null) continue;
+      // A variable body can read another name, and the kernel expands the
+      // whole chain before evaluating.  Record every link so a change deep in
+      // the chain still invalidates the answer.
+      for (final match in _identifier.allMatches(variable)) {
+        add(match.group(0)!);
+      }
+    }
+
+    return {for (final name in names) name: session.fingerprint(name) ?? ''};
+  }
+
+  /// Samples the answer for the optional plot.  The graph endpoint substitutes
+  /// numeric session variables as constants; a definition that is not a plain
+  /// number stays symbolic rather than being guessed.
+  Future<SampleResult?> sample(String expression) async {
+    final kernel = client;
+    if (kernel == null) return null;
+    try {
+      return await kernel.sample(
+        expression,
+        variable: variableFor(expression),
+        constants: session.numericVariables(),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   void _notify() {

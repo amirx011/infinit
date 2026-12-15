@@ -1,0 +1,247 @@
+// HTML export for the notebook.
+//
+// The app has no PDF dependency, so the export is a self-contained HTML page
+// with print styles: "Print to PDF" in any browser produces the PDF without a
+// second renderer in the build.  MathJax is loaded when the reader is online;
+// offline the LaTeX source stays readable instead of disappearing.
+import 'dart:convert';
+
+import '../model/kernel_result.dart';
+import '../model/notebook_document.dart';
+
+String notebookToHtml(
+  NotebookDocument document, {
+  required String title,
+  required String language,
+  bool rightToLeft = false,
+}) {
+  final body = StringBuffer();
+  for (final cell in document.cells) {
+    if (cell.source.trim().isEmpty) continue;
+    if (cell.isMarkdown) {
+      body.writeln('<section class="cell markdown">');
+      body.writeln(_markdown(cell.source.trim()));
+      body.writeln('</section>');
+      continue;
+    }
+    body.writeln('<section class="cell code">');
+    final prompt = cell.executionCount ?? '';
+    body.writeln('<div class="prompt">In [${_escape('$prompt')}]</div>');
+    body.writeln('<pre class="source">${_escape(cell.source.trim())}</pre>');
+    if (cell.outputs.isNotEmpty) {
+      body.writeln('<div class="output">');
+      for (final output in cell.outputs) {
+        switch (output.kind) {
+          case NotebookOutputKind.result:
+            _result(body, output.result);
+          case NotebookOutputKind.error:
+            body.writeln('<p class="error">${_escape(output.text)}</p>');
+          case NotebookOutputKind.definition:
+            body.writeln('<p class="definition">${_escape(output.text)}</p>');
+          case NotebookOutputKind.note:
+            body.writeln('<p class="note">${_escape(output.text)}</p>');
+        }
+      }
+      body.writeln('</div>');
+    }
+    body.writeln('</section>');
+  }
+
+  final direction = rightToLeft ? 'rtl' : 'ltr';
+  return '''<!doctype html>
+<html lang="${_escape(language)}" dir="$direction">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${_escape(title)}</title>
+<style>
+:root { --ink: #1d2433; --muted: #5c6678; --line: #d7dce5; --soft: #f4f6fa; --accent: #3159c4; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: #fff; font: 16px/1.7 "Vazirmatn", "Segoe UI", system-ui, sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 40px 24px 64px; }
+h1 { font-size: 30px; margin: 0 0 4px; }
+.meta { color: var(--muted); margin: 0 0 32px; font-size: 14px; }
+.cell { border: 1px solid var(--line); border-radius: 12px; margin: 0 0 18px; overflow: hidden; break-inside: avoid; }
+.cell.markdown { border: 0; border-radius: 0; margin: 0 0 18px; }
+.prompt { background: var(--soft); color: var(--muted); padding: 6px 14px; font: 12px/1.5 "DejaVu Sans Mono", monospace; border-bottom: 1px solid var(--line); }
+.source { margin: 0; padding: 14px; white-space: pre-wrap; font: 14px/1.55 "DejaVu Sans Mono", monospace; direction: ltr; text-align: left; }
+.output { border-top: 1px solid var(--line); padding: 12px 14px; }
+.output .answer { font-size: 18px; }
+.output .steps { margin: 12px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 14px; }
+.output .steps li { margin: 0 0 6px; }
+.error { color: #a52a2a; margin: 0; }
+.definition, .note { color: var(--muted); margin: 0; }
+.markdown h1, .markdown h2, .markdown h3 { margin: 1.2em 0 .4em; line-height: 1.3; }
+.markdown p { margin: .5em 0 .8em; }
+.markdown ul, .markdown ol { margin: .4em 0 .9em; padding-inline-start: 1.6em; }
+.markdown blockquote { margin: .8em 0; padding: .2em 1em; border-inline-start: 3px solid var(--accent); color: var(--muted); }
+.markdown pre { background: var(--soft); padding: 12px; border-radius: 8px; direction: ltr; text-align: left; overflow: auto; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: .94em; }
+@media print {
+  body { font-size: 12pt; }
+  main { max-width: none; padding: 0; }
+  .cell { border-color: #bbb; }
+  .prompt { background: none; }
+  .cell.markdown { break-inside: auto; }
+}
+</style>
+${rightToLeft ? '' : ''}<script>
+window.MathJax = { tex: { inlineMath: [['\$', '\$']], displayMath: [['\$\$', '\$\$']] } };
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<main>
+<h1>${_escape(title)}</h1>
+<p class="meta">Infinit Lab · ${_escape(language.toUpperCase())}</p>
+$body</main>
+</body>
+</html>
+''';
+}
+
+void _result(StringBuffer out, KernelResult? result) {
+  if (result == null) return;
+  if (!result.ok) {
+    out.writeln('<p class="error">${_escape(result.error)}</p>');
+    return;
+  }
+  final answer = result.solutionSet.isNotEmpty
+      ? result.solutionSet
+      : (result.resultLatex.isNotEmpty
+            ? result.resultLatex
+            : result.resultExpr);
+  if (answer.trim().isNotEmpty) {
+    final display = result.finiteSolutionsLatex.isNotEmpty
+        ? result.finiteSolutionsLatex.join(r',\quad ')
+        : answer;
+    out.writeln('<div class="answer">\$\$${_escape(display)}\$\$</div>');
+  }
+  if (result.steps.isNotEmpty) {
+    out.writeln('<ul class="steps">');
+    for (final step in result.steps) {
+      final latex = step.latex.trim();
+      final note = step.note.trim();
+      if (latex.isEmpty && note.isEmpty) continue;
+      final text = [
+        if (latex.isNotEmpty) '\$\$${_escape(latex)}\$\$',
+        if (note.isNotEmpty) _escape(note),
+      ].join(' — ');
+      out.writeln('<li>$text</li>');
+    }
+    out.writeln('</ul>');
+  }
+}
+
+/// A deliberately small markdown reader, matching the notebook's own renderer:
+/// headings, lists, quotes, fenced code and paragraphs.  Inline math is left
+/// intact for MathJax.
+String _markdown(String source) {
+  final lines = source.replaceAll('\r\n', '\n').split('\n');
+  final out = StringBuffer();
+  var i = 0;
+  var paragraph = StringBuffer();
+  var inList = false;
+  var listOrdered = false;
+
+  void flushParagraph() {
+    if (paragraph.isEmpty) return;
+    out.writeln('<p>${_inline(paragraph.toString().trim())}</p>');
+    paragraph = StringBuffer();
+  }
+
+  void closeList() {
+    if (!inList) return;
+    out.writeln(listOrdered ? '</ol>' : '</ul>');
+    inList = false;
+  }
+
+  while (i < lines.length) {
+    final line = lines[i];
+    final trimmed = line.trim();
+    if (trimmed.isEmpty) {
+      flushParagraph();
+      closeList();
+      i++;
+      continue;
+    }
+    if (trimmed.startsWith('```')) {
+      flushParagraph();
+      closeList();
+      i++;
+      final code = StringBuffer();
+      while (i < lines.length && !lines[i].trim().startsWith('```')) {
+        code.writeln(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++;
+      out.writeln('<pre>${_escape(code.toString().trimRight())}</pre>');
+      continue;
+    }
+    final heading = RegExp(r'^(#{1,6})\s+(.*)$').firstMatch(trimmed);
+    if (heading != null) {
+      flushParagraph();
+      closeList();
+      final level = heading.group(1)!.length.clamp(1, 3);
+      out.writeln('<h$level>${_inline(heading.group(2)!.trim())}</h$level>');
+      i++;
+      continue;
+    }
+    if (RegExp(r'^(-{3,}|\*{3,}|_{3,})$').hasMatch(trimmed)) {
+      flushParagraph();
+      closeList();
+      out.writeln('<hr>');
+      i++;
+      continue;
+    }
+    if (trimmed.startsWith('>')) {
+      flushParagraph();
+      closeList();
+      final quote = StringBuffer();
+      while (i < lines.length && lines[i].trim().startsWith('>')) {
+        if (quote.isNotEmpty) quote.write(' ');
+        quote.write(lines[i].trim().substring(1).trimLeft());
+        i++;
+      }
+      out.writeln('<blockquote>${_inline(quote.toString())}</blockquote>');
+      continue;
+    }
+    final bullet = RegExp(r'^\s*[-*+]\s+(.*)$').firstMatch(line);
+    final ordered = RegExp(r'^\s*\d+[.)]\s+(.*)$').firstMatch(line);
+    if (bullet != null || ordered != null) {
+      flushParagraph();
+      final isOrdered = ordered != null;
+      if (!inList || listOrdered != isOrdered) {
+        closeList();
+        out.writeln(isOrdered ? '<ol>' : '<ul>');
+        inList = true;
+        listOrdered = isOrdered;
+      }
+      out.writeln('<li>${_inline((ordered ?? bullet)!.group(1)!.trim())}</li>');
+      i++;
+      continue;
+    }
+    if (paragraph.isNotEmpty) paragraph.write(' ');
+    paragraph.write(trimmed);
+    i++;
+  }
+  flushParagraph();
+  closeList();
+  return out.toString();
+}
+
+String _inline(String text) {
+  var html = _escape(text);
+  html = html.replaceAllMapped(
+    RegExp(r'\*\*([^*]+)\*\*'),
+    (match) => '<strong>${match.group(1)}</strong>',
+  );
+  html = html.replaceAllMapped(
+    RegExp(r'`([^`]+)`'),
+    (match) => '<code>${match.group(1)}</code>',
+  );
+  return html;
+}
+
+String _escape(String text) =>
+    const HtmlEscape(HtmlEscapeMode.element).convert(text);

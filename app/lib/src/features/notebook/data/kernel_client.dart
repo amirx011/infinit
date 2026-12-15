@@ -26,6 +26,14 @@ abstract class KernelClient {
   /// Display LaTeX for the live preview.  Null when the preview cannot be
   /// produced; the typed text is always still usable.
   Future<String?> formatLatex(String expression, {String lang = 'en'});
+
+  /// Samples y = f(x) for the optional plot.  Null when sampling is not
+  /// available or the expression cannot be evaluated numerically.
+  Future<SampleResult?> sample(
+    String expression, {
+    String variable = 'x',
+    Map<String, double> constants = const {},
+  });
 }
 
 class NativeKernelClient implements KernelClient {
@@ -180,6 +188,25 @@ class NativeKernelClient implements KernelClient {
         'lang': lang,
       });
       return result.latex.trim().isEmpty ? null : result.latex;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<SampleResult?> sample(
+    String expression, {
+    String variable = 'x',
+    Map<String, double> constants = const {},
+  }) async {
+    try {
+      final result = await engine.sampleAsync(
+        expression,
+        x: variable,
+        constants: constants,
+      );
+      if (!result.ok || result.ys.length < 2) return null;
+      return result;
     } catch (_) {
       return null;
     }

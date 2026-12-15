@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/charts/charts.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/ui/design.dart';
@@ -20,6 +21,7 @@ class NotebookResultView extends StatelessWidget {
     required this.variable,
     required this.source,
     required this.onAction,
+    this.onSample,
   });
 
   final KernelResult result;
@@ -27,6 +29,25 @@ class NotebookResultView extends StatelessWidget {
   final String variable;
   final String source;
   final ValueChanged<String> onAction;
+
+  /// Sampling is available only when a real kernel client is attached.  The
+  /// result view asks for it lazily, when the reader opens the plot.
+  final Future<SampleResult?> Function(String expression)? onSample;
+
+  static const _plottable = {
+    '',
+    'simplify',
+    'expand',
+    'factor',
+    'differentiate',
+    'diff',
+    'derivative',
+    'integrate',
+    'integral',
+    'limit',
+    'taylor',
+    'partial',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +64,7 @@ class NotebookResultView extends StatelessWidget {
 
     final answer = result.answerMath;
     final set = result.solutionSetMath;
+    final rows = result.matrixRows;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -68,7 +90,9 @@ class NotebookResultView extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        if (result.finiteSolutions.isNotEmpty)
+        if (rows != null)
+          _MatrixTable(rows: rows)
+        else if (result.finiteSolutions.isNotEmpty)
           MathBlock(
             math: ExView(
               plain:
@@ -113,6 +137,15 @@ class NotebookResultView extends StatelessWidget {
             l10n: l10n,
             source: source,
             onAction: onAction,
+          ),
+        ],
+        if (onSample != null && _plottable.contains(result.action)) ...[
+          const SizedBox(height: 8),
+          _ResultPlot(
+            expression: result.resultExpr,
+            variable: result.variable.isEmpty ? variable : result.variable,
+            l10n: l10n,
+            onSample: onSample!,
           ),
         ],
       ],
@@ -322,6 +355,181 @@ class _KernelStepsState extends State<_KernelSteps> {
                 ),
               ),
             ),
+      ],
+    );
+  }
+}
+
+class _MatrixTable extends StatelessWidget {
+  const _MatrixTable({required this.rows});
+
+  final List<List<String>> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final columns = rows.fold<int>(
+      1,
+      (max, row) => row.length > max ? row.length : max,
+    );
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Container(
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: c.accentSoft,
+          borderRadius: BorderRadius.circular(OdeRadius.sm),
+          border: Border.all(color: c.accent.withValues(alpha: 0.35)),
+        ),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Table(
+              defaultColumnWidth: const IntrinsicColumnWidth(),
+              border: TableBorder.all(
+                color: c.line,
+                borderRadius: BorderRadius.circular(OdeRadius.xs),
+              ),
+              children: [
+                for (final row in rows)
+                  TableRow(
+                    children: [
+                      for (var column = 0; column < columns; column++)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
+                          child: MathText(
+                            column < row.length ? row[column] : '',
+                            interactive: false,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ResultPlot extends StatefulWidget {
+  const _ResultPlot({
+    required this.expression,
+    required this.variable,
+    required this.l10n,
+    required this.onSample,
+  });
+
+  final String expression;
+  final String variable;
+  final L10n l10n;
+  final Future<SampleResult?> Function(String expression) onSample;
+
+  @override
+  State<_ResultPlot> createState() => _ResultPlotState();
+}
+
+class _ResultPlotState extends State<_ResultPlot> {
+  bool _open = false;
+  bool _loading = false;
+  bool _failed = false;
+  SampleResult? _samples;
+
+  @override
+  void didUpdateWidget(covariant _ResultPlot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expression == widget.expression) return;
+    // A new answer in the same cell must not reuse the previous samples.
+    _open = false;
+    _loading = false;
+    _failed = false;
+    _samples = null;
+  }
+
+  Future<void> _toggle() async {
+    if (_open) {
+      setState(() => _open = false);
+      return;
+    }
+    setState(() {
+      _open = true;
+      _failed = false;
+    });
+    if (_samples != null || _loading) return;
+    setState(() => _loading = true);
+    final samples = await widget.onSample(widget.expression);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _samples = samples;
+      _failed = samples == null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final expression = widget.expression.trim();
+    if (expression.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: _toggle,
+            icon: Icon(
+              _open
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.show_chart_rounded,
+              size: 18,
+            ),
+            label: Text(
+              widget.l10n.t(
+                _open ? 'ui.notebook_hide_plot' : 'ui.notebook_plot',
+              ),
+            ),
+          ),
+        ),
+        if (_open && _loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          )
+        else if (_open && _failed)
+          Text(
+            widget.l10n.t('ui.notebook_plot_unavailable'),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: c.muted),
+          )
+        else if (_open && _samples != null)
+          MathPlot(
+            height: 260,
+            spec: PlotSpec(
+              series: [
+                PlotSeries(
+                  xs: _samples!.xs,
+                  ys: _samples!.ys,
+                  color: c.accent,
+                  label: 'f(${widget.variable})',
+                ),
+              ],
+              xLabel: widget.variable,
+              yLabel: 'f(${widget.variable})',
+            ),
+          ),
       ],
     );
   }
