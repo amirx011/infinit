@@ -36,6 +36,7 @@ product areas live in `src/features/`.
 | `src/scanner/scan_flow.dart` | Capture, recognition, review, validation | `src/features/scanner/flow/`: `scan_entry.dart` (sources and entry), `scan_flow_page.dart`, `scan_stages.dart`, `scan_crop.dart`, `scan_result.dart`, `scan_button.dart`, `scan_confirm.dart`, `scan_flow.dart` | complete |
 | `src/scanner/board.dart` | Board rendering and gestures | `src/features/scanner/board/`: `board_page.dart` (state, gestures, recognition), `board_ink.dart` (typed keys and ink painter), `board_store.dart` | complete |
 | tool pages (`src/pages/`) | One file per workbench | `src/domains/<domain>/pages/` for calculus, differential equations, linear algebra and geometry; generic workbenches stay in `src/shared/workbenches/` | complete |
+| `src/models.dart` | Shared JSON-contract model types | `src/shared/models/`: `result.dart` (Ex/Step/Check/SolveResult), `plot.dart` (sample/field/trajectory/surface/curve3D), `geometry.dart` (2D scene primitives), `values.dart` (list coercions); `models.dart` is an export barrel | complete |
 | product areas | Scanner UI, study library, notebook, saved problems, settings, about | `src/features/<area>/` | complete |
 
 Rules for every Flutter slice:
