@@ -69,6 +69,60 @@ Result graphPathsTopic(const TopicRequest& req) {
                         "leaves the visited set"),
                     "step.note.discrete_prim");
         }
+        // Kruskal's decision table: every edge in sorted order, whether it
+        // joined two components, and the running total.  The trace must
+        // reproduce the reference tree.
+        std::vector<infinit::discrete::KruskalRound> rounds;
+        std::vector<WeightedEdge> traced;
+        long long tracedTotal = 0;
+        if (!infinit::discrete::kruskalRounds(n, edges, &rounds, &traced,
+                                              &tracedTotal)) {
+            return codedFailure("bad_arguments");
+        }
+        std::ostringstream table;
+        for (std::size_t i = 0; i < rounds.size(); ++i) {
+            if (i) table << ", ";
+            table << rounds[i].edge.from << "-" << rounds[i].edge.to
+                  << (rounds[i].accepted ? " add" : " skip");
+            if (rounds[i].accepted) table << " -> " << rounds[i].total;
+        }
+        if (rounds.empty()) table << "no edge needed";
+        addStep(r, "step.title.discrete_kruskal_rounds", Sym(table.str()),
+                "step.note.discrete_kruskal_rounds");
+
+        bool roundsOk = tracedTotal == referenceTotal &&
+                        traced.size() == reference.size();
+        {
+            std::vector<int> parent(static_cast<std::size_t>(n));
+            for (int v = 0; v < n; ++v)
+                parent[static_cast<std::size_t>(v)] = v;
+            auto root = [&](int v) {
+                while (parent[static_cast<std::size_t>(v)] != v)
+                    v = parent[static_cast<std::size_t>(v)];
+                return v;
+            };
+            long long replayTotal = 0;
+            int accepted = 0;
+            for (const auto& round : rounds) {
+                const int a = root(round.edge.from);
+                const int b = root(round.edge.to);
+                if (round.accepted) {
+                    if (a == b) roundsOk = false;
+                    else parent[static_cast<std::size_t>(a)] = b;
+                    if (__builtin_add_overflow(replayTotal, round.edge.weight,
+                                               &replayTotal))
+                        roundsOk = false;
+                    ++accepted;
+                } else if (a != b) {
+                    roundsOk = false;
+                }
+                if (round.total != replayTotal) roundsOk = false;
+            }
+            if (replayTotal != total || accepted != n - 1) roundsOk = false;
+        }
+        addCheck(r, "check.discrete_kruskal_rounds", roundsOk, "", "",
+                 "each accepted edge joins two components and the totals add up");
+
         std::ostringstream plain;
         plain << "MST weight = " << total;
         plain << (method == "prim" ? " (Prim order: " : ", ");
@@ -321,6 +375,191 @@ Result graphPathsTopic(const TopicRequest& req) {
         addCheck(r, "check.no_negative_cycle", !negative);
         return r;
     }
+    if (task == "order") {
+        std::vector<std::pair<int, int>> pairs;
+        pairs.reserve(specs.size());
+        for (const auto& e : specs) pairs.push_back({e.from, e.to});
+        infinit::discrete::DepthFirstOrder order;
+        if (!infinit::discrete::depthFirstOrder(
+                static_cast<int>(n), pairs, static_cast<int>(source), &order))
+            return codedFailure("bad_arguments");
+
+        std::ostringstream times;
+        times << "d/f:";
+        for (int v = 0; v < n; ++v) {
+            if (v) times << ",";
+            times << " " << v << ":["
+                  << order.discovery[static_cast<std::size_t>(v)] << ","
+                  << order.finish[static_cast<std::size_t>(v)] << "]";
+        }
+        addStep(r, "step.title.discrete_dfs_times", Sym(times.str()),
+                "step.note.discrete_dfs_times");
+
+        const char* kinds[4] = {"tree", "back", "forward", "cross"};
+        std::ostringstream classes;
+        for (std::size_t i = 0; i < order.classes.size(); ++i) {
+            if (i) classes << ", ";
+            classes << order.classes[i].from << "-" << order.classes[i].to
+                    << " " << kinds[order.classes[i].kind];
+        }
+        addStep(r, "step.title.discrete_edge_classes", Sym(classes.str()),
+                "step.note.discrete_edge_classes");
+
+        const auto components =
+            infinit::discrete::stronglyConnectedComponents(
+                static_cast<int>(n), pairs);
+        std::ostringstream scc;
+        for (std::size_t i = 0; i < components.size(); ++i) {
+            if (i) scc << "; ";
+            scc << "{";
+            for (std::size_t j = 0; j < components[i].size(); ++j) {
+                if (j) scc << ", ";
+                scc << components[i][j];
+            }
+            scc << "}";
+        }
+        addStep(r, "step.title.discrete_scc", Sym(scc.str()),
+                "step.note.discrete_scc");
+
+        std::string answer;
+        std::string answerLatex;
+        if (order.acyclic) {
+            std::ostringstream topo;
+            for (std::size_t i = 0; i < order.topological.size(); ++i) {
+                if (i) topo << ", ";
+                topo << order.topological[i];
+            }
+            addStep(r, "step.title.discrete_topological", Sym(topo.str()),
+                    "step.note.discrete_topological");
+            answer = "topological order: " + topo.str();
+            answerLatex = "\\text{topological order: }" + topo.str();
+        } else {
+            // The first back edge closes a cycle with the parent chain.
+            int backFrom = -1, backTo = -1;
+            for (const auto& edge : order.classes) {
+                if (edge.kind != 1) continue;
+                backFrom = edge.from;
+                backTo = edge.to;
+                break;
+            }
+            std::vector<int> path;
+            int cursor = backFrom;
+            while (cursor != -1 && cursor != backTo) {
+                path.push_back(cursor);
+                cursor = order.parent[static_cast<std::size_t>(cursor)];
+            }
+            path.push_back(backTo);
+            std::reverse(path.begin(), path.end());
+            std::ostringstream cycle;
+            for (std::size_t i = 0; i < path.size(); ++i) {
+                if (i) cycle << " -> ";
+                cycle << path[i];
+            }
+            cycle << " -> " << backTo;
+            addStep(r, "step.title.discrete_cycle", Sym(cycle.str()),
+                    "step.note.discrete_cycle");
+            r.warnings.push_back("warning.discrete_graph_cycle");
+            answer = "directed cycle " + cycle.str() + "; no topological order";
+            answerLatex = "\\text{no topological order; cycle }" + cycle.str();
+        }
+
+        // Timestamps are 1..2n each once, and every parent was discovered
+        // before its child and finishes after it.
+        bool timestampsOk = true;
+        std::vector<char> used(static_cast<std::size_t>(2 * n + 1), 0);
+        for (int v = 0; v < n; ++v) {
+            const int d = order.discovery[static_cast<std::size_t>(v)];
+            const int f = order.finish[static_cast<std::size_t>(v)];
+            if (d < 1 || f > 2 * n || d >= f) timestampsOk = false;
+            else {
+                if (used[static_cast<std::size_t>(d)]) timestampsOk = false;
+                if (used[static_cast<std::size_t>(f)]) timestampsOk = false;
+                used[static_cast<std::size_t>(d)] = 1;
+                used[static_cast<std::size_t>(f)] = 1;
+            }
+            const int parent = order.parent[static_cast<std::size_t>(v)];
+            if (parent != -1 &&
+                !(order.discovery[static_cast<std::size_t>(parent)] < d &&
+                  f < order.finish[static_cast<std::size_t>(parent)]))
+                timestampsOk = false;
+        }
+        addCheck(r, "check.discrete_dfs_times", timestampsOk);
+
+        // Each recorded class must satisfy its interval description, and a
+        // tree edge must be the parent edge.
+        bool classesOk = true;
+        for (const auto& edge : order.classes) {
+            const int du = order.discovery[static_cast<std::size_t>(edge.from)];
+            const int df = order.finish[static_cast<std::size_t>(edge.from)];
+            const int dv = order.discovery[static_cast<std::size_t>(edge.to)];
+            const int vf = order.finish[static_cast<std::size_t>(edge.to)];
+            bool ok = false;
+            if (edge.kind == 0) {
+                ok = order.parent[static_cast<std::size_t>(edge.to)] ==
+                         edge.from &&
+                     du < dv && vf < df;
+            } else if (edge.kind == 1) {
+                ok = dv <= du && df <= vf;
+            } else if (edge.kind == 2) {
+                ok = du < dv && vf < df;
+            } else {
+                ok = vf < du;
+            }
+            if (!ok) classesOk = false;
+        }
+        addCheck(r, "check.discrete_edge_classes", classesOk);
+
+        bool topologicalOk = true;
+        if (order.acyclic) {
+            if (order.topological.size() != static_cast<std::size_t>(n))
+                topologicalOk = false;
+            std::vector<int> position(static_cast<std::size_t>(n), -1);
+            for (std::size_t i = 0; i < order.topological.size(); ++i)
+                position[static_cast<std::size_t>(order.topological[i])] =
+                    static_cast<int>(i);
+            std::vector<char> seen(static_cast<std::size_t>(n), 0);
+            for (std::size_t i = 0; i < order.topological.size(); ++i) {
+                const int v = order.topological[i];
+                if (v < 0 || v >= n || seen[static_cast<std::size_t>(v)])
+                    topologicalOk = false;
+                seen[static_cast<std::size_t>(v)] = 1;
+            }
+            for (const auto& edge : pairs)
+                if (!(position[static_cast<std::size_t>(edge.first)] <
+                      position[static_cast<std::size_t>(edge.second)]))
+                    topologicalOk = false;
+        } else {
+            topologicalOk = order.topological.empty();
+        }
+        addCheck(r, "check.discrete_topological", topologicalOk);
+
+        // The components partition the vertices, and a back edge never leaves
+        // its component.
+        bool sccOk = !components.empty();
+        std::vector<int> componentOf(static_cast<std::size_t>(n), -1);
+        for (std::size_t i = 0; i < components.size(); ++i)
+            for (const int v : components[i]) {
+                if (v < 0 || v >= n || componentOf[static_cast<std::size_t>(v)] != -1)
+                    sccOk = false;
+                else
+                    componentOf[static_cast<std::size_t>(v)] =
+                        static_cast<int>(i);
+            }
+        for (int v = 0; v < n; ++v)
+            if (componentOf[static_cast<std::size_t>(v)] == -1) sccOk = false;
+        for (const auto& edge : order.classes)
+            if (edge.kind == 1 &&
+                componentOf[static_cast<std::size_t>(edge.from)] !=
+                    componentOf[static_cast<std::size_t>(edge.to)])
+                sccOk = false;
+        if (order.acyclic)
+            for (const auto& component : components)
+                if (component.size() != 1) sccOk = false;
+        addCheck(r, "check.discrete_scc", sccOk);
+
+        answerText(r, answer, answerLatex);
+        return r;
+    }
     if (task == "bfs" || task == "dfs") {
         std::vector<std::pair<int, int>> pairs;
         pairs.reserve(specs.size());
@@ -394,10 +633,51 @@ Result graphPathsTopic(const TopicRequest& req) {
     }
     std::vector<long long> distance;
     std::vector<int> parent;
-    if (!infinit::discrete::dijkstra(n, edges, static_cast<int>(source),
-                                     &distance, &parent)) {
+    std::vector<infinit::discrete::DijkstraRound> rounds;
+    if (!infinit::discrete::dijkstraRounds(n, edges,
+                                           static_cast<int>(source), &rounds,
+                                           &distance, &parent)) {
         return codedFailure("bad_arguments");
     }
+    std::ostringstream table;
+    for (std::size_t i = 0; i < rounds.size(); ++i) {
+        if (i) table << "; ";
+        table << "settle " << rounds[i].settled << " "
+              << renderDistanceRow(rounds[i].distance, false);
+    }
+    addStep(r, "step.title.discrete_dijkstra_rounds", Sym(table.str()),
+            "step.note.discrete_dijkstra_rounds");
+
+    // The settled distances are final: every row keeps the settled vertex at
+    // the reported distance, the rows only improve, and the last row is the
+    // answer vector.  Each vertex is settled at most once.
+    bool roundsOk = !rounds.empty();
+    if (!rounds.empty() &&
+        rounds.back().distance != distance) roundsOk = false;
+    std::vector<char> settledOnce(static_cast<std::size_t>(n), 0);
+    for (std::size_t i = 0; i < rounds.size(); ++i) {
+        const auto& row = rounds[i];
+        if (row.settled < 0 || row.settled >= n ||
+            row.distance.size() != static_cast<std::size_t>(n))
+            roundsOk = false;
+        else {
+            if (settledOnce[static_cast<std::size_t>(row.settled)])
+                roundsOk = false;
+            settledOnce[static_cast<std::size_t>(row.settled)] = 1;
+            if (row.distance[static_cast<std::size_t>(row.settled)] !=
+                distance[static_cast<std::size_t>(row.settled)])
+                roundsOk = false;
+        }
+        if (i > 0) {
+            for (int v = 0; v < n; ++v)
+                if (row.distance[static_cast<std::size_t>(v)] >
+                    rounds[i - 1].distance[static_cast<std::size_t>(v)])
+                    roundsOk = false;
+        }
+    }
+    addCheck(r, "check.discrete_dijkstra_rounds", roundsOk, "", "",
+             "settled distances never change and the rows only decrease");
+
     const long long d = distance[static_cast<std::size_t>(sink)];
     std::ostringstream plain;
     plain << "distance(" << source << " -> " << sink << ") = ";

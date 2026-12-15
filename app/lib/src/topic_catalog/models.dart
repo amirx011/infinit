@@ -255,6 +255,7 @@ const _graphTaskChoices = [
   TopicChoice('dfs', 'topic.choice.dfs'),
   TopicChoice('bellman_ford', 'topic.choice.bellman_ford'),
   TopicChoice('floyd', 'topic.choice.floyd'),
+  TopicChoice('order', 'topic.choice.order'),
 ];
 
 const _structTaskChoices = [

@@ -3603,5 +3603,6 @@
  "topic.choice.gf_rational": "Fonction génératrice rationnelle",
  "topic.choice.gf_convolution": "Produit de convolution",
  "topic.choice.ogf": "Ordinaire",
- "topic.choice.egf": "Exponentielle"
+ "topic.choice.egf": "Exponentielle",
+ "topic.choice.order": "Ordre DFS et DAG"
 }

@@ -659,6 +659,36 @@ static void testGraphs() {
     expect(!dijkstra(4, {{0, 1, -1}}, 0, &distance, &parent),
            "a negative edge is refused by Dijkstra");
 
+    std::vector<DijkstraRound> dijkstraTrace;
+    expect(dijkstraRounds(4, shortest, 0, &dijkstraTrace, &distance, &parent),
+           "the Dijkstra trace runs");
+    expect(!dijkstraTrace.empty() && dijkstraTrace.front().settled == 0,
+           "the source settles first");
+    expect(dijkstraTrace.back().distance == distance,
+           "the last recorded row is the answer");
+    bool settledFinal = true;
+    for (std::size_t i = 0; i < dijkstraTrace.size(); ++i) {
+        const auto& row = dijkstraTrace[i];
+        if (row.distance[static_cast<std::size_t>(row.settled)] !=
+            distance[static_cast<std::size_t>(row.settled)])
+            settledFinal = false;
+        if (i > 0)
+            for (int v = 0; v < 4; ++v)
+                if (row.distance[static_cast<std::size_t>(v)] >
+                    dijkstraTrace[i - 1].distance[static_cast<std::size_t>(v)])
+                    settledFinal = false;
+    }
+    expect(settledFinal,
+           "settled distances match the answer and the rows never rise");
+    expect(dijkstraTrace.front().distance[3] ==
+               std::numeric_limits<long long>::max(),
+           "the first row still carries a tentative infinity");
+    expect(dijkstraTrace.size() == 4,
+           "every reachable vertex settles once");
+    expect(!dijkstraRounds(4, {{0, 1, -1}}, 0, &dijkstraTrace, &distance,
+                           &parent),
+           "the trace refuses a negative edge");
+
     bool negative = false;
     std::vector<WeightedEdge> negative_edges = {{0, 1, 2}, {1, 2, -1}};
     expect(bellmanFord(4, negative_edges, 0, &distance, &parent, &negative),
@@ -681,6 +711,21 @@ static void testGraphs() {
     expect(!kruskal(0, {}, &tree, &total),
            "an empty graph is refused like every other graph routine");
 
+    std::vector<KruskalRound> kruskalTrace;
+    expect(kruskalRounds(3, {{0, 1, 2}, {0, 1, 1}, {1, 2, 3}, {0, 2, 4}},
+                         &kruskalTrace, &tree, &total),
+           "the Kruskal trace runs");
+    expect(kruskalTrace.size() == 3 && kruskalTrace[0].edge.weight == 1 &&
+               kruskalTrace[0].accepted,
+           "the lightest parallel edge is tried first");
+    expect(!kruskalTrace[1].accepted && kruskalTrace[1].total == 1,
+           "a parallel edge is skipped without changing the total");
+    expect(kruskalTrace[2].accepted && kruskalTrace[2].edge.from == 1 &&
+               kruskalTrace[2].edge.to == 2 && kruskalTrace[2].total == 4,
+           "the trace stops once n - 1 edges are accepted");
+    expect(!kruskalRounds(3, {{0, 9, 1}}, &kruskalTrace, &tree, &total),
+           "the trace refuses an out-of-range edge");
+
     std::vector<Edge> directed = {{0, 1}, {0, 2}, {1, 3}, {2, 3}};
     TraversalTrace bfs;
     expect(breadthFirstTrace(4, directed, 0, &bfs), "BFS runs");
@@ -700,6 +745,60 @@ static void testGraphs() {
            "BFS refuses an out-of-range edge");
     expect(!depthFirstTrace(4, directed, 4, &dfs),
            "DFS refuses an out-of-range source");
+
+    DepthFirstOrder order;
+    expect(depthFirstOrder(4, directed, 0, &order), "DFS order runs");
+    expect(order.acyclic && order.topological.size() == 4,
+           "a DAG has a topological order");
+    expect(order.topological.front() == 0 && order.topological.back() == 3,
+           "the source comes first and the sink last");
+    expect(order.discovery[0] == 1,
+           "the first root is discovered at time one");
+    expect(order.parent[3] == 1 && order.parent[2] == 0,
+           "the parent tree follows the first discovery");
+    bool crossed = false;
+    for (const auto& edge : order.classes)
+        if (edge.from == 2 && edge.to == 3)
+            crossed = edge.kind == 3;  // 3 was finished from the 1 branch
+    expect(crossed, "2->3 is a cross edge");
+
+    // 0->1->2 already reaches 2 before the direct edge is examined, so 0->2 is
+    // a forward edge; the back edge in the cycle closes a loop.
+    DepthFirstOrder forwardOrder;
+    expect(depthFirstOrder(3, {{0, 1}, {0, 2}, {1, 2}}, 0, &forwardOrder),
+           "forward-edge graph runs");
+    bool sawForward = false;
+    for (const auto& edge : forwardOrder.classes)
+        if (edge.from == 0 && edge.to == 2) sawForward = edge.kind == 2;
+    expect(sawForward, "0->2 is a forward edge");
+
+    DepthFirstOrder cyclicOrder;
+    expect(depthFirstOrder(3, {{0, 1}, {1, 2}, {2, 0}}, 0, &cyclicOrder),
+           "the directed cycle runs");
+    expect(!cyclicOrder.acyclic && cyclicOrder.topological.empty(),
+           "a directed cycle has no topological order");
+    bool sawBack = false;
+    for (const auto& edge : cyclicOrder.classes)
+        if (edge.kind == 1) sawBack = true;
+    expect(sawBack, "the cycle closes on a back edge");
+
+    DepthFirstOrder loopOrder;
+    expect(depthFirstOrder(1, {{0, 0}}, 0, &loopOrder), "a self-loop runs");
+    expect(!loopOrder.acyclic && loopOrder.classes.size() == 1 &&
+               loopOrder.classes[0].kind == 1,
+           "a self-loop is a back edge");
+
+    DepthFirstOrder forestOrder;
+    expect(depthFirstOrder(3, {{0, 1}}, 1, &forestOrder),
+           "a forest starting outside the first component runs");
+    expect(forestOrder.discovery[1] == 1 && forestOrder.parent[0] == -1,
+           "the requested root is visited first");
+    expect(forestOrder.topological.size() == 3,
+           "an acyclic forest still orders every vertex");
+    expect(!depthFirstOrder(3, {{0, 9}}, 0, &forestOrder),
+           "DFS order refuses an out-of-range edge");
+    expect(!depthFirstOrder(3, {}, 3, &forestOrder),
+           "DFS order refuses an out-of-range root");
 
     std::vector<BellmanFordRound> rounds;
     std::vector<WeightedEdge> chain = {{1, 2, 1}, {0, 1, 1}};

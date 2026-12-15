@@ -197,19 +197,19 @@ intent.
 | Proposed id | Status | Where it lives / what is missing |
 | --- | --- | --- |
 | `discrete_inclusion_exclusion` | absent | No union/surjection counting. |
-| `discrete_genfunc` | absent | No generating functions. |
+| `discrete_genfunc` | **present** | Three tasks in `discrete_genfunc`: recurrence → `P/Q`, rational coefficient extraction, and ordinary/exponential convolution. Exact partial fractions through `partialFractionDecomposition`, closed forms from `solveLinearRecurrence`, and self-checks on the series, recurrence and closed form. |
 | `discrete_binomial_sums` | absent | No Gosper/Zeilberger. |
 | `discrete_multinomial` | absent | Only binomial/permutation counts. |
 | `discrete_pigeonhole_ramsey` | absent | — |
-| `discrete_graph_traversal` | partial | Connectivity/bipartite/Euler/chromatic in `graph_structure`; no BFS/DFS/topological/SCC. |
-| `discrete_mst` | partial | Kruskal inside `graph_paths` `task=mst`; no Prim, no trace. |
-| `discrete_shortest_paths` | partial | Dijkstra only; no Bellman–Ford/Floyd–Warshall. |
-| `discrete_max_flow` | partial | Edmonds–Karp value only; no residual graph, min-cut or matching. |
+| `discrete_graph_traversal` | **present** | `graph_paths` has BFS/DFS traces and now `task=order`: DFS discovery/finish times, tree/back/forward/cross classification, reverse-postorder topological order (or a back-edge cycle witness) and Tarjan SCCs. |
+| `discrete_mst` | **present** | `graph_paths` `task=mst` runs Kruskal or Prim, prints the accepted edge order, and now adds `kruskalRounds`: every sorted edge marked add/skip with the running total, re-checked against the tree weight. Kruskal, the tree and cut certificates all verify. |
+| `discrete_shortest_paths` | **present** | `graph_paths` has Dijkstra with `dijkstraRounds` (the distance row after every settlement, verified monotone with settled values final), Bellman–Ford with per-round rows and negative-cycle detection, and Floyd–Warshall with the all-pairs matrix and cycle flag. |
+| `discrete_max_flow` | partial | Edmonds–Karp with per-edge flow, residual min-cut (`S`, cut edges, capacity), conservation and saturation checks; Hopcroft–Karp matching and Hall’s condition are still absent. |
 | `discrete_coloring` | partial | Exact small-graph chromatic number; no greedy/polynomial. |
 | `discrete_euler_hamilton` | partial | Euler circuit test; no Euler path/Hierholzer/Hamilton. |
 | `discrete_trees` | partial | Kirchhoff spanning-tree count; no Prüfer/Huffman. |
 | `discrete_planarity` | absent | — |
-| `discrete_gcd` | partial | `extendedGcd`, `gcd64` internal; no gcd workbench. |
+| `discrete_gcd` | **present** | `discrete_gcd`: Euclidean chain, Bézout coefficients checked in 128 bits, lcm with an overflow warning, and the full solution family of `a x + b y = c`. |
 | `discrete_congruence` | partial | CRS/modinv; `solveLinearCongruence` is library-only. |
 | `discrete_order_primitive_root` | partial | `primitiveRoot` and `jacobiSymbol` are library-only. |
 | `discrete_quadratic_residue` | partial | `jacobiSymbol` only; no Tonelli–Shanks. |

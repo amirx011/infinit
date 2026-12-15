@@ -89,7 +89,7 @@ void main() {
           .firstWhere((field) => field.choices.isNotEmpty)
           .choices
           .length,
-      7,
+      8,
     );
     expect(
       kTopicCatalog['discrete_graph_structure']!.fields

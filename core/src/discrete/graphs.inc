@@ -146,8 +146,10 @@ bool bareissDeterminant(std::vector<std::vector<long long>> matrix,
 
 } // namespace
 
-bool dijkstra(int n, const std::vector<WeightedEdge>& edges, int source,
-              std::vector<long long>* distance, std::vector<int>* parent) {
+bool dijkstraRounds(int n, const std::vector<WeightedEdge>& edges, int source,
+                    std::vector<DijkstraRound>* rounds,
+                    std::vector<long long>* distance, std::vector<int>* parent) {
+    if (rounds) rounds->clear();
     if (!distance || !parent || !graphSizeFits(n) || source < 0 || source >= n)
         return false;
     struct Item { long long dist; int node; };
@@ -179,8 +181,14 @@ bool dijkstra(int n, const std::vector<WeightedEdge>& edges, int source,
             (*parent)[static_cast<std::size_t>(to)] = v;
             queue.push({next, to});
         }
+        if (rounds) rounds->push_back({v, *distance});
     }
     return true;
+}
+
+bool dijkstra(int n, const std::vector<WeightedEdge>& edges, int source,
+              std::vector<long long>* distance, std::vector<int>* parent) {
+    return dijkstraRounds(n, edges, source, nullptr, distance, parent);
 }
 
 bool bellmanFord(int n, const std::vector<WeightedEdge>& edges, int source,
@@ -352,8 +360,65 @@ bool depthFirstTrace(int n, const std::vector<std::pair<int, int>>& edges,
     return true;
 }
 
-bool kruskal(int n, const std::vector<WeightedEdge>& edges,
-             std::vector<WeightedEdge>* mst, long long* total_weight) {
+bool depthFirstOrder(int n, const std::vector<std::pair<int, int>>& edges,
+                     int first_root, DepthFirstOrder* order) {
+    if (!order || !graphSizeFits(n) || first_root < 0 || first_root >= n)
+        return false;
+    std::vector<std::vector<int>> adjacency(static_cast<std::size_t>(n));
+    for (const auto& edge : edges) {
+        if (edge.first < 0 || edge.first >= n || edge.second < 0 ||
+            edge.second >= n)
+            return false;
+        adjacency[static_cast<std::size_t>(edge.first)].push_back(edge.second);
+    }
+    // Sorting keeps the trace deterministic; duplicates stay, because parallel
+    // edges are classified separately.
+    for (auto& row : adjacency) std::sort(row.begin(), row.end());
+    order->discovery.assign(static_cast<std::size_t>(n), 0);
+    order->finish.assign(static_cast<std::size_t>(n), 0);
+    order->parent.assign(static_cast<std::size_t>(n), -1);
+    order->postorder.clear();
+    order->classes.clear();
+    order->acyclic = true;
+    order->topological.clear();
+    std::vector<char> colour(static_cast<std::size_t>(n), 0);  // white, gray, black
+    int clock = 0;
+    std::function<void(int)> visit = [&](int vertex) {
+        const std::size_t v = static_cast<std::size_t>(vertex);
+        order->discovery[v] = ++clock;
+        colour[v] = 1;
+        for (const int next : adjacency[v]) {
+            const std::size_t u = static_cast<std::size_t>(next);
+            if (colour[u] == 0) {
+                order->parent[u] = vertex;
+                order->classes.push_back({vertex, next, 0});
+                visit(next);
+            } else if (colour[u] == 1) {
+                order->classes.push_back({vertex, next, 1});
+                order->acyclic = false;
+            } else if (order->discovery[v] < order->discovery[u]) {
+                order->classes.push_back({vertex, next, 2});
+            } else {
+                order->classes.push_back({vertex, next, 3});
+            }
+        }
+        colour[v] = 2;
+        order->finish[v] = ++clock;
+        order->postorder.push_back(vertex);
+    };
+    visit(first_root);
+    for (int v = 0; v < n; ++v)
+        if (colour[static_cast<std::size_t>(v)] == 0) visit(v);
+    if (order->acyclic) {
+        order->topological.assign(order->postorder.rbegin(),
+                                  order->postorder.rend());
+    }
+    return true;
+}
+
+bool kruskalRounds(int n, const std::vector<WeightedEdge>& edges,
+                   std::vector<KruskalRound>* rounds,
+                   std::vector<WeightedEdge>* mst, long long* total_weight) {
     if (!mst || !total_weight || !graphSizeFits(n)) return false;
     for (const auto& e : edges)
         if (e.from < 0 || e.from >= n || e.to < 0 || e.to >= n) return false;
@@ -365,16 +430,25 @@ bool kruskal(int n, const std::vector<WeightedEdge>& edges,
         return a.to < b.to;
     });
     Dsu dsu(n);
+    if (rounds) rounds->clear();
     mst->clear();
     long long total = 0;
     for (const auto& e : sorted) {
-        if (!dsu.unite(e.from, e.to)) continue;
-        mst->push_back(e);
-        if (addOverflows(total, e.weight, &total)) return false;
-        if (static_cast<int>(mst->size()) == n - 1) break;
+        const bool accepted = dsu.unite(e.from, e.to);
+        if (accepted) {
+            mst->push_back(e);
+            if (addOverflows(total, e.weight, &total)) return false;
+        }
+        if (rounds) rounds->push_back({e, accepted, total});
+        if (accepted && static_cast<int>(mst->size()) == n - 1) break;
     }
     *total_weight = total;
     return static_cast<int>(mst->size()) == n - 1;
+}
+
+bool kruskal(int n, const std::vector<WeightedEdge>& edges,
+             std::vector<WeightedEdge>* mst, long long* total_weight) {
+    return kruskalRounds(n, edges, nullptr, mst, total_weight);
 }
 
 bool prim(int n, const std::vector<WeightedEdge>& edges,

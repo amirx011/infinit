@@ -302,6 +302,29 @@ struct WeightedEdge {
     long long weight{1};
 };
 
+// Kruskal's decision trace: each edge in sorted order with whether it joined
+// two components and the running total of accepted weights.
+struct KruskalRound {
+    WeightedEdge edge;
+    bool accepted{false};
+    long long total{0};
+};
+
+bool kruskalRounds(int n, const std::vector<WeightedEdge>& edges,
+                   std::vector<KruskalRound>* rounds,
+                   std::vector<WeightedEdge>* mst, long long* total_weight);
+
+// Dijkstra's settlement trace: after each vertex is finalised its outgoing
+// edges are relaxed, and the whole distance row is recorded.
+struct DijkstraRound {
+    int settled{0};
+    std::vector<long long> distance;
+};
+
+bool dijkstraRounds(int n, const std::vector<WeightedEdge>& edges, int source,
+                    std::vector<DijkstraRound>* rounds,
+                    std::vector<long long>* distance, std::vector<int>* parent);
+
 bool dijkstra(int n, const std::vector<WeightedEdge>& edges, int source,
               std::vector<long long>* distance, std::vector<int>* parent);
 
@@ -319,6 +342,30 @@ bool breadthFirstTrace(int n, const std::vector<std::pair<int, int>>& edges,
                        int source, TraversalTrace* trace);
 bool depthFirstTrace(int n, const std::vector<std::pair<int, int>>& edges,
                      int source, TraversalTrace* trace);
+
+// Depth-first search over the whole graph with timestamps and edge classes.
+// `first_root` is visited first and the remaining vertices follow in ascending
+// order, so the forest is deterministic.  Class kinds are 0 tree, 1 back,
+// 2 forward and 3 cross.  `topological` is the reverse postorder and is filled
+// only for a DAG.
+struct DfsEdgeClass {
+    int from{0};
+    int to{0};
+    int kind{0};
+};
+
+struct DepthFirstOrder {
+    std::vector<int> discovery;
+    std::vector<int> finish;
+    std::vector<int> parent;
+    std::vector<int> postorder;
+    std::vector<DfsEdgeClass> classes;
+    bool acyclic{true};
+    std::vector<int> topological;
+};
+
+bool depthFirstOrder(int n, const std::vector<std::pair<int, int>>& edges,
+                     int first_root, DepthFirstOrder* order);
 
 // Returns true when distances are final; `negative_cycle` reports a reachable
 // cycle of negative total weight.

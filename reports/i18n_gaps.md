@@ -5,7 +5,7 @@ four fallback catalogues never show a raw key because missing values resolve to
 English, but they lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,551 such keys today (6,204 strings over four
+   English value. There are 1,572 such keys today (6,288 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
    catalogues translate the main UI, but 1,975 to 2,014 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,156 keys).
+- `en.json` — source language (5,178 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,10 +28,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 3,605 | 1,551 | 2,011 |
-| `es` | 3,605 | 1,551 | 1,987 |
-| `fr` | 3,605 | 1,551 | 2,016 |
-| `ru` | 3,605 | 1,551 | 1,973 |
+| `de` | 3,606 | 1,572 | 2,011 |
+| `es` | 3,606 | 1,572 | 1,987 |
+| `fr` | 3,606 | 1,572 | 2,016 |
+| `ru` | 3,606 | 1,572 | 1,973 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,
@@ -40,7 +40,7 @@ smaller groups. The geometry tool pages and the global surface module add
 topic, field, choice, step, check, warning and error strings to the same
 groups.
 
-The 1,551 missing keys are the work of recent UI work: shell, the calculator
+The 1,572 missing keys are the work of recent UI work: shell, the calculator
 input, result actions, method names and reasons, curriculum topics, Persian
 numerals and the geometry campaign tool pages. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -705,3 +705,6 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.notebook_cell_hint` `ui.notebook_clear_outputs` `ui.notebook_run_all`
 `step.title.discrete_gcd_euclid` `step.title.discrete_gcd_bezout` `step.title.discrete_gcd_lcm` `step.title.discrete_gcd_diophantine` `step.title.discrete_gcd_solutions` `step.note.discrete_gcd_euclid` `step.note.discrete_gcd_bezout` `step.note.discrete_gcd_lcm` `step.note.discrete_gcd_diophantine` `step.note.discrete_gcd_solution_family` `check.discrete_gcd_divides` `check.discrete_gcd_bezout` `check.discrete_gcd_lcm` `check.discrete_gcd_diophantine` `warning.discrete_gcd_lcm_overflow` `warning.discrete_gcd_no_solution`
 `step.title.discrete_genfunc_equation` `step.title.discrete_genfunc_partial_fraction` `step.title.discrete_genfunc_closed_form` `step.title.discrete_genfunc_coefficient` `step.title.discrete_genfunc_convolution_rule` `step.title.discrete_genfunc_convolution_coefficients` `step.note.discrete_genfunc_equation` `step.note.discrete_genfunc_partial_fraction` `step.note.discrete_genfunc_closed_form` `step.note.discrete_genfunc_coefficient` `step.note.discrete_genfunc_convolution` `check.discrete_genfunc_series` `check.discrete_genfunc_recurrence` `check.discrete_genfunc_closed_form` `check.discrete_genfunc_convolution` `warning.discrete_genfunc_no_closed_form`
+`step.title.discrete_dfs_times` `step.title.discrete_edge_classes` `step.title.discrete_topological` `step.title.discrete_cycle` `step.title.discrete_scc` `step.note.discrete_dfs_times` `step.note.discrete_edge_classes` `step.note.discrete_topological` `step.note.discrete_cycle` `step.note.discrete_scc` `check.discrete_dfs_times` `check.discrete_edge_classes` `check.discrete_topological` `check.discrete_scc` `warning.discrete_graph_cycle`
+`step.title.discrete_kruskal_rounds` `step.note.discrete_kruskal_rounds` `check.discrete_kruskal_rounds`
+`step.title.discrete_dijkstra_rounds` `step.note.discrete_dijkstra_rounds` `check.discrete_dijkstra_rounds`

@@ -1794,3 +1794,36 @@ non-rational list — is refused with a code instead of a default. References:
 Wilf, *generatingfunctionology*, §1.2 and §2.2–2.3, and Flajolet–Sedgewick,
 *Analytic Combinatorics*, ch. II for the exponential product; recorded in the
 out-of-repository source map.
+
+## D-156 — DFS order completes the traversal workbench instead of adding a second page
+
+The audit called `discrete_graph_traversal` partial, but BFS and DFS traces
+already lived in `discrete_graph_paths`. Rather than duplicate them on a new
+page, `task=order` adds the missing half: `depthFirstOrder` records discovery
+and finish timestamps for the whole forest (the requested source first, then
+ascending roots), classifies every edge as tree, back, forward or cross, emits
+the reverse postorder as the topological order, and exposes Tarjan's strongly
+connected components. A back edge also yields the concrete cycle from the
+parent chain, and the answer names it instead of pretending a topological order
+exists. Every claim is re-derived in the topic: the 2n timestamps must be
+distinct with child intervals nested inside their parent, each class must satisfy
+its interval rule, every edge must point forward in the reported order, and the
+components must partition the vertices and absorb every back edge. The Python
+oracle repeats the whole DFS independently and compares against
+`networkx.strongly_connected_components` and a topological-order validity check.
+Reference: CLRS ch. 20.
+
+## D-157 — MST and shortest paths print their decision traces
+
+The audit listed `discrete_mst` and `discrete_shortest_paths` as partial because
+only the final numbers were shown. Both now carry the per-step state the plan
+asks for. `kruskalRounds` (a refactor of `kruskal`, which delegates to it)
+returns every sorted edge with an accept/reject flag and the running total; the
+topic re-derives the same decisions with a fresh union-find over the trace, so a
+wrong add or a stale total fails `check.discrete_kruskal_rounds`. `dijkstraRounds`
+records the complete distance row after each settlement; the topic checks that
+each vertex settles once, that its distance is final and that the rows never
+increase, while the Python oracle repeats Dijkstra from scratch and compares the
+final row with `networkx.dijkstra_path_length` (and MST weight with
+`networkx.minimum_spanning_tree`). Prim keeps its growth order and must agree
+with Kruskal's weight. Reference: CLRS ch. 22–24.

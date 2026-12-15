@@ -5501,7 +5501,11 @@ final kTopicCatalog = <String, TopicSpec>{
       _choiceField('task', 'shortest', _graphTaskChoices),
     ],
     chart: 'graph',
-    examples: ['shortest 0 → 3 = 3'],
+    examples: [
+      'shortest 0 → 3 = 3',
+      'MST: Kruskal or Prim = 3',
+      'DFS order of a DAG: 0, 1, 2, 3',
+    ],
   ),
   'discrete_graph_structure': TopicSpec(
     id: 'discrete_graph_structure',

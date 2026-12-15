@@ -628,12 +628,57 @@ int main() {
             {{"edges", "0-1:1,1-2:1,2-3:1,0-2:4"}, {"task", "shortest"}});
     expect(r.ok && plain(r).find("3") != std::string::npos,
            "shortest path 0 -> 3 is 3");
+    expect(std::find_if(r.steps.begin(), r.steps.end(),
+                        [](const ode::Step& s) {
+                            return s.titleKey ==
+                                       "step.title.discrete_dijkstra_rounds" &&
+                                   s.math &&
+                                   ode::toPlain(s.math) ==
+                                       "settle 0 [0, 1, 4, inf]; "
+                                       "settle 1 [0, 1, 2, inf]; "
+                                       "settle 2 [0, 1, 2, 3]; "
+                                       "settle 3 [0, 1, 2, 3]";
+                        }) != r.steps.end(),
+           "Dijkstra prints the distance array after every settlement");
+    expect(checkPassed(r, "check.discrete_dijkstra_rounds"),
+           "the Dijkstra trace keeps settled distances final");
+    r = run("discrete_graph_paths", {{"n", 4}, {"source", 0}, {"sink", 3}},
+            {{"edges", "0-1:1"}, {"task", "shortest"}});
+    expect(r.ok && plain(r) == "distance(0 -> 3) = unreachable",
+           "an unreachable sink is reported");
+    expect(checkPassed(r, "check.discrete_dijkstra_rounds"),
+           "the trace is still verified when the sink is unreachable");
     r = run("discrete_graph_paths", {{"n", 4}},
             {{"edges", "0-1:1,1-2:1,2-3:1,0-2:4"}, {"task", "mst"}});
     expect(r.ok && plain(r).find("3") != std::string::npos, "MST weight is 3");
     expect(checkPassed(r, "check.discrete_mst_tree") &&
                checkPassed(r, "check.discrete_mst_cut"),
            "the Kruskal tree and its cut certificate verify");
+    expect(std::find_if(r.steps.begin(), r.steps.end(),
+                        [](const ode::Step& s) {
+                            return s.titleKey ==
+                                       "step.title.discrete_kruskal_rounds" &&
+                                   s.math &&
+                                   ode::toPlain(s.math) ==
+                                       "0-1 add -> 1, 1-2 add -> 2, 2-3 add -> 3";
+                        }) != r.steps.end(),
+           "Kruskal prints its running total edge by edge");
+    expect(checkPassed(r, "check.discrete_kruskal_rounds"),
+           "the Kruskal trace re-verifies each decision");
+    r = run("discrete_graph_paths", {{"n", 4}},
+            {{"edges", "0-1:1,1-2:2,0-2:2,2-3:3"}, {"task", "mst"}});
+    expect(r.ok && plain(r) == "MST weight = 6, 0-1, 0-2, 2-3",
+           "the heavier cycle edge is rejected");
+    expect(std::find_if(r.steps.begin(), r.steps.end(),
+                        [](const ode::Step& s) {
+                            return s.titleKey ==
+                                       "step.title.discrete_kruskal_rounds" &&
+                                   s.math &&
+                                   ode::toPlain(s.math) ==
+                                       "0-1 add -> 1, 0-2 add -> 3, 1-2 skip, "
+                                       "2-3 add -> 6";
+                        }) != r.steps.end(),
+           "a rejected edge is marked skip in the trace");
     r = run("discrete_graph_paths", {{"n", 4}},
             {{"edges", "0-1:1,1-2:1,2-3:1,0-2:4"}, {"task", "mst"},
              {"method", "prim"}});
@@ -691,6 +736,64 @@ int main() {
             {{"edges", "0-1:1,0-9:1"}, {"task", "bfs"}});
     expect(!r.ok && r.errorCode == "bad_arguments",
            "a traversal refuses an out-of-range edge");
+
+    // DFS order: timestamps, edge classes, topological order and SCCs.
+    r = run("discrete_graph_paths", {{"n", 4}, {"source", 0}},
+            {{"edges", "0-1:1,1-2:1,2-3:1,0-2:4"}, {"task", "order"}});
+    expect(r.ok && plain(r) == "topological order: 0, 1, 2, 3",
+           "the default DAG orders as 0, 1, 2, 3");
+    expect(std::find_if(r.steps.begin(), r.steps.end(),
+                     [](const ode::Step& s) {
+                         return s.titleKey == "step.title.discrete_dfs_times" &&
+                                s.math &&
+                                ode::toPlain(s.math) ==
+                                    "d/f: 0:[1,8], 1:[2,7], 2:[3,6], 3:[4,5]";
+                     }) != r.steps.end(),
+           "the discovery and finish times are shown");
+    expect(checkPassed(r, "check.discrete_dfs_times") &&
+               checkPassed(r, "check.discrete_edge_classes") &&
+               checkPassed(r, "check.discrete_topological") &&
+               checkPassed(r, "check.discrete_scc"),
+           "the timestamp, class, order and SCC checks all pass");
+    expect(std::find_if(r.steps.begin(), r.steps.end(),
+                     [](const ode::Step& s) {
+                         return s.titleKey == "step.title.discrete_scc" &&
+                                s.math &&
+                                ode::toPlain(s.math) ==
+                                    "{0}; {1}; {2}; {3}";
+                     }) != r.steps.end(),
+           "the DAG condenses to singleton components");
+
+    r = run("discrete_graph_paths", {{"n", 3}, {"source", 0}},
+            {{"edges", "0-1:1,1-2:1,2-0:1"}, {"task", "order"}});
+    expect(r.ok && plain(r).find("directed cycle") == 0,
+           "a directed cycle has no topological order");
+    expect(std::find(r.warnings.begin(), r.warnings.end(),
+                     "warning.discrete_graph_cycle") != r.warnings.end(),
+           "the cycle warning is reported");
+    expect(checkPassed(r, "check.discrete_topological") &&
+               checkPassed(r, "check.discrete_scc") &&
+               checkPassed(r, "check.discrete_dfs_times"),
+           "the cycle still passes the timestamp and SCC checks");
+    expect(std::find_if(r.steps.begin(), r.steps.end(),
+                     [](const ode::Step& s) {
+                         return s.titleKey == "step.title.discrete_cycle" &&
+                                s.math &&
+                                ode::toPlain(s.math) == "0 -> 1 -> 2 -> 0";
+                     }) != r.steps.end(),
+           "the cycle is printed edge by edge");
+    expect(std::find_if(r.steps.begin(), r.steps.end(),
+                     [](const ode::Step& s) {
+                         return s.titleKey == "step.title.discrete_scc" &&
+                                s.math &&
+                                ode::toPlain(s.math) == "{0, 1, 2}";
+                     }) != r.steps.end(),
+           "the cycle is one strongly connected component");
+
+    r = run("discrete_graph_paths", {{"n", 2}, {"source", 0}},
+            {{"edges", "0-0:1"}, {"task", "order"}});
+    expect(r.ok && plain(r).find("directed cycle 0 -> 0") != std::string::npos,
+           "a self-loop is reported as a cycle");
 
     // Bellman–Ford prints the distance vector after every relaxation pass.
     r = run("discrete_graph_paths", {{"n", 3}, {"source", 0}},

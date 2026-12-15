@@ -1713,3 +1713,252 @@ def test_genfunc_refuses_invalid_input(engine: Engine) -> None:
         {"task": "nonsense"},
     ):
         assert not topic(engine, "discrete_genfunc", **params)["ok"], params
+
+
+# --------------------------------------------------- DFS order and edge classes
+
+
+def _reference_dfs(n: int, pairs: list[tuple[int, int]], root: int):
+    adjacency: list[list[int]] = [[] for _ in range(n)]
+    for u, v in pairs:
+        adjacency[u].append(v)
+    for row in adjacency:
+        row.sort()
+    discovery, finish, parent = [0] * n, [0] * n, [-1] * n
+    colour, classes, postorder = [0] * n, [], []
+    clock = 0
+
+    def visit(vertex: int) -> None:
+        nonlocal clock
+        clock += 1
+        discovery[vertex] = clock
+        colour[vertex] = 1
+        for nxt in adjacency[vertex]:
+            if colour[nxt] == 0:
+                parent[nxt] = vertex
+                classes.append((vertex, nxt, 0))
+                visit(nxt)
+            elif colour[nxt] == 1:
+                classes.append((vertex, nxt, 1))
+            elif discovery[vertex] < discovery[nxt]:
+                classes.append((vertex, nxt, 2))
+            else:
+                classes.append((vertex, nxt, 3))
+        colour[vertex] = 2
+        clock += 1
+        finish[vertex] = clock
+        postorder.append(vertex)
+
+    visit(root)
+    for vertex in range(n):
+        if colour[vertex] == 0:
+            visit(vertex)
+    return discovery, finish, parent, classes, postorder
+
+
+def test_graph_order_matches_networkx(engine: Engine) -> None:
+    cases = [
+        (["0-1:1", "1-2:1", "2-3:1", "0-2:4"], 0),
+        (["0-1:1", "1-2:1", "2-0:1"], 0),
+        (["0-1:1", "0-2:1", "1-3:1", "2-3:1"], 0),
+        (["0-1:1", "0-2:1", "1-2:1"], 0),
+        (["0-1:1", "1-0:1"], 1),
+        (["0-0:1"], 0),
+    ]
+    names = ["tree", "back", "forward", "cross"]
+    for edges, source in cases:
+        pairs = [tuple(int(x) for x in edge.split(":")[0].split("-"))
+                 for edge in edges]
+        n = max(max(pair) for pair in pairs) + 1
+        graph = nx.DiGraph()
+        graph.add_nodes_from(range(n))
+        graph.add_edges_from(pairs)
+        result = topic(engine, "discrete_graph_paths", n=n, source=source,
+                       edges=",".join(edges), task="order")
+        check(result)
+        steps = {step["title_key"]: step for step in result["steps"]}
+        discovery, finish, parent, classes, postorder = _reference_dfs(
+            n, pairs, source)
+        assert steps["step.title.discrete_dfs_times"]["math"]["plain"] == (
+            "d/f:" + ",".join(
+                " %d:[%d,%d]" % (v, discovery[v], finish[v]) for v in range(n)))
+        assert steps["step.title.discrete_edge_classes"]["math"]["plain"] == (
+            ", ".join("%d-%d %s" % (u, v, names[kind])
+                      for u, v, kind in classes))
+
+        text = text_of(result)
+        acyclic = nx.is_directed_acyclic_graph(graph)
+        if acyclic:
+            assert text.startswith("topological order: ")
+            order = [int(x) for x in text.removeprefix(
+                "topological order: ").split(", ")]
+            assert sorted(order) == list(range(n))
+            for u, v in graph.edges:
+                assert order.index(u) < order.index(v)
+            assert set(order) == set(nx.topological_sort(graph))
+        else:
+            assert text.startswith("directed cycle ")
+            assert "warning.discrete_graph_cycle" in result["warnings"]
+            assert any(kind == 1 for _, _, kind in classes)
+
+        components = steps["step.title.discrete_scc"]["math"]["plain"]
+        engine_components = {
+            frozenset(int(v) for v in block.strip("{}").split(", "))
+            for block in components.split("; ")
+        }
+        assert engine_components == {
+            frozenset(component)
+            for component in nx.strongly_connected_components(graph)
+        }
+
+    broken = topic(engine, "discrete_graph_paths", n=3, source=0,
+                   edges="0-9:1", task="order")
+    assert not broken["ok"] and broken["error_code"] == "bad_arguments"
+
+
+# --------------------------------------------------------------- MST and Dijkstra
+
+
+def _parse_weighted(edges: list[str]) -> list[tuple[int, int, int]]:
+    parsed = []
+    for edge in edges:
+        pair, _, weight = edge.partition(":")
+        u, v = (int(x) for x in pair.split("-"))
+        parsed.append((u, v, int(weight)))
+    return parsed
+
+
+def test_mst_trace_matches_networkx(engine: Engine) -> None:
+    cases = [
+        (["0-1:1", "1-2:1", "2-3:1", "0-2:4"], 4),
+        (["0-1:1", "1-2:2", "0-2:2", "2-3:3"], 4),
+        (["0-1:5", "0-2:1", "2-1:1", "1-3:2", "2-3:6"], 4),
+        (["0-1:1", "2-3:2"], 4),  # disconnected, refused
+    ]
+    for edges, n in cases:
+        weighted = _parse_weighted(edges)
+        graph = nx.Graph()
+        graph.add_nodes_from(range(n))
+        graph.add_weighted_edges_from(weighted)
+        result = topic(engine, "discrete_graph_paths", n=n,
+                       edges=",".join(edges), task="mst")
+        if not nx.is_connected(graph):
+            assert not result["ok"]
+            assert result["error_code"] == "bad_arguments"
+            continue
+        check(result)
+        expected = sum(
+            data["weight"]
+            for _, _, data in nx.minimum_spanning_tree(graph).edges(data=True))
+        text = text_of(result)
+        assert text.startswith("MST weight = %d, " % expected)
+
+        # Replay Kruskal independently: sort by weight then endpoints, union-find.
+        parent = list(range(n))
+
+        def find(v: int) -> int:
+            while parent[v] != v:
+                v = parent[v]
+            return v
+
+        accepted, total, rows = [], 0, []
+        for u, v, weight in sorted(weighted, key=lambda e: (e[2], e[0], e[1])):
+            a, b = find(u), find(v)
+            take = a != b
+            if take:
+                parent[a] = b
+                accepted.append((u, v))
+                total += weight
+            rows.append("%d-%d %s" % (u, v, "add -> %d" % total if take
+                                      else "skip"))
+            if len(accepted) == n - 1:
+                break
+        steps = {step["title_key"]: step for step in result["steps"]}
+        assert steps["step.title.discrete_kruskal_rounds"]["math"]["plain"] == \
+            ", ".join(rows)
+        assert total == expected
+        tree_edges = [tuple(int(x) for x in pair.split("-"))
+                      for pair in text.split(", ")[1:]]
+        assert sorted(tuple(sorted(e)) for e in tree_edges) == \
+            sorted(tuple(sorted(e)) for e in accepted)
+
+        prim = topic(engine, "discrete_graph_paths", n=n, edges=",".join(edges),
+                     task="mst", method="prim")
+        check(prim)
+        assert text_of(prim).startswith("MST weight = %d" % expected)
+        order = [tuple(int(x) for x in pair.split("-")) for pair in
+                 text_of(prim).split("Prim order: ")[1].rstrip(")").split(", ")]
+        assert sorted(tuple(sorted(e)) for e in order) == \
+            sorted(tuple(sorted(e)) for e in accepted)
+
+
+def test_dijkstra_trace_matches_networkx(engine: Engine) -> None:
+    import heapq
+
+    cases = [
+        (["0-1:1", "1-2:1", "2-3:1", "0-2:4"], 0, 3),
+        (["0-1:1", "1-2:2", "0-2:5", "2-3:1"], 0, 3),
+        (["0-1:7", "0-2:9", "0-5:14", "1-2:10", "1-3:15", "2-3:11",
+          "2-5:2", "3-4:6", "4-5:9"], 0, 4),
+        (["0-1:1", "2-3:1"], 0, 3),
+    ]
+    for edges, source, sink in cases:
+        weighted = _parse_weighted(edges)
+        n = max(max(u, v) for u, v, _ in weighted) + 1
+        graph = nx.DiGraph()
+        graph.add_nodes_from(range(n))
+        graph.add_weighted_edges_from(weighted)
+        result = topic(engine, "discrete_graph_paths", n=n, source=source,
+                       sink=sink, edges=",".join(edges), task="shortest")
+        check(result)
+        try:
+            expected = nx.dijkstra_path_length(graph, source, sink)
+        except nx.NetworkXNoPath:
+            assert text_of(result) == "distance(%d -> %d) = unreachable" % (
+                source, sink)
+        else:
+            assert text_of(result) == "distance(%d -> %d) = %d" % (
+                source, sink, expected)
+
+        # Independent Dijkstra: settle the lightest tentative vertex and relax.
+        adjacency: dict[int, list[tuple[int, int]]] = {}
+        for u, v, weight in weighted:
+            adjacency.setdefault(u, []).append((v, weight))
+        dist = {v: math.inf for v in range(n)}
+        dist[source] = 0
+        heap = [(0, source)]
+        settled: list[tuple[int, list[float]]] = []
+        while heap:
+            d, v = heapq.heappop(heap)
+            if d != dist[v]:
+                continue
+            for to, weight in adjacency.get(v, []):
+                if d + weight < dist[to]:
+                    dist[to] = d + weight
+                    heapq.heappush(heap, (d + weight, to))
+            settled.append((v, [d2 for d2 in dist.values()]))
+
+        def render(row: list[float]) -> str:
+            return "[" + ", ".join(
+                "inf" if value == math.inf else str(int(value))
+                for value in row) + "]"
+
+        expected_rows = "; ".join("settle %d %s" % (v, render(row))
+                                  for v, row in settled)
+        steps = {step["title_key"]: step for step in result["steps"]}
+        # Tie-breaking may settle equal-distance vertices in a different order,
+        # so compare the settled order's validity rather than the exact string.
+        engine_rows = steps["step.title.discrete_dijkstra_rounds"]["math"]["plain"]
+        assert engine_rows.startswith("settle %d " % source)
+        previous = None
+        for chunk in engine_rows.split("; "):
+            v = int(chunk.split()[1])
+            row = [math.inf if x == "inf" else float(x)
+                   for x in chunk.split("[")[1].rstrip("]").split(", ")]
+            if previous is not None:
+                assert all(a <= b for a, b in zip(row, previous))
+            previous = row
+        assert previous is not None
+        expected_final = [dist[v] if dist[v] != math.inf else math.inf
+                          for v in range(n)]
+        assert all(a == b for a, b in zip(previous, expected_final))

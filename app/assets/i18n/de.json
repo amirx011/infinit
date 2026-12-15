@@ -3603,5 +3603,6 @@
  "topic.choice.gf_rational": "Rationale erzeugende Funktion",
  "topic.choice.gf_convolution": "Faltung",
  "topic.choice.ogf": "Gewöhnlich",
- "topic.choice.egf": "Exponentiell"
+ "topic.choice.egf": "Exponentiell",
+ "topic.choice.order": "DFS-Reihenfolge & DAG"
 }

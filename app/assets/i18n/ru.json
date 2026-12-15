@@ -3603,5 +3603,6 @@
  "topic.choice.gf_rational": "Рациональная производящая функция",
  "topic.choice.gf_convolution": "Свёртка",
  "topic.choice.ogf": "Обычная",
- "topic.choice.egf": "Экспоненциальная"
+ "topic.choice.egf": "Экспоненциальная",
+ "topic.choice.order": "Порядок DFS и DAG"
 }
