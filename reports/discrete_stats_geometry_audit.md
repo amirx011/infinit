@@ -215,7 +215,7 @@ intent.
 | `discrete_quadratic_residue` | partial | `jacobiSymbol` only; no Tonelli–Shanks. |
 | `discrete_cf` | absent | — |
 | `discrete_rsa_toy` | absent | — |
-| `discrete_group` | absent | — |
+| `discrete_group` | **present** | Four tasks in `discrete_group`: Cayley tables for `Z_n`, `Z_n^*`, `S_n` and `D_n`; cycle parsing with order, sign, product and inverse; generated subgroups with left cosets, normality and Lagrange; and a table verifier that names the first failing axiom with a witness. Exported `Permutation`/`GroupTable` helpers with native tests and a SymPy oracle. |
 | `discrete_ring_field` | absent | — |
 | `discrete_coding` | absent | — |
 | `discrete_sets` | absent | — |

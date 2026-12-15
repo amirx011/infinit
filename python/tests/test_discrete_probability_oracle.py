@@ -21,6 +21,9 @@ import networkx as nx
 import numpy as np
 import pytest
 import sympy as sp
+from sympy.combinatorics import Permutation as SymPermutation
+from sympy.combinatorics import PermutationGroup
+from sympy.combinatorics.named_groups import DihedralGroup, SymmetricGroup
 from scipy import stats
 from scipy.optimize import brentq
 
@@ -1962,3 +1965,249 @@ def test_dijkstra_trace_matches_networkx(engine: Engine) -> None:
         expected_final = [dist[v] if dist[v] != math.inf else math.inf
                           for v in range(n)]
         assert all(a == b for a, b in zip(previous, expected_final))
+
+# --------------------------------------------------------- finite groups
+
+
+def _steps(result: dict) -> dict[str, str]:
+    return {step["title_key"]: (step.get("math") or {}).get("plain", "")
+            for step in result["steps"]}
+
+
+def _sympy_from_cycles(text: str, degree: int) -> SymPermutation:
+    """Cycle notation written 1-based, composed right to left."""
+    if text.strip() in ("", "()", "e", "id"):
+        return SymPermutation(list(range(degree)))
+    shared = 0
+    cycles = []
+    for body in re.findall(r"\(([^)]*)\)", text):
+        cycle = [int(token) - 1 for token in body.split()]
+        shared += len(cycle)
+        cycles.append(cycle)
+    if not cycles:
+        cycle = [int(token) - 1 for token in text.split()]
+        shared = len(cycle)
+        cycles = [cycle]
+    assert len(set(point for cycle in cycles for point in cycle)) == shared
+    return SymPermutation(cycles, size=degree)
+
+
+def _notation(permutation: SymPermutation) -> str:
+    cycles = permutation.cyclic_form
+    if not cycles:
+        return "()"
+    return "".join("(" + " ".join(str(point + 1) for point in cycle) + ")"
+                   for cycle in cycles)
+
+
+@pytest.mark.parametrize("degree,written", [
+    (3, "(1 2 3)"),
+    (4, "(1 2)(3 4)"),
+    (4, "(1 3)"),
+    (5, "(1 4 2)(3 5)"),
+    (3, "()"),
+    (4, "2 3 4 1"),
+])
+def test_group_permutation_matches_sympy(engine: Engine, degree: int,
+                                         written: str) -> None:
+    result = topic(engine, "discrete_group", task="permutation", n=degree,
+                   perm=written, perm2="(1 2)")
+    check(result)
+    reference = _sympy_from_cycles(written, degree)
+    steps = _steps(result)
+    assert text_of(result) == "%s: order %d, %s" % (
+        written, reference.order(),
+        "even" if reference.signature() == 1 else "odd")
+    assert steps["step.title.discrete_permutation_cycles"].startswith(
+        "cycles: " + _notation(reference))
+
+    second = _sympy_from_cycles("(1 2)", degree)
+    # SymPy multiplies left to right, so the right factor acts first.
+    product = second * reference
+    assert _notation(product) in steps["step.title.discrete_permutation_composition"]
+    inverse = reference ** -1
+    assert steps["step.title.discrete_permutation_inverse"] == (
+        "inverse: " + _notation(inverse))
+
+    # The printed order is the true order, not merely a multiple of it.
+    identity = SymPermutation(list(range(degree)))
+    assert reference ** reference.order() == identity
+    for prime in sp.factorint(reference.order()):
+        assert reference ** (reference.order() // prime) != identity
+
+
+@pytest.mark.parametrize("family,parameter", [
+    ("zn", 4), ("zn", 7), ("zn", 12),
+    ("znstar", 8), ("znstar", 7), ("znstar", 12),
+])
+def test_group_cayley_table_matches_modular_arithmetic(
+        engine: Engine, family: str, parameter: int) -> None:
+    result = topic(engine, "discrete_group", task="cayley", family=family,
+                   n=parameter)
+    check(result)
+    steps = _steps(result)
+    lines = steps["step.title.discrete_cayley_table"].splitlines()
+    labels = [line.split(" | ")[0] for line in lines]
+    order = len(labels)
+    if family == "zn":
+        members = list(range(parameter))
+    else:
+        members = [value for value in range(1, parameter)
+                   if math.gcd(value, parameter) == 1]
+    assert len(members) == order
+    assert labels == [str(value) for value in members]
+    for i, row in enumerate(lines):
+        cells = row.split(" | ", 1)[1].split(" ")
+        assert len(cells) == order
+        for j, cell in enumerate(cells):
+            assert cell == str((members[i] + members[j]) % parameter
+                               if family == "zn"
+                               else (members[i] * members[j]) % parameter)
+
+    orders = [int(chunk.rsplit(":", 1)[1])
+              for chunk in steps["step.title.discrete_group_orders"].split(", ")]
+    # Recompute every element order from the group itself.
+    for label, reported in zip(labels, orders):
+        value, power = int(label), int(label) % parameter
+        if family == "zn":
+            steps_needed = parameter // math.gcd(value, parameter) if value else 1
+            assert reported == steps_needed
+        else:
+            current, count = value, 1
+            while current % parameter != 1:
+                current = (current * value) % parameter
+                count += 1
+            assert reported == count
+
+
+@pytest.mark.parametrize("family,parameter", [
+    ("sn", 3), ("sn", 4), ("dn", 3), ("dn", 4), ("dn", 6),
+])
+def test_group_structure_matches_sympy(engine: Engine, family: str,
+                                      parameter: int) -> None:
+    result = topic(engine, "discrete_group", task="cayley", family=family,
+                   n=parameter)
+    check(result)
+    group = SymmetricGroup(parameter) if family == "sn" else DihedralGroup(parameter)
+    reference = sorted(element.order() for element in group.elements)
+    steps = _steps(result)
+    orders = [int(chunk.rsplit(":", 1)[1])
+              for chunk in steps["step.title.discrete_group_orders"].split(", ")]
+    assert sorted(orders) == reference
+    assert ("abelian" if group.is_abelian else "non-abelian") in text_of(result)
+    cyclic = any(element.order() == group.order()
+                 for element in group.elements)
+    assert ("cyclic" if cyclic else "not cyclic") in text_of(result)
+    if cyclic:
+        generators = [element for element in group.elements
+                      if element.order() == group.order()]
+        assert any(_notation(generator) in text_of(result)
+                   for generator in generators)
+
+
+@pytest.mark.parametrize("family,parameter,written", [
+    ("zn", 8, "2"),
+    ("zn", 12, "4"),
+    ("sn", 3, "(1 2)"),
+    ("sn", 4, "(1 2)"),
+    ("dn", 4, "r"),
+    ("dn", 4, "s"),
+])
+def test_group_subgroup_and_cosets_match_sympy(engine: Engine, family: str,
+                                               parameter: int,
+                                               written: str) -> None:
+    result = topic(engine, "discrete_group", task="subgroup", family=family,
+                   n=parameter, gens=written)
+    check(result)
+
+    if family == "zn":
+        generator = int(written)
+        reference = sorted({(k * generator) % parameter
+                            for k in range(parameter)})
+        index = parameter // len(reference)
+        assert text_of(result) == "<%s> = %s: order %d, index %d" % (
+            written, "{" + ", ".join(str(value) for value in reference) + "}",
+            len(reference), index)
+        steps = _steps(result)
+        assert steps["step.title.discrete_group_lagrange"] == (
+            "|G| = %d = %d * %d" % (parameter, len(reference), index))
+        assert steps["step.title.discrete_subgroup_cosets"].endswith(
+            "normal subgroup")
+        return
+
+    if family == "sn":
+        group = SymmetricGroup(parameter)
+        element = _sympy_from_cycles(written, parameter)
+    else:
+        group = DihedralGroup(parameter)
+        element = group.generators[0] if written == "r" else group.generators[1]
+    subgroup = PermutationGroup([element])
+    index = group.order() // subgroup.order()
+    assert "order %d, index %d" % (subgroup.order(), index) in text_of(result)
+    normal = subgroup.is_normal(group)
+    steps = _steps(result)
+    cosets = steps["step.title.discrete_subgroup_cosets"]
+    assert cosets.endswith("normal subgroup" if normal else "not normal")
+    assert len(cosets.split("; ")) == index + 1
+
+
+def _reference_is_group(rows: list[list[int]]) -> bool:
+    order = len(rows)
+    if any(len(row) != order for row in rows):
+        return False
+    if any(not 0 <= value < order for row in rows for value in row):
+        return False
+    for a in range(order):
+        for b in range(order):
+            for c in range(order):
+                if rows[rows[a][b]][c] != rows[a][rows[b][c]]:
+                    return False
+    identities = [e for e in range(order)
+                  if all(rows[e][x] == x and rows[x][e] == x
+                         for x in range(order))]
+    if len(identities) != 1:
+        return False
+    identity = identities[0]
+    return all(any(rows[a][b] == identity and rows[b][a] == identity
+                   for b in range(order)) for a in range(order))
+
+
+@pytest.mark.parametrize("rows", [
+    [[0, 1], [1, 0]],
+    [[0, 1, 2], [1, 2, 0], [2, 0, 1]],
+    [[0, 1, 2, 3], [1, 0, 3, 2], [2, 3, 0, 1], [3, 2, 1, 0]],
+    [[0, 0], [0, 1]],
+    [[0, 1], [0, 0]],
+    [[0, 1], [1, 2]],
+    [[0, 1, 2], [2, 0, 1], [1, 2, 0]],
+])
+def test_group_table_verifier_matches_brute_force(engine: Engine,
+                                                  rows: list[list[int]]) -> None:
+    written = "; ".join(",".join(str(value) for value in row) for row in rows)
+    result = topic(engine, "discrete_group", task="verify", table=written)
+    check(result)
+    if _reference_is_group(rows):
+        assert text_of(result).startswith("group of order %d" % len(rows))
+    else:
+        assert text_of(result).startswith("not a group: ")
+        assert "fails" in text_of(result)
+
+
+def test_group_refuses_invalid_input(engine: Engine) -> None:
+    for params in (
+        {"task": "cayley", "family": "sn", "n": 5},
+        {"task": "cayley", "family": "zn", "n": 13},
+        {"task": "cayley", "family": "dn", "n": 7},
+        {"task": "cayley", "family": "znstar", "n": 61},
+        {"task": "cayley", "family": "nope", "n": 4},
+        {"task": "permutation", "n": 3, "perm": "(1 4)"},
+        {"task": "permutation", "n": 3, "perm": "(1 1)"},
+        {"task": "permutation", "n": 3, "perm": "(1 2"},
+        {"task": "permutation", "n": 13, "perm": "(1 2)"},
+        {"task": "subgroup", "family": "zn", "n": 8, "gens": ""},
+        {"task": "subgroup", "family": "zn", "n": 8, "gens": "9"},
+        {"task": "verify", "table": "0,1;1"},
+        {"task": "verify", "table": "0,1;1,9"},
+        {"task": "nonsense"},
+    ):
+        assert not topic(engine, "discrete_group", **params)["ok"], params

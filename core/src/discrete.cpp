@@ -30,5 +30,6 @@ namespace {
 #include "discrete/logic.inc"
 #include "discrete/relations.inc"
 #include "discrete/graphs.inc"
+#include "discrete/groups.inc"
 } // namespace discrete
 } // namespace infinit

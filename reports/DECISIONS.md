@@ -1827,3 +1827,24 @@ increase, while the Python oracle repeats Dijkstra from scratch and compares the
 final row with `networkx.dijkstra_path_length` (and MST weight with
 `networkx.minimum_spanning_tree`). Prim keeps its growth order and must agree
 with Kruskal's weight. Reference: CLRS ch. 22–24.
+
+## D-158 — One group workbench covers Cayley tables, permutations, subgroups and table checking
+
+`discrete_group` is a single page with four tasks. `cayley` builds the table of
+`Z_n`, `Z_n^*`, `S_n` or `D_n` inside documented caps (`n <= 12`, units
+`<= 16`, `S_n` up to degree 4, `D_n` up to `n = 6`); the table is stored as
+index rows, so products are exact lookups and never floating point.
+`permutation` parses cycle notation (products compose right to left, as the
+textbook convention), and re-parses its own printed cycles, verifies the order
+is minimal against every prime divisor, and checks the sign against the parity
+of `degree - cycles`. `subgroup` closes a generator set under the table
+operation, lists the left cosets with a representative, reports normality and
+verifies Lagrange. `verify` takes a user table of `m <= 8` labels and names the
+first failing axiom with a concrete witness (a triple with two different
+bracketings, the missing inverse element, or the out-of-range product); the
+topic re-derives that witness independently. `Permutation`, `GroupTable`,
+`parsePermutationCycles`, `buildGroupTable`, `generatedSubgroup` and
+`verifyGroupTable` are exported and unit-tested, and the Python oracle compares
+cycle notation, orders, cosets and group recognition with SymPy
+`Permutation`/`PermutationGroup`. Reference: Dummit–Foote, *Abstract Algebra*,
+§1.1–1.4 and §3.1–3.2; Jacobson, *Basic Algebra I*, §1.3–1.4.

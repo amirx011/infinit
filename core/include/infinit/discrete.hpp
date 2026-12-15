@@ -457,5 +457,65 @@ int chromaticNumberSmall(int n, const std::vector<std::pair<int, int>>& edges,
 bool hasHamiltonianCycle(int n, const std::vector<std::pair<int, int>>& edges,
                          bool* out);
 
+// ---------------------------------------------------------------- groups
+
+// A permutation of 0..degree-1.  Cycle notation in the UI is 1-based.
+struct Permutation {
+    std::vector<int> image;
+};
+
+// Parses "(1 2 3)(4 5)" or a bare "1 2 3"; "()", "e" and "id" are the
+// identity.  Products are composed right to left, so "(1 2)(2 3)" is the
+// standard product.  Refuses a point outside 1..degree, a repeated point in
+// one cycle and unbalanced parentheses.
+bool parsePermutationCycles(const std::string& text, int degree,
+                            Permutation* out);
+// (left * right)(x) = left(right(x)).
+Permutation composePermutations(const Permutation& left,
+                                const Permutation& right);
+Permutation inversePermutation(const Permutation& permutation);
+bool permutationsEqual(const Permutation& a, const Permutation& b);
+// Nontrivial cycles in increasing order; "()" for the identity.
+std::string permutationCycleNotation(const Permutation& permutation);
+// Order and sign from the cycle type; +1 is even, -1 is odd.
+int permutationOrder(const Permutation& permutation);
+int permutationParity(const Permutation& permutation);
+
+// A finite group as a Cayley table: labels[i] is the printed element and
+// product[i][j] is the index of labels[i] * labels[j].
+struct GroupTable {
+    std::string family;
+    std::vector<std::string> labels;
+    std::vector<std::vector<int>> product;
+    int identity{0};
+    int parameter{0};
+    bool abelian{false};
+};
+
+// Families: "zn" (additive, 2..12), "znstar" (units, order at most 16),
+// "sn" (degree 1..4) and "dn" (2n symmetries, n 1..6).  A family outside its
+// cap is refused rather than truncated.
+bool buildGroupTable(const std::string& family, int parameter,
+                     GroupTable* out);
+bool groupIsAbelian(const GroupTable& table);
+// Least k >= 1 with element^k = identity.  False only for a malformed table.
+bool elementOrder(const GroupTable& table, int element, int* order);
+// Closure of the given generators under the operation, sorted by index.
+bool generatedSubgroup(const GroupTable& table,
+                       const std::vector<int>& generators,
+                       std::vector<int>* elements);
+
+// The first failing axiom of a user-supplied table, with a concrete witness.
+struct GroupAxiomWitness {
+    std::string axiom;
+    std::string witness;
+};
+
+// Checks closure, associativity, identity and inverses on a square table of
+// labels 0..m-1 (m <= 8).  On success `out` is the group table; otherwise
+// `failure` names the axiom and the elements that break it.
+bool verifyGroupTable(const std::vector<std::vector<int>>& rows,
+                      GroupTable* out, GroupAxiomWitness* failure);
+
 } // namespace discrete
 } // namespace infinit

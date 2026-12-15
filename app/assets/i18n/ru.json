@@ -3604,5 +3604,20 @@
  "topic.choice.gf_convolution": "Свёртка",
  "topic.choice.ogf": "Обычная",
  "topic.choice.egf": "Экспоненциальная",
- "topic.choice.order": "Порядок DFS и DAG"
+ "topic.choice.order": "Порядок DFS и DAG",
+ "topic.discrete_group.title": "Группы и перестановки",
+ "topic.discrete_group.blurb": "Таблицы Кэли для Z_n, групп единиц, S_n и D_n, с цикловой записью, порядками элементов, подгруппами, смежными классами и проверкой таблицы.",
+ "topic.field.family": "Семейство групп",
+ "topic.field.perm": "Перестановка (цикловая запись)",
+ "topic.field.perm2": "Вторая перестановка",
+ "topic.field.gens": "Образующие (метки или номера с 1)",
+ "topic.field.cayley": "Строки таблицы (элементы 0..m-1)",
+ "topic.choice.cayley": "Таблица Кэли",
+ "topic.choice.permutation": "Цикловая запись",
+ "topic.choice.subgroup": "Подгруппа и смежные классы",
+ "topic.choice.verify": "Проверить таблицу",
+ "topic.choice.zn": "Z_n (циклическая)",
+ "topic.choice.znstar": "Z_n^* (единицы)",
+ "topic.choice.sn": "S_n (симметрическая)",
+ "topic.choice.dn": "D_n (диэдральная)"
 }

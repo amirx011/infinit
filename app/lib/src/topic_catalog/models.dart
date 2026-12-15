@@ -241,6 +241,20 @@ const _genfuncKindChoices = [
   TopicChoice('egf', 'topic.choice.egf'),
 ];
 
+const _groupTaskChoices = [
+  TopicChoice('cayley', 'topic.choice.cayley'),
+  TopicChoice('permutation', 'topic.choice.permutation'),
+  TopicChoice('subgroup', 'topic.choice.subgroup'),
+  TopicChoice('verify', 'topic.choice.verify'),
+];
+
+const _groupFamilyChoices = [
+  TopicChoice('zn', 'topic.choice.zn'),
+  TopicChoice('znstar', 'topic.choice.znstar'),
+  TopicChoice('sn', 'topic.choice.sn'),
+  TopicChoice('dn', 'topic.choice.dn'),
+];
+
 const _stirlingKindChoices = [
   TopicChoice('second', 'topic.choice.second_kind'),
   TopicChoice('first', 'topic.choice.first_kind'),

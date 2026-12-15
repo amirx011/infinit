@@ -863,6 +863,7 @@ _DrawerEntry _discreteGroup(L10n l10n) {
       link(260, Icons.percent_rounded, 'topic.discrete_phi.title'),
       link(264, Icons.sync_alt_rounded, 'topic.discrete_gcd.title'),
       link(265, Icons.functions_rounded, 'topic.discrete_genfunc.title'),
+      link(266, Icons.groups_rounded, 'topic.discrete_group.title'),
       link(261, Icons.account_tree_rounded, 'topic.discrete_relation.title'),
     ],
   );

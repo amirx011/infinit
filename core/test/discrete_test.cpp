@@ -938,6 +938,200 @@ static void testGraphs() {
            "Hamiltonian search refuses more than twenty vertices");
 }
 
+static int indexOfLabel(const GroupTable& table, const std::string& label) {
+    for (std::size_t i = 0; i < table.labels.size(); ++i)
+        if (table.labels[i] == label) return static_cast<int>(i);
+    return -1;
+}
+
+static void testGroups() {
+    // ------------------------------------------------------- permutations
+    Permutation permutation;
+    expect(parsePermutationCycles("(1 2 3)", 3, &permutation),
+           "a 3-cycle parses");
+    expect(permutation.image == std::vector<int>({1, 2, 0}),
+           "the 3-cycle image is 1 -> 2 -> 3 -> 1");
+    expect(permutationCycleNotation(permutation) == "(1 2 3)",
+           "the cycle notation round-trips");
+    expectEq(permutationOrder(permutation), 3, "a 3-cycle has order 3");
+    expectEq(permutationParity(permutation), 1, "a 3-cycle is even");
+
+    Permutation two;
+    expect(parsePermutationCycles("(1 2)", 3, &two), "a transposition parses");
+    expectEq(permutationOrder(two), 2, "a transposition has order 2");
+    expectEq(permutationParity(two), -1, "a transposition is odd");
+
+    Permutation doubleTransposition;
+    expect(parsePermutationCycles("(1 2)(3 4)", 4, &doubleTransposition),
+           "a product of disjoint transpositions parses");
+    expectEq(permutationOrder(doubleTransposition), 2,
+             "two disjoint transpositions have order 2");
+    expectEq(permutationParity(doubleTransposition), 1,
+             "two transpositions are even");
+
+    Permutation identity;
+    expect(parsePermutationCycles("()", 4, &identity), "the identity parses");
+    expect(permutationCycleNotation(identity) == "()",
+           "the identity prints as ()");
+    expectEq(permutationOrder(identity), 1, "the identity has order 1");
+
+    Permutation bare;
+    expect(parsePermutationCycles("2 3 1", 3, &bare),
+           "a bare cycle parses");
+    expect(permutationsEqual(bare, permutation),
+           "a bare cycle matches its parenthesised form");
+
+    // (1 2) * (2 3) = (1 2 3) with right-to-left composition.
+    const Permutation composed = composePermutations(two, [&] {
+        Permutation other;
+        parsePermutationCycles("(2 3)", 3, &other);
+        return other;
+    }());
+    expect(permutationCycleNotation(composed) == "(1 2 3)",
+           "the composition is (1 2 3)");
+    expect(permutationCycleNotation(composePermutations(two, two)) == "()",
+           "a transposition squared is the identity");
+    expect(permutationCycleNotation(inversePermutation(permutation)) ==
+               "(1 3 2)",
+           "the inverse of (1 2 3) is (1 3 2)");
+    expect(permutationCycleNotation(
+               composePermutations(permutation,
+                                   inversePermutation(permutation))) == "()",
+           "a permutation times its inverse is the identity");
+
+    // Non-disjoint cycles are composed right to left as written.
+    Permutation product;
+    expect(parsePermutationCycles("(1 2)(2 3)", 3, &product),
+           "non-disjoint cycles parse as a product");
+    expect(permutationCycleNotation(product) == "(1 2 3)",
+           "the written product matches (1 2 3)");
+
+    Permutation rejected;
+    expect(!parsePermutationCycles("(1 4)", 3, &rejected),
+           "a point outside the degree is refused");
+    expect(!parsePermutationCycles("(1 1)", 3, &rejected),
+           "a repeated point is refused");
+    expect(!parsePermutationCycles("(1 2", 3, &rejected),
+           "an unbalanced cycle is refused");
+    expect(!parsePermutationCycles("(1 2)", 13, &rejected),
+           "a degree above twelve is refused");
+
+    // ------------------------------------------------------- Cayley tables
+    GroupTable table;
+    expect(buildGroupTable("zn", 4, &table), "Z_4 builds");
+    expect(table.labels.size() == 4 && table.labels[0] == "0" &&
+               table.labels[3] == "3",
+           "Z_4 has the labels 0..3");
+    expect(table.identity == 0 && table.product[3][2] == 1,
+           "3 + 2 = 1 in Z_4");
+    expect(table.abelian, "Z_4 is abelian");
+    int order = 0;
+    expect(elementOrder(table, 3, &order) && order == 4,
+           "3 has order 4 in Z_4");
+    expect(elementOrder(table, 2, &order) && order == 2,
+           "2 has order 2 in Z_4");
+
+    expect(buildGroupTable("znstar", 8, &table), "Z_8^* builds");
+    expect(table.labels.size() == 4 && table.labels[0] == "1" &&
+               table.labels[3] == "7",
+           "the units of Z_8 are 1, 3, 5, 7");
+    expect(table.abelian && table.identity == 0,
+           "Z_8^* is abelian with identity 1");
+    bool allTwo = true;
+    for (int element = 1; element < 4; ++element)
+        if (!elementOrder(table, element, &order) || order != 2)
+            allTwo = false;
+    expect(allTwo, "every non-identity unit of Z_8 has order 2");
+
+    expect(buildGroupTable("sn", 3, &table), "S_3 builds");
+    expect(table.labels.size() == 6 && table.labels[0] == "()",
+           "S_3 has six elements and the identity first");
+    expect(!table.abelian, "S_3 is non-abelian");
+    const int transpositionIndex = indexOfLabel(table, "(1 2)");
+    const int cycleIndex = indexOfLabel(table, "(1 2 3)");
+    expect(transpositionIndex > 0 && cycleIndex > 0,
+           "the cycle labels are found");
+    expect(elementOrder(table, transpositionIndex, &order) && order == 2,
+           "(1 2) has order 2");
+    expect(elementOrder(table, cycleIndex, &order) && order == 3,
+           "(1 2 3) has order 3");
+
+    expect(buildGroupTable("dn", 4, &table), "D_4 builds");
+    expect(table.labels.size() == 8 && table.labels[0] == "e" &&
+               table.labels[1] == "r",
+           "D_4 has the rotation and reflection labels");
+    expect(!table.abelian, "D_4 is non-abelian");
+    expect(elementOrder(table, 1, &order) && order == 4, "r has order 4");
+    expect(elementOrder(table, 4, &order) && order == 2, "s has order 2");
+    expect(table.product[4][1] == 5,
+           "s * r = s r in D_4");
+    expect(table.product[1][4] == 7,
+           "r * s = s r^3 in D_4");
+
+    expect(!buildGroupTable("sn", 5, &table),
+           "S_5 is refused by the table cap");
+    expect(!buildGroupTable("znstar", 61, &table),
+           "a unit group above sixteen elements is refused");
+    expect(!buildGroupTable("dn", 7, &table),
+           "D_7 is refused by the table cap");
+    expect(!buildGroupTable("zn", 13, &table),
+           "Z_13 is refused by the table cap");
+    expect(!buildGroupTable("cyclic", 4, &table), "an unknown family is refused");
+
+    // Subgroups and cosets.
+    std::vector<int> subgroup;
+    expect(generatedSubgroup(table, {1}, &subgroup),
+           "the subgroup generated by r runs");
+    expect(subgroup == std::vector<int>({0, 1, 2, 3}),
+           "r generates the rotation subgroup of D_4");
+    expect(generatedSubgroup(table, {1, 4}, &subgroup) &&
+               subgroup.size() == 8,
+           "r and s generate all of D_4");
+    expect(!generatedSubgroup(table, {9}, &subgroup),
+           "an out-of-range generator is refused");
+    expect(!generatedSubgroup(table, {}, &subgroup),
+           "an empty generator list is refused");
+
+    expect(buildGroupTable("zn", 8, &table), "Z_8 builds");
+    expect(generatedSubgroup(table, {2}, &subgroup) &&
+               subgroup == std::vector<int>({0, 2, 4, 6}),
+           "2 generates {0, 2, 4, 6} in Z_8");
+
+    // ------------------------------------------------- axiom verification
+    GroupAxiomWitness failure;
+    expect(verifyGroupTable({{0, 1}, {1, 0}}, &table, &failure),
+           "the two-element table is a group");
+    expect(table.identity == 0 && table.abelian,
+           "Z_2 has identity 0 and is abelian");
+    expect(verifyGroupTable({{0}}, &table, &failure),
+           "the one-element table is a group");
+    expect(verifyGroupTable({{0, 1, 2}, {1, 2, 0}, {2, 0, 1}}, &table,
+                            &failure),
+           "the cyclic table of order three is a group");
+
+    expect(!verifyGroupTable({{0, 1}, {0, 0}}, &table, &failure) &&
+               failure.axiom == "associativity",
+           "a non-associative table reports associativity");
+    expect(failure.witness.find("*") != std::string::npos,
+           "the associativity witness names the triple");
+    expect(!verifyGroupTable({{0, 0}, {0, 1}}, &table, &failure) &&
+               failure.axiom == "inverse",
+           "a table with a missing inverse reports it");
+    expect(!verifyGroupTable({{0, 0}, {0, 0}}, &table, &failure) &&
+               failure.axiom == "identity",
+           "a table without an identity reports it");
+    expect(!verifyGroupTable({{0, 1}, {1, 2}}, &table, &failure) &&
+               failure.axiom == "closure",
+           "an entry outside the labels reports closure");
+    expect(!verifyGroupTable({{0, 1}, {1}}, &table, &failure) &&
+               failure.axiom.empty(),
+           "a non-square table is refused");
+    expect(!verifyGroupTable(std::vector<std::vector<int>>(9,
+                                std::vector<int>(9, 0)),
+                             &table, &failure),
+           "a table above eight elements is refused");
+}
+
 int main() {
     testCombinatorics();
     testNumberTheory();
@@ -946,6 +1140,7 @@ int main() {
     testRelations();
     testGraphSizeGuards();
     testGraphs();
+    testGroups();
     if (failures == 0) {
         std::cout << "discrete_test: all checks passed\n";
         return 0;

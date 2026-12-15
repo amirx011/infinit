@@ -5,7 +5,7 @@ four fallback catalogues never show a raw key because missing values resolve to
 English, but they lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,572 such keys today (6,288 strings over four
+   English value. There are 1,609 such keys today (6,436 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
    catalogues translate the main UI, but 1,975 to 2,014 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,178 keys).
+- `en.json` — source language (5,230 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,10 +28,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 3,606 | 1,572 | 2,011 |
-| `es` | 3,606 | 1,572 | 1,987 |
-| `fr` | 3,606 | 1,572 | 2,016 |
-| `ru` | 3,606 | 1,572 | 1,973 |
+| `de` | 3,621 | 1,609 | 2,011 |
+| `es` | 3,621 | 1,609 | 1,987 |
+| `fr` | 3,621 | 1,609 | 2,016 |
+| `ru` | 3,621 | 1,609 | 1,973 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,
@@ -40,7 +40,7 @@ smaller groups. The geometry tool pages and the global surface module add
 topic, field, choice, step, check, warning and error strings to the same
 groups.
 
-The 1,572 missing keys are the work of recent UI work: shell, the calculator
+The 1,609 missing keys are the work of recent UI work: shell, the calculator
 input, result actions, method names and reasons, curriculum topics, Persian
 numerals and the geometry campaign tool pages. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -708,3 +708,4 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `step.title.discrete_dfs_times` `step.title.discrete_edge_classes` `step.title.discrete_topological` `step.title.discrete_cycle` `step.title.discrete_scc` `step.note.discrete_dfs_times` `step.note.discrete_edge_classes` `step.note.discrete_topological` `step.note.discrete_cycle` `step.note.discrete_scc` `check.discrete_dfs_times` `check.discrete_edge_classes` `check.discrete_topological` `check.discrete_scc` `warning.discrete_graph_cycle`
 `step.title.discrete_kruskal_rounds` `step.note.discrete_kruskal_rounds` `check.discrete_kruskal_rounds`
 `step.title.discrete_dijkstra_rounds` `step.note.discrete_dijkstra_rounds` `check.discrete_dijkstra_rounds`
+`step.title.discrete_permutation_cycles` `step.title.discrete_permutation_order` `step.title.discrete_permutation_composition` `step.title.discrete_permutation_inverse` `step.title.discrete_cayley_table` `step.title.discrete_group_orders` `step.title.discrete_group_structure` `step.title.discrete_group_axiom_failure` `step.title.discrete_subgroup_elements` `step.title.discrete_subgroup_cosets` `step.title.discrete_group_lagrange` `step.note.discrete_permutation_cycles` `step.note.discrete_permutation_order` `step.note.discrete_permutation_composition` `step.note.discrete_permutation_inverse` `step.note.discrete_cayley_table` `step.note.discrete_group_orders` `step.note.discrete_group_structure` `step.note.discrete_group_axiom_failure` `step.note.discrete_subgroup_elements` `step.note.discrete_subgroup_cosets` `step.note.discrete_group_lagrange` `check.discrete_permutation_cycles` `check.discrete_permutation_order` `check.discrete_permutation_parity` `check.discrete_permutation_composition` `check.discrete_permutation_inverse` `check.discrete_cayley_latin` `check.discrete_group_identity` `check.discrete_group_inverses` `check.discrete_group_associative` `check.discrete_group_lagrange` `check.discrete_group_witness` `check.discrete_subgroup_closed` `check.discrete_subgroup_identity` `check.discrete_subgroup_inverse` `check.discrete_subgroup_cosets`

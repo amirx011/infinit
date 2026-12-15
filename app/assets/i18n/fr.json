@@ -3604,5 +3604,20 @@
  "topic.choice.gf_convolution": "Produit de convolution",
  "topic.choice.ogf": "Ordinaire",
  "topic.choice.egf": "Exponentielle",
- "topic.choice.order": "Ordre DFS et DAG"
+ "topic.choice.order": "Ordre DFS et DAG",
+ "topic.discrete_group.title": "Groupes et permutations",
+ "topic.discrete_group.blurb": "Tables de Cayley pour Z_n, les groupes d'unités, S_n et D_n, avec notation cyclique, ordres des éléments, sous-groupes, classes à gauche et un vérificateur de table.",
+ "topic.field.family": "Famille de groupes",
+ "topic.field.perm": "Permutation (notation cyclique)",
+ "topic.field.perm2": "Seconde permutation",
+ "topic.field.gens": "Générateurs (étiquettes ou indices à partir de 1)",
+ "topic.field.cayley": "Lignes de la table (entrées 0..m-1)",
+ "topic.choice.cayley": "Table de Cayley",
+ "topic.choice.permutation": "Notation cyclique",
+ "topic.choice.subgroup": "Sous-groupe et classes à gauche",
+ "topic.choice.verify": "Vérifier une table",
+ "topic.choice.zn": "Z_n (cyclique)",
+ "topic.choice.znstar": "Z_n^* (unités)",
+ "topic.choice.sn": "S_n (symétrique)",
+ "topic.choice.dn": "D_n (diédral)"
 }

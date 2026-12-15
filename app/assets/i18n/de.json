@@ -3604,5 +3604,20 @@
  "topic.choice.gf_convolution": "Faltung",
  "topic.choice.ogf": "Gewöhnlich",
  "topic.choice.egf": "Exponentiell",
- "topic.choice.order": "DFS-Reihenfolge & DAG"
+ "topic.choice.order": "DFS-Reihenfolge & DAG",
+ "topic.discrete_group.title": "Gruppen und Permutationen",
+ "topic.discrete_group.blurb": "Cayley-Tafeln für Z_n, die Einheitengruppen, S_n und D_n, mit Zyklenschreibweise, Elementordnungen, Untergruppen, Nebenklassen und einem Tafelprüfer.",
+ "topic.field.family": "Gruppenfamilie",
+ "topic.field.perm": "Permutation (Zyklenschreibweise)",
+ "topic.field.perm2": "Zweite Permutation",
+ "topic.field.gens": "Erzeuger (Labels oder Indizes ab 1)",
+ "topic.field.cayley": "Tafelzeilen (Einträge 0..m-1)",
+ "topic.choice.cayley": "Cayley-Tafel",
+ "topic.choice.permutation": "Zyklenschreibweise",
+ "topic.choice.subgroup": "Untergruppe und Nebenklassen",
+ "topic.choice.verify": "Tafel prüfen",
+ "topic.choice.zn": "Z_n (zyklisch)",
+ "topic.choice.znstar": "Z_n^* (Einheiten)",
+ "topic.choice.sn": "S_n (symmetrisch)",
+ "topic.choice.dn": "D_n (Diedergruppe)"
 }
