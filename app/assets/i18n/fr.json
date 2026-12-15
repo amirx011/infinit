@@ -3703,5 +3703,16 @@
  "topic.choice.reg_poly": "Polynôme",
  "topic.choice.reg_logistic": "Logistique",
  "topic.field.predictors": "Prédicteurs",
- "topic.field.response": "Réponse"
+ "topic.field.response": "Réponse",
+ "topic.geom_conic_properties.title": "Propriétés des coniques",
+ "topic.geom_conic_properties.blurb": "Foyers, directrices, latus rectum, polaire, tangentes issues d’un point et propriété de réflexion de l’ellipse, de l’hyperbole, de la parabole et du cercle ; les éléments métriques sont numériques, la polaire et les tangentes restent exactes pour des données rationnelles.",
+ "topic.choice.conic_elements": "Éléments",
+ "topic.choice.conic_polar": "Polaire",
+ "topic.choice.conic_tangents": "Tangentes issues d’un point",
+ "topic.choice.conic_reflection": "Réflexion",
+ "topic.field.conic_d": "d",
+ "topic.field.conic_e": "e",
+ "topic.field.conic_f": "f",
+ "topic.field.point_x": "Abscisse",
+ "topic.field.point_y": "Ordonnée"
 }

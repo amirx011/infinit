@@ -3124,3 +3124,177 @@ def test_numeric_geometry_refuses_free_symbols(engine: Engine) -> None:
     # pi is a numeric constant and stays accepted.
     constant = topic(engine, "geom_convex_hull", points="0,0; pi,0; 0,pi")
     assert_checks(constant)
+
+
+# ------------------------------------------------------- conic properties
+
+CX, CY = sp.symbols("x y", real=True)
+
+
+def conic_line(entry: str) -> sp.Expr:
+    """Parse a printed line ``a x + b y + c = 0`` into a SymPy expression."""
+    body = entry.rsplit(" = 0", 1)[0]
+    for separator in (" = ", ": ", "~ "):
+        if separator in body:
+            body = body.split(separator, 1)[1]
+    body = body.replace("^", "**")
+    body = re.sub(r"\)\s*([xy])\b", r")*\1", body)
+    body = re.sub(r"(?<=\d)\s+([xy])\b", r"*\1", body)
+    return sp.sympify(body, locals={"x": CX, "y": CY})
+
+
+def conic_point(entry: str) -> tuple[float, float]:
+    body = entry.split("~", 1)[1].strip()
+    first, second = body.strip("()").split(",")
+    return float(first), float(second)
+
+
+def test_conic_properties_elements_match_sympy(engine: Engine) -> None:
+    native = topic(
+        engine, "geom_conic_properties", a=1, b=0, c=4, d=0, e=0, f=-4,
+    )
+    assert_checks(native)
+    assert len(native["steps"]) >= 5
+    assert not native["closed_form"]
+    # x^2/4 + y^2 = 1 has a = 2, b = 1.
+    a, b = sp.Integer(2), sp.Integer(1)
+    eccentricity = sp.sqrt(1 - b**2 / a**2)
+    assert eccentricity == sp.sqrt(3) / 2
+    assert abs(native["numeric_value"] - float(eccentricity)) < 1e-8
+    f = functions(native)
+    assert f["latus rectum"] == "latus rectum = 1"
+    left = conic_point(next(e for e in native["functions"]
+                            if e.startswith("focus_1")))
+    right = conic_point(next(e for e in native["functions"]
+                             if e.startswith("focus_2")))
+    assert abs(left[0] + float(sp.sqrt(3))) < 1e-5
+    assert abs(right[0] - float(sp.sqrt(3))) < 1e-5
+    assert left[1] == 0 and right[1] == 0
+    directrix_step = next(
+        step for step in native["steps"]
+        if step["title_key"] == "step.title.geom_conic_props_directrix")
+    first_directrix = directrix_step["math"]["plain"].split("; ")[0]
+    directrix = sp.solve(conic_line(first_directrix), CX)
+    assert abs(float(directrix[0]) + float(4 / sp.sqrt(3))) < 1e-4
+
+    parabola = topic(
+        engine, "geom_conic_properties", a=0, b=0, c=1, d=-4, e=0, f=0,
+    )
+    assert_checks(parabola)
+    pf = functions(parabola)
+    assert any(e == "focus_1 ~ (1, 0)" for e in parabola["functions"])
+    assert pf["latus rectum"] == "latus rectum = 4"
+    assert pf["eccentricity"] == "eccentricity = 1"
+    directrix_step = next(
+        step for step in parabola["steps"]
+        if step["title_key"] == "step.title.geom_conic_props_directrix")
+    directrix = sp.solve(conic_line(directrix_step["math"]["plain"]), CX)
+    assert directrix == [-1]
+
+
+def test_conic_polar_matches_sympy(engine: Engine) -> None:
+    A, B, C, D, E, F = 1, 0, 4, 0, 0, -4
+    x0, y0 = sp.Integer(3), sp.Integer(0)
+    native = topic(
+        engine, "geom_conic_properties", a=A, b=B, c=C, d=D, e=E, f=F,
+        task="polar", px=3, py=0,
+    )
+    assert_checks(native)
+    expected = sp.expand(
+        A * x0 * CX + B * (x0 * CY + CX * y0) / 2 + C * y0 * CY
+        + D * (CX + x0) / 2 + E * (CY + y0) / 2 + F
+    )
+    got = conic_line(plain(native["solution"]))
+    assert sp.expand(got - expected) == 0
+    assert sp.expand(expected - (3 * CX - 4)) == 0
+    assert functions(native)["F(P)"] == "F(P) = 5"
+
+    tangent = topic(
+        engine, "geom_conic_properties", a=A, b=B, c=C, d=D, e=E, f=F,
+        task="polar", px=2, py=0,
+    )
+    assert_checks(tangent)
+    line = conic_line(plain(tangent["solution"]))
+    assert sp.expand(line - (2 * CX - 4)) == 0
+    assert sp.solve(line, CX) == [2]
+
+
+def test_conic_tangents_match_sympy(engine: Engine) -> None:
+    m = sp.symbols("m", real=True)
+    native = topic(
+        engine, "geom_conic_properties", a=1, b=0, c=4, d=0, e=0, f=-4,
+        task="tangents", px=3, py=0,
+    )
+    assert_checks(native)
+    assert plain(native["solution"]) == "2 tangent(s) from (3, 0)"
+    # A line through (3, 0) is y = m (x - 3); tangency means the discriminant
+    # of x^2 + 4 y^2 - 4 vanishes.
+    substituted = CX**2 + 4 * (m * (CX - 3)) ** 2 - 4
+    slopes = sp.solve(sp.discriminant(substituted, CX), m)
+    assert len(slopes) == 2
+    f = functions(native)
+    for index in (1, 2):
+        line = conic_line(f[f"tangent_{index}"])
+        assert sp.expand(line.subs({CX: 3, CY: 0})) == 0
+        direction = sp.solve(line, CY)
+        assert direction, line
+        slope = sp.diff(direction[0], CX)
+        assert any(sp.simplify(slope - value) == 0 for value in slopes)
+    assert sp.expand(conic_line(f["contact chord"]) - (3 * CX - 4)) == 0
+    centre = topic(
+        engine, "geom_conic_properties", a=1, b=0, c=4, d=0, e=0, f=-4,
+        task="tangents", px=0, py=0,
+    )
+    assert not centre["ok"]
+    assert centre["error_code"] == "geom_no_real_tangents"
+
+
+def test_conic_reflection_matches_sympy(engine: Engine) -> None:
+    native = topic(
+        engine, "geom_conic_properties", a=1, b=0, c=4, d=0, e=0, f=-4,
+        task="reflection", px=2, py=0,
+    )
+    assert_checks(native)
+    assert plain(native["solution"]) == (
+        "reflection at (2, 0): the ray leaves toward focus_2")
+    f = functions(native)
+    # SymPy reflection of the incoming direction about the tangent normal.
+    normal = sp.Matrix([4, 0])
+    focus_one = sp.Matrix([-sp.sqrt(3), 0])
+    focus_two = sp.Matrix([sp.sqrt(3), 0])
+    point = sp.Matrix([2, 0])
+    incident = (point - focus_one).normalized()
+    reflected = incident - 2 * incident.dot(normal) / normal.dot(normal) * normal
+    target = (focus_two - point).normalized()
+    assert sp.simplify(reflected - target) == sp.zeros(2, 1)
+    reported = f["reflected"].split(" = ")[1].strip("()").split(",")
+    assert [float(part) for part in reported] == [-1.0, 0.0]
+
+    parabola = topic(
+        engine, "geom_conic_properties", a=0, b=0, c=1, d=-4, e=0, f=0,
+        task="reflection", px=1, py=2,
+    )
+    assert_checks(parabola)
+    assert plain(parabola["solution"]) == (
+        "reflection at (1, 2): the ray leaves parallel to the axis")
+    assert functions(parabola)["reflected"] == "reflected = (1, 0)"
+
+    off = topic(
+        engine, "geom_conic_properties", a=1, b=0, c=4, d=0, e=0, f=-4,
+        task="reflection", px=0, py=0,
+    )
+    assert not off["ok"]
+    assert off["error_code"] == "geom_point_off_conic"
+
+
+def test_conic_properties_refuse_bad_input(engine: Engine) -> None:
+    unknown = topic(engine, "geom_conic_properties", task="bogus")
+    assert not unknown["ok"] and unknown["error_code"] == "geom_bad_data"
+    imaginary = topic(
+        engine, "geom_conic_properties", a=1, b=0, c=1, d=0, e=0, f=1,
+    )
+    assert not imaginary["ok"]
+    assert imaginary["error_code"] == "geom_degenerate_conic"
+    symbolic = topic(engine, "geom_conic_properties", a="sqrt(2)")
+    assert not symbolic["ok"]
+    assert symbolic["error_code"] == "geom_nonrational_coefficient"

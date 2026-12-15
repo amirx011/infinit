@@ -33,6 +33,7 @@ Result geomPhaseGeometryTopic(const TopicRequest& req);
 Result geomTransform2dTopic(const TopicRequest& req);
 Result geomTransform3dTopic(const TopicRequest& req);
 Result geomConicClassifyTopic(const TopicRequest& req);
+Result geomConicPropertiesTopic(const TopicRequest& req);
 Result geomQuadricClassifyTopic(const TopicRequest& req);
 Result geomQuadraticFormTopic(const TopicRequest& req);
 Result geomLeastSquaresFitTopic(const TopicRequest& req);

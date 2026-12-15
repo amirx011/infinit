@@ -909,6 +909,7 @@ _DrawerEntry _probabilityGroup(L10n l10n) {
       link(270, Icons.query_stats_rounded, 'topic.prob_estimation.title'),
       link(271, Icons.rule_rounded, 'topic.prob_tests_proportion.title'),
       link(272, Icons.multiline_chart_rounded, 'topic.prob_regression_multiple.title'),
+      link(273, Icons.architecture_rounded, 'topic.geom_conic_properties.title'),
     ],
   );
 }

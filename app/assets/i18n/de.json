@@ -3703,5 +3703,16 @@
  "topic.choice.reg_poly": "Polynom",
  "topic.choice.reg_logistic": "Logistisch",
  "topic.field.predictors": "Prädiktoren",
- "topic.field.response": "Zielgröße"
+ "topic.field.response": "Zielgröße",
+ "topic.geom_conic_properties.title": "Eigenschaften von Kegelschnitten",
+ "topic.geom_conic_properties.blurb": "Brennpunkte, Leitlinien, Latus rectum, Polare, Tangenten von einem Punkt und die Reflexionseigenschaft von Ellipse, Hyperbel, Parabel und Kreis; die metrischen Elemente sind numerisch, Polare und Tangenten bleiben bei rationalen Daten exakt.",
+ "topic.choice.conic_elements": "Elemente",
+ "topic.choice.conic_polar": "Polare",
+ "topic.choice.conic_tangents": "Tangenten von einem Punkt",
+ "topic.choice.conic_reflection": "Reflexion",
+ "topic.field.conic_d": "d",
+ "topic.field.conic_e": "e",
+ "topic.field.conic_f": "f",
+ "topic.field.point_x": "Abszisse",
+ "topic.field.point_y": "Ordinate"
 }

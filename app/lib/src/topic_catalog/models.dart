@@ -283,6 +283,13 @@ const _moreFamilyChoices = [
   TopicChoice('bivariate_normal', 'topic.choice.more_bivariate'),
 ];
 
+const _conicPropertyChoices = [
+  TopicChoice('elements', 'topic.choice.conic_elements'),
+  TopicChoice('polar', 'topic.choice.conic_polar'),
+  TopicChoice('tangents', 'topic.choice.conic_tangents'),
+  TopicChoice('reflection', 'topic.choice.conic_reflection'),
+];
+
 const _regressionTaskChoices = [
   TopicChoice('fit', 'topic.choice.reg_fit'),
   TopicChoice('tests', 'topic.choice.reg_tests'),

@@ -3703,5 +3703,16 @@
  "topic.choice.reg_poly": "Polinómico",
  "topic.choice.reg_logistic": "Logístico",
  "topic.field.predictors": "Predictores",
- "topic.field.response": "Respuesta"
+ "topic.field.response": "Respuesta",
+ "topic.geom_conic_properties.title": "Propiedades de las cónicas",
+ "topic.geom_conic_properties.blurb": "Focos, directrices, lado recto, recta polar, tangentes desde un punto y la propiedad de reflexión de la elipse, la hipérbola, la parábola y la circunferencia; los elementos métricos son numéricos y la polar y las tangentes siguen exactas con datos racionales.",
+ "topic.choice.conic_elements": "Elementos",
+ "topic.choice.conic_polar": "Recta polar",
+ "topic.choice.conic_tangents": "Tangentes desde un punto",
+ "topic.choice.conic_reflection": "Reflexión",
+ "topic.field.conic_d": "d",
+ "topic.field.conic_e": "e",
+ "topic.field.conic_f": "f",
+ "topic.field.point_x": "Abscisa",
+ "topic.field.point_y": "Ordenada"
 }

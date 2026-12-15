@@ -3479,6 +3479,183 @@ int main() {
                "a short face list is refused");
     }
 
+    // ------------------------------------------------- conic properties
+    {
+        // x^2/4 + y^2 = 1: e = sqrt(3)/2, two foci and two directrices.
+        TopicRequest req;
+        req.topic = "geom_conic_properties";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "4"},
+                    {"d", "0"}, {"e", "0"}, {"f", "-4"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the ellipse properties verify");
+        expect(r.steps.size() >= 5,
+               "the elements state the class, axes, foci, directrices and metric");
+        expect(r.hasNumeric && std::fabs(r.numericValue - std::sqrt(3.0) / 2.0) <
+                                  1e-8,
+               "the eccentricity is sqrt(3)/2");
+        expect(hasFn(r, "eccentricity = 0.866025") &&
+                   hasFn(r, "latus rectum = 1"),
+               "the eccentricity and latus rectum are reported");
+        expect(hasFnContaining(r, "focus_1 ~ (-1.73205, 0)"),
+               "the left focus sits at -sqrt(3)");
+        expect(hasCheck(r, "check.geom_conic_props_focus_directrix") &&
+                   hasCheck(r, "check.geom_conic_props_latus_rectum"),
+               "the focus-directrix and latus-rectum certificates hold");
+        expect(hasWarning(r, "warning.geom_conic_props_numeric"),
+               "the irrational elements are labelled numeric");
+        expect(!r.closedForm, "the metric elements are numeric, not closed form");
+    }
+
+    {
+        // y^2 = 4x: focus (1, 0), directrix x = -1, latus rectum 4.
+        TopicRequest req;
+        req.topic = "geom_conic_properties";
+        req.lang = "en";
+        req.strs = {{"a", "0"}, {"b", "0"}, {"c", "1"},
+                    {"d", "-4"}, {"e", "0"}, {"f", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the parabola properties verify");
+        expect(hasFn(r, "focus_1 ~ (1, 0)"), "the focus is (1, 0)");
+        expect(hasFn(r, "eccentricity = 1") && hasFn(r, "latus rectum = 4"),
+               "the parabola has e = 1 and latus rectum 4");
+        expect(hasCheck(r, "check.geom_conic_props_focus_directrix"),
+               "the parabola is the focus-directrix locus");
+    }
+
+    {
+        // x^2/4 + y^2 = 1 at P = (2, 0): the polar is the tangent x = 2.
+        TopicRequest req;
+        req.topic = "geom_conic_properties";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "4"},
+                    {"d", "0"}, {"e", "0"}, {"f", "-4"},
+                    {"task", "polar"}, {"px", "2"}, {"py", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.closedForm && r.verified, "the tangent polar verifies");
+        expect(r.solution && toPlain(r.solution) == "polar: 2 x - 4 = 0",
+               "the polar of (2, 0) is x = 2");
+        expect(hasCheck(r, "check.geom_conic_props_polar_tangent") &&
+                   hasCheck(r, "check.geom_conic_props_polar_incidence"),
+               "the gradient and the incidence identity certify the tangent");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_conic_properties";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "4"},
+                    {"d", "0"}, {"e", "0"}, {"f", "-4"},
+                    {"task", "polar"}, {"px", "3"}, {"py", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the off-conic polar verifies");
+        expect(r.solution && toPlain(r.solution) == "polar: 3 x - 4 = 0",
+               "the polar of (3, 0) is the chord 3x = 4");
+        expect(hasFn(r, "F(P) = 5"), "the point is outside the ellipse");
+    }
+
+    {
+        // Tangents from (3, 0) touch at (4/3, +-sqrt(5)/3).
+        TopicRequest req;
+        req.topic = "geom_conic_properties";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "4"},
+                    {"d", "0"}, {"e", "0"}, {"f", "-4"},
+                    {"task", "tangents"}, {"px", "3"}, {"py", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the tangents verify");
+        expect(r.solution && toPlain(r.solution) == "2 tangent(s) from (3, 0)",
+               "two tangents leave (3, 0)");
+        expect(hasFnContaining(r, "tangent_1 = ") &&
+                   hasFnContaining(r, "tangent_2 = "),
+               "both tangent lines are reported");
+        expect(hasCheck(r, "check.geom_conic_props_tangent_contact") &&
+                   hasCheck(r, "check.geom_conic_props_tangent_incidence") &&
+                   hasCheck(r, "check.geom_conic_props_tangent_discriminant"),
+               "the contact points and the double intersections certify both "
+               "tangents");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_conic_properties";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "4"},
+                    {"d", "0"}, {"e", "0"}, {"f", "-4"},
+                    {"task", "tangents"}, {"px", "0"}, {"py", "0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_no_real_tangents",
+               "the centre of an ellipse has no real tangents");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_conic_properties";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "4"},
+                    {"d", "0"}, {"e", "0"}, {"f", "-4"},
+                    {"task", "reflection"}, {"px", "2"}, {"py", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the reflection property verifies at (2, 0)");
+        expect(r.solution &&
+                   toPlain(r.solution) ==
+                       "reflection at (2, 0): the ray leaves toward focus_2",
+               "the ray from focus_1 reflects toward focus_2");
+        expect(hasCheck(r, "check.geom_conic_props_reflection") &&
+                   hasCheck(r, "check.geom_conic_props_reflection_angle"),
+               "the outgoing direction and the angle with the normal are checked");
+    }
+
+    {
+        // y^2 = 4x at (1, 2): the reflected ray is parallel to the axis.
+        TopicRequest req;
+        req.topic = "geom_conic_properties";
+        req.lang = "en";
+        req.strs = {{"a", "0"}, {"b", "0"}, {"c", "1"},
+                    {"d", "-4"}, {"e", "0"}, {"f", "0"},
+                    {"task", "reflection"}, {"px", "1"}, {"py", "2"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the parabola reflection verifies");
+        expect(r.solution && toPlain(r.solution) ==
+                                 "reflection at (1, 2): the ray leaves parallel "
+                                 "to the axis",
+               "a parabolic mirror sends the focal ray along the axis");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_conic_properties";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "4"},
+                    {"d", "0"}, {"e", "0"}, {"f", "-4"},
+                    {"task", "reflection"}, {"px", "0"}, {"py", "0"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_point_off_conic",
+               "the reflection property is only stated on the conic");
+    }
+
+    {
+        TopicRequest req;
+        req.topic = "geom_conic_properties";
+        req.lang = "en";
+        req.strs = {{"task", "bogus"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_bad_data",
+               "an unknown conic task is refused");
+    }
+
+    {
+        // x^2 + y^2 + 1 = 0 has no real points.
+        TopicRequest req;
+        req.topic = "geom_conic_properties";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "1"},
+                    {"d", "0"}, {"e", "0"}, {"f", "1"}};
+        const Result r = solveTopic(req);
+        expect(!r.ok && r.errorCode == "geom_degenerate_conic",
+               "an imaginary conic has no properties");
+    }
+
     {
         // An explicitly empty list is invalid input, not a request for the
         // workbench's demo points.

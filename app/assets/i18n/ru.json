@@ -3703,5 +3703,16 @@
  "topic.choice.reg_poly": "Полиномиальная",
  "topic.choice.reg_logistic": "Логистическая",
  "topic.field.predictors": "Предикторы",
- "topic.field.response": "Отклик"
+ "topic.field.response": "Отклик",
+ "topic.geom_conic_properties.title": "Свойства конических сечений",
+ "topic.geom_conic_properties.blurb": "Фокусы, директрисы, фокальная хорда, поляра, касательные из точки и свойство отражения эллипса, гиперболы, параболы и окружности; метрические элементы численные, а поляра и касательные остаются точными при рациональных данных.",
+ "topic.choice.conic_elements": "Элементы",
+ "topic.choice.conic_polar": "Поляра",
+ "topic.choice.conic_tangents": "Касательные из точки",
+ "topic.choice.conic_reflection": "Отражение",
+ "topic.field.conic_d": "d",
+ "topic.field.conic_e": "e",
+ "topic.field.conic_f": "f",
+ "topic.field.point_x": "Абсцисса",
+ "topic.field.point_y": "Ордината"
 }

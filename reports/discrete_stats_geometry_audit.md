@@ -252,7 +252,7 @@ intent.
 
 | Proposed id | Status | Where it lives / what is missing |
 | --- | --- | --- |
-| `geom_conic_properties` | partial | Conic classification already gives foci/directrix/eccentricity; no tangents/polar/reflection property. |
+| `geom_conic_properties` | present | Elements (foci, directrices, latus rectum, eccentricity, axes), exact polar line, tangents from a point with the chord of contact, and the reflection property. |
 | `geom_circle_advanced` | partial | `geom_circle_theorems` gives the radical centre; no power/inversion/Apollonius. |
 | `geom_isometries_2d` | partial | `geom_transform_2d` composes matrices, det/orientation/fixed points; no motion classification or glide. |
 | `geom_spherical` | absent | Only spherical coordinate conversion. |

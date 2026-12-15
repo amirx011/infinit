@@ -36,6 +36,7 @@ namespace {
 #include "geometry_lin/transform_3d.inc"
 #include "geometry_lin/numeric_svd.inc"
 #include "geometry_lin/conic.inc"
+#include "geometry_lin/conic_properties.inc"
 #include "geometry_lin/exact_rational.inc"
 #include "geometry_lin/quadric.inc"
 #include "geometry_lin/quadratic_form.inc"
@@ -50,6 +51,9 @@ Result geomTransform3dTopic(const TopicRequest& req) {
 }
 Result geomConicClassifyTopic(const TopicRequest& req) {
     return geomConicClassifyTopicImpl(req);
+}
+Result geomConicPropertiesTopic(const TopicRequest& req) {
+    return geomConicPropertiesTopicImpl(req);
 }
 Result geomQuadricClassifyTopic(const TopicRequest& req) {
     return geomQuadricClassifyTopicImpl(req);

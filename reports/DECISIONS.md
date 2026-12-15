@@ -2047,3 +2047,44 @@ deviance, odds ratios). Reference: Seber–Lee, *Linear Regression Analysis*,
 ch. 3–4; Hosmer–Lemeshow–Sturdivant, *Applied Logistic Regression*, ch. 1 and
 4; Montgomery–Peck–Vining, *Introduction to Linear Regression Analysis*, ch. 7
 and 9.
+
+## D-165 — Conic properties reuse the exact classification and keep the polar exact
+
+`geom_conic_properties` extends `geom_conic_classify` instead of repeating it:
+the type, the discriminant and the translation to the centre come from the
+same exact helpers, and the metric layer only adds what the classification
+never printed. The frame is computed once in `conicFrameOf`: for a central
+conic the centre solves the linear system `2A x + B y = -D`, `B x + 2C y = -E`,
+the quadratic part is diagonalised through the two eigenvalues
+`(tr ± hypot(A-C, B))/2`, and the semi-axes are `sqrt(-constant/lambda)`; a
+parabola uses the non-zero eigenvalue, the vertex shift and the focal
+parameter `p = -e/(4 lambda)`. All of this is floating point because a focus
+coordinate is irrational in general, so `elements` is `closedForm = false`
+and carries `warning.geom_conic_props_numeric` while the labels keep the `~`
+tilde the rest of the geometry phase uses for approximations.
+
+The projective layer stays exact. The polar of `P = (x0, y0)` is the symmetric
+bilinear form, with coefficients `A x0 + B y0/2 + D/2`, `B x0/2 + C y0 + E/2`
+and `D x0/2 + E y0/2 + F`; at a point of the conic it coincides with the
+tangent, and the certificate compares its normal with half the gradient of
+`F`, then checks `T(P, P) = F(P)` and the reciprocity `T(P, Q) = T(Q, P)` on two
+probe points. For `tangents` the chord of contact is that same polar, a point
+and a direction are read off it, and the restriction of the conic to the chord
+is solved by `solveQuadraticExact`, so rational contact points stay rational
+and irrational ones keep their radicals; each tangent is then the polar of its
+contact point. The certificate does not reuse the roots: it evaluates the
+conic at every contact point, substitutes `P` in every tangent, and requires
+zero discriminant for the restricted quadratic.
+
+`reflection` states the optical property at a rational point of the conic. The
+incoming direction comes from the first focus and is reflected about the
+gradient normal with `d' = d - 2 (d·n̂) n̂`; the certificate compares the angle
+with the normal on both sides and the direction of the outgoing ray against
+the focal target (the other focus for an ellipse, the far focus for a
+hyperbola, the axis direction for a parabola, the outward radius for a
+circle). A point that does not satisfy the conic equation within tolerance is
+`geom_point_off_conic`, a point with no real tangents is
+`geom_no_real_tangents`, an imaginary or degenerate conic is
+`geom_degenerate_conic`, and an unknown task is `geom_bad_data`. Reference:
+Brannan–Esplen–Gray, *Geometry*, ch. 3; Coxeter, *Introduction to Geometry*,
+ch. 6 and 8.

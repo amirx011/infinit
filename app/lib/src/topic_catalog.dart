@@ -4438,6 +4438,27 @@ final kTopicCatalog = <String, TopicSpec>{
       'unit quaternion (w, x, y, z)',
     ],
   ),
+  'geom_conic_properties': TopicSpec(
+    id: 'geom_conic_properties',
+    icon: Icons.architecture_rounded,
+    fields: [
+      _choiceFieldWithKey('task', 'elements', _conicPropertyChoices,
+                          'topic.field.task'),
+      _textFieldWithKey('a', '1', 'topic.field.a'),
+      _textFieldWithKey('b', '0', 'topic.field.b'),
+      _textFieldWithKey('c', '4', 'topic.field.c'),
+      _textFieldWithKey('d', '0', 'topic.field.conic_d'),
+      _textFieldWithKey('e', '0', 'topic.field.conic_e'),
+      _textFieldWithKey('f', '-4', 'topic.field.conic_f'),
+      _textFieldWithKey('px', '3', 'topic.field.point_x'),
+      _textFieldWithKey('py', '0', 'topic.field.point_y'),
+    ],
+    examples: [
+      'x^2/4 + y^2 = 1: e = 0.8660, latus rectum 1',
+      'polar of (3, 0): 3x = 4',
+      'tangents from (3, 0) touch at y = +-sqrt(5)/3',
+    ],
+  ),
   'geom_conic_classify': TopicSpec(
     id: 'geom_conic_classify',
     icon: Icons.adjust_rounded,

@@ -5,7 +5,7 @@ four fallback catalogues never show a raw key because missing values resolve to
 English, but they lag in two ways, both measured in `reports/i18n_audit.md`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,858 such keys today (7,432 strings over four
+   English value. There are 1,901 such keys today (7,604 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
    catalogues translate the main UI, but 1,975 to 2,014 sentences each are
@@ -19,7 +19,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,563 keys).
+- `en.json` — source language (5,617 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
   `Sauvola` (`scan.lab.*`).
@@ -28,10 +28,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 3,705 | 1,858 | 2,011 |
-| `es` | 3,705 | 1,858 | 1,987 |
-| `fr` | 3,705 | 1,858 | 2,016 |
-| `ru` | 3,705 | 1,858 | 1,973 |
+| `de` | 3,716 | 1,901 | 2,011 |
+| `es` | 3,716 | 1,901 | 1,987 |
+| `fr` | 3,716 | 1,901 | 2,016 |
+| `ru` | 3,716 | 1,901 | 1,973 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,
@@ -40,7 +40,7 @@ smaller groups. The geometry tool pages and the global surface module add
 topic, field, choice, step, check, warning and error strings to the same
 groups.
 
-The 1,858 missing keys are the work of recent UI work: shell, the calculator
+The 1,901 missing keys are the work of recent UI work: shell, the calculator
 input, result actions, method names and reasons, curriculum topics, Persian
 numerals and the geometry campaign tool pages. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -715,3 +715,4 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `step.title.prob_estimation_sample` `step.note.prob_estimation_sample` `step.title.prob_estimation_moments` `step.note.prob_estimation_moments` `step.title.prob_estimation_moments_check` `step.note.prob_estimation_moments_check` `step.title.prob_estimation_mle` `step.note.prob_estimation_mle` `step.title.prob_estimation_score` `step.note.prob_estimation_score` `step.title.prob_estimation_score_value` `step.note.prob_estimation_score_value` `step.title.prob_estimation_constant_sample` `step.note.prob_estimation_constant_sample` `step.title.prob_estimation_bias` `step.note.prob_estimation_bias` `step.title.prob_estimation_mse` `step.note.prob_estimation_mse` `step.title.prob_estimation_fisher` `step.note.prob_estimation_fisher` `step.title.prob_estimation_certificate` `step.note.prob_estimation_fisher_certificate` `step.note.prob_estimation_irregular_certificate` `step.title.prob_estimation_crlb` `step.note.prob_estimation_crlb` `step.title.prob_estimation_efficiency` `step.note.prob_estimation_efficiency` `step.note.prob_estimation_irregular_bound` `step.title.prob_estimation_statistic` `step.note.prob_estimation_statistic` `step.title.prob_estimation_factorisation` `step.note.prob_estimation_factorisation` `step.title.prob_estimation_sufficiency_ratio` `step.note.prob_estimation_sufficiency` `check.prob_estimation_moments` `check.prob_estimation_moments_feasible` `check.prob_estimation_score` `check.prob_estimation_boundary` `check.prob_estimation_boundary_grid` `check.prob_estimation_constant_sample` `check.prob_estimation_mse_identity` `check.prob_estimation_variance_positive` `check.prob_estimation_fisher` `check.prob_estimation_irregular` `check.prob_estimation_fisher_positive` `check.prob_estimation_crlb` `check.prob_estimation_efficiency_positive` `check.prob_estimation_superefficient` `check.prob_estimation_sufficiency` `check.prob_estimation_statistic_finite` `warning.prob_estimation_irregular`
 `step.title.prop_test_hypotheses` `step.note.prop_test_hypotheses` `step.title.prop_test_statistic` `step.note.prop_test_statistic_exact` `step.note.prop_test_statistic_normal` `step.title.prop_test_pvalue` `step.note.prop_test_pvalue_exact` `step.note.prop_test_pvalue_normal` `step.title.prop_test_decision` `step.note.prop_test_decision` `check.prob_prop_size` `check.prob_prop_statistic` `check.prob_prop_decision` `check.prob_prop_tail_complement` `check.prob_prop_margins` `check.prob_prop_tail_pair` `check.prob_prop_symmetry` `check.prob_prop_chi_square` `warning.prob_prop_approximation`
 `step.title.reg_model` `step.note.reg_model_ols` `step.note.reg_model_vif` `step.note.reg_model_poly` `step.note.reg_model_logistic` `step.title.reg_coefficients` `step.note.reg_coefficients` `step.title.reg_fit` `step.note.reg_fit` `step.title.reg_f_test` `step.note.reg_f_test` `step.title.reg_residuals` `step.note.reg_residuals` `step.title.reg_tests` `step.note.reg_tests` `step.title.reg_intervals` `step.note.reg_intervals` `step.title.reg_vif` `step.note.reg_vif` `step.title.reg_vif_rule` `step.note.reg_vif_rule` `step.title.reg_polynomial` `step.note.reg_polynomial` `step.note.reg_polynomial_fit` `step.title.reg_logistic` `step.note.reg_logistic` `step.title.reg_logistic_fit` `step.note.reg_logistic_fit` `step.title.reg_logistic_check` `step.note.reg_logistic_check` `step.title.reg_odds` `step.note.reg_odds` `check.reg_normal_equations` `check.reg_residual_sum` `check.reg_r_squared` `check.reg_f_identity` `check.reg_se_positive` `check.reg_t_statistic` `check.reg_interval_width` `check.reg_vif` `check.reg_polynomial_fit` `check.reg_logistic_gradient` `check.reg_logistic_deviance` `check.reg_logistic_probabilities` `warning.reg_logistic_numeric`
+`step.title.geom_conic_props_type` `step.note.geom_conic_props_type` `step.title.geom_conic_props_axes` `step.note.geom_conic_props_axes` `step.title.geom_conic_props_foci` `step.note.geom_conic_props_foci` `step.title.geom_conic_props_directrix` `step.note.geom_conic_props_directrix` `step.title.geom_conic_props_metric` `step.note.geom_conic_props_metric` `step.title.geom_conic_props_polar` `step.note.geom_conic_props_polar` `step.title.geom_conic_props_polar_line` `step.note.geom_conic_props_polar_line` `step.title.geom_conic_props_polar_tangent_line` `step.note.geom_conic_props_polar_tangent_line` `step.title.geom_conic_props_polar_chord` `step.note.geom_conic_props_polar_chord` `step.title.geom_conic_props_chord` `step.note.geom_conic_props_chord` `step.title.geom_conic_props_contact` `step.note.geom_conic_props_contact` `step.title.geom_conic_props_tangent_lines` `step.note.geom_conic_props_tangent_lines` `step.title.geom_conic_props_reflection_tangent` `step.note.geom_conic_props_reflection_tangent` `step.title.geom_conic_props_reflection_ray` `step.note.geom_conic_props_reflection_ray` `step.title.geom_conic_props_reflection_check` `step.note.geom_conic_props_reflection_check` `check.geom_conic_props_eccentricity` `check.geom_conic_props_focus_directrix` `check.geom_conic_props_latus_rectum` `check.geom_conic_props_polar_incidence` `check.geom_conic_props_polar_symmetry` `check.geom_conic_props_polar_tangent` `check.geom_conic_props_tangent_contact` `check.geom_conic_props_tangent_incidence` `check.geom_conic_props_tangent_discriminant` `check.geom_conic_props_point_on_conic` `check.geom_conic_props_reflection` `check.geom_conic_props_reflection_angle` `warning.geom_conic_props_numeric`
