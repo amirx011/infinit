@@ -25,10 +25,7 @@ Widget _page({NativeEngine? engine}) {
     theme: buildOdeTheme(dark: false),
     home: Scaffold(
       body: SingleChildScrollView(
-        child: NotebookPage(
-          engine: engine,
-          l10n: const L10n(Locale('en')),
-        ),
+        child: NotebookPage(engine: engine, l10n: const L10n(Locale('en'))),
       ),
     ),
   );

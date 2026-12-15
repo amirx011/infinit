@@ -1650,7 +1650,7 @@ class ResultView extends StatelessWidget {
         );
       }
     } else if (result.mode == 'solve') {
-      // Universal solver: an equation reports every root it found, while a
+      // General solve: an equation reports every root it found, while a
       // bare expression reports its simplified form.
       final roots = result.roots;
       final answer = result.solution;

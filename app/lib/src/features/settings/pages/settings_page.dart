@@ -38,7 +38,6 @@ const _startPages = <(int, String)>[
   (24, 'ui.integral_applications'),
   (25, 'ui.partial_derivatives'),
   (26, 'ui.series_convergence'),
-  (kUniversalSolverPage, 'ui.solve_anything'),
   (kNotebookPage, 'ui.notebook'),
   (kGeometryHomePage, 'ui.area.geometry'),
   (kDiscreteHomePage, 'ui.area.discrete'),

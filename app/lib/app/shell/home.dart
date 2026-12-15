@@ -21,14 +21,7 @@ class _LibrarySection extends StatelessWidget {
     final nav = _flattenNav(_navSections(l10n));
 
     _DrawerEntry? entryFor(int page) {
-      if (page == kUniversalSolverPage) {
-        return _DrawerEntry.link(
-          index: kUniversalSolverPage,
-          icon: Icons.auto_awesome_rounded,
-          label: l10n.t('ui.solve_anything'),
-        );
-      }
-      if (page == kNotebookPage) {
+      if (page == kUniversalSolverPage || page == kNotebookPage) {
         return _DrawerEntry.link(
           index: kNotebookPage,
           icon: Icons.menu_book_outlined,
@@ -212,10 +205,10 @@ class _HomePage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // One primary action. Everything below is a shortcut into the same
-        // Solve screen, never a second way of entering a problem.
+        // notebook cell, never a second way of entering a problem.
         _AskHero(
           l10n: l,
-          onType: () => onOpen(kUniversalSolverPage),
+          onType: () => onOpen(kNotebookPage),
           onScan: () => onScan(ScanSource.camera),
           onWrite: () => onScan(ScanSource.ink),
           onUpload: () => onScan(ScanSource.gallery),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
 import 'package:infinit/app/shell/app_state.dart';
@@ -305,7 +306,7 @@ void main() {
     );
   });
 
-  testWidgets('the universal answer offers a canonical next step', (
+  testWidgets('the notebook answer offers a canonical next step', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 3000);
@@ -320,15 +321,11 @@ void main() {
     await tester.tap(find.byTooltip('Open menu'));
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(
-        of: find.byType(Drawer),
-        matching: find.text('Solve anything'),
-      ),
+      find.descendant(of: find.byType(Drawer), matching: find.text('Notebook')),
     );
     await tester.pumpAndSettle();
-    final field = find.byType(TextField).first;
-    await tester.enterText(field, '(x + 1)^2');
-    await tester.tap(find.text('Solve'));
+    await tester.enterText(find.byType(TextField).first, '(x + 1)^2');
+    await tester.tap(find.byTooltip('Evaluate this cell'));
     await _awaitEngine(tester, find.text('Expand'));
 
     expect(find.text('Factor'), findsOneWidget);
@@ -336,9 +333,9 @@ void main() {
     expect(find.text('Solve = 0'), findsOneWidget);
 
     await tester.tap(find.text('Expand'));
-    await _awaitEngine(tester, find.text('Derivative'));
+    await _awaitEngine(tester, find.text('Out [2]'));
     expect(
-      tester.widget<TextField>(field).controller?.text,
+      tester.widget<TextField>(find.byType(TextField).last).controller?.text,
       'expand((x + 1)^2)',
     );
   });
@@ -358,14 +355,11 @@ void main() {
     await tester.tap(find.byTooltip('Open menu'));
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(
-        of: find.byType(Drawer),
-        matching: find.text('Solve anything'),
-      ),
+      find.descendant(of: find.byType(Drawer), matching: find.text('Notebook')),
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, "sqrt(x) + y' = 0");
-    await tester.tap(find.text('Solve'));
+    await tester.tap(find.byTooltip('Evaluate this cell'));
     await _awaitEngine(tester, find.text('First-order linear'));
     expect(find.text('Not solved'), findsNothing);
   });
@@ -385,15 +379,13 @@ void main() {
     await tester.tap(find.byTooltip('Open menu'));
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(
-        of: find.byType(Drawer),
-        matching: find.text('Solve anything'),
-      ),
+      find.descendant(of: find.byType(Drawer), matching: find.text('Notebook')),
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'lim(sin(x)/x, x->0)');
-    await tester.tap(find.text('Solve'));
-    await _awaitEngine(tester, find.text('1'));
+    await tester.tap(find.byTooltip('Evaluate this cell'));
+    await _awaitEngine(tester, find.text('Out [1]'));
     expect(find.text('Not solved'), findsNothing);
+    expect(find.byType(Math), findsWidgets);
   });
 }

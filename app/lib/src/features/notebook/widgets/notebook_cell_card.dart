@@ -1,0 +1,679 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../shared/i18n/l10n.dart';
+import '../../../shared/models/models.dart';
+import '../../../shared/ui/design.dart';
+import '../../../shared/ui/theme.dart';
+import '../../../shared/widgets/widgets.dart';
+import '../controller/notebook_controller.dart';
+import '../model/notebook_document.dart';
+import 'notebook_result_view.dart';
+
+/// One code cell: editor, live preview, ambiguity chips, templates and the
+/// kernel-native output.  All durable state lives in the controller; the text
+/// controller and focus node here are view state keyed by the cell id.
+class NotebookCellCard extends StatefulWidget {
+  const NotebookCellCard({
+    super.key,
+    required this.controller,
+    required this.cell,
+    required this.l10n,
+    required this.canDelete,
+    this.onDelete,
+  });
+
+  final NotebookController controller;
+  final NotebookCell cell;
+  final L10n l10n;
+  final bool canDelete;
+  final VoidCallback? onDelete;
+
+  @override
+  State<NotebookCellCard> createState() => _NotebookCellCardState();
+}
+
+class _NotebookCellCardState extends State<NotebookCellCard> {
+  late final TextEditingController _source;
+  late final FocusNode _focus;
+  Timer? _debounce;
+  int _previewGeneration = 0;
+  ExView? _preview;
+  String? _previewFor;
+  List<({String labelLatex, String expression})> _ambiguities = const [];
+
+  static const _templates = <({String label, String insert, int back})>[
+    (label: '∫', insert: 'integral()', back: 1),
+    (label: 'lim', insert: 'lim(, x->0)', back: 7),
+    (label: 'd/dx', insert: 'diff(, x)', back: 4),
+    (label: 'Σ', insert: 'sum(, k, 1, n)', back: 11),
+    (label: 'det', insert: 'det([[]])', back: 3),
+    (label: 'solve', insert: 'solve()', back: 1),
+  ];
+
+  static const _mono = TextStyle(
+    fontFamily: 'DejaVu Sans Mono',
+    fontFamilyFallback: ['monospace', 'Vazirmatn'],
+    fontSize: 14,
+    height: 1.5,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _source = TextEditingController(text: widget.cell.source);
+    _focus = FocusNode();
+    _focus.addListener(_onFocusChanged);
+    _maybeFocus();
+  }
+
+  @override
+  void didUpdateWidget(covariant NotebookCellCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.cell.source != _source.text) {
+      _source.value = TextEditingValue(
+        text: widget.cell.source,
+        selection: TextSelection.collapsed(offset: widget.cell.source.length),
+      );
+    }
+    if (oldWidget.l10n.code != widget.l10n.code) {
+      _preview = null;
+      _previewFor = null;
+      _schedulePreview();
+    }
+    _maybeFocus();
+  }
+
+  void _maybeFocus() {
+    if (widget.controller.focusRequest != widget.cell.id) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.controller.consumeFocusRequest(widget.cell.id);
+      _focus.requestFocus();
+      _source.selection = TextSelection.collapsed(offset: _source.text.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _focus.removeListener(_onFocusChanged);
+    _source.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _onFocusChanged() => setState(() {});
+
+  void _onChanged(String value) {
+    widget.controller.updateSource(widget.cell.id, value);
+    _schedulePreview();
+  }
+
+  /// A debounced display preview.  It never solves: `mode: "format"` only
+  /// converts what the reader typed, so an unbalanced bracket is visible
+  /// before the run button is pressed.
+  void _schedulePreview() {
+    _debounce?.cancel();
+    final text = _source.text.trim();
+    final generation = ++_previewGeneration;
+    if (text.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _preview = null;
+          _previewFor = null;
+          _ambiguities = const [];
+        });
+      }
+      return;
+    }
+    final client = widget.controller.client;
+    if (client == null) return;
+    _debounce = Timer(const Duration(milliseconds: 350), () async {
+      final parsed = client.parseHuman(
+        text,
+        env: widget.controller.session.snapshot(),
+      );
+      final ambiguities = <({String labelLatex, String expression})>[];
+      if (parsed != null && parsed['ambiguities'] is List) {
+        for (final item in parsed['ambiguities'] as List) {
+          if (item is Map &&
+              item['label_latex'] is String &&
+              item['expression'] is String) {
+            ambiguities.add((
+              labelLatex: item['label_latex'] as String,
+              expression: item['expression'] as String,
+            ));
+          }
+        }
+      }
+      final canonical =
+          (parsed?['ok'] == true &&
+              parsed?['canonical_expr'] is String &&
+              (parsed!['canonical_expr'] as String).isNotEmpty)
+          ? parsed['canonical_expr'] as String
+          : text;
+      final latex = await client.formatLatex(
+        canonical,
+        lang: widget.l10n.isFa ? 'fa' : 'en',
+      );
+      if (!mounted || generation != _previewGeneration) return;
+      setState(() {
+        _ambiguities = ambiguities;
+        if (latex != null && latex.trim().isNotEmpty) {
+          _preview = ExView(plain: text, pretty: text, latex: latex);
+          _previewFor = text;
+        } else {
+          _preview = null;
+          _previewFor = null;
+        }
+      });
+    });
+  }
+
+  void _insertTemplate(String insert, int back) {
+    final value = _source.value;
+    final selection = value.selection;
+    final start = selection.isValid ? selection.start : value.text.length;
+    final end = selection.isValid ? selection.end : value.text.length;
+    final text = value.text.replaceRange(start, end, insert);
+    _source.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(
+        offset: (start + insert.length - back).clamp(0, text.length),
+      ),
+    );
+    widget.controller.updateSource(widget.cell.id, text);
+    _focus.requestFocus();
+    _schedulePreview();
+  }
+
+  void _run() {
+    widget.controller.runCell(widget.cell.id);
+  }
+
+  void _runAndAdvance() {
+    _run();
+    final index = widget.controller.document.indexOf(widget.cell.id);
+    if (index >= 0 && index + 1 < widget.controller.cells.length) {
+      widget.controller.requestFocus(widget.controller.cells[index + 1].id);
+    }
+  }
+
+  void _useAmbiguity(String expression) {
+    _source.value = TextEditingValue(
+      text: expression,
+      selection: TextSelection.collapsed(offset: expression.length),
+    );
+    widget.controller.updateSource(widget.cell.id, expression);
+    _run();
+  }
+
+  void _useExample(String example) {
+    _source.value = TextEditingValue(
+      text: example,
+      selection: TextSelection.collapsed(offset: example.length),
+    );
+    widget.controller.updateSource(widget.cell.id, example);
+    _run();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final theme = Theme.of(context);
+    final l = widget.l10n;
+    final cell = widget.cell;
+    final prompt = cell.executionCount?.toString() ?? ' ';
+    final stale = widget.controller.isStale(cell);
+    final border = switch (cell.state) {
+      NotebookCellState.running => c.accent,
+      NotebookCellState.error => c.warning,
+      NotebookCellState.stale => c.warning,
+      NotebookCellState.edited => c.info,
+      _ => stale ? c.warning : c.line,
+    };
+
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(OdeRadius.lg),
+        border: Border.all(color: border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: c.accentSoft.withValues(alpha: 0.45),
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 4, 4),
+            child: Row(
+              children: [
+                _PromptBadge(text: 'In [$prompt]', colors: c),
+                const SizedBox(width: 8),
+                _StateDot(state: cell.state, stale: stale),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l.t('ui.notebook'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.muted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                  tooltip: l.t('ui.editor_evaluate'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: widget.controller.canRun ? _run : null,
+                ),
+                if (widget.canDelete)
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    tooltip: l.t('ui.delete'),
+                    visualDensity: VisualDensity.compact,
+                    onPressed:
+                        widget.onDelete ??
+                        () => widget.controller.removeCell(cell.id),
+                  ),
+              ],
+            ),
+          ),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.enter, control: true):
+                    _run,
+                const SingleActivator(LogicalKeyboardKey.enter, meta: true):
+                    _run,
+                const SingleActivator(LogicalKeyboardKey.enter, shift: true):
+                    _runAndAdvance,
+              },
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 4),
+                child: TextField(
+                  controller: _source,
+                  focusNode: _focus,
+                  maxLines: null,
+                  minLines: 1,
+                  keyboardType: TextInputType.multiline,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.left,
+                  style: _mono,
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    hintText: l.t('ui.notebook_cell_hint'),
+                    hintStyle: _mono.copyWith(color: c.muted),
+                  ),
+                  onChanged: _onChanged,
+                  onTapOutside: (_) => _focus.unfocus(),
+                ),
+              ),
+            ),
+          ),
+          if (_preview != null && _previewFor == _source.text.trim()) ...[
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    l.t('ui.input_preview'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 11,
+                      letterSpacing: 0.2,
+                      color: c.muted,
+                    ),
+                  ),
+                  MathBlock(math: _preview!, size: 17),
+                ],
+              ),
+            ),
+          ],
+          if (_ambiguities.isNotEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 6),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    l.t('ui.did_you_mean'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.warning,
+                    ),
+                  ),
+                  for (final option in _ambiguities)
+                    ActionChip(
+                      label: MathText(
+                        '\$${option.labelLatex}\$',
+                        interactive: false,
+                      ),
+                      onPressed: () => _useAmbiguity(option.expression),
+                    ),
+                ],
+              ),
+            ),
+          if (_focus.hasFocus || _source.text.trim().isEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 10, 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final template in _templates)
+                    ActionChip(
+                      label: Text(template.label),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () =>
+                          _insertTemplate(template.insert, template.back),
+                    ),
+                ],
+              ),
+            ),
+          if (cell.state == NotebookCellState.running)
+            const LinearProgressIndicator(minHeight: 2)
+          else if (cell.hasOutputs || stale) ...[
+            Divider(height: 1, color: c.line),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      _PromptBadge(text: 'Out [$prompt]', colors: c),
+                      const Spacer(),
+                      if (stale)
+                        _StaleBadge(
+                          label: l.t('ui.notebook_stale'),
+                          onRun: widget.controller.canRun ? _run : null,
+                          runLabel: l.t('ui.notebook_run_stale'),
+                        ),
+                    ],
+                  ),
+                  if (cell.state == NotebookCellState.edited) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      l.t('ui.notebook_source_changed'),
+                      style: theme.textTheme.bodySmall?.copyWith(color: c.info),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  for (final output in cell.outputs)
+                    _Output(
+                      output: output,
+                      controller: widget.controller,
+                      cell: cell,
+                      l10n: l,
+                      onExample: _useExample,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Output extends StatelessWidget {
+  const _Output({
+    required this.output,
+    required this.controller,
+    required this.cell,
+    required this.l10n,
+    required this.onExample,
+  });
+
+  final NotebookOutput output;
+  final NotebookController controller;
+  final NotebookCell cell;
+  final L10n l10n;
+  final ValueChanged<String> onExample;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final theme = Theme.of(context);
+    switch (output.kind) {
+      case NotebookOutputKind.result:
+        final result = output.result;
+        if (result == null) return const SizedBox.shrink();
+        return NotebookResultView(
+          result: result,
+          l10n: l10n,
+          variable: result.variable,
+          source: cell.source,
+          onAction: (source) =>
+              controller.insertAfter(cell.id, source, run: true),
+        );
+      case NotebookOutputKind.definition:
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.check_circle_outline_rounded,
+              size: 17,
+              color: c.success,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: MathText(
+                l10n.t('ui.notebook_defined', {'definition': output.text}),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+          ],
+        );
+      case NotebookOutputKind.error:
+        return _ErrorOutput(
+          message: output.text,
+          code: output.code,
+          source: cell.source,
+          l10n: l10n,
+          onExample: onExample,
+        );
+      case NotebookOutputKind.note:
+        return MathText(output.text, style: theme.textTheme.bodySmall);
+    }
+  }
+}
+
+class _ErrorOutput extends StatelessWidget {
+  const _ErrorOutput({
+    required this.message,
+    required this.code,
+    required this.source,
+    required this.l10n,
+    required this.onExample,
+  });
+
+  final String message;
+  final String code;
+  final String source;
+  final L10n l10n;
+  final ValueChanged<String> onExample;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final theme = Theme.of(context);
+    final example = NotebookController.nearbyExample(source);
+    return Container(
+      padding: const EdgeInsets.all(OdeSpace.md),
+      decoration: BoxDecoration(
+        color: c.warningSoft,
+        borderRadius: BorderRadius.circular(OdeRadius.md),
+        border: Border.all(color: c.warning.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.error_outline_rounded, size: 18, color: c.warning),
+              const SizedBox(width: 8),
+              Expanded(
+                child: MathText(
+                  message,
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+                ),
+              ),
+            ],
+          ),
+          if (source.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  l10n.t('ui.try_a_nearby_example', {'example': example}),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.warning,
+                    height: 1.45,
+                  ),
+                ),
+                ActionChip(
+                  label: Text(example),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => onExample(example),
+                ),
+              ],
+            ),
+          ],
+          if (code.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              code,
+              textDirection: TextDirection.ltr,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: c.muted,
+                fontFamily: 'DejaVu Sans Mono',
+                fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StaleBadge extends StatelessWidget {
+  const _StaleBadge({
+    required this.label,
+    required this.onRun,
+    required this.runLabel,
+  });
+
+  final String label;
+  final VoidCallback? onRun;
+  final String runLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: c.warningSoft,
+            borderRadius: BorderRadius.circular(OdeRadius.xs),
+            border: Border.all(color: c.warning.withValues(alpha: 0.4)),
+          ),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: c.warning,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        TextButton(
+          onPressed: onRun,
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            minimumSize: const Size(0, 32),
+          ),
+          child: Text(runLabel),
+        ),
+      ],
+    );
+  }
+}
+
+class _StateDot extends StatelessWidget {
+  const _StateDot({required this.state, required this.stale});
+
+  final NotebookCellState state;
+  final bool stale;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final color = stale
+        ? c.warning
+        : switch (state) {
+            NotebookCellState.running => c.accent,
+            NotebookCellState.ok => c.success,
+            NotebookCellState.error => c.warning,
+            NotebookCellState.stale => c.warning,
+            NotebookCellState.edited => c.info,
+            _ => c.line,
+          };
+    return Semantics(
+      label: state.name,
+      child: Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+    );
+  }
+}
+
+/// The `In [n]` / `Out [n]` marker, in the notebook's monospace voice.
+class _PromptBadge extends StatelessWidget {
+  const _PromptBadge({required this.text, required this.colors});
+
+  final String text;
+  final OdeColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: colors.line),
+      ),
+      child: Text(
+        text,
+        textDirection: TextDirection.ltr,
+        style: const TextStyle(
+          fontFamily: 'DejaVu Sans Mono',
+          fontFamilyFallback: ['monospace', 'Vazirmatn'],
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}

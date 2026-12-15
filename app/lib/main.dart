@@ -27,7 +27,6 @@ import 'src/domains/calculus/pages/related_rates_page.dart';
 import 'src/domains/calculus/pages/tangent_page.dart';
 import 'src/domains/calculus/pages/theorems_page.dart';
 import 'src/shared/workbenches/topic_workbench_page.dart';
-import 'src/shared/workbenches/universal_solver_page.dart';
 import 'src/shared/catalog/topic_catalog.dart';
 import 'src/domains/calculus/pages/derivative_page.dart';
 import 'src/domains/calculus/pages/domain_range_page.dart';
@@ -286,7 +285,7 @@ class HomeScreenState extends State<HomeScreen> {
             l10n: l10n,
             darkMode: dark,
             articleId: articleId,
-            onTryExpression: _openUniversalWithInitial,
+            onTryExpression: _openNotebookWithInitial,
           ),
         ),
       );
@@ -301,9 +300,9 @@ class HomeScreenState extends State<HomeScreen> {
         .showSnackBar(SnackBar(content: Text(l10n.t('ui.study_site_failed'))));
   }
 
-  /// Routes an expression from a worked example into the universal solver.
-  void _openUniversalWithInitial(String expression) {
-    _open(kUniversalSolverPage, seed: expression);
+  /// Routes an expression from a worked example into the notebook.
+  void _openNotebookWithInitial(String expression) {
+    _open(kNotebookPage, seed: expression);
   }
 
   void _open(int index, {String? seed, Map<String, String>? fields}) {
@@ -368,10 +367,9 @@ class HomeScreenState extends State<HomeScreen> {
     final l10n = L10n(widget.settings.locale);
     final outcome = await scanExpression(context, l10n: l10n, source: source);
     if (outcome == null || !mounted) return;
-    // Both expressions and matrices go to the universal solver: it classifies
-    // the reading and keeps the matrix grid intact instead of opening a
-    // section overview with no problem in it.
-    _open(kUniversalSolverPage, seed: outcome.text);
+    // Every reading goes to the notebook, which hands it to the exact kernel
+    // and keeps the expression in an editable cell.
+    _open(kNotebookPage, seed: outcome.text);
   }
 
   /// A file dropped on the window is an immediate request to read it. Any open
@@ -400,7 +398,7 @@ class HomeScreenState extends State<HomeScreen> {
       initialBytes: bytes,
     );
     if (outcome == null || !mounted) return;
-    _open(kUniversalSolverPage, seed: outcome.text);
+    _open(kNotebookPage, seed: outcome.text);
   }
 
   Future<void> _openModuleDirectory() async {
@@ -495,14 +493,7 @@ class HomeScreenState extends State<HomeScreen> {
   /// cards can show the same label and icon the drawer uses.
   _DrawerEntry? _navEntryFor(int page) {
     final l10n = L10n(widget.settings.locale);
-    if (page == kUniversalSolverPage) {
-      return _DrawerEntry.link(
-        index: kUniversalSolverPage,
-        icon: Icons.auto_awesome_rounded,
-        label: l10n.t('ui.solve_anything'),
-      );
-    }
-    if (page == kNotebookPage) {
+    if (page == kUniversalSolverPage || page == kNotebookPage) {
       return _DrawerEntry.link(
         index: kNotebookPage,
         icon: Icons.menu_book_outlined,
@@ -519,8 +510,9 @@ class HomeScreenState extends State<HomeScreen> {
   /// so the header and the drawer can never name the same screen differently.
   String _screenTitle(L10n l10n) {
     if (_index == 0) return 'infinit';
-    if (_index == kUniversalSolverPage) return l10n.t('ui.solve_anything');
-    if (_index == kNotebookPage) return l10n.t('ui.notebook');
+    if (_index == kUniversalSolverPage || _index == kNotebookPage) {
+      return l10n.t('ui.notebook');
+    }
     if (_index == kDeHomePage) return l10n.t('ui.differential_equations');
     if (_index == kCalculusHomePage) return l10n.t('ui.differential_integral');
     if (_index == kApplicationsHomePage) return l10n.t('ui.area.applications');
@@ -776,20 +768,13 @@ class HomeScreenState extends State<HomeScreen> {
         engineVersion: _version,
       );
     }
-    if (_index == kUniversalSolverPage) {
-      return UniversalSolverPage(
-        key: ValueKey('universal-solver-${_odeSeed ?? ''}'),
+    if (_index == kUniversalSolverPage || _index == kNotebookPage) {
+      return NotebookPage(
+        key: const ValueKey('notebook'),
         engine: _engine,
         engineError: _engineError,
         l10n: l10n,
         initial: _odeSeed,
-      );
-    }
-    if (_index == kNotebookPage) {
-      return NotebookPage(
-        key: const ValueKey('notebook'),
-        engine: _engine,
-        l10n: l10n,
       );
     }
     if (_index >= kDeHomePage && _index <= kProbabilityHomePage) {

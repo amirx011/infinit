@@ -26,6 +26,10 @@ const int kLastPageIndex = 274;
 /// `_navSections`.
 const int kSavedPage = 163;
 const int kAboutPage = 164;
+
+/// Legacy “Solve anything” route. The page was merged into the notebook; 165
+/// stays routable because persisted start-page and history values still carry
+/// it, and it renders [kNotebookPage] instead of a page of its own.
 const int kUniversalSolverPage = 165;
 const int kNotebookPage = 263;
 const int kDeHomePage = 166;

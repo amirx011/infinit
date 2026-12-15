@@ -260,12 +260,6 @@ class _AppDrawer extends StatelessWidget {
                       },
                     ),
                     _DrawerTile(
-                      icon: Icons.calculate_rounded,
-                      label: l10n.t('ui.solve_anything'),
-                      selected: _at(kUniversalSolverPage),
-                      onTap: () => onSelected(kUniversalSolverPage),
-                    ),
-                    _DrawerTile(
                       icon: Icons.widgets_outlined,
                       label: l10n.t('ui.all_modules'),
                       selected: false,
@@ -908,8 +902,16 @@ _DrawerEntry _probabilityGroup(L10n l10n) {
       link(269, Icons.functions_rounded, 'topic.prob_more_distributions.title'),
       link(270, Icons.query_stats_rounded, 'topic.prob_estimation.title'),
       link(271, Icons.rule_rounded, 'topic.prob_tests_proportion.title'),
-      link(272, Icons.multiline_chart_rounded, 'topic.prob_regression_multiple.title'),
-      link(273, Icons.architecture_rounded, 'topic.geom_conic_properties.title'),
+      link(
+        272,
+        Icons.multiline_chart_rounded,
+        'topic.prob_regression_multiple.title',
+      ),
+      link(
+        273,
+        Icons.architecture_rounded,
+        'topic.geom_conic_properties.title',
+      ),
       link(274, Icons.public_rounded, 'topic.geom_riemann_metric.title'),
     ],
   );

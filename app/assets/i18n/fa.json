@@ -4906,7 +4906,7 @@
  "ui.notebook_cell_hint": "یک عبارت ریاضی بنویسید؛ مثلاً diff(x^2)",
  "ui.notebook_clear_outputs": "پاک کردن خروجی‌ها",
  "ui.notebook_defined": "تعریف شد: {definition}",
- "ui.notebook_hint": "در هر سلول یک عبارت ریاضی بنویسید. مثلاً diff(x^2) یا integral(x^5 + x*y, x)؛ برای استفاده در سلول‌های بعد، f(x) := ... یا a := 2 تعریف کنید. اجرای سلول با دکمهٔ آن یا Ctrl+Enter.",
+ "ui.notebook_hint": "در هر سلول یک عبارت ریاضی بنویسید. مثلاً diff(x^2) یا integral(x^5 + x*y, x)؛ برای استفاده در اجراهای بعدی، f(x) := ... یا a := 2 تعریف کنید. اجرای سلول با دکمهٔ آن یا Ctrl+Enter.",
  "ui.notebook_run_all": "اجرای همه",
  "ui.editor_2d": "ویرایشگر دوبعدی",
  "ui.editor_text": "ورودی متنی",
@@ -5647,5 +5647,18 @@
  "error.geom_singular_metric": "متریک در نقطهٔ برگزیده تبهیده است.",
  "error.geom_no_real_tangents": "از این نقطه هیچ مماس واقعی نمی‌توان رسم کرد.",
  "error.geom_point_off_conic": "نقطه روی مقطع مخروطی نیست.",
- "error.geom_degenerate_conic": "مقطع مخروطی تبهیده است یا نقطهٔ واقعی ندارد."
+ "error.geom_degenerate_conic": "مقطع مخروطی تبهیده است یا نقطهٔ واقعی ندارد.",
+ "ui.notebook_session": "نشست",
+ "ui.notebook_restart": "راه‌اندازی دوبارهٔ نشست",
+ "ui.notebook_restart_confirm": "همهٔ خروجی‌ها پاک شوند و نشست تازه آغاز شود؟ متن سلول‌ها می‌ماند.",
+ "ui.notebook_stale": "قدیمی",
+ "ui.notebook_run_stale": "اجرا",
+ "ui.notebook_source_changed": "متن سلول عوض شده؛ این پاسخ از اجرای قبلی است.",
+ "ui.notebook_definitions_removed": "سلول حذف شد و تعریف‌های آن از نشست خارج شدند.",
+ "ui.notebook_undo": "واگرد",
+ "ui.notebook_steps": "گام‌ها",
+ "ui.notebook_numeric_answer": "پاسخ عددی",
+ "ui.notebook_solution_set": "مجموعهٔ جواب",
+ "ui.notebook_invalid_definition": "تعریف به یک نام، حداکثر یک پارامتر و یک بدنه نیاز دارد: a := 2 یا f(x) := x^2.",
+ "ui.notebook_recursive_definition": "یک تعریف نمی‌تواند به نام خودش ارجاع بدهد."
 }

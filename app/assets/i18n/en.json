@@ -4906,7 +4906,7 @@
  "ui.notebook_cell_hint": "Type one math expression, e.g. diff(x^2)",
  "ui.notebook_clear_outputs": "Clear outputs",
  "ui.notebook_defined": "Defined: {definition}",
- "ui.notebook_hint": "One math expression per cell. Type diff(x^2) or integral(x^5 + x*y, x); define f(x) := ... or a := 2 to reuse it below. Run a cell with its button or Ctrl+Enter.",
+ "ui.notebook_hint": "One math expression per cell. Type diff(x^2) or integral(x^5 + x*y, x); define f(x) := ... or a := 2 to reuse it in later runs. Run a cell with its button or Ctrl+Enter.",
  "ui.notebook_run_all": "Run all",
  "ui.editor_2d": "2D editor",
  "ui.editor_text": "Text input",
@@ -5647,5 +5647,18 @@
  "error.geom_singular_metric": "The metric is degenerate at the chosen point.",
  "error.geom_no_real_tangents": "No real tangent can be drawn from this point.",
  "error.geom_point_off_conic": "The point does not lie on the conic.",
- "error.geom_degenerate_conic": "The conic is degenerate or has no real points."
+ "error.geom_degenerate_conic": "The conic is degenerate or has no real points.",
+ "ui.notebook_session": "Session",
+ "ui.notebook_restart": "Restart session",
+ "ui.notebook_restart_confirm": "Clear every output and start a new session? Sources are kept.",
+ "ui.notebook_stale": "Stale",
+ "ui.notebook_run_stale": "Run",
+ "ui.notebook_source_changed": "Source changed; this answer is from the previous run.",
+ "ui.notebook_definitions_removed": "Cell removed. Definitions from it left the session.",
+ "ui.notebook_undo": "Undo",
+ "ui.notebook_steps": "Steps",
+ "ui.notebook_numeric_answer": "Numeric answer",
+ "ui.notebook_solution_set": "Solution set",
+ "ui.notebook_invalid_definition": "A definition needs a name, an optional single parameter, and a body: a := 2 or f(x) := x^2.",
+ "ui.notebook_recursive_definition": "A definition cannot refer to its own name."
 }

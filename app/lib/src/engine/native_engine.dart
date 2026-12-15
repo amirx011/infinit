@@ -544,6 +544,20 @@ class NativeEngine {
     return _kernelResult(strict);
   }
 
+  /// Runs one general-calculator request and returns the untouched kernel
+  /// JSON.  The notebook parses the full contract instead of projecting it onto
+  /// [SolveResult]; the guided workbenches keep using [solveAnythingAsync].
+  Future<String> kernelEvalJson(
+    String input, {
+    String x = 'x',
+    String mode = 'strict_exact',
+    Map<String, dynamic>? env,
+  }) => _kernelRaw(input, x: x, mode: mode, env: env);
+
+  /// True when the strict policy withheld a numeric-only answer, which is the
+  /// one diagnostic the kernel entry point retries in explicit-numeric mode.
+  static bool blockedByStrictPolicy(String raw) => _blockedByStrictPolicy(raw);
+
   /// Runs the general-calculator kernel in a background isolate and returns
   /// its raw JSON.
   Future<String> _kernelRaw(

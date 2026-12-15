@@ -167,6 +167,19 @@ void main() {
     expect(find.text('(3*x^2+2)/(x^2-1)'), findsNothing);
   });
 
+  testWidgets('a persisted solve-anything route opens the notebook', (
+    tester,
+  ) async {
+    final settings = await _settings();
+    await settings.setStartPage(kUniversalSolverPage);
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Notebook'), findsWidgets);
+    expect(find.text('Run all'), findsOneWidget);
+    expect(find.text('Solve anything'), findsNothing);
+  });
+
   testWidgets('solves any problem from the home ask bar', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -176,18 +189,18 @@ void main() {
 
     await tester.tap(find.text('Type here…'));
     await tester.pumpAndSettle();
-    expect(find.text('Solve anything'), findsWidgets);
+    expect(find.text('Notebook'), findsWidgets);
 
     await tester.enterText(find.byType(TextField).first, 'x^2 - 4 = 0');
-    await tester.tap(find.widgetWithText(FilledButton, 'Solve'));
-    await _awaitEngine(tester, find.text('Roots'));
+    await tester.tap(find.byTooltip('Evaluate this cell'));
+    await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Roots'), findsOneWidget);
+    expect(find.text('Out [1]'), findsOneWidget);
     expect(find.byType(Math), findsWidgets);
   });
 
-  testWidgets('the universal solver keeps a matrix grid', (tester) async {
+  testWidgets('a matrix literal keeps a matrix answer', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
@@ -197,12 +210,13 @@ void main() {
     await tester.tap(find.text('Type here…'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '[[1, 2], [3, 4]]');
-    await tester.tap(find.widgetWithText(FilledButton, 'Solve'));
-    await _awaitEngine(tester, find.text('Simplest answer'));
+    await tester.tap(find.byTooltip('Evaluate this cell'));
+    await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Simplest answer'), findsOneWidget);
-    expect(find.text('Not solved'), findsNothing);
+    expect(find.text('Out [1]'), findsOneWidget);
+    expect(find.byType(Math), findsWidgets);
+    expect(find.textContaining('calc.bad_expression'), findsNothing);
   });
 
   testWidgets('area cards open a section overview, not one tool', (
@@ -1193,9 +1207,7 @@ void main() {
     await tester.tap(find.text('Type here…'));
     await tester.pumpAndSettle();
     expect(
-      tester
-          .widget<Directionality>(find.byKey(const ValueKey('math-input-ltr')))
-          .textDirection,
+      tester.widget<TextField>(find.byType(TextField).first).textDirection,
       TextDirection.ltr,
     );
   });
@@ -1929,7 +1941,7 @@ void main() {
     expect(find.text('Error shrinks when the step is halved'), findsOneWidget);
   });
 
-  testWidgets('the drawer searches modules before solve anything', (
+  testWidgets('the drawer searches modules before the notebook', (
     tester,
   ) async {
     final settings = await _settings();
@@ -1943,10 +1955,10 @@ void main() {
     final search = tester.getTopLeft(
       find.descendant(of: drawer, matching: find.text('Search modules')),
     );
-    final solve = tester.getTopLeft(
-      find.descendant(of: drawer, matching: find.text('Solve anything')),
+    final notebook = tester.getTopLeft(
+      find.descendant(of: drawer, matching: find.text('Notebook')),
     );
-    expect(search.dy, lessThan(solve.dy));
+    expect(search.dy, lessThan(notebook.dy));
   });
 
   testWidgets('a module bookmark is listed under favorites', (tester) async {

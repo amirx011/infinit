@@ -1,0 +1,405 @@
+import 'package:flutter/material.dart';
+
+import '../../../shared/i18n/l10n.dart';
+import '../../../shared/models/models.dart';
+import '../../../shared/ui/design.dart';
+import '../../../shared/ui/theme.dart';
+import '../../../shared/widgets/widgets.dart';
+import '../controller/notebook_controller.dart';
+import '../model/kernel_result.dart';
+
+/// Renders the kernel response itself, not a [SolveResult] projection.
+///
+/// The order is deliberate: the answer first, then the set form when it adds
+/// information, then the proof, then the actions the kernel suggested.
+class NotebookResultView extends StatelessWidget {
+  const NotebookResultView({
+    super.key,
+    required this.result,
+    required this.l10n,
+    required this.variable,
+    required this.source,
+    required this.onAction,
+  });
+
+  final KernelResult result;
+  final L10n l10n;
+  final String variable;
+  final String source;
+  final ValueChanged<String> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final theme = Theme.of(context);
+    if (!result.ok) {
+      return _ErrorBlock(
+        result: result,
+        l10n: l10n,
+        source: source,
+        onAction: onAction,
+      );
+    }
+
+    final answer = result.answerMath;
+    final set = result.solutionSetMath;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (result.typeId.isNotEmpty &&
+            l10n.has('ui.type.${result.typeId}')) ...[
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: c.accentSoft,
+                borderRadius: BorderRadius.circular(OdeRadius.xs),
+              ),
+              child: Text(
+                l10n.t('ui.type.${result.typeId}'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: c.accent,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (result.finiteSolutions.isNotEmpty)
+          MathBlock(
+            math: ExView(
+              plain:
+                  '${result.variable} = ${result.finiteSolutions.join(', ')}',
+              pretty:
+                  '${result.variable} = ${result.finiteSolutions.join(', ')}',
+              latex: _rootsLatex(),
+            ),
+            size: 21,
+            accent: true,
+          )
+        else if (answer != null)
+          MathBlock(math: answer, size: 21, accent: true),
+        if (result.numericOnly) ...[
+          const SizedBox(height: 6),
+          Text(
+            l10n.t('ui.notebook_numeric_answer'),
+            style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+          ),
+        ],
+        if (set != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            l10n.t('ui.notebook_solution_set'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: c.muted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          MathBlock(math: set, size: 18),
+        ],
+        if (result.steps.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _KernelSteps(steps: result.steps, l10n: l10n),
+        ],
+        if (result.nextActions.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _Actions(
+            result: result,
+            variable: variable,
+            l10n: l10n,
+            source: source,
+            onAction: onAction,
+          ),
+        ],
+      ],
+    );
+  }
+
+  String _rootsLatex() {
+    final values = <String>[];
+    for (var i = 0; i < result.finiteSolutions.length; i++) {
+      values.add(
+        i < result.finiteSolutionsLatex.length &&
+                result.finiteSolutionsLatex[i].isNotEmpty
+            ? result.finiteSolutionsLatex[i]
+            : result.finiteSolutions[i],
+      );
+    }
+    if (values.length == 1) {
+      return '${result.variable} = ${values.single}';
+    }
+    return '${result.variable} \\in \\left\\{${values.join(r',\quad ')}\\right\\}';
+  }
+}
+
+class _ErrorBlock extends StatelessWidget {
+  const _ErrorBlock({
+    required this.result,
+    required this.l10n,
+    required this.source,
+    required this.onAction,
+  });
+
+  final KernelResult result;
+  final L10n l10n;
+  final String source;
+  final ValueChanged<String> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final theme = Theme.of(context);
+    final message = result.error.isNotEmpty
+        ? result.error
+        : result.diagnosticCode.isNotEmpty
+        ? result.diagnosticCode
+        : l10n.t('ui.engine_error');
+    final example = NotebookController.nearbyExample(source);
+    return Container(
+      padding: const EdgeInsets.all(OdeSpace.md),
+      decoration: BoxDecoration(
+        color: c.warningSoft,
+        borderRadius: BorderRadius.circular(OdeRadius.md),
+        border: Border.all(color: c.warning.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.error_outline_rounded, size: 18, color: c.warning),
+              const SizedBox(width: 8),
+              Expanded(
+                child: MathText(
+                  message,
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+                ),
+              ),
+            ],
+          ),
+          if (result.diagnosticCode.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              result.diagnosticCode,
+              textDirection: TextDirection.ltr,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: c.muted,
+                fontFamily: 'DejaVu Sans Mono',
+                fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+                fontSize: 11,
+              ),
+            ),
+          ],
+          if (source.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  l10n.t('ui.try_a_nearby_example', {'example': example}),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.warning,
+                    height: 1.45,
+                  ),
+                ),
+                ExampleChip(label: example, onTap: () => onAction(example)),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _KernelSteps extends StatefulWidget {
+  const _KernelSteps({required this.steps, required this.l10n});
+
+  final List<KernelStep> steps;
+  final L10n l10n;
+
+  @override
+  State<_KernelSteps> createState() => _KernelStepsState();
+}
+
+class _KernelStepsState extends State<_KernelSteps> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l = widget.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _open = !_open),
+            icon: Icon(
+              _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              size: 18,
+            ),
+            label: Text(
+              '${l.t('ui.notebook_steps')} (${l.n(widget.steps.length)})',
+            ),
+          ),
+        ),
+        if (_open)
+          for (var i = 0; i < widget.steps.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: OdeSpace.sm),
+              child: Tooltip(
+                message: widget.steps[i].rule,
+                child: Container(
+                  padding: const EdgeInsets.all(OdeSpace.md),
+                  decoration: BoxDecoration(
+                    color: c.cardAlt,
+                    borderRadius: BorderRadius.circular(OdeRadius.md),
+                    border: Border.all(color: c.line),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 20,
+                            height: 20,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: c.accentSoft,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              l.n(i + 1),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: c.accent,
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: MathText(
+                              widget.steps[i].title,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (widget.steps[i].latex.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        MathBlock(
+                          math: ExView(
+                            plain: widget.steps[i].latex,
+                            pretty: widget.steps[i].latex,
+                            latex: widget.steps[i].latex,
+                          ),
+                          size: 17,
+                        ),
+                      ],
+                      if (widget.steps[i].note.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        MathText(
+                          widget.steps[i].note,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(height: 1.55, color: c.muted),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+class _Actions extends StatelessWidget {
+  const _Actions({
+    required this.result,
+    required this.variable,
+    required this.l10n,
+    required this.source,
+    required this.onAction,
+  });
+
+  final KernelResult result;
+  final String variable;
+  final L10n l10n;
+  final String source;
+  final ValueChanged<String> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final expression = _actionExpression();
+    if (expression.isEmpty) return const SizedBox.shrink();
+    final actions = <String>[...result.nextActions];
+    const expressions = {
+      'simplify',
+      'expand',
+      'factor',
+      'integrate',
+      'diff',
+      'derivative',
+      'differentiate',
+    };
+    if (!actions.contains('solve') && expressions.contains(result.action)) {
+      // The reader can always ask the exact engine where this expression is
+      // zero; the kernel does not list that as a follow-up on its own.
+      actions.add('solve');
+    }
+    final chips = <Widget>[];
+    for (final action in actions) {
+      final mapped = _mapped(action, expression);
+      if (mapped == null) continue;
+      chips.add(
+        ExampleChip(label: mapped.$1, onTap: () => onAction(mapped.$2)),
+      );
+    }
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Wrap(spacing: 8, runSpacing: 8, children: chips);
+  }
+
+  /// A plain expression keeps its typed form as the subject of a follow-up;
+  /// the kernel's simplified result would turn "expand (x+1)^2" into
+  /// "expand x^2+2x+1".  Equations and document calls act on the answer.
+  String _actionExpression() {
+    final raw = source.trim();
+    if (result.action == 'simplify' && raw.isNotEmpty && !raw.contains('=')) {
+      return raw;
+    }
+    return result.actionExpression;
+  }
+
+  (String, String)? _mapped(String action, String expression) {
+    switch (action) {
+      case 'simplify':
+        return (l10n.t('ui.simplified'), 'simplify($expression)');
+      case 'expand':
+        return (l10n.t('ui.expand'), 'expand($expression)');
+      case 'factor':
+        return (l10n.t('ui.factor'), 'factor($expression)');
+      case 'differentiate':
+        return (l10n.t('ui.derivative'), 'diff($expression, $variable)');
+      case 'integrate':
+        return (l10n.t('ui.integral'), 'integral($expression, $variable)');
+      case 'solve':
+        return (l10n.t('ui.solve_for_zero'), '$expression = 0');
+      default:
+        return null;
+    }
+  }
+}

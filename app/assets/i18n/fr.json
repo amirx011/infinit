@@ -3725,5 +3725,18 @@
  "topic.geom_riemann_metric.field.guv": "Composante g_uv",
  "topic.geom_riemann_metric.field.gvv": "Composante g_vv",
  "topic.geom_riemann_metric.field.u0": "Paramètre u0",
- "topic.geom_riemann_metric.field.v0": "Paramètre v0"
+ "topic.geom_riemann_metric.field.v0": "Paramètre v0",
+ "ui.notebook_session": "Session",
+ "ui.notebook_restart": "Redémarrer la session",
+ "ui.notebook_restart_confirm": "Effacer toutes les sorties et démarrer une nouvelle session ? Les textes sont conservés.",
+ "ui.notebook_stale": "Obsolète",
+ "ui.notebook_run_stale": "Exécuter",
+ "ui.notebook_source_changed": "Le texte a changé ; cette réponse vient de l’exécution précédente.",
+ "ui.notebook_definitions_removed": "Cellule supprimée. Ses définitions ont quitté la session.",
+ "ui.notebook_undo": "Annuler",
+ "ui.notebook_steps": "Étapes",
+ "ui.notebook_numeric_answer": "Réponse numérique",
+ "ui.notebook_solution_set": "Ensemble solution",
+ "ui.notebook_invalid_definition": "Une définition demande un nom, au plus un paramètre et un corps : a := 2 ou f(x) := x^2.",
+ "ui.notebook_recursive_definition": "Une définition ne peut pas renvoyer à son propre nom."
 }
