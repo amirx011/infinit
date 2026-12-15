@@ -1,6 +1,6 @@
 # Notebook Architecture
 
-**Status:** approved design; Phase 1 and Phase 2 implemented
+**Status:** approved design; Phase 1, Phase 2 and Phase 3 implemented
 **Date:** 2026-12-15
 **Scope:** the math notebook becomes the flagship free-form workspace; every
 calculation is delegated to `calc_kernel`.
@@ -193,12 +193,13 @@ path keeps `type_id` (for example `linear`) so the result can show the family
 label the reader saw before the page merge. A direct kernel response keeps the
 untouched JSON contract above.
 
-The ODE entry does not accept `env` yet, so a differential equation keeps a
-session name as a symbolic constant: with `a := 2` defined, `y' = a*y` still
-returns `ln|y| = a x + C` rather than substituting `2`. This is not a wrong
-answer, and the ODE entry is intentionally the one session-unaware path in
-Phase 1; passing `env` to it is part of the later native-session phase, not a
-C ABI change made now.
+The ODE entry accepts the same optional `env` object as the kernel, expanded
+before classification by the shared `calc_kernel::expandSessionEnvJson`
+helper. With `a := 2` defined, `y' = a*y` now solves as `ln|y| = 2x + C`; a
+one-parameter function such as `f(x) := 2x + 1` is substituted as well. This
+is an additive field on the existing `ode_solve` request JSON, not a new C
+ABI entry point; a malformed envelope is rejected with `bad_environment`
+instead of silently keeping session names symbolic.
 
 ---
 
@@ -888,13 +889,30 @@ in-memory store, so tests never write to the reader's disk.
 Verified after Phase 2 with 762 tests passed / 20 skipped and 29 analyzer info
 notices (0 errors, 0 warnings).
 
-### Phase 3 — native session (only if justified)
+### Phase 3 — native session (measured; no session object added)
 
-- A C++ session object and a new C ABI entry point, if and only if the Dart
-  session becomes a measured bottleneck or the kernel needs state that cannot
-  be expressed as `env`.
-- Any ABI change is additive, versioned, and separately approved. Phase 1
-  does not touch the ABI.
+The gate was a measurement, not an assumption:
+
+- A 50-definition session previously added about 0.44 ms to every
+  `calc_kernel_eval_json` call (0.23 ms with no env, 0.66 ms with 50
+  variables). Almost all of it was `expandSessionEnv` recompiling two
+  `std::regex` patterns per variable per expansion step, not Dart bookkeeping
+  or env JSON transport.
+- `expandSessionEnv` now compiles each variable pattern lazily, only when the
+  name occurs in the expression. The same 50-variable bench costs 0.20 ms
+  with 3 of 50 names used; the worst case where all 50 names appear is
+  dominated by the much larger expression itself.
+- A stateful C++ session handle would still need per-call expansion for the
+  expression, and would add FFI lifecycle, cancellation and cross-isolate
+  state to the Dart boundary. There is no measured benefit left to pay for
+  it, so the architecture keeps the stateless `env` contract and does **not**
+  add a native session object or C ABI entry point.
+- The one kernel path that could not see the Dart session, the ODE workbench
+  entry, now shares the same `env` expansion as the kernel through an additive
+  field on its existing request JSON. No C ABI entry was added or changed.
+
+Verified after Phase 3 with 764 Flutter tests passed / 20 skipped, 276 native
+tests passed, and 29 analyzer info notices (0 errors, 0 warnings).
 
 ---
 
@@ -930,6 +948,9 @@ notices (0 errors, 0 warnings).
 - `NotebookStore` over an in-memory storage: save/reload, autosave,
   delete, export/import round-trip, invalid schema rejection.
 - `notebookToHtml` escapes source text and preserves display math.
+- Native C ABI and `NativeKernelClient`: an ODE cell receives the session
+  `env`, so a defined variable and a one-parameter function are substituted;
+  a malformed envelope returns `bad_environment`.
 
 ### 12.2 Widget
 

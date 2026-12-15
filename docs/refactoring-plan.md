@@ -39,6 +39,7 @@ product areas live in `src/features/`.
 | `src/models.dart` | Shared JSON-contract model types | `src/shared/models/`: `result.dart` (Ex/Step/Check/SolveResult), `plot_models.dart` (sample/field/trajectory/surface/curve3D), `geometry.dart` (2D scene primitives), `values.dart` (list coercions); `models.dart` is an export barrel | complete |
 | product areas | Scanner UI, study library, notebook, saved problems, settings, about | `src/features/<area>/` | complete |
 | notebook workspace | Markdown cells, store/export, matrix tables, plots, inspector, history, precise staleness | `src/features/notebook/` | complete |
+| notebook session | Stateless `env` contract, exact ODE env expansion, lazy session regexes; no native session object | `core/calc_kernel/`, `core/src/api/` | complete (Phase 3 measured) |
 
 Rules for every Flutter slice:
 
