@@ -5937,6 +5937,31 @@ final kTopicCatalog = <String, TopicSpec>{
       '35/432 for Multinomial(10; 1/2, 1/3, 1/6) at (5, 3, 2)',
     ],
   ),
+  'prob_estimation': TopicSpec(
+    id: 'prob_estimation',
+    icon: Icons.query_stats_rounded,
+    fields: [
+      _choiceFieldWithKey(
+        'family',
+        'normal',
+        _estimationFamilyChoices,
+        'topic.field.dist_family',
+      ),
+      _choiceFieldWithKey(
+        'parameter',
+        'mean',
+        _estimationParameterChoices,
+        'topic.field.parameter',
+      ),
+      _choiceField('task', 'mle', _estimationTaskChoices),
+      _textFieldWithKey('data', '1,2,3,4,5,6', 'topic.field.data'),
+    ],
+    examples: [
+      'xbar = 7/2 for the default sample',
+      'bias = -sigma^2/n for the MLE of the variance',
+      'efficiency = 5/6 for S^2 with six observations',
+    ],
+  ),
   'prob_anova': TopicSpec(
     id: 'prob_anova',
     icon: Icons.stacked_bar_chart_rounded,

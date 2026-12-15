@@ -26,7 +26,7 @@ from sympy.combinatorics import PermutationGroup
 from sympy.combinatorics.named_groups import DihedralGroup, SymmetricGroup
 from scipy import stats
 from scipy.integrate import quad
-from scipy.optimize import brentq
+from scipy.optimize import brentq, minimize_scalar
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_LIB = ROOT / "core" / "build" / "lib" / "libodecore.so"
@@ -2917,3 +2917,250 @@ def test_more_distributions_refuses_invalid_input(engine: Engine) -> None:
         {"task": "bogus"},
     ):
         assert not topic(engine, "prob_more_distributions", **params)["ok"], params
+
+
+# ---------------------------------------------------------------- estimation
+
+
+def _estimate_fields(text: str) -> dict[str, str]:
+    fields = {}
+    for part in text.split(","):
+        if "=" in part:
+            key, _, value = part.partition("=")
+            fields[key.strip()] = value.strip()
+    return fields
+
+
+def test_estimation_normal_mean_matches_scipy(engine: Engine) -> None:
+    data = [2, 4, 4, 4, 5, 5, 7, 9]
+    text = ",".join(str(v) for v in data)
+    result = topic(engine, "prob_estimation", family="normal", task="mle",
+                   data=text)
+    check(result)
+    mean = float(np.mean(data))
+    assert _value_answer(result) == pytest.approx(mean, abs=1e-12)
+    n = len(data)
+    sigma2 = sp.Rational(sum((v - mean) ** 2 for v in data), n)
+
+    bias = topic(engine, "prob_estimation", family="normal", task="bias",
+                 data=text)
+    check(bias)
+    fields = _estimate_fields(text_of(bias))
+    assert sp.Rational(fields["bias"]) == 0
+    assert sp.Rational(fields["Var"]) == sigma2 / n
+    assert sp.Rational(fields["MSE"]) == sigma2 / n
+    assert float(sigma2) == pytest.approx(float(np.var(data, ddof=0)), 1e-12)
+
+    fisher = topic(engine, "prob_estimation", family="normal", task="fisher",
+                   data=text)
+    check(fisher)
+    assert sp.Rational(_estimate_fields(text_of(fisher))["I(theta)"]) == \
+        1 / sigma2
+
+
+def test_estimation_normal_variance_is_biased(engine: Engine) -> None:
+    data = [2, 4, 4, 4, 5, 5, 7, 9]
+    text = ",".join(str(v) for v in data)
+    result = topic(engine, "prob_estimation", family="normal",
+                   parameter="variance", task="bias", data=text)
+    check(result)
+    fields = _estimate_fields(text_of(result))
+    n = len(data)
+    mean = sp.Rational(sum(data), n)
+    sigma2 = sum((sp.Rational(v) - mean) ** 2 for v in data) / n
+    assert sp.Rational(fields["bias"]) == -sigma2 / n
+    assert sp.Rational(fields["Var"]) == \
+        2 * sigma2 ** 2 * (n - 1) / sp.Integer(n) ** 2
+    assert sp.Rational(fields["MSE"]) == \
+        sp.Rational(fields["Var"]) + sp.Rational(fields["bias"]) ** 2
+    assert sp.Rational(fields["E[sigma2_hat]"]) == sigma2 * (n - 1) / n
+
+    mle = topic(engine, "prob_estimation", family="normal",
+                parameter="variance", task="mle", data=text)
+    check(mle)
+    assert sp.Rational(text_of(mle)) == sigma2
+    close(_value_answer(mle), float(np.var(data, ddof=0)), 1e-12)
+
+    crlb = topic(engine, "prob_estimation", family="normal",
+                 parameter="variance", task="crlb", data=text)
+    check(crlb)
+    assert sp.Rational(_estimate_fields(text_of(crlb))["CRLB"]) == \
+        2 * sigma2 ** 2 / n
+    assert sp.Rational(_estimate_fields(text_of(crlb))["efficiency"]) == \
+        sp.Rational(n - 1, n)
+
+
+def test_estimation_exponential_matches_scipy(engine: Engine) -> None:
+    data = [0.5, 1.0, 1.5, 2.0, 3.5]
+    text = ",".join(str(v) for v in data)
+    result = topic(engine, "prob_estimation", family="exponential",
+                   task="mle", data=text)
+    check(result)
+    scale = float(stats.expon.fit(data, floc=0)[1])
+    close(_value_answer(result), 1.0 / scale, 1e-12)
+    lam = sp.Integer(len(data)) / sum(sp.Rational(str(v)) for v in data)
+    assert sp.Rational(text_of(result)) == lam
+
+    n = len(data)
+    bias = topic(engine, "prob_estimation", family="exponential",
+                 task="bias", data=text)
+    check(bias)
+    fields = _estimate_fields(text_of(bias))
+    assert sp.Rational(fields["bias"]) == lam / (n - 1)
+    assert sp.Rational(fields["Var"]) == \
+        lam ** 2 * n ** 2 / ((n - 1) ** 2 * (n - 2))
+    assert sp.Rational(fields["MSE"]) == \
+        sp.Rational(fields["Var"]) + sp.Rational(fields["bias"]) ** 2
+
+    crlb = topic(engine, "prob_estimation", family="exponential",
+                 task="crlb", data=text)
+    check(crlb)
+    fields = _estimate_fields(text_of(crlb))
+    assert sp.Rational(fields["CRLB"]) == lam ** 2 / n
+    assert sp.Rational(fields["Var(unbiased)"]) == lam ** 2 / (n - 2)
+    assert sp.Rational(fields["efficiency"]) == sp.Rational(n - 2, n)
+
+
+def test_estimation_bernoulli_and_poisson_match_scipy(engine: Engine) -> None:
+    ones = np.array([0, 1, 1, 1, 0, 1, 0, 1], dtype=float)
+    neg_bernoulli = lambda q: -np.sum(np.where(ones > 0, np.log(q),
+                                               np.log(1.0 - q)))
+    p_fit = minimize_scalar(neg_bernoulli, bounds=(1e-9, 1 - 1e-9),
+                            method="bounded",
+                            options={"xatol": 1e-12}).x
+    p = float(np.mean(ones))
+    close(float(p_fit), p, 1e-6)
+    result = topic(engine, "prob_estimation", family="bernoulli",
+                   data=",".join(map(str, ones)), task="bias")
+    check(result)
+    fields = _estimate_fields(text_of(result))
+    n = len(ones)
+    exact_p = sp.Rational(sum(ones), n)
+    assert sp.Rational(fields["bias"]) == 0
+    assert sp.Rational(fields["Var"]) == exact_p * (1 - exact_p) / n
+    close(float(exact_p * (1 - exact_p) / n), p * (1 - p) / n, 1e-12)
+
+    counts = np.array([1, 3, 2, 4, 0, 2], dtype=float)
+    neg_poisson = lambda rate: -np.sum(counts * np.log(rate) - rate -
+                                       np.array([math.lgamma(k + 1.0)
+                                                 for k in counts]))
+    lam_fit = minimize_scalar(neg_poisson, bounds=(1e-9, 50.0),
+                              method="bounded",
+                              options={"xatol": 1e-12}).x
+    lam = float(np.mean(counts))
+    close(float(lam_fit), lam, 1e-6)
+    result = topic(engine, "prob_estimation", family="poisson",
+                   data=",".join(map(str, counts)), task="crlb")
+    check(result)
+    fields = _estimate_fields(text_of(result))
+    exact_lam = sp.Rational(sum(counts), len(counts))
+    assert sp.Rational(fields["CRLB"]) == exact_lam / len(counts)
+    assert sp.Rational(fields["efficiency"]) == 1
+
+
+def test_estimation_uniform_maximum_beats_the_nominal_bound(
+        engine: Engine) -> None:
+    data = [1, 4, 2, 3]
+    text = ",".join(map(str, data))
+    mle = topic(engine, "prob_estimation", family="uniform", task="mle",
+                data=text)
+    check(mle)
+    assert sp.Rational(text_of(mle)) == max(data)
+
+    bias = topic(engine, "prob_estimation", family="uniform", task="bias",
+                 data=text)
+    check(bias)
+    n = len(data)
+    theta = sp.Integer(max(data))
+    fields = _estimate_fields(text_of(bias))
+    assert sp.Rational(fields["E[max(x)]"]) == theta * n / (n + 1)
+    assert sp.Rational(fields["bias"]) == -theta / (n + 1)
+    assert sp.Rational(fields["Var"]) == \
+        n * theta ** 2 / ((n + 1) ** 2 * (n + 2))
+    assert sp.Rational(fields["MSE"]) == \
+        sp.Rational(fields["Var"]) + sp.Rational(fields["bias"]) ** 2
+
+    crlb = topic(engine, "prob_estimation", family="uniform", task="crlb",
+                 data=text)
+    check(crlb)
+    assert "warning.prob_estimation_irregular" in crlb["warnings"]
+    nominal = theta ** 2 / n
+    actual = sp.Rational(n) * theta ** 2 / ((n + 1) ** 2 * (n + 2))
+    assert actual < nominal
+
+    moments = topic(engine, "prob_estimation", family="uniform",
+                    task="moments", data=text)
+    check(moments)
+    assert sp.Rational(text_of(moments)) == 2 * sp.Rational(sum(data), n)
+
+
+def test_estimation_fisher_information_matches_numeric_score(
+        engine: Engine) -> None:
+    data = [2.0, 3.0, 5.0, 7.0]
+    text = ",".join(str(v) for v in data)
+    mu = float(np.mean(data))
+    sigma2 = float(np.var(data, ddof=0))
+    result = topic(engine, "prob_estimation", family="normal", task="fisher",
+                   data=text)
+    check(result)
+    reported = sp.Rational(_estimate_fields(text_of(result))["I(theta)"])
+    numeric = quad(lambda x: ((x - mu) / sigma2) ** 2 *
+                   stats.norm.pdf(x, mu, math.sqrt(sigma2)),
+                   -np.inf, np.inf, limit=200)[0]
+    close(float(reported), numeric, 1e-9)
+
+    counts = [1, 3, 2, 4, 0, 2]
+    lam = float(np.mean(counts))
+    result = topic(engine, "prob_estimation", family="poisson", task="fisher",
+                   data=",".join(map(str, counts)))
+    check(result)
+    reported = sp.Rational(_estimate_fields(text_of(result))["I(theta)"])
+    numeric = sum((k / lam - 1.0) ** 2 * stats.poisson.pmf(k, lam)
+                  for k in range(0, 80))
+    close(float(reported), numeric, 1e-9)
+
+    scaled = topic(engine, "prob_estimation", family="poisson", task="fisher",
+                   data="1,3,2,4,0,2")
+    n_info = sp.Rational(_estimate_fields(text_of(scaled))["n I(theta)"])
+    close(float(n_info), 6.0 * numeric, 1e-9)
+
+
+def test_estimation_sufficiency_factorisation(engine: Engine) -> None:
+    for params in (
+        {"family": "normal"},
+        {"family": "normal", "parameter": "variance"},
+        {"family": "exponential", "task": "sufficiency"},
+        {"family": "bernoulli", "data": "0,1,1,0,1,1",
+         "task": "sufficiency"},
+        {"family": "poisson", "data": "1,3,2,4,0,2", "task": "sufficiency"},
+        {"family": "uniform", "data": "1,4,2,3", "task": "sufficiency"},
+    ):
+        params = {"task": "sufficiency", **params}
+        result = topic(engine, "prob_estimation", **params)
+        check(result)
+        assert len(_steps(result)) >= 4, params
+        names = {c["name_key"]: c["ok"] for c in result["checks"]}
+        assert names["check.prob_estimation_sufficiency"], params
+        assert names["check.prob_estimation_statistic_finite"], params
+
+
+def test_estimation_refuses_invalid_input(engine: Engine) -> None:
+    for params in (
+        {"family": "bogus"},
+        {"task": "bogus"},
+        {"family": "bernoulli", "data": "0,1,2", "task": "mle"},
+        {"family": "poisson", "data": "1,2.5", "task": "mle"},
+        {"family": "poisson", "data": "-1,2", "task": "mle"},
+        {"family": "uniform", "data": "-1,2", "task": "mle"},
+        {"family": "uniform", "data": "0,0,0", "task": "mle"},
+        {"family": "exponential", "data": "1,2", "task": "mle"},
+        {"family": "exponential", "parameter": "mean", "task": "mle"},
+        {"family": "normal", "parameter": "rate", "task": "mle"},
+        {"family": "normal", "data": "1", "task": "mle"},
+        {"family": "normal", "data": "2,2,2,2", "task": "fisher"},
+        {"family": "bernoulli", "data": "0,0,0,0", "task": "fisher"},
+        {"family": "bernoulli", "data": "0,0,0,0", "task": "crlb"},
+        {"family": "poisson", "data": "0,0,0", "task": "fisher"},
+        {"family": "poisson", "data": "0,0,0", "task": "crlb"},
+    ):
+        assert not topic(engine, "prob_estimation", **params)["ok"], params

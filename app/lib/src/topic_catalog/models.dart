@@ -283,6 +283,31 @@ const _moreFamilyChoices = [
   TopicChoice('bivariate_normal', 'topic.choice.more_bivariate'),
 ];
 
+const _estimationFamilyChoices = [
+  TopicChoice('normal', 'topic.choice.est_family_normal'),
+  TopicChoice('exponential', 'topic.choice.est_family_exponential'),
+  TopicChoice('bernoulli', 'topic.choice.est_family_bernoulli'),
+  TopicChoice('poisson', 'topic.choice.est_family_poisson'),
+  TopicChoice('uniform', 'topic.choice.est_family_uniform'),
+];
+
+const _estimationParameterChoices = [
+  TopicChoice('mean', 'topic.choice.est_parameter_mean'),
+  TopicChoice('variance', 'topic.choice.est_parameter_variance'),
+  TopicChoice('rate', 'topic.choice.est_parameter_rate'),
+  TopicChoice('prob', 'topic.choice.est_parameter_prob'),
+  TopicChoice('upper', 'topic.choice.est_parameter_upper'),
+];
+
+const _estimationTaskChoices = [
+  TopicChoice('moments', 'topic.choice.est_task_moments'),
+  TopicChoice('mle', 'topic.choice.est_task_mle'),
+  TopicChoice('bias', 'topic.choice.est_task_bias'),
+  TopicChoice('fisher', 'topic.choice.est_task_fisher'),
+  TopicChoice('crlb', 'topic.choice.est_task_crlb'),
+  TopicChoice('sufficiency', 'topic.choice.est_task_sufficiency'),
+];
+
 const _moreTaskChoices = [
   TopicChoice('density', 'topic.choice.more_density'),
   TopicChoice('cdf', 'topic.choice.more_cdf'),

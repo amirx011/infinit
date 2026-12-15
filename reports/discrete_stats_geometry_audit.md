@@ -237,7 +237,7 @@ intent.
 | `prob_poisson_process` | absent | — |
 | `prob_queue` | absent | — |
 | `prob_conditional_expectation` | partial | Bayes/total probability only. |
-| `prob_estimation` | absent | — |
+| `prob_estimation` | **present** | `prob_estimation` estimates one parameter of normal (mean or variance), exponential rate, Bernoulli probability, Poisson rate or uniform upper endpoint from an exact sample through `family` × `parameter` × `task` (moments, mle, bias, fisher, crlb, sufficiency). Estimates, bias, variance, MSE, Fisher information and the bound are exact rationals; the Fisher information is certified by integrating or summing the squared score from the density itself, sufficiency by comparing the likelihood ratio computed from the data with the ratio computed from the statistic, and the uniform's MLE is flagged `warning.prob_estimation_irregular` because its superefficient variance falls below the nominal bound. |
 | `prob_tests_proportion` | absent | — |
 | `prob_tests_variance` | absent | — |
 | `prob_nonparametric` | partial | Spearman via `prob_correlation`; no Wilcoxon/Mann–Whitney/Kruskal–Wallis/KS/Kendall. |

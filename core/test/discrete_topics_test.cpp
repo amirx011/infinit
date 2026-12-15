@@ -1599,6 +1599,152 @@ int main() {
     expect(!r.ok && r.errorCode == "bad_arguments",
            "an evaluation point outside the documented range is refused");
 
+    // ------------------------------------------------------- estimation
+    r = run("prob_estimation", {}, {});
+    expect(r.ok && r.closedForm && plain(r) == "7/2",
+           "the default normal mean is the sample mean");
+    expect(r.steps.size() >= 3, "an MLE answer carries at least three steps");
+    expect(checkPassed(r, "check.prob_estimation_score"),
+           "the normal score sums to zero at the mean");
+
+    r = run("prob_estimation", {}, {{"task", "moments"}});
+    expect(r.ok && plain(r) == "7/2" &&
+               checkPassed(r, "check.prob_estimation_moments"),
+           "the method of moments reproduces the sample mean");
+
+    r = run("prob_estimation", {}, {{"task", "bias"}});
+    expect(r.ok && plain(r) == "E[xbar] = 7/2, bias = 0, Var = 35/72, MSE = 35/72",
+           "the normal mean is unbiased with variance sigma^2/n");
+    expect(checkPassed(r, "check.prob_estimation_mse_identity"),
+           "the MSE identity holds for the normal mean");
+
+    r = run("prob_estimation", {}, {{"task", "fisher"}});
+    expect(r.ok && plain(r) == "I(theta) = 12/35, n I(theta) = 72/35",
+           "the normal Fisher information is n/sum of squares");
+    expect(checkPassed(r, "check.prob_estimation_fisher"),
+           "the Fisher information matches the variance of the score");
+
+    r = run("prob_estimation", {}, {{"task", "crlb"}});
+    expect(r.ok && plain(r) ==
+               "CRLB = 35/72, Var(unbiased) = 35/72, efficiency = 1",
+           "the sample mean attains the Cramer-Rao bound");
+    expect(checkPassed(r, "check.prob_estimation_crlb"),
+           "the efficiency is inside the unit interval");
+
+    r = run("prob_estimation", {}, {{"task", "sufficiency"}});
+    expect(r.ok && checkPassed(r, "check.prob_estimation_sufficiency"),
+           "the likelihood ratio depends on the data only through the mean");
+
+    // The biased variance estimator: bias -sigma^2/n, efficiency (n-1)/n.
+    r = run("prob_estimation", {}, {{"parameter", "variance"}, {"task", "bias"}});
+    expect(r.ok && plain(r) ==
+               "E[sigma2_hat] = 175/72, bias = -35/72, Var = 6125/2592, "
+               "MSE = 13475/5184",
+           "the MLE of the variance is biased by -sigma^2/n");
+    r = run("prob_estimation", {}, {{"parameter", "variance"}, {"task", "crlb"}});
+    expect(r.ok && plain(r) ==
+               "CRLB = 1225/432, Var(unbiased) = 245/72, efficiency = 5/6",
+           "the unbiased variance estimator has efficiency (n-1)/n");
+
+    // Exponential: the reciprocal mean is biased at finite n.
+    r = run("prob_estimation", {}, {{"family", "exponential"}, {"task", "mle"}});
+    expect(r.ok && plain(r) == "2/7", "the exponential MLE is 1/mean");
+    r = run("prob_estimation", {}, {{"family", "exponential"}, {"task", "bias"}});
+    expect(r.ok && plain(r) ==
+               "E[lambda_hat] = 12/35, bias = 2/35, Var = 36/1225, "
+               "MSE = 8/245",
+           "the exponential MLE is biased upward by lambda/(n-1)");
+    r = run("prob_estimation", {}, {{"family", "exponential"}, {"task", "crlb"}});
+    expect(r.ok && plain(r) ==
+               "CRLB = 2/147, Var(unbiased) = 1/49, efficiency = 2/3",
+           "the unbiased exponential estimator is below the bound");
+    r = run("prob_estimation", {}, {{"family", "exponential"},
+                                    {"task", "fisher"}});
+    expect(r.ok && checkPassed(r, "check.prob_estimation_fisher"),
+           "the exponential Fisher information is 1/lambda^2");
+
+    // Bernoulli and Poisson: exact and efficient.
+    r = run("prob_estimation", {{}},
+            {{"family", "bernoulli"}, {"data", "0,1,1,0,1,1"},
+             {"task", "crlb"}});
+    expect(r.ok && plain(r) ==
+               "CRLB = 1/27, Var(unbiased) = 1/27, efficiency = 1",
+           "the Bernoulli proportion attains its bound");
+    r = run("prob_estimation", {{}},
+            {{"family", "poisson"}, {"data", "1,3,2,4,0,2"},
+             {"task", "bias"}});
+    expect(r.ok && plain(r) == "E[lambda_hat] = 2, bias = 0, Var = 1/3, MSE = 1/3",
+           "the Poisson mean is unbiased with variance lambda/n");
+    r = run("prob_estimation", {{}},
+            {{"family", "poisson"}, {"data", "1,3,2,4,0,2"},
+             {"task", "fisher"}});
+    expect(r.ok && checkPassed(r, "check.prob_estimation_fisher"),
+           "the Poisson Fisher information is 1/lambda");
+
+    // Uniform on [0, theta]: the MLE is the maximum, and it is biased.
+    r = run("prob_estimation", {{}},
+            {{"family", "uniform"}, {"data", "1,4,2,3"}, {"task", "mle"}});
+    expect(r.ok && plain(r) == "4" &&
+               checkPassed(r, "check.prob_estimation_boundary"),
+           "the uniform MLE is the sample maximum on the boundary");
+    r = run("prob_estimation", {{}},
+            {{"family", "uniform"}, {"data", "1,4,2,3"}, {"task", "moments"}});
+    expect(r.ok && plain(r) == "5",
+           "the method of moments gives twice the sample mean");
+    r = run("prob_estimation", {{}},
+            {{"family", "uniform"}, {"data", "1,4,2,3"}, {"task", "bias"}});
+    expect(r.ok && plain(r) ==
+               "E[max(x)] = 16/5, bias = -4/5, Var = 32/75, MSE = 16/15",
+           "the uniform maximum underestimates theta on average");
+    r = run("prob_estimation", {{}},
+            {{"family", "uniform"}, {"data", "1,4,2,3"}, {"task", "crlb"}});
+    expect(r.ok &&
+               std::find(r.warnings.begin(), r.warnings.end(),
+                         "warning.prob_estimation_irregular") != r.warnings.end() &&
+               checkPassed(r, "check.prob_estimation_superefficient"),
+           "the uniform beats the nominal bound and says the bound does not apply");
+
+    // Degenerate samples and refusals.
+    r = run("prob_estimation", {{}},
+            {{"family", "normal"}, {"data", "2,2,2,2"}, {"task", "mle"}});
+    expect(r.ok && plain(r) == "2" &&
+               checkPassed(r, "check.prob_estimation_constant_sample"),
+           "a constant sample still has a mean, and the check says why");
+    r = run("prob_estimation", {{}},
+            {{"family", "normal"}, {"data", "2,2,2,2"}, {"task", "fisher"}});
+    expect(!r.ok && r.errorCode == "not_evaluable",
+           "a constant sample has infinite Fisher information");
+    r = run("prob_estimation", {{}}, {{"family", "bernoulli"},
+                                      {"data", "0,0,0,0"}, {"task", "fisher"}});
+    expect(!r.ok && r.errorCode == "not_evaluable",
+           "an all-zero Bernoulli sample has infinite Fisher information");
+    r = run("prob_estimation", {{}}, {{"family", "bernoulli"},
+                                      {"data", "0,1,2"}, {"task", "mle"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a non-binary Bernoulli sample is refused");
+    r = run("prob_estimation", {{}}, {{"family", "poisson"},
+                                      {"data", "1,2.5"}, {"task", "mle"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a non-integer Poisson sample is refused");
+    r = run("prob_estimation", {{}}, {{"family", "uniform"},
+                                      {"data", "-1,2"}, {"task", "mle"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a negative uniform sample is refused");
+    r = run("prob_estimation", {{}}, {{"family", "exponential"},
+                                      {"data", "1,2"}, {"task", "mle"}});
+    expect(!r.ok && r.errorCode == "not_evaluable",
+           "the exponential estimator needs at least three observations");
+    r = run("prob_estimation", {{}}, {{"family", "exponential"},
+                                      {"parameter", "mean"}, {"task", "mle"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a parameter that the family does not have is refused");
+    r = run("prob_estimation", {{}}, {{"family", "bogus"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown family is refused");
+    r = run("prob_estimation", {{}}, {{"task", "bogus"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown task is refused");
+
     // ------------------------------------------------------------ conditioning
     r = run("prob_bayes");
     expect(r.ok, "Bayes runs");

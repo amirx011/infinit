@@ -1929,3 +1929,43 @@ point, so a regression in any one kernel shows up as a failed check. Reference:
 Ross, *A First Course in Probability*, ch. 4–5; Casella–Berger, *Statistical
 Inference*, §2.2 and §4.2; Johnson–Kotz–Balakrishnan, *Continuous Univariate
 Distributions*, vol. 1.
+
+## D-162 — Estimation reports exact rationals, and the irregular family says so
+
+`prob_estimation` builds one `EstModel` per family and parameter and runs six
+generic task handlers over it, so the bias, the Fisher information and the
+bound cannot drift apart between families. Every quantity that stays rational
+in the parameter is printed as a fraction: the estimate, `E[theta-hat]`, the
+bias, the variance, the MSE, `I(theta)` and `1/(n I(theta))`. The exponential
+is the interesting case, because its MLE is biased at finite `n`
+(`lambda/(n-1)`) and its unbiased version `(n-1)/T` has variance
+`lambda^2/(n-2)`, so the efficiency is `(n-2)/n`, not one; the normal variance
+reports `2 sigma^4/(n-1)` for `S^2` and hence efficiency `(n-1)/n`. The engine
+never claims an estimator is efficient because it is the MLE.
+
+Each certificate takes a second route. `fisher` obtains `Var(score)` from the
+density by adaptive quadrature (or by summing over the support for the discrete
+families) and compares it with the closed-form information; `sufficiency`
+sums the per-observation log-likelihood ratio and compares it with the same
+ratio computed from `g(T, theta)`; `mle` sums the score over the sample and
+must see zero. A constant normal sample has zero scale, so the score does not
+exist: the mean is still reported, the step says why, and `fisher` and `crlb`
+answer `not_evaluable` instead of dividing by zero. The uniform on `[0, theta]`
+is deliberately marked irregular — its support depends on the parameter, its
+MLE is superefficient, and the nominal bound `theta^2/n` is printed only for
+reference, with `warning.prob_estimation_irregular`. The engine reports the
+failure of the regularity conditions rather than hiding the contradiction.
+
+The family/parameter pair is validated before the data, so
+`family=exponential&parameter=mean` is a `bad_arguments` refusal and not a
+silently ignored field. `data` is an exact rational list, `2 <= n <= 500`;
+Bernoulli demands `{0, 1}`, Poisson non-negative integers, the exponential and
+the uniform non-negative values, and the exponential wants `n >= 3` because the
+variance of its unbiased estimator needs `n-2` in the denominator. The
+evaluated paths are `moments`, `mle`, `bias`, `fisher`, `crlb` and
+`sufficiency`; every path writes at least three steps and at least one check,
+and the oracle tests compare the fractions with SymPy and the estimates with
+SciPy (`stats.expon.fit`, numerical MLEs and `quad` over the density).
+Reference: Casella–Berger, *Statistical Inference*, ch. 6–7;
+Hogg–McKean–Craig, §6.1–6.2 and §7.1–7.3; Lehmann–Casella, *Theory of Point
+Estimation*, ch. 1, 2 and 5.
