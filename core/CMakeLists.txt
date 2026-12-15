@@ -6,7 +6,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-set(ODE_SOURCES
+# Domain source lists. Every translation unit is compiled once into an
+# OBJECT library below and the objects are linked into both the static and
+# shared engine.
+set(ODECORE_CORE_SOURCES
     src/expr.cpp
     src/latex_text.cpp
     src/latex_conv.cpp
@@ -15,54 +18,46 @@ set(ODE_SOURCES
     src/algebra.cpp
     src/simplify_strong.cpp
     src/poly.cpp
-    src/astdiff.cpp
-    src/quadrature.cpp
     src/numeric.cpp
     src/numeric.c
-    src/implicit_mesh.cpp
-    src/curve_surface_3d.cpp
-    src/api.cpp
     src/step_hints.cpp
+)
+set(ODECORE_ODE_SOURCES
+    src/series_solutions.cpp
+    src/special_functions.cpp
+    src/special_series.cpp
+    src/pde_series.cpp
+    src/bvp.cpp
+    src/linear_systems.cpp
+    src/dynamical_systems.cpp
+    src/ode/api.cpp
+    src/ode/first_order.cpp
+    src/ode/helpers.cpp
+    src/ode/higher_order.cpp
+    src/ode/properties.cpp
+    src/ode/trajectories.cpp
+    src/ode/variable_coefficients.cpp
+)
+set(ODECORE_CALCULUS_SOURCES
     src/calculus_api.cpp
     src/calculus_apps.cpp
     src/calculus_more.cpp
     src/limits.cpp
-    src/topics.cpp
-    src/topics_discrete.cpp
+    src/calculus_topics.cpp
+    src/astdiff.cpp
+    src/quadrature.cpp
+    src/calculus/differentiation.cpp
+    src/calculus/integration.cpp
+)
+set(ODECORE_GEOMETRY_SOURCES
     src/geometry.cpp
     src/geometry_basic.cpp
     src/geometry_diff.cpp
     src/geometry_lin.cpp
-    src/geometry_surf.cpp
     src/geometry_proj.cpp
-    src/series_solutions.cpp
-    src/linear_systems.cpp
-    src/linalg.cpp
-    src/dynamical_systems.cpp
-    src/bvp.cpp
-    src/special_functions.cpp
-    src/special_series.cpp
-    src/pde_series.cpp
-    src/calculus_topics.cpp
-    src/probability.cpp
-    src/api/graph_json.cpp
-    src/api/json_helpers.cpp
-    src/api/request_handling.cpp
-    src/api/response_polish.cpp
-    src/api/result_json.cpp
-    src/api/tiny_json.cpp
-    src/calculus/differentiation.cpp
-    src/calculus/integration.cpp
-    src/discrete/combinatorics.cpp
-    src/discrete/graphs.cpp
-    src/discrete/groups.cpp
-    src/discrete/logic.cpp
-    src/discrete/modular_math.cpp
-    src/discrete/number_theory.cpp
-    src/discrete/rational_linear.cpp
-    src/discrete/recurrence_helpers.cpp
-    src/discrete/recurrences.cpp
-    src/discrete/relations.cpp
+    src/geometry_surf.cpp
+    src/curve_surface_3d.cpp
+    src/implicit_mesh.cpp
     src/geometry_3d/coordinates.cpp
     src/geometry_3d/helpers_and_4x4.cpp
     src/geometry_3d/lines_and_planes.cpp
@@ -94,12 +89,17 @@ set(ODE_SOURCES
     src/geometry_surf/helpers.cpp
     src/geometry_surf/riemann_metric.cpp
     src/geometry_surf/workbenches.cpp
+)
+set(ODECORE_GRAPH_SOURCES
     src/graph/domain_and_sampling.cpp
     src/graph/field_and_trajectory.cpp
     src/graph/field_helpers.cpp
     src/graph/helpers.cpp
     src/graph/scenes.cpp
     src/graph/surface.cpp
+)
+set(ODECORE_LINEAR_SOURCES
+    src/linalg.cpp
     src/linalg/core_helpers.cpp
     src/linalg/core_topics.cpp
     src/linalg/decompositions.cpp
@@ -107,15 +107,26 @@ set(ODE_SOURCES
     src/linalg/games_and_spectral.cpp
     src/linalg/numeric_methods.cpp
     src/linalg/vector_applications.cpp
-    src/ode/api.cpp
-    src/ode/first_order.cpp
-    src/ode/helpers.cpp
-    src/ode/higher_order.cpp
-    src/ode/properties.cpp
-    src/ode/trajectories.cpp
-    src/ode/variable_coefficients.cpp
+)
+set(ODECORE_DISCRETE_SOURCES
+    src/discrete/combinatorics.cpp
+    src/discrete/graphs.cpp
+    src/discrete/groups.cpp
+    src/discrete/logic.cpp
+    src/discrete/modular_math.cpp
+    src/discrete/number_theory.cpp
+    src/discrete/rational_linear.cpp
+    src/discrete/recurrence_helpers.cpp
+    src/discrete/recurrences.cpp
+    src/discrete/relations.cpp
+)
+set(ODECORE_PROBABILITY_SOURCES
+    src/probability.cpp
     src/probability/expectation.cpp
     src/probability/joint.cpp
+)
+set(ODECORE_TOPICS_SOURCES
+    src/topics.cpp
     src/topics/boundary_value.cpp
     src/topics/helpers.cpp
     src/topics/linear_algebra.cpp
@@ -123,6 +134,9 @@ set(ODE_SOURCES
     src/topics/separation.cpp
     src/topics/series_and_pde.cpp
     src/topics/transforms.cpp
+)
+set(ODECORE_TOPICS_DISCRETE_SOURCES
+    src/topics_discrete.cpp
     src/topics_discrete/conditioning.cpp
     src/topics_discrete/continuous_distributions.cpp
     src/topics_discrete/discrete_distributions.cpp
@@ -144,6 +158,16 @@ set(ODE_SOURCES
     src/topics_discrete/relations.cpp
     src/topics_discrete/statistics.cpp
 )
+set(ODECORE_API_SOURCES
+    src/api.cpp
+    src/api/graph_json.cpp
+    src/api/json_helpers.cpp
+    src/api/request_handling.cpp
+    src/api/response_polish.cpp
+    src/api/result_json.cpp
+    src/api/tiny_json.cpp
+)
+set(ODECORE_SCANNER_SOURCES)
 
 # The math scanner ships inside the same shared library, so the app loads one
 # .so and one set of symbols. Its sources are dependency-free C++17 plus the
@@ -162,7 +186,7 @@ if(NOT ODE_SCANNER)
   message(STATUS "Scanner: OFF (ODE_SCANNER=OFF)")
 elseif(EXISTS ${INFINIT_SCANNER_DIR}/src/scanner_api.cpp)
   set(INFINIT_SCANNER_ON ON)
-  list(APPEND ODE_SOURCES
+  list(APPEND ODECORE_SCANNER_SOURCES
       ${INFINIT_SCANNER_DIR}/src/image.cpp
       ${INFINIT_SCANNER_DIR}/src/stb_impl.cpp
       ${INFINIT_SCANNER_DIR}/src/ink.cpp
@@ -201,7 +225,7 @@ elseif(EXISTS ${INFINIT_SCANNER_DIR}/src/scanner_api.cpp)
   endif()
   if(ODE_SCANNER_ONNX AND ONNXRUNTIME_INCLUDE_DIR AND ONNXRUNTIME_LIBRARY)
     set(INFINIT_SCANNER_ONNX ON)
-    list(APPEND ODE_SOURCES
+    list(APPEND ODECORE_SCANNER_SOURCES
         ${INFINIT_SCANNER_DIR}/src/tokenizer.cpp
         ${INFINIT_SCANNER_DIR}/src/onnx_engine.cpp)
     message(STATUS "Scanner recognizer: ON (ONNX Runtime)")
@@ -240,8 +264,63 @@ if(NOT MSVC)
   endif()
 endif()
 
+set(ODECORE_OBJECT_LIBS)
+function(add_odecore_object_library name)
+  add_library(${name} OBJECT ${ARGN})
+  target_include_directories(${name} PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/include
+      ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  set(_odecore_all_libs ${ODECORE_OBJECT_LIBS} ${name})
+  set(ODECORE_OBJECT_LIBS "${_odecore_all_libs}" PARENT_SCOPE)
+endfunction()
+
+add_odecore_object_library(odecore_core_objs ${ODECORE_CORE_SOURCES})
+add_odecore_object_library(odecore_ode_objs ${ODECORE_ODE_SOURCES})
+add_odecore_object_library(odecore_calculus_objs ${ODECORE_CALCULUS_SOURCES})
+add_odecore_object_library(odecore_geometry_objs ${ODECORE_GEOMETRY_SOURCES})
+add_odecore_object_library(odecore_graph_objs ${ODECORE_GRAPH_SOURCES})
+add_odecore_object_library(odecore_linear_objs ${ODECORE_LINEAR_SOURCES})
+add_odecore_object_library(odecore_discrete_objs ${ODECORE_DISCRETE_SOURCES})
+add_odecore_object_library(odecore_probability_objs ${ODECORE_PROBABILITY_SOURCES})
+add_odecore_object_library(odecore_topics_objs ${ODECORE_TOPICS_SOURCES})
+add_odecore_object_library(odecore_topics_discrete_objs ${ODECORE_TOPICS_DISCRETE_SOURCES})
+add_odecore_object_library(odecore_api_objs ${ODECORE_API_SOURCES})
+
+# The JSON API is the only domain that calls the calculator kernel C ABI; the
+# kernel targets add the same include directories to the final libraries in
+# calc_kernel/CMakeLists.txt.
+target_include_directories(odecore_api_objs PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/calc_kernel/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/calc_kernel/src)
+
+if(ODECORE_SCANNER_SOURCES)
+  add_odecore_object_library(odecore_scanner_objs ${ODECORE_SCANNER_SOURCES})
+  if(INFINIT_SCANNER_ON)
+    target_include_directories(odecore_scanner_objs PRIVATE ${ODE_SCANNER_INCLUDE})
+    target_compile_definitions(odecore_scanner_objs PRIVATE INFINIT_SCANNER_HAS_ODECORE=1)
+    if(TARGET Threads::Threads)
+      target_link_libraries(odecore_scanner_objs PRIVATE Threads::Threads)
+    endif()
+  endif()
+  if(INFINIT_SCANNER_VIDEO)
+    target_include_directories(odecore_scanner_objs PRIVATE ${OpenCV_INCLUDE_DIRS})
+    target_compile_definitions(odecore_scanner_objs PRIVATE INFINIT_SCANNER_VIDEO=1)
+    target_link_libraries(odecore_scanner_objs PRIVATE ${OpenCV_LIBS})
+  endif()
+  if(INFINIT_SCANNER_ONNX)
+    target_include_directories(odecore_scanner_objs PRIVATE ${ONNXRUNTIME_INCLUDE_DIR})
+    target_compile_definitions(odecore_scanner_objs PRIVATE INFINIT_WITH_ONNX=1)
+    target_link_libraries(odecore_scanner_objs PRIVATE ${ONNXRUNTIME_LIBRARY})
+  endif()
+endif()
+
+set(ODECORE_OBJECTS)
+foreach(_odecore_lib IN LISTS ODECORE_OBJECT_LIBS)
+  list(APPEND ODECORE_OBJECTS $<TARGET_OBJECTS:${_odecore_lib}>)
+endforeach()
+
 if(ODE_BUILD_STATIC)
-  add_library(odecore STATIC ${ODE_SOURCES})
+  add_library(odecore STATIC ${ODECORE_OBJECTS})
   target_include_directories(odecore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${ODE_SCANNER_INCLUDE})
   if(INFINIT_SCANNER_ON)
     target_compile_definitions(odecore PRIVATE INFINIT_SCANNER_HAS_ODECORE=1)
@@ -259,7 +338,7 @@ if(ODE_BUILD_STATIC)
   endif()
 endif()
 
-add_library(odecore_shared SHARED ${ODE_SOURCES})
+add_library(odecore_shared SHARED ${ODECORE_OBJECTS})
 set_target_properties(odecore_shared PROPERTIES OUTPUT_NAME odecore)
 target_include_directories(odecore_shared PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${ODE_SCANNER_INCLUDE})
 if(INFINIT_SCANNER_ON)

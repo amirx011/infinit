@@ -41,18 +41,18 @@ Rules for every Flutter slice:
 
 | File | Responsibility | Proposed modules | Status |
 | --- | --- | --- | --- |
-| `src/topics.cpp` | Topic-specific calculators | `src/topics/*.inc` fragments: helpers, ODE applications, linear algebra, series/PDE, transforms, boundary value, separation; the dispatcher stays in the facade | complete |
-| `src/ode.cpp` | ODE classification and solvers | `src/ode/*.inc` fragments: helpers, first-order solvers, higher-order solvers, variable coefficients, public API, Wronskian/families, trajectories | complete |
-| `src/linalg.cpp` | Linear algebra algorithms | `src/linalg/*.inc` fragments: core helpers, core topics, vector applications, decompositions, extensions, numeric methods, games and spectral theorem | complete |
-| `src/discrete.cpp` | Exact discrete mathematics | `src/discrete/*.inc`: modular math, rational linear, recurrence helpers, combinatorics, number theory, recurrences, logic, relations, graphs | complete |
-| `src/graph.cpp` | Plot sampling, domains, fields, surfaces, scenes | `src/graph/*.inc`: helpers, domain/sampling, field helpers, field/trajectory, surface, scenes | complete |
-| `src/geometry_*.cpp` | Geometry algorithms | domain files stay separate; each is also split into `src/geometry_*/*.inc` sections (parsing, transforms, SVD/conic, solids, surfaces, scenes) | complete |
-| `src/topics_discrete.cpp` | Discrete/probability workbenches | `src/topics_discrete/*.inc`: parsing, enumerative, number theory, logic, graphs, conditioning, distributions, statistics, Markov/moments, relations | complete |
-| `src/api.cpp` | JSON C ABI | `src/api/*.inc`: tiny JSON, helpers, graph JSON, result JSON, request handling, response polish; exported C functions stay in the facade | complete |
-| `src/calculus.cpp` | Differentiation and integration | `src/calculus/*.inc`: declarations, differentiation, integration | complete |
-| `calc_kernel/src/calculus.cpp` | Calculus plugin (limits/integrals/series) | `calc_kernel/src/calculus/*.inc`: limit helpers, integration, series, plugin | complete |
-| `calc_kernel/src/discrete_prob_plugin.cpp` | Discrete/probability plugin | `calc_kernel/src/discrete_prob_plugin/*.inc`: parsing, plugin | complete |
-| `calc_kernel/src/solveset.cpp` | Exact equation solving | `calc_kernel/src/solveset/*.inc` fragments: helpers, polynomial/radical algebra, transcendental, inequality, solver | complete |
+| `src/topics.cpp` | Topic-specific calculators | `src/topics/*.cpp` + `internal.hpp`: helpers, ODE applications, linear algebra, series/PDE, transforms, boundary value, separation; the dispatcher stays in `topics.cpp` | complete |
+| `src/ode/*.cpp` | ODE classification, solvers and API | `src/ode/*.cpp` + `internal.hpp`: helpers, first-order solvers, higher-order solvers, variable coefficients, public API, Wronskian/families, trajectories | complete |
+| `src/linalg.cpp` | Linear algebra algorithms | `src/linalg/*.cpp` + `internal.hpp`: core helpers, core topics, vector applications, decompositions, extensions, numeric methods, games and spectral theorem | complete |
+| `src/discrete/*.cpp` | Exact discrete mathematics | `src/discrete/*.cpp` + `internal.hpp`: modular math, rational linear, recurrence helpers, combinatorics, number theory, recurrences, logic, relations, graphs | complete |
+| `src/graph/*.cpp` | Plot sampling, domains, fields, surfaces, scenes | `src/graph/*.cpp` + `internal.hpp`: helpers, domain/sampling, field helpers, field/trajectory, surface, scenes | complete |
+| `src/geometry_*.cpp` | Geometry algorithms | entry/dispatch files stay separate; each domain has `src/geometry_*/*.cpp` + `internal.hpp` (parsing, transforms, SVD/conic, solids, surfaces, scenes) | complete |
+| `src/topics_discrete.cpp` | Discrete/probability workbenches | `src/topics_discrete/*.cpp` + `internal.hpp`: parsing, enumerative, number theory, logic, graphs, conditioning, distributions, statistics, Markov/moments, relations | complete |
+| `src/api.cpp` | JSON C ABI | `src/api/*.cpp` + `internal.hpp`: tiny JSON, helpers, graph JSON, result JSON, request handling, response polish; exported C functions stay in `api.cpp` | complete |
+| `src/calculus/*.cpp` | Differentiation and integration | `src/calculus/*.cpp` + `internal.hpp`: differentiation, integration; `calculus.cpp` facade removed | complete |
+| `calc_kernel/src/calculus.cpp` | Calculus plugin (limits/integrals/series) | `calc_kernel/src/calculus/*.cpp` + `internal.hpp`: limit helpers, integration, series, plugin | complete |
+| `calc_kernel/src/discrete_prob_plugin.cpp` | Discrete/probability plugin | `calc_kernel/src/discrete_prob_plugin/*.cpp` + `internal.hpp`: parsing, plugin | complete |
+| `calc_kernel/src/solveset.cpp` | Exact equation solving | `calc_kernel/src/solveset/*.cpp` + `internal.hpp`: helpers, polynomial/radical algebra, transcendental, inequality, solver | complete |
 
 Files reviewed and deliberately left intact:
 
@@ -70,14 +70,24 @@ Rules for every C++ slice:
 
 - Preserve exported symbols, diagnostic codes, exception mapping, exact
   arithmetic, and static/global state.
-- Split one translation unit into fragments under a sibling directory and
-  `#include` them from the facade, inside the existing namespace. The compiler
-  sees the same token stream, so internal linkage, anonymous-namespace state,
-  and behavior are unchanged. This is the C++ analogue of Dart's `part`.
-- Update CMake only when a new translation unit is added; fragments need no
-  build-system change.
-- Rebuild all configured targets and run `ctest` plus the Python oracle after
-  every C++ slice.
+- Keep the public entry/dispatch file (for example `topics.cpp`, `api.cpp`,
+  `ode/api.cpp`) as a real translation unit. Put implementation in sibling
+  domain `.cpp` files with one `internal.hpp` for declarations shared across
+  those TUs. Private helpers, constants, and types live in a `*_detail`
+  namespace with hidden visibility; never add implementation fragments as
+  `.inc` files. The only `.inc` left is the one-file test fixture
+  `core/test/sweep_cases.inc`, enforced by `scripts/audit/check_sources.sh`.
+- The conversion is staged: 4a splits every `.inc` fragment into a real
+  translation unit and an internal header; 4b groups the sources into domain
+  OBJECT libraries so every translation unit is compiled once and linked into
+  both the static and shared engine.
+- Add every new `.cpp` to the domain source list in `core/CMakeLists.txt` or
+  `core/calc_kernel/CMakeLists.txt`. Keep scanner/ONNX/OpenCV compile
+  definitions and include directories on the scanner and API targets that need
+  them, not on every domain.
+- Rebuild all configured targets and run `ctest`, the audit guards, and the
+  Python oracle after every C++ slice. Compare the shared library's exported
+  symbols when a slice touches visibility or namespace structure.
 - Do not merge the ODE engine and the general calculator kernel.
 
 ## Verification policy

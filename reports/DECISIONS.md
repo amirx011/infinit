@@ -2123,3 +2123,36 @@ evaluated symbolically at the point. The `task` field restricts the output to
 Reference: do Carmo, *Riemannian Geometry*, ch. 2-3; Lee, *Introduction to
 Riemannian Manifolds*, ch. 4 and 7; Struik, *Lectures on Classical
 Differential Geometry*, ch. 4 for Brioschi's formula.
+
+## D-167 — Core `.inc` fragments are real domain translation units and OBJECT libraries
+
+The behavior-preserving C++ refactor was performed in two stages:
+
+- **4a (`12a8fd0`):** every `.inc` implementation fragment in `core/src` and
+  `core/calc_kernel/src` became a real `.cpp` translation unit with a
+  per-domain `internal.hpp` for declarations shared inside that domain.
+  Public entry files (`api.cpp`, `topics.cpp`, `topics_discrete.cpp`,
+  `geometry_{lin,proj,surf}.cpp`, `linalg.cpp`, `ode/api.cpp` and the
+  calc-kernel entry files) remain real translation units; pure-include
+  facades (`calculus.cpp`, `discrete.cpp`, `geometry_3d.cpp`, `graph.cpp`,
+  `ode.cpp`) were deleted. Private helpers, types and constants live in
+  hidden `*_detail` namespaces; public namespaces, signatures, diagnostics
+  and the C ABI are unchanged. `scripts/audit/check_sources.sh` forbids new
+  `.inc` files except `core/test/sweep_cases.inc` and runs from
+  `scripts/common/run_tests.sh`.
+- **4b:** core and calc-kernel sources are grouped into domain OBJECT
+  libraries (`odecore_*_objs`, `calc_kernel_objs`) compiled once and linked
+  into both `odecore` (static) and `odecore_shared` (`libodecore.so`).
+  Scanner/ONNX/OpenCV compile definitions and include directories apply only
+  to the scanner objects; calculator-kernel include directories apply only
+  to the JSON API objects. Exported target properties, RPATH, SONAME/version,
+  link libraries and the `add_subdirectory(calc_kernel)` ordering are kept.
+
+Verification at the default build (`ODE_SCANNER_ONNX=OFF`, scanner/OpenCV ON):
+native `ctest` 276/276 passed; the audit guards (`check_versions`,
+`check_license`, `check_i18n`, `check_todos`, `check_sources`, `check_docs`,
+`check_contract`, `check_artifacts`, `check_packaging`, `check_routes`,
+`check_study_site`) passed; the i18n guard pytest passed; exported strong
+symbols compared with the pre-refactor baseline show no public API loss
+(only build-configuration ONNX/tokenizer symbols and internal weak/detail
+symbols differ). Release artifact builds were not run.

@@ -294,21 +294,25 @@ app/lib/
   src/pages/                 one file per tool page, plus the Colab-style notebook
   test/                      widget, golden and scanner UI tests
 core/
-  src/*.cpp                  translation-unit facades such as ode.cpp, topics.cpp
-  src/<unit>/*.inc           implementation fragments compiled inside the facade
-  calc_kernel/src/           calculator kernel and plugins, same facade + fragment layout
-  test/                      native C++ regression executables
+  src/*.cpp                  public entry points and dispatch (api, topics, geometry, ...)
+  src/<domain>/*.cpp         real translation units grouped by responsibility family
+  src/<domain>/internal.hpp  declarations shared inside one C++ domain
+  calc_kernel/src/           calculator kernel and plugins; same domain .cpp + internal.hpp layout
+  test/                      native C++ regression executables (sweep_cases.inc fixture only)
 scanner/                     on-device recognizer, ink and camera code
 python/                      SymPy oracle and cross-checks (test-only, never shipped)
 docs/                        architecture, API and contracts; refactoring-plan.md maps the split
 ```
 
 Flutter facades use `part`/`part of`, so private state, widget identity and
-import paths are unchanged. C++ facades `#include` their fragments inside the
-original namespace, so the compiler sees the same translation unit and the C
-ABI, linkage and initialization order stay the same. When changing behaviour,
-edit the part or fragment that owns it; the facade only holds imports, part
-directives and dispatch. The behavior-preserving split is recorded in
+import paths are unchanged. In C++, the public entry files stay as dispatch
+translation units and implementation lives in sibling domain `.cpp` files with
+an `internal.hpp`; private symbols are confined to hidden `*_detail`
+namespaces. CMake compiles each domain once into an OBJECT library and links
+those objects into both the static and shared engine. No `.inc` implementation
+fragments remain (the sweep test fixture is the single exception, guarded by
+`scripts/audit/check_sources.sh`). When changing behaviour, edit the domain
+translation unit that owns it. The behavior-preserving split is recorded in
 [`docs/refactoring-plan.md`](docs/refactoring-plan.md).
 
 ## Verification
