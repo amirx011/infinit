@@ -33,18 +33,10 @@
 #include <utility>
 #include <vector>
 
+#include "topics/internal.hpp"
+
 namespace ode {
-namespace {
-
-
-#include "topics/helpers.inc"
-#include "topics/ode_applications.inc"
-#include "topics/linear_algebra.inc"
-#include "topics/series_and_pde.inc"
-#include "topics/transforms.inc"
-#include "topics/boundary_value.inc"
-#include "topics/separation.inc"
-} // namespace
+using namespace topics_detail;
 
 Result solveTopic(const TopicRequest& req) {
     const bool en = req.lang != "fa";

@@ -22,18 +22,10 @@
 #include <string>
 #include <vector>
 
+#include "linalg/internal.hpp"
+
 namespace ode {
-namespace {
-
-
-#include "linalg/core_helpers.inc"
-#include "linalg/core_topics.inc"
-#include "linalg/vector_applications.inc"
-#include "linalg/decompositions.inc"
-#include "linalg/extensions.inc"
-#include "linalg/numeric_methods.inc"
-#include "linalg/games_and_spectral.inc"
-} // namespace
+using namespace linalg_detail;
 
 Result linalgRankTopic(const TopicRequest& req) { return linalgRank(req); }
 Result linalgDetTopic(const TopicRequest& req) { return linalgDet(req); }

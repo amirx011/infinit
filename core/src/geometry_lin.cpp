@@ -28,20 +28,10 @@
 #include <utility>
 #include <vector>
 
-namespace ode {
-namespace {
+#include "geometry_lin/internal.hpp"
 
-#include "geometry_lin/exact_helpers.inc"
-#include "geometry_lin/transform_2d.inc"
-#include "geometry_lin/transform_3d.inc"
-#include "geometry_lin/numeric_svd.inc"
-#include "geometry_lin/conic.inc"
-#include "geometry_lin/conic_properties.inc"
-#include "geometry_lin/exact_rational.inc"
-#include "geometry_lin/quadric.inc"
-#include "geometry_lin/quadratic_form.inc"
-#include "geometry_lin/least_squares.inc"
-}  // namespace
+namespace ode {
+using namespace geometry_lin_detail;
 
 Result geomTransform2dTopic(const TopicRequest& req) {
     return geomTransform2dTopicImpl(req);

@@ -18,19 +18,13 @@
 #include <set>
 #include <vector>
 
+#include "solveset/internal.hpp"
+
 namespace calc_kernel {
-namespace {
-
-
-#include "solveset/helpers.inc"
-#include "solveset/algebra.inc"
-#include "solveset/transcendental.inc"
-#include "solveset/inequality.inc"
-#include "solveset/solver.inc"
-} // namespace
+using namespace solveset_detail;
 
 std::unique_ptr<ISolverPlugin> makeSolvesetPlugin() {
-    return std::make_unique<SolvesetPlugin>();
+    return makeSolvesetPluginImpl();
 }
 
 } // namespace calc_kernel

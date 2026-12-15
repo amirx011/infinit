@@ -15,13 +15,10 @@ set(ODE_SOURCES
     src/algebra.cpp
     src/simplify_strong.cpp
     src/poly.cpp
-    src/calculus.cpp
     src/astdiff.cpp
     src/quadrature.cpp
-    src/ode.cpp
     src/numeric.cpp
     src/numeric.c
-    src/graph.cpp
     src/implicit_mesh.cpp
     src/curve_surface_3d.cpp
     src/api.cpp
@@ -34,7 +31,6 @@ set(ODE_SOURCES
     src/topics_discrete.cpp
     src/geometry.cpp
     src/geometry_basic.cpp
-    src/geometry_3d.cpp
     src/geometry_diff.cpp
     src/geometry_lin.cpp
     src/geometry_surf.cpp
@@ -48,8 +44,105 @@ set(ODE_SOURCES
     src/special_series.cpp
     src/pde_series.cpp
     src/calculus_topics.cpp
-    src/discrete.cpp
     src/probability.cpp
+    src/api/graph_json.cpp
+    src/api/json_helpers.cpp
+    src/api/request_handling.cpp
+    src/api/response_polish.cpp
+    src/api/result_json.cpp
+    src/api/tiny_json.cpp
+    src/calculus/differentiation.cpp
+    src/calculus/integration.cpp
+    src/discrete/combinatorics.cpp
+    src/discrete/graphs.cpp
+    src/discrete/groups.cpp
+    src/discrete/logic.cpp
+    src/discrete/modular_math.cpp
+    src/discrete/number_theory.cpp
+    src/discrete/rational_linear.cpp
+    src/discrete/recurrence_helpers.cpp
+    src/discrete/recurrences.cpp
+    src/discrete/relations.cpp
+    src/geometry_3d/coordinates.cpp
+    src/geometry_3d/helpers_and_4x4.cpp
+    src/geometry_3d/lines_and_planes.cpp
+    src/geometry_3d/solid_helpers.cpp
+    src/geometry_3d/solids.cpp
+    src/geometry_3d/spheres.cpp
+    src/geometry_3d/vectors.cpp
+    src/geometry_lin/conic.cpp
+    src/geometry_lin/conic_properties.cpp
+    src/geometry_lin/exact_helpers.cpp
+    src/geometry_lin/exact_rational.cpp
+    src/geometry_lin/least_squares.cpp
+    src/geometry_lin/numeric_svd.cpp
+    src/geometry_lin/quadratic_form.cpp
+    src/geometry_lin/quadric.cpp
+    src/geometry_lin/transform_2d.cpp
+    src/geometry_lin/transform_3d.cpp
+    src/geometry_proj/algebra.cpp
+    src/geometry_proj/barycentric.cpp
+    src/geometry_proj/bezier.cpp
+    src/geometry_proj/clipping.cpp
+    src/geometry_proj/convex_hull.cpp
+    src/geometry_proj/mesh_simplification.cpp
+    src/geometry_proj/parsing.cpp
+    src/geometry_proj/projective.cpp
+    src/geometry_proj/resultant.cpp
+    src/geometry_proj/voronoi.cpp
+    src/geometry_surf/global_surface.cpp
+    src/geometry_surf/helpers.cpp
+    src/geometry_surf/riemann_metric.cpp
+    src/geometry_surf/workbenches.cpp
+    src/graph/domain_and_sampling.cpp
+    src/graph/field_and_trajectory.cpp
+    src/graph/field_helpers.cpp
+    src/graph/helpers.cpp
+    src/graph/scenes.cpp
+    src/graph/surface.cpp
+    src/linalg/core_helpers.cpp
+    src/linalg/core_topics.cpp
+    src/linalg/decompositions.cpp
+    src/linalg/extensions.cpp
+    src/linalg/games_and_spectral.cpp
+    src/linalg/numeric_methods.cpp
+    src/linalg/vector_applications.cpp
+    src/ode/api.cpp
+    src/ode/first_order.cpp
+    src/ode/helpers.cpp
+    src/ode/higher_order.cpp
+    src/ode/properties.cpp
+    src/ode/trajectories.cpp
+    src/ode/variable_coefficients.cpp
+    src/probability/expectation.cpp
+    src/probability/joint.cpp
+    src/topics/boundary_value.cpp
+    src/topics/helpers.cpp
+    src/topics/linear_algebra.cpp
+    src/topics/ode_applications.cpp
+    src/topics/separation.cpp
+    src/topics/series_and_pde.cpp
+    src/topics/transforms.cpp
+    src/topics_discrete/conditioning.cpp
+    src/topics_discrete/continuous_distributions.cpp
+    src/topics_discrete/discrete_distributions.cpp
+    src/topics_discrete/divide_conquer.cpp
+    src/topics_discrete/enumerative.cpp
+    src/topics_discrete/estimation.cpp
+    src/topics_discrete/expectation.cpp
+    src/topics_discrete/generating_functions.cpp
+    src/topics_discrete/graphs.cpp
+    src/topics_discrete/groups.cpp
+    src/topics_discrete/joint.cpp
+    src/topics_discrete/logic.cpp
+    src/topics_discrete/markov_moments.cpp
+    src/topics_discrete/more_distributions.cpp
+    src/topics_discrete/number_theory.cpp
+    src/topics_discrete/parsing.cpp
+    src/topics_discrete/proportion_tests.cpp
+    src/topics_discrete/regression_multiple.cpp
+    src/topics_discrete/relations.cpp
+    src/topics_discrete/statistics.cpp
 )
 
 # The math scanner ships inside the same shared library, so the app loads one

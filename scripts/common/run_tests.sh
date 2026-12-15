@@ -18,9 +18,9 @@ echo "== app version single source =="
 
 echo
 echo "== audit guards =="
-for guard in check_versions check_license check_i18n check_todos check_docs \
-             check_contract check_artifacts check_packaging check_routes \
-             check_study_site; do
+for guard in check_versions check_license check_i18n check_todos check_sources \
+             check_docs check_contract check_artifacts check_packaging \
+             check_routes check_study_site; do
   "$ROOT/scripts/audit/$guard.sh"
 done
 

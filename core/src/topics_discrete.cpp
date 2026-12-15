@@ -31,30 +31,10 @@
 #include <string>
 #include <vector>
 
-namespace ode {
-namespace {
+#include "topics_discrete/internal.hpp"
 
-#include "topics_discrete/parsing.inc"
-#include "topics_discrete/divide_conquer.inc"
-#include "topics_discrete/enumerative.inc"
-#include "topics_discrete/generating_functions.inc"
-#include "topics_discrete/groups.inc"
-#include "topics_discrete/number_theory.inc"
-#include "topics_discrete/logic.inc"
-#include "topics_discrete/graphs.inc"
-#include "topics_discrete/conditioning.inc"
-#include "topics_discrete/discrete_distributions.inc"
-#include "topics_discrete/continuous_distributions.inc"
-#include "topics_discrete/statistics.inc"
-#include "topics_discrete/markov_moments.inc"
-#include "topics_discrete/relations.inc"
-#include "topics_discrete/joint.inc"
-#include "topics_discrete/expectation.inc"
-#include "topics_discrete/more_distributions.inc"
-#include "topics_discrete/estimation.inc"
-#include "topics_discrete/proportion_tests.inc"
-#include "topics_discrete/regression_multiple.inc"
-} // namespace
+namespace ode {
+using namespace topics_discrete_detail;
 
 bool isDiscreteTopic(const std::string& topic) {
     static const std::vector<std::string> ids = {

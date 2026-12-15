@@ -20,14 +20,10 @@
 #include <utility>
 #include <vector>
 
-namespace ode {
-namespace {
+#include "geometry_surf/internal.hpp"
 
-#include "geometry_surf/helpers.inc"
-#include "geometry_surf/workbenches.inc"
-#include "geometry_surf/global_surface.inc"
-#include "geometry_surf/riemann_metric.inc"
-}  // namespace
+namespace ode {
+using namespace geometry_surf_detail;
 
 Result geomSurfaceTangentTopic(const TopicRequest& req) {
     return geomSurfaceTangentTopicImpl(req);

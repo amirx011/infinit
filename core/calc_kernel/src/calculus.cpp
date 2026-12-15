@@ -21,17 +21,13 @@
 #include <sstream>
 #include <stdexcept>
 
-namespace calc_kernel {
-namespace {
+#include "calculus/internal.hpp"
 
-#include "calculus/limit_helpers.inc"
-#include "calculus/integration.inc"
-#include "calculus/series.inc"
-#include "calculus/plugin.inc"
-} // namespace
+namespace calc_kernel {
+using namespace calculus_detail;
 
 std::unique_ptr<ISolverPlugin> makeCalculusPlugin() {
-    return std::make_unique<CalculusPlugin>();
+    return makeCalculusPluginImpl();
 }
 
 } // namespace calc_kernel

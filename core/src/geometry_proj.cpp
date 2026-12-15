@@ -26,21 +26,10 @@
 #include <utility>
 #include <vector>
 
+#include "geometry_proj/internal.hpp"
+
 namespace ode {
-namespace {
-
-
-#include "geometry_proj/parsing.inc"
-#include "geometry_proj/algebra.inc"
-#include "geometry_proj/projective.inc"
-#include "geometry_proj/barycentric.inc"
-#include "geometry_proj/resultant.inc"
-#include "geometry_proj/bezier.inc"
-#include "geometry_proj/voronoi.inc"
-#include "geometry_proj/clipping.inc"
-#include "geometry_proj/convex_hull.inc"
-#include "geometry_proj/mesh_simplification.inc"
-}  // namespace
+using namespace geometry_proj_detail;
 
 Result geomProjective2dTopic(const TopicRequest& req) {
     return geomProjective2dTopicImpl(req);

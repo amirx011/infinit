@@ -30,15 +30,9 @@
 #include <utility>
 #include <vector>
 
-namespace {
+#include "api/internal.hpp"
 
-#include "api/tiny_json.inc"
-#include "api/json_helpers.inc"
-#include "api/graph_json.inc"
-#include "api/result_json.inc"
-#include "api/request_handling.inc"
-#include "api/response_polish.inc"
-} // namespace
+using namespace api_detail;
 
 extern "C" {
 

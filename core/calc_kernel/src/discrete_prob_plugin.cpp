@@ -20,16 +20,13 @@
 #include <utility>
 #include <vector>
 
+#include "discrete_prob_plugin/internal.hpp"
+
 namespace calc_kernel {
-namespace {
-
-
-#include "discrete_prob_plugin/parsing.inc"
-#include "discrete_prob_plugin/plugin.inc"
-} // namespace
+using namespace discrete_prob_plugin_detail;
 
 std::unique_ptr<ISolverPlugin> makeDiscreteProbabilityPlugin() {
-    return std::make_unique<DiscreteProbabilityPlugin>();
+    return makeDiscreteProbabilityPluginImpl();
 }
 
 } // namespace calc_kernel

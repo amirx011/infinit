@@ -17,6 +17,17 @@ set(CALC_KERNEL_SOURCES
     src/gruntz.cpp
     src/workbench_bridge.cpp
     src/discrete_prob_plugin.cpp
+    src/calculus/integration.cpp
+    src/calculus/limit_helpers.cpp
+    src/calculus/plugin.cpp
+    src/calculus/series.cpp
+    src/discrete_prob_plugin/parsing.cpp
+    src/discrete_prob_plugin/plugin.cpp
+    src/solveset/algebra.cpp
+    src/solveset/helpers.cpp
+    src/solveset/inequality.cpp
+    src/solveset/solver.cpp
+    src/solveset/transcendental.cpp
 )
 
 add_library(calc_kernel_objs OBJECT ${CALC_KERNEL_SOURCES})
