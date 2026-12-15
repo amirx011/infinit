@@ -92,8 +92,8 @@ navigation arm, not another dispatcher inside the catalog.
 - `src/domains/differential_equations/` — ODE and Wronskian workbenches.
 - `src/domains/linear_algebra/` — matrix and linear-system workbench.
 - `src/domains/geometry/` — 3D curve/surface pages and their painters.
-- `src/shared/workbenches/` — `topic_workbench_page`, `universal_solver_page`
-  and `coming_soon_page`, which dispatch across domains.
+- `src/shared/workbenches/` — `topic_workbench_page` and `coming_soon_page`,
+  which dispatch across domains.
 - `src/shared/models/`, `catalog/`, `widgets/`, `charts/`, `editor/`, `i18n/`,
   `ui/`, `ux/` — narrow shared core.
 - `src/engine/native_engine.dart` — the one FFI/isolate bridge.

@@ -57,9 +57,11 @@ The calculator runs inside the same native engine and the same six-language inte
 ### Notebook
 
 The notebook is a Colab-style scratchpad for exact math. Every cell holds one
-plain-text expression, earlier definitions feed later cells, and a cell runs on
-demand: its run button, `Ctrl+Enter`, or **Run all**. A new notebook opens
-empty; no example is preloaded into a cell.
+plain-text expression, a definition reaches every cell run after it, and a cell
+runs on demand: its run button, `Ctrl+Enter`, or **Run all**. A new notebook
+opens empty; no example is preloaded into a cell. Re-running a definition marks
+the answers that used it as stale until they run again, and deleting a
+definition cell removes its names from the session.
 
 Write `f(x) := x^3 - 3*x` or `a := 2` to define a function or a variable. A
 single `=` is kept for equations, so `x^2 - 4 = 0` solves instead of assigning.

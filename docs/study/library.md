@@ -163,7 +163,8 @@ The 12 scenes and their articles:
 - `?theme=dark|light` — initial theme, also written to `localStorage`.
 - `?embed=1` — set by the in-app WebView. Only then do worked examples show the
   `infinit://solve?expr=...` link that the app intercepts.
-- `infinit://solve?expr=...` — deep link back into the universal solver.
+- `infinit://solve?expr=...` — deep link back into the notebook with a seeded
+  cell.
 - `localStorage` keys `infinit.study.read`, `infinit.study.lastArticle` and
   `infinit.study.scroll:<hash>` store reading progress.
 

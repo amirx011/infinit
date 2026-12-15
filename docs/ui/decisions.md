@@ -215,21 +215,21 @@ translated sentences that embed a signed number should do the same.
 
 ## UI-027 — The answer offers the next step, not a menu
 
-The universal solver's result used to end at the value. It now ends with a
-small row of action chips: factor, expand, derivative, integral and solve = 0.
-Each chip resubmits a canonical call against the expression the reader typed,
-so the result column stays a conversation with one problem rather than a
-directory of tools. Chips only appear for a successful result and only when
-the input is not already an equation; "solve = 0" is hidden when one is.
+The free-form answer used to end at the value. It now ends with a small row of
+action chips: factor, expand, derivative, integral and solve = 0. Each chip
+submits a canonical call against the expression the reader typed, so the result
+column stays a conversation with one problem rather than a directory of tools.
+Chips only appear for a successful result and only when the input is not
+already an equation; "solve = 0" is hidden when one is. The behaviour now lives
+in the notebook result, the app's one free-form surface.
 
 ## UI-028 — The home is a command bar, not a tour
 
 The hero now carries three equal actions — Scan, Write, Upload — and the three
 fit one 104 dp column each on a desktop window without turning into icons. The
-same "Type here…" placeholder is used again inside the universal solver, so
-the field never explains what an expression is. The solver's page title and
-its empty answer card lost their descriptive lines for the same reason: the
-label names the destination, and the field is the instruction.
+home prompt is the one typing target; it opens the notebook rather than
+repeating the same field on a second page. The cell carries its own compact
+hint because it accepts a whole expression and definitions.
 
 Home examples follow the workbenches that exist, not the oldest ones:
 derivative and integral samples gave way to the triangle solver, triangle
@@ -237,7 +237,7 @@ centres and circle theorems, and the geometry area card and drawer hint now
 describe triangles, circles, polygons and coordinate geometry instead of the
 ODE geometry they no longer lead to. The area cards allow a three-line title,
 which keeps «حساب دیفرانسیل و انتگرال» intact on a 360 dp phone. The drawer's
-Search row sits before Solve anything, because search is how a reader finds a
+Search row sits before Notebook, because search is how a reader finds a
 module they cannot name from memory.
 
 The keyboard shortcuts moved out of the page shell and above
@@ -255,5 +255,20 @@ bookmark control a result does. The saved list keeps page indices in a
 separate `module_favorites` preference and renders them under "Favorite
 modules" above "Saved problems"; removing one offers the same undo as a
 problem. A bookmark remembers the destination, not a stale input.
+
+## UI-030 — The notebook is the one free-form surface
+
+The separate "Solve anything" page and the notebook both accepted arbitrary
+math, and their routing knowledge had already drifted: one knew about matrix
+text and ODE notation that the other did not. There is now one free-form
+surface. The notebook owns cells, definitions, execution order, stale answers
+and undo; guided workbenches keep their forms and their topic-specific plots.
+
+Page ID 165 stays as a redirect because it lives in persisted start-page and
+navigation state. Opening it lands on the notebook, and the start-page list
+offers only `Notebook` (263) so one page does not appear under two names. The
+notebook hands every cell to `calc_kernel`; bare matrix literals and
+differential equations use the same library's matrix and ODE entries because
+the algebra entry treats `y'` as a symbol and would return a wrong root set.
 
 
