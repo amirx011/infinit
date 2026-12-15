@@ -272,3 +272,27 @@ differential equations use the same library's matrix and ODE entries because
 the algebra entry treats `y'` as a symbol and would return a wrong root set.
 
 
+
+
+## UI-031 — The notebook is a workspace, not a scratchpad
+
+Markdown cells make the notebook explainable: a cell toggles between its editor
+and a rendered view, and only an empty or focused markdown cell shows the raw
+text. The page keeps code cells compact by moving cell type, duplicate and
+delete into one menu instead of four toolbar icons.
+
+Files are deliberate. Autosave protects the working document, while Save,
+Save as, Open, New, Import and Export stay in one file menu. Import accepts an
+`infinit.notebook/1` JSON document and refuses anything else; HTML export uses
+print styles so a reader gets a PDF from the browser's print dialog without a
+second renderer in the app.
+
+Session state stays visible instead of hidden in a kernel: the session strip
+lists definitions, the inspector explains where each came from, and the history
+panel inserts real `Out[n]` references. A missing reference is an error the
+reader can correct, never a silently free symbol.
+
+Stale marking now follows the names a cell actually read. Undoing a deletion
+restores the same fingerprint, so the answer returns to current without a
+re-run; changing an unrelated definition no longer paints the whole notebook
+stale.

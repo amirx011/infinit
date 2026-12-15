@@ -38,6 +38,7 @@ product areas live in `src/features/`.
 | tool pages (`src/pages/`) | One file per workbench | `src/domains/<domain>/pages/` for calculus, differential equations, linear algebra and geometry; generic workbenches stay in `src/shared/workbenches/` | complete |
 | `src/models.dart` | Shared JSON-contract model types | `src/shared/models/`: `result.dart` (Ex/Step/Check/SolveResult), `plot_models.dart` (sample/field/trajectory/surface/curve3D), `geometry.dart` (2D scene primitives), `values.dart` (list coercions); `models.dart` is an export barrel | complete |
 | product areas | Scanner UI, study library, notebook, saved problems, settings, about | `src/features/<area>/` | complete |
+| notebook workspace | Markdown cells, store/export, matrix tables, plots, inspector, history, precise staleness | `src/features/notebook/` | complete |
 
 Rules for every Flutter slice:
 

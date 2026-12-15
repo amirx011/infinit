@@ -1,6 +1,6 @@
 # Notebook Architecture
 
-**Status:** approved design, Phase 1 implementation target
+**Status:** approved design; Phase 1 and Phase 2 implemented
 **Date:** 2026-12-15
 **Scope:** the math notebook becomes the flagship free-form workspace; every
 calculation is delegated to `calc_kernel`.
@@ -851,17 +851,42 @@ No page IDs are renumbered. No persisted route becomes invalid.
 - Verify `flutter analyze` and `flutter test` against the baseline
   (743 passed / 20 skipped; 35 info notices, 0 errors/warnings).
 
-### Phase 2 — workspace features
+### Phase 2 — workspace features (implemented)
 
-- Markdown cells and a rendered markdown/MathText view.
-- Save/open the document (`infinit.notebook/1`), with an `.ipynb` exporter
-  only if the mapping is exact.
-- Tables and plots from kernel result IR.
-- Variable inspector built from the session (values, types, defining cell).
-- `Out[n]` references and an execution history panel.
-- Export to PDF/HTML through the existing document pipeline.
-- Optional static free-variable analysis for precise staleness.
-- Optional opt-in auto-run of dependants.
+- Markdown cells with an editor/rendered toggle. The renderer covers headings,
+  lists, quotes, fenced code, rules and display math, plus inline bold, italic,
+  code and `$...$`; it deliberately stops short of CommonMark.
+- Save/open with autosave. The store keeps a working document and a named list;
+  the export format is `infinit.notebook/1` and the store envelope is
+  `infinit.notebook-store/1`. Import rejects an unknown schema or an empty
+  cell list instead of guessing.
+- Tables and plots from kernel output. A list-of-lists `result_ir` renders as a
+  matrix table; single-variable expression results gain an optional plot driven
+  by the sampling endpoint, with numeric session variables substituted as
+  constants.
+- Variable inspector from the session (variable or function, defining cell,
+  `Out[n]`), and an execution-history panel that can insert `Out[n]`.
+- `Out[n]` references are resolved before kernel evaluation; a missing or empty
+  reference becomes a cell error instead of a silent free symbol.
+- HTML report export with print styles; the browser's “Print to PDF” produces
+  the PDF. MathJax is loaded from a CDN when the reader is online, and the
+  LaTeX source stays readable offline. No PDF dependency was added.
+- Precise staleness: each executed cell stores the fingerprint of every name it
+  read, including names reached through function bodies. Phase 1 documents
+  without that map keep the conservative environment-stamp fallback.
+- Opt-in auto-run of dependants remains deferred; running the stale cell is
+  still the explicit action.
+
+Persistence locations are `$XDG_CONFIG_HOME/infinit/notebooks.json` (Linux),
+`%APPDATA%\\infinit\\notebooks.json` (Windows) and the existing
+`ir.infinit/settings` key-value channel on Android. Autosave is debounced by
+900 ms and flushed on page disposal. The envelope remembers which saved record
+the working document belongs to, so a relaunch restores the title and Save
+updates that record instead of creating a duplicate. A widget test injects an
+in-memory store, so tests never write to the reader's disk.
+
+Verified after Phase 2 with 762 tests passed / 20 skipped and 29 analyzer info
+notices (0 errors, 0 warnings).
 
 ### Phase 3 — native session (only if justified)
 
@@ -891,11 +916,20 @@ No page IDs are renumbered. No persisted route becomes invalid.
   - Run all resets counters and environment.
 - `NotebookController` with `FakeKernelClient`:
   - a cell that runs out of order sees only committed definitions;
-  - editing a definition marks dependants stale;
+  - editing a definition marks dependants stale, and an unrelated definition
+    does not;
+  - a function call depends on the names its body reads;
   - a failed cell does not commit;
   - a late response from a cancelled request is discarded;
   - Run all executes in document order and assigns `In[1..n]`;
-  - delete definition → dependants stale → undo restores.
+  - delete definition → dependants stale → undo restores the exact
+    fingerprint, so the answer becomes current again;
+  - `Out[n]` resolves against execution history and a missing `Out[n]` is a
+    cell error without a kernel call;
+  - markdown cells never execute or contribute definitions.
+- `NotebookStore` over an in-memory storage: save/reload, autosave,
+  delete, export/import round-trip, invalid schema rejection.
+- `notebookToHtml` escapes source text and preserves display math.
 
 ### 12.2 Widget
 
