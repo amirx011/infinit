@@ -123,6 +123,7 @@ private:
               "workbench_bridge");
         r.group({"rref", "trace", "eigenvalues"}, "workbench_bridge");
         r.add({"ode", "dsolve"}, "workbench_bridge");
+        r.add({"pde"}, "workbench_bridge");
         // Exact discrete mathematics and number theory.
         r.add({"prime_factor", "factor_integer"}, "number_theory");
         r.group({"isprime", "gcd", "lcm"}, "number_theory");

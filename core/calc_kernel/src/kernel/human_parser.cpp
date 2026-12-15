@@ -61,6 +61,7 @@ std::string normalizeUnicode(std::string s) {
         {"\u2260", "!="}, {"\u2192", "->"}, {"\u00B2", "^2"},
         {"\u00B3", "^3"}, {"\u221A", "sqrt"}, {"\u222B", "int "},
         {"\u2211", "sum "}, {"\u2032", "'"}, {"\u2033", "''"},
+        {"\u2034", "'''"}, {"\u2057", "''''"},
     };
     for (const auto& [src, dst] : kSymbols) replaceAll(s, src, dst);
     return s;

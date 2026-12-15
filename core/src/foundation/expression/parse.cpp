@@ -373,6 +373,11 @@ std::string normalizeInput(std::string s) {
     s = replaceAll(s, "π", "pi");
     s = replaceAll(s, "′", "'");
     s = replaceAll(s, "’", "'");
+    // Typographic primes: y″ is y'' and y‴ is y'''.  Without this the ODE
+    // parser rejected the notation the app itself prints.
+    s = replaceAll(s, "″", "''");
+    s = replaceAll(s, "‴", "'''");
+    s = replaceAll(s, "⁗", "''''");
     // ASCII and curly double quotes stand in for two primes: y" is y'' and
     // y"' is y'''.  Expand them into a prime run before tokenising.  A quote
     // anywhere else is left untouched so malformed input still reports an
@@ -440,6 +445,40 @@ std::string normalizeInput(std::string s) {
 std::string preprocessDerivativePowers(const std::string& in, const std::string& indep) {
     std::string s = in;
     try {
+        // `y⁽⁴⁾` is the Unicode form of `y^(4)`: superscript parentheses
+        // around superscript digits.  Translate it before the ASCII regex
+        // below so both spellings share one path to primes.
+        {
+            std::string translated;
+            translated.reserve(s.size());
+            for (size_t i = 0; i < s.size();) {
+                if (s.compare(i, 3, "\xE2\x81\xBD") == 0) {
+                    size_t j = i + 3;
+                    std::string digits;
+                    bool ok = true;
+                    while (j < s.size()) {
+                        size_t len = 0;
+                        int sign = 0;
+                        const int d = superscriptAt(s, j, len, sign);
+                        if (d == -2) break;
+                        if (d < 0) {
+                            ok = false;
+                            break;
+                        }
+                        digits.push_back(static_cast<char>('0' + d));
+                        j += len;
+                    }
+                    if (ok && !digits.empty() && j < s.size() &&
+                        s.compare(j, 3, "\xE2\x81\xBE") == 0) {
+                        translated += "^(" + digits + ")";
+                        i = j + 3;
+                        continue;
+                    }
+                }
+                translated += s[i++];
+            }
+            s = std::move(translated);
+        }
         // Compiled once: building a std::regex per request dominated the
         // preprocessing time for short inputs.
         static const std::regex re(R"(([A-Za-z_][A-Za-z0-9_]*)\s*\^\s*\(\s*(\d+)\s*\))");

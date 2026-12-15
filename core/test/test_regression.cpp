@@ -850,6 +850,105 @@ int main() {
     } else {
         expect(false, "C ABI ODE malformed env answers");
     }
+    // Typographic primes and `y^(n)` are the notation the app itself prints.
+    raw = ode_solve(
+        "{\"mode\":\"ode\",\"input\":\"y\xE2\x80\xB3 - 3*y\xE2\x80\xB2 + "
+        "2*y = 0\"}");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"ok\":true") != std::string::npos &&
+                   response.find("exp(2*x)") != std::string::npos,
+               "C ABI ODE accepts typographic primes");
+        ode_free(raw);
+    } else {
+        expect(false, "C ABI ODE typographic primes answer");
+    }
+    raw = ode_solve("{\"mode\":\"ode\",\"input\":\"y^(4) = exp(x)\"}");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"ok\":true") != std::string::npos,
+               "C ABI ODE accepts y^(n) order notation");
+        ode_free(raw);
+    } else {
+        expect(false, "C ABI ODE y^(n) answer");
+    }
+    // Free-form PDE entry: the same response contract with mode "pde".
+    raw = ode_solve(
+        "{\"mode\":\"pde\",\"input\":\"u_t = u_xx, u(x,0)=sin(x), "
+        "u(0,t)=u(pi,t)=0\"}");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"ok\":true") != std::string::npos &&
+                   response.find("\"mode\":\"pde\"") != std::string::npos &&
+                   response.find("\"type_id\":\"heat\"") != std::string::npos,
+               "C ABI PDE entry solves the heat equation");
+        expect(response.find("exp(-t)*sin(x)") != std::string::npos,
+               "C ABI PDE entry returns the exact mode");
+        expect(response.find("\"title_key\":\"step.title.separate_the_variables\"") !=
+                   std::string::npos,
+               "C ABI PDE entry keeps localized step keys");
+        ode_free(raw);
+    } else {
+        expect(false, "C ABI PDE entry answers");
+    }
+    raw = ode_solve(
+        "{\"mode\":\"pde\",\"input\":\"u_tt = 4*u_xx, u(x,0)=sin(x), "
+        "u_t(x,0)=0\"}");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"type_id\":\"wave\"") != std::string::npos &&
+                   response.find("cos(2*t)*sin(x)") != std::string::npos,
+               "C ABI PDE entry solves the wave equation");
+        ode_free(raw);
+    } else {
+        expect(false, "C ABI PDE wave answers");
+    }
+    raw = ode_solve(
+        "{\"mode\":\"pde\",\"input\":\"u_x + u_y = u + 1, u(x,0)=x\"}");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"type_id\":\"pde_characteristics\"") !=
+                   std::string::npos,
+               "C ABI PDE entry dispatches characteristics");
+        ode_free(raw);
+    } else {
+        expect(false, "C ABI PDE characteristics answers");
+    }
+    raw = ode_solve(
+        "{\"mode\":\"pde\",\"input\":\"u_x^2 + u_yy = 0\"}");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"ok\":false") != std::string::npos &&
+                   response.find("\"error_code\":\"unsupported_form\"") !=
+                       std::string::npos,
+               "C ABI PDE entry refuses nonlinear input honestly");
+        ode_free(raw);
+    } else {
+        expect(false, "C ABI PDE refusal answers");
+    }
+    raw = ode_solve(
+        "{\"mode\":\"pde\",\"input\":\"u_t = k*u_xx, u(x,0)=sin(x)\",\"env\":"
+        "{\"variables\":{\"k\":\"2\"}}}");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"ok\":true") != std::string::npos &&
+                   response.find("exp(-2*t)*sin(x)") != std::string::npos,
+               "C ABI PDE entry expands the session environment");
+        ode_free(raw);
+    } else {
+        expect(false, "C ABI PDE env answers");
+    }
+    raw = ode_solve(
+        "{\"mode\":\"pde\",\"input\":\"u_t = k*u_xx\",\"env\":"
+        "{\"variables\":{\"bad name\":\"2\"}}}");
+    if (raw) {
+        std::string response(raw);
+        expect(response.find("\"bad_environment\"") != std::string::npos,
+               "C ABI PDE entry rejects a malformed session env");
+        ode_free(raw);
+    } else {
+        expect(false, "C ABI PDE malformed env answers");
+    }
     raw = ode_solve("{\"mode\":\"wronskian\",\"functions\":[\"x\",\"2x\"]}");
     expect(raw != nullptr, "C ABI Wronskian response");
     if (raw) {
@@ -951,6 +1050,17 @@ int main() {
                "document determinant is ok, got " + r);
         expect(r.find("-2") != std::string::npos,
                "determinant of [[1,2],[3,4]] is -2, got " + r);
+    }
+    {
+        const std::string r = solveText("pde(u_t = u_xx, u(x,0)=sin(x))");
+        expect(r.find("\"ok\":true") != std::string::npos &&
+                   r.find("exp(-t)*sin(x)") != std::string::npos,
+               "kernel pde(...) call returns the exact solution, got " + r);
+    }
+    {
+        const std::string r = solveText("dsolve(y'=y, y(0)=2)");
+        expect(r.find("\"ok\":true") != std::string::npos,
+               "kernel dsolve(...) with initial condition parses, got " + r);
     }
     {
         const std::string r = solveText("transpose([[1,2],[3,4]])");

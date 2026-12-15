@@ -471,6 +471,7 @@ Result laplacePde(const TopicRequest& req, bool en) {
         return r;
     }
     f = substitute(f, "a", numEx(a));
+    f = substitute(f, "b", numEx(b));
     DomainIssue issue;
     if (checkDomain(f, "x", {}, 0.0, a, &issue)) {
         failDomain(r, en, issue);

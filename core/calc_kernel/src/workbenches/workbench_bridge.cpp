@@ -8,6 +8,7 @@
 
 #include "calc_kernel/core/plugin.hpp"
 #include "foundation/model/solver.hpp"
+#include "workbenches/topics.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -554,7 +555,8 @@ public:
 
     bool can_handle(const SolveRequest& req) const override {
         return req.requested_action == "matrix" || req.requested_action == "ode" ||
-               req.requested_action == "rref" || req.requested_action == "trace" ||
+               req.requested_action == "pde" || req.requested_action == "rref" ||
+               req.requested_action == "trace" ||
                req.requested_action == "eigenvalues" ||
                req.requested_action == "solve_system";
     }
@@ -713,12 +715,22 @@ public:
             return out;
         }
 
-        if (p.call == "ode" || p.call == "dsolve") {
+        if (p.call == "ode" || p.call == "dsolve" || p.call == "pde") {
             if (p.call_args.empty()) return {};
-            ode::OdeOptions options;
-            options.x = req.variable;
-            options.lang = "en";
-            ode::Result r = ode::solveODE(p.call_args[0], options);
+            std::string callText;
+            for (size_t i = 0; i < p.call_args.size(); ++i) {
+                if (i) callText += ", ";
+                callText += detail::trim(p.call_args[i]);
+            }
+            ode::Result r;
+            if (p.call == "pde") {
+                r = ode::solvePDE(callText, "en");
+            } else {
+                ode::OdeOptions options;
+                options.x = req.variable;
+                options.lang = "en";
+                r = ode::solveODE(callText, options);
+            }
             SolveOutcome out;
             out.handled = true;
             out.numeric_only = false;

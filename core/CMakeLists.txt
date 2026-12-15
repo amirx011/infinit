@@ -133,6 +133,7 @@ set(ODECORE_TOPICS_SOURCES
     src/differential_equations/workbenches/ode_applications.cpp
     src/differential_equations/workbenches/separation.cpp
     src/differential_equations/workbenches/series_and_pde.cpp
+    src/differential_equations/pde/pde_input.cpp
     src/analysis/transforms/transforms.cpp
 )
 set(ODECORE_TOPICS_DISCRETE_SOURCES

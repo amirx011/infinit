@@ -343,6 +343,23 @@ ode::Result handleRaw(const JVal& req) {
         return ode::seriesAnalysis(req.str("input"), req.str("n", "n"), start,
                                    req.str("lang", "en"));
     }
+    if (mode == "pde") {
+        std::string input = req.str("input");
+        if (const JVal* env = req.get("env")) {
+            std::string expanded;
+            if (!calc_kernel::expandSessionEnvJson(input,
+                                                   api_detail::jvalToJson(*env),
+                                                   &expanded)) {
+                ode::Result r;
+                r.mode = "pde";
+                r.errorCode = "bad_environment";
+                r.error = "env must contain variables and one-parameter functions";
+                return r;
+            }
+            input = std::move(expanded);
+        }
+        return ode::solvePDE(input, req.str("lang", "en"));
+    }
     if (mode == "topic") {
         ode::TopicRequest topic;
         topic.topic = req.str("topic");

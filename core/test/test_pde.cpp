@@ -400,12 +400,184 @@ static void testSeriesPdes() {
     }
 }
 
+// ---------------------------------------------------------------- free-form PDEs
+// The notebook sends one textbook string (equation plus conditions) and the
+// front-end maps it onto the workbenches above.
+static void testFreeFormPdes() {
+    {
+        Result r = solvePDE("u_t = 4*u_xx, u(x,0)=sin(x), u(0,t)=u(pi,t)=0");
+        expect(r.ok && r.mode == "pde" && r.typeId == "heat",
+               "free-form heat equation dispatches to the heat workbench");
+        expect(plain(r.solution).find("exp(-4*t)*sin(x)") != std::string::npos,
+               "heat equation with alpha = 4 decays as exp(-4t) sin(x)");
+        expect(hasStep(r, "step.title.separate_the_variables"),
+               "free-form heat keeps the localized proof steps");
+    }
+    {
+        // Unicode partials and superscript orders.
+        Result r = solvePDE(
+            "\xE2\x88\x82u/\xE2\x88\x82t = \xE2\x88\x82\xC2\xB2u/"
+            "\xE2\x88\x82x\xC2\xB2, u(x,0)=sin(x), u(0,t)=u(pi,t)=0");
+        expect(r.ok && r.typeId == "heat",
+               "unicode partial-derivative notation is accepted");
+        expect(plain(r.solution) == "exp(-t)*sin(x)",
+               "unicode heat equation gives exp(-t) sin(x)");
+    }
+    {
+        Result r = solvePDE(
+            "u_tt = 4*u_xx, u(x,0)=sin(3*x), u_t(x,0)=0, "
+            "u(0,t)=u(pi,t)=0");
+        expect(r.ok && r.typeId == "wave",
+               "free-form wave equation dispatches to the wave workbench");
+        expect(plain(r.solution).find("cos(6*t)*sin(3*x)") != std::string::npos,
+               "wave equation with a = 2 and mode 3 oscillates as cos(6t) sin(3x)");
+    }
+    {
+        Result r = solvePDE(
+            "u_xx + u_yy = 0, u(0,y)=0, u(1,y)=0, u(x,0)=0, "
+            "u(x,1)=sin(pi*x)");
+        expect(r.ok && r.typeId == "laplace_pde",
+               "Dirichlet Laplace problem with numeric sides solves");
+        expect(plain(r.solution).find("sinh") != std::string::npos,
+               "Laplace solution uses the sinh factor");
+    }
+    {
+        Result r = solvePDE(
+            "u_xx + u_yy = 0, u(0,y)=0, u(pi,y)=0, u(x,0)=0, "
+            "u(x,pi)=sin(x)");
+        expect(r.ok && plain(r.solution) == "sin(x)*sinh(y)/sinh(pi)",
+               "Laplace on the unit square recovers sin(x)sinh(y)/sinh(pi)");
+    }
+    {
+        Result r = solvePDE(
+            "2*u_xx + u_yy = 0, u(0,y)=0, u(pi,y)=0");
+        expect(r.ok && r.typeId == "pde_separation",
+               "unequal Laplacian coefficients use the separation workbench");
+    }
+    {
+        Result r = solvePDE("u_t + 2*u_x = 0, u(x,0)=sin(x)");
+        expect(r.ok && r.typeId == "pde_first_order",
+               "first-order equation in (x,t) dispatches to transport");
+        expect(plain(r.solution).find("t") != std::string::npos &&
+                   plain(r.solution).find("sin") != std::string::npos,
+               "transport keeps the time variable in the answer");
+    }
+    {
+        Result r = solvePDE("u_x + u_y = 2, u(x,0)=x^2");
+        expect(r.ok && r.typeId == "pde_first_order",
+               "transport with a constant source solves");
+        expect(plain(r.solution).find("y") != std::string::npos,
+               "constant source contributes a y term");
+    }
+    {
+        Result r = solvePDE("u_x + u_y = u + 1, u(x,0)=x");
+        expect(r.ok && r.typeId == "pde_characteristics",
+               "nonzero growth term uses the characteristics workbench");
+        expect(plain(r.solution).find("exp(y)") != std::string::npos,
+               "growth along characteristics produces exp(y)");
+    }
+    {
+        Result r = solvePDE("u_xx + 4*u_xy + 4*u_yy = 0");
+        expect(r.ok && r.typeId == "pde_parabolic",
+               "parabolic classification uses the discriminant");
+    }
+    {
+        Result r = solvePDE(
+            "d\xC2\xB2u/dx\xC2\xB2 + d\xC2\xB2u/dy\xC2\xB2 = 0, "
+            "u(0,y)=0, u(pi,y)=0, u(x,0)=0, u(x,pi)=sin(x)");
+        expect(r.ok && r.typeId == "laplace_pde",
+               "Leibniz partial notation is accepted");
+    }
+    {
+        Result r = solvePDE("u_{xx} + u_{yy} = 0");
+        expect(r.ok && r.typeId == "laplace_pde",
+               "braced subscripts are accepted");
+    }
+    {
+        // Symbolic side names (`L`, `a`) may appear in the profile too.
+        Result r = solvePDE(
+            "u_t = u_xx, u(x,0)=sin(pi*x/a), u(0,t)=u(a,t)=0");
+        expect(r.ok && plain(r.solution) == "exp(-t)*sin(x)",
+               "heat profile using a symbolic side length solves");
+    }
+    {
+        Result r = solvePDE(
+            "u_tt = u_xx, u(x,0)=sin(pi*x/a), u_t(x,0)=0, "
+            "u(0,t)=u(a,t)=0");
+        expect(r.ok && plain(r.solution) == "cos(t)*sin(x)",
+               "wave profile using a symbolic side length solves");
+    }
+    {
+        Result r = solvePDE(
+            "u_xx + u_yy = 0, u(0,y)=0, u(L,y)=0, u(x,0)=0, "
+            "u(x,pi)=sin(pi*x/L)");
+        expect(r.ok && plain(r.solution) == "sin(x)*sinh(y)/sinh(pi)",
+               "Laplace profile using a symbolic side length solves");
+    }
+    {
+        Result r = solvePDE(
+            "u_xx + u_yy = 0, u(0,y)=0, u(pi,y)=0, u(x,0)=0, "
+            "u(x,pi)=0");
+        expect(r.ok && plain(r.solution) == "0",
+               "Laplace with zero boundary data returns the zero solution");
+    }
+    // Refusals are explicit, never a guessed answer.
+    {
+        Result r = solvePDE("u_x^2 + u_yy = 0");
+        expect(!r.ok && r.errorCode == "unsupported_form",
+               "nonlinear PDE is refused as unsupported_form");
+    }
+    {
+        Result r = solvePDE("u_xxx = 0");
+        expect(!r.ok && r.errorCode == "unsupported_form",
+               "third-order PDE is refused");
+    }
+    {
+        Result r = solvePDE("u_x = 0");
+        expect(!r.ok && r.errorCode == "degenerate_characteristics",
+               "missing transverse derivative is degenerate");
+    }
+    {
+        Result r = solvePDE("u_xx + u_yy = 0, u(0,y)=5");
+        expect(!r.ok && r.errorCode == "unsupported_form",
+               "non-homogeneous side data is refused");
+    }
+    {
+        Result r = solvePDE(
+            "u_tt = 4*u_xx, u(x,0)=sin(x), u_t(x,0)=1");
+        expect(!r.ok && r.errorCode == "unsupported_form",
+               "nonzero initial velocity is refused");
+    }
+    {
+        Result r = solvePDE(
+            "u_t = u_xx, u(x,0)=sin(x), u(0,t)=1");
+        expect(!r.ok && r.errorCode == "unsupported_form",
+               "nonzero heat boundary is refused");
+    }
+    {
+        Result r = solvePDE("u_t + u_x = 0");
+        expect(r.ok && r.typeId == "pde_first_order",
+               "a PDE without extra data uses the workbench default profile");
+    }
+    {
+        Result r = solvePDE("u_t = u_xx, u(x,t)=sin(x)");
+        expect(!r.ok && r.errorCode == "unsupported_form",
+               "a condition that is not on an initial/boundary line is refused");
+    }
+    {
+        Result r = solvePDE("u_t");
+        expect(!r.ok && r.errorCode == "bad_expression",
+               "a PDE must contain an equation");
+    }
+}
+
 int main() {
     testFirstOrder();
     testCharacteristics();
     testClassification();
     testSeparation();
     testSeriesPdes();
+    testFreeFormPdes();
     if (failures == 0) {
         std::cout << "PDE topics: all tests passed\n";
     } else {

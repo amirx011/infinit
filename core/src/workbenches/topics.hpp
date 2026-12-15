@@ -76,4 +76,8 @@ struct TopicRequest {
 
 Result solveTopic(const TopicRequest& req);
 
+// Free-form PDE input front-end.  Recognises textbook derivative notation and
+// dispatches the supported constant-coefficient forms to the PDE workbenches.
+Result solvePDE(const std::string& input, const std::string& lang = "en");
+
 } // namespace ode
