@@ -5539,11 +5539,7 @@ final kTopicCatalog = <String, TopicSpec>{
   'discrete_gcd': TopicSpec(
     id: 'discrete_gcd',
     icon: Icons.sync_alt_rounded,
-    fields: [
-      _numField('a', '48'),
-      _numField('b', '18'),
-      _numField('c', '6'),
-    ],
+    fields: [_numField('a', '48'), _numField('b', '18'), _numField('c', '6')],
     examples: ['gcd(48, 18) = 6, 48x + 18y = 6'],
   ),
   'discrete_genfunc': TopicSpec(
@@ -5876,11 +5872,7 @@ final kTopicCatalog = <String, TopicSpec>{
     icon: Icons.table_chart_rounded,
     fields: [
       _choiceField('task', 'summary', _jointTaskChoices),
-      _textFieldWithKey(
-        'table',
-        '1/2,1/4;0,1/4',
-        'topic.field.joint_table',
-      ),
+      _textFieldWithKey('table', '1/2,1/4;0,1/4', 'topic.field.joint_table'),
       _textFieldWithKey('x', '0,1', 'topic.field.x_values'),
       _textFieldWithKey('y', '0,1', 'topic.field.y_values'),
       _textFieldWithKey('given', '1', 'topic.field.given'),
@@ -5910,6 +5902,39 @@ final kTopicCatalog = <String, TopicSpec>{
       'E[X] = 1, Var(X) = 1/2 for the default pmf',
       'E[x^2] = 3/5 for the density 3x^2 on [0, 1]',
       'M(t) = 1/4 (e^{2t} + 2e^t + 1) for the default pmf',
+    ],
+  ),
+  'prob_more_distributions': TopicSpec(
+    id: 'prob_more_distributions',
+    icon: Icons.functions_rounded,
+    fields: [
+      _choiceFieldWithKey(
+        'family',
+        'exponential',
+        _moreFamilyChoices,
+        'topic.field.dist_family',
+      ),
+      _choiceField('task', 'density', _moreTaskChoices),
+      _textFieldWithKey('x', '1', 'topic.field.x'),
+      _textFieldWithKey('y', '0', 'topic.field.y'),
+      _textFieldWithKey('a', '0', 'topic.field.a'),
+      _textFieldWithKey('b', '1', 'topic.field.b'),
+      _textFieldWithKey('rate', '2', 'topic.field.rate'),
+      _textFieldWithKey('shape', '3', 'topic.field.shape'),
+      _textFieldWithKey('scale', '1', 'topic.field.scale'),
+      _textFieldWithKey('mu', '0', 'topic.field.mu'),
+      _textFieldWithKey('sigma', '1', 'topic.field.sigma'),
+      _textFieldWithKey('mu2', '0', 'topic.field.mu2'),
+      _textFieldWithKey('sigma2', '1', 'topic.field.sigma2'),
+      _textFieldWithKey('rho', '0', 'topic.field.rho'),
+      _textFieldWithKey('n', '10', 'topic.field.n'),
+      _textFieldWithKey('probs', '1/2,1/3,1/6', 'topic.field.pmf_probs'),
+      _textFieldWithKey('counts', '5,3,2', 'topic.field.counts'),
+    ],
+    examples: [
+      'f(1) = 2e^{-2} for the exponential with rate 2',
+      'E[X] = 3/2, Var(X) = 3/4 for the Pareto(1, 3)',
+      '35/432 for Multinomial(10; 1/2, 1/3, 1/6) at (5, 3, 2)',
     ],
   ),
   'prob_anova': TopicSpec(

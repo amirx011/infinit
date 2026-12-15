@@ -715,6 +715,88 @@ static void testDiscreteLaw() {
            "an overflowing third moment is reported as overflow");
 }
 
+static void testMoreDistributionKernels() {
+    // Laplace: density and CDF are elementary and symmetric about the location.
+    expectNear(infinit::probability::laplacePdf(0.0, 0.0, 1.0), 0.5, 1e-15,
+               "laplace density at the centre is 1/(2b)");
+    expectNear(infinit::probability::laplacePdf(1.0, 0.0, 1.0),
+               0.5 / std::exp(1.0), 1e-15, "laplace density at 1 is 1/(2e)");
+    expectNear(infinit::probability::laplacePdf(-1.0, 0.0, 1.0),
+               infinit::probability::laplacePdf(1.0, 0.0, 1.0), 1e-15,
+               "the laplace density is symmetric");
+    expectNear(infinit::probability::laplaceCdf(0.0, 0.0, 1.0), 0.5, 1e-15,
+               "the laplace CDF at the centre is 1/2");
+    expectNear(infinit::probability::laplaceCdf(1.0, 0.0, 1.0),
+               1.0 - 0.5 / std::exp(1.0), 1e-15,
+               "the laplace CDF at 1 is 1 - 1/(2e)");
+    expect(std::isnan(infinit::probability::laplaceCdf(0.0, 0.0, 0.0)),
+           "a zero laplace scale is refused");
+
+    // Pareto: the log-form density keeps a far tail representable.
+    expectNear(infinit::probability::paretoPdf(2.0, 1.0, 3.0), 3.0 / 16.0,
+               1e-15, "pareto density at 2 is 3/16");
+    expectNear(infinit::probability::paretoPdf(1e6, 1.0, 3.0), 3e-18, 1e-9,
+               "the pareto density keeps its far tail");
+    expectNear(infinit::probability::paretoCdf(2.0, 1.0, 3.0), 0.875, 1e-15,
+               "pareto CDF at 2 is 7/8");
+    expect(infinit::probability::paretoPdf(0.5, 1.0, 3.0) == 0.0,
+           "the pareto density is zero below the support");
+    expect(infinit::probability::paretoCdf(0.5, 1.0, 3.0) == 0.0,
+           "the pareto CDF is zero below the support");
+    expect(std::isnan(infinit::probability::paretoCdf(1.0, 0.0, 3.0)),
+           "a zero pareto scale is refused");
+
+    // Quantiles invert their CDFs; a round-trip is the independent check.
+    for (const double p : {0.01, 0.25, 0.5, 0.75, 0.99}) {
+        const double exponential =
+            infinit::probability::exponentialQuantile(p, 2.0);
+        expectNear(infinit::probability::exponentialCdf(exponential, 2.0), p,
+                   1e-12, "exponential quantile inverts its CDF");
+
+        const double weibull =
+            infinit::probability::weibullQuantile(p, 3.0, 2.0);
+        expectNear(infinit::probability::weibullCdf(weibull, 3.0, 2.0), p,
+                   1e-12, "weibull quantile inverts its CDF");
+
+        const double lognormal =
+            infinit::probability::lognormalQuantile(p, 0.5, 0.75);
+        expectNear(infinit::probability::lognormalCdf(lognormal, 0.5, 0.75), p,
+                   1e-12, "lognormal quantile inverts its CDF");
+
+        const double cauchy =
+            infinit::probability::cauchyQuantile(p, 1.0, 2.0);
+        expectNear(infinit::probability::cauchyCdf(cauchy, 1.0, 2.0), p, 1e-12,
+                   "cauchy quantile inverts its CDF");
+
+        const double laplace =
+            infinit::probability::laplaceQuantile(p, 1.0, 2.0);
+        expectNear(infinit::probability::laplaceCdf(laplace, 1.0, 2.0), p,
+                   1e-12, "laplace quantile inverts its CDF");
+
+        const double pareto =
+            infinit::probability::paretoQuantile(p, 3.0, 2.5);
+        expectNear(infinit::probability::paretoCdf(pareto, 3.0, 2.5), p, 1e-12,
+                   "pareto quantile inverts its CDF");
+    }
+    expectNear(infinit::probability::laplaceQuantile(0.75, 0.0, 1.0),
+               std::log(2.0), 1e-15, "the laplace upper quartile is ln 2");
+    expectNear(infinit::probability::paretoQuantile(0.5, 1.0, 3.0),
+               std::cbrt(2.0), 1e-15, "the pareto median is 2^(1/3)");
+    expectNear(infinit::probability::exponentialQuantile(0.5, 2.0),
+               0.5 * std::log(2.0), 1e-15,
+               "the exponential median is ln(2)/rate");
+
+    // Out-of-range probabilities and parameters are refused, not clamped.
+    expect(std::isnan(infinit::probability::cauchyQuantile(0.0, 0.0, 1.0)),
+           "the cauchy quantile at 0 is refused");
+    expect(std::isnan(infinit::probability::exponentialQuantile(1.0, 1.0)),
+           "the exponential quantile at 1 is refused");
+    expect(std::isnan(infinit::probability::weibullQuantile(0.5, 0.0, 1.0)),
+           "a zero weibull shape is refused");
+    expect(std::isnan(infinit::probability::lognormalQuantile(0.5, 0.0, -1.0)),
+           "a negative lognormal sigma is refused");
+}
+
 int main() {
     testConditioning();
     testDiscretePmf();
@@ -723,6 +805,7 @@ int main() {
     testStatistics();
     testExactOverflow();
     testMarkov();
+    testMoreDistributionKernels();
     testDiscreteLaw();
     testSymbolic();
     if (failures == 0) {

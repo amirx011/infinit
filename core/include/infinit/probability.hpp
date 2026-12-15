@@ -180,7 +180,19 @@ double cauchyPdf(double x, double location, double scale);
 double cauchyCdf(double x, double location, double scale);
 double uniformPdf(double x, double a, double b);
 double uniformCdf(double x, double a, double b);
+double laplacePdf(double x, double location, double scale);
+double laplaceCdf(double x, double location, double scale);
+/// Pareto with the shape-first convention used in every textbook: `scale` is
+/// the support minimum x_m > 0 and `shape` is the tail exponent alpha > 0.
+double paretoPdf(double x, double scale, double shape);
+double paretoCdf(double x, double scale, double shape);
 
+double exponentialQuantile(double p, double rate);
+double weibullQuantile(double p, double shape, double scale);
+double lognormalQuantile(double p, double mu, double sigma);
+double cauchyQuantile(double p, double location, double scale);
+double laplaceQuantile(double p, double location, double scale);
+double paretoQuantile(double p, double scale, double shape);
 double gammaQuantile(double p, double shape, double rate);
 double betaQuantile(double p, double a, double b);
 double chiSquareQuantile(double p, double df);

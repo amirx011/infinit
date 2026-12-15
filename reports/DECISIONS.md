@@ -1891,3 +1891,41 @@ is called exact because a quadrature agreed. Oracle tests integrate the same
 densities and differentiate the same cgf with SymPy. Reference: Ross, *A First
 Course in Probability*, ch. 4 and 7; Casella–Berger, *Statistical Inference*,
 §2.2–2.3.
+
+## D-161 — One workbench for the remaining families, with the label exact only when the arithmetic is
+
+`prob_more_distributions` groups the distributions that do not deserve a
+workbench of their own behind two enumerations, `family` and `task`. The
+families share the parsing layer but not the maths: the uniform, the discrete
+uniform, the exponential, the Laplace, the Pareto and the bivariate normal have
+rational parameters and therefore rational moments, so their moments are printed
+as fractions and checked against `E[X^2] - E[X]^2` and against the tail integral
+`E[X] = ∫ S` ; the Weibull moments need `Γ(1 + 1/k)` and the lognormal moments
+need `exp`, so those answers carry the closed formula in the step and are
+labelled numeric (`closedForm = false`), never "exact because quadrature
+agreed". A distribution whose moments do not exist is refused rather than
+truncated: the Cauchy is always `prob.moment_undefined`, and the Pareto is
+refused when `α ≤ 2` because the variance is infinite there, not large.
+
+The probability answers keep the same discipline as the expectation workbench:
+every density is re-derived by quadrature and compared with the closed-form CDF
+difference, every pmf is summed over its whole support and compared with the
+total CDF jump, and every quantile is pushed back through its own CDF. The
+multinomial is the one place where an exact answer can overflow: the
+multinomial coefficient is accumulated as a product of binomials (each an exact
+rational) so the common cases stay exact, and an `OverflowError` switches the
+whole value to a log-space `lgamma` evaluation with
+`warning.prob_more_pmf_rounded` — the answer is still a probability, but it is
+no longer labelled exact. Its covariance matrix is singular by construction
+(the counts sum to `n`), so the certificate checks that a row sums to zero
+rather than pretending the matrix is positive definite. Plackett's identity
+gives the bivariate normal CDF as `Φ(z₁)Φ(z₂) + ∫₀^ρ φ₂ dt`, which is smooth in
+`ρ` but degrades as `|ρ| → 1`; the topic refuses `|ρ| > 0.95` with
+`bad_arguments` and instead checks the result against the Fréchet–Hoeffding
+bounds. The `relations` task is family-independent on purpose: five identities
+(Exp = Γ(1, λ), χ²(ν) = Γ(ν/2, 1/2), Beta(1,1) = U(0,1), the affine image of
+U(0,1), and Z² ~ χ²(1)) compare two independent kernel formulas at the same
+point, so a regression in any one kernel shows up as a failed check. Reference:
+Ross, *A First Course in Probability*, ch. 4–5; Casella–Berger, *Statistical
+Inference*, §2.2 and §4.2; Johnson–Kotz–Balakrishnan, *Continuous Univariate
+Distributions*, vol. 1.

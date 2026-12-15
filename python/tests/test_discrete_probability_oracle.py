@@ -2627,3 +2627,293 @@ def test_expectation_refuses_invalid_input(engine: Engine) -> None:
         {"task": "moments", "source": "no"},
     ):
         assert not topic(engine, "prob_expectation", **params)["ok"], params
+
+
+# ------------------------------------------------- more distributions
+
+_MORE_CASES = [
+    ("uniform", {"a": "0", "b": "2"},
+     lambda: stats.uniform(loc=0.0, scale=2.0), [0.25, 1.0, 1.75]),
+    ("exponential", {"rate": "2"},
+     lambda: stats.expon(scale=0.5), [0.25, 1.0, 3.0]),
+    ("weibull", {"shape": "3", "scale": "2"},
+     lambda: stats.weibull_min(c=3.0, scale=2.0), [0.5, 1.0, 3.0]),
+    ("lognormal", {"mu": "0", "sigma": "1"},
+     lambda: stats.lognorm(s=1.0, scale=1.0), [0.5, 2.0, 5.0]),
+    ("cauchy", {"mu": "1", "scale": "2"},
+     lambda: stats.cauchy(loc=1.0, scale=2.0), [-2.0, 1.0, 4.0]),
+    ("laplace", {"mu": "1", "scale": "2"},
+     lambda: stats.laplace(loc=1.0, scale=2.0), [-2.0, 1.0, 4.0]),
+    ("pareto", {"scale": "1", "shape": "3"},
+     lambda: stats.pareto(b=3.0, scale=1.0), [1.5, 2.0, 10.0]),
+]
+
+
+def _numeric_answer(result: dict) -> float:
+    assert result["has_numeric"], text_of(result)
+    return float(result["numeric_value"])
+
+
+def _value_answer(result: dict) -> float:
+    """An exact rational or a rounded numeric, whichever the engine returned."""
+    if result["has_numeric"]:
+        return float(result["numeric_value"])
+    return float(sp.Rational(text_of(result)))
+
+
+@pytest.mark.parametrize("family,params,factory,points", _MORE_CASES)
+def test_more_distributions_density_matches_scipy(engine: Engine, family, params,
+                                                 factory, points) -> None:
+    reference = factory()
+    for point in points:
+        result = topic(engine, "prob_more_distributions", family=family,
+                       task="density", x=str(point), **params)
+        check(result)
+        close(_value_answer(result), float(reference.pdf(point)), 1e-8)
+
+
+@pytest.mark.parametrize("family,params,factory,points", _MORE_CASES)
+def test_more_distributions_cdf_matches_scipy(engine: Engine, family, params,
+                                             factory, points) -> None:
+    reference = factory()
+    for point in points:
+        result = topic(engine, "prob_more_distributions", family=family,
+                       task="cdf", x=str(point), **params)
+        check(result)
+        close(_value_answer(result), float(reference.cdf(point)), 1e-8)
+
+
+@pytest.mark.parametrize("family,params,factory,_points", _MORE_CASES)
+def test_more_distributions_quantile_matches_scipy(engine: Engine, family,
+                                                  params, factory,
+                                                  _points) -> None:
+    reference = factory()
+    for probability in (0.01, 0.25, 0.5, 0.9, 0.99):
+        result = topic(engine, "prob_more_distributions", family=family,
+                       task="quantile", x=str(probability), **params)
+        check(result)
+        close(_value_answer(result), float(reference.ppf(probability)), 1e-7)
+
+
+def test_more_distributions_discrete_uniform_matches_scipy(engine: Engine) -> None:
+    reference = stats.randint(1, 7)
+    for point in (1, 3, 4, 6):
+        result = topic(engine, "prob_more_distributions", family="uniform_disc",
+                       task="density", a="1", b="6", x=str(point))
+        check(result)
+        assert sp.Rational(text_of(result)) == sp.Rational(1, 6)
+        result = topic(engine, "prob_more_distributions", family="uniform_disc",
+                       task="cdf", a="1", b="6", x=str(point))
+        check(result)
+        assert sp.Rational(text_of(result)) == sp.Rational(
+            int(reference.cdf(point)) if reference.cdf(point) == 1
+            else sp.Rational(str(reference.cdf(point))).limit_denominator(12)
+        ) or abs(float(text_of(result)) - float(reference.cdf(point))) < 1e-12
+    for probability in (0.1, 0.5, 0.9):
+        result = topic(engine, "prob_more_distributions", family="uniform_disc",
+                       task="quantile", a="1", b="6", x=str(probability))
+        check(result)
+        assert int(text_of(result)) == int(reference.ppf(probability))
+
+
+_MOMENT_CASES = [
+    ("uniform", {"a": "0", "b": "2"}, lambda x: sp.Rational(1, 1)),
+    ("uniform_disc", {"a": "1", "b": "6"}, None),
+    ("exponential", {"rate": "3"}, None),
+    ("laplace", {"mu": "-1", "scale": "2"}, None),
+    ("pareto", {"scale": "2", "shape": "4"}, None),
+]
+
+
+@pytest.mark.parametrize("family,params,_unused", _MOMENT_CASES)
+def test_more_distributions_exact_moments_match_sympy(engine: Engine, family,
+                                                      params, _unused) -> None:
+    result = topic(engine, "prob_more_distributions", family=family,
+                   task="moments", **params)
+    check(result)
+    assert result["closed_form"]
+    match = re.fullmatch(
+        r"E\[X\] = (.+), E\[X\^2\] = (.+), Var\(X\) = (.+)", text_of(result))
+    assert match, text_of(result)
+    mean, second, variance = (_sympy_expr(group) for group in match.groups())
+    if family == "uniform":
+        a, b = sp.Rational(params["a"]), sp.Rational(params["b"])
+        expected_mean = (a + b) / 2
+        expected_second = (a ** 2 + a * b + b ** 2) / 3
+    elif family == "uniform_disc":
+        a, b = int(params["a"]), int(params["b"])
+        n = b - a + 1
+        expected_mean = sp.Rational(sum(range(a, b + 1)), n)
+        expected_second = sp.Rational(sum(k * k for k in range(a, b + 1)), n)
+    elif family == "exponential":
+        rate = sp.Rational(params["rate"])
+        expected_mean = 1 / rate
+        expected_second = 2 / rate ** 2
+    elif family == "laplace":
+        location, scale = sp.Rational(params["mu"]), sp.Rational(params["scale"])
+        expected_mean = location
+        expected_second = 2 * scale ** 2 + location ** 2
+    else:
+        scale, shape = sp.Rational(params["scale"]), sp.Rational(params["shape"])
+        expected_mean = shape * scale / (shape - 1)
+        expected_second = shape * scale ** 2 / (shape - 2)
+    assert mean == expected_mean
+    assert second == expected_second
+    assert variance == expected_second - expected_mean ** 2
+    names = {c["name_key"]: c["ok"] for c in result["checks"]}
+    assert names["check.prob_more_variance_identity"]
+    assert names["check.prob_more_mean_tail"]
+
+
+@pytest.mark.parametrize("family,params,scipy_name", [
+    ("weibull", {"shape": "2.5", "scale": "1.5"}, "weibull_min"),
+    ("lognormal", {"mu": "0.5", "sigma": "0.75"}, "lognorm"),
+])
+def test_more_distributions_numeric_moments_match_scipy(engine: Engine, family,
+                                                        params,
+                                                        scipy_name) -> None:
+    if family == "weibull":
+        reference = stats.weibull_min(c=float(params["shape"]),
+                                      scale=float(params["scale"]))
+    else:
+        reference = stats.lognorm(s=float(params["sigma"]),
+                                  scale=math.exp(float(params["mu"])))
+    result = topic(engine, "prob_more_distributions", family=family,
+                   task="moments", **params)
+    check(result)
+    assert not result["closed_form"]
+    close(_numeric_answer(result), float(reference.mean()), 1e-9)
+    moment_step = _steps(result)["step.title.prob_more_moments"]
+    numbers = re.findall(r"= (-?[0-9.]+)", moment_step)
+    assert len(numbers) == 3, moment_step
+    close(float(numbers[2]), float(reference.var()), 1e-9)
+
+
+def test_more_distributions_memoryless_matches_definition(engine: Engine) -> None:
+    expected = [
+        (("exponential", {}), True),
+        (("weibull", {"shape": "1"}), True),
+        (("weibull", {"shape": "2"}), False),
+        (("uniform", {}), False),
+        (("pareto", {}), True),
+        (("laplace", {}), False),
+    ]
+    for (family, params), holds in expected:
+        result = topic(engine, "prob_more_distributions", family=family,
+                       task="memoryless", **params)
+        # A false memoryless claim is a result, not a failure: `verified` is
+        # false whenever a check is false, so only `ok` is asserted here.
+        assert result["ok"]
+        names = {c["name_key"]: c["ok"] for c in result["checks"]}
+        assert names["check.prob_more_memoryless"] is holds, (family, params)
+
+
+def test_more_distributions_multinomial_matches_sympy(engine: Engine) -> None:
+    cases = [
+        (10, [sp.Rational(1, 2), sp.Rational(1, 3), sp.Rational(1, 6)],
+         [5, 3, 2]),
+        (10, [sp.Rational(1, 2), sp.Rational(1, 2)], [4, 6]),
+        (7, [sp.Rational(3, 10), sp.Rational(2, 5), sp.Rational(3, 10)],
+         [1, 4, 2]),
+    ]
+    for n, probabilities, counts in cases:
+        result = topic(
+            engine, "prob_more_distributions", family="multinomial",
+            task="density", n=str(n),
+            probs=",".join(str(p) for p in probabilities),
+            counts=",".join(str(c) for c in counts))
+        check(result)
+        expected = sp.multinomial_coefficients(len(counts), n)[tuple(counts)]
+        expected = sp.Rational(expected)
+        for probability, count in zip(probabilities, counts):
+            expected *= probability ** count
+        assert sp.Rational(text_of(result)) == expected
+        assert result["closed_form"]
+
+
+def test_more_distributions_multinomial_moments_match_sympy(engine: Engine) -> None:
+    n = 12
+    probabilities = [sp.Rational(1, 4), sp.Rational(1, 3), sp.Rational(5, 12)]
+    result = topic(engine, "prob_more_distributions", family="multinomial",
+                   task="moments", n=str(n),
+                   probs=",".join(str(p) for p in probabilities))
+    check(result)
+    match = re.fullmatch(
+        r"E\[N\] = \((.+)\), Var\(N\) = \((.+)\), Cov\(N_i, N_j\) = .+",
+        text_of(result))
+    assert match, text_of(result)
+    means = [sp.Rational(token) for token in match.group(1).split(",")]
+    variances = [sp.Rational(token) for token in match.group(2).split(",")]
+    assert means == [n * p for p in probabilities]
+    assert variances == [n * p * (1 - p) for p in probabilities]
+    names = {c["name_key"]: c["ok"] for c in result["checks"]}
+    assert names["check.prob_more_mean_sum"]
+    assert names["check.prob_more_variance_identity"]
+
+
+def test_more_distributions_bivariate_normal_matches_scipy(engine: Engine) -> None:
+    mean = [1.0, -1.0]
+    covariance = [[4.0, 1.2], [1.2, 2.25]]
+    reference = stats.multivariate_normal(mean=mean, cov=covariance)
+    rho = 1.2 / (2.0 * 1.5)
+    for point in ([1.0, -1.0], [2.0, 0.5], [-1.0, -2.0]):
+        result = topic(engine, "prob_more_distributions",
+                       family="bivariate_normal", task="density",
+                       mu="1", mu2="-1", sigma="2", sigma2="3/2",
+                       rho=str(rho), x=str(point[0]), y=str(point[1]))
+        check(result)
+        close(_numeric_answer(result),
+              float(reference.pdf(np.array(point))), 1e-9)
+    for point in ([1.0, -1.0], [2.0, 0.5], [-1.0, -2.0]):
+        result = topic(engine, "prob_more_distributions",
+                       family="bivariate_normal", task="cdf",
+                       mu="1", mu2="-1", sigma="2", sigma2="3/2",
+                       rho=str(rho), x=str(point[0]), y=str(point[1]))
+        check(result)
+        close(_numeric_answer(result),
+              float(reference.cdf(np.array(point))), 2e-4)
+    result = topic(engine, "prob_more_distributions",
+                   family="bivariate_normal", task="moments",
+                   mu="1", mu2="-1", sigma="2", sigma2="3/2", rho="0.4")
+    check(result)
+    assert sp.Rational("4") in [sp.Rational(token) for token in
+                                re.findall(r"= (-?[0-9/]+)", text_of(result))]
+
+
+def test_more_distributions_relations_hold(engine: Engine) -> None:
+    result = topic(engine, "prob_more_distributions", task="relations")
+    check(result)
+    assert len(_steps(result)) == 5
+    for key in (
+        "check.prob_more_relation_exponential",
+        "check.prob_more_relation_chi2",
+        "check.prob_more_relation_beta",
+        "check.prob_more_relation_uniform",
+        "check.prob_more_relation_normal_square",
+    ):
+        names = {c["name_key"]: c["ok"] for c in result["checks"]}
+        assert names[key], key
+
+
+def test_more_distributions_refuses_invalid_input(engine: Engine) -> None:
+    for params in (
+        {"family": "uniform", "a": "2", "b": "1", "task": "moments"},
+        {"family": "uniform", "a": "0", "b": "1", "task": "density",
+         "x": "1e5"},
+        {"family": "weibull", "shape": "0", "task": "moments"},
+        {"family": "weibull", "scale": "-1", "task": "density"},
+        {"family": "lognormal", "sigma": "0", "task": "moments"},
+        {"family": "cauchy", "task": "moments"},
+        {"family": "pareto", "shape": "1", "task": "moments"},
+        {"family": "pareto", "shape": "2", "task": "moments"},
+        {"family": "multinomial", "task": "cdf"},
+        {"family": "multinomial", "task": "density", "probs": "1/2,1/4"},
+        {"family": "multinomial", "task": "density", "counts": "5,3,3"},
+        {"family": "bivariate_normal", "rho": "1", "task": "moments"},
+        {"family": "bivariate_normal", "rho": "0.99", "task": "cdf"},
+        {"family": "bivariate_normal", "task": "memoryless"},
+        {"family": "multinomial", "task": "memoryless"},
+        {"family": "bogus"},
+        {"task": "bogus"},
+    ):
+        assert not topic(engine, "prob_more_distributions", **params)["ok"], params

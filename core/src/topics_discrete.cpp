@@ -50,6 +50,7 @@ namespace {
 #include "topics_discrete/relations.inc"
 #include "topics_discrete/joint.inc"
 #include "topics_discrete/expectation.inc"
+#include "topics_discrete/more_distributions.inc"
 } // namespace
 
 bool isDiscreteTopic(const std::string& topic) {
@@ -74,7 +75,8 @@ bool isProbabilityTopic(const std::string& topic) {
         "prob_regression",  "prob_ztest",      "prob_ttest",
         "prob_ttest2",      "prob_chisq_gof",  "prob_anova",
         "prob_ci",          "prob_markov",     "prob_mgf",
-        "prob_chisq_indep", "prob_joint", "prob_expectation"};
+        "prob_chisq_indep", "prob_joint", "prob_expectation",
+        "prob_more_distributions"};
     return std::find(ids.begin(), ids.end(), topic) != ids.end();
 }
 
@@ -132,6 +134,7 @@ Result solveProbabilityTopic(const TopicRequest& req) {
     if (t == "prob_chisq_indep") return chiSquareIndependenceTopic(req);
     if (t == "prob_joint") return jointTopic(req);
     if (t == "prob_expectation") return expectationTopic(req);
+    if (t == "prob_more_distributions") return moreDistributionsTopic(req);
     return codedFailure("unknown_topic");
 }
 

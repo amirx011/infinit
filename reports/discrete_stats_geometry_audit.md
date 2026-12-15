@@ -232,7 +232,7 @@ intent.
 | `prob_transform` | absent | — |
 | `prob_inequalities` | absent | — |
 | `prob_clt_lln` | absent | — |
-| `prob_more_distributions` | partial | normal/gamma/beta/chi2/t/f and binomial/geometric/negbinom/hypergeometric/poisson. |
+| `prob_more_distributions` | **present** | `prob_more_distributions` covers uniform (continuous and discrete), exponential, Weibull, lognormal, Cauchy, Laplace, Pareto, multinomial and the bivariate normal through `family` × `task` (density/pmf, CDF, moments, quantile, memoryless, relations). Rational parameters keep the moments exact; the Weibull and lognormal moments carry the closed formula and are labelled numeric. Cauchy (and Pareto with α ≤ 2) is refused as `prob.moment_undefined`, the multinomial pmf falls back to a labelled log-space value past int64, and the bivariate CDF goes through Plackett's integral with a Fréchet-bounds check, refusing |ρ| > 0.95. |
 | `prob_random_walk` | absent | — |
 | `prob_poisson_process` | absent | — |
 | `prob_queue` | absent | — |

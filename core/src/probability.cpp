@@ -1101,6 +1101,65 @@ double uniformCdf(double x, double a, double b) {
     return (x - a) / (b - a);
 }
 
+double laplacePdf(double x, double location, double scale) {
+    if (!(scale > 0.0)) return std::numeric_limits<double>::quiet_NaN();
+    return std::exp(-std::fabs(x - location) / scale) / (2.0 * scale);
+}
+double laplaceCdf(double x, double location, double scale) {
+    if (!(scale > 0.0)) return std::numeric_limits<double>::quiet_NaN();
+    const double z = (x - location) / scale;
+    // Splitting at zero keeps the small tail accurate: exp(z) on the left and
+    // exp(-z) on the right are both below one before the 1/2 factor.
+    return z < 0.0 ? 0.5 * std::exp(z) : 1.0 - 0.5 * std::exp(-z);
+}
+double paretoPdf(double x, double scale, double shape) {
+    if (!(scale > 0.0) || !(shape > 0.0))
+        return std::numeric_limits<double>::quiet_NaN();
+    if (x < scale) return 0.0;
+    // log form: shape*scale^shape / x^(shape+1) overflows for large shape.
+    return std::exp(std::log(shape) + shape * std::log(scale) -
+                    (shape + 1.0) * std::log(x));
+}
+double paretoCdf(double x, double scale, double shape) {
+    if (!(scale > 0.0) || !(shape > 0.0))
+        return std::numeric_limits<double>::quiet_NaN();
+    if (x <= scale) return 0.0;
+    return -std::expm1(shape * std::log(scale / x));
+}
+
+double exponentialQuantile(double p, double rate) {
+    if (!(rate > 0.0) || !(p >= 0.0 && p < 1.0))
+        return std::numeric_limits<double>::quiet_NaN();
+    return -std::log1p(-p) / rate;
+}
+double weibullQuantile(double p, double shape, double scale) {
+    if (!(shape > 0.0) || !(scale > 0.0) || !(p >= 0.0 && p < 1.0))
+        return std::numeric_limits<double>::quiet_NaN();
+    return scale * std::pow(-std::log1p(-p), 1.0 / shape);
+}
+double lognormalQuantile(double p, double mu, double sigma) {
+    if (!(sigma > 0.0) || !(p > 0.0 && p < 1.0))
+        return std::numeric_limits<double>::quiet_NaN();
+    return std::exp(mu + sigma * normalQuantile(p));
+}
+double cauchyQuantile(double p, double location, double scale) {
+    if (!(scale > 0.0) || !(p > 0.0 && p < 1.0))
+        return std::numeric_limits<double>::quiet_NaN();
+    return location + scale * std::tan(kPi * (p - 0.5));
+}
+double laplaceQuantile(double p, double location, double scale) {
+    if (!(scale > 0.0) || !(p > 0.0 && p < 1.0))
+        return std::numeric_limits<double>::quiet_NaN();
+    const double d = p - 0.5;
+    const double z = std::log1p(-2.0 * std::fabs(d));
+    return d < 0.0 ? location + scale * z : location - scale * z;
+}
+double paretoQuantile(double p, double scale, double shape) {
+    if (!(scale > 0.0) || !(shape > 0.0) || !(p >= 0.0 && p < 1.0))
+        return std::numeric_limits<double>::quiet_NaN();
+    return scale * std::pow(1.0 - p, -1.0 / shape);
+}
+
 double gammaQuantile(double p, double shape, double rate) {
     if (!std::isfinite(p) || p < 0.0 || p > 1.0)
         return std::numeric_limits<double>::quiet_NaN();

@@ -1310,6 +1310,295 @@ int main() {
     expect(!r.ok && r.errorCode == "bad_arguments",
            "an unknown law source is refused");
 
+    // ------------------------------------------------- more distributions
+    r = run("prob_more_distributions", {}, {});
+    expect(r.ok && !r.closedForm && r.hasNumeric &&
+               std::fabs(r.numericValue - 0.2706705665) < 1e-9,
+           "the default exponential density evaluates at x = 1");
+    expect(checkPassed(r, "check.prob_more_pdf_cdf_consistent"),
+           "the exponential density integrates to the CDF difference");
+    expect(r.steps.size() >= 3, "a density answer carries at least three steps");
+
+    r = run("prob_more_distributions", {{"x", 1}}, {{"task", "cdf"}});
+    expect(r.ok && std::fabs(r.numericValue - 0.8646647168) < 1e-9 &&
+               checkPassed(r, "check.probability_is_valid"),
+           "the exponential CDF at 1 is 1 - e^-2");
+
+    r = run("prob_more_distributions", {{"x", 0.5}}, {{"task", "quantile"}});
+    expect(r.ok && std::fabs(r.numericValue - 0.3465735903) < 1e-9 &&
+               checkPassed(r, "check.prob_more_quantile_inverts"),
+           "the exponential median is ln(2)/rate");
+
+    r = run("prob_more_distributions", {}, {{"task", "moments"}});
+    expect(r.ok && r.closedForm &&
+               plain(r) == "E[X] = 1/2, E[X^2] = 1/2, Var(X) = 1/4",
+           "the exponential moments are exact rationals");
+    expect(checkPassed(r, "check.prob_more_variance_identity") &&
+               checkPassed(r, "check.prob_more_variance_nonnegative") &&
+               checkPassed(r, "check.prob_more_mean_tail"),
+           "the exponential moment certificates hold");
+
+    r = run("prob_more_distributions", {}, {{"task", "memoryless"}});
+    expect(r.ok && checkPassed(r, "check.prob_more_memoryless") &&
+               r.steps.size() >= 3,
+           "the exponential is memoryless and says so in three steps");
+
+    // Uniform: exact density, CDF, quantile and moments.
+    r = run("prob_more_distributions", {{"x", 0.25}},
+            {{"family", "uniform"}, {"task", "density"}});
+    expect(r.ok && r.closedForm && plain(r) == "1",
+           "the uniform density on [0,1] is 1");
+    r = run("prob_more_distributions", {{"x", 0.25}},
+            {{"family", "uniform"}, {"task", "cdf"}});
+    expect(r.ok && plain(r) == "1/4", "the uniform CDF at 1/4 is 1/4");
+    r = run("prob_more_distributions", {{"x", 0.25}},
+            {{"family", "uniform"}, {"task", "quantile"}});
+    expect(r.ok && plain(r) == "1/4" && r.closedForm,
+           "the uniform quantile at 1/4 is 1/4");
+    r = run("prob_more_distributions", {}, {{"family", "uniform"},
+                                           {"task", "moments"}});
+    expect(r.ok && plain(r) == "E[X] = 1/2, E[X^2] = 1/3, Var(X) = 1/12",
+           "the uniform moments are exact");
+    r = run("prob_more_distributions", {{"x", 2}},
+            {{"family", "uniform"}, {"task", "cdf"}});
+    expect(r.ok && plain(r) == "1", "the uniform CDF saturates outside support");
+    r = run("prob_more_distributions", {}, {{"family", "uniform"},
+                                           {"task", "memoryless"}});
+    expect(r.ok && !checkPassed(r, "check.prob_more_memoryless"),
+           "the uniform is not memoryless and the check says so");
+
+    // Discrete uniform on {1,...,6}: a die.
+    r = run("prob_more_distributions", {{"x", 4}},
+            {{"family", "uniform_disc"}, {"a", "1"}, {"b", "6"},
+             {"task", "density"}});
+    expect(r.ok && plain(r) == "1/6", "a fair die has mass 1/6 at 4");
+    expect(checkPassed(r, "check.prob_more_pmf_normalized"),
+           "the die pmf sums to one");
+    r = run("prob_more_distributions", {{"x", 4}},
+            {{"family", "uniform_disc"}, {"a", "1"}, {"b", "6"},
+             {"task", "cdf"}});
+    expect(r.ok && plain(r) == "2/3", "P(D <= 4) = 2/3 on a fair die");
+    r = run("prob_more_distributions", {{"x", 0.5}},
+            {{"family", "uniform_disc"}, {"a", "1"}, {"b", "6"},
+             {"task", "quantile"}});
+    expect(r.ok && plain(r) == "3" &&
+               checkPassed(r, "check.prob_more_quantile_inverts"),
+           "the die median is 3");
+    r = run("prob_more_distributions", {},
+            {{"family", "uniform_disc"}, {"a", "1"}, {"b", "6"},
+             {"task", "moments"}});
+    expect(r.ok && plain(r) == "E[X] = 7/2, E[X^2] = 91/6, Var(X) = 35/12",
+           "the die moments are exact");
+
+    // Weibull with shape 3: no rational moments, labelled numeric.
+    r = run("prob_more_distributions", {{"x", 1}},
+            {{"family", "weibull"}, {"task", "density"}});
+    expect(r.ok && !r.closedForm &&
+               std::fabs(r.numericValue - 3.0 / std::exp(1.0)) < 1e-9,
+           "the Weibull(3) density at 1 is 3/e");
+    r = run("prob_more_distributions", {},
+            {{"family", "weibull"}, {"task", "moments"}});
+    expect(r.ok && !r.closedForm && r.hasNumeric &&
+               std::fabs(r.numericValue - 0.8929795116) < 1e-8 &&
+               checkPassed(r, "check.prob_more_mean_tail"),
+           "the Weibull mean is Gamma(4/3)");
+    r = run("prob_more_distributions", {{"x", 0.5}},
+            {{"family", "weibull"}, {"task", "quantile"}});
+    expect(r.ok && checkPassed(r, "check.prob_more_quantile_inverts"),
+           "the Weibull quantile inverts its own CDF");
+    r = run("prob_more_distributions", {}, {{"family", "weibull"},
+                                           {"shape", "1"},
+                                           {"task", "memoryless"}});
+    expect(r.ok && checkPassed(r, "check.prob_more_memoryless"),
+           "a Weibull with shape 1 is the exponential and is memoryless");
+    r = run("prob_more_distributions", {}, {{"family", "weibull"},
+                                           {"shape", "2"},
+                                           {"task", "memoryless"}});
+    expect(r.ok && !checkPassed(r, "check.prob_more_memoryless"),
+           "a Weibull with shape 2 is not memoryless");
+
+    // Lognormal.
+    r = run("prob_more_distributions", {{"x", 2}},
+            {{"family", "lognormal"}, {"task", "density"}});
+    expect(r.ok && std::fabs(r.numericValue - 0.1568740193) < 1e-9,
+           "the standard lognormal density at 2 is 0.1568740193");
+    r = run("prob_more_distributions", {},
+            {{"family", "lognormal"}, {"task", "moments"}});
+    expect(r.ok && !r.closedForm &&
+               std::fabs(r.numericValue - std::exp(0.5)) < 1e-9 &&
+               checkPassed(r, "check.prob_more_mean_tail"),
+           "the lognormal mean is exp(1/2)");
+    r = run("prob_more_distributions", {{"x", 0.5}},
+            {{"family", "lognormal"}, {"task", "quantile"}});
+    expect(r.ok && checkPassed(r, "check.prob_more_quantile_inverts"),
+           "the lognormal median is 1");
+
+    // Cauchy: density and CDF are elementary, moments are not defined.
+    r = run("prob_more_distributions", {{"x", 1}},
+            {{"family", "cauchy"}, {"task", "cdf"}});
+    expect(r.ok && std::fabs(r.numericValue - 0.75) < 1e-12,
+           "the standard Cauchy CDF at 1 is 3/4");
+    r = run("prob_more_distributions", {{"x", 0.75}},
+            {{"family", "cauchy"}, {"task", "quantile"}});
+    expect(r.ok && std::fabs(r.numericValue - 1.0) < 1e-9,
+           "the Cauchy upper quartile is 1");
+    r = run("prob_more_distributions", {}, {{"family", "cauchy"},
+                                           {"task", "moments"}});
+    expect(!r.ok && r.errorCode == "prob.moment_undefined",
+           "the Cauchy mean is refused as undefined");
+
+    // Laplace.
+    r = run("prob_more_distributions", {{"x", 1}},
+            {{"family", "laplace"}, {"task", "cdf"}});
+    expect(r.ok && std::fabs(r.numericValue - (1.0 - 0.5 / std::exp(1.0))) <
+                       1e-9,
+           "the Laplace CDF at 1 is 1 - 1/(2e)");
+    r = run("prob_more_distributions", {{"x", 0.75}},
+            {{"family", "laplace"}, {"task", "quantile"}});
+    expect(r.ok && std::fabs(r.numericValue - std::log(2.0)) < 1e-9,
+           "the Laplace upper quartile is ln 2");
+    r = run("prob_more_distributions", {}, {{"family", "laplace"},
+                                           {"task", "moments"}});
+    expect(r.ok && r.closedForm &&
+               plain(r) == "E[X] = 0, E[X^2] = 2, Var(X) = 2",
+           "the standard Laplace moments are exact");
+
+    // Pareto with x_m = 1 and alpha = 3.
+    r = run("prob_more_distributions", {{"x", 2}},
+            {{"family", "pareto"}, {"task", "density"}});
+    expect(r.ok && std::fabs(r.numericValue - 3.0 / 16.0) < 1e-12,
+           "the Pareto(1, 3) density at 2 is 3/16");
+    r = run("prob_more_distributions", {{"x", 2}},
+            {{"family", "pareto"}, {"task", "cdf"}});
+    expect(r.ok && std::fabs(r.numericValue - 0.875) < 1e-12,
+           "the Pareto(1, 3) CDF at 2 is 7/8");
+    r = run("prob_more_distributions", {},
+            {{"family", "pareto"}, {"task", "moments"}});
+    expect(r.ok && r.closedForm &&
+               plain(r) == "E[X] = 3/2, E[X^2] = 3, Var(X) = 3/4",
+           "the Pareto(1, 3) moments are exact");
+    expect(checkPassed(r, "check.prob_more_mean_tail"),
+           "the Pareto mean agrees with the tail integral");
+    r = run("prob_more_distributions", {}, {{"family", "pareto"},
+                                           {"task", "memoryless"}});
+    expect(r.ok && checkPassed(r, "check.prob_more_memoryless"),
+           "the Pareto is memoryless in the scale-free sense");
+    r = run("prob_more_distributions", {}, {{"family", "pareto"},
+                                           {"shape", "1.5"},
+                                           {"task", "moments"}});
+    expect(!r.ok && r.errorCode == "prob.moment_undefined",
+           "a Pareto variance with alpha = 1.5 is refused");
+
+    // Multinomial.
+    r = run("prob_more_distributions", {}, {{"family", "multinomial"},
+                                           {"task", "density"}});
+    expect(r.ok && r.closedForm && plain(r) == "35/432",
+           "the multinomial pmf is exact while the factorials fit");
+    expect(checkPassed(r, "check.probability_is_valid") &&
+               checkPassed(r, "check.prob_more_counts_sum"),
+           "the multinomial pmf certificates hold");
+    r = run("prob_more_distributions", {{"n", 60}},
+            {{"family", "multinomial"}, {"task", "density"},
+             {"counts", "30,20,10"}});
+    expect(r.ok && !r.closedForm && r.hasNumeric &&
+               std::find(r.warnings.begin(), r.warnings.end(),
+                         "warning.prob_more_pmf_rounded") != r.warnings.end(),
+           "a large multinomial pmf falls back to a labelled numeric value");
+    r = run("prob_more_distributions", {}, {{"family", "multinomial"},
+                                           {"task", "moments"}});
+    expect(r.ok && r.closedForm &&
+               plain(r).find("E[N] = (5, 10/3, 5/3)") == 0,
+           "the multinomial means are n p_i");
+    expect(checkPassed(r, "check.prob_more_variance_identity") &&
+               checkPassed(r, "check.prob_more_mean_sum"),
+           "the multinomial covariance row sums to zero");
+
+    // Bivariate normal.
+    r = run("prob_more_distributions", {},
+            {{"family", "bivariate_normal"}, {"task", "density"}});
+    expect(r.ok && std::fabs(r.numericValue - 1.0 / (2.0 * 3.14159265358979)) <
+                       1e-9,
+           "the standard bivariate normal density at origin is 1/(2 pi)");
+    expect(checkPassed(r, "check.prob_more_bivariate_marginal"),
+           "integrating out Y gives the marginal density");
+    r = run("prob_more_distributions", {},
+            {{"family", "bivariate_normal"}, {"task", "cdf"}});
+    expect(r.ok && std::fabs(r.numericValue - 0.25) < 1e-9 &&
+               checkPassed(r, "check.prob_more_frechet_bound"),
+           "independent standard normals have Phi2(0,0) = 1/4");
+    r = run("prob_more_distributions", {{"x", 0.5}, {"y", 0.5},
+                                       {"rho", 0.5}},
+            {{"family", "bivariate_normal"}, {"task", "cdf"}});
+    expect(r.ok && r.numericValue > 0.478 && r.numericValue < 0.6915,
+           "positive correlation raises the joint CDF at (0.5, 0.5)");
+    r = run("prob_more_distributions", {},
+            {{"family", "bivariate_normal"}, {"task", "moments"}});
+    expect(r.ok && r.closedForm &&
+               plain(r) == "E[X] = 0, E[Y] = 0, Var(X) = 1, Var(Y) = 1, "
+                           "Cov(X, Y) = 0, Corr(X, Y) = 0",
+           "the standard bivariate moments are exact");
+
+    // Relations between families.
+    r = run("prob_more_distributions", {}, {{"task", "relations"}});
+    expect(r.ok && r.steps.size() == 5,
+           "the relations task reports five identities");
+    for (const char* key : {"check.prob_more_relation_exponential",
+                            "check.prob_more_relation_chi2",
+                            "check.prob_more_relation_beta",
+                            "check.prob_more_relation_uniform",
+                            "check.prob_more_relation_normal_square"}) {
+        expect(checkPassed(r, key), std::string("relation holds: ") + key);
+    }
+
+    // Refusals.
+    r = run("prob_more_distributions", {},
+            {{"family", "uniform"}, {"a", "2"}, {"b", "1"},
+             {"task", "moments"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an empty uniform support is refused");
+    r = run("prob_more_distributions", {}, {{"family", "weibull"},
+                                           {"shape", "0"},
+                                           {"task", "moments"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a zero Weibull shape is refused");
+    r = run("prob_more_distributions", {}, {{"family", "bivariate_normal"},
+                                           {"rho", "1"},
+                                           {"task", "moments"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a perfect bivariate correlation is refused");
+    r = run("prob_more_distributions", {}, {{"family", "bivariate_normal"},
+                                           {"rho", "0.99"},
+                                           {"task", "cdf"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a bivariate CDF beyond the documented correlation cap is refused");
+    r = run("prob_more_distributions", {}, {{"family", "multinomial"},
+                                           {"task", "cdf"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "the multinomial has no scalar CDF");
+    r = run("prob_more_distributions", {}, {{"family", "multinomial"},
+                                           {"task", "density"},
+                                           {"probs", "1/2,1/4"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "multinomial probabilities that do not sum to one are refused");
+    r = run("prob_more_distributions", {}, {{"family", "multinomial"},
+                                           {"task", "density"},
+                                           {"counts", "5,3,3"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "multinomial counts that do not sum to n are refused");
+    r = run("prob_more_distributions", {}, {{"family", "bivariate_normal"},
+                                           {"task", "memoryless"}});
+    expect(!r.ok && r.errorCode == "prob.memoryless_not_applicable",
+           "the bivariate normal has no memoryless property to check");
+    r = run("prob_more_distributions", {}, {{"family", "bogus"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown family is refused");
+    r = run("prob_more_distributions", {}, {{"task", "bogus"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown task is refused");
+    r = run("prob_more_distributions", {{"x", 1e5}}, {{"task", "density"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an evaluation point outside the documented range is refused");
+
     // ------------------------------------------------------------ conditioning
     r = run("prob_bayes");
     expect(r.ok, "Bayes runs");

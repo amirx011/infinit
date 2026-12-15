@@ -20,6 +20,7 @@ const _gapFillTopics = <String, int>{
   'discrete_group': 266,
   'prob_joint': 267,
   'prob_expectation': 268,
+  'prob_more_distributions': 269,
 };
 
 Future<void> _awaitEngine(WidgetTester tester, Finder done) async {

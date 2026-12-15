@@ -178,6 +178,14 @@ TopicField _choiceField(
   choices: choices,
 );
 
+/// A selector whose label already exists under another catalogue key.
+TopicField _choiceFieldWithKey(
+  String key,
+  String initial,
+  List<TopicChoice> choices,
+  String labelKey,
+) => TopicField(key, labelKey: labelKey, initial: initial, choices: choices);
+
 const _pmfCdfChoices = [
   TopicChoice('pmf', 'topic.choice.pmf'),
   TopicChoice('cdf', 'topic.choice.cdf'),
@@ -260,6 +268,28 @@ const _jointTaskChoices = [
   TopicChoice('conditional', 'topic.choice.joint_conditional'),
   TopicChoice('independence', 'topic.choice.joint_independence'),
   TopicChoice('lotus', 'topic.choice.joint_lotus'),
+];
+
+const _moreFamilyChoices = [
+  TopicChoice('uniform', 'topic.choice.more_uniform'),
+  TopicChoice('uniform_disc', 'topic.choice.more_uniform_disc'),
+  TopicChoice('exponential', 'topic.choice.more_exponential'),
+  TopicChoice('weibull', 'topic.choice.more_weibull'),
+  TopicChoice('lognormal', 'topic.choice.more_lognormal'),
+  TopicChoice('cauchy', 'topic.choice.more_cauchy'),
+  TopicChoice('laplace', 'topic.choice.more_laplace'),
+  TopicChoice('pareto', 'topic.choice.more_pareto'),
+  TopicChoice('multinomial', 'topic.choice.more_multinomial'),
+  TopicChoice('bivariate_normal', 'topic.choice.more_bivariate'),
+];
+
+const _moreTaskChoices = [
+  TopicChoice('density', 'topic.choice.more_density'),
+  TopicChoice('cdf', 'topic.choice.more_cdf'),
+  TopicChoice('moments', 'topic.choice.more_moments'),
+  TopicChoice('quantile', 'topic.choice.more_quantile'),
+  TopicChoice('memoryless', 'topic.choice.more_memoryless'),
+  TopicChoice('relations', 'topic.choice.more_relations'),
 ];
 
 const _expectationTaskChoices = [
