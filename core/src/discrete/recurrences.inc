@@ -983,3 +983,99 @@ bool recurrenceGeneratingFunction(
     return true;
 }
 
+namespace {
+
+Poly multiplyPolynomials(const Poly& a, const Poly& b) {
+    if (a.empty() || b.empty()) return Poly{Rational(0)};
+    Poly out(a.size() + b.size() - 1, Rational(0));
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (a[i].isZero()) continue;
+        for (std::size_t j = 0; j < b.size(); ++j)
+            out[i + j] = out[i + j] + a[i] * b[j];
+    }
+    return out;
+}
+
+} // namespace
+
+bool partialFractionDecomposition(const std::vector<Rational>& numerator,
+                                  const std::vector<Rational>& denominator,
+                                  std::vector<PartialFractionTerm>* terms) {
+    if (!terms) return false;
+    terms->clear();
+    if (denominator.empty() || denominator[0].isZero()) return false;
+    try {
+        Poly p = numerator.empty() ? Poly{Rational(0)} : numerator;
+        Poly q = denominator;
+        // Normalise Q(0) = 1 so the expansion is in powers of (1 - r x).
+        const Rational scale = q[0];
+        if (!scale.isOne()) {
+            for (auto& c : p) c = c / scale;
+            for (auto& c : q) c = c / scale;
+        }
+        while (p.size() > 1 && p.back().isZero()) p.pop_back();
+        while (q.size() > 1 && q.back().isZero()) q.pop_back();
+        const std::size_t degree = q.size() - 1;
+        if (degree == 0 || p.size() > degree) return false;
+
+        // Q splits over the rationals exactly when the rational-root search
+        // accounts for every factor.  Each x-root becomes the pole r = 1/x of
+        // a factor (1 - r x).
+        const auto roots = rationalRoots(q);
+        if (!rationalRootsComplete(roots, static_cast<int>(degree)))
+            return false;
+        std::vector<Root> poles;
+        for (const Root& root : roots) {
+            if (root.value.isZero()) return false;
+            poles.push_back({root.value.inv(), root.multiplicity});
+        }
+        std::sort(poles.begin(), poles.end(), [](const Root& a, const Root& b) {
+            return a.value < b.value;
+        });
+
+        struct Slot {
+            const Root* pole;
+            int power;
+        };
+        std::vector<Slot> slots;
+        for (const Root& pole : poles)
+            for (int t = 1; t <= pole.multiplicity; ++t)
+                slots.push_back({&pole, t});
+
+        // Coefficient of A_{r,t} in P is (1 - r x)^{m - t} times every other
+        // factor to its full multiplicity.  That basis has degree < deg Q, so
+        // comparing coefficients gives a square system.
+        std::vector<Poly> basis;
+        for (const Slot& slot : slots) {
+            Poly poly{Rational(1)};
+            for (const Root& pole : poles) {
+                int exponent = pole.multiplicity;
+                if (&pole == slot.pole) exponent -= slot.power;
+                for (int e = 0; e < exponent; ++e) {
+                    const Poly factor{Rational(1), -pole.value};
+                    poly = multiplyPolynomials(poly, factor);
+                }
+            }
+            poly.resize(degree, Rational(0));
+            basis.push_back(poly);
+        }
+        Matrix system(degree, std::vector<Rational>(slots.size(), Rational(0)));
+        std::vector<Rational> rhs(degree, Rational(0));
+        for (std::size_t row = 0; row < degree; ++row) {
+            for (std::size_t col = 0; col < slots.size(); ++col)
+                system[row][col] = basis[col][row];
+            rhs[row] = row < p.size() ? p[row] : Rational(0);
+        }
+        std::vector<Rational> solved;
+        if (!solveRationalSystem(std::move(system), std::move(rhs), &solved))
+            return false;
+        for (std::size_t i = 0; i < slots.size(); ++i) {
+            if (solved[i].isZero()) continue;
+            terms->push_back({slots[i].pole->value, slots[i].power, solved[i]});
+        }
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+

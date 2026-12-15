@@ -203,6 +203,21 @@ bool recurrenceGeneratingFunction(
     const std::vector<ode::Rational>& initial, std::vector<ode::Rational>* p,
     std::vector<ode::Rational>* q);
 
+struct PartialFractionTerm {
+    ode::Rational root;   // pole at x = 1/root
+    int power{1};         // exponent of (1 - root*x)
+    ode::Rational coefficient;
+};
+
+// Exact partial fractions of P(x)/Q(x) when Q(0) != 0 and Q splits into
+// rational linear factors: P/Q = sum coefficient/(1 - root*x)^power.
+// Returns false when a factor is not linear over the rationals (an
+// irreducible quadratic, for example); the caller then keeps the closed form
+// without the expansion.  Zero coefficients are omitted.
+bool partialFractionDecomposition(const std::vector<ode::Rational>& p,
+                                  const std::vector<ode::Rational>& q,
+                                  std::vector<PartialFractionTerm>* terms);
+
 // ---------------------------------------------------------------- logic
 
 enum class BoolKind { Var, Const, Not, And, Or, Xor, Implies, Iff };

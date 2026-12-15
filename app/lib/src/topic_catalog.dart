@@ -5532,6 +5532,36 @@ final kTopicCatalog = <String, TopicSpec>{
     fields: [_numField('n', '36')],
     examples: ['φ(36) = 12'],
   ),
+  'discrete_gcd': TopicSpec(
+    id: 'discrete_gcd',
+    icon: Icons.sync_alt_rounded,
+    fields: [
+      _numField('a', '48'),
+      _numField('b', '18'),
+      _numField('c', '6'),
+    ],
+    examples: ['gcd(48, 18) = 6, 48x + 18y = 6'],
+  ),
+  'discrete_genfunc': TopicSpec(
+    id: 'discrete_genfunc',
+    icon: Icons.functions_rounded,
+    fields: [
+      _choiceField('task', 'recurrence', _genfuncTaskChoices),
+      _textFieldWithKey('coeffs', '1,1', 'ui.coefficients'),
+      _textField('initials', '0,1'),
+      _numField('index', '10'),
+      _textField('num', '1'),
+      _textField('den', '1,-3,2'),
+      _textField('seq', '1,1,1'),
+      _textField('seq2', '1,1'),
+      _choiceField('kind', 'ogf', _genfuncKindChoices),
+    ],
+    examples: [
+      'Fibonacci: 1/(1 - x - x^2) → 55',
+      '1/(1 - 3x + 2x^2) → 2^{n+1} - 1',
+      'Convolution 1,1,1 * 1,1 → 1, 2, 2, 1',
+    ],
+  ),
   'discrete_relation': TopicSpec(
     id: 'discrete_relation',
     icon: Icons.account_tree_outlined,

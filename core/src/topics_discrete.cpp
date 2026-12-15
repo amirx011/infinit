@@ -36,6 +36,7 @@ namespace {
 #include "topics_discrete/parsing.inc"
 #include "topics_discrete/divide_conquer.inc"
 #include "topics_discrete/enumerative.inc"
+#include "topics_discrete/generating_functions.inc"
 #include "topics_discrete/number_theory.inc"
 #include "topics_discrete/logic.inc"
 #include "topics_discrete/graphs.inc"
@@ -54,7 +55,8 @@ bool isDiscreteTopic(const std::string& topic) {
         "discrete_partitions",   "discrete_recurrence",   "discrete_crt",
         "discrete_modinv",       "discrete_boolean",      "discrete_graph_paths",
         "discrete_graph_structure", "discrete_isprime",   "discrete_factorize",
-        "discrete_phi",          "discrete_relation"};
+        "discrete_phi",          "discrete_relation",   "discrete_gcd",
+        "discrete_genfunc"};
     return std::find(ids.begin(), ids.end(), topic) != ids.end();
 }
 
@@ -91,6 +93,8 @@ Result solveDiscreteTopic(const TopicRequest& req) {
     if (t == "discrete_factorize") return factorizeTopic(req);
     if (t == "discrete_phi") return eulerPhiTopic(req);
     if (t == "discrete_relation") return relationTopic(req);
+    if (t == "discrete_gcd") return gcdTopic(req);
+    if (t == "discrete_genfunc") return genfuncTopic(req);
     return codedFailure("unknown_topic");
 }
 

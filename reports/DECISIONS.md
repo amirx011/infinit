@@ -1759,3 +1759,38 @@ every topic with a choice field at 320 dp and 1280 dp in Persian and English and
 fails when a chip label wraps. The two probability workbenches were also
 missing their `topic.field.correction` and `topic.field.tail` labels, now
 present in all six catalogues.
+
+## D-154 — The gcd workbench answers Euclid, Bézout, the lcm and a Diophantine equation in one place
+
+`discrete_gcd` reads two strict 64-bit integers and an optional right-hand side.
+The Euclidean chain is printed division by division, the Bézout coefficients are
+verified in 128 bits (`check.discrete_gcd_bezout`), and the lcm is printed only
+when it fits 64 bits; otherwise `warning.discrete_gcd_lcm_overflow` replaces a
+silent wrap. With `c` present the page states that `a x + b y = c` is solvable
+exactly when `g | c`, prints one particular solution and the family
+`x = x0 + (b/g)t`, `y = y0 - (a/g)t`, and checks the particular solution. Inputs
+are parsed strictly rather than through `intParam`, so a mistyped number is
+`bad_arguments` instead of the topic default. The topic follows Shoup,
+*Computational Number Theory*, §4.1–4.2; the chapter is recorded in the
+out-of-repository source map.
+
+## D-155 — Generating functions answer coefficients, partial fractions and convolution exactly
+
+`discrete_genfunc` has three tasks. `recurrence` turns a constant-coefficient
+recurrence into `P(x)/Q(x)` and extracts `[x^n]`; `rational` starts from `P/Q`
+directly and rebuilds the initial terms by power-series division; `convolution`
+multiplies two sequences as ordinary (OGF) or binomial-weighted (EGF) generating
+functions. Partial fractions are computed by an exact `k x k` linear system
+(`partialFractionDecomposition`, added to the discrete library and tested on
+distinct poles, a repeated pole, an irreducible quadratic and a scaled
+denominator) and are shown only when the denominator splits over the rationals;
+the closed form still comes from `solveLinearRecurrence`, so a quadratic factor
+keeps its surd or trigonometric form. Every task carries a self-check: the series
+against the seeds and the recurrence, the returned term against the recurrence,
+the closed form against the term (at `n <= 60`, where a double probe is safe),
+and each convolution coefficient against a direct sum over all splits. Invalid
+input — `Q(0) = 0`, an improper fraction, a negative or oversized index, a
+non-rational list — is refused with a code instead of a default. References:
+Wilf, *generatingfunctionology*, §1.2 and §2.2–2.3, and Flajolet–Sedgewick,
+*Analytic Combinatorics*, ch. II for the exponential product; recorded in the
+out-of-repository source map.

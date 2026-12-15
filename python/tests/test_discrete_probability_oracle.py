@@ -1503,3 +1503,213 @@ def test_confidence_interval_matches_scipy(engine: Engine) -> None:
         {"parameter": "proportion", "successes": 11, "n": 10},
     ):
         assert not topic(engine, "prob_ci", **params)["ok"], params
+
+
+# ---------------------------------------------------------- gcd and Bezout
+
+
+def test_gcd_matches_sympy(engine: Engine) -> None:
+    def steps(result: dict) -> dict[str, dict]:
+        return {step["title_key"]: step for step in result["steps"]}
+
+    for a, b in ((48, 18), (-48, 18), (0, -15), (1071, 462),
+                 (99991, 99989), (12, 0), (-36, -24)):
+        result = topic(engine, "discrete_gcd", a=a, b=b)
+        check(result)
+        g = math.gcd(a, b)
+        assert text_of(result) == str(g)
+
+        # The printed division chain is the Euclidean algorithm on |a|, |b|.
+        euclid = steps(result)["step.title.discrete_gcd_euclid"]["math"]["plain"]
+        rows = [row.strip() for row in euclid.split(";") if row.strip()]
+        assert rows[-1] == f"gcd = {g}"
+        # Rebuild the same chain and compare line by line.
+        left, right = abs(a), abs(b)
+        if left < right:
+            left, right = right, left
+        expected = []
+        while right:
+            quotient, remainder = divmod(left, right)
+            expected.append(f"{left} = {quotient}*{right} + {remainder}")
+            left, right = right, remainder
+        assert rows[:-1] == expected
+
+        bezout = steps(result)["step.title.discrete_gcd_bezout"]["math"]["plain"]
+        match = re.fullmatch(
+            r"(-?\d+) = \(?(-?\d+)\)?\*\(?(-?\d+)\)? \+ "
+            r"\(?(-?\d+)\)?\*\(?(-?\d+)\)?",
+            bezout,
+        )
+        assert match, bezout
+        value, ax, bx, ay, by = (int(group) for group in match.groups())
+        assert value == g
+        assert ax * bx + ay * by == g
+
+        lcm_value = math.lcm(a, b)
+        lcm_step = steps(result).get("step.title.discrete_gcd_lcm")
+        if lcm_value <= 2**63 - 1:
+            assert lcm_step["math"]["plain"] == f"lcm({a}, {b}) = {lcm_value}"
+        else:
+            assert lcm_step is None
+            assert "warning.discrete_gcd_lcm_overflow" in result["warnings"]
+
+
+def test_gcd_diophantine_matches_sympy(engine: Engine) -> None:
+    for c in (-18, 0, 6, 30, 102, 7):
+        result = topic(engine, "discrete_gcd", a=48, b=18, c=c)
+        assert result["ok"]
+        solutions = [step for step in result["steps"]
+                     if step["title_key"] == "step.title.discrete_gcd_solutions"]
+        if c % math.gcd(48, 18):
+            assert not solutions
+            assert "warning.discrete_gcd_no_solution" in result["warnings"]
+            continue
+        check(result)
+        assert solutions, c
+        family = solutions[0]["math"]["plain"]
+        match = re.fullmatch(
+            r"x = (-?\d+) ([+-]) (\d+)t, y = (-?\d+) ([+-]) (\d+)t", family)
+        assert match, family
+        x0, sign_x, dx, y0, sign_y, dy = match.groups()
+        x0, dx, y0, dy = int(x0), int(dx), int(y0), int(dy)
+        if sign_x == "-":
+            dx = -dx
+        if sign_y == "-":
+            dy = -dy
+        for t in range(-4, 5):
+            assert 48 * (x0 + dx * t) + 18 * (y0 + dy * t) == c
+        # SymPy's diophantine solver agrees on the family's direction.
+        x, y = sp.symbols("x y", integer=True)
+        solutions_sympy = sp.diophantine(48 * x + 18 * y - c, syms=[x, y])
+        assert solutions_sympy, c
+        pair = next(iter(solutions_sympy))
+        parameter = next(iter(pair[0].free_symbols))
+        sympy_dx = int(sp.expand(pair[0]).coeff(parameter))
+        sympy_dy = int(sp.expand(pair[1]).coeff(parameter))
+        assert (sympy_dx, sympy_dy) in ((dx, dy), (-dx, -dy))
+
+    for params in (
+        {"a": 0, "b": 0},
+        {"a": "not-a-number", "b": 18},
+        {"a": 48, "b": 18, "c": "1/2"},
+    ):
+        broken = topic(engine, "discrete_gcd", **params)
+        assert not broken["ok"], params
+        assert broken["error_code"] == "bad_arguments"
+
+
+# ------------------------------------------------------ generating functions
+
+
+def _poly_from_ascending(coefficients: list[sp.Expr], symbol: sp.Symbol) -> sp.Expr:
+    return sum(sp.Integer(c) * symbol**i if isinstance(c, int) else c * symbol**i
+               for i, c in enumerate(coefficients))
+
+
+def _series(result: dict) -> dict[str, dict]:
+    return {step["title_key"]: step for step in result["steps"]}
+
+
+def test_genfunc_rational_matches_sympy(engine: Engine) -> None:
+    x = sp.Symbol("x")
+    cases = [
+        ([1], [1, -3, 2], True),        # 1/((1 - x)(1 - 2x)) = 2^{n+1} - 1
+        ([1], [1, -2, 1], True),        # 1/(1 - x)^2 = n + 1
+        ([1], [1, 0, 1], False),        # 1/(1 + x^2), period four
+        ([2, -1], [1, 0, -1], True),    # (2 - x)/(1 - x^2)
+        ([1, 0, 3], [1, -1, 0, -1], False),  # irreducible cubic denominator
+    ]
+    for numerator, denominator, splits in cases:
+        closed = _poly_from_ascending(numerator, x) / _poly_from_ascending(
+            denominator, x)
+        expansion = sp.series(closed, x, 0, 12).removeO().expand()
+        coefficients = [sp.expand(expansion).coeff(x, n) for n in range(12)]
+        for n in range(12):
+            result = topic(engine, "discrete_genfunc", task="rational",
+                           num=",".join(map(str, numerator)),
+                           den=",".join(map(str, denominator)), index=n)
+            check(result)
+            assert text_of(result) == str(coefficients[n]), (n, numerator,
+                                                              denominator)
+        # The partial-fraction step appears exactly when the denominator splits
+        # into rational linear factors.
+        result = topic(engine, "discrete_genfunc", task="rational",
+                       num=",".join(map(str, numerator)),
+                       den=",".join(map(str, denominator)), index=3)
+        has_step = "step.title.discrete_genfunc_partial_fraction" in _series(result)
+        assert has_step == splits, (denominator, has_step)
+        # SymPy's own partial fraction is built from the same linear factors.
+        if splits:
+            apart = sp.apart(closed, x)
+            assert sp.simplify(apart - closed) == 0
+
+
+def test_genfunc_closed_form_agrees_with_rsolve(engine: Engine) -> None:
+    n = sp.Symbol("n", integer=True)
+    # a_n = 3a_{n-1} - 2a_{n-2}, a_0 = 1, a_1 = 3, i.e. 2^{n+1} - 1.
+    result = topic(engine, "discrete_genfunc", task="recurrence",
+                   coeffs="3,-2", initials="1,3", index=17)
+    check(result)
+    assert text_of(result) == str(2 ** 18 - 1)
+    closed_form = sp.rsolve(
+        sp.Function("a")(n) - 3 * sp.Function("a")(n - 1)
+        + 2 * sp.Function("a")(n - 2),
+        sp.Function("a")(n),
+        {sp.Function("a")(0): 1, sp.Function("a")(1): 3},
+    )
+    assert sp.simplify(closed_form.subs(n, 17) - (2 ** 18 - 1)) == 0
+
+    # Fibonacci from its generating function.
+    result = topic(engine, "discrete_genfunc", task="recurrence",
+                   coeffs="1,1", initials="0,1", index=20)
+    check(result)
+    assert text_of(result) == str(sp.fibonacci(20))
+    step = _series(result)["step.title.discrete_genfunc_equation"]
+    assert step["math"]["plain"] == "A(x) = (x)/(1 - x - x^2)"
+
+
+def test_genfunc_convolution_matches_sympy(engine: Engine) -> None:
+    x = sp.Symbol("x")
+    cases = [
+        ([1, 1, 1], [1, 1]),
+        ([1, 2, 3, 4], [4, 3, 2, 1]),
+        ([2, 0, -1], [1, -1, 2]),
+    ]
+    for first, second in cases:
+        a = _poly_from_ascending(first, x)
+        b = _poly_from_ascending(second, x)
+        product = sp.Poly(sp.expand(a * b), x)
+        expected = [int(product.coeff_monomial(x**i)) for i in range(len(first) + len(second) - 1)]
+        result = topic(engine, "discrete_genfunc", task="convolution",
+                       seq=",".join(map(str, first)),
+                       seq2=",".join(map(str, second)), kind="ogf")
+        check(result)
+        assert text_of(result) == "c_0..c_%d = %s" % (
+            len(expected) - 1, ", ".join(map(str, expected)))
+
+        # Exponential convolution: c_n = sum_k C(n,k) a_k b_{n-k}.
+        expected = [
+            sum(math.comb(n, k) * first[k] * second[n - k]
+                for k in range(len(first)) if 0 <= n - k < len(second))
+            for n in range(len(first) + len(second) - 1)
+        ]
+        result = topic(engine, "discrete_genfunc", task="convolution",
+                       seq=",".join(map(str, first)),
+                       seq2=",".join(map(str, second)), kind="egf")
+        check(result)
+        assert text_of(result) == "c_0..c_%d = %s" % (
+            len(expected) - 1, ", ".join(map(str, expected)))
+
+
+def test_genfunc_refuses_invalid_input(engine: Engine) -> None:
+    for params in (
+        {"task": "rational", "num": "1", "den": "0,1", "index": 3},
+        {"task": "rational", "num": "1,1", "den": "1,-1", "index": 3},
+        {"task": "rational", "num": "1", "den": "1,-3,2", "index": -1},
+        {"task": "rational", "num": "1", "den": "1,-3,2", "index": 1000001},
+        {"task": "rational", "num": "x", "den": "1,-1", "index": 3},
+        {"task": "convolution", "seq": "1,2", "seq2": "1,2", "kind": "tsunami"},
+        {"task": "convolution", "seq": "", "seq2": "1,2", "kind": "ogf"},
+        {"task": "nonsense"},
+    ):
+        assert not topic(engine, "discrete_genfunc", **params)["ok"], params

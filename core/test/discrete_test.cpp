@@ -431,6 +431,52 @@ static void testRecurrences() {
            "Q(x) = 1 - x - x^2");
     expect(p.size() == 2 && p[0] == Rational(0) && p[1] == Rational(1),
            "P(x) = x");
+
+    // Partial fractions: 1/((1 - x)(1 - 2x)) = 2/(1 - 2x) - 1/(1 - x).
+    std::vector<infinit::discrete::PartialFractionTerm> terms;
+    expect(infinit::discrete::partialFractionDecomposition(
+               {Rational(1)}, {Rational(1), Rational(-3), Rational(2)},
+               &terms),
+           "the distinct-pole expansion is found");
+    expect(terms.size() == 2, "two simple poles give two terms");
+    Rational value(0);
+    for (const auto& term : terms)
+        value = value + term.coefficient;  // 1/(1-r x) has coefficient 1 at n=0
+    expect(value == Rational(1), "the partial fractions sum back to P(0)");
+    bool sawOne = false, sawTwo = false;
+    for (const auto& term : terms) {
+        if (term.root == Rational(1)) {
+            sawOne = term.coefficient == Rational(-1) && term.power == 1;
+        } else if (term.root == Rational(2)) {
+            sawTwo = term.coefficient == Rational(2) && term.power == 1;
+        }
+    }
+    expect(sawOne && sawTwo, "the coefficients are -1 and 2");
+
+    // A repeated pole keeps its power: 1/(1 - 2x + x^2) = 1/(1 - x)^2.
+    terms.clear();
+    expect(infinit::discrete::partialFractionDecomposition(
+               {Rational(1)}, {Rational(1), Rational(-2), Rational(1)},
+               &terms),
+           "the repeated-pole expansion is found");
+    expect(terms.size() == 1 && terms[0].root == Rational(1) &&
+               terms[0].power == 2 && terms[0].coefficient == Rational(1),
+           "1/(1 - x)^2 is a single double pole");
+
+    // An irreducible quadratic has no rational linear factor.
+    terms.clear();
+    expect(!infinit::discrete::partialFractionDecomposition(
+               {Rational(1)}, {Rational(1), Rational(0), Rational(1)},
+               &terms),
+           "1 + x^2 is refused instead of being split over the reals");
+
+    // Normalising Q(0) != 1 keeps the expansion exact.
+    terms.clear();
+    expect(infinit::discrete::partialFractionDecomposition(
+               {Rational(1)}, {Rational(2), Rational(-2)}, &terms),
+           "a scaled denominator is normalised");
+    expect(terms.size() == 1 && terms[0].coefficient == Rational(1, 2),
+           "the scaling lands in the coefficient");
 }
 
 static void testLogic() {

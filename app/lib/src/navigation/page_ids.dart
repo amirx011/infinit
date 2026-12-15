@@ -12,12 +12,14 @@
 /// computational-geometry pages, 219 and 220 are the discrete-mathematics and
 /// probability section homes, 221–257 are the discrete/probability
 /// workbenches, 258–262 are the number-theory, relation and independence
-/// workbenches added by the second audit, and 263 is the reactive notebook.
+/// workbenches added by the second audit, 263 is the reactive notebook, and
+/// 264+ are the gap-fill workbenches added by the discrete/statistics/geometry
+/// plan.
 ///
 /// The former study-library indices are retired: 19 and 61–64, 116–125,
 /// 157–162 and 207–212. They are never routed again, and persisted start or
 /// resume values that point at them are reset on load.
-const int kLastPageIndex = 263;
+const int kLastPageIndex = 265;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -262,4 +264,6 @@ const Map<int, String> kTopicPages = <int, String>{
   260: 'discrete_phi',
   261: 'discrete_relation',
   262: 'prob_chisq_indep',
+  264: 'discrete_gcd',
+  265: 'discrete_genfunc',
 };

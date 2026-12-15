@@ -416,6 +416,168 @@ int main() {
     expect(!r.checks.empty() && r.checks.back().ok,
            "the 64-bit inverse passes its self-check");
 
+    // ------------------------------------------------- gcd, Bézout, lcm, Diophantine
+    r = run("discrete_gcd", {{"a", 48}, {"b", 18}, {"c", 6}});
+    expect(r.ok && plain(r) == "6", "gcd(48, 18) = 6");
+    expect(r.steps.size() == 6,
+           "gcd shows the read step, Euclid, Bezout, lcm, equation and solutions");
+    expect(r.steps[1].math &&
+               ode::toPlain(r.steps[1].math) ==
+                   "48 = 2*18 + 12; 18 = 1*12 + 6; 12 = 2*6 + 0; gcd = 6",
+           "the Euclidean division chain ends at the gcd");
+    expect(r.steps[2].math &&
+               ode::toPlain(r.steps[2].math) == "6 = 48*(-1) + 18*3",
+           "the Bezout identity names both coefficients");
+    expect(r.steps[3].math &&
+               ode::toPlain(r.steps[3].math) == "lcm(48, 18) = 144",
+           "the lcm is the product divided by the gcd");
+    expect(r.steps[5].math &&
+               ode::toPlain(r.steps[5].math) == "x = -1 + 3t, y = 3 - 8t",
+           "the general Diophantine solution carries the step t");
+    expect(checkPassed(r, "check.discrete_gcd_divides") &&
+               checkPassed(r, "check.discrete_gcd_bezout") &&
+               checkPassed(r, "check.discrete_gcd_lcm") &&
+               checkPassed(r, "check.discrete_gcd_diophantine"),
+           "the gcd, Bezout, lcm and Diophantine checks all pass");
+
+    r = run("discrete_gcd", {{"a", -48}, {"b", 18}, {"c", 12}});
+    expect(r.ok && plain(r) == "6", "gcd(-48, 18) = 6");
+    expect(r.steps[2].math &&
+               ode::toPlain(r.steps[2].math).find("(-48)*1") !=
+                   std::string::npos,
+           "a negative input keeps its sign in the Bezout identity");
+    expect(r.steps[5].math &&
+               ode::toPlain(r.steps[5].math) == "x = 2 + 3t, y = 6 + 8t",
+           "the sign of the reduced direction follows the negative input");
+
+    r = run("discrete_gcd", {{"a", 0}, {"b", -15}});
+    expect(r.ok && plain(r) == "15", "gcd(0, -15) = 15");
+    expect(r.steps.size() == 4,
+           "a zero input still shows read, Euclid, Bezout and lcm");
+    expect(checkPassed(r, "check.discrete_gcd_bezout"),
+           "Bezout survives a zero input");
+
+    r = run("discrete_gcd", {{"a", 48}, {"b", 18}, {"c", 7}});
+    expect(r.ok && plain(r) == "6",
+           "the gcd is still answered when the Diophantine equation has no solution");
+    expect(std::find(r.warnings.begin(), r.warnings.end(),
+                     "warning.discrete_gcd_no_solution") != r.warnings.end(),
+           "an unsolvable Diophantine equation is reported, not hidden");
+    expect(r.steps.size() == 5,
+           "an unsolvable equation has no general-solution step");
+
+    r = run("discrete_gcd", {{"a", 4000000000.0}, {"b", 4000000001.0}});
+    expect(r.ok && plain(r) == "1", "consecutive 4e9 values are coprime");
+    expect(std::find(r.warnings.begin(), r.warnings.end(),
+                     "warning.discrete_gcd_lcm_overflow") != r.warnings.end(),
+           "an lcm beyond 64 bits is reported instead of wrapping");
+
+    r = run("discrete_gcd", {{"a", 0}, {"b", 0}});
+    expect(!r.ok && r.errorCode == "bad_arguments", "gcd(0, 0) is refused");
+    expect(r.errorDetail.find("undefined") != std::string::npos,
+           "gcd(0, 0) says why it is undefined");
+
+    r = run("discrete_gcd", {}, {{"a", "48"}, {"b", "18"}, {"c", "1/2"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a fractional Diophantine right-hand side is refused");
+    r = run("discrete_gcd", {}, {{"a", "not-a-number"}, {"b", "18"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unreadable input is refused instead of using the default");
+
+    // ------------------------------------------------------ generating functions
+    r = run("discrete_genfunc", {{"index", 10}}, {{"task", "recurrence"}});
+    expect(r.ok && plain(r) == "55",
+           "the Fibonacci generating function has a_10 = 55");
+    expect(!r.steps.empty() &&
+               r.steps[1].titleKey == "step.title.discrete_genfunc_equation" &&
+               r.steps[1].math &&
+               ode::toPlain(r.steps[1].math) == "A(x) = (x)/(1 - x - x^2)",
+           "the recurrence is rewritten as A(x) = x/(1 - x - x^2)");
+    expect(r.steps.size() >= 4 &&
+               r.steps.back().titleKey ==
+                   "step.title.discrete_genfunc_coefficient",
+           "the coefficient step closes the derivation");
+    expect(checkPassed(r, "check.discrete_genfunc_series") &&
+               checkPassed(r, "check.discrete_genfunc_recurrence") &&
+               checkPassed(r, "check.discrete_genfunc_closed_form"),
+           "the series, the recurrence and the closed form agree");
+
+    r = run("discrete_genfunc", {{"index", 10}},
+            {{"task", "rational"}, {"num", "1"}, {"den", "1,-3,2"}});
+    expect(r.ok && plain(r) == "2047", "1/(1 - 3x + 2x^2) gives 2^11 - 1");
+    expect(r.steps.size() == 5 &&
+               r.steps[2].titleKey ==
+                   "step.title.discrete_genfunc_partial_fraction" &&
+               r.steps[2].math &&
+               ode::toPlain(r.steps[2].math) ==
+                   "A(x) = -1/(1 - x) + 2/(1 - 2x)",
+           "distinct rational poles split into two partial fractions");
+    expect(r.steps[3].math &&
+               ode::toPlain(r.steps[3].math) == "a_n = 2*2^(n) - 1",
+           "the closed form follows the partial fractions");
+
+    r = run("discrete_genfunc", {{"index", 5}},
+            {{"task", "rational"}, {"num", "1"}, {"den", "1,-2,1"}});
+    expect(r.ok && plain(r) == "6", "1/(1 - x)^2 has a_5 = 6");
+    expect(r.steps[2].math &&
+               ode::toPlain(r.steps[2].math) == "A(x) = 1/(1 - x)^2",
+           "a repeated pole keeps its power in the expansion");
+
+    r = run("discrete_genfunc", {{"index", 5}},
+            {{"task", "rational"}, {"num", "1"}, {"den", "1,0,1"}});
+    expect(r.ok && plain(r) == "0", "1/(1 + x^2) has a_5 = 0");
+    expect(r.steps.size() == 4,
+           "an irreducible quadratic skips the partial-fraction step");
+    expect(std::find(r.warnings.begin(), r.warnings.end(),
+                     "warning.discrete_genfunc_no_closed_form") ==
+               r.warnings.end(),
+           "the quadratic still has an exact closed form");
+
+    r = run("discrete_genfunc", {}, {{"task", "convolution"},
+                                     {"seq", "1,1,1"},
+                                     {"seq2", "1,1"},
+                                     {"kind", "ogf"}});
+    expect(r.ok && plain(r) == "c_0..c_3 = 1, 2, 2, 1",
+           "ordinary convolution of 1,1,1 and 1,1");
+    expect(checkPassed(r, "check.discrete_genfunc_convolution"),
+           "every ordinary coefficient is checked against the direct sum");
+
+    r = run("discrete_genfunc", {}, {{"task", "convolution"},
+                                     {"seq", "1,1,1"},
+                                     {"seq2", "1,1"},
+                                     {"kind", "egf"}});
+    expect(r.ok && plain(r) == "c_0..c_3 = 1, 2, 3, 3",
+           "exponential convolution carries binomial weights");
+    expect(r.steps[1].math &&
+               ode::toPlain(r.steps[1].math) ==
+                   "c_n = sum_k C(n,k) a_k b_{n-k}",
+           "the EGF rule names the binomial weight");
+
+    r = run("discrete_genfunc", {{"index", 3}},
+            {{"task", "rational"}, {"num", "0"}, {"den", "1,-1"}});
+    expect(r.ok && plain(r) == "0", "the zero series is answered as zero");
+
+    r = run("discrete_genfunc", {{"index", -1}},
+            {{"task", "rational"}, {"num", "1"}, {"den", "1,-1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a negative coefficient index is refused");
+    r = run("discrete_genfunc", {{"index", 3}},
+            {{"task", "rational"}, {"num", "1"}, {"den", "0,1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a vanishing constant denominator term is refused");
+    r = run("discrete_genfunc", {{"index", 3}},
+            {{"task", "rational"}, {"num", "1,0,0"}, {"den", "1,-1"}});
+    expect(r.ok && plain(r) == "1",
+           "trailing zero numerator coefficients are trimmed, not rejected");
+    r = run("discrete_genfunc", {{"index", 3}},
+            {{"task", "rational"}, {"num", "1,1"}, {"den", "1,-1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an improper rational function is refused");
+    r = run("discrete_genfunc", {{"index", 1000001}},
+            {{"task", "rational"}, {"num", "1"}, {"den", "1,-1"}});
+    expect(!r.ok && r.errorCode == "number_too_large",
+           "an index past the cap is refused");
+
     // ------------------------------------------------------------------- logic
     r = run("discrete_boolean", {}, {{"formula", "p | !p"}});
     expect(r.ok, "truth table runs");

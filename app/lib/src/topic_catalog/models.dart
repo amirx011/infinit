@@ -230,6 +230,17 @@ const _recurrenceTaskChoices = [
   TopicChoice('akra', 'topic.choice.akra'),
 ];
 
+const _genfuncTaskChoices = [
+  TopicChoice('recurrence', 'topic.choice.gf_recurrence'),
+  TopicChoice('rational', 'topic.choice.gf_rational'),
+  TopicChoice('convolution', 'topic.choice.gf_convolution'),
+];
+
+const _genfuncKindChoices = [
+  TopicChoice('ogf', 'topic.choice.ogf'),
+  TopicChoice('egf', 'topic.choice.egf'),
+];
+
 const _stirlingKindChoices = [
   TopicChoice('second', 'topic.choice.second_kind'),
   TopicChoice('first', 'topic.choice.first_kind'),
