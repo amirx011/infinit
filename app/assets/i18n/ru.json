@@ -3782,5 +3782,6 @@
  "ui.notebook_export_html": "Экспорт отчёта HTML",
  "ui.notebook_html_exported": "Отчёт HTML экспортирован; распечатайте его в PDF из браузера.",
  "ui.notebook_cell_removed": "Ячейка удалена.",
- "ui.notebook_preview_markdown": "Предпросмотр Markdown"
+ "ui.notebook_preview_markdown": "Предпросмотр Markdown",
+ "error.bad_environment": "Не удалось прочитать определения сеанса."
 }

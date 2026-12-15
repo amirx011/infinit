@@ -613,6 +613,7 @@ class NativeEngine {
     required String y,
     required String particular,
     required String lang,
+    Map<String, dynamic>? env,
   }) => {
     'mode': 'ode',
     'input': input,
@@ -620,6 +621,7 @@ class NativeEngine {
     'y': y,
     'particular': particular,
     'lang': lang,
+    if (env != null && env.isNotEmpty) 'env': env,
   };
 
   Map<String, dynamic> _integralRequest(
@@ -894,8 +896,17 @@ class NativeEngine {
     String y = 'y',
     String particular = '',
     String lang = 'en',
-  }) =>
-      solve(_odeRequest(input, x: x, y: y, particular: particular, lang: lang));
+    Map<String, dynamic>? env,
+  }) => solve(
+    _odeRequest(
+      input,
+      x: x,
+      y: y,
+      particular: particular,
+      lang: lang,
+      env: env,
+    ),
+  );
 
   Future<SolveResult> solveOdeAsync(
     String input, {
@@ -903,8 +914,16 @@ class NativeEngine {
     String y = 'y',
     String particular = '',
     String lang = 'en',
+    Map<String, dynamic>? env,
   }) => solveAsync(
-    _odeRequest(input, x: x, y: y, particular: particular, lang: lang),
+    _odeRequest(
+      input,
+      x: x,
+      y: y,
+      particular: particular,
+      lang: lang,
+      env: env,
+    ),
   );
 
   // --------------------------------------------------------------- integral

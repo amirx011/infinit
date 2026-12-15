@@ -3782,5 +3782,6 @@
  "ui.notebook_export_html": "HTML-Bericht exportieren",
  "ui.notebook_html_exported": "HTML-Bericht exportiert; im Browser als PDF drucken.",
  "ui.notebook_cell_removed": "Zelle entfernt.",
- "ui.notebook_preview_markdown": "Markdown-Vorschau"
+ "ui.notebook_preview_markdown": "Markdown-Vorschau",
+ "error.bad_environment": "Die Sitzungsdefinitionen konnten nicht gelesen werden."
 }

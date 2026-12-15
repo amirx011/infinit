@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/engine/native_engine.dart';
+import 'package:infinit/src/features/notebook/data/kernel_client.dart';
+import 'package:infinit/src/features/notebook/model/notebook_session.dart';
 
 void main() {
   final engine = NativeEngine.instance;
@@ -17,6 +19,46 @@ void main() {
     expect(result.explicitY?.pretty, contains('e^'));
     expect(result.steps, isNotEmpty);
     expect(result.checks.single.ok, isTrue);
+  });
+
+  test('the ODE entry expands a notebook session environment', () {
+    final symbolic = engine.solveOde("y' = a*y");
+    expect(symbolic.ok, isTrue);
+    expect(symbolic.solution?.plain, contains('a*x'));
+
+    final substituted = engine.solveOde(
+      "y' = a*y",
+      env: {
+        'variables': {'a': '2'},
+      },
+    );
+    expect(substituted.ok, isTrue);
+    expect(substituted.solution?.plain, contains('2*x'));
+    expect(substituted.solution?.plain, isNot(contains('a*x')));
+
+    final withFunction = engine.solveOde(
+      "y' = f(x)*y",
+      env: {
+        'functions': {
+          'f': {
+            'params': ['x'],
+            'body': '2*x + 1',
+          },
+        },
+      },
+    );
+    expect(withFunction.ok, isTrue);
+    expect(withFunction.solution?.plain, isNot(contains('f(x)')));
+  });
+
+  test('the notebook kernel client forwards the session env to ODE', () async {
+    final client = NativeKernelClient(engine);
+    const env = SessionEnvironment(variables: {'a': '2'});
+    final result = await client.evaluate("y' = a*y", env: env);
+    expect(result.ok, isTrue);
+    expect(result.action, 'ode');
+    expect(result.resultExpr, contains('2*x'));
+    expect(result.resultExpr, isNot(contains('a*x')));
   });
 
   test('solves a constant-coefficient second-order equation', () {

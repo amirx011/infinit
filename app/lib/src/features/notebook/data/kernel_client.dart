@@ -60,7 +60,11 @@ class NativeKernelClient implements KernelClient {
     final text = expression.trim();
     if (_differential.hasMatch(text)) {
       return _fromSolveResult(
-        await engine.solveOdeAsync(text, lang: lang),
+        await engine.solveOdeAsync(
+          text,
+          lang: lang,
+          env: env.isEmpty ? null : env.toJson(),
+        ),
         action: 'ode',
         kind: 'ode',
       );

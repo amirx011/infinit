@@ -5704,5 +5704,6 @@
  "ui.notebook_export_html": "برون‌ریزی گزارش HTML",
  "ui.notebook_html_exported": "گزارش HTML برون‌ریزی شد؛ آن را از مرورگر به PDF چاپ کنید.",
  "ui.notebook_cell_removed": "سلول حذف شد.",
- "ui.notebook_preview_markdown": "پیش‌نمایش مارک‌داون"
+ "ui.notebook_preview_markdown": "پیش‌نمایش مارک‌داون",
+ "error.bad_environment": "تعریف‌های نشست خوانده نشد."
 }

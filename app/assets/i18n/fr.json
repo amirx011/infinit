@@ -3782,5 +3782,6 @@
  "ui.notebook_export_html": "Exporter le rapport HTML",
  "ui.notebook_html_exported": "Rapport HTML exporté ; imprimez-le en PDF depuis un navigateur.",
  "ui.notebook_cell_removed": "Cellule supprimée.",
- "ui.notebook_preview_markdown": "Aperçu du Markdown"
+ "ui.notebook_preview_markdown": "Aperçu du Markdown",
+ "error.bad_environment": "Les définitions de la session n’ont pas pu être lues."
 }

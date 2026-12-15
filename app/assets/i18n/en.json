@@ -5704,5 +5704,6 @@
  "ui.notebook_export_html": "Export HTML report",
  "ui.notebook_html_exported": "HTML report exported; print it to PDF from a browser.",
  "ui.notebook_cell_removed": "Cell removed.",
- "ui.notebook_preview_markdown": "Preview markdown"
+ "ui.notebook_preview_markdown": "Preview markdown",
+ "error.bad_environment": "The session definitions could not be read."
 }
