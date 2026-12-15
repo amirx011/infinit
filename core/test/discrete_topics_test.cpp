@@ -1745,6 +1745,116 @@ int main() {
     expect(!r.ok && r.errorCode == "bad_arguments",
            "an unknown task is refused");
 
+    // --------------------------------------------------- proportion tests
+    r = run("prob_tests_proportion");
+    expect(r.ok && !r.closedForm && r.hasNumeric,
+           "the z-test answers with a normal tail, not a closed form");
+    expectNear(r.numericValue, 0.31731050786, 1e-8,
+               "55/100 against p0 = 1/2 gives p = 0.3173");
+    expect(r.steps.size() >= 4,
+           "a proportion test states the hypotheses, statistic, p and decision");
+    expect(checkPassed(r, "check.prob_prop_size") &&
+               checkPassed(r, "check.prob_prop_decision"),
+           "the z-test p-value is a probability and matches the decision");
+
+    r = run("prob_tests_proportion", {},
+            {{"successes", "45"}, {"p0", "1/2"}, {"alternative", "greater"}});
+    expect(r.ok && r.hasNumeric, "the one-sided upper z-test answers");
+    expectNear(r.numericValue, 0.8413447461, 1e-8,
+               "z = -1 has upper tail 0.8413");
+    expect(hasFn(r, "decision: do not reject H0"),
+           "z = -1 does not reject the upper-tail null");
+
+    r = run("prob_tests_proportion", {},
+            {{"test", "two_proportion"}, {"successes", "40"}, {"n", "100"},
+             {"successes2", "60"}, {"n2", "120"}});
+    expect(r.ok && r.hasNumeric, "the pooled two-proportion z-test answers");
+    expectNear(r.numericValue, 0.1380107376, 1e-8,
+               "40/100 vs 60/120 gives p = 0.1380");
+    expect(checkPassed(r, "check.prob_prop_statistic"),
+           "the pooled statistic is non-negative");
+
+    r = run("prob_tests_proportion", {},
+            {{"test", "binomial_exact"}, {"successes", "8"}, {"n", "10"},
+             {"p0", "1/2"}});
+    expect(r.ok && plain(r) == "7/64" && r.closedForm,
+           "the exact binomial two-sided p-value for 8 of 10 is 7/64");
+    expect(checkPassed(r, "check.prob_prop_tail_complement"),
+           "the exact upper tail matches one minus the lower CDF");
+    r = run("prob_tests_proportion", {},
+            {{"test", "binomial_exact"}, {"successes", "8"}, {"n", "10"},
+             {"p0", "1/2"}, {"alternative", "greater"}});
+    expect(r.ok && plain(r) == "7/128", "the exact upper tail is 7/128");
+    r = run("prob_tests_proportion", {},
+            {{"test", "binomial_exact"}, {"successes", "8"}, {"n", "10"},
+             {"p0", "1/2"}, {"alternative", "less"}});
+    expect(r.ok && plain(r) == "1013/1024", "the exact lower tail is 1013/1024");
+
+    r = run("prob_tests_proportion", {}, {{"test", "fisher"}});
+    expect(r.ok && plain(r) == "17/35",
+           "Fisher's exact two-sided p-value for 3,1;1,3 is 17/35");
+    expect(checkPassed(r, "check.prob_prop_margins") &&
+               checkPassed(r, "check.prob_prop_symmetry"),
+           "Fisher's table keeps its margins and is symmetric in the rows");
+    r = run("prob_tests_proportion", {},
+            {{"test", "fisher"}, {"alternative", "greater"}});
+    expect(r.ok && plain(r) == "17/70", "the Fisher upper tail is 17/70");
+    r = run("prob_tests_proportion", {},
+            {{"test", "fisher"}, {"alternative", "less"}});
+    expect(r.ok && plain(r) == "69/70", "the Fisher lower tail is 69/70");
+
+    r = run("prob_tests_proportion", {},
+            {{"test", "mcnemar"}, {"discordant", "12,3"}});
+    expect(r.ok && plain(r) == "9/256",
+           "McNemar's exact p-value for 12 and 3 is 9/256");
+    expect(checkPassed(r, "check.prob_prop_tail_pair") &&
+               checkPassed(r, "check.prob_prop_symmetry"),
+           "the McNemar tails add to one plus the point mass, and swap");
+    r = run("prob_tests_proportion", {},
+            {{"test", "mcnemar"}, {"discordant", "5,5"}});
+    expect(r.ok && plain(r) == "1", "equal discordant counts give p = 1");
+    r = run("prob_tests_proportion", {},
+            {{"test", "mcnemar"}, {"discordant", "12,3"},
+             {"alternative", "greater"}});
+    expect(r.ok && plain(r) == "9/512",
+           "the one-sided McNemar upper tail is 9/512");
+
+    // Refusals.
+    r = run("prob_tests_proportion", {}, {{"test", "bogus"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "an unknown proportion test is refused");
+    r = run("prob_tests_proportion", {},
+            {{"successes", "5"}, {"n", "4"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "more successes than trials is refused");
+    r = run("prob_tests_proportion", {}, {{"p0", "0"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "p0 = 0 is outside the parameter space");
+    r = run("prob_tests_proportion", {},
+            {{"test", "fisher"}, {"table", "1,2;3"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a Fisher table needs four cells");
+    r = run("prob_tests_proportion", {},
+            {{"test", "fisher"}, {"table", "1,2;3,-1"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "a negative Fisher cell is refused");
+    r = run("prob_tests_proportion", {},
+            {{"test", "mcnemar"}, {"discordant", "0,0"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "McNemar needs at least one discordant pair");
+    r = run("prob_tests_proportion", {},
+            {{"test", "binomial_exact"}, {"successes", "1"}, {"n", "61"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "the exact binomial test is capped at 60 trials");
+    r = run("prob_tests_proportion", {}, {{"alpha", "1.5"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "alpha outside (0, 1) is refused");
+    r = run("prob_tests_proportion", {},
+            {{"test", "two_proportion"}, {"successes", "0"}, {"n", "10"},
+             {"successes2", "0"}, {"n2", "10"}});
+    expect(!r.ok && r.errorCode == "not_evaluable",
+           "two all-zero samples have no pooled variance");
+
     // ------------------------------------------------------------ conditioning
     r = run("prob_bayes");
     expect(r.ok, "Bayes runs");

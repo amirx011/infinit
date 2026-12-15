@@ -3682,5 +3682,17 @@
  "topic.choice.est_task_bias": "Biais et MSE",
  "topic.choice.est_task_fisher": "Information de Fisher",
  "topic.choice.est_task_crlb": "Borne de Cramér-Rao",
- "topic.choice.est_task_sufficiency": "Exhaustivité"
+ "topic.choice.est_task_sufficiency": "Exhaustivité",
+ "topic.prob_tests_proportion.title": "Tests sur les proportions",
+ "topic.prob_tests_proportion.blurb": "Tests z à un et deux échantillons, test binomial exact, test exact de Fisher et test de McNemar sur des comptages exacts ; la statistique apparaît sous forme de fraction et la valeur p est exacte lorsqu'elle existe.",
+ "topic.choice.prop_one": "Une proportion",
+ "topic.choice.prop_two": "Deux proportions",
+ "topic.choice.prop_exact_binomial": "Binomial exact",
+ "topic.choice.prop_fisher": "Exact de Fisher",
+ "topic.choice.prop_mcnemar": "Test de McNemar",
+ "topic.field.test": "Type de test",
+ "topic.field.p0": "Proportion nulle p0",
+ "topic.field.successes2": "Succès (second échantillon)",
+ "topic.field.n2": "Taille du second échantillon",
+ "topic.field.discordant": "Paires discordantes"
 }

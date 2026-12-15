@@ -3682,5 +3682,17 @@
  "topic.choice.est_task_bias": "Смещение и MSE",
  "topic.choice.est_task_fisher": "Информация Фишера",
  "topic.choice.est_task_crlb": "Граница Крамера–Рао",
- "topic.choice.est_task_sufficiency": "Достаточность"
+ "topic.choice.est_task_sufficiency": "Достаточность",
+ "topic.prob_tests_proportion.title": "Проверка долей",
+ "topic.prob_tests_proportion.blurb": "Одно- и двухвыборочный z-тест, точный биномиальный тест, точный тест Фишера и тест Мак-Немара на точных подсчётах; статистика выводится дробью, а p-значение точно, когда оно существует.",
+ "topic.choice.prop_one": "Одна доля",
+ "topic.choice.prop_two": "Две доли",
+ "topic.choice.prop_exact_binomial": "Точный биномиальный",
+ "topic.choice.prop_fisher": "Точный Фишер",
+ "topic.choice.prop_mcnemar": "Мак-Немар",
+ "topic.field.test": "Тест",
+ "topic.field.p0": "Нулевая доля p0",
+ "topic.field.successes2": "Успехи (вторая выборка)",
+ "topic.field.n2": "Объём второй выборки",
+ "topic.field.discordant": "Несогласованные пары"
 }

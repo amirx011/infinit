@@ -5962,6 +5962,32 @@ final kTopicCatalog = <String, TopicSpec>{
       'efficiency = 5/6 for S^2 with six observations',
     ],
   ),
+  'prob_tests_proportion': TopicSpec(
+    id: 'prob_tests_proportion',
+    icon: Icons.rule_rounded,
+    fields: [
+      _choiceFieldWithKey(
+        'test',
+        'one_proportion',
+        _proportionTestChoices,
+        'topic.field.test',
+      ),
+      _choiceField('alternative', 'two_sided', _testSideChoices),
+      _textFieldWithKey('successes', '55', 'topic.field.successes'),
+      _textFieldWithKey('n', '100', 'topic.field.n'),
+      _textFieldWithKey('successes2', '60', 'topic.field.successes2'),
+      _textFieldWithKey('n2', '120', 'topic.field.n2'),
+      _textFieldWithKey('p0', '1/2', 'topic.field.p0'),
+      _textFieldWithKey('table', '3,1;1,3', 'topic.field.table'),
+      _textFieldWithKey('discordant', '12,3', 'topic.field.discordant'),
+      _numField('alpha', '0.05'),
+    ],
+    examples: [
+      'p = 0.3173 for 55 of 100 against p0 = 1/2',
+      '7/64 for the exact binomial test on 8 of 10',
+      '17/35 for Fisher on the table 3,1;1,3',
+    ],
+  ),
   'prob_anova': TopicSpec(
     id: 'prob_anova',
     icon: Icons.stacked_bar_chart_rounded,

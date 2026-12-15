@@ -3682,5 +3682,17 @@
  "topic.choice.est_task_bias": "Sesgo y MSE",
  "topic.choice.est_task_fisher": "Información de Fisher",
  "topic.choice.est_task_crlb": "Cota de Cramér-Rao",
- "topic.choice.est_task_sufficiency": "Suficiencia"
+ "topic.choice.est_task_sufficiency": "Suficiencia",
+ "topic.prob_tests_proportion.title": "Pruebas de proporciones",
+ "topic.prob_tests_proportion.blurb": "Pruebas z de una y dos muestras, prueba binomial exacta, prueba exacta de Fisher y prueba de McNemar sobre recuentos exactos; el estadístico se muestra como fracción y el valor p es exacto cuando existe.",
+ "topic.choice.prop_one": "Una proporción",
+ "topic.choice.prop_two": "Dos proporciones",
+ "topic.choice.prop_exact_binomial": "Binomial exacta",
+ "topic.choice.prop_fisher": "Exacta de Fisher",
+ "topic.choice.prop_mcnemar": "Prueba de McNemar",
+ "topic.field.test": "Prueba",
+ "topic.field.p0": "Proporción nula p0",
+ "topic.field.successes2": "Éxitos (segunda muestra)",
+ "topic.field.n2": "Tamaño de la segunda muestra",
+ "topic.field.discordant": "Pares discordantes"
 }

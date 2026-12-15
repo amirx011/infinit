@@ -3164,3 +3164,148 @@ def test_estimation_refuses_invalid_input(engine: Engine) -> None:
         {"family": "poisson", "data": "0,0,0", "task": "crlb"},
     ):
         assert not topic(engine, "prob_estimation", **params)["ok"], params
+
+
+# ------------------------------------------------------------ proportion tests
+
+
+def test_proportion_z_test_matches_scipy(engine: Engine) -> None:
+    result = topic(engine, "prob_tests_proportion", test="one_proportion",
+                   successes="45", n="100", p0="1/2")
+    check(result)
+    z = (0.45 - 0.5) / math.sqrt(0.25 / 100)
+    close(_numeric_answer(result), 2.0 * stats.norm.sf(abs(z)), 1e-8)
+    steps = _steps(result)
+    assert "z^2 = 1" in steps["step.title.prop_test_statistic"]
+
+    for alternative, expected in (("less", stats.norm.cdf(z)),
+                                  ("greater", stats.norm.sf(z))):
+        result = topic(engine, "prob_tests_proportion", test="one_proportion",
+                       successes="45", n="100", p0="1/2",
+                       alternative=alternative)
+        check(result)
+        close(_numeric_answer(result), float(expected), 1e-8)
+
+
+def test_proportion_two_sample_matches_scipy(engine: Engine) -> None:
+    x1, n1, x2, n2 = 40, 100, 60, 120
+    pooled = (x1 + x2) / (n1 + n2)
+    z = (x1 / n1 - x2 / n2) / math.sqrt(pooled * (1 - pooled) *
+                                        (1 / n1 + 1 / n2))
+    result = topic(engine, "prob_tests_proportion", test="two_proportion",
+                   successes=str(x1), n=str(n1), successes2=str(x2),
+                   n2=str(n2))
+    check(result)
+    close(_numeric_answer(result), 2.0 * stats.norm.sf(abs(z)), 1e-8)
+    steps = _steps(result)
+    assert "z^2 = 11/5" in steps["step.title.prop_test_statistic"]
+
+    result = topic(engine, "prob_tests_proportion", test="two_proportion",
+                   successes=str(x1), n=str(n1), successes2=str(x2),
+                   n2=str(n2), alternative="greater")
+    check(result)
+    close(_numeric_answer(result), float(stats.norm.sf(z)), 1e-8)
+
+
+def test_proportion_exact_binomial_matches_scipy(engine: Engine) -> None:
+    for alternative in ("two-sided", "greater", "less"):
+        result = topic(engine, "prob_tests_proportion",
+                       test="binomial_exact", successes="8", n="10",
+                       p0="1/2", alternative=alternative.replace("-", "_"))
+        check(result)
+        reference = stats.binomtest(8, 10, 0.5, alternative=alternative)
+        got = sp.Rational(text_of(result))
+        assert got == sp.Rational(float(reference.pvalue)).limit_denominator(
+            10 ** 9), (alternative, got)
+        close(float(got), float(reference.pvalue), 1e-12)
+    assert sp.Rational(text_of(topic(
+        engine, "prob_tests_proportion", test="binomial_exact",
+        successes="8", n="10", p0="1/2"))) == sp.Rational(7, 64)
+
+
+def test_proportion_fisher_matches_scipy(engine: Engine) -> None:
+    table = np.array([[3, 1], [1, 3]])
+    for alternative in ("two-sided", "greater", "less"):
+        result = topic(engine, "prob_tests_proportion", test="fisher",
+                       table="3,1;1,3",
+                       alternative=alternative.replace("-", "_"))
+        check(result)
+        _, reference = stats.fisher_exact(table, alternative=alternative)
+        got = sp.Rational(text_of(result))
+        close(float(got), float(reference), 1e-9)
+        assert abs(float(got) - float(reference)) < 1e-9
+    assert sp.Rational(text_of(topic(
+        engine, "prob_tests_proportion", test="fisher", table="3,1;1,3"))) == \
+        sp.Rational(17, 35)
+
+
+def test_proportion_mcnemar_matches_scipy(engine: Engine) -> None:
+    b, c = 12, 3
+    reference = stats.binomtest(min(b, c), b + c, 0.5,
+                                alternative="two-sided").pvalue
+    result = topic(engine, "prob_tests_proportion", test="mcnemar",
+                   discordant="12,3")
+    check(result)
+    got = sp.Rational(text_of(result))
+    close(float(got), float(reference), 1e-12)
+    assert got == sp.Rational(9, 256)
+
+    swapped = topic(engine, "prob_tests_proportion", test="mcnemar",
+                    discordant="3,12")
+    assert text_of(swapped) == text_of(result)
+
+    upper = topic(engine, "prob_tests_proportion", test="mcnemar",
+                  discordant="12,3", alternative="greater")
+    check(upper)
+    close(float(sp.Rational(text_of(upper))),
+          float(stats.binomtest(b, b + c, 0.5,
+                                alternative="greater").pvalue), 1e-12)
+
+
+def test_proportion_decisions_follow_alpha(engine: Engine) -> None:
+    for alpha, rejected in (("0.05", False), ("0.5", True), ("0.4", True)):
+        result = topic(engine, "prob_tests_proportion", alpha=alpha)
+        check(result)
+        decision = "decision: " + ("reject H0" if rejected
+                                   else "do not reject H0")
+        assert decision in result["functions"], (alpha, result["functions"])
+        assert any(n.startswith("critical value") for n in result["functions"])
+    result = topic(engine, "prob_tests_proportion", test="binomial_exact",
+                   successes="9", n="10", p0="1/2")
+    check(result)
+    assert sp.Rational(text_of(result)) == sp.Rational(11, 512)
+    assert any("reject" in line for line in result["functions"])
+
+
+def test_proportion_warns_about_the_normal_approximation(engine: Engine) -> None:
+    result = topic(engine, "prob_tests_proportion", successes="1", n="4",
+                   p0="1/2")
+    check(result)
+    assert "warning.prob_prop_approximation" in result["warnings"]
+    result = topic(engine, "prob_tests_proportion", successes="55", n="100",
+                   p0="1/2")
+    check(result)
+    assert "warning.prob_prop_approximation" not in result["warnings"]
+
+
+def test_proportion_refuses_invalid_input(engine: Engine) -> None:
+    for params in (
+        {"test": "bogus"},
+        {"successes": "5", "n": "4"},
+        {"successes": "-1", "n": "10"},
+        {"p0": "0"},
+        {"p0": "1"},
+        {"p0": "3/2"},
+        {"alpha": "0"},
+        {"alpha": "1.5"},
+        {"test": "fisher", "table": "1,2,3"},
+        {"test": "fisher", "table": "1,2;3,-1"},
+        {"test": "fisher", "table": "0,0;0,0"},
+        {"test": "mcnemar", "discordant": "0,0"},
+        {"test": "mcnemar", "discordant": "1"},
+        {"test": "binomial_exact", "successes": "1", "n": "61"},
+        {"test": "two_proportion", "successes": "0", "n": "10",
+         "successes2": "0", "n2": "10"},
+        {"test": "two_proportion", "successes": "11", "n": "10"},
+    ):
+        assert not topic(engine, "prob_tests_proportion", **params)["ok"], params

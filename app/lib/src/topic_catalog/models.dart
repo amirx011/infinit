@@ -283,6 +283,14 @@ const _moreFamilyChoices = [
   TopicChoice('bivariate_normal', 'topic.choice.more_bivariate'),
 ];
 
+const _proportionTestChoices = [
+  TopicChoice('one_proportion', 'topic.choice.prop_one'),
+  TopicChoice('two_proportion', 'topic.choice.prop_two'),
+  TopicChoice('binomial_exact', 'topic.choice.prop_exact_binomial'),
+  TopicChoice('fisher', 'topic.choice.prop_fisher'),
+  TopicChoice('mcnemar', 'topic.choice.prop_mcnemar'),
+];
+
 const _estimationFamilyChoices = [
   TopicChoice('normal', 'topic.choice.est_family_normal'),
   TopicChoice('exponential', 'topic.choice.est_family_exponential'),

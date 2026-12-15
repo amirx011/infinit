@@ -1969,3 +1969,42 @@ SciPy (`stats.expon.fit`, numerical MLEs and `quad` over the density).
 Reference: Casella–Berger, *Statistical Inference*, ch. 6–7;
 Hogg–McKean–Craig, §6.1–6.2 and §7.1–7.3; Lehmann–Casella, *Theory of Point
 Estimation*, ch. 1, 2 and 5.
+
+## D-163 — Proportion tests keep the exact p-value and square the z statistic
+
+`prob_tests_proportion` treats the five classical proportion tests as one
+family behind `test`, `alternative` and `alpha`. The z-tests never print an
+approximate statistic and call it exact: the square of the statistic is built
+from the counts as a rational (`(x - n p0)^2 / (n p0 (1 - p0))` for one
+sample, the pooled-variance form for two), the step shows that fraction, and
+only the square root and the normal tail are numeric, so the result carries
+`closedForm = false`. The exact tests go the other way: the binomial test sums
+`binomialPmf`, Fisher enumerates the hypergeometric tables with the observed
+margins and sums the ones at most as likely as the observed table, and McNemar
+runs the sign test on the discordant pairs with `p = 1/2`; all three answer
+with a reduced fraction and `closedForm = true`.
+
+The certificates share no algebra with the answer. The upper binomial tail is
+computed twice — once by summing `pmf(k)` for `k >= x` and once as
+`1 - binomialCdf(n, x - 1)` — and must agree exactly. Fisher's law must sum to
+one over the full range of the table, the margins of the observed table must be
+recovered, and the two-sided p-value must be invariant when the rows are
+swapped. McNemar's two one-sided tails must add to `1 + P(B = b)`, the
+uncorrected chi-square is printed as a fraction for the asymptotic comparison,
+and the swapped discordant counts must leave a two-sided p unchanged. The
+decision uses exact arithmetic: `p <= alpha` with both sides rational, so
+`alpha = 0.05` is `1/20`, not a binary approximation.
+
+The int64 limit is enforced before any sum: the exact binomial test and the
+McNemar sign test take at most 60 trials, and Fisher's table at most 60
+observations, because `C(60, 30)` is the largest central binomial coefficient
+that still fits. Larger input is a `bad_arguments` refusal rather than a
+silently rounded p-value. The normal-approximation warning
+(`warning.prob_prop_approximation`) fires when the expected count under the
+null is below five, which is the standard rule of thumb. The workbench also
+reports the critical value and the rejection region so a reader can check the
+decision against a table, and the oracle compares the exact fractions with
+SciPy (`stats.binomtest`, `stats.fisher_exact`) and the z-tails with
+`stats.norm.sf`. Reference: Casella–Berger, *Statistical Inference*, ch. 8 and
+10; Agresti, *Categorical Data Analysis*, ch. 1 and 3; Conover, *Practical
+Nonparametric Statistics*, ch. 3.

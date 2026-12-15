@@ -3682,5 +3682,17 @@
  "topic.choice.est_task_bias": "Verzerrung und MSE",
  "topic.choice.est_task_fisher": "Fisher-Information",
  "topic.choice.est_task_crlb": "Cramér-Rao-Schranke",
- "topic.choice.est_task_sufficiency": "Suffizienz"
+ "topic.choice.est_task_sufficiency": "Suffizienz",
+ "topic.prob_tests_proportion.title": "Anteilstests",
+ "topic.prob_tests_proportion.blurb": "Einstichproben- und Zweistichproben-z-Test, exakter Binomialtest, exakter Fisher-Test und McNemar-Test auf exakten Zählungen; die Prüfgröße erscheint als Bruch und der p-Wert exakt, wo er existiert.",
+ "topic.choice.prop_one": "Ein Anteil",
+ "topic.choice.prop_two": "Zwei Anteile",
+ "topic.choice.prop_exact_binomial": "Exakter Binomialtest",
+ "topic.choice.prop_fisher": "Exakter Fisher-Test",
+ "topic.choice.prop_mcnemar": "McNemar-Test",
+ "topic.field.test": "Testart",
+ "topic.field.p0": "Nullanteil p0",
+ "topic.field.successes2": "Erfolge (zweite Stichprobe)",
+ "topic.field.n2": "Zweiter Stichprobenumfang",
+ "topic.field.discordant": "Diskordante Paare"
 }
