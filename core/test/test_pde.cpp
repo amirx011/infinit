@@ -3,9 +3,9 @@
 //
 // The tests cover several equation forms per topic and, where a closed form
 // exists, compare the native answer with an independently evaluated formula.
-#include "numeric.hpp"
-#include "solver.hpp"
-#include "topics.hpp"
+#include "foundation/numeric/numeric.hpp"
+#include "foundation/model/solver.hpp"
+#include "workbenches/topics.hpp"
 
 #include <cmath>
 #include <iostream>

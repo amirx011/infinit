@@ -3,8 +3,8 @@
 // Every case is verified twice: the printed form must match the expected
 // string, and the expression must stay numerically equal to its input, so a
 // wrong cancellation can never pass as "prettier".
-#include "expr.hpp"
-#include "numeric.hpp"
+#include "foundation/expression/expr.hpp"
+#include "foundation/numeric/numeric.hpp"
 
 #include <iostream>
 #include <string>

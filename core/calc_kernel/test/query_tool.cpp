@@ -5,7 +5,7 @@
 // Prints one JSON response per argument.
 #include "calc_kernel/c_api.h"
 
-#include "json.hpp"
+#include "kernel/json.hpp"
 
 #include <cstdio>
 #include <string>

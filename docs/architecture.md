@@ -14,19 +14,19 @@
 
 ## ۲. لایه‌ها
 
-### ۲.۱. هستهٔ جبر (`core/src`)
+### ۲.۱. هستهٔ نمادین (`core/src/` بر اساس شاخهٔ ریاضی)
 
 | فایل | مسئولیت |
 |---|---|
-| `expr.hpp/.cpp` | AST، `Rational`، ساخت/ساده‌سازی متعارف، ترتیب، چاپ، جایگذاری، `Deriv` |
-| `parse.cpp` | تحلیلگر بازگشتی نزولی، ضرب ضمنی، پریم، `dy/dx`، نویسه‌های یونیکد |
-| `algebra.cpp` | بسط، `together`، حذف عوامل مشترک، حل خطی، ریشهٔ چندجمله‌ای، اتحادهای مثلثاتی |
-| `calculus.cpp` | مشتق، انتگرال (جدول، جایگذاری u، جزءبه‌جزء، توان مثلثاتی، کسرهای جزئی) |
-| `poly.cpp/.hpp` | حساب چندجمله‌ای، تجزیه، کسرهای جزئی، انتگرال توابع گویا |
-| `ode.cpp` | حل‌کننده‌های ODE، رونسکی، پوش، تولید گام‌های فارسی |
-| `numeric.c/.h` | ارزیاب RPN در C99 برای گواهی عددی |
-| `numeric.cpp/.hpp` | کامپایل AST به RPN و توابع `numericallyZero` / `numericallyEqual` |
-| `api.cpp` | JSON parser/writer سبک، C ABI، تبدیل `Result` به JSON |
+| `foundation/expression/expr.hpp/.cpp` | AST، `Rational`، ساخت/ساده‌سازی متعارف، ترتیب، چاپ، جایگذاری، `Deriv` |
+| `foundation/expression/parse.cpp` | تحلیلگر بازگشتی نزولی، ضرب ضمنی، پریم، `dy/dx`، نویسه‌های یونیکد |
+| `foundation/expression/algebra.cpp` | بسط، `together`، حذف عوامل مشترک، حل خطی، ریشهٔ چندجمله‌ای، اتحادهای مثلثاتی |
+| `analysis/calculus/*.cpp` | مشتق، انتگرال (جدول، جایگذاری u، جزءبه‌جزء، توان مثلثاتی، کسرهای جزئی) |
+| `foundation/expression/poly.cpp/.hpp` | حساب چندجمله‌ای، تجزیه، کسرهای جزئی، انتگرال توابع گویا |
+| `differential_equations/ode/*.cpp` | حل‌کننده‌های ODE، رونسکی، پوش، تولید گام‌های فارسی |
+| `foundation/numeric/numeric.c/.h` | ارزیاب RPN در C99 برای گواهی عددی |
+| `foundation/numeric/numeric.cpp/.hpp` | کامپایل AST به RPN و توابع `numericallyZero` / `numericallyEqual` |
+| `api/api.cpp` | JSON parser/writer سبک، C ABI، تبدیل `Result` به JSON |
 
 #### نمایش اعداد
 
@@ -52,7 +52,7 @@
 
 هدف `simplify` «کوچک‌ترین نمایش ساختاری» است، نه یک CAS کامل. به همین دلیل هر جواب نهایی با مشتق‌گیری و جایگذاری راستی‌آزمایی می‌شود.
 
-### ۲.۲. حل‌کننده‌های ODE (`ode.cpp`)
+### ۲.۲. حل‌کننده‌های ODE (`differential_equations/ode/*.cpp`)
 
 ترتیب تشخیص برای مرتبهٔ اول:
 
@@ -173,14 +173,17 @@ const char* scanner_version(void);
 ### ۲.۹. کارگاه‌های موضوعی (`topics_*.cpp`)
 
 هر موضوع درسی یک تابع `Result <name>Topic(const TopicRequest&)` دارد. فایل‌های
-`topics_discrete.cpp` و `topics_geometry_*.cpp` فقط نقطهٔ ورود و جدول شناسه‌اند و
-منطق هر خانواده در واحدهای ترجمهٔ واقعی `.cpp` کنارشان در پوشه‌های هم‌نام
-(برای نمونه `topics_discrete/statistics.cpp`) به‌همراه `internal.hpp` همان
-دامنه برای اعلان‌های مشترک است. هر واحد در یک OBJECT library دامنه‌ای یک بار
-کامپایل و اشیائش به هر دو کتابخانهٔ static و shared لینک می‌شود؛ جزئیات داخلی
-در namespaceهای `*_detail` با visibility پنهان می‌مانند و API عمومی و ABI تغییر
-نمی‌کند. بازگشتی‌های تقسیم‌وغلبه در `topics_discrete/divide_conquer.cpp` هستند و
-از راه `task=master|akra` روی کارگاه `discrete_recurrence` به کار می‌روند:
+`workbenches/topics.cpp` و `workbenches/discrete_probability/topics_discrete.cpp`
+فقط نقطهٔ ورود و جدول شناسه‌اند و منطق هر خانواده در واحدهای ترجمهٔ واقعی `.cpp`
+در دامنهٔ ریاضی مربوط (`algebra/linear_algebra/`،
+`differential_equations/workbenches/`، `probability/workbenches/`،
+`statistics/workbenches/`، `discrete_mathematics/workbenches/` و
+`analysis/transforms/`) به‌همراه `internal.hpp` همان دامنه برای اعلان‌های مشترک
+است. هر واحد در یک OBJECT library دامنه‌ای یک بار کامپایل و اشیائش به هر دو
+کتابخانهٔ static و shared لینک می‌شود؛ جزئیات داخلی در namespaceهای `*_detail`
+با visibility پنهان می‌مانند و API عمومی و ABI تغییر نمی‌کند. بازگشتی‌های
+تقسیم‌وغلبه در `discrete_mathematics/workbenches/divide_conquer.cpp` هستند و از
+راه `task=master|akra` روی کارگاه `discrete_recurrence` به کار می‌روند:
 ورودی‌ها گویای دقیق‌اند، اما پاسخ یک کلاس $\Theta$ است و درستی آن با اتحاد
 نقطهٔ آبخیز و نمونهٔ رشد بررسی می‌شود.
 

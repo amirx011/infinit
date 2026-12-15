@@ -1,9 +1,9 @@
 // Regression tests for the applications of the derivative and the direction
 // field slope extraction (differential forms, Clairaut/Lagrange branches).
-#include "calculus_apps.hpp"
-#include "graph.hpp"
+#include "analysis/calculus/calculus_apps.hpp"
+#include "visualization/plotting/graph.hpp"
 #include "odecore.h"
-#include "solver.hpp"
+#include "foundation/model/solver.hpp"
 
 #include <cmath>
 #include <limits>

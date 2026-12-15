@@ -1,7 +1,7 @@
 // Curriculum workbenches for discrete mathematics and probability: each topic
 // is exercised through the same TopicRequest path the Flutter app uses, and
 // the exact answers are checked against independent reference values.
-#include "topics.hpp"
+#include "workbenches/topics.hpp"
 
 #include <algorithm>
 #include <cmath>

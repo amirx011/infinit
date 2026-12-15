@@ -1,6 +1,6 @@
-#include "expr.hpp"
-#include "poly.hpp"
-#include "numeric.hpp"
+#include "foundation/expression/expr.hpp"
+#include "foundation/expression/poly.hpp"
+#include "foundation/numeric/numeric.hpp"
 #include <iostream>
 #include <cassert>
 

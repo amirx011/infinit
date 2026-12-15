@@ -1,7 +1,7 @@
 // Infinit Lab — JSON API request handling: result_json implementation.
 // SPDX-License-Identifier: Apache-2.0
 
-#include "internal.hpp"
+#include "api/internal.hpp"
 
 using namespace api_detail;
 

@@ -294,10 +294,19 @@ app/lib/
   src/pages/                 one file per tool page, plus the Colab-style notebook
   test/                      widget, golden and scanner UI tests
 core/
-  src/*.cpp                  public entry points and dispatch (api, topics, geometry, ...)
-  src/<domain>/*.cpp         real translation units grouped by responsibility family
-  src/<domain>/internal.hpp  declarations shared inside one C++ domain
-  calc_kernel/src/           calculator kernel and plugins; same domain .cpp + internal.hpp layout
+  src/foundation/            AST/parser/poly, numeric evaluator, LaTeX/localization
+  src/algebra/linear_algebra/ symbolic matrices, decompositions, spectral methods
+  src/analysis/              calculus, special functions, transforms
+  src/differential_equations/ ODE, PDE, BVP/series, dynamical systems, workbenches
+  src/geometry/              plane, solid, analytic, projective, differential
+  src/discrete_mathematics/  exact engine + topic workbenches
+  src/probability/           exact engine + probability workbenches
+  src/statistics/            estimation, tests, multiple-regression workbenches
+  src/visualization/plotting/ sampling, fields, surfaces, scenes, 3D meshes
+  src/workbenches/           topic dispatcher and shared discrete/probability dispatch
+  src/api/                   JSON C ABI entry point and response helpers
+  src/README.md              domain map of the C++ tree
+  calc_kernel/src/           calculator kernel on the same math branches + kernel runtime
   test/                      native C++ regression executables (sweep_cases.inc fixture only)
 scanner/                     on-device recognizer, ink and camera code
 python/                      SymPy oracle and cross-checks (test-only, never shipped)
@@ -305,14 +314,18 @@ docs/                        architecture, API and contracts; refactoring-plan.m
 ```
 
 Flutter facades use `part`/`part of`, so private state, widget identity and
-import paths are unchanged. In C++, the public entry files stay as dispatch
-translation units and implementation lives in sibling domain `.cpp` files with
-an `internal.hpp`; private symbols are confined to hidden `*_detail`
-namespaces. CMake compiles each domain once into an OBJECT library and links
-those objects into both the static and shared engine. No `.inc` implementation
-fragments remain (the sweep test fixture is the single exception, guarded by
-`scripts/audit/check_sources.sh`). When changing behaviour, edit the domain
-translation unit that owns it. The behavior-preserving split is recorded in
+import paths are unchanged. In C++, sources are grouped under their
+mathematical domain (`analysis/`, `differential_equations/`, `geometry/`,
+`algebra/`, `discrete_mathematics/`, `probability/`, `statistics/`, ...) and
+headers are included from the `core/src` root by full domain path. Public entry
+files remain dispatch translation units and implementation lives in domain
+`.cpp` files next to an `internal.hpp`; private symbols are confined to hidden
+`*_detail` namespaces. CMake compiles each domain once into an OBJECT library
+and links those objects into both the static and shared engine. No `.inc`
+implementation fragments remain (the sweep test fixture is the single
+exception, guarded by `scripts/audit/check_sources.sh`). When changing
+behaviour, edit the domain translation unit that owns it; the tree is indexed
+in `core/src/README.md`. The behavior-preserving split is recorded in
 [`docs/refactoring-plan.md`](docs/refactoring-plan.md).
 
 ## Verification

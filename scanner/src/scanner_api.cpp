@@ -22,7 +22,7 @@
 #include "onnx_engine.hpp"
 #endif
 #ifdef INFINIT_SCANNER_HAS_ODECORE
-#include "latex_doc.hpp"
+#include "foundation/presentation/latex_doc.hpp"
 #endif
 
 namespace {

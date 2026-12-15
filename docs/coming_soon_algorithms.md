@@ -42,15 +42,15 @@ The rest of the engine follows these rules; the new modules must not break them.
 
 | File | Contents |
 |---|---|
-| `core/src/series_solutions.cpp/.hpp` | 32, 33, 34, 111, 35, 36 |
-| `core/src/linear_systems.cpp/.hpp` | 75, 76, 77, 78, 79, 80 (the vector RK4 folded in here) |
-| `core/src/dynamical_systems.cpp/.hpp` | 81, 82, 83, 84, 112 |
-| `core/src/bvp.cpp/.hpp` | 85, 90, 91, 92 |
-| `core/src/special_functions.cpp/.hpp` | shared Bessel, Legendre, Laguerre and Chebyshev values, quadrature rules and `symmetricEigen` |
-| `core/src/special_series.cpp/.hpp` | 93, 94, 95 |
-| `core/src/pde_series.cpp/.hpp` | 86, 87, 88, 89, 113 |
-| `core/src/calculus_topics.cpp/.hpp` | 96, 97 |
-| `core/src/topics.cpp` | dispatcher entries only |
+| `core/src/differential_equations/ode/series_solutions.cpp/.hpp` | 32, 33, 34, 111, 35, 36 |
+| `core/src/differential_equations/ode/linear_systems.cpp/.hpp` | 75, 76, 77, 78, 79, 80 (the vector RK4 folded in here) |
+| `core/src/differential_equations/dynamical_systems/dynamical_systems.cpp/.hpp` | 81, 82, 83, 84, 112 |
+| `core/src/differential_equations/boundary_value/bvp.cpp/.hpp` | 85, 90, 91, 92 |
+| `core/src/analysis/special_functions/special_functions.cpp/.hpp` | shared Bessel, Legendre, Laguerre and Chebyshev values, quadrature rules and `symmetricEigen` |
+| `core/src/differential_equations/boundary_value/special_series.cpp/.hpp` | 93, 94, 95 |
+| `core/src/differential_equations/pde/pde_series.cpp/.hpp` | 86, 87, 88, 89, 113 |
+| `core/src/analysis/calculus/calculus_topics.cpp/.hpp` | 96, 97 |
+| `core/src/workbenches/topics.cpp` | dispatcher entries only |
 
 `numeric_systems.cpp` was not needed: the vector RK4 lives in
 `linear_systems.cpp` with the rest of slot 80's work. `special_functions` was
@@ -139,7 +139,7 @@ checks the numerically reported values against SymPy/mpmath.
 ### 1.4 Wiring a slot (checklist)
 
 1. Implement the engine handler and register the topic id in
-   `core/src/topics.cpp`.
+   `core/src/workbenches/topics.cpp`.
 2. Add a `TopicSpec` (inputs, defaults, labels, examples) to
    `app/lib/src/topic_catalog.dart`.
 3. Add `_topicPages[index] = id` in `app/lib/main.dart` and wire the drawer
@@ -1131,14 +1131,14 @@ and adds `assumption.generic_symbolic_pivots`.
 | 130 | `linalg_lu` | `linalgLuTopic` | `matrix` (square, ≤4×4) |
 
 The shared entry point `linear_solve` (index 126) now uses the same symbolic
-engine (`linalgSolveTopic` in `core/src/linalg.cpp`).  It keeps its old backend
+engine (`linalgSolveTopic` in `core/src/algebra/linear_algebra/linalg.cpp`).  It keeps its old backend
 id and error codes (`linear_system_bad_matrix`, `linear_system_bad_rhs`,
 `linear_system_size_mismatch`, `linear_system_inconsistent`) so persisted
 links and tests stay valid.
 
 Implementation notes:
 
-1. `core/src/linalg.cpp` parses `2, 1; 1, -1` and `[[2, 1], [1, -1]]` into a
+1. `core/src/algebra/linear_algebra/linalg.cpp` parses `2, 1; 1, -1` and `[[2, 1], [1, -1]]` into a
    `std::vector<std::vector<Ex>>`; entries are parsed by `parseExpr`, so
    `a`, `a-1`, `sqrt(2)` and `1/3` are all valid.
 2. Rank, determinant, inverse and LU are computed by row reduction with a

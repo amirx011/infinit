@@ -3,13 +3,13 @@
 // Each case checks the converted text exactly and, unless the case is marked
 // unparseable, that the core parser accepts it.  A conversion that produces
 // text the solver cannot read is a failure even when it looks right.
-#include "latex_conv.hpp"
+#include "foundation/presentation/latex_conv.hpp"
 
 #include <iostream>
 #include <string>
 #include <vector>
 
-#include "expr.hpp"
+#include "foundation/expression/expr.hpp"
 
 using namespace ode;
 

@@ -1,7 +1,7 @@
 // Regression tests for derivatives, definite integrals and improper integrals.
 // SPDX-License-Identifier: Apache-2.0
-#include "numeric.hpp"
-#include "solver.hpp"
+#include "foundation/numeric/numeric.hpp"
+#include "foundation/model/solver.hpp"
 
 #include <cmath>
 #include <iostream>

@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-#include "expr.hpp"
+#include "foundation/expression/expr.hpp"
 
 namespace infinit {
 namespace discrete {

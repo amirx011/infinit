@@ -2156,3 +2156,46 @@ native `ctest` 276/276 passed; the audit guards (`check_versions`,
 symbols compared with the pre-refactor baseline show no public API loss
 (only build-configuration ONNX/tokenizer symbols and internal weak/detail
 symbols differ). Release artifact builds were not run.
+
+## D-168 — Core and calculator-kernel sources are organized by mathematical domain
+
+Stage 4c sorts `core/src` and `core/calc_kernel/src` under the mathematical
+branch each file serves instead of sibling folders plus a flat source root:
+
+- **`core/src`:** `foundation/` (`expression/`, `model/`, `numeric/`,
+  `presentation/`), `algebra/linear_algebra/`, `analysis/` (`calculus/`,
+  `special_functions/`, `transforms/`), `differential_equations/` (`ode/`,
+  `pde/`, `boundary_value/`, `dynamical_systems/`, `workbenches/`),
+  `geometry/` (`plane/`, `solid/`, `analytic/`, `projective/`,
+  `differential/`), `discrete_mathematics/` (`engine/`, `workbenches/`),
+  `probability/` (`engine/`, `workbenches/`), `statistics/workbenches/`,
+  `visualization/plotting/`, `workbenches/` (dispatcher plus the
+  discrete/probability shared dispatcher), and `api/`.
+- **`core/calc_kernel/src`:** `kernel/` runtime and C ABI, plus
+  `algebra/equations/`, `algebra/poly_algebra.cpp`, `calculus/`,
+  `trigonometry/`, `discrete_mathematics/`,
+  `probability_statistics/discrete_probability/` and `workbenches/`.
+
+Internal headers are included from the source root by their full domain path
+(`#include "foundation/expression/expr.hpp"`). The public ABI headers in
+`core/include/` keep their names and signatures; the only edit there is the
+include path in `infinit/discrete.hpp` and `infinit/probability.hpp`.
+CMake source lists and `scripts/audit/check_versions.sh` point at the new
+paths; domain OBJECT libraries, compile definitions, include roots and CTest
+names are unchanged. Every `.cpp`/`.hpp` move is recorded as a rename with
+only `#include` lines changed (the two new `README.md` source maps are the
+only added files). `README.md`, `docs/architecture.md`,
+`docs/refactoring-plan.md`, `scanner/README.md`, `reports/DECISIONS.md` and
+the skill structure notes are updated together.
+
+Verification at the default build (`ODE_SCANNER_ONNX=OFF`, scanner/OpenCV ON):
+`cmake --build` succeeded; native `ctest` 276/276 passed; all audit guards
+(`check_versions`, `check_license`, `check_i18n`, `check_todos`,
+`check_sources`, `check_docs`, `check_contract`, `check_artifacts`,
+`check_packaging`, `check_routes`, `check_study_site`) passed; i18n guard
+pytest 6/6 passed. `nm -D --defined-only` exported symbols are byte-identical
+to the stage 4b `libodecore.so`, and `nm -g --defined-only libodecore.a`
+strong symbols are byte-identical to stage 4b as well. The full
+`scripts/common/run_tests.sh` suite then passed end to end (native build,
+276 CTest cases, all audit guards, Python/SymPy and cross-check suites, and
+739 passing / 20 skipped Flutter tests).

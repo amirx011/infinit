@@ -17,7 +17,7 @@ measurements stay in `docs/scanner/classical-plan.md` for history only.
 | 384×384 model input, grayscale, no binarisation | done |
 | INT8 ONNX vision encoder + greedy LaTeX decoder | done |
 | Optional beam for whole-expression alternatives (`top_n > 1`) | done |
-| Deterministic LaTeX → Infinit text, `kind`, `parts` (in `core/src/latex_doc.cpp`) | done |
+| Deterministic LaTeX → Infinit text, `kind`, `parts` (in `core/src/foundation/presentation/latex_doc.cpp`) | done |
 | Structure: fractions, roots, powers, sums, integrals, limits, systems, matrices | done |
 | Handwriting board: `decodeInk` + `renderInkClean` → same recognizer | done |
 | Cancellation and per-stage timing (`scanner_cancel`, `scanner_stage`) | done |

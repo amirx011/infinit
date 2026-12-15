@@ -1,8 +1,8 @@
 // Regression tests for limits and continuity.
 // SPDX-License-Identifier: Apache-2.0
-#include "limits.hpp"
-#include "numeric.hpp"
-#include "solver.hpp"
+#include "analysis/calculus/limits.hpp"
+#include "foundation/numeric/numeric.hpp"
+#include "foundation/model/solver.hpp"
 
 #include <cmath>
 #include <iostream>

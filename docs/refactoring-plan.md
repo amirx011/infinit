@@ -41,18 +41,18 @@ Rules for every Flutter slice:
 
 | File | Responsibility | Proposed modules | Status |
 | --- | --- | --- | --- |
-| `src/topics.cpp` | Topic-specific calculators | `src/topics/*.cpp` + `internal.hpp`: helpers, ODE applications, linear algebra, series/PDE, transforms, boundary value, separation; the dispatcher stays in `topics.cpp` | complete |
-| `src/ode/*.cpp` | ODE classification, solvers and API | `src/ode/*.cpp` + `internal.hpp`: helpers, first-order solvers, higher-order solvers, variable coefficients, public API, Wronskian/families, trajectories | complete |
-| `src/linalg.cpp` | Linear algebra algorithms | `src/linalg/*.cpp` + `internal.hpp`: core helpers, core topics, vector applications, decompositions, extensions, numeric methods, games and spectral theorem | complete |
-| `src/discrete/*.cpp` | Exact discrete mathematics | `src/discrete/*.cpp` + `internal.hpp`: modular math, rational linear, recurrence helpers, combinatorics, number theory, recurrences, logic, relations, graphs | complete |
-| `src/graph/*.cpp` | Plot sampling, domains, fields, surfaces, scenes | `src/graph/*.cpp` + `internal.hpp`: helpers, domain/sampling, field helpers, field/trajectory, surface, scenes | complete |
-| `src/geometry_*.cpp` | Geometry algorithms | entry/dispatch files stay separate; each domain has `src/geometry_*/*.cpp` + `internal.hpp` (parsing, transforms, SVD/conic, solids, surfaces, scenes) | complete |
-| `src/topics_discrete.cpp` | Discrete/probability workbenches | `src/topics_discrete/*.cpp` + `internal.hpp`: parsing, enumerative, number theory, logic, graphs, conditioning, distributions, statistics, Markov/moments, relations | complete |
-| `src/api.cpp` | JSON C ABI | `src/api/*.cpp` + `internal.hpp`: tiny JSON, helpers, graph JSON, result JSON, request handling, response polish; exported C functions stay in `api.cpp` | complete |
-| `src/calculus/*.cpp` | Differentiation and integration | `src/calculus/*.cpp` + `internal.hpp`: differentiation, integration; `calculus.cpp` facade removed | complete |
-| `calc_kernel/src/calculus.cpp` | Calculus plugin (limits/integrals/series) | `calc_kernel/src/calculus/*.cpp` + `internal.hpp`: limit helpers, integration, series, plugin | complete |
-| `calc_kernel/src/discrete_prob_plugin.cpp` | Discrete/probability plugin | `calc_kernel/src/discrete_prob_plugin/*.cpp` + `internal.hpp`: parsing, plugin | complete |
-| `calc_kernel/src/solveset.cpp` | Exact equation solving | `calc_kernel/src/solveset/*.cpp` + `internal.hpp`: helpers, polynomial/radical algebra, transcendental, inequality, solver | complete |
+| `src/workbenches/topics.cpp` | Topic-specific calculators | dispatcher stays in `workbenches/topics.cpp`; implementations live in their mathematical domain (`differential_equations/workbenches/`, `algebra/linear_algebra/`, `analysis/transforms/`, `probability/workbenches/`, `statistics/workbenches/`, `discrete_mathematics/workbenches/`) | complete |
+| `src/differential_equations/ode/*.cpp` | ODE classification, solvers and API | same directory `internal.hpp`: helpers, first-order solvers, higher-order solvers, variable coefficients, public API, Wronskian/families, trajectories, series, linear systems | complete |
+| `src/algebra/linear_algebra/linalg.cpp` | Linear algebra algorithms | sibling modules + `internal.hpp`: core helpers, core topics, vector applications, decompositions, extensions, numeric methods, games and spectral theorem | complete |
+| `src/discrete_mathematics/engine/*.cpp` | Exact discrete mathematics | same directory `internal.hpp`: modular math, rational linear, recurrence helpers, combinatorics, number theory, recurrences, logic, relations, graphs | complete |
+| `src/visualization/plotting/*.cpp` | Plot sampling, domains, fields, surfaces, scenes | same directory `internal.hpp`: helpers, domain/sampling, field helpers, field/trajectory, surface, scenes, 3D curve/surface/implicit meshes | complete |
+| `src/geometry/*` | Geometry algorithms | `plane/`, `solid/`, `analytic/`, `projective/`, `differential/` each with a local `internal.hpp` (parsing, transforms, SVD/conic, solids, surfaces, scenes) | complete |
+| `src/workbenches/discrete_probability/topics_discrete.cpp` | Discrete/probability workbenches | dispatcher in `workbenches/discrete_probability/`; implementations in `discrete_mathematics/workbenches/`, `probability/workbenches/`, `statistics/workbenches/` plus local `internal.hpp` | complete |
+| `src/api/api.cpp` | JSON C ABI | sibling `api/*.cpp` + `internal.hpp`: tiny JSON, helpers, graph JSON, result JSON, request handling, response polish; exported C functions stay in `api.cpp` | complete |
+| `src/analysis/calculus/*.cpp` | Differentiation and integration | `analysis/calculus/*.cpp` + `internal.hpp`: differentiation, integration, limits, applications/topics; `calculus.cpp` facade removed | complete |
+| `calc_kernel/src/calculus/calculus.cpp` | Calculus plugin (limits/integrals/series) | `calc_kernel/src/calculus/*.cpp` + `internal.hpp`: limit helpers, integration, series, plugin | complete |
+| `calc_kernel/src/probability_statistics/discrete_probability/discrete_prob_plugin.cpp` | Discrete/probability plugin | sibling `parsing.cpp`, `plugin.cpp` + `internal.hpp`: parsing, plugin | complete |
+| `calc_kernel/src/algebra/equations/solveset.cpp` | Exact equation solving | `calc_kernel/src/algebra/equations/*.cpp` + `internal.hpp`: helpers, polynomial/radical algebra, transcendental, inequality, solver | complete |
 
 Files reviewed and deliberately left intact:
 
@@ -80,7 +80,13 @@ Rules for every C++ slice:
 - The conversion is staged: 4a splits every `.inc` fragment into a real
   translation unit and an internal header; 4b groups the sources into domain
   OBJECT libraries so every translation unit is compiled once and linked into
-  both the static and shared engine.
+  both the static and shared engine; 4c moves the sources under their
+  mathematical domain (`core/src/foundation/`, `analysis/`,
+  `differential_equations/`, `geometry/`, `algebra/`, `discrete_mathematics/`,
+  `probability/`, `statistics/`, `visualization/`, `workbenches/`, `api/`, and
+  the matching calc-kernel branches) and includes internal headers by
+  root-qualified domain path. `core/src/README.md` and
+  `core/calc_kernel/src/README.md` index the tree.
 - Add every new `.cpp` to the domain source list in `core/CMakeLists.txt` or
   `core/calc_kernel/CMakeLists.txt`. Keep scanner/ONNX/OpenCV compile
   definitions and include directories on the scanner and API targets that need

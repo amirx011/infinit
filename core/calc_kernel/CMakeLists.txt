@@ -3,31 +3,31 @@ enable_testing()
 # Infinit Lab — General Calculator kernel (Architecture 2).
 # SPDX-License-Identifier: Apache-2.0
 set(CALC_KERNEL_SOURCES
-    src/json.cpp
-    src/ir.cpp
-    src/internal.cpp
-    src/kernel.cpp
-    src/c_api.cpp
-    src/human_parser.cpp
-    src/number_theory.cpp
-    src/poly_algebra.cpp
-    src/trig_fu.cpp
-    src/solveset.cpp
-    src/calculus.cpp
-    src/gruntz.cpp
-    src/workbench_bridge.cpp
-    src/discrete_prob_plugin.cpp
+    src/kernel/json.cpp
+    src/kernel/ir.cpp
+    src/kernel/internal.cpp
+    src/kernel/kernel.cpp
+    src/kernel/c_api.cpp
+    src/kernel/human_parser.cpp
+    src/discrete_mathematics/number_theory.cpp
+    src/algebra/poly_algebra.cpp
+    src/trigonometry/trig_fu.cpp
+    src/algebra/equations/solveset.cpp
+    src/calculus/calculus.cpp
+    src/calculus/gruntz.cpp
+    src/workbenches/workbench_bridge.cpp
+    src/probability_statistics/discrete_probability/discrete_prob_plugin.cpp
     src/calculus/integration.cpp
     src/calculus/limit_helpers.cpp
     src/calculus/plugin.cpp
     src/calculus/series.cpp
-    src/discrete_prob_plugin/parsing.cpp
-    src/discrete_prob_plugin/plugin.cpp
-    src/solveset/algebra.cpp
-    src/solveset/helpers.cpp
-    src/solveset/inequality.cpp
-    src/solveset/solver.cpp
-    src/solveset/transcendental.cpp
+    src/probability_statistics/discrete_probability/parsing.cpp
+    src/probability_statistics/discrete_probability/plugin.cpp
+    src/algebra/equations/algebra.cpp
+    src/algebra/equations/helpers.cpp
+    src/algebra/equations/inequality.cpp
+    src/algebra/equations/solver.cpp
+    src/algebra/equations/transcendental.cpp
 )
 
 add_library(calc_kernel_objs OBJECT ${CALC_KERNEL_SOURCES})

@@ -3,6 +3,8 @@
 This file records the Phase 0 map and the live state of the migration described
 in the owner's brief. It is documentation only; it is not program logic and it
 is excluded from the L0 leak scan.
+The Phase 0 map records the pre-refactor paths and counts as evidence; the C++
+sources now live under the mathematical domain tree indexed in `core/src/README.md`.
 
 
 ## Phase 0 map (initial state, before the migrations)

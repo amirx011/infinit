@@ -1,10 +1,10 @@
 // Regression tests for the calculus extensions: Taylor/Maclaurin, integral
 // applications, partial derivatives and series convergence.  The tests check
 // both the answers and that a worked solution (several steps) is produced.
-#include "calculus_apps.hpp"
-#include "expr.hpp"
-#include "numeric.hpp"
-#include "solver.hpp"
+#include "analysis/calculus/calculus_apps.hpp"
+#include "foundation/expression/expr.hpp"
+#include "foundation/numeric/numeric.hpp"
+#include "foundation/model/solver.hpp"
 
 #include <cmath>
 #include <iostream>

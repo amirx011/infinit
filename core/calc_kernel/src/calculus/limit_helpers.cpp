@@ -1,7 +1,7 @@
 // Infinit Lab — exact calculus solver plugin: limit_helpers implementation.
 // SPDX-License-Identifier: Apache-2.0
 
-#include "internal.hpp"
+#include "calculus/internal.hpp"
 
 namespace calc_kernel {
 

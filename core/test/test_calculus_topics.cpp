@@ -1,8 +1,8 @@
 // Transcendental functions and integration techniques (96, 97).
-#include "expr.hpp"
-#include "numeric.hpp"
-#include "solver.hpp"
-#include "topics.hpp"
+#include "foundation/expression/expr.hpp"
+#include "foundation/numeric/numeric.hpp"
+#include "foundation/model/solver.hpp"
+#include "workbenches/topics.hpp"
 
 #include <cmath>
 #include <iostream>

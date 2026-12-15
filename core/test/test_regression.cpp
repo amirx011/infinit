@@ -1,9 +1,9 @@
 #include "odecore.h"
-#include "expr.hpp"
-#include "calculus_apps.hpp"
-#include "numeric.hpp"
-#include "solver.hpp"
-#include "topics.hpp"
+#include "foundation/expression/expr.hpp"
+#include "analysis/calculus/calculus_apps.hpp"
+#include "foundation/numeric/numeric.hpp"
+#include "foundation/model/solver.hpp"
+#include "workbenches/topics.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -3,16 +3,16 @@
 
 #pragma once
 
-#include "plugins.hpp"
+#include "kernel/plugins.hpp"
 
-#include "gruntz.hpp"
-#include "internal.hpp"
-#include "plugin_util.hpp"
+#include "calculus/gruntz.hpp"
+#include "calculus/internal.hpp"
+#include "kernel/plugin_util.hpp"
 
 #include "calc_kernel/core/plugin.hpp"
-#include "numeric.hpp"
+#include "foundation/numeric/numeric.hpp"
 
-#include "poly.hpp"
+#include "foundation/expression/poly.hpp"
 
 #include <algorithm>
 #include <cctype>

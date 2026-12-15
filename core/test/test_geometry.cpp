@@ -2,10 +2,10 @@
 //
 // These cases are deliberately small: they pin the arithmetic primitives and
 // the result bookkeeping before any workbench is built on top of them.
-#include "geom_math.hpp"
-#include "graph.hpp"
-#include "solver.hpp"
-#include "topics.hpp"
+#include "geometry/geom_math.hpp"
+#include "visualization/plotting/graph.hpp"
+#include "foundation/model/solver.hpp"
+#include "workbenches/topics.hpp"
 
 #include <algorithm>
 #include <climits>

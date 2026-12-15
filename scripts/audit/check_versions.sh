@@ -54,9 +54,9 @@ fi
 
 echo "4. engine version agrees between CMake, header and code"
 CM="$(sed -n 's/.*project(odecore VERSION \([0-9.]*\).*/\1/p' core/CMakeLists.txt)"
-API="$(sed -n 's/.*ode_core_version(void) { return "\([0-9.]*\)".*/\1/p' core/src/api.cpp)"
+API="$(sed -n 's/.*ode_core_version(void) { return "\([0-9.]*\)".*/\1/p' core/src/api/api.cpp)"
 if [[ -z "$CM" || -z "$API" ]]; then
-  bad "could not read the engine version from core/CMakeLists.txt or core/src/api.cpp"
+  bad "could not read the engine version from core/CMakeLists.txt or core/src/api/api.cpp"
 elif [[ "$CM" != "$API" ]]; then
   bad "engine version mismatch: CMake $CM, api.cpp $API"
 else

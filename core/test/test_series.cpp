@@ -3,10 +3,10 @@
 // Each handler is checked against an independently known value, and the
 // reported checks must all pass.  The tests deliberately use plain numbers
 // (cos, sin, Bessel reference values) instead of re-using the engine formula.
-#include "expr.hpp"
-#include "numeric.hpp"
-#include "solver.hpp"
-#include "topics.hpp"
+#include "foundation/expression/expr.hpp"
+#include "foundation/numeric/numeric.hpp"
+#include "foundation/model/solver.hpp"
+#include "workbenches/topics.hpp"
 
 #include <cmath>
 #include <iostream>

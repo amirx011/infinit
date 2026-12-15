@@ -4,7 +4,7 @@
 #include "infinit/discrete.hpp"
 #include "infinit/probability.hpp"
 
-#include "numeric.hpp"
+#include "foundation/numeric/numeric.hpp"
 
 #include <cmath>
 #include <iostream>

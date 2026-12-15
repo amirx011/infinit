@@ -6,8 +6,8 @@
 // non-elementary integrals exact; do not route constant-coefficient equations
 // to reduction of order just because y is missing.
 #include "odecore.h"
-#include "solver.hpp"
-#include "expr.hpp"
+#include "foundation/model/solver.hpp"
+#include "foundation/expression/expr.hpp"
 
 #include <iostream>
 #include <string>

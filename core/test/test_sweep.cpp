@@ -11,9 +11,9 @@
 // checks must all pass, and it must actually produce the object the section is
 // about.  Output formatting is asserted by the dedicated per-section suites,
 // not here, so a cosmetic change never turns 250 tests red.
-#include "expr.hpp"
-#include "solver.hpp"
-#include "topics.hpp"
+#include "foundation/expression/expr.hpp"
+#include "foundation/model/solver.hpp"
+#include "workbenches/topics.hpp"
 
 #include <cstdlib>
 #include <iostream>

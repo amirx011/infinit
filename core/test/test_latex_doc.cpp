@@ -7,14 +7,14 @@
 // fields the workbench consumes, and that every field is something the core
 // parser accepts.  A field the solver cannot read is a failure even when the
 // text looks right.
-#include "latex_doc.hpp"
+#include "foundation/presentation/latex_doc.hpp"
 
 #include <iostream>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "expr.hpp"
+#include "foundation/expression/expr.hpp"
 
 using namespace ode;
 

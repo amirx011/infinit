@@ -6,7 +6,8 @@ tests in `core/test/test_ode_policy.cpp` and the corpus in
 
 ## Dispatch order
 
-`core/src/ode.cpp` classifies in a fixed order, because a shorter, more natural
+`core/src/differential_equations/ode/api.cpp` classifies in a fixed order (using the
+families in `first_order.cpp` and `higher_order.cpp`), because a shorter, more natural
 explanation is preferred when several apply:
 
 1. first order: separable, exact, linear, Bernoulli, homogeneous, exact with an

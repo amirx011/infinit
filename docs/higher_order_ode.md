@@ -1,6 +1,6 @@
 # Higher-order ODE reductions — algorithm and audit
 
-This report documents the two order-reduction methods implemented in `core/src/ode.cpp` and records a 116-equation audit. The audit is produced by running each equation through the native engine in a separate process, so a crash or a hang cannot abort the whole run.
+This report documents the two order-reduction methods implemented in `core/src/differential_equations/ode/` (`api.cpp`, `first_order.cpp`, `higher_order.cpp`) and records a 116-equation audit. The audit is produced by running each equation through the native engine in a separate process, so a crash or a hang cannot abort the whole run.
 
 ## Algorithm
 

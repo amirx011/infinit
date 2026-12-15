@@ -2,8 +2,8 @@
 //
 // Each block names the defect it pins down, so a later change that reintroduces
 // it fails with the topic and the input in the message.
-#include "expr.hpp"
-#include "topics.hpp"
+#include "foundation/expression/expr.hpp"
+#include "workbenches/topics.hpp"
 
 #include <iostream>
 #include <map>

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "calc_kernel/c_api.h"
 
-#include "json.hpp"
-#include "plugins.hpp"
+#include "kernel/json.hpp"
+#include "kernel/plugins.hpp"
 
 #include <cmath>
 #include <iostream>

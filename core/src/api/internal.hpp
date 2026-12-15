@@ -3,16 +3,16 @@
 
 #pragma once
 
-#include "graph.hpp"
-#include "calculus_apps.hpp"
-#include "latex_conv.hpp"
-#include "linalg.hpp"
-#include "localize.hpp"
+#include "visualization/plotting/graph.hpp"
+#include "analysis/calculus/calculus_apps.hpp"
+#include "foundation/presentation/latex_conv.hpp"
+#include "algebra/linear_algebra/linalg.hpp"
+#include "foundation/presentation/localize.hpp"
 #include "odecore.h"
-#include "poly.hpp"
-#include "solver.hpp"
-#include "step_hints.hpp"
-#include "topics.hpp"
+#include "foundation/expression/poly.hpp"
+#include "foundation/model/solver.hpp"
+#include "foundation/presentation/step_hints.hpp"
+#include "workbenches/topics.hpp"
 
 #include "calc_kernel/c_api.h"
 
