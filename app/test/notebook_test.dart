@@ -219,6 +219,39 @@ void main() {
     );
   });
 
+  testWidgets('Run stale cells refreshes only the affected cell', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page(engine: NativeEngine.instance));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'a := 2');
+    await tester.tap(find.byTooltip('Evaluate this cell'));
+    await _awaitEngine(tester, find.text('Out [1]'));
+
+    await tester.tap(find.text('Add a cell').first);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).at(1), 'a + 1');
+    await tester.tap(find.byTooltip('Evaluate this cell').last);
+    await _awaitEngine(tester, find.text('Out [2]'));
+    expect(find.text('Run stale cells'), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, 'a := 3');
+    await tester.tap(find.byTooltip('Evaluate this cell').first);
+    await _awaitEngine(tester, find.text('Out [3]'));
+    expect(find.text('Stale'), findsOneWidget);
+    expect(find.text('Run stale cells'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Run stale cells'));
+    await tester.tap(find.text('Run stale cells'));
+    await _awaitEngine(tester, find.text('Out [4]'));
+    expect(find.text('Stale'), findsNothing);
+    expect(find.text('Run stale cells'), findsNothing);
+  });
+
   testWidgets('the cell menu moves a cell down and up', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));

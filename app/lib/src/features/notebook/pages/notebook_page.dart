@@ -817,6 +817,24 @@ class _NotebookPageState extends State<NotebookPage> {
                   icon: const Icon(Icons.play_arrow_rounded, size: 17),
                   label: Text(l.t('ui.notebook_run_all')),
                 ),
+                if (_controller.hasStaleCells)
+                  if (narrow)
+                    _toolIcon(
+                      Icons.update_rounded,
+                      l.t('ui.notebook_run_stale_cells'),
+                      _controller.canRun
+                          ? () => unawaited(_controller.runStaleCells())
+                          : null,
+                    )
+                  else
+                    TextButton.icon(
+                      onPressed: _controller.canRun
+                          ? () => unawaited(_controller.runStaleCells())
+                          : null,
+                      style: _compactText,
+                      icon: const Icon(Icons.update_rounded, size: 17),
+                      label: Text(l.t('ui.notebook_run_stale_cells')),
+                    ),
                 OutlinedButton.icon(
                   onPressed: () => _controller.addCell(),
                   style: _compactOutlined,

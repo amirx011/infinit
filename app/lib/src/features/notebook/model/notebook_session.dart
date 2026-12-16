@@ -147,13 +147,22 @@ class NotebookHistoryEntry {
 class NotebookSession {
   final List<DefinitionCommit> _commits = [];
   final List<NotebookHistoryEntry> _history = [];
+  final Map<int, NotebookHistoryEntry> _historyByCount = {};
   int _version = 0;
   int _counter = 0;
+
+  /// Oldest entries are evicted once this many outputs exist in a session.
+  /// The cap keeps autosave and export payloads bounded on long notebooks.
+  static const int maxHistory = 500;
 
   int get version => _version;
   int get executionCounter => _counter;
   List<NotebookHistoryEntry> get history => List.unmodifiable(_history);
   int get commitCount => _commits.length;
+
+  /// Constant-time `Out[n]` lookup for the session's retained history.
+  NotebookHistoryEntry? entryFor(int executionCount) =>
+      _historyByCount[executionCount];
 
   SessionEnvironment snapshot() {
     final variables = <String, String>{};
@@ -258,11 +267,21 @@ class NotebookSession {
 
   int allocateExecutionCount() => ++_counter;
 
-  void record(NotebookHistoryEntry entry) => _history.add(entry);
+  void record(NotebookHistoryEntry entry) {
+    _history.add(entry);
+    _historyByCount[entry.executionCount] = entry;
+    while (_history.length > maxHistory) {
+      final evicted = _history.removeAt(0);
+      if (identical(_historyByCount[evicted.executionCount], evicted)) {
+        _historyByCount.remove(evicted.executionCount);
+      }
+    }
+  }
 
   void reset() {
     _commits.clear();
     _history.clear();
+    _historyByCount.clear();
     _version++;
     _counter = 0;
   }

@@ -110,6 +110,7 @@ class NotebookCell {
     this.state = NotebookCellState.idle,
     this.producedUnder,
     this.dependencies,
+    this.outDependencies,
   });
 
   final String id;
@@ -126,6 +127,12 @@ class NotebookCell {
   /// is then the conservative fallback.  An empty map means the cell read no
   /// session name and cannot go stale.
   Map<String, String>? dependencies;
+
+  /// `Out[n]` references this cell expanded, mapped from the execution count
+  /// to the cell that produced it.  When that cell runs again (or disappears)
+  /// the answer here is stale even though the session environment did not
+  /// change.
+  Map<int, String>? outDependencies;
 
   /// View-side guard.  A response whose token no longer matches is dropped.
   int runToken = 0;
@@ -149,6 +156,11 @@ class NotebookCell {
       },
     if (dependencies != null)
       'dependencies': Map<String, String>.from(dependencies!),
+    if (outDependencies != null)
+      'out_dependencies': {
+        for (final entry in outDependencies!.entries)
+          '${entry.key}': entry.value,
+      },
   };
 
   factory NotebookCell.fromJson(Map<String, dynamic> json) {
@@ -187,6 +199,13 @@ class NotebookCell {
           ? {
               for (final entry in (json['dependencies'] as Map).entries)
                 entry.key.toString(): entry.value.toString(),
+            }
+          : null,
+      outDependencies: json['out_dependencies'] is Map
+          ? {
+              for (final entry in (json['out_dependencies'] as Map).entries)
+                if (int.tryParse(entry.key.toString()) != null)
+                  int.parse(entry.key.toString()): entry.value.toString(),
             }
           : null,
     );

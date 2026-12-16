@@ -513,6 +513,71 @@ void main() {
     expect(missing.outputs.single.code, 'notebook.out_reference');
   });
 
+  test(
+    'Out[n] dependencies go stale and run stale cells refreshes only them',
+    () async {
+      final document = NotebookDocument.empty();
+      final first = document.cells.first;
+      document.setSource(first, '1 + 1');
+      final second = _add(document, 'Out[1] * 2');
+      final independent = _add(document, '7 + 1');
+      final client = _FakeKernel();
+      final controller = _controller(document, client);
+
+      await controller.runCell(first.id);
+      await controller.runCell(second.id);
+      await controller.runCell(independent.id);
+      expect(controller.hasStaleCells, isFalse);
+      expect(client.calls.last.expression, '7 + 1');
+
+      controller.updateSource(first.id, '2 + 2');
+      await controller.runCell(first.id);
+      expect(controller.isStale(second), isTrue);
+      expect(second.state, NotebookCellState.stale);
+      expect(controller.isStale(independent), isFalse);
+      expect(controller.hasStaleCells, isTrue);
+
+      final beforeStale = client.calls.length;
+      await controller.runStaleCells();
+      final refreshed = client.calls.sublist(beforeStale);
+      expect(refreshed.map((call) => call.expression), ['(2 + 2) * 2']);
+      expect(second.state, NotebookCellState.ok);
+      expect(controller.hasStaleCells, isFalse);
+
+      final beforeNoop = client.calls.length;
+      await controller.runStaleCells();
+      expect(client.calls.length, beforeNoop);
+    },
+  );
+
+  test('session history is capped and Out lookup stays constant-time', () {
+    final session = NotebookSession();
+    for (var i = 1; i <= 510; i++) {
+      session.record(
+        NotebookHistoryEntry(executionCount: i, cellId: 'c$i', source: '$i'),
+      );
+    }
+    expect(session.history, hasLength(NotebookSession.maxHistory));
+    expect(session.history.first.executionCount, 11);
+    expect(session.entryFor(10), isNull);
+    expect(session.entryFor(11)?.source, '11');
+    expect(session.entryFor(510)?.cellId, 'c510');
+
+    session.reset();
+    expect(session.history, isEmpty);
+    expect(session.entryFor(510), isNull);
+  });
+
+  test('Out dependencies survive a document round-trip', () {
+    final document = NotebookDocument.empty();
+    final cell = document.cells.first;
+    cell.outDependencies = {4: 'producer'};
+    final restored = NotebookDocument.fromJson(
+      jsonDecode(jsonEncode(document.toJson())) as Map<String, dynamic>,
+    );
+    expect(restored.cells.first.outDependencies, {4: 'producer'});
+  });
+
   test('a matrix result becomes a table and a number does not', () {
     KernelResult parse(Object? ir) => KernelResult.parse(
       jsonEncode({

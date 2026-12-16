@@ -52,6 +52,12 @@ class NotebookController extends ChangeNotifier {
   );
   String? get focusRequest => _focusRequest;
   bool get canRun => client != null && !_runningAll && !busy;
+  bool get hasStaleCells => cells.any(
+    (cell) =>
+        !cell.isMarkdown &&
+        cell.source.trim().isNotEmpty &&
+        (cell.state == NotebookCellState.stale || isStale(cell)),
+  );
   bool get hasUndo => _undoStack.isNotEmpty;
   List<CommittedDefinition> get definitions => session.definitions;
 
@@ -60,6 +66,15 @@ class NotebookController extends ChangeNotifier {
   bool isStale(NotebookCell cell) {
     final stamp = cell.producedUnder;
     if (stamp == null) return false;
+    final outDependencies = cell.outDependencies;
+    if (outDependencies != null) {
+      for (final entry in outDependencies.entries) {
+        final producer = document.byId(entry.value);
+        if (producer == null || producer.executionCount != entry.key) {
+          return true;
+        }
+      }
+    }
     if (cell.outputs.every(
       (output) =>
           output.kind == NotebookOutputKind.definition ||
@@ -103,6 +118,9 @@ class NotebookController extends ChangeNotifier {
       dependencies: cell.dependencies == null
           ? null
           : Map.of(cell.dependencies!),
+      outDependencies: cell.outDependencies == null
+          ? null
+          : Map.of(cell.outDependencies!),
       state: cell.state,
       commits: List.of(session.commitsForCell(cell.id)),
       commitIndex: session.commitIndexForCell(cell.id),
@@ -115,6 +133,7 @@ class NotebookController extends ChangeNotifier {
     cell.executionCount = null;
     cell.producedUnder = null;
     cell.dependencies = null;
+    cell.outDependencies = null;
     cell.state = NotebookCellState.idle;
     final removed = session.removeCell(cell.id);
     if (removed.isNotEmpty) _refreshStale();
@@ -275,6 +294,9 @@ class NotebookController extends ChangeNotifier {
       cell.dependencies = before.dependencies == null
           ? null
           : Map.of(before.dependencies!);
+      cell.outDependencies = before.outDependencies == null
+          ? null
+          : Map.of(before.outDependencies!);
       cell.state = before.state;
       session.restoreCell(before.commits, index: before.commitIndex);
     } else {
@@ -282,6 +304,7 @@ class NotebookController extends ChangeNotifier {
       cell.executionCount = null;
       cell.producedUnder = null;
       cell.dependencies = null;
+      cell.outDependencies = null;
       cell.state = NotebookCellState.idle;
     }
     _refreshStale();
@@ -310,6 +333,7 @@ class NotebookController extends ChangeNotifier {
       cell.executionCount = null;
       cell.producedUnder = null;
       cell.dependencies = null;
+      cell.outDependencies = null;
       cell.state = NotebookCellState.idle;
     }
     session.reset();
@@ -334,6 +358,39 @@ class NotebookController extends ChangeNotifier {
     }
   }
 
+  /// Re-executes only the cells whose answers went stale after a definition
+  /// or an `Out[n]` producer changed, in document order.  Unlike Run all it
+  /// keeps the session and every still-valid answer intact.
+  Future<void> runStaleCells() async {
+    if (client == null || _runningAll || busy) return;
+    bool needsRun(NotebookCell cell) =>
+        !cell.isMarkdown &&
+        cell.source.trim().isNotEmpty &&
+        (cell.state == NotebookCellState.stale || isStale(cell));
+    if (!cells.any(needsRun)) return;
+    _runningAll = true;
+    final runEpoch = ++_epoch;
+    _notify();
+    try {
+      for (final id in [for (final cell in cells) cell.id]) {
+        if (_disposed || _epoch != runEpoch) break;
+        final cell = document.byId(id);
+        if (cell == null || !needsRun(cell)) continue;
+        cell.runToken++;
+        final token = cell.runToken;
+        cell.state = NotebookCellState.running;
+        _notify();
+        await _executeGuarded(cell, token: token, epoch: runEpoch);
+      }
+    } finally {
+      _runningAll = false;
+      if (!_disposed) {
+        _refreshStale();
+        _notify();
+      }
+    }
+  }
+
   void restartSession() {
     _epoch++;
     for (final cell in cells) {
@@ -342,6 +399,7 @@ class NotebookController extends ChangeNotifier {
       cell.executionCount = null;
       cell.producedUnder = null;
       cell.dependencies = null;
+      cell.outDependencies = null;
       cell.state = NotebookCellState.idle;
     }
     session.reset();
@@ -355,6 +413,8 @@ class NotebookController extends ChangeNotifier {
       cell.outputs = [];
       cell.executionCount = null;
       cell.producedUnder = null;
+      cell.dependencies = null;
+      cell.outDependencies = null;
       cell.state = NotebookCellState.idle;
     }
     _notify();
@@ -416,14 +476,22 @@ class NotebookController extends ChangeNotifier {
         token: token,
         epoch: epoch,
         code: 'notebook.out_reference',
+        outDependencies: resolved.outDeps,
       );
       return;
     }
     final expression = resolved.text;
+    final outDeps = resolved.outDeps;
 
     final definition = parseDefinition(expression);
     if (definition != null) {
-      await _commitDefinition(cell, definition, token: token, epoch: epoch);
+      await _commitDefinition(
+        cell,
+        definition,
+        outDependencies: outDeps,
+        token: token,
+        epoch: epoch,
+      );
       return;
     }
 
@@ -445,6 +513,7 @@ class NotebookController extends ChangeNotifier {
         token: token,
         epoch: epoch,
         dependencies: dependencies,
+        outDependencies: outDeps,
       );
       return;
     }
@@ -462,6 +531,7 @@ class NotebookController extends ChangeNotifier {
       cell.outputs = [NotebookOutput.result(result, stamp: stamp)];
       cell.producedUnder = stamp;
       cell.dependencies = dependencies;
+      cell.outDependencies = outDeps;
       cell.state = result.ok ? NotebookCellState.ok : NotebookCellState.error;
       session.record(
         NotebookHistoryEntry(
@@ -483,6 +553,7 @@ class NotebookController extends ChangeNotifier {
         epoch: epoch,
         code: 'calc.protocol',
         dependencies: dependencies,
+        outDependencies: outDeps,
       );
     } catch (error) {
       if (!_current(cell, token, epoch)) return;
@@ -493,6 +564,7 @@ class NotebookController extends ChangeNotifier {
         token: token,
         epoch: epoch,
         dependencies: dependencies,
+        outDependencies: outDeps,
       );
     }
   }
@@ -500,6 +572,7 @@ class NotebookController extends ChangeNotifier {
   Future<void> _commitDefinition(
     NotebookCell cell,
     ParsedDefinition definition, {
+    Map<int, String>? outDependencies,
     required int token,
     required int epoch,
   }) async {
@@ -513,6 +586,7 @@ class NotebookController extends ChangeNotifier {
         stamp: session.stamp(),
         token: token,
         epoch: epoch,
+        outDependencies: outDependencies,
       );
       return;
     }
@@ -524,6 +598,7 @@ class NotebookController extends ChangeNotifier {
         stamp: session.stamp(),
         token: token,
         epoch: epoch,
+        outDependencies: outDependencies,
       );
       return;
     }
@@ -536,6 +611,7 @@ class NotebookController extends ChangeNotifier {
           stamp: session.stamp(),
           token: token,
           epoch: epoch,
+          outDependencies: outDependencies,
         );
         return;
       }
@@ -551,6 +627,7 @@ class NotebookController extends ChangeNotifier {
         stamp: session.stamp(),
         token: token,
         epoch: epoch,
+        outDependencies: outDependencies,
       );
       return;
     }
@@ -564,6 +641,7 @@ class NotebookController extends ChangeNotifier {
         stamp: session.stamp(),
         token: token,
         epoch: epoch,
+        outDependencies: outDependencies,
       );
       return;
     }
@@ -595,6 +673,7 @@ class NotebookController extends ChangeNotifier {
       ),
     ];
     cell.producedUnder = session.stamp();
+    cell.outDependencies = outDependencies ?? const {};
     cell.state = NotebookCellState.ok;
     session.record(
       NotebookHistoryEntry(
@@ -615,6 +694,7 @@ class NotebookController extends ChangeNotifier {
     required int epoch,
     String code = '',
     Map<String, String>? dependencies,
+    Map<int, String>? outDependencies,
   }) {
     if (!_current(cell, token, epoch)) return;
     final count = session.allocateExecutionCount();
@@ -622,6 +702,7 @@ class NotebookController extends ChangeNotifier {
     cell.outputs = [NotebookOutput.error(message, code: code)];
     cell.producedUnder = stamp;
     if (dependencies != null) cell.dependencies = dependencies;
+    if (outDependencies != null) cell.outDependencies = outDependencies;
     cell.state = NotebookCellState.error;
     session.record(
       NotebookHistoryEntry(
@@ -678,11 +759,16 @@ class NotebookController extends ChangeNotifier {
   /// Resolves `Out[n]` references against this session before the kernel sees
   /// the cell.  An unknown reference is an error the reader can fix, not a
   /// silent free symbol.
-  ({String text, String? error}) _resolveOut(String source) {
+  ({String text, String? error, Map<int, String> outDeps}) _resolveOut(
+    String source,
+  ) {
     final pattern = RegExp(r'\bOut\s*\[\s*(\d+)\s*\]');
     final matches = pattern.allMatches(source).toList();
-    if (matches.isEmpty) return (text: source, error: null);
+    if (matches.isEmpty) {
+      return (text: source, error: null, outDeps: const {});
+    }
     var text = source;
+    final outDeps = <int, String>{};
     for (final match in matches.reversed) {
       final rawNum = match.group(1)!;
       final number = int.tryParse(rawNum);
@@ -690,31 +776,38 @@ class NotebookController extends ChangeNotifier {
         return (
           text: source,
           error: l10n.t('ui.notebook_out_missing', {'n': rawNum}),
+          outDeps: outDeps,
         );
       }
-      NotebookHistoryEntry? entry;
-      for (final item in session.history) {
-        if (item.executionCount == number) {
-          entry = item;
-          break;
-        }
-      }
+      var entry = session.entryFor(number);
       if (entry == null) {
         return (
           text: source,
           error: l10n.t('ui.notebook_out_missing', {'n': '$number'}),
+          outDeps: outDeps,
         );
+      }
+      // If the cell that produced Out[n] has run again since, follow its
+      // latest output.  A stale cell referencing the old count then refreshes
+      // to the new answer instead of re-expanding the superseded value.
+      final producer = document.byId(entry.cellId);
+      final latestCount = producer?.executionCount;
+      if (latestCount != null && latestCount != number) {
+        final latest = session.entryFor(latestCount);
+        if (latest != null) entry = latest;
       }
       final value = entry.result?.actionExpression ?? '';
       if (value.isEmpty) {
         return (
           text: source,
           error: l10n.t('ui.notebook_out_empty', {'n': '$number'}),
+          outDeps: outDeps,
         );
       }
+      outDeps[entry.executionCount] = entry.cellId;
       text = text.replaceRange(match.start, match.end, '($value)');
     }
-    return (text: text, error: null);
+    return (text: text, error: null, outDeps: outDeps);
   }
 
   /// Checks whether a pending definition is already reachable from the
@@ -938,6 +1031,7 @@ class _CellSnapshot {
     required this.executionCount,
     required this.producedUnder,
     required this.dependencies,
+    required this.outDependencies,
     required this.state,
     required this.commits,
     required this.commitIndex,
@@ -949,6 +1043,7 @@ class _CellSnapshot {
   final int? executionCount;
   final EnvironmentStamp? producedUnder;
   final Map<String, String>? dependencies;
+  final Map<int, String>? outDependencies;
   final NotebookCellState state;
   final List<DefinitionCommit> commits;
   final int commitIndex;
