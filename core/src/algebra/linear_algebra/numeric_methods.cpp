@@ -19,7 +19,7 @@ Result linalgPositiveDefinite(const TopicRequest& req) {
     baseId(r, "linalg_positive_definite", "L");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "4, 2; 2, 3"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "4, 2; 2, 3"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -240,7 +240,7 @@ Result linalgSvd(const TopicRequest& req) {
     baseId(r, "linalg_svd", "sigma");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "3, 0; 0, 2"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "3, 0; 0, 2"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -322,7 +322,7 @@ Result linalgNorm(const TopicRequest& req) {
     baseId(r, "linalg_norm", "norm");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "1, -2; 3, 4"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "1, -2; 3, 4"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -403,7 +403,7 @@ Result linalgPowerIteration(const TopicRequest& req) {
     baseId(r, "linalg_power_iteration", "lambda");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, 2"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, 2"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -656,7 +656,7 @@ Result linalgQrAlgorithm(const TopicRequest& req) {
     baseId(r, "linalg_qr_algorithm", "lambda");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, 2"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, 2"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -741,7 +741,7 @@ Result linalgQrAlgorithm(const TopicRequest& req) {
             addStep(r, "step.title.qr_iteration",
                     Sym("A_" + std::to_string(iterations) + " = " + matText(
                             approxMatrix(Ak)) + ",   offdiag = " +
-                        numStr(finalOff, 6)),
+                        numStr(finalOff, 8)),
                     "step.note.the_qr_iteration_pushes_the_matrix_toward_triangular_form");
         }
     }
@@ -777,7 +777,7 @@ Result linalgIterative(const TopicRequest& req) {
     baseId(r, "linalg_iterative", "x");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "4, 1; 1, 3"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "4, 1; 1, 3"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -882,7 +882,7 @@ Result linalgIterative(const TopicRequest& req) {
     std::vector<Ex> xEx(n, Num(0));
     for (int i = 0; i < n; ++i) xEx[i] = approxEx(x[i]);
     r.solution = Sym("x = " + tupleText(xEx) +
-                     ",   ||A x - b|| = " + numStr(residual, 6));
+                     ",   ||A x - b|| = " + numStr(residual, 8));
     r.functions.push_back("x = " + tupleText(xEx));
     r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
@@ -1040,7 +1040,7 @@ Result linalgLp(const TopicRequest& req) {
                 "),   z = " + numStr(value, 8)),
             "step.note.the_optimum_is_attained_at_a_vertex");
     r.solution = Sym("x = (" + numStr(x[0], 6) + ", " + numStr(x[1], 6) +
-                     "),   z = " + numStr(value, 6));
+                     "),   z = " + numStr(value, 8));
     r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
@@ -1051,7 +1051,7 @@ Result linalgGame(const TopicRequest& req) {
     baseId(r, "linalg_game", "v");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "3, 0; 0, 2"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "3, 0; 0, 2"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -1116,7 +1116,7 @@ Result linalgGame(const TopicRequest& req) {
                              (1.0 - p) * (q * a[1][0] + (1.0 - q) * a[1][1]);
     addCheck(r, "check.mixed_strategies_attain_the_value",
              std::fabs(rowPayoff - value) < 1e-7, "", "",
-             "expected payoff = " + numStr(rowPayoff, 6));
+             "expected payoff = " + numStr(rowPayoff, 8));
     r.solution = Sym("value = " + numStr(value, 8) + ",   row strategy = (" +
                      numStr(p, 6) + ", " + numStr(1.0 - p, 6) +
                      "),   column strategy = (" + numStr(q, 6) + ", " +

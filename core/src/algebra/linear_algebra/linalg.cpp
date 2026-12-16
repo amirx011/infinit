@@ -92,4 +92,24 @@ Result linalgSymmetricTopic(const TopicRequest& req) {
     return linalgSymmetric(req);
 }
 
+Result linalgMatrixAddTopic(const TopicRequest& req) { return linalgMatrixAdd(req); }
+Result linalgMatrixSubtractTopic(const TopicRequest& req) { return linalgMatrixSubtract(req); }
+Result linalgMatrixScalarTopic(const TopicRequest& req) { return linalgMatrixScalar(req); }
+Result linalgMatrixMultiplyTopic(const TopicRequest& req) { return linalgMatrixMultiply(req); }
+Result linalgTransposeTopic(const TopicRequest& req) { return linalgTranspose(req); }
+Result linalgTraceTopic(const TopicRequest& req) { return linalgTrace(req); }
+Result linalgRrefTopic(const TopicRequest& req) { return linalgRref(req); }
+Result linalgGaussianTopic(const TopicRequest& req) { return linalgGaussian(req); }
+Result linalgNumericSolveTopic(const TopicRequest& req) { return linalgNumericSolve(req); }
+Result linalgNumericInverseTopic(const TopicRequest& req) { return linalgNumericInverse(req); }
+Result linalgNumericLuTopic(const TopicRequest& req) { return linalgNumericLu(req); }
+Result linalgNumericQrTopic(const TopicRequest& req) { return linalgNumericQr(req); }
+Result linalgNumericCholeskyTopic(const TopicRequest& req) { return linalgNumericCholesky(req); }
+Result linalgNumericSvdTopic(const TopicRequest& req) { return linalgNumericSvd(req); }
+Result linalgNumericEigenTopic(const TopicRequest& req) { return linalgNumericEigen(req); }
+Result linalgNumericLeastSquaresTopic(const TopicRequest& req) { return linalgNumericLeastSquares(req); }
+Result linalgNumericNormTopic(const TopicRequest& req) { return linalgNumericNorm(req); }
+Result linalgSparseSolveTopic(const TopicRequest& req) { return linalgSparseSolve(req); }
+Result linalgSparsePowerTopic(const TopicRequest& req) { return linalgSparsePower(req); }
+
 } // namespace ode

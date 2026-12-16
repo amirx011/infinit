@@ -360,6 +360,29 @@ Result linalgGame(const TopicRequest& req);
 
 Result linalgSymmetric(const TopicRequest& req);
 
+// ---------------------------------------------------------------- advanced exact & numeric
+Result linalgMatrixAdd(const TopicRequest& req);
+Result linalgMatrixSubtract(const TopicRequest& req);
+Result linalgMatrixScalar(const TopicRequest& req);
+Result linalgMatrixMultiply(const TopicRequest& req);
+Result linalgTranspose(const TopicRequest& req);
+Result linalgTrace(const TopicRequest& req);
+Result linalgRref(const TopicRequest& req);
+Result linalgGaussian(const TopicRequest& req);
+
+Result linalgNumericSolve(const TopicRequest& req);
+Result linalgNumericInverse(const TopicRequest& req);
+Result linalgNumericLu(const TopicRequest& req);
+Result linalgNumericQr(const TopicRequest& req);
+Result linalgNumericCholesky(const TopicRequest& req);
+Result linalgNumericSvd(const TopicRequest& req);
+Result linalgNumericEigen(const TopicRequest& req);
+Result linalgNumericLeastSquares(const TopicRequest& req);
+Result linalgNumericNorm(const TopicRequest& req);
+
+Result linalgSparseSolve(const TopicRequest& req);
+Result linalgSparsePower(const TopicRequest& req);
+
 } // namespace linalg_detail
 
 #if defined(__GNUC__) || defined(__clang__)

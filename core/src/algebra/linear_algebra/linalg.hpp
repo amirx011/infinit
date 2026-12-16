@@ -76,4 +76,27 @@ Result linalgGameTopic(const TopicRequest& req);
 // The spectral theorem A = Q D Q^T for a symmetric matrix.
 Result linalgSymmetricTopic(const TopicRequest& req);
 
+// Exact matrix arithmetic and elimination helpers.
+Result linalgMatrixAddTopic(const TopicRequest& req);
+Result linalgMatrixSubtractTopic(const TopicRequest& req);
+Result linalgMatrixScalarTopic(const TopicRequest& req);
+Result linalgMatrixMultiplyTopic(const TopicRequest& req);
+Result linalgTransposeTopic(const TopicRequest& req);
+Result linalgTraceTopic(const TopicRequest& req);
+Result linalgRrefTopic(const TopicRequest& req);
+Result linalgGaussianTopic(const TopicRequest& req);
+// Dense numeric linear algebra (separate from the exact symbolic path).
+Result linalgNumericSolveTopic(const TopicRequest& req);
+Result linalgNumericInverseTopic(const TopicRequest& req);
+Result linalgNumericLuTopic(const TopicRequest& req);
+Result linalgNumericQrTopic(const TopicRequest& req);
+Result linalgNumericCholeskyTopic(const TopicRequest& req);
+Result linalgNumericSvdTopic(const TopicRequest& req);
+Result linalgNumericEigenTopic(const TopicRequest& req);
+Result linalgNumericLeastSquaresTopic(const TopicRequest& req);
+Result linalgNumericNormTopic(const TopicRequest& req);
+// Sparse storage and iterative methods.
+Result linalgSparseSolveTopic(const TopicRequest& req);
+Result linalgSparsePowerTopic(const TopicRequest& req);
+
 } // namespace ode

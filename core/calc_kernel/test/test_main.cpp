@@ -833,6 +833,21 @@ int main() {
               "matrix trace");
         check(eval("rref([1,2;3,4])"), "rref([1,2;3,4])", "[[1,0],[0,1]]",
               "reduced row echelon form");
+        check(eval("matrix_add([[1,2],[3,4]], [[5,6],[7,8]])"),
+              "matrix_add([[1,2],[3,4]], [[5,6],[7,8]])",
+              "[[6,8],[10,12]]", "matrix addition");
+        check(eval("matrix_subtract([[1,2],[3,4]], [[5,6],[7,8]])"),
+              "matrix_subtract([[1,2],[3,4]], [[5,6],[7,8]])",
+              "[[-4,-4],[-4,-4]]", "matrix subtraction");
+        check(eval("matrix_scale([[1,2],[3,4]], 2)"),
+              "matrix_scale([[1,2],[3,4]], 2)", "[[2,4],[6,8]]",
+              "matrix scalar multiplication");
+        check(eval("add_matrices([[1,2],[3,4]], [[5,6],[7,8]])"),
+              "add_matrices([[1,2],[3,4]], [[5,6],[7,8]])",
+              "[[6,8],[10,12]]", "matrix addition alias");
+        check(eval("scale_matrix([[1,2],[3,4]], 2)"),
+              "scale_matrix([[1,2],[3,4]], 2)", "[[2,4],[6,8]]",
+              "matrix scaling alias");
         check(eval("solve_system([x+y=3, x-y=1],[x,y])"),
               "solve_system([x+y=3, x-y=1],[x,y])", "x=2, y=1",
               "linear system by exact elimination");

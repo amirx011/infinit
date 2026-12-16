@@ -127,7 +127,7 @@ Result linalgProjection(const TopicRequest& req) {
     baseId(r, "linalg_projection", "p");
     SMat V;
     std::string code;
-    if (!parseMatrixText(req.text("basis", "1, 0; 0, 1"), V, code, 6)) {
+    if (!parseMatrixText(req.text("basis", "1, 0; 0, 1"), V, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -206,7 +206,7 @@ Result linalgGramSchmidt(const TopicRequest& req) {
     baseId(r, "linalg_gram_schmidt", "q");
     SMat V;
     std::string code;
-    if (!parseMatrixText(req.text("vectors", "1, 0; 1, 1; 0, 1"), V, code, 6)) {
+    if (!parseMatrixText(req.text("vectors", "1, 0; 1, 1; 0, 1"), V, code, 8)) {
         failCode(r, code);
         return r;
     }

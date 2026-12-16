@@ -6,8 +6,9 @@
 # number here is lowered in the same commit.  Math, placeholder-only templates
 # and labels such as f(x) are not counted.
 #
-# fa has two entries by design: LaTeX is a proper noun, and the home entry
-# placeholder stays "Type here…" in every language (D-105).
+# fa has four entries by design: LaTeX is a proper noun, the home entry
+# placeholder stays "Type here…" in every language (D-105), and the sparse
+# solver names BiCGSTAB and GMRES are international algorithm names.
 #
 # The discrete/probability catalogue adds two entries to de/es/fr: the proper
 # nouns Pearson and Spearman, which are not translated.  French contributes two
@@ -16,8 +17,8 @@
 # German word for a matrix as well.
 # The expectation catalogue adds one more French entry: « Moments » is the
 # French word for moments and is spelled exactly as in English.
-fa	2
-de	2011
-es	1987
-fr	2017
-ru	1973
+fa	4
+de	2014
+es	1988
+fr	2019
+ru	1974

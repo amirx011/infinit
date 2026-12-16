@@ -14,12 +14,18 @@
 /// workbenches, 258–262 are the number-theory, relation and independence
 /// workbenches added by the second audit, 263 is the reactive notebook, and
 /// 264+ are the gap-fill workbenches added by the discrete/statistics/geometry
-/// plan.
+/// plan, and 275–292 are the matrix-arithmetic, dense-numerical and sparse
+/// linear-algebra workbenches.
 ///
 /// The former study-library indices are retired: 19 and 61–64, 116–125,
 /// 157–162 and 207–212. They are never routed again, and persisted start or
 /// resume values that point at them are reset on load.
-const int kLastPageIndex = 274;
+const int kLastPageIndex = 292;
+
+/// First and last of the matrix-arithmetic, dense-numerical and sparse
+/// workbenches appended after the gap-fill plan.
+const int kLinalgArithmeticPage = 275;
+const int kLinalgSparsePowerPage = 292;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -279,4 +285,22 @@ const Map<int, String> kTopicPages = <int, String>{
   272: 'prob_regression_multiple',
   273: 'geom_conic_properties',
   274: 'geom_riemann_metric',
+  275: 'linalg_matrix_add',
+  276: 'linalg_matrix_scalar',
+  277: 'linalg_matrix_multiply',
+  278: 'linalg_transpose',
+  279: 'linalg_trace',
+  280: 'linalg_rref',
+  281: 'linalg_gaussian',
+  282: 'linalg_numeric_solve',
+  283: 'linalg_numeric_inverse',
+  284: 'linalg_numeric_lu',
+  285: 'linalg_numeric_qr',
+  286: 'linalg_numeric_cholesky',
+  287: 'linalg_numeric_svd',
+  288: 'linalg_numeric_eigen',
+  289: 'linalg_numeric_least_squares',
+  290: 'linalg_numeric_norm',
+  291: 'linalg_sparse_solve',
+  292: 'linalg_sparse_power',
 };

@@ -1125,10 +1125,10 @@ and adds `assumption.generic_symbolic_pivots`.
 
 | Index | Topic id | Engine entry | Inputs |
 |---:|---|---|---|
-| 127 | `linalg_rank` | `linalgRankTopic` | `matrix` (≤4×4) |
-| 128 | `linalg_det` | `linalgDetTopic` | `matrix` (square, ≤4×4) |
-| 129 | `linalg_inverse` | `linalgInverseTopic` | `matrix` (square, ≤4×4) |
-| 130 | `linalg_lu` | `linalgLuTopic` | `matrix` (square, ≤4×4) |
+| 127 | `linalg_rank` | `linalgRankTopic` | `matrix` (≤8×8) |
+| 128 | `linalg_det` | `linalgDetTopic` | `matrix` (square, ≤8×8) |
+| 129 | `linalg_inverse` | `linalgInverseTopic` | `matrix` (square, ≤8×8) |
+| 130 | `linalg_lu` | `linalgLuTopic` | `matrix` (square, ≤8×8) |
 
 The shared entry point `linear_solve` (index 126) now uses the same symbolic
 engine (`linalgSolveTopic` in `core/src/algebra/linear_algebra/linalg.cpp`).  It keeps its old backend
@@ -1456,3 +1456,59 @@ Tests: `test_i18n_guard.py` asserts that all six catalogues have the same
 algebra section home and one article from the drawer; the article renderer is
 shared with the existing calculus and ODE articles, so `Math` rendering is
 covered by the same widget test.
+
+---
+
+## 17. Matrix arithmetic, dense numerical and sparse workbenches (pages 275–292)
+
+The advanced linear-algebra group extends the exact engine with matrix
+operations and adds two separate numerical tiers.  Symbolic and numerical
+answers never share a code path: the exact topics keep `Rational` arithmetic
+and report `integer_overflow` instead of silently widening to `double`, while
+the dense and sparse topics accept only numeric entries and certify their
+answers with residuals.
+
+| Pages | Topics | Input | Budget |
+|---|---|---|---|
+| 275–281 | `linalg_matrix_add`, `linalg_matrix_scalar`, `linalg_matrix_multiply`, `linalg_transpose`, `linalg_trace`, `linalg_rref`, `linalg_gaussian` | exact matrix text | ≤8×8 |
+| 282–290 | `linalg_numeric_solve`, `linalg_numeric_inverse`, `linalg_numeric_lu`, `linalg_numeric_qr`, `linalg_numeric_cholesky`, `linalg_numeric_svd`, `linalg_numeric_eigen`, `linalg_numeric_least_squares`, `linalg_numeric_norm` | numeric matrix text | ≤200×200 |
+| 291–292 | `linalg_sparse_solve`, `linalg_sparse_power` | `row column value` triplets, one per line or separated by `;` | ≤20 000 dimension, ≤400 000 nonzeros |
+
+Implementation notes:
+
+1. `core/src/algebra/linear_algebra/advanced.cpp` holds every new topic.
+   Exact addition, subtraction, scalar multiplication, product, transpose,
+   trace, RREF and Gauss–Jordan elimination are certified by identities
+   (`C − B = A`, `(1/c)(cA) = A`, `(AB)^T = B^T A^T`, `(A^T)^T = A`,
+   `rref(R) = R`, `A x = b`) rather than by comparing intermediate strings.
+   A zero scalar certifies `0 A = 0`; it never divides by zero.
+2. The dense tier uses handwritten algorithms: partial-pivot LU, inverse by
+   LU, Householder QR, one-sided Jacobi SVD, Cholesky, symmetric Jacobi eigen,
+   complex Hessenberg reduction plus shifted complex Givens QR for general
+   spectra, and QR least squares.  Singular LU still certifies `P A = L U`
+   with `warning.singular_matrix`; a defective matrix reports
+   `warning.matrix_defective`.
+3. The sparse tier stores triplets in CSR and runs CG, BiCGSTAB, GMRES,
+   Jacobi, Gauss–Seidel, power iteration or inverse iteration.  A refused
+   iteration clears its checks (D-021) and returns `linalg_iterative_diverged`
+   or `linalg_iterative_not_converged`.  Power iteration uses a deterministic
+   non-uniform start vector so symmetric stencils do not lock onto a
+   subdominant eigenvalue.
+4. The General Calculator exposes `matrix_add`, `matrix_subtract` and
+   `matrix_scale` (with the aliases `add_matrices`, `subtract_matrices`,
+   `scale_matrix`, `matrix_scalar`) through `workbench_bridge.cpp`; the
+   existing `matrix`, `det`, `inverse`, `rank`, `transpose`, `multiply`,
+   `rref` and `trace` actions are unchanged.
+5. Sparse text accepts both newline-separated and `;`-separated triplets so
+   the workbench field and the command line agree.  MatrixMarket files keep
+   their own line structure.
+
+Tests: `core/test/test_linear.cpp::testAdvancedLinearAlgebra` covers exact
+arithmetic, 8×8 budget edges, 9×9 refusal, dense factorization identities,
+complex and defective spectra, sparse convergence and divergence, and the
+dimension cap.  `python/tests/test_linalg_advanced.py` checks the same topics
+against SymPy and NumPy (including random 1×1–8×8 exact sweeps, dense
+factorizations, SVD/pseudoinverse, symmetric and complex eigenpairs, least
+squares, norms, and a 1000×1000 sparse Laplacian residual), while
+`test_linalg_topics.py` and `test_linalg_suite.py` keep the elementary-topic
+oracles green.

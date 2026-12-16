@@ -122,6 +122,10 @@ private:
                "product_matrix"},
               "workbench_bridge");
         r.group({"rref", "trace", "eigenvalues"}, "workbench_bridge");
+        r.add({"matrix_add", "add_matrices"}, "workbench_bridge");
+        r.add({"matrix_subtract", "subtract_matrices"}, "workbench_bridge");
+        r.add({"matrix_scale", "scale_matrix", "matrix_scalar"},
+              "workbench_bridge");
         r.add({"ode", "dsolve"}, "workbench_bridge");
         r.add({"pde"}, "workbench_bridge");
         // Exact discrete mathematics and number theory.

@@ -377,6 +377,29 @@ Matrix multiply(const Matrix& A, const Matrix& B) {
     return C;
 }
 
+Matrix addMatrices(const Matrix& A, const Matrix& B, bool subtract) {
+    if (A.empty() || B.empty() || A.size() != B.size() ||
+        A[0].size() != B[0].size()) {
+        return {};
+    }
+    Matrix C(A.size(), std::vector<Ex>(A[0].size()));
+    for (size_t i = 0; i < A.size(); ++i) {
+        for (size_t j = 0; j < A[i].size(); ++j) {
+            const Ex rhs = subtract ? ode::Mul(ode::Num(-1), B[i][j]) : B[i][j];
+            C[i][j] = detail::simplifyExact(ode::Add(A[i][j], rhs));
+        }
+    }
+    return C;
+}
+
+Matrix scaleMatrix(const Matrix& A, const Ex& scalar) {
+    Matrix C(A.size(), std::vector<Ex>(A[0].size()));
+    for (size_t i = 0; i < A.size(); ++i)
+        for (size_t j = 0; j < A[i].size(); ++j)
+            C[i][j] = detail::simplifyExact(ode::Mul(scalar, A[i][j]));
+    return C;
+}
+
 IRPtr matrixIR(const Matrix& A) {
     std::vector<IRPtr> rows;
     for (const auto& row : A) {
@@ -558,6 +581,9 @@ public:
                req.requested_action == "pde" || req.requested_action == "rref" ||
                req.requested_action == "trace" ||
                req.requested_action == "eigenvalues" ||
+               req.requested_action == "matrix_add" ||
+               req.requested_action == "matrix_subtract" ||
+               req.requested_action == "matrix_scale" ||
                req.requested_action == "solve_system";
     }
 
@@ -649,6 +675,49 @@ public:
         }
 
         if (!p.is_call) return {};
+
+        const bool scaleCall = p.call == "matrix_scale" ||
+                               p.call == "scale_matrix" ||
+                               p.call == "matrix_scalar";
+        const bool subtractCall = p.call == "matrix_subtract" ||
+                                  p.call == "subtract_matrices";
+        if (p.call == "matrix_add" || p.call == "add_matrices" ||
+            p.call == "matrix_subtract" || p.call == "subtract_matrices" ||
+            scaleCall) {
+            if (p.call_args.empty()) return {};
+            Matrix A;
+            if (!parseMatrix(p.call_args[0], &A)) return {};
+            SolveOutcome out;
+            out.handled = true;
+            out.numeric_only = false;
+            Matrix C;
+            std::string stepRule;
+            if (scaleCall) {
+                if (p.call_args.size() < 2) return {};
+                detail::ParsedInput scalar =
+                    detail::parseInput(detail::trim(p.call_args[1]), "x");
+                if (!scalar.ok) return {};
+                C = scaleMatrix(A, scalar.expr);
+                stepRule = "matrix.scale";
+            } else {
+                if (p.call_args.size() < 2) return {};
+                Matrix B;
+                if (!parseMatrix(p.call_args[1], &B)) return {};
+                C = addMatrices(A, B, subtractCall);
+                stepRule = "matrix.add";
+            }
+            if (C.empty()) {
+                out.closed_form = false;
+                out.diagnostic_code = "matrix.dimension_mismatch";
+                return out;
+            }
+            out.closed_form = true;
+            out.result_expr = matrixText(C);
+            out.result_latex = irToLatex(matrixIR(C));
+            out.result_ir = *matrixIR(C);
+            detail::addStep(out, "Matrix result", out.result_latex, stepRule);
+            return out;
+        }
 
         if (p.call == "det" || p.call == "inverse" || p.call == "rank" ||
             p.call == "transpose" || p.call == "multiply" ||

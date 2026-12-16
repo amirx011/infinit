@@ -20,7 +20,7 @@ Result linalgRank(const TopicRequest& req) {
     SMat A;
     std::string code;
     if (!parseMatrixText(req.matrixText("matrix", "1, 2, 3; 2, 4, 6; 1, 1, 1"),
-                         A, code, 6)) {
+                         A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -134,7 +134,7 @@ Result linalgDet(const TopicRequest& req) {
     baseId(r, "linalg_det", "det");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "1, 2; 3, 4"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "1, 2; 3, 4"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -180,7 +180,7 @@ Result linalgInverse(const TopicRequest& req) {
     baseId(r, "linalg_inverse", "A");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, 1"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, 1"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -350,7 +350,7 @@ Result linalgLu(const TopicRequest& req) {
     baseId(r, "linalg_lu", "L");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "4, 3; 6, 3"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "4, 3; 6, 3"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -547,7 +547,7 @@ Result linalgSpan(const TopicRequest& req) {
     baseId(r, "linalg_span", "c");
     SMat V;
     std::string code;
-    if (!parseMatrixText(req.text("vectors", "1, 0; 0, 1"), V, code, 6)) {
+    if (!parseMatrixText(req.text("vectors", "1, 0; 0, 1"), V, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -633,7 +633,7 @@ Result linalgIndependence(const TopicRequest& req) {
     baseId(r, "linalg_independence", "c");
     SMat V;
     std::string code;
-    if (!parseMatrixText(req.text("vectors", "1, 2; 2, 4"), V, code, 6)) {
+    if (!parseMatrixText(req.text("vectors", "1, 2; 2, 4"), V, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -698,7 +698,7 @@ Result linalgBasis(const TopicRequest& req) {
     SMat V;
     std::string code;
     if (!parseMatrixText(req.text("vectors", "1, 2, 3; 2, 4, 6; 1, 1, 1"), V,
-                         code, 6)) {
+                         code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -762,7 +762,7 @@ Result linalgCoordinates(const TopicRequest& req) {
     baseId(r, "linalg_coordinates", "c");
     SMat B;
     std::string code;
-    if (!parseMatrixText(req.text("basis", "1, 0; 0, 1"), B, code, 6)) {
+    if (!parseMatrixText(req.text("basis", "1, 0; 0, 1"), B, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -825,11 +825,11 @@ Result linalgChangeBasis(const TopicRequest& req) {
     baseId(r, "linalg_change_basis", "P");
     SMat B, C;
     std::string code;
-    if (!parseMatrixText(req.text("basis_b", "1, 0; 0, 1"), B, code, 6)) {
+    if (!parseMatrixText(req.text("basis_b", "1, 0; 0, 1"), B, code, 8)) {
         failCode(r, code);
         return r;
     }
-    if (!parseMatrixText(req.text("basis_c", "1, 1; 0, 1"), C, code, 6)) {
+    if (!parseMatrixText(req.text("basis_c", "1, 1; 0, 1"), C, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -885,7 +885,7 @@ Result linalgSubspace(const TopicRequest& req) {
     baseId(r, "linalg_subspace", "W");
     SMat V;
     std::string code;
-    if (!parseMatrixText(req.text("vectors", "1, 0; 0, 1"), V, code, 6)) {
+    if (!parseMatrixText(req.text("vectors", "1, 0; 0, 1"), V, code, 8)) {
         failCode(r, code);
         return r;
     }

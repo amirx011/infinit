@@ -1037,9 +1037,43 @@ static void testExtendedTopics() {
     }
 }
 
-// Phase 2 of the bug-hunt plan: 1x1–6x6 coverage, overflow, and the error
+// Phase 2 of the bug-hunt plan: 1x1–8x8 coverage, overflow, and the error
 // codes the app relies on.  Every case here was a real failure before the fix.
 static void testPhase2Regressions() {
+    // 8x8 matrices are the exact size cap and must be accepted.
+    const std::string diag8 =
+        "2, 0, 0, 0, 0, 0, 0, 0; 0, 2, 0, 0, 0, 0, 0, 0;"
+        " 0, 0, 2, 0, 0, 0, 0, 0; 0, 0, 0, 2, 0, 0, 0, 0;"
+        " 0, 0, 0, 0, 2, 0, 0, 0; 0, 0, 0, 0, 0, 2, 0, 0;"
+        " 0, 0, 0, 0, 0, 0, 2, 0; 0, 0, 0, 0, 0, 0, 0, 2";
+    {
+        Result r = solve("linalg_det", {{"matrix", diag8}});
+        expect(r.ok, "an 8x8 determinant is computed");
+        expect(toPlain(r.solution) == "det(A) = 256",
+               "the 8x8 diagonal determinant is 2^8");
+    }
+    {
+        Result r = solve("linalg_rank", {{"matrix", diag8}});
+        expect(r.ok, "the rank of an 8x8 matrix is computed");
+        expect(toPlain(r.solution).find("rank(A) = 8") != std::string::npos,
+               "an 8x8 diagonal matrix has rank 8");
+    }
+    {
+        Result r = solve("linalg_inverse", {{"matrix", diag8}});
+        expect(r.ok, "the inverse of an 8x8 matrix is computed");
+        expect(toPlain(r.solution).find("1/2") != std::string::npos,
+               "the inverse of 2I is (1/2)I for 8x8");
+    }
+    {
+        Result r = solve("linalg_lu", {{"matrix", diag8}});
+        expect(r.ok, "the LU factorisation of an 8x8 matrix is computed");
+    }
+    {
+        Result r = solve("linalg_gaussian",
+                         {{"matrix", diag8},
+                          {"rhs", "2; 2; 2; 2; 2; 2; 2; 2"}});
+        expect(r.ok && r.errorCode.empty(), "the 8x8 linear solve completes");
+    }
     // 6x6 matrices must be accepted by the exact workbenches.
     const std::string diag6 = "2, 0, 0, 0, 0, 0; 0, 2, 0, 0, 0, 0;"
                               " 0, 0, 2, 0, 0, 0; 0, 0, 0, 2, 0, 0;"
@@ -1209,6 +1243,235 @@ static void testPhase2Regressions() {
     }
 }
 
+
+static bool hasWarning(const Result& r, const std::string& code) {
+    for (const auto& w : r.warnings)
+        if (w == code) return true;
+    return false;
+}
+
+static void testAdvancedLinearAlgebra() {
+    // Exact matrix arithmetic and elimination.
+    {
+        Result r = solve("linalg_matrix_add",
+                         {{"matrix_a", "1, 2; 3, 4"},
+                          {"matrix_b", "5, 6; 7, 8"},
+                          {"operation", "add"}});
+        expect(r.ok && allChecksOk(r),
+               "matrix addition is certified by C - B = A");
+    }
+    {
+        Result r = solve("linalg_matrix_subtract",
+                         {{"matrix_a", "1, 2; 3, 4"},
+                          {"matrix_b", "5, 6; 7, 8"}});
+        expect(r.ok && allChecksOk(r),
+               "matrix subtraction is certified by C + B = A");
+        expect(toPlain(r.solution).find("-4") != std::string::npos,
+               "the subtraction result is exact");
+    }
+    {
+        Result r = solve("linalg_matrix_scalar",
+                         {{"matrix", "1, 2; 3, 4"}, {"scalar", "0"}});
+        expect(r.ok && allChecksOk(r),
+               "a zero scalar certifies 0 A = 0 instead of dividing by zero");
+    }
+    {
+        Result r = solve("linalg_matrix_scalar",
+                         {{"matrix", "1, 2; 3, 4"}, {"scalar", "-1/2"}});
+        expect(r.ok && allChecksOk(r),
+               "a rational scalar is inverted exactly in the certificate");
+    }
+    {
+        Result r = solve("linalg_matrix_multiply",
+                         {{"matrix_a", "1, 2; 3, 4"},
+                          {"matrix_b", "5, 6; 7, 8"}});
+        expect(r.ok && allChecksOk(r),
+               "matrix multiplication is certified by (AB)^T = B^T A^T");
+        expect(toPlain(r.solution).find("19") != std::string::npos &&
+                   toPlain(r.solution).find("50") != std::string::npos,
+               "the matrix product is exact");
+    }
+    {
+        Result r = solve("linalg_transpose",
+                         {{"matrix", "1, 2, 3; 4, 5, 6"}});
+        expect(r.ok && allChecksOk(r),
+               "transpose is certified by (A^T)^T = A");
+    }
+    {
+        Result r = solve("linalg_trace", {{"matrix", "1, 2; 3, 4"}});
+        expect(r.ok && allChecksOk(r) &&
+                   toPlain(r.solution) == "tr(A) = 5",
+               "the trace is 5 and transpose-invariant");
+    }
+    {
+        Result r = solve("linalg_rref",
+                         {{"matrix", "1, 2, 3; 2, 4, 6; 1, 1, 1"}});
+        expect(r.ok && allChecksOk(r),
+               "rref is certified by rref(R) = R");
+    }
+    {
+        Result r = solve("linalg_gaussian",
+                         {{"matrix", "2, 1; 1, -1"}, {"rhs", "5; 1"}});
+        expect(r.ok && allChecksOk(r),
+               "Gaussian elimination certifies A x = b");
+    }
+    {
+        Result r = solve("linalg_gaussian",
+                         {{"matrix", "1, 2, 3; 2, 4, 6"},
+                          {"rhs", "1; 2"}});
+        expect(r.ok && hasWarning(r, "warning.linear_system_infinite_solutions"),
+               "an underdetermined system reports infinite solutions");
+    }
+    {
+        Result r = solve("linalg_gaussian",
+                         {{"matrix", "1, 1; 1, 1"}, {"rhs", "1; 2"}});
+        expect(!r.ok && r.errorCode == "linalg_inconsistent_system",
+               "an inconsistent system is refused with a code");
+    }
+    {
+        std::string nine = "1,1,1,1,1,1,1,1,1";
+        std::string matrix = nine;
+        for (int i = 1; i < 9; ++i) matrix += "; " + nine;
+        Result r = solve("linalg_matrix_add",
+                         {{"matrix_a", matrix}, {"matrix_b", matrix}});
+        expect(!r.ok && r.errorCode == "linalg_too_large",
+               "a 9x9 exact matrix is refused by the 8x8 budget");
+    }
+
+    // Dense numerical topics.
+    {
+        Result r = solve("linalg_numeric_solve",
+                         {{"matrix", "4, 1; 1, 3"}, {"rhs", "1, 2"}});
+        expect(r.ok && allChecksOk(r),
+               "the dense LU solve certifies its residual");
+    }
+    {
+        Result r = solve("linalg_numeric_inverse", {{"matrix", "2, 1; 1, 1"}});
+        expect(r.ok && allChecksOk(r),
+               "the dense inverse certifies A A^{-1} = I");
+    }
+    {
+        Result r = solve("linalg_numeric_lu", {{"matrix", "4, 3; 6, 3"}});
+        expect(r.ok && allChecksOk(r) && !hasWarning(r, "warning.singular_matrix"),
+               "dense LU certifies P A = L U");
+    }
+    {
+        Result r = solve("linalg_numeric_lu", {{"matrix", "1, 1; 1, 1"}});
+        expect(r.ok && allChecksOk(r) &&
+                   hasWarning(r, "warning.singular_matrix"),
+               "singular dense LU still certifies P A = L U");
+    }
+    {
+        Result r = solve("linalg_numeric_qr",
+                         {{"matrix", "1, 1; 1, 0; 0, 1"}});
+        expect(r.ok && allChecksOk(r),
+               "dense QR certifies Q R = A and Q^T Q = I");
+    }
+    {
+        Result r = solve("linalg_numeric_qr", {{"matrix", "1, 2, 3; 4, 5, 6"}});
+        expect(!r.ok && r.errorCode == "linalg_requires_tall_matrix",
+               "a wide dense QR is refused");
+    }
+    {
+        Result r = solve("linalg_numeric_cholesky", {{"matrix", "4, 2; 2, 3"}});
+        expect(r.ok && allChecksOk(r),
+               "Cholesky certifies L L^T = A and triangularity");
+    }
+    {
+        Result r = solve("linalg_numeric_cholesky", {{"matrix", "1, 2; 2, 1"}});
+        expect(!r.ok && r.errorCode == "linalg_not_positive_definite",
+               "an indefinite matrix is refused by Cholesky");
+    }
+    {
+        Result r = solve("linalg_numeric_svd",
+                         {{"matrix", "1, 2, 3; 4, 5, 6"}});
+        expect(r.ok && allChecksOk(r),
+               "a rectangular SVD certifies reconstruction and the Penrose identity");
+    }
+    {
+        Result r = solve("linalg_numeric_svd", {{"matrix", "1, 0; 0, 0"}});
+        expect(r.ok && allChecksOk(r) &&
+                   toPlain(r.solution).find("rank = 1") != std::string::npos,
+               "a rank-one SVD zeroes the second singular value");
+    }
+    {
+        Result r = solve("linalg_numeric_eigen", {{"matrix", "2, 1; 1, 2"}});
+        expect(r.ok && allChecksOk(r),
+               "the symmetric eigen solver certifies orthonormal eigenvectors");
+    }
+    {
+        Result r = solve("linalg_numeric_eigen", {{"matrix", "0, -1; 1, 0"}});
+        expect(r.ok && allChecksOk(r) &&
+                   toPlain(r.solution).find("i") != std::string::npos,
+               "a rotation has the complex eigenvalues ±i");
+    }
+    {
+        Result r = solve("linalg_numeric_eigen", {{"matrix", "1, 1; 0, 1"}});
+        expect(r.ok && allChecksOk(r) &&
+                   hasWarning(r, "warning.matrix_defective"),
+               "a defective matrix reports its missing eigenvector");
+    }
+    {
+        Result r = solve("linalg_numeric_least_squares",
+                         {{"matrix", "1, 0; 0, 1; 1, 1"},
+                          {"rhs", "1, 2, 3"}});
+        expect(r.ok && allChecksOk(r),
+               "least squares certifies the normal equations");
+    }
+    {
+        Result r = solve("linalg_numeric_norm", {{"matrix", "1, -2; 3, 4"}});
+        expect(r.ok && allChecksOk(r),
+               "the norm bound ||A||_2 <= sqrt(||A||_1 ||A||_inf) holds");
+    }
+    {
+        Result r = solve("linalg_numeric_solve",
+                         {{"matrix", "a, 1; 1, 2"}, {"rhs", "1; 2"}});
+        expect(!r.ok && r.errorCode == "linalg_numeric_required",
+               "a symbolic entry is refused by the numeric path");
+    }
+
+    // Sparse storage and iterative methods.
+    {
+        Result r = solve("linalg_sparse_solve",
+                         {{"matrix", "1 1 4; 1 2 1; 2 1 1; 2 2 3"},
+                          {"rhs", "5, 4"}});
+        expect(r.ok && allChecksOk(r),
+               "BiCGSTAB solves a 2x2 sparse system with a residual certificate");
+    }
+    {
+        Result r = solve("linalg_sparse_solve",
+                         {{"matrix", "1 1 1; 1 2 2; 2 1 2; 2 2 1"},
+                          {"rhs", "1, 1"},
+                          {"method", "jacobi"},
+                          {"max_iter", "100"}});
+        expect(!r.ok && r.errorCode == "linalg_iterative_diverged" &&
+                   r.checks.empty(),
+               "a diverging sparse iteration is refused without a certificate");
+    }
+    {
+        Result r = solve("linalg_sparse_power",
+                         {{"matrix", "1 1 2; 1 2 1; 2 1 1; 2 2 2"}});
+        expect(r.ok && allChecksOk(r) &&
+                   toPlain(r.solution).find("lambda = 3") != std::string::npos,
+               "sparse power iteration finds the dominant eigenvalue 3");
+    }
+    {
+        Result r = solve("linalg_sparse_power",
+                         {{"matrix", "1 1 2; 1 2 1; 2 1 1; 2 2 2"},
+                          {"method", "inverse"}});
+        expect(r.ok && allChecksOk(r) &&
+                   toPlain(r.solution).find("lambda = 1") != std::string::npos,
+               "sparse inverse iteration finds the smallest eigenvalue 1");
+    }
+    {
+        Result r = solve("linalg_sparse_solve",
+                         {{"matrix", "20001 20001 1; 1 1 1"},
+                          {"rhs", "1"}});
+        expect(!r.ok && r.errorCode == "linalg_too_large",
+               "a sparse matrix over the dimension budget is refused");
+    }
+}
+
 int main() {
     testSystemTheory();
     testComplexEigen();
@@ -1222,6 +1485,7 @@ int main() {
     testApplicationTopics();
     testExtendedTopics();
     testPhase2Regressions();
+    testAdvancedLinearAlgebra();
     if (failures == 0) {
         std::cout << "all linear tests passed\n";
         return 0;

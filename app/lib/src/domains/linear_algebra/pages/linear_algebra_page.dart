@@ -129,6 +129,50 @@ class LinearAlgebraPage extends StatelessWidget {
         _Entry(155, 'topic.linalg_game.title', Icons.sports_esports_rounded),
       ],
     ),
+    _Shelf(
+      icon: Icons.calculate_rounded,
+      titleKey: 'nav.group.linalg.arithmetic',
+      entries: [
+        _Entry(275, 'topic.linalg_matrix_add.title', Icons.add_box_rounded),
+        _Entry(276, 'topic.linalg_matrix_scalar.title', Icons.exposure_rounded),
+        _Entry(277, 'topic.linalg_matrix_multiply.title', Icons.grid_view_rounded),
+        _Entry(278, 'topic.linalg_transpose.title', Icons.flip_rounded),
+        _Entry(279, 'topic.linalg_trace.title', Icons.drag_handle_rounded),
+        _Entry(280, 'topic.linalg_rref.title', Icons.table_chart_rounded),
+        _Entry(281, 'topic.linalg_gaussian.title', Icons.functions_rounded),
+      ],
+    ),
+    _Shelf(
+      icon: Icons.straighten_rounded,
+      titleKey: 'nav.group.linalg.dense_numeric',
+      entries: [
+        _Entry(282, 'topic.linalg_numeric_solve.title', Icons.calculate_rounded),
+        _Entry(283, 'topic.linalg_numeric_inverse.title', Icons.flip_rounded),
+        _Entry(284, 'topic.linalg_numeric_lu.title', Icons.call_split_rounded),
+        _Entry(285, 'topic.linalg_numeric_qr.title', Icons.qr_code_2_rounded),
+        _Entry(
+          286,
+          'topic.linalg_numeric_cholesky.title',
+          Icons.check_circle_rounded,
+        ),
+        _Entry(287, 'topic.linalg_numeric_svd.title', Icons.auto_graph_rounded),
+        _Entry(288, 'topic.linalg_numeric_eigen.title', Icons.blur_on_rounded),
+        _Entry(
+          289,
+          'topic.linalg_numeric_least_squares.title',
+          Icons.show_chart_rounded,
+        ),
+        _Entry(290, 'topic.linalg_numeric_norm.title', Icons.straighten_rounded),
+      ],
+    ),
+    _Shelf(
+      icon: Icons.hub_rounded,
+      titleKey: 'nav.group.linalg.sparse',
+      entries: [
+        _Entry(291, 'topic.linalg_sparse_solve.title', Icons.sync_rounded),
+        _Entry(292, 'topic.linalg_sparse_power.title', Icons.trending_up_rounded),
+      ],
+    ),
   ];
 
   @override

@@ -19,7 +19,7 @@ Result linalgSymmetric(const TopicRequest& req) {
     baseId(r, "linalg_symmetric", "Q");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, 2"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, 2"), A, code, 8)) {
         failCode(r, code);
         return r;
     }

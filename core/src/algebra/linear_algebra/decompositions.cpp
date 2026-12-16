@@ -369,7 +369,7 @@ Result linalgDiagonalize(const TopicRequest& req) {
     baseId(r, "linalg_diagonalize", "P");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, 2"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, 2"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -428,7 +428,7 @@ Result linalgPower(const TopicRequest& req) {
     baseId(r, "linalg_power", "A");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, 2"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, 2"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -558,7 +558,7 @@ Result linalgSolve(const TopicRequest& req) {
     SMat A;
     std::vector<Ex> b;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, -1"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "2, 1; 1, -1"), A, code, 8)) {
         failCode(r, "linear_system_bad_matrix");
         return r;
     }

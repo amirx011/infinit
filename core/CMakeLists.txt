@@ -107,6 +107,7 @@ set(ODECORE_LINEAR_SOURCES
     src/algebra/linear_algebra/games_and_spectral.cpp
     src/algebra/linear_algebra/numeric_methods.cpp
     src/algebra/linear_algebra/vector_applications.cpp
+    src/algebra/linear_algebra/advanced.cpp
 )
 set(ODECORE_DISCRETE_SOURCES
     src/discrete_mathematics/engine/combinatorics.cpp

@@ -19,7 +19,7 @@ Result linalgOrthogonalComplement(const TopicRequest& req) {
     baseId(r, "linalg_orthogonal_complement", "y");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "1, 2; 2, 4; 3, 6"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "1, 2; 2, 4; 3, 6"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -75,7 +75,7 @@ Result linalgGraph(const TopicRequest& req) {
         failCode(r, "linalg_bad_matrix");
         return r;
     }
-    if (n < 2 || n > 6) {
+    if (n < 2 || n > 8) {
         failCode(r, "linalg_too_large");
         return r;
     }
@@ -286,11 +286,11 @@ Result linalgSimilarity(const TopicRequest& req) {
     baseId(r, "linalg_similarity", "B");
     SMat A, P;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "1, 2; 3, 4"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "1, 2; 3, 4"), A, code, 8)) {
         failCode(r, code);
         return r;
     }
-    if (!parseMatrixText(req.text("change", "1, 1; 0, 1"), P, code, 6)) {
+    if (!parseMatrixText(req.text("change", "1, 1; 0, 1"), P, code, 8)) {
         failCode(r, code);
         return r;
     }
@@ -341,7 +341,7 @@ Result linalgMatrixExp(const TopicRequest& req) {
     baseId(r, "linalg_matrix_exp", "t");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "0, 1; -1, 0"), A, code, 6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "0, 1; -1, 0"), A, code, 8)) {
         failCode(r, code);
         return r;
     }

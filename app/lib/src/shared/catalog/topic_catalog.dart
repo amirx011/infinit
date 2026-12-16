@@ -1120,6 +1120,402 @@ final kTopicCatalog = <String, TopicSpec>{
       'A = [[1, 2], [3, 4]]  →  symmetric input required',
     ],
   ),
+  'linalg_matrix_add': TopicSpec(
+    id: 'linalg_matrix_add',
+    icon: Icons.add_box_rounded,
+    fields: [
+      TopicField(
+        'matrix_a',
+        labelKey: 'topic.linalg_rank.field.matrix.label',
+        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        initial: '1, 2; 3, 4',
+        matrix: true,
+      ),
+      TopicField(
+        'matrix_b',
+        labelKey: 'topic.field.matrix_b',
+        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        initial: '5, 6; 7, 8',
+        matrix: true,
+      ),
+      TopicField(
+        'operation',
+        labelKey: 'topic.linalg_matrix_add.field.operation.label',
+        initial: 'add',
+        choices: [
+          TopicChoice('add', 'topic.linalg_matrix_add.operation.add'),
+          TopicChoice('subtract', 'topic.linalg_matrix_add.operation.subtract'),
+        ],
+      ),
+    ],
+    examples: [
+      'A = [[1, 2], [3, 4]], B = [[5, 6], [7, 8]]  →  A + B',
+      'A = [[1, 2], [3, 4]], B = [[5, 6], [7, 8]]  →  A − B',
+    ],
+  ),
+  'linalg_matrix_scalar': TopicSpec(
+    id: 'linalg_matrix_scalar',
+    icon: Icons.exposure_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.linalg_rank.field.matrix.label',
+        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        initial: '1, 2; 3, 4',
+        matrix: true,
+      ),
+      TopicField(
+        'scalar',
+        labelKey: 'topic.field.scalar',
+        initial: '2',
+      ),
+    ],
+    examples: [
+      'A = [[1, 2], [3, 4]], c = 2  →  2A',
+      'A = [[1, 2], [3, 4]], c = −1/2  →  a rational multiple',
+    ],
+  ),
+  'linalg_matrix_multiply': TopicSpec(
+    id: 'linalg_matrix_multiply',
+    icon: Icons.grid_view_rounded,
+    fields: [
+      TopicField(
+        'matrix_a',
+        labelKey: 'topic.linalg_rank.field.matrix.label',
+        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        initial: '1, 2; 3, 4',
+        matrix: true,
+      ),
+      TopicField(
+        'matrix_b',
+        labelKey: 'topic.field.matrix_b',
+        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        initial: '5, 6; 7, 8',
+        matrix: true,
+      ),
+    ],
+    examples: [
+      'A = [[1, 2], [3, 4]], B = [[5, 6], [7, 8]]  →  AB',
+      'A = [[1, 2, 3]], B = [[1], [2], [3]]  →  a 1×1 product',
+    ],
+  ),
+  'linalg_transpose': TopicSpec(
+    id: 'linalg_transpose',
+    icon: Icons.flip_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.linalg_rank.field.matrix.label',
+        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        initial: '1, 2, 3; 4, 5, 6',
+        matrix: true,
+      ),
+    ],
+    examples: [
+      'A = [[1, 2, 3], [4, 5, 6]]  →  Aᵀ',
+      'A = [[1, 2], [3, 4]]  →  the transpose of a square matrix',
+    ],
+  ),
+  'linalg_trace': TopicSpec(
+    id: 'linalg_trace',
+    icon: Icons.drag_handle_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.linalg_rank.field.matrix.label',
+        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        initial: '1, 2; 3, 4',
+        matrix: true,
+      ),
+    ],
+    examples: [
+      'A = [[1, 2], [3, 4]]  →  tr(A) = 5',
+      'A = [[a, b], [c, d]]  →  tr(A) = a + d',
+    ],
+  ),
+  'linalg_rref': TopicSpec(
+    id: 'linalg_rref',
+    icon: Icons.table_chart_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.linalg_rank.field.matrix.label',
+        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        initial: '1, 2, 3; 2, 4, 6; 1, 1, 1',
+        matrix: true,
+      ),
+    ],
+    examples: [
+      'A = [[1, 2, 3], [2, 4, 6], [1, 1, 1]]  →  rref(A)',
+      'A = [[1, 2], [3, 4]]  →  the identity',
+    ],
+  ),
+  'linalg_gaussian': TopicSpec(
+    id: 'linalg_gaussian',
+    icon: Icons.functions_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.linalg_rank.field.matrix.label',
+        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        initial: '2, 1; 1, -1',
+        matrix: true,
+      ),
+      TopicField(
+        'rhs',
+        labelKey: 'topic.linalg_least_squares.field.rhs.label',
+        hintKey: 'topic.linalg_least_squares.field.rhs.hint',
+        initial: '5; 1',
+        matrix: true,
+      ),
+    ],
+    examples: [
+      'A = [[2, 1], [1, −1]], b = [5, 1]  →  x = (2, 1)',
+      'A = [[1, 1], [1, 1]], b = [1, 2]  →  no solution',
+    ],
+  ),
+  'linalg_numeric_solve': TopicSpec(
+    id: 'linalg_numeric_solve',
+    icon: Icons.calculate_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.matrix_numeric',
+        hintKey: 'topic.field.matrix_numeric.hint',
+        initial: '4, 1; 1, 3',
+      ),
+      TopicField(
+        'rhs',
+        labelKey: 'topic.linalg_least_squares.field.rhs.label',
+        hintKey: 'topic.linalg_least_squares.field.rhs.hint',
+        initial: '1; 2',
+      ),
+    ],
+    examples: [
+      'A = [[4, 1], [1, 3]], b = (1, 2)  →  a dense LU solve',
+      'A 200×200  →  the same residual certificate at scale',
+    ],
+  ),
+  'linalg_numeric_inverse': TopicSpec(
+    id: 'linalg_numeric_inverse',
+    icon: Icons.flip_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.matrix_numeric',
+        hintKey: 'topic.field.matrix_numeric.hint',
+        initial: '2, 1; 1, 1',
+      ),
+    ],
+    examples: [
+      'A = [[2, 1], [1, 1]]  →  A⁻¹',
+      'A = [[1, 1], [1, 1]]  →  singular',
+    ],
+  ),
+  'linalg_numeric_lu': TopicSpec(
+    id: 'linalg_numeric_lu',
+    icon: Icons.call_split_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.matrix_numeric',
+        hintKey: 'topic.field.matrix_numeric.hint',
+        initial: '4, 3; 6, 3',
+      ),
+    ],
+    examples: [
+      'A = [[4, 3], [6, 3]]  →  PA = LU',
+      'A = [[0, 1], [1, 0]]  →  a row swap',
+    ],
+  ),
+  'linalg_numeric_qr': TopicSpec(
+    id: 'linalg_numeric_qr',
+    icon: Icons.qr_code_2_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.matrix_numeric',
+        hintKey: 'topic.field.matrix_numeric.hint',
+        initial: '1, 1; 1, 0; 0, 1',
+      ),
+    ],
+    examples: [
+      'A = [[1, 1], [1, 0], [0, 1]]  →  Q R',
+      'A 200×50  →  a tall dense factorization',
+    ],
+  ),
+  'linalg_numeric_cholesky': TopicSpec(
+    id: 'linalg_numeric_cholesky',
+    icon: Icons.check_circle_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.matrix_numeric',
+        hintKey: 'topic.field.matrix_numeric.hint',
+        initial: '4, 2; 2, 3',
+      ),
+    ],
+    examples: [
+      'A = [[4, 2], [2, 3]]  →  A = L Lᵀ',
+      'A = [[1, 2], [2, 1]]  →  not positive definite',
+    ],
+  ),
+  'linalg_numeric_svd': TopicSpec(
+    id: 'linalg_numeric_svd',
+    icon: Icons.auto_graph_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.matrix_numeric',
+        hintKey: 'topic.field.matrix_numeric.hint',
+        initial: '3, 0; 0, 2',
+      ),
+    ],
+    examples: [
+      'A = [[3, 0], [0, 2]]  →  σ = 3, 2',
+      'A = [[1, 2, 3], [4, 5, 6]]  →  a rectangular SVD',
+    ],
+  ),
+  'linalg_numeric_eigen': TopicSpec(
+    id: 'linalg_numeric_eigen',
+    icon: Icons.blur_on_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.matrix_numeric',
+        hintKey: 'topic.field.matrix_numeric.hint',
+        initial: '2, 1; 1, 2',
+      ),
+    ],
+    examples: [
+      'A = [[2, 1], [1, 2]]  →  λ = 3, 1',
+      'A = [[0, −1], [1, 0]]  →  λ = ±i',
+    ],
+  ),
+  'linalg_numeric_least_squares': TopicSpec(
+    id: 'linalg_numeric_least_squares',
+    icon: Icons.show_chart_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.matrix_numeric',
+        hintKey: 'topic.field.matrix_numeric.hint',
+        initial: '1, 0; 0, 1; 1, 1',
+      ),
+      TopicField(
+        'rhs',
+        labelKey: 'topic.linalg_least_squares.field.rhs.label',
+        hintKey: 'topic.linalg_least_squares.field.rhs.hint',
+        initial: '1; 2; 3',
+      ),
+    ],
+    examples: [
+      'A = [[1, 0], [0, 1], [1, 1]], b = (1, 2, 3)  →  the least-squares fit',
+      'A 200×20  →  an overdetermined system at scale',
+    ],
+  ),
+  'linalg_numeric_norm': TopicSpec(
+    id: 'linalg_numeric_norm',
+    icon: Icons.straighten_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.matrix_numeric',
+        hintKey: 'topic.field.matrix_numeric.hint',
+        initial: '1, -2; 3, 4',
+      ),
+    ],
+    examples: [
+      'A = [[1, −2], [3, 4]]  →  ‖A‖₁ = 6, ‖A‖∞ = 7',
+      'A = [[2, 0], [0, 1]]  →  cond₂ = 2',
+    ],
+  ),
+  'linalg_sparse_solve': TopicSpec(
+    id: 'linalg_sparse_solve',
+    icon: Icons.sync_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.sparse_matrix',
+        hintKey: 'topic.field.sparse_matrix.hint',
+        initial: '1 1 4; 1 2 1; 2 1 1; 2 2 3',
+      ),
+      TopicField(
+        'rhs',
+        labelKey: 'topic.linalg_least_squares.field.rhs.label',
+        hintKey: 'topic.linalg_least_squares.field.rhs.hint',
+        initial: '5; 4',
+      ),
+      TopicField(
+        'method',
+        labelKey: 'topic.linalg_iterative.field.method.label',
+        initial: 'bicgstab',
+        choices: [
+          TopicChoice('cg', 'topic.linalg_sparse.method.cg'),
+          TopicChoice('bicgstab', 'topic.linalg_sparse.method.bicgstab'),
+          TopicChoice('gmres', 'topic.linalg_sparse.method.gmres'),
+          TopicChoice('jacobi', 'topic.linalg_iterative.method.jacobi'),
+          TopicChoice(
+            'gauss_seidel',
+            'topic.linalg_iterative.method.gauss_seidel',
+          ),
+        ],
+      ),
+      TopicField(
+        'max_iter',
+        labelKey: 'topic.field.max_iter',
+        initial: '2000',
+        numeric: true,
+      ),
+      TopicField(
+        'tol',
+        labelKey: 'topic.field.tolerance',
+        initial: '1e-8',
+        numeric: true,
+      ),
+    ],
+    examples: [
+      'A = [[4, 1], [1, 3]], b = (5, 4)  →  BiCGSTAB',
+      'A 1000×1000 Laplacian  →  a sparse iterative solve',
+    ],
+  ),
+  'linalg_sparse_power': TopicSpec(
+    id: 'linalg_sparse_power',
+    icon: Icons.trending_up_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.sparse_matrix',
+        hintKey: 'topic.field.sparse_matrix.hint',
+        initial: '1 1 2; 1 2 1; 2 1 1; 2 2 2',
+      ),
+      TopicField(
+        'method',
+        labelKey: 'topic.linalg_iterative.field.method.label',
+        initial: 'power',
+        choices: [
+          TopicChoice('power', 'topic.linalg_sparse_power.method.power'),
+          TopicChoice('inverse', 'topic.linalg_sparse_power.method.inverse'),
+        ],
+      ),
+      TopicField(
+        'max_iter',
+        labelKey: 'topic.field.max_iter',
+        initial: '1000',
+        numeric: true,
+      ),
+      TopicField(
+        'tol',
+        labelKey: 'topic.field.tolerance',
+        initial: '1e-8',
+        numeric: true,
+      ),
+    ],
+    examples: [
+      'A = [[2, 1], [1, 2]]  →  λ = 3',
+      'A 1000×1000 stencil  →  the dominant eigenpair',
+    ],
+  ),
   'matrix_eigen': TopicSpec(
     id: 'matrix_eigen',
     icon: Icons.grid_4x4_rounded,

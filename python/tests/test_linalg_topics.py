@@ -340,6 +340,34 @@ def test_inconsistent_system_is_coded(engine: Engine) -> None:
     assert response["error_code"] == "linear_system_inconsistent"
 
 
+# ---------------------------------------------------------------- exact size cap
+def test_exact_eight_by_eight_is_supported(engine: Engine) -> None:
+    matrix = sympy.diag(*([2] * 8))
+    text = _request_text(matrix)
+    response = topic(engine, "linalg_det", matrix=text)
+    assert response["ok"], response
+    assert _after_equals(response["solution"]["plain"]) == "256"
+    assert _checks_ok(response)
+
+    response = topic(engine, "linalg_rank", matrix=text)
+    assert response["ok"], response
+    assert response["solution"]["plain"] == "rank(A) = 8,  nullity(A) = 0"
+
+    response = topic(engine, "linalg_inverse", matrix=text)
+    assert response["ok"], response
+    assert sympy.simplify(matrix * _inverse(response["solution"]["plain"]) - sympy.eye(8)) == sympy.zeros(8)
+    assert _checks_ok(response)
+
+    response = topic(engine, "linalg_lu", matrix=text)
+    assert response["ok"], response
+    assert _checks_ok(response)
+
+    response = topic(engine, "linalg_gaussian", matrix=text, rhs="; ".join(["2"] * 8))
+    assert response["ok"], response
+    assert _checks_ok(response)
+    assert "x = (1, 1, 1, 1, 1, 1, 1, 1)" in response["solution"]["plain"]
+
+
 # ---------------------------------------------------------------- invalid input
 @pytest.mark.parametrize(
     "topic_id,params,code",
@@ -351,12 +379,13 @@ def test_inconsistent_system_is_coded(engine: Engine) -> None:
         ("linalg_inverse", {"matrix": "1, 2, 3; 4, 5, 6"}, "linalg_not_square"),
         ("linalg_lu", {"matrix": "1, 2, 3; 4, 5, 6"}, "linalg_not_square"),
         (
-            # Six by six is exact and supported; seven by seven is the cap.
+            # Eight by eight is exact and supported; nine by nine exceeds the cap.
             "linalg_det",
-            {"matrix": "1, 2, 3, 4, 5, 6, 7; 8, 9, 10, 11, 12, 13, 14; "
-                       "1, 1, 1, 1, 1, 1, 1; 2, 2, 2, 2, 2, 2, 2; "
-                       "3, 3, 3, 3, 3, 3, 3; 4, 4, 4, 4, 4, 4, 4; "
-                       "5, 5, 5, 5, 5, 5, 5"},
+            {"matrix": "1, 2, 3, 4, 5, 6, 7, 8, 9; 8, 9, 10, 11, 12, 13, 14, 15, 16; "
+                       "1, 1, 1, 1, 1, 1, 1, 1, 1; 2, 2, 2, 2, 2, 2, 2, 2, 2; "
+                       "3, 3, 3, 3, 3, 3, 3, 3, 3; 4, 4, 4, 4, 4, 4, 4, 4, 4; "
+                       "5, 5, 5, 5, 5, 5, 5, 5, 5; 6, 6, 6, 6, 6, 6, 6, 6, 6; "
+                       "7, 7, 7, 7, 7, 7, 7, 7, 7"},
             "linalg_too_large",
         ),
         (
