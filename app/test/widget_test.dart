@@ -131,7 +131,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('infinit'), findsOneWidget);
-    expect(find.text('Type here…'), findsOneWidget);
+    expect(find.text('Type here…'), findsNothing);
+    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.text('Run all'), findsOneWidget);
     expect(find.text('Areas'), findsOneWidget);
     expect(find.text('Examples'), findsWidgets);
     expect(find.text('Differential equations'), findsWidgets);
@@ -180,16 +182,15 @@ void main() {
     expect(find.text('Solve anything'), findsNothing);
   });
 
-  testWidgets('solves any problem from the home ask bar', (tester) async {
+  testWidgets('solves any problem from the home notebook', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('Type here…'));
-    await tester.pumpAndSettle();
     expect(find.text('Notebook'), findsWidgets);
+    expect(find.text('Type here…'), findsNothing);
 
     await tester.enterText(find.byType(TextField).first, 'x^2 - 4 = 0');
     await tester.tap(find.byTooltip('Evaluate this cell'));
@@ -207,8 +208,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('Type here…'));
-    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '[[1, 2], [3, 4]]');
     await tester.tap(find.byTooltip('Evaluate this cell'));
     await _awaitEngine(tester, find.text('Out [1]'));
@@ -1176,13 +1175,14 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Type here…'), findsOneWidget);
+    expect(find.text('Type here…'), findsNothing);
+    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
     expect(find.text('شاخه‌ها'), findsOneWidget);
     expect(find.byKey(const ValueKey('nav-side')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Persian keeps the typing prompt physically left to right', (
+  testWidgets('Persian keeps the home notebook cell editor left to right', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1800));
@@ -1192,20 +1192,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    final row = tester.widget<Row>(
-      find.byKey(const ValueKey('ask-hero-prompt-row')),
-    );
-    expect(row.textDirection, TextDirection.ltr);
-
-    final align = tester.widget<Align>(
-      find
-          .ancestor(of: find.text('Type here…'), matching: find.byType(Align))
-          .first,
-    );
-    expect(align.alignment, Alignment.centerLeft);
-
-    await tester.tap(find.text('Type here…'));
-    await tester.pumpAndSettle();
+    expect(find.text('Type here…'), findsNothing);
     expect(
       tester.widget<TextField>(find.byType(TextField).first).textDirection,
       TextDirection.ltr,

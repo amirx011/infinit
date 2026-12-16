@@ -185,12 +185,18 @@ class _LibraryCard extends StatelessWidget {
 class _HomePage extends StatelessWidget {
   const _HomePage({
     required this.l10n,
+    required this.engine,
+    this.engineError,
+    this.store,
     required this.onOpen,
     required this.onScan,
     required this.onSaved,
   });
 
   final L10n l10n;
+  final NativeEngine? engine;
+  final String? engineError;
+  final NotebookStore? store;
   final void Function(int index, {String? seed, Map<String, String>? fields})
   onOpen;
   final ValueChanged<ScanSource> onScan;
@@ -204,11 +210,18 @@ class _HomePage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // One primary action. Everything below is a shortcut into the same
-        // notebook cell, never a second way of entering a problem.
-        _AskHero(
+        // The notebook is the home workspace: the first cell is ready to
+        // type in without opening a separate screen first.
+        NotebookPage(
+          key: const ValueKey('home-notebook'),
+          engine: engine,
+          engineError: engineError,
           l10n: l,
-          onType: () => onOpen(kNotebookPage),
+          store: store,
+        ),
+        const SizedBox(height: 18),
+        _HomeActions(
+          l10n: l,
           onScan: () => onScan(ScanSource.camera),
           onWrite: () => onScan(ScanSource.ink),
           onUpload: () => onScan(ScanSource.gallery),
@@ -249,23 +262,16 @@ class _HomePage extends StatelessWidget {
   }
 }
 
-/// The home entry: one card that starts a problem three ways.
-///
-/// The old bar was one 62 dp row with three unlabeled icon buttons. Scan and
-/// write looked like decorations, and the entry to a math app was the least
-/// legible thing on its first screen. The prompt is now the primary target and
-/// the two hands-on paths carry their names.
-class _AskHero extends StatelessWidget {
-  const _AskHero({
+/// Secondary input paths for a notebook cell: scan, handwrite or upload.
+class _HomeActions extends StatelessWidget {
+  const _HomeActions({
     required this.l10n,
-    required this.onType,
     required this.onScan,
     required this.onWrite,
     required this.onUpload,
   });
 
   final L10n l10n;
-  final VoidCallback onType;
   final VoidCallback onScan;
   final VoidCallback onWrite;
   final VoidCallback onUpload;
@@ -273,84 +279,6 @@ class _AskHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final prompt = Semantics(
-      button: true,
-      label: l10n.t('ui.ask_hint'),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onType,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              OdeSpace.lg,
-              18,
-              OdeSpace.md,
-              18,
-            ),
-            child: Row(
-              key: const ValueKey('ask-hero-prompt-row'),
-              // The entry prompt is an English typing target in every
-              // language, so it keeps a physical left-to-right layout even
-              // when the surrounding app switches to Persian RTL.
-              textDirection: TextDirection.ltr,
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: c.accentSoft,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.functions_rounded,
-                    size: 23,
-                    color: c.accent,
-                  ),
-                ),
-                const SizedBox(width: OdeSpace.md),
-                Expanded(
-                  child: Align(
-                    // Physical left, not AlignmentDirectional: in Persian the
-                    // placeholder must not jump to the right edge.
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      l10n.t('ui.ask_hint'),
-                      // One English placeholder in every language: the field
-                      // is a typing target first, and the two labelled
-                      // actions below already name scan and write.
-                      textDirection: TextDirection.ltr,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: c.text,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    final scan = _PathAction(
-      icon: Icons.photo_camera_outlined,
-      label: l10n.t('ui.ask_scan'),
-      onTap: onScan,
-    );
-    final write = _PathAction(
-      icon: Icons.draw_outlined,
-      label: l10n.t('ui.ask_write'),
-      onTap: onWrite,
-    );
-    final upload = _PathAction(
-      icon: Icons.image_outlined,
-      label: l10n.t('ui.ask_upload'),
-      onTap: onUpload,
-    );
     return Container(
       decoration: BoxDecoration(
         color: c.card,
@@ -358,51 +286,36 @@ class _AskHero extends StatelessWidget {
         border: Border.all(color: c.line, width: 1.2),
       ),
       clipBehavior: Clip.antiAlias,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // A wide window gets one command bar; the labels are still the
-          // primary affordance, so scan, write and upload never shrink back to
-          // icons. The three actions are compact so the prompt keeps the room.
-          if (constraints.maxWidth >= 720) {
-            return IntrinsicHeight(
-              child: Row(
-                // Keep the English physical order in every locale: prompt on
-                // the left, scan/write/upload on the right.
-                textDirection: TextDirection.ltr,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: prompt),
-                  VerticalDivider(color: c.line, width: 1),
-                  SizedBox(width: 104, child: scan),
-                  VerticalDivider(color: c.line, width: 1),
-                  SizedBox(width: 104, child: write),
-                  VerticalDivider(color: c.line, width: 1),
-                  SizedBox(width: 104, child: upload),
-                ],
+      child: IntrinsicHeight(
+        child: Row(
+          textDirection: TextDirection.ltr,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _PathAction(
+                icon: Icons.photo_camera_outlined,
+                label: l10n.t('ui.ask_scan'),
+                onTap: onScan,
               ),
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              prompt,
-              Divider(color: c.line, height: 1),
-              IntrinsicHeight(
-                child: Row(
-                  textDirection: TextDirection.ltr,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: scan),
-                    VerticalDivider(color: c.line, width: 1),
-                    Expanded(child: write),
-                    VerticalDivider(color: c.line, width: 1),
-                    Expanded(child: upload),
-                  ],
-                ),
+            ),
+            VerticalDivider(color: c.line, width: 1),
+            Expanded(
+              child: _PathAction(
+                icon: Icons.draw_outlined,
+                label: l10n.t('ui.ask_write'),
+                onTap: onWrite,
               ),
-            ],
-          );
-        },
+            ),
+            VerticalDivider(color: c.line, width: 1),
+            Expanded(
+              child: _PathAction(
+                icon: Icons.image_outlined,
+                label: l10n.t('ui.ask_upload'),
+                onTap: onUpload,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

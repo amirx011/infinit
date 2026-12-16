@@ -281,7 +281,11 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                   IconButton(
                     icon: const Icon(Icons.play_arrow_rounded, size: 20),
                     tooltip: l.t('ui.editor_evaluate'),
-                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
+                    ),
                     onPressed: widget.controller.canRun ? _run : null,
                   )
                 else
@@ -297,14 +301,18 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                           ? 'ui.notebook_preview_markdown'
                           : 'ui.notebook_edit_markdown',
                     ),
-                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
+                    ),
                     onPressed: () =>
                         showEditor ? _focus.unfocus() : _focus.requestFocus(),
                   ),
                 PopupMenuButton<_CellMenu>(
                   tooltip: l.t('ui.notebook_cell_type'),
                   icon: const Icon(Icons.more_vert_rounded, size: 18),
-                  padding: EdgeInsets.zero,
+                  padding: const EdgeInsets.all(15),
                   onSelected: _onMenu,
                   itemBuilder: (context) => [
                     CheckedPopupMenuItem(
@@ -441,7 +449,6 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                   for (final template in _templates)
                     ActionChip(
                       label: Text(template.label),
-                      visualDensity: VisualDensity.compact,
                       onPressed: () =>
                           _insertTemplate(template.insert, template.back),
                     ),

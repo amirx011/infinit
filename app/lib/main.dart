@@ -646,6 +646,9 @@ class HomeScreenState extends State<HomeScreen> {
     if (group == null) {
       return _HomePage(
         l10n: l10n,
+        engine: _engine,
+        engineError: _engineError,
+        store: widget.notebookStore,
         onOpen: _open,
         onScan: _scanFromHome,
         onSaved: () => _open(kSavedPage),
@@ -1028,6 +1031,9 @@ class HomeScreenState extends State<HomeScreen> {
       default:
         return _HomePage(
           l10n: l10n,
+          engine: _engine,
+          engineError: _engineError,
+          store: widget.notebookStore,
           onOpen: _open,
           onScan: _scanFromHome,
           onSaved: () => _open(kSavedPage),

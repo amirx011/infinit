@@ -791,7 +791,9 @@ class _NotebookPageState extends State<NotebookPage> {
               ),
             ],
             const SizedBox(height: 12),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 TextButton.icon(
                   onPressed: _showVariables,
