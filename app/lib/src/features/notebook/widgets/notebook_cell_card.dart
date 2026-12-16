@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../shared/editor/math_editor_controller.dart';
+import '../../../shared/editor/math_editor_view.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/ui/design.dart';
@@ -41,6 +43,10 @@ class NotebookCellCard extends StatefulWidget {
 class _NotebookCellCardState extends State<NotebookCellCard> {
   late final TextEditingController _source;
   late final FocusNode _focus;
+  late final MathEditorController _mathController;
+  late final FocusNode _mathFocus;
+  bool _mathMode = false;
+  bool _syncingFromMath = false;
   Timer? _debounce;
   int _previewGeneration = 0;
   ExView? _preview;
@@ -74,6 +80,9 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
     _source = TextEditingController(text: widget.cell.source);
     _focus = FocusNode();
     _focus.addListener(_onFocusChanged);
+    _mathController = MathEditorController()..addListener(_onMathChanged);
+    _mathFocus = FocusNode();
+    _mathFocus.addListener(_onFocusChanged);
     _maybeFocus();
   }
 
@@ -85,6 +94,13 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
         text: widget.cell.source,
         selection: TextSelection.collapsed(offset: widget.cell.source.length),
       );
+      if (_mathMode) _reloadMathTree(widget.cell.source);
+    }
+    if (widget.cell.isMarkdown && _mathMode) {
+      _mathMode = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _mathFocus.unfocus();
+      });
     }
     if (oldWidget.l10n.code != widget.l10n.code) {
       _preview = null;
@@ -99,6 +115,10 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       widget.controller.consumeFocusRequest(widget.cell.id);
+      if (_mathMode) {
+        _mathFocus.requestFocus();
+        return;
+      }
       _focus.requestFocus();
       _source.selection = TextSelection.collapsed(offset: _source.text.length);
     });
@@ -108,16 +128,82 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
   void dispose() {
     _debounce?.cancel();
     _focus.removeListener(_onFocusChanged);
+    _mathFocus.removeListener(_onFocusChanged);
+    _mathController.removeListener(_onMathChanged);
     _source.dispose();
     _focus.dispose();
+    _mathFocus.dispose();
+    _mathController.dispose();
     super.dispose();
   }
 
-  void _onFocusChanged() => setState(() {});
+  void _onFocusChanged() {
+    if (mounted) setState(() {});
+  }
 
   void _onChanged(String value) {
     widget.controller.updateSource(widget.cell.id, value);
     if (!widget.cell.isMarkdown) _schedulePreview();
+  }
+
+  void _reloadMathTree(String text) {
+    _syncingFromMath = true;
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      _mathController.clear();
+    } else {
+      _mathController.loadFromCanonical(trimmed);
+    }
+    _syncingFromMath = false;
+  }
+
+  /// The 2D tree is the source of truth while its mode is active; every edit
+  /// writes its canonical reading back so the cell, preview and run button
+  /// always see the same expression.
+  void _onMathChanged() {
+    if (_syncingFromMath || !_mathMode || !mounted) return;
+    final canonical = _mathController.canonicalText;
+    if (canonical == _source.text) return;
+    _source.value = TextEditingValue(
+      text: canonical,
+      selection: TextSelection.collapsed(offset: canonical.length),
+    );
+    widget.controller.updateSource(widget.cell.id, canonical);
+  }
+
+  void _setSource(String text) {
+    _source.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    widget.controller.updateSource(widget.cell.id, text);
+    if (_mathMode) _reloadMathTree(text);
+  }
+
+  void _toggleMathMode() {
+    if (widget.cell.isMarkdown) return;
+    final next = !_mathMode;
+    if (next) _reloadMathTree(_source.text);
+    setState(() => _mathMode = next);
+    if (next) {
+      _schedulePreview();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _mathMode) _mathFocus.requestFocus();
+      });
+    } else {
+      _schedulePreview();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_mathMode) _focus.requestFocus();
+      });
+    }
+  }
+
+  void _runFromMathEditor() {
+    if (HardwareKeyboard.instance.isShiftPressed) {
+      _runAndAdvance();
+    } else {
+      _run();
+    }
   }
 
   /// A debounced display preview.  It never solves: `mode: "format"` only
@@ -225,20 +311,12 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
   }
 
   void _useAmbiguity(String expression) {
-    _source.value = TextEditingValue(
-      text: expression,
-      selection: TextSelection.collapsed(offset: expression.length),
-    );
-    widget.controller.updateSource(widget.cell.id, expression);
+    _setSource(expression);
     _run();
   }
 
   void _useExample(String example) {
-    _source.value = TextEditingValue(
-      text: example,
-      selection: TextSelection.collapsed(offset: example.length),
-    );
-    widget.controller.updateSource(widget.cell.id, example);
+    _setSource(example);
     _run();
   }
 
@@ -374,6 +452,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
             groupId: widget.cell.id,
             onTapOutside: (_) {
               if (_focus.hasFocus) _focus.unfocus();
+              if (_mathFocus.hasFocus) _mathFocus.unfocus();
             },
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -405,39 +484,75 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                         ): _moveDown,
                       },
                       child: Padding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          14,
-                          8,
-                          14,
-                          4,
-                        ),
-                        child: TextField(
-                          controller: _source,
-                          focusNode: _focus,
-                          groupId: widget.cell.id,
-                          maxLines: null,
-                          minLines: 1,
-                          keyboardType: TextInputType.multiline,
-                          textDirection: isMarkdown
-                              ? l.direction
-                              : TextDirection.ltr,
-                          textAlign: isMarkdown && l.isRtl
-                              ? TextAlign.right
-                              : TextAlign.left,
-                          style: isMarkdown
-                              ? _mono.copyWith(fontSize: 13.5)
-                              : _mono,
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            isDense: true,
-                            hintText: l.t(
-                              isMarkdown
-                                  ? 'ui.notebook_markdown_hint'
-                                  : 'ui.notebook_cell_hint',
+                        padding: !isMarkdown && _mathMode
+                            ? const EdgeInsetsDirectional.fromSTEB(8, 8, 8, 4)
+                            : const EdgeInsetsDirectional.fromSTEB(
+                                14,
+                                8,
+                                14,
+                                4,
+                              ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: !isMarkdown && _mathMode
+                                  ? MathEditorView(
+                                      controller: _mathController,
+                                      focusNode: _mathFocus,
+                                      onSubmitted: _runFromMathEditor,
+                                      fontSize: 19,
+                                    )
+                                  : TextField(
+                                      controller: _source,
+                                      focusNode: _focus,
+                                      groupId: widget.cell.id,
+                                      maxLines: null,
+                                      minLines: 1,
+                                      keyboardType: TextInputType.multiline,
+                                      textDirection: isMarkdown
+                                          ? l.direction
+                                          : TextDirection.ltr,
+                                      textAlign: isMarkdown && l.isRtl
+                                          ? TextAlign.right
+                                          : TextAlign.left,
+                                      style: isMarkdown
+                                          ? _mono.copyWith(fontSize: 13.5)
+                                          : _mono,
+                                      decoration: InputDecoration(
+                                        border: InputBorder.none,
+                                        isDense: true,
+                                        hintText: l.t(
+                                          isMarkdown
+                                              ? 'ui.notebook_markdown_hint'
+                                              : 'ui.notebook_cell_hint',
+                                        ),
+                                        hintStyle: _mono.copyWith(
+                                          color: c.muted,
+                                        ),
+                                      ),
+                                      onChanged: _onChanged,
+                                    ),
                             ),
-                            hintStyle: _mono.copyWith(color: c.muted),
-                          ),
-                          onChanged: _onChanged,
+                            if (!isMarkdown)
+                              IconButton(
+                                icon: Icon(
+                                  _mathMode
+                                      ? Icons.keyboard_alt_outlined
+                                      : Icons.functions_rounded,
+                                  size: 19,
+                                ),
+                                tooltip: l.t(
+                                  _mathMode ? 'ui.editor_text' : 'ui.editor_2d',
+                                ),
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 48,
+                                  height: 48,
+                                ),
+                                onPressed: _toggleMathMode,
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -460,6 +575,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                     ),
                   ),
                 if (!isMarkdown &&
+                    !_mathMode &&
                     _preview != null &&
                     _previewFor == _source.text.trim()) ...[
                   Padding(
@@ -480,7 +596,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                     ),
                   ),
                 ],
-                if (!isMarkdown && _ambiguities.isNotEmpty)
+                if (!isMarkdown && !_mathMode && _ambiguities.isNotEmpty)
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 6),
                     child: Wrap(
@@ -506,6 +622,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                     ),
                   ),
                 if (!isMarkdown &&
+                    !_mathMode &&
                     (_focus.hasFocus || _source.text.trim().isEmpty))
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 10, 6),

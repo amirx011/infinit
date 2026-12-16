@@ -9,6 +9,7 @@ import 'package:infinit/src/features/notebook/model/kernel_result.dart';
 import 'package:infinit/src/features/notebook/pages/notebook_page.dart';
 import 'package:infinit/src/features/notebook/widgets/notebook_result_view.dart';
 import 'package:infinit/src/shared/charts/charts.dart';
+import 'package:infinit/src/shared/editor/math_editor_view.dart';
 import 'package:infinit/src/shared/models/models.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
 
@@ -631,6 +632,59 @@ void main() {
       );
     },
   );
+
+  testWidgets('a code cell toggles to the 2D math editor and back', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page(engine: NativeEngine.instance));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'x^2');
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('2D editor'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MathEditorView), findsOneWidget);
+    expect(find.byTooltip('Text input'), findsOneWidget);
+
+    // Viewing the tree without editing keeps the typed text untouched.
+    await tester.tap(find.byTooltip('Text input'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MathEditorView), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+      'x^2',
+    );
+
+    // Editing in the 2D palette writes canonical text back to the cell source.
+    await tester.tap(find.byTooltip('2D editor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+'));
+    await tester.pump();
+    await tester.tap(find.text('1'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Text input'));
+    await tester.pumpAndSettle();
+    final text = tester
+        .widget<TextField>(find.byType(TextField).first)
+        .controller
+        ?.text;
+    expect(text, isNotNull);
+    expect(text, contains('+1'));
+    expect(text, isNot('x^2'));
+
+    // A cell kept in 2D mode still runs through the exact kernel.
+    await tester.enterText(find.byType(TextField).first, '2+2');
+    await tester.pump();
+    await tester.tap(find.byTooltip('2D editor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Evaluate this cell'));
+    await _awaitEngine(tester, find.text('Out [1]'));
+    expect(find.text('Out [1]'), findsOneWidget);
+  });
 
   testWidgets('a typed derivative runs in its cell', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1600));
