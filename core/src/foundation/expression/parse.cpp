@@ -145,6 +145,13 @@ struct Lexer {
         }
         return tk;
     }
+
+    Token peek() {
+        const size_t saved = i;
+        Token tk = next();
+        i = saved;
+        return tk;
+    }
 };
 
 struct Parser {
@@ -202,6 +209,21 @@ struct Parser {
         return e;
     }
 
+    bool pipeOpensNestedAbs() {
+        // A `|` inside an open absolute value closes it, unless a nested
+        // absolute value starts an implicit product factor such as `|2|x||`.
+        // Only take that reading when the next token can start an atom and
+        // there are enough remaining bars to close both the nested group and
+        // every group already open; otherwise deterministic closing wins.
+        const Token next = lx.peek();
+        if (!startsAtom(next.t) || next.t == Tok::Pipe) return false;
+        int remaining = 0;
+        for (size_t i = lx.i; i < lx.s.size(); ++i) {
+            if (lx.s[i] == '|') ++remaining;
+        }
+        return remaining > absDepth;
+    }
+
     Ex product() {
         Ex e = unary();
         while (true) {
@@ -210,7 +232,9 @@ struct Parser {
                 adv();
                 Ex r = unary();
                 e = div ? Mul(e, Pow(r, Num(-1))) : Mul(e, r);
-            } else if (startsAtom(cur.t) && !(cur.t == Tok::Pipe && absDepth > 0)) {
+            } else if (startsAtom(cur.t) &&
+                       !(cur.t == Tok::Pipe && absDepth > 0 &&
+                         !pipeOpensNestedAbs())) {
                 // implicit multiplication: 2x, 3(x+1), (x+1)(x-1)
                 Ex r = unary();
                 e = Mul(e, r);

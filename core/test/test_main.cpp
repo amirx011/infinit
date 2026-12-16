@@ -107,6 +107,12 @@ int main() {
     check("scientific notation", toPlain(parseExpr("1e-3")), "1/1000");
     check("scientific notation uppercase", toPlain(parseExpr("2E5")), "200000");
     check("nested absolute value", toPlain(parseExpr("||x|-1|")), "abs(abs(x) - 1)");
+    check("nested implicit factor in absolute value",
+          toPlain(parseExpr("|2|x||")), "abs(2*abs(x))");
+    check("adjacent absolute values multiply",
+          toPlain(parseExpr("|x||y|")), "abs(x)*abs(y)");
+    check("sum of absolute values",
+          toPlain(parseExpr("|x-1|+|x+1|")), "abs(x - 1) + abs(x + 1)");
     {
         bool threw = false;
         try { parseExpr(std::string(1200, '1')); } catch (const std::exception&) { threw = true; }
