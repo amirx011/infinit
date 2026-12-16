@@ -192,6 +192,7 @@ class _HomePage extends StatelessWidget {
     this.engineError,
     this.store,
     this.workspace,
+    this.scrollController,
     required this.onOpen,
     required this.onScan,
     required this.onSaved,
@@ -202,6 +203,7 @@ class _HomePage extends StatelessWidget {
   final String? engineError;
   final NotebookStore? store;
   final NotebookWorkspace? workspace;
+  final ScrollController? scrollController;
   final void Function(int index, {String? seed, Map<String, String>? fields})
   onOpen;
   final ValueChanged<ScanSource> onScan;
@@ -212,19 +214,20 @@ class _HomePage extends StatelessWidget {
     final l = l10n;
     final settings = SettingsScope.of(context);
     final hasLibrary = settings.favorites.isNotEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // The notebook is the home workspace: the first cell is ready to
-        // type in without opening a separate screen first.
-        NotebookPage(
-          key: const ValueKey('home-notebook'),
-          engine: engine,
-          engineError: engineError,
-          l10n: l,
-          store: store,
-          workspace: workspace,
-        ),
+    // The notebook is the home workspace: the first cell is ready to type in
+    // without opening a separate screen first.  The sections below it ride in
+    // the notebook's own scroll view so its toolbar can pin and cells can
+    // virtualize.
+    return NotebookPage(
+      key: const ValueKey('home-notebook'),
+      engine: engine,
+      engineError: engineError,
+      l10n: l,
+      store: store,
+      workspace: workspace,
+      scrollController: scrollController,
+      scrollKey: const ValueKey('home-scroll'),
+      footer: [
         const SizedBox(height: 18),
         _HomeActions(
           l10n: l,

@@ -38,6 +38,9 @@ class NotebookPage extends StatefulWidget {
     this.client,
     this.store,
     this.workspace,
+    this.scrollController,
+    this.scrollKey,
+    this.footer = const [],
   });
 
   final NativeEngine? engine;
@@ -62,6 +65,17 @@ class NotebookPage extends StatefulWidget {
   /// dedicated notebook page keep the same document and Dart session.
   final NotebookWorkspace? workspace;
 
+  /// The shell's shared scroll controller, so opening another page can reset
+  /// or restore the offset.  Standalone pages create their own.
+  final ScrollController? scrollController;
+
+  /// Optional key for the page's scroll view (the shell's tests target it).
+  final Key? scrollKey;
+
+  /// Extra content below the cells, such as Home's scan actions and areas.
+  /// It scrolls inside the same viewport so the notebook toolbar can pin.
+  final List<Widget> footer;
+
   @override
   State<NotebookPage> createState() => _NotebookPageState();
 }
@@ -83,11 +97,15 @@ class _NotebookPageState extends State<NotebookPage> {
   late final NotebookWorkspace _workspace;
   late final NotebookController _controller;
   late final bool _ownsWorkspace;
+  late final ScrollController _internalScroll;
   bool _railOpen = false;
+
+  ScrollController get _scroll => widget.scrollController ?? _internalScroll;
 
   @override
   void initState() {
     super.initState();
+    _internalScroll = ScrollController();
     final shared = widget.workspace;
     if (shared != null) {
       _workspace = shared;
@@ -150,6 +168,7 @@ class _NotebookPageState extends State<NotebookPage> {
   @override
   void dispose() {
     if (_ownsWorkspace) _workspace.dispose();
+    _internalScroll.dispose();
     super.dispose();
   }
 
@@ -796,238 +815,308 @@ class _NotebookPageState extends State<NotebookPage> {
         final width = MediaQuery.sizeOf(context).width;
         final narrow = width < 560;
         final wide = width >= 1040;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PageTitle(
-              icon: Icons.menu_book_outlined,
-              title: l.t('ui.notebook'),
-              subtitle: _workspace.savedName ?? l.t('ui.notebook_untitled'),
+        final textScale = MediaQuery.textScalerOf(context).scale(1);
+        final toolbarHeight = 56 + (textScale - 1).clamp(0.0, 1.0) * 28;
+        final cells = _controller.cells;
+        return CustomScrollView(
+          key: widget.scrollKey,
+          controller: _scroll,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsetsDirectional.fromSTEB(24, 20, 24, 0),
+              sliver: SliverToBoxAdapter(
+                child: PageTitle(
+                  icon: Icons.menu_book_outlined,
+                  title: l.t('ui.notebook'),
+                  subtitle: _workspace.savedName ?? l.t('ui.notebook_untitled'),
+                ),
+              ),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 0,
-              runSpacing: 0,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: _controller.canRun ? _controller.runAll : null,
-                  style: _compactFilled,
-                  icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                  label: Text(l.t('ui.notebook_run_all')),
-                ),
-                if (_controller.hasStaleCells)
-                  if (narrow)
-                    _toolIcon(
-                      Icons.update_rounded,
-                      l.t('ui.notebook_run_stale_cells'),
-                      _controller.canRun
-                          ? () => unawaited(_controller.runStaleCells())
-                          : null,
-                    )
-                  else
-                    TextButton.icon(
-                      onPressed: _controller.canRun
-                          ? () => unawaited(_controller.runStaleCells())
-                          : null,
-                      style: _compactText,
-                      icon: const Icon(Icons.update_rounded, size: 17),
-                      label: Text(l.t('ui.notebook_run_stale_cells')),
-                    ),
-                OutlinedButton.icon(
-                  onPressed: () => _controller.addCell(),
-                  style: _compactOutlined,
-                  icon: const Icon(Icons.add_rounded, size: 17),
-                  label: Text(l.t('ui.notebook_add_cell')),
-                ),
-                IconButton(
-                  tooltip: l.t('ui.notebook_add_markdown'),
-                  onPressed: () =>
-                      _controller.addCell(kind: NotebookCellKind.markdown),
-                  icon: const Icon(Icons.notes_rounded, size: 19),
-                  constraints: const BoxConstraints.tightFor(
-                    width: 48,
-                    height: 48,
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _NotebookToolbarHeader(
+                height: toolbarHeight,
+                child: _toolbar(l, narrow),
+              ),
+            ),
+            if (_controller.definitions.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsetsDirectional.fromSTEB(24, 4, 24, 0),
+                sliver: SliverToBoxAdapter(
+                  child: _SessionStrip(
+                    l10n: l,
+                    definitions: _controller.definitions,
+                    onInspect: _toggleInspector,
                   ),
-                  padding: EdgeInsets.zero,
                 ),
-                IconButton(
-                  tooltip: l.t('ui.notebook_restart'),
-                  onPressed: _controller.busy ? null : _restart,
-                  icon: const Icon(Icons.restart_alt_rounded, size: 19),
-                  constraints: const BoxConstraints.tightFor(
-                    width: 48,
-                    height: 48,
-                  ),
-                  padding: EdgeInsets.zero,
-                ),
-                if (narrow)
-                  _toolIcon(
-                    Icons.undo_rounded,
-                    l.t('ui.notebook_undo'),
-                    _controller.hasUndo ? _controller.undo : null,
-                  )
-                else
-                  TextButton.icon(
-                    onPressed: _controller.hasUndo ? _controller.undo : null,
-                    style: _compactText,
-                    icon: const Icon(Icons.undo_rounded, size: 17),
-                    label: Text(l.t('ui.notebook_undo')),
-                  ),
-                PopupMenuButton<_NotebookAction>(
-                  tooltip: l.t('ui.notebook_file'),
-                  onSelected: _onAction,
-                  icon: const Icon(Icons.folder_outlined, size: 20),
-                  padding: const EdgeInsets.all(12),
-                  itemBuilder: (context) => [
-                    if (_workspace.store != null) ...[
-                      PopupMenuItem(
-                        value: _NotebookAction.save,
-                        child: _menuRow(
-                          Icons.save_outlined,
-                          l.t('ui.notebook_save'),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: _NotebookAction.saveAs,
-                        child: _menuRow(
-                          Icons.save_as_outlined,
-                          l.t('ui.notebook_save_as'),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: _NotebookAction.open,
-                        child: _menuRow(
-                          Icons.folder_open_rounded,
-                          l.t('ui.notebook_open'),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: _NotebookAction.newNotebook,
-                        child: _menuRow(
-                          Icons.note_add_outlined,
-                          l.t('ui.notebook_new'),
-                        ),
-                      ),
-                      const PopupMenuDivider(),
-                      PopupMenuItem(
-                        value: _NotebookAction.import,
-                        child: _menuRow(
-                          Icons.file_upload_outlined,
-                          l.t('ui.notebook_import'),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: _NotebookAction.export,
-                        child: _menuRow(
-                          Icons.file_download_outlined,
-                          l.t('ui.notebook_export'),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 2)),
+            if (wide && _railOpen)
+              SliverPadding(
+                padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _cellsColumn(l)),
+                      const SizedBox(width: 16),
+                      SizedBox(
+                        width: 288,
+                        child: _InspectorRail(
+                          l10n: l,
+                          controller: _controller,
+                          onClose: () => setState(() => _railOpen = false),
                         ),
                       ),
                     ],
-                    PopupMenuItem(
-                      value: _NotebookAction.templates,
-                      child: _menuRow(
-                        Icons.dashboard_customize_outlined,
-                        l.t('ui.notebook_templates'),
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _NotebookAction.exportMarkdown,
-                      child: _menuRow(
-                        Icons.description_outlined,
-                        l.t('ui.notebook_export_markdown'),
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _NotebookAction.exportLatex,
-                      child: _menuRow(
-                        Icons.code_rounded,
-                        l.t('ui.notebook_export_latex'),
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _NotebookAction.exportHtml,
-                      child: _menuRow(
-                        Icons.html_rounded,
-                        l.t('ui.notebook_export_html'),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-                if (narrow) ...[
-                  _toolIcon(
-                    Icons.layers_clear_outlined,
-                    l.t('ui.notebook_clear_outputs'),
-                    _controller.clearOutputs,
-                  ),
-                  _toolIcon(
-                    Icons.data_object_rounded,
-                    l.t('ui.notebook_variables'),
-                    _toggleInspector,
-                  ),
-                  _toolIcon(
-                    Icons.history_rounded,
-                    l.t('ui.notebook_history'),
-                    _showHistory,
-                  ),
-                ] else ...[
-                  TextButton.icon(
-                    onPressed: _controller.clearOutputs,
-                    style: _compactText,
-                    icon: const Icon(Icons.layers_clear_outlined, size: 17),
-                    label: Text(l.t('ui.notebook_clear_outputs')),
-                  ),
-                  TextButton.icon(
-                    onPressed: _toggleInspector,
-                    style: _compactText,
-                    icon: const Icon(Icons.data_object_rounded, size: 17),
-                    label: Text(l.t('ui.notebook_variables')),
-                  ),
-                  TextButton.icon(
-                    onPressed: _showHistory,
-                    style: _compactText,
-                    icon: const Icon(Icons.history_rounded, size: 17),
-                    label: Text(l.t('ui.notebook_history')),
-                  ),
-                ],
-              ],
-            ),
-            if (_controller.definitions.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              _SessionStrip(
-                l10n: l,
-                definitions: _controller.definitions,
-                onInspect: _toggleInspector,
-              ),
-            ],
-            const SizedBox(height: 2),
-            if (wide && _railOpen)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _cells(l)),
-                  const SizedBox(width: 16),
-                  SizedBox(
-                    width: 288,
-                    child: _InspectorRail(
-                      l10n: l,
-                      controller: _controller,
-                      onClose: () => setState(() => _railOpen = false),
-                    ),
-                  ),
-                ],
               )
             else
-              _cells(l),
+              SliverPadding(
+                padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 0),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      if (index == cells.length) {
+                        return Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: OutlinedButton.icon(
+                            onPressed: () => _controller.addCell(),
+                            style: _compactOutlined,
+                            icon: const Icon(Icons.add_rounded, size: 17),
+                            label: Text(l.t('ui.notebook_add_cell')),
+                          ),
+                        );
+                      }
+                      final cell = cells[index];
+                      return Padding(
+                        key: ValueKey(cell.id),
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: NotebookCellCard(
+                          controller: _controller,
+                          cell: cell,
+                          l10n: l,
+                          canDelete: cells.length > 1,
+                          onDelete: () => _delete(cell),
+                        ),
+                      );
+                    },
+                    findChildIndexCallback: (key) {
+                      if (key is! ValueKey<String>) return null;
+                      final index = cells.indexWhere(
+                        (cell) => cell.id == key.value,
+                      );
+                      return index < 0 ? null : index;
+                    },
+                    childCount: cells.length + 1,
+                  ),
+                ),
+              ),
+            if (widget.footer.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 48),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: widget.footer,
+                  ),
+                ),
+              )
+            else
+              const SliverToBoxAdapter(child: SizedBox(height: 48)),
           ],
         );
       },
     );
   }
 
-  Widget _cells(L10n l) {
+  Widget _toolbar(L10n l, bool narrow) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FilledButton.tonalIcon(
+          onPressed: _controller.canRun ? _controller.runAll : null,
+          style: _compactFilled,
+          icon: const Icon(Icons.play_arrow_rounded, size: 17),
+          label: Text(l.t('ui.notebook_run_all')),
+        ),
+        if (_controller.hasStaleCells)
+          if (narrow)
+            _toolIcon(
+              Icons.update_rounded,
+              l.t('ui.notebook_run_stale_cells'),
+              _controller.canRun
+                  ? () => unawaited(_controller.runStaleCells())
+                  : null,
+            )
+          else
+            TextButton.icon(
+              onPressed: _controller.canRun
+                  ? () => unawaited(_controller.runStaleCells())
+                  : null,
+              style: _compactText,
+              icon: const Icon(Icons.update_rounded, size: 17),
+              label: Text(l.t('ui.notebook_run_stale_cells')),
+            ),
+        OutlinedButton.icon(
+          onPressed: () => _controller.addCell(),
+          style: _compactOutlined,
+          icon: const Icon(Icons.add_rounded, size: 17),
+          label: Text(l.t('ui.notebook_add_cell')),
+        ),
+        // On a phone the action bar is a single horizontal strip; variables
+        // are the one inspection tool the audit wants always at hand, so it
+        // stays beside the two primary actions instead of scrolling away.
+        if (narrow)
+          _toolIcon(
+            Icons.data_object_rounded,
+            l.t('ui.notebook_variables'),
+            _toggleInspector,
+          ),
+        IconButton(
+          tooltip: l.t('ui.notebook_add_markdown'),
+          onPressed: () => _controller.addCell(kind: NotebookCellKind.markdown),
+          icon: const Icon(Icons.notes_rounded, size: 19),
+          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+          padding: EdgeInsets.zero,
+        ),
+        IconButton(
+          tooltip: l.t('ui.notebook_restart'),
+          onPressed: _controller.busy ? null : _restart,
+          icon: const Icon(Icons.restart_alt_rounded, size: 19),
+          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+          padding: EdgeInsets.zero,
+        ),
+        if (narrow)
+          _toolIcon(
+            Icons.undo_rounded,
+            l.t('ui.notebook_undo'),
+            _controller.hasUndo ? _controller.undo : null,
+          )
+        else
+          TextButton.icon(
+            onPressed: _controller.hasUndo ? _controller.undo : null,
+            style: _compactText,
+            icon: const Icon(Icons.undo_rounded, size: 17),
+            label: Text(l.t('ui.notebook_undo')),
+          ),
+        PopupMenuButton<_NotebookAction>(
+          tooltip: l.t('ui.notebook_file'),
+          onSelected: _onAction,
+          icon: const Icon(Icons.folder_outlined, size: 20),
+          padding: const EdgeInsets.all(12),
+          itemBuilder: (context) => [
+            if (_workspace.store != null) ...[
+              PopupMenuItem(
+                value: _NotebookAction.save,
+                child: _menuRow(Icons.save_outlined, l.t('ui.notebook_save')),
+              ),
+              PopupMenuItem(
+                value: _NotebookAction.saveAs,
+                child: _menuRow(
+                  Icons.save_as_outlined,
+                  l.t('ui.notebook_save_as'),
+                ),
+              ),
+              PopupMenuItem(
+                value: _NotebookAction.open,
+                child: _menuRow(
+                  Icons.folder_open_rounded,
+                  l.t('ui.notebook_open'),
+                ),
+              ),
+              PopupMenuItem(
+                value: _NotebookAction.newNotebook,
+                child: _menuRow(
+                  Icons.note_add_outlined,
+                  l.t('ui.notebook_new'),
+                ),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem(
+                value: _NotebookAction.import,
+                child: _menuRow(
+                  Icons.file_upload_outlined,
+                  l.t('ui.notebook_import'),
+                ),
+              ),
+              PopupMenuItem(
+                value: _NotebookAction.export,
+                child: _menuRow(
+                  Icons.file_download_outlined,
+                  l.t('ui.notebook_export'),
+                ),
+              ),
+            ],
+            PopupMenuItem(
+              value: _NotebookAction.templates,
+              child: _menuRow(
+                Icons.dashboard_customize_outlined,
+                l.t('ui.notebook_templates'),
+              ),
+            ),
+            PopupMenuItem(
+              value: _NotebookAction.exportMarkdown,
+              child: _menuRow(
+                Icons.description_outlined,
+                l.t('ui.notebook_export_markdown'),
+              ),
+            ),
+            PopupMenuItem(
+              value: _NotebookAction.exportLatex,
+              child: _menuRow(
+                Icons.code_rounded,
+                l.t('ui.notebook_export_latex'),
+              ),
+            ),
+            PopupMenuItem(
+              value: _NotebookAction.exportHtml,
+              child: _menuRow(
+                Icons.html_rounded,
+                l.t('ui.notebook_export_html'),
+              ),
+            ),
+          ],
+        ),
+        if (narrow) ...[
+          _toolIcon(
+            Icons.layers_clear_outlined,
+            l.t('ui.notebook_clear_outputs'),
+            _controller.clearOutputs,
+          ),
+          _toolIcon(
+            Icons.history_rounded,
+            l.t('ui.notebook_history'),
+            _showHistory,
+          ),
+        ] else ...[
+          TextButton.icon(
+            onPressed: _controller.clearOutputs,
+            style: _compactText,
+            icon: const Icon(Icons.layers_clear_outlined, size: 17),
+            label: Text(l.t('ui.notebook_clear_outputs')),
+          ),
+          TextButton.icon(
+            onPressed: _toggleInspector,
+            style: _compactText,
+            icon: const Icon(Icons.data_object_rounded, size: 17),
+            label: Text(l.t('ui.notebook_variables')),
+          ),
+          TextButton.icon(
+            onPressed: _showHistory,
+            style: _compactText,
+            icon: const Icon(Icons.history_rounded, size: 17),
+            label: Text(l.t('ui.notebook_history')),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Non-virtualized cells inside the wide inspector rail fallback.
+  Widget _cellsColumn(L10n l) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1108,6 +1197,50 @@ class _NotebookPageState extends State<NotebookPage> {
       ],
     );
   }
+}
+
+class _NotebookToolbarHeader extends SliverPersistentHeaderDelegate {
+  const _NotebookToolbarHeader({required this.height, required this.child});
+
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final c = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.background,
+        border: overlapsContent
+            ? Border(bottom: BorderSide(color: c.line, width: 1))
+            : null,
+      ),
+      child: SizedBox(
+        height: height,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Center(child: child),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _NotebookToolbarHeader oldDelegate) => true;
 }
 
 class _InspectorRail extends StatelessWidget {

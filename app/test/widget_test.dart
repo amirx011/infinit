@@ -1124,7 +1124,7 @@ void main() {
     }
 
     final list = find.byKey(const ValueKey('home-scroll'));
-    final controller = tester.widget<ListView>(list).controller!;
+    final controller = tester.widget<ScrollView>(list).controller!;
     controller.jumpTo(0);
     await tester.pumpAndSettle();
     expect(controller.offset, 0);
@@ -1200,7 +1200,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final list = find.byKey(const ValueKey('home-scroll'));
-    final controller = tester.widget<ListView>(list).controller!;
+    final controller = tester.widget<ScrollView>(list).controller!;
     controller.jumpTo(0);
     await tester.pumpAndSettle();
     expect(controller.offset, 0);

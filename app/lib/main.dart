@@ -706,6 +706,7 @@ class HomeScreenState extends State<HomeScreen> {
         engineError: _engineError,
         store: widget.notebookStore,
         workspace: _notebookWorkspace,
+        scrollController: _scroll,
         onOpen: _open,
         onScan: _scanFromHome,
         onSaved: () => _open(kSavedPage),
@@ -858,6 +859,8 @@ class HomeScreenState extends State<HomeScreen> {
         initial: _odeSeed,
         store: widget.notebookStore,
         workspace: _notebookWorkspace,
+        scrollController: _scroll,
+        scrollKey: const ValueKey('home-scroll'),
       );
     }
     if (_index >= kDeHomePage && _index <= kProbabilityHomePage) {
@@ -1093,6 +1096,7 @@ class HomeScreenState extends State<HomeScreen> {
           engineError: _engineError,
           store: widget.notebookStore,
           workspace: _notebookWorkspace,
+          scrollController: _scroll,
           onOpen: _open,
           onScan: _scanFromHome,
           onSaved: () => _open(kSavedPage),
@@ -1109,6 +1113,13 @@ class HomeScreenState extends State<HomeScreen> {
     final wide =
         MediaQuery.sizeOf(context).width >=
         (widget.settings.desktopMode ? 1000 : 1320);
+    // The home and notebook routes own a sliver scroll view so the notebook
+    // toolbar can pin and cells can virtualize; every other route keeps the
+    // shell's padded list.
+    final notebookRoute =
+        _index == 0 ||
+        _index == kNotebookPage ||
+        _index == kUniversalSolverPage;
     return Directionality(
       textDirection: l10n.isRtl ? TextDirection.rtl : TextDirection.ltr,
       child: PopScope(
@@ -1178,47 +1189,69 @@ class HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                                 Expanded(
-                                  child: ListView(
-                                    key: const ValueKey('home-scroll'),
-                                    controller: _scroll,
-                                    keyboardDismissBehavior:
-                                        ScrollViewKeyboardDismissBehavior
-                                            .onDrag,
-                                    padding: const EdgeInsets.fromLTRB(
-                                      24,
-                                      20,
-                                      24,
-                                      48,
-                                    ),
-                                    children: [
-                                      AnimatedSwitcher(
-                                        duration: widget.settings.reduceMotion
-                                            ? Duration.zero
-                                            : const Duration(milliseconds: 240),
-                                        switchInCurve: Curves.easeOutCubic,
-                                        switchOutCurve: Curves.easeInCubic,
-                                        transitionBuilder: (child, animation) =>
-                                            FadeTransition(
-                                              opacity: animation,
-                                              child: SlideTransition(
-                                                position: Tween<Offset>(
-                                                  begin: const Offset(0, 0.02),
-                                                  end: Offset.zero,
-                                                ).animate(animation),
-                                                child: child,
-                                              ),
-                                            ),
-                                        child: NotebookActionsScope(
+                                  child: notebookRoute
+                                      ? NotebookActionsScope(
                                           onSend: _sendToNotebook,
                                           child: SolveJournal(
                                             key: ValueKey('journal-$_index'),
                                             page: _index,
                                             child: _page(l10n),
                                           ),
+                                        )
+                                      : ListView(
+                                          key: const ValueKey('home-scroll'),
+                                          controller: _scroll,
+                                          keyboardDismissBehavior:
+                                              ScrollViewKeyboardDismissBehavior
+                                                  .onDrag,
+                                          padding: const EdgeInsets.fromLTRB(
+                                            24,
+                                            20,
+                                            24,
+                                            48,
+                                          ),
+                                          children: [
+                                            AnimatedSwitcher(
+                                              duration:
+                                                  widget.settings.reduceMotion
+                                                  ? Duration.zero
+                                                  : const Duration(
+                                                      milliseconds: 240,
+                                                    ),
+                                              switchInCurve:
+                                                  Curves.easeOutCubic,
+                                              switchOutCurve:
+                                                  Curves.easeInCubic,
+                                              transitionBuilder:
+                                                  (
+                                                    child,
+                                                    animation,
+                                                  ) => FadeTransition(
+                                                    opacity: animation,
+                                                    child: SlideTransition(
+                                                      position: Tween<Offset>(
+                                                        begin: const Offset(
+                                                          0,
+                                                          0.02,
+                                                        ),
+                                                        end: Offset.zero,
+                                                      ).animate(animation),
+                                                      child: child,
+                                                    ),
+                                                  ),
+                                              child: NotebookActionsScope(
+                                                onSend: _sendToNotebook,
+                                                child: SolveJournal(
+                                                  key: ValueKey(
+                                                    'journal-$_index',
+                                                  ),
+                                                  page: _index,
+                                                  child: _page(l10n),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                    ],
-                                  ),
                                 ),
                               ],
                             ),

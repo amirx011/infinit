@@ -6,6 +6,7 @@ import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/engine/native_engine.dart';
 import 'package:infinit/src/features/notebook/model/kernel_result.dart';
+import 'package:infinit/src/features/notebook/model/notebook_document.dart';
 import 'package:infinit/src/features/notebook/pages/notebook_page.dart';
 import 'package:infinit/src/features/notebook/widgets/notebook_result_view.dart';
 import 'package:infinit/src/shared/charts/charts.dart';
@@ -35,9 +36,7 @@ Widget _page({NativeEngine? engine, Locale locale = const Locale('en')}) {
           ? TextDirection.rtl
           : TextDirection.ltr,
       child: Scaffold(
-        body: SingleChildScrollView(
-          child: NotebookPage(engine: engine, l10n: L10n(locale)),
-        ),
+        body: NotebookPage(engine: engine, l10n: L10n(locale)),
       ),
     ),
   );
@@ -872,5 +871,56 @@ void main() {
     expect(find.text('Out [2]'), findsOneWidget);
     expect(find.text('Out [3]'), findsOneWidget);
     expect(find.byType(Math), findsWidgets);
+  });
+
+  testWidgets('a long notebook virtualizes its cells and pins the toolbar', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(600, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final document = NotebookDocument.empty();
+    document.setSource(document.cells.first, 'cell 0');
+    for (var i = 1; i < 60; i++) {
+      document.addCell(source: 'cell $i');
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: NotebookPage(
+            engine: null,
+            l10n: const L10n(Locale('en')),
+            document: document,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Only the viewport and a small cache are built, not all 60 cards.
+    final built = tester.widgetList<TextField>(find.byType(TextField)).length;
+    expect(built, lessThan(15));
+    expect(find.text('cell 0'), findsOneWidget);
+    expect(find.text('cell 59'), findsNothing);
+    final beforeY = tester.getTopLeft(find.text('Run all')).dy;
+
+    final scroll = tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView))
+        .controller!;
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+
+    expect(find.text('cell 0'), findsNothing);
+    expect(find.text('cell 59'), findsOneWidget);
+    expect(
+      tester.widgetList<TextField>(find.byType(TextField)).length,
+      lessThan(15),
+    );
+    // The action bar stayed in place while the title scrolled away.
+    expect(find.text('Run all'), findsOneWidget);
+    final afterY = tester.getTopLeft(find.text('Run all')).dy;
+    expect(afterY, lessThan(beforeY));
+    expect(afterY, greaterThanOrEqualTo(0));
   });
 }
