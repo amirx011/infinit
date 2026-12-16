@@ -78,6 +78,12 @@ std::vector<Tap> taps(int outSize, int inSize) {
     }
     if (total != 0.0) {
       for (const Tap& t : local) all.push_back({t.index, t.weight / total});
+    } else {
+      const int clamped = std::min(std::max(base, 0), inSize - 1);
+      all.push_back({clamped, 1.0});
+      all.push_back({clamped, 0.0});
+      all.push_back({clamped, 0.0});
+      all.push_back({clamped, 0.0});
     }
   }
   return all;
@@ -219,9 +225,9 @@ struct OnnxFormulaEngine::Impl {
   int startId = kStart;
   int endId = kEnd;
   int vocab = 0;
-  std::vector<int64_t> hiddenShape;
 
-  std::vector<float> encode(const std::vector<float>& pixels, int size) {
+  std::vector<float> encode(const std::vector<float>& pixels, int size,
+                            std::vector<int64_t>* shapeOut) {
     Ort::MemoryInfo mem =
         Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
     std::array<int64_t, 4> shape{1, 3, size, size};
@@ -236,19 +242,20 @@ struct OnnxFormulaEngine::Impl {
       throw std::runtime_error("the encoder produced no output");
     }
     const auto info = outputs[0].GetTensorTypeAndShapeInfo();
-    hiddenShape = info.GetShape();
+    *shapeOut = info.GetShape();
     const float* data = outputs[0].GetTensorData<float>();
     const size_t count = info.GetElementCount();
     return std::vector<float>(data, data + count);
   }
 
   std::vector<Beam> step(const std::vector<float>& hidden,
+                         const std::vector<int64_t>& hiddenShape,
                          const std::vector<Beam>& beams, int width,
                          const std::atomic<bool>* cancel) {
     if (cacheSupported &&
         !cacheDisabled.load(std::memory_order_relaxed)) {
       try {
-        return stepCached(hidden, beams, width, cancel);
+        return stepCached(hidden, hiddenShape, beams, width, cancel);
       } catch (const std::exception&) {
         // A merged model whose cache shapes differ from the export convention
         // must not break recognition. Disable the cache for this session and
@@ -256,7 +263,7 @@ struct OnnxFormulaEngine::Impl {
         cacheDisabled.store(true, std::memory_order_relaxed);
       }
     }
-    return stepFull(hidden, beams, width, cancel);
+    return stepFull(hidden, hiddenShape, beams, width, cancel);
   }
 
   /// Expands the logits of every live beam into its `width` best continuations.
@@ -323,6 +330,7 @@ struct OnnxFormulaEngine::Impl {
   /// Original path: the whole prefix is sent every step. Works for any
   /// decoder export, cached or not, and is the permanent fallback.
   std::vector<Beam> stepFull(const std::vector<float>& hidden,
+                             const std::vector<int64_t>& hiddenShape,
                              const std::vector<Beam>& beams, int width,
                              const std::atomic<bool>* cancel) {
     if (cancel && cancel->load()) return {};
@@ -387,6 +395,7 @@ struct OnnxFormulaEngine::Impl {
   /// step 0 sends the prefix and returns `present.*`, later steps send one
   /// token plus `past_key_values.*`, turning the decode from O(T^2) into O(T).
   std::vector<Beam> stepCached(const std::vector<float>& hidden,
+                               const std::vector<int64_t>& hiddenShape,
                                const std::vector<Beam>& beams, int width,
                                const std::atomic<bool>* cancel) {
     if (cancel && cancel->load()) return {};
@@ -691,7 +700,9 @@ std::vector<FormulaCandidate> OnnxFormulaEngine::recognize(
   const std::vector<float> pixels = preprocess(image, impl_->inputSize);
   if (pixels.empty()) return {};
   const double t1 = nowMs();
-  const std::vector<float> hidden = impl_->encode(pixels, impl_->inputSize);
+  std::vector<int64_t> hiddenShape;
+  const std::vector<float> hidden =
+      impl_->encode(pixels, impl_->inputSize, &hiddenShape);
   const double t2 = nowMs();
 
   const int width = std::max(1, options.topN);
@@ -703,7 +714,8 @@ std::vector<FormulaCandidate> OnnxFormulaEngine::recognize(
       if (cancel && cancel->load()) return {};
       // Keep at most `width` live beams: enough for the requested alternatives
       // and no more, so the extra decode passes buy exactly what is shown.
-      std::vector<Beam> next = impl_->step(hidden, live, width, cancel);
+      std::vector<Beam> next =
+          impl_->step(hidden, hiddenShape, live, width, cancel);
       live.clear();
       for (Beam& beam : next) {
         if (static_cast<int>(beam.ids.back()) == impl_->endId) {

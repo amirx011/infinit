@@ -5,6 +5,7 @@
 // malloc and released with scanner_free.
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -115,6 +116,10 @@ std::string errorJson(const std::string& message,
          escape(message) + "\"}";
 }
 
+double safeDouble(double value, double fallback = 0.0) {
+  return std::isfinite(value) ? value : fallback;
+}
+
 #ifdef INFINIT_WITH_ONNX
 
 void setFormulaError(const std::string& message) {
@@ -210,7 +215,7 @@ char* readImage(const infinit::scan::GrayImage& image, int top_n) {
       }
     }
     json += "},\"confidence\":";
-    json += std::to_string(first.candidate.confidence);
+    json += std::to_string(safeDouble(first.candidate.confidence));
     json += ",\"engine\":\"onnx\"";
     json += ",\"skewDegrees\":0,\"binarization\":\"none\",\"profile\":\"photo\"";
     json += ",\"width\":" + std::to_string(image.width);
@@ -258,7 +263,8 @@ char* readImage(const infinit::scan::GrayImage& image, int top_n) {
       json += "{\"expression\":\"" +
               escape(entry.document.ok ? entry.document.expression : std::string()) +
               "\",\"latex\":\"" + escape(entry.candidate.latex) +
-              "\",\"cost\":" + std::to_string(1.0 - entry.candidate.confidence) +
+              "\",\"cost\":" +
+              std::to_string(safeDouble(1.0 - entry.candidate.confidence)) +
               ",\"valid\":" + (entry.document.ok ? "true" : "false");
       if (entry.document.ok) {
         json += ",\"kind\":\"" + escape(entry.document.kind) + "\"";
@@ -277,13 +283,13 @@ char* readImage(const infinit::scan::GrayImage& image, int top_n) {
     json += "]";
 
     json += ",\"timing_ms\":{\"preprocess\":";
-    json += std::to_string(timing.preprocessMs);
+    json += std::to_string(safeDouble(timing.preprocessMs));
     json += ",\"segment\":0,\"classify\":";
-    json += std::to_string(timing.encodeMs);
+    json += std::to_string(safeDouble(timing.encodeMs));
     json += ",\"structure\":0,\"repair\":0,\"encode\":";
-    json += std::to_string(timing.encodeMs);
+    json += std::to_string(safeDouble(timing.encodeMs));
     json += ",\"decode\":";
-    json += std::to_string(timing.decodeMs);
+    json += std::to_string(safeDouble(timing.decodeMs));
     json += "}}";
 
     setStage(6);
@@ -291,6 +297,8 @@ char* readImage(const infinit::scan::GrayImage& image, int top_n) {
     return duplicate(json);
   } catch (const std::exception& error) {
     return duplicate(errorJson(error.what()));
+  } catch (...) {
+    return duplicate(errorJson("unexpected native scanner error"));
   }
 #endif  // INFINIT_SCANNER_HAS_ODECORE
 #else
@@ -309,6 +317,8 @@ char* readEncoded(const uint8_t* data, std::size_t size, int top_n) {
     return readImage(infinit::scan::decodeImage(data, size), top_n);
   } catch (const std::exception& error) {
     return duplicate(errorJson(error.what()));
+  } catch (...) {
+    return duplicate(errorJson("unexpected native scanner error"));
   }
 }
 
@@ -417,12 +427,18 @@ char* scanner_read_ink_with_overrides(const uint8_t* data, std::size_t size,
   if (data == nullptr || size == 0) {
     return duplicate(errorJson("empty writing area"));
   }
-  const infinit::scan::InkDocument document =
-      infinit::scan::decodeInk(data, size);
-  if (document.strokes.empty()) {
-    return duplicate(errorJson("the writing area is empty"));
+  try {
+    const infinit::scan::InkDocument document =
+        infinit::scan::decodeInk(data, size);
+    if (document.strokes.empty()) {
+      return duplicate(errorJson("the writing area is empty"));
+    }
+    return readImage(infinit::scan::renderInkClean(document), 1);
+  } catch (const std::exception& error) {
+    return duplicate(errorJson(error.what()));
+  } catch (...) {
+    return duplicate(errorJson("unexpected native scanner error"));
   }
-  return readImage(infinit::scan::renderInkClean(document), 1);
 }
 
 std::uint64_t scanner_open_ink_session(const uint8_t* data, std::size_t size) {
@@ -554,31 +570,45 @@ const char* scanner_camera_error() {
 /// 2 on Android, 4 elsewhere.
 int scanner_model_load(const char* dir, int threads) {
 #ifdef INFINIT_WITH_ONNX
-  const std::string path =
-      dir != nullptr && *dir != '\0'
-          ? std::string(dir)
-          : infinit::scan::findFormulaModelDir();
-  if (path.empty()) {
-    setFormulaError("no model directory found");
-    return 0;
-  }
+  try {
+    const std::string path =
+        dir != nullptr && *dir != '\0'
+            ? std::string(dir)
+            : infinit::scan::findFormulaModelDir();
+    if (path.empty()) {
+      setFormulaError("no model directory found");
+      return 0;
+    }
 #if defined(__ANDROID__)
-  const int defaultThreads = 2;
+    const int defaultThreads = 2;
 #else
-  const int defaultThreads = 4;
+    const int defaultThreads = 4;
 #endif
-  auto engine = std::make_shared<infinit::scan::OnnxFormulaEngine>();
-  std::string error;
-  if (!engine->load(path, threads > 0 ? threads : defaultThreads, error)) {
-    setFormulaError(error.empty() ? "cannot load the model" : error);
+    auto engine = std::make_shared<infinit::scan::OnnxFormulaEngine>();
+    std::string error;
+    if (!engine->load(path, threads > 0 ? threads : defaultThreads, error)) {
+      setFormulaError(error.empty() ? "cannot load the model" : error);
+      return 0;
+    }
+    {
+      std::lock_guard<std::mutex> lock(defaultContext().formulaMutex);
+      defaultContext().formulaEngine = std::move(engine);
+      defaultContext().formulaError.clear();
+    }
+    return 1;
+  } catch (const std::exception& error) {
+    try {
+      setFormulaError(std::string("cannot load the model: ") + error.what());
+    } catch (...) {
+    }
+    return 0;
+  } catch (...) {
+    try {
+      setFormulaError("unexpected native scanner error");
+    } catch (...) {
+    }
     return 0;
   }
-  {
-    std::lock_guard<std::mutex> lock(defaultContext().formulaMutex);
-    defaultContext().formulaEngine = std::move(engine);
-    defaultContext().formulaError.clear();
-  }
-  return 1;
 #else
   (void)dir;
   (void)threads;
@@ -588,15 +618,21 @@ int scanner_model_load(const char* dir, int threads) {
 
 char* scanner_model_info() {
 #ifdef INFINIT_WITH_ONNX
-  auto engine = formulaSnapshot();
-  std::string json = "{\"loaded\":";
-  json += engine && engine->ready() ? "true" : "false";
-  json += ",\"dir\":\"";
-  json += escape(engine ? engine->dir() : std::string());
-  json += "\",\"error\":\"";
-  json += escape(formulaError());
-  json += "\"}";
-  return duplicate(json);
+  try {
+    auto engine = formulaSnapshot();
+    std::string json = "{\"loaded\":";
+    json += engine && engine->ready() ? "true" : "false";
+    json += ",\"dir\":\"";
+    json += escape(engine ? engine->dir() : std::string());
+    json += "\",\"error\":\"";
+    json += escape(formulaError());
+    json += "\"}";
+    return duplicate(json);
+  } catch (const std::exception& error) {
+    return duplicate(errorJson(error.what()));
+  } catch (...) {
+    return duplicate(errorJson("unexpected native scanner error"));
+  }
 #else
   return duplicate(
       "{\"loaded\":false,\"dir\":\"\",\"error\":\"built without ONNX Runtime\"}");
