@@ -94,7 +94,9 @@ Rules for a cell:
 - A cell that has no closed form reports a coded diagnostic instead of a
   rounded guess, exactly like the calculator.
 
-The session model, execution order, stale rules and phased plan are in
+The task-oriented input guide, with the exact text to type for each operation,
+is [`docs/input-guide.md`](docs/input-guide.md). The session model, execution
+order, stale rules and phased plan are in
 [`docs/notebook-architecture.md`](docs/notebook-architecture.md).
 
 ### Linear algebra
