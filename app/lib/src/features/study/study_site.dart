@@ -2,7 +2,7 @@
 // without a WebView, to the system browser.
 //
 // The library is one self-contained HTML file in the assets. It is staged once
-// per app version so the 1.1 MB asset is not kept in the Dart heap, then either
+// per app version so the multi-megabyte asset is not kept in the Dart heap, then either
 // served over a loopback HTTP server to the WebView or written to a shareable
 // cache file for the platform opener. Nothing is fetched from the network.
 import 'dart:async';
@@ -45,7 +45,7 @@ class StudySiteLauncher {
   static const String _stampName = '.study_site.stamp';
   static const MethodChannel _channel = MethodChannel('ir.infinit/settings');
 
-  /// Anything smaller cannot be the generated library with 25 articles; the
+  /// Anything smaller cannot be the generated library with 55 articles; the
   /// placeholder is a few kilobytes and the real file is well over a megabyte.
   static const int minimumStudyBytes = 900 * 1024;
 

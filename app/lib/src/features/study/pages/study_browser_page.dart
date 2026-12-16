@@ -172,7 +172,19 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
     final l = widget.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l.t('ui.study_browser')),
+        titleSpacing: 0,
+        title: Semantics(
+          header: true,
+          label: l.t('ui.study_browser'),
+          child: ExcludeSemantics(
+            child: Text(
+              l.t('ui.study_library'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: l.t('ui.back'),
