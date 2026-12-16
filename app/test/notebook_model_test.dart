@@ -7,6 +7,7 @@ import 'package:infinit/src/features/notebook/controller/notebook_controller.dar
 import 'package:infinit/src/features/notebook/controller/notebook_workspace.dart';
 import 'package:infinit/src/features/notebook/data/kernel_client.dart';
 import 'package:infinit/src/features/notebook/data/notebook_export.dart';
+import 'package:infinit/src/features/notebook/data/notebook_templates.dart';
 import 'package:infinit/src/features/notebook/data/notebook_store.dart';
 import 'package:infinit/src/features/notebook/model/kernel_result.dart';
 import 'package:infinit/src/features/notebook/model/notebook_document.dart';
@@ -80,6 +81,8 @@ NotebookCell _add(NotebookDocument document, String source) =>
     document.addCell(source: source);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   setUpAll(() async {
     I18n.instance = await I18n.load();
   });
@@ -771,6 +774,31 @@ void main() {
     expect(html, contains(r'$$a + 1$$'));
     expect(html, contains('In [4]'));
     expect(html, contains('dir="ltr"'));
+  });
+
+  test('starter templates build editable offline cells', () {
+    final l10n = L10n(const Locale('en'));
+    final blank = buildNotebookTemplate(l10n, NotebookTemplate.blank);
+    expect(blank.cells, hasLength(1));
+    expect(blank.cells.first.source, isEmpty);
+
+    final calculus = buildNotebookTemplate(l10n, NotebookTemplate.calculus);
+    expect(calculus.cells.first.isMarkdown, isTrue);
+    expect(calculus.cells.first.source, '# Calculus exploration');
+    expect(
+      calculus.cells.skip(1).map((cell) => cell.source),
+      contains('integral(x^2, x, 0, 1)'),
+    );
+
+    final ode = buildNotebookTemplate(l10n, NotebookTemplate.ode);
+    expect(ode.cells.last.source, "y' + 2*y = exp(x)");
+    final linalg = buildNotebookTemplate(l10n, NotebookTemplate.linalg);
+    expect(linalg.cells.last.source, '[[1, 2], [3, 4]]');
+    final probability = buildNotebookTemplate(
+      l10n,
+      NotebookTemplate.probability,
+    );
+    expect(probability.cells.last.source, 'norm_cdf(1)');
   });
 
   test('the LaTeX export escapes notes and keeps code and answers', () {

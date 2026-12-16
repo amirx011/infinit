@@ -16,6 +16,7 @@ import '../controller/notebook_workspace.dart';
 import '../data/kernel_client.dart';
 import '../data/notebook_export.dart';
 import '../data/notebook_store.dart';
+import '../data/notebook_templates.dart';
 import '../model/notebook_document.dart';
 import '../model/notebook_session.dart';
 import '../widgets/notebook_cell_card.dart';
@@ -70,6 +71,7 @@ enum _NotebookAction {
   saveAs,
   open,
   newNotebook,
+  templates,
   import,
   export,
   exportMarkdown,
@@ -228,6 +230,55 @@ class _NotebookPageState extends State<NotebookPage> {
   Future<void> _newNotebook() async {
     if (!await _confirmReplace() || !mounted) return;
     _workspace.replaceDocument(NotebookDocument.empty(), changeSaved: true);
+  }
+
+  Future<void> _showTemplates() async {
+    final l = widget.l10n;
+    final selected = await showDialog<NotebookTemplate>(
+      context: context,
+      builder: (context) {
+        final theme = Theme.of(context);
+        return AlertDialog(
+          title: Text(l.t('ui.notebook_templates')),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final template in NotebookTemplate.values)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(switch (template) {
+                      NotebookTemplate.blank => Icons.note_add_outlined,
+                      NotebookTemplate.calculus => Icons.functions_rounded,
+                      NotebookTemplate.ode => Icons.timeline_rounded,
+                      NotebookTemplate.linalg => Icons.grid_on_rounded,
+                      NotebookTemplate.probability => Icons.percent_rounded,
+                    }, size: 20),
+                    title: Text(
+                      l.t(notebookTemplateTitleKey(template)),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    onTap: () => Navigator.of(context).pop(template),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l.t('ui.cancel')),
+            ),
+          ],
+        );
+      },
+    );
+    if (selected == null || !mounted) return;
+    if (!await _confirmReplace() || !mounted) return;
+    _workspace.replaceDocument(
+      buildNotebookTemplate(widget.l10n, selected),
+      changeSaved: true,
+    );
   }
 
   Future<String?> _askName() async {
@@ -721,6 +772,8 @@ class _NotebookPageState extends State<NotebookPage> {
         unawaited(_openSaved());
       case _NotebookAction.newNotebook:
         unawaited(_newNotebook());
+      case _NotebookAction.templates:
+        unawaited(_showTemplates());
       case _NotebookAction.import:
         unawaited(_importJson());
       case _NotebookAction.export:
@@ -855,6 +908,13 @@ class _NotebookPageState extends State<NotebookPage> {
                         ),
                       ),
                     ],
+                    PopupMenuItem(
+                      value: _NotebookAction.templates,
+                      child: _menuRow(
+                        Icons.dashboard_customize_outlined,
+                        l.t('ui.notebook_templates'),
+                      ),
+                    ),
                     PopupMenuItem(
                       value: _NotebookAction.exportMarkdown,
                       child: _menuRow(

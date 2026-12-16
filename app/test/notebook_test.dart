@@ -89,6 +89,31 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('the file menu can start a notebook from a template', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Notebook file'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start from a template'));
+    await tester.pumpAndSettle();
+    expect(find.text('Blank notebook'), findsOneWidget);
+    expect(find.text('Calculus exploration'), findsOneWidget);
+
+    await tester.tap(find.text('Calculus exploration'));
+    await tester.pumpAndSettle();
+    final texts = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .map((field) => field.controller?.text)
+        .toList();
+    expect(texts, contains('integral(x^2, x, 0, 1)'));
+  });
+
   Future<void> shiftEnter(WidgetTester tester) async {
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
