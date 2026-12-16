@@ -2582,10 +2582,12 @@ int main() {
             rejected = true;
         }
         expect(rejected, "a number with two decimal points is rejected");
-        const std::string tenth = toPlain(parseExpr("y^(10)"));
+        const std::string tenth = toPlain(parseODEExpr("y^(10)", "x"));
         expect(std::count(tenth.begin(), tenth.end(), '\'') == 10,
-               "y^(10) is ten primes");
-        expect(toPlain(parseExpr("y^(11)")) == "y^11",
+               "y^(10) is ten primes in derivative-aware parsing");
+        expect(toPlain(parseExpr("y^(10)")) == "y^10",
+               "plain expression parsing keeps y^(10) as a power");
+        expect(toPlain(parseODEExpr("y^(11)", "x")) == "y^11",
                "a derivative order above the cap stays a power");
         expect(toPlain(parseExpr("y^(999999999)")) == "y^999999999",
                "a huge derivative order is not expanded");

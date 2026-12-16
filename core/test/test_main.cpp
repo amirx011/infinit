@@ -111,6 +111,15 @@ int main() {
           toPlain(parseExpr("e^2x^2")), "exp(2*x^2)");
     check("e^2x y multiplies only x into the exponent",
           toPlain(parseExpr("e^2x y")), "y*exp(2*x)");
+    check("parseExpr keeps y^(4) as a power", toPlain(parseExpr("y^(4)")), "y^4");
+    check("parseExpr keeps y^(2) as a power", toPlain(parseExpr("y^(2) + 1")),
+          "y^2 + 1");
+    check("parseODEExpr still reads y^(4) as the fourth derivative",
+          toPlain(parseODEExpr("y^(4)", "x")), "y''''");
+    check("Persian digits", toPlain(parseExpr("\u06F2*x + \u06F3")), "2*x + 3");
+    check("Arabic-Indic digits", toPlain(parseExpr("\u0662 + \u0663")), "5");
+    check("en dash becomes subtraction", toPlain(parseExpr("x \u2013 2")),
+          "x - 2");
     check("scientific notation", toPlain(parseExpr("1e-3")), "1/1000");
     check("scientific notation uppercase", toPlain(parseExpr("2E5")), "200000");
     check("nested absolute value", toPlain(parseExpr("||x|-1|")), "abs(abs(x) - 1)");

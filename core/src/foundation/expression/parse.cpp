@@ -389,7 +389,21 @@ int superscriptAt(const std::string& s, size_t i, size_t& len, int& sign) {
 } // namespace
 
 std::string normalizeInput(std::string s) {
+    // Persian and Arabic-Indic digits are translated with universal character
+    // names so the source stays free of non-Latin literals for the i18n guard.
+    static const std::pair<const char*, const char*> kDigits[] = {
+        {"\u06F0", "0"}, {"\u06F1", "1"}, {"\u06F2", "2"},
+        {"\u06F3", "3"}, {"\u06F4", "4"}, {"\u06F5", "5"},
+        {"\u06F6", "6"}, {"\u06F7", "7"}, {"\u06F8", "8"},
+        {"\u06F9", "9"}, {"\u0660", "0"}, {"\u0661", "1"},
+        {"\u0662", "2"}, {"\u0663", "3"}, {"\u0664", "4"},
+        {"\u0665", "5"}, {"\u0666", "6"}, {"\u0667", "7"},
+        {"\u0668", "8"}, {"\u0669", "9"},
+    };
+    for (const auto& entry : kDigits) s = replaceAll(s, entry.first, entry.second);
     s = replaceAll(s, "−", "-");
+    s = replaceAll(s, "\u2013", "-");
+    s = replaceAll(s, "\u2014", "-");
     s = replaceAll(s, "×", "*");
     s = replaceAll(s, "·", "*");
     s = replaceAll(s, "⋅", "*");
@@ -432,6 +446,8 @@ std::string normalizeInput(std::string s) {
         s = primes;
     }
     s = replaceAll(s, "≤", "<=");
+    s = replaceAll(s, "\u2265", ">=");
+    s = replaceAll(s, "\u2260", "!=");
     // Superscript runs become one exponent: x⁶y -> x^6y, x⁻² -> x^-2,
     // x²³ -> x^23.  A run must contain at least one digit.
     std::string out;
@@ -881,12 +897,16 @@ static bool derivativeBase(const Ex& e, const std::string& indep, std::string& o
 }
 
 Ex parseWith(const std::string& raw, const std::string& indep, std::string* depOut,
-             const std::vector<std::string>& implicitVars = {}) {
+             const std::vector<std::string>& implicitVars = {},
+             bool allowDerivativePowers = false) {
     // Bound the input: the regex preprocessor and the recursive parser should
     // not be exposed to arbitrarily large or adversarial strings.
     if (raw.size() > 1000) throw EngineError("too_long", "expression too long");
     std::string s = preprocessDifferentials(
-        normalizeInput(preprocessDerivativePowers(raw, indep)), indep);
+        normalizeInput(allowDerivativePowers
+                           ? preprocessDerivativePowers(raw, indep)
+                           : raw),
+        indep);
     s = naturalizeImplicit(s, implicitVars);
     s = replaceAll(s, "==", "=");
     // split on top-level '='
@@ -958,7 +978,7 @@ Ex parseEquation(const std::string& s, std::string* lhsOut, std::string* rhsOut)
 }
 Ex parseODEExpr(const std::string& s, const std::string& indep, std::string* depOut,
                 const std::vector<std::string>& implicitVars) {
-    return parseWith(s, indep, depOut, implicitVars);
+    return parseWith(s, indep, depOut, implicitVars, /*allowDerivativePowers=*/true);
 }
 
 } // namespace ode
