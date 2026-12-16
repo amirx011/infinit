@@ -95,6 +95,31 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('desktop Variables opens a side rail instead of a dialog', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1300, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_page(engine: NativeEngine.instance));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'a := 2');
+    await tester.tap(find.byTooltip('Evaluate this cell'));
+    await _awaitEngine(tester, find.text('Out [1]'));
+    expect(find.text('Variables'), findsOneWidget);
+
+    await tester.tap(find.text('Variables'));
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('a = 2'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pump();
+    expect(find.byTooltip('Close'), findsNothing);
+  });
+
   testWidgets('Shift+Enter runs a cell and focuses the next one', (
     tester,
   ) async {

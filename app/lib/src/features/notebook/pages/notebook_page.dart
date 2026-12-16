@@ -81,6 +81,7 @@ class _NotebookPageState extends State<NotebookPage> {
   late final NotebookWorkspace _workspace;
   late final NotebookController _controller;
   late final bool _ownsWorkspace;
+  bool _railOpen = false;
 
   @override
   void initState() {
@@ -533,6 +534,14 @@ class _NotebookPageState extends State<NotebookPage> {
     return dot > 0 ? name.substring(0, dot) : name;
   }
 
+  void _toggleInspector() {
+    if (MediaQuery.sizeOf(context).width >= 1040) {
+      setState(() => _railOpen = !_railOpen);
+      return;
+    }
+    unawaited(_showVariables());
+  }
+
   Future<void> _showVariables() async {
     final l = widget.l10n;
     final definitions = _controller.definitions;
@@ -706,7 +715,9 @@ class _NotebookPageState extends State<NotebookPage> {
     return AnimatedBuilder(
       animation: _workspace,
       builder: (context, _) {
-        final narrow = MediaQuery.sizeOf(context).width < 560;
+        final width = MediaQuery.sizeOf(context).width;
+        final narrow = width < 560;
+        final wide = width >= 1040;
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -844,7 +855,7 @@ class _NotebookPageState extends State<NotebookPage> {
                   _toolIcon(
                     Icons.data_object_rounded,
                     l.t('ui.notebook_variables'),
-                    _showVariables,
+                    _toggleInspector,
                   ),
                   _toolIcon(
                     Icons.history_rounded,
@@ -859,7 +870,7 @@ class _NotebookPageState extends State<NotebookPage> {
                     label: Text(l.t('ui.notebook_clear_outputs')),
                   ),
                   TextButton.icon(
-                    onPressed: _showVariables,
+                    onPressed: _toggleInspector,
                     style: _compactText,
                     icon: const Icon(Icons.data_object_rounded, size: 17),
                     label: Text(l.t('ui.notebook_variables')),
@@ -878,33 +889,59 @@ class _NotebookPageState extends State<NotebookPage> {
               _SessionStrip(
                 l10n: l,
                 definitions: _controller.definitions,
-                onInspect: _showVariables,
+                onInspect: _toggleInspector,
               ),
             ],
             const SizedBox(height: 2),
-            for (final cell in _controller.cells) ...[
-              NotebookCellCard(
-                key: ValueKey(cell.id),
-                controller: _controller,
-                cell: cell,
-                l10n: l,
-                canDelete: _controller.cells.length > 1,
-                onDelete: () => _delete(cell),
-              ),
-              const SizedBox(height: 12),
-            ],
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton.icon(
-                onPressed: () => _controller.addCell(),
-                style: _compactOutlined,
-                icon: const Icon(Icons.add_rounded, size: 17),
-                label: Text(l.t('ui.notebook_add_cell')),
-              ),
-            ),
+            if (wide && _railOpen)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _cells(l)),
+                  const SizedBox(width: 16),
+                  SizedBox(
+                    width: 288,
+                    child: _InspectorRail(
+                      l10n: l,
+                      controller: _controller,
+                      onClose: () => setState(() => _railOpen = false),
+                    ),
+                  ),
+                ],
+              )
+            else
+              _cells(l),
           ],
         );
       },
+    );
+  }
+
+  Widget _cells(L10n l) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final cell in _controller.cells) ...[
+          NotebookCellCard(
+            key: ValueKey(cell.id),
+            controller: _controller,
+            cell: cell,
+            l10n: l,
+            canDelete: _controller.cells.length > 1,
+            onDelete: () => _delete(cell),
+          ),
+          const SizedBox(height: 12),
+        ],
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton.icon(
+            onPressed: () => _controller.addCell(),
+            style: _compactOutlined,
+            icon: const Icon(Icons.add_rounded, size: 17),
+            label: Text(l.t('ui.notebook_add_cell')),
+          ),
+        ),
+      ],
     );
   }
 
@@ -959,6 +996,150 @@ class _NotebookPageState extends State<NotebookPage> {
         const SizedBox(width: 10),
         Flexible(child: Text(label)),
       ],
+    );
+  }
+}
+
+class _InspectorRail extends StatelessWidget {
+  const _InspectorRail({
+    required this.l10n,
+    required this.controller,
+    required this.onClose,
+  });
+
+  final L10n l10n;
+  final NotebookController controller;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final theme = Theme.of(context);
+    final definitions = controller.definitions;
+    final history = controller.session.history.reversed.toList();
+    return Container(
+      padding: const EdgeInsets.all(OdeSpace.md),
+      decoration: BoxDecoration(
+        color: c.cardAlt,
+        borderRadius: BorderRadius.circular(OdeRadius.md),
+        border: Border.all(color: c.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.t('ui.notebook_variables'),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: l10n.t('ui.close'),
+                onPressed: onClose,
+                icon: const Icon(Icons.close_rounded, size: 18),
+                constraints: const BoxConstraints.tightFor(
+                  width: 48,
+                  height: 48,
+                ),
+                padding: EdgeInsets.zero,
+              ),
+            ],
+          ),
+          if (definitions.isEmpty)
+            Text(
+              l10n.t('ui.notebook_no_variables'),
+              style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+            )
+          else
+            for (final definition in definitions)
+              InkWell(
+                borderRadius: BorderRadius.circular(OdeRadius.xs),
+                onTap: () => controller.requestFocus(definition.cellId),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Icon(
+                        definition.kind == DefinitionKind.function
+                            ? Icons.functions_rounded
+                            : Icons.data_object_rounded,
+                        size: 17,
+                        color: c.muted,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: MathText(
+                          definition.display,
+                          interactive: false,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          const Divider(height: 24),
+          Text(
+            l10n.t('ui.notebook_history'),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          if (history.isEmpty)
+            Text(
+              l10n.t('ui.notebook_history_empty'),
+              style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+            )
+          else
+            for (final entry in history.take(20))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Text(
+                      'Out[${entry.executionCount}]',
+                      textDirection: TextDirection.ltr,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontFamily: 'DejaVu Sans Mono',
+                        fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        entry.source,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: TextDirection.ltr,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFamily: 'DejaVu Sans Mono',
+                          fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+                        ),
+                      ),
+                    ),
+                    if (entry.result != null &&
+                        entry.result!.actionExpression.isNotEmpty)
+                      TextButton(
+                        onPressed: () => controller.addCell(
+                          source: 'Out[${entry.executionCount}]',
+                        ),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                        ),
+                        child: Text(l10n.t('ui.notebook_insert_out')),
+                      ),
+                  ],
+                ),
+              ),
+        ],
+      ),
     );
   }
 }
