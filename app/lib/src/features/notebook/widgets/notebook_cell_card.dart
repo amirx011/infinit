@@ -46,6 +46,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
   ExView? _preview;
   String? _previewFor;
   List<({String labelLatex, String expression})> _ambiguities = const [];
+  bool _outputCollapsed = false;
 
   static const _templates = <({String label, String insert, int back})>[
     (label: '∫', insert: 'integral()', back: 1),
@@ -535,7 +536,32 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                 children: [
                   Row(
                     children: [
-                      _PromptBadge(text: 'Out [$prompt]', colors: c),
+                      Tooltip(
+                        message: l.t('ui.hide_the_detail'),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(6),
+                          onTap: () => setState(
+                            () => _outputCollapsed = !_outputCollapsed,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _PromptBadge(text: 'Out [$prompt]', colors: c),
+                                const SizedBox(width: 2),
+                                Icon(
+                                  _outputCollapsed
+                                      ? Icons.expand_more_rounded
+                                      : Icons.expand_less_rounded,
+                                  size: 18,
+                                  color: c.muted,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                       const Spacer(),
                       if (stale)
                         _StaleBadge(
@@ -552,15 +578,17 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                       style: theme.textTheme.bodySmall?.copyWith(color: c.info),
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  for (final output in cell.outputs)
-                    _Output(
-                      output: output,
-                      controller: widget.controller,
-                      cell: cell,
-                      l10n: l,
-                      onExample: _useExample,
-                    ),
+                  if (!_outputCollapsed) ...[
+                    const SizedBox(height: 8),
+                    for (final output in cell.outputs)
+                      _Output(
+                        output: output,
+                        controller: widget.controller,
+                        cell: cell,
+                        l10n: l,
+                        onExample: _useExample,
+                      ),
+                  ],
                 ],
               ),
             ),

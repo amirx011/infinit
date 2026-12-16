@@ -463,6 +463,30 @@ void main() {
     expect(find.byType(Math), findsWidgets);
   });
 
+  testWidgets('tapping the Out badge collapses and restores the output', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page(engine: NativeEngine.instance));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'diff(x^2)');
+    await tester.tap(find.byTooltip('Evaluate this cell'));
+    await _awaitEngine(tester, find.text('Out [1]'));
+    expect(find.byType(Math), findsWidgets);
+
+    await tester.tap(find.text('Out [1]'));
+    await tester.pump();
+    expect(find.text('Out [1]'), findsOneWidget);
+    expect(find.byType(Math), findsNothing);
+
+    await tester.tap(find.text('Out [1]'));
+    await tester.pump();
+    expect(find.byType(Math), findsWidgets);
+  });
+
   testWidgets('a trailing differential is accepted in a cell', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
