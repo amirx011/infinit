@@ -518,6 +518,31 @@ class NotebookController extends ChangeNotifier {
       return;
     }
 
+    final plotCell = plotExpressions(expression);
+    if (plotCell != null) {
+      final result = _plotResult(
+        variableFor(plotCell.first, defined: env.variables.keys.toSet()),
+      );
+      final count = session.allocateExecutionCount();
+      cell.executionCount = count;
+      cell.outputs = [NotebookOutput.result(result, stamp: stamp)];
+      cell.producedUnder = stamp;
+      cell.dependencies = dependencies;
+      cell.outDependencies = outDeps;
+      cell.state = NotebookCellState.ok;
+      session.record(
+        NotebookHistoryEntry(
+          executionCount: count,
+          cellId: cell.id,
+          source: source,
+          result: result,
+        ),
+      );
+      _refreshStale();
+      _notify();
+      return;
+    }
+
     try {
       final result = await kernel.evaluate(
         expression,
@@ -931,6 +956,55 @@ class NotebookController extends ChangeNotifier {
     _disposed = true;
     super.dispose();
   }
+
+  /// Parses a cell whose entire source is `plot(f, g, ...)`.  Commas inside
+  /// nested calls such as `plot(sin(x), atan2(x, 1))` stay in their argument.
+  static final RegExp _plotCall = RegExp(r'^plot\s*\((.*)\)$', dotAll: true);
+
+  static List<String>? plotExpressions(String source) {
+    final match = _plotCall.firstMatch(source.trim());
+    if (match == null) return null;
+    final body = match.group(1)!;
+    final out = <String>[];
+    var depth = 0;
+    var start = 0;
+    for (var i = 0; i < body.length; i++) {
+      final char = body[i];
+      if (char == '(' || char == '[' || char == '{') {
+        depth++;
+      } else if (char == ')' || char == ']' || char == '}') {
+        depth--;
+        if (depth < 0) return null;
+      } else if (char == ',' && depth == 0) {
+        out.add(body.substring(start, i).trim());
+        start = i + 1;
+      }
+    }
+    if (depth != 0) return null;
+    out.add(body.substring(start).trim());
+    if (out.any((item) => item.isEmpty)) return null;
+    return out;
+  }
+
+  static KernelResult _plotResult(String variable) => KernelResult(
+    ok: true,
+    engine: 'notebook/plot',
+    action: 'plot',
+    kind: 'plot',
+    variable: variable,
+    closedForm: true,
+    numericOnly: false,
+    resultExpr: '',
+    resultLatex: '',
+    resultIr: null,
+    finiteSolutions: const [],
+    finiteSolutionsLatex: const [],
+    solutionSet: '',
+    diagnosticCode: '',
+    error: '',
+    nextActions: const [],
+    steps: const [],
+  );
 
   static ParsedDefinition? parseDefinition(String source) {
     final function = _functionDefinition.firstMatch(source);

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../../shared/charts/charts.dart';
@@ -70,6 +71,21 @@ class NotebookResultView extends StatelessWidget {
         l10n: l10n,
         source: source,
         onAction: onAction,
+      );
+    }
+
+    if (result.action == 'plot') {
+      final expressions = NotebookController.plotExpressions(source);
+      if (expressions == null || expressions.isEmpty || onSample == null) {
+        return const SizedBox.shrink();
+      }
+      return _ResultPlot(
+        expressions: expressions,
+        variable: result.variable.isEmpty ? 'x' : result.variable,
+        l10n: l10n,
+        onSample: onSample!,
+        stamp: stamp,
+        initiallyOpen: true,
       );
     }
 
@@ -153,7 +169,7 @@ class NotebookResultView extends StatelessWidget {
         if (onSample != null && _plottable.contains(result.action)) ...[
           const SizedBox(height: 8),
           _ResultPlot(
-            expression: result.resultExpr,
+            expressions: [result.resultExpr.trim()],
             variable: result.variable.isEmpty ? variable : result.variable,
             l10n: l10n,
             onSample: onSample!,
@@ -492,18 +508,20 @@ class _MatrixTable extends StatelessWidget {
 
 class _ResultPlot extends StatefulWidget {
   const _ResultPlot({
-    required this.expression,
+    required this.expressions,
     required this.variable,
     required this.l10n,
     required this.onSample,
     this.stamp,
+    this.initiallyOpen = false,
   });
 
-  final String expression;
+  final List<String> expressions;
   final String variable;
   final L10n l10n;
   final SampleCallback onSample;
   final EnvironmentStamp? stamp;
+  final bool initiallyOpen;
 
   @override
   State<_ResultPlot> createState() => _ResultPlotState();
@@ -519,7 +537,7 @@ class _ResultPlotState extends State<_ResultPlot> {
   String? _domainError;
   double _xmin = _defaultMin;
   double _xmax = _defaultMax;
-  SampleResult? _samples;
+  List<({String expression, SampleResult samples})>? _curves;
   late final TextEditingController _xminInput;
   late final TextEditingController _xmaxInput;
   int _generation = 0;
@@ -529,6 +547,7 @@ class _ResultPlotState extends State<_ResultPlot> {
     super.initState();
     _xminInput = TextEditingController(text: '$_defaultMin');
     _xmaxInput = TextEditingController(text: '$_defaultMax');
+    if (widget.initiallyOpen) _scheduleLoad();
   }
 
   @override
@@ -541,7 +560,7 @@ class _ResultPlotState extends State<_ResultPlot> {
   @override
   void didUpdateWidget(covariant _ResultPlot oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.expression == widget.expression &&
+    if (listEquals(oldWidget.expressions, widget.expressions) &&
         oldWidget.variable == widget.variable &&
         oldWidget.stamp == widget.stamp) {
       return;
@@ -553,7 +572,14 @@ class _ResultPlotState extends State<_ResultPlot> {
     _loading = false;
     _failed = false;
     _domainError = null;
-    _samples = null;
+    _curves = null;
+    if (widget.initiallyOpen) _scheduleLoad();
+  }
+
+  void _scheduleLoad() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_open) _load();
+    });
   }
 
   double? _parseNumber(String raw) {
@@ -598,6 +624,11 @@ class _ResultPlotState extends State<_ResultPlot> {
   Future<void> _load() async {
     final domain = _readDomain();
     if (domain == null) return;
+    final expressions = [
+      for (final expression in widget.expressions)
+        if (expression.trim().isNotEmpty) expression.trim(),
+    ];
+    if (expressions.isEmpty) return;
     final generation = ++_generation;
     setState(() {
       _open = true;
@@ -606,18 +637,24 @@ class _ResultPlotState extends State<_ResultPlot> {
       _domainError = null;
       _failed = false;
       _loading = true;
-      _samples = null;
+      _curves = null;
     });
-    final samples = await widget.onSample(
-      widget.expression,
-      xmin: domain.xmin,
-      xmax: domain.xmax,
-    );
+    final samples = await Future.wait([
+      for (final expression in expressions)
+        widget.onSample(expression, xmin: domain.xmin, xmax: domain.xmax),
+    ]);
     if (!mounted || generation != _generation) return;
+    final curves = <({String expression, SampleResult samples})>[];
+    for (var i = 0; i < samples.length; i++) {
+      final sample = samples[i];
+      if (sample != null && sample.xs.length >= 2) {
+        curves.add((expression: expressions[i], samples: sample));
+      }
+    }
     setState(() {
       _loading = false;
-      _samples = samples;
-      _failed = samples == null;
+      _curves = curves;
+      _failed = curves.isEmpty;
     });
   }
 
@@ -630,7 +667,7 @@ class _ResultPlotState extends State<_ResultPlot> {
       });
       return;
     }
-    if (_samples != null) {
+    if (_curves != null && _curves!.isNotEmpty) {
       final domain = _readDomain();
       if (domain == null) return;
       setState(() {
@@ -667,13 +704,34 @@ class _ResultPlotState extends State<_ResultPlot> {
     );
   }
 
+  Color _curveColor(OdeColors c, int index) {
+    switch (index % 6) {
+      case 0:
+        return c.accent;
+      case 1:
+        return c.success;
+      case 2:
+        return c.warning;
+      case 3:
+        return c.info;
+      case 4:
+        return c.creative;
+      default:
+        return c.accentAlt;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final theme = Theme.of(context);
     final l = widget.l10n;
-    final expression = widget.expression.trim();
-    if (expression.isEmpty) return const SizedBox.shrink();
+    final expressions = [
+      for (final expression in widget.expressions)
+        if (expression.trim().isNotEmpty) expression.trim(),
+    ];
+    if (expressions.isEmpty) return const SizedBox.shrink();
+    final curves = _curves;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -743,22 +801,27 @@ class _ResultPlotState extends State<_ResultPlot> {
             l.t('ui.notebook_plot_unavailable'),
             style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
           )
-        else if (_open && _samples != null)
+        else if (_open && curves != null && curves.isNotEmpty)
           MathPlot(
             height: 260,
             spec: PlotSpec(
               series: [
-                PlotSeries(
-                  xs: _samples!.xs,
-                  ys: _samples!.ys,
-                  color: c.accent,
-                  label: 'f(${widget.variable})',
-                ),
+                for (var i = 0; i < curves.length; i++)
+                  PlotSeries(
+                    xs: curves[i].samples.xs,
+                    ys: curves[i].samples.ys,
+                    color: _curveColor(c, i),
+                    label: curves.length == 1
+                        ? 'f(${widget.variable})'
+                        : curves[i].expression,
+                  ),
               ],
               xMin: _xmin,
               xMax: _xmax,
               xLabel: widget.variable,
-              yLabel: 'f(${widget.variable})',
+              yLabel: curves.length == 1
+                  ? 'f(${widget.variable})'
+                  : widget.variable,
             ),
           ),
       ],

@@ -633,6 +633,101 @@ void main() {
     },
   );
 
+  testWidgets('a plot cell draws every argument as its own curve', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final calls = <String>[];
+    Future<SampleResult?> onSample(
+      String expression, {
+      double xmin = -10,
+      double xmax = 10,
+    }) async {
+      calls.add(expression);
+      return SampleResult(
+        ok: true,
+        error: '',
+        xs: [xmin, (xmin + xmax) / 2, xmax],
+        ys: [0, expression.length.toDouble(), 0],
+      );
+    }
+
+    const result = KernelResult(
+      ok: true,
+      engine: 'notebook/plot',
+      action: 'plot',
+      kind: 'plot',
+      variable: 'x',
+      closedForm: true,
+      numericOnly: false,
+      resultExpr: '',
+      resultLatex: '',
+      resultIr: null,
+      finiteSolutions: [],
+      finiteSolutionsLatex: [],
+      solutionSet: '',
+      diagnosticCode: '',
+      error: '',
+      nextActions: [],
+      steps: [],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: NotebookResultView(
+              result: result,
+              l10n: const L10n(Locale('en')),
+              variable: 'x',
+              source: 'plot(sin(x), cos(x))',
+              onAction: (_) {},
+              onSample: onSample,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(calls, ['sin(x)', 'cos(x)']);
+    final plot = tester.widget<MathPlot>(find.byType(MathPlot));
+    expect(plot.spec.series, hasLength(2));
+    expect(plot.spec.series[0].label, 'sin(x)');
+    expect(plot.spec.series[1].label, 'cos(x)');
+    expect(plot.spec.series[0].color, isNot(plot.spec.series[1].color));
+
+    final xminField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.decoration?.labelText == 'x min',
+    );
+    await tester.enterText(xminField, '-2');
+    await tester.tap(find.byTooltip('Plot'));
+    await tester.pumpAndSettle();
+    expect(calls, ['sin(x)', 'cos(x)', 'sin(x)', 'cos(x)']);
+  });
+
+  testWidgets('a notebook plot cell runs in the exact engine', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page(engine: NativeEngine.instance));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField).first,
+      'plot(sin(x), cos(x))',
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Evaluate this cell'));
+    await _awaitEngine(tester, find.byType(MathPlot));
+    final plot = tester.widget<MathPlot>(find.byType(MathPlot));
+    expect(plot.spec.series, hasLength(2));
+    expect(find.text('Out [1]'), findsOneWidget);
+  });
+
   testWidgets('a code cell toggles to the 2D math editor and back', (
     tester,
   ) async {

@@ -576,6 +576,54 @@ void main() {
     },
   );
 
+  test('a plot cell is recognised without calling the kernel', () async {
+    final document = NotebookDocument.empty();
+    final first = document.cells.first;
+    document.setSource(first, 'plot(sin(x), atan2(x, 1))');
+    final client = _FakeKernel();
+    final controller = _controller(document, client);
+
+    await controller.runCell(first.id);
+    expect(client.calls, isEmpty);
+    expect(first.executionCount, 1);
+    expect(first.state, NotebookCellState.ok);
+    expect(first.outputs.single.result?.action, 'plot');
+    expect(first.outputs.single.result?.resultExpr, isEmpty);
+    expect(NotebookController.plotExpressions('plot(sin(x), atan2(x, 1))'), [
+      'sin(x)',
+      'atan2(x, 1)',
+    ]);
+    expect(NotebookController.plotExpressions('plot(x), 1'), isNull);
+    expect(NotebookController.plotExpressions('plot(x, )'), isNull);
+    expect(NotebookController.plotExpressions('sin(x)'), isNull);
+
+    await controller.runCell(first.id);
+    expect(first.executionCount, 2);
+  });
+
+  test('a plot cell goes stale when a variable it plots changes', () async {
+    final document = NotebookDocument.empty();
+    final definition = document.cells.first;
+    document.setSource(definition, 'a := 2');
+    final plot = _add(document, 'plot(a*x, 1)');
+    final client = _FakeKernel();
+    final controller = _controller(document, client);
+
+    await controller.runCell(definition.id);
+    await controller.runCell(plot.id);
+    expect(plot.state, NotebookCellState.ok);
+    expect(controller.hasStaleCells, isFalse);
+
+    controller.updateSource(definition.id, 'a := 5');
+    await controller.runCell(definition.id);
+    expect(controller.isStale(plot), isTrue);
+    expect(plot.state, NotebookCellState.stale);
+
+    await controller.runStaleCells();
+    expect(plot.state, NotebookCellState.ok);
+    expect(plot.executionCount, 4);
+  });
+
   test(
     'sample forwards an explicit plot domain and rejects an empty one',
     () async {
