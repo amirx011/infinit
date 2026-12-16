@@ -104,6 +104,13 @@ int main() {
         check("cancel content power", toPlain(v), "84/25");
     }
     // parsing edge cases
+    check("e^2x groups the exponent", toPlain(parseExpr("e^2x")), "exp(2*x)");
+    check("e^2 sin(x) multiplies after e^2",
+          toPlain(parseExpr("e^2 sin(x)")), "e^2*sin(x)");
+    check("e^2x^2 keeps x^2 in the exponent",
+          toPlain(parseExpr("e^2x^2")), "exp(2*x^2)");
+    check("e^2x y multiplies only x into the exponent",
+          toPlain(parseExpr("e^2x y")), "y*exp(2*x)");
     check("scientific notation", toPlain(parseExpr("1e-3")), "1/1000");
     check("scientific notation uppercase", toPlain(parseExpr("2E5")), "200000");
     check("nested absolute value", toPlain(parseExpr("||x|-1|")), "abs(abs(x) - 1)");

@@ -256,8 +256,9 @@ struct Parser {
             // Student notation `e^2t` means e^(2t), not (e^2)*t.  Apply the
             // rule only for the base e and only when the exponent starts with
             // a number, so `e^x y` keeps standard precedence.
-            if (b->isSym("e") && e->isNum()) {
-                while (cur.t == Tok::Ident) e = Mul(e, unary());
+            if (b->isSym("e") && e->isNum() && cur.t == Tok::Ident &&
+                isVariableName(cur.text) && !isKnownFunctionName(cur.text)) {
+                e = Mul(e, unary());
             }
             return Pow(b, e);
         }
