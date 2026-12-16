@@ -1,7 +1,7 @@
 # Study library
 
 The English study library bundled with Infinit Lab is one self-contained HTML
-file: 25 articles with formulas, worked examples and 12 interactive figures.
+file: 55 articles with formulas, worked examples and 12 interactive figures.
 It works offline and has no runtime network access.
 
 ## Where the source lives
@@ -34,7 +34,7 @@ scene bundle, and renders every LaTeX formula to MathML with KaTeX. It writes
 `INFINIT_APP_ASSETS` points at `app/assets/study`, it also copies the file
 there. A standalone clone only writes `index.html`.
 
-Size caps are enforced by the build: 2.2 MiB for the whole HTML and 700 KiB for
+Size caps are enforced by the build: 4 MiB for the whole HTML and 700 KiB for
 the three.js scene bundle. `npm run check` runs the scene tests.
 
 ## Staging into the app

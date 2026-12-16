@@ -45,6 +45,36 @@ void main() {
     'geom_surfaces',
     'geom_geodesics',
     'geom_projective',
+    'discrete_counting',
+    'discrete_genfunc',
+    'discrete_number_theory',
+    'discrete_logic',
+    'discrete_graphs',
+    'discrete_groups',
+    'prob_foundations',
+    'prob_discrete',
+    'prob_continuous',
+    'prob_descriptive',
+    'prob_estimation',
+    'prob_hypothesis',
+    'prob_regression',
+    'prob_markov',
+    'geom_solid',
+    'geom_transforms',
+    'geom_computational',
+    'geom_riemann',
+    'la_systems',
+    'la_basis',
+    'la_orthogonality',
+    'la_spectral',
+    'la_numerical',
+    'la_applications',
+    'higher_order',
+    'special_functions',
+    'bvp',
+    'fourier_pde',
+    'nonlinear',
+    'laplace_more',
   ];
 
   final siteFile = File('assets/study/study_site.html');
@@ -62,7 +92,7 @@ void main() {
     final html = file.readAsStringSync();
 
     expect(html.length, greaterThan(600000));
-    expect(html.length, lessThan(2200 * 1024));
+    expect(html.length, lessThan(4 * 1024 * 1024));
     expect(html, contains('<html'));
     expect(html, contains('"id":"derivative"'));
 
