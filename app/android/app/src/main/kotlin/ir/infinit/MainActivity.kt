@@ -19,6 +19,7 @@ import java.util.Locale
 class MainActivity : FlutterActivity() {
     private val channelName = "ir.infinit/settings"
     private val prefsName = "infinit_settings"
+    private val legacyNotebookKey = "notebook_store"
     private val samplesKey = "scanner_samples"
 
     private companion object {
@@ -69,10 +70,28 @@ class MainActivity : FlutterActivity() {
                     "files_dir" -> result.success(filesDir.absolutePath)
                     "load" -> {
                         val values = HashMap<String, String>()
+                        val excluded = setOf(
+                            legacyNotebookKey,
+                            samplesKey,
+                            inkSamplesKey,
+                            boardKey,
+                        )
                         for ((key, value) in prefs.all) {
-                            if (value != null) values[key] = value.toString()
+                            if (value != null && key !in excluded) {
+                                values[key] = value.toString()
+                            }
                         }
                         result.success(values)
+                    }
+                    // Used only by the one-time notebook migration to filesDir.
+                    // The old blob is kept out of "load" so it never crosses
+                    // the Binder IPC limit.
+                    "load_legacy_notebook" -> {
+                        result.success(prefs.getString(legacyNotebookKey, null))
+                    }
+                    "clear_legacy_notebook" -> {
+                        prefs.edit().remove(legacyNotebookKey).apply()
+                        result.success(null)
                     }
                     "save" -> {
                         val args = call.arguments as? Map<*, *>

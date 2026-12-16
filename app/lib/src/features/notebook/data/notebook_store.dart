@@ -1,10 +1,10 @@
 // Notebook persistence.
 //
 // The document model already serializes itself; this file decides where the
-// bytes live.  Desktop keeps a small JSON file beside the settings file,
-// Android stores one string in the existing settings channel, and tests use an
-// in-memory storage.  The store never parses math and never touches the
-// kernel.
+// bytes live.  Desktop and Android keep a JSON file in their app data
+// directory (Android migrates the old SharedPreferences blob once), and tests
+// use an in-memory storage.  The store never parses math and never touches
+// the kernel.
 import 'dart:convert';
 import 'dart:io';
 
@@ -100,25 +100,110 @@ class FileNotebookStorage implements NotebookStorage {
   }
 }
 
-/// Android already ships a key-value channel that merges the keys it receives,
-/// so a document can live beside the preferences without a native change.
-class ChannelNotebookStorage implements NotebookStorage {
-  static const MethodChannel _channel = MethodChannel('ir.infinit/settings');
-  static const String _key = 'notebook_store';
+/// Android stores the document in `filesDir/notebooks.json`, never in
+/// SharedPreferences: a large notebook blob over the settings channel can
+/// exceed the Binder transaction limit.  The old `notebook_store` preference
+/// is migrated once, with the preference removed only after the atomic file
+/// write succeeds.
+class AndroidNotebookStorage implements NotebookStorage {
+  AndroidNotebookStorage({
+    MethodChannel? channel,
+    File? file,
+    Future<String?> Function()? readLegacy,
+    Future<void> Function()? clearLegacy,
+  }) : _channel = channel ?? const MethodChannel('ir.infinit/settings'),
+       _file = file,
+       _readLegacy = readLegacy,
+       _clearLegacy = clearLegacy;
 
-  @override
-  Future<String?> read() async {
+  static const String _legacyKey = 'notebook_store';
+
+  final MethodChannel _channel;
+  final File? _file;
+  final Future<String?> Function()? _readLegacy;
+  final Future<void> Function()? _clearLegacy;
+
+  Future<FileNotebookStorage>? _targetFuture;
+  Future<void>? _legacyCheck;
+  String? _legacyFallback;
+
+  Future<FileNotebookStorage> _target() {
+    return _targetFuture ??= () async {
+      var file = _file;
+      if (file == null) {
+        final directory = await _channel.invokeMethod<String>('files_dir');
+        if (directory == null || directory.isEmpty) {
+          throw StateError('files_dir is unavailable');
+        }
+        file = File('$directory/notebooks.json');
+      }
+      return FileNotebookStorage(file: file);
+    }();
+  }
+
+  Future<String?> _loadLegacy() async {
+    final read = _readLegacy;
+    if (read != null) return read();
     try {
-      final values = await _channel.invokeMapMethod<String, String>('load');
-      return values?[_key];
+      return await _channel.invokeMethod<String>('load_legacy_notebook');
     } catch (_) {
       return null;
     }
   }
 
+  Future<void> _clearLegacyKey() async {
+    try {
+      final clear = _clearLegacy;
+      if (clear != null) {
+        await clear();
+        return;
+      }
+      await _channel.invokeMethod<void>('clear_legacy_notebook');
+    } catch (_) {
+      // The old key is filtered from the settings load; a failed cleanup
+      // must not break an otherwise successful notebook read.
+    }
+  }
+
+  Future<void> _ensureLegacyChecked(FileNotebookStorage target) {
+    return _legacyCheck ??= () async {
+      final existing = await target.read();
+      if (existing != null && existing.trim().isNotEmpty) {
+        await _clearLegacyKey();
+        return;
+      }
+      final legacy = await _loadLegacy();
+      if (legacy == null || legacy.trim().isEmpty) return;
+      try {
+        await target.write(legacy);
+      } catch (_) {
+        // Keep the preference intact for a later retry and serve its bytes so
+        // this launch still sees the user's notebooks.
+        _legacyFallback = legacy;
+        return;
+      }
+      await _clearLegacyKey();
+    }();
+  }
+
+  @override
+  Future<String?> read() async {
+    final target = await _target();
+    await _ensureLegacyChecked(target);
+    final data = await target.read();
+    if ((data == null || data.trim().isEmpty) &&
+        _legacyFallback != null &&
+        _legacyFallback!.trim().isNotEmpty) {
+      return _legacyFallback;
+    }
+    return data;
+  }
+
   @override
   Future<void> write(String data) async {
-    await _channel.invokeMethod<void>('save', {_key: data});
+    final target = await _target();
+    await _ensureLegacyChecked(target);
+    await target.write(data);
   }
 }
 
@@ -144,7 +229,7 @@ class NotebookStore {
       NotebookStore(MemoryNotebookStorage(initial));
 
   factory NotebookStore.platform() => NotebookStore(
-    Platform.isAndroid ? ChannelNotebookStorage() : FileNotebookStorage(),
+    Platform.isAndroid ? AndroidNotebookStorage() : FileNotebookStorage(),
   );
 
   static const storageSchema = 'infinit.notebook-store/1';

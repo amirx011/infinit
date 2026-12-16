@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -491,6 +492,97 @@ void main() {
 
     await reading.delete(saved.id);
     expect(reading.saved, isEmpty);
+  });
+
+  group('Android notebook migration', () {
+    late Directory temp;
+
+    setUp(() async {
+      temp = await Directory.systemTemp.createTemp('infinit-notebook-test-');
+    });
+
+    tearDown(() async {
+      if (await temp.exists()) await temp.delete(recursive: true);
+    });
+
+    test('migrates the legacy preference into filesDir once', () async {
+      final file = File('${temp.path}/notebooks.json');
+      final legacy = jsonEncode({
+        'schema': NotebookStore.storageSchema,
+        'saved': <Object>[],
+        'autosave': NotebookDocument.empty().toJson(),
+      });
+      var legacyReads = 0;
+      var cleared = 0;
+      final storage = AndroidNotebookStorage(
+        file: file,
+        readLegacy: () async {
+          legacyReads++;
+          return legacy;
+        },
+        clearLegacy: () async {
+          cleared++;
+        },
+      );
+
+      expect(await storage.read(), legacy);
+      expect(await file.readAsString(), legacy);
+      expect(legacyReads, 1);
+      expect(cleared, 1);
+
+      final reading = NotebookStore(storage);
+      await reading.load();
+      expect(reading.autosaveDocument, isNotNull);
+
+      final restarted = AndroidNotebookStorage(
+        file: file,
+        readLegacy: () async {
+          legacyReads++;
+          return '{"schema":"other"}';
+        },
+        clearLegacy: () async {},
+      );
+      expect(await restarted.read(), legacy);
+      expect(legacyReads, 1);
+    });
+
+    test('keeps the legacy preference when the file write fails', () async {
+      final blocker = File('${temp.path}/blocker');
+      await blocker.writeAsString('not a directory');
+      final file = File('${blocker.path}/notebooks.json');
+      const legacy = '{"schema":"infinit.notebook-store/1","saved":[]}';
+      var cleared = false;
+      final storage = AndroidNotebookStorage(
+        file: file,
+        readLegacy: () async => legacy,
+        clearLegacy: () async {
+          cleared = true;
+        },
+      );
+
+      expect(await storage.read(), legacy);
+      expect(cleared, isFalse);
+      expect(await file.exists(), isFalse);
+    });
+
+    test('an existing file is not overwritten by the legacy blob', () async {
+      final file = File('${temp.path}/notebooks.json');
+      const existing = '{"schema":"infinit.notebook-store/1","saved":[]}';
+      await file.writeAsString(existing);
+      var legacyReads = 0;
+      final storage = AndroidNotebookStorage(
+        file: file,
+        readLegacy: () async {
+          legacyReads++;
+          return '{"schema":"other"}';
+        },
+        clearLegacy: () async {},
+      );
+
+      expect(await storage.read(), existing);
+      expect(await file.readAsString(), existing);
+      expect(legacyReads, 0);
+    });
   });
 
   test('export and import round-trip the documented schema', () async {
