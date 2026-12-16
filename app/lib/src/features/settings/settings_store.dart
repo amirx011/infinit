@@ -17,6 +17,7 @@ abstract class SettingsPersistence {
 
 class PlatformSettingsPersistence implements SettingsPersistence {
   static const MethodChannel _channel = MethodChannel('ir.infinit/settings');
+  static int _tmpCounter = 0;
 
   @override
   Future<Map<String, String>> load() async {
@@ -44,7 +45,24 @@ class PlatformSettingsPersistence implements SettingsPersistence {
     try {
       final file = _file();
       await file.parent.create(recursive: true);
-      await file.writeAsString(jsonEncode(values), flush: true);
+      final temporary = File(
+        '${file.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpCounter++}.tmp',
+      );
+      try {
+        await temporary.writeAsString(jsonEncode(values), flush: true);
+        try {
+          await temporary.rename(file.path);
+        } catch (_) {
+          try {
+            if (await file.exists()) await file.delete();
+          } catch (_) {}
+          await temporary.rename(file.path);
+        }
+      } catch (_) {
+        try {
+          if (await temporary.exists()) await temporary.delete();
+        } catch (_) {}
+      }
     } catch (_) {
       // Preferences are non-critical; the app still works with defaults.
     }

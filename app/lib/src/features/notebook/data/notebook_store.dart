@@ -44,6 +44,7 @@ class FileNotebookStorage implements NotebookStorage {
   FileNotebookStorage({File? file}) : _override = file;
 
   final File? _override;
+  static int _tmpCounter = 0;
 
   @override
   Future<String?> read() async {
@@ -60,9 +61,27 @@ class FileNotebookStorage implements NotebookStorage {
   Future<void> write(String data) async {
     final file = _file();
     await file.parent.create(recursive: true);
-    final temporary = File('${file.path}.tmp');
-    await temporary.writeAsString(data, flush: true);
-    await temporary.rename(file.path);
+    final temporary = File(
+      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpCounter++}.tmp',
+    );
+    try {
+      await temporary.writeAsString(data, flush: true);
+      try {
+        await temporary.rename(file.path);
+      } catch (_) {
+        // Windows can refuse to rename over an existing locked file; replace
+        // the target explicitly as a fallback.
+        try {
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+        await temporary.rename(file.path);
+      }
+    } catch (_) {
+      try {
+        if (await temporary.exists()) await temporary.delete();
+      } catch (_) {}
+      rethrow;
+    }
   }
 
   File _file() {
@@ -136,6 +155,7 @@ class NotebookStore {
   String? _autosaveId;
   String? _autosaveName;
   bool _loaded = false;
+  Future<void> _writeChain = Future<void>.value();
 
   bool get loaded => _loaded;
   NotebookDocument? get autosaveDocument => _autosave;
@@ -265,6 +285,10 @@ class NotebookStore {
 
   Future<void> delete(String id) async {
     _saved.removeWhere((entry) => entry.id == id);
+    if (_autosaveId == id) {
+      _autosaveId = null;
+      _autosaveName = null;
+    }
     await _persist();
   }
 
@@ -302,7 +326,7 @@ class NotebookStore {
     return id;
   }
 
-  Future<void> _persist() async {
+  Future<void> _persist() {
     final data = <String, Object?>{
       'schema': storageSchema,
       if (_autosave != null) 'autosave': _autosave!.toJson(),
@@ -318,6 +342,9 @@ class NotebookStore {
           },
       ],
     };
-    await _storage.write(jsonEncode(data));
+    final encoded = jsonEncode(data);
+    final next = _writeChain.then((_) => _storage.write(encoded));
+    _writeChain = next.catchError((Object _) {});
+    return next;
   }
 }

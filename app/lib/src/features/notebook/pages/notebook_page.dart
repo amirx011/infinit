@@ -364,6 +364,12 @@ class _NotebookPageState extends State<NotebookPage> {
                               tooltip: l.t('ui.delete'),
                               icon: const Icon(Icons.delete_outline_rounded),
                               onPressed: () async {
+                                if (entry.id == _savedId && mounted) {
+                                  setState(() {
+                                    _savedId = null;
+                                    _savedName = null;
+                                  });
+                                }
                                 await store.delete(entry.id);
                                 setDialogState(() {});
                               },
