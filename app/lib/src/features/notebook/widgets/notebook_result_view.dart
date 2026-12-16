@@ -77,31 +77,30 @@ class NotebookResultView extends StatelessWidget {
         onAction: onAction,
       );
     }
+    final exact = !result.numericOnly;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (result.typeId.isNotEmpty &&
-            l10n.has('ui.type.${result.typeId}')) ...[
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: c.accentSoft,
-                borderRadius: BorderRadius.circular(OdeRadius.xs),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (result.typeId.isNotEmpty &&
+                l10n.has('ui.type.${result.typeId}'))
+              _ResultBadge(
+                label: l10n.t('ui.type.${result.typeId}'),
+                color: c.accent,
+                background: c.accentSoft,
               ),
-              child: Text(
-                l10n.t('ui.type.${result.typeId}'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: c.accent,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+            _ResultBadge(
+              label: l10n.t(exact ? 'ui.method.exact' : 'ui.approximate'),
+              color: exact ? c.success : c.warning,
+              background: exact ? c.successSoft : c.warningSoft,
             ),
-          ),
-          const SizedBox(height: 8),
-        ],
+          ],
+        ),
+        const SizedBox(height: 8),
         if (rows != null)
           _MatrixTable(rows: rows)
         else if (result.finiteSolutions.isNotEmpty)
@@ -118,13 +117,6 @@ class NotebookResultView extends StatelessWidget {
           )
         else if (answer != null)
           MathBlock(math: answer, size: 21, accent: true),
-        if (result.numericOnly) ...[
-          const SizedBox(height: 6),
-          Text(
-            l10n.t('ui.notebook_numeric_answer'),
-            style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
-          ),
-        ],
         if (set != null) ...[
           const SizedBox(height: 12),
           Text(
@@ -179,6 +171,34 @@ class NotebookResultView extends StatelessWidget {
       return '${result.variable} = ${values.single}';
     }
     return '${result.variable} \\in \\left\\{${values.join(r',\quad ')}\\right\\}';
+  }
+}
+
+class _ResultBadge extends StatelessWidget {
+  const _ResultBadge({
+    required this.label,
+    required this.color,
+    required this.background,
+  });
+
+  final String label;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(OdeRadius.xs),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: color, fontSize: 11, fontWeight: FontWeight.w700),
+      ),
+    );
   }
 }
 

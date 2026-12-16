@@ -381,6 +381,73 @@ void main() {
     expect(find.text('ode.unsupported'), findsWidgets);
   });
 
+  testWidgets('every result card shows whether the answer is exact', (
+    tester,
+  ) async {
+    const exact = KernelResult(
+      ok: true,
+      engine: 'calc_kernel/2',
+      action: 'simplify',
+      kind: 'simplify',
+      variable: 'x',
+      closedForm: true,
+      numericOnly: false,
+      resultExpr: 'x^2',
+      resultLatex: 'x^2',
+      resultIr: null,
+      finiteSolutions: [],
+      finiteSolutionsLatex: [],
+      solutionSet: '',
+      diagnosticCode: '',
+      error: '',
+      nextActions: [],
+      steps: [],
+    );
+    const approximate = KernelResult(
+      ok: true,
+      engine: 'calc_kernel/2',
+      action: 'integrate',
+      kind: 'integral',
+      variable: 'x',
+      closedForm: true,
+      numericOnly: true,
+      resultExpr: '1.41421356',
+      resultLatex: '1.41421356',
+      resultIr: null,
+      finiteSolutions: [],
+      finiteSolutionsLatex: [],
+      solutionSet: '',
+      diagnosticCode: '',
+      error: '',
+      nextActions: [],
+      steps: [],
+    );
+    final l10n = L10n(const Locale('en'));
+
+    Future<void> pump(KernelResult result) => tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: NotebookResultView(
+            result: result,
+            l10n: l10n,
+            variable: 'x',
+            source: 'sqrt(2)',
+            onAction: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    await pump(exact);
+    expect(find.text('Exact'), findsOneWidget);
+    expect(find.text('Approximate'), findsNothing);
+
+    await pump(approximate);
+    expect(find.text('Approximate'), findsOneWidget);
+    expect(find.text('Exact'), findsNothing);
+  });
+
   testWidgets('a typed derivative runs in its cell', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
