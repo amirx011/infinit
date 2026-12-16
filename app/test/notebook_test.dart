@@ -264,6 +264,35 @@ void main() {
     expect(texts(), ['a', 'b']);
   });
 
+  testWidgets('quick-insert chips add a definition, Out[], and an ODE', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+
+    final field = find.byType(TextField).first;
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ActionChip, 'f(x) :='));
+    await tester.pump();
+    expect(tester.widget<TextField>(field).controller?.text, 'f(x) := ');
+
+    await tester.enterText(field, 'a + ');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ActionChip, 'Out[]'));
+    await tester.pump();
+    expect(tester.widget<TextField>(field).controller?.text, 'a + Out[]');
+
+    await tester.enterText(field, '');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ActionChip, "y' ="));
+    await tester.pump();
+    expect(tester.widget<TextField>(field).controller?.text, "y' = ");
+  });
+
   testWidgets('a markdown cell renders text and never asks the kernel', (
     tester,
   ) async {

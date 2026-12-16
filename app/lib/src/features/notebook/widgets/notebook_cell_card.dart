@@ -54,6 +54,10 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
     (label: 'Σ', insert: 'sum(, k, 1, n)', back: 11),
     (label: 'det', insert: 'det([[]])', back: 3),
     (label: 'solve', insert: 'solve()', back: 1),
+    (label: ':=', insert: ' := ', back: 0),
+    (label: 'f(x) :=', insert: 'f(x) := ', back: 0),
+    (label: 'Out[]', insert: 'Out[]', back: 1),
+    (label: "y' =", insert: "y' = ", back: 0),
   ];
 
   static const _mono = TextStyle(
