@@ -30,19 +30,19 @@ List<String> _splitCallArgs(String body) {
   var start = 0;
   for (var i = 0; i < body.length; i++) {
     final c = body[i];
-    if (c == '(')
+    if (c == '(') {
       paren++;
-    else if (c == ')')
+    } else if (c == ')') {
       paren--;
-    else if (c == '[')
+    } else if (c == '[') {
       bracket++;
-    else if (c == ']')
+    } else if (c == ']') {
       bracket--;
-    else if (c == '{')
+    } else if (c == '{') {
       brace++;
-    else if (c == '}')
+    } else if (c == '}') {
       brace--;
-    else if (c == ',' && paren == 0 && bracket == 0 && brace == 0) {
+    } else if (c == ',' && paren == 0 && bracket == 0 && brace == 0) {
       out.add(body.substring(start, i).trim());
       start = i + 1;
     }
@@ -82,9 +82,9 @@ String _canonicalToLatexSubset(String input) {
     var depth = 0;
     var end = -1;
     for (var i = idx + 4; i < s.length; i++) {
-      if (s[i] == '(')
+      if (s[i] == '(') {
         depth++;
-      else if (s[i] == ')') {
+      } else if (s[i] == ')') {
         depth--;
         if (depth == 0) {
           end = i;
@@ -138,20 +138,21 @@ int _findTopLevelStar(String s) {
   var paren = 0, brace = 0, bracket = 0;
   for (var i = 0; i < s.length; i++) {
     final c = s[i];
-    if (c == '(')
+    if (c == '(') {
       paren++;
-    else if (c == ')')
+    } else if (c == ')') {
       paren--;
-    else if (c == '{')
+    } else if (c == '{') {
       brace++;
-    else if (c == '}')
+    } else if (c == '}') {
       brace--;
-    else if (c == '[')
+    } else if (c == '[') {
       bracket++;
-    else if (c == ']')
+    } else if (c == ']') {
       bracket--;
-    else if (paren == 0 && brace == 0 && bracket == 0 && c == '*')
+    } else if (paren == 0 && brace == 0 && bracket == 0 && c == '*') {
       return i;
+    }
   }
   return -1;
 }
@@ -161,19 +162,19 @@ int _findTopLevelSlash(String s) {
   var slash = -1;
   for (var i = 0; i < s.length; i++) {
     final c = s[i];
-    if (c == '(')
+    if (c == '(') {
       paren++;
-    else if (c == ')')
+    } else if (c == ')') {
       paren--;
-    else if (c == '{')
+    } else if (c == '{') {
       brace++;
-    else if (c == '}')
+    } else if (c == '}') {
       brace--;
-    else if (c == '[')
+    } else if (c == '[') {
       bracket++;
-    else if (c == ']')
+    } else if (c == ']') {
       bracket--;
-    else if (paren == 0 && brace == 0 && bracket == 0) {
+    } else if (paren == 0 && brace == 0 && bracket == 0) {
       // A top-level sum, difference or relation takes precedence over the
       // division: `x/2 + 1` is not a single fraction.
       if (c == '+' || c == '-' || c == '=' || c == '<' || c == '>') return -1;
@@ -187,9 +188,9 @@ String _stripOuterParens(String s) {
   if (s.length < 2 || !s.startsWith('(') || !s.endsWith(')')) return s;
   var depth = 0;
   for (var i = 0; i < s.length; i++) {
-    if (s[i] == '(')
+    if (s[i] == '(') {
       depth++;
-    else if (s[i] == ')') {
+    } else if (s[i] == ')') {
       depth--;
       if (depth == 0 && i != s.length - 1) return s;
     }

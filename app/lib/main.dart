@@ -844,7 +844,7 @@ class HomeScreenState extends State<HomeScreen> {
       case 6:
         {
           final fields = <String, String>{
-            if (_seedExpression != null) 'integrand': _seedExpression!,
+            'integrand': ?_seedExpression,
             ...?_scanFields,
           };
           return IntegralPage(
@@ -858,7 +858,7 @@ class HomeScreenState extends State<HomeScreen> {
       case 7:
         {
           final fields = <String, String>{
-            if (_seedExpression != null) 'expression': _seedExpression!,
+            'expression': ?_seedExpression,
             ...?_scanFields,
           };
           return LimitPage(
@@ -1014,7 +1014,7 @@ class HomeScreenState extends State<HomeScreen> {
       case 26:
         {
           final fields = <String, String>{
-            if (_seedExpression != null) 'term': _seedExpression!,
+            'term': ?_seedExpression,
             ...?_scanFields,
           };
           return SeriesPage(

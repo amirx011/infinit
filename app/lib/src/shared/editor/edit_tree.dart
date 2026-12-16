@@ -176,7 +176,7 @@ class RootNode extends EditNode {
   final MathSlot radicand;
 
   @override
-  List<MathSlot> get slots => [if (index != null) index!, radicand];
+  List<MathSlot> get slots => [?index, radicand];
 
   @override
   String toCanonical() {
@@ -210,12 +210,7 @@ class BigOpNode extends EditNode {
   final MathSlot? diffVar;
 
   @override
-  List<MathSlot> get slots => [
-    if (lower != null) lower!,
-    if (upper != null) upper!,
-    body,
-    if (diffVar != null) diffVar!,
-  ];
+  List<MathSlot> get slots => [?lower, ?upper, body, ?diffVar];
 
   @override
   String toCanonical() {

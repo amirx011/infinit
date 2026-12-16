@@ -517,7 +517,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
       // The field reader expects an equation, not a bare right-hand side, so
       // build y' = f(x, y) from the solved slope.
       expression:
-          "${_solvedY}' = "
+          "$_solvedY' = "
           '${slope.plain}',
       l10n: l,
       xVariable: _solvedX,
