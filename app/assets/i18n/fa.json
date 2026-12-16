@@ -5678,6 +5678,8 @@
  "ui.notebook_markdown": "مارک‌داون",
  "ui.notebook_cell_type": "نوع سلول",
  "ui.notebook_duplicate": "تکرار",
+ "ui.notebook_move_up": "انتقال سلول به بالا",
+ "ui.notebook_move_down": "انتقال سلول به پایین",
  "ui.notebook_add_markdown": "افزودن سلول مارک‌داون",
  "ui.notebook_markdown_hint": "متن بنویسید؛ برای ریاضی درون‌خطی از $...$ و برای فرمول نمایشی از $$...$$ استفاده کنید",
  "ui.notebook_edit_markdown": "برای ویرایش مارک‌داون ضربه بزنید",

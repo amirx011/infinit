@@ -16,7 +16,7 @@ import 'notebook_result_view.dart';
 /// One code cell: editor, live preview, ambiguity chips, templates and the
 /// kernel-native output.  All durable state lives in the controller; the text
 /// controller and focus node here are view state keyed by the cell id.
-enum _CellMenu { code, markdown, duplicate, delete }
+enum _CellMenu { code, markdown, moveUp, moveDown, duplicate, delete }
 
 class NotebookCellCard extends StatefulWidget {
   const NotebookCellCard({
@@ -198,6 +198,10 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
     widget.controller.runCell(widget.cell.id);
   }
 
+  void _moveUp() => widget.controller.moveCell(widget.cell.id, -1);
+
+  void _moveDown() => widget.controller.moveCell(widget.cell.id, 1);
+
   void _runAndAdvance() {
     final controller = widget.controller;
     final index = controller.document.indexOf(widget.cell.id);
@@ -242,6 +246,8 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
     final isMarkdown = cell.isMarkdown;
     final prompt = cell.executionCount?.toString() ?? ' ';
     final stale = !isMarkdown && widget.controller.isStale(cell);
+    final canMoveUp = widget.controller.canMoveCell(cell.id, -1);
+    final canMoveDown = widget.controller.canMoveCell(cell.id, 1);
     final border = switch (cell.state) {
       NotebookCellState.running => c.accent,
       NotebookCellState.error => c.warning,
@@ -335,6 +341,17 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                     ),
                     const PopupMenuDivider(),
                     PopupMenuItem(
+                      value: _CellMenu.moveUp,
+                      enabled: canMoveUp,
+                      child: Text(l.t('ui.notebook_move_up')),
+                    ),
+                    PopupMenuItem(
+                      value: _CellMenu.moveDown,
+                      enabled: canMoveDown,
+                      child: Text(l.t('ui.notebook_move_down')),
+                    ),
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
                       value: _CellMenu.duplicate,
                       child: Text(l.t('ui.notebook_duplicate')),
                     ),
@@ -373,6 +390,14 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                           LogicalKeyboardKey.enter,
                           shift: true,
                         ): _runAndAdvance,
+                        const SingleActivator(
+                          LogicalKeyboardKey.arrowUp,
+                          alt: true,
+                        ): _moveUp,
+                        const SingleActivator(
+                          LogicalKeyboardKey.arrowDown,
+                          alt: true,
+                        ): _moveDown,
                       },
                       child: Padding(
                         padding: const EdgeInsetsDirectional.fromSTEB(
@@ -548,6 +573,12 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
         return;
       case _CellMenu.markdown:
         widget.controller.setKind(widget.cell.id, NotebookCellKind.markdown);
+        return;
+      case _CellMenu.moveUp:
+        _moveUp();
+        return;
+      case _CellMenu.moveDown:
+        _moveDown();
         return;
       case _CellMenu.duplicate:
         widget.controller.duplicateCellAfter(widget.cell.id);

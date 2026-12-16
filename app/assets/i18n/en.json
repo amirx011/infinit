@@ -5678,6 +5678,8 @@
  "ui.notebook_markdown": "Markdown",
  "ui.notebook_cell_type": "Cell type",
  "ui.notebook_duplicate": "Duplicate",
+ "ui.notebook_move_up": "Move cell up",
+ "ui.notebook_move_down": "Move cell down",
  "ui.notebook_add_markdown": "Add a markdown cell",
  "ui.notebook_markdown_hint": "Write text; use $...$ for inline math and $$...$$ for a display formula",
  "ui.notebook_edit_markdown": "Tap to edit the markdown",

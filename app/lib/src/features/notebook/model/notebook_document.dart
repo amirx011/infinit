@@ -263,6 +263,19 @@ class NotebookDocument {
     return removed;
   }
 
+  /// Moves a cell by [delta] slots, clamped to the list bounds.  Returns true
+  /// only when the order actually changed.
+  bool moveCell(String id, int delta) {
+    final from = indexOf(id);
+    if (from < 0 || delta == 0 || cells.length < 2) return false;
+    final to = (from + delta).clamp(0, cells.length - 1);
+    if (to == from) return false;
+    final cell = cells.removeAt(from);
+    cells.insert(to, cell);
+    revision++;
+    return true;
+  }
+
   /// Records a new source and returns true when the text actually changed.
   bool setSource(NotebookCell cell, String source) {
     if (cell.source == source) return false;

@@ -115,6 +115,20 @@ void main() {
     expect(copy.cells.where((cell) => cell.id == fresh.id), hasLength(1));
   });
 
+  test('cells reorder in place and clamp at the ends', () {
+    final document = NotebookDocument.empty();
+    final a = document.cells.first;
+    final b = _add(document, 'b');
+    final c = _add(document, 'c');
+
+    expect(document.moveCell(c.id, -10), isTrue);
+    expect(document.cells.map((cell) => cell.id), [c.id, a.id, b.id]);
+    expect(document.moveCell(c.id, -1), isFalse);
+    expect(document.moveCell(a.id, 1), isTrue);
+    expect(document.cells.map((cell) => cell.id), [c.id, b.id, a.id]);
+    expect(document.moveCell(a.id, 99), isFalse);
+  });
+
   test('the session keeps the last definition of a name', () {
     final session = NotebookSession();
     session.commit(

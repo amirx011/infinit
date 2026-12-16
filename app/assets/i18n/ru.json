@@ -3756,6 +3756,8 @@
  "ui.notebook_markdown": "Текст Markdown",
  "ui.notebook_cell_type": "Тип ячейки",
  "ui.notebook_duplicate": "Дублировать",
+ "ui.notebook_move_up": "Переместить ячейку вверх",
+ "ui.notebook_move_down": "Переместить ячейку вниз",
  "ui.notebook_add_markdown": "Добавить ячейку Markdown",
  "ui.notebook_markdown_hint": "Пишите текст; $...$ для встроенной математики и $$...$$ для выключной формулы",
  "ui.notebook_edit_markdown": "Коснитесь, чтобы изменить Markdown",

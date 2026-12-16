@@ -169,6 +169,20 @@ class NotebookController extends ChangeNotifier {
     _focusRequest = null;
   }
 
+  /// Whether the cell can move by [delta] slots without leaving the list.
+  bool canMoveCell(String cellId, int delta) {
+    final target = document.indexOf(cellId) + delta;
+    return target >= 0 && target < document.cells.length;
+  }
+
+  /// Reorders a cell by [delta] slots.  Returns true when the order changed.
+  bool moveCell(String cellId, int delta) {
+    if (!document.moveCell(cellId, delta)) return false;
+    _refreshStale();
+    _notify();
+    return true;
+  }
+
   Future<void> removeCell(String cellId) async {
     final index = document.indexOf(cellId);
     if (index < 0) return;

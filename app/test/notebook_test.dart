@@ -148,6 +148,72 @@ void main() {
     );
   });
 
+  testWidgets('the cell menu moves a cell down and up', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a cell').first);
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'a');
+    await tester.enterText(fields.at(1), 'b');
+    await tester.pump();
+
+    List<String?> texts() => tester
+        .widgetList<TextField>(find.byType(TextField))
+        .map((field) => field.controller?.text)
+        .toList();
+
+    expect(texts(), ['a', 'b']);
+    await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move cell down'));
+    await tester.pumpAndSettle();
+    expect(texts(), ['b', 'a']);
+
+    await tester.tap(find.byIcon(Icons.more_vert_rounded).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move cell up'));
+    await tester.pumpAndSettle();
+    expect(texts(), ['a', 'b']);
+  });
+
+  testWidgets('Alt+Down and Alt+Up reorder the focused cell', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a cell').first);
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'a');
+    await tester.enterText(fields.at(1), 'b');
+    await tester.tap(fields.first);
+    await tester.pump();
+
+    List<String?> texts() => tester
+        .widgetList<TextField>(find.byType(TextField))
+        .map((field) => field.controller?.text)
+        .toList();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(texts(), ['b', 'a']);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pumpAndSettle();
+    expect(texts(), ['a', 'b']);
+  });
+
   testWidgets('a markdown cell renders text and never asks the kernel', (
     tester,
   ) async {

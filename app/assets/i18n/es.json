@@ -3756,6 +3756,8 @@
  "ui.notebook_markdown": "Texto Markdown",
  "ui.notebook_cell_type": "Tipo de celda",
  "ui.notebook_duplicate": "Duplicar",
+ "ui.notebook_move_up": "Mover la celda hacia arriba",
+ "ui.notebook_move_down": "Mover la celda hacia abajo",
  "ui.notebook_add_markdown": "Añadir celda Markdown",
  "ui.notebook_markdown_hint": "Escribe texto; usa $...$ para matemáticas en línea y $$...$$ para una fórmula en bloque",
  "ui.notebook_edit_markdown": "Toca para editar el Markdown",
