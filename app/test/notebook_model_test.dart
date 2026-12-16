@@ -773,6 +773,23 @@ void main() {
     expect(html, contains('dir="ltr"'));
   });
 
+  test('error recovery suggests definitions and ODE examples', () {
+    expect(NotebookController.nearbyExample('a := 1 +'), 'a := 5');
+    expect(
+      NotebookController.nearbyExample('g(x) := x^2 +'),
+      'g(x) := x^2 + 1',
+    );
+    expect(
+      NotebookController.nearbyExample("y' + 2*y = "),
+      "y' + 2*y = exp(x)",
+    );
+    expect(
+      NotebookController.nearbyExample('dsolve(x^2)'),
+      "y' + 2*y = exp(x)",
+    );
+    expect(NotebookController.nearbyExample('diff(x^2'), 'diff(x^3*sin(x), x)');
+  });
+
   test('the Markdown export keeps notes, code, and answers', () {
     final document = NotebookDocument.empty();
     final note = document.cells.first;

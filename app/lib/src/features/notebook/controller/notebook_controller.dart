@@ -866,6 +866,17 @@ class NotebookController extends ChangeNotifier {
 
   static String nearbyExample(String raw) {
     final text = raw.toLowerCase();
+    final trimmed = raw.trim();
+    if (trimmed.contains(':=')) {
+      final function = RegExp(r'^([A-Za-z_]\w*)\s*\(').firstMatch(trimmed);
+      if (function != null) return '${function.group(1)}(x) := x^2 + 1';
+      return 'a := 5';
+    }
+    if (text.startsWith('dsolve') ||
+        text.contains("y'") ||
+        RegExp(r'\bdy\s*/\s*d[a-z]').hasMatch(text)) {
+      return "y' + 2*y = exp(x)";
+    }
     if (text.startsWith('lim')) return 'lim(sin(x)/x, x->0)';
     if (text.startsWith('integral') || text.startsWith('int')) {
       return 'integral(x^2, x, 0, 1)';
