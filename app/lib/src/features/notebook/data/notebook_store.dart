@@ -108,20 +108,15 @@ class FileNotebookStorage implements NotebookStorage {
 class AndroidNotebookStorage implements NotebookStorage {
   AndroidNotebookStorage({
     MethodChannel? channel,
-    File? file,
-    Future<String?> Function()? readLegacy,
-    Future<void> Function()? clearLegacy,
-  }) : _channel = channel ?? const MethodChannel('ir.infinit/settings'),
-       _file = file,
-       _readLegacy = readLegacy,
-       _clearLegacy = clearLegacy;
-
-  static const String _legacyKey = 'notebook_store';
+    this.file,
+    this.readLegacy,
+    this.clearLegacy,
+  }) : _channel = channel ?? const MethodChannel('ir.infinit/settings');
 
   final MethodChannel _channel;
-  final File? _file;
-  final Future<String?> Function()? _readLegacy;
-  final Future<void> Function()? _clearLegacy;
+  final File? file;
+  final Future<String?> Function()? readLegacy;
+  final Future<void> Function()? clearLegacy;
 
   Future<FileNotebookStorage>? _targetFuture;
   Future<void>? _legacyCheck;
@@ -129,20 +124,20 @@ class AndroidNotebookStorage implements NotebookStorage {
 
   Future<FileNotebookStorage> _target() {
     return _targetFuture ??= () async {
-      var file = _file;
-      if (file == null) {
+      var target = file;
+      if (target == null) {
         final directory = await _channel.invokeMethod<String>('files_dir');
         if (directory == null || directory.isEmpty) {
           throw StateError('files_dir is unavailable');
         }
-        file = File('$directory/notebooks.json');
+        target = File('$directory/notebooks.json');
       }
-      return FileNotebookStorage(file: file);
+      return FileNotebookStorage(file: target);
     }();
   }
 
   Future<String?> _loadLegacy() async {
-    final read = _readLegacy;
+    final read = readLegacy;
     if (read != null) return read();
     try {
       return await _channel.invokeMethod<String>('load_legacy_notebook');
@@ -153,7 +148,7 @@ class AndroidNotebookStorage implements NotebookStorage {
 
   Future<void> _clearLegacyKey() async {
     try {
-      final clear = _clearLegacy;
+      final clear = clearLegacy;
       if (clear != null) {
         await clear();
         return;

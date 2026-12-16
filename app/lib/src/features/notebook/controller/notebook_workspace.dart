@@ -18,13 +18,12 @@ import 'notebook_controller.dart';
 class NotebookWorkspace extends ChangeNotifier {
   NotebookWorkspace({
     required L10n l10n,
-    NotebookStore? store,
+    this.store,
     NativeEngine? engine,
     String? engineError,
     KernelClient? client,
     NotebookDocument? document,
-  }) : _store = store,
-       controller = NotebookController(
+  }) : controller = NotebookController(
          document: document ?? NotebookDocument.empty(),
          l10n: l10n,
          client: client ?? (engine == null ? null : NativeKernelClient(engine)),
@@ -33,7 +32,7 @@ class NotebookWorkspace extends ChangeNotifier {
     controller.addListener(_onControllerChanged);
   }
 
-  final NotebookStore? _store;
+  final NotebookStore? store;
   final NotebookController controller;
 
   String? _savedId;
@@ -46,7 +45,6 @@ class NotebookWorkspace extends ChangeNotifier {
   bool _touched = false;
   bool _disposed = false;
 
-  NotebookStore? get store => _store;
   String? get savedId => _savedId;
   String? get savedName => _savedName;
   bool get ready => _ready;
@@ -55,15 +53,15 @@ class NotebookWorkspace extends ChangeNotifier {
   /// the workspace is still blank.  A seed appended after this call therefore
   /// lands beside the reader's existing cells instead of replacing them.
   Future<void> ensureLoaded() {
-    final store = _store;
-    if (store == null) {
+    final target = store;
+    if (target == null) {
       if (!_ready) {
         _ready = true;
         _lastSnapshot ??= jsonEncode(controller.document.toJson());
       }
       return Future<void>.value();
     }
-    return _loading ??= _load(store);
+    return _loading ??= _load(target);
   }
 
   Future<void> _load(NotebookStore store) async {
@@ -117,7 +115,7 @@ class NotebookWorkspace extends ChangeNotifier {
   Future<void> appendSeed(String source, {bool run = true}) async {
     final trimmed = source.trim();
     if (trimmed.isEmpty || _disposed) return;
-    if (_store != null) await ensureLoaded();
+    if (store != null) await ensureLoaded();
     if (_disposed) return;
     NotebookCell? empty;
     for (final cell in controller.cells) {
@@ -173,8 +171,8 @@ class NotebookWorkspace extends ChangeNotifier {
   }
 
   void _scheduleAutosave() {
-    final store = _store;
-    if (store == null || !_ready || _disposed) return;
+    final target = store;
+    if (target == null || !_ready || _disposed) return;
     _autosave?.cancel();
     _autosave = Timer(const Duration(milliseconds: 900), () {
       _autosave = null;
@@ -183,7 +181,7 @@ class NotebookWorkspace extends ChangeNotifier {
       if (snapshot == _lastSnapshot) return;
       _lastSnapshot = snapshot;
       unawaited(
-        store.autosave(
+        target.autosave(
           controller.document,
           savedId: _savedId,
           name: _savedName,
@@ -199,11 +197,11 @@ class NotebookWorkspace extends ChangeNotifier {
     _autosave?.cancel();
     _autosave = null;
     controller.removeListener(_onControllerChanged);
-    final store = _store;
-    if (store != null && _ready) {
+    final target = store;
+    if (target != null && _ready) {
       _lastSnapshot = jsonEncode(controller.document.toJson());
       unawaited(
-        store.autosave(
+        target.autosave(
           controller.document,
           savedId: _savedId,
           name: _savedName,
