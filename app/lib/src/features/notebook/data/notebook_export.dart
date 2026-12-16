@@ -71,6 +71,7 @@ h1 { font-size: 30px; margin: 0 0 4px; }
 .output .steps li { margin: 0 0 6px; }
 .error { color: #a52a2a; margin: 0; }
 .definition, .note { color: var(--muted); margin: 0; }
+.math-raw { font-family: "DejaVu Sans Mono", monospace; direction: ltr; text-align: left; white-space: pre-wrap; }
 .markdown h1, .markdown h2, .markdown h3 { margin: 1.2em 0 .4em; line-height: 1.3; }
 .markdown p { margin: .5em 0 .8em; }
 .markdown ul, .markdown ol { margin: .4em 0 .9em; padding-inline-start: 1.6em; }
@@ -85,7 +86,7 @@ code { font-family: "DejaVu Sans Mono", monospace; font-size: .94em; }
   .cell.markdown { break-inside: auto; }
 }
 </style>
-${rightToLeft ? '' : ''}<script>
+<script>
 window.MathJax = { tex: { inlineMath: [['\$', '\$']], displayMath: [['\$\$', '\$\$']] } };
 </script>
 <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
@@ -112,10 +113,21 @@ void _result(StringBuffer out, KernelResult? result) {
             ? result.resultLatex
             : result.resultExpr);
   if (answer.trim().isNotEmpty) {
-    final display = result.finiteSolutionsLatex.isNotEmpty
-        ? result.finiteSolutionsLatex.join(r',\quad ')
-        : answer;
-    out.writeln('<div class="answer">\$\$${_escape(display)}\$\$</div>');
+    final latexSolutions = result.finiteSolutionsLatex
+        .where((value) => value.trim().isNotEmpty)
+        .toList();
+    final hasLatex =
+        latexSolutions.isNotEmpty ||
+        result.resultLatex.trim().isNotEmpty ||
+        result.solutionSet.trim().isNotEmpty;
+    if (hasLatex) {
+      final display = latexSolutions.isNotEmpty
+          ? latexSolutions.join(r',\quad ')
+          : answer;
+      out.writeln('<div class="answer">\$\$${_escape(display)}\$\$</div>');
+    } else {
+      out.writeln('<div class="answer math-raw">${_escape(answer)}</div>');
+    }
   }
   if (result.steps.isNotEmpty) {
     out.writeln('<ul class="steps">');
@@ -230,17 +242,46 @@ String _markdown(String source) {
   return out.toString();
 }
 
-String _inline(String text) {
-  var html = _escape(text);
-  html = html.replaceAllMapped(
+String _emphasize(String html) {
+  var text = html.replaceAllMapped(
     RegExp(r'\*\*([^*]+)\*\*'),
     (match) => '<strong>${match.group(1)}</strong>',
   );
-  html = html.replaceAllMapped(
+  text = text.replaceAllMapped(
     RegExp(r'`([^`]+)`'),
     (match) => '<code>${match.group(1)}</code>',
   );
-  return html;
+  return text;
+}
+
+String _inline(String text) {
+  final escaped = _escape(text);
+  final out = StringBuffer();
+  final plain = StringBuffer();
+  void flushPlain() {
+    if (plain.isEmpty) return;
+    out.write(_emphasize(plain.toString()));
+    plain.clear();
+  }
+
+  var i = 0;
+  while (i < escaped.length) {
+    final doubleDollar = escaped.startsWith(r'$$', i);
+    final delimiter = doubleDollar ? r'$$' : (escaped[i] == r'$' ? r'$' : null);
+    if (delimiter != null) {
+      final close = escaped.indexOf(delimiter, i + delimiter.length);
+      if (close > i + delimiter.length) {
+        flushPlain();
+        out.write(escaped.substring(i, close + delimiter.length));
+        i = close + delimiter.length;
+        continue;
+      }
+    }
+    plain.write(escaped[i]);
+    i++;
+  }
+  flushPlain();
+  return out.toString();
 }
 
 String _escape(String text) =>
