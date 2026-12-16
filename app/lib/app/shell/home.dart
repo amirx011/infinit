@@ -242,27 +242,11 @@ class _HomePage extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 26),
-        // Areas sit before the examples: six compact tiles are a short way to
-        // the tool a reader already knows, while the example list is longer.
+        // The notebook is the workspace; the sections below it are optional
+        // entry points into the rest of the app.
         SectionLabel(l.t('ui.areas'), icon: Icons.grid_view_rounded),
         const SizedBox(height: 12),
         _Areas(l10n: l, onOpen: onOpen),
-        const SizedBox(height: 28),
-        SectionLabel(l.t('ui.examples'), icon: Icons.lightbulb_outline_rounded),
-        const SizedBox(height: 12),
-        _Examples(l10n: l, onOpen: onOpen),
-        const SizedBox(height: 30),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.how_to_read_a_solution'),
-          idea: l.t('ui.every_answer_comes_in_three_layers_the_closed_fo'),
-          expandLabel: l.t('ui.read_the_workflow'),
-          points: [
-            l.t('ui.the_answer_card_states_what_was_solved_and_any_a'),
-            l.t('ui.the_solution_path_names_each_rule_so_you_can_rep'),
-            l.t('ui.validation_substitutes_the_answer_back_a_failed'),
-          ],
-        ),
       ],
     );
   }
@@ -611,132 +595,6 @@ class _AreaCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Examples extends StatelessWidget {
-  const _Examples({required this.l10n, required this.onOpen});
-
-  final L10n l10n;
-  final void Function(int index, {String? seed, Map<String, String>? fields})
-  onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final rows = <(int, String, String, Map<String, String>?)>[
-      (2, 'y\' = x*y', 'ui.example.separable', null),
-      (2, 'y\'\' + 3*y\' + 2*y = 0', 'ui.example.second_order', null),
-      (42, 'y\' = x + y', 'topic.euler.title', {'f': 'x + y'}),
-      (
-        128,
-        r'\det\begin{bmatrix}1&2\\3&4\end{bmatrix}',
-        'topic.linalg_det.title',
-        {'matrix': '1, 2; 3, 4'},
-      ),
-      (
-        129,
-        r'\begin{bmatrix}2&1\\1&1\end{bmatrix}^{-1}',
-        'topic.linalg_inverse.title',
-        {'matrix': '2, 1; 1, 1'},
-      ),
-      (
-        kGeomTriangleSolverPage,
-        r'a = 3,\ b = 4,\ c = 5',
-        'topic.geom_triangle_solver.title',
-        {'givens': 'sss', 'a': '3', 'b': '4', 'c': '5'},
-      ),
-      (
-        kGeomTriangleCentersPage,
-        r'A(0,0),\ B(4,0),\ C(0,3)',
-        'topic.geom_triangle_centers.title',
-        {'x1': '0', 'y1': '0', 'x2': '4', 'y2': '0', 'x3': '0', 'y3': '3'},
-      ),
-      (
-        kGeomCircleTheoremsPage,
-        r'r_1 = 5,\ r_2 = 3,\ r_3 = 3',
-        'topic.geom_circle_theorems.title',
-        null,
-      ),
-      (23, 'sin(x)', 'ui.example.series', null),
-    ];
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(OdeRadius.lg),
-        border: Border.all(color: c.line),
-      ),
-      child: Column(
-        children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0)
-              Divider(color: c.line, height: 1, indent: 16, endIndent: 16),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () =>
-                    onOpen(rows[i].$1, seed: rows[i].$2, fields: rows[i].$4),
-                borderRadius: BorderRadius.circular(OdeRadius.lg),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(
-                    OdeSpace.lg,
-                    13,
-                    OdeSpace.md,
-                    13,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n.t(rows[i].$3),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: c.muted,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 11.5,
-                                  ),
-                            ),
-                            const SizedBox(height: 4),
-                            // A formula cannot break mid-expression, so at
-                            // 200% text it scales down rather than overflowing.
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.centerStart,
-                              child: MathText(
-                                '\$${rows[i].$2}\$',
-                                // The row itself opens the example; a second
-                                // tap target on the formula would be both
-                                // ambiguous and under the 48 dp guideline.
-                                interactive: false,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      fontFamily: 'SpaceGrotesk',
-                                      fontSize: 14,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        l10nDirection(context) == TextDirection.rtl
-                            ? Icons.arrow_back_rounded
-                            : Icons.arrow_forward_rounded,
-                        size: 17,
-                        color: c.muted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }

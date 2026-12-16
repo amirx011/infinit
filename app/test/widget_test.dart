@@ -136,9 +136,11 @@ void main() {
     expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
     expect(find.text('Run all'), findsOneWidget);
     expect(find.text('Areas'), findsOneWidget);
-    expect(find.text('Examples'), findsWidgets);
     expect(find.text('Differential equations'), findsWidgets);
-    expect(find.text('How to read a solution'), findsOneWidget);
+    // The notebook is the workspace; the old example list and tip card are
+    // gone from the entry page.
+    expect(find.text('Examples'), findsNothing);
+    expect(find.text('How to read a solution'), findsNothing);
   });
 
   testWidgets('module examples stay collapsed until opened', (tester) async {
@@ -223,10 +225,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.menu_rounded).first);
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(
-        of: find.byType(Drawer),
-        matching: find.text('Notebook'),
-      ),
+      find.descendant(of: find.byType(Drawer), matching: find.text('Notebook')),
     );
     await tester.pumpAndSettle();
 
@@ -282,8 +281,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('infinit'), findsOneWidget);
     expect(
-      find.text('\u0645\u0631\u0627\u06a9\u0632 \u0645\u062b\u0644\u062b'),
-      findsWidgets,
+      find.text('\u0634\u0627\u062e\u0647\u200c\u0647\u0627'),
+      findsOneWidget,
     );
 
     await settings.setLocale(const Locale('en'));
@@ -1080,10 +1079,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final bar = find.byKey(const ValueKey('desktop-zoom-bar'));
-    // Two steps, not one: the test font is wider than Vazirmatn, and at a
-    // single step the home page may still fit the virtual window exactly,
-    // which would make the drag below a no-op.
-    for (var i = 0; i < 2; i++) {
+    // Several steps: the entry page has no example list any more, so it can
+    // fit the virtual window until zoomed far enough for the drag below to
+    // have somewhere to scroll.
+    for (var i = 0; i < 4; i++) {
       await tester.tap(
         find.descendant(of: bar, matching: find.byIcon(Icons.add_rounded)),
       );

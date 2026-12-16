@@ -296,3 +296,16 @@ Stale marking now follows the names a cell actually read. Undoing a deletion
 restores the same fingerprint, so the answer returns to current without a
 re-run; changing an unrelated definition no longer paints the whole notebook
 stale.
+
+## UI-032 — The home notebook is the workspace; the rest are plugins
+
+The Home page keeps the notebook embedded at the top as the primary workspace,
+so opening the app lands on a usable cell without a separate page. The other
+entry points below it are secondary plugins: the alternate input paths
+(scan, handwrite, upload), favourite problems, and the six area cards. Scan and
+upload never move inside a cell; a cell holds only its math source.
+
+The old example list and the "How to read a solution" card are removed from
+Home. Workbench-level examples and the shared `LearningCard` stay where they
+are; the catalogue keys are left in place. The home goldens for the matrix were
+regenerated after this change.
