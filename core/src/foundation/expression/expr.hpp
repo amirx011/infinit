@@ -119,36 +119,56 @@ struct Rational {
 };
 
 // Portable overflow-checked arithmetic: __int128 is not available on every
-// Android ABI (32-bit ARM rejects it), so the compiler builtins are used
-// instead.  They are supported by GCC and Clang on all targets.
+// compiler (MSVC has no 128-bit integer type), so GCC and Clang use their
+// builtins and the fallback checks the exact result in 64 bits.  The
+// fallback is always available and still writes the wrapped value to `out`,
+// matching the builtins.  INFINIT_PORTABLE_OVERFLOW forces it for testing.
 inline bool mulOverflows(long long x, long long y, long long* out) {
-#if defined(__GNUC__) || defined(__clang__)
+#if (defined(__GNUC__) || defined(__clang__)) && \
+    !defined(INFINIT_PORTABLE_OVERFLOW)
     return __builtin_mul_overflow(x, y, out);
 #else
-    const long double p = (long double)x * (long double)y;
-    if (p > (long double)INT64_MAX || p < (long double)INT64_MIN) return true;
-    *out = (long long)p;
-    return false;
+    const bool negative = (x < 0) != (y < 0);
+    const unsigned long long ux =
+        x < 0 ? 0ULL - static_cast<unsigned long long>(x)
+              : static_cast<unsigned long long>(x);
+    const unsigned long long uy =
+        y < 0 ? 0ULL - static_cast<unsigned long long>(y)
+              : static_cast<unsigned long long>(y);
+    const unsigned long long limit =
+        negative ? static_cast<unsigned long long>(INT64_MAX) + 1ULL
+                 : static_cast<unsigned long long>(INT64_MAX);
+    const bool overflow = uy != 0 && ux > limit / uy;
+    const unsigned long long wrapped =
+        negative ? 0ULL - ux * uy : ux * uy;
+    if (out != nullptr) *out = static_cast<long long>(wrapped);
+    return overflow;
 #endif
 }
 inline bool addOverflows(long long x, long long y, long long* out) {
-#if defined(__GNUC__) || defined(__clang__)
+#if (defined(__GNUC__) || defined(__clang__)) && \
+    !defined(INFINIT_PORTABLE_OVERFLOW)
     return __builtin_add_overflow(x, y, out);
 #else
-    const long double p = (long double)x + (long double)y;
-    if (p > (long double)INT64_MAX || p < (long double)INT64_MIN) return true;
-    *out = (long long)p;
-    return false;
+    const unsigned long long ux = static_cast<unsigned long long>(x);
+    const unsigned long long uy = static_cast<unsigned long long>(y);
+    const unsigned long long sum = ux + uy;
+    const bool overflow = (((ux ^ sum) & (uy ^ sum)) >> 63) != 0;
+    if (out != nullptr) *out = static_cast<long long>(sum);
+    return overflow;
 #endif
 }
 inline bool subOverflows(long long x, long long y, long long* out) {
-#if defined(__GNUC__) || defined(__clang__)
+#if (defined(__GNUC__) || defined(__clang__)) && \
+    !defined(INFINIT_PORTABLE_OVERFLOW)
     return __builtin_sub_overflow(x, y, out);
 #else
-    const long double p = (long double)x - (long double)y;
-    if (p > (long double)INT64_MAX || p < (long double)INT64_MIN) return true;
-    *out = (long long)p;
-    return false;
+    const unsigned long long ux = static_cast<unsigned long long>(x);
+    const unsigned long long uy = static_cast<unsigned long long>(y);
+    const unsigned long long difference = ux - uy;
+    const bool overflow = (((ux ^ uy) & (ux ^ difference)) >> 63) != 0;
+    if (out != nullptr) *out = static_cast<long long>(difference);
+    return overflow;
 #endif
 }
 

@@ -122,8 +122,8 @@ Result graphPathsTopic(const TopicRequest& req) {
                 if (round.accepted) {
                     if (a == b) roundsOk = false;
                     else parent[static_cast<std::size_t>(a)] = b;
-                    if (__builtin_add_overflow(replayTotal, round.edge.weight,
-                                               &replayTotal))
+                    if (addOverflows(replayTotal, round.edge.weight,
+                                     &replayTotal))
                         roundsOk = false;
                     ++accepted;
                 } else if (a != b) {
@@ -175,7 +175,7 @@ Result graphPathsTopic(const TopicRequest& req) {
             const int a = findRoot(e.from), b = findRoot(e.to);
             if (a == b) treeOk = false;
             else parent[static_cast<std::size_t>(a)] = b;
-            if (__builtin_add_overflow(sum, e.weight, &sum)) treeOk = false;
+            if (addOverflows(sum, e.weight, &sum)) treeOk = false;
         }
         if (sum != total) treeOk = false;
         if (n > 1 && !tree.empty()) {
@@ -286,12 +286,10 @@ Result graphPathsTopic(const TopicRequest& req) {
         for (const auto& e : flow) {
             if (e.from == e.to) continue;
             if (e.flow < 0 || e.flow > e.capacity) flowOk = false;
-            if (__builtin_add_overflow(net[static_cast<std::size_t>(e.from)],
-                                       e.flow,
-                                       &net[static_cast<std::size_t>(e.from)]) ||
-                __builtin_sub_overflow(net[static_cast<std::size_t>(e.to)],
-                                       e.flow,
-                                       &net[static_cast<std::size_t>(e.to)])) {
+            if (addOverflows(net[static_cast<std::size_t>(e.from)], e.flow,
+                             &net[static_cast<std::size_t>(e.from)]) ||
+                subOverflows(net[static_cast<std::size_t>(e.to)], e.flow,
+                             &net[static_cast<std::size_t>(e.to)])) {
                 flowOk = false;
             }
         }

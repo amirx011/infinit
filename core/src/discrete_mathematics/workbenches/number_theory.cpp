@@ -13,6 +13,70 @@ using namespace topics_discrete_detail;
 
 namespace topics_discrete_detail {
 
+// Exact 128-bit product comparisons without a compiler-wide integer type:
+// MSVC has no __int128, so two int64 factors are expanded into four 32-bit
+// limbs and kept as two's-complement {high, low} halves.
+void multiplyUnsigned64To128(unsigned long long a, unsigned long long b,
+                             unsigned long long* high,
+                             unsigned long long* low) {
+    const unsigned long long a0 = a & 0xFFFFFFFFULL;
+    const unsigned long long a1 = a >> 32;
+    const unsigned long long b0 = b & 0xFFFFFFFFULL;
+    const unsigned long long b1 = b >> 32;
+    const unsigned long long p00 = a0 * b0;
+    const unsigned long long p01 = a0 * b1;
+    const unsigned long long p10 = a1 * b0;
+    const unsigned long long p11 = a1 * b1;
+    const unsigned long long mid =
+        (p00 >> 32) + (p01 & 0xFFFFFFFFULL) + (p10 & 0xFFFFFFFFULL);
+    *low = (p00 & 0xFFFFFFFFULL) | (mid << 32);
+    *high = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
+}
+
+void multiplySigned64To128(long long a, long long b,
+                           unsigned long long* high,
+                           unsigned long long* low) {
+    const bool negative = (a < 0) != (b < 0);
+    const unsigned long long ua =
+        a < 0 ? 0ULL - static_cast<unsigned long long>(a)
+              : static_cast<unsigned long long>(a);
+    const unsigned long long ub =
+        b < 0 ? 0ULL - static_cast<unsigned long long>(b)
+              : static_cast<unsigned long long>(b);
+    unsigned long long hi = 0, lo = 0;
+    multiplyUnsigned64To128(ua, ub, &hi, &lo);
+    if (negative) {
+        lo = ~lo + 1ULL;
+        hi = ~hi + (lo == 0 ? 1ULL : 0ULL);
+    }
+    *high = hi;
+    *low = lo;
+}
+
+// True when a*x + b*y equals `expected` (all signed int64), computed without
+// overflow in two's-complement 128-bit halves.
+bool productSumEquals(long long a, long long x, long long b, long long y,
+                      long long expected) {
+    unsigned long long hi1 = 0, lo1 = 0, hi2 = 0, lo2 = 0;
+    multiplySigned64To128(a, x, &hi1, &lo1);
+    multiplySigned64To128(b, y, &hi2, &lo2);
+    const unsigned long long lo = lo1 + lo2;
+    const unsigned long long carry = lo < lo1 ? 1ULL : 0ULL;
+    const unsigned long long hi = hi1 + hi2 + carry;
+    const unsigned long long expectedLo =
+        static_cast<unsigned long long>(expected);
+    const unsigned long long expectedHi = expected < 0 ? ~0ULL : 0ULL;
+    return hi == expectedHi && lo == expectedLo;
+}
+
+bool unsignedProductEquals(unsigned long long a, unsigned long long b,
+                           unsigned long long c, unsigned long long d) {
+    unsigned long long hi1 = 0, lo1 = 0, hi2 = 0, lo2 = 0;
+    multiplyUnsigned64To128(a, b, &hi1, &lo1);
+    multiplyUnsigned64To128(c, d, &hi2, &lo2);
+    return hi1 == hi2 && lo1 == lo2;
+}
+
 // ----------------------------------------------------------- number theory
 Result crtTopic(const TopicRequest& req) {
     Result r = baseResult("discrete_crt");
@@ -51,15 +115,16 @@ Result crtTopic(const TopicRequest& req) {
         const long long m = equations[i].mod;
         const long long residue = ((equations[i].rem % m) + m) % m;
         const long long g = std::gcd(M, m);
-        const __int128 delta =
-            static_cast<__int128>(residue) - static_cast<__int128>(R);
+        long long delta = 0;
+        if (subOverflows(residue, R, &delta)) {
+            return codedFailure("integer_overflow");
+        }
         if (delta % g != 0) {
             Result fail = codedFailure("inconsistent_congruences");
             fail.errorDetail =
                 "x = " + std::to_string(R) + " (mod " + std::to_string(M) +
                 ") and x = " + std::to_string(residue) + " (mod " +
-                std::to_string(m) + ") differ by " +
-                std::to_string(static_cast<long long>(delta)) +
+                std::to_string(m) + ") differ by " + std::to_string(delta) +
                 ", which is not a multiple of gcd = " + std::to_string(g);
             return fail;
         }
@@ -73,9 +138,11 @@ Result crtTopic(const TopicRequest& req) {
         }
         inverse %= mg;
         if (inverse < 0) inverse += mg;
+        long long inverseCheck = 0;
         const bool inverseOk =
             mg == 1 ||
-            (static_cast<__int128>(Mg) * inverse) % mg == 1;
+            (infinit::discrete::modMultiply(Mg, inverse, mg, &inverseCheck) &&
+             inverseCheck == 1);
         if (!inverseOk) return codedFailure("integer_overflow");
         allInversesOk = allInversesOk && inverseOk;
 
@@ -97,16 +164,23 @@ Result crtTopic(const TopicRequest& req) {
                << mg << " = " << inverse;
         addStep(r, "step.title.discrete_crt_euclid", Sym(euclid.str()),
                 "step.note.discrete_crt_euclid");
-        __int128 coeff = delta / g;
+        long long coeff = delta / g;
         coeff %= mg;
         if (coeff < 0) coeff += mg;
-        __int128 k = (coeff * static_cast<__int128>(inverse)) % mg;
-        if (k < 0) k += mg;
-        const __int128 lcm = static_cast<__int128>(Mg) * m;
-        if (lcm > std::numeric_limits<long long>::max()) {
+        long long k = 0;
+        if (!infinit::discrete::modMultiply(coeff, inverse, mg, &k)) {
+            return codedFailure("bad_arguments");
+        }
+        if (Mg > std::numeric_limits<long long>::max() / m) {
             return codedFailure("integer_overflow");
         }
-        __int128 merged = (static_cast<__int128>(R) + k * M) % lcm;
+        const long long lcm = Mg * m;
+        long long offset = 0, merged = 0;
+        if (mulOverflows(k, M, &offset) ||
+            addOverflows(R, offset, &merged)) {
+            return codedFailure("integer_overflow");
+        }
+        merged %= lcm;
         if (merged < 0) merged += lcm;
 
         addStep(r, "step.title.discrete_crt_merge",
@@ -114,12 +188,11 @@ Result crtTopic(const TopicRequest& req) {
                     ") = " + std::to_string(g) + ", inverse of " +
                     std::to_string(Mg) + " mod " + std::to_string(mg) +
                     " = " + std::to_string(inverse) + ", x = " +
-                    std::to_string(static_cast<long long>(merged)) +
-                    " (mod " + std::to_string(static_cast<long long>(lcm)) +
-                    ")"),
+                    std::to_string(merged) + " (mod " +
+                    std::to_string(lcm) + ")"),
                 "step.note.discrete_crt_merge");
-        M = static_cast<long long>(lcm);
-        R = static_cast<long long>(merged);
+        M = lcm;
+        R = merged;
     }
 
     // The same system through the library must agree with the traced merge.
@@ -177,13 +250,14 @@ unsigned long long magnitude64(long long v) {
 }
 
 /// `base + step t` with the sign written as an operator and the magnitude as a
-/// digit string, so LLONG_MIN never has to be negated.
-std::string linearTerm(long long base, __int128 step) {
+/// digit string.  A signed int64 magnitude is not enough for -LLONG_MIN, so
+/// the sign and unsigned magnitude are passed separately.
+std::string linearTerm(long long base, bool negative,
+                       unsigned long long magnitude) {
     std::string s = std::to_string(base);
-    if (step == 0) return s;
-    const __int128 magnitude = step < 0 ? -step : step;
-    s += step > 0 ? " + " : " - ";
-    s += std::to_string(static_cast<unsigned long long>(magnitude));
+    if (magnitude == 0) return s;
+    s += negative ? " - " : " + ";
+    s += std::to_string(magnitude);
     s += "t";
     return s;
 }
@@ -250,8 +324,6 @@ Result gcdTopic(const TopicRequest& req) {
     if (!infinit::discrete::extendedGcd(a, b, &eg, &x, &y) || eg != g) {
         return codedFailure("integer_overflow");
     }
-    const __int128 bezout =
-        static_cast<__int128>(a) * x + static_cast<__int128>(b) * y;
     std::ostringstream identity;
     identity << g << " = ";
     identity << (a < 0 ? "(" + std::to_string(a) + ")" : std::to_string(a))
@@ -264,19 +336,24 @@ Result gcdTopic(const TopicRequest& req) {
     addStep(r, "step.title.discrete_gcd_bezout", Sym(identity.str()),
             "step.note.discrete_gcd_bezout");
     addCheck(r, "check.discrete_gcd_divides", a % g == 0 && b % g == 0);
-    addCheck(r, "check.discrete_gcd_bezout", bezout == g);
+    addCheck(r, "check.discrete_gcd_bezout", productSumEquals(a, x, b, y, g));
 
-    // lcm(a, b) = |a b| / g, kept in 128 bits while it is computed.
-    const __int128 product = static_cast<__int128>(a) * b;
-    const __int128 lcm = (product < 0 ? -product : product) / g;
-    if (lcm <= static_cast<__int128>(std::numeric_limits<long long>::max())) {
+    // lcm(a, b) = (|a| / g) * |b|, reduced before multiplying so the overflow
+    // check never forms the full 128-bit product.
+    const unsigned long long ua = magnitude64(a);
+    const unsigned long long ub = magnitude64(b);
+    const unsigned long long ug = static_cast<unsigned long long>(g);
+    const unsigned long long lcmFactor = ua / ug;
+    const unsigned long long lcmLimit =
+        static_cast<unsigned long long>(std::numeric_limits<long long>::max());
+    if (ub == 0 || lcmFactor <= lcmLimit / ub) {
+        const unsigned long long lcm = lcmFactor * ub;
         addStep(r, "step.title.discrete_gcd_lcm",
                 Sym("lcm(" + std::to_string(a) + ", " + std::to_string(b) +
-                    ") = " + std::to_string(static_cast<long long>(lcm))),
+                    ") = " + std::to_string(lcm)),
                 "step.note.discrete_gcd_lcm");
         addCheck(r, "check.discrete_gcd_lcm",
-                 static_cast<__int128>(g) * lcm ==
-                     (product < 0 ? -product : product));
+                 unsignedProductEquals(ug, lcm, ua, ub));
     } else {
         r.warnings.push_back("warning.discrete_gcd_lcm_overflow");
     }
@@ -292,30 +369,29 @@ Result gcdTopic(const TopicRequest& req) {
                     "warning.discrete_gcd_no_solution");
             r.warnings.push_back("warning.discrete_gcd_no_solution");
         } else {
-            const __int128 scale = static_cast<__int128>(c) / g;
-            const __int128 x0 = static_cast<__int128>(x) * scale;
-            const __int128 y0 = static_cast<__int128>(y) * scale;
-            const long long lower = std::numeric_limits<long long>::min();
-            const long long upper = std::numeric_limits<long long>::max();
-            if (x0 < lower || x0 > upper || y0 < lower || y0 > upper) {
+            const long long scale = c / g;
+            long long x0 = 0, y0 = 0;
+            if (mulOverflows(x, scale, &x0) ||
+                mulOverflows(y, scale, &y0)) {
                 return codedFailure("integer_overflow");
             }
-            const __int128 stepX = static_cast<__int128>(b) / g;
-            const __int128 stepY = -static_cast<__int128>(a) / g;
+            const long long stepX = b / g;
+            const bool stepXNegative = stepX < 0;
+            const unsigned long long stepXMagnitude = magnitude64(stepX);
+            const bool stepYNegative = a > 0;
+            const unsigned long long stepYMagnitude = magnitude64(a) / ug;
             std::ostringstream solution;
             solution << "x = "
-                     << linearTerm(static_cast<long long>(x0), stepX)
+                     << linearTerm(x0, stepXNegative, stepXMagnitude)
                      << ", y = "
-                     << linearTerm(static_cast<long long>(y0), stepY);
+                     << linearTerm(y0, stepYNegative, stepYMagnitude);
             addStep(r, "step.title.discrete_gcd_diophantine", Sym(equation),
                     "step.note.discrete_gcd_diophantine");
             addStep(r, "step.title.discrete_gcd_solutions",
                     Sym(solution.str()),
                     "step.note.discrete_gcd_solution_family");
-            const __int128 particular =
-                static_cast<__int128>(a) * static_cast<long long>(x0) +
-                static_cast<__int128>(b) * static_cast<long long>(y0);
-            addCheck(r, "check.discrete_gcd_diophantine", particular == c);
+            addCheck(r, "check.discrete_gcd_diophantine",
+                     productSumEquals(a, x0, b, y0, c));
         }
     }
 

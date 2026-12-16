@@ -268,7 +268,8 @@ Result modInverseTopic(const TopicRequest& req);
 
 unsigned long long magnitude64(long long v);
 
-std::string linearTerm(long long base, __int128 step);
+std::string linearTerm(long long base, bool negative,
+                       unsigned long long magnitude);
 
 Result gcdTopic(const TopicRequest& req);
 

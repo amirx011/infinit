@@ -93,24 +93,35 @@ bool stirlingRows(long long n, long long columns, bool first,
         std::vector<long long> row(static_cast<std::size_t>(columns + 1), 0);
         const long long width = std::min(i, columns);
         for (long long j = 0; j <= width; ++j) {
-            const __int128 previous =
+            const long long previous =
                 (*table)[static_cast<std::size_t>(i - 1)]
                         [static_cast<std::size_t>(j)];
-            const __int128 diagonal =
+            const long long diagonal =
                 j > 0 ? (*table)[static_cast<std::size_t>(i - 1)]
                                [static_cast<std::size_t>(j - 1)]
                       : 0;
-            __int128 value = 0;
+            long long value = 0;
+            bool overflow = false;
             if (first) {
-                const __int128 shifted =
-                    static_cast<__int128>(i - 1) * previous;
-                value = unsignedKind ? diagonal + shifted
-                                     : diagonal - shifted;
+                long long shifted = 0;
+                if (mulOverflows(i - 1, previous, &shifted)) {
+                    overflow = true;
+                } else {
+                    overflow = unsignedKind
+                                   ? addOverflows(diagonal, shifted, &value)
+                                   : subOverflows(diagonal, shifted, &value);
+                }
             } else {
-                value = diagonal + static_cast<__int128>(j) * previous;
+                long long product = 0;
+                if (mulOverflows(j, previous, &product)) {
+                    overflow = true;
+                } else {
+                    overflow = addOverflows(diagonal, product, &value);
+                }
             }
+            if (overflow) return false;
             if (value > limit || value < -limit) return false;
-            row[static_cast<std::size_t>(j)] = static_cast<long long>(value);
+            row[static_cast<std::size_t>(j)] = value;
         }
         table->push_back(row);
     }
@@ -194,15 +205,32 @@ Result stirlingTopic(const TopicRequest& req) {
             first ? infinit::discrete::stirlingFirstKind(n - 1, k, &previous)
                   : infinit::discrete::stirlingSecondKind(n - 1, k, &previous);
         if (diagonalOk && previousOk) {
-            const __int128 expected =
-                first ? static_cast<__int128>(diagonal) -
-                            static_cast<__int128>(n - 1) * previous
-                      : static_cast<__int128>(diagonal) +
-                            static_cast<__int128>(k) * previous;
-            const __int128 magnitude = expected < 0 ? -expected : expected;
-            recurrenceOk = unsignedKind
-                               ? magnitude == static_cast<__int128>(value)
-                               : expected == static_cast<__int128>(value);
+            long long expected = 0;
+            bool computed = false;
+            if (first) {
+                long long shifted = 0;
+                if (!mulOverflows(n - 1, previous, &shifted) &&
+                    !subOverflows(diagonal, shifted, &expected)) {
+                    computed = true;
+                }
+            } else {
+                long long term = 0;
+                if (!mulOverflows(k, previous, &term) &&
+                    !addOverflows(diagonal, term, &expected)) {
+                    computed = true;
+                }
+            }
+            if (computed) {
+                if (unsignedKind) {
+                    if (expected != std::numeric_limits<long long>::min()) {
+                        const long long magnitude =
+                            expected < 0 ? -expected : expected;
+                        recurrenceOk = magnitude == value;
+                    }
+                } else {
+                    recurrenceOk = expected == value;
+                }
+            }
         }
     }
     addCheck(r, "check.discrete_stirling_recurrence", recurrenceOk, "", "",
@@ -211,15 +239,22 @@ Result stirlingTopic(const TopicRequest& req) {
 
     // Factorial identity: (x)_n = sum_k s(n,k) x^k for the signed first kind,
     // the rising factorial for the unsigned one, and x^n = sum_k S(n,k) (x)_k
-    // for the second kind.  The expansion is exact for the small n where the
-    // coefficients stay inside 128 bits.
+    // for the second kind.  The expansion is kept bounded for the small n
+    // where every multiplication is checked instead of wrapping.
     if (n <= 12) {
-        std::vector<__int128> falling = {1};
+        std::vector<long long> falling = {1};
+        bool coefficientsFit = true;
         auto multiplyLinear = [&](long long root) {
-            std::vector<__int128> next(falling.size() + 1, 0);
+            if (!coefficientsFit) return;
+            std::vector<long long> next(falling.size() + 1, 0);
             for (std::size_t i = 0; i < falling.size(); ++i) {
-                next[i] += falling[i] * static_cast<__int128>(root);
-                next[i + 1] += falling[i];
+                long long scaled = 0;
+                if (mulOverflows(falling[i], root, &scaled) ||
+                    addOverflows(next[i], scaled, &next[i]) ||
+                    addOverflows(next[i + 1], falling[i], &next[i + 1])) {
+                    coefficientsFit = false;
+                    return;
+                }
             }
             falling.swap(next);
         };
@@ -228,6 +263,7 @@ Result stirlingTopic(const TopicRequest& req) {
             for (long long factor = 0; factor < n; ++factor) {
                 multiplyLinear(unsignedKind ? factor : -factor);
             }
+            if (!coefficientsFit) identityOk = false;
             for (long long j = 0; j <= n && identityOk; ++j) {
                 long long coefficient = 0;
                 const bool rowOk =
@@ -238,15 +274,28 @@ Result stirlingTopic(const TopicRequest& req) {
                     identityOk = false;
                     break;
                 }
-                const long long expected =
-                    unsignedKind && coefficient < 0 ? -coefficient : coefficient;
-                if (falling[static_cast<std::size_t>(j)] != expected)
+                if (unsignedKind) {
+                    if (coefficient == std::numeric_limits<long long>::min()) {
+                        identityOk = false;
+                        break;
+                    }
+                    const long long expected =
+                        coefficient < 0 ? -coefficient : coefficient;
+                    if (falling[static_cast<std::size_t>(j)] != expected)
+                        identityOk = false;
+                } else if (falling[static_cast<std::size_t>(j)] !=
+                           coefficient) {
                     identityOk = false;
+                }
             }
         } else {
-            std::vector<__int128> total(static_cast<std::size_t>(n + 1), 0);
+            std::vector<long long> total(static_cast<std::size_t>(n + 1), 0);
             for (long long j = 0; j <= n; ++j) {
                 if (j > 0) multiplyLinear(1 - j);
+                if (!coefficientsFit) {
+                    identityOk = false;
+                    break;
+                }
                 long long coefficient = 0;
                 if (!infinit::discrete::stirlingSecondKind(n, j,
                                                            &coefficient)) {
@@ -254,12 +303,17 @@ Result stirlingTopic(const TopicRequest& req) {
                     break;
                 }
                 for (std::size_t i = 0; i < falling.size(); ++i) {
-                    total[i] += falling[i] *
-                                static_cast<__int128>(coefficient);
+                    long long scaled = 0;
+                    if (mulOverflows(falling[i], coefficient, &scaled) ||
+                        addOverflows(total[i], scaled, &total[i])) {
+                        identityOk = false;
+                        break;
+                    }
                 }
+                if (!identityOk) break;
             }
             for (long long i = 0; i <= n && identityOk; ++i) {
-                const __int128 expected = i == n ? 1 : 0;
+                const long long expected = i == n ? 1 : 0;
                 if (total[static_cast<std::size_t>(i)] != expected)
                     identityOk = false;
             }
