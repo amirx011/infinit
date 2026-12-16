@@ -210,6 +210,9 @@ class _NotebookPageState extends State<NotebookPage> {
 
   Future<void> _delete(NotebookCell cell) async {
     final l = widget.l10n;
+    final hadDefinitions = _controller.session
+        .commitsForCell(cell.id)
+        .isNotEmpty;
     await _controller.removeCell(cell.id);
     if (!mounted || !_controller.hasUndo) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -218,9 +221,9 @@ class _NotebookPageState extends State<NotebookPage> {
       SnackBar(
         content: Text(
           l.t(
-            cell.isMarkdown
-                ? 'ui.notebook_cell_removed'
-                : 'ui.notebook_definitions_removed',
+            hadDefinitions
+                ? 'ui.notebook_definitions_removed'
+                : 'ui.notebook_cell_removed',
           ),
         ),
         action: SnackBarAction(
@@ -548,7 +551,9 @@ class _NotebookPageState extends State<NotebookPage> {
                         ),
                         subtitle: Text(
                           count == null
-                              ? l.t('ui.notebook_defined')
+                              ? l.t('ui.notebook_defined', {
+                                  'definition': definition.display,
+                                })
                               : l.t('ui.notebook_defined_in', {'n': '$count'}),
                         ),
                         onTap: () {
@@ -776,14 +781,14 @@ class _NotebookPageState extends State<NotebookPage> {
                           l.t('ui.notebook_export'),
                         ),
                       ),
-                      PopupMenuItem(
-                        value: _NotebookAction.exportHtml,
-                        child: _menuRow(
-                          Icons.html_rounded,
-                          l.t('ui.notebook_export_html'),
-                        ),
-                      ),
                     ],
+                    PopupMenuItem(
+                      value: _NotebookAction.exportHtml,
+                      child: _menuRow(
+                        Icons.html_rounded,
+                        l.t('ui.notebook_export_html'),
+                      ),
+                    ),
                   ],
                 ),
               ],
