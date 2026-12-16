@@ -309,3 +309,23 @@ The old example list and the "How to read a solution" card are removed from
 Home. Workbench-level examples and the shared `LearningCard` stay where they
 are; the catalogue keys are left in place. The home goldens for the matrix were
 regenerated after this change.
+
+## UI-033 — Compact notebook controls, device exports, and multi-level undo
+
+The notebook page drops the top hint paragraph and keeps its controls compact:
+the toolbar wraps in two short rows, and on phone widths the secondary actions
+(clear outputs, variables, history, undo) collapse to 48×48 icon buttons with
+tooltips, while wider screens keep their text labels. Both layouts preserve the
+minimum touch target.
+
+Exports stay offline and reach real device storage: Android writes through the
+native `save_export` channel into `Download/Infinit/` (MediaStore on API 29+,
+app documents as fallback), and the snackbar shows the saved path. JSON exports
+use the `.json` extension. Markdown export keeps notes verbatim, fences code
+cells as ` ```infinit `, and quotes outputs and steps; HTML and JSON remain
+available in the same file menu.
+
+Undo is now a bounded stack of twenty structural operations covering delete,
+reorder and code/markdown kind switch. Reverting a kind switch restores the
+cell's outputs and definitions when its source is unchanged; reverting a
+deletion restores the same fingerprint so the answer can become current again.

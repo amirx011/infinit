@@ -755,6 +755,19 @@ class _NotebookPageState extends State<NotebookPage> {
                   ),
                   padding: EdgeInsets.zero,
                 ),
+                if (narrow)
+                  _toolIcon(
+                    Icons.undo_rounded,
+                    l.t('ui.notebook_undo'),
+                    _controller.hasUndo ? _controller.undo : null,
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: _controller.hasUndo ? _controller.undo : null,
+                    style: _compactText,
+                    icon: const Icon(Icons.undo_rounded, size: 17),
+                    label: Text(l.t('ui.notebook_undo')),
+                  ),
                 PopupMenuButton<_NotebookAction>(
                   tooltip: l.t('ui.notebook_file'),
                   onSelected: _onAction,

@@ -33,7 +33,8 @@ class NotebookController extends ChangeNotifier {
   int _epoch = 0;
   bool _runningAll = false;
   bool _disposed = false;
-  _Removal? _lastRemoval;
+  final List<_NotebookUndoOp> _undoStack = [];
+  static const int maxUndo = 20;
 
   static final _functionDefinition = RegExp(
     r'^\s*([A-Za-z_]\w*)\s*\(\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*\)\s*:=\s*(.+)$',
@@ -51,7 +52,7 @@ class NotebookController extends ChangeNotifier {
   );
   String? get focusRequest => _focusRequest;
   bool get canRun => client != null && !_runningAll && !busy;
-  bool get hasUndo => _lastRemoval != null;
+  bool get hasUndo => _undoStack.isNotEmpty;
   List<CommittedDefinition> get definitions => session.definitions;
 
   NotebookCell? byId(String id) => document.byId(id);
@@ -82,7 +83,7 @@ class NotebookController extends ChangeNotifier {
   void replaceDocument(NotebookDocument next) {
     document = next;
     _epoch++;
-    _lastRemoval = null;
+    _undoStack.clear();
     _focusRequest = null;
     session.reset();
     _refreshStale();
@@ -92,7 +93,22 @@ class NotebookController extends ChangeNotifier {
   void setKind(String cellId, NotebookCellKind kind) {
     final cell = byId(cellId);
     if (cell == null) return;
+    if (cell.kind == kind) return;
+    final snapshot = _CellSnapshot(
+      kind: cell.kind,
+      source: cell.source,
+      outputs: List.of(cell.outputs),
+      executionCount: cell.executionCount,
+      producedUnder: cell.producedUnder,
+      dependencies: cell.dependencies == null
+          ? null
+          : Map.of(cell.dependencies!),
+      state: cell.state,
+      commits: List.of(session.commitsForCell(cell.id)),
+      commitIndex: session.commitIndexForCell(cell.id),
+    );
     if (!document.setKind(cell, kind)) return;
+    _pushUndo(_KindOp(cellId: cellId, before: snapshot));
     // A markdown cell has no outputs and contributes no definition.
     cell.runToken++;
     cell.outputs = [];
@@ -177,7 +193,10 @@ class NotebookController extends ChangeNotifier {
 
   /// Reorders a cell by [delta] slots.  Returns true when the order changed.
   bool moveCell(String cellId, int delta) {
+    final from = document.indexOf(cellId);
     if (!document.moveCell(cellId, delta)) return false;
+    final to = document.indexOf(cellId);
+    _pushUndo(_MoveOp(cellId: cellId, from: from, to: to));
     _refreshStale();
     _notify();
     return true;
@@ -192,25 +211,80 @@ class NotebookController extends ChangeNotifier {
     final commitIndex = session.commitIndexForCell(cellId);
     final commits = session.removeCell(cellId);
     document.removeCell(cellId);
-    _lastRemoval = _Removal(
-      cell: removed,
-      index: index,
-      commits: commits,
-      commitIndex: commitIndex,
+    _pushUndo(
+      _RemovalOp(
+        cell: removed,
+        index: index,
+        commits: commits,
+        commitIndex: commitIndex,
+      ),
     );
     _refreshStale();
     _notify();
   }
 
-  void undoRemove() {
-    final removal = _lastRemoval;
-    if (removal == null) return;
-    _lastRemoval = null;
-    document.insertCell(removal.cell, removal.index);
-    session.restoreCell(removal.commits, index: removal.commitIndex);
-    _focusRequest = removal.cell.id;
-    _refreshStale();
+  void _pushUndo(_NotebookUndoOp op) {
+    _undoStack.add(op);
+    if (_undoStack.length > maxUndo) _undoStack.removeAt(0);
+  }
+
+  /// Reverts the most recent structural edit: delete, reorder or kind switch.
+  void undo() {
+    if (_undoStack.isEmpty) return;
+    final op = _undoStack.removeLast();
+    switch (op) {
+      case _RemovalOp():
+        _undoRemoval(op);
+      case _MoveOp():
+        _undoMove(op);
+      case _KindOp():
+        _undoKind(op);
+    }
     _notify();
+  }
+
+  /// Kept for the delete snackbar and earlier callers.
+  void undoRemove() => undo();
+
+  void _undoRemoval(_RemovalOp op) {
+    if (document.byId(op.cell.id) != null) return;
+    document.insertCell(op.cell, op.index);
+    session.restoreCell(op.commits, index: op.commitIndex);
+    _focusRequest = op.cell.id;
+    _refreshStale();
+  }
+
+  void _undoMove(_MoveOp op) {
+    final cell = byId(op.cellId);
+    if (cell == null) return;
+    if (document.moveCell(op.cellId, op.from - op.to)) {
+      _refreshStale();
+    }
+  }
+
+  void _undoKind(_KindOp op) {
+    final cell = byId(op.cellId);
+    if (cell == null) return;
+    final before = op.before;
+    document.setKind(cell, before.kind);
+    cell.runToken++;
+    if (cell.source == before.source) {
+      cell.outputs = List.of(before.outputs);
+      cell.executionCount = before.executionCount;
+      cell.producedUnder = before.producedUnder;
+      cell.dependencies = before.dependencies == null
+          ? null
+          : Map.of(before.dependencies!);
+      cell.state = before.state;
+      session.restoreCell(before.commits, index: before.commitIndex);
+    } else {
+      cell.outputs = [];
+      cell.executionCount = null;
+      cell.producedUnder = null;
+      cell.dependencies = null;
+      cell.state = NotebookCellState.idle;
+    }
+    _refreshStale();
   }
 
   Future<void> runCell(String cellId) async {
@@ -819,8 +893,12 @@ class ParsedDefinition {
   final List<String> parameters;
 }
 
-class _Removal {
-  const _Removal({
+sealed class _NotebookUndoOp {
+  const _NotebookUndoOp();
+}
+
+class _RemovalOp extends _NotebookUndoOp {
+  const _RemovalOp({
     required this.cell,
     required this.index,
     required this.commits,
@@ -831,4 +909,43 @@ class _Removal {
   final int index;
   final List<DefinitionCommit> commits;
   final int commitIndex;
+}
+
+class _MoveOp extends _NotebookUndoOp {
+  const _MoveOp({required this.cellId, required this.from, required this.to});
+
+  final String cellId;
+  final int from;
+  final int to;
+}
+
+class _CellSnapshot {
+  const _CellSnapshot({
+    required this.kind,
+    required this.source,
+    required this.outputs,
+    required this.executionCount,
+    required this.producedUnder,
+    required this.dependencies,
+    required this.state,
+    required this.commits,
+    required this.commitIndex,
+  });
+
+  final NotebookCellKind kind;
+  final String source;
+  final List<NotebookOutput> outputs;
+  final int? executionCount;
+  final EnvironmentStamp? producedUnder;
+  final Map<String, String>? dependencies;
+  final NotebookCellState state;
+  final List<DefinitionCommit> commits;
+  final int commitIndex;
+}
+
+class _KindOp extends _NotebookUndoOp {
+  const _KindOp({required this.cellId, required this.before});
+
+  final String cellId;
+  final _CellSnapshot before;
 }

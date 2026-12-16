@@ -304,6 +304,70 @@ void main() {
     },
   );
 
+  test('undo reverts several deletions in reverse order', () async {
+    final document = NotebookDocument.empty();
+    final first = document.cells.first;
+    final second = _add(document, 'b');
+    final third = _add(document, 'c');
+    final controller = _controller(document, _FakeKernel());
+
+    await controller.removeCell(second.id);
+    await controller.removeCell(third.id);
+    expect(controller.cells.map((cell) => cell.source), ['']);
+    expect(controller.hasUndo, isTrue);
+
+    controller.undo();
+    expect(controller.cells.map((cell) => cell.source), ['', 'c']);
+    controller.undo();
+    expect(controller.cells.map((cell) => cell.source), ['', 'b', 'c']);
+    expect(controller.cells.first.id, first.id);
+    expect(controller.cells.last.id, third.id);
+    expect(controller.hasUndo, isFalse);
+  });
+
+  test('undo reverts moves and the stack stops at twenty entries', () {
+    final document = NotebookDocument.empty();
+    final first = document.cells.first;
+    final second = _add(document, 'b');
+    final controller = _controller(document, _FakeKernel());
+
+    for (var i = 0; i < 25; i++) {
+      controller.moveCell(controller.cells.first.id, 1);
+    }
+    expect(controller.cells.first.id, second.id);
+    expect(controller.hasUndo, isTrue);
+
+    for (var i = 0; i < 25; i++) {
+      controller.undo();
+    }
+    // Twenty entries were reverted; the first five moves remain applied.
+    expect(controller.cells.first.id, second.id);
+    expect(controller.cells.last.id, first.id);
+    expect(controller.hasUndo, isFalse);
+  });
+
+  test('undo restores a kind switch with its definitions', () async {
+    final document = NotebookDocument.empty();
+    final cell = document.cells.first;
+    document.setSource(cell, 'a := 2');
+    final controller = _controller(document, _FakeKernel());
+
+    await controller.runCell(cell.id);
+    expect(controller.session.snapshot().variables, {'a': '2'});
+    expect(cell.outputs, isNotEmpty);
+
+    controller.setKind(cell.id, NotebookCellKind.markdown);
+    expect(cell.isMarkdown, isTrue);
+    expect(cell.outputs, isEmpty);
+    expect(controller.session.snapshot().variables, isEmpty);
+
+    controller.undo();
+    expect(cell.isMarkdown, isFalse);
+    expect(cell.outputs, isNotEmpty);
+    expect(controller.session.snapshot().variables, {'a': '2'});
+    expect(controller.hasUndo, isFalse);
+  });
+
   test('Run all restarts the session and follows document order', () async {
     final document = NotebookDocument.empty();
     final first = document.cells.first;

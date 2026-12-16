@@ -234,6 +234,36 @@ void main() {
     expect(texts(), ['a', 'b']);
   });
 
+  testWidgets('the undo button reverts a cell move', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a cell').first);
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'a');
+    await tester.enterText(fields.at(1), 'b');
+    await tester.pump();
+
+    List<String?> texts() => tester
+        .widgetList<TextField>(find.byType(TextField))
+        .map((field) => field.controller?.text)
+        .toList();
+
+    await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move cell down'));
+    await tester.pumpAndSettle();
+    expect(texts(), ['b', 'a']);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(texts(), ['a', 'b']);
+  });
+
   testWidgets('a markdown cell renders text and never asks the kernel', (
     tester,
   ) async {
