@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
-# Optional split build: one release APK per Android ABI in release/.
+# Optional split build: one release APK per 64-bit Android ABI in release/.
 #
-#   scripts/android/build_android_apks.sh            # arm64-v8a, armeabi-v7a, x86_64
+#   scripts/android/build_android_apks.sh            # arm64-v8a, x86_64
 #   scripts/android/build_android_apks.sh --clean    # remove build/ and jniLibs first
 #
 # Each APK carries just its own libodecore.so, so it is smaller than the
 # universal APK, but someone has to pick the right one: arm64-v8a for current
-# phones, armeabi-v7a for older 32-bit devices, x86_64 for emulators and
-# ChromeOS.  The recognizer is built in by default and is the only reader;
-# INFINIT_RECOGNIZER=0 produces splits without a scanner.
+# phones, x86_64 for emulators and ChromeOS.
+#
+# There is no 32-bit ARM split.  The discrete-mathematics workbenches compute in
+# __int128, which clang cannot compile for 32-bit ARM, and 32-bit-only phones
+# are gone from the install base.  The recognizer is built in by default and is
+# the only reader; INFINIT_RECOGNIZER=0 produces splits without a scanner.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FLUTTER_BIN="${FLUTTER_BIN:-$HOME/toolchains/flutter-sdk/bin}"
 RELEASE="$ROOT/release"
-ABIS=(arm64-v8a armeabi-v7a x86_64)
+ABIS=(arm64-v8a x86_64)
 
 CLEAN=0
 for arg in "$@"; do
@@ -62,7 +65,7 @@ fi
 
 flutter build apk --release \
   --split-per-abi \
-  --target-platform android-arm64,android-arm,android-x64 \
+  --target-platform android-arm64,android-x64 \
   --no-pub "${dart_defines[@]}"
 
 mkdir -p "$RELEASE"

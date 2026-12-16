@@ -119,10 +119,13 @@ flutter {
 // it for the ABIs below, so the APK is always self-contained.
 //
 //   skip it:            -Pinfinit.skipCore=true
-//   limit the ABIs:     INFINIT_ANDROID_ABIS=arm64-v8a,x86_64
+//   limit the ABIs:     INFINIT_ANDROID_ABIS=arm64-v8a
 // ---------------------------------------------------------------------------
+// 64-bit only.  The exact engine needs __int128, which clang cannot compile for
+// 32-bit ARM, so armeabi-v7a is not in the list and cannot be added back
+// without a portable fallback in the discrete-mathematics workbenches.
 val odeCoreAbis: String =
-    System.getenv("INFINIT_ANDROID_ABIS") ?: "arm64-v8a,armeabi-v7a,x86_64"
+    System.getenv("INFINIT_ANDROID_ABIS") ?: "arm64-v8a,x86_64"
 val skipOdeCore: Boolean = (project.findProperty("infinit.skipCore") as String?) == "true"
 
 val buildOdeCoreAndroid by tasks.registering {

@@ -13,8 +13,8 @@ is the upload checklist.
 | Version | `MAJOR.MINOR.PATCH` from `app/pubspec.yaml`, moved on by `scripts/common/bump_version.py` |
 | File for Myket | `release/infinit-lab-<version>-android-fa.apk` |
 | File for everyone else | `release/infinit-lab-<version>-android.apk` |
-| Size | about 230 MB, one universal APK (the per-ABI files are smaller) |
-| ABIs | `arm64-v8a`, `armeabi-v7a`, `x86_64` |
+| Size | about 82 MB, one universal APK (the per-ABI files are smaller) |
+| ABIs | `arm64-v8a`, `x86_64` (no 32-bit ARM: the exact engine needs `__int128`) |
 | Minimum API | 24 |
 
 The Persian file is the same build with

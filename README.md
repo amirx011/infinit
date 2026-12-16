@@ -219,19 +219,22 @@ The published Windows build does not include the recognizer yet, because the Win
 
 ### Android
 
-Open `infinit-lab-<version>-android.apk` on the phone and allow the installation when the file manager asks. It is a universal build: the native engine, ONNX Runtime and the recognizer for 64-bit ARM, 32-bit ARM and x86_64 travel inside, so the same file installs on phones, tablets, Chromebooks and emulators. The per-architecture files below are the smaller choice. With a connected device:
+Open `infinit-lab-<version>-android.apk` on the phone and allow the installation when the file manager asks. It is a universal 64-bit build: the native engine, ONNX Runtime and the recognizer for ARM64 and x86_64 travel inside, so the same file installs on phones, tablets, Chromebooks and emulators. The per-architecture files below are the smaller choice. With a connected device:
 
 ```bash
 adb install -r infinit-lab-<version>-android.apk
 ```
 
-There is also one file per phone architecture, for a smaller download:
+There is also one file per 64-bit phone architecture, for a smaller download:
 
 | File | Device |
 |---|---|
-| `infinit-lab-<version>-android-arm64-v8a.apk` | Current phones and tablets |
-| `infinit-lab-<version>-android-armeabi-v7a.apk` | Older 32-bit phones |
+| `infinit-lab-<version>-android-arm64-v8a.apk` | Phones and tablets |
 | `infinit-lab-<version>-android-x86_64.apk` | Emulators and Chromebooks |
+
+There is no 32-bit ARM (`armeabi-v7a`) build and none is planned: the exact
+engine computes in 128-bit integers, which clang cannot compile for 32-bit ARM,
+and phones that are 32-bit only are no longer part of the install base.
 
 Android 7.0 or newer.
 

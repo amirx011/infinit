@@ -47,8 +47,20 @@ fi
 
 echo "Using NDK: $NDK"
 
-ABIS=(${ABIS:-arm64-v8a armeabi-v7a x86_64})
+# 64-bit ABIs only.  The discrete-mathematics workbenches compute in __int128,
+# and clang cannot compile that for 32-bit ARM, so armeabi-v7a does not build
+# from this tree at all.  The guard below turns an explicit 32-bit request into
+# a clear error instead of a failed compile in the middle of the ABI loop.
+ABIS=(${ABIS:-arm64-v8a x86_64})
 API="${ANDROID_API:-21}"
+
+for abi in "${ABIS[@]}"; do
+  if [[ "$abi" == "armeabi-v7a" ]]; then
+    echo "armeabi-v7a is no longer supported: the exact engine uses __int128," >&2
+    echo "which 32-bit ARM cannot build. Use arm64-v8a and x86_64." >&2
+    exit 2
+  fi
+done
 
 # The formula recognizer is the default build and the only reader.  Size is not
 # capped: a universal APK carries one ONNX Runtime per ABI and that is accepted.
@@ -148,7 +160,7 @@ if [[ "$RECOGNIZER" == 1 ]]; then
   fi
 fi
 
-flutter build apk --release --target-platform android-arm64,android-arm,android-x64 \
+flutter build apk --release --target-platform android-arm64,android-x64 \
   --no-pub "${dart_defines[@]}" "$@"
 
 VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' "$ROOT/app/pubspec.yaml")"

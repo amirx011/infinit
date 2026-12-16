@@ -13,7 +13,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEST="$ROOT/scanner/third_party/onnxruntime/android"
 HEADERS="$ROOT/scanner/third_party/onnxruntime/include"
 
-ABIS=(arm64-v8a armeabi-v7a x86_64)
+ABIS=(arm64-v8a x86_64)
 missing=0
 for abi in "${ABIS[@]}"; do
   [[ -s "$DEST/$abi/libonnxruntime.so" ]] || missing=1
