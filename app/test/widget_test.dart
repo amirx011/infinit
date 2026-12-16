@@ -2035,4 +2035,31 @@ void main() {
       findsWidgets,
     );
   });
+
+  testWidgets('F1 shortcut sheet lists the wired sidebar and notebook keys', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1400, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(Dialog);
+    expect(sheet, findsOneWidget);
+    for (final label in const [
+      'Show or hide the sidebar',
+      'Run the current cell',
+      'Run the cell and move to the next one',
+    ]) {
+      expect(
+        find.descendant(of: sheet, matching: find.text(label)),
+        findsOneWidget,
+        reason: label,
+      );
+    }
+  });
 }
