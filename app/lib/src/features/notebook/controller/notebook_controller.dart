@@ -899,14 +899,21 @@ class NotebookController extends ChangeNotifier {
   /// Samples the answer for the optional plot.  The graph endpoint substitutes
   /// numeric session variables as constants; a definition that is not a plain
   /// number stays symbolic rather than being guessed.
-  Future<SampleResult?> sample(String expression) async {
+  Future<SampleResult?> sample(
+    String expression, {
+    double xmin = -10,
+    double xmax = 10,
+  }) async {
     final kernel = client;
     if (kernel == null) return null;
+    if (!xmin.isFinite || !xmax.isFinite || xmin >= xmax) return null;
     try {
       final env = session.snapshot();
       return await kernel.sample(
         expression,
         variable: variableFor(expression, defined: env.variables.keys.toSet()),
+        xmin: xmin,
+        xmax: xmax,
         constants: session.numericVariables(),
       );
     } catch (_) {

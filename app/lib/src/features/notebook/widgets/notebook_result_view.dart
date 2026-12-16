@@ -11,6 +11,13 @@ import '../controller/notebook_controller.dart';
 import '../model/kernel_result.dart';
 import '../model/notebook_session.dart';
 
+/// Samples y = f(x) over an explicit domain for the inline plot.
+typedef SampleCallback = Future<SampleResult?> Function(
+  String expression, {
+  double xmin,
+  double xmax,
+});
+
 /// Renders the kernel response itself, not a [SolveResult] projection.
 ///
 /// The order is deliberate: the answer first, then the set form when it adds
@@ -36,7 +43,7 @@ class NotebookResultView extends StatelessWidget {
 
   /// Sampling is available only when a real kernel client is attached.  The
   /// result view asks for it lazily, when the reader opens the plot.
-  final Future<SampleResult?> Function(String expression)? onSample;
+  final SampleCallback? onSample;
 
   static const _plottable = {
     '',
@@ -495,7 +502,7 @@ class _ResultPlot extends StatefulWidget {
   final String expression;
   final String variable;
   final L10n l10n;
-  final Future<SampleResult?> Function(String expression) onSample;
+  final SampleCallback onSample;
   final EnvironmentStamp? stamp;
 
   @override
@@ -503,11 +510,33 @@ class _ResultPlot extends StatefulWidget {
 }
 
 class _ResultPlotState extends State<_ResultPlot> {
+  static const double _defaultMin = -10;
+  static const double _defaultMax = 10;
+
   bool _open = false;
   bool _loading = false;
   bool _failed = false;
+  String? _domainError;
+  double _xmin = _defaultMin;
+  double _xmax = _defaultMax;
   SampleResult? _samples;
+  late final TextEditingController _xminInput;
+  late final TextEditingController _xmaxInput;
   int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _xminInput = TextEditingController(text: '$_defaultMin');
+    _xmaxInput = TextEditingController(text: '$_defaultMax');
+  }
+
+  @override
+  void dispose() {
+    _xminInput.dispose();
+    _xmaxInput.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(covariant _ResultPlot oldWidget) {
@@ -523,7 +552,73 @@ class _ResultPlotState extends State<_ResultPlot> {
     _open = false;
     _loading = false;
     _failed = false;
+    _domainError = null;
     _samples = null;
+  }
+
+  double? _parseNumber(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return null;
+    final normalized = StringBuffer();
+    for (final rune in text.runes) {
+      if (rune >= 0x06F0 && rune <= 0x06F9) {
+        normalized.writeCharCode(0x30 + rune - 0x06F0);
+      } else if (rune >= 0x0660 && rune <= 0x0669) {
+        normalized.writeCharCode(0x30 + rune - 0x0660);
+      } else if (rune == 0x066B) {
+        normalized.write('.');
+      } else if (rune == 0x066C) {
+        // Arabic thousands separator is not part of a numeric literal.
+      } else if (rune == 0x2212) {
+        normalized.write('-');
+      } else {
+        normalized.writeCharCode(rune);
+      }
+    }
+    return double.tryParse(normalized.toString());
+  }
+
+  ({double xmin, double xmax})? _readDomain() {
+    final xmin = _parseNumber(_xminInput.text);
+    final xmax = _parseNumber(_xmaxInput.text);
+    if (xmin == null ||
+        xmax == null ||
+        !xmin.isFinite ||
+        !xmax.isFinite ||
+        xmin >= xmax) {
+      setState(() {
+        _open = true;
+        _domainError = widget.l10n.t('error.bad_bounds');
+      });
+      return null;
+    }
+    return (xmin: xmin, xmax: xmax);
+  }
+
+  Future<void> _load() async {
+    final domain = _readDomain();
+    if (domain == null) return;
+    final generation = ++_generation;
+    setState(() {
+      _open = true;
+      _xmin = domain.xmin;
+      _xmax = domain.xmax;
+      _domainError = null;
+      _failed = false;
+      _loading = true;
+      _samples = null;
+    });
+    final samples = await widget.onSample(
+      widget.expression,
+      xmin: domain.xmin,
+      xmax: domain.xmax,
+    );
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      _loading = false;
+      _samples = samples;
+      _failed = samples == null;
+    });
   }
 
   Future<void> _toggle() async {
@@ -535,25 +630,48 @@ class _ResultPlotState extends State<_ResultPlot> {
       });
       return;
     }
-    final generation = ++_generation;
-    setState(() {
-      _open = true;
-      _failed = false;
-    });
-    if (_samples != null) return;
-    setState(() => _loading = true);
-    final samples = await widget.onSample(widget.expression);
-    if (!mounted || generation != _generation) return;
-    setState(() {
-      _loading = false;
-      _samples = samples;
-      _failed = samples == null;
-    });
+    if (_samples != null) {
+      final domain = _readDomain();
+      if (domain == null) return;
+      setState(() {
+        _open = true;
+        _xmin = domain.xmin;
+        _xmax = domain.xmax;
+        _failed = false;
+        _domainError = null;
+      });
+      return;
+    }
+    await _load();
+  }
+
+  Widget _domainField(TextEditingController controller, String label) {
+    final theme = Theme.of(context);
+    return TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(
+        decimal: true,
+        signed: true,
+      ),
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) {
+        _load();
+      },
+      style: theme.textTheme.bodySmall,
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        border: const OutlineInputBorder(),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final theme = Theme.of(context);
+    final l = widget.l10n;
     final expression = widget.expression.trim();
     if (expression.isEmpty) return const SizedBox.shrink();
     return Column(
@@ -570,12 +688,45 @@ class _ResultPlotState extends State<_ResultPlot> {
               size: 18,
             ),
             label: Text(
-              widget.l10n.t(
-                _open ? 'ui.notebook_hide_plot' : 'ui.notebook_plot',
-              ),
+              l.t(_open ? 'ui.notebook_hide_plot' : 'ui.notebook_plot'),
             ),
           ),
         ),
+        if (_open) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _domainField(
+                  _xminInput,
+                  l.t('topic.critical_points.field.xmin.label'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _domainField(
+                  _xmaxInput,
+                  l.t('topic.critical_points.field.xmax.label'),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                onPressed: _loading ? null : _load,
+                tooltip: l.t('ui.notebook_plot'),
+                icon: const Icon(Icons.refresh_rounded, size: 20),
+              ),
+            ],
+          ),
+          if (_domainError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _domainError!,
+                style: theme.textTheme.bodySmall?.copyWith(color: c.warning),
+              ),
+            ),
+          const SizedBox(height: 8),
+        ],
         if (_open && _loading)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
@@ -589,9 +740,8 @@ class _ResultPlotState extends State<_ResultPlot> {
           )
         else if (_open && _failed)
           Text(
-            widget.l10n.t('ui.notebook_plot_unavailable'),
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: c.muted),
+            l.t('ui.notebook_plot_unavailable'),
+            style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
           )
         else if (_open && _samples != null)
           MathPlot(
@@ -605,6 +755,8 @@ class _ResultPlotState extends State<_ResultPlot> {
                   label: 'f(${widget.variable})',
                 ),
               ],
+              xMin: _xmin,
+              xMax: _xmax,
               xLabel: widget.variable,
               yLabel: 'f(${widget.variable})',
             ),

@@ -8,6 +8,8 @@ import 'package:infinit/src/engine/native_engine.dart';
 import 'package:infinit/src/features/notebook/model/kernel_result.dart';
 import 'package:infinit/src/features/notebook/pages/notebook_page.dart';
 import 'package:infinit/src/features/notebook/widgets/notebook_result_view.dart';
+import 'package:infinit/src/shared/charts/charts.dart';
+import 'package:infinit/src/shared/models/models.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
 
 /// Native calls run on a background isolate, so a widget test has to let the
@@ -531,6 +533,104 @@ void main() {
     expect(find.text('Approximate'), findsOneWidget);
     expect(find.text('Exact'), findsNothing);
   });
+
+  testWidgets(
+    'the inline plot resamples an edited domain and rejects an empty one',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(900, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final calls = <({double xmin, double xmax})>[];
+      Future<SampleResult?> onSample(
+        String expression, {
+        double xmin = -10,
+        double xmax = 10,
+      }) async {
+        calls.add((xmin: xmin, xmax: xmax));
+        return SampleResult(
+          ok: true,
+          error: '',
+          xs: [xmin, (xmin + xmax) / 2, xmax],
+          ys: [0, 1, 0],
+        );
+      }
+
+      const result = KernelResult(
+        ok: true,
+        engine: 'calc_kernel/2',
+        action: 'simplify',
+        kind: 'simplify',
+        variable: 'x',
+        closedForm: true,
+        numericOnly: false,
+        resultExpr: 'sin(x)',
+        resultLatex: 'sin(x)',
+        resultIr: null,
+        finiteSolutions: [],
+        finiteSolutionsLatex: [],
+        solutionSet: '',
+        diagnosticCode: '',
+        error: '',
+        nextActions: [],
+        steps: [],
+      );
+      const l10n = L10n(Locale('en'));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildOdeTheme(dark: false),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: NotebookResultView(
+                result: result,
+                l10n: l10n,
+                variable: 'x',
+                source: 'sin(x)',
+                onAction: (_) {},
+                onSample: onSample,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Plot'));
+      await tester.pumpAndSettle();
+      expect(calls, hasLength(1));
+      expect(calls.single.xmin, -10);
+      expect(calls.single.xmax, 10);
+      expect(find.byType(MathPlot), findsOneWidget);
+
+      final xminField = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == 'x min',
+      );
+      final xmaxField = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == 'x max',
+      );
+      expect(xminField, findsOneWidget);
+      expect(xmaxField, findsOneWidget);
+      await tester.enterText(xminField, '-2');
+      await tester.enterText(xmaxField, '5');
+      await tester.tap(find.byTooltip('Plot'));
+      await tester.pumpAndSettle();
+      expect(calls, hasLength(2));
+      expect(calls.last.xmin, -2);
+      expect(calls.last.xmax, 5);
+      final plot = tester.widget<MathPlot>(find.byType(MathPlot));
+      expect(plot.spec.xMin, -2);
+      expect(plot.spec.xMax, 5);
+
+      await tester.enterText(xminField, '5');
+      await tester.enterText(xmaxField, '-2');
+      await tester.tap(find.byTooltip('Plot'));
+      await tester.pumpAndSettle();
+      expect(calls, hasLength(2));
+      expect(
+        find.text('The bounds must be finite numbers in increasing order.'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('a typed derivative runs in its cell', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1600));

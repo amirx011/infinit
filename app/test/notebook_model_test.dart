@@ -19,6 +19,16 @@ import 'package:infinit/src/shared/models/models.dart';
 /// A client that records the environment each cell actually saw.
 class _FakeKernel implements KernelClient {
   final List<({String expression, SessionEnvironment env})> calls = [];
+  final List<
+    ({
+      String expression,
+      String variable,
+      double xmin,
+      double xmax,
+      Map<String, double> constants,
+    })
+  >
+  sampleCalls = [];
 
   @override
   Future<KernelResult> evaluate(
@@ -48,8 +58,24 @@ class _FakeKernel implements KernelClient {
   Future<SampleResult?> sample(
     String expression, {
     String variable = 'x',
+    double xmin = -10,
+    double xmax = 10,
     Map<String, double> constants = const {},
-  }) async => null;
+  }) async {
+    sampleCalls.add((
+      expression: expression,
+      variable: variable,
+      xmin: xmin,
+      xmax: xmax,
+      constants: Map.of(constants),
+    ));
+    return SampleResult(
+      ok: true,
+      error: '',
+      xs: [xmin, (xmin + xmax) / 2, xmax],
+      ys: [0, 1, 0],
+    );
+  }
 
   KernelResult _result(String expression) => KernelResult(
     ok: true,
@@ -547,6 +573,29 @@ void main() {
       final beforeNoop = client.calls.length;
       await controller.runStaleCells();
       expect(client.calls.length, beforeNoop);
+    },
+  );
+
+  test(
+    'sample forwards an explicit plot domain and rejects an empty one',
+    () async {
+      final document = NotebookDocument.empty();
+      final client = _FakeKernel();
+      final controller = _controller(document, client);
+
+      final sampled = await controller.sample('sin(x)', xmin: -2, xmax: 5);
+      expect(sampled, isNotNull);
+      expect(client.sampleCalls, hasLength(1));
+      expect(client.sampleCalls.single.expression, 'sin(x)');
+      expect(client.sampleCalls.single.xmin, -2);
+      expect(client.sampleCalls.single.xmax, 5);
+
+      expect(await controller.sample('sin(x)', xmin: 5, xmax: 5), isNull);
+      expect(
+        await controller.sample('sin(x)', xmin: double.infinity, xmax: 5),
+        isNull,
+      );
+      expect(client.sampleCalls, hasLength(1));
     },
   );
 

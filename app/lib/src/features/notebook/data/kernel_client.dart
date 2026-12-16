@@ -32,6 +32,8 @@ abstract class KernelClient {
   Future<SampleResult?> sample(
     String expression, {
     String variable = 'x',
+    double xmin = -10,
+    double xmax = 10,
     Map<String, double> constants = const {},
   });
 }
@@ -343,12 +345,17 @@ class NativeKernelClient implements KernelClient {
   Future<SampleResult?> sample(
     String expression, {
     String variable = 'x',
+    double xmin = -10,
+    double xmax = 10,
     Map<String, double> constants = const {},
   }) async {
+    if (!xmin.isFinite || !xmax.isFinite || xmin >= xmax) return null;
     try {
       final result = await engine.sampleAsync(
         expression,
         x: variable,
+        xmin: xmin,
+        xmax: xmax,
         constants: constants,
       );
       if (!result.ok || result.ys.length < 2) return null;
