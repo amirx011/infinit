@@ -56,6 +56,36 @@ struct Reader {
         }
         return number(out);
     }
+    bool hex4(unsigned* out) {
+        if (i + 4 > s.size()) return fail("short unicode escape");
+        unsigned code = 0;
+        for (int k = 0; k < 4; ++k) {
+            const char h = s[i++];
+            code <<= 4;
+            if (h >= '0' && h <= '9') code |= unsigned(h - '0');
+            else if (h >= 'a' && h <= 'f') code |= unsigned(h - 'a' + 10);
+            else if (h >= 'A' && h <= 'F') code |= unsigned(h - 'A' + 10);
+            else return fail("bad unicode escape");
+        }
+        *out = code;
+        return true;
+    }
+    static void appendUtf8(std::string* out, unsigned code) {
+        if (code < 0x80) out->push_back(char(code));
+        else if (code < 0x800) {
+            out->push_back(char(0xC0 | (code >> 6)));
+            out->push_back(char(0x80 | (code & 0x3F)));
+        } else if (code < 0x10000) {
+            out->push_back(char(0xE0 | (code >> 12)));
+            out->push_back(char(0x80 | ((code >> 6) & 0x3F)));
+            out->push_back(char(0x80 | (code & 0x3F)));
+        } else {
+            out->push_back(char(0xF0 | (code >> 18)));
+            out->push_back(char(0x80 | ((code >> 12) & 0x3F)));
+            out->push_back(char(0x80 | ((code >> 6) & 0x3F)));
+            out->push_back(char(0x80 | (code & 0x3F)));
+        }
+    }
     bool string(std::string* out) {
         if (i >= s.size() || s[i] != '"') return fail("expected string");
         ++i;
@@ -76,25 +106,23 @@ struct Reader {
                     case 'r': out->push_back('\r'); break;
                     case 't': out->push_back('\t'); break;
                     case 'u': {
-                        if (i + 4 > s.size()) return fail("short unicode escape");
                         unsigned code = 0;
-                        for (int k = 0; k < 4; ++k) {
-                            const char h = s[i++];
-                            code <<= 4;
-                            if (h >= '0' && h <= '9') code |= unsigned(h - '0');
-                            else if (h >= 'a' && h <= 'f') code |= unsigned(h - 'a' + 10);
-                            else if (h >= 'A' && h <= 'F') code |= unsigned(h - 'A' + 10);
-                            else return fail("bad unicode escape");
+                        if (!hex4(&code)) return false;
+                        if (code >= 0xD800 && code <= 0xDBFF) {
+                            if (i + 2 > s.size() || s[i] != '\\' ||
+                                s[i + 1] != 'u')
+                                return fail("unpaired unicode surrogate");
+                            i += 2;
+                            unsigned low = 0;
+                            if (!hex4(&low)) return false;
+                            if (low < 0xDC00 || low > 0xDFFF)
+                                return fail("unpaired unicode surrogate");
+                            code = 0x10000 + ((code - 0xD800) << 10) +
+                                   (low - 0xDC00);
+                        } else if (code >= 0xDC00 && code <= 0xDFFF) {
+                            return fail("unpaired unicode surrogate");
                         }
-                        if (code < 0x80) out->push_back(char(code));
-                        else if (code < 0x800) {
-                            out->push_back(char(0xC0 | (code >> 6)));
-                            out->push_back(char(0x80 | (code & 0x3F)));
-                        } else {
-                            out->push_back(char(0xE0 | (code >> 12)));
-                            out->push_back(char(0x80 | ((code >> 6) & 0x3F)));
-                            out->push_back(char(0x80 | (code & 0x3F)));
-                        }
+                        appendUtf8(out, code);
                         break;
                     }
                     default: return fail("bad escape");
@@ -107,12 +135,39 @@ struct Reader {
     }
     bool number(Json* out) {
         const size_t start = i;
-        if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;
-        while (i < s.size() && (std::isdigit(static_cast<unsigned char>(s[i])) ||
-                                s[i] == '.' || s[i] == 'e' || s[i] == 'E' ||
-                                s[i] == '+' || s[i] == '-'))
+        if (i < s.size() && s[i] == '-') ++i;
+        if (i >= s.size()) return fail("expected value");
+        if (s[i] == '0') {
             ++i;
-        if (i == start) return fail("expected value");
+            if (i < s.size() &&
+                std::isdigit(static_cast<unsigned char>(s[i])))
+                return fail("bad number");
+        } else if (s[i] >= '1' && s[i] <= '9') {
+            while (i < s.size() &&
+                   std::isdigit(static_cast<unsigned char>(s[i])))
+                ++i;
+        } else {
+            return fail("expected value");
+        }
+        if (i < s.size() && s[i] == '.') {
+            ++i;
+            if (i >= s.size() ||
+                !std::isdigit(static_cast<unsigned char>(s[i])))
+                return fail("bad number");
+            while (i < s.size() &&
+                   std::isdigit(static_cast<unsigned char>(s[i])))
+                ++i;
+        }
+        if (i < s.size() && (s[i] == 'e' || s[i] == 'E')) {
+            ++i;
+            if (i < s.size() && (s[i] == '+' || s[i] == '-')) ++i;
+            if (i >= s.size() ||
+                !std::isdigit(static_cast<unsigned char>(s[i])))
+                return fail("bad number");
+            while (i < s.size() &&
+                   std::isdigit(static_cast<unsigned char>(s[i])))
+                ++i;
+        }
         out->kind = Json::Kind::Number;
         out->text = s.substr(start, i - start);
         return true;
@@ -146,7 +201,7 @@ struct Reader {
             ++i;
             Json v;
             if (!parse(&v)) return false;
-            out->object.emplace(std::move(key), std::move(v));
+            out->object[std::move(key)] = std::move(v);
             ws();
             if (i < s.size() && s[i] == ',') { ++i; continue; }
             if (i < s.size() && s[i] == '}') { ++i; return true; }

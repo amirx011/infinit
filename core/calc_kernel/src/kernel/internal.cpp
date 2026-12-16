@@ -50,17 +50,26 @@ std::vector<std::string> splitArgs(const std::string& body) {
 
 ode::Rational parseRationalLiteral(const std::string& text) {
     const size_t slash = text.find('/');
-    try {
-        if (slash == std::string::npos) {
+    if (slash == std::string::npos) {
+        try {
             if (text.find('.') != std::string::npos)
                 return ode::Rational::fromDouble(std::strtod(text.c_str(), nullptr));
             return ode::Rational(std::stoll(text));
+        } catch (...) {
+            throw std::runtime_error("invalid number: " + text);
         }
-        return ode::Rational(std::stoll(text.substr(0, slash)),
-                             std::stoll(text.substr(slash + 1)));
+    }
+    long long numerator = 0;
+    long long denominator = 0;
+    try {
+        numerator = std::stoll(text.substr(0, slash));
+        denominator = std::stoll(text.substr(slash + 1));
     } catch (...) {
         throw std::runtime_error("invalid number: " + text);
     }
+    if (denominator == 0)
+        throw std::runtime_error("division by zero in rational literal");
+    return ode::Rational(numerator, denominator);
 }
 
 } // namespace
@@ -167,11 +176,21 @@ ParsedInput parseInputUncached(const std::string& text, const std::string& varia
                 Ex arg = ode::parseODEExpr(p.call_args[0], p.variable, nullptr,
                                            {p.variable, "e", "pi"});
                 long long k = std::stoll(p.call_args[1]);
-                if (k >= 2)
-                    p.expr = ode::Pow(arg, ode::Num(ode::Rational(1, k)));
+                if (k < 2) {
+                    p.expr = nullptr;
+                    p.lhs = nullptr;
+                    p.ok = false;
+                    p.error = "root index must be an integer >= 2";
+                    return p;
+                }
+                p.expr = ode::Pow(arg, ode::Num(ode::Rational(1, k)));
                 p.lhs = p.expr;
             } catch (...) {
                 p.expr = nullptr;
+                p.lhs = nullptr;
+                p.ok = false;
+                p.error = "root index must be an integer >= 2";
+                return p;
             }
         }
         return p;
@@ -388,7 +407,7 @@ bool sessionEnvFromJson(const Json& value, SessionEnv* env) {
                 }
             }
             parsed.body = def.str("body");
-            if (parsed.params.empty() || parsed.body.empty()) return false;
+            if (parsed.params.size() != 1 || parsed.body.empty()) return false;
             env->functions[name] = std::move(parsed);
         }
     }

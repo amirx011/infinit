@@ -173,7 +173,7 @@ bool rationalDet(const Matrix& A, Ex* out) {
         determinant /= g;
         denominator /= g;
     }
-    if (determinant < (Wide)INT64_MIN || determinant > (Wide)INT64_MAX ||
+    if (determinant <= (Wide)INT64_MIN || determinant > (Wide)INT64_MAX ||
         denominator <= 0 || denominator > (Wide)INT64_MAX) {
         return false;
     }
@@ -410,6 +410,11 @@ IRPtr matrixIR(const Matrix& A) {
     return irList(std::move(rows));
 }
 
+void assignResultIR(SolveOutcome& out, const IRPtr& ir,
+                    const MathIRNode& fallback) {
+    out.result_ir = ir ? *ir : fallback;
+}
+
 // Gauss-Jordan elimination to reduced row echelon form over exact expressions.
 Matrix reduceRows(Matrix A) {
     if (A.empty()) return A;
@@ -615,7 +620,7 @@ public:
                 out.closed_form = true;
                 out.result_expr = matrixText(R);
                 out.result_latex = irToLatex(matrixIR(R));
-                out.result_ir = *matrixIR(R);
+                assignResultIR(out, matrixIR(R), req.input_ir);
                 detail::addStep(out, "Reduced row echelon form", out.result_latex,
                                 "matrix.rref");
                 return out;
@@ -639,7 +644,12 @@ public:
             out.closed_form = true;
             out.result_expr = plainText;
             out.result_latex = text;
-            out.result_ir = roots.empty() ? req.input_ir : *detail::irFromExpr(roots.front());
+            if (roots.empty()) {
+                out.result_ir = req.input_ir;
+            } else {
+                assignResultIR(out, detail::irFromExpr(roots.front()),
+                               req.input_ir);
+            }
             detail::addStep(out, "Characteristic polynomial", text,
                             "matrix.eigenvalues");
             return out;
@@ -668,7 +678,12 @@ public:
             out.closed_form = true;
             out.result_expr = plainText;
             out.result_latex = tex;
-            out.result_ir = *detail::irFromExpr(solution.front());
+            if (solution.empty()) {
+                out.result_ir = req.input_ir;
+            } else {
+                assignResultIR(out, detail::irFromExpr(solution.front()),
+                               req.input_ir);
+            }
             detail::addStep(out, "Gaussian elimination", tex,
                             "matrix.solve_system");
             return out;
@@ -714,7 +729,7 @@ public:
             out.closed_form = true;
             out.result_expr = matrixText(C);
             out.result_latex = irToLatex(matrixIR(C));
-            out.result_ir = *matrixIR(C);
+            assignResultIR(out, matrixIR(C), req.input_ir);
             detail::addStep(out, "Matrix result", out.result_latex, stepRule);
             return out;
         }
@@ -745,7 +760,7 @@ public:
                 out.closed_form = true;
                 out.result_expr = matrixText(C);
                 out.result_latex = irToLatex(matrixIR(C));
-                out.result_ir = *matrixIR(C);
+                assignResultIR(out, matrixIR(C), req.input_ir);
                 return out;
             }
             if (p.call == "transpose") {
@@ -753,7 +768,7 @@ public:
                 out.closed_form = true;
                 out.result_expr = matrixText(T);
                 out.result_latex = irToLatex(matrixIR(T));
-                out.result_ir = *matrixIR(T);
+                assignResultIR(out, matrixIR(T), req.input_ir);
                 return out;
             }
             if (p.call == "rank") {
@@ -780,7 +795,7 @@ public:
             out.closed_form = true;
             out.result_expr = matrixText(inv);
             out.result_latex = irToLatex(matrixIR(inv));
-            out.result_ir = *matrixIR(inv);
+            assignResultIR(out, matrixIR(inv), req.input_ir);
             return out;
         }
 
@@ -806,8 +821,12 @@ public:
             out.closed_form = r.closedForm;
             out.result_expr = r.solution ? detail::plain(r.solution) : "";
             out.result_latex = r.solution ? detail::latex(r.solution) : "";
-            if (r.solution) out.result_ir = *detail::irFromExpr(r.solution);
-            else out.result_ir = req.input_ir;
+            if (r.solution) {
+                assignResultIR(out, detail::irFromExpr(r.solution),
+                               req.input_ir);
+            } else {
+                out.result_ir = req.input_ir;
+            }
             if (!r.ok) out.diagnostic_code = r.errorCode.empty() ? "ode.unsupported" : r.errorCode;
             return out;
         }

@@ -67,18 +67,221 @@ std::string normalizeUnicode(std::string s) {
     return s;
 }
 
-// sin^-1(x) -> asin(x), sin^2(x) -> (sin(x))^2.
-std::string rewriteTrigPowers(std::string s) {
-    static const std::regex kInvTrig(
-        R"(\b(sin|cos|tan)\s*\^\s*\(?-1\)?\s*\(([^()]+)\))",
-        std::regex::icase);
-    s = std::regex_replace(s, kInvTrig, "a$1($2)");
+bool isIdentChar(char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+}
 
-    static const std::regex kPowTrig(
-        R"(\b(sin|cos|tan|sec|csc|cot)\s*\^\s*(\d+)\s*\(([^()]+)\))",
-        std::regex::icase);
-    s = std::regex_replace(s, kPowTrig, "($1($3))^$2");
-    return s;
+bool sameIgnoreCase(const std::string& a, const char* b) {
+    const size_t n = std::char_traits<char>::length(b);
+    if (a.size() != n) return false;
+    for (size_t i = 0; i < n; ++i) {
+        if (std::tolower(static_cast<unsigned char>(a[i])) !=
+            std::tolower(static_cast<unsigned char>(b[i])))
+            return false;
+    }
+    return true;
+}
+
+std::string trimRange(const std::string& s, size_t begin, size_t end) {
+    while (begin < end && std::isspace(static_cast<unsigned char>(s[begin])))
+        ++begin;
+    while (end > begin &&
+           std::isspace(static_cast<unsigned char>(s[end - 1])))
+        --end;
+    return s.substr(begin, end - begin);
+}
+
+// True when `pos` is a bound occurrence or declaration inside a summation,
+// product or integral call.  Free occurrences outside that call still expand.
+bool inBoundScope(const std::string& s, size_t pos, const std::string& name) {
+    std::vector<size_t> opens;
+    for (size_t i = 0; i < pos; ++i) {
+        if (s[i] == '(') opens.push_back(i);
+        else if (s[i] == ')' && !opens.empty()) opens.pop_back();
+    }
+    for (auto it = opens.rbegin(); it != opens.rend(); ++it) {
+        const size_t open = *it;
+        size_t headEnd = open;
+        while (headEnd > 0 &&
+               std::isspace(static_cast<unsigned char>(s[headEnd - 1])))
+            --headEnd;
+        size_t headStart = headEnd;
+        while (headStart > 0 && isIdentChar(s[headStart - 1])) --headStart;
+        const std::string head = s.substr(headStart, headEnd - headStart);
+        if (!sameIgnoreCase(head, "sum") &&
+            !sameIgnoreCase(head, "product") &&
+            !sameIgnoreCase(head, "integral"))
+            continue;
+        int depth = 0;
+        size_t close = std::string::npos;
+        for (size_t i = open; i < s.size(); ++i) {
+            if (s[i] == '(') ++depth;
+            else if (s[i] == ')' && --depth == 0) {
+                close = i;
+                break;
+            }
+        }
+        if (close == std::string::npos) continue;
+        std::vector<std::pair<size_t, size_t>> args;
+        size_t argStart = open + 1;
+        int nested = 0;
+        for (size_t i = open + 1; i < close; ++i) {
+            const char c = s[i];
+            if (c == '(' || c == '[' || c == '{') ++nested;
+            else if (c == ')' || c == ']' || c == '}') --nested;
+            else if (c == ',' && nested == 0) {
+                args.emplace_back(argStart, i);
+                argStart = i + 1;
+            }
+        }
+        args.emplace_back(argStart, close);
+        if (args.size() < 2) continue;
+        const std::string bound = trimRange(s, args[1].first, args[1].second);
+        const bool bindsName =
+            bound == name ||
+            (bound.size() > name.size() + 1 &&
+             bound.compare(0, name.size(), name) == 0 &&
+             bound[name.size()] == '=');
+        if (!bindsName) continue;
+        if ((pos >= args[0].first && pos < args[0].second) ||
+            (pos >= args[1].first && pos < args[1].second))
+            return true;
+    }
+    return false;
+}
+
+std::string replaceIdentifier(const std::string& s, const std::string& name,
+                              const std::string& replacement,
+                              bool respectBounds) {
+    if (name.empty()) return s;
+    std::string out;
+    out.reserve(s.size());
+    size_t i = 0;
+    while (i < s.size()) {
+        if (s.compare(i, name.size(), name) == 0 &&
+            (i == 0 || !isIdentChar(s[i - 1])) &&
+            (i + name.size() == s.size() ||
+             !isIdentChar(s[i + name.size()]))) {
+            if (!respectBounds || !inBoundScope(s, i, name)) {
+                out += replacement;
+            } else {
+                out += name;
+            }
+            i += name.size();
+            continue;
+        }
+        out.push_back(s[i++]);
+    }
+    return out;
+}
+
+// sin^-1(x) -> asin(x), sin^2(x) -> (sin(x))^2.  Balanced parenthesis scanning
+// keeps nested arguments such as sin^2(2*(x+1)) and cos^-1(sqrt(x)) intact.
+std::string rewriteTrigPowers(std::string s) {
+    static const char* kTrig[] = {"sin", "cos", "tan", "sec", "csc", "cot"};
+    std::string out;
+    out.reserve(s.size());
+    size_t i = 0;
+    while (i < s.size()) {
+        if (!std::isalpha(static_cast<unsigned char>(s[i])) ||
+            (i > 0 && isIdentChar(s[i - 1]))) {
+            out.push_back(s[i++]);
+            continue;
+        }
+        size_t wordEnd = i;
+        while (wordEnd < s.size() &&
+               std::isalpha(static_cast<unsigned char>(s[wordEnd])))
+            ++wordEnd;
+        const std::string word = s.substr(i, wordEnd - i);
+        bool trig = false;
+        for (const char* name : kTrig) {
+            if (sameIgnoreCase(word, name)) {
+                trig = true;
+                break;
+            }
+        }
+        if (!trig) {
+            out.append(s, i, wordEnd - i);
+            i = wordEnd;
+            continue;
+        }
+        size_t j = wordEnd;
+        while (j < s.size() &&
+               std::isspace(static_cast<unsigned char>(s[j])))
+            ++j;
+        if (j >= s.size() || s[j] != '^') {
+            out.append(s, i, wordEnd - i);
+            i = wordEnd;
+            continue;
+        }
+        ++j;
+        while (j < s.size() &&
+               std::isspace(static_cast<unsigned char>(s[j])))
+            ++j;
+        bool inverse = false;
+        size_t exponentEnd = j;
+        if (j < s.size() && s[j] == '(' && j + 3 < s.size() &&
+            s[j + 1] == '-' && s[j + 2] == '1' && s[j + 3] == ')') {
+            inverse = true;
+            exponentEnd = j + 4;
+        } else if (j + 1 < s.size() && s[j] == '-' && s[j + 1] == '1') {
+            inverse = true;
+            exponentEnd = j + 2;
+        }
+        std::string power;
+        if (!inverse) {
+            if (j >= s.size() ||
+                !std::isdigit(static_cast<unsigned char>(s[j]))) {
+                out.append(s, i, wordEnd - i);
+                i = wordEnd;
+                continue;
+            }
+            while (j < s.size() &&
+                   std::isdigit(static_cast<unsigned char>(s[j])))
+                ++j;
+            power = s.substr(exponentEnd, j - exponentEnd);
+            exponentEnd = j;
+        }
+        j = exponentEnd;
+        while (j < s.size() &&
+               std::isspace(static_cast<unsigned char>(s[j])))
+            ++j;
+        if (j >= s.size() || s[j] != '(') {
+            out.append(s, i, wordEnd - i);
+            i = wordEnd;
+            continue;
+        }
+        int depth = 0;
+        size_t close = std::string::npos;
+        for (size_t k = j; k < s.size(); ++k) {
+            if (s[k] == '(') ++depth;
+            else if (s[k] == ')' && --depth == 0) {
+                close = k;
+                break;
+            }
+        }
+        if (close == std::string::npos) {
+            out.append(s, i, wordEnd - i);
+            i = wordEnd;
+            continue;
+        }
+        const std::string arg = s.substr(j + 1, close - j - 1);
+        if (inverse) {
+            const bool inverseTrigs =
+                sameIgnoreCase(word, "sin") || sameIgnoreCase(word, "cos") ||
+                sameIgnoreCase(word, "tan");
+            if (!inverseTrigs) {
+                out.append(s, i, close + 1 - i);
+                i = close + 1;
+                continue;
+            }
+            out += "a" + word + "(" + rewriteTrigPowers(arg) + ")";
+        } else {
+            out += "(" + word + "(" + rewriteTrigPowers(arg) + "))^" + power;
+        }
+        i = close + 1;
+    }
+    return out;
 }
 
 // Natural integral, derivative, limit and sum sentences.
@@ -295,32 +498,32 @@ std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,
     std::string cur = expr;
     if (max_depth <= 0) return cur;
 
-    // The step loop revisits the same names, and compiling two regexes per
-    // variable per step used to dominate the cost of a large session.  The
-    // patterns depend only on the name, so compile each one on first use: a
-    // session usually defines far more names than any single cell reads.
+    // Each name is replaced literally, so `$` in a session value is never
+    // interpreted as a regex replacement template.
     struct VariablePattern {
         std::string name;
         const std::string* value = nullptr;
-        std::optional<std::regex> bound;
-        std::optional<std::regex> word;
     };
     std::vector<VariablePattern> patterns;
     patterns.reserve(env.variables.size());
     for (const auto& [var, val] : env.variables) {
         if (knownFunctions().count(var) || env.functions.count(var)) continue;
-        patterns.push_back({var, &val, std::nullopt, std::nullopt});
+        patterns.push_back({var, &val});
     }
 
+    constexpr int kMaxExpansionsPerStep = 64;
     for (int step = 0; step < max_depth; ++step) {
         bool changed = false;
+        int expansions = 0;
 
         // A named derivative f'(x) -> diff(body, param), then substitute.
         for (const auto& [name, def] : env.functions) {
             if (def.params.size() != 1 || name.empty()) continue;
             std::size_t st = 0, en = 0;
             std::string arg;
-            if (findBalancedCall(cur, name, /*prime=*/true, &st, &en, &arg)) {
+            while (expansions < kMaxExpansionsPerStep &&
+                   findBalancedCall(cur, name, /*prime=*/true, &st, &en,
+                                    &arg)) {
                 std::string expanded =
                     "diff(" + def.body + ", " + def.params[0] + ")";
                 if (arg != def.params[0])
@@ -328,6 +531,7 @@ std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,
                                "=" + arg + ")";
                 cur.replace(st, en - st, "(" + expanded + ")");
                 changed = true;
+                ++expansions;
             }
         }
 
@@ -336,33 +540,31 @@ std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,
             if (def.params.size() != 1 || name.empty()) continue;
             std::size_t st = 0, en = 0;
             std::string arg;
-            if (findBalancedCall(cur, name, /*prime=*/false, &st, &en, &arg)) {
+            while (expansions < kMaxExpansionsPerStep &&
+                   findBalancedCall(cur, name, /*prime=*/false, &st, &en,
+                                    &arg)) {
                 std::string body = def.body;
                 if (arg != def.params[0]) {
-                    body = std::regex_replace(
-                        body, std::regex("\\b" + def.params[0] + "\\b"),
-                        "(" + arg + ")");
+                    body = replaceIdentifier(body, def.params[0],
+                                             "(" + arg + ")",
+                                             /*respectBounds=*/true);
                 }
                 cur.replace(st, en - st, "(" + body + ")");
                 changed = true;
+                ++expansions;
             }
         }
 
         // User variables never shadow a known function name, a function
         // definition, or a variable bound by a call such as sum(..., k, ...).
-        for (auto& pattern : patterns) {
-            // A plain substring test rejects most names for free; the regex
-            // still decides word boundaries and bound variables.
+        for (const auto& pattern : patterns) {
             if (cur.find(pattern.name) == std::string::npos) continue;
-            if (!pattern.bound)
-                pattern.bound.emplace(
-                    ",\\s*" + pattern.name + "\\s*(?:[,\\)=]|->)");
-            if (!pattern.word)
-                pattern.word.emplace("\\b" + pattern.name + "\\b");
-            if (std::regex_search(cur, *pattern.bound)) continue;
-            if (std::regex_search(cur, *pattern.word)) {
-                cur = std::regex_replace(cur, *pattern.word,
-                                         "(" + *pattern.value + ")");
+            const std::string next =
+                replaceIdentifier(cur, pattern.name,
+                                  "(" + *pattern.value + ")",
+                                  /*respectBounds=*/true);
+            if (next != cur) {
+                cur = next;
                 changed = true;
             }
         }
