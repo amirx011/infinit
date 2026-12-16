@@ -30,6 +30,7 @@ class NotebookWorkspace extends ChangeNotifier {
          engineError: engineError,
        ) {
     controller.addListener(_onControllerChanged);
+    controller.contentRevision.addListener(_onContentChanged);
   }
 
   final NotebookStore? store;
@@ -101,6 +102,14 @@ class NotebookWorkspace extends ChangeNotifier {
     if (_disposed || _replacing) return;
     if (!_ready) _touched = true;
     notifyListeners();
+    if (_ready) _scheduleAutosave();
+  }
+
+  /// Source edits skip the page notification so typing only rebuilds one
+  /// cell, but the autosave snapshot still has to follow every keystroke.
+  void _onContentChanged() {
+    if (_disposed || _replacing) return;
+    if (!_ready) _touched = true;
     if (_ready) _scheduleAutosave();
   }
 
@@ -197,6 +206,7 @@ class NotebookWorkspace extends ChangeNotifier {
     _autosave?.cancel();
     _autosave = null;
     controller.removeListener(_onControllerChanged);
+    controller.contentRevision.removeListener(_onContentChanged);
     final target = store;
     if (target != null && _ready) {
       _lastSnapshot = jsonEncode(controller.document.toJson());

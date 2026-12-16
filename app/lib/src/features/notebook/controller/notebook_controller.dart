@@ -34,7 +34,12 @@ class NotebookController extends ChangeNotifier {
   bool _runningAll = false;
   bool _disposed = false;
   final List<_NotebookUndoOp> _undoStack = [];
+  final ValueNotifier<int> _contentRevision = ValueNotifier<int>(0);
   static const int maxUndo = 20;
+
+  /// Bumped on every source edit without notifying the whole page, so the
+  /// workspace can still schedule an autosave while typing stays local.
+  ValueListenable<int> get contentRevision => _contentRevision;
 
   static final _functionDefinition = RegExp(
     r'^\s*([A-Za-z_]\w*)\s*\(\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*\)\s*:=\s*(.+)$',
@@ -149,11 +154,20 @@ class NotebookController extends ChangeNotifier {
   void updateSource(String cellId, String source) {
     final cell = byId(cellId);
     if (cell == null) return;
+    final hadContent = cell.source.trim().isNotEmpty;
     if (!document.setSource(cell, source)) return;
+    // Typing is local to the cell editor: the page only needs a rebuild when
+    // the output becomes stale or the empty/non-empty status changes the
+    // notebook controls.  Autosave follows contentRevision instead.
+    var rebuild = hadContent != source.trim().isNotEmpty;
     if (cell.hasOutputs && cell.state != NotebookCellState.running) {
-      cell.state = NotebookCellState.edited;
+      if (cell.state != NotebookCellState.edited) {
+        cell.state = NotebookCellState.edited;
+        rebuild = true;
+      }
     }
-    _notify();
+    if (!_disposed) _contentRevision.value++;
+    if (rebuild) _notify();
   }
 
   NotebookCell addCell({
@@ -954,6 +968,7 @@ class NotebookController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _contentRevision.dispose();
     super.dispose();
   }
 

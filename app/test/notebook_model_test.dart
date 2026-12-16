@@ -576,6 +576,42 @@ void main() {
     },
   );
 
+  test('typing notifies the page only when a cell state changes', () async {
+    final document = NotebookDocument.empty();
+    final cell = document.cells.first;
+    document.setSource(cell, '1 + 1');
+    final controller = _controller(document, _FakeKernel());
+    await controller.runCell(cell.id);
+
+    var notifications = 0;
+    var contentRevisions = 0;
+    controller.addListener(() => notifications++);
+    controller.contentRevision.addListener(() => contentRevisions++);
+
+    // The first edit turns the output into "source changed" and must repaint.
+    controller.updateSource(cell.id, '1 + 2');
+    expect(notifications, 1);
+    expect(cell.state, NotebookCellState.edited);
+    expect(contentRevisions, 1);
+
+    // Later keystrokes only change the cell text and stay local.
+    controller.updateSource(cell.id, '1 + 3');
+    controller.updateSource(cell.id, '1 + 4');
+    expect(notifications, 1);
+    expect(contentRevisions, 3);
+
+    // A fresh cell only repaints when it stops being empty, then stays quiet.
+    final next = controller.addCell();
+    notifications = 0;
+    controller.updateSource(next.id, 'x');
+    expect(notifications, 1);
+    controller.updateSource(next.id, 'x + 1');
+    expect(notifications, 1);
+    controller.updateSource(next.id, '');
+    expect(notifications, 2);
+    controller.dispose();
+  });
+
   test('a plot cell is recognised without calling the kernel', () async {
     final document = NotebookDocument.empty();
     final first = document.cells.first;
@@ -883,6 +919,33 @@ void main() {
     expect(workspace.controller.cells.single.source, 'sin(x)');
     workspace.dispose();
   });
+
+  test(
+    'workspace autosaves source edits even when the page stays quiet',
+    () async {
+      final storage = MemoryNotebookStorage();
+      final workspace = NotebookWorkspace(
+        l10n: _l10n,
+        store: NotebookStore(storage),
+        client: _FakeKernel(),
+      );
+      await workspace.ensureLoaded();
+      final first = workspace.controller.cells.first.id;
+      workspace.controller.updateSource(first, 'x');
+      await Future<void>.delayed(const Duration(milliseconds: 1000));
+      var pageNotifications = 0;
+      workspace.addListener(() => pageNotifications++);
+
+      workspace.controller.updateSource(first, 'x + 1');
+      expect(pageNotifications, 0);
+
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      final reading = NotebookStore(storage);
+      await reading.load();
+      expect(reading.autosaveDocument?.cells.first.source, 'x + 1');
+      workspace.dispose();
+    },
+  );
 
   test('export and import round-trip the documented schema', () async {
     final store = NotebookStore.memory();
