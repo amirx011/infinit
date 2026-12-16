@@ -199,11 +199,19 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
   }
 
   void _runAndAdvance() {
-    if (widget.cell.isMarkdown) return;
-    _run();
-    final index = widget.controller.document.indexOf(widget.cell.id);
-    if (index >= 0 && index + 1 < widget.controller.cells.length) {
-      widget.controller.requestFocus(widget.controller.cells[index + 1].id);
+    final controller = widget.controller;
+    final index = controller.document.indexOf(widget.cell.id);
+    if (index < 0) return;
+    if (widget.cell.isMarkdown) {
+      // Leaving the editor renders the markdown preview, like a Jupyter cell.
+      _focus.unfocus();
+    } else {
+      _run();
+    }
+    if (index + 1 < controller.cells.length) {
+      controller.requestFocus(controller.cells[index + 1].id);
+    } else {
+      controller.addCell();
     }
   }
 

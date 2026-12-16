@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
@@ -65,6 +66,86 @@ void main() {
     await tester.tap(find.text('Add a cell').first);
     await tester.pump();
     expect(find.byType(TextField), findsNWidgets(2));
+  });
+
+  Future<void> shiftEnter(WidgetTester tester) async {
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Shift+Enter runs a cell and focuses the next one', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a cell').first);
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(2));
+    await tester.tap(fields.first);
+    await tester.enterText(fields.first, '2*3');
+    await tester.pump();
+    expect(tester.widget<TextField>(fields.first).focusNode?.hasFocus, isTrue);
+
+    await shiftEnter(tester);
+
+    expect(find.byType(TextField), findsNWidgets(2));
+    expect(tester.widget<TextField>(fields.at(1)).focusNode?.hasFocus, isTrue);
+  });
+
+  testWidgets('Shift+Enter on the last cell adds and focuses a new cell', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    expect(field, findsOneWidget);
+    await tester.tap(field);
+    await tester.enterText(field, '1+1');
+    await tester.pump();
+
+    await shiftEnter(tester);
+
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(2));
+    expect(tester.widget<TextField>(fields.at(1)).focusNode?.hasFocus, isTrue);
+  });
+
+  testWidgets('Shift+Enter previews a markdown cell and adds the next one', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add a markdown cell'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(2));
+    await tester.tap(fields.last);
+    await tester.enterText(fields.last, '# Notes');
+    await tester.pump();
+
+    await shiftEnter(tester);
+
+    // The markdown cell collapses to its preview; a fresh code cell follows.
+    expect(find.text('Notes'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(2));
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).focusNode?.hasFocus,
+      isTrue,
+    );
   });
 
   testWidgets('a markdown cell renders text and never asks the kernel', (
