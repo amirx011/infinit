@@ -8,7 +8,8 @@ import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'support/ux_harness.dart';
 
 /// The visual matrix from the redesign plan: phone, tablet and desktop in
-/// light and dark, in English, Persian and German.
+/// light and dark, in English and German. Persian RTL behaviour is covered
+/// by semantic widget tests rather than duplicated pixel goldens.
 ///
 /// Goldens are pixel comparisons, so they only run on Linux with the bundled
 /// fonts, and they must be regenerated after an intentional visual change:
@@ -26,7 +27,7 @@ const _sizes = <String, Size>{
   'desktop': Size(1280, 900),
 };
 
-const _locales = ['en', 'fa', 'de'];
+const _locales = ['en', 'de'];
 
 Future<void> _check(
   WidgetTester tester,
