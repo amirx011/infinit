@@ -890,6 +890,40 @@ void main() {
     expect(find.text('Second derivative'), findsWidgets);
   });
 
+  testWidgets('a solved workbench sends its problem to the notebook', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 2200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final settings = await _settings();
+    final store = NotebookStore.memory();
+    await tester.pumpWidget(
+      InfinitApp(settings: settings, notebookStore: store),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byIcon(Icons.menu_rounded).first);
+    await tester.pumpAndSettle();
+    await _drawerTap(tester, 'Differential & integral');
+    await tester.pumpAndSettle();
+    await _drawerTap(tester, 'Integral');
+
+    await tester.enterText(find.byType(TextField).first, 'x^3');
+    await tester.tap(find.text('Compute integral'));
+    await _awaitEngine(tester, find.text('Send to notebook'));
+    await tester.ensureVisible(find.text('Send to notebook'));
+    await tester.tap(find.text('Send to notebook'));
+    await _awaitEngine(tester, find.byKey(const ValueKey('notebook')));
+    await _awaitEngine(tester, find.text('Out [1]'));
+
+    final sources = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .map((field) => field.controller?.text)
+        .toList();
+    expect(sources, contains('x^3'));
+    expect(find.text('Out [1]'), findsOneWidget);
+  });
+
   testWidgets('honours the solution and graph visibility settings', (
     tester,
   ) async {

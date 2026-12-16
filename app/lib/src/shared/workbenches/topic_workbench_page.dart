@@ -498,6 +498,33 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
     return (v1 + v2) * (v1 + v2) / denominator;
   }
 
+  static const _seedKeys = <String>{
+    'f',
+    'F',
+    'g',
+    'system',
+    'matrix',
+    'matrix_a',
+    'expr',
+    'expression',
+    'equation',
+    'input',
+    'vectors',
+  };
+
+  /// The expression a reader would most likely want to keep exploring in the
+  /// notebook.  Numeric parameters and method choices are skipped because
+  /// they mean nothing on their own outside the workbench.
+  String? _notebookSeed() {
+    for (final field in widget.spec.fields) {
+      if (field.numeric || field.choices.isNotEmpty) continue;
+      if (!_seedKeys.contains(field.key)) continue;
+      final text = _controllers[field.key]?.text.trim() ?? '';
+      if (text.isNotEmpty) return text;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = widget.l10n;
@@ -588,7 +615,8 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
                                 for (final choice in field.choices)
                                   (choice.value, l.t(choice.labelKey)),
                               ],
-                              selected: field.choices.any(
+                              selected:
+                                  field.choices.any(
                                     (choice) =>
                                         choice.value ==
                                         _controllers[field.key]!.text,
@@ -666,7 +694,12 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
           const SizedBox(height: 18),
           Container(
             key: _resultKey,
-            child: ResultView(result: r, l10n: l, visual: _visual(r, l)),
+            child: ResultView(
+              result: r,
+              l10n: l,
+              problem: _notebookSeed(),
+              visual: _visual(r, l),
+            ),
           ),
         ],
       ],

@@ -339,6 +339,16 @@ class HomeScreenState extends State<HomeScreen> {
     _open(kNotebookPage, seed: expression);
   }
 
+  /// Sends a solved problem from a guided workbench into the active notebook
+  /// and brings the reader to the recomputed cell.
+  Future<void> _sendToNotebook(String source) async {
+    final trimmed = source.trim();
+    if (trimmed.isEmpty) return;
+    await _notebookWorkspace.appendSeed(trimmed);
+    if (!mounted) return;
+    _open(kNotebookPage);
+  }
+
   void _open(int index, {String? seed, Map<String, String>? fields}) {
     final samePage = index == _index;
     if (samePage && seed == _odeSeed && mapEquals(fields, _scanFields)) return;
@@ -1198,10 +1208,13 @@ class HomeScreenState extends State<HomeScreen> {
                                                 child: child,
                                               ),
                                             ),
-                                        child: SolveJournal(
-                                          key: ValueKey('journal-$_index'),
-                                          page: _index,
-                                          child: _page(l10n),
+                                        child: NotebookActionsScope(
+                                          onSend: _sendToNotebook,
+                                          child: SolveJournal(
+                                            key: ValueKey('journal-$_index'),
+                                            page: _index,
+                                            child: _page(l10n),
+                                          ),
                                         ),
                                       ),
                                     ],

@@ -1,5 +1,24 @@
 part of 'widgets.dart';
 
+/// Lets a solved workbench append its problem to the active notebook without
+/// knowing where the shared workspace lives.  Absent outside the app shell.
+class NotebookActionsScope extends InheritedWidget {
+  const NotebookActionsScope({
+    super.key,
+    required this.onSend,
+    required super.child,
+  });
+
+  final Future<void> Function(String source) onSend;
+
+  static NotebookActionsScope? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<NotebookActionsScope>();
+  }
+
+  @override
+  bool updateShouldNotify(NotebookActionsScope oldWidget) => false;
+}
+
 /// One tab of the result panel: a name, an icon and the body to show.
 class _ResultTab {
   const _ResultTab({
@@ -840,6 +859,7 @@ class ResultView extends StatelessWidget {
     final trimmed = problem?.trim() ?? '';
     final journal = SolveJournal.maybeOf(context);
     final settings = SettingsScope.maybeOf(context);
+    final notebook = NotebookActionsScope.maybeOf(context);
     final entry = (trimmed.isNotEmpty && journal != null)
         ? LibraryEntry(
             page: journal.page,
@@ -892,6 +912,12 @@ class ResultView extends StatelessWidget {
         ),
       if (onEditInput != null)
         button(Icons.edit_outlined, l10n.t('ui.edit_input'), onEditInput!),
+      if (notebook != null && trimmed.isNotEmpty)
+        button(
+          Icons.menu_book_outlined,
+          l10n.t('ui.notebook_send_to_notebook'),
+          () => notebook.onSend(trimmed),
+        ),
     ];
     // On a phone the four actions used to break into a row of three and a
     // lonely fourth. Equal halves keep the block square; the narrowest phones
