@@ -1,6 +1,7 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#include <glib/gstdio.h>
 #include <gtk/gtk.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
@@ -239,7 +240,7 @@ static GtkHeaderBar* my_application_build_header_bar(GtkWindow* window) {
   gtk_style_context_add_class(gtk_widget_get_style_context(GTK_WIDGET(header_bar)),
                               "infinit-header");
   gtk_header_bar_set_title(header_bar, "Infinit Lab");
-  gtk_header_bar_set_subtitle(header_bar, "Differential equations & calculus");
+  gtk_header_bar_set_subtitle(header_bar, "Offline Mathematics Studio");
   gtk_header_bar_set_show_close_button(header_bar, FALSE);
   gtk_header_bar_set_decoration_layout(header_bar, "");
 
@@ -281,6 +282,28 @@ static GtkHeaderBar* my_application_build_header_bar(GtkWindow* window) {
 // clipboard. Keeping it here means no extra plugin and no network.
 static FlMethodChannel* g_import_channel = nullptr;
 
+static void prune_old_pastes(const gchar* directory) {
+  GDir* dir = g_dir_open(directory, 0, nullptr);
+  if (dir == nullptr) return;
+  const gint64 now = g_get_real_time();
+  const gint64 max_age = (gint64)24 * 60 * 60 * G_USEC_PER_SEC;
+  const gchar* name = nullptr;
+  while ((name = g_dir_read_name(dir)) != nullptr) {
+    if (!g_str_has_prefix(name, "paste-") ||
+        !g_str_has_suffix(name, ".png")) {
+      continue;
+    }
+    g_autofree gchar* path = g_build_filename(directory, name, nullptr);
+    GStatBuf stat_buf;
+    if (g_stat(path, &stat_buf) != 0) continue;
+    const gint64 modified = (gint64)stat_buf.st_mtime * G_USEC_PER_SEC;
+    if (now - modified > max_age) {
+      g_unlink(path);
+    }
+  }
+  g_dir_close(dir);
+}
+
 // Saves the clipboard image as a temporary PNG and returns its path. Falls back
 // to a pasted file path or file:// URI, which is what file managers put on the
 // clipboard for a copied image file.
@@ -290,6 +313,7 @@ static gchar* clipboard_import_path(void) {
   if (pixbuf != nullptr) {
     gchar* directory = g_build_filename(g_get_tmp_dir(), "infinit-paste", nullptr);
     g_mkdir_with_parents(directory, 0700);
+    prune_old_pastes(directory);
     gchar* name = g_strdup_printf("paste-%" G_GINT64_FORMAT ".png",
                                   g_get_real_time());
     gchar* path = g_build_filename(directory, name, nullptr);
@@ -310,6 +334,14 @@ static gchar* clipboard_import_path(void) {
 
   gchar* text = gtk_clipboard_wait_for_text(clipboard);
   if (text == nullptr) return nullptr;
+  g_strstrip(text);
+  for (gchar* p = text; *p != '\0'; ++p) {
+    if (*p == '\n' || *p == '\r') {
+      *p = '\0';
+      break;
+    }
+  }
+  g_strstrip(text);
   gchar* path = nullptr;
   if (g_str_has_prefix(text, "file://")) {
     path = g_filename_from_uri(text, nullptr, nullptr);
@@ -453,6 +485,7 @@ static void my_application_shutdown(GApplication* application) {
   // MyApplication* self = MY_APPLICATION(object);
 
   // Perform any actions required at application shutdown.
+  g_clear_object(&g_import_channel);
 
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }
