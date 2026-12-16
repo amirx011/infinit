@@ -40,8 +40,6 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
   WebViewController? _controller;
   String? _error;
   double _progress = 0;
-  bool _canGoBack = false;
-  bool _canGoForward = false;
 
   @override
   void initState() {
@@ -95,7 +93,6 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
             },
             onPageFinished: (_) async {
               await _syncTheme(widget.darkMode);
-              await _syncNavButtons();
             },
             onNavigationRequest: (request) {
               final uri = Uri.tryParse(request.url);
@@ -148,16 +145,13 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
     } catch (_) {}
   }
 
-  Future<void> _syncNavButtons() async {
+  Future<void> _goBack() async {
     final controller = _controller;
-    if (controller == null) return;
-    final back = await controller.canGoBack();
-    final forward = await controller.canGoForward();
-    if (!mounted) return;
-    setState(() {
-      _canGoBack = back;
-      _canGoForward = forward;
-    });
+    if (controller != null && await controller.canGoBack()) {
+      await controller.goBack();
+      return;
+    }
+    if (mounted) Navigator.of(context).maybePop();
   }
 
   Future<void> _openExternally() async {
@@ -171,52 +165,15 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
   Widget build(BuildContext context) {
     final l = widget.l10n;
     return Scaffold(
+      // The site brings its own header, so the native bar only carries the way
+      // back: the previous page inside the library, or the previous screen.
       appBar: AppBar(
-        titleSpacing: 0,
-        title: Semantics(
-          header: true,
-          label: l.t('ui.study_browser'),
-          child: ExcludeSemantics(
-            child: Text(
-              l.t('ui.study_library'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-          ),
+        toolbarHeight: 48,
+        leading: IconButton(
+          tooltip: l.t('ui.back'),
+          onPressed: _goBack,
+          icon: const Icon(Icons.arrow_back_rounded),
         ),
-        actions: [
-          IconButton(
-            tooltip: l.t('ui.back'),
-            onPressed: _canGoBack
-                ? () async {
-                    await _controller?.goBack();
-                    await _syncNavButtons();
-                  }
-                : null,
-            icon: const Icon(Icons.arrow_back_rounded),
-          ),
-          IconButton(
-            tooltip: l.t('ui.study_forward'),
-            onPressed: _canGoForward
-                ? () async {
-                    await _controller?.goForward();
-                    await _syncNavButtons();
-                  }
-                : null,
-            icon: const Icon(Icons.arrow_forward_rounded),
-          ),
-          IconButton(
-            tooltip: l.t('ui.study_reload'),
-            onPressed: _controller == null ? null : () => _controller!.reload(),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          IconButton(
-            tooltip: l.t('ui.study_open_external'),
-            onPressed: _openExternally,
-            icon: const Icon(Icons.open_in_new_rounded),
-          ),
-        ],
       ),
       body: _error != null
           ? _Unavailable(l10n: l, onOpenExternally: _openExternally)
