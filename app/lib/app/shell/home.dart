@@ -35,8 +35,11 @@ class _LibrarySection extends StatelessWidget {
     }
 
     Widget strip(List<LibraryEntry> entries) {
+      final cardHeight = (148 * MediaQuery.textScalerOf(context).scale(1))
+          .clamp(148.0, 220.0)
+          .toDouble();
       return SizedBox(
-        height: 148,
+        height: cardHeight,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: entries.length,
@@ -160,7 +163,7 @@ class _LibraryCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const Spacer(),
+              const Expanded(child: SizedBox()),
               Directionality(
                 textDirection: TextDirection.ltr,
                 child: Text(
@@ -288,7 +291,6 @@ class _HomeActions extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: IntrinsicHeight(
         child: Row(
-          textDirection: TextDirection.ltr,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
@@ -719,7 +721,9 @@ class _Examples extends StatelessWidget {
                         ),
                       ),
                       Icon(
-                        Icons.arrow_forward_rounded,
+                        l10nDirection(context) == TextDirection.rtl
+                            ? Icons.arrow_back_rounded
+                            : Icons.arrow_forward_rounded,
                         size: 17,
                         color: c.muted,
                       ),
