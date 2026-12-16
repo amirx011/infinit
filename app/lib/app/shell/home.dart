@@ -191,6 +191,7 @@ class _HomePage extends StatelessWidget {
     required this.engine,
     this.engineError,
     this.store,
+    this.workspace,
     required this.onOpen,
     required this.onScan,
     required this.onSaved,
@@ -200,6 +201,7 @@ class _HomePage extends StatelessWidget {
   final NativeEngine? engine;
   final String? engineError;
   final NotebookStore? store;
+  final NotebookWorkspace? workspace;
   final void Function(int index, {String? seed, Map<String, String>? fields})
   onOpen;
   final ValueChanged<ScanSource> onScan;
@@ -221,6 +223,7 @@ class _HomePage extends StatelessWidget {
           engineError: engineError,
           l10n: l,
           store: store,
+          workspace: workspace,
         ),
         const SizedBox(height: 18),
         _HomeActions(

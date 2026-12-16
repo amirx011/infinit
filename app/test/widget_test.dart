@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
 import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/features/notebook/data/notebook_store.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
@@ -199,6 +200,43 @@ void main() {
 
     expect(find.text('Out [1]'), findsOneWidget);
     expect(find.byType(Math), findsWidgets);
+  });
+
+  testWidgets('home and the notebook page share the active document', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 2200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final settings = await _settings();
+    final store = NotebookStore.memory();
+    await tester.pumpWidget(
+      InfinitApp(settings: settings, notebookStore: store),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.enterText(find.byType(TextField).first, 'x^2 + 1');
+    await tester.tap(find.byTooltip('Evaluate this cell').first);
+    await _awaitEngine(tester, find.text('Out [1]'));
+    await tester.pumpAndSettle();
+    expect(find.text('Out [1]'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.menu_rounded).first);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.text('Notebook'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
+    final sources = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .map((field) => field.controller?.text)
+        .toList();
+    expect(sources, contains('x^2 + 1'));
+    expect(find.text('Out [1]'), findsOneWidget);
   });
 
   testWidgets('a matrix literal keeps a matrix answer', (tester) async {

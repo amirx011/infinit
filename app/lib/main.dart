@@ -35,6 +35,7 @@ import 'src/features/saved/pages/saved_page.dart';
 import 'src/domains/calculus/pages/integral_page.dart';
 import 'src/domains/calculus/pages/limit_page.dart';
 import 'src/domains/linear_algebra/pages/linear_algebra_page.dart';
+import 'src/features/notebook/controller/notebook_workspace.dart';
 import 'src/features/notebook/data/notebook_store.dart';
 import 'src/features/notebook/pages/notebook_page.dart';
 import 'src/domains/differential_equations/pages/ode_page.dart';
@@ -270,6 +271,9 @@ class HomeScreenState extends State<HomeScreen> {
   String? _engineError;
   String _version = '';
 
+  /// One active notebook shared by Home and the dedicated notebook route.
+  late final NotebookWorkspace _notebookWorkspace;
+
   @override
   void initState() {
     super.initState();
@@ -284,6 +288,19 @@ class HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       _engineError = e.toString();
     }
+    _notebookWorkspace = NotebookWorkspace(
+      l10n: L10n(widget.settings.locale),
+      engine: _engine,
+      engineError: _engineError,
+      store: widget.notebookStore,
+    );
+    unawaited(_notebookWorkspace.ensureLoaded());
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _notebookWorkspace.setL10n(L10n(widget.settings.locale));
   }
 
   /// Opens the bundled study library in the in-app browser, or in the system
@@ -502,6 +519,7 @@ class HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _desktopImport.stop();
+    _notebookWorkspace.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -649,6 +667,7 @@ class HomeScreenState extends State<HomeScreen> {
         engine: _engine,
         engineError: _engineError,
         store: widget.notebookStore,
+        workspace: _notebookWorkspace,
         onOpen: _open,
         onScan: _scanFromHome,
         onSaved: () => _open(kSavedPage),
@@ -800,6 +819,7 @@ class HomeScreenState extends State<HomeScreen> {
         l10n: l10n,
         initial: _odeSeed,
         store: widget.notebookStore,
+        workspace: _notebookWorkspace,
       );
     }
     if (_index >= kDeHomePage && _index <= kProbabilityHomePage) {
@@ -1034,6 +1054,7 @@ class HomeScreenState extends State<HomeScreen> {
           engine: _engine,
           engineError: _engineError,
           store: widget.notebookStore,
+          workspace: _notebookWorkspace,
           onOpen: _open,
           onScan: _scanFromHome,
           onSaved: () => _open(kSavedPage),

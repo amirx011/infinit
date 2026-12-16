@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/features/notebook/controller/notebook_controller.dart';
+import 'package:infinit/src/features/notebook/controller/notebook_workspace.dart';
 import 'package:infinit/src/features/notebook/data/kernel_client.dart';
 import 'package:infinit/src/features/notebook/data/notebook_export.dart';
 import 'package:infinit/src/features/notebook/data/notebook_store.dart';
@@ -583,6 +584,61 @@ void main() {
       expect(await file.readAsString(), existing);
       expect(legacyReads, 0);
     });
+  });
+
+  test(
+    'workspace restores the autosave and appends a seed beside it',
+    () async {
+      final storage = MemoryNotebookStorage();
+      final store = NotebookStore(storage);
+      final original = NotebookDocument.empty();
+      original.setSource(original.cells.first, 'a := 2');
+      _add(original, 'a + 1');
+      final saved = await store.save(name: 'Algebra', document: original);
+
+      final client = _FakeKernel();
+      final workspace = NotebookWorkspace(
+        l10n: _l10n,
+        store: NotebookStore(storage),
+        client: client,
+      );
+
+      // A seed can arrive before the store finishes loading; it must wait for
+      // the restore and append instead of replacing the saved cells.
+      await workspace.appendSeed('x^2');
+      expect(workspace.controller.cells.map((cell) => cell.source).toList(), [
+        'a := 2',
+        'a + 1',
+        'x^2',
+      ]);
+      expect(workspace.savedId, saved.id);
+      expect(workspace.savedName, 'Algebra');
+      expect(client.calls.single.expression, 'x^2');
+
+      workspace.dispose();
+      await Future<void>.delayed(Duration.zero);
+      final reading = NotebookStore(storage);
+      await reading.load();
+      expect(
+        reading.autosaveDocument!.cells.map((cell) => cell.source).toList(),
+        ['a := 2', 'a + 1', 'x^2'],
+      );
+      expect(reading.autosaveId, saved.id);
+      expect(reading.autosaveName, 'Algebra');
+    },
+  );
+
+  test('workspace reuses the blank cell for its first seed', () async {
+    final workspace = NotebookWorkspace(
+      l10n: _l10n,
+      store: NotebookStore.memory(),
+      client: _FakeKernel(),
+    );
+
+    await workspace.appendSeed('sin(x)');
+    expect(workspace.controller.cells, hasLength(1));
+    expect(workspace.controller.cells.single.source, 'sin(x)');
+    workspace.dispose();
   });
 
   test('export and import round-trip the documented schema', () async {

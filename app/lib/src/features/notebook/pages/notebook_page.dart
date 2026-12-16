@@ -11,6 +11,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../engine/native_engine.dart';
 import '../controller/notebook_controller.dart';
+import '../controller/notebook_workspace.dart';
 import '../data/kernel_client.dart';
 import '../data/notebook_export.dart';
 import '../data/notebook_store.dart';
@@ -34,14 +35,16 @@ class NotebookPage extends StatefulWidget {
     this.document,
     this.client,
     this.store,
+    this.workspace,
   });
 
   final NativeEngine? engine;
   final L10n l10n;
   final String? engineError;
 
-  /// Optional seed from a scanned expression or a worked example.  The first
-  /// cell receives it and runs once.
+  /// Optional seed from a scanned expression or a worked example.  With a
+  /// store it is appended to the active notebook; a store-less standalone
+  /// page keeps the original behavior of pre-filling its first cell.
   final String? initial;
 
   /// Test and future save/open hook.
@@ -51,6 +54,11 @@ class NotebookPage extends StatefulWidget {
   /// Where the working document and the saved list live.  Null in tests and
   /// for an embedded notebook; the real app passes the shared store.
   final NotebookStore? store;
+
+  /// The shared active notebook owned by the shell.  When present the page
+  /// renders this controller instead of creating a local one, so Home and the
+  /// dedicated notebook page keep the same document and Dart session.
+  final NotebookWorkspace? workspace;
 
   @override
   State<NotebookPage> createState() => _NotebookPageState();
@@ -67,122 +75,75 @@ enum _NotebookAction {
 }
 
 class _NotebookPageState extends State<NotebookPage> {
+  late final NotebookWorkspace _workspace;
   late final NotebookController _controller;
-  String? _savedId;
-  String? _savedName;
-  Timer? _autosave;
-  String? _lastSnapshot;
-  bool _storeReady = false;
+  late final bool _ownsWorkspace;
 
   @override
   void initState() {
     super.initState();
-    final document = widget.document ?? NotebookDocument.empty();
-    final seed = widget.initial?.trim() ?? '';
-    if (seed.isNotEmpty && document.cells.isNotEmpty) {
-      document.setSource(document.cells.first, seed);
-    }
-    _controller = NotebookController(
-      document: document,
-      l10n: widget.l10n,
-      client:
-          widget.client ??
-          (widget.engine == null ? null : NativeKernelClient(widget.engine!)),
-      engineError: widget.engineError,
-    );
-    _controller.addListener(_scheduleAutosave);
-    if (widget.store != null) {
-      unawaited(_loadStore(widget.store!));
+    final shared = widget.workspace;
+    if (shared != null) {
+      _workspace = shared;
+      _ownsWorkspace = false;
     } else {
-      _storeReady = true;
+      _ownsWorkspace = true;
+      final document = widget.document ?? NotebookDocument.empty();
+      final seed = widget.initial?.trim() ?? '';
+      // With no store this page keeps the original self-contained behavior:
+      // a seed pre-fills the first cell and runs after the first frame.  With
+      // a store the workspace restores the autosave and appends the seed.
+      if (widget.store == null &&
+          seed.isNotEmpty &&
+          document.cells.isNotEmpty) {
+        document.setSource(document.cells.first, seed);
+      }
+      _workspace = NotebookWorkspace(
+        document: document,
+        l10n: widget.l10n,
+        engine: widget.engine,
+        engineError: widget.engineError,
+        client: widget.client,
+        store: widget.store,
+      );
     }
-    if (seed.isNotEmpty && document.cells.isNotEmpty) {
+    _controller = _workspace.controller;
+    _workspace.setL10n(widget.l10n);
+    final seed = widget.initial?.trim() ?? '';
+    if (shared != null || widget.store != null) {
+      if (seed.isNotEmpty) _seedSoon(seed);
+      if (_workspace.store != null) {
+        unawaited(_workspace.ensureLoaded());
+      }
+    } else if (seed.isNotEmpty && _controller.cells.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _controller.runCell(document.cells.first.id);
+        if (mounted && _controller.cells.isNotEmpty) {
+          _controller.runCell(_controller.cells.first.id);
+        }
       });
     }
   }
 
-  Future<void> _loadStore(NotebookStore store) async {
-    await store.load();
-    if (!mounted) return;
-    final autosave = store.autosaveDocument;
-    final seed = widget.initial?.trim() ?? '';
-    final blank =
-        widget.document == null &&
-        seed.isEmpty &&
-        !_controller.cells.any((cell) => cell.source.trim().isNotEmpty);
-    if (autosave != null && blank) {
-      _controller.replaceDocument(autosave);
-      _savedId = store.autosaveId;
-      _savedName = store.autosaveName;
-    }
-    _lastSnapshot = jsonEncode(_controller.document.toJson());
-    _storeReady = true;
-    if (mounted) setState(() {});
+  void _seedSoon(String source) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_workspace.appendSeed(source));
+    });
   }
 
   @override
   void didUpdateWidget(covariant NotebookPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _controller.setL10n(widget.l10n);
+    _workspace.setL10n(widget.l10n);
     final oldSeed = oldWidget.initial?.trim() ?? '';
     final newSeed = widget.initial?.trim() ?? '';
     if (newSeed.isNotEmpty && newSeed != oldSeed && widget.document == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _seed(newSeed);
-      });
+      _seedSoon(newSeed);
     }
-  }
-
-  void _seed(String source) {
-    NotebookCell? empty;
-    for (final cell in _controller.cells) {
-      if (cell.source.trim().isEmpty) {
-        empty = cell;
-        break;
-      }
-    }
-    final cell = empty ?? _controller.addCell();
-    _controller.updateSource(cell.id, source);
-    _controller.runCell(cell.id);
-  }
-
-  void _scheduleAutosave() {
-    final store = widget.store;
-    if (store == null || !_storeReady) return;
-    // Keystrokes only reset the timer; the document is serialized once, when
-    // the notebook has been quiet long enough to be worth writing.
-    _autosave?.cancel();
-    _autosave = Timer(const Duration(milliseconds: 900), () {
-      final snapshot = jsonEncode(_controller.document.toJson());
-      if (snapshot == _lastSnapshot) return;
-      _lastSnapshot = snapshot;
-      unawaited(
-        store.autosave(
-          _controller.document,
-          savedId: _savedId,
-          name: _savedName,
-        ),
-      );
-    });
   }
 
   @override
   void dispose() {
-    _controller.removeListener(_scheduleAutosave);
-    _autosave?.cancel();
-    final store = widget.store;
-    if (store != null && _storeReady) {
-      unawaited(
-        store.autosave(
-          _controller.document,
-          savedId: _savedId,
-          name: _savedName,
-        ),
-      );
-    }
-    _controller.dispose();
+    if (_ownsWorkspace) _workspace.dispose();
     super.dispose();
   }
 
@@ -262,18 +223,13 @@ class _NotebookPageState extends State<NotebookPage> {
 
   Future<void> _newNotebook() async {
     if (!await _confirmReplace() || !mounted) return;
-    _controller.replaceDocument(NotebookDocument.empty());
-    setState(() {
-      _savedId = null;
-      _savedName = null;
-    });
-    _lastSnapshot = jsonEncode(_controller.document.toJson());
+    _workspace.replaceDocument(NotebookDocument.empty(), changeSaved: true);
   }
 
   Future<String?> _askName() async {
     final l = widget.l10n;
     final controller = TextEditingController(
-      text: _savedName ?? l.t('ui.notebook_untitled'),
+      text: _workspace.savedName ?? l.t('ui.notebook_untitled'),
     );
     final name = await showDialog<String>(
       context: context,
@@ -304,24 +260,20 @@ class _NotebookPageState extends State<NotebookPage> {
   }
 
   Future<void> _save({bool asNew = false}) async {
-    final store = widget.store;
+    final store = _workspace.store;
     if (store == null) return;
     final l = widget.l10n;
-    var name = asNew ? null : _savedName;
+    var name = asNew ? null : _workspace.savedName;
     name ??= await _askName();
     if (name == null || !mounted) return;
     try {
       final saved = await store.save(
-        id: asNew ? null : _savedId,
+        id: asNew ? null : _workspace.savedId,
         name: name,
         document: _controller.document,
       );
+      _workspace.markSaved(saved);
       if (!mounted) return;
-      setState(() {
-        _savedId = saved.id;
-        _savedName = saved.name;
-      });
-      _lastSnapshot = jsonEncode(_controller.document.toJson());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l.t('ui.notebook_saved', {'name': saved.name}))),
       );
@@ -334,10 +286,10 @@ class _NotebookPageState extends State<NotebookPage> {
   }
 
   Future<void> _openSaved() async {
-    final store = widget.store;
+    final store = _workspace.store;
     if (store == null) return;
     final l = widget.l10n;
-    await store.load();
+    await _workspace.ensureLoaded();
     if (!mounted) return;
     final selected = await showDialog<SavedNotebook>(
       context: context,
@@ -367,12 +319,7 @@ class _NotebookPageState extends State<NotebookPage> {
                               tooltip: l.t('ui.delete'),
                               icon: const Icon(Icons.delete_outline_rounded),
                               onPressed: () async {
-                                if (entry.id == _savedId && mounted) {
-                                  setState(() {
-                                    _savedId = null;
-                                    _savedName = null;
-                                  });
-                                }
+                                _workspace.clearSavedReference(entry.id);
                                 await store.delete(entry.id);
                                 setDialogState(() {});
                               },
@@ -395,12 +342,12 @@ class _NotebookPageState extends State<NotebookPage> {
     );
     if (selected == null || !mounted) return;
     if (!await _confirmReplace() || !mounted) return;
-    _controller.replaceDocument(selected.document);
-    setState(() {
-      _savedId = selected.id;
-      _savedName = selected.name;
-    });
-    _lastSnapshot = jsonEncode(_controller.document.toJson());
+    _workspace.replaceDocument(
+      selected.document,
+      changeSaved: true,
+      savedId: selected.id,
+      savedName: selected.name,
+    );
   }
 
   String _dateLabel(DateTime time) {
@@ -410,11 +357,11 @@ class _NotebookPageState extends State<NotebookPage> {
   }
 
   Future<void> _exportJson() async {
-    final store = widget.store;
+    final store = _workspace.store;
     if (store == null) return;
     final l = widget.l10n;
     try {
-      final name = (_savedName ?? l.t('ui.notebook_untitled')).trim();
+      final name = (_workspace.savedName ?? l.t('ui.notebook_untitled')).trim();
       final location = await getSaveLocation(
         suggestedName: '$name.infinitnb',
         acceptedTypeGroups: const [
@@ -448,7 +395,7 @@ class _NotebookPageState extends State<NotebookPage> {
   Future<void> _exportHtml() async {
     final l = widget.l10n;
     try {
-      final name = (_savedName ?? l.t('ui.notebook_untitled')).trim();
+      final name = (_workspace.savedName ?? l.t('ui.notebook_untitled')).trim();
       final location = await getSaveLocation(
         suggestedName: '$name.html',
         acceptedTypeGroups: const [
@@ -482,7 +429,7 @@ class _NotebookPageState extends State<NotebookPage> {
   }
 
   Future<void> _importJson() async {
-    final store = widget.store;
+    final store = _workspace.store;
     if (store == null) return;
     final l = widget.l10n;
     try {
@@ -498,12 +445,11 @@ class _NotebookPageState extends State<NotebookPage> {
       final document = store.import(await file.readAsString());
       if (!mounted) return;
       if (!await _confirmReplace() || !mounted) return;
-      _controller.replaceDocument(document);
-      setState(() {
-        _savedId = null;
-        _savedName = _fileStem(file.name);
-      });
-      _lastSnapshot = jsonEncode(_controller.document.toJson());
+      _workspace.replaceDocument(
+        document,
+        changeSaved: true,
+        savedName: _fileStem(file.name),
+      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -687,7 +633,7 @@ class _NotebookPageState extends State<NotebookPage> {
     final l = widget.l10n;
     final theme = Theme.of(context);
     return AnimatedBuilder(
-      animation: _controller,
+      animation: _workspace,
       builder: (context, _) {
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -696,7 +642,7 @@ class _NotebookPageState extends State<NotebookPage> {
             PageTitle(
               icon: Icons.menu_book_outlined,
               title: l.t('ui.notebook'),
-              subtitle: _savedName ?? l.t('ui.notebook_untitled'),
+              subtitle: _workspace.savedName ?? l.t('ui.notebook_untitled'),
             ),
             const SizedBox(height: 10),
             Text(l.t('ui.notebook_hint'), style: theme.textTheme.bodyMedium),
@@ -737,7 +683,7 @@ class _NotebookPageState extends State<NotebookPage> {
                   onSelected: _onAction,
                   icon: const Icon(Icons.folder_outlined, size: 20),
                   itemBuilder: (context) => [
-                    if (widget.store != null) ...[
+                    if (_workspace.store != null) ...[
                       PopupMenuItem(
                         value: _NotebookAction.save,
                         child: _menuRow(
