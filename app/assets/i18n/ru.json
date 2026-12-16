@@ -3795,6 +3795,7 @@
  "ui.notebook_out_empty": "У Out[{n}] нет значения для повторного использования.",
  "ui.notebook_cells": "{n} ячеек",
  "ui.notebook_export_html": "Экспорт отчёта HTML",
+ "ui.notebook_export_markdown": "Экспорт Markdown",
  "ui.notebook_html_exported": "Отчёт HTML экспортирован; распечатайте его в PDF из браузера.",
  "ui.notebook_cell_removed": "Ячейка удалена.",
  "ui.notebook_preview_markdown": "Предпросмотр Markdown",

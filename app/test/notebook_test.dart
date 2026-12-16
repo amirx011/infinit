@@ -68,6 +68,26 @@ void main() {
     expect(find.byType(TextField), findsNWidgets(2));
   });
 
+  testWidgets('the notebook drops the top hint and offers Markdown export', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('One math expression per cell'), findsNothing);
+    expect(find.textContaining('Run a cell with its button'), findsNothing);
+
+    await tester.tap(find.byTooltip('Notebook file'));
+    await tester.pumpAndSettle();
+    expect(find.text('Export Markdown'), findsOneWidget);
+    expect(find.text('Export HTML report'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+  });
+
   Future<void> shiftEnter(WidgetTester tester) async {
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);

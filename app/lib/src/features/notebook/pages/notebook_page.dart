@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/design.dart';
@@ -71,6 +73,7 @@ enum _NotebookAction {
   newNotebook,
   import,
   export,
+  exportMarkdown,
   exportHtml,
 }
 
@@ -356,53 +359,125 @@ class _NotebookPageState extends State<NotebookPage> {
         '${two(time.hour)}:${two(time.minute)}';
   }
 
+  static const MethodChannel _exportChannel = MethodChannel(
+    'ir.infinit/settings',
+  );
+
+  String _exportName() {
+    final raw = (_workspace.savedName ?? widget.l10n.t('ui.notebook_untitled'))
+        .trim();
+    final cleaned = raw.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
+    return cleaned.isEmpty ? 'notebook' : cleaned;
+  }
+
+  /// Writes export bytes to a chosen path on desktop and to the device's
+  /// Downloads folder on Android, where file_selector has no save dialog.
+  /// Returns the visible location, or null when the user cancels.
+  Future<String?> _saveExport({
+    required String fileName,
+    required String mimeType,
+    required Uint8List bytes,
+    required XTypeGroup typeGroup,
+  }) async {
+    if (Platform.isAndroid) {
+      final directory = await _exportChannel.invokeMethod<String>('files_dir');
+      if (directory == null || directory.isEmpty) {
+        throw StateError('files_dir is unavailable');
+      }
+      final staging = Directory('$directory/exports');
+      await staging.create(recursive: true);
+      final temp = File('${staging.path}/$fileName');
+      await temp.writeAsBytes(bytes, flush: true);
+      try {
+        final saved = await _exportChannel.invokeMethod<String>('save_export', {
+          'path': temp.path,
+          'name': fileName,
+          'mime': mimeType,
+        });
+        if (saved == null || saved.isEmpty) {
+          throw StateError('save_export failed');
+        }
+        return saved;
+      } finally {
+        try {
+          if (await temp.exists()) await temp.delete();
+        } catch (_) {}
+      }
+    }
+    final location = await getSaveLocation(
+      suggestedName: fileName,
+      acceptedTypeGroups: [typeGroup],
+    );
+    if (location == null) return null;
+    final file = XFile.fromData(bytes, mimeType: mimeType, name: fileName);
+    await file.saveTo(location.path);
+    return location.path;
+  }
+
+  void _showExported(String message, String path) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('$message\n$path')));
+  }
+
+  void _showExportFailed() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(widget.l10n.t('ui.notebook_export_failed'))),
+    );
+  }
+
   Future<void> _exportJson() async {
     final store = _workspace.store;
     if (store == null) return;
     final l = widget.l10n;
     try {
-      final name = (_workspace.savedName ?? l.t('ui.notebook_untitled')).trim();
-      final location = await getSaveLocation(
-        suggestedName: '$name.infinitnb',
-        acceptedTypeGroups: const [
-          XTypeGroup(
-            label: 'Infinit notebook',
-            extensions: ['infinitnb', 'json'],
-          ),
-        ],
-      );
-      if (location == null) return;
+      final name = _exportName();
       final bytes = Uint8List.fromList(
         utf8.encode(store.export(_controller.document)),
       );
-      final file = XFile.fromData(
-        bytes,
+      final saved = await _saveExport(
+        fileName: '$name.json',
         mimeType: 'application/json',
-        name: '$name.infinitnb',
+        bytes: bytes,
+        typeGroup: const XTypeGroup(
+          label: 'Infinit notebook',
+          extensions: ['json', 'infinitnb'],
+        ),
       );
-      await file.saveTo(location.path);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l.t('ui.notebook_exported'))));
+      if (saved == null) return;
+      _showExported(l.t('ui.notebook_exported'), saved);
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l.t('ui.notebook_export_failed'))));
+      _showExportFailed();
+    }
+  }
+
+  Future<void> _exportMarkdown() async {
+    final l = widget.l10n;
+    try {
+      final name = _exportName();
+      final markdown = notebookToMarkdown(_controller.document, title: name);
+      final bytes = Uint8List.fromList(utf8.encode(markdown));
+      final saved = await _saveExport(
+        fileName: '$name.md',
+        mimeType: 'text/markdown',
+        bytes: bytes,
+        typeGroup: const XTypeGroup(
+          label: 'Markdown',
+          extensions: ['md', 'markdown'],
+        ),
+      );
+      if (saved == null) return;
+      _showExported(l.t('ui.notebook_exported'), saved);
+    } catch (_) {
+      _showExportFailed();
     }
   }
 
   Future<void> _exportHtml() async {
     final l = widget.l10n;
     try {
-      final name = (_workspace.savedName ?? l.t('ui.notebook_untitled')).trim();
-      final location = await getSaveLocation(
-        suggestedName: '$name.html',
-        acceptedTypeGroups: const [
-          XTypeGroup(label: 'HTML', extensions: ['html', 'htm']),
-        ],
-      );
-      if (location == null) return;
+      final name = _exportName();
       final html = notebookToHtml(
         _controller.document,
         title: name,
@@ -410,21 +485,16 @@ class _NotebookPageState extends State<NotebookPage> {
         rightToLeft: l.isRtl,
       );
       final bytes = Uint8List.fromList(utf8.encode(html));
-      final file = XFile.fromData(
-        bytes,
+      final saved = await _saveExport(
+        fileName: '$name.html',
         mimeType: 'text/html',
-        name: '$name.html',
+        bytes: bytes,
+        typeGroup: const XTypeGroup(label: 'HTML', extensions: ['html', 'htm']),
       );
-      await file.saveTo(location.path);
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l.t('ui.notebook_html_exported'))));
+      if (saved == null) return;
+      _showExported(l.t('ui.notebook_html_exported'), saved);
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l.t('ui.notebook_export_failed'))));
+      _showExportFailed();
     }
   }
 
@@ -623,6 +693,8 @@ class _NotebookPageState extends State<NotebookPage> {
         unawaited(_importJson());
       case _NotebookAction.export:
         unawaited(_exportJson());
+      case _NotebookAction.exportMarkdown:
+        unawaited(_exportMarkdown());
       case _NotebookAction.exportHtml:
         unawaited(_exportHtml());
     }
@@ -631,10 +703,10 @@ class _NotebookPageState extends State<NotebookPage> {
   @override
   Widget build(BuildContext context) {
     final l = widget.l10n;
-    final theme = Theme.of(context);
     return AnimatedBuilder(
       animation: _workspace,
       builder: (context, _) {
+        final narrow = MediaQuery.sizeOf(context).width < 560;
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -644,44 +716,50 @@ class _NotebookPageState extends State<NotebookPage> {
               title: l.t('ui.notebook'),
               subtitle: _workspace.savedName ?? l.t('ui.notebook_untitled'),
             ),
-            const SizedBox(height: 10),
-            Text(l.t('ui.notebook_hint'), style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 0,
+              runSpacing: 0,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 FilledButton.tonalIcon(
                   onPressed: _controller.canRun ? _controller.runAll : null,
-                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  style: _compactFilled,
+                  icon: const Icon(Icons.play_arrow_rounded, size: 17),
                   label: Text(l.t('ui.notebook_run_all')),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => _controller.addCell(),
-                  icon: const Icon(Icons.add_rounded, size: 18),
+                  style: _compactOutlined,
+                  icon: const Icon(Icons.add_rounded, size: 17),
                   label: Text(l.t('ui.notebook_add_cell')),
                 ),
                 IconButton(
                   tooltip: l.t('ui.notebook_add_markdown'),
                   onPressed: () =>
                       _controller.addCell(kind: NotebookCellKind.markdown),
-                  icon: const Icon(Icons.notes_rounded, size: 20),
+                  icon: const Icon(Icons.notes_rounded, size: 19),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: 48,
+                  ),
+                  padding: EdgeInsets.zero,
                 ),
-                OutlinedButton.icon(
+                IconButton(
+                  tooltip: l.t('ui.notebook_restart'),
                   onPressed: _controller.busy ? null : _restart,
-                  icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                  label: Text(l.t('ui.notebook_restart')),
-                ),
-                TextButton.icon(
-                  onPressed: _controller.clearOutputs,
-                  icon: const Icon(Icons.layers_clear_rounded, size: 18),
-                  label: Text(l.t('ui.notebook_clear_outputs')),
+                  icon: const Icon(Icons.restart_alt_rounded, size: 19),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: 48,
+                  ),
+                  padding: EdgeInsets.zero,
                 ),
                 PopupMenuButton<_NotebookAction>(
                   tooltip: l.t('ui.notebook_file'),
                   onSelected: _onAction,
                   icon: const Icon(Icons.folder_outlined, size: 20),
+                  padding: const EdgeInsets.all(12),
                   itemBuilder: (context) => [
                     if (_workspace.store != null) ...[
                       PopupMenuItem(
@@ -729,6 +807,13 @@ class _NotebookPageState extends State<NotebookPage> {
                       ),
                     ],
                     PopupMenuItem(
+                      value: _NotebookAction.exportMarkdown,
+                      child: _menuRow(
+                        Icons.description_outlined,
+                        l.t('ui.notebook_export_markdown'),
+                      ),
+                    ),
+                    PopupMenuItem(
                       value: _NotebookAction.exportHtml,
                       child: _menuRow(
                         Icons.html_rounded,
@@ -737,33 +822,52 @@ class _NotebookPageState extends State<NotebookPage> {
                     ),
                   ],
                 ),
+                if (narrow) ...[
+                  _toolIcon(
+                    Icons.layers_clear_outlined,
+                    l.t('ui.notebook_clear_outputs'),
+                    _controller.clearOutputs,
+                  ),
+                  _toolIcon(
+                    Icons.data_object_rounded,
+                    l.t('ui.notebook_variables'),
+                    _showVariables,
+                  ),
+                  _toolIcon(
+                    Icons.history_rounded,
+                    l.t('ui.notebook_history'),
+                    _showHistory,
+                  ),
+                ] else ...[
+                  TextButton.icon(
+                    onPressed: _controller.clearOutputs,
+                    style: _compactText,
+                    icon: const Icon(Icons.layers_clear_outlined, size: 17),
+                    label: Text(l.t('ui.notebook_clear_outputs')),
+                  ),
+                  TextButton.icon(
+                    onPressed: _showVariables,
+                    style: _compactText,
+                    icon: const Icon(Icons.data_object_rounded, size: 17),
+                    label: Text(l.t('ui.notebook_variables')),
+                  ),
+                  TextButton.icon(
+                    onPressed: _showHistory,
+                    style: _compactText,
+                    icon: const Icon(Icons.history_rounded, size: 17),
+                    label: Text(l.t('ui.notebook_history')),
+                  ),
+                ],
               ],
             ),
             if (_controller.definitions.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 4),
               _SessionStrip(
                 l10n: l,
                 definitions: _controller.definitions,
                 onInspect: _showVariables,
               ),
             ],
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                TextButton.icon(
-                  onPressed: _showVariables,
-                  icon: const Icon(Icons.data_object_rounded, size: 18),
-                  label: Text(l.t('ui.notebook_variables')),
-                ),
-                TextButton.icon(
-                  onPressed: _showHistory,
-                  icon: const Icon(Icons.history_rounded, size: 18),
-                  label: Text(l.t('ui.notebook_history')),
-                ),
-              ],
-            ),
             const SizedBox(height: 2),
             for (final cell in _controller.cells) ...[
               NotebookCellCard(
@@ -776,10 +880,14 @@ class _NotebookPageState extends State<NotebookPage> {
               ),
               const SizedBox(height: 12),
             ],
-            OutlinedButton.icon(
-              onPressed: () => _controller.addCell(),
-              icon: const Icon(Icons.add_rounded),
-              label: Text(l.t('ui.notebook_add_cell')),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                onPressed: () => _controller.addCell(),
+                style: _compactOutlined,
+                icon: const Icon(Icons.add_rounded, size: 17),
+                label: Text(l.t('ui.notebook_add_cell')),
+              ),
             ),
           ],
         );
@@ -787,9 +895,57 @@ class _NotebookPageState extends State<NotebookPage> {
     );
   }
 
+  static final ButtonStyle _compactFilled = FilledButton.styleFrom(
+    minimumSize: const Size(0, 36),
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    tapTargetSize: MaterialTapTargetSize.padded,
+    textStyle: const TextStyle(
+      fontFamily: 'Vazirmatn',
+      fontSize: 13,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+
+  static final ButtonStyle _compactOutlined = OutlinedButton.styleFrom(
+    minimumSize: const Size(0, 36),
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    tapTargetSize: MaterialTapTargetSize.padded,
+    textStyle: const TextStyle(
+      fontFamily: 'Vazirmatn',
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+    ),
+  );
+
+  static final ButtonStyle _compactText = TextButton.styleFrom(
+    minimumSize: const Size(0, 36),
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    tapTargetSize: MaterialTapTargetSize.padded,
+    textStyle: const TextStyle(
+      fontFamily: 'Vazirmatn',
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+    ),
+  );
+
+  static Widget _toolIcon(IconData icon, String tooltip, VoidCallback? onTap) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      icon: Icon(icon, size: 19),
+      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      padding: EdgeInsets.zero,
+    );
+  }
+
   static Widget _menuRow(IconData icon, String label) {
     return Row(
-      children: [Icon(icon, size: 18), const SizedBox(width: 10), Text(label)],
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 18),
+        const SizedBox(width: 10),
+        Flexible(child: Text(label)),
+      ],
     );
   }
 }

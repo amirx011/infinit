@@ -3795,6 +3795,7 @@
  "ui.notebook_out_empty": "Out[{n}] no tiene un valor que reutilizar.",
  "ui.notebook_cells": "{n} celdas",
  "ui.notebook_export_html": "Exportar informe HTML",
+ "ui.notebook_export_markdown": "Exportar Markdown",
  "ui.notebook_html_exported": "Informe HTML exportado; imprímelo como PDF desde un navegador.",
  "ui.notebook_cell_removed": "Celda eliminada.",
  "ui.notebook_preview_markdown": "Vista previa de Markdown",

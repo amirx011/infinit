@@ -709,6 +709,33 @@ void main() {
     expect(html, contains('dir="ltr"'));
   });
 
+  test('the Markdown export keeps notes, code, and answers', () {
+    final document = NotebookDocument.empty();
+    final note = document.cells.first;
+    document.setSource(note, '# Notes\n\nUse \$x^2\$.');
+    document.setKind(note, NotebookCellKind.markdown);
+    final code = _add(document, 'a + 1');
+    code.executionCount = 4;
+    code.outputs = [
+      NotebookOutput.result(
+        KernelResult.parse(
+          jsonEncode({
+            'ok': true,
+            'result_expr': 'a + 1',
+            'result_latex': 'a + 1',
+          }),
+        ),
+      ),
+    ];
+
+    final markdown = notebookToMarkdown(document, title: 'My notes');
+    expect(markdown, startsWith('# My notes\n'));
+    expect(markdown, contains('# Notes\n\nUse \$x^2\$.'));
+    expect(markdown, contains('```infinit\na + 1\n```'));
+    expect(markdown, contains('**Out [4]**'));
+    expect(markdown, contains('> a + 1'));
+  });
+
   test('a kernel result keeps set, roots and rule ids', () {
     final result = KernelResult.parse(
       jsonEncode({

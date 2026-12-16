@@ -1,9 +1,13 @@
 package ir.infinit
 
 import android.content.ComponentName
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -68,6 +72,26 @@ class MainActivity : FlutterActivity() {
                     // assets, which live inside the APK.  ONNX Runtime needs
                     // real files, so Dart stages them here once per install.
                     "files_dir" -> result.success(filesDir.absolutePath)
+                    // Notebook exports are staged under filesDir by Dart and
+                    // copied here to Downloads/Infinit, which needs no storage
+                    // permission on Android 10+. MediaStore renames clashes.
+                    "save_export" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val path = args?.get("path") as? String
+                        val name = args?.get("name") as? String
+                        val mime = (args?.get("mime") as? String)
+                            ?: "application/octet-stream"
+                        if (path == null || name == null) {
+                            result.error("bad_args", "Expected path and name", null)
+                        } else {
+                            val saved = saveExport(path, name, mime)
+                            if (saved == null) {
+                                result.error("save_failed", "Could not save export", null)
+                            } else {
+                                result.success(saved)
+                            }
+                        }
+                    }
                     "load" -> {
                         val values = HashMap<String, String>()
                         val excluded = setOf(
@@ -263,6 +287,70 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun captureFile(): File = File(filesDir, "handwriting/samples.jsonl")
+
+    // Copies a staged export into public Downloads/Infinit (API 29+) using
+    // MediaStore, falling back to the app's external documents folder on
+    // older releases where public writes would need a storage permission.
+    private fun saveExport(path: String, name: String, mime: String): String? {
+        return try {
+            val source = File(path).canonicalFile
+            val root = filesDir.canonicalFile
+            if (!source.path.startsWith(root.path + File.separator) || !source.isFile) {
+                return null
+            }
+            val safeName = name.replace(
+                Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"),
+                "_",
+            ).ifBlank { "notebook" }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                    put(MediaStore.Downloads.MIME_TYPE, mime)
+                    put(
+                        MediaStore.Downloads.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/Infinit",
+                    )
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val resolver = contentResolver
+                val uri = resolver.insert(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    values,
+                ) ?: return null
+                try {
+                    resolver.openOutputStream(uri)?.use { out ->
+                        source.inputStream().use { input -> input.copyTo(out) }
+                    } ?: throw IllegalStateException("no output stream")
+                    val done = ContentValues().apply {
+                        put(MediaStore.Downloads.IS_PENDING, 0)
+                    }
+                    resolver.update(uri, done, null, null)
+                    val display = resolver.query(
+                        uri,
+                        arrayOf(MediaStore.Downloads.DISPLAY_NAME),
+                        null,
+                        null,
+                        null,
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    } ?: safeName
+                    "${Environment.DIRECTORY_DOWNLOADS}/Infinit/$display"
+                } catch (error: Exception) {
+                    resolver.delete(uri, null, null)
+                    throw error
+                }
+            } else {
+                val base = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+                    ?: filesDir
+                val directory = File(base, "Infinit").apply { mkdirs() }
+                val target = File(directory, safeName)
+                source.copyTo(target, overwrite = true)
+                target.absolutePath
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     // Serves the bundled study site through the same FileProvider as the
     // handwriting export. Only the app's cache/study directory is shareable.

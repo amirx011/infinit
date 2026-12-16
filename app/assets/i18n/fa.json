@@ -5717,6 +5717,7 @@
  "ui.notebook_out_empty": "Out[{n}] مقداری برای استفاده دوباره ندارد.",
  "ui.notebook_cells": "{n} سلول",
  "ui.notebook_export_html": "برون‌ریزی گزارش HTML",
+ "ui.notebook_export_markdown": "برون‌ریزی Markdown",
  "ui.notebook_html_exported": "گزارش HTML برون‌ریزی شد؛ آن را از مرورگر به PDF چاپ کنید.",
  "ui.notebook_cell_removed": "سلول حذف شد.",
  "ui.notebook_preview_markdown": "پیش‌نمایش مارک‌داون",

@@ -9,6 +9,76 @@ import 'dart:convert';
 import '../model/kernel_result.dart';
 import '../model/notebook_document.dart';
 
+/// Plain-markdown export: markdown cells stay as written, code cells become
+/// fenced blocks and their answers become blockquotes so the file reads well
+/// in any editor or static-site renderer.
+String notebookToMarkdown(NotebookDocument document, {required String title}) {
+  final out = StringBuffer();
+  final heading = title.trim();
+  if (heading.isNotEmpty) {
+    out.writeln('# $heading');
+  }
+  for (final cell in document.cells) {
+    final source = cell.source.trim();
+    if (source.isEmpty) continue;
+    out.writeln();
+    if (cell.isMarkdown) {
+      out.writeln(source);
+      continue;
+    }
+    out.writeln('```infinit');
+    out.writeln(source);
+    out.writeln('```');
+    if (cell.outputs.isEmpty) continue;
+    out.writeln();
+    final prompt = cell.executionCount == null
+        ? ''
+        : ' [${cell.executionCount}]';
+    out.writeln('**Out$prompt**');
+    out.writeln();
+    for (final output in cell.outputs) {
+      switch (output.kind) {
+        case NotebookOutputKind.result:
+          _markdownResult(out, output.result);
+        case NotebookOutputKind.error:
+          out.writeln('> **Error:** ${output.text}');
+        case NotebookOutputKind.definition:
+          out.writeln('> ${output.text}');
+        case NotebookOutputKind.note:
+          out.writeln('> ${output.text}');
+      }
+    }
+  }
+  final text = out.toString().trimRight();
+  return text.isEmpty ? '' : '$text\n';
+}
+
+void _markdownResult(StringBuffer out, KernelResult? result) {
+  if (result == null) return;
+  if (!result.ok) {
+    out.writeln('> **Error:** ${result.error}');
+    return;
+  }
+  final answer = result.solutionSet.isNotEmpty
+      ? result.solutionSet
+      : (result.resultLatex.isNotEmpty
+            ? result.resultLatex
+            : result.resultExpr);
+  if (answer.trim().isNotEmpty) {
+    out.writeln('> $answer');
+  }
+  for (final step in result.steps) {
+    final latex = step.latex.trim();
+    final note = step.note.trim();
+    if (latex.isEmpty && note.isEmpty) continue;
+    final text = [
+      if (latex.isNotEmpty) latex,
+      if (note.isNotEmpty) note,
+    ].join(' — ');
+    out.writeln('> - $text');
+  }
+}
+
 String notebookToHtml(
   NotebookDocument document, {
   required String title,
