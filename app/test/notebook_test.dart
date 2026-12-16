@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/engine/native_engine.dart';
+import 'package:infinit/src/features/notebook/model/kernel_result.dart';
 import 'package:infinit/src/features/notebook/pages/notebook_page.dart';
+import 'package:infinit/src/features/notebook/widgets/notebook_result_view.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
 
 /// Native calls run on a background isolate, so a widget test has to let the
@@ -109,6 +111,48 @@ void main() {
     final markdownField = tester.widget<TextField>(find.byType(TextField).last);
     expect(markdownField.textDirection, TextDirection.rtl);
     expect(markdownField.textAlign, TextAlign.right);
+  });
+
+  testWidgets('a handled result without an answer shows its diagnostic', (
+    tester,
+  ) async {
+    const result = KernelResult(
+      ok: true,
+      engine: 'calc_kernel/2',
+      action: 'dsolve',
+      kind: 'ode',
+      variable: 'x',
+      closedForm: false,
+      numericOnly: false,
+      resultExpr: '',
+      resultLatex: '',
+      resultIr: null,
+      finiteSolutions: [],
+      finiteSolutionsLatex: [],
+      solutionSet: '',
+      diagnosticCode: 'ode.unsupported',
+      error: '',
+      nextActions: [],
+      steps: [],
+    );
+    final l10n = L10n(const Locale('en'));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: NotebookResultView(
+            result: result,
+            l10n: l10n,
+            variable: 'x',
+            source: 'dsolve(x^2)',
+            onAction: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+    expect(find.text('ode.unsupported'), findsWidgets);
   });
 
   testWidgets('a typed derivative runs in its cell', (tester) async {

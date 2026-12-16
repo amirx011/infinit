@@ -818,7 +818,7 @@ public:
             SolveOutcome out;
             out.handled = true;
             out.numeric_only = false;
-            out.closed_form = r.closedForm;
+            out.closed_form = r.ok && r.closedForm;
             out.result_expr = r.solution ? detail::plain(r.solution) : "";
             out.result_latex = r.solution ? detail::latex(r.solution) : "";
             if (r.solution) {

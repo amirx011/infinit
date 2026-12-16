@@ -69,6 +69,14 @@ class NotebookResultView extends StatelessWidget {
     final answer = result.answerMath;
     final set = result.solutionSetMath;
     final rows = result.matrixRows;
+    if (!result.closedForm && answer == null) {
+      return _ErrorBlock(
+        result: result,
+        l10n: l10n,
+        source: source,
+        onAction: onAction,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
