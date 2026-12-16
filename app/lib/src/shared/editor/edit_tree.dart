@@ -47,11 +47,16 @@ class MathSlot {
           var end = i + 1;
           while (end < children.length) {
             final cur = children[end];
+            if (cur is OperatorNode) break;
             if (cur is GlyphNode &&
                 const {
                   '+',
                   '-',
                   '−',
+                  '*',
+                  '×',
+                  '/',
+                  '÷',
                   '=',
                   '<',
                   '>',
@@ -249,8 +254,11 @@ class BigOpNode extends EditNode {
   @override
   String toLatex() {
     if (op == 'integral') {
-      final bounds = (lower != null && upper != null)
-          ? '_{${lower!.toLatex()}}^{${upper!.toLatex()}}'
+      final hasBounds =
+          (lower != null && !lower!.isEmpty) ||
+          (upper != null && !upper!.isEmpty);
+      final bounds = hasBounds
+          ? '_{${lower?.toLatex() ?? ''}}^{${upper?.toLatex() ?? ''}}'
           : '';
       return '\\int$bounds ${body.toLatex()}\\,d${diffVar?.toLatex() ?? 'x'}';
     }

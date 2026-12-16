@@ -160,22 +160,30 @@ class MathEditorController extends ChangeNotifier {
     final list = _cursor.slot.children;
     final end = _cursor.index;
     var start = end;
+    var parenDepth = 0;
     while (start > 0) {
       final node = list[start - 1];
-      if (node is GlyphNode &&
-          const {
-            '+',
-            '-',
-            '−',
-            '=',
-            '<',
-            '>',
-            '≤',
-            '≥',
-            ',',
-            ';',
-          }.contains(node.text)) {
-        break;
+      if (node is GlyphNode) {
+        if (node.text == ')') {
+          parenDepth++;
+        } else if (node.text == '(') {
+          if (parenDepth == 0) break;
+          parenDepth--;
+        } else if (parenDepth == 0 &&
+            const {
+              '+',
+              '-',
+              '−',
+              '=',
+              '<',
+              '>',
+              '≤',
+              '≥',
+              ',',
+              ';',
+            }.contains(node.text)) {
+          break;
+        }
       }
       start--;
     }

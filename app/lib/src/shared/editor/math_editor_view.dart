@@ -35,13 +35,41 @@ class _MathEditorViewState extends State<MathEditorView> {
   FocusNode get _focus => widget.focusNode ?? _internalFocus;
 
   @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant MathEditorView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldFocus = oldWidget.focusNode ?? _internalFocus;
+    final newFocus = widget.focusNode ?? _internalFocus;
+    if (!identical(oldFocus, newFocus)) {
+      oldFocus.removeListener(_onFocusChanged);
+      newFocus.addListener(_onFocusChanged);
+    }
+  }
+
+  void _onFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    _focus.removeListener(_onFocusChanged);
     _internalFocus.dispose();
     super.dispose();
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
