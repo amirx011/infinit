@@ -9,6 +9,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../controller/notebook_controller.dart';
 import '../model/kernel_result.dart';
+import '../model/notebook_session.dart';
 
 /// Renders the kernel response itself, not a [SolveResult] projection.
 ///
@@ -23,6 +24,7 @@ class NotebookResultView extends StatelessWidget {
     required this.source,
     required this.onAction,
     this.onSample,
+    this.stamp,
   });
 
   final KernelResult result;
@@ -30,6 +32,7 @@ class NotebookResultView extends StatelessWidget {
   final String variable;
   final String source;
   final ValueChanged<String> onAction;
+  final EnvironmentStamp? stamp;
 
   /// Sampling is available only when a real kernel client is attached.  The
   /// result view asks for it lazily, when the reader opens the plot.
@@ -147,6 +150,7 @@ class NotebookResultView extends StatelessWidget {
             variable: result.variable.isEmpty ? variable : result.variable,
             l10n: l10n,
             onSample: onSample!,
+            stamp: stamp,
           ),
         ],
       ],
@@ -457,12 +461,14 @@ class _ResultPlot extends StatefulWidget {
     required this.variable,
     required this.l10n,
     required this.onSample,
+    this.stamp,
   });
 
   final String expression;
   final String variable;
   final L10n l10n;
   final Future<SampleResult?> Function(String expression) onSample;
+  final EnvironmentStamp? stamp;
 
   @override
   State<_ResultPlot> createState() => _ResultPlotState();
@@ -473,12 +479,19 @@ class _ResultPlotState extends State<_ResultPlot> {
   bool _loading = false;
   bool _failed = false;
   SampleResult? _samples;
+  int _generation = 0;
 
   @override
   void didUpdateWidget(covariant _ResultPlot oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.expression == widget.expression) return;
-    // A new answer in the same cell must not reuse the previous samples.
+    if (oldWidget.expression == widget.expression &&
+        oldWidget.variable == widget.variable &&
+        oldWidget.stamp == widget.stamp) {
+      return;
+    }
+    // A new answer, variable or session environment must not reuse the
+    // previous samples, including an in-flight request from the old one.
+    _generation++;
     _open = false;
     _loading = false;
     _failed = false;
@@ -487,17 +500,22 @@ class _ResultPlotState extends State<_ResultPlot> {
 
   Future<void> _toggle() async {
     if (_open) {
-      setState(() => _open = false);
+      setState(() {
+        _open = false;
+        _loading = false;
+        _generation++;
+      });
       return;
     }
+    final generation = ++_generation;
     setState(() {
       _open = true;
       _failed = false;
     });
-    if (_samples != null || _loading) return;
+    if (_samples != null) return;
     setState(() => _loading = true);
     final samples = await widget.onSample(widget.expression);
-    if (!mounted) return;
+    if (!mounted || generation != _generation) return;
     setState(() {
       _loading = false;
       _samples = samples;

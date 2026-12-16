@@ -340,121 +340,149 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
               ],
             ),
           ),
-          if (showEditor)
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: CallbackShortcuts(
-                bindings: {
-                  const SingleActivator(
-                    LogicalKeyboardKey.enter,
-                    control: true,
-                  ): _run,
-                  const SingleActivator(LogicalKeyboardKey.enter, meta: true):
-                      _run,
-                  const SingleActivator(LogicalKeyboardKey.enter, shift: true):
-                      _runAndAdvance,
-                },
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 4),
-                  child: TextField(
-                    controller: _source,
-                    focusNode: _focus,
-                    maxLines: null,
-                    minLines: 1,
-                    keyboardType: TextInputType.multiline,
+          TapRegion(
+            groupId: widget.cell.id,
+            onTapOutside: (_) {
+              if (_focus.hasFocus) _focus.unfocus();
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (showEditor)
+                  Directionality(
                     textDirection: TextDirection.ltr,
-                    textAlign: TextAlign.left,
-                    style: isMarkdown ? _mono.copyWith(fontSize: 13.5) : _mono,
-                    decoration: InputDecoration(
-                      border: InputBorder.none,
-                      isDense: true,
-                      hintText: l.t(
-                        isMarkdown
-                            ? 'ui.notebook_markdown_hint'
-                            : 'ui.notebook_cell_hint',
+                    child: CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(
+                          LogicalKeyboardKey.enter,
+                          control: true,
+                        ): _run,
+                        const SingleActivator(
+                          LogicalKeyboardKey.enter,
+                          meta: true,
+                        ): _run,
+                        const SingleActivator(
+                          LogicalKeyboardKey.enter,
+                          shift: true,
+                        ): _runAndAdvance,
+                      },
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          14,
+                          8,
+                          14,
+                          4,
+                        ),
+                        child: TextField(
+                          controller: _source,
+                          focusNode: _focus,
+                          groupId: widget.cell.id,
+                          maxLines: null,
+                          minLines: 1,
+                          keyboardType: TextInputType.multiline,
+                          textDirection: TextDirection.ltr,
+                          textAlign: TextAlign.left,
+                          style: isMarkdown
+                              ? _mono.copyWith(fontSize: 13.5)
+                              : _mono,
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            isDense: true,
+                            hintText: l.t(
+                              isMarkdown
+                                  ? 'ui.notebook_markdown_hint'
+                                  : 'ui.notebook_cell_hint',
+                            ),
+                            hintStyle: _mono.copyWith(color: c.muted),
+                          ),
+                          onChanged: _onChanged,
+                        ),
                       ),
-                      hintStyle: _mono.copyWith(color: c.muted),
                     ),
-                    onChanged: _onChanged,
-                    onTapOutside: (_) => _focus.unfocus(),
-                  ),
-                ),
-              ),
-            )
-          else if (isMarkdown)
-            Tooltip(
-              message: l.t('ui.notebook_edit_markdown'),
-              child: GestureDetector(
-                onTap: () => _focus.requestFocus(),
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 14, 10),
-                  child: NotebookMarkdown(_source.text),
-                ),
-              ),
-            ),
-          if (!isMarkdown &&
-              _preview != null &&
-              _previewFor == _source.text.trim()) ...[
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    l.t('ui.input_preview'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 11,
-                      letterSpacing: 0.2,
-                      color: c.muted,
-                    ),
-                  ),
-                  MathBlock(math: _preview!, size: 17),
-                ],
-              ),
-            ),
-          ],
-          if (!isMarkdown && _ambiguities.isNotEmpty)
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 6),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    l.t('ui.did_you_mean'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: c.warning,
-                    ),
-                  ),
-                  for (final option in _ambiguities)
-                    ActionChip(
-                      label: MathText(
-                        '\$${option.labelLatex}\$',
-                        interactive: false,
+                  )
+                else if (isMarkdown)
+                  Tooltip(
+                    message: l.t('ui.notebook_edit_markdown'),
+                    child: GestureDetector(
+                      onTap: () => _focus.requestFocus(),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          14,
+                          6,
+                          14,
+                          10,
+                        ),
+                        child: NotebookMarkdown(_source.text),
                       ),
-                      onPressed: () => _useAmbiguity(option.expression),
                     ),
-                ],
-              ),
-            ),
-          if (!isMarkdown && (_focus.hasFocus || _source.text.trim().isEmpty))
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 10, 6),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final template in _templates)
-                    ActionChip(
-                      label: Text(template.label),
-                      onPressed: () =>
-                          _insertTemplate(template.insert, template.back),
+                  ),
+                if (!isMarkdown &&
+                    _preview != null &&
+                    _previewFor == _source.text.trim()) ...[
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          l.t('ui.input_preview'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 11,
+                            letterSpacing: 0.2,
+                            color: c.muted,
+                          ),
+                        ),
+                        MathBlock(math: _preview!, size: 17),
+                      ],
                     ),
+                  ),
                 ],
-              ),
+                if (!isMarkdown && _ambiguities.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 6),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          l.t('ui.did_you_mean'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: c.warning,
+                          ),
+                        ),
+                        for (final option in _ambiguities)
+                          ActionChip(
+                            label: MathText(
+                              '\$${option.labelLatex}\$',
+                              interactive: false,
+                            ),
+                            onPressed: () => _useAmbiguity(option.expression),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (!isMarkdown &&
+                    (_focus.hasFocus || _source.text.trim().isEmpty))
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 10, 6),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final template in _templates)
+                          ActionChip(
+                            label: Text(template.label),
+                            onPressed: () =>
+                                _insertTemplate(template.insert, template.back),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
+          ),
           if (!isMarkdown && cell.state == NotebookCellState.running)
             const LinearProgressIndicator(minHeight: 2)
           else if (!isMarkdown && (cell.hasOutputs || stale)) ...[
@@ -552,6 +580,7 @@ class _Output extends StatelessWidget {
           l10n: l10n,
           variable: result.variable,
           source: cell.source,
+          stamp: controller.session.stamp(),
           onSample: controller.sample,
           onAction: (source) =>
               controller.insertAfter(cell.id, source, run: true),
