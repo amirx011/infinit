@@ -83,6 +83,7 @@ void main() {
     await tester.tap(find.byTooltip('Notebook file'));
     await tester.pumpAndSettle();
     expect(find.text('Export Markdown'), findsOneWidget);
+    expect(find.text('Export LaTeX'), findsOneWidget);
     expect(find.text('Export HTML report'), findsOneWidget);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();

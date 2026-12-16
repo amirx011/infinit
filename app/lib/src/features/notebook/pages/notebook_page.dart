@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -74,6 +73,7 @@ enum _NotebookAction {
   import,
   export,
   exportMarkdown,
+  exportLatex,
   exportHtml,
 }
 
@@ -475,6 +475,29 @@ class _NotebookPageState extends State<NotebookPage> {
     }
   }
 
+  Future<void> _exportLatex() async {
+    final l = widget.l10n;
+    try {
+      final name = _exportName();
+      final latex = notebookToLatex(
+        _controller.document,
+        title: name,
+        rightToLeft: l.isRtl,
+      );
+      final bytes = Uint8List.fromList(utf8.encode(latex));
+      final saved = await _saveExport(
+        fileName: '$name.tex',
+        mimeType: 'application/x-tex',
+        bytes: bytes,
+        typeGroup: const XTypeGroup(label: 'LaTeX', extensions: ['tex']),
+      );
+      if (saved == null) return;
+      _showExported(l.t('ui.notebook_exported'), saved);
+    } catch (_) {
+      _showExportFailed();
+    }
+  }
+
   Future<void> _exportHtml() async {
     final l = widget.l10n;
     try {
@@ -704,6 +727,8 @@ class _NotebookPageState extends State<NotebookPage> {
         unawaited(_exportJson());
       case _NotebookAction.exportMarkdown:
         unawaited(_exportMarkdown());
+      case _NotebookAction.exportLatex:
+        unawaited(_exportLatex());
       case _NotebookAction.exportHtml:
         unawaited(_exportHtml());
     }
@@ -835,6 +860,13 @@ class _NotebookPageState extends State<NotebookPage> {
                       child: _menuRow(
                         Icons.description_outlined,
                         l.t('ui.notebook_export_markdown'),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: _NotebookAction.exportLatex,
+                      child: _menuRow(
+                        Icons.code_rounded,
+                        l.t('ui.notebook_export_latex'),
                       ),
                     ),
                     PopupMenuItem(

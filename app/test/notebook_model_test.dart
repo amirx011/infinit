@@ -773,6 +773,49 @@ void main() {
     expect(html, contains('dir="ltr"'));
   });
 
+  test('the LaTeX export escapes notes and keeps code and answers', () {
+    final document = NotebookDocument.empty();
+    final note = document.cells.first;
+    document.setSource(note, '# Notes\n\nUse \$x^2\$ & 50%_rate.');
+    document.setKind(note, NotebookCellKind.markdown);
+    final code = _add(document, 'a + 1');
+    code.executionCount = 4;
+    code.outputs = [
+      NotebookOutput.result(
+        KernelResult.parse(
+          jsonEncode({
+            'ok': true,
+            'result_expr': 'a + 1',
+            'result_latex': 'a + 1',
+            'steps': [
+              {
+                'title': 'Simplify',
+                'latex': 'a + 1 = 1 + a',
+                'note': 'Commutativity',
+                'rule_id': 'r1',
+              },
+            ],
+          }),
+        ),
+      ),
+    ];
+
+    final tex = notebookToLatex(document, title: 'My notes');
+    expect(tex, contains(r'\documentclass{article}'));
+    expect(tex, contains(r'\title{My notes}'));
+    expect(tex, isNot(contains('xepersian')));
+    expect(tex, contains(r'\section*{Notes}'));
+    expect(tex, contains(r'Use $x^2$ \& 50\%\_rate.'));
+    expect(tex, contains('\\begin{verbatim}\na + 1\n\\end{verbatim}'));
+    expect(tex, contains(r'\textbf{Out [4]}'));
+    expect(tex, contains(r'\['));
+    expect(tex, contains('a + 1 = 1 + a'));
+
+    final fa = notebookToLatex(document, title: 'یادداشت', rightToLeft: true);
+    expect(fa, contains(r'\usepackage{xepersian}'));
+    expect(fa, contains(r'\settextfont{Vazirmatn}'));
+  });
+
   test('error recovery suggests definitions and ODE examples', () {
     expect(NotebookController.nearbyExample('a := 1 +'), 'a := 5');
     expect(

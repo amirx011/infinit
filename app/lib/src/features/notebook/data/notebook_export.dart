@@ -79,6 +79,221 @@ void _markdownResult(StringBuffer out, KernelResult? result) {
   }
 }
 
+/// LaTeX export: a clean standalone article the reader can compile offline.
+/// Persian notebooks include the XeLaTeX/Vazirmatn preamble they need.
+String notebookToLatex(
+  NotebookDocument document, {
+  required String title,
+  bool rightToLeft = false,
+}) {
+  final out = StringBuffer();
+  out.writeln(r'\documentclass{article}');
+  out.writeln(r'\usepackage{amsmath,amssymb}');
+  out.writeln(r'\usepackage[margin=1in]{geometry}');
+  if (rightToLeft) {
+    out.writeln(
+      r'% Compile with XeLaTeX so Vazirmatn shapes the Persian text.',
+    );
+    out.writeln(r'\usepackage{fontspec}');
+    out.writeln(r'\usepackage{xepersian}');
+    out.writeln(r'\settextfont{Vazirmatn}');
+    out.writeln(r'\setlatintextfont{DejaVu Sans Mono}');
+  }
+  out.writeln(r'\setlength{\parindent}{0pt}');
+  out.writeln(r'\setlength{\parskip}{0.8em}');
+  out.writeln();
+  out.writeln('\\title{${_texEscape(title.trim())}}');
+  out.writeln(r'\date{}');
+  out.writeln(r'\begin{document}');
+  out.writeln(r'\maketitle');
+  for (final cell in document.cells) {
+    final source = cell.source.trim();
+    if (source.isEmpty) continue;
+    out.writeln();
+    if (cell.isMarkdown) {
+      out.writeln(_texMarkdown(source));
+      continue;
+    }
+    final prompt = cell.executionCount?.toString() ?? '';
+    out.writeln('\\subsection*{In [$prompt]}');
+    out.writeln(r'\begin{verbatim}');
+    out.writeln(source);
+    out.writeln(r'\end{verbatim}');
+    if (cell.outputs.isEmpty) continue;
+    out.writeln();
+    final outPrompt = cell.executionCount == null
+        ? ''
+        : ' [${cell.executionCount}]';
+    out.writeln('\\textbf{Out${_texEscape(outPrompt)}}');
+    for (final output in cell.outputs) {
+      switch (output.kind) {
+        case NotebookOutputKind.result:
+          _texResult(out, output.result);
+        case NotebookOutputKind.error:
+          out.writeln(r'\textbf{Error:} ' + _texEscape(output.text));
+        case NotebookOutputKind.definition:
+        case NotebookOutputKind.note:
+          out.writeln(_texEscape(output.text));
+      }
+    }
+  }
+  out.writeln();
+  out.writeln(r'\end{document}');
+  return out.toString();
+}
+
+void _texResult(StringBuffer out, KernelResult? result) {
+  if (result == null) return;
+  if (!result.ok) {
+    out.writeln(r'\textbf{Error:} ' + _texEscape(result.error));
+    return;
+  }
+  final answer = result.solutionSet.isNotEmpty
+      ? result.solutionSet
+      : (result.resultLatex.isNotEmpty
+            ? result.resultLatex
+            : result.resultExpr);
+  if (answer.trim().isNotEmpty) {
+    final latexSolutions = result.finiteSolutionsLatex
+        .where((value) => value.trim().isNotEmpty)
+        .toList();
+    final hasLatex =
+        latexSolutions.isNotEmpty ||
+        result.resultLatex.trim().isNotEmpty ||
+        result.solutionSet.trim().isNotEmpty;
+    if (hasLatex) {
+      final display = latexSolutions.isNotEmpty
+          ? latexSolutions.join(r',\quad ')
+          : answer;
+      out.writeln(r'\[');
+      out.writeln(display);
+      out.writeln(r'\]');
+    } else {
+      out.writeln(_texEscape(answer));
+    }
+  }
+  if (result.steps.isEmpty) return;
+  out.writeln(r'\begin{itemize}');
+  for (final step in result.steps) {
+    final latex = step.latex.trim();
+    final note = step.note.trim();
+    if (latex.isEmpty && note.isEmpty) continue;
+    final parts = <String>[
+      if (latex.isNotEmpty) r'\[' + latex + r'\]',
+      if (note.isNotEmpty) _texInline(note),
+    ];
+    out.writeln(r'\item ' + parts.join(' '));
+  }
+  out.writeln(r'\end{itemize}');
+}
+
+String _texMarkdown(String source) {
+  final out = StringBuffer();
+  final lines = source.replaceAll('\r\n', '\n').split('\n');
+  var i = 0;
+  while (i < lines.length) {
+    final trimmed = lines[i].trim();
+    if (trimmed.startsWith('```')) {
+      i++;
+      final code = StringBuffer();
+      while (i < lines.length && !lines[i].trim().startsWith('```')) {
+        code.writeln(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++;
+      out.writeln(r'\begin{verbatim}');
+      out.write(code);
+      out.writeln(r'\end{verbatim}');
+      continue;
+    }
+    if (trimmed.isEmpty) {
+      out.writeln(r'\par');
+      i++;
+      continue;
+    }
+    final heading = RegExp(r'^(#{1,3})\s+(.*)$').firstMatch(trimmed);
+    if (heading != null) {
+      final command = switch (heading.group(1)!.length) {
+        1 => r'\section*',
+        2 => r'\subsection*',
+        _ => r'\subsubsection*',
+      };
+      out.writeln('$command{${_texInline(heading.group(2)!)}}');
+      i++;
+      continue;
+    }
+    final bullet = RegExp(r'^[-*]\s+(.*)$').firstMatch(trimmed);
+    if (bullet != null) {
+      out.writeln(r'\textbullet\ ' + _texInline(bullet.group(1)!));
+      i++;
+      continue;
+    }
+    out.writeln(_texInline(trimmed));
+    i++;
+  }
+  return out.toString().trimRight();
+}
+
+String _texInline(String text) {
+  final out = StringBuffer();
+  final plain = StringBuffer();
+  void flush() {
+    if (plain.isEmpty) return;
+    out.write(_texEscape(plain.toString()));
+    plain.clear();
+  }
+
+  var i = 0;
+  while (i < text.length) {
+    if (text[i] == r'$') {
+      final display = i + 1 < text.length && text[i + 1] == r'$';
+      final delimiter = display ? r'$$' : r'$';
+      final close = text.indexOf(delimiter, i + delimiter.length);
+      if (close >= 0) {
+        flush();
+        out.write(text.substring(i, close + delimiter.length));
+        i = close + delimiter.length;
+        continue;
+      }
+    }
+    plain.write(text[i]);
+    i++;
+  }
+  flush();
+  return out.toString();
+}
+
+String _texEscape(String text) {
+  final out = StringBuffer();
+  for (final rune in text.runes) {
+    switch (String.fromCharCode(rune)) {
+      case r'\':
+        out.write(r'\textbackslash{}');
+      case '&':
+        out.write(r'\&');
+      case '%':
+        out.write(r'\%');
+      case r'$':
+        out.write(r'\$');
+      case '#':
+        out.write(r'\#');
+      case '_':
+        out.write(r'\_');
+      case '{':
+        out.write(r'\{');
+      case '}':
+        out.write(r'\}');
+      case '~':
+        out.write(r'\textasciitilde{}');
+      case '^':
+        out.write(r'\textasciicircum{}');
+      default:
+        out.writeCharCode(rune);
+    }
+  }
+  return out.toString();
+}
+
 String notebookToHtml(
   NotebookDocument document, {
   required String title,
