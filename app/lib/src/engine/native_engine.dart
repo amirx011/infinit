@@ -119,7 +119,8 @@ SolveResult _kernelResult(String raw) {
       : null;
   var ok = k['ok'] == true && (closed || numericOnly);
   var code = (k['diagnostic_code'] ?? '').toString();
-  var error = code;
+  final rawError = (k['error'] ?? '').toString();
+  var error = rawError.isNotEmpty ? rawError : code;
   if (result == r'\varnothing') {
     ok = false;
     code = 'no_real_roots';
@@ -202,16 +203,51 @@ String _solveInIsolate(Map<String, String> payload) {
 }
 
 class NativeEngine {
+  static _SolveDart? _lookupSolve(DynamicLibrary library, String symbol) {
+    try {
+      return library.lookupFunction<_SolveNative, _SolveDart>(symbol);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static _NoArgStringDart? _lookupNoArgString(
+    DynamicLibrary library,
+    String symbol,
+  ) {
+    try {
+      return library.lookupFunction<_NoArgStringNative, _NoArgStringDart>(
+        symbol,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static _FreeDart? _lookupFree(DynamicLibrary library, String symbol) {
+    try {
+      return library.lookupFunction<_FreeNative, _FreeDart>(symbol);
+    } catch (_) {
+      return null;
+    }
+  }
+
   NativeEngine._(DynamicLibrary library, this.libraryPath)
     : _solve = library.lookupFunction<_SolveNative, _SolveDart>('ode_solve'),
       _free = library.lookupFunction<_FreeNative, _FreeDart>('ode_free'),
       _version = library.lookupFunction<_VersionNative, _VersionDart>(
         'ode_core_version',
-      );
+      ),
+      _kernelParseHuman = _lookupSolve(library, 'calc_kernel_parse_human_json'),
+      _kernelActions = _lookupNoArgString(library, 'calc_kernel_actions_json'),
+      _kernelFree = _lookupFree(library, 'calc_kernel_free_string');
 
   final _SolveDart _solve;
   final _FreeDart _free;
   final _VersionDart _version;
+  final _SolveDart? _kernelParseHuman;
+  final _NoArgStringDart? _kernelActions;
+  final _FreeDart? _kernelFree;
 
   /// Path that successfully loaded the native library. The background isolate
   /// re-opens this same path.
@@ -310,14 +346,10 @@ class NativeEngine {
   Set<String> kernelActionNames() {
     final cached = _cachedKernelActions;
     if (cached != null) return cached;
+    final fn = _kernelActions;
+    final free = _kernelFree;
+    if (fn == null || free == null) return const {};
     try {
-      final library = DynamicLibrary.open(libraryPath);
-      final fn = library.lookupFunction<_NoArgStringNative, _NoArgStringDart>(
-        'calc_kernel_actions_json',
-      );
-      final free = library.lookupFunction<_FreeNative, _FreeDart>(
-        'calc_kernel_free_string',
-      );
       final ptr = fn();
       if (ptr == nullptr) return const {};
       try {
@@ -347,14 +379,10 @@ class NativeEngine {
     String input, {
     Map<String, dynamic>? env,
   }) {
+    final fn = _kernelParseHuman;
+    final free = _kernelFree;
+    if (fn == null || free == null) return null;
     try {
-      final library = DynamicLibrary.open(libraryPath);
-      final fn = library.lookupFunction<_SolveNative, _SolveDart>(
-        'calc_kernel_parse_human_json',
-      );
-      final free = library.lookupFunction<_FreeNative, _FreeDart>(
-        'calc_kernel_free_string',
-      );
       final requestPtr = jsonEncode({
         'expression': input,
         if (env != null && env.isNotEmpty) 'env': env,

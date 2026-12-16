@@ -120,7 +120,10 @@ ode::Result handleRaw(const JVal& req) {
         if (!ok) {
             const std::string code = k.str("diagnostic_code", "unavailable");
             r.errorCode = code.rfind("exact.no_closed_form", 0) == 0 ? "no_closed_form" : code;
-            r.error = r.errorCode == "no_closed_form" ? "no closed form" : r.errorCode;
+            const std::string kernelError = k.str("error");
+            r.error = kernelError.empty()
+                          ? (r.errorCode == "no_closed_form" ? "no closed form" : r.errorCode)
+                          : kernelError;
             return r;
         }
         if (const JVal* steps = k.get("steps"); steps && steps->kind == JVal::Arr) {
@@ -129,6 +132,17 @@ ode::Result handleRaw(const JVal& req) {
                 ode::Step st;
                 st.title = s.str("title");
                 st.note = s.str("note");
+                const std::string stepLatex = s.str("latex");
+                if (!stepLatex.empty()) {
+                    try {
+                        ode::LatexConv conv = ode::latexToExpr(stepLatex);
+                        if (conv.ok && !conv.expr.empty()) {
+                            st.math = ode::parseODEExpr(conv.expr, r.variable, nullptr,
+                                                        {r.variable, "e", "pi"});
+                        }
+                    } catch (...) {
+                    }
+                }
                 r.steps.push_back(st);
             }
         }
@@ -192,7 +206,7 @@ ode::Result handleRaw(const JVal& req) {
             r.ok = true;
             r.closedForm = true;
         } catch (...) {
-            r.solution = ode::Sym(set.empty() ? result : result);
+            r.solution = ode::Sym(set.empty() ? result : set);
             r.normalized = r.solution;
             r.solutionLatex = k.str("result_latex", set);
             r.ok = true;
