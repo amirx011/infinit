@@ -812,7 +812,7 @@ int main() {
         ode_free(raw);
     }
     // A notebook session reaches the ODE entry through the same optional
-    // `env` object as the kernel: a variable and a one-parameter function are
+    // `env` object as the kernel: a variable and a parameterised function are
     // both expanded before classification.
     raw = ode_solve(
         "{\"mode\":\"ode\",\"input\":\"y' = a*y\",\"env\":"

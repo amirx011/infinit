@@ -36,7 +36,7 @@ class NotebookController extends ChangeNotifier {
   _Removal? _lastRemoval;
 
   static final _functionDefinition = RegExp(
-    r'^\s*([A-Za-z_]\w*)\s*\(\s*([A-Za-z_]\w*)\s*\)\s*:=\s*(.+)$',
+    r'^\s*([A-Za-z_]\w*)\s*\(\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*\)\s*:=\s*(.+)$',
   );
   static final _variableDefinition = RegExp(r'^\s*([A-Za-z_]\w*)\s*:=\s*(.+)$');
   static final _identifier = RegExp(r'[A-Za-z_]\w*');
@@ -439,21 +439,23 @@ class NotebookController extends ChangeNotifier {
       );
       return;
     }
-    if (definition.parameter != null &&
-        !_namePattern.hasMatch(definition.parameter!)) {
-      _writeError(
-        cell,
-        l10n.t('ui.notebook_invalid_definition'),
-        stamp: session.stamp(),
-        token: token,
-        epoch: epoch,
-      );
-      return;
+    final seenParameters = <String>{};
+    for (final parameter in definition.parameters) {
+      if (!_namePattern.hasMatch(parameter) || !seenParameters.add(parameter)) {
+        _writeError(
+          cell,
+          l10n.t('ui.notebook_invalid_definition'),
+          stamp: session.stamp(),
+          token: token,
+          epoch: epoch,
+        );
+        return;
+      }
     }
 
     // A definition that can reach its own name through the current session
-    // would recurse forever in the kernel's textual expansion.  The parameter
-    // is excluded: `f(f) := f + 1` is unusual but not recursive.
+    // would recurse forever in the kernel's textual expansion.  Parameters
+    // are excluded: `f(f) := f + 1` is unusual but not recursive.
     if (_wouldRecurse(definition)) {
       _writeError(
         cell,
@@ -483,25 +485,23 @@ class NotebookController extends ChangeNotifier {
       DefinitionCommit(
         cellId: cell.id,
         name: definition.name,
-        kind: definition.parameter == null
+        kind: definition.parameters.isEmpty
             ? DefinitionKind.variable
             : DefinitionKind.function,
         body: definition.body,
-        parameter: definition.parameter,
+        parameters: definition.parameters,
       ),
     );
     final count = session.allocateExecutionCount();
-    final display = definition.parameter == null
+    final display = definition.parameters.isEmpty
         ? '${definition.name} := ${definition.body}'
-        : '${definition.name}(${definition.parameter}) := '
+        : '${definition.name}(${definition.parameters.join(', ')}) := '
               '${definition.body}';
     cell.executionCount = count;
     cell.outputs = [
       NotebookOutput.definition(
         name: definition.name,
-        params: definition.parameter == null
-            ? const []
-            : [definition.parameter!],
+        params: definition.parameters,
         text: display,
         stamp: session.stamp(),
       ),
@@ -640,11 +640,10 @@ class NotebookController extends ChangeNotifier {
       pending.add(name);
     }
 
+    final parameters = definition.parameters.toSet();
     for (final match in _identifier.allMatches(definition.body)) {
       final name = match.group(0)!;
-      if (definition.parameter != null && name == definition.parameter) {
-        continue;
-      }
+      if (parameters.contains(name)) continue;
       add(name);
     }
     while (pending.isNotEmpty) {
@@ -661,7 +660,7 @@ class NotebookController extends ChangeNotifier {
       if (function != null) {
         for (final match in _identifier.allMatches(function.body)) {
           final identifier = match.group(0)!;
-          if (identifier == function.parameter) continue;
+          if (function.parameters.contains(identifier)) continue;
           add(identifier);
         }
       }
@@ -678,8 +677,7 @@ class NotebookController extends ChangeNotifier {
     final excluded = <String>{};
     if (definition != null) {
       excluded.add(definition.name);
-      final parameter = definition.parameter;
-      if (parameter != null) excluded.add(parameter);
+      excluded.addAll(definition.parameters);
     }
 
     final names = <String>{};
@@ -699,7 +697,7 @@ class NotebookController extends ChangeNotifier {
       if (function != null) {
         for (final match in _identifier.allMatches(function.body)) {
           final identifier = match.group(0)!;
-          if (identifier == function.parameter) continue;
+          if (function.parameters.contains(identifier)) continue;
           add(identifier);
         }
         continue;
@@ -751,7 +749,10 @@ class NotebookController extends ChangeNotifier {
     if (function != null) {
       return ParsedDefinition(
         name: function.group(1)!,
-        parameter: function.group(2)!,
+        parameters: [
+          for (final parameter in function.group(2)!.split(','))
+            parameter.trim(),
+        ],
         body: function.group(3)!.trim(),
       );
     }
@@ -796,12 +797,12 @@ class ParsedDefinition {
   const ParsedDefinition({
     required this.name,
     required this.body,
-    this.parameter,
+    this.parameters = const [],
   });
 
   final String name;
   final String body;
-  final String? parameter;
+  final List<String> parameters;
 }
 
 class _Removal {

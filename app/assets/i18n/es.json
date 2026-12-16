@@ -3747,7 +3747,7 @@
  "ui.notebook_steps": "Pasos",
  "ui.notebook_numeric_answer": "Respuesta numérica",
  "ui.notebook_solution_set": "Conjunto solución",
- "ui.notebook_invalid_definition": "Una definición necesita un nombre, como mucho un parámetro y un cuerpo: a := 2 o f(x) := x^2.",
+ "ui.notebook_invalid_definition": "Una definición necesita un nombre, uno o más parámetros y un cuerpo: a := 2 o f(x, y) := x^2 + y^2.",
  "ui.notebook_recursive_definition": "Una definición no puede referirse a su propio nombre.",
  "ui.notebook_code": "Código",
  "ui.notebook_markdown": "Texto Markdown",

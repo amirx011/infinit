@@ -3747,7 +3747,7 @@
  "ui.notebook_steps": "Шаги",
  "ui.notebook_numeric_answer": "Числовой ответ",
  "ui.notebook_solution_set": "Множество решений",
- "ui.notebook_invalid_definition": "Определению нужны имя, не более одного параметра и тело: a := 2 или f(x) := x^2.",
+ "ui.notebook_invalid_definition": "Определению нужны имя, один или несколько параметров и тело: a := 2 или f(x, y) := x^2 + y^2.",
  "ui.notebook_recursive_definition": "Определение не может ссылаться на собственное имя.",
  "ui.notebook_code": "Код",
  "ui.notebook_markdown": "Текст Markdown",

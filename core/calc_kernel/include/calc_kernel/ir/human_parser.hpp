@@ -40,7 +40,7 @@ struct SessionEnv {
 // Converts human notation to canonical kernel syntax and collects ambiguities.
 HumanParseResult parseHumanMath(const std::string& raw);
 
-// Rewrites notebook definitions (variables and one-parameter functions) into
+// Rewrites notebook definitions (variables and parameterised functions) into
 // the expression.  `max_depth` bounds chains of definitions; the function
 // bodies are never evaluated here.
 std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,

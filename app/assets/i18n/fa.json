@@ -5669,7 +5669,7 @@
  "ui.notebook_steps": "گام‌ها",
  "ui.notebook_numeric_answer": "پاسخ عددی",
  "ui.notebook_solution_set": "مجموعهٔ جواب",
- "ui.notebook_invalid_definition": "تعریف به یک نام، حداکثر یک پارامتر و یک بدنه نیاز دارد: a := 2 یا f(x) := x^2.",
+ "ui.notebook_invalid_definition": "تعریف به یک نام، یک یا چند پارامتر و یک بدنه نیاز دارد: a := 2 یا f(x, y) := x^2 + y^2.",
  "ui.notebook_recursive_definition": "یک تعریف نمی‌تواند به نام خودش ارجاع بدهد.",
  "ui.notebook_code": "کد",
  "ui.notebook_markdown": "مارک‌داون",

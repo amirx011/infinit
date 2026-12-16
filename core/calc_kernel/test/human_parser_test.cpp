@@ -136,6 +136,25 @@ int main() {
                    "session env expands a nested argument");
     }
 
+    // Multi-parameter functions split top-level arguments, substitute all
+    // parameters simultaneously and keep nested comma calls intact.
+    {
+        SessionEnv env;
+        env.functions["f"] = FunctionDef{{"x", "y"}, "x^2 + y"};
+        checkEqual(expandSessionEnv("f(3, 4)", env), "((3)^2 + (4))",
+                   "session env expands a two-parameter function");
+        checkEqual(expandSessionEnv("f(g(1, 2), 3)", env),
+                   "((g(1, 2))^2 + (3))",
+                   "nested comma arguments stay one argument");
+        checkEqual(expandSessionEnv("f(3)", env), "f(3)",
+                   "a call with the wrong arity is left untouched");
+
+        SessionEnv swap;
+        swap.functions["sub"] = FunctionDef{{"x", "y"}, "x - y"};
+        checkEqual(expandSessionEnv("sub(y, x)", swap), "((y) - (x))",
+                   "arguments substitute simultaneously, not sequentially");
+    }
+
     // A cyclic variable chain must terminate instead of looping forever.
     {
         SessionEnv env;
@@ -163,6 +182,18 @@ int main() {
                                     "{\"variables\":{\"bad name\":\"2\"}}",
                                     &expanded),
               "non-identifier session name is rejected");
+        check(expandSessionEnvJson(
+                  "f(2, 3)",
+                  "{\"functions\":{\"f\":{\"params\":[\"x\",\"y\"],"
+                  "\"body\":\"x*y + 1\"}}}",
+                  &expanded) &&
+                  expanded == "((2)*(3) + 1)",
+              "JSON session env expands multi-parameter functions");
+        check(!expandSessionEnvJson(
+                  "f(2)",
+                  "{\"functions\":{\"f\":{\"params\":[],\"body\":\"2\"}}}",
+                  &expanded),
+              "a session function without parameters is rejected");
         check(!expandSessionEnvJson("y' = a*y", "{not json}", &expanded),
               "malformed session env JSON is rejected");
         check(expandSessionEnvJson("y' = a*y", "{}", &expanded) &&
@@ -197,6 +228,21 @@ int main() {
               "diff inside an equation is differentiated");
         check(json.find("2") != std::string::npos,
               "the differentiated equation reports its root");
+    }
+
+    // The kernel evaluates a multi-parameter session function end-to-end.
+    {
+        const char* request =
+            "{\"expression\":\"f(2, 3)\",\"action\":\"simplify\","
+            "\"mode\":\"strict_exact\",\"env\":{\"functions\":{\"f\":"
+            "{\"params\":[\"x\",\"y\"],\"body\":\"x^2 + y^2\"}}}}";
+        const char* raw = calc_kernel_eval_json(request);
+        const std::string json = raw ? raw : "";
+        calc_kernel_free_string(raw);
+        check(json.find("\"ok\":true") != std::string::npos,
+              "the kernel accepts a multi-parameter session function");
+        check(json.find("13") != std::string::npos,
+              "the multi-parameter call evaluates to 13");
     }
 
     if (failures == 0) std::cout << "human_parser_test: ALL PASSED\n";

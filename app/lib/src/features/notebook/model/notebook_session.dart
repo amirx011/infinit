@@ -9,15 +9,12 @@ import 'kernel_result.dart';
 enum DefinitionKind { variable, function }
 
 class FunctionDefinition {
-  const FunctionDefinition({required this.parameter, required this.body});
+  const FunctionDefinition({required this.parameters, required this.body});
 
-  final String parameter;
+  final List<String> parameters;
   final String body;
 
-  Map<String, dynamic> toJson() => {
-    'params': [parameter],
-    'body': body,
-  };
+  Map<String, dynamic> toJson() => {'params': parameters, 'body': body};
 }
 
 /// One definition in execution order.  A re-run replaces the entry for its
@@ -28,18 +25,19 @@ class DefinitionCommit {
     required this.name,
     required this.kind,
     required this.body,
-    this.parameter,
+    this.parameters = const [],
   });
 
   final String cellId;
   final String name;
   final DefinitionKind kind;
   final String body;
-  final String? parameter;
+  final List<String> parameters;
 
   String get display {
     if (kind == DefinitionKind.function) {
-      return '$name(${parameter ?? 'x'}) := $body';
+      final names = parameters.isEmpty ? 'x' : parameters.join(', ');
+      return '$name($names) := $body';
     }
     return '$name := $body';
   }
@@ -52,18 +50,19 @@ class CommittedDefinition {
     required this.name,
     required this.kind,
     required this.body,
-    this.parameter,
+    this.parameters = const [],
   });
 
   final String cellId;
   final String name;
   final DefinitionKind kind;
   final String body;
-  final String? parameter;
+  final List<String> parameters;
 
   String get display {
     if (kind == DefinitionKind.function) {
-      return '$name(${parameter ?? 'x'}) = $body';
+      final names = parameters.isEmpty ? 'x' : parameters.join(', ');
+      return '$name($names) = $body';
     }
     return '$name = $body';
   }
@@ -96,7 +95,7 @@ class SessionEnvironment {
     final entries = <String>[
       for (final entry in variables.entries) 'v:${entry.key}=${entry.value}',
       for (final entry in functions.entries)
-        'f:${entry.key}(${entry.value.parameter})=${entry.value.body}',
+        'f:${entry.key}(${entry.value.parameters.join(',')})=${entry.value.body}',
     ]..sort();
     var hash = 0x811c9dc5;
     for (final entry in entries) {
@@ -167,7 +166,9 @@ class NotebookSession {
         functions.remove(commit.name);
       } else {
         functions[commit.name] = FunctionDefinition(
-          parameter: commit.parameter ?? 'x',
+          parameters: commit.parameters.isEmpty
+              ? const ['x']
+              : commit.parameters,
           body: commit.body,
         );
         variables.remove(commit.name);
@@ -184,7 +185,10 @@ class NotebookSession {
       final commit = _commits[i];
       if (commit.name != name) continue;
       if (commit.kind == DefinitionKind.variable) return 'v:${commit.body}';
-      return 'f:${commit.parameter ?? 'x'}:${commit.body}';
+      final parameters = commit.parameters.isEmpty
+          ? 'x'
+          : commit.parameters.join(',');
+      return 'f:$parameters:${commit.body}';
     }
     return null;
   }
@@ -211,7 +215,7 @@ class NotebookSession {
         name: commit.name,
         kind: commit.kind,
         body: commit.body,
-        parameter: commit.parameter,
+        parameters: commit.parameters,
       );
     }
     return byName.values.toList();

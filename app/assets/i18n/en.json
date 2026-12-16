@@ -5669,7 +5669,7 @@
  "ui.notebook_steps": "Steps",
  "ui.notebook_numeric_answer": "Numeric answer",
  "ui.notebook_solution_set": "Solution set",
- "ui.notebook_invalid_definition": "A definition needs a name, an optional single parameter, and a body: a := 2 or f(x) := x^2.",
+ "ui.notebook_invalid_definition": "A definition needs a name, one or more parameters, and a body: a := 2 or f(x, y) := x^2 + y^2.",
  "ui.notebook_recursive_definition": "A definition cannot refer to its own name.",
  "ui.notebook_code": "Code",
  "ui.notebook_markdown": "Markdown",

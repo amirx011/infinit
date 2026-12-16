@@ -414,8 +414,8 @@ bool balanced(const std::string& s) {
 // argument such as `f(sin(x))` is replaced as a whole instead of being dropped.
 bool findBalancedCall(const std::string& s, const std::string& name, bool prime,
                       std::size_t* startOut, std::size_t* endOut,
-                      std::string* argOut) {
-    std::size_t pos = 0;
+                      std::string* argOut, std::size_t from = 0) {
+    std::size_t pos = from;
     while ((pos = s.find(name, pos)) != std::string::npos) {
         const bool leftOk =
             pos == 0 || !(std::isalnum(static_cast<unsigned char>(s[pos - 1])) ||
@@ -460,6 +460,61 @@ bool findBalancedCall(const std::string& s, const std::string& name, bool prime,
         return true;
     }
     return false;
+}
+
+// Splits a call's argument text on top-level commas, keeping nested calls and
+// matrix/list brackets intact.  `f(g(1, 2), 3)` has two arguments.
+std::vector<std::string> splitTopLevelArgs(const std::string& raw) {
+    std::vector<std::string> out;
+    int depth = 0;
+    std::size_t start = 0;
+    for (std::size_t i = 0; i < raw.size(); ++i) {
+        const char c = raw[i];
+        if (c == '(' || c == '[' || c == '{')
+            ++depth;
+        else if (c == ')' || c == ']' || c == '}') {
+            if (depth > 0) --depth;
+        } else if (c == ',' && depth == 0) {
+            out.push_back(trimCopy(raw.substr(start, i - start)));
+            start = i + 1;
+        }
+    }
+    out.push_back(trimCopy(raw.substr(start)));
+    return out;
+}
+
+// Replaces every parameter of a function body simultaneously, so an argument
+// that names another parameter (`f(y, x)`) is never rewritten a second time.
+std::string substituteParams(const std::string& body,
+                             const std::vector<std::string>& params,
+                             const std::vector<std::string>& args) {
+    std::string out;
+    out.reserve(body.size() + 16);
+    std::size_t i = 0;
+    while (i < body.size()) {
+        const char c = body[i];
+        if (!(std::isalpha(static_cast<unsigned char>(c)) || c == '_')) {
+            out.push_back(c);
+            ++i;
+            continue;
+        }
+        std::size_t j = i + 1;
+        while (j < body.size() && isIdentChar(body[j])) ++j;
+        const std::string ident = body.substr(i, j - i);
+        bool replaced = false;
+        for (std::size_t k = 0; k < params.size() && k < args.size(); ++k) {
+            if (ident != params[k]) continue;
+            if (args[k] == params[k] || inBoundScope(body, i, ident))
+                out += ident;
+            else
+                out += "(" + args[k] + ")";
+            replaced = true;
+            break;
+        }
+        if (!replaced) out += ident;
+        i = j;
+    }
+    return out;
 }
 
 } // namespace
@@ -535,23 +590,29 @@ std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,
             }
         }
 
-        // f(2) -> body with the parameter replaced by (2).
+        // f(2) or f(2, 3) -> body with each parameter replaced by its
+        // argument.  A call with the wrong arity is left for the kernel to
+        // diagnose instead of being substituted with missing arguments.
         for (const auto& [name, def] : env.functions) {
-            if (def.params.size() != 1 || name.empty()) continue;
-            std::size_t st = 0, en = 0;
-            std::string arg;
-            while (expansions < kMaxExpansionsPerStep &&
-                   findBalancedCall(cur, name, /*prime=*/false, &st, &en,
-                                    &arg)) {
-                std::string body = def.body;
-                if (arg != def.params[0]) {
-                    body = replaceIdentifier(body, def.params[0],
-                                             "(" + arg + ")",
-                                             /*respectBounds=*/true);
+            if (def.params.empty() || name.empty()) continue;
+            std::size_t searchFrom = 0;
+            while (expansions < kMaxExpansionsPerStep) {
+                std::size_t st = 0, en = 0;
+                std::string arg;
+                if (!findBalancedCall(cur, name, /*prime=*/false, &st, &en,
+                                      &arg, searchFrom))
+                    break;
+                const std::vector<std::string> args = splitTopLevelArgs(arg);
+                if (args.size() != def.params.size()) {
+                    searchFrom = st + 1;
+                    continue;
                 }
+                const std::string body =
+                    substituteParams(def.body, def.params, args);
                 cur.replace(st, en - st, "(" + body + ")");
                 changed = true;
                 ++expansions;
+                searchFrom = 0;
             }
         }
 

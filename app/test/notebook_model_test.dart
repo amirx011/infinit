@@ -139,12 +139,45 @@ void main() {
         name: 'a',
         kind: DefinitionKind.function,
         body: 'x + 1',
-        parameter: 'x',
+        parameters: ['x'],
       ),
     );
     expect(session.snapshot().variables, isEmpty);
     expect(session.snapshot().functions['a']?.body, 'x + 1');
   });
+
+  test(
+    'multi-parameter functions parse, commit and reach the kernel env',
+    () async {
+      final document = NotebookDocument.empty();
+      final definition = document.cells.first;
+      document.setSource(definition, 'f(x, y) := x^2 + y');
+      final call = _add(document, 'f(3, 4)');
+      final client = _FakeKernel();
+      final controller = _controller(document, client);
+
+      await controller.runCell(definition.id);
+      expect(definition.state, NotebookCellState.ok);
+      expect(definition.outputs.single.params, ['x', 'y']);
+      expect(definition.outputs.single.text, 'f(x, y) := x^2 + y');
+      final env = controller.session.snapshot();
+      expect(env.functions['f']?.parameters, ['x', 'y']);
+      expect(env.toJson()['functions'], {
+        'f': {
+          'params': ['x', 'y'],
+          'body': 'x^2 + y',
+        },
+      });
+
+      await controller.runCell(call.id);
+      expect(client.calls.last.env.functions['f']?.parameters, ['x', 'y']);
+
+      final duplicate = _add(document, 'g(x, x) := x + 1');
+      await controller.runCell(duplicate.id);
+      expect(duplicate.state, NotebookCellState.error);
+      expect(controller.session.snapshot().functions.containsKey('g'), isFalse);
+    },
+  );
 
   test('a deleted definition leaves the session and restores in place', () {
     final session = NotebookSession();

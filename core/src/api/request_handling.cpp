@@ -367,7 +367,7 @@ ode::Result handleRaw(const JVal& req) {
                 ode::Result r;
                 r.mode = "pde";
                 r.errorCode = "bad_environment";
-                r.error = "env must contain variables and one-parameter functions";
+                r.error = "env must contain variables and functions";
                 return r;
             }
             input = std::move(expanded);
@@ -456,7 +456,7 @@ ode::Result handleRaw(const JVal& req) {
             ode::Result r;
             r.mode = "ode";
             r.errorCode = "bad_environment";
-            r.error = "env must contain variables and one-parameter functions";
+            r.error = "env must contain variables and functions";
             return r;
         }
         input = std::move(expanded);

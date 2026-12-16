@@ -407,7 +407,7 @@ bool sessionEnvFromJson(const Json& value, SessionEnv* env) {
                 }
             }
             parsed.body = def.str("body");
-            if (parsed.params.size() != 1 || parsed.body.empty()) return false;
+            if (parsed.params.empty() || parsed.body.empty()) return false;
             env->functions[name] = std::move(parsed);
         }
     }

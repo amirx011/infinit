@@ -88,7 +88,7 @@ std::string evalJson(const std::string& request_json) {
             if (!detail::sessionEnvFromJson(*envJson, &env)) {
                 return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"
                        "\"diagnostic_code\":\"calc.bad_environment\",\"error\":"
-                       "\"env must contain variables and one-parameter functions\"}";
+                       "\"env must contain variables and functions\"}";
             }
         }
         if (!env.variables.empty() || !env.functions.empty())

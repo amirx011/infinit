@@ -177,8 +177,9 @@ Every request may carry an `env` object:
 ```
 
 `calc_kernel` expands `env` before human parsing, so `f(2)` sees the body.
-Only one-parameter functions are accepted by
-`detail::sessionEnvFromJson`. This is the session mechanism Phase 1 uses.
+Functions may declare one or more parameters (`f(x, y) := x^2 + y^2`), and
+calls are split on top-level commas before simultaneous substitution.
+`detail::sessionEnvFromJson` rejects functions without parameters or bodies.
 
 Two inputs are not document calls and cannot rely on `action: "auto"`:
 
@@ -196,7 +197,7 @@ untouched JSON contract above.
 The ODE entry accepts the same optional `env` object as the kernel, expanded
 before classification by the shared `calc_kernel::expandSessionEnvJson`
 helper. With `a := 2` defined, `y' = a*y` now solves as `ln|y| = 2x + C`; a
-one-parameter function such as `f(x) := 2x + 1` is substituted as well. This
+function such as `f(x) := 2x + 1` is substituted as well. This
 is an additive field on the existing `ode_solve` request JSON, not a new C
 ABI entry point; a malformed envelope is rejected with `bad_environment`
 instead of silently keeping session names symbolic.
@@ -1001,7 +1002,7 @@ tests passed, and 29 analyzer info notices (0 errors, 0 warnings).
   delete, export/import round-trip, invalid schema rejection.
 - `notebookToHtml` escapes source text and preserves display math.
 - Native C ABI and `NativeKernelClient`: an ODE cell receives the session
-  `env`, so a defined variable and a one-parameter function are substituted;
+  `env`, so a defined variable and a parameterised function are substituted;
   a malformed envelope returns `bad_environment`.
 
 ### 12.2 Widget
