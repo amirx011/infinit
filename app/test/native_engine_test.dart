@@ -122,6 +122,48 @@ void main() {
     expect(nonlinear.diagnosticCode, 'unsupported_form');
   });
 
+  test(
+    'notebook routing requires equations and full matrix literals',
+    () async {
+      final client = NativeKernelClient(engine);
+
+      final heat = await client.evaluate('u_t = u_xx');
+      expect(heat.action, 'pde');
+
+      final subscript = await client.evaluate('v_x = 10');
+      expect(subscript.action, 'solve');
+      expect(subscript.ok, isTrue);
+
+      final pdeWithoutEquation = await client.evaluate('u_t + u_xx');
+      expect(pdeWithoutEquation.action, isNot('pde'));
+
+      final dyDt = await client.evaluate('dy/dt = y');
+      expect(dyDt.action, 'ode');
+
+      final powerEquation = await client.evaluate('y^(2) + 1 = 0');
+      expect(powerEquation.action, isNot('ode'));
+
+      final odeWithoutEquation = await client.evaluate("y' + y");
+      expect(odeWithoutEquation.action, isNot('ode'));
+
+      final fourth = await client.evaluate('y^(3) - y = 0');
+      expect(fourth.action, 'ode');
+
+      final matrix = await client.evaluate('[[1, 2], [3, 4]]');
+      expect(matrix.action, 'matrix');
+      expect(matrix.ok, isTrue);
+
+      final matrixSum = await client.evaluate('[[1,2],[3,4]] + [[5,6],[7,8]]');
+      expect(matrixSum.action, isNot('matrix'));
+
+      final plainBlock = await client.evaluate('a + b\nc + d');
+      expect(plainBlock.action, isNot('matrix'));
+
+      final scannedRows = await client.evaluate('1 2\n3 4');
+      expect(scannedRows.action, 'matrix');
+    },
+  );
+
   test('the notebook client keeps IC clauses in wrapper calls', () async {
     final client = NativeKernelClient(engine);
     for (final source in ["dsolve(y' = y, y(0)=2)", "ode(y' = y, y(0)=2)"]) {

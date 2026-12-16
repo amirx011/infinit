@@ -47,13 +47,20 @@ class NativeKernelClient implements KernelClient {
   /// sends these to the ODE entry of the same exact engine.  Document calls
   /// such as `dsolve(...)` never match this pattern.
   static final _differential = RegExp(
-    r"y\s*['′’″‴⁗]|y\s*\^\s*\(\s*\d+\s*\)|dy\s*/\s*d[xy]|d\^?\d*y\s*/\s*d[xy]\^?\d*|d[²³]\s*y\s*/\s*d[xy][²³]",
+    r"\by\s*['′’″‴⁗]|"
+    r"\bdy\s*/\s*d[xyt]\b|"
+    r"\bd\s*\^?\s*\d+\s*y\s*/\s*d[xyt]\s*\^?\s*\d+|"
+    r"\bd[²³]\s*y\s*/\s*d[xyt][²³]",
   );
+
+  /// A parenthesised derivative order such as `y^(4)` is unambiguous only for
+  /// third order and above; `y^(2)` is normally just a power.
+  static final _derivativePower = RegExp(r'\by\s*\^\s*\(\s*(\d+)\s*\)');
 
   /// Explicit partial-derivative notation: subscript forms such as `u_t` and
   /// `u_{xx}`, or the partial sign itself.
   static final _subscriptDeriv = RegExp(
-    r'[A-Za-z]\w*\s*_\s*(?:\{[^}]*[xyt][^}]*\}|[xyt]+)(?![A-Za-z0-9_])',
+    r'([A-Za-z]\w*)\s*_\s*(?:\{[^}]*[xyt][^}]*\}|[xyt]+)(?![A-Za-z0-9_])',
   );
 
   /// Leibniz partial derivatives (`d²u/dx²`, `du/dt`).  One coordinate alone
@@ -89,17 +96,30 @@ class NativeKernelClient implements KernelClient {
   }
 
   static bool _looksLikePde(String text) {
-    if (text.contains('∂') ||
-        text.contains(r'\partial') ||
-        _subscriptDeriv.hasMatch(text)) {
-      return true;
+    if (!text.contains('=')) return false;
+    if (text.contains('∂') || text.contains(r'\partial')) return true;
+    final subscripts = <String, int>{};
+    for (final match in _subscriptDeriv.allMatches(text)) {
+      final name = match.group(1);
+      if (name != null) subscripts[name] = (subscripts[name] ?? 0) + 1;
     }
+    if (subscripts.values.any((count) => count >= 2)) return true;
     final vars = <String>{};
     for (final match in _leibnizDeriv.allMatches(text)) {
       final v = match.group(1);
       if (v != null) vars.add(v);
     }
     return vars.length >= 2;
+  }
+
+  static bool _looksLikeOde(String text) {
+    if (!text.contains('=')) return false;
+    if (_differential.hasMatch(text)) return true;
+    for (final match in _derivativePower.allMatches(text)) {
+      final order = int.tryParse(match.group(1) ?? '');
+      if (order != null && order >= 3) return true;
+    }
+    return false;
   }
 
   Future<KernelResult> _evaluatePde(
@@ -154,7 +174,7 @@ class NativeKernelClient implements KernelClient {
       // error instead of being mistaken for a bare differential equation.
     } else if (wrapperName == null && _looksLikePde(text)) {
       return _evaluatePde(text, lang: lang, env: env);
-    } else if (wrapperName == null && _differential.hasMatch(text)) {
+    } else if (wrapperName == null && _looksLikeOde(text)) {
       return _evaluateOde(text, lang: lang, env: env);
     }
     if (_looksLikeMatrix(text)) {
@@ -187,24 +207,54 @@ class NativeKernelClient implements KernelClient {
     return KernelResult.parse(strict);
   }
 
-  /// A bracket form is unambiguous.  Without brackets, two or more rows are
-  /// the signal the scanner emits.  A named call such as `det([[1,2]])` keeps
-  /// its brackets but is a document call, so it stays on the kernel path.
+  /// A bracket form is unambiguous only when the entire expression is one
+  /// matrix literal.  Without brackets, two or more rows with a consistent
+  /// column count (at least two) are the signal the scanner emits.  A named
+  /// call such as `det([[1,2]])` keeps its brackets but is a document call,
+  /// so it stays on the kernel path.
   static bool _looksLikeMatrix(String text) {
     if (text.contains('=')) return false;
     if (RegExp(r'^\s*[A-Za-z_]\w*\s*\(').hasMatch(text)) return false;
-    if (text.contains('[[') ||
-        (text.trimLeft().startsWith('[') && text.contains(']'))) {
-      return true;
+    final trimmed = text.trim();
+    if (trimmed.startsWith('[[') && trimmed.endsWith(']]')) {
+      if (!RegExp(r'[0-9A-Za-z]').hasMatch(trimmed)) return false;
+      var depth = 0;
+      for (var i = 0; i < trimmed.length; i++) {
+        final c = trimmed[i];
+        if (c == '[') {
+          depth++;
+        } else if (c == ']') {
+          depth--;
+          if (depth < 0) return false;
+        } else if (depth == 0 && c.trim().isNotEmpty) {
+          return false;
+        }
+      }
+      return depth == 0;
     }
-    final rows = text
+    final rows = trimmed
         .split(RegExp(r'[\n;]'))
-        .where((row) => row.trim().isNotEmpty)
+        .map((row) => row.trim())
+        .where((row) => row.isNotEmpty)
         .toList();
     if (rows.length < 2) return false;
-    return rows.every(
-      (row) => RegExp(r'^[\s0-9,.;+\-*/^()a-zA-Z]+$').hasMatch(row),
-    );
+    int? columns;
+    for (final row in rows) {
+      final cells = row.contains(',')
+          ? row.split(',').map((cell) => cell.trim()).toList()
+          : row.split(RegExp(r'\s+'));
+      if (cells.length < 2) return false;
+      for (final cell in cells) {
+        if (cell.isEmpty ||
+            !RegExp(r'^[0-9A-Za-z.()+\-*/^]+$').hasMatch(cell) ||
+            !RegExp(r'[0-9A-Za-z]').hasMatch(cell)) {
+          return false;
+        }
+      }
+      columns ??= cells.length;
+      if (cells.length != columns) return false;
+    }
+    return true;
   }
 
   static String _matrixText(String text) {
