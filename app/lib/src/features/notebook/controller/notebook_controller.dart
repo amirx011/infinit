@@ -209,13 +209,13 @@ class NotebookController extends ChangeNotifier {
     cell.state = NotebookCellState.running;
     cell.outputs = [];
     _notify();
-    await _execute(cell, token: token, epoch: epoch);
+    await _executeGuarded(cell, token: token, epoch: epoch);
   }
 
   Future<void> runAll() async {
     if (client == null || _runningAll) return;
     _runningAll = true;
-    _epoch++;
+    final runEpoch = ++_epoch;
     for (final cell in cells) {
       cell.runToken++;
       cell.outputs = [];
@@ -228,18 +228,21 @@ class NotebookController extends ChangeNotifier {
     _notify();
     try {
       for (final cell in List<NotebookCell>.of(cells)) {
-        if (cell.source.trim().isEmpty) continue;
+        if (_disposed || _epoch != runEpoch) break;
+        if (cell.isMarkdown || cell.source.trim().isEmpty) continue;
+        if (document.byId(cell.id) == null) continue;
         cell.runToken++;
         final token = cell.runToken;
-        final epoch = _epoch;
         cell.state = NotebookCellState.running;
         _notify();
-        await _execute(cell, token: token, epoch: epoch);
+        await _executeGuarded(cell, token: token, epoch: runEpoch);
       }
     } finally {
       _runningAll = false;
-      _refreshStale();
-      _notify();
+      if (!_disposed) {
+        _refreshStale();
+        _notify();
+      }
     }
   }
 
@@ -267,6 +270,25 @@ class NotebookController extends ChangeNotifier {
       cell.state = NotebookCellState.idle;
     }
     _notify();
+  }
+
+  Future<void> _executeGuarded(
+    NotebookCell cell, {
+    required int token,
+    required int epoch,
+  }) async {
+    try {
+      await _execute(cell, token: token, epoch: epoch);
+    } catch (error) {
+      if (!_current(cell, token, epoch)) return;
+      _writeError(
+        cell,
+        engineFailureMessage(error, l10n) ?? l10n.t('ui.engine_error'),
+        stamp: session.stamp(),
+        token: token,
+        epoch: epoch,
+      );
+    }
   }
 
   Future<void> _execute(
@@ -342,7 +364,7 @@ class NotebookController extends ChangeNotifier {
     try {
       final result = await kernel.evaluate(
         expression,
-        variable: variableFor(expression),
+        variable: variableFor(expression, defined: env.variables.keys.toSet()),
         lang: l10n.isFa ? 'fa' : 'en',
         env: env,
       );
@@ -393,6 +415,8 @@ class NotebookController extends ChangeNotifier {
     required int token,
     required int epoch,
   }) async {
+    final removed = session.removeCell(cell.id);
+    if (removed.isNotEmpty) _refreshStale();
     final kernel = client;
     if (kernel == null) {
       _writeError(
@@ -427,21 +451,18 @@ class NotebookController extends ChangeNotifier {
       return;
     }
 
-    // A definition that mentions its own name would recurse forever in the
-    // kernel's textual expansion.  The parameter is excluded: `f(f) := f + 1`
-    // is unusual but not recursive.
-    if (definition.name != definition.parameter) {
-      final self = RegExp(r'\b' + RegExp.escape(definition.name) + r'\b');
-      if (self.hasMatch(definition.body)) {
-        _writeError(
-          cell,
-          l10n.t('ui.notebook_recursive_definition'),
-          stamp: session.stamp(),
-          token: token,
-          epoch: epoch,
-        );
-        return;
-      }
+    // A definition that can reach its own name through the current session
+    // would recurse forever in the kernel's textual expansion.  The parameter
+    // is excluded: `f(f) := f + 1` is unusual but not recursive.
+    if (_wouldRecurse(definition)) {
+      _writeError(
+        cell,
+        l10n.t('ui.notebook_recursive_definition'),
+        stamp: session.stamp(),
+        token: token,
+        epoch: epoch,
+      );
+      return;
     }
 
     final parsed = kernel.parseHuman(definition.body, env: session.snapshot());
@@ -570,12 +591,19 @@ class NotebookController extends ChangeNotifier {
   /// the cell.  An unknown reference is an error the reader can fix, not a
   /// silent free symbol.
   ({String text, String? error}) _resolveOut(String source) {
-    final pattern = RegExp(r'Out\s*\[\s*(\d+)\s*\]');
+    final pattern = RegExp(r'\bOut\s*\[\s*(\d+)\s*\]');
     final matches = pattern.allMatches(source).toList();
     if (matches.isEmpty) return (text: source, error: null);
     var text = source;
     for (final match in matches.reversed) {
-      final number = int.parse(match.group(1)!);
+      final rawNum = match.group(1)!;
+      final number = int.tryParse(rawNum);
+      if (number == null || number <= 0) {
+        return (
+          text: source,
+          error: l10n.t('ui.notebook_out_missing', {'n': rawNum}),
+        );
+      }
       NotebookHistoryEntry? entry;
       for (final item in session.history) {
         if (item.executionCount == number) {
@@ -599,6 +627,46 @@ class NotebookController extends ChangeNotifier {
       text = text.replaceRange(match.start, match.end, '($value)');
     }
     return (text: text, error: null);
+  }
+
+  /// Checks whether a pending definition is already reachable from the
+  /// current session dependency graph, catching indirect mutual recursion.
+  bool _wouldRecurse(ParsedDefinition definition) {
+    final env = session.snapshot();
+    final seen = <String>{};
+    final pending = <String>[];
+    void add(String name) {
+      if (name.isEmpty || !seen.add(name)) return;
+      pending.add(name);
+    }
+
+    for (final match in _identifier.allMatches(definition.body)) {
+      final name = match.group(0)!;
+      if (definition.parameter != null && name == definition.parameter) {
+        continue;
+      }
+      add(name);
+    }
+    while (pending.isNotEmpty) {
+      final name = pending.removeLast();
+      if (name == definition.name) return true;
+      final variable = env.variables[name];
+      if (variable != null) {
+        for (final match in _identifier.allMatches(variable)) {
+          add(match.group(0)!);
+        }
+        continue;
+      }
+      final function = env.functions[name];
+      if (function != null) {
+        for (final match in _identifier.allMatches(function.body)) {
+          final identifier = match.group(0)!;
+          if (identifier == function.parameter) continue;
+          add(identifier);
+        }
+      }
+    }
+    return false;
   }
 
   /// The session names a cell reads, with the fingerprint each had when the
@@ -656,9 +724,10 @@ class NotebookController extends ChangeNotifier {
     final kernel = client;
     if (kernel == null) return null;
     try {
+      final env = session.snapshot();
       return await kernel.sample(
         expression,
-        variable: variableFor(expression),
+        variable: variableFor(expression, defined: env.variables.keys.toSet()),
         constants: session.numericVariables(),
       );
     } catch (_) {
@@ -696,9 +765,10 @@ class NotebookController extends ChangeNotifier {
     return null;
   }
 
-  static String variableFor(String text) {
+  static String variableFor(String text, {Set<String> defined = const {}}) {
     for (final variable in const ['x', 't', 'z', 'y']) {
-      if (RegExp('(^|[^a-zA-Z])$variable([^a-zA-Z]|\$)').hasMatch(text)) {
+      if (defined.contains(variable)) continue;
+      if (RegExp(r'\b' + variable + r'\b').hasMatch(text)) {
         return variable;
       }
     }
