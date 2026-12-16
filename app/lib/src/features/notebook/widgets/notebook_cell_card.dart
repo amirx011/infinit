@@ -350,7 +350,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
               children: [
                 if (showEditor)
                   Directionality(
-                    textDirection: TextDirection.ltr,
+                    textDirection: isMarkdown ? l.direction : TextDirection.ltr,
                     child: CallbackShortcuts(
                       bindings: {
                         const SingleActivator(
@@ -380,8 +380,12 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                           maxLines: null,
                           minLines: 1,
                           keyboardType: TextInputType.multiline,
-                          textDirection: TextDirection.ltr,
-                          textAlign: TextAlign.left,
+                          textDirection: isMarkdown
+                              ? l.direction
+                              : TextDirection.ltr,
+                          textAlign: isMarkdown && l.isRtl
+                              ? TextAlign.right
+                              : TextAlign.left,
                           style: isMarkdown
                               ? _mono.copyWith(fontSize: 13.5)
                               : _mono,

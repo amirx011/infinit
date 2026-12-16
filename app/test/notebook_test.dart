@@ -20,12 +20,18 @@ Future<void> _awaitEngine(WidgetTester tester, Finder done) async {
   fail('The native engine did not finish within 5 seconds.');
 }
 
-Widget _page({NativeEngine? engine}) {
+Widget _page({NativeEngine? engine, Locale locale = const Locale('en')}) {
   return MaterialApp(
     theme: buildOdeTheme(dark: false),
-    home: Scaffold(
-      body: SingleChildScrollView(
-        child: NotebookPage(engine: engine, l10n: const L10n(Locale('en'))),
+    locale: locale,
+    home: Directionality(
+      textDirection: locale.languageCode == 'fa'
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      child: Scaffold(
+        body: SingleChildScrollView(
+          child: NotebookPage(engine: engine, l10n: L10n(locale)),
+        ),
       ),
     ),
   );
@@ -82,6 +88,27 @@ void main() {
 
     expect(find.text('Notes'), findsOneWidget);
     expect(find.text('In [ ]'), findsOneWidget);
+  });
+
+  testWidgets('Persian markdown cells follow RTL while code cells stay LTR', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page(locale: const Locale('fa')));
+    await tester.pumpAndSettle();
+
+    final codeField = tester.widget<TextField>(find.byType(TextField).first);
+    expect(codeField.textDirection, TextDirection.ltr);
+    expect(codeField.textAlign, TextAlign.left);
+
+    await tester.tap(find.byTooltip('افزودن سلول مارک‌داون'));
+    await tester.pump();
+
+    final markdownField = tester.widget<TextField>(find.byType(TextField).last);
+    expect(markdownField.textDirection, TextDirection.rtl);
+    expect(markdownField.textAlign, TextAlign.right);
   });
 
   testWidgets('a typed derivative runs in its cell', (tester) async {
