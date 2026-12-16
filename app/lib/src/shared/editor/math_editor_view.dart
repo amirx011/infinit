@@ -288,14 +288,17 @@ class _PaletteKey extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: Theme.of(context).dividerColor),
         ),
-        child: Text(label, style: style),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(label, style: style),
+        ),
       ),
     );
   }

@@ -8,6 +8,8 @@ import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/shared/models/models.dart';
 import 'package:infinit/src/features/settings/pages/settings_page.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
+import 'package:infinit/src/shared/editor/math_editor_controller.dart';
+import 'package:infinit/src/shared/editor/math_editor_view.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
 import 'package:infinit/src/shared/widgets/widgets.dart';
 
@@ -60,6 +62,34 @@ void main() {
     expect(tester, meetsGuideline(labeledTapTargetGuideline));
     semantics.dispose();
   });
+
+  testWidgets(
+    'the 2D math editor palette meets the phone tap-target guideline',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      _phone(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: MathEditorView(controller: MathEditorController()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(tester, meetsGuideline(androidTapTargetGuideline));
+      // Keys must wrap inline as a compact palette, not stretch one per row.
+      expect(
+        tester.getTopLeft(find.text('7')).dy,
+        tester.getTopLeft(find.text('8')).dy,
+      );
+      expect(tester.getSize(find.text('7')).width, lessThan(64));
+      semantics.dispose();
+    },
+  );
 
   testWidgets('a formula has a spoken alternative', (tester) async {
     final semantics = tester.ensureSemantics();
