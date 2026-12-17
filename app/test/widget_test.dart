@@ -2052,7 +2052,7 @@ void main() {
     expect(find.text('Error shrinks when the step is halved'), findsOneWidget);
   });
 
-  testWidgets('the drawer searches modules before the notebook', (
+  testWidgets('the drawer puts Notebook before the module search', (
     tester,
   ) async {
     final settings = await _settings();
@@ -2069,7 +2069,7 @@ void main() {
     final notebook = tester.getTopLeft(
       find.descendant(of: drawer, matching: find.text('Notebook')),
     );
-    expect(search.dy, lessThan(notebook.dy));
+    expect(notebook.dy, lessThan(search.dy));
   });
 
   testWidgets('a module bookmark is listed under favorites', (tester) async {

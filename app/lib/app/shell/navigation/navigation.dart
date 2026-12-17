@@ -196,7 +196,7 @@ class _AppDrawer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 18, 10, 16),
+              padding: const EdgeInsetsDirectional.fromSTEB(18, 12, 8, 10),
               child: Row(
                 children: [
                   Expanded(
@@ -207,8 +207,8 @@ class _AppDrawer extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const InfinitMark(size: 38),
-                            const SizedBox(width: 12),
+                            const InfinitMark(size: 32),
+                            const SizedBox(width: 10),
                             Flexible(
                               child: Text(
                                 'infinit',
@@ -217,7 +217,7 @@ class _AppDrawer extends StatelessWidget {
                                 style: Theme.of(context).textTheme.titleMedium
                                     ?.copyWith(
                                       fontFamily: 'SpaceGrotesk',
-                                      fontSize: 18,
+                                      fontSize: 17,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: -0.3,
                                     ),
@@ -231,7 +231,8 @@ class _AppDrawer extends StatelessWidget {
                   IconButton(
                     tooltip: l10n.t('ui.close_menu'),
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close_rounded, size: 20, color: c.muted),
+                    icon: Icon(Icons.close_rounded, size: 18, color: c.muted),
+                    visualDensity: VisualDensity.compact,
                   ),
                 ],
               ),

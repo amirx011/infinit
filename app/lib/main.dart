@@ -1172,7 +1172,7 @@ class HomeScreenState extends State<HomeScreen> {
                                 Padding(
                                   padding: const EdgeInsets.fromLTRB(
                                     24,
-                                    20,
+                                    14,
                                     24,
                                     0,
                                   ),
