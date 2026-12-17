@@ -546,17 +546,9 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                                       style: isMarkdown
                                           ? _mono.copyWith(fontSize: 13.5)
                                           : _mono,
-                                      decoration: InputDecoration(
+                                      decoration: const InputDecoration(
                                         border: InputBorder.none,
                                         isDense: true,
-                                        hintText: l.t(
-                                          isMarkdown
-                                              ? 'ui.notebook_markdown_hint'
-                                              : 'ui.notebook_cell_hint',
-                                        ),
-                                        hintStyle: _mono.copyWith(
-                                          color: c.muted,
-                                        ),
                                       ),
                                       onChanged: _onChanged,
                                     ),

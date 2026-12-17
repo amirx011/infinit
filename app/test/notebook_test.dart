@@ -72,6 +72,7 @@ void main() {
         .toList();
     expect(fields, hasLength(1));
     expect(fields.single, isEmpty);
+    expect(find.textContaining('Type one math expression'), findsNothing);
     expect(find.text('Run all'), findsOneWidget);
     expect(find.text('Clear outputs'), findsOneWidget);
     expect(find.text('In [ ]'), findsOneWidget);
