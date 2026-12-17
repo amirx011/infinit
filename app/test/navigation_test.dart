@@ -60,6 +60,53 @@ void main() {
     }
   });
 
+  testWidgets(
+    'the drawer puts Notebook after Home and drops integral and series shortcuts',
+    (tester) async {
+      _phone(tester);
+      final settings = await _settings();
+      await tester.pumpWidget(InfinitApp(settings: settings));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      await tester.tap(find.byTooltip('Open menu'));
+      await tester.pumpAndSettle();
+      final drawer = find.byType(Drawer);
+      double top(String label) => tester
+          .getTopLeft(
+            find.descendant(of: drawer, matching: find.text(label)),
+          )
+          .dy;
+
+      expect(top('Home'), lessThan(top('Notebook')));
+      expect(top('Notebook'), lessThan(top('Search modules')));
+      expect(
+        find.descendant(
+          of: drawer,
+          matching: find.text('Integrals & series'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: drawer,
+          matching: find.text('Series & convergence'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: drawer,
+          matching: find.text('Differential equations'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: drawer, matching: find.text('Calculus')),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('a 320 dp phone keeps the drawer inside the screen', (
     tester,
   ) async {

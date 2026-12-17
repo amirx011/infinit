@@ -250,6 +250,12 @@ class _AppDrawer extends StatelessWidget {
                       onTap: () => onSelected(0),
                     ),
                     _DrawerTile(
+                      icon: Icons.menu_book_outlined,
+                      label: l10n.t('ui.notebook'),
+                      selected: _at(kNotebookPage),
+                      onTap: () => onSelected(kNotebookPage),
+                    ),
+                    _DrawerTile(
                       icon: Icons.search_rounded,
                       label: l10n.t('ui.search_modules'),
                       hint: _isMobilePlatform ? null : 'Ctrl K',
@@ -316,18 +322,6 @@ class _AppDrawer extends StatelessWidget {
                     _quick(context, 1, Icons.grid_on_rounded, 'ui.area.linalg'),
                     _quick(
                       context,
-                      kApplicationsHomePage,
-                      Icons.timeline_rounded,
-                      'ui.area.applications',
-                    ),
-                    _quick(
-                      context,
-                      kSeriesHomePage,
-                      Icons.multiline_chart_rounded,
-                      'ui.series_convergence',
-                    ),
-                    _quick(
-                      context,
                       kGeometryHomePage,
                       Icons.join_inner_rounded,
                       'ui.area.geometry',
@@ -343,12 +337,6 @@ class _AppDrawer extends StatelessWidget {
                       kProbabilityHomePage,
                       Icons.insights_rounded,
                       'ui.area.probability',
-                    ),
-                    _DrawerTile(
-                      icon: Icons.menu_book_outlined,
-                      label: l10n.t('ui.notebook'),
-                      selected: _at(kNotebookPage),
-                      onTap: () => onSelected(kNotebookPage),
                     ),
                     if (_isMobilePlatform) ...[
                       Padding(
