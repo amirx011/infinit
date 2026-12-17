@@ -19,33 +19,102 @@ String notebookToMarkdown(NotebookDocument document, {required String title}) {
     out.writeln('# $heading');
   }
   for (final cell in document.cells) {
-    final source = cell.source.trim();
-    if (source.isEmpty) continue;
+    if (cell.source.trim().isEmpty) continue;
     out.writeln();
-    if (cell.isMarkdown) {
-      out.writeln(source);
-      continue;
-    }
-    out.writeln('```infinit');
+    _writeMarkdownCell(out, cell);
+  }
+  final text = out.toString().trimRight();
+  return text.isEmpty ? '' : '$text\n';
+}
+
+/// Markdown for one cell: markdown cells stay as written, code cells become a
+/// fenced block followed by their outputs.
+String notebookCellToMarkdown(NotebookCell cell) {
+  final out = StringBuffer();
+  _writeMarkdownCell(out, cell);
+  final text = out.toString().trimRight();
+  return text.isEmpty ? '' : '$text\n';
+}
+
+void _writeMarkdownCell(StringBuffer out, NotebookCell cell) {
+  final source = cell.source.trim();
+  if (source.isEmpty) return;
+  if (cell.isMarkdown) {
     out.writeln(source);
-    out.writeln('```');
-    if (cell.outputs.isEmpty) continue;
-    out.writeln();
+    return;
+  }
+  out.writeln('```infinit');
+  out.writeln(source);
+  out.writeln('```');
+  if (cell.outputs.isEmpty) return;
+  out.writeln();
+  final prompt = cell.executionCount == null ? '' : ' [${cell.executionCount}]';
+  out.writeln('**Out$prompt**');
+  out.writeln();
+  for (final output in cell.outputs) {
+    switch (output.kind) {
+      case NotebookOutputKind.result:
+        _markdownResult(out, output.result);
+      case NotebookOutputKind.error:
+        out.writeln('> **Error:** ${output.text}');
+      case NotebookOutputKind.definition:
+        out.writeln('> ${output.text}');
+      case NotebookOutputKind.note:
+        out.writeln('> ${output.text}');
+    }
+  }
+}
+
+/// Pretty-printed JSON for one cell, matching the cell entry inside a
+/// notebook export.
+String notebookCellToJson(NotebookCell cell) =>
+    const JsonEncoder.withIndent(' ').convert(cell.toJson());
+
+/// Plain-text download of one cell: its source followed by readable outputs
+/// without Markdown fences or LaTeX delimiters.
+String notebookCellToText(NotebookCell cell) {
+  final out = StringBuffer();
+  final source = cell.source.trim();
+  if (source.isNotEmpty) out.writeln(source);
+  if (!cell.isMarkdown) {
     final prompt = cell.executionCount == null
         ? ''
         : ' [${cell.executionCount}]';
-    out.writeln('**Out$prompt**');
-    out.writeln();
     for (final output in cell.outputs) {
       switch (output.kind) {
         case NotebookOutputKind.result:
-          _markdownResult(out, output.result);
+          final result = output.result;
+          if (result == null) continue;
+          out.writeln();
+          if (!result.ok) {
+            out.writeln('Error: ${result.error}');
+            continue;
+          }
+          final answer = result.solutionSet.isNotEmpty
+              ? result.solutionSet
+              : (result.resultLatex.isNotEmpty
+                    ? result.resultLatex
+                    : result.resultExpr);
+          out.writeln('Out$prompt:');
+          if (answer.trim().isNotEmpty) out.writeln(answer.trim());
+          for (final step in result.steps) {
+            final latex = step.latex.trim();
+            final note = step.note.trim();
+            if (latex.isEmpty && note.isEmpty) continue;
+            out.writeln(
+              [
+                if (latex.isNotEmpty) latex,
+                if (note.isNotEmpty) note,
+              ].join(' — '),
+            );
+          }
         case NotebookOutputKind.error:
-          out.writeln('> **Error:** ${output.text}');
+          out.writeln();
+          out.writeln('Error: ${output.text}');
         case NotebookOutputKind.definition:
-          out.writeln('> ${output.text}');
         case NotebookOutputKind.note:
-          out.writeln('> ${output.text}');
+          out.writeln();
+          out.writeln(output.text);
       }
     }
   }

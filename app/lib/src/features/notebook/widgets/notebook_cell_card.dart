@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,8 @@ import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../controller/notebook_controller.dart';
+import '../data/notebook_export.dart';
+import '../data/notebook_export_saver.dart';
 import '../model/notebook_document.dart';
 import 'notebook_markdown.dart';
 import 'notebook_result_view.dart';
@@ -18,7 +21,17 @@ import 'notebook_result_view.dart';
 /// One code cell: editor, live preview, ambiguity chips, templates and the
 /// kernel-native output.  All durable state lives in the controller; the text
 /// controller and focus node here are view state keyed by the cell id.
-enum _CellMenu { code, markdown, moveUp, moveDown, duplicate, delete }
+enum _CellMenu {
+  code,
+  markdown,
+  moveUp,
+  moveDown,
+  duplicate,
+  downloadMarkdown,
+  downloadJson,
+  downloadText,
+  delete,
+}
 
 class NotebookCellCard extends StatefulWidget {
   const NotebookCellCard({
@@ -438,6 +451,20 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                       value: _CellMenu.duplicate,
                       child: Text(l.t('ui.notebook_duplicate')),
                     ),
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: _CellMenu.downloadMarkdown,
+                      child: Text(l.t('ui.cell_download_md')),
+                    ),
+                    PopupMenuItem(
+                      value: _CellMenu.downloadJson,
+                      child: Text(l.t('ui.cell_download_json')),
+                    ),
+                    PopupMenuItem(
+                      value: _CellMenu.downloadText,
+                      child: Text(l.t('ui.cell_download_txt')),
+                    ),
+                    const PopupMenuDivider(),
                     PopupMenuItem(
                       value: _CellMenu.delete,
                       enabled: widget.canDelete,
@@ -732,6 +759,15 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
       case _CellMenu.duplicate:
         widget.controller.duplicateCellAfter(widget.cell.id);
         return;
+      case _CellMenu.downloadMarkdown:
+        unawaited(_downloadCell(_CellDownload.markdown));
+        return;
+      case _CellMenu.downloadJson:
+        unawaited(_downloadCell(_CellDownload.json));
+        return;
+      case _CellMenu.downloadText:
+        unawaited(_downloadCell(_CellDownload.text));
+        return;
       case _CellMenu.delete:
         if (!widget.canDelete) return;
         if (widget.onDelete != null) {
@@ -742,7 +778,54 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
         return;
     }
   }
+
+  Future<void> _downloadCell(_CellDownload format) async {
+    final cell = widget.cell;
+    final l = widget.l10n;
+    final index = widget.controller.cells.indexWhere(
+      (item) => item.id == cell.id,
+    );
+    final stem = 'cell-${index < 0 ? 1 : index + 1}';
+    final (extension, mimeType, content, typeGroup) = switch (format) {
+      _CellDownload.markdown => (
+        'md',
+        'text/markdown',
+        notebookCellToMarkdown(cell),
+        kMarkdownExportType,
+      ),
+      _CellDownload.json => (
+        'json',
+        'application/json',
+        notebookCellToJson(cell),
+        kJsonExportType,
+      ),
+      _CellDownload.text => (
+        'txt',
+        'text/plain',
+        notebookCellToText(cell),
+        kTextExportType,
+      ),
+    };
+    try {
+      final saved = await saveNotebookExportFile(
+        fileName: '$stem.$extension',
+        mimeType: mimeType,
+        bytes: Uint8List.fromList(utf8.encode(content)),
+        typeGroup: typeGroup,
+      );
+      if (saved == null || !mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${l.t('ui.cell_exported')}\n$saved')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l.t('ui.cell_export_failed'))));
+    }
+  }
 }
+
+enum _CellDownload { markdown, json, text }
 
 class _Output extends StatelessWidget {
   const _Output({

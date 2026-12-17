@@ -3865,5 +3865,10 @@
  "nav.group.linalg.dense_numeric": "Dichte Numerik",
  "nav.group.linalg.sparse": "Groß und dünnbesetzt",
  "step.note.result": "Das Endergebnis. Das Zertifikat unten leitet es unabhängig aus den Eingaben erneut her.",
- "step.note.solve_the_linear_equation": "Die Rückeinsetzung liefert nun den Unbekanntenvektor. Setze ihn in die ursprünglichen Gleichungen ein, um die Lösung zu zertifizieren."
+ "step.note.solve_the_linear_equation": "Die Rückeinsetzung liefert nun den Unbekanntenvektor. Setze ihn in die ursprünglichen Gleichungen ein, um die Lösung zu zertifizieren.",
+ "ui.cell_download_md": "Als Markdown herunterladen (.md)",
+ "ui.cell_download_json": "Als JSON herunterladen (.json)",
+ "ui.cell_download_txt": "Als Text herunterladen (.txt)",
+ "ui.cell_exported": "Zelle heruntergeladen.",
+ "ui.cell_export_failed": "Die Zelle konnte nicht heruntergeladen werden."
 }

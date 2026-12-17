@@ -5787,5 +5787,10 @@
  "nav.group.linalg.dense_numeric": "عددی متراکم",
  "nav.group.linalg.sparse": "بزرگ و تنک",
  "step.note.result": "نتیجهٔ نهایی. گواه زیر آن را مستقلاً از روی ورودی‌ها بازسازی می‌کند.",
- "step.note.solve_the_linear_equation": "اکنون جایگذاری معکوس بردار مجهول را می‌دهد. آن را در معادلات اصلی جایگذاری کن تا جواب تأیید شود."
+ "step.note.solve_the_linear_equation": "اکنون جایگذاری معکوس بردار مجهول را می‌دهد. آن را در معادلات اصلی جایگذاری کن تا جواب تأیید شود.",
+ "ui.cell_download_md": "دانلود با قالب Markdown (md)",
+ "ui.cell_download_json": "دانلود با قالب JSON (json)",
+ "ui.cell_download_txt": "دانلود با قالب متن ساده (txt)",
+ "ui.cell_exported": "سلول دانلود شد.",
+ "ui.cell_export_failed": "دانلود سلول انجام نشد."
 }

@@ -1113,6 +1113,54 @@ void main() {
     expect(markdown, contains('> a + 1'));
   });
 
+  test('single-cell Markdown, JSON and text exports stay self-contained', () {
+    final document = NotebookDocument.empty();
+    final note = document.cells.first;
+    document.setSource(note, '# Notes\n\nUse \$x^2\$.');
+    document.setKind(note, NotebookCellKind.markdown);
+    expect(notebookCellToMarkdown(note), '# Notes\n\nUse \$x^2\$.\n');
+    expect(notebookCellToText(note), '# Notes\n\nUse \$x^2\$.\n');
+    expect(notebookCellToJson(note), contains('"cell_type": "markdown"'));
+
+    final code = _add(document, 'a + 1');
+    code.executionCount = 4;
+    code.outputs = [
+      NotebookOutput.result(
+        KernelResult.parse(
+          jsonEncode({
+            'ok': true,
+            'result_expr': 'a + 1',
+            'result_latex': 'a + 1',
+            'steps': [
+              {
+                'title': 'Simplify',
+                'latex': 'a + 1 = 1 + a',
+                'note': 'Commutativity',
+                'rule_id': 'r1',
+              },
+            ],
+          }),
+        ),
+      ),
+    ];
+    final markdown = notebookCellToMarkdown(code);
+    expect(markdown, contains('```infinit\na + 1\n```'));
+    expect(markdown, contains('**Out [4]**'));
+    expect(markdown, contains('> a + 1'));
+
+    final text = notebookCellToText(code);
+    expect(text, contains('a + 1'));
+    expect(text, contains('Out [4]:'));
+    expect(text, contains('a + 1 = 1 + a — Commutativity'));
+    expect(text, isNot(contains('```')));
+
+    final json = jsonDecode(notebookCellToJson(code)) as Map<String, dynamic>;
+    expect(json['cell_type'], 'code');
+    expect(json['source'], 'a + 1');
+    expect(json['execution_count'], 4);
+    expect(json['outputs'], hasLength(1));
+  });
+
   test('a kernel result keeps set, roots and rule ids', () {
     final result = KernelResult.parse(
       jsonEncode({

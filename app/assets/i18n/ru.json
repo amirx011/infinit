@@ -3865,5 +3865,10 @@
  "nav.group.linalg.dense_numeric": "Плотная численная",
  "nav.group.linalg.sparse": "Большие и разреженные",
  "step.note.result": "Итоговый результат. Сертификат ниже независимо выводит его заново из входных данных.",
- "step.note.solve_the_linear_equation": "Обратная подстановка теперь даёт вектор неизвестных. Подставьте его в исходные уравнения, чтобы подтвердить решение."
+ "step.note.solve_the_linear_equation": "Обратная подстановка теперь даёт вектор неизвестных. Подставьте его в исходные уравнения, чтобы подтвердить решение.",
+ "ui.cell_download_md": "Скачать как Markdown (.md)",
+ "ui.cell_download_json": "Скачать как JSON (.json)",
+ "ui.cell_download_txt": "Скачать как текст (.txt)",
+ "ui.cell_exported": "Ячейка скачана.",
+ "ui.cell_export_failed": "Не удалось скачать ячейку."
 }

@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/design.dart';
@@ -15,6 +14,7 @@ import '../controller/notebook_controller.dart';
 import '../controller/notebook_workspace.dart';
 import '../data/kernel_client.dart';
 import '../data/notebook_export.dart';
+import '../data/notebook_export_saver.dart';
 import '../data/notebook_store.dart';
 import '../data/notebook_templates.dart';
 import '../model/notebook_document.dart';
@@ -430,10 +430,6 @@ class _NotebookPageState extends State<NotebookPage> {
         '${two(time.hour)}:${two(time.minute)}';
   }
 
-  static const MethodChannel _exportChannel = MethodChannel(
-    'ir.infinit/settings',
-  );
-
   String _exportName() {
     final raw = (_workspace.savedName ?? widget.l10n.t('ui.notebook_untitled'))
         .trim();
@@ -441,49 +437,17 @@ class _NotebookPageState extends State<NotebookPage> {
     return cleaned.isEmpty ? 'notebook' : cleaned;
   }
 
-  /// Writes export bytes to a chosen path on desktop and to the device's
-  /// Downloads folder on Android, where file_selector has no save dialog.
-  /// Returns the visible location, or null when the user cancels.
   Future<String?> _saveExport({
     required String fileName,
     required String mimeType,
     required Uint8List bytes,
     required XTypeGroup typeGroup,
-  }) async {
-    if (Platform.isAndroid) {
-      final directory = await _exportChannel.invokeMethod<String>('files_dir');
-      if (directory == null || directory.isEmpty) {
-        throw StateError('files_dir is unavailable');
-      }
-      final staging = Directory('$directory/exports');
-      await staging.create(recursive: true);
-      final temp = File('${staging.path}/$fileName');
-      await temp.writeAsBytes(bytes, flush: true);
-      try {
-        final saved = await _exportChannel.invokeMethod<String>('save_export', {
-          'path': temp.path,
-          'name': fileName,
-          'mime': mimeType,
-        });
-        if (saved == null || saved.isEmpty) {
-          throw StateError('save_export failed');
-        }
-        return saved;
-      } finally {
-        try {
-          if (await temp.exists()) await temp.delete();
-        } catch (_) {}
-      }
-    }
-    final location = await getSaveLocation(
-      suggestedName: fileName,
-      acceptedTypeGroups: [typeGroup],
-    );
-    if (location == null) return null;
-    final file = XFile.fromData(bytes, mimeType: mimeType, name: fileName);
-    await file.saveTo(location.path);
-    return location.path;
-  }
+  }) => saveNotebookExportFile(
+    fileName: fileName,
+    mimeType: mimeType,
+    bytes: bytes,
+    typeGroup: typeGroup,
+  );
 
   void _showExported(String message, String path) {
     if (!mounted) return;

@@ -91,6 +91,30 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('the cell menu offers Markdown, JSON and text downloads', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Download as Markdown (.md)'), findsOneWidget);
+    expect(find.text('Download as JSON (.json)'), findsOneWidget);
+    expect(find.text('Download as text (.txt)'), findsOneWidget);
+
+    // Without a registered file-save plugin the failure is reported instead of
+    // escaping as an unhandled async error.
+    await tester.tap(find.text('Download as JSON (.json)'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('The cell could not be downloaded.'), findsOneWidget);
+  });
+
   testWidgets('the file menu can start a notebook from a template', (
     tester,
   ) async {

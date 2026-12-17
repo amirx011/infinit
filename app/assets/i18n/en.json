@@ -5787,5 +5787,10 @@
  "nav.group.linalg.dense_numeric": "Dense numerical",
  "nav.group.linalg.sparse": "Large and sparse",
  "step.note.result": "The final result. The certificate below re-derives it independently from the inputs.",
- "step.note.solve_the_linear_equation": "Back-substitution now yields the unknown vector. Substitute it into the original equations to certify the solution."
+ "step.note.solve_the_linear_equation": "Back-substitution now yields the unknown vector. Substitute it into the original equations to certify the solution.",
+ "ui.cell_download_md": "Download as Markdown (.md)",
+ "ui.cell_download_json": "Download as JSON (.json)",
+ "ui.cell_download_txt": "Download as text (.txt)",
+ "ui.cell_exported": "Cell downloaded.",
+ "ui.cell_export_failed": "The cell could not be downloaded."
 }

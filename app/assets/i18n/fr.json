@@ -3865,5 +3865,10 @@
  "nav.group.linalg.dense_numeric": "Numérique dense",
  "nav.group.linalg.sparse": "Grand et creux",
  "step.note.result": "Le résultat final. Le certificat ci-dessous le redérive indépendamment à partir des entrées.",
- "step.note.solve_the_linear_equation": "La remontée fournit maintenant le vecteur des inconnues. Substituez-le dans les équations d'origine pour certifier la solution."
+ "step.note.solve_the_linear_equation": "La remontée fournit maintenant le vecteur des inconnues. Substituez-le dans les équations d'origine pour certifier la solution.",
+ "ui.cell_download_md": "Télécharger en Markdown (.md)",
+ "ui.cell_download_json": "Télécharger en JSON (.json)",
+ "ui.cell_download_txt": "Télécharger en texte brut (.txt)",
+ "ui.cell_exported": "Cellule téléchargée.",
+ "ui.cell_export_failed": "Impossible de télécharger la cellule."
 }

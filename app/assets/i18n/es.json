@@ -3865,5 +3865,10 @@
  "nav.group.linalg.dense_numeric": "Numérico denso",
  "nav.group.linalg.sparse": "Grande y disperso",
  "step.note.result": "El resultado final. El certificado siguiente lo vuelve a deducir de forma independiente a partir de las entradas.",
- "step.note.solve_the_linear_equation": "La sustitución hacia atrás produce ahora el vector de incógnitas. Sustitúyelo en las ecuaciones originales para certificar la solución."
+ "step.note.solve_the_linear_equation": "La sustitución hacia atrás produce ahora el vector de incógnitas. Sustitúyelo en las ecuaciones originales para certificar la solución.",
+ "ui.cell_download_md": "Descargar como Markdown (.md)",
+ "ui.cell_download_json": "Descargar como JSON (.json)",
+ "ui.cell_download_txt": "Descargar como texto (.txt)",
+ "ui.cell_exported": "Celda descargada.",
+ "ui.cell_export_failed": "No se pudo descargar la celda."
 }
