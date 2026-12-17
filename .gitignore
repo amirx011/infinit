@@ -85,3 +85,9 @@ infinit-things/
 # the public repository.
 reports/REFERENCES.md
 reports/reference_intake.md
+
+# Generated store and contact-sheet images; rebuild with scripts/common/make_*.py
+/docs/store/myket/screenshots/
+/docs/store/myket/icon/
+/docs/store/myket/banner/
+/docs/ui/screenshots/
