@@ -27,16 +27,27 @@ Future<void> _awaitEngine(WidgetTester tester, Finder done) async {
   fail('The native engine did not finish within 5 seconds.');
 }
 
-Widget _page({NativeEngine? engine, Locale locale = const Locale('en')}) {
+Widget _page({
+  NativeEngine? engine,
+  Locale locale = const Locale('en'),
+  bool accessibleNavigation = false,
+}) {
   return MaterialApp(
     theme: buildOdeTheme(dark: false),
     locale: locale,
-    home: Directionality(
-      textDirection: locale.languageCode == 'fa'
-          ? TextDirection.rtl
-          : TextDirection.ltr,
-      child: Scaffold(
-        body: NotebookPage(engine: engine, l10n: L10n(locale)),
+    home: Builder(
+      builder: (context) => MediaQuery(
+        data: accessibleNavigation
+            ? MediaQuery.of(context).copyWith(accessibleNavigation: true)
+            : MediaQuery.of(context),
+        child: Directionality(
+          textDirection: locale.languageCode == 'fa'
+              ? TextDirection.rtl
+              : TextDirection.ltr,
+          child: Scaffold(
+            body: NotebookPage(engine: engine, l10n: L10n(locale)),
+          ),
+        ),
       ),
     ),
   );
@@ -113,6 +124,36 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('The cell could not be downloaded.'), findsOneWidget);
+  });
+
+  testWidgets('the delete snackbar leaves after five seconds with TalkBack', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page(accessibleNavigation: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a cell').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_vert_rounded).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cell removed.'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(SnackBar), matching: find.text('Undo')),
+      findsOneWidget,
+    );
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('Cell removed.'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Cell removed.'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('the file menu can start a notebook from a template', (

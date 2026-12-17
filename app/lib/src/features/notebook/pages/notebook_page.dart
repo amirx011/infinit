@@ -99,6 +99,7 @@ class _NotebookPageState extends State<NotebookPage> {
   late final bool _ownsWorkspace;
   late final ScrollController _internalScroll;
   bool _railOpen = false;
+  Timer? _undoSnackBarTimer;
 
   ScrollController get _scroll => widget.scrollController ?? _internalScroll;
 
@@ -167,6 +168,7 @@ class _NotebookPageState extends State<NotebookPage> {
 
   @override
   void dispose() {
+    _undoSnackBarTimer?.cancel();
     if (_ownsWorkspace) _workspace.dispose();
     _internalScroll.dispose();
     super.dispose();
@@ -203,8 +205,9 @@ class _NotebookPageState extends State<NotebookPage> {
     if (!mounted || !_controller.hasUndo) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
+    final shown = messenger.showSnackBar(
       SnackBar(
+        duration: const Duration(seconds: 5),
         content: Text(
           l.t(
             hadDefinitions
@@ -218,6 +221,10 @@ class _NotebookPageState extends State<NotebookPage> {
         ),
       ),
     );
+    // A SnackBar with an action never times out while TalkBack/VoiceOver is
+    // active, so close it on a fixed timer instead of relying on duration.
+    _undoSnackBarTimer?.cancel();
+    _undoSnackBarTimer = Timer(const Duration(seconds: 5), shown.close);
   }
 
   bool get _hasContent =>
