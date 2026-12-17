@@ -196,6 +196,7 @@ class _HomePage extends StatelessWidget {
     required this.onOpen,
     required this.onScan,
     required this.onSaved,
+    this.onStudySite,
   });
 
   final L10n l10n;
@@ -208,12 +209,14 @@ class _HomePage extends StatelessWidget {
   onOpen;
   final ValueChanged<ScanSource> onScan;
   final VoidCallback onSaved;
+  final VoidCallback? onStudySite;
 
   @override
   Widget build(BuildContext context) {
     final l = l10n;
     final settings = SettingsScope.of(context);
     final hasLibrary = settings.favorites.isNotEmpty;
+    final desktop = !_isMobilePlatform;
     // The notebook is the home workspace: the first cell is ready to type in
     // without opening a separate screen first.  The sections below it ride in
     // the notebook's own scroll view so its toolbar can pin and cells can
@@ -250,7 +253,496 @@ class _HomePage extends StatelessWidget {
         SectionLabel(l.t('ui.areas'), icon: Icons.grid_view_rounded),
         const SizedBox(height: 12),
         _Areas(l10n: l, onOpen: onOpen),
+        if (desktop) ...[
+          const SizedBox(height: 28),
+          _HomeToolsSection(l10n: l, onOpen: (page) => onOpen(page)),
+          const SizedBox(height: 28),
+          _HomeNumericalSection(l10n: l, onOpen: (page) => onOpen(page)),
+          const SizedBox(height: 28),
+          _HomeVisual3dSection(l10n: l, onOpen: (page) => onOpen(page)),
+          if (onStudySite != null) ...[
+            const SizedBox(height: 28),
+            _HomeStudyCard(l10n: l, onTap: onStudySite!),
+          ],
+        ],
       ],
+    );
+  }
+}
+
+/// A focused advanced tool that opens one real workbench.  The same catalog
+/// feeds the desktop home list and the mobile drawer menu.
+class _MathTool {
+  const _MathTool(this.icon, this.page, this.titleKey, this.blurbKey);
+
+  final IconData icon;
+  final int page;
+  final String titleKey;
+  final String blurbKey;
+}
+
+const _mathTools = <_MathTool>[
+  _MathTool(
+    Icons.swap_horiz_rounded,
+    37,
+    'ui.tool.laplace.title',
+    'ui.tool.laplace.blurb',
+  ),
+  _MathTool(
+    Icons.timeline_rounded,
+    29,
+    'ui.tool.systems.title',
+    'ui.tool.systems.blurb',
+  ),
+  _MathTool(
+    Icons.show_chart_rounded,
+    43,
+    'ui.tool.numerical.title',
+    'ui.tool.numerical.blurb',
+  ),
+  _MathTool(
+    Icons.grid_on_rounded,
+    149,
+    'ui.tool.svd.title',
+    'ui.tool.svd.blurb',
+  ),
+  _MathTool(
+    Icons.account_tree_rounded,
+    291,
+    'ui.tool.sparse.title',
+    'ui.tool.sparse.blurb',
+  ),
+  _MathTool(
+    Icons.graphic_eq_rounded,
+    40,
+    'ui.tool.fourier.title',
+    'ui.tool.fourier.blurb',
+  ),
+  _MathTool(
+    Icons.thermostat_rounded,
+    58,
+    'ui.tool.pde.title',
+    'ui.tool.pde.blurb',
+  ),
+  _MathTool(
+    Icons.calculate_rounded,
+    259,
+    'ui.tool.number.title',
+    'ui.tool.number.blurb',
+  ),
+  _MathTool(
+    Icons.insights_rounded,
+    241,
+    'ui.tool.stats.title',
+    'ui.tool.stats.blurb',
+  ),
+];
+
+/// Desktop-only home list of advanced tools, presented as plugin rows so the
+/// tools read as one installable toolset rather than another menu tree.
+class _HomeToolsSection extends StatelessWidget {
+  const _HomeToolsSection({required this.l10n, required this.onOpen});
+
+  final L10n l10n;
+  final ValueChanged<int> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tones = <Color>[
+      c.accent,
+      c.success,
+      c.warning,
+      c.creative,
+      c.accentAlt,
+      c.info,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionLabel(l10n.t('ui.home.tools'), icon: Icons.extension_rounded),
+        const SizedBox(height: 12),
+        Container(
+          key: const ValueKey('home-tools'),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(OdeRadius.lg),
+            border: Border.all(color: c.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < _mathTools.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: c.line),
+                _HomeToolRow(
+                  tool: _mathTools[i],
+                  tone: tones[i % tones.length],
+                  title: l10n.t(_mathTools[i].titleKey),
+                  blurb: l10n.t(_mathTools[i].blurbKey),
+                  onTap: () => onOpen(_mathTools[i].page),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeToolRow extends StatelessWidget {
+  const _HomeToolRow({
+    required this.tool,
+    required this.tone,
+    required this.title,
+    required this.blurb,
+    required this.onTap,
+  });
+
+  final _MathTool tool;
+  final Color tone;
+  final String title;
+  final String blurb;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final body = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: tone.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: tone.withValues(alpha: 0.32)),
+                ),
+                child: Icon(tool.icon, size: 21, color: tone),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: body.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      blurb,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: body.bodySmall?.copyWith(
+                        color: c.muted,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                rtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+                size: 17,
+                color: c.muted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeCardGrid extends StatelessWidget {
+  const _HomeCardGrid({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final columns = width >= 900 ? 3 : (width < 420 ? 1 : 2);
+        const gap = 10.0;
+        final itemWidth = (width - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final child in children)
+              SizedBox(width: itemWidth, child: child),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _HomeMiniCard extends StatelessWidget {
+  const _HomeMiniCard({
+    required this.icon,
+    required this.tone,
+    required this.title,
+    required this.onTap,
+    this.blurb,
+  });
+
+  final IconData icon;
+  final Color tone;
+  final String title;
+  final String? blurb;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final body = Theme.of(context).textTheme;
+    return _HoverSurface(
+      onTap: onTap,
+      radius: 16,
+      childBuilder: (context, hovered) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: tone.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: tone.withValues(alpha: 0.3)),
+                ),
+                child: Icon(icon, size: 19, color: tone),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: body.titleSmall?.copyWith(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                        color: hovered ? c.accent : c.text,
+                      ),
+                    ),
+                    if (blurb != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        blurb!,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: body.bodySmall?.copyWith(
+                          color: c.muted,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeNumericalSection extends StatelessWidget {
+  const _HomeNumericalSection({required this.l10n, required this.onOpen});
+
+  final L10n l10n;
+  final ValueChanged<int> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final methods = <(IconData, Color, int, String)>[
+      (Icons.show_chart_rounded, c.accent, 42, 'topic.euler.title'),
+      (Icons.trending_up_rounded, c.success, 65, 'topic.heun.title'),
+      (Icons.timeline_rounded, c.info, 43, 'topic.rk4.title'),
+      (
+        Icons.stacked_line_chart_rounded,
+        c.creative,
+        44,
+        'topic.multistep.title',
+      ),
+      (Icons.speed_rounded, c.warning, 45, 'topic.error_convergence.title'),
+    ];
+    return Column(
+      key: const ValueKey('home-numerical'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionLabel(
+          l10n.t('ui.home.numerical'),
+          icon: Icons.functions_rounded,
+        ),
+        const SizedBox(height: 12),
+        _HomeCardGrid(
+          children: [
+            for (final method in methods)
+              _HomeMiniCard(
+                icon: method.$1,
+                tone: method.$2,
+                title: l10n.t(method.$4),
+                onTap: () => onOpen(method.$3),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeVisual3dSection extends StatelessWidget {
+  const _HomeVisual3dSection({required this.l10n, required this.onOpen});
+
+  final L10n l10n;
+  final ValueChanged<int> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final cards = <(IconData, Color, int, String, String)>[
+      (
+        Icons.grid_3x3_rounded,
+        c.accent,
+        kParamSurfacePage,
+        'ui.home.visual3d.param.title',
+        'ui.home.visual3d.param.blurb',
+      ),
+      (
+        Icons.blur_on_rounded,
+        c.accentAlt,
+        kImplicitSurfacePage,
+        'ui.home.visual3d.implicit.title',
+        'ui.home.visual3d.implicit.blurb',
+      ),
+      (
+        Icons.timeline_rounded,
+        c.creative,
+        kCurve3DPage,
+        'ui.home.visual3d.curve.title',
+        'ui.home.visual3d.curve.blurb',
+      ),
+    ];
+    return Column(
+      key: const ValueKey('home-visual3d'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionLabel(
+          l10n.t('ui.home.visual3d'),
+          icon: Icons.view_in_ar_rounded,
+        ),
+        const SizedBox(height: 12),
+        _HomeCardGrid(
+          children: [
+            for (final card in cards)
+              _HomeMiniCard(
+                icon: card.$1,
+                tone: card.$2,
+                title: l10n.t(card.$4),
+                blurb: l10n.t(card.$5),
+                onTap: () => onOpen(card.$3),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeStudyCard extends StatelessWidget {
+  const _HomeStudyCard({required this.l10n, required this.onTap});
+
+  final L10n l10n;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final body = Theme.of(context).textTheme;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return _HoverSurface(
+      onTap: onTap,
+      radius: 18,
+      childBuilder: (context, hovered) => ConstrainedBox(
+        key: const ValueKey('home-study'),
+        constraints: const BoxConstraints(minHeight: 72),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: c.accentAltSoft,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: c.accentAlt.withValues(alpha: 0.3)),
+                ),
+                child: Icon(
+                  Icons.auto_stories_outlined,
+                  size: 22,
+                  color: c.accentAlt,
+                ),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.t('ui.home.study'),
+                      style: body.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: hovered ? c.accent : c.text,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      l10n.t('ui.home.study.blurb'),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: body.bodySmall?.copyWith(
+                        color: c.muted,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                rtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+                size: 18,
+                color: hovered ? c.accent : c.muted,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

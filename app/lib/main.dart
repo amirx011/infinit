@@ -710,6 +710,7 @@ class HomeScreenState extends State<HomeScreen> {
         onOpen: _open,
         onScan: _scanFromHome,
         onSaved: () => _open(kSavedPage),
+        onStudySite: _openStudySite,
       );
     }
     return _SectionHomePage(
@@ -1100,6 +1101,7 @@ class HomeScreenState extends State<HomeScreen> {
           onOpen: _open,
           onScan: _scanFromHome,
           onSaved: () => _open(kSavedPage),
+          onStudySite: _openStudySite,
         );
     }
   }

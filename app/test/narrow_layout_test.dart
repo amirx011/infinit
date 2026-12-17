@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,6 +90,32 @@ void main() {
       }
     }
     expect(problems, isEmpty, reason: problems.join('\n'));
+  });
+
+  testWidgets('desktop home sections fit a 320 dp window at every text size', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      final problems = <String>[];
+      for (final scale in const [1.25, 1.5, 2.0]) {
+        for (final language in _languages) {
+          final messages = await _overflowOn(
+            tester,
+            const Size(320, 568),
+            language,
+            0,
+            textScale: scale,
+          );
+          if (messages.isNotEmpty) {
+            problems.add('$language/home @${scale}x: ${messages.first}');
+          }
+        }
+      }
+      expect(problems, isEmpty, reason: problems.join('\n'));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('Russian screen labels fit a 390 dp phone at 100% text', (

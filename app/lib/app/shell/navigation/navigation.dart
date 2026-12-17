@@ -350,6 +350,36 @@ class _AppDrawer extends StatelessWidget {
                       selected: _at(kNotebookPage),
                       onTap: () => onSelected(kNotebookPage),
                     ),
+                    if (_isMobilePlatform) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                        child: Divider(color: c.line, height: 1),
+                      ),
+                      Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          13,
+                          6,
+                          13,
+                          6,
+                        ),
+                        child: Text(
+                          l10n.t('ui.home.tools'),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: c.muted,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.2,
+                              ),
+                        ),
+                      ),
+                      for (final tool in _mathTools)
+                        _DrawerTile(
+                          icon: tool.icon,
+                          label: l10n.t(tool.titleKey),
+                          selected: _at(tool.page),
+                          onTap: () => onSelected(tool.page),
+                        ),
+                    ],
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
                       child: Divider(color: c.line, height: 1),

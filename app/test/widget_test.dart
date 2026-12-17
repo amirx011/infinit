@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
@@ -141,6 +142,68 @@ void main() {
     // gone from the entry page.
     expect(find.text('Examples'), findsNothing);
     expect(find.text('How to read a solution'), findsNothing);
+  });
+
+  testWidgets('desktop home lists advanced tools, numerical methods and 3D', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      await tester.binding.setSurfaceSize(const Size(1200, 3000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final settings = await _settings();
+      await tester.pumpWidget(InfinitApp(settings: settings));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byKey(const ValueKey('home-tools')), findsOneWidget);
+      expect(find.text('Advanced math tools'), findsOneWidget);
+      expect(find.text('Laplace & inverse transforms'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-numerical')), findsOneWidget);
+      expect(find.text('Euler method'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-visual3d')), findsOneWidget);
+      expect(find.text('Parametric surfaces'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-study')), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Laplace & inverse transforms'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Laplace & inverse transforms'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
+      expect(find.byKey(const ValueKey('topic-laplace-37-0')), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('mobile home stays compact and the drawer carries the tools', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      await tester.binding.setSurfaceSize(const Size(390, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final settings = await _settings();
+      await tester.pumpWidget(InfinitApp(settings: settings));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-tools')), findsNothing);
+      expect(find.byKey(const ValueKey('home-numerical')), findsNothing);
+      expect(find.text('Advanced math tools'), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.menu_rounded).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Advanced math tools'), findsOneWidget);
+      expect(find.text('Laplace & inverse transforms'), findsOneWidget);
+      await tester.ensureVisible(find.text('Laplace & inverse transforms'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Laplace & inverse transforms'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
+      expect(find.byKey(const ValueKey('topic-laplace-37-0')), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('module examples stay collapsed until opened', (tester) async {
