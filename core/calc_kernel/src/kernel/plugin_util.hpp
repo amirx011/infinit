@@ -1,4 +1,4 @@
-// Infinit Lab — shared plugin helpers.
+// infinit — shared plugin helpers.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

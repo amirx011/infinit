@@ -51,7 +51,7 @@ class _AboutPageState extends State<AboutPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Infinit Lab',
+                          'infinit',
                           textDirection: TextDirection.ltr,
                           style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(

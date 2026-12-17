@@ -269,7 +269,7 @@ def build_banner() -> list[pathlib.Path]:
     canvas.alpha_composite(tint, (72, 78))
 
     draw.text(
-        (72, 204), "Infinit Lab", font=font(FONT_DISPLAY, 82), fill="white"
+        (72, 204), "infinit", font=font(FONT_DISPLAY, 82), fill="white"
     )
     draw.text(
         (74, 318),
@@ -402,10 +402,10 @@ def main() -> None:
     icons = build_icon()
     banners = build_banner()
     sheet = build_contact_sheet(
-        screens["fa-light"], "Infinit Lab  -  store screens, Persian set", dark=False
+        screens["fa-light"], "infinit  -  store screens, Persian set", dark=False
     )
     sheet_dark = build_contact_sheet(
-        screens["fa-dark"], "Infinit Lab  -  store screens, Persian dark set", dark=True
+        screens["fa-dark"], "infinit  -  store screens, Persian dark set", dark=True
     )
     written = (
         [path for paths in screens.values() for path in paths]

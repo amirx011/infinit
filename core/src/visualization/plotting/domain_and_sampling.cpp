@@ -1,4 +1,4 @@
-// Infinit Lab — function graph and trajectory workbenches: domain_and_sampling implementation.
+// infinit — function graph and trajectory workbenches: domain_and_sampling implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "visualization/plotting/internal.hpp"

@@ -1,4 +1,4 @@
-// Infinit Lab — exact equation solver plugin: declarations shared inside the solveset domain.
+// infinit — exact equation solver plugin: declarations shared inside the solveset domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

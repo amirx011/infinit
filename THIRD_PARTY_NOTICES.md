@@ -1,6 +1,6 @@
 # Third-party notices
 
-Infinit Lab itself is Apache-2.0 (see `LICENSE` and `NOTICE`). The components
+infinit itself is Apache-2.0 (see `LICENSE` and `NOTICE`). The components
 below are bundled or linked into a release build. Full licence texts for the
 Dart packages are also registered with Flutter's `LicenseRegistry` and shown on
 the in-app licence page; the texts for the native components live next to their

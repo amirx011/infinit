@@ -1,4 +1,4 @@
-// Infinit Lab — AST differentiation, implicit derivatives and quadrature
+// infinit — AST differentiation, implicit derivatives and quadrature
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include "foundation/expression/expr.hpp"

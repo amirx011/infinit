@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/images/overview.png" alt="Infinit Lab: the dark desktop workbench with an exact solution and its steps, a direction field and a determinant on a phone, under the line Exact answers. Every step." width="100%">
+  <img src="docs/images/overview.png" alt="infinit: the dark desktop workbench with an exact solution and its steps, a direction field and a determinant on a phone, under the line Exact answers. Every step." width="100%">
 </p>
 
-<h1 align="center">Infinit Lab</h1>
+<h1 align="center">infinit</h1>
 
 <p align="center">
   <a href="https://github.com/amirx011/infinit/releases/latest"><img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20Android-0f172a?style=flat-square" alt="Linux, Windows and Android"></a>
@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/license-Apache%202.0-475569?style=flat-square" alt="Apache 2.0 license">
 </p>
 
-Infinit Lab is a desktop and mobile workbench for differential equations, calculus, linear algebra and a general exact calculator. It solves a problem symbolically in a native C++17 engine, then shows the answer together with its graph and the steps that produced it: the family it recognised, the substitution it used, and the check that puts the result back into the equation. There is no hidden numeric guess behind a symbolic answer; when no exact method fits, the app says so, and for non-linear second-order equations it offers a clearly labelled RK4 approximation instead.
+infinit is a desktop and mobile workbench for differential equations, calculus, linear algebra and a general exact calculator. It solves a problem symbolically in a native C++17 engine, then shows the answer together with its graph and the steps that produced it: the family it recognised, the substitution it used, and the check that puts the result back into the equation. There is no hidden numeric guess behind a symbolic answer; when no exact method fits, the app says so, and for non-linear second-order equations it offers a clearly labelled RK4 approximation instead.
 
 The same engine and the same interface run on Linux, Windows and Android. A
 Colab-style notebook sits beside the tool pages for calculations that grow one
@@ -193,10 +193,10 @@ Download the files for your platform from the [latest release](https://github.co
 Four packages are published, all with the same build.
 
 ```bash
-tar xzf infinit-lab-<version>-linux-x64.tar.gz   # portable folder
-sudo apt install ./infinit-lab_<version>_amd64.deb   # Debian, Ubuntu, Mint
-sudo dnf install infinit-lab-<version>-1.x86_64.rpm   # Fedora, RHEL, openSUSE
-chmod +x infinit-lab-<version>-x86_64.AppImage && ./infinit-lab-<version>-x86_64.AppImage
+tar xzf infinit-<version>-linux-x64.tar.gz   # portable folder
+sudo apt install ./infinit_<version>_amd64.deb   # Debian, Ubuntu, Mint
+sudo dnf install infinit-<version>-1.x86_64.rpm   # Fedora, RHEL, openSUSE
+chmod +x infinit-<version>-x86_64.AppImage && ./infinit-<version>-x86_64.AppImage
 ```
 
 The tarball is self-contained apart from the GTK 3 runtime; ONNX Runtime and the INT8 recognizer weights travel inside it. The bundled Linux build leaves the desktop camera feed out, so scan from a photo or the handwriting board. The `.deb` and RPM add `/usr/bin/infinit`, a menu entry and a desktop icon, so the app starts from the application menu; `apt` also pulls in the GTK runtime. The AppImage is a single file that needs no installation.
@@ -206,14 +206,14 @@ Install the runtime once if it is missing: `sudo apt install libgtk-3-0` on Debi
 To put the tarball on your `PATH` with a menu entry, without root:
 
 ```bash
-./scripts/linux/install_linux.sh infinit-lab-<version>-linux-x64.tar.gz
+./scripts/linux/install_linux.sh infinit-<version>-linux-x64.tar.gz
 ```
 
-This writes `~/.local/bin/infinit` and an **Infinit Lab** entry. Remove it with `./scripts/linux/uninstall_linux.sh`; add `--purge` to delete the saved settings too.
+This writes `~/.local/bin/infinit` and an **infinit** entry. Remove it with `./scripts/linux/uninstall_linux.sh`; add `--purge` to delete the saved settings too.
 
 ### Windows
 
-Run `InfinitLab-<version>-Setup.exe` and follow the wizard. It does not need administrator rights and adds Start menu and optional desktop shortcuts.
+Run `infinit-<version>-Setup.exe` and follow the wizard. It does not need administrator rights and adds Start menu and optional desktop shortcuts.
 
 The portable zip needs no installation: unpack it anywhere and keep `odecore.dll` next to `infinit.exe`, together with the runtime DLLs the zip ships (`onnxruntime.dll` when the recognizer is included, and `opencv_*.dll` for the desktop camera). Settings live in `%APPDATA%\infinit\settings.json`.
 
@@ -221,18 +221,18 @@ The published Windows build does not include the recognizer yet, because the Win
 
 ### Android
 
-Open `infinit-lab-<version>-android.apk` on the phone and allow the installation when the file manager asks. It is a universal 64-bit build: the native engine, ONNX Runtime and the recognizer for ARM64 and x86_64 travel inside, so the same file installs on phones, tablets, Chromebooks and emulators. The per-architecture files below are the smaller choice. With a connected device:
+Open `infinit-<version>-android.apk` on the phone and allow the installation when the file manager asks. It is a universal 64-bit build: the native engine, ONNX Runtime and the recognizer for ARM64 and x86_64 travel inside, so the same file installs on phones, tablets, Chromebooks and emulators. The per-architecture files below are the smaller choice. With a connected device:
 
 ```bash
-adb install -r infinit-lab-<version>-android.apk
+adb install -r infinit-<version>-android.apk
 ```
 
 There is also one file per 64-bit phone architecture, for a smaller download:
 
 | File | Device |
 |---|---|
-| `infinit-lab-<version>-android-arm64-v8a.apk` | Phones and tablets |
-| `infinit-lab-<version>-android-x86_64.apk` | Emulators and Chromebooks |
+| `infinit-<version>-android-arm64-v8a.apk` | Phones and tablets |
+| `infinit-<version>-android-x86_64.apk` | Emulators and Chromebooks |
 
 There is no 32-bit ARM (`armeabi-v7a`) build and none is planned: the exact
 engine computes in 128-bit integers, which clang cannot compile for 32-bit ARM,
@@ -358,4 +358,4 @@ Run the contract tests with `core/build/calc_kernel/calc_kernel_test`, or the fu
 
 Apache License 2.0. See [LICENSE](LICENSE).
 
-Copyright 2026 Infinit Lab contributors.
+Copyright 2026 infinit contributors.

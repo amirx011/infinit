@@ -1,4 +1,4 @@
-// Infinit Lab — exact equation and inequality solving.
+// infinit — exact equation and inequality solving.
 // SPDX-License-Identifier: Apache-2.0
 #include "kernel/plugins.hpp"
 

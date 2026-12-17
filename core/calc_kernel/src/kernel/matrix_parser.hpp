@@ -1,4 +1,4 @@
-// Infinit Lab — unified matrix text parser.
+// infinit — unified matrix text parser.
 // SPDX-License-Identifier: Apache-2.0
 //
 // Accepts all three spellings used by the app and by printed exercises:

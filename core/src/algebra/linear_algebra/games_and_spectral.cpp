@@ -1,4 +1,4 @@
-// Infinit Lab — linear algebra workbenches: games_and_spectral implementation.
+// infinit — linear algebra workbenches: games_and_spectral implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "algebra/linear_algebra/internal.hpp"

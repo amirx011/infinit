@@ -1,4 +1,4 @@
-// Infinit Lab — General Calculator pipeline orchestrator.
+// infinit — General Calculator pipeline orchestrator.
 // SPDX-License-Identifier: Apache-2.0
 #include "kernel/plugins.hpp"
 

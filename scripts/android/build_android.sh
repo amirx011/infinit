@@ -169,7 +169,7 @@ echo
 echo "APK: $APK"
 if [[ -f "$APK" ]]; then
   mkdir -p "$ROOT/release"
-  cp "$APK" "$ROOT/release/infinit-lab-$VERSION-android.apk"
-  echo "Release APK: $ROOT/release/infinit-lab-$VERSION-android.apk"
-  "$ROOT/scripts/android/verify_apk_signature.sh" "$ROOT/release/infinit-lab-$VERSION-android.apk"
+  cp "$APK" "$ROOT/release/infinit-$VERSION-android.apk"
+  echo "Release APK: $ROOT/release/infinit-$VERSION-android.apk"
+  "$ROOT/scripts/android/verify_apk_signature.sh" "$ROOT/release/infinit-$VERSION-android.apk"
 fi

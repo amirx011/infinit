@@ -72,7 +72,7 @@ def rewrite_release_names(old: str, new: str) -> int:
     """Move packaged filenames in docs and scripts to the new version.
 
     The install helpers and the emulator guide print real asset names such as
-    ``infinit-lab-1.1.3-linux-x64.tar.gz``.  ``check_versions.sh`` rejects a
+    ``infinit-1.1.3-linux-x64.tar.gz``.  ``check_versions.sh`` rejects a
     stale name, so the bump has to move them in the same commit.
     """
     changed = 0
@@ -82,8 +82,8 @@ def rewrite_release_names(old: str, new: str) -> int:
         if any(part in SKIP_DIRS for part in path.parts):
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
-        updated = text.replace(f"infinit-lab-{old}", f"infinit-lab-{new}")
-        updated = updated.replace(f"infinit-lab_{old}", f"infinit-lab_{new}")
+        updated = text.replace(f"infinit-{old}", f"infinit-{new}")
+        updated = updated.replace(f"infinit_{old}", f"infinit_{new}")
         if updated != text:
             path.write_text(updated, encoding="utf-8")
             changed += 1

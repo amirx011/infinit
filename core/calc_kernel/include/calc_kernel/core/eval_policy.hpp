@@ -1,4 +1,4 @@
-// Infinit Lab — General Calculator kernel, execution policy.
+// infinit — General Calculator kernel, execution policy.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

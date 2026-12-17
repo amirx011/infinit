@@ -1,9 +1,9 @@
-THIRD-PARTY NOTICES — INFINIT LAB STUDY LIBRARY
+THIRD-PARTY NOTICES — INFINIT STUDY LIBRARY
 ===============================================
 
-The offline study library bundled inside Infinit Lab contains the following
+The offline study library bundled inside infinit contains the following
 third-party software. Each component is used under the licence reproduced
-below. The articles themselves are part of Infinit Lab and are distributed
+below. The articles themselves are part of infinit and are distributed
 under the Apache License 2.0 found in assets/legal/LICENSE.
 
 ---------------------------------------------------------------------------

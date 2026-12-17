@@ -1,4 +1,4 @@
-// Infinit Lab — symbol-by-symbol differentiation of the expression tree.
+// infinit — symbol-by-symbol differentiation of the expression tree.
 //
 // The parser builds an AST (Expr nodes: Num, Sym, Add, Mul, Pow, Func). Here we
 // walk that tree and apply one derivation rule per node:

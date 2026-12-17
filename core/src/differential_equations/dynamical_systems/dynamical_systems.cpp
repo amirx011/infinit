@@ -1,4 +1,4 @@
-// Infinit Lab — nonlinear planar systems and chaotic flows.
+// infinit — nonlinear planar systems and chaotic flows.
 // SPDX-License-Identifier: Apache-2.0
 #include "differential_equations/dynamical_systems/dynamical_systems.hpp"
 

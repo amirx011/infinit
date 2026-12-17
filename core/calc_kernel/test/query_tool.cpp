@@ -1,4 +1,4 @@
-// Infinit Lab — batching query tool for the general-calculator kernel.
+// infinit — batching query tool for the general-calculator kernel.
 // SPDX-License-Identifier: Apache-2.0
 //
 // Usage: calc_kernel_query '<request expression>' [...]

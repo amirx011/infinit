@@ -1,4 +1,4 @@
-// Infinit Lab — General Calculator plugin factory declarations.
+// infinit — General Calculator plugin factory declarations.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

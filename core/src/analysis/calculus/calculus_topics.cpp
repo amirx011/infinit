@@ -1,4 +1,4 @@
-// Infinit Lab — transcendental functions and integration techniques.
+// infinit — transcendental functions and integration techniques.
 // SPDX-License-Identifier: Apache-2.0
 #include "analysis/calculus/calculus_topics.hpp"
 

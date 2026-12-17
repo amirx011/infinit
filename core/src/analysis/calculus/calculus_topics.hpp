@@ -1,4 +1,4 @@
-// Infinit Lab — transcendental functions and integration techniques
+// infinit — transcendental functions and integration techniques
 // (slots 96 and 97).
 //
 // These two slots are dedicated tools rather than article-only pages: the

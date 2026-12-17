@@ -1,4 +1,4 @@
-// Infinit Lab — exact discrete mathematics.
+// infinit — exact discrete mathematics.
 // SPDX-License-Identifier: Apache-2.0
 //
 // Combinatorics, number theory and constant-coefficient recurrences.  Every

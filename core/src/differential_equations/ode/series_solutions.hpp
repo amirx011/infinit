@@ -1,4 +1,4 @@
-// Infinit Lab — series solutions and special functions.
+// infinit — series solutions and special functions.
 //
 // Batch 1 of the reserved curriculum slots: power series, ordinary/singular
 // points, Frobenius, Cauchy–Euler, Legendre and Bessel.  Every handler is a

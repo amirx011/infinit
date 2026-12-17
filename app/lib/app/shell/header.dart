@@ -1,6 +1,6 @@
 part of '../../main.dart';
 
-/// The Infinit Lab mark: the same artwork as the launcher icon, tinted with the
+/// The infinit mark: the same artwork as the launcher icon, tinted with the
 /// active palette. Using the real drawing instead of a tiny hand-built path
 /// keeps the loops and the 0/1 counters smooth at header sizes.
 class _Header extends StatelessWidget {

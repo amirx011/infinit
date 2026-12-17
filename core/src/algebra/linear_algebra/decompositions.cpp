@@ -1,4 +1,4 @@
-// Infinit Lab — linear algebra workbenches: decompositions implementation.
+// infinit — linear algebra workbenches: decompositions implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "algebra/linear_algebra/internal.hpp"

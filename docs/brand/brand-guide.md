@@ -1,4 +1,4 @@
-# Infinit Lab brand guide
+# infinit brand guide
 
 The kit is generated, not hand-drawn: everything below comes from
 `app/tool/build_brand.py`, so the icon, lockup, contact sheet and the in-app
@@ -60,7 +60,7 @@ is why the shipped asset is white-on-transparent.
 | `docs/brand/logo/mark-accent.svg` | node in accent |
 | `docs/brand/logo/mark-monochrome.svg` | one-colour, for monochrome slots |
 | `docs/brand/logo/mark-white.svg` | white cut, for dark backgrounds |
-| `docs/brand/logo/lockup-horizontal.*` | mark + "Infinit Lab" on one line |
+| `docs/brand/logo/lockup-horizontal.*` | mark + "infinit" on one line |
 | `docs/brand/logo/lockup-stacked.*` | mark above the name |
 | `docs/brand/contact-sheet.png` | every cut at 16–512 px |
 | `docs/brand/concepts/` | the three concepts that were compared |

@@ -1,4 +1,4 @@
-// Infinit Lab — algebraic normalisation, expansion, simplification, root finding
+// infinit — algebraic normalisation, expansion, simplification, root finding
 // SPDX-License-Identifier: Apache-2.0
 #include "foundation/expression/expr.hpp"
 #include <set>

@@ -1,4 +1,4 @@
-// Infinit Lab — 3D geometry workbenches: lines_and_planes implementation.
+// infinit — 3D geometry workbenches: lines_and_planes implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "geometry/solid/internal.hpp"

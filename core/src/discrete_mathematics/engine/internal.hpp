@@ -1,4 +1,4 @@
-// Infinit Lab — exact discrete mathematics engines: declarations shared inside the discrete domain.
+// infinit — exact discrete mathematics engines: declarations shared inside the discrete domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

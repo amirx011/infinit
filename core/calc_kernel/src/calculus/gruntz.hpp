@@ -1,4 +1,4 @@
-// Infinit Lab — Gruntz limits for exp-log expressions.
+// infinit — Gruntz limits for exp-log expressions.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

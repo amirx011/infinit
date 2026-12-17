@@ -1,4 +1,4 @@
-/* Infinit Lab — C numeric evaluator (math.h only) */
+/* infinit — C numeric evaluator (math.h only) */
 #include "foundation/numeric/numeric_c.h"
 #include <math.h>
 

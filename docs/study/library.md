@@ -1,6 +1,6 @@
 # Study library
 
-The English study library bundled with Infinit Lab is one self-contained HTML
+The English study library bundled with infinit is one self-contained HTML
 file: 55 articles with formulas, worked examples and 12 interactive figures.
 It works offline and has no runtime network access.
 

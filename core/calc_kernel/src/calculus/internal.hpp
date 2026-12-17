@@ -1,4 +1,4 @@
-// Infinit Lab — exact calculus solver plugin: declarations shared inside the calculus domain.
+// infinit — exact calculus solver plugin: declarations shared inside the calculus domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

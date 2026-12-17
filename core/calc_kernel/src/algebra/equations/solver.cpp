@@ -1,4 +1,4 @@
-// Infinit Lab — exact equation solver plugin: solver implementation.
+// infinit — exact equation solver plugin: solver implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "algebra/equations/internal.hpp"

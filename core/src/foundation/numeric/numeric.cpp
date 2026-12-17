@@ -1,4 +1,4 @@
-// Infinit Lab — numeric certificates
+// infinit — numeric certificates
 #include "foundation/numeric/numeric.hpp"
 #include "foundation/numeric/numeric_c.h"
 #include <algorithm>

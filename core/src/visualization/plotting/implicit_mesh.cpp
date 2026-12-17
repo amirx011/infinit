@@ -1,4 +1,4 @@
-// Infinit Lab — implicit 3D surfaces by marching tetrahedra.
+// infinit — implicit 3D surfaces by marching tetrahedra.
 // SPDX-License-Identifier: Apache-2.0
 #include "visualization/plotting/graph.hpp"
 

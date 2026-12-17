@@ -12,7 +12,7 @@ MODE="${MODE:-release}"
 VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' "$ROOT/app/pubspec.yaml")"
 BUNDLE="$ROOT/app/build/linux/x64/$MODE/bundle"
 WORK="$ROOT/dist/appimage"
-APPDIR="$WORK/InfinitLab.AppDir"
+APPDIR="$WORK/infinit.AppDir"
 ICON="$ROOT/app/assets/branding/infinit-icon-256.png"
 DESKTOP="$ROOT/scripts/linux/infinit.desktop"
 
@@ -52,7 +52,7 @@ if [[ -z "$TOOL" ]]; then
   TOOL="$CACHE/squashfs-root/AppRun"
 fi
 
-OUT="$ROOT/dist/infinit-lab-$VERSION-x86_64.AppImage"
+OUT="$ROOT/dist/infinit-$VERSION-x86_64.AppImage"
 rm -f "$OUT"
 ARCH=x86_64 "$TOOL" "$APPDIR" "$OUT"
 chmod 755 "$OUT"

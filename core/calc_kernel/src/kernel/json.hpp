@@ -1,4 +1,4 @@
-// Infinit Lab — minimal JSON reader/writer for the kernel boundary.
+// infinit — minimal JSON reader/writer for the kernel boundary.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

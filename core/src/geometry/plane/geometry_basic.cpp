@@ -1,4 +1,4 @@
-// Infinit Lab — foundational Euclidean and analytic geometry workbenches.
+// infinit — foundational Euclidean and analytic geometry workbenches.
 //
 // The algorithms and the mandatory identities follow the Phase 1 reference
 // table: SymPy's exact geometry model (the differential-test oracle), Fuller &

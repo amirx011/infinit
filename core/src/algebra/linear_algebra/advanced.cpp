@@ -1,4 +1,4 @@
-// Infinit Lab — linear algebra: matrix arithmetic, dense numerical methods and
+// infinit — linear algebra: matrix arithmetic, dense numerical methods and
 // sparse iterative solvers.
 //
 // The exact workbenches in this file use only rational/expression arithmetic;

@@ -1,4 +1,4 @@
-// Infinit Lab — free-form PDE input front-end.
+// infinit — free-form PDE input front-end.
 //
 // Turns textbook PDE notation (`u_xx`, `∂²u/∂t²`, `du/dx`, ...) into the
 // constant-coefficient forms the existing PDE workbenches solve.  Parsing

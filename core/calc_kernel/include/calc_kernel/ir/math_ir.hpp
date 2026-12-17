@@ -1,4 +1,4 @@
-// Infinit Lab — MathIR, the General Calculator intermediate representation.
+// infinit — MathIR, the General Calculator intermediate representation.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

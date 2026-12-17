@@ -1,4 +1,4 @@
-// Infinit Lab — calc_kernel contract and accuracy tests.
+// infinit — calc_kernel contract and accuracy tests.
 // SPDX-License-Identifier: Apache-2.0
 #include "calc_kernel/c_api.h"
 

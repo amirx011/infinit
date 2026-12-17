@@ -1,4 +1,4 @@
-// Infinit Lab — surface geometry workbenches: declarations shared inside the geometry_surf domain.
+// infinit — surface geometry workbenches: declarations shared inside the geometry_surf domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

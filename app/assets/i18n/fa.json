@@ -2387,7 +2387,7 @@
  "ui.partial_derivatives_gradient": "مشتق جزئی و گرادیان",
  "ui.partial_differential_equations": "معادلات دیفرانسیل جزئی",
  "ui.partial_sums_s_k": "مجموع‌های جزئی $S_k$",
- "ui.pick_the_page_that_opens_when_infinit_lab_starts": "صفحه‌ای رو انتخاب کن که هنگام شروع Infinit Lab باز می‌شود.",
+ "ui.pick_the_page_that_opens_when_infinit_lab_starts": "صفحه‌ای رو انتخاب کن که هنگام شروع infinit باز می‌شود.",
  "ui.pick_the_test_that_fits_the_shape": "آزمونی رو انتخاب کن که با شکل می‌خواند",
  "ui.plot": "نمودار",
  "ui.plot_error": "رسم نمودار ممکن نشد.",

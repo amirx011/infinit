@@ -1,4 +1,4 @@
-// Infinit Lab — linear systems of ODEs.
+// infinit — linear systems of ODEs.
 //
 // Batch 2 of the reserved curriculum slots: 75, 76, 77, 78, 79 and 80.
 // The handlers are self-contained; they only borrow the public AST,

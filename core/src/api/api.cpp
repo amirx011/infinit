@@ -1,4 +1,4 @@
-// Infinit Lab — JSON API on top of the native solver.
+// infinit — JSON API on top of the native solver.
 // SPDX-License-Identifier: Apache-2.0
 #include "visualization/plotting/graph.hpp"
 #include "analysis/calculus/calculus_apps.hpp"

@@ -1,4 +1,4 @@
-// Infinit Lab — human math notation parser.
+// infinit — human math notation parser.
 // SPDX-License-Identifier: Apache-2.0
 #include "calc_kernel/ir/human_parser.hpp"
 

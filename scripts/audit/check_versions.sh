@@ -37,12 +37,12 @@ fi
 
 echo "2. release file names in docs and scripts"
 while IFS=: read -r file line text; do
-  name_version="$(printf '%s' "$text" | sed -n 's/.*infinit-lab-\([0-9][0-9.]*\)-.*/\1/p')"
+  name_version="$(printf '%s' "$text" | sed -n 's/.*infinit-\([0-9][0-9.]*\)-.*/\1/p')"
   [[ -n "$name_version" ]] || continue
   if [[ "$name_version" != "$APP_VERSION" ]]; then
     bad "$file:$line names $name_version but pubspec is $APP_VERSION"
   fi
-done < <(grep -rn "infinit-lab-[0-9]" --include=*.md --include=*.sh --include=*.txt . \
+done < <(grep -rn "infinit-[0-9]" --include=*.md --include=*.sh --include=*.txt . \
            --exclude-dir=reports --exclude-dir=mathrecog_research --exclude-dir=.git || true)
 
 echo "3. hard-coded app versions in Dart"

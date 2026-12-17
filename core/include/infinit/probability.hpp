@@ -1,4 +1,4 @@
-// Infinit Lab — exact and certified probability & statistics.
+// infinit — exact and certified probability & statistics.
 // SPDX-License-Identifier: Apache-2.0
 //
 // Exact Rational is used wherever the answer is rational (conditioning,

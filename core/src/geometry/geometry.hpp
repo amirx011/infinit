@@ -1,4 +1,4 @@
-// Infinit Lab — geometry topic dispatcher.
+// infinit — geometry topic dispatcher.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

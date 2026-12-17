@@ -211,7 +211,7 @@ class _AppDrawer extends StatelessWidget {
                             const SizedBox(width: 12),
                             Flexible(
                               child: Text(
-                                'Infinit Lab',
+                                'infinit',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.titleMedium

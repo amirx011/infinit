@@ -97,7 +97,7 @@ def build_github_hero() -> pathlib.Path:
     tint.putalpha(mark.getchannel("A"))
     canvas.alpha_composite(tint, (64, 56))
     draw.text(
-        (198, 62), "Infinit Lab", font=font(FONT_DISPLAY, 32), fill="#E7ECF5"
+        (198, 62), "infinit", font=font(FONT_DISPLAY, 32), fill="#E7ECF5"
     )
 
     draw.text(
@@ -270,7 +270,7 @@ def frame_desktop_shot(shot: Image.Image, *, dark: bool) -> Image.Image:
     canvas.alpha_composite(logo, (margin + 2, logo_top))
     draw.text(
         (margin + logo.width + 16, logo_top + 15),
-        "Infinit Lab",
+        "infinit",
         font=font(FONT_DISPLAY, 23),
         anchor="lm",
         fill="#E7ECF5" if dark else "#1A1F2E",

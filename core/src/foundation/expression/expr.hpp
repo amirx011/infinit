@@ -1,4 +1,4 @@
-// Infinit Lab — exact symbolic expression core
+// infinit — exact symbolic expression core
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include <cstdint>

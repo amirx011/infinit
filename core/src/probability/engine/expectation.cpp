@@ -1,4 +1,4 @@
-// Infinit Lab — probability workbenches: expectation implementation.
+// infinit — probability workbenches: expectation implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "probability/engine/internal.hpp"

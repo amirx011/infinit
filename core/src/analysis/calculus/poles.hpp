@@ -1,4 +1,4 @@
-// Infinit Lab — exact and numeric pole detection
+// infinit — exact and numeric pole detection
 // SPDX-License-Identifier: Apache-2.0
 //
 // A pole is a point where the function grows without bound.  The symbolic pass

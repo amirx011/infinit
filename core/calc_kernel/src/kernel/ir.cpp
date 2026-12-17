@@ -1,4 +1,4 @@
-// Infinit Lab — MathIR construction, text, LaTeX and JSON codec.
+// infinit — MathIR construction, text, LaTeX and JSON codec.
 // SPDX-License-Identifier: Apache-2.0
 #include "calc_kernel/ir/math_ir.hpp"
 

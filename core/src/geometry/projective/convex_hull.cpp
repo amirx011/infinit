@@ -1,4 +1,4 @@
-// Infinit Lab — projective and 2D geometry workbenches: convex_hull implementation.
+// infinit — projective and 2D geometry workbenches: convex_hull implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "geometry/projective/internal.hpp"

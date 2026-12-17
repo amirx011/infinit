@@ -1,4 +1,4 @@
-// Infinit Lab — differentiation and exact integration: declarations shared inside the calculus domain.
+// infinit — differentiation and exact integration: declarations shared inside the calculus domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

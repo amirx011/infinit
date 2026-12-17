@@ -1,4 +1,4 @@
-// Infinit Lab — surface geometry workbenches: helpers implementation.
+// infinit — surface geometry workbenches: helpers implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "geometry/differential/internal.hpp"

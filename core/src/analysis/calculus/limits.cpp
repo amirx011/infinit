@@ -1,4 +1,4 @@
-// Infinit Lab — limit laws, L'Hôpital, one-sided limits and continuity.
+// infinit — limit laws, L'Hôpital, one-sided limits and continuity.
 // SPDX-License-Identifier: Apache-2.0
 #include "analysis/calculus/limits.hpp"
 

@@ -1,4 +1,4 @@
-// Infinit Lab — Gruntz limits for exp-log expressions.
+// infinit — Gruntz limits for exp-log expressions.
 //
 // The pipeline follows Gruntz's thesis: reduce every limit to x -> +oo, build
 // the most-rapidly-varying (MRV) set, rewrite it in a single variable w -> 0+,

@@ -1,4 +1,4 @@
-// Infinit Lab — calculus workbench topics: separation implementation.
+// infinit — calculus workbench topics: separation implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "workbenches/internal.hpp"

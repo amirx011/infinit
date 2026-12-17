@@ -1,4 +1,4 @@
-// Infinit Lab — exact calculus solver plugin: plugin implementation.
+// infinit — exact calculus solver plugin: plugin implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "calculus/internal.hpp"

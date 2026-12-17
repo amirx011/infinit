@@ -1,4 +1,4 @@
-// Infinit Lab — shared special functions and quadrature.
+// infinit — shared special functions and quadrature.
 //
 // These helpers are numeric building blocks for the special-function tools
 // (Bessel, Legendre, Laguerre, orthogonal series).  They are deliberately

@@ -72,7 +72,7 @@ final Map<int, CurriculumArticle> _curriculumArticles = {
 void registerAppLicence() {
   LicenseRegistry.addLicense(() async* {
     final text = await rootBundle.loadString('assets/legal/LICENSE');
-    yield LicenseEntryWithLineBreaks(['Infinit Lab'], text);
+    yield LicenseEntryWithLineBreaks(['infinit'], text);
   });
 }
 
@@ -116,7 +116,7 @@ class _InfinitAppState extends State<InfinitApp> {
         DigitStyle.persian =
             settings.locale.languageCode == 'fa' && settings.persianDigits;
         return MaterialApp(
-          title: 'Infinit Lab',
+          title: 'infinit',
           debugShowCheckedModeBanner: false,
           theme: buildOdeTheme(
             dark: false,

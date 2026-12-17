@@ -1,4 +1,4 @@
-// Infinit Lab — General Calculator plugin contract.
+// infinit — General Calculator plugin contract.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

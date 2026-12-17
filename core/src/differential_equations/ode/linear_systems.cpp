@@ -1,4 +1,4 @@
-// Infinit Lab — linear systems of ODEs.
+// infinit — linear systems of ODEs.
 //
 // The scope is deliberately exact: rational matrices with rational (or
 // quadratic-surd) eigenvalues get a closed-form fundamental matrix, and

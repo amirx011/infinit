@@ -1,4 +1,4 @@
-// Infinit Lab — calculus workbench topics: boundary_value implementation.
+// infinit — calculus workbench topics: boundary_value implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "workbenches/internal.hpp"

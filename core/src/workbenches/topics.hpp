@@ -1,4 +1,4 @@
-// Infinit Lab — topic workbench.
+// infinit — topic workbench.
 //
 // The curriculum pages (applications, numerical methods, transforms, systems
 // and PDEs) share one request shape: a topic id plus named numeric and string

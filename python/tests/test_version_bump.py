@@ -107,16 +107,16 @@ def test_packaged_filenames_follow_the_bump(tmp_path, monkeypatch):
     (tmp_path / "scripts").mkdir()
     (tmp_path / "reports").mkdir()
     guide = tmp_path / "docs" / "guide.md"
-    guide.write_text("install infinit-lab-1.1.3-android.apk\n", encoding="utf-8")
+    guide.write_text("install infinit-1.1.3-android.apk\n", encoding="utf-8")
     deb = tmp_path / "scripts" / "install.sh"
-    deb.write_text("dpkg -i infinit-lab_1.1.3-1_amd64.deb\n", encoding="utf-8")
+    deb.write_text("dpkg -i infinit_1.1.3-1_amd64.deb\n", encoding="utf-8")
     frozen = tmp_path / "reports" / "old.md"
-    frozen.write_text("infinit-lab-1.1.3-linux-x64.tar.gz\n", encoding="utf-8")
+    frozen.write_text("infinit-1.1.3-linux-x64.tar.gz\n", encoding="utf-8")
     monkeypatch.setattr(bump_version, "ROOT", tmp_path)
 
     assert bump_version.rewrite_release_names("1.1.3", "1.1.4") == 2
-    assert "infinit-lab-1.1.4-android.apk" in guide.read_text(encoding="utf-8")
-    assert "infinit-lab_1.1.4-1_amd64.deb" in deb.read_text(encoding="utf-8")
+    assert "infinit-1.1.4-android.apk" in guide.read_text(encoding="utf-8")
+    assert "infinit_1.1.4-1_amd64.deb" in deb.read_text(encoding="utf-8")
     assert "1.1.3" in frozen.read_text(encoding="utf-8")
 
 

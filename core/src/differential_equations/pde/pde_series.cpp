@@ -1,4 +1,4 @@
-// Infinit Lab — Fourier convergence, even/odd splits and heat/wave derivations.
+// infinit — Fourier convergence, even/odd splits and heat/wave derivations.
 // SPDX-License-Identifier: Apache-2.0
 #include "differential_equations/pde/pde_series.hpp"
 

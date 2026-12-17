@@ -1,4 +1,4 @@
-// Infinit Lab — boundary value problems and Sturm–Liouville problems.
+// infinit — boundary value problems and Sturm–Liouville problems.
 // SPDX-License-Identifier: Apache-2.0
 #include "differential_equations/boundary_value/bvp.hpp"
 

@@ -1,4 +1,4 @@
-# Infinit Lab — UI design system
+# infinit — UI design system
 
 This document is the contract for the redesigned interface. A screen that
 follows it looks like the rest of the app without copying numbers from another

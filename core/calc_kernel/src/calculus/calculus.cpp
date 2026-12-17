@@ -1,4 +1,4 @@
-// Infinit Lab — exact calculus plugin: derivatives, Gruntz limits and
+// infinit — exact calculus plugin: derivatives, Gruntz limits and
 // singularity-aware definite integrals.
 // SPDX-License-Identifier: Apache-2.0
 #include "kernel/plugins.hpp"

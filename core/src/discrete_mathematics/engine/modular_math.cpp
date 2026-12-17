@@ -1,4 +1,4 @@
-// Infinit Lab — exact discrete mathematics engines: modular_math implementation.
+// infinit — exact discrete mathematics engines: modular_math implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "discrete_mathematics/engine/internal.hpp"

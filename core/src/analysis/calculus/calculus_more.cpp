@@ -1,4 +1,4 @@
-// Infinit Lab — Taylor series, integral applications, partial derivatives and
+// infinit — Taylor series, integral applications, partial derivatives and
 // series convergence.  Each routine records every intermediate expression as a
 // Step so the UI can show the reasoning, not just the final answer.
 // SPDX-License-Identifier: Apache-2.0

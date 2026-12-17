@@ -1,4 +1,4 @@
-# API مرجع Infinit Lab
+# API مرجع infinit
 
 نسخهٔ فعلی: **1.0.0**
 

@@ -1,4 +1,4 @@
-// Infinit Lab — curves, Frenet frames, arc length, isoclines and phase geometry.
+// infinit — curves, Frenet frames, arc length, isoclines and phase geometry.
 //
 // Phase 2 of the geometry campaign.  The derivations follow Shifrin,
 // Differential Geometry: A First Course (sections 1.1-1.2 and chapter 2),

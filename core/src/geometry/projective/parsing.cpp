@@ -1,4 +1,4 @@
-// Infinit Lab — projective and 2D geometry workbenches: parsing implementation.
+// infinit — projective and 2D geometry workbenches: parsing implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "geometry/projective/internal.hpp"

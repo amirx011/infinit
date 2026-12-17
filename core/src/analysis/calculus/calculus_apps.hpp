@@ -1,4 +1,4 @@
-// Infinit Lab — applications of the derivative
+// infinit — applications of the derivative
 // SPDX-License-Identifier: Apache-2.0
 //
 // Every routine here answers a question about a real function f on an interval:

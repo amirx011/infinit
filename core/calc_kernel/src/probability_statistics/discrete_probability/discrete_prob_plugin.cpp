@@ -1,4 +1,4 @@
-// Infinit Lab — discrete mathematics, logic and graph workbench plugin.
+// infinit — discrete mathematics, logic and graph workbench plugin.
 // SPDX-License-Identifier: Apache-2.0
 #include "kernel/plugins.hpp"
 

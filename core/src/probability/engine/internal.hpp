@@ -1,4 +1,4 @@
-// Infinit Lab — probability workbenches: declarations shared inside the probability domain.
+// infinit — probability workbenches: declarations shared inside the probability domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

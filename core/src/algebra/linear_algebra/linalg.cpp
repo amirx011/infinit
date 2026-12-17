@@ -1,4 +1,4 @@
-// Infinit Lab — elementary linear algebra (rank, determinant, inverse, LU,
+// infinit — elementary linear algebra (rank, determinant, inverse, LU,
 // A x = b).
 //
 // The matrix type is symbolic on purpose.  A pivot is chosen only when it is

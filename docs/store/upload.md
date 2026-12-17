@@ -11,8 +11,8 @@ is the upload checklist.
 |---|---|
 | Package | `ir.infinit` |
 | Version | `MAJOR.MINOR.PATCH` from `app/pubspec.yaml`, moved on by `scripts/common/bump_version.py` |
-| File for Myket | `release/infinit-lab-<version>-android-fa.apk` |
-| File for everyone else | `release/infinit-lab-<version>-android.apk` |
+| File for Myket | `release/infinit-<version>-android-fa.apk` |
+| File for everyone else | `release/infinit-<version>-android.apk` |
 | Size | about 82 MB, one universal APK (the per-ABI files are smaller) |
 | ABIs | `arm64-v8a`, `x86_64` (no 32-bit ARM: the exact engine needs `__int128`) |
 | Minimum API | 24 |
@@ -25,7 +25,7 @@ engine are identical.
 Check the signature before uploading; Myket rejects a debug-signed APK:
 
 ```bash
-scripts/android/verify_apk_signature.sh release/infinit-lab-*-android-fa.apk
+scripts/android/verify_apk_signature.sh release/infinit-*-android-fa.apk
 ```
 
 It must print `CN=Infinit Lab` and exit zero. Keep `app/android/infinit-release.jks`
@@ -45,7 +45,7 @@ in the redesign pass; building is the owner's call.
 
 Every line in the `.txt` files starts with U+200F (right-to-left mark) so the
 store does not reorder a line that begins with a Latin word such as
-`Infinit Lab`. Keep that character when editing.
+`infinit`. Keep that character when editing.
 
 ## Images
 

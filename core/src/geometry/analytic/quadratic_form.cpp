@@ -1,4 +1,4 @@
-// Infinit Lab — linear-algebra, conic, quadric and least-squares geometry: quadratic_form implementation.
+// infinit — linear-algebra, conic, quadric and least-squares geometry: quadratic_form implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "geometry/analytic/internal.hpp"

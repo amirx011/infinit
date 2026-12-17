@@ -1,4 +1,4 @@
-// Infinit Lab — recursive descent parser
+// infinit — recursive descent parser
 // SPDX-License-Identifier: Apache-2.0
 #include "foundation/expression/expr.hpp"
 #include <cctype>

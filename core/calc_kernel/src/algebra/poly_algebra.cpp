@@ -1,4 +1,4 @@
-// Infinit Lab — exact polynomial algebra: expand, factor, partial fractions.
+// infinit — exact polynomial algebra: expand, factor, partial fractions.
 // SPDX-License-Identifier: Apache-2.0
 #include "kernel/plugins.hpp"
 

@@ -1,4 +1,4 @@
-// Infinit Lab — parametric 3D curves and surfaces.
+// infinit — parametric 3D curves and surfaces.
 // SPDX-License-Identifier: Apache-2.0
 #include "visualization/plotting/graph.hpp"
 

@@ -1,4 +1,4 @@
-// Infinit Lab — shared response, formatting and numeric helpers for the topic
+// infinit — shared response, formatting and numeric helpers for the topic
 // workbenches.
 //
 // Every topic translation unit used to carry its own copy of these helpers,

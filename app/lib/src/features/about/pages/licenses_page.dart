@@ -102,7 +102,7 @@ class _LicencesPageState extends State<LicencesPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Infinit Lab · Apache License 2.0',
+                            'infinit · Apache License 2.0',
                             style: theme.bodyMedium,
                           ),
                         ),
@@ -183,7 +183,7 @@ class _LicencesPageState extends State<LicencesPage> {
                         OutlinedButton.icon(
                           onPressed: () => showLicensePage(
                             context: context,
-                            applicationName: 'Infinit Lab',
+                            applicationName: 'infinit',
                           ),
                           icon: const Icon(Icons.article_outlined, size: 18),
                           label: Text(l.t('ui.licences_view')),

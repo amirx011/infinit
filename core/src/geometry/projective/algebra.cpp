@@ -1,4 +1,4 @@
-// Infinit Lab — projective and 2D geometry workbenches: algebra implementation.
+// infinit — projective and 2D geometry workbenches: algebra implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "geometry/projective/internal.hpp"

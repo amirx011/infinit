@@ -1,4 +1,4 @@
-// Infinit Lab — ordinary differential equation solver: trajectories implementation.
+// infinit — ordinary differential equation solver: trajectories implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "differential_equations/ode/internal.hpp"

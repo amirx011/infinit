@@ -1,6 +1,6 @@
-# Infinit Lab — listing (English, secondary)
+# infinit — listing (English, secondary)
 
-Display name: **Infinit Lab — Math Workbench**
+Display name: **infinit — Math Workbench**
 
 ## Short description
 
@@ -8,7 +8,7 @@ Exact, step-by-step solutions for differential equations, integrals and linear a
 
 ## Full description
 
-Infinit Lab solves differential equations and calculus problems symbolically in a native C++17 engine, then shows the answer with the family it recognised, the method it used and the check that puts the result back into the equation. The same engine and the same interface run on phones and desktops.
+infinit solves differential equations and calculus problems symbolically in a native C++17 engine, then shows the answer with the family it recognised, the method it used and the check that puts the result back into the equation. The same engine and the same interface run on phones and desktops.
 
 ### What it solves
 

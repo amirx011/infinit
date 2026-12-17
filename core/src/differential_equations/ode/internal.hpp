@@ -1,4 +1,4 @@
-// Infinit Lab — ordinary differential equation solver: declarations shared inside the ode domain.
+// infinit — ordinary differential equation solver: declarations shared inside the ode domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

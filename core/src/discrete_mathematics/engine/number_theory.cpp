@@ -1,4 +1,4 @@
-// Infinit Lab — exact discrete mathematics engines: number_theory implementation.
+// infinit — exact discrete mathematics engines: number_theory implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "discrete_mathematics/engine/internal.hpp"

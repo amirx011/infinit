@@ -1,4 +1,4 @@
-// Infinit Lab — 3D geometry workbenches: declarations shared inside the geometry_3d domain.
+// infinit — 3D geometry workbenches: declarations shared inside the geometry_3d domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

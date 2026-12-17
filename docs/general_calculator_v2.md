@@ -2,7 +2,7 @@
 
 Status: steps 1–8 implemented
 Owner: core + app
-Source design: `Infinit Lab General Calculator Architecture.md` (Architecture 2)
+Source design: `infinit General Calculator Architecture.md` (Architecture 2)
 
 ## 1. Contract
 

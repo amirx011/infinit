@@ -1,4 +1,4 @@
-// Infinit Lab — numeric certificates (RPN compiled in C++, evaluated in C)
+// infinit — numeric certificates (RPN compiled in C++, evaluated in C)
 #pragma once
 #include "foundation/expression/expr.hpp"
 #include "foundation/numeric/numeric_c.h"

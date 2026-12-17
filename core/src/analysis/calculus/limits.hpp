@@ -1,4 +1,4 @@
-// Infinit Lab — limits and continuity on the expression tree
+// infinit — limits and continuity on the expression tree
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include "foundation/expression/expr.hpp"

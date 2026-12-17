@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Infinit Lab brand kit from one geometric construction.
+"""Build the infinit brand kit from one geometric construction.
 
 The mark is a lemniscate of Bernoulli drawn as a constant-width ribbon.  The
 RIB (the crossing) carries a single node, cut out of the ribbon so the mark
@@ -137,7 +137,7 @@ def concept_c() -> str:
 """
 
 
-def wordmark(text: str = "Infinit Lab", size: int = 100) -> str:
+def wordmark(text: str = "infinit", size: int = 100) -> str:
     """The wordmark as real outlines from the bundled Space Grotesk."""
     font = TTFont(FONT)
     glyphs = font.getGlyphSet()
@@ -290,7 +290,7 @@ def build_contact_sheet() -> None:
     draw = ImageDraw.Draw(sheet)
     title = ImageFont.truetype(str(FONT), 40)
     label = ImageFont.truetype(str(FONT), 22)
-    draw.text((60, 40), "Infinit Lab — mark contact sheet", font=title, fill=INK)
+    draw.text((60, 40), "infinit — mark contact sheet", font=title, fill=INK)
 
     mark = Image.open(APP_BRANDING / "infinit-mark.png").convert("RGBA")
     white = Image.open(BRAND / "_mark-white.png").convert("RGBA")

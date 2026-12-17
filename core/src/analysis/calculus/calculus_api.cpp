@@ -1,4 +1,4 @@
-// Infinit Lab — single/multiple variable calculus API
+// infinit — single/multiple variable calculus API
 // (integrals: indefinite, definite, double and triple; derivatives: orders 1–10
 //  and implicit differentiation)
 #include "foundation/numeric/numeric.hpp"

@@ -1,6 +1,6 @@
 # Writing input
 
-Infinit Lab reads plain text. Type mathematics the way you would write it on
+infinit reads plain text. Type mathematics the way you would write it on
 paper, not LaTeX: `^` is a power, `*` or juxtaposition multiplies, and `pi`,
 `e` and `inf` are names the engine already knows.
 

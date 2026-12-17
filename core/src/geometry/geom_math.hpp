@@ -1,4 +1,4 @@
-// Infinit Lab — lightweight exact 2D/3D symbolic algebra for geometry.
+// infinit — lightweight exact 2D/3D symbolic algebra for geometry.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

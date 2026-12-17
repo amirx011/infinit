@@ -1,4 +1,4 @@
-// Infinit Lab — Fu's trigonometric simplification (TR0–TR22 subset with
+// infinit — Fu's trigonometric simplification (TR0–TR22 subset with
 // the documented cost-guided pipeline).
 // SPDX-License-Identifier: Apache-2.0
 #include "kernel/plugins.hpp"

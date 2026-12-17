@@ -1,4 +1,4 @@
-// Infinit Lab — bridge to the existing exact workbenches (matrices, ODE).
+// infinit — bridge to the existing exact workbenches (matrices, ODE).
 // SPDX-License-Identifier: Apache-2.0
 #include "kernel/plugins.hpp"
 

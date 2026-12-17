@@ -1,4 +1,4 @@
-// Infinit Lab — applications of the derivative
+// infinit — applications of the derivative
 // SPDX-License-Identifier: Apache-2.0
 #include "analysis/calculus/calculus_apps.hpp"
 

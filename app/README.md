@@ -1,4 +1,4 @@
-# Infinit Lab: Flutter app
+# infinit: Flutter app
 
 The interface for the native `libodecore` engine. It ships in six languages, handles right-to-left layouts, and runs on Linux, Android and Windows.
 

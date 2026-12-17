@@ -1,4 +1,4 @@
-// Infinit Lab — unit checks for the human-notation parser and session env.
+// infinit — unit checks for the human-notation parser and session env.
 // SPDX-License-Identifier: Apache-2.0
 #include "calc_kernel/ir/human_parser.hpp"
 #include "calc_kernel/c_api.h"

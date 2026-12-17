@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference harness for the Infinit Lab brief (T0).
+"""Reference harness for the infinit brief (T0).
 
 Calls the native engine through the same C ABI the Flutter app uses and checks
 each section against an independent SymPy/mpmath oracle.

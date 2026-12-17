@@ -1,4 +1,4 @@
-// Infinit Lab — polynomials, factoring and exact rational integration
+// infinit — polynomials, factoring and exact rational integration
 // SPDX-License-Identifier: Apache-2.0
 #include "foundation/expression/poly.hpp"
 #include <functional>

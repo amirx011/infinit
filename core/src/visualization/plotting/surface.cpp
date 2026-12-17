@@ -1,4 +1,4 @@
-// Infinit Lab — function graph and trajectory workbenches: surface implementation.
+// infinit — function graph and trajectory workbenches: surface implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "visualization/plotting/internal.hpp"

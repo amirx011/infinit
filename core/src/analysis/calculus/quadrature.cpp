@@ -1,4 +1,4 @@
-// Infinit Lab — deterministic numerical quadrature for definite integrals.
+// infinit — deterministic numerical quadrature for definite integrals.
 //
 // Gauss–Kronrod 7/15 rule with adaptive bisection for one variable, and nested
 // quadrature for double / triple integrals (the outer panel is adaptive, the

@@ -126,7 +126,7 @@ jobs:
               echo "::error title=Tag exists::The tag $tag already exists; bump the version by hand."
               exit 1
             fi
-            git tag -a "$tag" -m "Infinit Lab $version"
+            git tag -a "$tag" -m "infinit $version"
             git push origin "$tag"
             echo "Tagged $tag on $sha."
           fi
@@ -206,7 +206,7 @@ jobs:
       - name: Upload the bundle
         uses: actions/upload-artifact@v4
         with:
-          name: infinit-lab-linux-${{ needs.prepare.outputs.version }}
+          name: infinit-linux-${{ needs.prepare.outputs.version }}
           path: |
             release/*.tar.gz
             release/*.deb
@@ -327,7 +327,7 @@ jobs:
       - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
-          name: infinit-lab-android-${{ needs.prepare.outputs.version }}
+          name: infinit-android-${{ needs.prepare.outputs.version }}
           path: |
             release/*-android*.apk
             release/SHA256SUMS-android
@@ -426,7 +426,7 @@ jobs:
       - name: Check the installer
         shell: pwsh
         run: |
-          $setup = Get-ChildItem release/InfinitLab-*-Setup.exe -ErrorAction SilentlyContinue
+          $setup = Get-ChildItem release/infinit-*-Setup.exe -ErrorAction SilentlyContinue
           if (-not $setup) { throw 'The installer was not produced.' }
           "installer: $($setup.Name)  $([math]::Round($setup.Length / 1MB, 1)) MB"
           $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
@@ -442,17 +442,17 @@ jobs:
           }
           # The bundle loads odecore.dll from its own folder, so the whole
           # folder travels together.
-          Compress-Archive -Path "$bundle/*" -DestinationPath release/InfinitLab-windows-portable.zip
-          Get-Item release/InfinitLab-windows-portable.zip |
+          Compress-Archive -Path "$bundle/*" -DestinationPath release/infinit-windows-portable.zip
+          Get-Item release/infinit-windows-portable.zip |
             Select-Object Name, @{n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }
 
       - name: Upload the installer
         uses: actions/upload-artifact@v4
         with:
-          name: infinit-lab-windows-${{ needs.prepare.outputs.version }}
+          name: infinit-windows-${{ needs.prepare.outputs.version }}
           path: |
-            release/InfinitLab-*-Setup.exe
-            release/InfinitLab-windows-portable.zip
+            release/infinit-*-Setup.exe
+            release/infinit-windows-portable.zip
             release/SHA256SUMS-windows
           if-no-files-found: error
           retention-days: 30
@@ -524,7 +524,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
-          name: Infinit Lab ${{ needs.prepare.outputs.version }}
+          name: infinit ${{ needs.prepare.outputs.version }}
           generate_release_notes: true
           body: |
             **Study library:** `${{ needs.prepare.outputs.study_ref }}` from the private `infinit-study` repository.
@@ -534,8 +534,8 @@ jobs:
             dist/*.deb
             dist/*.rpm
             dist/*.AppImage
-            dist/InfinitLab-*-Setup.exe
-            dist/InfinitLab-windows-portable.zip
+            dist/infinit-*-Setup.exe
+            dist/infinit-windows-portable.zip
             dist/*-android*.apk
             dist/SHA256SUMS
           fail_on_unmatched_files: true

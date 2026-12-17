@@ -1,4 +1,4 @@
-// Infinit Lab — elementary linear algebra.
+// infinit — elementary linear algebra.
 //
 // Entries are exact expressions: rational numbers or symbols.  Every routine
 // works over the field of rational functions, so a symbolic matrix gets a

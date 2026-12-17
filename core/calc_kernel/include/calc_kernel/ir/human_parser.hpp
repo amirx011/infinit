@@ -1,4 +1,4 @@
-// Infinit Lab — human math notation parser.
+// infinit — human math notation parser.
 // SPDX-License-Identifier: Apache-2.0
 //
 // Turns the way a reader writes mathematics (Unicode digits and symbols,

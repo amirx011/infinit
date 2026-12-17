@@ -1,4 +1,4 @@
-// Infinit Lab — exact arithmetic, number theory and radical denesting.
+// infinit — exact arithmetic, number theory and radical denesting.
 // SPDX-License-Identifier: Apache-2.0
 #include "kernel/plugins.hpp"
 

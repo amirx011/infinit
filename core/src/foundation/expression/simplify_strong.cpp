@@ -1,4 +1,4 @@
-// Infinit Lab — stronger algebraic simplification.
+// infinit — stronger algebraic simplification.
 // SPDX-License-Identifier: Apache-2.0
 //
 // The canonical builder already folds like terms and cancels identical

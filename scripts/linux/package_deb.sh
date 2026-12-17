@@ -18,7 +18,7 @@ REVISION="${DEB_REVISION:-1}"
 BUNDLE="$ROOT/app/build/linux/x64/$MODE/bundle"
 WORK="$ROOT/dist/deb"
 ARCH="${DEB_ARCH:-amd64}"
-PACKAGE="infinit-lab_${VERSION}-${REVISION}_${ARCH}"
+PACKAGE="infinit_${VERSION}-${REVISION}_${ARCH}"
 
 [[ -n "$VERSION" ]] || { echo "Could not read the version from pubspec.yaml." >&2; exit 1; }
 if [[ ! -x "$BUNDLE/infinit" ]]; then
@@ -50,17 +50,17 @@ install -Dm644 "$ROOT/app/assets/branding/infinit-icon-256.png" \
 
 INSTALLED_KB="$(du -sk --exclude=DEBIAN "$ROOTDIR" | cut -f1)"
 cat > "$ROOTDIR/DEBIAN/control" <<CONTROL
-Package: infinit-lab
+Package: infinit
 Version: ${VERSION}-${REVISION}
 Section: education
 Priority: optional
 Architecture: ${ARCH}
-Maintainer: Infinit Lab <noreply@infinit.local>
+Maintainer: infinit <noreply@infinit.local>
 Installed-Size: ${INSTALLED_KB}
 Depends: libgtk-3-0, libstdc++6
 Homepage: https://github.com/amirx011/infinit
 Description: Differential equations and calculus workbench
- Infinit Lab solves differential equations, calculus and linear algebra
+ infinit solves differential equations, calculus and linear algebra
  problems symbolically and shows every step that produced the answer. It
  runs offline and needs no account.
 CONTROL

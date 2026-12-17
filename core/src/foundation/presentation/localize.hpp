@@ -1,4 +1,4 @@
-// Infinit Lab — localisation helpers for engine error messages.
+// infinit — localisation helpers for engine error messages.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

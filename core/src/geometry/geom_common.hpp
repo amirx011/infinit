@@ -1,4 +1,4 @@
-// Infinit Lab — shared boilerplate for the geometry workbenches.
+// infinit — shared boilerplate for the geometry workbenches.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

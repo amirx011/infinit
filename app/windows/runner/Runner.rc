@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Infinit Lab" "\0"
-            VALUE "FileDescription", "Infinit Lab" "\0"
+            VALUE "CompanyName", "infinit" "\0"
+            VALUE "FileDescription", "infinit" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "infinit" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Infinit Lab contributors." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 infinit contributors." "\0"
             VALUE "OriginalFilename", "infinit.exe" "\0"
-            VALUE "ProductName", "Infinit Lab" "\0"
+            VALUE "ProductName", "infinit" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -1,4 +1,4 @@
-# Running Infinit Lab on a local Android emulator
+# Running infinit on a local Android emulator
 
 The app was verified end to end on an Android 11 (API 30, x86_64) AVD. This note
 records the working setup so it can be reproduced without guessing.
@@ -39,7 +39,7 @@ sudo setsebool -P selinuxuser_execheap 1
 
 ```bash
 ADB="$ANDROID_HOME/platform-tools/adb"
-"$ADB" install -r release/infinit-lab-1.1.6-android.apk
+"$ADB" install -r release/infinit-1.1.6-android.apk
 "$ADB" shell wm size 640x1280
 "$ADB" shell wm density 240
 "$ADB" shell am start -n ir.infinit/.MainActivity

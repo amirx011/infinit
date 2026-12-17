@@ -1,4 +1,4 @@
-// Infinit Lab — shared special functions and quadrature.
+// infinit — shared special functions and quadrature.
 // SPDX-License-Identifier: Apache-2.0
 #include "analysis/special_functions/special_functions.hpp"
 #include "foundation/presentation/topic_common.hpp"

@@ -1,4 +1,4 @@
-// Infinit Lab — discrete mathematics and probability workbenches: statistics implementation.
+// infinit — discrete mathematics and probability workbenches: statistics implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "workbenches/discrete_probability/internal.hpp"

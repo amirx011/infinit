@@ -1,4 +1,4 @@
-// Infinit Lab — General Calculator proof tree.
+// infinit — General Calculator proof tree.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

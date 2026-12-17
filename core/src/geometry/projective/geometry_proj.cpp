@@ -1,4 +1,4 @@
-// Infinit Lab — projective, algebraic and computational geometry.
+// infinit — projective, algebraic and computational geometry.
 // SPDX-License-Identifier: Apache-2.0
 //
 // Phase 5 workbenches: the projective plane, barycentric coordinates, the

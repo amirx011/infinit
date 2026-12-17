@@ -448,7 +448,7 @@ window.MathJax = { tex: { inlineMath: [['\$', '\$']], displayMath: [['\$\$', '\$
 <body>
 <main>
 <h1>${_escape(title)}</h1>
-<p class="meta">Infinit Lab · ${_escape(language.toUpperCase())}</p>
+<p class="meta">infinit · ${_escape(language.toUpperCase())}</p>
 $body</main>
 </body>
 </html>

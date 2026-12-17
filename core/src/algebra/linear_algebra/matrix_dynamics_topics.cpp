@@ -1,4 +1,4 @@
-// Infinit Lab — calculus workbench topics: linear_algebra implementation.
+// infinit — calculus workbench topics: linear_algebra implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "workbenches/internal.hpp"

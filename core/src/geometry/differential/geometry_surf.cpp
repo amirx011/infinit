@@ -1,4 +1,4 @@
-// Infinit Lab — differential geometry of surfaces and geodesics.
+// infinit — differential geometry of surfaces and geodesics.
 // SPDX-License-Identifier: Apache-2.0
 //
 // Phase 4 workbenches: the tangent plane, the first and second fundamental

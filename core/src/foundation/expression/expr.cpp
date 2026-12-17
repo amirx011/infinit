@@ -1,4 +1,4 @@
-// Infinit Lab — expression constructors, canonical form, ordering, printing
+// infinit — expression constructors, canonical form, ordering, printing
 // SPDX-License-Identifier: Apache-2.0
 #include "foundation/expression/expr.hpp"
 #include <cassert>

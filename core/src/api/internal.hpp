@@ -1,4 +1,4 @@
-// Infinit Lab — JSON API request handling: declarations shared inside the api domain.
+// infinit — JSON API request handling: declarations shared inside the api domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

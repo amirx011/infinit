@@ -71,7 +71,7 @@ flutter build apk --release \
 mkdir -p "$RELEASE"
 for abi in "${ABIS[@]}"; do
   src="$ROOT/app/build/app/outputs/flutter-apk/app-$abi-release.apk"
-  dst="$RELEASE/infinit-lab-$VERSION-android-$abi.apk"
+  dst="$RELEASE/infinit-$VERSION-android-$abi.apk"
   if [[ ! -f "$src" ]]; then
     echo "Missing build output: $src" >&2
     exit 1

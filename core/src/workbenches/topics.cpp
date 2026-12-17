@@ -1,4 +1,4 @@
-// Infinit Lab — curriculum topic workbench.
+// infinit — curriculum topic workbench.
 // SPDX-License-Identifier: Apache-2.0
 #include "workbenches/topics.hpp"
 

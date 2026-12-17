@@ -1,6 +1,6 @@
 enable_testing()
 
-# Infinit Lab — General Calculator kernel (Architecture 2).
+# infinit — General Calculator kernel (Architecture 2).
 # SPDX-License-Identifier: Apache-2.0
 set(CALC_KERNEL_SOURCES
     src/kernel/json.cpp

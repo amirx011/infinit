@@ -1,4 +1,4 @@
-"""Infinit Lab — SymPy reference engine.
+"""infinit — SymPy reference engine.
 
 ``solve_ode`` returns an :class:`OracleResult`; ``wronskian``, ``envelope`` and
 ``oblique`` return plain dictionaries because their payloads are structured

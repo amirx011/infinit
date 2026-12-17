@@ -1,4 +1,4 @@
-// Infinit Lab — surface geometry workbenches: riemann_metric implementation.
+// infinit — surface geometry workbenches: riemann_metric implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "geometry/differential/internal.hpp"

@@ -1,4 +1,4 @@
-// Infinit Lab — discrete mathematics, logic, graph and probability
+// infinit — discrete mathematics, logic, graph and probability
 // workbenches.
 //
 // Every topic here answers from the exact engines in infinit/discrete.hpp and

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Install Infinit Lab for the current user (no root required).
+# Install infinit for the current user (no root required).
 #
 #   ./scripts/linux/install_linux.sh
-#   ./scripts/linux/install_linux.sh dist/infinit-lab-1.1.6-linux-x64.tar.gz
+#   ./scripts/linux/install_linux.sh dist/infinit-1.1.6-linux-x64.tar.gz
 #   ./scripts/linux/install_linux.sh --uninstall
 #
 # Installs into ~/.local (override with PREFIX=/some/prefix).
@@ -35,7 +35,7 @@ uninstall() {
     rm -f "$ICON_ROOT/${size}x${size}/apps/$APP_ID.png"
   done
   refresh_caches
-  echo "Infinit Lab removed from $PREFIX."
+  echo "infinit removed from $PREFIX."
 }
 
 if [[ "${1:-}" == "--uninstall" ]]; then
@@ -67,7 +67,7 @@ Build it first:
   ./scripts/linux/build_linux.sh
 
 or pass the packaged archive:
-  ./scripts/linux/install_linux.sh dist/infinit-lab-1.1.6-linux-x64.tar.gz
+  ./scripts/linux/install_linux.sh dist/infinit-1.1.6-linux-x64.tar.gz
 EOF
   exit 1
 fi
@@ -108,8 +108,8 @@ done
 cat > "$DESKTOP_FILE" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Infinit Lab
-Name[fa]=Infinit Lab
+Name=infinit
+Name[fa]=infinit
 Comment=Exact symbolic differential equations, calculus and linear algebra
 Exec=$LAUNCHER
 Icon=$APP_ID

@@ -9,7 +9,7 @@ void main() {
     registerAppLicence();
     final entry = await LicenseRegistry.licenses
         .expand((license) => license.packages.map((name) => (name, license)))
-        .firstWhere((pair) => pair.$1 == 'Infinit Lab');
+        .firstWhere((pair) => pair.$1 == 'infinit');
     final text = entry.$2.paragraphs
         .firstWhere((paragraph) => paragraph.text.contains('Apache License'))
         .text;

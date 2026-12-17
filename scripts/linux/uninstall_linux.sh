@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Remove an Infinit Lab installation from a user prefix.
+# Remove an infinit installation from a user prefix.
 #
 #   ./scripts/linux/uninstall_linux.sh
 #   ./scripts/linux/uninstall_linux.sh --purge
@@ -34,7 +34,7 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0") [--purge] [--dry-run]
 
-Removes the Infinit Lab app, launcher, desktop entry and icons from
+Removes the infinit app, launcher, desktop entry and icons from
 $PREFIX.
 
   --purge, -p    also delete $CONFIG_DIR

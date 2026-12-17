@@ -1,4 +1,4 @@
-// Infinit Lab — linear-algebra, conic, quadric and least-squares geometry: transform_2d implementation.
+// infinit — linear-algebra, conic, quadric and least-squares geometry: transform_2d implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "geometry/analytic/internal.hpp"

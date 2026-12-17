@@ -1,4 +1,4 @@
-// Infinit Lab — nonlinear planar systems and chaotic flows.
+// infinit — nonlinear planar systems and chaotic flows.
 //
 // Batch 3 of the reserved curriculum slots: 81, 82, 83, 84 and 112.
 // The symbolic parts (equilibria, Jacobians, Lyapunov functions) are exact

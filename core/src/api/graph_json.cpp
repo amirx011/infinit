@@ -1,4 +1,4 @@
-// Infinit Lab — JSON API request handling: graph_json implementation.
+// infinit — JSON API request handling: graph_json implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "api/internal.hpp"

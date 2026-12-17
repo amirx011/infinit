@@ -1,4 +1,4 @@
-// Infinit Lab — internal adapter between MathIR and the exact odecore tree.
+// infinit — internal adapter between MathIR and the exact odecore tree.
 // SPDX-License-Identifier: Apache-2.0
 #include "kernel/internal.hpp"
 

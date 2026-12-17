@@ -1,4 +1,4 @@
-// Infinit Lab — General Calculator C ABI.
+// infinit — General Calculator C ABI.
 // SPDX-License-Identifier: Apache-2.0
 #include "calc_kernel/c_api.h"
 

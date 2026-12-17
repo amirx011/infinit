@@ -1,4 +1,4 @@
-// Infinit Lab — calculus workbench topics: series_and_pde implementation.
+// infinit — calculus workbench topics: series_and_pde implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "workbenches/internal.hpp"

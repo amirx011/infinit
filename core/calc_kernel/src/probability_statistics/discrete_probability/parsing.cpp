@@ -1,4 +1,4 @@
-// Infinit Lab — discrete mathematics and probability solver plugin: parsing implementation.
+// infinit — discrete mathematics and probability solver plugin: parsing implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "probability_statistics/discrete_probability/internal.hpp"

@@ -1,4 +1,4 @@
-// Infinit Lab — differentiation and exact integration: differentiation implementation.
+// infinit — differentiation and exact integration: differentiation implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "analysis/calculus/internal.hpp"

@@ -1,4 +1,4 @@
-// Infinit Lab — discrete mathematics and probability workbenches: generating_functions implementation.
+// infinit — discrete mathematics and probability workbenches: generating_functions implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "workbenches/discrete_probability/internal.hpp"

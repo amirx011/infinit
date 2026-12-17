@@ -1,4 +1,4 @@
-# Builds the Infinit Lab Windows app and a ready-to-install Setup.exe.
+# Builds the infinit Windows app and a ready-to-install Setup.exe.
 #
 # The script installs what is missing instead of failing: Flutter, the Visual
 # Studio C++ toolchain, CMake/Ninja and Inno Setup.  Run it from PowerShell:
@@ -429,7 +429,7 @@ try {
         (Join-Path $PSScriptRoot 'installer.iss')
     if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed.' }
 
-    $setup = Join-Path $ReleaseDir "InfinitLab-$Version-Setup.exe"
+    $setup = Join-Path $ReleaseDir "infinit-$Version-Setup.exe"
     Write-Step "Installer ready: $setup"
 }
 finally {

@@ -1,4 +1,4 @@
-// Infinit Lab — public solver model
+// infinit — public solver model
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include "foundation/expression/expr.hpp"

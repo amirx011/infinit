@@ -1,4 +1,4 @@
-// Infinit Lab — series solutions and special functions.
+// infinit — series solutions and special functions.
 //
 // The six handlers are deliberately self-contained: they use the public AST,
 // polynomial and numeric helpers, and keep their own small JSON-free response

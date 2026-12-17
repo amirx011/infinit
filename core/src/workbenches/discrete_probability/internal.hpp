@@ -1,4 +1,4 @@
-// Infinit Lab — discrete mathematics and probability workbenches: declarations shared inside the topics_discrete domain.
+// infinit — discrete mathematics and probability workbenches: declarations shared inside the topics_discrete domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

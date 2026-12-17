@@ -1,4 +1,4 @@
-// Infinit Lab — numeric graph sampling, domain/range scans and direction fields.
+// infinit — numeric graph sampling, domain/range scans and direction fields.
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 

@@ -1,4 +1,4 @@
-// Infinit Lab — single source of truth for General Calculator actions.
+// infinit — single source of truth for General Calculator actions.
 // SPDX-License-Identifier: Apache-2.0
 //
 // Every action name, its aliases, the plugin that owns it and whether a

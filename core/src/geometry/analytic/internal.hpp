@@ -1,4 +1,4 @@
-// Infinit Lab — linear-algebra, conic, quadric and least-squares geometry: declarations shared inside the geometry_lin domain.
+// infinit — linear-algebra, conic, quadric and least-squares geometry: declarations shared inside the geometry_lin domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

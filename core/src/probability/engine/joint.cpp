@@ -1,4 +1,4 @@
-// Infinit Lab — probability workbenches: joint implementation.
+// infinit — probability workbenches: joint implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "probability/engine/internal.hpp"

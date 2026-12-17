@@ -1,4 +1,4 @@
-# Infinit Lab — Myket listing requirements
+# infinit — Myket listing requirements
 
 The Myket developer panel is only visible to the owner, so its current field
 limits were not read in this pass. The owner waived the requirement to match

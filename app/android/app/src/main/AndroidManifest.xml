@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application
-        android:label="Infinit Lab"
+        android:label="infinit"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:networkSecurityConfig="@xml/network_security_config"
@@ -58,7 +58,7 @@
             android:enabled="true"
             android:icon="@mipmap/ic_launcher_indigo"
             android:roundIcon="@mipmap/ic_launcher_indigo_round"
-            android:label="Infinit Lab">
+            android:label="infinit">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -71,7 +71,7 @@
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_indigo"
             android:roundIcon="@mipmap/ic_launcher_indigo_round"
-            android:label="Infinit Lab">
+            android:label="infinit">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -84,7 +84,7 @@
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_rose"
             android:roundIcon="@mipmap/ic_launcher_rose_round"
-            android:label="Infinit Lab">
+            android:label="infinit">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -97,7 +97,7 @@
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_ocean"
             android:roundIcon="@mipmap/ic_launcher_ocean_round"
-            android:label="Infinit Lab">
+            android:label="infinit">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -110,7 +110,7 @@
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_emerald"
             android:roundIcon="@mipmap/ic_launcher_emerald_round"
-            android:label="Infinit Lab">
+            android:label="infinit">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -123,7 +123,7 @@
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_amber"
             android:roundIcon="@mipmap/ic_launcher_amber_round"
-            android:label="Infinit Lab">
+            android:label="infinit">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -136,7 +136,7 @@
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_graphite"
             android:roundIcon="@mipmap/ic_launcher_graphite_round"
-            android:label="Infinit Lab">
+            android:label="infinit">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

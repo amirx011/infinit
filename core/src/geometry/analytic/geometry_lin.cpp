@@ -1,4 +1,4 @@
-// Infinit Lab — Phase 3 linear-algebra bridge: transforms, conics, quadrics,
+// infinit — Phase 3 linear-algebra bridge: transforms, conics, quadrics,
 // quadratic forms and least-squares fitting.
 //
 // The derivations follow Fuller & Tarwater, Analytic Geometry (chapters 4-5

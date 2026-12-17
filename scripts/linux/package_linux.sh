@@ -15,7 +15,7 @@ fi
 
 mkdir -p "$OUT"
 cp "$ROOT/README.md" "$ROOT/LICENSE" "$BUNDLE/"
-ARCHIVE="$OUT/infinit-lab-$VERSION-linux-x64.tar.gz"
+ARCHIVE="$OUT/infinit-$VERSION-linux-x64.tar.gz"
 tar -czf "$ARCHIVE" -C "$BUNDLE" .
 
 # Keep a ready-to-publish copy in release/ (ignored by Git).

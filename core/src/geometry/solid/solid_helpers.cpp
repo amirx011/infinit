@@ -1,4 +1,4 @@
-// Infinit Lab — 3D geometry workbenches: solid_helpers implementation.
+// infinit — 3D geometry workbenches: solid_helpers implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "geometry/solid/internal.hpp"

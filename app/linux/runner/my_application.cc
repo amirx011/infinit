@@ -239,7 +239,7 @@ static GtkHeaderBar* my_application_build_header_bar(GtkWindow* window) {
   gtk_widget_show(GTK_WIDGET(header_bar));
   gtk_style_context_add_class(gtk_widget_get_style_context(GTK_WIDGET(header_bar)),
                               "infinit-header");
-  gtk_header_bar_set_title(header_bar, "Infinit Lab");
+  gtk_header_bar_set_title(header_bar, "infinit");
   gtk_header_bar_set_subtitle(header_bar, "Offline Mathematics Studio");
   gtk_header_bar_set_show_close_button(header_bar, FALSE);
   gtk_header_bar_set_decoration_layout(header_bar, "");
@@ -406,7 +406,7 @@ static void my_application_activate(GApplication* application) {
   my_application_install_window_css();
   GtkHeaderBar* header_bar = my_application_build_header_bar(window);
   gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
-  gtk_window_set_title(window, "Infinit Lab");
+  gtk_window_set_title(window, "infinit");
 
   gtk_window_set_default_size(window, 1280, 720);
   my_application_set_brand_icon(window);

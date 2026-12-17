@@ -1,4 +1,4 @@
-// Infinit Lab — singular Sturm–Liouville problems and orthogonal series.
+// infinit — singular Sturm–Liouville problems and orthogonal series.
 // SPDX-License-Identifier: Apache-2.0
 #include "differential_equations/boundary_value/special_series.hpp"
 

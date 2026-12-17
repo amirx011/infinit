@@ -1,4 +1,4 @@
-// Infinit Lab — function graph and trajectory workbenches: declarations shared inside the graph domain.
+// infinit — function graph and trajectory workbenches: declarations shared inside the graph domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

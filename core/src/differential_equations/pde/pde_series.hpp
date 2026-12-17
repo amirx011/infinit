@@ -1,4 +1,4 @@
-// Infinit Lab — Fourier convergence, even/odd splits and the heat/wave
+// infinit — Fourier convergence, even/odd splits and the heat/wave
 // derivations (slots 86, 87, 88, 89, 113).
 //
 // The existing `fourier_series`, `heat` and `wave` handlers in topics.cpp keep

@@ -1,4 +1,4 @@
-// Infinit Lab — calculus workbench topics: declarations shared inside the topics domain.
+// infinit — calculus workbench topics: declarations shared inside the topics domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

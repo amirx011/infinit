@@ -35,22 +35,22 @@ fi
 rm -rf "$TOPDIR"
 mkdir -p "$TOPDIR/BUILD" "$TOPDIR/BUILDROOT" "$TOPDIR/RPMS" "$TOPDIR/SOURCES" "$TOPDIR/SPECS" "$TOPDIR/SRPMS"
 
-SPEC="$TOPDIR/SPECS/infinit-lab.spec"
+SPEC="$TOPDIR/SPECS/infinit.spec"
 cat > "$SPEC" <<SPECFILE
-Name:           infinit-lab
+Name:           infinit
 Version:        $VERSION
 Release:        $RELEASE
 Summary:        Differential equations and calculus workbench
 License:        Apache-2.0
 URL:            https://github.com/amirx011/infinit
-Source0:        infinit-lab-$VERSION.tar.gz
+Source0:        infinit-$VERSION.tar.gz
 BuildArch:      $ARCH
 AutoReqProv:    no
 Requires:       gtk3
 Requires:       libstdc++
 
 %description
-Infinit Lab solves differential equations, calculus and linear algebra problems
+infinit solves differential equations, calculus and linear algebra problems
 symbolically and shows every step that produced the answer.  It runs offline
 and needs no account.
 
@@ -75,7 +75,7 @@ install -Dm644 "$ROOT/app/assets/branding/infinit-icon-256.png" \
 /usr/share/icons/hicolor/256x256/apps/infinit.png
 
 %changelog
-* $(LC_ALL=C date '+%a %b %d %Y') Infinit Lab <noreply@infinit.local> - $VERSION-$RELEASE
+* $(LC_ALL=C date '+%a %b %d %Y') infinit <noreply@infinit.local> - $VERSION-$RELEASE
 - Release $VERSION-$RELEASE
 SPECFILE
 

@@ -1,4 +1,4 @@
-// Infinit Lab — projective and 2D geometry workbenches: declarations shared inside the geometry_proj domain.
+// infinit — projective and 2D geometry workbenches: declarations shared inside the geometry_proj domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

@@ -1,4 +1,4 @@
-// Infinit Lab — discrete mathematics and probability solver plugin: declarations shared inside the discrete_prob_plugin domain.
+// infinit — discrete mathematics and probability solver plugin: declarations shared inside the discrete_prob_plugin domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

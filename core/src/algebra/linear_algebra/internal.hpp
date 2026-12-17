@@ -1,4 +1,4 @@
-// Infinit Lab — linear algebra workbenches: declarations shared inside the linalg domain.
+// infinit — linear algebra workbenches: declarations shared inside the linalg domain.
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once

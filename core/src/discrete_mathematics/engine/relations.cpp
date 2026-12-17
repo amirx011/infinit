@@ -1,4 +1,4 @@
-// Infinit Lab — exact discrete mathematics engines: relations implementation.
+// infinit — exact discrete mathematics engines: relations implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "discrete_mathematics/engine/internal.hpp"

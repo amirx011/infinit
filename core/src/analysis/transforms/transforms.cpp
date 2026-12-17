@@ -1,4 +1,4 @@
-// Infinit Lab — calculus workbench topics: transforms implementation.
+// infinit — calculus workbench topics: transforms implementation.
 // SPDX-License-Identifier: Apache-2.0
 
 #include "workbenches/internal.hpp"
