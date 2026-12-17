@@ -311,18 +311,6 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.slice_then_add_up'),
-          idea: l.t('ui.every_definite_integral_application_is_a_sum_of'),
-          points: [
-            l.t('ui.area_integrate_f_g_splitting_at_the_intersection'),
-            l.t('ui.volume_about_x_pi_outer_inner_dx_about_y_2_pi_x'),
-            l.t('ui.arc_length_sqrt_1_f_dx'),
-          ],
-          pitfall: l.t('ui.check_which_curve_is_on_top_before_subtracting_a'),
-        ),
       ],
     );
     final result = Column(

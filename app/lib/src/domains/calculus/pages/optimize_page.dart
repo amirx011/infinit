@@ -218,18 +218,6 @@ class _OptimizePageState extends State<OptimizePage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.a_closed_interval_leaves_nothing_to_chance'),
-          idea: l.t('ui.on_a_closed_bounded_interval_a_continuous_functi'),
-          points: [
-            l.t('ui.solving_f_x_0_finds_the_interior_candidates'),
-            l.t('ui.the_endpoints_are_candidates_too_even_though_f_n'),
-            l.t('ui.the_largest_value_on_the_list_is_the_maximum_and'),
-          ],
-          pitfall: l.t('ui.skipping_the_endpoints_is_the_classic_mistake_th'),
-        ),
       ],
     );
     final result = Column(

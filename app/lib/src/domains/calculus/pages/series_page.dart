@@ -213,19 +213,6 @@ class _SeriesPageState extends State<SeriesPage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.pick_the_test_that_fits_the_shape'),
-          idea: l.t('ui.a_series_is_a_sequence_of_partial_sums_convergen'),
-          points: [
-            l.t('ui.geometric_a_constant_ratio_r_converges_exactly_w'),
-            l.t('ui.p_series_1_n_p_converges_exactly_when_p_1'),
-            l.t('ui.ratio_and_root_tests_compute_a_limit_less_than_1'),
-            l.t('ui.alternating_if_a_n_decreases_to_0_the_series_con'),
-          ],
-          pitfall: l.t('ui.a_term_that_tends_to_0_is_necessary_but_not_suff'),
-        ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           ErrorCard(message: _error!),

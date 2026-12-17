@@ -266,26 +266,6 @@ class _OdePageState extends State<OdePage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.what_a_general_solution_means'),
-          idea: l.t('ui.a_first_order_equation_describes_a_whole_family'),
-          points: [
-            l.t('ui.classify_the_form_first_separable_linear_exact_b'),
-            l.t('ui.differentiate_the_answer_and_substitute_it_back'),
-            l.t('ui.higher_order_if_y_is_missing_set_p_y_if_x_is_mis'),
-          ],
-          example: const ExView(
-            plain: "y' = y  =>  y = C*e^x",
-            pretty: "y′ = y  ⇒  y = C eˣ",
-            latex: r"y' = y \quad\Longrightarrow\quad y = C\,e^{x}",
-          ),
-          exampleCaption: l.t(
-            'ui.separable_separate_integrate_both_sides_then_sol',
-          ),
-          pitfall: l.t('ui.dividing_by_y_loses_the_constant_solution_y_0_ch'),
-        ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           SoftCard(

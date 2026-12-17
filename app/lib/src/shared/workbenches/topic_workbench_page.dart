@@ -666,15 +666,6 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
             ],
           ),
         ),
-        if (spec.examples.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          LearningCard(
-            l10n: l,
-            title: l.t('ui.worked_example'),
-            idea: l.t('ui.try_these_values_then_change_one_number_and_comp'),
-            points: spec.examples,
-          ),
-        ],
       ],
     );
     final resultPane = Column(

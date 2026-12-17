@@ -210,18 +210,6 @@ class _PartialPageState extends State<PartialPage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.one_variable_moves_the_others_wait'),
-          idea: l.t('ui.a_partial_derivative_treats_every_other_variable'),
-          points: [
-            l.t('ui.f_x_means_differentiate_with_respect_to_x_and_ho'),
-            l.t('ui.the_directional_derivative_is_the_gradient_dotte'),
-            l.t('ui.clairaut_for_a_smooth_function_the_mixed_partial'),
-          ],
-          pitfall: l.t('ui.forgetting_that_y_is_constant_is_the_usual_mista'),
-        ),
       ],
     );
     final result = Column(

@@ -391,8 +391,6 @@ class _EnvelopePageState extends State<EnvelopePage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        _learningCard(l, mode),
       ],
     );
     final result = Column(
@@ -443,66 +441,6 @@ class _EnvelopePageState extends State<EnvelopePage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
-    );
-  }
-
-  Widget _learningCard(L10n l, _TrajectoryMode mode) {
-    if (mode == _TrajectoryMode.oblique) {
-      return LearningCard(
-        l10n: l,
-        title: l.t('ui.how_oblique_trajectories_are_found'),
-        idea: l.t('ui.a_curve_crosses_the_family_at_the_constant_angle'),
-        points: [
-          l.t('ui.differentiate_f_x_y_c_0_implicitly_to_get_the_fa'),
-          l.t('ui.eliminate_c_substitute_m_t_m_tan_1_m_tan_and_sol'),
-          l.t('ui.at_90_the_formula_reduces_to_y_1_y_the_orthogona'),
-        ],
-        example: const ExView(
-          plain: 'y = c,  alpha = 45  =>  y = x + C',
-          pretty: 'y = c,  α = 45°  ⇒  y = x + C',
-          latex: r'y = c,\quad \alpha = 45^{\circ} \quad\Longrightarrow\quad y = x + C',
-        ),
-        exampleCaption: l.t(
-          'ui.a_horizontal_family_has_slope_0_the_oblique_traj',
-        ),
-        pitfall: l.t('ui.the_formula_fails_when_the_trajectory_is_vertica'),
-      );
-    }
-    if (mode == _TrajectoryMode.orthogonal) {
-      return LearningCard(
-        l10n: l,
-        title: l.t('ui.how_orthogonal_trajectories_are_found'),
-        idea: l.t('ui.two_curves_cross_at_a_right_angle_when_the_produ'),
-        points: [
-          l.t('ui.differentiate_f_x_y_c_0_implicitly_to_get_the_fa_2'),
-          l.t('ui.eliminate_c_using_the_family_equation_then_set_y'),
-        ],
-        example: const ExView(
-          plain: 'x^2 + y^2 = c^2  =>  y = C*x',
-          pretty: 'x² + y² = c²  ⇒  y = Cx',
-          latex: r'x^{2} + y^{2} = c^{2} \quad\Longrightarrow\quad y = Cx',
-        ),
-        exampleCaption: l.t(
-          'ui.the_circles_have_slope_x_y_the_perpendicular_slo',
-        ),
-        pitfall: l.t('ui.a_vertical_tangent_has_no_finite_slope_the_solve'),
-      );
-    }
-    return LearningCard(
-      l10n: l,
-      title: l.t('ui.envelopes_and_orthogonal_families'),
-      idea: l.t('ui.an_envelope_is_a_curve_tangent_to_every_member_o'),
-      points: [
-        l.t('ui.to_find_an_envelope_eliminate_the_parameter_betw'),
-        l.t('ui.for_orthogonal_trajectories_replace_y_by_1_y_in'),
-      ],
-      example: const ExView(
-        plain: 'y = c*x + c^2  =>  envelope y = -x^2/4',
-        pretty: 'y = cx + c²  ⇒  y = −x²/4',
-        latex: r'y = cx + c^{2} \quad\Longrightarrow\quad y = -\frac{x^{2}}{4}',
-      ),
-      exampleCaption: l.t('ui.differentiate_with_respect_to_c_solve_for_c_x_2'),
-      pitfall: l.t('ui.not_every_family_has_a_real_envelope_a_formal_el'),
     );
   }
 

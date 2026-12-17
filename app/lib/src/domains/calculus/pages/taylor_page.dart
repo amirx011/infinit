@@ -219,18 +219,6 @@ class _TaylorPageState extends State<TaylorPage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.derivatives_at_one_point_reused'),
-          idea: l.t('ui.the_taylor_polynomial_matches_the_value_and_the'),
-          points: [
-            l.t('ui.maclaurin_is_taylor_with_a_0'),
-            l.t('ui.the_lagrange_remainder_bounds_the_error_the_next'),
-            l.t('ui.higher_order_is_not_always_better_the_series_mus'),
-          ],
-          pitfall: l.t('ui.do_not_forget_the_factorial_in_every_coefficient'),
-        ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           ErrorCard(message: _error!),

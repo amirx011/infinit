@@ -270,18 +270,6 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.time_hides_inside_both_quantities'),
-          idea: l.t('ui.a_relation_such_as_x_y_25_describes_a_shape_but'),
-          points: [
-            l.t('ui.differentiate_every_term_attaching_d_dt_to_each'),
-            l.t('ui.substitute_the_instantaneous_values_only_after_d'),
-            l.t('ui.solve_the_resulting_linear_equation_for_the_rate'),
-          ],
-          pitfall: l.t('ui.substituting_the_numbers_first_turns_the_relatio'),
-        ),
       ],
     );
     final result = Column(

@@ -286,25 +286,6 @@ class _WronskianPageState extends State<WronskianPage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.what_the_wronskian_tests'),
-          idea: l.t('ui.the_wronskian_packs_the_functions_and_their_deri'),
-          points: [
-            l.t('ui.the_test_is_decisive_for_solutions_of_a_linear_h'),
-            l.t('ui.a_zero_wronskian_at_a_single_point_does_not_by_i'),
-          ],
-          example: const ExView(
-            plain: 'W(e^x, e^(2x)) = e^(3x) != 0',
-            pretty: 'W(eˣ, e²ˣ) = e³ˣ ≠ 0',
-            latex: r'W\left(e^{x}, e^{2x}\right) = e^{3x} \neq 0',
-          ),
-          exampleCaption: l.t(
-            'ui.the_determinant_never_vanishes_so_the_two_expone',
-          ),
-          pitfall: l.t('ui.do_not_confuse_w_0_at_one_point_with_w_0_on_the'),
-        ),
       ],
     );
     final result = Column(

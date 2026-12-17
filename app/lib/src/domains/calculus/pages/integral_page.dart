@@ -392,25 +392,6 @@ class _IntegralPageState extends State<IntegralPage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.integration_is_accumulation'),
-          idea: l.t('ui.a_definite_integral_adds_up_signed_area_an_indef'),
-          points: [
-            l.t('ui.substitution_reverses_the_chain_rule_look_for_an'),
-            l.t('ui.for_definite_integrals_apply_the_bounds_after_fi'),
-          ],
-          example: const ExView(
-            plain: 'integral 2*x*cos(x^2) dx = sin(x^2) + C',
-            pretty: '∫ 2x cos(x²) dx = sin(x²) + C',
-            latex: r'\int 2x\cos\left(x^{2}\right)\,dx = \sin\left(x^{2}\right) + C',
-          ),
-          exampleCaption: l.t(
-            'ui.with_u_x_du_2x_dx_the_integral_becomes_cos_u_du',
-          ),
-          pitfall: l.t('ui.an_indefinite_integral_without_c_is_incomplete_a'),
-        ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           SoftCard(

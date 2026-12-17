@@ -369,18 +369,8 @@ void main() {
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Integral');
     expect(find.text('Integrals'), findsOneWidget);
-    expect(find.text('Study note'), findsOneWidget);
-    expect(find.text('Integration is accumulation'), findsOneWidget);
-
-    final expand = find.text('Worked example & pitfalls');
-    await tester.ensureVisible(expand);
-    await tester.pumpAndSettle();
-    await tester.tap(expand);
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('the integral becomes', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.text('Study note'), findsNothing);
+    expect(find.text('Self-check'), findsNothing);
   });
 
   testWidgets('opens the dedicated orthogonal-trajectories page', (

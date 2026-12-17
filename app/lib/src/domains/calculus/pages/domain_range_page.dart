@@ -447,26 +447,6 @@ class _DomainRangePageState extends State<DomainRangePage> {
             ),
           ),
         ],
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.domain_asks_where_range_asks_what_values'),
-          idea: l.t('ui.the_domain_is_the_set_of_inputs_the_formula_acce'),
-          points: [
-            l.t('ui.denominators_forbid_zeros_even_roots_forbid_nega'),
-            l.t('ui.for_a_one_to_one_function_the_range_of_f_is_the'),
-            l.t('ui.open_circles_and_dashed_lines_mark_values_that_a'),
-          ],
-          example: const ExView(
-            plain: 'y = sqrt(4 - x^2): domain [-2, 2], range [0, 2]',
-            pretty: 'y = √(4 − x²)  →  D = [−2, 2],  R = [0, 2]',
-            latex: r'y=\sqrt{4-x^2}\;\Rightarrow\;D=[-2,2],\;R=[0,2]',
-          ),
-          exampleCaption: l.t(
-            'ui.the_semicircle_only_exists_between_2_and_2_and_i',
-          ),
-          pitfall: l.t('ui.a_removable_hole_belongs_to_neither_the_domain_n'),
-        ),
       ],
     );
   }

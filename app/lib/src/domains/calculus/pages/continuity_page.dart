@@ -256,26 +256,6 @@ class _ContinuityPageState extends State<ContinuityPage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.three_conditions_for_continuity'),
-          idea: l.t('ui.a_function_is_continuous_at_a_point_when_it_is_d'),
-          points: [
-            l.t('ui.compute_the_left_and_right_limits_independently'),
-            l.t('ui.a_removable_gap_can_be_repaired_by_redefining_on'),
-          ],
-          example: const ExView(
-            plain: 'f(x) = (x^2-4)/(x-2)  has a removable gap at x = 2',
-            pretty: 'f(x) = (x² − 4)/(x − 2)  ⇒  gap at x = 2',
-            latex:
-                r'f(x)=\frac{x^{2}-4}{x-2}\ \text{has a removable gap at }x=2',
-          ),
-          exampleCaption: l.t(
-            'ui.the_limit_is_4_but_f_2_is_undefined_so_the_funct',
-          ),
-          pitfall: l.t('ui.an_existing_limit_is_not_enough_the_value_f_a_mu'),
-        ),
       ],
     );
     final result = Column(

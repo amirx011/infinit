@@ -196,17 +196,6 @@ class _TangentPageState extends State<TangentPage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.one_derivative_two_lines'),
-          idea: l.t('ui.the_derivative_evaluated_at_a_gives_the_slope_of'),
-          points: [
-            l.t('ui.point_slope_form_y_f_a_f_a_x_a_is_the_whole_cons'),
-            l.t('ui.a_horizontal_tangent_has_a_vertical_normal_whose'),
-          ],
-          pitfall: l.t('ui.the_normal_line_is_not_the_reciprocal_of_the_fun'),
-        ),
       ],
     );
     final result = Column(

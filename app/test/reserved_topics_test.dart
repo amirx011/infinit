@@ -121,7 +121,14 @@ void main() {
     await _awaitEngine(tester, find.text('Simplest answer'));
     await tester.pump();
 
-    expect(find.textContaining('Θ(n log n)'), findsWidgets);
+    expect(find.text('Simplest answer'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText && widget.text.toPlainText().contains('Θ'),
+      ),
+      findsWidgets,
+    );
   });
 
   testWidgets('a t test page draws the rejection region', (tester) async {

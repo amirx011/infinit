@@ -217,18 +217,6 @@ class _BehaviourPageState extends State<BehaviourPage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.two_derivatives_three_questions'),
-          idea: l.t('ui.the_first_derivative_answers_where_the_function'),
-          points: [
-            l.t('ui.a_sign_change_of_f_from_to_is_a_local_maximum_an'),
-            l.t('ui.a_sign_change_of_f_marks_an_inflection_point_whe'),
-            l.t('ui.f_c_0_on_its_own_decides_nothing_the_sign_on_bot'),
-          ],
-          pitfall: l.t('ui.a_stationary_turning_point_such_as_x_0_for_x_has'),
-        ),
       ],
     );
     final result = Column(

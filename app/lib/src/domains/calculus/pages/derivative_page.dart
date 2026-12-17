@@ -241,25 +241,6 @@ class _DerivativePageState extends State<DerivativePage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.a_derivative_is_a_local_rate'),
-          idea: l.t('ui.the_derivative_is_the_slope_of_the_tangent_line'),
-          points: [
-            l.t('ui.use_the_chain_rule_whenever_the_variable_sits_in'),
-            l.t('ui.for_an_equation_such_as_x_y_4_differentiate_both'),
-          ],
-          example: const ExView(
-            plain: "d/dx[x^3*sin(x)] = 3x^2*sin(x) + x^3*cos(x)",
-            pretty: "d/dx [x³ sin x] = 3x² sin x + x³ cos x",
-            latex: r"\frac{d}{dx}\left(x^{3}\sin x\right) = 3x^{2}\sin x + x^{3}\cos x",
-          ),
-          exampleCaption: l.t(
-            'ui.the_product_rule_keeps_the_first_factor_and_diff',
-          ),
-          pitfall: l.t('ui.the_derivative_of_a_product_is_not_the_product_o'),
-        ),
       ],
     );
     final result = Column(

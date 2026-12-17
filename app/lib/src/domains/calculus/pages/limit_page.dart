@@ -275,25 +275,6 @@ class _LimitPageState extends State<LimitPage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        LearningCard(
-          l10n: l,
-          title: l.t('ui.a_limit_describes_approach'),
-          idea: l.t('ui.the_limit_at_a_point_depends_on_nearby_values_no'),
-          points: [
-            l.t('ui.try_direct_substitution_first_0_0_or_signals_tha'),
-            l.t('ui.for_jumps_absolute_values_and_pieces_compare_the'),
-          ],
-          example: const ExView(
-            plain: 'lim x->0 sin(x)/x = 1',
-            pretty: 'lim x→0 sin x / x = 1',
-            latex: r'\lim_{x\to 0}\frac{\sin x}{x} = 1',
-          ),
-          exampleCaption: l.t(
-            'ui.the_expression_is_0_0_at_x_0_the_limit_exists_ev',
-          ),
-          pitfall: l.t('ui.l_h_pital_applies_to_indeterminate_quotients_onl'),
-        ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           SoftCard(
