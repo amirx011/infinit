@@ -91,19 +91,21 @@ Done:
   (14 capture tests passed). Added a real Notebook capture
   (`desktop-notebook-dark.png`, plus a scrolled results plate) and the
   `11-desktop-notebook-dark.png` gallery image.
-- Built the 30-second English desktop film `video/infinit-30s.mp4` from the real
-  desktop captures in `docs/store/captures/en-extra/`, with kinetic type, an
-  original synthesized score and synced sound design. Final cut timeline:
-  0–5 s ODE answer → solution path steps; 5–8.5 s direction field; 8.5–12.5 s
-  determinant with steps 1–4; 12.5–17 s exactly three 3D shots (space curve,
-  Gaussian-curvature surface, implicit saddle); 17–22 s Notebook (expanded
-  derivative step, inline plot, integral `1/3` and limit `1`); 22–26 s
-  probability and statistics (normal CDF graph, solution path steps 1–2,
-  descriptive statistics); 26–30 s end card. The settings shot and triptych
-  were removed. New real captures added to `app/test/store_screens_test.dart`
-  (`'English desktop stats extras'`, `'English desktop notebook steps'`).
-  Source: `video/film.py`, `video/audio.py`, `video/make.py`, `video/preview.py`,
-  `video/edit.json`.
+- Built the 30-second English desktop film from the real desktop captures in
+  `docs/store/captures/en-extra/`, with kinetic type, an original synthesized
+  score and synced sound design. The `video` folder was moved out of the
+  repository to `~/videos/` (`infinit-30s.mp4`, sources and proof there).
+  Final cut timeline: 0–5 s Notebook (expanded derivative step, inline plot,
+  integral `1/3` and limit `1`); 5–10 s ODE answer → solution path steps;
+  10–13.5 s direction field; 13.5–17.5 s determinant with steps 1–4; 17.5–22 s
+  exactly three 3D shots (space curve, Gaussian-curvature surface, implicit
+  saddle); 22–26 s probability and statistics (normal CDF graph, solution path
+  steps 1–2, descriptive statistics); 26–30 s end card. The settings shot and
+  triptych were removed. New real captures added to
+  `app/test/store_screens_test.dart` (`'English desktop stats extras'`,
+  `'English desktop notebook steps'`). Source: `~/videos/film.py`,
+  `~/videos/audio.py`, `~/videos/make.py`, `~/videos/preview.py`,
+  `~/videos/edit.json`.
 
 Measured on the delivered file:
 
@@ -119,6 +121,6 @@ Measured on the delivered file:
   was not possible on this host; the score and mix were checked by levels,
   spectrum, cue contacts and mono/stereo probes.
 
-Rebuild: `python3 video/make.py --picture` after picture/source edits (`--audio`
-only for score changes; cached parts under `video/build/`).
+Rebuild: `python3 ~/videos/make.py --picture` after picture/source edits
+(`--audio` only for score changes; cached parts under `~/videos/build/`).
 Next: nothing required for this request; no release artifacts were rebuilt.
