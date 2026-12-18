@@ -42,60 +42,60 @@ def make_cues():
         return st.Cue(str(p), frame, 0.0, 0.0, wav_length(p), db, action=action, pan=pan, speed=speed)
 
     cues = []
+    # --- Notebook: derivative step, inline plot, exact integral and limit outputs.
+    cues += [
+        c("tick.wav", 3, -27, -0.10, action="Exact"),
+        c("tick.wav", 10, -26, 0.0, action="math"),
+        c("tick.wav", 23, -26, 0.10, action="step"),
+        c("tick.wav", 29, -26, -0.05, action="by"),
+        c("tick.wav", 35, -24, 0.10, action="step"),
+        c("step.wav", 38, -22, 0.0, action="Differentiate exactly"),
+        c("swish.wav", 90, -21, -0.10, action="Cut to inline plot"),
+        c("tick.wav", 95, -26, 0.0, action="Inline plot"),
+        c("swish.wav", 180, -21, 0.10, action="Cut to integral and limit"),
+        c("step.wav", 192, -22, -0.10, action="Integral output"),
+        c("chime.wav", 232, -22, 0.10, action="Limit output"),
+    ]
     # --- Differential equations: exact answer and solution path.
     cues += [
-        c("tick.wav", 1, -27, -0.15, action="Differential"),
-        c("tick.wav", 9, -25, 0.15, action="equations"),
-        c("chime.wav", 12, -22, 0.05, action="Verified badge"),
-        c("tick.wav", 90, -26, -0.10, action="Every"),
-        c("tick.wav", 98, -24, 0.10, action="step"),
-        c("step.wav", 127, -23, 0.0, action="Solution path"),
+        c("whoosh.wav", 300, -20, 0.0, action="Cut to differential equations"),
+        c("tick.wav", 301, -27, -0.15, action="Differential"),
+        c("tick.wav", 309, -25, 0.15, action="equations"),
+        c("chime.wav", 312, -22, 0.05, action="Verified badge"),
+        c("tick.wav", 390, -26, -0.10, action="Every"),
+        c("tick.wav", 398, -24, 0.10, action="step"),
+        c("step.wav", 427, -23, 0.0, action="Solution path"),
     ]
     # --- Differential equations: direction field.
     cues += [
-        c("whoosh.wav", 300, -20, 0.0, action="Cut to graph"),
-        c("tick.wav", 304, -27, -0.10, action="See"),
-        c("tick.wav", 306, -27, 0.0, action="Graph bracket"),
-        c("tick.wav", 330, -25, 0.10, action="family"),
+        c("whoosh.wav", 600, -20, 0.0, action="Cut to graph"),
+        c("tick.wav", 604, -27, -0.10, action="See"),
+        c("tick.wav", 606, -27, 0.0, action="Graph bracket"),
+        c("tick.wav", 630, -25, 0.10, action="family"),
     ]
     # --- Linear algebra: determinant and row-reduction steps.
     cues += [
-        c("whoosh.wav", 510, -20, 0.0, action="Cut to linear algebra"),
-        c("tick.wav", 514, -27, -0.10, action="Linear"),
-        c("tick.wav", 516, -27, 0.0, action="Answer bracket"),
-        c("tick.wav", 521, -26, 0.10, action="algebra"),
-        c("tick.wav", 533, -26, 0.0, action="step"),
-        c("tick.wav", 550, -24, 0.10, action="step by step"),
-        c("step.wav", 600, -22, -0.10, action="Step 1"),
-        c("step.wav", 630, -21, 0.10, action="Step 2"),
-        c("step.wav", 660, -22, -0.10, action="Step 3"),
-        c("chime.wav", 690, -21, 0.10, action="Step 4 check"),
+        c("whoosh.wav", 810, -20, 0.0, action="Cut to linear algebra"),
+        c("tick.wav", 814, -27, -0.10, action="Linear"),
+        c("tick.wav", 816, -27, 0.0, action="Answer bracket"),
+        c("tick.wav", 821, -26, 0.10, action="algebra"),
+        c("tick.wav", 833, -26, 0.0, action="step"),
+        c("tick.wav", 850, -24, 0.10, action="step by step"),
+        c("step.wav", 900, -22, -0.10, action="Step 1"),
+        c("step.wav", 930, -21, 0.10, action="Step 2"),
+        c("step.wav", 960, -22, -0.10, action="Step 3"),
+        c("chime.wav", 990, -21, 0.10, action="Step 4 check"),
     ]
     # --- Geometry: exactly three 3D figures.
     cues += [
-        c("whoosh.wav", 750, -20, 0.0, action="Cut to space curve"),
-        c("tick.wav", 754, -27, -0.10, action="Geometry"),
-        c("tick.wav", 760, -27, 0.0, action="in"),
-        c("tick.wav", 780, -25, 0.10, action="three dimensions"),
-        c("swish.wav", 840, -22, 0.10, action="Curvature surface"),
-        c("tick.wav", 846, -26, 0.10, action="Gaussian curvature"),
-        c("swish.wav", 930, -22, -0.10, action="Implicit saddle"),
-        c("tick.wav", 936, -26, -0.10, action="Implicit surface"),
-    ]
-    # --- Notebook: steps, inline plot, exact integral and limit outputs.
-    cues += [
-        c("whoosh.wav", 1020, -20, 0.0, action="Cut to notebook"),
-        c("tick.wav", 1023, -27, -0.10, action="Exact"),
-        c("tick.wav", 1030, -26, 0.0, action="math"),
-        c("tick.wav", 1043, -26, 0.10, action="step"),
-        c("tick.wav", 1049, -26, -0.05, action="by"),
-        c("tick.wav", 1055, -24, 0.10, action="step"),
-        c("step.wav", 1058, -22, 0.0, action="Differentiate exactly"),
-        c("swish.wav", 1110, -21, -0.10, action="Cut to inline plot"),
-        c("tick.wav", 1115, -26, 0.0, action="Inline plot"),
-        c("swish.wav", 1200, -21, 0.10, action="Cut to integral and limit"),
-        c("step.wav", 1212, -22, -0.10, action="Integral output"),
-        c("chime.wav", 1252, -22, 0.10, action="Limit output"),
+        c("whoosh.wav", 1050, -20, 0.0, action="Cut to space curve"),
+        c("tick.wav", 1054, -27, -0.10, action="Geometry"),
+        c("tick.wav", 1060, -27, 0.0, action="in"),
+        c("tick.wav", 1080, -25, 0.10, action="three dimensions"),
+        c("swish.wav", 1140, -22, 0.10, action="Curvature surface"),
+        c("tick.wav", 1146, -26, 0.10, action="Gaussian curvature"),
+        c("swish.wav", 1230, -22, -0.10, action="Implicit saddle"),
+        c("tick.wav", 1236, -26, -0.10, action="Implicit surface"),
     ]
     # --- Probability and statistics: graph, solution path, descriptive stats.
     cues += [
@@ -162,7 +162,7 @@ def main():
             film.scene, str(PICTURE),
             seconds=film.SECONDS, width=film.W, height=film.H, fps=film.FPS,
             samples=1, crf=15, cuts=film.CUTS, threads=4,
-            cache=BUILD / "cache", chunk=240, inputs=inputs, revision="v3",
+            cache=BUILD / "cache", chunk=240, inputs=inputs, revision="v4",
         )
         print("picture ready:", PICTURE, flush=True)
 
