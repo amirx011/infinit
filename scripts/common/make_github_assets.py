@@ -8,8 +8,8 @@ Output: docs/images/overview.png       (README hero)
         docs/images/mobile.png         (README light/dark phone pair)
         docs/images/github/*.png       (five phone and five desktop shots)
 
-The two README images keep their existing composition. The gallery is ten
-standalone English shots, five at phone width and five at desktop width, no
+The two README images keep their existing composition. The gallery is eleven
+standalone English shots, five at phone width and six at desktop width, no
 caption, so each image can be dropped into a README, an issue or a release
 note on its own.
 
@@ -45,7 +45,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 IMAGES = ROOT / "docs" / "images"
 GALLERY = IMAGES / "github"
 
-# Five phone shots and five desktop shots, in display order. The phone row
+# Five phone shots and six desktop shots, in display order. The phone row
 # covers the everyday flow; the desktop row shows the wide workbenches.
 PHONE_SHOTS = [
     ("en-light", "01-home", "01-home-light"),
@@ -60,6 +60,7 @@ DESKTOP_SHOTS = [
     ("en-extra", "desktop-curve-dark", "08-desktop-curve-dark"),
     ("en-extra", "desktop-surface-dark", "09-desktop-surface-dark"),
     ("en-extra", "desktop-settings-dark", "10-desktop-settings-dark"),
+    ("en-extra", "desktop-notebook-dark", "11-desktop-notebook-dark"),
 ]
 
 

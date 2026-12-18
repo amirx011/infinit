@@ -91,3 +91,7 @@ reports/reference_intake.md
 /docs/store/myket/icon/
 /docs/store/myket/banner/
 /docs/ui/screenshots/
+
+# Product film build cache and review contacts; rebuild with python3 video/make.py
+/video/build/
+/video/proof/

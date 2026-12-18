@@ -149,3 +149,5 @@ at the bottom, not into the current milestone.
 - Rebrand decisions, language changes.
 - Desktop-only features beyond the current workbenches.
 - Anything that changes a contract (JSON/C ABI/classification) without an ADR.
+- Done outside M1 (owner override, 2026-12-18): refreshed English GitHub/hero
+  screenshots and the 30-second desktop product film under `video/`.

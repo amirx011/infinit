@@ -11,6 +11,8 @@ pluginManagement {
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
 
     repositories {
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -38,6 +40,15 @@ fun org.gradle.api.artifacts.ResolutionStrategy.pinLocalVersions() {
         }
         if (requested.group == "androidx.annotation" && requested.name == "annotation") {
             useVersion("1.8.1")
+        }
+        if (requested.group == "androidx.test" && requested.name == "runner") {
+            useVersion("1.6.2")
+        }
+        if (requested.group == "androidx.test" && requested.name == "rules") {
+            useVersion("1.6.1")
+        }
+        if (requested.group == "androidx.test.espresso" && requested.name == "espresso-core") {
+            useVersion("3.7.0")
         }
     }
 }

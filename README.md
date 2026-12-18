@@ -153,27 +153,6 @@ Dark, light and system themes with six accent palettes, high-contrast mode, redu
 
 Navigation lives in the header and the hamburger drawer: **Lab**, **Search**, **All modules**, **Study library**, **Favorites**, **Notebook**, **Settings** and **About**, followed by quick links to the main areas. The Lab home is the subject map: differential equations, linear algebra, integrals and series, geometry, discrete mathematics, and probability and statistics each get one card. The notebook opens from the same drawer. There is no bottom dock, no permanent sidebar and no first-run tour. Everything is offline: preferences stay on the device and nothing is sent anywhere.
 
-## Screens
-
-<p align="center">
-  <img src="docs/images/github/01-home-light.png" width="19%" alt="Home with the Ask bar and the six areas">
-  <img src="docs/images/github/02-result-light.png" width="19%" alt="A solved equation with its exact answer and steps">
-  <img src="docs/images/github/03-graph-dark.png" width="19%" alt="A direction field with a family of solution curves">
-  <img src="docs/images/github/04-scan-light.png" width="19%" alt="Scan review before solving">
-  <img src="docs/images/github/05-ink-dark.png" width="19%" alt="The handwriting board">
-</p>
-<p align="center">
-  <img src="docs/images/github/06-desktop-result-dark.png" width="48%" alt="A solved equation on the desktop, with the solution path">
-  <img src="docs/images/github/07-desktop-matrix-dark.png" width="48%" alt="A determinant on the desktop, with row-reduction steps">
-  <img src="docs/images/github/08-desktop-curve-dark.png" width="48%" alt="A 3D space curve on the desktop">
-  <img src="docs/images/github/09-desktop-surface-dark.png" width="48%" alt="A parametric surface on the desktop">
-  <img src="docs/images/github/10-desktop-settings-dark.png" width="48%" alt="Theme, accent and reading settings on the desktop">
-</p>
-
-The English set above is five phone shots and five desktop shots, rebuilt with
-`scripts/common/regenerate_github_images.sh` alongside the two hero images. The
-Persian set for Myket lives in `docs/store/myket/`.
-
 ## Limitations
 
 - **Exact, not approximate.** An integral with no elementary antiderivative stays as an exact `Integral(...)` node with `closed_form = false`; it is not replaced by a decimal.

@@ -8,8 +8,8 @@
 // longer exists cannot leave a stale image behind. Ten scenes are captured in
 // four sets - Persian light/dark for Myket, English light/dark for the English
 // reference - and the English extras add one README hero, a result/graph pair
-// and five desktop workbenches. scripts/common/make_store_assets.py and
-// scripts/common/make_github_assets.py frame them.
+// and six desktop workbenches (notebook included). scripts/common/make_store_assets.py
+// and scripts/common/make_github_assets.py frame them.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -394,5 +394,29 @@ void main() {
     await tester.tap(find.text(l.t('ui.show_the_answer_and_steps')));
     await _settleEngine(tester);
     await _save(tester, 'en-extra', 'matrix-answer-dark');
+  }, skip: !_enabled);
+
+  testWidgets('English desktop notebook', (tester) async {
+    const l = L10n(Locale('en'));
+    await _openApp(tester, l, _desktop, dark: true, startPage: 263);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l.t('ui.notebook_file')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.t('ui.notebook_templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.t('ui.notebook_template_calculus')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.t('ui.notebook_run_all')));
+    for (var i = 0; i < 24; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await tester.pump();
+    }
+    await _settleEngine(tester, milliseconds: 600);
+    await _save(tester, 'en-extra', 'desktop-notebook-dark', pixelRatio: 1.5);
+    await tester.dragFrom(const Offset(1000, 700), const Offset(0, -620));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(1000, 700), const Offset(0, -420));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-notebook-results-dark', pixelRatio: 1.5);
   }, skip: !_enabled);
 }
