@@ -131,6 +131,18 @@ Future<void> _settleEngine(
   await tester.pumpAndSettle();
 }
 
+Future<void> _pinch(WidgetTester tester, Offset center, double fromHalf, double toHalf) async {
+  final a = await tester.startGesture(center - Offset(fromHalf, 0));
+  final b = await tester.startGesture(center + Offset(fromHalf, 0));
+  await tester.pump();
+  await a.moveTo(center - Offset(toHalf, 0));
+  await b.moveTo(center + Offset(toHalf, 0));
+  await tester.pump();
+  await a.up();
+  await b.up();
+  await tester.pumpAndSettle();
+}
+
 Future<void> _solveOde(
   WidgetTester tester,
   L10n l, {
@@ -388,6 +400,77 @@ void main() {
     await _save(tester, 'en-extra', 'desktop-settings-dark', pixelRatio: 1.5);
   }, skip: !_enabled);
 
+  testWidgets('English desktop stats extras', (tester) async {
+    const l = L10n(Locale('en'));
+
+    Future<void> runAndWait(String label) async {
+      final button = find.text(l.t('ui.show_the_answer_and_steps'));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+        await tester.pump();
+        if (find.text(l.t('ui.simplest_answer')).evaluate().isNotEmpty) break;
+      }
+      await _settleEngine(tester, milliseconds: 500);
+    }
+
+    // Probability: normal distribution with CDF and chart.
+    await _openApp(tester, l, _desktop, dark: true, startPage: 241);
+    await _settleEngine(tester, milliseconds: 400);
+    await _save(tester, 'en-extra', 'desktop-prob-normal-top-dark', pixelRatio: 1.5);
+    await runAndWait('normal');
+    await _save(tester, 'en-extra', 'desktop-prob-normal-result-dark', pixelRatio: 1.5);
+    await tester.tap(find.text(l.t('ui.graph')));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-prob-normal-graph-dark', pixelRatio: 1.5);
+    await tester.dragFrom(const Offset(1000, 720), const Offset(0, -330));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-prob-normal-chart-dark', pixelRatio: 1.5);
+
+    // Statistics: descriptive statistics with sample and histogram.
+    await _openApp(tester, l, _desktop, dark: true, startPage: 247);
+    await _settleEngine(tester, milliseconds: 400);
+    await runAndWait('describe');
+    await _save(tester, 'en-extra', 'desktop-stats-describe-dark', pixelRatio: 1.5);
+    await tester.dragFrom(const Offset(1000, 720), const Offset(0, -520));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-stats-describe-lower-dark', pixelRatio: 1.5);
+
+    // Probability: binomial distribution chart.
+    await _openApp(tester, l, _desktop, dark: true, startPage: 236);
+    await _settleEngine(tester, milliseconds: 400);
+    await runAndWait('binomial');
+    await tester.dragFrom(const Offset(1000, 720), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-prob-binomial-dark', pixelRatio: 1.5);
+  }, skip: !_enabled);
+
+  testWidgets('English desktop notebook steps', (tester) async {
+    const l = L10n(Locale('en'));
+    await _openApp(tester, l, _desktop, dark: true, startPage: 263);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l.t('ui.notebook_file')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.t('ui.notebook_templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.t('ui.notebook_template_calculus')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.t('ui.notebook_run_all')));
+    for (var i = 0; i < 24; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await tester.pump();
+    }
+    await _settleEngine(tester, milliseconds: 600);
+    await tester.tap(find.textContaining('${l.t('ui.notebook_steps')} (').first);
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-notebook-steps-top-dark', pixelRatio: 1.5);
+    await tester.dragFrom(const Offset(1000, 700), const Offset(0, -430));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-notebook-steps-dark', pixelRatio: 1.5);
+  }, skip: !_enabled);
+
   testWidgets('English matrix answer', (tester) async {
     const l = L10n(Locale('en'));
     await _openApp(tester, l, _phone, dark: true, startPage: 128);
@@ -413,10 +496,145 @@ void main() {
     }
     await _settleEngine(tester, milliseconds: 600);
     await _save(tester, 'en-extra', 'desktop-notebook-dark', pixelRatio: 1.5);
-    await tester.dragFrom(const Offset(1000, 700), const Offset(0, -620));
+    await tester.dragFrom(const Offset(1000, 700), const Offset(0, -610));
     await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-notebook-results-a-dark', pixelRatio: 1.5);
+    await tester.dragFrom(const Offset(1000, 700), const Offset(0, -140));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-notebook-results-b-dark', pixelRatio: 1.5);
     await tester.dragFrom(const Offset(1000, 700), const Offset(0, -420));
     await tester.pumpAndSettle();
-    await _save(tester, 'en-extra', 'desktop-notebook-results-dark', pixelRatio: 1.5);
+    await _save(tester, 'en-extra', 'desktop-notebook-results-c-dark', pixelRatio: 1.5);
+  }, skip: !_enabled);
+
+  testWidgets('English desktop 3d extras', (tester) async {
+    const l = L10n(Locale('en'));
+
+    // 3D curve: the four-petal bow.
+    await _openApp(tester, l, _desktop, dark: true, startPage: 213);
+    await _settleEngine(tester, milliseconds: 1200);
+    await tester.ensureVisible(find.byKey(const ValueKey('examples-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('examples-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('(sin(t) + 2*sin(2*t), cos(t) - 2*cos(2*t), -sin(3*t))'));
+    await tester.pump();
+    await _settleEngine(tester, milliseconds: 2000);
+    await tester.dragFrom(const Offset(1000, 620), const Offset(0, -430));
+    await tester.pumpAndSettle();
+    await _settleEngine(tester, milliseconds: 1200);
+    await _save(tester, 'en-extra', 'desktop-curve-bow-dark', pixelRatio: 1.5);
+
+    // Parametric surface: torus with Gaussian curvature heat map.
+    await _openApp(tester, l, _desktop, dark: true, startPage: 214);
+    await _settleEngine(tester, milliseconds: 1200);
+    await tester.ensureVisible(find.byKey(const ValueKey('examples-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('examples-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('((2 + cos(u))*cos(v), (2 + cos(u))*sin(v), sin(u))'));
+    await tester.pump();
+    await _settleEngine(tester, milliseconds: 1200);
+    final gaussian = find.byWidgetPredicate(
+      (w) => w is ChoiceChip && w.label is MathText && (w.label as MathText).text == r'Gaussian $K$',
+    );
+    await tester.ensureVisible(gaussian);
+    await tester.pumpAndSettle();
+    await tester.tap(gaussian);
+    await tester.pump();
+    await _settleEngine(tester, milliseconds: 2200);
+    await tester.dragFrom(const Offset(1000, 700), const Offset(0, -560));
+    await tester.pumpAndSettle();
+    await _settleEngine(tester, milliseconds: 1600);
+    await _pinch(tester, const Offset(640, 520), 50, 120);
+    await tester.dragFrom(const Offset(640, 520), const Offset(70, -20));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-surface-curvature-dark', pixelRatio: 1.5);
+
+    // Implicit surface: torus.
+    await _openApp(tester, l, _desktop, dark: true, startPage: 206);
+    await _settleEngine(tester, milliseconds: 1200);
+    await tester.ensureVisible(find.byKey(const ValueKey('examples-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('examples-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('(x^2 + y^2 + z^2 + 3)^2 - 16*(x^2 + y^2)'));
+    await tester.pump();
+    await _settleEngine(tester, milliseconds: 3000);
+    await tester.dragFrom(const Offset(1000, 700), const Offset(0, -560));
+    await tester.pumpAndSettle();
+    await _settleEngine(tester, milliseconds: 1600);
+    await _pinch(tester, const Offset(640, 520), 50, 125);
+    await tester.dragFrom(const Offset(640, 520), const Offset(55, -25));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-implicit-torus-dark', pixelRatio: 1.5);
+
+    // Implicit surface: hyperbolic saddle.
+    await _openApp(tester, l, _desktop, dark: true, startPage: 206);
+    await _settleEngine(tester, milliseconds: 1200);
+    await tester.ensureVisible(find.byKey(const ValueKey('examples-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('examples-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('z - (x^2 - y^2)'));
+    await tester.pump();
+    await _settleEngine(tester, milliseconds: 2500);
+    await tester.dragFrom(const Offset(1000, 700), const Offset(0, -560));
+    await tester.pumpAndSettle();
+    await _settleEngine(tester, milliseconds: 1600);
+    await _pinch(tester, const Offset(640, 520), 50, 125);
+    await tester.dragFrom(const Offset(640, 520), const Offset(55, -25));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-implicit-saddle-dark', pixelRatio: 1.5);
+
+    // Implicit surface: x*y*z = 1.
+    await _openApp(tester, l, _desktop, dark: true, startPage: 206);
+    await _settleEngine(tester, milliseconds: 1200);
+    await tester.ensureVisible(find.byKey(const ValueKey('examples-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('examples-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('x*y*z - 1'));
+    await tester.pump();
+    await _settleEngine(tester, milliseconds: 2500);
+    await tester.dragFrom(const Offset(1000, 700), const Offset(0, -560));
+    await tester.pumpAndSettle();
+    await _settleEngine(tester, milliseconds: 1600);
+    await _pinch(tester, const Offset(640, 520), 50, 125);
+    await tester.dragFrom(const Offset(640, 520), const Offset(55, -25));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-implicit-xyz-dark', pixelRatio: 1.5);
+  }, skip: !_enabled);
+
+  testWidgets('English desktop notebook plot', (tester) async {
+    const l = L10n(Locale('en'));
+    await _openApp(tester, l, _desktop, dark: true, startPage: 263);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l.t('ui.notebook_file')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.t('ui.notebook_templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.t('ui.notebook_template_calculus')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.t('ui.notebook_run_all')));
+    for (var i = 0; i < 24; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await tester.pump();
+    }
+    await _settleEngine(tester, milliseconds: 600);
+    await tester.tap(find.text(l.t('ui.notebook_plot')).first);
+    for (var i = 0; i < 30; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump();
+    }
+    await _settleEngine(tester, milliseconds: 800);
+    await _save(tester, 'en-extra', 'desktop-notebook-plot-top-dark', pixelRatio: 1.5);
+    await tester.dragFrom(const Offset(1000, 700), const Offset(0, -260));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-notebook-plot-dark', pixelRatio: 1.5);
+    await tester.dragFrom(const Offset(1000, 700), const Offset(0, -140));
+    await tester.pumpAndSettle();
+    await _save(tester, 'en-extra', 'desktop-notebook-plot-lower-dark', pixelRatio: 1.5);
   }, skip: !_enabled);
 }
+

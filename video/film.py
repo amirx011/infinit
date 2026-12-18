@@ -43,9 +43,15 @@ GREEN = (48, 208, 152)
 
 # Shot boundaries on the 120 BPM half-second grid.
 F_ODE, F_GRAPH, F_MATRIX = 0, 300, 510
-F_CURVE, F_NOTEBOOK, F_SETTINGS = 750, 900, 1080
-F_BENCH, F_END = 1320, 1560
-CUTS = (F_ODE, F_GRAPH, F_MATRIX, F_CURVE, F_NOTEBOOK, F_SETTINGS, F_BENCH, F_END)
+F_GEO, F_GEO_2, F_GEO_3 = 750, 840, 930
+F_NOTEBOOK, F_NOTE_PLOT, F_NOTE_RESULTS = 1020, 1110, 1200
+F_STATS, F_END = 1320, 1560
+CUTS = (
+    F_ODE, F_GRAPH, F_MATRIX,
+    F_GEO, F_GEO_2, F_GEO_3,
+    F_NOTEBOOK, F_NOTE_PLOT, F_NOTE_RESULTS,
+    F_STATS, F_END,
+)
 
 WIN = (110.0, 256.0, 1700.0, 758.0)  # x, y, w, h
 
@@ -100,11 +106,15 @@ def _load():
         ("result", "desktop-result-dark.png"),
         ("graph", "desktop-graph-dark.png"),
         ("matrix", "desktop-matrix-dark.png"),
-        ("curve", "desktop-curve-dark.png"),
-        ("surface", "desktop-surface-dark.png"),
-        ("settings", "desktop-settings-dark.png"),
-        ("notebook", "desktop-notebook-dark.png"),
-        ("notebook_results", "desktop-notebook-results-dark.png"),
+        ("curve_bow", "desktop-curve-bow-dark.png"),
+        ("surface_curvature", "desktop-surface-curvature-dark.png"),
+        ("implicit_saddle", "desktop-implicit-saddle-dark.png"),
+        ("notebook_steps", "desktop-notebook-steps-top-dark.png"),
+        ("notebook_plot", "desktop-notebook-plot-dark.png"),
+        ("notebook_results", "desktop-notebook-results-a-dark.png"),
+        ("prob_normal_graph", "desktop-prob-normal-graph-dark.png"),
+        ("prob_normal_result", "desktop-prob-normal-result-dark.png"),
+        ("stats_describe", "desktop-stats-describe-dark.png"),
     ):
         ASSETS[key] = _img(CAP / name)
     ASSETS["bg"] = _background()
@@ -122,25 +132,27 @@ def _load():
 
     # Headlines, one place to read: centre x, optical centre y = 146.
     ASSETS["run_ode"] = kt.Phrase(
-        placed("Exact answers. Every step.", 80, 146), ["Exact", "answers.", "Every", "step."]
+        placed("Differential equations. Every step.", 80, 146),
+        ["Differential", "equations.", "Every", "step."],
     )
     ASSETS["run_graph"] = kt.Phrase(
         placed("See the whole family.", 80, 146), ["See", "the", "whole", "family."]
     )
     ASSETS["run_matrix"] = kt.Phrase(
-        placed("Every row, accounted for.", 80, 146), ["Every", "row,", "accounted", "for."]
+        placed("Linear algebra, step by step.", 80, 146),
+        ["Linear", "algebra,", "step", "by", "step."],
     )
-    ASSETS["run_3d"] = kt.Phrase(
-        placed("Curves and surfaces in 3D.", 80, 146), ["Curves", "and surfaces", "in 3D."]
+    ASSETS["run_geo"] = kt.Phrase(
+        placed("Geometry, in three dimensions.", 80, 146),
+        ["Geometry,", "in", "three", "dimensions."],
     )
     ASSETS["run_notebook"] = kt.Phrase(
-        placed("A scratchpad for exact math.", 80, 146), ["A scratchpad", "for", "exact", "math."]
+        placed("Exact math, step by step.", 80, 146),
+        ["Exact", "math,", "step", "by", "step."],
     )
-    ASSETS["run_off"] = kt.Phrase(
-        placed("Offline. No account. No cloud.", 80, 146), ["Offline.", "No account.", "No cloud."]
-    )
-    ASSETS["run_bench"] = kt.Phrase(
-        placed("One exact-math workbench.", 80, 146), ["One", "exact-math", "workbench."]
+    ASSETS["run_stats"] = kt.Phrase(
+        placed("Probability. Statistics. Every step.", 80, 146),
+        ["Probability.", "Statistics.", "Every", "step."],
     )
     ASSETS["lock_word"] = lt.shape(FONT, "infinit", axes=axes_sem).place(
         27, 154, 64, align=0, center_ink=True
@@ -362,6 +374,10 @@ def scene_ode(c, t, frame):
         )
         c.drawCircle(sx, sy, 78, sk.Paint(AntiAlias=True, Shader=shader,
                      BlendMode=sk.BlendMode.kPlus))
+    # Solution path bracket as the camera settles on the step-by-step proof.
+    a_s = smooth(t, 2.12, 2.38) * (1 - smooth(t, 4.76, 4.98))
+    draw_bracket(c, (196, 678, 1720, 1160), view, color=(104, 164, 255), alpha=a_s,
+                 progress=ease_out(t, 2.12, 2.58), corner=22, fill=0.035)
     draw_headline(c, ASSETS["run_ode"], t,
                   [0.02, 0.14, 1.50, 1.62],
                   [WHITE, WHITE, BLUE, BLUE])
@@ -439,144 +455,186 @@ def scene_matrix(c, t, frame):
             draw_bracket(c, rect, view, color=GREEN, alpha=0.65 * flash, progress=1.0,
                          corner=18, fill=0.0)
     draw_headline(c, ASSETS["run_matrix"], t,
-                  [8.56, 8.68, 8.88, 9.06],
-                  [WHITE, WHITE, BLUE, BLUE])
+                  [8.56, 8.68, 8.88, 9.04, 9.18],
+                  [WHITE, WHITE, BLUE, BLUE, BLUE])
 
 
-def scene_curve(c, t, frame):
-    view = (
-        key(t, [(12.5, 960.0), (15.0, 962.0)]),
-        key(t, [(12.5, 858.0), (15.0, 860.0)]),
-        key(t, [(12.5, 1340.0), (15.0, 1220.0)]),
-    )
-    draw_capture(c, "curve", view)
-    sx, sy = map_pt(962, 862, view)
-    shader = sk.GradientShader.MakeRadial(
-        center=(sx, sy), radius=250,
-        colors=[argb((95, 150, 255), 0.12 * smooth(t, 12.5, 13.1)), argb((95, 150, 255), 0.0)],
-    )
-    c.drawCircle(sx, sy, 250, sk.Paint(AntiAlias=True, Shader=shader, BlendMode=sk.BlendMode.kPlus))
-    a = smooth(t, 12.62, 12.82) * (1 - smooth(t, 14.86, 14.99))
-    draw_bracket(c, (800, 692, 1138, 1076), view, color=(112, 170, 255), alpha=a,
-                 progress=ease_out(t, 12.62, 13.0), corner=22)
-    draw_headline(c, ASSETS["run_3d"], t,
-                  [12.56, 12.76, 13.00],
-                  [WHITE, WHITE, BLUE])
-
-
-def scene_notebook(c, t, frame):
-    # Top of the notebook: title, markdown and the derivative cell.
-    view1 = (
-        key(t, [(15.0, 960.0), (16.36, 964.0)]),
-        key(t, [(15.0, 496.0), (16.36, 602.0)]),
-        key(t, [(15.0, 1760.0), (16.36, 1690.0)]),
-    )
-    if t < 16.27:
-        draw_capture(c, "notebook", view1)
-        a1 = smooth(t, 15.16, 15.34) * (1 - smooth(t, 16.02, 16.18))
-        draw_bracket(c, (164, 660, 640, 856), view1, color=(112, 170, 255), alpha=a1,
-                     progress=ease_out(t, 15.16, 15.54), corner=18)
-    # Scrolled down: the integral and limit cells with their exact outputs.
-    fade = smooth(t, 16.20, 16.27)
-    if fade > 0:
-        view2 = (
-            key(t, [(16.20, 960.0), (18.0, 954.0)]),
-            key(t, [(16.20, 566.0), (18.0, 620.0)]),
-            key(t, [(16.20, 1750.0), (18.0, 1670.0)]),
-        )
-        draw_capture(c, "notebook_results", view2, alpha=fade)
-        a2 = smooth(t, 16.42, 16.60) * (1 - smooth(t, 17.80, 17.98))
-        draw_bracket(c, (164, 680, 350, 852), view2, color=(112, 170, 255), alpha=a2,
-                     progress=ease_out(t, 16.42, 16.82), corner=16)
-        sx, sy = map_pt(220, 770, view2)
-        gv = smooth(t, 16.46, 16.78) * (1 - smooth(t, 17.2, 17.7))
-        if gv > 0.01:
-            shader = sk.GradientShader.MakeRadial(
-                center=(sx, sy), radius=96,
-                colors=[argb(GREEN, 0.14 * gv), argb(GREEN, 0.0)],
-            )
-            c.drawCircle(sx, sy, 96, sk.Paint(AntiAlias=True, Shader=shader,
-                         BlendMode=sk.BlendMode.kPlus))
-    draw_headline(c, ASSETS["run_notebook"], t,
-                  [15.04, 15.16, 15.32, 15.46],
-                  [WHITE, WHITE, BLUE, BLUE])
-
-
-SWATCHES = [
-    ((614, 855), (93, 218, 233)),
-    ((1005, 855), (111, 141, 248)),
-    ((1395, 855), (48, 212, 174)),
-    ((614, 943), (251, 170, 47)),
-    ((1003, 941), (245, 141, 190)),
-    ((1398, 943), (147, 196, 227)),
-]
-SWATCH_TIMES = (18.50, 18.75, 19.0, 19.25, 19.5, 19.75)
-
-
-def scene_settings(c, t, frame):
-    view = (
-        key(t, [(18.0, 960.0), (20.25, 956.0), (22.0, 956.0)]),
-        key(t, [(18.0, 508.0), (18.95, 514.0), (20.25, 762.0), (22.0, 778.0)]),
-        key(t, [(18.0, 1680.0), (18.95, 1672.0), (20.25, 1500.0), (22.0, 1456.0)]),
-    )
-    draw_capture(c, "settings", view)
-    # Local-storage promise bracket.
-    a = smooth(t, 18.10, 18.34) * (1 - smooth(t, 19.18, 19.48))
-    draw_bracket(c, (246, 184, 922, 240), view, color=GREEN, alpha=a,
-                 progress=ease_out(t, 18.10, 18.46), corner=14, fill=0.045)
-    # Accent palette swatch rings on the arpeggio.
-    for i, ((cx, cy), col) in enumerate(SWATCHES):
-        ts = SWATCH_TIMES[i]
-        if ts <= t < ts + 0.5:
-            u = (t - ts) / 0.5
-            sx, sy = map_pt(cx, cy, view)
-            r_now = (17 + 22 * ease_out(u, 0, 1)) * (WIN[2] / view[2])
-            ring = sk.Paint(AntiAlias=True, Color=argb(col, 0.85 * (1 - u) ** 1.4))
-            ring.setStyle(sk.Paint.kStroke_Style)
-            ring.setStrokeWidth(3.0 * (1 - 0.5 * u))
-            c.drawCircle(sx, sy, r_now, ring)
-            glow = sk.GradientShader.MakeRadial(center=(sx, sy), radius=r_now + 16,
-                                                colors=[argb(col, 0.22 * (1 - u)), argb(col, 0.0)])
-            c.drawCircle(sx, sy, r_now + 16, sk.Paint(AntiAlias=True, Shader=glow, BlendMode=sk.BlendMode.kPlus))
-    draw_headline(c, ASSETS["run_off"], t,
-                  [18.06, 18.48, 18.90],
-                  [MINT, WHITE, WHITE])
-
-
-BENCH = (
-    # key, x, y, w, h, view cx, cy keys, vw keys
-    ("result", 110.0, 286.0, 544.0, 700.0, 566.0, (600.0, 690.0), (880.0, 880.0)),
-    ("matrix", 688.0, 256.0, 544.0, 700.0, 545.0, (600.0, 705.0), (880.0, 880.0)),
-    ("surface", 1266.0, 272.0, 544.0, 700.0, 954.0, (852.0, 864.0), (580.0, 542.0)),
+GEO_SHOTS = (
+    # start, end, asset, cx keys, cy keys, vw keys, bracket rect (capture px)
+    (
+        12.5, 14.0, "curve_bow",
+        ((12.5, 960.0), (14.0, 966.0)),
+        ((12.5, 860.0), (14.0, 870.0)),
+        ((12.5, 1060.0), (14.0, 990.0)),
+        (730, 680, 1270, 1075),
+    ),
+    (
+        14.0, 15.5, "surface_curvature",
+        ((14.0, 975.0), (15.5, 982.0)),
+        ((14.0, 852.0), (15.5, 846.0)),
+        ((14.0, 1300.0), (15.5, 1190.0)),
+        (760, 655, 1220, 1005),
+    ),
+    (
+        15.5, 17.0, "implicit_saddle",
+        ((15.5, 980.0), (17.0, 986.0)),
+        ((15.5, 858.0), (17.0, 848.0)),
+        ((15.5, 1390.0), (17.0, 1260.0)),
+        (750, 585, 1295, 1130),
+    ),
 )
 
 
-def scene_bench(c, t, frame):
-    t_local = t - 22.0
-    for i, (key_name, x, y, w, h, cx, cy_keys, vw_keys) in enumerate(BENCH):
-        p = ease_out(t, 22.0 + i * 0.03, 22.34 + i * 0.03)
-        slide = 6.0 + (1 - p) * 18.0
-        alpha = 1.0
-        s_b = smooth(t, 22.1, 26.0)
-        view = (cx, cy_keys[0] + (cy_keys[1] - cy_keys[0]) * s_b,
-                vw_keys[0] + (vw_keys[1] - vw_keys[0]) * s_b)
-        _draw_panel(c, key_name, (x, y + slide, w, h), view, alpha)
-    # One thin accent rule that ties the three panels, drawn on the cut.
-    p = ease_out(t, 22.12, 22.55)
-    if p > 0:
-        y_rule = 1040.0
-        line = sk.Paint(AntiAlias=True, Color=argb((104, 164, 255), 0.35 * p))
-        line.setStrokeWidth(1.5)
-        half = 850 * p
-        c.drawLine(960 - half, y_rule, 960 + half, y_rule, line)
-        dot = sk.Paint(AntiAlias=True, Color=argb(MINT, 0.9 * p))
-        c.drawCircle(960, y_rule, 3.6, dot)
-    draw_headline(c, ASSETS["run_bench"], t,
-                  [22.04, 22.28, 22.54],
-                  [WHITE, WHITE, BLUE])
+def scene_geometry(c, t, frame):
+    for start, end, key_name, cx, cy, vw, rect in GEO_SHOTS:
+        if start <= t < end:
+            view = (key(t, cx), key(t, cy), key(t, vw))
+            draw_capture(c, key_name, view)
+            gx, gy = map_pt((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2, view)
+            gv = smooth(t, start, start + 0.36) * (1 - smooth(t, end - 0.28, end))
+            if gv > 0.01:
+                shader = sk.GradientShader.MakeRadial(
+                    center=(gx, gy), radius=280,
+                    colors=[argb((95, 150, 255), 0.11 * gv), argb((95, 150, 255), 0.0)],
+                )
+                c.drawCircle(gx, gy, 280, sk.Paint(AntiAlias=True, Shader=shader,
+                             BlendMode=sk.BlendMode.kPlus))
+            draw_bracket(c, rect, view, color=(112, 170, 255),
+                         alpha=smooth(t, start + 0.04, start + 0.22),
+                         progress=ease_out(t, start + 0.06, start + 0.42), corner=22)
+            break
+    draw_headline(c, ASSETS["run_geo"], t,
+                  [12.56, 12.66, 12.84, 12.98],
+                  [WHITE, WHITE, WHITE, BLUE])
 
 
-def _draw_panel(c, key_name, rect, view, alpha=1.0):
+def scene_notebook(c, t, frame):
+    if t < 18.5:
+        # Derivative cell with the expanded exact step.
+        view = (
+            key(t, [(17.0, 960.0), (18.5, 954.0)]),
+            key(t, [(17.0, 846.0), (18.5, 858.0)]),
+            key(t, [(17.0, 1630.0), (18.5, 1540.0)]),
+        )
+        draw_capture(c, "notebook_steps", view)
+        a_out = smooth(t, 17.12, 17.30) * (1 - smooth(t, 17.54, 17.74))
+        draw_bracket(c, (158, 695, 650, 880), view, color=(112, 170, 255), alpha=a_out,
+                     progress=ease_out(t, 17.12, 17.46), corner=16)
+        sx, sy = map_pt(330, 820, view)
+        gv = smooth(t, 17.14, 17.38) * (1 - smooth(t, 17.52, 17.72))
+        if gv > 0.01:
+            shader = sk.GradientShader.MakeRadial(
+                center=(sx, sy), radius=120,
+                colors=[argb(GREEN, 0.13 * gv), argb(GREEN, 0.0)],
+            )
+            c.drawCircle(sx, sy, 120, sk.Paint(AntiAlias=True, Shader=shader,
+                         BlendMode=sk.BlendMode.kPlus))
+        a_step = smooth(t, 17.62, 17.78) * (1 - smooth(t, 18.28, 18.46))
+        flash = max(0.0, 1 - (t - 17.62) / 0.30) if t >= 17.62 else 0.0
+        draw_bracket(c, (158, 920, 1740, 1070), view, color=GREEN, alpha=a_step,
+                     progress=ease_out(t, 17.62, 17.96), corner=18,
+                     fill=0.045 + 0.08 * flash)
+    elif t < 20.0:
+        # Exact output with the inline plot expanded.
+        view = (
+            key(t, [(18.5, 960.0), (20.0, 962.0)]),
+            key(t, [(18.5, 768.0), (20.0, 772.0)]),
+            key(t, [(18.5, 1780.0), (20.0, 1740.0)]),
+        )
+        draw_capture(c, "notebook_plot", view)
+        gx, gy = map_pt(960, 980, view)
+        gv = smooth(t, 18.52, 18.90) * (1 - smooth(t, 19.72, 19.96))
+        if gv > 0.01:
+            shader = sk.GradientShader.MakeRadial(
+                center=(gx, gy), radius=260,
+                colors=[argb((100, 160, 255), 0.10 * gv), argb((100, 160, 255), 0.0)],
+            )
+            c.drawCircle(gx, gy, 260, sk.Paint(AntiAlias=True, Shader=shader,
+                         BlendMode=sk.BlendMode.kPlus))
+        a_plot = smooth(t, 18.56, 18.74) * (1 - smooth(t, 19.80, 19.98))
+        draw_bracket(c, (170, 800, 1750, 1155), view, color=(104, 164, 255), alpha=a_plot,
+                     progress=ease_out(t, 18.56, 18.94), corner=22)
+    else:
+        # Integral and limit exact outputs, each landed in order.
+        view = (
+            key(t, [(20.0, 960.0), (22.0, 956.0)]),
+            key(t, [(20.0, 776.0), (22.0, 772.0)]),
+            1910.0,
+        )
+        draw_capture(c, "notebook_results", view)
+        a_int = smooth(t, 20.14, 20.30) * (1 - smooth(t, 20.70, 20.90))
+        draw_bracket(c, (150, 480, 335, 650), view, color=(104, 164, 255), alpha=a_int,
+                     progress=ease_out(t, 20.14, 20.50), corner=14, fill=0.05)
+        gx, gy = map_pt(225, 570, view)
+        gv = smooth(t, 20.16, 20.38) * (1 - smooth(t, 20.62, 20.82))
+        if gv > 0.01:
+            shader = sk.GradientShader.MakeRadial(
+                center=(gx, gy), radius=110,
+                colors=[argb(GREEN, 0.14 * gv), argb(GREEN, 0.0)],
+            )
+            c.drawCircle(gx, gy, 110, sk.Paint(AntiAlias=True, Shader=shader,
+                         BlendMode=sk.BlendMode.kPlus))
+        a_lim = smooth(t, 20.86, 21.02) * (1 - smooth(t, 21.72, 21.96))
+        flash = max(0.0, 1 - (t - 20.86) / 0.32) if t >= 20.86 else 0.0
+        draw_bracket(c, (150, 1080, 300, 1190), view, color=GREEN, alpha=a_lim,
+                     progress=ease_out(t, 20.86, 21.22), corner=14,
+                     fill=0.045 + 0.09 * flash)
+        gx2, gy2 = map_pt(215, 1155, view)
+        gv2 = smooth(t, 20.88, 21.10) * (1 - smooth(t, 21.38, 21.68))
+        if gv2 > 0.01:
+            shader = sk.GradientShader.MakeRadial(
+                center=(gx2, gy2), radius=110,
+                colors=[argb(GREEN, 0.14 * gv2), argb(GREEN, 0.0)],
+            )
+            c.drawCircle(gx2, gy2, 110, sk.Paint(AntiAlias=True, Shader=shader,
+                         BlendMode=sk.BlendMode.kPlus))
+    draw_headline(c, ASSETS["run_notebook"], t,
+                  [17.04, 17.16, 17.38, 17.48, 17.58],
+                  [WHITE, WHITE, BLUE, BLUE, BLUE])
+
+
+STATS_HERO = (110.0, 256.0, 960.0, 758.0)
+STATS_TOP = (1090.0, 256.0, 720.0, 367.0)
+STATS_BOT = (1090.0, 647.0, 720.0, 367.0)
+
+
+def map_panel_pt(px, py, rect, view):
+    x, y, w, h = rect
+    vw = view[2]
+    vh = vw * (h / w)
+    scale = w / vw
+    return x + (px - (view[0] - vw / 2)) * scale, y + (py - (view[1] - vh / 2)) * scale
+
+
+def draw_panel_bracket(c, rect_panel, view, rect_cap, color=(118, 171, 255), alpha=1.0,
+                       progress=1.0, corner=16.0, fill=None):
+    if alpha <= 0.01 or progress <= 0:
+        return
+    x0, y0 = map_panel_pt(rect_cap[0], rect_cap[1], rect_panel, view)
+    x1, y1 = map_panel_pt(rect_cap[2], rect_cap[3], rect_panel, view)
+    pad = (1 - progress) * 12.0
+    x0 -= pad; y0 -= pad; x1 += pad; y1 += pad
+    if fill is not None:
+        fp = sk.Paint(AntiAlias=True, Color=argb(color, fill * alpha))
+        c.drawRoundRect(sk.Rect.MakeLTRB(x0, y0, x1, y1), 8, 8, fp)
+    k = min(corner, abs(x1 - x0) * 0.3, abs(y1 - y0) * 0.35)
+    path = sk.Path()
+    path.moveTo(x0, y0 + k); path.lineTo(x0, y0); path.lineTo(x0 + k, y0)
+    path.moveTo(x1 - k, y0); path.lineTo(x1, y0); path.lineTo(x1, y0 + k)
+    path.moveTo(x1, y1 - k); path.lineTo(x1, y1); path.lineTo(x1 - k, y1)
+    path.moveTo(x0 + k, y1); path.lineTo(x0, y1); path.lineTo(x0, y1 - k)
+    glow = sk.Paint(AntiAlias=True, Color=argb(color, 0.42 * alpha))
+    glow.setStyle(sk.Paint.kStroke_Style); glow.setStrokeWidth(6.0)
+    glow.setStrokeCap(sk.Paint.kRound_Cap); glow.setStrokeJoin(sk.Paint.kRound_Join)
+    glow.setMaskFilter(sk.MaskFilter.MakeBlur(sk.kNormal_BlurStyle, 6))
+    c.drawPath(path, glow)
+    line = sk.Paint(AntiAlias=True, Color=argb(color, alpha))
+    line.setStyle(sk.Paint.kStroke_Style); line.setStrokeWidth(2.2)
+    line.setStrokeCap(sk.Paint.kRound_Cap); line.setStrokeJoin(sk.Paint.kRound_Join)
+    c.drawPath(path, line)
+
+
+def _draw_panel(c, key_name, rect, view, alpha=1.0, radius=20.0, feather=(0, 0, 0, 0)):
     img = ASSETS[key_name]
     x, y, w, h = rect
     vw = view[2]
@@ -584,7 +642,7 @@ def _draw_panel(c, key_name, rect, view, alpha=1.0):
     scale = w / vw
     dst_x = x + (-(view[0] - vw / 2)) * scale
     dst_y = y + (-(view[1] - vh / 2)) * scale
-    rr = sk.RRect.MakeRectXY(sk.Rect.MakeXYWH(x, y, w, h), 20, 20)
+    rr = sk.RRect.MakeRectXY(sk.Rect.MakeXYWH(x, y, w, h), radius, radius)
     if alpha < 0.999:
         c.saveLayerAlpha(None, int(round(alpha * 255)))
     shadow = sk.Paint(AntiAlias=True, Color=argb((0, 0, 0), 0.5 * alpha))
@@ -599,26 +657,103 @@ def _draw_panel(c, key_name, rect, view, alpha=1.0):
         sk.SamplingOptions(sk.FilterMode.kLinear, sk.MipmapMode.kLinear),
         sk.Paint(AntiAlias=True),
     )
-    # Feather cropped UI edges into the panel's navy so nothing ends mid-word.
-    navy = argb(NAVY, 0.98)
-    clear = argb(NAVY, 0.0)
-    if key_name != "surface":
-        for xa, xb, ca, cb in ((x, x + 86, navy, clear), (x + w, x + w - 86, navy, clear)):
-            sh = sk.GradientShader.MakeLinear([(xa, 0), (xb, 0)], [ca, cb])
-            c.drawRect(sk.Rect.MakeXYWH(min(xa, xb), y, 86, h), sk.Paint(Shader=sh))
-        for ya, yb, ca, cb in ((y, y + 44, navy, clear), (y + h, y + h - 54, navy, clear)):
-            sh = sk.GradientShader.MakeLinear([(0, ya), (0, yb)], [ca, cb])
-            c.drawRect(sk.Rect.MakeXYWH(x, min(ya, yb), w, abs(yb - ya)), sk.Paint(Shader=sh))
+    fl, fr, ft, fb = feather
+    if fl or fr or ft or fb:
+        navy, clear = argb(NAVY, 0.98), argb(NAVY, 0.0)
+        if fl:
+            sh = sk.GradientShader.MakeLinear([(x, 0), (x + fl, 0)], [navy, clear])
+            c.drawRect(sk.Rect.MakeXYWH(x, y, fl, h), sk.Paint(Shader=sh))
+        if fr:
+            sh = sk.GradientShader.MakeLinear([(x + w, 0), (x + w - fr, 0)], [navy, clear])
+            c.drawRect(sk.Rect.MakeXYWH(x + w - fr, y, fr, h), sk.Paint(Shader=sh))
+        if ft:
+            sh = sk.GradientShader.MakeLinear([(0, y), (0, y + ft)], [navy, clear])
+            c.drawRect(sk.Rect.MakeXYWH(x, y, w, ft), sk.Paint(Shader=sh))
+        if fb:
+            sh = sk.GradientShader.MakeLinear([(0, y + h), (0, y + h - fb)], [navy, clear])
+            c.drawRect(sk.Rect.MakeXYWH(x, y + h - fb, w, fb), sk.Paint(Shader=sh))
     c.restore()
     bp = sk.Paint(AntiAlias=True, Color=argb((128, 168, 236), 0.26 * alpha))
     bp.setStyle(sk.Paint.kStroke_Style)
     bp.setStrokeWidth(1.4)
-    c.drawRRect(sk.RRect.MakeRectXY(sk.Rect.MakeXYWH(x + 0.5, y + 0.5, w - 1, h - 1), 20, 20), bp)
-    # Accent corner tabs on the top edge.
+    c.drawRRect(sk.RRect.MakeRectXY(sk.Rect.MakeXYWH(x + 0.5, y + 0.5, w - 1, h - 1), radius, radius), bp)
     tab = sk.Paint(AntiAlias=True, Color=argb((118, 171, 255), 0.9 * alpha))
     c.drawRoundRect(sk.Rect.MakeXYWH(x + 22, y + 18, 34, 3), 1.5, 1.5, tab)
     if alpha < 0.999:
         c.restore()
+
+
+def scene_stats(c, t, frame):
+    def slide(a, b):
+        return (1.0 - ease_out(t, a, b)) * 16.0
+
+    # Left hero panel: normal distribution answer and its density/CDF graph.
+    hero = (STATS_HERO[0], STATS_HERO[1] + slide(22.0, 22.36), STATS_HERO[2], STATS_HERO[3])
+    vh = (
+        key(t, [(22.0, 960.0), (26.0, 968.0)]),
+        key(t, [(22.0, 648.0), (26.0, 636.0)]),
+        key(t, [(22.0, 1610.0), (26.0, 1560.0)]),
+    )
+    _draw_panel(c, "prob_normal_graph", hero, vh, feather=(16, 16, 0, 0))
+    a_ans = smooth(t, 22.18, 22.36) * (1 - smooth(t, 23.28, 23.58))
+    draw_panel_bracket(c, hero, vh, (190, 375, 760, 520), color=(104, 164, 255),
+                       alpha=a_ans, progress=ease_out(t, 22.18, 22.54), corner=16,
+                       fill=0.045)
+    a_graph = smooth(t, 22.86, 23.06) * (1 - smooth(t, 25.50, 25.80))
+    draw_panel_bracket(c, hero, vh, (170, 760, 1750, 1165), color=(112, 170, 255),
+                       alpha=a_graph, progress=ease_out(t, 22.86, 23.26), corner=22)
+    gx, gy = map_panel_pt(960, 980, hero, vh)
+    gv = smooth(t, 23.0, 23.4) * (1 - smooth(t, 25.3, 25.7))
+    if gv > 0.01:
+        shader = sk.GradientShader.MakeRadial(
+            center=(gx, gy), radius=190,
+            colors=[argb((100, 160, 255), 0.10 * gv), argb((100, 160, 255), 0.0)],
+        )
+        c.drawCircle(gx, gy, 190, sk.Paint(AntiAlias=True, Shader=shader,
+                     BlendMode=sk.BlendMode.kPlus))
+
+    # Top right: the probability solution path, highlighted step by step.
+    top = (STATS_TOP[0], STATS_TOP[1] + slide(22.08, 22.44), STATS_TOP[2], STATS_TOP[3])
+    vt = (
+        key(t, [(22.0, 670.0), (26.0, 675.0)]),
+        key(t, [(22.0, 920.0), (26.0, 922.0)]),
+        key(t, [(22.0, 1060.0), (26.0, 1035.0)]),
+    )
+    _draw_panel(c, "prob_normal_result", top, vt, feather=(10, 40, 8, 8))
+    a_s1 = smooth(t, 22.46, 22.62) * (1 - smooth(t, 23.28, 23.46))
+    draw_panel_bracket(c, top, vt, (205, 705, 1120, 990), color=(104, 164, 255),
+                       alpha=a_s1, progress=ease_out(t, 22.46, 22.80), corner=14,
+                       fill=0.04)
+    a_s2 = smooth(t, 23.42, 23.58) * (1 - smooth(t, 25.55, 25.80))
+    flash = max(0.0, 1 - (t - 23.42) / 0.32) if t >= 23.42 else 0.0
+    draw_panel_bracket(c, top, vt, (205, 1050, 1120, 1175), color=GREEN,
+                       alpha=a_s2, progress=ease_out(t, 23.42, 23.76), corner=14,
+                       fill=0.035 + 0.08 * flash)
+    chx, chy = map_panel_pt(227, 1148, top, vt)
+    chv = smooth(t, 23.44, 23.66) * (1 - smooth(t, 24.0, 24.5))
+    if chv > 0.01:
+        shader = sk.GradientShader.MakeRadial(
+            center=(chx, chy), radius=52,
+            colors=[argb(GREEN, 0.17 * chv), argb(GREEN, 0.0)],
+        )
+        c.drawCircle(chx, chy, 52, sk.Paint(AntiAlias=True, Shader=shader,
+                     BlendMode=sk.BlendMode.kPlus))
+
+    # Bottom right: descriptive statistics with exact summary values.
+    bot = (STATS_BOT[0], STATS_BOT[1] + slide(22.16, 22.52), STATS_BOT[2], STATS_BOT[3])
+    vb = (
+        key(t, [(22.0, 665.0), (26.0, 675.0)]),
+        key(t, [(22.0, 288.0), (26.0, 285.0)]),
+        1000.0,
+    )
+    _draw_panel(c, "stats_describe", bot, vb, feather=(10, 40, 0, 12))
+    a_b = smooth(t, 22.36, 22.54) * (1 - smooth(t, 25.45, 25.72))
+    draw_panel_bracket(c, bot, vb, (190, 205, 930, 350), color=(104, 164, 255),
+                       alpha=a_b, progress=ease_out(t, 22.36, 22.72), corner=14,
+                       fill=0.045)
+    draw_headline(c, ASSETS["run_stats"], t,
+                  [22.04, 22.20, 22.56, 22.70],
+                  [WHITE, WHITE, BLUE, BLUE])
 
 
 def scene_end(c, t, frame):
@@ -676,14 +811,12 @@ def scene(t, frame):
         scene_graph(c, t, frame)
     elif t < 12.5:
         scene_matrix(c, t, frame)
-    elif t < 15.0:
-        scene_curve(c, t, frame)
-    elif t < 18.0:
-        scene_notebook(c, t, frame)
+    elif t < 17.0:
+        scene_geometry(c, t, frame)
     elif t < 22.0:
-        scene_settings(c, t, frame)
+        scene_notebook(c, t, frame)
     elif t < 26.0:
-        scene_bench(c, t, frame)
+        scene_stats(c, t, frame)
     else:
         scene_end(c, t, frame)
     if t < 26.0:

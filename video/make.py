@@ -42,68 +42,74 @@ def make_cues():
         return st.Cue(str(p), frame, 0.0, 0.0, wav_length(p), db, action=action, pan=pan, speed=speed)
 
     cues = []
-    # --- ODE opening: Exact answers. Every step. + Verified badge.
+    # --- Differential equations: exact answer and solution path.
     cues += [
-        c("tick.wav", 1, -27, -0.15, action="Exact"),
-        c("tick.wav", 9, -25, 0.15, action="answers"),
+        c("tick.wav", 1, -27, -0.15, action="Differential"),
+        c("tick.wav", 9, -25, 0.15, action="equations"),
         c("chime.wav", 12, -22, 0.05, action="Verified badge"),
         c("tick.wav", 90, -26, -0.10, action="Every"),
-        c("tick.wav", 97, -24, 0.10, action="step"),
+        c("tick.wav", 98, -24, 0.10, action="step"),
+        c("step.wav", 127, -23, 0.0, action="Solution path"),
     ]
-    # --- Graph.
+    # --- Differential equations: direction field.
     cues += [
         c("whoosh.wav", 300, -20, 0.0, action="Cut to graph"),
         c("tick.wav", 304, -27, -0.10, action="See"),
         c("tick.wav", 306, -27, 0.0, action="Graph bracket"),
         c("tick.wav", 330, -25, 0.10, action="family"),
     ]
-    # --- Matrix.
+    # --- Linear algebra: determinant and row-reduction steps.
     cues += [
-        c("whoosh.wav", 510, -20, 0.0, action="Cut to matrix"),
-        c("tick.wav", 514, -27, -0.10, action="Every"),
+        c("whoosh.wav", 510, -20, 0.0, action="Cut to linear algebra"),
+        c("tick.wav", 514, -27, -0.10, action="Linear"),
         c("tick.wav", 516, -27, 0.0, action="Answer bracket"),
-        c("tick.wav", 544, -25, 0.10, action="for"),
+        c("tick.wav", 521, -26, 0.10, action="algebra"),
+        c("tick.wav", 533, -26, 0.0, action="step"),
+        c("tick.wav", 550, -24, 0.10, action="step by step"),
         c("step.wav", 600, -22, -0.10, action="Step 1"),
         c("step.wav", 630, -21, 0.10, action="Step 2"),
         c("step.wav", 660, -22, -0.10, action="Step 3"),
         c("chime.wav", 690, -21, 0.10, action="Step 4 check"),
     ]
-    # --- 3D curve and surface.
+    # --- Geometry: exactly three 3D figures.
     cues += [
         c("whoosh.wav", 750, -20, 0.0, action="Cut to space curve"),
-        c("tick.wav", 754, -27, -0.10, action="Curves"),
-        c("tick.wav", 758, -27, 0.0, action="Curve bracket"),
-        c("tick.wav", 780, -25, 0.10, action="3D"),
-        c("whoosh.wav", 900, -20, 0.0, action="Cut to notebook"),
-        c("tick.wav", 903, -27, -0.10, action="A scratchpad"),
-        c("tick.wav", 910, -27, 0.0, action="for"),
-        c("tick.wav", 920, -26, 0.10, action="exact"),
-        c("tick.wav", 928, -25, 0.10, action="math"),
-        c("step.wav", 968, -23, -0.05, action="Scroll to results"),
-        c("chime.wav", 992, -22, 0.05, action="Exact output"),
+        c("tick.wav", 754, -27, -0.10, action="Geometry"),
+        c("tick.wav", 760, -27, 0.0, action="in"),
+        c("tick.wav", 780, -25, 0.10, action="three dimensions"),
+        c("swish.wav", 840, -22, 0.10, action="Curvature surface"),
+        c("tick.wav", 846, -26, 0.10, action="Gaussian curvature"),
+        c("swish.wav", 930, -22, -0.10, action="Implicit saddle"),
+        c("tick.wav", 936, -26, -0.10, action="Implicit surface"),
     ]
-    # --- Settings, offline claim and accent palette.
+    # --- Notebook: steps, inline plot, exact integral and limit outputs.
     cues += [
-        c("swish.wav", 1080, -21, 0.0, action="Cut to settings"),
-        c("tick.wav", 1084, -26, -0.10, action="Offline"),
-        c("chime.wav", 1088, -23, 0.05, action="Stored locally"),
-        c("tick.wav", 1109, -26, 0.0, action="No account"),
-        c("tick.wav", 1134, -26, 0.10, action="No cloud"),
+        c("whoosh.wav", 1020, -20, 0.0, action="Cut to notebook"),
+        c("tick.wav", 1023, -27, -0.10, action="Exact"),
+        c("tick.wav", 1030, -26, 0.0, action="math"),
+        c("tick.wav", 1043, -26, 0.10, action="step"),
+        c("tick.wav", 1049, -26, -0.05, action="by"),
+        c("tick.wav", 1055, -24, 0.10, action="step"),
+        c("step.wav", 1058, -22, 0.0, action="Differentiate exactly"),
+        c("swish.wav", 1110, -21, -0.10, action="Cut to inline plot"),
+        c("tick.wav", 1115, -26, 0.0, action="Inline plot"),
+        c("swish.wav", 1200, -21, 0.10, action="Cut to integral and limit"),
+        c("step.wav", 1212, -22, -0.10, action="Integral output"),
+        c("chime.wav", 1252, -22, 0.10, action="Limit output"),
     ]
-    speeds = (1.0, 1.122, 1.26, 1.335, 1.498, 1.682)
-    dbs = (-23.0, -22.5, -22.0, -21.5, -21.0, -20.5)
-    pans = (-0.3, 0.3, -0.25, 0.25, -0.2, 0.2)
-    for i, f in enumerate((1110, 1125, 1140, 1155, 1170, 1185)):
-        cues.append(c("pluck.wav", f, dbs[i], pans[i], speed=speeds[i], action=f"Swatch {i + 1}"))
-    # --- Workbench triptych.
+    # --- Probability and statistics: graph, solution path, descriptive stats.
     cues += [
-        c("whoosh.wav", 1320, -20, 0.0, action="Cut to triptych"),
-        c("pluck.wav", 1320, -25, -0.35, speed=1.0, action="Panel 1"),
-        c("pluck.wav", 1323, -24, 0.0, speed=1.122, action="Panel 2"),
-        c("pluck.wav", 1326, -23, 0.35, speed=1.26, action="Panel 3"),
-        c("tick.wav", 1322, -26, -0.10, action="One"),
-        c("tick.wav", 1340, -26, 0.0, action="exact-math"),
-        c("tick.wav", 1356, -25, 0.10, action="workbench"),
+        c("whoosh.wav", 1320, -20, 0.0, action="Cut to probability and statistics"),
+        c("pluck.wav", 1320, -25, -0.30, speed=1.0, action="Probability panel"),
+        c("pluck.wav", 1326, -24, 0.20, speed=1.122, action="Solution path panel"),
+        c("pluck.wav", 1332, -23, 0.35, speed=1.26, action="Statistics panel"),
+        c("tick.wav", 1323, -27, -0.10, action="Probability"),
+        c("tick.wav", 1333, -26, 0.0, action="Statistics"),
+        c("tick.wav", 1354, -26, -0.10, action="Every"),
+        c("tick.wav", 1363, -25, 0.10, action="step"),
+        c("step.wav", 1350, -22, 0.0, action="Step one highlighted"),
+        c("step.wav", 1405, -21, 0.0, action="Step two checked"),
+        c("chime.wav", 1418, -22, 0.10, action="Valid probability"),
     ]
     # --- End card.
     cues += [
@@ -144,15 +150,19 @@ def main():
             str(film.MARK),
             *[film.CAP / n for n in (
                 "desktop-result-dark.png", "desktop-graph-dark.png", "desktop-matrix-dark.png",
-                "desktop-curve-dark.png", "desktop-surface-dark.png", "desktop-settings-dark.png",
-                "desktop-notebook-dark.png", "desktop-notebook-results-dark.png",
+                "desktop-curve-bow-dark.png", "desktop-surface-curvature-dark.png",
+                "desktop-implicit-saddle-dark.png",
+                "desktop-notebook-steps-top-dark.png", "desktop-notebook-plot-dark.png",
+                "desktop-notebook-results-a-dark.png",
+                "desktop-prob-normal-graph-dark.png", "desktop-prob-normal-result-dark.png",
+                "desktop-stats-describe-dark.png",
             )],
         ]
         st.render(
             film.scene, str(PICTURE),
             seconds=film.SECONDS, width=film.W, height=film.H, fps=film.FPS,
             samples=1, crf=15, cuts=film.CUTS, threads=4,
-            cache=BUILD / "cache", chunk=240, inputs=inputs, revision="v2",
+            cache=BUILD / "cache", chunk=240, inputs=inputs, revision="v3",
         )
         print("picture ready:", PICTURE, flush=True)
 

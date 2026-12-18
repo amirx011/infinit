@@ -88,24 +88,37 @@ Done:
 - Refreshed `docs/images/overview.png`, `docs/images/mobile.png` and
   `docs/images/github/*.png` from the real widget-tree captures with
   `FLUTTER_SDK=/home/RooTx/flutter bash scripts/common/regenerate_github_images.sh`
-  (13 capture tests passed).
+  (14 capture tests passed). Added a real Notebook capture
+  (`desktop-notebook-dark.png`, plus a scrolled results plate) and the
+  `11-desktop-notebook-dark.png` gallery image.
 - Built the 30-second English desktop film `video/infinit-30s.mp4` from the real
   desktop captures in `docs/store/captures/en-extra/`, with kinetic type, an
-  original synthesized score and synced sound design. Source: `video/film.py`,
-  `video/audio.py`, `video/make.py`, `video/preview.py`, `video/edit.json`.
+  original synthesized score and synced sound design. Final cut timeline:
+  0–5 s ODE answer → solution path steps; 5–8.5 s direction field; 8.5–12.5 s
+  determinant with steps 1–4; 12.5–17 s exactly three 3D shots (space curve,
+  Gaussian-curvature surface, implicit saddle); 17–22 s Notebook (expanded
+  derivative step, inline plot, integral `1/3` and limit `1`); 22–26 s
+  probability and statistics (normal CDF graph, solution path steps 1–2,
+  descriptive statistics); 26–30 s end card. The settings shot and triptych
+  were removed. New real captures added to `app/test/store_screens_test.dart`
+  (`'English desktop stats extras'`, `'English desktop notebook steps'`).
+  Source: `video/film.py`, `video/audio.py`, `video/make.py`, `video/preview.py`,
+  `video/edit.json`.
 
 Measured on the delivered file:
 
 - ffprobe: 30.000 s, 1800 frames, 1920×1080 progressive 60 fps, H.264 yuv420p
-  bt709/tv, AAC stereo 48 kHz, 314 kb/s audio; full decode OK.
+  bt709/tv, AAC stereo 48 kHz; full decode OK.
 - `review.py` (`--web --auto --launch --html --cues --edit`): no errors;
-  Rec.709 tags OK; 45 cues checked; 26.0 s product/action; clear script
-  1307 frames (21.78 s); loudness −14.4 LUFS, true peak −1.6 dBTP.
-- `tempo.py`: median changed area 2.1%; flagged slow passages are the 3D
-  surface push-in (15–18 s) and the stationary end card (27.4–30 s).
-- `listen.py`: listening-room guide generated for the 45 cues. Direct listening
+  Rec.709 tags OK; 55 cues checked, all within ±4 frames; 26.0 s product/action;
+  clear script 1312 frames (21.87 s); loudness −14.4 LUFS, true peak −1.6 dBTP.
+- `tempo.py`: median changed area 1.2%; flagged slow passages are the two
+  readability holds (direction field 5.0–8.4 s, probability/statistics
+  22.4–25.9 s) and the stationary end card.
+- `listen.py`: listening-room guide generated for the cues. Direct listening
   was not possible on this host; the score and mix were checked by levels,
-  spectrum, cue contacts (all within ±4 frames) and mono/stereo probes.
+  spectrum, cue contacts and mono/stereo probes.
 
-Rebuild: `python3 video/make.py` (first run ~4 min; cached under `video/build/`).
+Rebuild: `python3 video/make.py --picture` after picture/source edits (`--audio`
+only for score changes; cached parts under `video/build/`).
 Next: nothing required for this request; no release artifacts were rebuilt.
