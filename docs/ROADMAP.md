@@ -151,3 +151,8 @@ at the bottom, not into the current milestone.
 - Anything that changes a contract (JSON/C ABI/classification) without an ADR.
 - Done outside M1 (owner override, 2026-12-18): refreshed English GitHub/hero
   screenshots and the 30-second desktop product film under `video/`.
+- Offline math-reasoning assistant (`assistant/` llama.cpp + Flutter
+  `MathOrchestrator`); proposed 2026-12-18, queued **after M1** (owner
+  decision). FetchContent pinned tarball + SHA-256 with local cache fallback
+  under `third_party/llama.cpp`; model TBD; Android `arm64-v8a` + `x86_64`.
+  Summary in `docs/plans/assistant.md`.

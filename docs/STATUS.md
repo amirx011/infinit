@@ -72,14 +72,16 @@ campaign (from `reports/anomalies.md`, unchanged in this baseline):
 
 ## M1 acceptance tracker
 
+Updated 2026-12-19 from the working tree.
+
 | Item | Status |
 |---|---|
-| `docs/STATUS.md` dated with measured gates | **Done** (this file) |
-| 10 journeys scripted as `integration_test` (Android emulator + Linux desktop) | **Not started** — no `app/integration_test/` directory yet |
-| One command runs journeys 1–9 and prints pass/fail with screenshots | **Not started** |
-| 10/10 on Android emulator and Linux | **Not measured** (no emulator device attached; harness missing) |
+| `docs/STATUS.md` dated with measured gates | **Done** (2026-12-17 baseline) |
+| 10 journeys scripted as `integration_test` (Android emulator + Linux desktop) | **In progress** — `app/integration_test/support/journey_harness.dart` exists (temporary probes removed); `app/integration_test/journeys_test.dart` is missing |
+| One command runs journeys 1–9 and prints pass/fail with screenshots | **Partial** — `scripts/common/run_journeys.sh` exists (uncommitted) but fails until `journeys_test.dart` exists; `reports/m1/journeys/` not produced yet |
+| 10/10 on Android emulator and Linux | **Not measured** — emulator not running; no journey screenshots yet |
 | Windows release-artifact smoke recorded | **Not measured** (no Windows host) |
-| Every hand-found bug becomes a regression test | **Not started** for M1 |
+| Every hand-found bug becomes a regression test | **In progress** — `det(<matrix literal>)` routing fixed in `kernel_client.dart` with regression in `native_engine_test.dart`; `flutter test --no-pub test/native_engine_test.dart` passed 40/40 on 2026-12-19; remaining bugs pending |
 
 ## Media refresh — 2026-12-18 (outside M1, owner override)
 
