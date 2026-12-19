@@ -1,40 +1,7 @@
-State: M1 — 2026-12-19. Working tree clean at `3c051d36`
-(`docs(m1): record journey prep state and update handoff`); no uncommitted changes.
+# M1 journeys — implementation notes
 
-Done and committed:
-- `aa03bd32` — `app/integration_test/support/journey_harness.dart` (compiles clean) and
-  `scripts/common/run_journeys.sh` (runner parses `JOURNEY <n> SHOT <path>` /
-  `JOURNEY <n> PASS|FAIL`, pulls Android PNGs with `run-as ir.infinit cat`, logs to
-  `reports/m1/journeys/{linux,android}_run.log`). Temporary probes removed.
-- `accb76bb` — `det(<matrix literal>)` routed through determinant topic in
-  `app/lib/src/features/notebook/data/kernel_client.dart`, regression added in
-  `app/test/native_engine_test.dart` (`flutter test --no-pub test/native_engine_test.dart`
-  passed 40/40 on Linux, 2026-12-19).
-- `3c051d36` — handoff/status/roadmap notes, `.gitignore`.
-- Android emulator `emulator-5554` was attached and confirmed `device`; `/dev/video0` and
-  `/dev/video1` exist on the Linux host.
-
-Not done:
-- `app/integration_test/journeys_test.dart` does not exist yet, so
-  `run_journeys.sh` fails until it is written.
-- `reports/m1/journeys/` has not been produced.
-- M1 acceptance tracker in `docs/STATUS.md` still shows the old baseline/working-tree
-  wording; refresh it with dated measurements after the runs.
-
-Next:
-1. Write `app/integration_test/journeys_test.dart` for J1–J9 (persist small increments
-   early with logical commits).
-2. Run `FLUTTER_BIN=/home/RooTx/flutter/bin/flutter ./scripts/common/run_journeys.sh linux`
-   and iterate to PASS.
-3. Run `FLUTTER_BIN=/home/RooTx/flutter/bin/flutter ./scripts/common/run_journeys.sh android`
-   on `emulator-5554` and verify pulled PNGs under `reports/m1/journeys/`.
-4. Run `./scripts/run_tests.sh`; verify all gates green, no temporary probes, and do not
-   commit `app/pubspec.lock`.
-
-Done when: J1–J9 PASS on Linux and Android emulator (`emulator-5554`), one PNG per
-journey under `reports/m1/journeys/`, `./scripts/run_tests.sh` all gates green,
-`docs/STATUS.md` updated with dated measured results, temporary probes absent, logical
-changes committed.
+Archived 2026-12-19 from repo-root `handoff.md`. State and next tasks live in
+`docs/STATUS.md`; active acceptance lives in `docs/NEXT.md`.
 
 Relevant files:
 - `app/integration_test/support/journey_harness.dart` — `journeyShotKey`, `captureJourneyShot`
@@ -78,7 +45,7 @@ Relevant files:
   `AppSettings` ListenableBuilder in `InfinitApp`.
 - `app/lib/src/features/settings/settings_store.dart` — `AppSettings`,
   `MemorySettingsPersistence`.
-- `docs/ROADMAP.md` (§M1), `docs/STATUS.md`, `~/.agents/skills/infinit-lab-skill/SKILL.md`
+- `docs/NEXT.md`, `docs/STATUS.md`, `~/.agents/skills/infinit-lab-skill/SKILL.md`
   (§0.2/§3).
 
 Journey implementation decisions / notes:

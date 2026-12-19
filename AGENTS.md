@@ -2,18 +2,20 @@
 
 Read these in order before doing anything:
 
-1. `docs/ROADMAP.md` — the current milestone and its acceptance list.
-2. `~/.agents/skills/infinit-lab-skill/SKILL.md` — the engineering contract, build/test
+1. `docs/NEXT.md` — the one current objective and its acceptance list.
+2. `docs/STATUS.md` — measured state: HEAD, gates, what is broken, next three tasks.
+3. `~/.agents/skills/infinit-lab-skill/SKILL.md` — the engineering contract, build/test
    commands and hard rules. Load the matching `references/` file when the task touches it.
-3. `docs/infinit-docs/` — archive: casebook, scanner contract, screenshot pipeline.
+4. `docs/infinit-docs/` — archive: casebook, scanner contract, screenshot pipeline,
+   M1 journey notes, M2–M5 candidates.
 
-## Milestone discipline
+## Scope discipline
 
-- Work only inside the **current milestone** in `docs/ROADMAP.md`. Do not start the next one.
-- A request outside the current milestone: say so in one line, add it to the roadmap's
-  `Later` list, and do not implement it unless the owner explicitly overrides.
-- Do not mark a milestone done until every acceptance item is measured and dated in
-  `docs/STATUS.md` (create it in M1).
+- Work only on the **current objective** in `docs/NEXT.md`. Do not start the next one.
+- A request outside it: say so in one line, add it to `Later`, and do not implement it
+  unless the owner explicitly overrides.
+- Do not mark an objective done until every acceptance item is measured and dated in
+  `docs/STATUS.md`.
 
 ## Definition of done
 
@@ -31,6 +33,6 @@ Android emulator and on Linux desktop before reporting completion.
 
 ## Handoff
 
-End a long session by writing the state to `docs/STATUS.md` (or the roadmap if it changed):
-what is done, what is next, the exact command to verify, and the files touched. A new session
-must be able to resume from that file alone.
+End a long session by updating `docs/STATUS.md` — what is done, what is next, the exact
+command to verify, and the files touched. Change `docs/NEXT.md` only when the objective
+itself changes. A new session must be able to resume from those two files alone.
