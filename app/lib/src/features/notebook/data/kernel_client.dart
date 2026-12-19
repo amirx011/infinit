@@ -180,14 +180,22 @@ class NativeKernelClient implements KernelClient {
       return _evaluateOde(text, lang: lang, env: env);
     }
     if (_looksLikeMatrix(text)) {
-      return _fromSolveResult(
+      return _detOrMatrix(
         await engine.topicAsync(
           'linalg_det',
           params: {'matrix': _matrixText(text)},
           lang: lang,
         ),
-        action: 'matrix',
-        kind: 'matrix',
+      );
+    }
+    final detMatrix = _detMatrixText(text);
+    if (detMatrix != null) {
+      return _detOrMatrix(
+        await engine.topicAsync(
+          'linalg_det',
+          params: {'matrix': detMatrix},
+          lang: lang,
+        ),
       );
     }
 
@@ -258,6 +266,35 @@ class NativeKernelClient implements KernelClient {
     }
     return true;
   }
+
+  /// The matrix payload for a `det(<matrix literal>)` document call.  The
+  /// universal kernel evaluates `det` without the elimination proof, so the
+  /// notebook routes the call to the determinant topic to keep its steps.
+  static String? _detMatrixText(String text) {
+    final open = RegExp(r'^\s*det\s*\(', caseSensitive: false).firstMatch(text);
+    if (open == null || !text.endsWith(')')) return null;
+    var depth = 0;
+    for (var i = open.end - 1; i < text.length; i++) {
+      final c = text[i];
+      if (c == '(') {
+        depth++;
+      } else if (c == ')') {
+        depth--;
+        if (depth == 0) {
+          if (i != text.length - 1) return null;
+          final inner = text.substring(open.end, i).trim();
+          return _looksLikeMatrix(inner) ? _matrixText(inner) : null;
+        }
+      }
+    }
+    return null;
+  }
+
+  static KernelResult _detOrMatrix(SolveResult result) => _fromSolveResult(
+    result,
+    action: 'matrix',
+    kind: 'matrix',
+  );
 
   static String _matrixText(String text) {
     var value = text;

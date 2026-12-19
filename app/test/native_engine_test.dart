@@ -161,6 +161,21 @@ void main() {
 
       final scannedRows = await client.evaluate('1 2\n3 4');
       expect(scannedRows.action, 'matrix');
+
+      final determinant = await client.evaluate(
+        'det([[1,2,3],[4,5,6],[7,8,10]])',
+      );
+      expect(determinant.ok, isTrue);
+      expect(determinant.action, 'matrix');
+      expect(determinant.resultExpr, contains('-3'));
+      expect(
+        determinant.steps.map((step) => step.titleKey),
+        contains('step.title.write_the_matrix'),
+      );
+      expect(
+        determinant.steps.map((step) => step.titleKey),
+        contains('step.title.compute_the_determinant'),
+      );
     },
   );
 

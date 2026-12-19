@@ -345,3 +345,15 @@ put the visible label in its `tooltip` plus a compact accent badge. Do not
 
 ---
 
+### 7.26 Notebook `det([[matrix]])` lost its elimination steps
+
+- **Symptom:** entering `det([[1,2,3],[4,5,6],[7,8,10]])` in a notebook cell
+  returned `-3` with zero steps, while the determinant workbench showed five.
+- **Cause:** the universal kernel evaluates `det` directly; the notebook only
+  routed a bare matrix literal to `linalg_det`. A named `det(...)` call fell
+  through to the kernel path.
+- **Fix:** `NativeKernelClient` recognizes `det(<matrix literal>)` (balanced
+  outer call, matrix-only inner expression) and routes it to `linalg_det`.
+- **Rule:** when a document call has a topic workbench with a richer proof,
+  route the matching literal form to that topic rather than accepting the
+  kernel's shorthand. Regression in `app/test/native_engine_test.dart`.
