@@ -1,5 +1,43 @@
 part of 'widgets.dart';
 
+/// A solved result offered to the local reasoning assistant.
+class AssistantExplainRequest {
+  const AssistantExplainRequest({
+    required this.problem,
+    this.steps = const [],
+    this.result = '',
+    this.fields = const {},
+    this.workbench = '',
+    this.typeLabel = '',
+  });
+
+  final String problem;
+  final List<String> steps;
+  final String result;
+  final Map<String, String> fields;
+  final String workbench;
+  final String typeLabel;
+}
+
+/// Opens the assistant with a seeded problem, steps and exact result.
+/// Absent outside the app shell or in bare widget tests.
+class AssistantActionsScope extends InheritedWidget {
+  const AssistantActionsScope({
+    super.key,
+    required this.onExplain,
+    required super.child,
+  });
+
+  final void Function(AssistantExplainRequest request) onExplain;
+
+  static AssistantActionsScope? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<AssistantActionsScope>();
+  }
+
+  @override
+  bool updateShouldNotify(AssistantActionsScope oldWidget) => false;
+}
+
 /// Lets a solved workbench append its problem to the active notebook without
 /// knowing where the shared workspace lives.  Absent outside the app shell.
 class NotebookActionsScope extends InheritedWidget {
@@ -850,6 +888,26 @@ class ResultView extends StatelessWidget {
     );
   }
 
+  String _seedStep(StepView step) {
+    String resolve(String raw, String key) {
+      if (raw.trim().isNotEmpty) return raw.trim();
+      if (key.isNotEmpty && l10n.has(key)) return l10n.t(key, step.params);
+      return '';
+    }
+
+    final title = resolve(step.title, step.titleKey);
+    final note = resolve(step.note, step.noteKey);
+    final math = step.math?.plain ?? '';
+    final noteMath = step.noteMath?.plain ?? '';
+    final parts = <String>[
+      if (title.isNotEmpty) title,
+      if (note.isNotEmpty) note,
+      if (math.isNotEmpty) math,
+      if (noteMath.isNotEmpty) noteMath,
+    ];
+    return parts.join(' — ');
+  }
+
   /// Copy, save and edit, the three things a reader wants next.
   ///
   /// Save needs the workbench index, which only the surrounding journal knows,
@@ -917,6 +975,22 @@ class ResultView extends StatelessWidget {
           Icons.menu_book_outlined,
           l10n.t('ui.notebook_send_to_notebook'),
           () => notebook.onSend(trimmed),
+        ),
+      if (AssistantActionsScope.maybeOf(context) case final assistant?
+          when trimmed.isNotEmpty)
+        button(
+          Icons.psychology_alt_rounded,
+          l10n.t('assistant.explain_with'),
+          () => assistant.onExplain(
+            AssistantExplainRequest(
+              problem: trimmed,
+              steps: [for (final step in result.steps) _seedStep(step)],
+              result: _answerText,
+              fields: problemFields,
+              workbench: result.mode,
+              typeLabel: _typeName(),
+            ),
+          ),
         ),
     ];
     // On a phone the four actions used to break into a row of three and a

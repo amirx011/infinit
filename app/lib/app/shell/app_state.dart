@@ -70,6 +70,9 @@ class AppSettings extends ChangeNotifier {
   static const _persianDigitsKey = 'persian_digits';
   static const _favoritesKey = 'library_favorites';
   static const _moduleFavoritesKey = 'module_favorites';
+  static const _activeModelIdKey = 'active_model_id';
+  static const _llmThreadsKey = 'llm_threads';
+  static const _llmMaxCtxKey = 'llm_max_ctx';
 
   final SettingsPersistence _persistence;
 
@@ -94,6 +97,9 @@ class AppSettings extends ChangeNotifier {
   bool _persianDigits = false;
   final List<LibraryEntry> _favorites = [];
   final List<int> _moduleFavorites = [];
+  String? _activeModelId;
+  int _llmThreads = 0;
+  int _llmMaxCtx = 4096;
   bool _loaded = false;
 
   ThemeMode get themeMode => _themeMode;
@@ -123,6 +129,15 @@ class AppSettings extends ChangeNotifier {
 
   /// Module page indices the reader bookmarked, newest first.
   List<int> get moduleFavorites => List.unmodifiable(_moduleFavorites);
+
+  /// Installed GGUF model selected for the local reasoning assistant.
+  String? get activeModelId => _activeModelId;
+
+  /// Worker threads for local LLM inference; 0 lets the engine pick.
+  int get llmThreads => _llmThreads;
+
+  /// Context window size in tokens for local LLM inference.
+  int get llmMaxCtx => _llmMaxCtx;
 
   bool get loaded => _loaded;
   bool get isMobile =>
@@ -171,6 +186,10 @@ class AppSettings extends ChangeNotifier {
       _persianDigits = values[_persianDigitsKey] == 'true';
       _readLibrary(values[_favoritesKey], _favorites);
       _readModuleFavorites(values[_moduleFavoritesKey]);
+      final model = values[_activeModelIdKey];
+      _activeModelId = model == null || model.isEmpty ? null : model;
+      _llmThreads = _readLlmThreads(values[_llmThreadsKey]);
+      _llmMaxCtx = _readLlmMaxCtx(values[_llmMaxCtxKey]);
     } catch (_) {
       _resetFields();
     }
@@ -202,6 +221,17 @@ class AppSettings extends ChangeNotifier {
   static int _readDecimalPlaces(String? raw) {
     final value = int.tryParse(raw ?? '') ?? 0;
     return const [0, 2, 4, 6].contains(value) ? value : 0;
+  }
+
+  static int _readLlmThreads(String? raw) {
+    final value = int.tryParse(raw ?? '') ?? 0;
+    if (value <= 0) return 0;
+    return value.clamp(1, 32);
+  }
+
+  static int _readLlmMaxCtx(String? raw) {
+    final value = int.tryParse(raw ?? '') ?? 4096;
+    return value.clamp(512, 32768);
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
@@ -336,6 +366,30 @@ class AppSettings extends ChangeNotifier {
   Future<void> setDesktopMode(bool value) async {
     if (_desktopMode == value) return;
     _desktopMode = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setActiveModelId(String? id) async {
+    final next = id == null || id.isEmpty ? null : id;
+    if (_activeModelId == next) return;
+    _activeModelId = next;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setLlmThreads(int value) async {
+    final next = value <= 0 ? 0 : value.clamp(1, 32);
+    if (_llmThreads == next) return;
+    _llmThreads = next;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setLlmMaxCtx(int value) async {
+    final next = value.clamp(512, 32768);
+    if (_llmMaxCtx == next) return;
+    _llmMaxCtx = next;
     notifyListeners();
     await _persist();
   }
@@ -485,6 +539,9 @@ class AppSettings extends ChangeNotifier {
     _persianDigits = false;
     _favorites.clear();
     _moduleFavorites.clear();
+    _activeModelId = null;
+    _llmThreads = 0;
+    _llmMaxCtx = 4096;
   }
 
   void toggleTheme() => setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
@@ -524,6 +581,9 @@ class AppSettings extends ChangeNotifier {
         for (final entry in _favorites) entry.toJson(),
       ]),
       _moduleFavoritesKey: jsonEncode(_moduleFavorites),
+      _activeModelIdKey: _activeModelId ?? '',
+      _llmThreadsKey: '$_llmThreads',
+      _llmMaxCtxKey: '$_llmMaxCtx',
     };
     _persistChain = _persistChain.then((_) async {
       try {

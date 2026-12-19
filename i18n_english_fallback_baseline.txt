@@ -17,8 +17,10 @@
 # German word for a matrix as well.
 # The expectation catalogue adds one more French entry: « Moments » is the
 # French word for moments and is spelled exactly as in English.
+# The assistant adds two French entries: « Assistant » is spelled the same in
+# both languages for the role label and the navigation label.
 fa	4
 de	2014
 es	1988
-fr	2019
+fr	2021
 ru	1974

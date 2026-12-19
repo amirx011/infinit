@@ -257,6 +257,12 @@ class _AppDrawer extends StatelessWidget {
                       onTap: () => onSelected(kNotebookPage),
                     ),
                     _DrawerTile(
+                      icon: Icons.psychology_alt_rounded,
+                      label: l10n.t('ui.assistant'),
+                      selected: _at(kAssistantPage),
+                      onTap: () => onSelected(kAssistantPage),
+                    ),
+                    _DrawerTile(
                       icon: Icons.search_rounded,
                       label: l10n.t('ui.search_modules'),
                       hint: _isMobilePlatform ? null : 'Ctrl K',

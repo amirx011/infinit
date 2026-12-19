@@ -15,12 +15,12 @@
 /// workbenches added by the second audit, 263 is the reactive notebook, and
 /// 264+ are the gap-fill workbenches added by the discrete/statistics/geometry
 /// plan, and 275–292 are the matrix-arithmetic, dense-numerical and sparse
-/// linear-algebra workbenches.
+/// linear-algebra workbenches. 293 is the local math reasoning assistant.
 ///
 /// The former study-library indices are retired: 19 and 61–64, 116–125,
 /// 157–162 and 207–212. They are never routed again, and persisted start or
 /// resume values that point at them are reset on load.
-const int kLastPageIndex = 292;
+const int kLastPageIndex = 293;
 
 /// First and last of the matrix-arithmetic, dense-numerical and sparse
 /// workbenches appended after the gap-fill plan.
@@ -32,6 +32,10 @@ const int kLinalgSparsePowerPage = 292;
 /// `_navSections`.
 const int kSavedPage = 163;
 const int kAboutPage = 164;
+
+/// Local math reasoning assistant; a top-level destination outside the module
+/// tree, addressed by a fixed index like Saved and About.
+const int kAssistantPage = 293;
 
 /// Legacy “Solve anything” route. The page was merged into the notebook; 165
 /// stays routable because persisted start-page and history values still carry

@@ -14,6 +14,7 @@ import 'src/shared/i18n/catalog.dart';
 import 'src/shared/i18n/l10n.dart';
 import 'src/shared/models/library.dart';
 import 'src/engine/native_engine.dart';
+import 'src/features/assistant/pages/assistant_page.dart';
 import 'app/shell/navigation/page_ids.dart';
 import 'src/features/scanner/capture/desktop_import.dart';
 import 'src/features/scanner/flow/scan_flow.dart';
@@ -248,12 +249,14 @@ class _PageLocation {
     required this.index,
     this.seed,
     this.fields,
+    this.assistantSeed,
     this.scrollOffset = 0,
   });
 
   final int index;
   final String? seed;
   final Map<String, String>? fields;
+  final AssistantSeed? assistantSeed;
   final double scrollOffset;
 }
 
@@ -267,6 +270,10 @@ class HomeScreenState extends State<HomeScreen> {
 
   /// Fields a scanner reading wants prefilled in the target workbench.
   Map<String, String>? _scanFields;
+
+  /// Seed handed to the assistant when explaining a solved result.
+  AssistantSeed? _assistantSeed;
+  int _assistantSeedVersion = 0;
   NativeEngine? _engine;
   String? _engineError;
   String _version = '';
@@ -349,9 +356,20 @@ class HomeScreenState extends State<HomeScreen> {
     _open(kNotebookPage);
   }
 
-  void _open(int index, {String? seed, Map<String, String>? fields}) {
+  void _open(
+    int index, {
+    String? seed,
+    Map<String, String>? fields,
+    AssistantSeed? assistantSeed,
+  }) {
+    final nextAssistantSeed = index == kAssistantPage ? assistantSeed : null;
     final samePage = index == _index;
-    if (samePage && seed == _odeSeed && mapEquals(fields, _scanFields)) return;
+    if (samePage &&
+        seed == _odeSeed &&
+        mapEquals(fields, _scanFields) &&
+        identical(nextAssistantSeed, _assistantSeed)) {
+      return;
+    }
     if (widget.settings.haptics && _isMobilePlatform) {
       HapticFeedback.selectionClick();
     }
@@ -368,9 +386,29 @@ class HomeScreenState extends State<HomeScreen> {
       // A plain navigation must not keep an old scan in the next workbench.
       _odeSeed = seed;
       _scanFields = fields;
+      if (!identical(nextAssistantSeed, _assistantSeed)) {
+        _assistantSeed = nextAssistantSeed;
+        if (nextAssistantSeed != null) _assistantSeedVersion++;
+      }
     });
     // A new page must start at its own top, never at the previous offset.
     if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  /// Opens the assistant with the exact problem, core steps and answer from a
+  /// solved result so it can explain them without recomputing or guessing.
+  void _explainWithAssistant(AssistantExplainRequest request) {
+    _open(
+      kAssistantPage,
+      assistantSeed: AssistantSeed(
+        problem: request.problem,
+        steps: request.steps,
+        result: request.result,
+        fields: request.fields,
+        workbench: request.workbench,
+        typeLabel: request.typeLabel,
+      ),
+    );
   }
 
   _PageLocation _location() {
@@ -378,6 +416,7 @@ class HomeScreenState extends State<HomeScreen> {
       index: _index,
       seed: _odeSeed,
       fields: _scanFields,
+      assistantSeed: _assistantSeed,
       scrollOffset: _scroll.hasClients ? _scroll.offset : 0,
     );
   }
@@ -399,6 +438,14 @@ class HomeScreenState extends State<HomeScreen> {
       _index = previous.index;
       _odeSeed = previous.seed;
       _scanFields = previous.fields;
+      if (previous.index == kAssistantPage &&
+          previous.assistantSeed != null &&
+          !identical(previous.assistantSeed, _assistantSeed)) {
+        _assistantSeed = previous.assistantSeed;
+        _assistantSeedVersion++;
+      } else if (previous.index != kAssistantPage) {
+        _assistantSeed = null;
+      }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _index != previous.index || !_scroll.hasClients) return;
@@ -573,6 +620,13 @@ class HomeScreenState extends State<HomeScreen> {
         label: l10n.t('ui.notebook'),
       );
     }
+    if (page == kAssistantPage) {
+      return _DrawerEntry.link(
+        index: kAssistantPage,
+        icon: Icons.psychology_alt_rounded,
+        label: l10n.t('ui.assistant'),
+      );
+    }
     for (final entry in _flattenNav(_navSections(l10n))) {
       if (entry.index == page) return entry;
     }
@@ -586,6 +640,7 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == kUniversalSolverPage || _index == kNotebookPage) {
       return l10n.t('ui.notebook');
     }
+    if (_index == kAssistantPage) return l10n.t('ui.assistant');
     if (_index == kDeHomePage) return l10n.t('ui.differential_equations');
     if (_index == kCalculusHomePage) return l10n.t('ui.differential_integral');
     if (_index == kApplicationsHomePage) return l10n.t('ui.area.applications');
@@ -630,6 +685,7 @@ class HomeScreenState extends State<HomeScreen> {
   /// filter and shown as the area in its row.
   String _areaFor(int page) {
     final l10n = L10n(widget.settings.locale);
+    if (page == kAssistantPage) return l10n.t('ui.assistant');
     for (final section in _navSections(l10n)) {
       for (final entry in _flattenNav([section])) {
         if (entry.index == page) return section.label;
@@ -735,8 +791,18 @@ class HomeScreenState extends State<HomeScreen> {
     final l10n = L10n(widget.settings.locale);
     final choice = await showDialog<_DrawerEntry>(
       context: context,
-      builder: (context) =>
-          _CommandPalette(l10n: l10n, entries: _flattenNav(_navSections(l10n))),
+      builder: (context) => _CommandPalette(
+        l10n: l10n,
+        entries: [
+          _DrawerEntry.link(
+            index: kAssistantPage,
+            icon: Icons.psychology_alt_rounded,
+            label: l10n.t('ui.assistant'),
+            hint: l10n.t('assistant.subtitle'),
+          ),
+          ..._flattenNav(_navSections(l10n)),
+        ],
+      ),
     );
     if (choice?.index != null && mounted) {
       _open(choice!.index!);
@@ -849,6 +915,19 @@ class HomeScreenState extends State<HomeScreen> {
         key: const ValueKey('about'),
         l10n: l10n,
         engineVersion: _version,
+      );
+    }
+    if (_index == kAssistantPage) {
+      return AssistantPage(
+        key: ValueKey('assistant-$_assistantSeedVersion'),
+        l10n: l10n,
+        activeModelId: widget.settings.activeModelId,
+        llmThreads: widget.settings.llmThreads,
+        llmMaxCtx: widget.settings.llmMaxCtx,
+        seed: _assistantSeed,
+        onActiveModelChanged: widget.settings.setActiveModelId,
+        notebookEnvProvider: () =>
+            _notebookWorkspace.controller.session.snapshot().toJson(),
       );
     }
     if (_index == kUniversalSolverPage || _index == kNotebookPage) {
@@ -1192,12 +1271,15 @@ class HomeScreenState extends State<HomeScreen> {
                                 ),
                                 Expanded(
                                   child: notebookRoute
-                                      ? NotebookActionsScope(
-                                          onSend: _sendToNotebook,
-                                          child: SolveJournal(
-                                            key: ValueKey('journal-$_index'),
-                                            page: _index,
-                                            child: _page(l10n),
+                                      ? AssistantActionsScope(
+                                          onExplain: _explainWithAssistant,
+                                          child: NotebookActionsScope(
+                                            onSend: _sendToNotebook,
+                                            child: SolveJournal(
+                                              key: ValueKey('journal-$_index'),
+                                              page: _index,
+                                              child: _page(l10n),
+                                            ),
                                           ),
                                         )
                                       : ListView(
@@ -1241,14 +1323,18 @@ class HomeScreenState extends State<HomeScreen> {
                                                       child: child,
                                                     ),
                                                   ),
-                                              child: NotebookActionsScope(
-                                                onSend: _sendToNotebook,
-                                                child: SolveJournal(
-                                                  key: ValueKey(
-                                                    'journal-$_index',
+                                              child: AssistantActionsScope(
+                                                onExplain:
+                                                    _explainWithAssistant,
+                                                child: NotebookActionsScope(
+                                                  onSend: _sendToNotebook,
+                                                  child: SolveJournal(
+                                                    key: ValueKey(
+                                                      'journal-$_index',
+                                                    ),
+                                                    page: _index,
+                                                    child: _page(l10n),
                                                   ),
-                                                  page: _index,
-                                                  child: _page(l10n),
                                                 ),
                                               ),
                                             ),

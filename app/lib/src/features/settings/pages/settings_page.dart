@@ -9,6 +9,7 @@ import '../../scanner/capture/capture_tile.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../about/pages/licenses_page.dart';
+import '../../assistant/pages/model_manager_page.dart';
 
 /// One destination in the settings index. The keys point at the section
 /// wrappers so the index can scroll the page without a second ScrollView.
@@ -39,6 +40,7 @@ const _startPages = <(int, String)>[
   (25, 'ui.partial_derivatives'),
   (26, 'ui.series_convergence'),
   (kNotebookPage, 'ui.notebook'),
+  (kAssistantPage, 'ui.assistant'),
   (kGeometryHomePage, 'ui.area.geometry'),
   (kDiscreteHomePage, 'ui.area.discrete'),
   (kProbabilityHomePage, 'ui.area.probability'),
@@ -60,6 +62,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _languageKey = GlobalKey();
   final _readingKey = GlobalKey();
   final _solutionsKey = GlobalKey();
+  final _modelsKey = GlobalKey();
   final _workspaceKey = GlobalKey();
   final _dataKey = GlobalKey();
   final _deviceKey = GlobalKey();
@@ -90,6 +93,11 @@ class _SettingsPageState extends State<SettingsPage> {
       key: _solutionsKey,
       icon: Icons.insights_rounded,
       label: widget.l10n.t('ui.solutions_graphs'),
+    ),
+    _SettingsDestination(
+      key: _modelsKey,
+      icon: Icons.psychology_alt_rounded,
+      label: widget.l10n.t('ui.math_reasoning_models'),
     ),
     _SettingsDestination(
       key: _workspaceKey,
@@ -269,6 +277,14 @@ class _SettingsPageState extends State<SettingsPage> {
                         'ui.choose_how_much_of_the_reasoning_is_shown_and_ho',
                       ),
                       child: _solutions(context, s, l),
+                    ),
+                    const SizedBox(height: 16),
+                    _section(
+                      key: _modelsKey,
+                      icon: Icons.psychology_alt_rounded,
+                      title: l.t('ui.math_reasoning_models'),
+                      subtitle: l.t('ui.math_reasoning_models_subtitle'),
+                      child: _models(context, s, l),
                     ),
                     const SizedBox(height: 16),
                     _section(
@@ -763,6 +779,114 @@ class _SettingsPageState extends State<SettingsPage> {
             Expanded(
               child: Text(
                 l.t('ui.symbolic_answers_are_always_exact_this_only_chan'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _models(BuildContext context, AppSettings s, L10n l) {
+    final c = context.colors;
+    final threads = s.llmThreads;
+    final ctx = s.llmMaxCtx;
+    final threadOptions = <(int, String)>[
+      (0, l.t('ui.llm_threads_auto')),
+      (2, '2'),
+      (4, '4'),
+      (8, '8'),
+    ];
+    final ctxOptions = <int>[2048, 4096, 8192, 16384];
+    final activeThread = threadOptions.any((option) => option.$1 == threads)
+        ? threads
+        : 0;
+    final activeCtx = ctxOptions.contains(ctx) ? ctx : 4096;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            TypeBadge(
+              s.activeModelId ?? l.t('assistant.models.none_active'),
+              icon: Icons.memory_rounded,
+            ),
+            OutlinedButton.icon(
+              onPressed: () => showModelManagerPage(
+                context,
+                l10n: l,
+                activeModelId: s.activeModelId,
+                onActiveModelChanged: s.setActiveModelId,
+              ),
+              icon: const Icon(Icons.settings_suggest_rounded, size: 17),
+              label: Text(l.t('assistant.models.manage')),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 520;
+            final threadField = DropdownButtonFormField<int>(
+              key: ValueKey('llm-threads-$activeThread'),
+              initialValue: activeThread,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: l.t('ui.llm_threads'),
+                prefixIcon: Icon(Icons.memory_rounded, color: c.muted),
+              ),
+              items: [
+                for (final option in threadOptions)
+                  DropdownMenuItem(value: option.$1, child: Text(option.$2)),
+              ],
+              onChanged: (value) {
+                if (value != null) s.setLlmThreads(value);
+              },
+            );
+            final ctxField = DropdownButtonFormField<int>(
+              key: ValueKey('llm-ctx-$activeCtx'),
+              initialValue: activeCtx,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: l.t('ui.llm_max_ctx'),
+                prefixIcon: Icon(Icons.zoom_in_rounded, color: c.muted),
+              ),
+              items: [
+                for (final option in ctxOptions)
+                  DropdownMenuItem(value: option, child: Text(l.n('$option'))),
+              ],
+              onChanged: (value) {
+                if (value != null) s.setLlmMaxCtx(value);
+              },
+            );
+            if (!wide) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [threadField, const SizedBox(height: 12), ctxField],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: threadField),
+                const SizedBox(width: 12),
+                Expanded(child: ctxField),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline_rounded, size: 15, color: c.muted),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                l.t('ui.llm_settings_note'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
