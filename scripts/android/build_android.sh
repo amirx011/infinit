@@ -53,6 +53,10 @@ echo "Using NDK: $NDK"
 # a clear error instead of a failed compile in the middle of the ABI loop.
 ABIS=(${ABIS:-arm64-v8a x86_64})
 API="${ANDROID_API:-21}"
+# llama.cpp uses posix_madvise(), which bionic only exposes from API 23; the
+# app's minSdk is 24, so the assistant library targets that while the core
+# keeps its historical API 21 baseline.
+ASSISTANT_API="${INFINIT_ASSISTANT_API:-24}"
 
 for abi in "${ABIS[@]}"; do
   if [[ "$abi" == "armeabi-v7a" ]]; then
@@ -69,6 +73,12 @@ RECOGNIZER="${INFINIT_RECOGNIZER:-1}"
 # Gradle re-enters build_android.sh --core-only without our shell variables, so
 # the switch has to be exported or the native engine and the Dart defines drift.
 export INFINIT_RECOGNIZER="$RECOGNIZER"
+ASSISTANT="${INFINIT_ASSISTANT:-1}"
+case "$ASSISTANT" in
+  0|OFF|false) ASSISTANT=0 ;;
+  *) ASSISTANT=1 ;;
+esac
+export INFINIT_ASSISTANT="$ASSISTANT"
 ORT_ROOT="$ROOT/scanner/third_party/onnxruntime"
 if [[ "$RECOGNIZER" == 1 ]]; then
   "$ROOT/scripts/android/fetch_onnxruntime_android.sh"
@@ -131,6 +141,28 @@ for abi in "${ABIS[@]}"; do
   fi
   echo "  -> $dest/libodecore.so"
 
+  if [[ "$ASSISTANT" == 1 ]]; then
+    echo "== building libinfinit_llm.so for $abi =="
+    abuild="$ROOT/assistant/build-android/$abi"
+    cmake -S "$ROOT/assistant" -B "$abuild" -G Ninja \
+      -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+      -DANDROID_ABI="$abi" \
+      -DANDROID_PLATFORM="android-$ASSISTANT_API" \
+      -DANDROID_STL=c++_static \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DINFINIT_ASSISTANT=ON \
+      -DINFINIT_LLM_BUILD_TESTS=OFF \
+      -DINFINIT_LLM_VULKAN="${INFINIT_LLM_VULKAN:-OFF}"
+    cmake --build "$abuild" -j "${JOBS:-$(nproc)}"
+    cp "$abuild/libinfinit_llm.so" "$dest/libinfinit_llm.so"
+    if [[ -x "$STRIP" ]]; then
+      "$STRIP" --strip-unneeded "$dest/libinfinit_llm.so"
+    fi
+    echo "  -> $dest/libinfinit_llm.so"
+  else
+    rm -f "$dest/libinfinit_llm.so"
+  fi
+
 done
 
 if [[ "$CORE_ONLY" == 1 ]]; then
@@ -161,7 +193,7 @@ if [[ "$RECOGNIZER" == 1 ]]; then
 fi
 
 flutter build apk --release --target-platform android-arm64,android-x64 \
-  --no-pub "${dart_defines[@]}" "$@"
+  "${dart_defines[@]}" "$@"
 
 VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' "$ROOT/app/pubspec.yaml")"
 APK="$ROOT/app/build/app/outputs/flutter-apk/app-release.apk"

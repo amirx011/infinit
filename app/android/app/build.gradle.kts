@@ -157,6 +157,10 @@ val buildOdeCoreAndroid by tasks.registering {
     inputs.files(fileTree(rootProject.file("../../scanner/third_party/onnxruntime")) {
         include("include/**")
     })
+    inputs.files(fileTree(rootProject.file("../../assistant")) {
+        include("CMakeLists.txt", "include/**", "src/**")
+    })
+    inputs.property("assistant", System.getenv("INFINIT_ASSISTANT") ?: "1")
     outputs.dir(jniDir)
 
     doLast {

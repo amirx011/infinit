@@ -38,6 +38,7 @@ $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $AppDir = Join-Path $Root 'app'
 $CoreDir = Join-Path $Root 'core'
 $CoreBuild = Join-Path $CoreDir 'build-windows'
+$AssistantBuild = Join-Path (Join-Path $Root 'assistant') 'build-windows'
 $Toolchain = Join-Path $env:LOCALAPPDATA 'infinit-toolchain'
 $ReleaseDir = Join-Path $Root 'release'
 $VersionLine = Select-String -Path (Join-Path $AppDir 'pubspec.yaml') -Pattern '^version:' |
@@ -288,6 +289,7 @@ if ($Clean) {
     Write-Step 'Cleaning previous builds'
     Remove-Item -Recurse -Force (Join-Path $AppDir 'build\windows') -ErrorAction SilentlyContinue
     Remove-Item -Recurse -Force $CoreBuild -ErrorAction SilentlyContinue
+    Remove-Item -Recurse -Force $AssistantBuild -ErrorAction SilentlyContinue
 }
 
 Push-Location $Root
@@ -341,6 +343,26 @@ try {
             Select-Object -First 1 -ExpandProperty FullName
     }
     if (-not $dll) { throw 'odecore.dll was not produced.' }
+
+    # The math reasoning runtime is optional and independent of odecore.dll.
+    # INFINIT_ASSISTANT=0 leaves it out; the app then reports it as unavailable.
+    $assistantOn = -not ($env:INFINIT_ASSISTANT -in @('0', 'OFF', 'false'))
+    $assistantDll = $null
+    if ($assistantOn) {
+        Write-Step 'Building the assistant runtime (infinit_llm.dll)'
+        & $cmake -S (Join-Path $Root 'assistant') -B $AssistantBuild -A x64 `
+            -DINFINIT_ASSISTANT=ON -DINFINIT_LLM_BUILD_TESTS=OFF `
+            -DINFINIT_LLM_VULKAN=OFF
+        if ($LASTEXITCODE -ne 0) { throw 'Assistant runtime configure failed.' }
+        & $cmake --build $AssistantBuild --config Release --parallel
+        if ($LASTEXITCODE -ne 0) { throw 'Assistant runtime build failed.' }
+        $assistantDll = Join-Path $AssistantBuild 'Release\infinit_llm.dll'
+        if (-not (Test-Path $assistantDll)) {
+            $assistantDll = Get-ChildItem -Path $AssistantBuild -Filter infinit_llm.dll -Recurse |
+                Select-Object -First 1 -ExpandProperty FullName
+        }
+        if (-not $assistantDll) { throw 'infinit_llm.dll was not produced.' }
+    }
     Write-Step 'Preparing the Windows runner'
     if (-not (Test-Path (Join-Path $AppDir 'windows\runner\main.cpp'))) {
         throw 'app\windows is missing. Restore it from version control and rerun.'
@@ -371,6 +393,9 @@ try {
         throw 'infinit.exe was not produced.'
     }
     Copy-Item $dll (Join-Path $bundle 'odecore.dll') -Force
+    if ($assistantDll) {
+        Copy-Item $assistantDll (Join-Path $bundle 'infinit_llm.dll') -Force
+    }
     if ($Recognizer) {
         Write-Step 'Bundling ONNX Runtime'
         Copy-Item (Join-Path $OrtRoot 'lib\onnxruntime.dll') (Join-Path $bundle 'onnxruntime.dll') -Force

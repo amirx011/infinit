@@ -27,6 +27,23 @@ else
 fi
 "$ROOT/scripts/common/build_core.sh"
 
+# The optional math reasoning runtime is independent of libodecore and opened
+# through FFI.  Build it separately so INFINIT_ASSISTANT=0 still produces a
+# bundle without it, and the app degrades to its unavailable state.
+ASSISTANT="${INFINIT_ASSISTANT:-1}"
+case "$ASSISTANT" in
+  0|OFF|false) ASSISTANT=0 ;;
+  *) ASSISTANT=1 ;;
+esac
+if [[ "$ASSISTANT" == 1 ]]; then
+  cmake -S "$ROOT/assistant" -B "$ROOT/assistant/build-linux" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DINFINIT_ASSISTANT=ON \
+    -DINFINIT_LLM_BUILD_TESTS=OFF \
+    -DINFINIT_LLM_VULKAN="${INFINIT_LLM_VULKAN:-OFF}"
+  cmake --build "$ROOT/assistant/build-linux" -j "${JOBS:-$(nproc)}"
+fi
+
 # 2. GTK development files.
 #    Fedora ships the GTK runtime without the -devel packages, so the local flow
 #    builds a private sysroot.  Debian, Ubuntu and the CI runner install
@@ -60,7 +77,7 @@ if [[ "$INFINIT_RECOGNIZER" == 1 ]]; then
     dart_defines+=("--dart-define=INFINIT_NEURAL_REVIEW=true")
   fi
 fi
-flutter build linux "--$MODE" --no-pub "${dart_defines[@]}"
+flutter build linux "--$MODE" "${dart_defines[@]}"
 
 BUNDLE="$ROOT/app/build/linux/x64/$MODE/bundle"
 
@@ -130,6 +147,25 @@ copy_runtime_deps() {
 }
 
 copy_runtime_deps "$BUNDLE/lib/libodecore.so.0"
+
+if [[ "$ASSISTANT" == 1 ]]; then
+  ASST_LIB="$ROOT/assistant/build-linux/libinfinit_llm.so"
+  if [[ ! -e "$ASST_LIB" ]]; then
+    echo "the assistant runtime was requested but $ASST_LIB is missing" >&2
+    exit 1
+  fi
+  cp -L "$ASST_LIB" "$BUNDLE/lib/libinfinit_llm.so"
+  copy_runtime_deps "$BUNDLE/lib/libinfinit_llm.so"
+  if ldd "$BUNDLE/lib/libinfinit_llm.so" | grep 'not found' > /dev/null; then
+    echo "libinfinit_llm has unresolved libraries:" >&2
+    ldd "$BUNDLE/lib/libinfinit_llm.so" >&2
+    exit 1
+  fi
+  if ! nm -D "$BUNDLE/lib/libinfinit_llm.so" | grep ' T infinit_llm_create' > /dev/null; then
+    echo "libinfinit_llm.so does not export infinit_llm_create" >&2
+    exit 1
+  fi
+fi
 
 # The flexiblas wrapper is useless without its plugins: the first BLAS call
 # aborts with "Failed to load the BLAS fallback library" when the wrapper sits

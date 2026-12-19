@@ -410,7 +410,21 @@ class FfiLlmEngine implements LlmEngine {
     if (explicit != null && explicit.isNotEmpty) return explicit;
     final env = Platform.environment['INFINIT_LLM_LIB'];
     if (env != null && env.isNotEmpty) return env;
-    if (Platform.isWindows) return 'infinit_llm.dll';
+    if (Platform.isWindows) {
+      final exeDir = File(Platform.resolvedExecutable).parent.path;
+      for (final candidate in [
+        '$exeDir\\infinit_llm.dll',
+        '$exeDir\\lib\\infinit_llm.dll',
+      ]) {
+        if (File(candidate).existsSync()) return candidate;
+      }
+      return 'infinit_llm.dll';
+    }
+    if (Platform.isLinux) {
+      final exeDir = File(Platform.resolvedExecutable).parent.path;
+      final bundled = '$exeDir/lib/libinfinit_llm.so';
+      if (File(bundled).existsSync()) return bundled;
+    }
     final candidates = <String>[
       'libinfinit_llm.so',
       'assistant/build/libinfinit_llm.so',

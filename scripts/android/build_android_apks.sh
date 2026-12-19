@@ -66,7 +66,7 @@ fi
 flutter build apk --release \
   --split-per-abi \
   --target-platform android-arm64,android-x64 \
-  --no-pub "${dart_defines[@]}"
+  "${dart_defines[@]}"
 
 mkdir -p "$RELEASE"
 for abi in "${ABIS[@]}"; do
