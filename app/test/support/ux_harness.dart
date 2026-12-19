@@ -75,21 +75,40 @@ Future<void> loadUxFonts() async {
   }
 
   // flutter_math reads KaTeX fonts from the pub cache under its package name.
-  final home = Platform.environment['HOME'];
-  if (home == null) return;
-  final cache = Directory('$home/.pub-cache/hosted/pub.dev');
-  if (!cache.existsSync()) return;
+  // Linux keeps the cache under $HOME/.pub-cache; Windows keeps it under
+  // %LOCALAPPDATA%\Pub\Cache, and PUB_CACHE overrides both.
+  final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+  final pubCacheRoots = <String>[
+    if (Platform.environment['PUB_CACHE'] case final custom?)
+      '$custom/hosted/pub.dev',
+    if (home != null) '$home/.pub-cache/hosted/pub.dev',
+    if (Platform.environment['LOCALAPPDATA'] case final local?)
+      '$local/Pub/Cache/hosted/pub.dev',
+  ];
+  Directory? cache;
+  for (final root in pubCacheRoots) {
+    final candidate = Directory(root);
+    if (candidate.existsSync()) {
+      cache = candidate;
+      break;
+    }
+  }
+  if (cache == null) return;
   final packages = cache
       .listSync()
       .whereType<Directory>()
-      .where((dir) => dir.path.split('/').last.startsWith('flutter_math_fork-'))
+      .where(
+        (dir) =>
+            dir.path.split(Platform.pathSeparator).last.startsWith('flutter_math_fork-') ||
+            dir.path.split('/').last.startsWith('flutter_math_fork-'),
+      )
       .toList();
   if (packages.isEmpty) return;
   final fontDir = Directory('${packages.first.path}/lib/katex_fonts/fonts');
   if (!fontDir.existsSync()) return;
   final byFamily = <String, FontLoader>{};
   for (final entity in fontDir.listSync().whereType<File>()) {
-    final name = entity.path.split('/').last;
+    final name = entity.uri.pathSegments.last;
     if (!name.endsWith('.ttf')) continue;
     final family = 'packages/flutter_math_fork/${name.split('-').first}';
     final loader = byFamily.putIfAbsent(family, () => FontLoader(family));
