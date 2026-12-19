@@ -60,6 +60,8 @@ SKIP_DIRS = {
     "dist",
     "mathrecog_research",
     "node_modules",
+    # Downloaded third-party sources (llama.cpp, opencv) are not project text.
+    "third_party",
 }
 
 # Test code quotes the localized strings it asserts on, and the screenshot

@@ -1,0 +1,122 @@
+cmake_minimum_required(VERSION 3.20)
+project(infinit_llm LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+# INFINIT_ASSISTANT=1 (or -DINFINIT_ASSISTANT=ON) builds the optional native
+# runtime.  The app opens it dynamically through FFI, so the rest of Infinit
+# builds and runs unchanged when this library is absent.
+option(INFINIT_ASSISTANT "Build the optional offline math reasoning runtime" ON)
+if(DEFINED ENV{INFINIT_ASSISTANT} AND NOT "$ENV{INFINIT_ASSISTANT}" STREQUAL "")
+  if("$ENV{INFINIT_ASSISTANT}" STREQUAL "0" OR
+     "$ENV{INFINIT_ASSISTANT}" STREQUAL "OFF" OR
+     "$ENV{INFINIT_ASSISTANT}" STREQUAL "false")
+    set(INFINIT_ASSISTANT OFF)
+  endif()
+endif()
+
+if(NOT INFINIT_ASSISTANT)
+  message(STATUS "infinit_llm: OFF (INFINIT_ASSISTANT=0)")
+  return()
+endif()
+
+option(INFINIT_LLM_VULKAN "Enable the Vulkan GPU backend" OFF)
+option(INFINIT_LLM_BUILD_TESTS "Build assistant C++ unit tests" ON)
+
+# Source cache: a populated checkout/archive at third_party/llama.cpp is used
+# offline; otherwise the pinned release tarball is fetched and hash-checked.
+set(INFINIT_LLAMA_CPP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/llama.cpp"
+    CACHE PATH "Local llama.cpp source cache")
+set(INFINIT_LLAMA_CPP_VERSION "v1.2.0" CACHE STRING "Pinned llama.cpp release")
+set(INFINIT_LLAMA_CPP_URL
+    "https://github.com/ggml-org/llama.cpp/archive/refs/tags/${INFINIT_LLAMA_CPP_VERSION}.tar.gz")
+set(INFINIT_LLAMA_CPP_SHA256
+    "37b7738ab4410424bc0534720c39b9cfd0157f2ee99f971b2428f512c386f895")
+
+# Minimize llama.cpp footprint.
+set(LLAMA_BUILD_TESTS     OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_EXAMPLES  OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER    OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TOOLS     OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_APP       OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_COMMON    OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_MTMD      OFF CACHE BOOL "" FORCE)
+set(LLAMA_OPENSSL         OFF CACHE BOOL "" FORCE)
+set(LLAMA_SUBPROCESS      OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS     OFF CACHE BOOL "" FORCE)
+set(GGML_VULKAN           ${INFINIT_LLM_VULKAN} CACHE BOOL "" FORCE)
+set(GGML_NATIVE           OFF CACHE BOOL "" FORCE)
+set(GGML_ALL_WARNINGS     OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP           OFF CACHE BOOL "" FORCE)
+
+if(EXISTS "${INFINIT_LLAMA_CPP_DIR}/CMakeLists.txt")
+  message(STATUS "infinit_llm: using cached llama.cpp at ${INFINIT_LLAMA_CPP_DIR}")
+  add_subdirectory("${INFINIT_LLAMA_CPP_DIR}"
+                   "${CMAKE_CURRENT_BINARY_DIR}/llama.cpp"
+                   EXCLUDE_FROM_ALL)
+else()
+  include(FetchContent)
+  FetchContent_Declare(
+    llama_cpp
+    URL "${INFINIT_LLAMA_CPP_URL}"
+    URL_HASH SHA256=${INFINIT_LLAMA_CPP_SHA256}
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_DIR "${INFINIT_LLAMA_CPP_DIR}"
+  )
+  FetchContent_MakeAvailable(llama_cpp)
+endif()
+
+add_library(infinit_llm SHARED
+    src/infinit_llm.cpp
+    src/device_caps.cpp
+)
+
+target_include_directories(infinit_llm
+    PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/include
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${INFINIT_LLAMA_CPP_DIR}/include
+)
+
+target_compile_definitions(infinit_llm PRIVATE INFINIT_LLM_EXPORTS)
+if(INFINIT_LLM_VULKAN)
+  target_compile_definitions(infinit_llm PRIVATE INFINIT_LLM_VULKAN=1)
+endif()
+target_link_libraries(infinit_llm PRIVATE llama)
+
+find_package(Threads REQUIRED)
+target_link_libraries(infinit_llm PRIVATE Threads::Threads)
+
+if(MSVC)
+  target_compile_options(infinit_llm PRIVATE /W3)
+else()
+  target_compile_options(infinit_llm PRIVATE -Wall -Wextra)
+  target_compile_options(infinit_llm PRIVATE
+      $<$<CONFIG:Release>:-O3 -ffunction-sections -fdata-sections -fvisibility=hidden>
+  )
+  target_link_options(infinit_llm PRIVATE
+      $<$<CONFIG:Release>:-Wl,--gc-sections -Wl,--strip-all>
+  )
+endif()
+
+if(NOT MSVC)
+  # Keep the shipped runtime small: optimize the third-party objects for size
+  # with per-function sections so the linker can discard unused quantizers and
+  # backend helpers.
+  foreach(_llama_target IN ITEMS llama ggml ggml-base ggml-cpu)
+    if(TARGET ${_llama_target})
+      target_compile_options(${_llama_target} PRIVATE
+          $<$<CONFIG:Release>:-Os -ffunction-sections -fdata-sections -fvisibility=hidden>)
+    endif()
+  endforeach()
+  target_link_options(infinit_llm PRIVATE
+      $<$<CONFIG:Release>:-Wl,--exclude-libs,ALL>)
+endif()
+
+if(INFINIT_LLM_BUILD_TESTS)
+  enable_testing()
+  add_executable(test_infinit_llm tests/test_infinit_llm.cpp)
+  target_link_libraries(test_infinit_llm PRIVATE infinit_llm)
+  add_test(NAME test_infinit_llm COMMAND test_infinit_llm)
+endif()

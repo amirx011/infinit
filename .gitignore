@@ -15,6 +15,10 @@ scanner/dataset/
 scanner/build/
 scanner/build-*/
 
+# Optional assistant native build outputs
+assistant/build/
+assistant/build-*/
+
 # Python
 __pycache__/
 *.pyc
