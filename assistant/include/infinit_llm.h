@@ -54,6 +54,24 @@ typedef struct {
 INFINIT_LLM_API char* infinit_llm_device_caps_json(void);
 INFINIT_LLM_API void  infinit_llm_free_string(char* ptr);
 
+/* Inspects a GGUF file header without allocating tensor memory.
+ * Returns JSON:
+ * {
+ *   "valid": true,
+ *   "architecture": "qwen3",
+ *   "quantization": "Q4_K_M",
+ *   "context_length": 40960,
+ *   "has_chat_template": true,
+ *   "chat_template": "...",
+ *   "is_split": false,
+ *   "split_index": 0,
+ *   "split_count": 1,
+ *   "file_size_bytes": 1192345678,
+ *   "error": null
+ * }
+ */
+INFINIT_LLM_API char* infinit_llm_inspect_gguf_json(const char* file_path_utf8);
+
 /* Lifecycle */
 INFINIT_LLM_API int32_t infinit_llm_create(
     const char* model_path_utf8,
@@ -86,6 +104,23 @@ INFINIT_LLM_API int32_t infinit_llm_generate_step(
 
 /* Thread-safe cancellation flag (callable from any thread/isolate) */
 INFINIT_LLM_API void infinit_llm_cancel(infinit_llm_ctx_t* ctx);
+
+/* Test-only seams compiled into the native test executable, never into the
+ * shipped shared library. */
+#ifdef INFINIT_LLM_TESTING
+INFINIT_LLM_API int32_t infinit_llm_test_eval_tokens(
+    infinit_llm_ctx_t* ctx,
+    int32_t count,
+    int32_t last_logits
+);
+INFINIT_LLM_API int32_t infinit_llm_test_force_reset_fallback(
+    infinit_llm_ctx_t* ctx,
+    int32_t force
+);
+INFINIT_LLM_API int32_t infinit_llm_test_sampler_init(infinit_llm_ctx_t* ctx);
+INFINIT_LLM_API int32_t infinit_llm_test_n_past(infinit_llm_ctx_t* ctx);
+INFINIT_LLM_API int32_t infinit_llm_test_n_prefix(infinit_llm_ctx_t* ctx);
+#endif
 
 #ifdef __cplusplus
 }

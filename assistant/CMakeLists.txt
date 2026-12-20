@@ -71,12 +71,14 @@ endif()
 add_library(infinit_llm SHARED
     src/infinit_llm.cpp
     src/device_caps.cpp
+    src/gguf_inspect.cpp
 )
 
 target_include_directories(infinit_llm
     PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
             ${INFINIT_LLAMA_CPP_DIR}/include
+            ${INFINIT_LLAMA_CPP_DIR}/ggml/include
 )
 
 target_compile_definitions(infinit_llm PRIVATE INFINIT_LLM_EXPORTS)
@@ -116,7 +118,24 @@ endif()
 
 if(INFINIT_LLM_BUILD_TESTS)
   enable_testing()
-  add_executable(test_infinit_llm tests/test_infinit_llm.cpp)
-  target_link_libraries(test_infinit_llm PRIVATE infinit_llm)
+  # Compile the runtime sources into the test executable with the private
+  # INFINIT_LLM_TESTING seam.  The shipped shared library never defines it.
+  add_executable(test_infinit_llm
+      tests/test_infinit_llm.cpp
+      src/infinit_llm.cpp
+      src/device_caps.cpp
+      src/gguf_inspect.cpp
+  )
+  target_include_directories(test_infinit_llm PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/include
+      ${CMAKE_CURRENT_SOURCE_DIR}/src
+      ${INFINIT_LLAMA_CPP_DIR}/include
+      ${INFINIT_LLAMA_CPP_DIR}/ggml/include
+  )
+  target_compile_definitions(test_infinit_llm PRIVATE
+      INFINIT_LLM_TESTING
+      INFINIT_LLM_EXPORTS
+  )
+  target_link_libraries(test_infinit_llm PRIVATE llama Threads::Threads)
   add_test(NAME test_infinit_llm COMMAND test_infinit_llm)
 endif()

@@ -35,6 +35,10 @@ struct infinit_llm_ctx {
     bool generating = false;
     bool finished = false;
 
+    std::vector<llama_token> prefix_tokens;
+#ifdef INFINIT_LLM_TESTING
+    bool force_reset_fallback = false;
+#endif
     std::vector<std::string> stops;
     std::string hold;
     std::string emit_queue;
@@ -117,25 +121,37 @@ int32_t eval_tokens(
         ctx->batch = llama_batch_ext_init(ctx->lctx);
         if (ctx->batch == nullptr) return INFINIT_LLM_ERR_OUT_OF_MEMORY;
     }
-    llama_batch_ext_clear(ctx->batch);
+    const int32_t n_batch = ctx->params.n_batch > 0 ? ctx->params.n_batch : 512;
+    const size_t total = tokens.size();
+    for (size_t offset = 0; offset < total; offset += static_cast<size_t>(n_batch)) {
+        const size_t chunk = std::min(
+            static_cast<size_t>(n_batch), total - offset);
+        llama_batch_ext_clear(ctx->batch);
 
-    const int32_t count = static_cast<int32_t>(tokens.size());
-    for (int32_t i = 0; i < count; ++i) {
-        const int32_t idx = llama_batch_ext_add_token(ctx->batch, 0, tokens[static_cast<size_t>(i)]);
-        if (idx < 0) return INFINIT_LLM_ERR_INTERNAL;
-        const llama_pos pos = pos0 + i;
-        if (!llama_batch_ext_set_pos(ctx->batch, idx, &pos)) {
-            return INFINIT_LLM_ERR_INTERNAL;
-        }
-        if (last_logits && i == count - 1) {
-            if (!llama_batch_ext_set_output_logits(ctx->batch, idx, true)) {
+        for (size_t i = 0; i < chunk; ++i) {
+            const int32_t idx = llama_batch_ext_add_token(
+                ctx->batch, 0, tokens[offset + i]);
+            if (idx < 0) return INFINIT_LLM_ERR_INTERNAL;
+            const llama_pos pos =
+                pos0 + static_cast<int32_t>(offset + i);
+            if (!llama_batch_ext_set_pos(ctx->batch, idx, &pos)) {
                 return INFINIT_LLM_ERR_INTERNAL;
             }
+            const bool is_last =
+                offset + chunk == total && i + 1 == chunk;
+            if (last_logits && is_last) {
+                if (!llama_batch_ext_set_output_logits(ctx->batch, idx, true)) {
+                    return INFINIT_LLM_ERR_INTERNAL;
+                }
+            }
         }
-    }
 
-    const int32_t rc = llama_process(ctx->lctx, LLAMA_PROCESS_TYPE_DECODE, ctx->batch);
-    return status_from_process(rc, ctx);
+        const int32_t rc = llama_process(
+            ctx->lctx, LLAMA_PROCESS_TYPE_DECODE, ctx->batch);
+        const int32_t status = status_from_process(rc, ctx);
+        if (status != INFINIT_LLM_OK) return status;
+    }
+    return INFINIT_LLM_OK;
 }
 
 void destroy_generation(infinit_llm_ctx_t* ctx) {
@@ -208,6 +224,7 @@ bool parse_json_string_array(const char* json, std::vector<std::string>& out) {
                 case 'u': {
                     uint32_t cp = 0;
                     for (int i = 0; i < 4; ++i) {
+                        if (*p == '\0') return false;
                         const int h = hex_value(*p++);
                         if (h < 0) return false;
                         cp = (cp << 4) | static_cast<uint32_t>(h);
@@ -219,6 +236,9 @@ bool parse_json_string_array(const char* json, std::vector<std::string>& out) {
                         uint32_t low = 0;
                         bool ok = true;
                         for (int i = 0; i < 4; ++i) {
+                            // Never read past the terminating NUL on a
+                            // truncated escape sequence.
+                            if (*p == '\0') { ok = false; break; }
                             const int h = hex_value(*p++);
                             if (h < 0) { ok = false; break; }
                             low = (low << 4) | static_cast<uint32_t>(h);
@@ -351,6 +371,15 @@ int32_t build_sampler(infinit_llm_ctx_t* ctx, const char* grammar_gbnf_utf8) {
         llama_sampler_chain_add(ctx->sampler, grammar);
     }
 
+    const int32_t n_vocab = llama_vocab_n_tokens(ctx->vocab);
+    if (n_vocab > 0) {
+        llama_sampler_chain_add(
+            ctx->sampler,
+            llama_sampler_init_penalties(
+                n_vocab, 64, 1.08f, 0.0f, 0.0f));
+    }
+    llama_sampler_chain_add(ctx->sampler, llama_sampler_init_top_k(40));
+    llama_sampler_chain_add(ctx->sampler, llama_sampler_init_min_p(0.05f, 1));
     if (ctx->params.top_p > 0.0f && ctx->params.top_p < 1.0f) {
         llama_sampler_chain_add(
             ctx->sampler, llama_sampler_init_top_p(ctx->params.top_p, 1));
@@ -481,6 +510,7 @@ extern "C" int32_t infinit_llm_set_system_prefix(
         if (rc != INFINIT_LLM_OK) {
             // A failed prefix eval leaves no reliable cache behind.
             llama_memory_clear(llama_get_memory(ctx->lctx), true);
+            ctx->prefix_tokens.clear();
             ctx->n_past = 0;
             ctx->n_prefix = 0;
             ctx->prefix_logits_valid = false;
@@ -489,7 +519,8 @@ extern "C" int32_t infinit_llm_set_system_prefix(
         }
         ctx->n_prefix = static_cast<int32_t>(tokens.size());
         ctx->n_past = ctx->n_prefix;
-        ctx->prefix_logits_valid = !tokens.empty();
+        ctx->prefix_tokens = std::move(tokens);
+        ctx->prefix_logits_valid = ctx->n_prefix > 0;
         ctx->logits_valid = ctx->prefix_logits_valid;
         destroy_generation(ctx);
         return INFINIT_LLM_OK;
@@ -503,9 +534,42 @@ extern "C" int32_t infinit_llm_session_reset(infinit_llm_ctx_t* ctx) {
     if (ctx->lctx == nullptr) return INFINIT_LLM_ERR_NOT_LOADED;
     try {
         if (ctx->n_past > ctx->n_prefix) {
-            llama_memory_seq_rm(llama_get_memory(ctx->lctx), 0, ctx->n_prefix, -1);
-            ctx->n_past = ctx->n_prefix;
-            ctx->logits_valid = false;
+            llama_memory_t mem = llama_get_memory(ctx->lctx);
+#ifdef INFINIT_LLM_TESTING
+            const bool removed =
+                !ctx->force_reset_fallback &&
+                llama_memory_seq_rm(mem, 0, ctx->n_prefix, -1);
+#else
+            const bool removed =
+                llama_memory_seq_rm(mem, 0, ctx->n_prefix, -1);
+#endif
+            if (removed) {
+                ctx->n_past = ctx->n_prefix;
+                ctx->logits_valid = false;
+            } else {
+                // Hybrid/recurrent models cannot partially trim the cache:
+                // clear it and re-evaluate the stored system prefix.
+                llama_memory_clear(mem, true);
+                ctx->n_past = 0;
+                ctx->logits_valid = false;
+                if (!ctx->prefix_tokens.empty()) {
+                    const int32_t rc = eval_tokens(
+                        ctx, ctx->prefix_tokens, 0, true);
+                    if (rc != INFINIT_LLM_OK) {
+                        llama_memory_clear(mem, true);
+                        ctx->n_past = 0;
+                        ctx->n_prefix = 0;
+                        ctx->prefix_tokens.clear();
+                        ctx->prefix_logits_valid = false;
+                        ctx->logits_valid = false;
+                        ctx->cancelled.store(false, std::memory_order_relaxed);
+                        destroy_generation(ctx);
+                        return rc;
+                    }
+                    ctx->n_past = static_cast<int32_t>(ctx->prefix_tokens.size());
+                    ctx->prefix_logits_valid = true;
+                }
+            }
         } else {
             ctx->n_past = ctx->n_prefix;
             ctx->logits_valid = ctx->prefix_logits_valid;
@@ -609,13 +673,21 @@ extern "C" int32_t infinit_llm_generate_step(
 
         while (true) {
             if (flush_queue()) return INFINIT_LLM_STEP_TOKEN;
-            if (ctx->finished) return INFINIT_LLM_STEP_EOS;
+            if (ctx->finished) {
+                // A completed generation must release the session so a later
+                // route change can install a new system prefix before the
+                // next generate_begin() call.
+                ctx->generating = false;
+                return INFINIT_LLM_STEP_EOS;
+            }
             if (ctx->cancelled.load(std::memory_order_relaxed)) {
+                ctx->generating = false;
                 return INFINIT_LLM_STEP_CANCELLED;
             }
 
             const llama_token token = llama_sampler_sample(ctx->sampler, ctx->lctx, -1);
             if (ctx->cancelled.load(std::memory_order_relaxed)) {
+                ctx->generating = false;
                 return INFINIT_LLM_STEP_CANCELLED;
             }
             if (llama_vocab_is_eog(ctx->vocab, token)) {
@@ -676,12 +748,19 @@ extern "C" int32_t infinit_llm_generate_step(
             }
             std::vector<llama_token> single(1, token);
             const int32_t rc = eval_tokens(ctx, single, ctx->n_past, true);
-            if (rc == INFINIT_LLM_ERR_CANCELLED) return INFINIT_LLM_STEP_CANCELLED;
-            if (rc != INFINIT_LLM_OK) return INFINIT_LLM_STEP_ERROR;
+            if (rc == INFINIT_LLM_ERR_CANCELLED) {
+                ctx->generating = false;
+                return INFINIT_LLM_STEP_CANCELLED;
+            }
+            if (rc != INFINIT_LLM_OK) {
+                ctx->generating = false;
+                return INFINIT_LLM_STEP_ERROR;
+            }
             ctx->n_past += 1;
             ctx->logits_valid = true;
         }
     } catch (...) {
+        if (ctx != nullptr) ctx->generating = false;
         return INFINIT_LLM_STEP_ERROR;
     }
 }
@@ -690,3 +769,54 @@ extern "C" void infinit_llm_cancel(infinit_llm_ctx_t* ctx) {
     if (ctx == nullptr) return;
     ctx->cancelled.store(true, std::memory_order_relaxed);
 }
+
+#ifdef INFINIT_LLM_TESTING
+extern "C" int32_t infinit_llm_test_eval_tokens(
+    infinit_llm_ctx_t* ctx,
+    int32_t count,
+    int32_t last_logits
+) {
+    if (ctx == nullptr || ctx->lctx == nullptr || count <= 0) {
+        return INFINIT_LLM_ERR_INVALID_ARG;
+    }
+    try {
+        const llama_token token = llama_vocab_bos(ctx->vocab);
+        if (token < 0) return INFINIT_LLM_ERR_INTERNAL;
+        std::vector<llama_token> tokens(
+            static_cast<size_t>(count), token);
+        const int32_t rc = eval_tokens(
+            ctx, tokens, ctx->n_past, last_logits != 0);
+        if (rc != INFINIT_LLM_OK) return rc;
+        ctx->n_past += count;
+        ctx->logits_valid = last_logits != 0;
+        return INFINIT_LLM_OK;
+    } catch (...) {
+        return INFINIT_LLM_ERR_INTERNAL;
+    }
+}
+
+extern "C" int32_t infinit_llm_test_force_reset_fallback(
+    infinit_llm_ctx_t* ctx,
+    int32_t force
+) {
+    if (ctx == nullptr) return INFINIT_LLM_ERR_INVALID_ARG;
+    ctx->force_reset_fallback = force != 0;
+    return INFINIT_LLM_OK;
+}
+
+extern "C" int32_t infinit_llm_test_sampler_init(infinit_llm_ctx_t* ctx) {
+    if (ctx == nullptr || ctx->lctx == nullptr) {
+        return INFINIT_LLM_ERR_INVALID_ARG;
+    }
+    destroy_generation(ctx);
+    return build_sampler(ctx, nullptr);
+}
+
+extern "C" int32_t infinit_llm_test_n_past(infinit_llm_ctx_t* ctx) {
+    return ctx == nullptr ? -1 : ctx->n_past;
+}
+
+extern "C" int32_t infinit_llm_test_n_prefix(infinit_llm_ctx_t* ctx) {
+    return ctx == nullptr ? -1 : ctx->n_prefix;
+}
+#endif
