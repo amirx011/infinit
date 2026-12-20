@@ -4,16 +4,31 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/features/assistant/catalog/model_catalog.dart';
+import 'package:infinit/src/features/assistant/data/gguf_inspector.dart';
 import 'package:infinit/src/features/assistant/data/llm_engine.dart';
+import 'package:infinit/src/features/assistant/data/local_model_importer.dart';
 import 'package:infinit/src/features/assistant/data/model_downloader.dart';
+import 'package:infinit/src/features/assistant/data/model_registry.dart';
 import 'package:infinit/src/features/assistant/pages/model_manager_page.dart';
+import 'package:infinit/src/features/scanner/capture/desktop_import.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
 
 String _sha(Uint8List bytes) => sha256.convert(bytes).toString();
+
+const _validGguf = GgufInfo(
+  valid: true,
+  architecture: 'qwen3',
+  quantization: 'Q4_K_M',
+  contextLength: 4096,
+  hasChatTemplate: true,
+);
+
+Future<GgufInfo> _acceptGguf(String path) async => _validGguf;
 
 /// Serves [body] on a loopback port, recording every Range header and honoring
 /// it with a 206 when present.
@@ -117,7 +132,10 @@ void main() {
     await part.writeAsBytes(body.sublist(0, prefix), flush: true);
 
     final progress = <int>[];
-    final downloader = ModelDownloader(storage: storage);
+    final downloader = ModelDownloader(
+      storage: storage,
+      inspector: _acceptGguf,
+    );
     final file = await downloader.download(
       spec,
       onProgress: (received, total) => progress.add(received),
@@ -159,7 +177,10 @@ void main() {
         .partFile(spec.id)
         .writeAsBytes(Uint8List.fromList(List.filled(100, 7)));
 
-    final file = await ModelDownloader(storage: storage).download(spec);
+    final file = await ModelDownloader(
+      storage: storage,
+      inspector: _acceptGguf,
+    ).download(spec);
     expect(ranges, ['bytes=100-']);
     expect(await file.readAsBytes(), body);
   });
@@ -180,7 +201,7 @@ void main() {
     );
 
     await expectLater(
-      ModelDownloader(storage: storage).download(spec),
+      ModelDownloader(storage: storage, inspector: _acceptGguf).download(spec),
       throwsA(
         isA<ModelDownloadException>().having(
           (e) => e.code,
@@ -192,6 +213,71 @@ void main() {
     expect(await storage.partFile(spec.id).exists(), isFalse);
     expect(await storage.modelFile(spec.id).exists(), isFalse);
   });
+
+  test(
+    'cancel stops an in-flight download and keeps the partial file',
+    () async {
+      final body = Uint8List.fromList(List.generate(4096, (i) => i % 251));
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final firstChunkSent = Completer<void>();
+      unawaited(
+        server.forEach((request) async {
+          try {
+            request.response.statusCode = HttpStatus.ok;
+            request.response.headers.contentLength = body.length;
+            request.response.add(body.sublist(0, 512));
+            await request.response.flush();
+            if (!firstChunkSent.isCompleted) firstChunkSent.complete();
+            await Future<void>.delayed(const Duration(milliseconds: 500));
+            request.response.add(body.sublist(512));
+            await request.response.close();
+          } catch (_) {
+            // The client cancels and closes the connection mid-response.
+          }
+        }),
+      );
+      final spec = ModelSpec(
+        id: 'fixture-cancel',
+        name: 'Fixture Cancel',
+        url: 'http://${server.address.address}:${server.port}/cancel.gguf',
+        sha256: _sha(body),
+        sizeBytes: body.length,
+        minRamMb: 128,
+        contextLength: 1024,
+        quantization: 'Q4',
+      );
+      final downloader = ModelDownloader(
+        storage: storage,
+        inspector: _acceptGguf,
+      );
+      final gotBytes = Completer<void>();
+      final future = downloader.download(
+        spec,
+        onProgress: (received, total) {
+          if (received > 0 && !gotBytes.isCompleted) gotBytes.complete();
+        },
+      );
+      await firstChunkSent.future.timeout(const Duration(seconds: 3));
+      await gotBytes.future.timeout(const Duration(seconds: 3));
+      expect(downloader.isDownloading(spec.id), isTrue);
+      expect(downloader.cancelDownload(spec.id), isTrue);
+      await expectLater(
+        future,
+        throwsA(
+          isA<ModelDownloadException>().having(
+            (e) => e.code,
+            'code',
+            ModelDownloadException.cancelled,
+          ),
+        ),
+      );
+      expect(downloader.isDownloading(spec.id), isFalse);
+      expect(await storage.partFile(spec.id).exists(), isTrue);
+      expect(await storage.partFile(spec.id).length(), greaterThan(0));
+      expect(await storage.modelFile(spec.id).exists(), isFalse);
+    },
+  );
 
   test('RAM assessment warns only when measured headroom is insufficient', () {
     const spec = ModelSpec(
@@ -251,7 +337,7 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('model manager warns on low RAM and downloads when confirmed', (
+  testWidgets('model manager shows a non-blocking low-RAM warning banner', (
     tester,
   ) async {
     final body = Uint8List.fromList(List.generate(1024, (i) => i % 23));
@@ -305,20 +391,28 @@ void main() {
       ),
     );
     expect(find.text('Fixture UI'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.download_rounded));
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    // Cancel must not start the transfer.
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('ram-warning-fixture-ui')),
+      findsOneWidget,
+    );
+    expect(find.text('Low memory'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
-    expect(calls, isEmpty);
+
+    // The warning is a banner, not a modal gate: the download still starts.
+    await tester.tap(find.byIcon(Icons.download_rounded));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(calls, [spec.id]);
     expect(
       await tester.runAsync(() => storage.modelFile(spec.id).exists()),
-      isFalse,
+      isTrue,
     );
+    expect(find.byType(AlertDialog), findsNothing);
 
-    // With enough RAM the download runs and the model becomes usable.
+    // With enough RAM the banner disappears.
     await pump(
       const DeviceCaps(
         totalRamMb: 16384,
@@ -327,14 +421,129 @@ void main() {
         vulkan: false,
       ),
     );
-    await tester.tap(find.byIcon(Icons.download_rounded));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(
-      await tester.runAsync(() => storage.modelFile(spec.id).exists()),
-      isTrue,
-    );
-    expect(find.byIcon(Icons.offline_bolt_outlined), findsOneWidget);
+    expect(find.byKey(const ValueKey('ram-warning-fixture-ui')), findsNothing);
+    expect(find.text('Low memory'), findsNothing);
     expect(calls, [spec.id]);
+  });
+
+  testWidgets('desktop drag-and-drop imports a dropped .gguf file', (
+    tester,
+  ) async {
+    final source = File('${temp.path}/drop-test.gguf')
+      ..writeAsBytesSync(const [1, 2, 3, 4]);
+    final registry = ModelRegistryStore.memory();
+    await tester.runAsync(() => registry.load());
+    final importer = LocalModelImporter(
+      storage: storage,
+      registry: registry,
+      inspector: _acceptGguf,
+    );
+    const channel = MethodChannel('test/model-drop');
+    final drop = DesktopImageImport(channel: channel, supported: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ModelManagerPage(
+              l10n: const L10n(Locale('en')),
+              catalog: const [],
+              storage: storage,
+              registry: registry,
+              importer: importer,
+              desktopDrop: drop,
+              caps: DeviceCaps.unknown,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    await tester.runAsync(() async {
+      await messenger.handlePlatformMessage(
+        channel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('drop', source.path),
+        ),
+        (_) {},
+      );
+    });
+    await tester.pumpAndSettle();
+
+    final entry = registry.entry('local-drop-test');
+    expect(entry, isNotNull);
+    expect(entry!.source, ModelSource.local);
+    expect(entry.localPath, source.absolute.path);
+    expect(find.text('drop-test.gguf'), findsWidgets);
+
+    // Non-GGUF drops stay with the scanner flow and are ignored here.
+    final image = File('${temp.path}/page.png')..writeAsBytesSync([1]);
+    await tester.runAsync(() async {
+      await messenger.handlePlatformMessage(
+        channel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('drop', image.path),
+        ),
+        (_) {},
+      );
+    });
+    await tester.pumpAndSettle();
+    expect(registry.entries, hasLength(1));
+  });
+
+  test('parses Linux and Windows disk-space probe output', () {
+    expect(
+      parseDfAvailableBytes(
+        'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
+        '/dev/sda1 1000 400 600 40% /\n',
+      ),
+      600 * 1024,
+    );
+    expect(parseDfAvailableBytes('not a table'), isNull);
+    expect(parseDfAvailableBytes('h\nbad row'), isNull);
+    expect(parseWindowsFreeBytes('123456\r\n'), 123456);
+    expect(parseWindowsFreeBytes('nope'), isNull);
+    expect(windowsDriveRoot(r'C:\Users\me\models'), 'C:\\');
+    expect(windowsDriveRoot(r'\\server\share\models'), r'\\server\share');
+    expect(windowsDriveRoot('/home/me/models'), isNull);
+  });
+
+  test('probes Windows free space through PowerShell DriveInfo', () async {
+    String? seenCommand;
+    final result = await probeWindowsDiskSpace(
+      Directory(r'C:\Users\me\models'),
+      runProcess: (executable, arguments) async {
+        expect(executable, 'powershell');
+        seenCommand = arguments.last;
+        return ProcessResult(1, 0, '987654\n', '');
+      },
+    );
+    expect(result, 987654);
+    expect(seenCommand, contains("DriveInfo('C:\\')"));
+  });
+
+  test('probes Android free space through the settings channel', () async {
+    const channel = MethodChannel('test/disk-space');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'free_disk_space');
+      expect((call.arguments as Map)['path'], '/data/user/0/models');
+      return 123456789;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    expect(
+      await probeAndroidDiskSpace(
+        Directory('/data/user/0/models'),
+        channel: channel,
+      ),
+      123456789,
+    );
   });
 }

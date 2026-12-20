@@ -806,6 +806,26 @@ class _SettingsPageState extends State<SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _SwitchRow(
+          key: const ValueKey('settings-assistant-enabled'),
+          icon: Icons.psychology_alt_rounded,
+          title: l.t('assistant.enable.title'),
+          subtitle: l.t('assistant.enable.subtitle'),
+          value: s.assistantEnabled,
+          onChanged: (value) => s.setAssistantEnabled(value),
+        ),
+        const SizedBox(height: 10),
+        _SwitchRow(
+          key: const ValueKey('settings-assistant-floating'),
+          icon: Icons.chat_bubble_outline_rounded,
+          title: l.t('assistant.floating.title'),
+          subtitle: l.t('assistant.floating.subtitle'),
+          value: s.showAssistantFloatingButton,
+          onChanged: s.assistantEnabled
+              ? (value) => s.setAssistantFloatingButton(value)
+              : null,
+        ),
+        const SizedBox(height: 16),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -821,6 +841,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 l10n: l,
                 activeModelId: s.activeModelId,
                 onActiveModelChanged: s.setActiveModelId,
+                hfHost: s.hfHost,
+                hfToken: s.hfToken,
+                onHfHostChanged: s.setHfHost,
+                onHfTokenChanged: s.setHfToken,
               ),
               icon: const Icon(Icons.settings_suggest_rounded, size: 17),
               label: Text(l.t('assistant.models.manage')),
@@ -874,6 +898,46 @@ class _SettingsPageState extends State<SettingsPage> {
                 Expanded(child: threadField),
                 const SizedBox(width: 12),
                 Expanded(child: ctxField),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 520;
+            final hostField = TextFormField(
+              key: ValueKey('settings-hf-host-${s.hfHost}'),
+              initialValue: s.hfHost,
+              onFieldSubmitted: s.setHfHost,
+              decoration: InputDecoration(
+                labelText: l.t('assistant.hf.host'),
+                hintText: l.t('assistant.hf.host_hint'),
+                prefixIcon: Icon(Icons.public_rounded, color: c.muted),
+              ),
+            );
+            final tokenField = TextFormField(
+              key: ValueKey('settings-hf-token-${s.hfToken.hashCode}'),
+              initialValue: s.hfToken,
+              obscureText: true,
+              onFieldSubmitted: s.setHfToken,
+              decoration: InputDecoration(
+                labelText: l.t('assistant.hf.token'),
+                hintText: l.t('assistant.hf.token_hint'),
+                prefixIcon: Icon(Icons.key_rounded, color: c.muted),
+              ),
+            );
+            if (!wide) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [hostField, const SizedBox(height: 12), tokenField],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: hostField),
+                const SizedBox(width: 12),
+                Expanded(child: tokenField),
               ],
             );
           },
@@ -1512,6 +1576,7 @@ class _PaletteTile extends StatelessWidget {
 
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
+    super.key,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -1523,7 +1588,7 @@ class _SwitchRow extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {

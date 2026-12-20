@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:infinit/src/features/assistant/data/assistant_engine_controller.dart';
 import 'package:infinit/src/features/assistant/data/ffi_llm_engine.dart';
 import 'package:infinit/src/features/assistant/data/llm_engine.dart';
 import 'package:infinit/src/features/assistant/data/mock_llm_engine.dart';
+import 'package:infinit/src/features/assistant/data/model_downloader.dart';
 
 String? _nativeLibrary() {
   final candidates = [
@@ -85,6 +87,66 @@ void main() {
       expect(seen, ['a']);
       expect(engine.cancelRequested, isTrue);
       expect(engine.cancelCount, 1);
+    });
+  });
+
+  group('AssistantEngineController', () {
+    Future<(Directory, ModelStorage, String)> makeModel() async {
+      final temp = await Directory.systemTemp.createTemp(
+        'infinit-engine-controller-',
+      );
+      final storage = ModelStorage(Directory('${temp.path}/models'));
+      storage.root.createSync(recursive: true);
+      final file = storage.modelFile('fixture');
+      file.writeAsBytesSync(const [1, 2, 3, 4]);
+      return (temp, storage, file.path);
+    }
+
+    test('reloading a missing model frees the resident context', () async {
+      final (temp, storage, key) = await makeModel();
+      addTearDown(() => temp.delete(recursive: true));
+      final engine = MockLlmEngine();
+      final controller = AssistantEngineController(
+        engine: engine,
+        storage: storage,
+        idleTimeout: null,
+      );
+      controller.configure(activeModelId: 'fixture');
+      await controller.loadActiveModel();
+      expect(controller.isLoaded, isTrue);
+      expect(controller.loadedPath, key);
+
+      await File(key).delete();
+      await controller.loadActiveModel();
+
+      expect(controller.state, AssistantEngineState.error);
+      expect(controller.loaded, isNull);
+      expect(engine.isLoaded, isFalse);
+      expect(engine.unloadCount, 1);
+      controller.dispose();
+    });
+
+    test('clearing the active model unloads the resident context', () async {
+      final (temp, storage, _) = await makeModel();
+      addTearDown(() => temp.delete(recursive: true));
+      final engine = MockLlmEngine();
+      final controller = AssistantEngineController(
+        engine: engine,
+        storage: storage,
+        idleTimeout: null,
+      );
+      controller.configure(activeModelId: 'fixture');
+      await controller.loadActiveModel();
+      expect(controller.isLoaded, isTrue);
+
+      controller.configure(activeModelId: null);
+      await controller.loadActiveModel();
+
+      expect(controller.state, AssistantEngineState.unloaded);
+      expect(controller.loaded, isNull);
+      expect(engine.isLoaded, isFalse);
+      expect(engine.unloadCount, 1);
+      controller.dispose();
     });
   });
 

@@ -73,6 +73,10 @@ class AppSettings extends ChangeNotifier {
   static const _activeModelIdKey = 'active_model_id';
   static const _llmThreadsKey = 'llm_threads';
   static const _llmMaxCtxKey = 'llm_max_ctx';
+  static const _hfHostKey = 'hf_host';
+  static const _hfTokenKey = 'hf_token';
+  static const _assistantEnabledKey = 'assistant_enabled';
+  static const _assistantFloatingButtonKey = 'assistant_floating_button';
 
   final SettingsPersistence _persistence;
 
@@ -100,6 +104,10 @@ class AppSettings extends ChangeNotifier {
   String? _activeModelId;
   int _llmThreads = 0;
   int _llmMaxCtx = 4096;
+  String _hfHost = 'huggingface.co';
+  String _hfToken = '';
+  bool _assistantEnabled = false;
+  bool _assistantFloatingButton = false;
   bool _loaded = false;
 
   ThemeMode get themeMode => _themeMode;
@@ -138,6 +146,25 @@ class AppSettings extends ChangeNotifier {
 
   /// Context window size in tokens for local LLM inference.
   int get llmMaxCtx => _llmMaxCtx;
+
+  /// Host used for Hugging Face downloads; users in restricted networks can
+  /// point this at a mirror such as `hf-mirror.com`.
+  String get hfHost => _hfHost;
+
+  /// Optional Hugging Face access token for gated repositories.  Kept out of
+  /// logs and URL query strings; it is only sent as a Bearer header.
+  String get hfToken => _hfToken;
+
+  /// Whether the local math assistant is enabled at all. Off by default so
+  /// the app never touches the native LLM runtime without consent.
+  bool get assistantEnabled => _assistantEnabled;
+
+  /// Whether the shell shows the floating assistant button. Effective only
+  /// while [assistantEnabled] is true.
+  bool get assistantFloatingButton => _assistantFloatingButton;
+
+  bool get showAssistantFloatingButton =>
+      _assistantEnabled && _assistantFloatingButton;
 
   bool get loaded => _loaded;
   bool get isMobile =>
@@ -190,6 +217,10 @@ class AppSettings extends ChangeNotifier {
       _activeModelId = model == null || model.isEmpty ? null : model;
       _llmThreads = _readLlmThreads(values[_llmThreadsKey]);
       _llmMaxCtx = _readLlmMaxCtx(values[_llmMaxCtxKey]);
+      _hfHost = _readHfHost(values[_hfHostKey]);
+      _hfToken = (values[_hfTokenKey] ?? '').trim();
+      _assistantEnabled = values[_assistantEnabledKey] == 'true';
+      _assistantFloatingButton = values[_assistantFloatingButtonKey] == 'true';
     } catch (_) {
       _resetFields();
     }
@@ -211,6 +242,16 @@ class AppSettings extends ChangeNotifier {
       (best, option) =>
           (option - clamped).abs() < (best - clamped).abs() ? option : best,
     );
+  }
+
+  static String _readHfHost(String? raw) {
+    final text = (raw ?? '').trim();
+    if (text.isEmpty) return 'huggingface.co';
+    final withoutScheme = text.contains('://')
+        ? (Uri.tryParse(text)?.host ?? '')
+        : text.split('/').first;
+    final host = withoutScheme.trim().toLowerCase();
+    return host.isEmpty ? 'huggingface.co' : host;
   }
 
   static String _knownPalette(String? raw) => switch (raw) {
@@ -394,6 +435,36 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> setHfHost(String value) async {
+    final next = _readHfHost(value);
+    if (_hfHost == next) return;
+    _hfHost = next;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setHfToken(String value) async {
+    final next = value.trim();
+    if (_hfToken == next) return;
+    _hfToken = next;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setAssistantEnabled(bool value) async {
+    if (_assistantEnabled == value) return;
+    _assistantEnabled = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setAssistantFloatingButton(bool value) async {
+    if (_assistantFloatingButton == value) return;
+    _assistantFloatingButton = value;
+    notifyListeners();
+    await _persist();
+  }
+
   /// Records the page the reader is on so the next launch can resume it.
   Future<void> notePage(int index) async {
     if (_lastPage == index) return;
@@ -542,6 +613,10 @@ class AppSettings extends ChangeNotifier {
     _activeModelId = null;
     _llmThreads = 0;
     _llmMaxCtx = 4096;
+    _hfHost = 'huggingface.co';
+    _hfToken = '';
+    _assistantEnabled = false;
+    _assistantFloatingButton = false;
   }
 
   void toggleTheme() => setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
@@ -584,6 +659,10 @@ class AppSettings extends ChangeNotifier {
       _activeModelIdKey: _activeModelId ?? '',
       _llmThreadsKey: '$_llmThreads',
       _llmMaxCtxKey: '$_llmMaxCtx',
+      _hfHostKey: _hfHost,
+      _hfTokenKey: _hfToken,
+      _assistantEnabledKey: _assistantEnabled ? 'true' : 'false',
+      _assistantFloatingButtonKey: _assistantFloatingButton ? 'true' : 'false',
     };
     _persistChain = _persistChain.then((_) async {
       try {

@@ -31,20 +31,47 @@ class DesktopImageImport {
   final MethodChannel _channel;
   final bool supported;
 
+  /// Multiple pages (the scan flow and the model hub) listen on the same
+  /// native channel, so listeners are kept in a small per-channel registry
+  /// and one method-call handler dispatches to all of them.
+  static final Map<String, Set<Future<void> Function(String)>> _listeners =
+      <String, Set<Future<void> Function(String)>>{};
+  static final Set<String> _boundChannels = <String>{};
+  Future<void> Function(String)? _listener;
+
   /// Native -> Dart: the window received a dragged file.
   void start(Future<void> Function(String path) onDrop) {
     if (!supported) return;
+    if (_listener != null) stop();
+    _listener = onDrop;
+    final listeners = _listeners.putIfAbsent(_channel.name, () => {});
+    listeners.add(onDrop);
+    if (!_boundChannels.add(_channel.name)) return;
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'drop') {
-        final path = call.arguments;
-        if (path is String && path.isNotEmpty) await onDrop(path);
+      if (call.method != 'drop') return null;
+      final path = call.arguments;
+      if (path is! String || path.isEmpty) return null;
+      final current = _listeners[_channel.name];
+      if (current == null) return null;
+      for (final listener in List.of(current)) {
+        await listener(path);
       }
       return null;
     });
   }
 
   void stop() {
-    if (supported) _channel.setMethodCallHandler(null);
+    if (!supported) return;
+    final listener = _listener;
+    _listener = null;
+    if (listener == null) return;
+    final listeners = _listeners[_channel.name];
+    listeners?.remove(listener);
+    if (listeners == null || listeners.isEmpty) {
+      _listeners.remove(_channel.name);
+      _boundChannels.remove(_channel.name);
+      _channel.setMethodCallHandler(null);
+    }
   }
 
   /// Dart -> native: asks the runner to save the clipboard image and return

@@ -1,0 +1,320 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../../shared/i18n/l10n.dart';
+import '../../../shared/ui/design.dart';
+import '../../../shared/ui/theme.dart';
+import '../catalog/model_catalog.dart';
+import '../data/assistant_engine_controller.dart';
+import '../data/gguf_inspector.dart';
+import '../data/llm_engine.dart';
+import '../data/model_downloader.dart';
+import '../orchestrator/tool_dispatcher.dart';
+import '../pages/assistant_page.dart';
+
+/// Shell-level host that makes the assistant reachable from every page.
+///
+/// The assistant is instantiated lazily on first use and kept alive offstage so
+/// closing the panel does not unload the model.  Each question carries the
+/// current page context supplied by [contextProvider].
+class GlobalAssistantHost extends StatefulWidget {
+  const GlobalAssistantHost({
+    super.key,
+    required this.l10n,
+    required this.child,
+    required this.contextProvider,
+    this.controller,
+    this.engine,
+    this.coreBridge,
+    this.storage,
+    this.catalog = kModelCatalog,
+    this.activeModelId,
+    this.ggufInspector,
+    this.llmThreads = 0,
+    this.llmMaxCtx = 4096,
+    this.hfHost,
+    this.hfToken,
+    this.notebookEnvProvider,
+    this.onActiveModelChanged,
+    this.onHfHostChanged,
+    this.onHfTokenChanged,
+    this.hideOnAssistantPage = false,
+    this.enabled = true,
+    this.floatingButton = true,
+  });
+
+  final L10n l10n;
+  final Widget child;
+  final Map<String, dynamic> Function() contextProvider;
+  final AssistantEngineController? controller;
+  final LlmEngine? engine;
+  final MathCoreBridge? coreBridge;
+  final ModelStorage? storage;
+  final List<ModelSpec> catalog;
+  final String? activeModelId;
+  final GgufInspector? ggufInspector;
+  final int llmThreads;
+  final int llmMaxCtx;
+  final String? hfHost;
+  final String? hfToken;
+  final Map<String, dynamic> Function()? notebookEnvProvider;
+  final Future<void> Function(String? id)? onActiveModelChanged;
+  final Future<void> Function(String host)? onHfHostChanged;
+  final Future<void> Function(String token)? onHfTokenChanged;
+  final bool hideOnAssistantPage;
+  final bool enabled;
+  final bool floatingButton;
+
+  @override
+  State<GlobalAssistantHost> createState() => _GlobalAssistantHostState();
+}
+
+class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
+  bool _open = false;
+  bool _instantiated = false;
+  AssistantEngineController? _controller;
+  bool _ownsController = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _bindController();
+  }
+
+  void _bindController() {
+    final controller =
+        widget.controller ??
+        AssistantEngineController(
+          engine: widget.engine,
+          storage: widget.storage,
+          catalog: widget.catalog,
+          ggufInspector: widget.ggufInspector,
+        );
+    _ownsController = widget.controller == null;
+    _controller = controller;
+    _configureController();
+    unawaited(controller.resolveSelection());
+  }
+
+  void _configureController() {
+    _controller?.configure(
+      activeModelId: widget.activeModelId,
+      storage: widget.storage,
+      catalog: widget.catalog,
+      ggufInspector: widget.ggufInspector,
+      llmThreads: widget.llmThreads,
+      llmMaxCtx: widget.llmMaxCtx,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant GlobalAssistantHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      final old = _controller;
+      if (_ownsController) old?.dispose();
+      _bindController();
+    } else {
+      _configureController();
+      if (oldWidget.activeModelId != widget.activeModelId) {
+        final wasLoaded = _controller?.isLoaded ?? false;
+        unawaited(
+          _controller!.resolveSelection().then((_) async {
+            if (!mounted || _controller == null) return;
+            if (wasLoaded && _controller!.isLoaded) {
+              await _controller!.loadActiveModel();
+            }
+          }),
+        );
+      }
+    }
+    if (!widget.enabled || !widget.floatingButton) {
+      // The disabled host must not keep a hidden panel tree or model loaded.
+      if (_open) {
+        _open = false;
+        _instantiated = false;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_ownsController) _controller?.dispose();
+    _controller = null;
+    super.dispose();
+  }
+
+  void _show() {
+    if (!widget.enabled || !widget.floatingButton) return;
+    _controller?.cancelIdleUnload();
+    setState(() {
+      _instantiated = true;
+      _open = true;
+    });
+  }
+
+  void _close() {
+    if (!_open) return;
+    setState(() => _open = false);
+    _controller?.scheduleIdleUnload();
+  }
+
+  String _contextTitle() {
+    final context = widget.contextProvider();
+    final title = context['title'] ?? context['page'];
+    return title == null ? '' : '$title';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) {
+      // Completely hide the host: no FAB, no offstage AssistantPage and no
+      // native engine calls while the assistant is disabled in settings.
+      return widget.child;
+    }
+    final c = context.colors;
+    return Stack(
+      children: [
+        Positioned.fill(child: widget.child),
+        if (_open)
+          Positioned.fill(
+            child: ModalBarrier(
+              dismissible: true,
+              onDismiss: _close,
+              color: Colors.black38,
+            ),
+          ),
+        if (!_open && !widget.hideOnAssistantPage && widget.floatingButton)
+          PositionedDirectional(
+            end: 16,
+            bottom: 72,
+            child: FloatingActionButton(
+              key: const ValueKey('global-assistant-fab'),
+              heroTag: 'global-assistant-fab',
+              tooltip: widget.l10n.t('assistant.open_global'),
+              onPressed: _show,
+              child: const Icon(Icons.psychology_alt_rounded),
+            ),
+          ),
+        if (_instantiated)
+          Positioned.fill(
+            child: Offstage(
+              offstage: !_open,
+              child: IgnorePointer(
+                ignoring: !_open,
+                child: SafeArea(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final compact = constraints.maxWidth < 720;
+                      final panel = _panel(
+                        context,
+                        compact: compact,
+                        pageTitle: _contextTitle(),
+                      );
+                      if (compact) {
+                        return Material(color: c.card, child: panel);
+                      }
+                      return Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 480),
+                            child: panel,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _panel(
+    BuildContext context, {
+    required bool compact,
+    required String pageTitle,
+  }) {
+    final c = context.colors;
+    final l10n = widget.l10n;
+    return Material(
+      key: const ValueKey('global-assistant-panel'),
+      color: c.card,
+      elevation: compact ? 0 : 12,
+      borderRadius: compact ? BorderRadius.zero : BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 8, 10),
+            child: Row(
+              children: [
+                Icon(Icons.psychology_alt_rounded, color: c.accent),
+                const SizedBox(width: OdeSpace.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.t('assistant.title'),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      if (pageTitle.isNotEmpty)
+                        Text(
+                          l10n.t('assistant.asking_from', {'page': pageTitle}),
+                          style: Theme.of(context).textTheme.bodySmall,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('global-assistant-close'),
+                  tooltip: l10n.t('assistant.close'),
+                  onPressed: _close,
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: c.line),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              child: AssistantPage(
+                key: const ValueKey('global-assistant-page'),
+                l10n: l10n,
+                embedded: true,
+                controller: _controller,
+                engine: widget.engine,
+                coreBridge: widget.coreBridge,
+                storage: widget.storage,
+                catalog: widget.catalog,
+                activeModelId: widget.activeModelId,
+                ggufInspector: widget.ggufInspector,
+                llmThreads: widget.llmThreads,
+                llmMaxCtx: widget.llmMaxCtx,
+                hfHost: widget.hfHost,
+                hfToken: widget.hfToken,
+                notebookEnvProvider: widget.notebookEnvProvider,
+                contextProvider: widget.contextProvider,
+                onActiveModelChanged: widget.onActiveModelChanged,
+                onHfHostChanged: widget.onHfHostChanged,
+                onHfTokenChanged: widget.onHfTokenChanged,
+                autoIdleUnload: true,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

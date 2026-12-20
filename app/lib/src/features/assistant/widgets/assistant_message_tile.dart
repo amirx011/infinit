@@ -13,12 +13,14 @@ class AssistantChatMessage {
   AssistantChatMessage({
     required this.role,
     required this.text,
+    this.thought = '',
     this.traces = const [],
     this.errorCode,
   });
 
   final AssistantRole role;
   String text;
+  String thought;
   List<AssistantToolTrace> traces;
   String? errorCode;
 }
@@ -95,6 +97,37 @@ class AssistantMessageTile extends StatelessWidget {
                         l10n: l10n,
                       ),
                     ),
+              ],
+              if (!isUser && message.thought.trim().isNotEmpty) ...[
+                const SizedBox(height: OdeSpace.sm),
+                Theme(
+                  data: Theme.of(context)
+                      .copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(bottom: OdeSpace.sm),
+                    initiallyExpanded: false,
+                    title: Text(
+                      l10n.t('assistant.reasoning'),
+                      style: theme.labelMedium?.copyWith(
+                        color: c.muted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    children: [
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: MathText(
+                          message.thought.trim(),
+                          style: theme.bodySmall?.copyWith(
+                            color: c.muted,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
               const SizedBox(height: OdeSpace.sm),
               if (message.text.isNotEmpty)

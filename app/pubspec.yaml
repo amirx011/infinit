@@ -31,6 +31,7 @@ flutter:
   assets:
     - assets/fonts/
     - assets/branding/
+    - assets/assistant/
     - assets/i18n/
     - assets/study/
     - assets/legal/

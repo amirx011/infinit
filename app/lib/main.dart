@@ -14,7 +14,10 @@ import 'src/shared/i18n/catalog.dart';
 import 'src/shared/i18n/l10n.dart';
 import 'src/shared/models/library.dart';
 import 'src/engine/native_engine.dart';
+import 'src/features/assistant/data/assistant_engine_controller.dart';
+import 'src/features/assistant/data/model_downloader.dart';
 import 'src/features/assistant/pages/assistant_page.dart';
+import 'src/features/assistant/widgets/global_assistant_host.dart';
 import 'app/shell/navigation/page_ids.dart';
 import 'src/features/scanner/capture/desktop_import.dart';
 import 'src/features/scanner/flow/scan_flow.dart';
@@ -89,12 +92,21 @@ Future<void> main() async {
 }
 
 class InfinitApp extends StatefulWidget {
-  const InfinitApp({super.key, required this.settings, this.notebookStore});
+  const InfinitApp({
+    super.key,
+    required this.settings,
+    this.notebookStore,
+    this.assistantStorage,
+  });
 
   final AppSettings settings;
 
   /// The notebook store is injectable so widget tests never touch the disk.
   final NotebookStore? notebookStore;
+
+  /// Model storage is injectable so widget tests never depend on models that
+  /// happen to be installed on the developer machine.
+  final ModelStorage? assistantStorage;
 
   @override
   State<InfinitApp> createState() => _InfinitAppState();
@@ -206,6 +218,7 @@ class _InfinitAppState extends State<InfinitApp> {
             key: _home,
             settings: settings,
             notebookStore: _notebookStore,
+            assistantStorage: widget.assistantStorage,
           ),
         );
       },
@@ -232,10 +245,12 @@ class HomeScreen extends StatefulWidget {
     super.key,
     required this.settings,
     required this.notebookStore,
+    this.assistantStorage,
   });
 
   final AppSettings settings;
   final NotebookStore notebookStore;
+  final ModelStorage? assistantStorage;
 
   @override
   State<HomeScreen> createState() => HomeScreenState();
@@ -274,6 +289,8 @@ class HomeScreenState extends State<HomeScreen> {
   /// Seed handed to the assistant when explaining a solved result.
   AssistantSeed? _assistantSeed;
   int _assistantSeedVersion = 0;
+  late final AssistantEngineController _assistantController;
+  bool _assistantWasEnabled = false;
   NativeEngine? _engine;
   String? _engineError;
   String _version = '';
@@ -302,12 +319,33 @@ class HomeScreenState extends State<HomeScreen> {
       store: widget.notebookStore,
     );
     unawaited(_notebookWorkspace.ensureLoaded());
+    _assistantWasEnabled = widget.settings.assistantEnabled;
+    _assistantController = AssistantEngineController(
+      storage: widget.assistantStorage,
+      idleTimeout: const Duration(minutes: 5),
+    );
+    _configureAssistantController();
+    unawaited(_assistantController.resolveSelection());
+  }
+
+  void _configureAssistantController() {
+    _assistantController.configure(
+      activeModelId: widget.settings.activeModelId,
+      storage: widget.assistantStorage,
+      llmThreads: widget.settings.llmThreads,
+      llmMaxCtx: widget.settings.llmMaxCtx,
+    );
   }
 
   @override
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     _notebookWorkspace.setL10n(L10n(widget.settings.locale));
+    _configureAssistantController();
+    if (_assistantWasEnabled && !widget.settings.assistantEnabled) {
+      unawaited(_assistantController.unloadModel());
+    }
+    _assistantWasEnabled = widget.settings.assistantEnabled;
   }
 
   /// Opens the bundled study library in the in-app browser, or in the system
@@ -603,6 +641,7 @@ class HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _assistantController.dispose();
     _desktopImport.stop();
     _notebookWorkspace.dispose();
     _scroll.dispose();
@@ -842,6 +881,21 @@ class HomeScreenState extends State<HomeScreen> {
     return null;
   }
 
+  Map<String, dynamic> _assistantContext(L10n l10n) {
+    final fields = <String, dynamic>{};
+    final scanFields = _scanFields;
+    if (scanFields != null) {
+      for (final entry in scanFields.entries) {
+        if (entry.value.trim().isNotEmpty) fields[entry.key] = entry.value;
+      }
+    }
+    return <String, dynamic>{
+      'title': _screenTitle(l10n),
+      'page_id': _index,
+      if (fields.isNotEmpty) 'fields': fields,
+    };
+  }
+
   Widget _page(L10n l10n) {
     final topicId = kTopicPages[_index];
     if (topicId != null) {
@@ -921,13 +975,20 @@ class HomeScreenState extends State<HomeScreen> {
       return AssistantPage(
         key: ValueKey('assistant-$_assistantSeedVersion'),
         l10n: l10n,
+        controller: _assistantController,
         activeModelId: widget.settings.activeModelId,
         llmThreads: widget.settings.llmThreads,
         llmMaxCtx: widget.settings.llmMaxCtx,
+        hfHost: widget.settings.hfHost,
+        hfToken: widget.settings.hfToken,
         seed: _assistantSeed,
+        storage: widget.assistantStorage,
         onActiveModelChanged: widget.settings.setActiveModelId,
+        onHfHostChanged: widget.settings.setHfHost,
+        onHfTokenChanged: widget.settings.setHfToken,
         notebookEnvProvider: () =>
             _notebookWorkspace.controller.session.snapshot().toJson(),
+        autoIdleUnload: true,
       );
     }
     if (_index == kUniversalSolverPage || _index == kNotebookPage) {
@@ -1227,136 +1288,157 @@ class HomeScreenState extends State<HomeScreen> {
             onSearch: _openSearch,
             onStudySite: _openStudySite,
           ),
-          body: Stack(
-            children: [
-              Positioned.fill(
-                child: Container(
-                  decoration: pageBackground(c),
-                  child: SafeArea(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        // Navigation is drawable on every window class, so
-                        // the content column is the only thing that
-                        // changes with width.
-                        return Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1120),
-                            // The header stays put while the page scrolls:
-                            // on a phone the back button and the menu used
-                            // to scroll away behind a long solution, and a
-                            // reader at the bottom had no way back except
-                            // the hardware key.
-                            child: Column(
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    24,
-                                    14,
-                                    24,
-                                    0,
+          body: GlobalAssistantHost(
+            l10n: l10n,
+            enabled: widget.settings.assistantEnabled,
+            floatingButton: widget.settings.showAssistantFloatingButton,
+            controller: _assistantController,
+            hideOnAssistantPage: _index == kAssistantPage,
+            contextProvider: () => _assistantContext(l10n),
+            activeModelId: widget.settings.activeModelId,
+            llmThreads: widget.settings.llmThreads,
+            llmMaxCtx: widget.settings.llmMaxCtx,
+            hfHost: widget.settings.hfHost,
+            hfToken: widget.settings.hfToken,
+            storage: widget.assistantStorage,
+            onActiveModelChanged: widget.settings.setActiveModelId,
+            onHfHostChanged: widget.settings.setHfHost,
+            onHfTokenChanged: widget.settings.setHfToken,
+            notebookEnvProvider: () =>
+                _notebookWorkspace.controller.session.snapshot().toJson(),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Container(
+                    decoration: pageBackground(c),
+                    child: SafeArea(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          // Navigation is drawable on every window class, so
+                          // the content column is the only thing that
+                          // changes with width.
+                          return Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1120),
+                              // The header stays put while the page scrolls:
+                              // on a phone the back button and the menu used
+                              // to scroll away behind a long solution, and a
+                              // reader at the bottom had no way back except
+                              // the hardware key.
+                              child: Column(
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      24,
+                                      14,
+                                      24,
+                                      0,
+                                    ),
+                                    child: _Header(
+                                      l10n: l10n,
+                                      title: _screenTitle(l10n),
+                                      isHome: _index == 0,
+                                      onMenu: () => _scaffoldKey.currentState
+                                          ?.openDrawer(),
+                                      onBack: _index == 0 ? null : _goBack,
+                                      onSearch: _openSearch,
+                                      onSettings: () => _open(22),
+                                      onShortcuts: _isMobilePlatform
+                                          ? null
+                                          : _showShortcuts,
+                                    ),
                                   ),
-                                  child: _Header(
-                                    l10n: l10n,
-                                    title: _screenTitle(l10n),
-                                    isHome: _index == 0,
-                                    onMenu: () =>
-                                        _scaffoldKey.currentState?.openDrawer(),
-                                    onBack: _index == 0 ? null : _goBack,
-                                    onSearch: _openSearch,
-                                    onSettings: () => _open(22),
-                                    onShortcuts: _isMobilePlatform
-                                        ? null
-                                        : _showShortcuts,
-                                  ),
-                                ),
-                                Expanded(
-                                  child: notebookRoute
-                                      ? AssistantActionsScope(
-                                          onExplain: _explainWithAssistant,
-                                          child: NotebookActionsScope(
-                                            onSend: _sendToNotebook,
-                                            child: SolveJournal(
-                                              key: ValueKey('journal-$_index'),
-                                              page: _index,
-                                              child: _page(l10n),
+                                  Expanded(
+                                    child: notebookRoute
+                                        ? AssistantActionsScope(
+                                            onExplain: _explainWithAssistant,
+                                            child: NotebookActionsScope(
+                                              onSend: _sendToNotebook,
+                                              child: SolveJournal(
+                                                key: ValueKey(
+                                                  'journal-$_index',
+                                                ),
+                                                page: _index,
+                                                child: _page(l10n),
+                                              ),
                                             ),
-                                          ),
-                                        )
-                                      : ListView(
-                                          key: const ValueKey('home-scroll'),
-                                          controller: _scroll,
-                                          keyboardDismissBehavior:
-                                              ScrollViewKeyboardDismissBehavior
-                                                  .onDrag,
-                                          padding: const EdgeInsets.fromLTRB(
-                                            24,
-                                            20,
-                                            24,
-                                            48,
-                                          ),
-                                          children: [
-                                            AnimatedSwitcher(
-                                              duration:
-                                                  widget.settings.reduceMotion
-                                                  ? Duration.zero
-                                                  : const Duration(
-                                                      milliseconds: 240,
+                                          )
+                                        : ListView(
+                                            key: const ValueKey('home-scroll'),
+                                            controller: _scroll,
+                                            keyboardDismissBehavior:
+                                                ScrollViewKeyboardDismissBehavior
+                                                    .onDrag,
+                                            padding: const EdgeInsets.fromLTRB(
+                                              24,
+                                              20,
+                                              24,
+                                              48,
+                                            ),
+                                            children: [
+                                              AnimatedSwitcher(
+                                                duration:
+                                                    widget.settings.reduceMotion
+                                                    ? Duration.zero
+                                                    : const Duration(
+                                                        milliseconds: 240,
+                                                      ),
+                                                switchInCurve:
+                                                    Curves.easeOutCubic,
+                                                switchOutCurve:
+                                                    Curves.easeInCubic,
+                                                transitionBuilder:
+                                                    (
+                                                      child,
+                                                      animation,
+                                                    ) => FadeTransition(
+                                                      opacity: animation,
+                                                      child: SlideTransition(
+                                                        position: Tween<Offset>(
+                                                          begin: const Offset(
+                                                            0,
+                                                            0.02,
+                                                          ),
+                                                          end: Offset.zero,
+                                                        ).animate(animation),
+                                                        child: child,
+                                                      ),
                                                     ),
-                                              switchInCurve:
-                                                  Curves.easeOutCubic,
-                                              switchOutCurve:
-                                                  Curves.easeInCubic,
-                                              transitionBuilder:
-                                                  (
-                                                    child,
-                                                    animation,
-                                                  ) => FadeTransition(
-                                                    opacity: animation,
-                                                    child: SlideTransition(
-                                                      position: Tween<Offset>(
-                                                        begin: const Offset(
-                                                          0,
-                                                          0.02,
-                                                        ),
-                                                        end: Offset.zero,
-                                                      ).animate(animation),
-                                                      child: child,
+                                                child: AssistantActionsScope(
+                                                  onExplain:
+                                                      _explainWithAssistant,
+                                                  child: NotebookActionsScope(
+                                                    onSend: _sendToNotebook,
+                                                    child: SolveJournal(
+                                                      key: ValueKey(
+                                                        'journal-$_index',
+                                                      ),
+                                                      page: _index,
+                                                      child: _page(l10n),
                                                     ),
-                                                  ),
-                                              child: AssistantActionsScope(
-                                                onExplain:
-                                                    _explainWithAssistant,
-                                                child: NotebookActionsScope(
-                                                  onSend: _sendToNotebook,
-                                                  child: SolveJournal(
-                                                    key: ValueKey(
-                                                      'journal-$_index',
-                                                    ),
-                                                    page: _index,
-                                                    child: _page(l10n),
                                                   ),
                                                 ),
                                               ),
-                                            ),
-                                          ],
-                                        ),
-                                ),
-                              ],
+                                            ],
+                                          ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
-              ),
-              PositionedDirectional(
-                start: 0,
-                end: 0,
-                bottom: 16,
-                child: SolveStatusBar(l10n: l10n),
-              ),
-            ],
+                PositionedDirectional(
+                  start: 0,
+                  end: 0,
+                  bottom: 16,
+                  child: SolveStatusBar(l10n: l10n),
+                ),
+              ],
+            ),
           ),
         ),
       ),

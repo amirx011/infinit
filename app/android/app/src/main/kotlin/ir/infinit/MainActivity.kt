@@ -1,27 +1,41 @@
 package ir.infinit
 
+import android.app.Activity
 import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.os.StatFs
+import android.os.SystemClock
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val channelName = "ir.infinit/settings"
+    private val importChannelName = "ir.infinit/model_import"
+    private val importProgressChannelName = "ir.infinit/model_import/progress"
     private val prefsName = "infinit_settings"
     private val legacyNotebookKey = "notebook_store"
     private val samplesKey = "scanner_samples"
@@ -29,7 +43,14 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val CAPTURE_MAX_SAMPLES = 5000
         const val CAPTURE_MAX_BYTES = 32L * 1024 * 1024
+        const val PICK_GGUF_REQUEST = 4107
+        const val MODEL_COPY_BUFFER_BYTES = 4 * 1024 * 1024
     }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val importExecutor = Executors.newSingleThreadExecutor()
+    private var importEventSink: EventChannel.EventSink? = null
+    private var pendingPickResult: MethodChannel.Result? = null
 
     private val inkSamplesKey = "ink_samples"
     private val boardKey = "board_ink"
@@ -72,6 +93,20 @@ class MainActivity : FlutterActivity() {
                     // assets, which live inside the APK.  ONNX Runtime needs
                     // real files, so Dart stages them here once per install.
                     "files_dir" -> result.success(filesDir.absolutePath)
+                    // Free space on the filesystem holding the model files.
+                    // StatFs reads the app's private storage bucket directly;
+                    // Dart's df fallback does not exist on Android.
+                    "free_disk_space" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val rawPath = (args?.get("path") as? String)?.trim()
+                        val target = if (rawPath.isNullOrEmpty()) filesDir else File(rawPath)
+                        try {
+                            val probe = if (target.exists()) target else filesDir
+                            result.success(StatFs(probe.absolutePath).availableBytes)
+                        } catch (_: Exception) {
+                            result.success(null)
+                        }
+                    }
                     // Notebook exports are staged under filesDir by Dart and
                     // copied here to Downloads/Infinit, which needs no storage
                     // permission on Android 10+. MediaStore renames clashes.
@@ -267,8 +302,206 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            importProgressChannelName,
+        ).setStreamHandler(
+            object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    importEventSink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    importEventSink = null
+                }
+            },
+        )
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, importChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    // Android's file_selector plugin reads the whole document
+                    // into memory before returning a path, which OOMs on a
+                    // multi-gigabyte GGUF.  Return the SAF URI and let the
+                    // streaming copy below read it in 4 MB chunks.
+                    "pickGguf" -> pickGguf(result)
+                    "copyUriToModelsDir" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val uri = args?.get("uri") as? String
+                        val destPath = args?.get("destPath") as? String
+                        if (uri.isNullOrBlank() || destPath.isNullOrBlank()) {
+                            result.error("bad_args", "Expected uri and destPath", null)
+                        } else {
+                            copyUriToModelsDir(uri, destPath, result)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
         // The app owns the camera through Camera2; no system-camera intent.
         cameraPreview = CameraPreviewController(this, flutterEngine)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PICK_GGUF_REQUEST) return
+        val pending = pendingPickResult
+        pendingPickResult = null
+        if (pending == null) return
+        if (resultCode != Activity.RESULT_OK || data?.data == null) {
+            pending.success(null)
+            return
+        }
+        val uri = data.data!!
+        var name: String? = null
+        var size: Long? = null
+        try {
+            contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIndex >= 0 && !cursor.isNull(nameIndex)) {
+                        name = cursor.getString(nameIndex)
+                    }
+                    val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
+                        size = cursor.getLong(sizeIndex)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // The stream copy still works without display metadata.
+        }
+        pending.success(
+            hashMapOf<String, Any?>(
+                "uri" to uri.toString(),
+                "name" to name,
+                "size" to size,
+            ),
+        )
+    }
+
+    private fun pickGguf(result: MethodChannel.Result) {
+        if (pendingPickResult != null) {
+            result.error("busy", "Another model picker is open", null)
+            return
+        }
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            pendingPickResult = result
+            startActivityForResult(intent, PICK_GGUF_REQUEST)
+        } catch (error: Exception) {
+            pendingPickResult = null
+            result.error("pick_failed", error.message ?: "Could not open picker", null)
+        }
+    }
+
+    private fun copyUriToModelsDir(
+        uriText: String,
+        destPath: String,
+        result: MethodChannel.Result,
+    ) {
+        val modelsRoot = File(filesDir, "models").canonicalFile
+        val dest = try {
+            File(destPath).canonicalFile
+        } catch (error: IOException) {
+            result.error("bad_dest", error.message ?: "Invalid destination", null)
+            return
+        }
+        if (!dest.path.startsWith(modelsRoot.path + File.separator)) {
+            result.error("bad_dest", "Destination must be inside models/", null)
+            return
+        }
+        val part = File(dest.path + ".part")
+        val parsed = Uri.parse(uriText)
+        importExecutor.execute {
+            var input: InputStream? = null
+            try {
+                input = if (parsed.scheme == "file") {
+                    File(parsed.path ?: throw IOException("missing file path")).inputStream()
+                } else {
+                    contentResolver.openInputStream(parsed)
+                } ?: throw IOException("Content provider returned no stream")
+                dest.parentFile?.mkdirs()
+                if (part.exists()) part.delete()
+                val total = queryUriSize(parsed)
+                var received = 0L
+                var lastEmit = 0L
+                val buffer = ByteArray(MODEL_COPY_BUFFER_BYTES)
+                FileOutputStream(part).use { output ->
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        received += count
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastEmit >= 100 || (total > 0 && received >= total)) {
+                            emitImportProgress(dest.path, received, total)
+                            lastEmit = now
+                        }
+                    }
+                    output.flush()
+                }
+                if (dest.exists()) dest.delete()
+                if (!part.renameTo(dest)) {
+                    part.copyTo(dest, overwrite = true)
+                    part.delete()
+                }
+                emitImportProgress(dest.path, received, total)
+                mainHandler.post { result.success(dest.absolutePath) }
+            } catch (error: Exception) {
+                try {
+                    if (part.exists()) part.delete()
+                } catch (_: Exception) {
+                    // Best effort cleanup of a failed import.
+                }
+                mainHandler.post {
+                    result.error("copy_failed", error.message ?: "Copy failed", null)
+                }
+            } finally {
+                try {
+                    input?.close()
+                } catch (_: Exception) {
+                    // Ignore close failures.
+                }
+            }
+        }
+    }
+
+    private fun queryUriSize(uri: Uri): Long {
+        return try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        if (index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else -1L
+                    } else {
+                        -1L
+                    }
+                } ?: -1L
+        } catch (_: Exception) {
+            -1L
+        }
+    }
+
+    private fun emitImportProgress(destPath: String, received: Long, total: Long) {
+        val payload = hashMapOf<String, Any>(
+            "destPath" to destPath,
+            "receivedBytes" to received,
+        )
+        if (total > 0) payload["totalBytes"] = total
+        mainHandler.post { importEventSink?.success(payload) }
     }
 
     override fun onRequestPermissionsResult(
@@ -283,6 +516,9 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         cameraPreview?.dispose()
         cameraPreview = null
+        pendingPickResult?.success(null)
+        pendingPickResult = null
+        importExecutor.shutdownNow()
         super.onDestroy()
     }
 

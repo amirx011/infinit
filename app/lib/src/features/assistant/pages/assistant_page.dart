@@ -7,9 +7,12 @@ import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../catalog/model_catalog.dart';
-import '../data/ffi_llm_engine.dart';
+import '../data/assistant_engine_controller.dart';
+import '../data/gguf_inspector.dart';
 import '../data/llm_engine.dart';
 import '../data/model_downloader.dart';
+import '../harness/assistant_harness.dart';
+import '../harness/tool_gatekeeper.dart';
 import '../orchestrator/math_orchestrator.dart';
 import '../orchestrator/tool_dispatcher.dart';
 import '../widgets/assistant_message_tile.dart';
@@ -44,29 +47,40 @@ class AssistantSeed {
   };
 }
 
-enum _AssistantStatus { loading, noModel, error, ready }
-
 /// Local reasoning assistant: exact-core tools plus a guarded explanation
 /// stream, driven by [MathOrchestrator].
 class AssistantPage extends StatefulWidget {
   const AssistantPage({
     super.key,
     required this.l10n,
+    this.controller,
     this.engine,
     this.coreBridge,
     this.storage,
     this.catalog = kModelCatalog,
     this.activeModelId,
+    this.ggufInspector,
     this.llmThreads = 0,
     this.llmMaxCtx = 4096,
+    this.hfHost,
+    this.hfToken,
     this.notebookEnv = const {},
     this.notebookEnvProvider,
+    this.contextProvider,
     this.seed,
     this.maxSteps = 6,
+    this.embedded = false,
     this.onActiveModelChanged,
+    this.onHfHostChanged,
+    this.onHfTokenChanged,
+    this.autoIdleUnload = false,
   });
 
   final L10n l10n;
+
+  /// Shared app-level engine controller. When omitted (widget tests), the page
+  /// creates and owns its own controller around [engine].
+  final AssistantEngineController? controller;
 
   /// Injected runtime for tests; production creates an [FfiLlmEngine].
   final LlmEngine? engine;
@@ -74,13 +88,30 @@ class AssistantPage extends StatefulWidget {
   final ModelStorage? storage;
   final List<ModelSpec> catalog;
   final String? activeModelId;
+  final GgufInspector? ggufInspector;
   final int llmThreads;
   final int llmMaxCtx;
+  final String? hfHost;
+  final String? hfToken;
   final Map<String, dynamic> notebookEnv;
   final Map<String, dynamic> Function()? notebookEnvProvider;
+
+  /// Lightweight description of the page the reader is currently on.  It is
+  /// attached to the turn only when non-empty so the assistant can answer in
+  /// the context of that page.
+  final Map<String, dynamic> Function()? contextProvider;
   final AssistantSeed? seed;
   final int maxSteps;
+
+  /// When true the page is hosted inside the global assistant panel and omits
+  /// the standalone page title.
+  final bool embedded;
   final Future<void> Function(String? id)? onActiveModelChanged;
+  final Future<void> Function(String host)? onHfHostChanged;
+  final Future<void> Function(String token)? onHfTokenChanged;
+
+  /// When true a finished turn arms the controller's idle unload timer.
+  final bool autoIdleUnload;
 
   @override
   State<AssistantPage> createState() => _AssistantPageState();
@@ -89,138 +120,166 @@ class AssistantPage extends StatefulWidget {
 class _AssistantPageState extends State<AssistantPage> {
   final _input = TextEditingController();
   final _messages = <AssistantChatMessage>[];
-  _AssistantStatus _status = _AssistantStatus.loading;
-  String? _loadError;
-  String? _modelId;
-  ModelStorage? _storage;
-  LlmEngine? _engine;
-  bool _ownsEngine = false;
+  AssistantEngineController? _controller;
+  bool _ownsController = false;
+  Object? _loadedSnapshot;
   MathOrchestrator? _orchestrator;
+  AssistantHarness? _harness;
   bool _sending = false;
-  int _generation = 0;
+  bool _seedDispatched = false;
+  String? _activeModelId;
 
   L10n get _l => widget.l10n;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_bootstrap());
+    _activeModelId = widget.activeModelId;
+    final controller =
+        widget.controller ??
+        AssistantEngineController(
+          engine: widget.engine,
+          storage: widget.storage,
+          catalog: widget.catalog,
+          ggufInspector: widget.ggufInspector,
+        );
+    _ownsController = widget.controller == null;
+    _controller = controller;
+    controller.addListener(_onControllerChanged);
+    _configureController();
+    _syncOrchestrator();
+    unawaited(_initializeSelection());
+  }
+
+  void _configureController() {
+    _controller!.configure(
+      activeModelId: _activeModelId,
+      storage: widget.storage,
+      catalog: widget.catalog,
+      ggufInspector: widget.ggufInspector,
+      llmThreads: widget.llmThreads,
+      llmMaxCtx: widget.llmMaxCtx,
+    );
+  }
+
+  Future<void> _initializeSelection() async {
+    final controller = _controller;
+    if (controller == null) return;
+    await controller.resolveSelection();
+    if (!mounted || controller != _controller) return;
+    setState(_syncOrchestrator);
+    _scheduleSeedIfReady();
   }
 
   @override
   void didUpdateWidget(covariant AssistantPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.activeModelId != widget.activeModelId ||
-        oldWidget.llmThreads != widget.llmThreads ||
-        oldWidget.llmMaxCtx != widget.llmMaxCtx) {
-      unawaited(_bootstrap());
+    if (oldWidget.controller != widget.controller) {
+      _controller?.removeListener(_onControllerChanged);
+      if (_ownsController) _controller?.dispose();
+      _activeModelId = widget.activeModelId;
+      final controller =
+          widget.controller ??
+          AssistantEngineController(
+            engine: widget.engine,
+            storage: widget.storage,
+            catalog: widget.catalog,
+            ggufInspector: widget.ggufInspector,
+          );
+      _ownsController = widget.controller == null;
+      _controller = controller;
+      controller.addListener(_onControllerChanged);
+      _configureController();
+      _loadedSnapshot = null;
+      _syncOrchestrator();
+      unawaited(_initializeSelection());
+      return;
+    }
+    _configureController();
+    final modelChanged = oldWidget.activeModelId != widget.activeModelId;
+    if (modelChanged) {
+      _activeModelId = widget.activeModelId;
+      final wasLoaded = _controller!.isLoaded;
+      unawaited(_refreshSelection(reloadIfLoaded: wasLoaded));
+    }
+    if (oldWidget.seed != widget.seed) {
+      _seedDispatched = false;
+      _scheduleSeedIfReady();
     }
   }
 
-  Future<void> _bootstrap() async {
-    final generation = ++_generation;
-    await _releaseEngine();
+  void _onControllerChanged() {
     if (!mounted) return;
-    setState(() {
-      _status = _AssistantStatus.loading;
-      _loadError = null;
-    });
-    try {
-      final storage =
-          widget.storage ?? ModelStorage(await ModelStorage.defaultDirectory());
-      if (!mounted || generation != _generation) return;
-      _storage = storage;
-      final installed = await storage.installedIds(widget.catalog);
-      if (!mounted || generation != _generation) return;
-      String? modelId;
-      if (widget.activeModelId != null &&
-          installed.contains(widget.activeModelId)) {
-        modelId = widget.activeModelId;
-      } else if (installed.isNotEmpty) {
-        modelId = installed.first;
-      }
-      if (modelId == null) {
-        setState(() {
-          _modelId = null;
-          _status = _AssistantStatus.noModel;
-        });
-        return;
-      }
-      final path = storage.modelFile(modelId).path;
-      final engine = widget.engine ?? FfiLlmEngine();
-      if (!mounted || generation != _generation) {
-        if (widget.engine == null) await engine.dispose();
-        return;
-      }
-      _engine = engine;
-      _ownsEngine = widget.engine == null;
-      try {
-        await engine.loadModel(
-          path,
-          LlmParams(nCtx: widget.llmMaxCtx, nThreads: widget.llmThreads),
-        );
-      } catch (error) {
-        if (!mounted || generation != _generation) return;
-        final code = error is LlmException
-            ? error.code
-            : LlmException.modelLoad;
-        setState(() {
-          _modelId = modelId;
-          _loadError = code;
-          _status = _AssistantStatus.error;
-        });
-        return;
-      }
-      if (!mounted || generation != _generation) {
-        if (_ownsEngine) await engine.dispose();
-        return;
-      }
-      _modelId = modelId;
-      _orchestrator = MathOrchestrator(
-        engine: engine,
-        dispatcher: ToolDispatcher(
-          bridge: widget.coreBridge ?? NativeMathCoreBridge(),
-        ),
-        maxSteps: widget.maxSteps,
-      );
-      setState(() => _status = _AssistantStatus.ready);
-      if (widget.seed != null && _messages.isEmpty) {
-        unawaited(_runTurn(_seedPrompt(widget.seed!)));
-      }
-    } catch (error) {
-      if (!mounted || generation != _generation) return;
-      final code = error is LlmException
-          ? error.code
-          : (error is ModelDownloadException
-                ? error.code
-                : LlmException.modelLoad);
-      setState(() {
-        _loadError = code;
-        _status = _AssistantStatus.error;
-      });
-    }
+    setState(_syncOrchestrator);
+    _scheduleSeedIfReady();
   }
 
-  Future<void> _releaseEngine() async {
-    final engine = _engine;
-    final owned = _ownsEngine;
-    _engine = null;
-    _orchestrator = null;
-    _ownsEngine = false;
-    if (engine != null) {
-      try {
-        await engine.cancel();
-      } catch (_) {
-        // A missing or cancelled session has nothing to stop.
+  void _syncOrchestrator() {
+    final controller = _controller;
+    if (controller == null) return;
+    if (!controller.isLoaded) {
+      if (_loadedSnapshot != null) {
+        _loadedSnapshot = null;
+        _orchestrator = null;
+        _harness = null;
+        _sending = false;
       }
-      if (owned) {
-        try {
-          await engine.dispose();
-        } catch (_) {
-          // Best effort teardown.
-        }
-      }
+      return;
     }
+    final loaded = controller.loaded;
+    if (loaded == null || identical(_loadedSnapshot, loaded)) return;
+    _loadedSnapshot = loaded;
+    final engine = controller.engine;
+    final overrides = loaded.overrides;
+    final info = loaded.info;
+    final spec = loaded.spec;
+    _orchestrator = MathOrchestrator(
+      engine: engine,
+      dispatcher: ToolDispatcher(
+        bridge: widget.coreBridge ?? NativeMathCoreBridge(),
+      ),
+      maxSteps: widget.maxSteps,
+      enableToolCalling: overrides.enableToolCalling,
+      enableThinking: overrides.enableThinking,
+      thinkingMode: spec?.thinkingMode ?? kThinkingModeNone,
+      chatTemplateMode: overrides.chatTemplateMode,
+      ggufChatTemplate: info?.hasChatTemplate == true ? info!.chatTemplate : '',
+      architecture: info?.architecture ?? '',
+      gatekeeper: ToolGatekeeper(),
+    );
+    _harness = AssistantHarness(orchestrator: _orchestrator!);
+  }
+
+  void _scheduleSeedIfReady() {
+    final seed = widget.seed;
+    final controller = _controller;
+    if (seed == null ||
+        _seedDispatched ||
+        _sending ||
+        controller == null ||
+        !controller.isLoaded ||
+        _harness == null) {
+      return;
+    }
+    _seedDispatched = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _sending) return;
+      if (!_controller!.isLoaded || _harness == null) return;
+      unawaited(_runTurn(_seedPrompt(seed), explicitCompute: true));
+    });
+  }
+
+  Future<void> _refreshSelection({required bool reloadIfLoaded}) async {
+    final controller = _controller;
+    if (controller == null) return;
+    _configureController();
+    await controller.resolveSelection();
+    if (!mounted || controller != _controller) return;
+    if (reloadIfLoaded && controller.isLoaded) {
+      await controller.loadActiveModel();
+      return;
+    }
+    setState(_syncOrchestrator);
   }
 
   String _seedPrompt(AssistantSeed seed) {
@@ -268,10 +327,26 @@ class _AssistantPageState extends State<AssistantPage> {
 
   Future<void> _send() => _runTurn(_input.text);
 
-  Future<void> _runTurn(String rawText) async {
+  /// Explicit context comes only from a ResultView seed (or another explicit
+  /// caller).  Page/route metadata is passive and routed separately so it
+  /// cannot force contextualExplain.
+  Map<String, dynamic>? _explicitContext() {
+    final seed = widget.seed;
+    if (seed == null) return null;
+    final out = seed.toContext();
+    return out.isEmpty ? null : out;
+  }
+
+  Map<String, dynamic>? _pageMetadata() {
+    final page = widget.contextProvider?.call();
+    if (page == null || page.isEmpty) return null;
+    return Map<String, dynamic>.from(page);
+  }
+
+  Future<void> _runTurn(String rawText, {bool explicitCompute = false}) async {
     final text = rawText.trim();
-    final orchestrator = _orchestrator;
-    if (text.isEmpty || _sending || orchestrator == null) return;
+    final harness = _harness;
+    if (text.isEmpty || _sending || harness == null) return;
     final user = AssistantChatMessage(role: AssistantRole.user, text: text);
     final assistant = AssistantChatMessage(
       role: AssistantRole.assistant,
@@ -284,18 +359,20 @@ class _AssistantPageState extends State<AssistantPage> {
       _sending = true;
     });
     _input.clear();
-    final seed = widget.seed;
-    final context = seed?.toContext() ?? const <String, dynamic>{};
     try {
-      await for (final event in orchestrator.runTurn(
+      await for (final event in harness.runTurn(
         userMessage: text,
         notebookEnv: _activeEnv(),
-        activeWorkbenchContext: context.isEmpty ? null : context,
+        activeWorkbenchContext: _explicitContext(),
+        pageMetadata: _pageMetadata(),
+        explicitCompute: explicitCompute,
       )) {
         if (!mounted) return;
         switch (event) {
           case TokenDeltaEvent():
             setState(() => assistant.text += event.text);
+          case ThoughtDeltaEvent():
+            setState(() => assistant.thought += event.text);
           case ToolStartedEvent():
             setState(() {
               assistant.traces = [
@@ -345,6 +422,7 @@ class _AssistantPageState extends State<AssistantPage> {
       }
     } finally {
       if (mounted) setState(() => _sending = false);
+      if (widget.autoIdleUnload) _controller?.scheduleIdleUnload();
     }
   }
 
@@ -362,42 +440,65 @@ class _AssistantPageState extends State<AssistantPage> {
   }
 
   Future<void> _cancel() async {
-    final orchestrator = _orchestrator;
-    if (orchestrator == null) return;
-    await orchestrator.cancel();
+    final harness = _harness;
+    if (harness == null) return;
+    await harness.cancel();
     if (mounted) setState(() => _sending = false);
   }
 
+  Future<void> _unload() async {
+    if (_sending) await _cancel();
+    await _controller?.unloadModel();
+  }
+
   Future<void> _openManager() async {
+    final controller = _controller;
+    if (controller == null) return;
     await showModelManagerPage(
       context,
       l10n: _l,
       catalog: widget.catalog,
-      storage: _storage,
-      activeModelId: _modelId ?? widget.activeModelId,
-      onActiveModelChanged: widget.onActiveModelChanged,
+      storage: widget.storage ?? controller.resolvedStorage,
+      activeModelId: controller.selectedModelId ?? _activeModelId,
+      onActiveModelChanged: (id) async {
+        final wasLoaded = controller.isLoaded;
+        await widget.onActiveModelChanged?.call(id);
+        if (!mounted || controller != _controller) return;
+        _activeModelId = id;
+        await _refreshSelection(reloadIfLoaded: wasLoaded);
+      },
+      hfHost: widget.hfHost,
+      hfToken: widget.hfToken,
+      onHfHostChanged: widget.onHfHostChanged,
+      onHfTokenChanged: widget.onHfTokenChanged,
     );
-    if (!mounted) return;
-    await _bootstrap();
+    if (!mounted || controller != _controller) return;
+    // Refresh the selected metadata/overrides without reloading a model that
+    // is already resident in memory.
+    await controller.resolveSelection();
+    if (!mounted || controller != _controller) return;
+    setState(_syncOrchestrator);
   }
 
   @override
   void dispose() {
-    _generation++;
-    final engine = _engine;
-    final owns = _ownsEngine;
-    _engine = null;
+    _controller?.removeListener(_onControllerChanged);
+    if (_ownsController) _controller?.dispose();
+    _controller = null;
     _orchestrator = null;
-    if (engine != null) {
-      unawaited(engine.cancel().catchError((_) {}));
-      if (owns) unawaited(engine.dispose().catchError((_) {}));
-    }
+    _harness = null;
     _input.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: _body(context),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -415,136 +516,259 @@ class _AssistantPageState extends State<AssistantPage> {
   List<Widget> _body(BuildContext context) {
     final c = context.colors;
     final theme = Theme.of(context).textTheme;
+    final controller = _controller;
+    if (controller == null) {
+      return const [LoadingSkeleton(lines: 4)];
+    }
     final managerButton = OutlinedButton.icon(
+      key: const ValueKey('assistant-manage-models'),
       onPressed: _openManager,
       icon: const Icon(Icons.memory_rounded, size: 18),
       label: Text(_l.t('assistant.models.manage')),
     );
 
-    switch (_status) {
-      case _AssistantStatus.loading:
-        return const [LoadingSkeleton(lines: 4)];
-      case _AssistantStatus.noModel:
+    if (!controller.selectionResolved &&
+        controller.state == AssistantEngineState.unloaded) {
+      return const [LoadingSkeleton(lines: 4)];
+    }
+
+    if (controller.state == AssistantEngineState.error) {
+      return [
+        EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: _l.t('assistant.load_error_title'),
+          message: _l.t(controller.errorCode ?? LlmException.modelLoad),
+          action: Wrap(
+            spacing: OdeSpace.sm,
+            runSpacing: OdeSpace.sm,
+            alignment: WrapAlignment.center,
+            children: [
+              FilledButton.icon(
+                key: const ValueKey('assistant-retry-load'),
+                onPressed: () => unawaited(controller.loadActiveModel()),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(_l.t('assistant.retry')),
+              ),
+              managerButton,
+            ],
+          ),
+        ),
+      ];
+    }
+
+    if (controller.state == AssistantEngineState.loading) {
+      return [
+        _loadStatusCard(
+          context,
+          title: controller.selectedName,
+          message: _l.t('assistant.loading_model'),
+          trailing: const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ];
+    }
+
+    if (controller.state == AssistantEngineState.unloaded) {
+      final selectedId = controller.selectedModelId;
+      if (selectedId == null ||
+          selectedId.isEmpty ||
+          !controller.selectedAvailable) {
         return [
           EmptyState(
             icon: Icons.memory_rounded,
             title: _l.t('assistant.no_model_title'),
             message: _l.t('assistant.no_model_message'),
             action: FilledButton.icon(
+              key: const ValueKey('assistant-open-model-manager'),
               onPressed: _openManager,
               icon: const Icon(Icons.download_rounded, size: 18),
               label: Text(_l.t('assistant.open_model_manager')),
             ),
           ),
         ];
-      case _AssistantStatus.error:
-        return [
-          EmptyState(
-            icon: Icons.error_outline_rounded,
-            title: _l.t('assistant.load_error_title'),
-            message: _l.t(_loadError ?? LlmException.modelLoad),
-            action: Wrap(
-              spacing: OdeSpace.sm,
-              runSpacing: OdeSpace.sm,
-              alignment: WrapAlignment.center,
-              children: [
-                FilledButton.icon(
-                  onPressed: () => unawaited(_bootstrap()),
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text(_l.t('assistant.retry')),
-                ),
-                managerButton,
-              ],
+      }
+      final ramMb = controller.selectedMinRamMb;
+      return [
+        _loadStatusCard(
+          context,
+          title: controller.selectedName,
+          message: ramMb > 0
+              ? _l.t('assistant.model_ram_requirement', {'mb': '$ramMb'})
+              : _l.t('assistant.model_load_hint'),
+          actions: [
+            FilledButton.icon(
+              key: const ValueKey('assistant-load-model'),
+              onPressed: () => unawaited(controller.loadActiveModel()),
+              icon: const Icon(Icons.play_arrow_rounded, size: 18),
+              label: Text(_l.t('assistant.load_model')),
             ),
+            managerButton,
+          ],
+        ),
+      ];
+    }
+
+    final loaded = controller.loaded;
+    final modelLabel =
+        controller.loadedSpec?.name ??
+        loaded?.modelId ??
+        controller.selectedName;
+    return [
+      Wrap(
+        spacing: OdeSpace.sm,
+        runSpacing: OdeSpace.sm,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (modelLabel.isNotEmpty)
+            TypeBadge(modelLabel, icon: Icons.check_circle_outline_rounded),
+          OutlinedButton.icon(
+            key: const ValueKey('assistant-unload'),
+            onPressed: () => unawaited(_unload()),
+            icon: const Icon(Icons.eject_rounded, size: 18),
+            label: Text(_l.t('assistant.unload_free_ram')),
           ),
-        ];
-      case _AssistantStatus.ready:
-        return [
-          Wrap(
-            spacing: OdeSpace.sm,
-            runSpacing: OdeSpace.sm,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (_modelId != null)
-                TypeBadge(_modelId!, icon: Icons.check_circle_outline_rounded),
-              managerButton,
+          managerButton,
+        ],
+      ),
+      if (controller.inspectionWarning != null &&
+          controller.inspectionWarning!.isNotEmpty) ...[
+        const SizedBox(height: OdeSpace.sm),
+        Text(
+          _l.t('assistant.inspect_warning'),
+          style: theme.bodySmall?.copyWith(color: c.warning),
+        ),
+      ],
+      const SizedBox(height: OdeSpace.lg),
+      if (_messages.isEmpty)
+        EmptyState(
+          icon: Icons.psychology_alt_rounded,
+          title: _l.t('assistant.empty_title'),
+          message: _l.t('assistant.empty_message'),
+        )
+      else
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < _messages.length; i++) ...[
+              AssistantMessageTile(
+                message: _messages[i],
+                l10n: _l,
+                streaming: _sending && i == _messages.length - 1,
+              ),
+              const SizedBox(height: OdeSpace.md),
             ],
-          ),
-          const SizedBox(height: OdeSpace.lg),
-          if (_messages.isEmpty)
-            EmptyState(
-              icon: Icons.psychology_alt_rounded,
-              title: _l.t('assistant.empty_title'),
-              message: _l.t('assistant.empty_message'),
-            )
-          else
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < _messages.length; i++) ...[
-                  AssistantMessageTile(
-                    message: _messages[i],
-                    l10n: _l,
-                    streaming: _sending && i == _messages.length - 1,
-                  ),
-                  const SizedBox(height: OdeSpace.md),
-                ],
-              ],
+          ],
+        ),
+      const SizedBox(height: OdeSpace.sm),
+      SoftCard(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        color: c.cardAlt,
+        elevated: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const ValueKey('assistant-input'),
+              controller: _input,
+              enabled: !_sending,
+              minLines: 1,
+              maxLines: 4,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _sending ? null : _send(),
+              decoration: InputDecoration(
+                hintText: _l.t('assistant.input_hint'),
+                border: InputBorder.none,
+                isDense: true,
+              ),
             ),
-          const SizedBox(height: OdeSpace.sm),
-          SoftCard(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            color: c.cardAlt,
-            elevated: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            const SizedBox(height: OdeSpace.sm),
+            Row(
               children: [
-                TextField(
-                  key: const ValueKey('assistant-input'),
-                  controller: _input,
-                  enabled: !_sending,
-                  minLines: 1,
-                  maxLines: 4,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _sending ? null : _send(),
-                  decoration: InputDecoration(
-                    hintText: _l.t('assistant.input_hint'),
-                    border: InputBorder.none,
-                    isDense: true,
+                Expanded(
+                  child: Text(
+                    _sending
+                        ? _l.t('assistant.thinking')
+                        : _l.t('assistant.exact_core_note'),
+                    style: theme.bodySmall,
                   ),
                 ),
-                const SizedBox(height: OdeSpace.sm),
-                Row(
+                const SizedBox(width: OdeSpace.sm),
+                if (_sending)
+                  FilledButton.tonalIcon(
+                    key: const ValueKey('assistant-cancel'),
+                    onPressed: _cancel,
+                    icon: const Icon(Icons.stop_rounded, size: 18),
+                    label: Text(_l.t('assistant.cancel')),
+                  )
+                else
+                  FilledButton.icon(
+                    key: const ValueKey('assistant-send'),
+                    onPressed: _send,
+                    icon: const Icon(Icons.send_rounded, size: 18),
+                    label: Text(_l.t('assistant.send')),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Widget _loadStatusCard(
+    BuildContext context, {
+    required String title,
+    required String message,
+    Widget? trailing,
+    List<Widget> actions = const [],
+  }) {
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    return SoftCard(
+      key: const ValueKey('assistant-load-card'),
+      color: c.cardAlt,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.memory_rounded, color: c.accent),
+              const SizedBox(width: OdeSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        _sending
-                            ? _l.t('assistant.thinking')
-                            : _l.t('assistant.exact_core_note'),
-                        style: theme.bodySmall,
+                    Text(
+                      title.isEmpty ? _l.t('assistant.title') : title,
+                      style: theme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(width: OdeSpace.sm),
-                    if (_sending)
-                      FilledButton.tonalIcon(
-                        key: const ValueKey('assistant-cancel'),
-                        onPressed: _cancel,
-                        icon: const Icon(Icons.stop_rounded, size: 18),
-                        label: Text(_l.t('assistant.cancel')),
-                      )
-                    else
-                      FilledButton.icon(
-                        key: const ValueKey('assistant-send'),
-                        onPressed: _send,
-                        icon: const Icon(Icons.send_rounded, size: 18),
-                        label: Text(_l.t('assistant.send')),
-                      ),
+                    const SizedBox(height: 4),
+                    Text(message, style: theme.bodySmall),
                   ],
                 ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: OdeSpace.sm),
+                trailing,
               ],
-            ),
+            ],
           ),
-        ];
-    }
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: OdeSpace.md),
+            Wrap(
+              spacing: OdeSpace.sm,
+              runSpacing: OdeSpace.sm,
+              children: actions,
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

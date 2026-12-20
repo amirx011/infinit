@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:infinit/src/features/assistant/catalog/model_catalog.dart';
 import 'package:infinit/src/features/assistant/data/llm_engine.dart';
 import 'package:infinit/src/features/assistant/data/mock_llm_engine.dart';
 import 'package:infinit/src/features/assistant/orchestrator/assistant_grammar.dart';
 import 'package:infinit/src/features/assistant/orchestrator/assistant_prompt.dart';
+import 'package:infinit/src/features/assistant/orchestrator/chat_template.dart';
 import 'package:infinit/src/features/assistant/orchestrator/math_orchestrator.dart';
 import 'package:infinit/src/features/assistant/orchestrator/tool_dispatcher.dart';
 
@@ -114,7 +116,13 @@ void main() {
     expect((env['variables'] as Map)['a'], '2');
     expect((env['functions'] as Map).containsKey('f'), isTrue);
 
-    expect(engine.systemPrefix, AssistantPrompt.systemPrompt);
+    expect(
+      engine.systemPrefix,
+      AssistantPrompt.systemPromptFor(
+        templateMode: kChatTemplateChatml,
+        enableToolCalling: true,
+      ),
+    );
     expect(engine.resetCount, 1);
     expect(engine.generateCalls[0]['grammar'], AssistantGrammar.toolOrAnswer);
     expect(
@@ -213,6 +221,191 @@ void main() {
       expect(events.last, isA<DoneEvent>());
     },
   );
+
+  test('chat templates resolve explicit and auto modes', () {
+    expect(
+      resolveChatTemplateMode('chatml', architecture: 'gemma'),
+      kChatTemplateChatml,
+    );
+    expect(
+      resolveChatTemplateMode(
+        kChatTemplateAuto,
+        ggufChatTemplate: '<|im_start|>user ... <|im_start|>assistant',
+      ),
+      kChatTemplateChatml,
+    );
+    expect(
+      resolveChatTemplateMode(
+        kChatTemplateAuto,
+        ggufChatTemplate: '<|start_header_id|>user<|end_header_id|>',
+      ),
+      kChatTemplateLlama3,
+    );
+    expect(
+      resolveChatTemplateMode(
+        kChatTemplateAuto,
+        ggufChatTemplate: '<start_of_turn>user ... <start_of_turn>model',
+      ),
+      kChatTemplateGemma,
+    );
+    expect(
+      resolveChatTemplateMode(kChatTemplateAuto, architecture: 'qwen3'),
+      kChatTemplateChatml,
+    );
+    expect(
+      resolveChatTemplateMode(kChatTemplateAuto, architecture: 'gemma3'),
+      kChatTemplateGemma,
+    );
+    expect(resolveChatTemplateMode(kChatTemplateAuto), kChatTemplateChatml);
+  });
+
+  test('AssistantPrompt formats each chat template with matching stops', () {
+    final chatmlSystem = AssistantPrompt.systemPromptFor(
+      templateMode: kChatTemplateChatml,
+      enableToolCalling: true,
+    );
+    expect(chatmlSystem, startsWith('<|im_start|>system\n'));
+    expect(chatmlSystem, endsWith('<|im_end|>\n'));
+    final chatmlUser = AssistantPrompt.formatUserTurn(
+      userMessage: 'hi',
+      templateMode: kChatTemplateChatml,
+    );
+    expect(chatmlUser, startsWith('<|im_start|>user\nhi\n'));
+    expect(chatmlUser, endsWith('<|im_start|>assistant\n'));
+    final chatmlTool = AssistantPrompt.formatToolResult('calc_eval', const {
+      'ok': true,
+      'result_expr': '2',
+    }, templateMode: kChatTemplateChatml);
+    expect(chatmlTool, contains(AssistantPrompt.toolMarker));
+    expect(chatmlTool, startsWith('<|im_end|>\n<|im_start|>user\n'));
+    expect(chatmlTool, endsWith('<|im_start|>assistant\n'));
+    expect(AssistantPrompt.stopSequencesFor(kChatTemplateChatml), [
+      '<|im_end|>',
+    ]);
+    final llamaTool = AssistantPrompt.formatToolResult('calc_eval', const {
+      'ok': true,
+      'result_expr': '2',
+    }, templateMode: kChatTemplateLlama3);
+    expect(llamaTool, startsWith('<|eot_id|><|start_header_id|>user'));
+    expect(
+      llamaTool,
+      endsWith('<|start_header_id|>assistant<|end_header_id|>\n\n'),
+    );
+    final gemmaTool = AssistantPrompt.formatToolResult('calc_eval', const {
+      'ok': true,
+      'result_expr': '2',
+    }, templateMode: kChatTemplateGemma);
+    expect(gemmaTool, startsWith('<end_of_turn>\n<start_of_turn>user\n'));
+    expect(gemmaTool, endsWith('<start_of_turn>model\n'));
+
+    final llamaSystem = AssistantPrompt.systemPromptFor(
+      templateMode: kChatTemplateLlama3,
+      enableToolCalling: false,
+    );
+    expect(llamaSystem, startsWith('<|start_header_id|>system'));
+    expect(llamaSystem, contains(AssistantPrompt.explainerSystemPrompt.trim()));
+    final llamaUser = AssistantPrompt.formatUserTurn(
+      userMessage: 'hi',
+      templateMode: kChatTemplateLlama3,
+    );
+    expect(llamaUser, startsWith('<|start_header_id|>user'));
+    expect(
+      llamaUser,
+      endsWith('<|start_header_id|>assistant<|end_header_id|>\n\n'),
+    );
+    expect(AssistantPrompt.stopSequencesFor(kChatTemplateLlama3), [
+      '<|eot_id|>',
+    ]);
+
+    final gemmaUser = AssistantPrompt.formatUserTurn(
+      userMessage: 'hi',
+      templateMode: kChatTemplateGemma,
+    );
+    expect(gemmaUser, startsWith('<start_of_turn>user\nhi\n'));
+    expect(gemmaUser, endsWith('<start_of_turn>model\n'));
+    expect(AssistantPrompt.stopSequencesFor(kChatTemplateGemma), [
+      '<end_of_turn>',
+      '<eos>',
+    ]);
+  });
+
+  test(
+    'orchestrator applies chatml and thinking directives to the prompt',
+    () async {
+      final engine = MockLlmEngine(
+        responder: (prompt, grammar, stops) {
+          if (grammar == null) return const ['answer'];
+          if (prompt.contains(AssistantPrompt.toolMarker)) {
+            return const ['<answer>'];
+          }
+          return const [
+            '<tool_call>\n'
+                '{"tool":"calc_eval","args":{"expr":"2+3","action":"eval"}}\n',
+          ];
+        },
+      );
+      final orchestrator = MathOrchestrator(
+        engine: engine,
+        dispatcher: ToolDispatcher(bridge: _FakeBridge()),
+        chatTemplateMode: kChatTemplateChatml,
+        thinkingMode: kThinkingModeHybridQwen,
+        enableThinking: true,
+      );
+      final events = await orchestrator
+          .runTurn(userMessage: 'What is 2+3?')
+          .toList();
+      expect(events.last, isA<DoneEvent>());
+      expect(engine.systemPrefix, startsWith('<|im_start|>system\n'));
+      final firstPrompt = engine.generateCalls.first['prompt'] as String;
+      expect(firstPrompt, startsWith('<|im_start|>user\n'));
+      expect(firstPrompt, contains('/think'));
+      expect(firstPrompt, endsWith('<|im_start|>assistant\n'));
+      expect(engine.generateCalls.first['stops'], [
+        '</tool_call>',
+        '<answer>',
+        '<|im_end|>',
+      ]);
+      final toolPrompt = engine.generateCalls[1]['prompt'] as String;
+      expect(toolPrompt, contains('<|im_start|>user'));
+      expect(toolPrompt, contains(AssistantPrompt.toolMarker));
+      expect(engine.generateCalls.last['stops'], ['<|im_end|>']);
+    },
+  );
+
+  test('hybrid thinking disabled prefills a closed think block', () async {
+    final engine = MockLlmEngine(
+      responder: (prompt, grammar, stops) => const ['ok'],
+    );
+    final orchestrator = MathOrchestrator(
+      engine: engine,
+      dispatcher: ToolDispatcher(bridge: _FakeBridge()),
+      enableToolCalling: false,
+      thinkingMode: kThinkingModeHybridQwen,
+      enableThinking: false,
+    );
+    await orchestrator.runTurn(userMessage: 'hi').toList();
+    final prompt = engine.generateCalls.single['prompt'] as String;
+    expect(prompt, endsWith('\u003cthink\u003e\n\n\u003c/think\u003e\n\n'));
+    expect(prompt, isNot(contains('/no_think')));
+    expect(prompt, isNot(contains('\n/think\n')));
+  });
+
+  test('thinking directive is omitted for non-hybrid models', () async {
+    final engine = MockLlmEngine(
+      responder: (prompt, grammar, stops) => const ['ok'],
+    );
+    final orchestrator = MathOrchestrator(
+      engine: engine,
+      dispatcher: ToolDispatcher(bridge: _FakeBridge()),
+      enableToolCalling: false,
+      thinkingMode: kThinkingModeNone,
+      enableThinking: true,
+    );
+    await orchestrator.runTurn(userMessage: 'hi').toList();
+    final prompt = engine.generateCalls.single['prompt'] as String;
+    expect(prompt, isNot(contains('/think')));
+    expect(prompt, isNot(contains('/no_think')));
+  });
 
   test('formatToolResult flags core errors without altering the result', () {
     const result = {

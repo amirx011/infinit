@@ -93,6 +93,42 @@ void main() {
     expect(dropped, '/tmp/page.png');
   });
 
+  test('two listeners on the same channel both receive a drop', () async {
+    const channel = MethodChannel('test/import-multi-drop');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final scan = DesktopImageImport(channel: channel, supported: true);
+    final models = DesktopImageImport(channel: channel, supported: true);
+    final received = <String>[];
+    scan.start((path) async => received.add('scan:$path'));
+    models.start((path) async => received.add('models:$path'));
+    addTearDown(scan.stop);
+    addTearDown(models.stop);
+
+    await messenger.handlePlatformMessage(
+      channel.name,
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('drop', '/tmp/model.gguf'),
+      ),
+      (_) {},
+    );
+    expect(received, ['scan:/tmp/model.gguf', 'models:/tmp/model.gguf']);
+
+    scan.stop();
+    await messenger.handlePlatformMessage(
+      channel.name,
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('drop', '/tmp/second.gguf'),
+      ),
+      (_) {},
+    );
+    expect(received, [
+      'scan:/tmp/model.gguf',
+      'models:/tmp/model.gguf',
+      'models:/tmp/second.gguf',
+    ]);
+  });
+
   test('a non-desktop build never registers the channel', () async {
     const channel = MethodChannel('test/import-unsupported');
     final messenger =

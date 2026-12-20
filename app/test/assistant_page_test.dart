@@ -10,6 +10,7 @@ import 'package:infinit/src/features/assistant/data/model_downloader.dart';
 import 'package:infinit/src/features/assistant/orchestrator/tool_dispatcher.dart';
 import 'package:infinit/src/features/assistant/pages/assistant_page.dart';
 import 'package:infinit/src/features/assistant/pages/model_manager_page.dart';
+import 'package:infinit/src/features/assistant/widgets/global_assistant_host.dart';
 import 'package:infinit/src/features/settings/pages/settings_page.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
@@ -67,6 +68,20 @@ class _TrackingEngine extends MockLlmEngine {
     return Stream<String>.fromIterable(const [
       'The exact core evaluated 2 + 2 = 4.',
     ]);
+  }
+}
+
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  int tries = 80,
+}) async {
+  for (var i = 0; i < tries; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    if (condition()) return;
   }
 }
 
@@ -145,6 +160,7 @@ void main() {
                 catalog: [spec],
                 storage: storage,
                 engine: engine,
+                activeModelId: spec.id,
                 coreBridge: bridge,
                 seed: const AssistantSeed(
                   problem: '2+2',
@@ -157,6 +173,17 @@ void main() {
           ),
         ),
       );
+
+      await _pumpUntil(
+        tester,
+        () => find
+            .byKey(const ValueKey('assistant-load-model'))
+            .evaluate()
+            .isNotEmpty,
+      );
+      expect(engine.loadCount, 0);
+      await tester.tap(find.byKey(const ValueKey('assistant-load-model')));
+      await tester.pump();
 
       String conversation = '';
       for (var i = 0; i < 60; i++) {
@@ -204,6 +231,118 @@ void main() {
       expect(engine.resetCount, greaterThanOrEqualTo(2));
     },
   );
+
+  testWidgets('sends the current page context with a question', (tester) async {
+    storage.root.createSync(recursive: true);
+    storage.modelFile(spec.id).writeAsBytesSync(const [1, 2, 3, 4]);
+    final engine = MockLlmEngine(responder: (_, _, _) => const ['Explained.']);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AssistantPage(
+              l10n: const L10n(Locale('en')),
+              catalog: [spec],
+              storage: storage,
+              engine: engine,
+              activeModelId: spec.id,
+              contextProvider: () => const {
+                'title': 'Derivatives',
+                'page_id': 4,
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-load-model'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-load-model')));
+    await tester.pump();
+    await _pumpUntil(
+      tester,
+      () => find.byKey(const ValueKey('assistant-input')).evaluate().isNotEmpty,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('assistant-input')),
+      'Explain why this step works',
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-send')));
+    await _pumpUntil(tester, () => engine.generateCalls.isNotEmpty);
+    expect(engine.generateCalls, isNotEmpty);
+    final prompt = engine.generateCalls.last['prompt'] as String;
+    expect(prompt, contains('[workbench_context]'));
+    expect(prompt, contains('"title": "Derivatives"'));
+    expect(prompt, contains('"page_id": 4'));
+  });
+
+  testWidgets('global host opens the assistant from any page with context', (
+    tester,
+  ) async {
+    storage.root.createSync(recursive: true);
+    storage.modelFile(spec.id).writeAsBytesSync(const [1, 2, 3, 4]);
+    final engine = MockLlmEngine(responder: (_, _, _) => const ['Here.']);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: GlobalAssistantHost(
+            l10n: const L10n(Locale('en')),
+            contextProvider: () => const {'title': 'Derivatives', 'page_id': 4},
+            storage: storage,
+            catalog: [spec],
+            engine: engine,
+            activeModelId: spec.id,
+            child: const Center(child: Text('Some page')),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Some page'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('global-assistant-fab')));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('global-assistant-panel')),
+      findsOneWidget,
+    );
+    expect(find.text('From: Derivatives'), findsOneWidget);
+
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-load-model'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-load-model')));
+    await tester.pump();
+    await _pumpUntil(
+      tester,
+      () => find.byKey(const ValueKey('assistant-input')).evaluate().isNotEmpty,
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('assistant-input')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('assistant-input')),
+      'Explain this step',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('assistant-send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('assistant-send')));
+    await _pumpUntil(tester, () => engine.generateCalls.isNotEmpty);
+    expect(engine.generateCalls, isNotEmpty);
+    final prompt = engine.generateCalls.last['prompt'] as String;
+    expect(prompt, contains('"title": "Derivatives"'));
+    expect(prompt, contains('"page_id": 4'));
+  });
 
   testWidgets('result view offers explain with assistant when scoped', (
     tester,
@@ -253,6 +392,115 @@ void main() {
     expect(captured!.workbench, 'topic');
   });
 
+  testWidgets('does not auto-load on mount and loads only on request', (
+    tester,
+  ) async {
+    storage.root.createSync(recursive: true);
+    storage.modelFile(spec.id).writeAsBytesSync(const [1, 2, 3, 4]);
+    final engine = MockLlmEngine(responder: (_, _, _) => const ['Hello.']);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AssistantPage(
+              l10n: const L10n(Locale('en')),
+              catalog: [spec],
+              storage: storage,
+              engine: engine,
+              activeModelId: spec.id,
+            ),
+          ),
+        ),
+      ),
+    );
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-load-model'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(engine.loadCount, 0);
+    expect(find.text('Fixture UI'), findsOneWidget);
+    expect(find.textContaining('512 MB'), findsOneWidget);
+    expect(find.text('Load Model'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('assistant-load-model')));
+    await _pumpUntil(tester, () => engine.loadCount == 1);
+    await _pumpUntil(
+      tester,
+      () => find.byKey(const ValueKey('assistant-input')).evaluate().isNotEmpty,
+    );
+    expect(find.byKey(const ValueKey('assistant-input')), findsOneWidget);
+    expect(find.text('Unload / Free RAM'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('assistant-unload')));
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-load-model'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    expect(engine.unloadCount, 1);
+    expect(find.text('Load Model'), findsOneWidget);
+  });
+
+  testWidgets('disabled host is hidden and never constructs the panel', (
+    tester,
+  ) async {
+    final engine = MockLlmEngine();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: GlobalAssistantHost(
+            l10n: const L10n(Locale('en')),
+            enabled: false,
+            floatingButton: false,
+            storage: storage,
+            catalog: [spec],
+            engine: engine,
+            activeModelId: spec.id,
+            contextProvider: () => const {'title': 'Home', 'page_id': 0},
+            child: const Center(child: Text('Child page')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Child page'), findsOneWidget);
+    expect(find.byKey(const ValueKey('global-assistant-fab')), findsNothing);
+    expect(find.byKey(const ValueKey('global-assistant-panel')), findsNothing);
+    expect(engine.loadCount, 0);
+    expect(engine.generateCalls, isEmpty);
+  });
+
+  testWidgets('floating button can be disabled while assistant is enabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: GlobalAssistantHost(
+            l10n: const L10n(Locale('en')),
+            enabled: true,
+            floatingButton: false,
+            contextProvider: () => const {},
+            child: const Center(child: Text('Child page')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('global-assistant-fab')), findsNothing);
+  });
+
   testWidgets('settings exposes the math reasoning models controls', (
     tester,
   ) async {
@@ -294,7 +542,9 @@ void main() {
 
     final settings = AppSettings(persistence: MemorySettingsPersistence());
     await settings.load();
-    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pumpWidget(
+      InfinitApp(settings: settings, assistantStorage: storage),
+    );
     await tester.pump(const Duration(milliseconds: 300));
 
     await tester.tap(find.byIcon(Icons.search_rounded).first);

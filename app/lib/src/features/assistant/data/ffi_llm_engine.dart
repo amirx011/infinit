@@ -8,6 +8,40 @@ import 'package:ffi/ffi.dart';
 
 import 'llm_engine.dart';
 
+/// Resolves the shared `libinfinit_llm` library from an explicit override,
+/// `INFINIT_LLM_LIB`, a shipped bundle, the build tree, or the loader path.
+String resolveInfinitLlmLibraryPath({String? explicit}) {
+  if (explicit != null && explicit.isNotEmpty) return explicit;
+  final env = Platform.environment['INFINIT_LLM_LIB'];
+  if (env != null && env.isNotEmpty) return env;
+  if (Platform.isWindows) {
+    final exeDir = File(Platform.resolvedExecutable).parent.path;
+    for (final candidate in [
+      '$exeDir\\infinit_llm.dll',
+      '$exeDir\\lib\\infinit_llm.dll',
+    ]) {
+      if (File(candidate).existsSync()) return candidate;
+    }
+    return 'infinit_llm.dll';
+  }
+  if (Platform.isLinux) {
+    final exeDir = File(Platform.resolvedExecutable).parent.path;
+    final bundled = '$exeDir/lib/libinfinit_llm.so';
+    if (File(bundled).existsSync()) return bundled;
+  }
+  final candidates = <String>[
+    'libinfinit_llm.so',
+    'assistant/build/libinfinit_llm.so',
+    '../assistant/build/libinfinit_llm.so',
+  ];
+  for (final candidate in candidates) {
+    if (candidate.contains('/') && File(candidate).existsSync()) {
+      return File(candidate).absolute.path;
+    }
+  }
+  return candidates.first;
+}
+
 /// Layout of `infinit_llm_params_t` from `assistant/include/infinit_llm.h`.
 final class _NativeParams extends Struct {
   @Int32()
@@ -153,6 +187,7 @@ void _workerMain(List<Object?> args) {
     final id = map['id'];
     if (type == 'shutdown') {
       state.dispose();
+      send({'type': 'shutdown_done'});
       commands.close();
       return;
     }
@@ -333,7 +368,13 @@ class _WorkerState {
         : jsonEncode(stopSequences).toNativeUtf8();
     try {
       final status = _b.begin(ctx, promptPtr, grammarPtr, stopsPtr);
-      if (status != 0) throw LlmException.fromStatus(status);
+      if (status != 0) {
+        throw LlmException.fromStatus(
+          status,
+          message:
+              'generate_begin failed (status $status, promptBytes=${promptDelta.length})',
+        );
+      }
     } finally {
       calloc.free(promptPtr);
       if (grammarPtr != nullptr) calloc.free(grammarPtr);
@@ -401,42 +442,13 @@ class FfiLlmEngine implements LlmEngine {
   bool _loaded = false;
   int _ctxAddress = 0;
   _CancelDart? _cancelNative;
+  Completer<void>? _shutdownAck;
   bool _disposed = false;
 
   bool get isLoaded => _loaded;
 
-  String _resolveLibraryPath() {
-    final explicit = libraryPath;
-    if (explicit != null && explicit.isNotEmpty) return explicit;
-    final env = Platform.environment['INFINIT_LLM_LIB'];
-    if (env != null && env.isNotEmpty) return env;
-    if (Platform.isWindows) {
-      final exeDir = File(Platform.resolvedExecutable).parent.path;
-      for (final candidate in [
-        '$exeDir\\infinit_llm.dll',
-        '$exeDir\\lib\\infinit_llm.dll',
-      ]) {
-        if (File(candidate).existsSync()) return candidate;
-      }
-      return 'infinit_llm.dll';
-    }
-    if (Platform.isLinux) {
-      final exeDir = File(Platform.resolvedExecutable).parent.path;
-      final bundled = '$exeDir/lib/libinfinit_llm.so';
-      if (File(bundled).existsSync()) return bundled;
-    }
-    final candidates = <String>[
-      'libinfinit_llm.so',
-      'assistant/build/libinfinit_llm.so',
-      '../assistant/build/libinfinit_llm.so',
-    ];
-    for (final candidate in candidates) {
-      if (candidate.contains('/') && File(candidate).existsSync()) {
-        return File(candidate).absolute.path;
-      }
-    }
-    return candidates.first;
-  }
+  String _resolveLibraryPath() =>
+      resolveInfinitLlmLibraryPath(explicit: libraryPath);
 
   Future<void> _ensureWorker() async {
     if (_disposed) throw const LlmException(LlmException.unavailable);
@@ -450,9 +462,26 @@ class FfiLlmEngine implements LlmEngine {
     _handshake = ready.future;
 
     port.listen((message) {
-      if (message is! Map) return;
+      if (message is! Map) {
+        final detail = message is List && message.isNotEmpty
+            ? '${message.first}'
+            : 'exit';
+        _handleWorkerExit(
+          LlmException(
+            LlmException.unavailable,
+            message: 'assistant worker stopped: $detail',
+          ),
+        );
+        return;
+      }
       final map = Map<String, dynamic>.from(message);
       final type = map['type'];
+      if (type == 'shutdown_done') {
+        final ack = _shutdownAck;
+        _shutdownAck = null;
+        if (ack != null && !ack.isCompleted) ack.complete();
+        return;
+      }
       if (type == 'ready') {
         _toWorker = map['port'] as SendPort;
         if (!ready.isCompleted) ready.complete();
@@ -539,9 +568,47 @@ class FfiLlmEngine implements LlmEngine {
       _handshake = null;
       await dispose();
       throw const LlmException(LlmException.timeout);
+    } on LlmException {
+      _handshake = null;
+      _discardWorker(port);
+      rethrow;
     } catch (_) {
       _handshake = null;
+      _discardWorker(port);
       throw LlmException(LlmException.library);
+    }
+  }
+
+  void _discardWorker(ReceivePort port) {
+    _isolate?.kill(priority: Isolate.immediate);
+    _isolate = null;
+    _toWorker = null;
+    _loaded = false;
+    _ctxAddress = 0;
+    if (identical(_fromWorker, port)) {
+      _fromWorker = null;
+      port.close();
+    }
+  }
+
+  void _handleWorkerExit(LlmException error) {
+    final isolate = _isolate;
+    final port = _fromWorker;
+    final shutdown = _shutdownAck;
+    _isolate = null;
+    _fromWorker = null;
+    _toWorker = null;
+    _handshake = null;
+    _shutdownAck = null;
+    _loaded = false;
+    _ctxAddress = 0;
+    if (shutdown != null && !shutdown.isCompleted) shutdown.complete();
+    _failAll(error);
+    isolate?.kill(priority: Isolate.immediate);
+    if (port != null) {
+      try {
+        port.close();
+      } catch (_) {}
     }
   }
 
@@ -606,6 +673,10 @@ class FfiLlmEngine implements LlmEngine {
     if (modelPath.isEmpty) {
       throw const LlmException(LlmException.invalidArgs);
     }
+    // The worker unloads any previous context before loading the new file, so
+    // a failed load must not leave stale loaded/context state behind.
+    _loaded = false;
+    _ctxAddress = 0;
     final result = await _request('load', {
       'path': modelPath,
       'params': _LlmParamsCodec.encode(params),
@@ -655,9 +726,18 @@ class FfiLlmEngine implements LlmEngine {
         try {
           if (!_loaded) throw const LlmException(LlmException.notLoaded);
           if (_active != null) {
-            throw const LlmException(LlmException.invalidArgs);
+            throw LlmException(
+              LlmException.invalidArgs,
+              message: 'generation already active (before worker)',
+            );
           }
           await _ensureWorker();
+          if (_active != null) {
+            throw LlmException(
+              LlmException.invalidArgs,
+              message: 'generation already active (before worker)',
+            );
+          }
           final port = _toWorker;
           if (port == null) throw const LlmException(LlmException.library);
           final id = ++_nextId;
@@ -709,9 +789,19 @@ class FfiLlmEngine implements LlmEngine {
     } catch (_) {}
     final port = _toWorker;
     if (port != null) {
+      final ack = Completer<void>();
+      _shutdownAck = ack;
       try {
         port.send({'type': 'shutdown'});
-      } catch (_) {}
+      } catch (_) {
+        if (!ack.isCompleted) ack.complete();
+      }
+      try {
+        await ack.future.timeout(const Duration(seconds: 2));
+      } catch (_) {
+        // A stuck worker is killed below; native memory is freed by shutdown
+        // whenever the worker is responsive.
+      }
     }
     _isolate?.kill(priority: Isolate.immediate);
     _isolate = null;
@@ -721,6 +811,7 @@ class FfiLlmEngine implements LlmEngine {
     _fromWorker?.close();
     _fromWorker = null;
     _handshake = null;
+    _shutdownAck = null;
     _failAll(const LlmException(LlmException.unavailable));
   }
 }

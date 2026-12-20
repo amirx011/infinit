@@ -114,7 +114,9 @@ void main() {
       expect(result.columns, 0);
     });
     test('a non-map parts field is ignored', () {
-      final result = ScanResult.fromJson({'parts': ['matrix']});
+      final result = ScanResult.fromJson({
+        'parts': ['matrix'],
+      });
       expect(result.parts, isEmpty);
     });
     test('fromJson keeps only numeric timing entries', () {
@@ -219,12 +221,7 @@ void main() {
       final copy = original.copyWith(
         lines: const ['first'],
         alternatives: const [
-          ScanReading(
-            expression: 'alt',
-            latex: 'alt',
-            cost: 1,
-            valid: false,
-          ),
+          ScanReading(expression: 'alt', latex: 'alt', cost: 1, valid: false),
         ],
         kind: 'sum',
       );
@@ -327,10 +324,7 @@ void main() {
       expect(readingText(result), '1,2;3,4');
     });
     test('readingText uses the expression when matrix parts are empty', () {
-      final result = _reading(
-        expression: 'x',
-        kind: 'matrix',
-      );
+      final result = _reading(expression: 'x', kind: 'matrix');
       expect(readingText(result), 'x');
     });
   });
@@ -509,8 +503,50 @@ void main() {
       final again = ModelSpec.fromJson(spec.toJson());
       expect(again.toJson(), spec.toJson());
     });
-    test('the built-in model catalogue ships empty', () {
-      expect(kModelCatalog, isEmpty);
+    test('the built-in model catalogue ships the vetted models', () {
+      expect(kModelCatalog, hasLength(21));
+      expect(kModelCatalog.map((spec) => spec.id).toList(), [
+        'qwen3-8b-q4km',
+        'qwen3.5-4b-q4km',
+        'gemma-4-e2b-it-q4km',
+        'qwen3-4b-thinking-2507-q4km',
+        'qwen3-4b-instruct-2507-q4km',
+        'nemotron-3-nano-4b-q4km',
+        'nemotron-3.5-bolt-e2b-q4km',
+        'qwen3.5-4b-deepthought-stem-q4km',
+        'qwen3-4b-grpo-openmath-q4km',
+        'smollm3-3b-q4km',
+        'phi-4-mini-reasoning-q4km',
+        'qwen3.5-2b-q4km',
+        'minicpm5-2b-q4km',
+        'vibethinker-3b-q4km',
+        'qwen3-1.7b-q4km',
+        'openreasoning-nemotron-1.5b-q4km',
+        'openmath-nemotron-1.5b-q4km',
+        'vibethinker-1.5b-q4km',
+        'deepscaler-1.5b-preview-q4km',
+        'qwen2.5-math-1.5b-instruct-q4km',
+        'qwen3-1.7b-gsm8k-q8',
+      ]);
+      final deep = kModelCatalog.firstWhere(
+        (spec) => spec.id == 'deepscaler-1.5b-preview-q4km',
+      );
+      expect(deep.supportsToolCalling, isFalse);
+      expect(deep.repo, contains('DeepScaleR'));
+      expect(deep.filename, endsWith('.gguf'));
+      expect(deep.sha256, matches(RegExp(r'^[0-9a-f]{64}$')));
+      final qwen = kModelCatalog.firstWhere(
+        (spec) => spec.id == 'qwen3-1.7b-q4km',
+      );
+      expect(qwen.repo, 'unsloth/Qwen3-1.7B-GGUF');
+      expect(qwen.revision, 'd7f544eead698dbd1f15126ef60b45a1e1933222');
+      expect(qwen.license, 'Apache-2.0');
+      expect(qwen.contextLength, 4096);
+      for (final spec in kModelCatalog) {
+        expect(spec.revision, matches(RegExp(r'^[0-9a-f]{40}$')));
+        expect(spec.sha256, matches(RegExp(r'^[0-9a-f]{64}$')));
+        expect(spec.url, contains('/resolve/${spec.revision}/'));
+      }
     });
     test('RamAssessment is sufficient when RAM is unknown', () {
       const assessment = RamAssessment(requiredMb: 4096, availableMb: 0);
@@ -528,7 +564,11 @@ void main() {
       expect(assessment.deficitMb, 0);
     });
     test('assessRam copies the spec requirement and available RAM', () {
-      final spec = ModelSpec.fromJson({'id': 'm', 'name': 'M', 'min_ram_mb': 3000});
+      final spec = ModelSpec.fromJson({
+        'id': 'm',
+        'name': 'M',
+        'min_ram_mb': 3000,
+      });
       const caps = DeviceCaps(
         totalRamMb: 8000,
         availRamMb: 2000,
@@ -550,16 +590,25 @@ void main() {
         'ModelDownloadException(code: m)',
       );
     });
-    test('downloader error codes are localized keys', () {
+    test('downloader error codes are localized keys in every locale', () {
       const keys = [
         ModelDownloadException.httpError,
         ModelDownloadException.networkError,
         ModelDownloadException.sha256Mismatch,
+        ModelDownloadException.checksumMismatch,
+        ModelDownloadException.invalidGguf,
+        ModelDownloadException.insufficientDisk,
         ModelDownloadException.storageError,
       ];
-      final l10n = const L10n(Locale('en'));
-      for (final key in keys) {
-        expect(l10n.t(key), isNot(key), reason: key);
+      expect(
+        ModelDownloadException.sha256Mismatch,
+        ModelDownloadException.checksumMismatch,
+      );
+      for (final code in _locales) {
+        final l10n = L10n(Locale(code));
+        for (final key in keys) {
+          expect(l10n.t(key), isNot(key), reason: '$code/$key');
+        }
       }
     });
     test('ModelStorage builds model and part paths next to root', () {
@@ -567,56 +616,57 @@ void main() {
       expect(storage.modelFile('m1').path, endsWith('m1.gguf'));
       expect(storage.partFile('m1').path, endsWith('m1.gguf.part'));
     });
-    test('downloader rejects an empty URL before touching the network', () async {
-      final downloader = ModelDownloader(
-        storage: ModelStorage(Directory.systemTemp),
-        clientFactory: () => throw StateError('network should not be used'),
-      );
-      final spec = ModelSpec.fromJson({
-        'id': 'm1',
-        'name': 'M',
-        'sha256': 'abc',
-      });
-      await expectLater(
-        downloader.download(spec),
-        throwsA(
-          isA<ModelDownloadException>().having(
-            (error) => error.code,
-            'code',
-            ModelDownloadException.httpError,
+    test(
+      'downloader rejects an empty URL before touching the network',
+      () async {
+        final downloader = ModelDownloader(
+          storage: ModelStorage(Directory.systemTemp),
+          clientFactory: () => throw StateError('network should not be used'),
+        );
+        final spec = ModelSpec.fromJson({
+          'id': 'm1',
+          'name': 'M',
+          'sha256': 'abc',
+        });
+        await expectLater(
+          downloader.download(spec),
+          throwsA(
+            isA<ModelDownloadException>().having(
+              (error) => error.code,
+              'code',
+              ModelDownloadException.httpError,
+            ),
           ),
-        ),
-      );
-    });
-    test('downloader rejects an empty id before touching the network', () async {
-      final downloader = ModelDownloader(
-        storage: ModelStorage(Directory.systemTemp),
-        clientFactory: () => throw StateError('network should not be used'),
-      );
-      final spec = ModelSpec.fromJson({
-        'name': 'M',
-        'url': 'https://example.invalid/m.gguf',
-        'sha256': 'abc',
-      });
-      await expectLater(
-        downloader.download(spec),
-        throwsA(isA<ModelDownloadException>()),
-      );
-    });
-    test('downloader rejects an empty checksum before touching the network', () async {
-      final downloader = ModelDownloader(
-        storage: ModelStorage(Directory.systemTemp),
-        clientFactory: () => throw StateError('network should not be used'),
-      );
+        );
+      },
+    );
+    test(
+      'downloader rejects an empty id before touching the network',
+      () async {
+        final downloader = ModelDownloader(
+          storage: ModelStorage(Directory.systemTemp),
+          clientFactory: () => throw StateError('network should not be used'),
+        );
+        final spec = ModelSpec.fromJson({
+          'name': 'M',
+          'url': 'https://example.invalid/m.gguf',
+          'sha256': 'abc',
+        });
+        await expectLater(
+          downloader.download(spec),
+          throwsA(isA<ModelDownloadException>()),
+        );
+      },
+    );
+    test('ModelSpec accepts a null catalog checksum', () {
       final spec = ModelSpec.fromJson({
         'id': 'm1',
         'name': 'M',
-        'url': 'https://example.invalid/m.gguf',
+        'download_url': 'https://example.invalid/m.gguf',
+        'sha256': null,
       });
-      await expectLater(
-        downloader.download(spec),
-        throwsA(isA<ModelDownloadException>()),
-      );
+      expect(spec.sha256, isEmpty);
+      expect(spec.url, 'https://example.invalid/m.gguf');
     });
   });
 
@@ -628,8 +678,8 @@ void main() {
     });
     test('formatUserTurn trims the message and adds markers', () {
       final turn = AssistantPrompt.formatUserTurn(userMessage: '  hello  ');
-      expect(turn, startsWith('${AssistantPrompt.userMarker}\nhello\n'));
-      expect(turn, endsWith('${AssistantPrompt.assistantMarker}\n'));
+      expect(turn, startsWith('<|im_start|>user\nhello\n'));
+      expect(turn, endsWith('<|im_start|>assistant\n'));
       expect(turn, isNot(contains('[notebook_env]')));
       expect(turn, isNot(contains('[workbench_context]')));
     });
@@ -661,25 +711,31 @@ void main() {
       );
       expect(withEmpty, isNot(contains('[workbench_context]')));
     });
-    test('formatUserTurn falls back to toString for unserializable context', () {
-      final turn = AssistantPrompt.formatUserTurn(
-        userMessage: 'q',
-        context: {'bad': Object()},
-      );
-      expect(turn, contains('[workbench_context]'));
-      expect(turn, contains('Object'));
-    });
-    test('formatToolResult wraps a successful result without a policy note', () {
-      final text = AssistantPrompt.formatToolResult('calc_eval', {
-        'ok': true,
-        'result_expr': '2',
-      });
-      expect(text, startsWith('${AssistantPrompt.toolMarker}\n'));
-      expect(text, contains('"tool": "calc_eval"'));
-      expect(text, contains('"result_expr": "2"'));
-      expect(text, contains('${AssistantPrompt.exactPolicyMarker}\nnone\n'));
-      expect(text, isNot(contains('"core_error"')));
-    });
+    test(
+      'formatUserTurn falls back to toString for unserializable context',
+      () {
+        final turn = AssistantPrompt.formatUserTurn(
+          userMessage: 'q',
+          context: {'bad': Object()},
+        );
+        expect(turn, contains('[workbench_context]'));
+        expect(turn, contains('Object'));
+      },
+    );
+    test(
+      'formatToolResult wraps a successful result without a policy note',
+      () {
+        final text = AssistantPrompt.formatToolResult('calc_eval', {
+          'ok': true,
+          'result_expr': '2',
+        });
+        expect(text, contains('${AssistantPrompt.toolMarker}\n'));
+        expect(text, contains('"tool": "calc_eval"'));
+        expect(text, contains('"result_expr": "2"'));
+        expect(text, contains('${AssistantPrompt.exactPolicyMarker}\nnone\n'));
+        expect(text, isNot(contains('"core_error"')));
+      },
+    );
     test('formatToolResult flags an error result', () {
       final text = AssistantPrompt.formatToolResult('core_solve', {
         'ok': false,
@@ -725,10 +781,27 @@ void main() {
 
   group('curriculum articles', () {
     test('nineteen articles ship in reading order', () {
-      expect(
-        kCurriculumArticles.map((article) => article.index).toList(),
-        [98, 66, 99, 100, 101, 102, 103, 67, 68, 104, 105, 106, 107, 108, 69, 70, 109, 110, 71],
-      );
+      expect(kCurriculumArticles.map((article) => article.index).toList(), [
+        98,
+        66,
+        99,
+        100,
+        101,
+        102,
+        103,
+        67,
+        68,
+        104,
+        105,
+        106,
+        107,
+        108,
+        69,
+        70,
+        109,
+        110,
+        71,
+      ]);
     });
     test('chapter getter maps early articles to chapter two', () {
       final byIndex = {
@@ -770,17 +843,20 @@ void main() {
         expect(article.input.trim(), isNotEmpty, reason: '${article.index}');
       }
     });
-    test('every article link points at a real page and has a localized label', () {
-      final l10n = const L10n(Locale('en'));
-      for (final article in kCurriculumArticles) {
-        for (final link in article.links) {
-          expect(link.page, greaterThan(0));
-          expect(link.page, lessThanOrEqualTo(kLastPageIndex));
-          expect(link.labelKey, isNotEmpty);
-          expect(l10n.t(link.labelKey), isNot(link.labelKey));
+    test(
+      'every article link points at a real page and has a localized label',
+      () {
+        final l10n = const L10n(Locale('en'));
+        for (final article in kCurriculumArticles) {
+          for (final link in article.links) {
+            expect(link.page, greaterThan(0));
+            expect(link.page, lessThanOrEqualTo(kLastPageIndex));
+            expect(link.labelKey, isNotEmpty);
+            expect(l10n.t(link.labelKey), isNot(link.labelKey));
+          }
         }
-      }
-    });
+      },
+    );
     test('ToolLink keeps its seed optional', () {
       const link = ToolLink(labelKey: 'ui.x', page: 2);
       expect(link.seed, isNull);

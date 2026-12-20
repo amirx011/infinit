@@ -14,6 +14,7 @@ ones are opt-in.
 | `check_contract.sh` | always | required/optional fields, ExView/Step/Check shapes, error shape, `closed_form` consistency, the `field` envelope, over 107 corpus responses |
 | `check_artifacts.sh` | always (warn), `--strict` in release | any existing `release/` artifact whose name does not carry the `pubspec.yaml` version |
 | `check_routes.sh` | quick always, `--full` with `INFINIT_FULL_AUDIT=1` | the user-flow and 36-screen UX-matrix widget tests |
+| `check_model_catalog.sh` | always | curated catalogue schema, pinned commit + SHA-256 + download URL, and the `kModelCatalog` Dart mirror lock-step (`verify_model_catalog.py --online` verifies against the Hugging Face API) |
 | `fuzz_api.sh` | `INFINIT_FUZZ_SECONDS=N` | ASan/UBSan failures in the JSON ABI and parser |
 
 ## Deliberate limits
