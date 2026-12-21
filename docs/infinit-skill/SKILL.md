@@ -624,6 +624,14 @@ Linear algebra is exact and property-tested, not spot-checked.
   `model_knowledge` policy on a miss, naming the source honestly. General
   non-math questions use the `ownKnowledge` lane instead of entering the tool
   loop. See `docs/ASSISTANT_LESSONS_LEARNED.md` for the full casebook.
+- `thinking_mode` is curated per model, never inferred from the filename, and it
+  must match the real GGUF template. `nemotron-3-nano-4b-q4km` is catalogued
+  `none` although its template is Qwen3-style ChatML with `enable_thinking`
+  defaulting to true (a `hybrid_qwen` candidate; its smoke run passes only
+  because the tool schema forces `calc_eval`). `openmath-nemotron-1.5b-q4km` is
+  not chat-capable at all: it answers with untagged inline reasoning even for a
+  greeting, so `none` cannot filter it. Re-read the template and run a real
+  smoke before changing a mode.
 - Persian/English mathematical vocabulary for retrieval and routing lives in
   `app/assets/assistant/study_i18n_terms.json` and is loaded once by
   `StudyConcepts.load()` before routing; keep Persian out of Dart source
@@ -957,6 +965,12 @@ Scanner (honest, not engine):
 |---|---|---|
 | Desktop camera without OpenCV `videoio` | "camera unavailable" | build has no video backend; gallery/handwriting still work |
 | Linux bundle without system OpenCV | scanner unavailable | `libodecore.so` does not ship OpenCV |
+
+Assistant runtime (honest, not engine):
+
+| Case | Result | Why |
+|---|---|---|
+| Any assistant generation | CPU only | `INFINIT_LLM_VULKAN` is `OFF` in `assistant/CMakeLists.txt` and every request sends `n_gpu_layers = 0`; no GPU/Vulkan path is implemented, so latency is CPU-bound and RAM only holds weights and KV cache |
 
 An honest refusal is **not** counted as a wrong answer.
 
