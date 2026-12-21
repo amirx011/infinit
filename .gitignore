@@ -54,7 +54,10 @@ scanner/data/model_v2/*.onnx
 app/assets/scanner/model_v2/*.onnx
 app/assets/scanner/model_v2/vocab.txt
 scanner/third_party/onnxruntime/
-recognizer/third_party/onnxruntime/
+
+# Assistant GGUF model weights never live in the repository; models are
+# downloaded or imported into the app data directory.
+*.gguf
 
 
 # Persian-default Myket build: local only, never in the repository.
@@ -63,9 +66,7 @@ scripts/android/build_android_fa.sh
 # Intermediate store captures; regenerate with scripts/common/make_store_assets.py
 /docs/store/captures/
 
-# Python bytecode and test-suite debris.
-__pycache__/
-*.pyc
+# Flutter test golden failure output.
 app/test/failures/
 
 # The study library is a release asset from the private infinit-study repo;
