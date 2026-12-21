@@ -4,10 +4,10 @@ infinit reads plain text. Type mathematics the way you would write it on
 paper, not LaTeX: `^` is a power, `*` or juxtaposition multiplies, and `pi`,
 `e` and `inf` are names the engine already knows.
 
-This guide is written for notebook cells. The Ask bar's typing field opens a
-notebook cell, so the same text works there. The workbench pages are the
-exception: each has its own fields (a matrix, a coefficient list, an edge list)
-and prints the expected format under the input.
+This guide is written for notebook cells. The notebook accepts this syntax
+directly, so the same text works there. The workbench pages are the exception:
+each has its own fields (a matrix, a coefficient list, an edge list) and prints
+the expected format under the input.
 
 Every table example and definition here is replayed against the engine by
 `python/audit/check_input_guide.py`, which the documentation guard runs, so a
@@ -448,8 +448,8 @@ that mentions its own name is refused as recursive.
 
 ## 15. Outside the notebook
 
-The Ask bar's typing field opens a notebook cell, so everything above applies
-there unchanged. The other entries behave differently:
+The notebook follows the same syntax, so everything above applies there
+unchanged. The other entries behave differently:
 
 - A workbench page asks for one thing at a time, with its own fields. It shows
   the format it wants under the input (`1, 2, 3` for a coefficient list, the

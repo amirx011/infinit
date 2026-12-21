@@ -18,9 +18,9 @@ echo "== app version single source =="
 
 echo
 echo "== audit guards =="
-for guard in check_versions check_license check_i18n check_todos check_sources \
-             check_docs check_contract check_artifacts check_packaging \
-             check_routes check_study_site check_model_catalog; do
+for guard in check_versions check_brand check_license check_i18n check_todos \
+             check_sources check_docs check_contract check_artifacts \
+             check_packaging check_routes check_study_site check_model_catalog; do
   "$ROOT/scripts/audit/$guard.sh"
 done
 
@@ -64,9 +64,9 @@ if [[ -x "$FLUTTER_BIN/flutter" ]]; then
   # moved) would otherwise feed the pinned engine a package_config.json that
   # points at another SDK's framework, and the framework fails to compile.
   (cd "$ROOT/app" && flutter pub get)
-  # `test/ux_matrix_test.dart` compares 36 golden screenshots (phone, tablet
-  # and desktop; light and dark; EN, FA, AR and DE) and runs inside this suite
-  # on Linux, where the goldens were generated.
+  # `test/ux_matrix_test.dart` compares 24 golden screenshots (phone, tablet
+  # and desktop; light and dark; home in EN and DE, workbench and settings in
+  # EN) and runs inside this suite on Linux, where the goldens were generated.
   #
   # `--no-fatal-infos` is required on Flutter 3.50: `package:flutter/material.dart`
   # is deprecated there and 99 info notices would otherwise fail the suite.

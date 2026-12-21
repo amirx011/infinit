@@ -1,9 +1,9 @@
 // Licences.
 //
 // One page lists what actually ships in the build: the application licence
-// read from the repository LICENSE, the bundled fonts, and the Flutter/Dart
-// packages themselves. Nothing is fetched; every text comes from an asset or
-// the package registry.
+// read from the repository LICENSE, the bundled fonts, the native-component
+// notices and the Flutter/Dart packages themselves. Nothing is fetched; every
+// text comes from an asset or the package registry.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -24,6 +24,7 @@ class LicencesPage extends StatefulWidget {
 class _LicencesPageState extends State<LicencesPage> {
   String? _appLicence;
   String? _studyNotices;
+  String? _nativeNotices;
 
   @override
   void initState() {
@@ -34,10 +35,12 @@ class _LicencesPageState extends State<LicencesPage> {
   Future<void> _load() async {
     final app = await _read('assets/legal/LICENSE');
     final study = await _read('assets/legal/STUDY_NOTICES.txt');
+    final native = await _read('assets/legal/NATIVE_NOTICES.txt');
     if (!mounted) return;
     setState(() {
       _appLicence = app;
       _studyNotices = study;
+      _nativeNotices = native;
     });
   }
 
@@ -163,6 +166,39 @@ class _LicencesPageState extends State<LicencesPage> {
                         const SizedBox(height: OdeSpace.sm),
                         Text(
                           l.t('ui.licences_study_note'),
+                          style: theme.bodySmall?.copyWith(color: c.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: OdeSpace.md),
+                  _card(
+                    icon: Icons.memory_rounded,
+                    title: l.t('ui.licences_native'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'llama.cpp · ggml · ONNX Runtime · stb · OpenCV',
+                                style: theme.bodyMedium,
+                              ),
+                            ),
+                            if (_nativeNotices != null)
+                              TextButton(
+                                onPressed: () => _show(
+                                  l.t('ui.licences_native'),
+                                  _nativeNotices!,
+                                ),
+                                child: Text(l.t('ui.licences_view')),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: OdeSpace.sm),
+                        Text(
+                          l.t('ui.licences_native_note'),
                           style: theme.bodySmall?.copyWith(color: c.muted),
                         ),
                       ],

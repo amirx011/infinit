@@ -31,6 +31,21 @@ void main() {
     expect(find.text('Vazirmatn'), findsOneWidget);
     expect(find.text('Space Grotesk'), findsOneWidget);
     expect(find.text('three.js · React · htm'), findsOneWidget);
+    expect(find.text('Native components'), findsOneWidget);
+    expect(
+      find.text('llama.cpp · ggml · ONNX Runtime · stb · OpenCV'),
+      findsOneWidget,
+    );
+  });
+
+  test('the native notice names every bundled runtime', () {
+    final notices = File('assets/legal/NATIVE_NOTICES.txt').readAsStringSync();
+    expect(notices, contains('llama.cpp'));
+    expect(notices, contains('The ggml authors'));
+    expect(notices, contains('ONNX Runtime'));
+    expect(notices, contains('stb_image'));
+    expect(notices, contains('OpenCV'));
+    expect(notices, contains('Apache License'));
   });
 
   test('the study library notice names every bundled runtime', () {
@@ -86,6 +101,6 @@ void main() {
 
     expect(find.text('Third-party licences'), findsNothing);
     expect(find.textContaining('Version'), findsWidgets);
-    expect(find.text('Works fully offline'), findsWidgets);
+    expect(find.text('Works offline'), findsWidgets);
   });
 }

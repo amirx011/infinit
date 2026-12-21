@@ -1,17 +1,19 @@
 # infinit: Flutter app
 
-The interface for the native `libodecore` engine. It ships in six languages, handles right-to-left layouts, and runs on Linux, Android and Windows.
+The interface for the native `libodecore` engine. It ships in six languages, handles right-to-left layouts, and runs on Linux, Android and Windows. The optional math assistant is off by default and loads a user-chosen local GGUF model through `libinfinit_llm.so` / `infinit_llm.dll`.
 
 - `lib/main.dart`: app shell, routing and keyboard shortcuts
-- `lib/app/`: header, drawer and navigation tree, home page, command palette and status bar
-- `lib/src/pages/`: one page per tool, plus the Colab-style notebook and the study browser
-- `lib/src/pages/notebook_page.dart` is the cell notebook: `diff(x^2)`,
-  `integral(x^5 + x^2*y)dx`, matrices, probability and `dsolve(...)` all run
-  through the general calculator kernel
-- `lib/src/native_engine.dart`: FFI bridge to the differential-equation core and the general calculator kernel, including the notebook's session environment
-- `lib/src/settings_store.dart`: JSON settings on Linux and Windows, platform channel storage on Android
-- `lib/src/study_site.dart`, `lib/src/pages/study_browser_page.dart`: the version-stamped offline site, its loopback server and the in-app WebView
-- `lib/src/theme.dart`, `widgets.dart`, `models.dart`, `l10n.dart`: shared UI, data models and strings
+- `lib/app/shell/`: header, drawer and navigation tree, home page, command palette, status bar, app state and desktop viewport
+- `lib/src/app_version.dart`: generated app version constants from `pubspec.yaml`
+- `lib/src/engine/native_engine.dart`: FFI/isolate bridge to the native engine and calculator kernel
+- `lib/src/shared/`: `catalog/`, `charts/`, `editor/`, `i18n/`, `models/`, `ui/`, `ux/`, `widgets/` and `workbenches/`
+- `lib/src/domains/`: `calculus/`, `differential_equations/`, `geometry/` and `linear_algebra/`, each with its own pages, data and widgets
+- `lib/src/features/`:
+  - `scanner/`: `engine/scanner_engine.dart` stages the model and runs reads in an isolate; `flow/` holds the source sheet, crop, review and alternatives; `camera/`, `board/`, `capture/`, `lab/`, `matrix/`, `model/`, `processing/` and `recognition/` hold the rest of the scanner UI and helpers
+  - `study/`: `study_site.dart` (version-stamped offline site and loopback server), `pages/study_browser_page.dart`, `pages/curriculum_article_page.dart`, data and widgets
+  - `notebook/`: `pages/notebook_page.dart`, `model/`, `controller/`, `data/` and widgets
+  - `assistant/`: `pages/assistant_page.dart`, `pages/model_manager_page.dart`, `catalog/`, `data/`, `harness/`, `orchestrator/` and widgets
+  - `saved/`, `settings/` (`settings_store.dart`, `pages/settings_page.dart`) and `about/` (`pages/about_page.dart`, `pages/licenses_page.dart`)
 
 The default theme is dark and the default language is English. Mathematical content always renders left-to-right, independent of the interface direction.
 

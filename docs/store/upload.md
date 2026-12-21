@@ -28,7 +28,7 @@ Check the signature before uploading; Myket rejects a debug-signed APK:
 scripts/android/verify_apk_signature.sh release/infinit-*-android-fa.apk
 ```
 
-It must print `CN=Infinit Lab` and exit zero. Keep `app/android/infinit-release.jks`
+It must print `CN=Infinit Lab` (the published keystore's legacy signer DN) and exit zero. Keep `app/android/infinit-release.jks`
 and `app/android/key.properties` backed up: an update is only installable over
 the published app when it carries the same key.
 
@@ -54,7 +54,7 @@ the same name in both sets, so the story is the same in either theme.
 
 | File | Size | Shows |
 |---|---|---|
-| `docs/store/myket/screenshots/01-home.png` | 1080 × 1920 | Lab home with the Ask bar |
+| `docs/store/myket/screenshots/01-home.png` | 1080 × 1920 | Lab home subject map with six area cards |
 | `docs/store/myket/screenshots/02-result.png` | 1080 × 1920 | A solved equation and its steps |
 | `docs/store/myket/screenshots/03-graph.png` | 1080 × 1920 | Direction field and solution curves |
 | `docs/store/myket/screenshots/04-scan.png` | 1080 × 1920 | Scan review, "check what we read" |

@@ -186,7 +186,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     icon: Icons.settings_rounded,
                     title: l.t('ui.settings'),
                     subtitle: l.t(
-                      'ui.tune_how_infinit_lab_looks_reads_and_starts_ever',
+                      'ui.tune_how_infinit_looks_reads_and_starts_ever',
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -292,7 +292,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       icon: Icons.space_dashboard_outlined,
                       title: l.t('ui.workspace'),
                       subtitle: l.t(
-                        'ui.pick_the_page_that_opens_when_infinit_lab_starts',
+                        'ui.pick_the_page_that_opens_when_infinit_starts',
                       ),
                       child: _workspace(context, s, l),
                     ),

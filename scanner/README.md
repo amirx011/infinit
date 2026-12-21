@@ -122,9 +122,11 @@ for ABI compatibility.
 
 `app/lib/src/features/scanner/engine/scanner_engine.dart` stages the three model files once in
 `load()` and runs each read in a background isolate. Reads are serialised
-because the native engine keeps a single ONNX session. `app/lib/src/scanner/`
-holds the shared flow: source sheet, four-corner crop, review screen,
-alternatives and the handwriting board. Any expression field can open it, and
+because the native engine keeps a single ONNX session.
+`app/lib/src/features/scanner/flow/` holds the shared flow: source sheet,
+four-corner crop, review screen and alternatives; the camera, handwriting
+board, capture and matrix helpers live beside it under
+`app/lib/src/features/scanner/`. Any expression field can open it, and
 every matrix field in the curriculum renders a rows × columns grid.
 
 ## Build and test

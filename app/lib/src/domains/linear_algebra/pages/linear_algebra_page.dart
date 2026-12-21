@@ -8,7 +8,7 @@ import '../../../shared/widgets/widgets.dart';
 /// The linear-algebra section home.
 ///
 /// The section is large enough that a single workbench is a poor landing page:
-/// this map shows the six shelves, how many workbenches each holds, and the
+/// this map shows the ten shelves, how many workbenches each holds, and the
 /// article shelf, so the reader picks a chapter instead of scrolling a drawer.
 class LinearAlgebraPage extends StatelessWidget {
   const LinearAlgebraPage({

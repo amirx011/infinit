@@ -25,10 +25,22 @@ fi
 grep -q "showLicensePage" "$ROOT/app/lib/src/features/about/pages/licenses_page.dart" || \
   fail "the licence page does not list the third-party packages"
 
-for component in Flutter flutter_math_fork ffi file_selector image Vazirmatn \
-                 stb_image OpenCV; do
+for component in Flutter flutter_math_fork ffi file_selector image cupertino_icons \
+                 crypto webview_flutter Vazirmatn stb_image OpenCV ONNX \
+                 llama.cpp ggml; do
   grep -qi -- "$component" "$ROOT/THIRD_PARTY_NOTICES.md" || \
     fail "THIRD_PARTY_NOTICES.md does not list $component"
+done
+
+NATIVE_NOTICES="$ROOT/app/assets/legal/NATIVE_NOTICES.txt"
+[ -f "$NATIVE_NOTICES" ] || fail "app/assets/legal/NATIVE_NOTICES.txt is missing"
+grep -q "Apache License" "$NATIVE_NOTICES" || \
+  fail "NATIVE_NOTICES.txt has no Apache License text"
+grep -q "MIT License" "$NATIVE_NOTICES" || \
+  fail "NATIVE_NOTICES.txt has no MIT License text"
+for component in stb_image "ONNX Runtime" OpenCV llama.cpp ggml; do
+  grep -qi -- "$component" "$NATIVE_NOTICES" || \
+    fail "NATIVE_NOTICES.txt does not list $component"
 done
 
 echo "check_license: OK"

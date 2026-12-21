@@ -80,7 +80,7 @@ Future<ScanOutcome?> scanExpression(
     }
   }
 
-  // A caller that already knows the source (the Ask bar's camera and pen
+  // A caller that already knows the source (the home screen's camera and pen
   // buttons) skips the chooser; the field button still shows it.
   final picked =
       source ??
