@@ -15,6 +15,7 @@ import ctypes
 import json
 import math
 import pathlib
+import re
 import sys
 
 import mpmath as mp
@@ -120,6 +121,30 @@ def coeff_table(native: dict) -> list[tuple[int, float, float]]:
     return []
 
 
+def request_matrix(text: str) -> sp.Matrix:
+    rows = [
+        [sp.sympify(entry.strip(), locals=LOCALS) for entry in row.split(",")]
+        for row in text.strip().split(";")
+    ]
+    return sp.Matrix(rows)
+
+
+def matrix_from_solution(native: dict) -> sp.Matrix | None:
+    text = (native.get("solution") or {}).get("plain") or ""
+    match = re.search(r"\[\[(.*)\]\]", text)
+    if not match:
+        return None
+    inner = match.group(1).replace("[", "").replace("]", "")
+    try:
+        rows = [
+            [sp.sympify(entry.strip(), locals=LOCALS) for entry in row.split(",")]
+            for row in inner.split(";")
+        ]
+    except Exception:
+        return None
+    return sp.Matrix(rows) if rows and all(len(row) == len(rows[0]) for row in rows) else None
+
+
 def oracle_min(expr: str, lo: float, hi: float) -> float:
     """Independent interior minimum from mpmath, ignoring unbounded endpoints."""
     f = sp.lambdify(X, sympy_of(expr), modules=["mpmath"])
@@ -187,6 +212,74 @@ def check_case(case: dict, native: dict) -> list[str]:
             )
         if check.get("interpreted") and not native.get("interpreted_as"):
             problems.append("no interpreted_as notice")
+        return problems
+
+    if "matrix_op" in check:
+        op = check["matrix_op"]
+        got = matrix_from_solution(native)
+        if got is None:
+            problems.append("solution has no parseable matrix")
+            return problems
+        request = case["request"]
+        if op == "cholesky":
+            a = request_matrix(request["matrix"])
+            if got.rows != a.rows or got.cols != a.cols:
+                problems.append(f"factor shape {got.rows}x{got.cols} != {a.rows}x{a.cols}")
+                return problems
+            factor = [[float(sp.N(got[i, j], 30)) for j in range(got.cols)]
+                      for i in range(got.rows)]
+            product = [
+                [sum(factor[i][k] * factor[j][k] for k in range(got.cols))
+                 for j in range(got.cols)]
+                for i in range(got.rows)
+            ]
+            for i in range(a.rows):
+                for j in range(a.cols):
+                    expected_value = float(sp.N(a[i, j], 30))
+                    if abs(product[i][j] - expected_value) > 1e-4:
+                        problems.append(
+                            f"L L^T[{i},{j}] = {product[i][j]!r} != {expected_value!r}"
+                        )
+            if any(abs(float(got[i, j])) > 1e-12
+                   for i in range(got.rows) for j in range(i + 1, got.cols)):
+                problems.append("Cholesky factor is not lower triangular")
+            return problems
+        if op == "add":
+            expected = request_matrix(request["matrix_a"]) + request_matrix(request["matrix_b"])
+        elif op == "subtract":
+            expected = request_matrix(request["matrix_a"]) - request_matrix(request["matrix_b"])
+        elif op == "scalar":
+            expected = (sp.sympify(request["scalar"], locals=LOCALS)
+                        * request_matrix(request["matrix"]))
+        elif op == "multiply":
+            expected = request_matrix(request["matrix_a"]) * request_matrix(request["matrix_b"])
+        elif op == "transpose":
+            expected = request_matrix(request["matrix"]).T
+        elif op == "rref":
+            expected = request_matrix(request["matrix"]).rref()[0]
+        else:
+            problems.append(f"unknown matrix_op {op!r}")
+            return problems
+        if got.shape != expected.shape:
+            problems.append(f"matrix shape {got.shape} != {expected.shape}")
+        elif sp.simplify(got - expected) != sp.zeros(expected.rows, expected.cols):
+            problems.append(f"matrix {got.tolist()} != {expected.tolist()}")
+        return problems
+
+    if "solution_contains" in check or "functions_contains" in check:
+        got = (native.get("solution") or {}).get("plain") or ""
+        for needle in check.get("solution_contains") or []:
+            if needle not in got:
+                problems.append(f"solution {got!r} lacks {needle!r}")
+        lines = [str(line) for line in native.get("functions") or []]
+        for needle in check.get("functions_contains") or []:
+            if not any(needle in line for line in lines):
+                problems.append(f"functions lack {needle!r}")
+        if "numeric" in check:
+            value = native.get("numeric_value")
+            if value is None or not close(float(value), float(check["numeric"]),
+                                          check.get("tol", 1e-6)):
+                problems.append(f"numeric {value!r} != {check['numeric']!r}")
         return problems
 
     if "polynomial" in check:
@@ -267,8 +360,9 @@ def check_case(case: dict, native: dict) -> list[str]:
             if item.get("name_key") == "check.constant_term":
                 constant_detail = item.get("detail_math") or ""
         oracle_constant = float(sp.N(sp.integrate(expr, (X, -L, L)) / (2 * L), 20))
+        constant_text = constant_detail.split(",", 1)[0]
         try:
-            native_constant = float(constant_detail.split("=")[-1].strip().rstrip("."))
+            native_constant = float(constant_text.split("=")[-1].strip().rstrip("."))
         except Exception:
             native_constant = None
         if native_constant is None or not close(native_constant, oracle_constant, 1e-6):

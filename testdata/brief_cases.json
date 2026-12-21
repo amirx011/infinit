@@ -280,5 +280,149 @@
     "section": "utf8",
     "request": {"mode": "parse", "input": "\u062a\u0627\u0628\u0639", "lang": "fa"},
     "check": {"error_code": "bad_characters", "valid_utf8": true}
+  },
+  {
+    "id": "pde_classify_hyperbolic",
+    "section": "pde",
+    "request": {"mode": "topic", "topic": "pde_classify", "A": 1, "B": 4, "C": 1, "lang": "en"},
+    "check": {"solution": "hyperbolic"}
+  },
+  {
+    "id": "pde_classify_elliptic",
+    "section": "pde",
+    "request": {"mode": "topic", "topic": "pde_classify", "A": 1, "B": 0, "C": 1, "lang": "en"},
+    "check": {"solution": "elliptic"}
+  },
+  {
+    "id": "pde_classify_parabolic",
+    "section": "pde",
+    "request": {"mode": "topic", "topic": "pde_classify", "A": 1, "B": 2, "C": 1, "lang": "en"},
+    "check": {"solution": "parabolic"}
+  },
+  {
+    "id": "pde_first_order_sin",
+    "section": "pde",
+    "request": {"mode": "topic", "topic": "pde_first_order", "a": 1, "b": 1, "c": 0, "f": "sin(x)", "lang": "en"},
+    "check": {"solution": "sin(x - y)"}
+  },
+  {
+    "id": "pde_characteristics_decay",
+    "section": "pde",
+    "request": {"mode": "topic", "topic": "pde_characteristics", "a": 1, "b": 1, "p": 1, "q": 0, "f": "sin(x)", "lang": "en"},
+    "check": {"solution": "exp(y)*sin(x - y)"}
+  },
+  {
+    "id": "pde_separation_sines",
+    "section": "pde",
+    "request": {"mode": "topic", "topic": "pde_separation", "A": 1, "C": 1, "L": 3.141592653589793, "n": 2, "lang": "en"},
+    "check": {"solution": "sin(x)*(A_1*sinh(y) + B_1*cosh(y)) + sin(2*x)*(A_2*sinh(2*y) + B_2*cosh(2*y))"}
+  },
+  {
+    "id": "linalg_matrix_add",
+    "section": "linalg",
+    "request": {"mode": "topic", "topic": "linalg_matrix_add", "matrix_a": "1, 2; 3, 4", "matrix_b": "5, 6; 7, 8", "operation": "add", "lang": "en"},
+    "check": {"matrix_op": "add"}
+  },
+  {
+    "id": "linalg_matrix_subtract",
+    "section": "linalg",
+    "request": {"mode": "topic", "topic": "linalg_matrix_subtract", "matrix_a": "5, 6; 7, 8", "matrix_b": "1, 2; 3, 4", "lang": "en"},
+    "check": {"matrix_op": "subtract"}
+  },
+  {
+    "id": "linalg_matrix_scalar",
+    "section": "linalg",
+    "request": {"mode": "topic", "topic": "linalg_matrix_scalar", "matrix": "1, 2; 3, 4", "scalar": "2", "lang": "en"},
+    "check": {"matrix_op": "scalar"}
+  },
+  {
+    "id": "linalg_matrix_multiply",
+    "section": "linalg",
+    "request": {"mode": "topic", "topic": "linalg_matrix_multiply", "matrix_a": "1, 2; 3, 4", "matrix_b": "5, 6; 7, 8", "lang": "en"},
+    "check": {"matrix_op": "multiply"}
+  },
+  {
+    "id": "linalg_transpose",
+    "section": "linalg",
+    "request": {"mode": "topic", "topic": "linalg_transpose", "matrix": "1, 2, 3; 4, 5, 6", "lang": "en"},
+    "check": {"matrix_op": "transpose"}
+  },
+  {
+    "id": "linalg_rref",
+    "section": "linalg",
+    "request": {"mode": "topic", "topic": "linalg_rref", "matrix": "1, 2, 3; 2, 4, 6; 1, 1, 1", "lang": "en"},
+    "check": {"matrix_op": "rref"}
+  },
+  {
+    "id": "linalg_numeric_cholesky",
+    "section": "linalg",
+    "request": {"mode": "topic", "topic": "linalg_numeric_cholesky", "matrix": "4, 2; 2, 3", "lang": "en"},
+    "check": {"matrix_op": "cholesky"}
+  },
+  {
+    "id": "geom_conic_properties_ellipse",
+    "section": "geometry",
+    "request": {"mode": "topic", "topic": "geom_conic_properties", "a": 1, "b": 0, "c": 4, "d": 0, "e": 0, "f": -4, "lang": "en"},
+    "check": {"numeric": 0.8660254038, "tol": 1e-6, "solution_contains": ["ellipse", "latus rectum = 1"]}
+  },
+  {
+    "id": "geom_riemann_metric_sphere",
+    "section": "geometry",
+    "request": {"mode": "topic", "topic": "geom_riemann_metric", "lang": "en"},
+    "check": {"numeric": 1, "tol": 1e-8, "solution_contains": ["geodesic_u"], "functions_contains": ["geodesic_v", "K = 1"]}
+  },
+  {
+    "id": "prob_binomial_pmf",
+    "section": "probability",
+    "request": {"mode": "topic", "topic": "prob_binomial", "n": 10, "k": 5, "p": "1/2", "lang": "en"},
+    "check": {"solution": "63/256"}
+  },
+  {
+    "id": "prob_more_distributions_exponential",
+    "section": "probability",
+    "request": {"mode": "topic", "topic": "prob_more_distributions", "lang": "en"},
+    "check": {"numeric": 0.2706705665, "tol": 1e-8}
+  },
+  {
+    "id": "prob_estimation_mean",
+    "section": "probability",
+    "request": {"mode": "topic", "topic": "prob_estimation", "lang": "en"},
+    "check": {"solution": "7/2"}
+  },
+  {
+    "id": "prob_regression_multiple_fit",
+    "section": "probability",
+    "request": {"mode": "topic", "topic": "prob_regression_multiple", "lang": "en"},
+    "check": {"numeric": 0.1866666667, "tol": 1e-6, "solution_contains": ["b = (0.175, -0.05, 0.2)", "R^2 = 0.186667"]}
+  },
+  {
+    "id": "prob_tests_proportion_z",
+    "section": "probability",
+    "request": {"mode": "topic", "topic": "prob_tests_proportion", "lang": "en"},
+    "check": {"numeric": 0.3173105079, "tol": 1e-6}
+  },
+  {
+    "id": "prob_anova_three_groups",
+    "section": "probability",
+    "request": {"mode": "topic", "topic": "prob_anova", "lang": "en"},
+    "check": {"numeric": 0.001, "tol": 1e-6, "solution_contains": ["F = 27", "p = 0.001"]}
+  },
+  {
+    "id": "prob_ci_default",
+    "section": "probability",
+    "request": {"mode": "topic", "topic": "prob_ci", "lang": "en"},
+    "check": {"numeric": 3, "tol": 1e-9, "solution_contains": ["[1.0367568, 4.9632432]"]}
+  },
+  {
+    "id": "discrete_graph_paths_shortest",
+    "section": "discrete",
+    "request": {"mode": "topic", "topic": "discrete_graph_paths", "lang": "en"},
+    "check": {"solution_contains": ["distance(0 -> 3) = 3"]}
+  },
+  {
+    "id": "discrete_factorize_360",
+    "section": "discrete",
+    "request": {"mode": "topic", "topic": "discrete_factorize", "n": 360, "lang": "en"},
+    "check": {"solution_contains": ["360 = 2^3 * 3^2 * 5"]}
   }
 ]
