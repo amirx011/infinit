@@ -6,8 +6,8 @@ expression plus named workbench fields.
 The module is one on-device neural reader. It is compiled into
 `libodecore.so`, needs no Flutter, font or image library at runtime, and runs
 fully offline: `stb_image` decodes the page and ONNX Runtime executes the INT8
-encoder and decoder. The old classical template pipeline is gone; its plan and
-measurements stay in `docs/scanner/classical-plan.md` for history only.
+encoder and decoder. The old classical template pipeline is gone; only the
+on-device neural reader remains.
 
 ## Status
 

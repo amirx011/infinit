@@ -76,6 +76,9 @@ app/assets/study/study_site.html
 # ~/Desktop/infinit-things/references and is linked, never committed or
 # shipped.  Ignore it and every book/scan format in case a copy is dropped in.
 references/
+# The project skill under docs/ is tracked; only the external library is ignored.
+!/docs/infinit-skill/references/
+!/docs/infinit-skill/references/**
 infinit-things/
 *.pdf
 *.epub
@@ -95,6 +98,7 @@ reports/reference_intake.md
 /docs/store/myket/icon/
 /docs/store/myket/banner/
 /docs/ui/screenshots/
+/docs/images/github/
 
 # Product film build cache and review contacts; rebuild with python3 video/make.py
 /video/build/

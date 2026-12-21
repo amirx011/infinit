@@ -139,9 +139,11 @@ def _is_allowed(relative: str) -> bool:
         return True
     if relative.startswith("app/assets/i18n/"):
         return True
-    # Store listings are written in the language of the store they are for, so
-    # their Persian is the point, not a leak.
+    # Store listings and their screenshot captions are written in the language
+    # of the store they are for, so their Persian is the point, not a leak.
     if relative.startswith("docs/store/"):
+        return True
+    if relative == "scripts/common/store_captions.json":
         return True
     return "_i18n_" in pathlib.PurePosixPath(relative).name
 

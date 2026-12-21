@@ -9,10 +9,10 @@ Two audiences, one capture run; never mock a screen:
 - **Myket:** 10 Persian scenes in light and the same 10 in dark, 1080×1920,
   framed on the app's paper palette with one Persian caption. Persian only.
 - **GitHub README:** English only. Two composites
-  (`docs/images/overview.png`, `docs/images/mobile.png`) plus 10 gallery images
-  in `docs/images/github/`: five phone shots and five desktop shots. Each
-  desktop frame carries the brand mark and wordmark in a footer strip, with a
-  large faint mark bleeding off the bottom-right corner.
+  (`docs/images/overview.png`, `docs/images/mobile.png`) plus 10 local gallery
+  images in `docs/images/github/` (ignored by Git): five phone shots and five
+  desktop shots. Each desktop frame carries the brand mark and wordmark in a
+  footer strip, with a large faint mark bleeding off the bottom-right corner.
 
 The harness is `app/test/store_screens_test.dart`:
 
@@ -31,27 +31,28 @@ full run takes about 46 seconds.
 
 Framing:
 
-- `python3 scripts/make_store_assets.py` builds the three Myket sets, the icon
-  copies, the banner and both contact sheets, and clears stale framed files
-  before writing. Pillow must be built with libraqm; the script stops instead
-  of drawing disconnected Persian letters.
-- `scripts/regenerate_github_images.sh` is the standalone GitHub entry point.
-  It resolves Flutter from `PATH` or `$FLUTTER_SDK`, exports the ONNX Runtime
-  loader path, captures the English screens and calls `make_github_assets.py`.
-  The desktop row needs its own `en-extra` captures: a solved equation with the
-  solution path, a matrix answer, a 3D curve, a parametric surface and
-  settings. Curve and surface need a scroll before the shot, or the plot is
-  below the fold.
+- `python3 scripts/common/make_store_assets.py` builds the three Myket sets,
+  the icon copies, the banner and both contact sheets, and clears stale framed
+  files before writing. Pillow must be built with libraqm; the script stops
+  instead of drawing disconnected Persian letters.
+- `scripts/common/regenerate_github_images.sh` is the standalone GitHub entry
+  point. It resolves Flutter from `PATH` or `$FLUTTER_SDK`, exports the ONNX
+  Runtime loader path, captures the English screens and calls
+  `make_github_assets.py`. The desktop row needs its own `en-extra` captures:
+  a solved equation with the solution path, a matrix answer, a 3D curve, a
+  parametric surface and settings. Curve and surface need a scroll before the
+  shot, or the plot is below the fold.
 - `make_github_assets.py` imports the framing helpers from
   `make_store_assets.py`; run both from the repo root. Desktop frames are wider,
   so they get `frame_desktop_shot` rather than `frame_shot`, and after framing
   each one shows the brand mark.
 
-Raw captures are ignored by Git (`/docs/store/captures/`); the framed sets are
-tracked. Captions live in `docs/store/myket/captions.json` (three groups of ten
-scenes, Persian and English). The Persian Myket upload folder outside the repo,
-`~/Desktop/myket-fa/`, is refreshed by its `regenerate.sh` (captures, frames,
-icon, banner and listings).
+Raw captures and generated framed sets are ignored by Git (`/docs/store/`,
+`/docs/ui/screenshots/`, `/docs/images/github/`); only the two README composites
+stay tracked. Captions live in `scripts/common/store_captions.json` (three
+groups of ten scenes, Persian and English). The Persian Myket upload folder
+outside the repo, `~/Desktop/myket-fa/`, is refreshed by its `regenerate.sh`
+(captures, frames, icon, banner and listings).
 
 Never run `dart format` across all of `app/lib/main.dart`; it rewrites unrelated
 code and buries the real diff. Format only the files the change touched, or skip

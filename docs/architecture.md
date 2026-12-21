@@ -245,5 +245,4 @@ UI (Dart)
 
 - [`docs/coming_soon_algorithms.md`](coming_soon_algorithms.md) — الگوریتم پیشنهادی، طرح ماژول‌های C++، ورودی/خروجی، بررسی‌ها و چک‌لیست اتصال برای ۳۱ شناسهٔ رزروشده که اکنون پیاده‌سازی و آزموده شده‌اند. (انگلیسی)
 - [`docs/notebook-architecture.md`](notebook-architecture.md) — قرارداد دفترچه، نشست Dart، ترتیب اجرا، قواعد کهنه‌شدن، طرح حذف صفحهٔ حل هر چیز و مراحل بعدی. (انگلیسی)
-- [`docs/scanner/classical-plan.md`](scanner/classical-plan.md) — طرح تاریخی اسکنر کلاسیک، پیش از جایگزینی با بازشناس عصبی. (انگلیسی)
 - [`scanner/README.md`](../scanner/README.md) — وضعیت، دقت، قرارداد خروجی، دستورهای ساخت و آزمون.

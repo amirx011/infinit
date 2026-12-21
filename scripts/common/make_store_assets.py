@@ -52,7 +52,7 @@ SCREEN_TOP = 252
 CAPTION_SIZE = 50
 CAPTION_LINES = 2
 
-CAPTIONS = STORE / "captions.json"
+CAPTIONS = ROOT / "scripts" / "common" / "store_captions.json"
 
 
 def _load_groups() -> list[dict]:
