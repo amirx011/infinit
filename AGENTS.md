@@ -1,6 +1,6 @@
 # Agent instructions — infinit
 
-1. `~/.agents/skills/infinit-lab-skill/SKILL.md` — the engineering contract, build/test
+1. `~/.agents/skills/infinit-skill/SKILL.md` — the engineering contract, build/test
    commands and hard rules. Load the matching `references/` file when the task touches it.
 2. `docs/infinit-docs/` — archive: casebook, scanner contract, screenshot pipeline.
 

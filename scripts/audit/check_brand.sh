@@ -12,9 +12,6 @@ while IFS= read -r hit; do
   [[ -n "$hit" ]] || continue
   file="${hit%%:*}"
   rest="${hit#*:}"
-  if [[ "$file" == "AGENTS.md" && "$rest" == *"infinit-lab-skill"* ]]; then
-    continue
-  fi
   if [[ "$file" == "docs/store/upload.md" && "$rest" == *"CN=Infinit Lab"* ]]; then
     continue
   fi
