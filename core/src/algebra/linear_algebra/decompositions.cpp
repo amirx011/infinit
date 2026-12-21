@@ -41,15 +41,30 @@ CMat multiplyComplex(const CMat& A, const CMat& B) {
 // from the same integer polynomial the exact path factors, so a rational root
 // is found to rounding error and an irrational or complex root is found
 // directly.
-std::vector<std::complex<double>> charPolyRoots(const Poly& ch) {
+std::vector<std::complex<double>> charPolyRoots(const Poly& ch, bool* converged) {
     const int n = ch.deg();
+    if (converged) *converged = false;
+    if (n <= 0) {
+        if (converged) *converged = true;
+        return {};
+    }
+    const double lead = ch.c[n].toDouble();
+    if (!std::isfinite(lead) || lead == 0.0) return {};
     std::vector<std::complex<double>> coeff(n + 1);
-    for (int i = 0; i <= n; ++i)
-        coeff[n - i] = std::complex<double>(ch.c[i].toDouble(), 0.0);
-    std::vector<std::complex<double>> roots(n);
-    const double radius = 1.0 + 0.5 * std::fabs(coeff[0].real());
+    double maxRoot = 0.0;
+    for (int i = 0; i < n; ++i) {
+        const double ci = ch.c[i].toDouble() / lead;
+        if (!std::isfinite(ci)) return {};
+        coeff[n - i] = std::complex<double>(ci, 0.0);
+        // Fujiwara bound: |root| <= 2 max_i |c_i / c_n|^(1/(n-i)).
+        maxRoot = std::max(maxRoot, std::pow(std::fabs(ci), 1.0 / (n - i)));
+    }
+    coeff[0] = {1.0, 0.0};
+    const double radius = std::max(1.0, 2.0 * maxRoot);
+    if (!std::isfinite(radius)) return {};
     // M_PI is a POSIX extension that MSVC does not define.
     const double pi = std::acos(-1.0);
+    std::vector<std::complex<double>> roots(n);
     for (int k = 0; k < n; ++k)
         roots[k] = std::polar(radius, 2.0 * pi * k / n + 0.4);
     auto eval = [&](std::complex<double> z) {
@@ -57,6 +72,8 @@ std::vector<std::complex<double>> charPolyRoots(const Poly& ch) {
         for (const auto& c : coeff) sum = sum * z + c;
         return sum;
     };
+    const double tol = 1e-12 * std::max(1.0, radius);
+    bool ok = false;
     for (int iter = 0; iter < 5000; ++iter) {
         double maxDelta = 0.0;
         for (int k = 0; k < n; ++k) {
@@ -65,11 +82,18 @@ std::vector<std::complex<double>> charPolyRoots(const Poly& ch) {
                 if (j != k) den *= (roots[k] - roots[j]);
             if (std::abs(den) < 1e-300) continue;
             const std::complex<double> delta = eval(roots[k]) / den;
+            if (!std::isfinite(delta.real()) || !std::isfinite(delta.imag()))
+                return roots;
             roots[k] -= delta;
             maxDelta = std::max(maxDelta, std::abs(delta));
         }
-        if (maxDelta < 1e-14) break;
+        if (!std::isfinite(maxDelta)) return roots;
+        if (maxDelta < tol) {
+            ok = true;
+            break;
+        }
     }
+    if (converged) *converged = ok;
     return roots;
 }
 
@@ -139,44 +163,60 @@ Diagonalization numericDiagonalize(const SMat& A, const Poly& ch) {
     Diagonalization out;
     const int n = (int)A.size();
     CMat C(n, std::vector<std::complex<double>>(n, 0.0));
+    double matScale = 0.0;
     for (int i = 0; i < n; ++i)
         for (int j = 0; j < n; ++j) {
             bool ok = false;
             const double v = evalReal(A[i][j], {}, &ok);
-            if (!ok) {
+            if (!ok || !std::isfinite(v)) {
                 out.code = "linalg_numeric_required";
                 return out;
             }
             C[i][j] = std::complex<double>(v, 0.0);
+            matScale = std::max(matScale, std::fabs(v));
         }
-    const std::vector<std::complex<double>> roots = charPolyRoots(ch);
+    matScale = std::max(matScale, 1e-300);
+    bool rootsConverged = false;
+    const std::vector<std::complex<double>> roots =
+        charPolyRoots(ch, &rootsConverged);
+    if (!rootsConverged) {
+        out.code = "linalg_eigenvalues_unavailable";
+        return out;
+    }
     std::vector<std::complex<double>> distinct;
+    std::vector<std::complex<double>> sums;
     std::vector<int> multiplicity;
     for (const auto& root : roots) {
         bool found = false;
         for (size_t k = 0; k < distinct.size(); ++k) {
-            if (std::abs(root - distinct[k]) <
-                1e-6 * std::max(1.0, std::abs(root))) {
+            const double tol =
+                1e-6 * std::max({std::abs(root), std::abs(distinct[k]),
+                                 1e-12 * matScale});
+            if (std::abs(root - distinct[k]) <= tol) {
                 ++multiplicity[k];
+                sums[k] += root;
+                distinct[k] = sums[k] / (double)multiplicity[k];
                 found = true;
                 break;
             }
         }
         if (!found) {
             distinct.push_back(root);
+            sums.push_back(root);
             multiplicity.push_back(1);
         }
     }
 
     std::vector<std::vector<std::complex<double>>> columns;
     std::vector<std::complex<double>> values;
+    const double rrefTol = 1e-9 * matScale;
     for (size_t k = 0; k < distinct.size(); ++k) {
         const std::complex<double> lambda = distinct[k];
         CMat B = C;
         for (int i = 0; i < n; ++i) B[i][i] -= lambda;
         std::vector<int> pivots;
         CMat R;
-        const int rank = complexRref(B, 1e-8, pivots, R);
+        const int rank = complexRref(B, rrefTol, pivots, R);
         const int nullity = n - rank;
         if (nullity < multiplicity[k]) {
             out.code = "linalg_not_diagonalizable";
@@ -216,7 +256,7 @@ Diagonalization numericDiagonalize(const SMat& A, const Poly& ch) {
     CMat D(n, std::vector<std::complex<double>>(n, 0.0));
     for (int i = 0; i < n; ++i) D[i][i] = values[i];
     CMat Pinv;
-    if (!complexInverse(P, Pinv, 1e-10)) {
+    if (!complexInverse(P, Pinv, 1e-10 * matScale)) {
         out.code = "linalg_not_diagonalizable";
         return out;
     }
@@ -226,7 +266,7 @@ Diagonalization numericDiagonalize(const SMat& A, const Poly& ch) {
     for (int i = 0; i < n; ++i)
         for (int j = 0; j < n; ++j)
             maxDiff = std::max(maxDiff, std::abs(AP[i][j] - PD[i][j]));
-    if (maxDiff > 1e-6) {
+    if (!std::isfinite(maxDiff) || maxDiff > 1e-6 * matScale) {
         out.code = "linalg_not_diagonalizable";
         return out;
     }
@@ -294,8 +334,7 @@ Diagonalization diagonalizeMatrix(const SMat& A) {
     std::vector<Ex> values;
     for (const Factor& f : factors) {
         if (f.p.deg() != 1) return numericDiagonalize(A, ch);
-        const Rational root =
-            Rational(-f.p.c[0].n, f.p.c[0].d) / f.p.c[1];
+        const Rational root = (-f.p.c[0]) / f.p.c[1];
         SMat B(n, std::vector<Ex>(n, Num(0)));
         for (int i = 0; i < n; ++i)
             for (int j = 0; j < n; ++j)
@@ -525,12 +564,19 @@ Result linalgPower(const TopicRequest& req) {
             powerCheck = true;
             for (int i = 0; i < n && powerCheck; ++i)
                 for (int j = 0; j < n && powerCheck; ++j) {
+                    if (!std::isfinite(V[i][j].real()) ||
+                        !std::isfinite(V[i][j].imag())) {
+                        powerCheck = false;
+                        break;
+                    }
                     bool ok = false;
                     const double want = evalReal(direct[i][j], {}, &ok);
+                    const double scale =
+                        std::max({1e-300, std::fabs(want),
+                                  std::abs(V[i][j])});
                     if (!ok ||
-                        std::fabs(V[i][j].real() - want) >
-                            1e-6 * std::max(1.0, std::fabs(want)) ||
-                        std::fabs(V[i][j].imag()) > 1e-6)
+                        std::fabs(V[i][j].real() - want) > 1e-6 * scale ||
+                        std::fabs(V[i][j].imag()) > 1e-6 * scale)
                         powerCheck = false;
                 }
         } else {
@@ -572,6 +618,10 @@ Result linalgSolve(const TopicRequest& req) {
     }
     const int m = (int)A.size();
     const int n = (int)A.front().size();
+    if (method != "gauss" && method != "cramer") {
+        failCode(r, "linalg_bad_method");
+        return r;
+    }
 
     addStep(r, "step.title.write_the_augmented_matrix",
             Sym("A = " + matText(A) + ",  b = " + vectorText(b)),
@@ -585,7 +635,7 @@ Result linalgSolve(const TopicRequest& req) {
         const Determinant d = determinantByElimination(A);
         addStep(r, "step.title.compute_the_determinant",
                 Sym("det(A) = " + plain(d.value)));
-        if (!d.value->isZero()) {
+        if (!isProvablyZero(d.value)) {
             needGauss = false;
             if (hasSymbols(d.value))
                 r.assumptions.push_back("assumption.generic_symbolic_pivots");
@@ -632,8 +682,8 @@ Result linalgSolve(const TopicRequest& req) {
         for (int i = 0; i < m; ++i) {
             bool zeroCoeffs = true;
             for (int j = 0; j < n; ++j)
-                if (!zeroFast(g.m[i][j])) zeroCoeffs = false;
-            if (zeroCoeffs && !zeroFast(g.m[i][n])) badRow = i;
+                if (!isProvablyZero(g.m[i][j])) zeroCoeffs = false;
+            if (zeroCoeffs && !isProvablyZero(g.m[i][n])) badRow = i;
         }
         if (badRow >= 0) {
             addStep(r, "step.title.back_substitution",
@@ -719,10 +769,10 @@ Result linalgSolve(const TopicRequest& req) {
 Ex approxEx(double v) {
     if (std::isnan(v)) return Sym("nan");
     if (!std::isfinite(v)) return Sym(v < 0 ? "-inf" : "inf");
-    if (std::fabs(v) < 1e-12) return Num(0);
+    if (v == 0.0) return Num(0);
     const Rational q = Rational::fromDouble(v, 10000);
     if (q.d != 0 &&
-        std::fabs(q.toDouble() - v) <= 1e-9 * std::max(1.0, std::fabs(v))) {
+        std::fabs(q.toDouble() - v) <= 1e-9 * std::fabs(v)) {
         return Num(q);
     }
     // Keep the value numeric (a rational under a decimal display wrapper) so
@@ -739,10 +789,12 @@ SMat approxMatrix(const std::vector<std::vector<double>>& A) {
 }
 
 std::string complexText(double re, double im, int digits) {
-    if (std::fabs(im) < 1e-10) return numStr(re, digits);
-    if (std::fabs(re) < 1e-10) return numStr(im, digits) + "i";
-    return numStr(re, digits) + (im < 0 ? " - " : " + ") +
-           numStr(std::fabs(im), digits) + "i";
+    const double mag = std::max(std::fabs(re), std::fabs(im));
+    const double zeroTol = 1e-10 * mag;
+    if (std::fabs(im) <= zeroTol) return numStr(re, digits, mag);
+    if (std::fabs(re) <= zeroTol) return numStr(im, digits, mag) + "i";
+    return numStr(re, digits, mag) + (im < 0 ? " - " : " + ") +
+           numStr(std::fabs(im), digits, mag) + "i";
 }
 
 bool symmetricMatrix(const SMat& A) {
@@ -805,16 +857,20 @@ bool jacobiEigen(std::vector<std::vector<double>> A,
                  int maxSweeps) {
     const int n = (int)A.size();
     if (n == 0 || (int)A.front().size() != n) return false;
+    double scale = 0.0;
+    for (const auto& row : A)
+        for (double v : row) scale = std::max(scale, std::fabs(v));
+    const double ref = std::max(1e-300, scale);
     vectors.assign(n, std::vector<double>(n, 0.0));
     for (int i = 0; i < n; ++i) vectors[i][i] = 1.0;
     for (int sweep = 0; sweep < maxSweeps; ++sweep) {
         double off = 0.0;
         for (int i = 0; i < n; ++i)
             for (int j = i + 1; j < n; ++j) off += A[i][j] * A[i][j];
-        if (off < 1e-26) break;
+        if (off <= 1e-26 * ref * ref) break;
         for (int p = 0; p < n; ++p) {
             for (int q = p + 1; q < n; ++q) {
-                if (std::fabs(A[p][q]) < 1e-15) continue;
+                if (std::fabs(A[p][q]) <= 1e-15 * ref) continue;
                 const double theta =
                     (A[q][q] - A[p][p]) / (2.0 * A[p][q]);
                 const double sign = theta >= 0.0 ? 1.0 : -1.0;

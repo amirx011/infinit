@@ -33,7 +33,7 @@ std::string noteKeyFor(const std::string& titleKey);
 void addStep(Result& r, const std::string& titleKey, const Ex& math = nullptr,
              const std::string& noteKey = "", const std::string& params = "");
 
-std::string numStr(double v, int digits = 8);
+std::string numStr(double v, int digits = 8, double scale = 1.0);
 
 // ---------------------------------------------------------------- exact helpers
 size_t sizeOf(const Ex& e);
@@ -45,6 +45,8 @@ Ex tidy(const Ex& e);
 bool zeroFast(const Ex& e);
 
 bool zeroEx(const Ex& e);
+
+bool isProvablyZero(const Ex& e);
 
 size_t sizeOf(const Ex& e);
 
@@ -74,7 +76,7 @@ bool parseMatrixText(const std::string& raw, SMat& A, std::string& code,
                      int maxSize, int maxRows = 0);
 
 bool parseVectorText(const std::string& raw, std::vector<Ex>& v,
-                     std::string& code);
+                     std::string& code, int maxSize = 8);
 
 SMat identityMatrix(int n);
 
@@ -261,7 +263,8 @@ Ex complexToEx(const std::complex<double>& z);
 
 CMat multiplyComplex(const CMat& A, const CMat& B);
 
-std::vector<std::complex<double>> charPolyRoots(const Poly& ch);
+std::vector<std::complex<double>> charPolyRoots(const Poly& ch,
+                                                bool* converged = nullptr);
 
 int complexRref(CMat M, double tol, std::vector<int>& pivots, CMat& R);
 

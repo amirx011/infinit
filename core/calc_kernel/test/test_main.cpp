@@ -1,12 +1,16 @@
 // infinit — calc_kernel contract and accuracy tests.
 // SPDX-License-Identifier: Apache-2.0
 #include "calc_kernel/c_api.h"
+#include "calc_kernel/ir/math_ir.hpp"
 
+#include "kernel/internal.hpp"
 #include "kernel/json.hpp"
 #include "kernel/plugins.hpp"
+#include "kernel/wide_math.hpp"
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -48,6 +52,15 @@ static std::vector<std::string> strings(const Json& j, const std::string& key) {
             if (item.isString()) out.push_back(item.text);
     }
     return out;
+}
+
+static bool hasRule(const Json& r, const std::string& rule) {
+    const Json* steps = r.get("steps");
+    if (!steps || !steps->isArray()) return false;
+    for (const auto& step : steps->array) {
+        if (step.str("rule_id") == rule) return true;
+    }
+    return false;
 }
 
 static void check(const Json& j, const std::string& expression,
@@ -912,6 +925,196 @@ int main() {
         Json r = eval("x - cos(x) = 0");
         expect(!flag(r, "closed_form"), "transcendental equation has no closed form");
         expect(!flag(r, "numeric_only"), "strict mode never reports numeric output");
+    }
+
+    // ------------------------------------------------------- CK-001
+    {
+        Json r = eval("[[1,2];[3,4]]");
+        expect(!flag(r, "ok") &&
+                   field(r, "diagnostic_code") == "calc.bad_expression",
+               "CK-001 a raw nested matrix is not a general expression");
+        r = eval("[[1,2];[3,4]]", "det");
+        check(r, "[[1,2];[3,4]] det", "-2",
+              "CK-001 explicit det accepts semicolon rows");
+        r = eval("[1,2],[3,4]", "det");
+        check(r, "[1,2],[3,4] det", "-2",
+              "CK-001 explicit det accepts comma-separated bracketed rows");
+        r = eval("[[1,2],]", "det");
+        expect(!flag(r, "ok") &&
+                   field(r, "diagnostic_code") == "calc.bad_expression",
+               "CK-001 trailing comma is rejected instead of silently ignored");
+        r = eval("det([[1,2],])");
+        expect(field(r, "diagnostic_code") == "calc.unsupported_form",
+               "CK-001 malformed det argument is an unsupported form");
+        r = eval("det([[1,2],[3,4]])");
+        check(r, "det([[1,2],[3,4]])", "-2",
+              "CK-001 nested matrix determinant still works");
+        expect(hasRule(r, "matrix.det"),
+               "CK-001 determinant records its proof step");
+    }
+
+    // ------------------------------------------------------- CK-002
+    {
+        Json r = eval("DET([[1,2],[3,4]])");
+        expect(flag(r, "ok") && field(r, "action") == "det",
+               "CK-002 action lookup is case-insensitive");
+        check(r, "DET([[1,2],[3,4]])", "-2",
+              "CK-002 upper-case determinant returns the value");
+        r = eval("[[1,2];[3,4]]", "det");
+        check(r, "[[1,2];[3,4]] det", "-2",
+              "CK-002 requested action accepts a raw matrix argument");
+        r = eval("[[1,2],[3,4]]", "matrix");
+        expect(!flag(r, "ok") &&
+                   field(r, "diagnostic_code") == "calc.unsupported_form",
+               "CK-002 bare matrix action refuses a raw matrix");
+        r = eval("[[1,2],[3,4]]", "auto");
+        expect(field(r, "diagnostic_code") == "calc.bad_expression",
+               "CK-002 auto action refuses a raw matrix");
+        r = eval("det([[1,2],[3,4]])", "inverse");
+        expect(!flag(r, "closed_form") &&
+                   field(r, "diagnostic_code") == "matrix.action_mismatch",
+               "CK-002 call and requested action mismatch is reported");
+        expect(field(r, "result_expr").empty(),
+               "CK-002 an action mismatch emits no value");
+    }
+
+    // ------------------------------------------------------- CK-003
+    {
+        Json r = eval("solve_system([x <= 1],[x])");
+        expect(!flag(r, "closed_form") &&
+                   field(r, "diagnostic_code") ==
+                       "matrix.nonlinear_or_inconsistent_system",
+               "CK-003 an inequality is refused instead of solved as equality");
+        r = eval("solve_system([x+y=1, x-y=1],[x,y])");
+        check(r, "solve_system([x+y=1, x-y=1],[x,y])", "x=1, y=0",
+              "CK-003 an ordinary linear system still solves");
+        expect(hasRule(r, "matrix.solve_system"),
+               "CK-003 linear system records its proof step");
+    }
+
+    // ------------------------------------------------------- CK-004
+    {
+        Json r = eval("eigenvalues([[1,2],[3,4]])");
+        check(r, "eigenvalues([[1,2],[3,4]])",
+              "{(-sqrt(33) + 5)/2,(sqrt(33) + 5)/2}",
+              "CK-004 eigenvalues lists both radical roots");
+        const Json* ir = r.get("result_ir");
+        expect(ir && field(*ir, "kind") == "list" &&
+                   ir->get("args") && ir->get("args")->isArray() &&
+                   ir->get("args")->array.size() == 2,
+               "CK-004 result_ir is the full two-element list");
+        expect(hasRule(r, "matrix.eigenvalues"),
+               "CK-004 eigenvalues records its proof step");
+        r = eval("eigenvalues([[0,0,1],[1,0,0],[0,1,0]])");
+        expect(!flag(r, "closed_form") &&
+                   field(r, "diagnostic_code") ==
+                       "matrix.eigenvalues_unavailable",
+               "CK-004 complex 3x3 eigenvalues are reported, not dropped");
+        r = eval("eigenvalues([[0,-1],[1,0]])");
+        expect(field(r, "diagnostic_code") ==
+                   "matrix.eigenvalues_unavailable",
+               "CK-004 purely imaginary eigenvalues are reported, not dropped");
+    }
+
+    // ------------------------------------------------------- CK-005
+    {
+        const char* names[] = {
+            "inverse",     "transpose",      "trace",          "eigenvalues",
+            "multiply",    "product_matrix", "matrix_add",     "add_matrices",
+            "matrix_subtract", "subtract_matrices", "matrix_scale",
+            "scale_matrix", "matrix_scalar", "solve_system"};
+        calc_kernel::SessionEnv env;
+        for (const char* name : names) env.variables[name] = "99";
+        for (const char* name : names) {
+            const std::string expr = std::string(name) + "(x)";
+            expect(calc_kernel::expandSessionEnv(expr, env) == expr,
+                   std::string("CK-005 session variable does not shadow ") +
+                       name);
+        }
+    }
+
+    // ------------------------------------------------------- CK-006
+    {
+#if defined(__SIZEOF_INT128__)
+        using calc_kernel::detail::Wide;
+        const Wide minWide = -std::numeric_limits<Wide>::max() - 1;
+        const unsigned __int128 magnitude =
+            static_cast<unsigned __int128>(1) << 127;
+        expect(calc_kernel::detail::absWide(minWide) == magnitude,
+               "CK-006 absWide(INT128_MIN) does not overflow");
+        expect(calc_kernel::detail::gcdWide(minWide, 0) == magnitude,
+               "CK-006 gcdWide(INT128_MIN, 0) returns the unsigned magnitude");
+        expect(calc_kernel::detail::gcdWide(-12, 8) == 4,
+               "CK-006 gcdWide handles ordinary negative inputs");
+#endif
+        Json r = eval("solve(x^2 - 9223372036854775807 = 0, x)");
+        expect(!flag(r, "closed_form") &&
+                   field(r, "diagnostic_code") == "integer_overflow",
+               "CK-006 OverflowError maps to integer_overflow");
+        expect(hasRule(r, "integer_overflow"),
+               "CK-006 overflow records its proof step");
+    }
+
+    // ------------------------------------------------------- CK-007
+    {
+        Json r = eval("det([a,0;0,1])", "auto", "strict_exact", "a");
+        check(r, "det([a,0;0,1]) with x=a", "a",
+              "CK-007 matrix cells parse with the requested variable");
+        r = eval("det([x,0;0,1])", "auto", "strict_exact", "a");
+        check(r, "det([x,0;0,1]) with x=a", "x",
+              "CK-007 a non-variable symbol stays symbolic");
+        r = eval("matrix_scale(1,2;3,4, 2)");
+        check(r, "matrix_scale(1,2;3,4, 2)", "[[2,4],[6,8]]",
+              "CK-007 matrix_scale accepts a comma before the scalar");
+        expect(hasRule(r, "matrix.scale"),
+               "CK-007 matrix_scale records its proof step");
+
+        const calc_kernel::IRPtr rref = calc_kernel::irCall(
+            "rref", {calc_kernel::irSymbol("A")});
+        expect(calc_kernel::irToLatex(rref) ==
+                   "\\operatorname{rref}\\left(A\\right)",
+               "CK-007 rref LaTeX uses operatorname");
+        const ode::Ex list = calc_kernel::detail::exprFromIR(
+            calc_kernel::irList({calc_kernel::irNumber("1"),
+                                 calc_kernel::irSymbol("x")}));
+        expect(list && list->isFunc("List") && list->args.size() == 2,
+               "CK-007 exprFromIR handles IRKind::List");
+
+        r = eval("det([[1,2],[3,4]])");
+        expect(hasRule(r, "matrix.det"), "CK-007 det records its step");
+        r = eval("inverse([[1,2],[3,4]])");
+        expect(hasRule(r, "matrix.inverse"),
+               "CK-007 inverse records its step");
+        r = eval("rank([[1,2],[3,4]])");
+        expect(hasRule(r, "matrix.rank"), "CK-007 rank records its step");
+        r = eval("transpose([[1,2],[3,4]])");
+        expect(hasRule(r, "matrix.transpose"),
+               "CK-007 transpose records its step");
+        r = eval("multiply([[1,2],[3,4]], [[1,0],[0,1]])");
+        expect(hasRule(r, "matrix.multiply"),
+               "CK-007 multiply records its step");
+    }
+
+    // ------------------------------------------------ POLY-LA-001 (calc)
+    {
+        Json r = eval("factor(x^2 - 9223372036854775807)");
+        check(r, "factor(x^2 - 9223372036854775807)",
+              "x^2 - 9223372036854775807",
+              "POLY-LA-001 INT64_MAX coefficient factors without UB");
+        expect(flag(r, "closed_form") && hasRule(r, "poly.factor"),
+               "POLY-LA-001 factor result is closed form");
+        r = eval("factor(1/999999999999999999*x^2 + 1)");
+        check(r, "factor(1/999999999999999999*x^2 + 1)",
+              "1/999999999999999999*(x^2 + 999999999999999999)",
+              "POLY-LA-001 rational leading coefficient is cleared");
+        r = eval("factor(8999999999999999999*x + 1)");
+        check(r, "factor(8999999999999999999*x + 1)",
+              "8999999999999999999*(x + 1/8999999999999999999)",
+              "POLY-LA-001 19-digit leading coefficient factors");
+        r = eval("factor(x^2 - 9223372036854775808)");
+        expect(!flag(r, "ok") &&
+                   field(r, "diagnostic_code") == "calc.unsupported_form",
+               "POLY-LA-001 INT64_MIN coefficient is refused cleanly");
     }
 
     std::cout << (checks - failures) << "/" << checks << " checks passed\n";

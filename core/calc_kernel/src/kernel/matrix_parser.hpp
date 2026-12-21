@@ -28,6 +28,43 @@ inline std::string trimMatrixWs(const std::string& s) {
     return s.substr(a, b - a + 1);
 }
 
+inline bool matrixDelimitersBalanced(const std::string& s) {
+    int paren = 0, bracket = 0, brace = 0;
+    for (char c : s) {
+        if (c == '(') ++paren;
+        else if (c == ')') {
+            if (--paren < 0) return false;
+        } else if (c == '[') ++bracket;
+        else if (c == ']') {
+            if (--bracket < 0) return false;
+        } else if (c == '{') ++brace;
+        else if (c == '}') {
+            if (--brace < 0) return false;
+        }
+    }
+    return paren == 0 && bracket == 0 && brace == 0;
+}
+
+inline bool outerPairWrapsWhole(const std::string& s) {
+    if (s.size() < 2 || s.front() != '[' || s.back() != ']') return false;
+    int depth = 0;
+    int paren = 0, brace = 0;
+    for (size_t i = 0; i < s.size(); ++i) {
+        const char c = s[i];
+        if (c == '(') ++paren;
+        else if (c == ')') --paren;
+        else if (c == '{') ++brace;
+        else if (c == '}') --brace;
+        else if (c == '[') ++depth;
+        else if (c == ']') {
+            if (--depth < 0) return false;
+            if (depth == 0 && i + 1 != s.size()) return false;
+        }
+        if (paren < 0 || brace < 0) return false;
+    }
+    return depth == 0 && paren == 0 && brace == 0;
+}
+
 // Splits on `delim` at bracket depth zero.
 inline std::vector<std::string> splitMatrixTopLevel(const std::string& s, char delim) {
     std::vector<std::string> parts;
@@ -52,7 +89,8 @@ inline std::vector<std::string> splitMatrixTopLevel(const std::string& s, char d
 }
 
 inline bool matrixRowIsBracketed(const std::string& row) {
-    return row.size() >= 2 && row.front() == '[' && row.back() == ']';
+    return row.size() >= 2 && row.front() == '[' && row.back() == ']' &&
+           outerPairWrapsWhole(row);
 }
 
 inline ParsedMatrix parseUnifiedMatrix(const std::string& raw) {
@@ -62,24 +100,32 @@ inline ParsedMatrix parseUnifiedMatrix(const std::string& raw) {
         res.error = "empty matrix";
         return res;
     }
+    if (!matrixDelimitersBalanced(s)) {
+        res.error = "unbalanced delimiters";
+        return res;
+    }
 
-    // Strip one outer bracket pair: [[1,2],[3,4]] or [1,2;3,4].
-    if (s.front() == '[' && s.back() == ']') {
+    // Strip one outer bracket pair only when it wraps the whole matrix:
+    // [[1,2],[3,4]] or [1,2;3,4], never [1,2],[3,4].
+    if (outerPairWrapsWhole(s)) {
         s = trimMatrixWs(s.substr(1, s.size() - 2));
     }
     if (s.empty()) {
         res.error = "empty matrix";
         return res;
     }
+    if (!matrixDelimitersBalanced(s)) {
+        res.error = "unbalanced delimiters";
+        return res;
+    }
 
     std::vector<std::string> rowTokens;
     const std::vector<std::string> semicolonRows = splitMatrixTopLevel(s, ';');
-    if (s.front() == '[') {
+    if (semicolonRows.size() > 1) {
+        rowTokens = semicolonRows;
+    } else if (s.front() == '[') {
         // Nested rows: every top-level comma separates one [...] row.
         rowTokens = splitMatrixTopLevel(s, ',');
-    } else if (semicolonRows.size() > 1) {
-        // Semicolon rows, with or without an outer bracket.
-        rowTokens = semicolonRows;
     } else {
         // A single flat row.
         rowTokens = {s};
@@ -87,7 +133,10 @@ inline ParsedMatrix parseUnifiedMatrix(const std::string& raw) {
 
     size_t expectedCols = 0;
     for (std::string rowText : rowTokens) {
-        if (rowText.empty()) continue;
+        if (rowText.empty()) {
+            res.error = "empty matrix row";
+            return res;
+        }
         if (matrixRowIsBracketed(rowText))
             rowText = trimMatrixWs(rowText.substr(1, rowText.size() - 2));
         if (rowText.empty()) {

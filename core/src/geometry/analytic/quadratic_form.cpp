@@ -114,9 +114,9 @@ Result geomQuadraticFormTopicImpl(const TopicRequest& req) {
             if (ok) numericEigen = numericEigen3d(m);
         }
         if (numericEigen.size() == static_cast<size_t>(n)) {
-            double scale = 1.0;
+            double scale = 0.0;
             for (double v : numericEigen) scale = std::max(scale, std::abs(v));
-            const double tol = 1e-9 * scale;
+            const double tol = 1e-9 * std::max(scale, 1e-300);
             positive = negative = zero = 0;
             for (double v : numericEigen) {
                 if (v > tol) ++positive;
@@ -132,9 +132,9 @@ Result geomQuadraticFormTopicImpl(const TopicRequest& req) {
         if (positive == n) definiteness = "positive definite";
         else if (negative == n) definiteness = "negative definite";
         else if (positive > 0 && negative > 0) definiteness = "indefinite";
-        else if (positive == n - 1 && zero == 1)
+        else if (positive > 0 && zero > 0)
             definiteness = "positive semidefinite";
-        else if (negative == n - 1 && zero == 1)
+        else if (negative > 0 && zero > 0)
             definiteness = "negative semidefinite";
         else if (zero == n) definiteness = "zero form";
     }

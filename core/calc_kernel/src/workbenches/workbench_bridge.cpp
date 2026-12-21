@@ -2,15 +2,19 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "kernel/plugins.hpp"
 
+#include "kernel/action_registry.hpp"
 #include "kernel/internal.hpp"
 #include "kernel/matrix_parser.hpp"
 #include "kernel/plugin_util.hpp"
+#include "kernel/wide_math.hpp"
 
 #include "calc_kernel/core/plugin.hpp"
 #include "foundation/model/solver.hpp"
+#include "foundation/numeric/numeric.hpp"
 #include "workbenches/topics.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
@@ -22,7 +26,8 @@ using detail::Ex;
 
 using Matrix = std::vector<std::vector<Ex>>;
 
-bool parseMatrix(const std::string& text, Matrix* out) {
+bool parseMatrix(const std::string& text, Matrix* out,
+                 const std::string& variable = "x") {
     ParsedMatrix parsed = parseUnifiedMatrix(text);
     if (!parsed.ok) return false;
     out->clear();
@@ -30,8 +35,8 @@ bool parseMatrix(const std::string& text, Matrix* out) {
         std::vector<Ex> row;
         row.reserve(rowText.size());
         for (const auto& cell : rowText) {
-            detail::ParsedInput p = detail::parseInput(cell, "x");
-            if (!p.ok) return false;
+            detail::ParsedInput p = detail::parseInput(cell, variable);
+            if (!p.ok || !p.expr || p.is_relation || p.is_call) return false;
             row.push_back(p.expr);
         }
         out->push_back(std::move(row));
@@ -46,13 +51,14 @@ bool parseMatrix(const std::string& text, Matrix* out) {
 // A single matrix may arrive split by the call parser when the user writes
 // det(1,2;3,4): every top-level comma became a separate argument.  Joining
 // them back with commas restores the intended text.
-bool parseSingleMatrix(const std::vector<std::string>& args, Matrix* out) {
+bool parseSingleMatrix(const std::vector<std::string>& args, Matrix* out,
+                       const std::string& variable = "x") {
     std::string joined;
     for (size_t i = 0; i < args.size(); ++i) {
         if (i) joined += ",";
         joined += detail::trim(args[i]);
     }
-    return parseMatrix(joined, out);
+    return parseMatrix(joined, out, variable);
 }
 
 Ex exactQuotient(const Ex& numerator, const Ex& denominator) {
@@ -61,7 +67,9 @@ Ex exactQuotient(const Ex& numerator, const Ex& denominator) {
 }
 
 #if defined(__SIZEOF_INT128__)
-using Wide = __int128;
+using detail::absWide;
+using detail::gcdWide;
+using detail::Wide;
 
 // A rational matrix is scaled row by row to an integer matrix before Bareiss.
 // The bare expression tree is exact but a Rational coefficient is an int64
@@ -93,16 +101,8 @@ bool wideAdd(Wide a, Wide b, Wide* out) {
     return !__builtin_add_overflow(a, b, out);
 }
 
-Wide gcdWide(Wide a, Wide b) {
-    if (a < 0) a = -a;
-    if (b < 0) b = -b;
-    while (b != 0) {
-        const Wide t = a % b;
-        a = b;
-        b = t;
-    }
-    return a;
-}
+constexpr unsigned __int128 kMaxWide =
+    static_cast<unsigned __int128>(std::numeric_limits<Wide>::max());
 
 bool rationalDet(const Matrix& A, Ex* out) {
     const size_t n = A.size();
@@ -114,7 +114,9 @@ bool rationalDet(const Matrix& A, Ex* out) {
     for (size_t i = 0; i < n; ++i) {
         for (const auto& r : R[i]) {
             const Wide d = r.d;
-            const Wide factor = scale[i] / gcdWide(scale[i], d);
+            const unsigned __int128 g = gcdWide(scale[i], d);
+            if (g > kMaxWide) return false;
+            const Wide factor = scale[i] / static_cast<Wide>(g);
             if (!wideMul(factor, d, &scale[i])) return false;
         }
     }
@@ -168,10 +170,12 @@ bool rationalDet(const Matrix& A, Ex* out) {
     for (Wide s : scale) {
         if (!wideMul(denominator, s, &denominator)) return false;
     }
-    const Wide g = gcdWide(determinant, denominator);
+    const unsigned __int128 g = gcdWide(determinant, denominator);
     if (g > 1) {
-        determinant /= g;
-        denominator /= g;
+        if (g > kMaxWide) return false;
+        const Wide divisor = static_cast<Wide>(g);
+        determinant /= divisor;
+        denominator /= divisor;
     }
     if (determinant <= (Wide)INT64_MIN || determinant > (Wide)INT64_MAX ||
         denominator <= 0 || denominator > (Wide)INT64_MAX) {
@@ -196,7 +200,9 @@ bool rationalRank(const Matrix& A, long long* out) {
         if (R[i].size() != cols) return false;
         Wide scale = 1;
         for (const auto& r : R[i]) {
-            const Wide factor = scale / gcdWide(scale, r.d);
+            const unsigned __int128 g = gcdWide(scale, r.d);
+            if (g > kMaxWide) return false;
+            const Wide factor = scale / static_cast<Wide>(g);
             if (!wideMul(factor, r.d, &scale)) return false;
         }
         for (size_t j = 0; j < cols; ++j) {
@@ -220,7 +226,7 @@ bool rationalRank(const Matrix& A, long long* out) {
         for (size_t i = rank + 1; i < rows; ++i) {
             const Wide q = M[i][col];
             if (q == 0) continue;
-            Wide divisor = 0;
+            unsigned __int128 divisor = 0;
             for (size_t j = col; j < cols; ++j) {
                 Wide left = 0;
                 Wide right = 0;
@@ -229,10 +235,12 @@ bool rationalRank(const Matrix& A, long long* out) {
                     !wideSub(left, right, &M[i][j])) {
                     return false;
                 }
-                divisor = gcdWide(divisor, M[i][j]);
+                divisor = gcdWide(static_cast<Wide>(divisor), M[i][j]);
             }
-            if (divisor > 1) {
-                for (size_t j = col; j < cols; ++j) M[i][j] /= divisor;
+            if (divisor > 1 && divisor <= kMaxWide) {
+                const Wide divisorSigned = static_cast<Wide>(divisor);
+                for (size_t j = col; j < cols; ++j)
+                    M[i][j] /= divisorSigned;
             }
         }
         ++rank;
@@ -472,12 +480,18 @@ bool eigenValues(const Matrix& A, std::vector<Ex>* roots) {
     if (roots->empty() && poly.deg() == 2) {
         *roots = ode::solveQuadraticExact(poly.c[2], poly.c[1], poly.c[0]);
     }
+    if (roots->size() != static_cast<size_t>(poly.deg())) {
+        roots->clear();
+        return false;
+    }
     if (roots->empty()) return false;
     // A deterministic order keeps the printed set stable across requests.
     auto numericKey = [](const Ex& e) {
-        const Ex s = detail::simplifyExact(e);
-        if (s && s->isNum()) return double(s->num.n) / double(s->num.d);
-        return 0.0;
+        bool ok = false;
+        const double v = ode::evalReal(e, {}, &ok);
+        return (ok && std::isfinite(v))
+                   ? v
+                   : std::numeric_limits<double>::infinity();
     };
     std::stable_sort(roots->begin(), roots->end(),
                      [&](const Ex& a, const Ex& b) {
@@ -520,7 +534,8 @@ bool solveLinearSystem(const std::vector<std::string>& equations,
     augmented.reserve(equations.size());
     for (const auto& text : equations) {
         detail::ParsedInput p = detail::parseInput(text, vars.front());
-        if (!p.ok) return false;
+        if (!p.ok || !p.expr || p.is_call) return false;
+        if (p.is_relation && p.relation != "=") return false;
         Ex expr = p.expr;
         std::vector<Ex> row;
         row.reserve(vars.size() + 1);
@@ -582,29 +597,71 @@ public:
     int priority() const override { return 20; }
 
     bool can_handle(const SolveRequest& req) const override {
-        return req.requested_action == "matrix" || req.requested_action == "ode" ||
-               req.requested_action == "pde" || req.requested_action == "rref" ||
-               req.requested_action == "trace" ||
-               req.requested_action == "eigenvalues" ||
-               req.requested_action == "matrix_add" ||
-               req.requested_action == "matrix_subtract" ||
-               req.requested_action == "matrix_scale" ||
-               req.requested_action == "solve_system";
+        const std::string action =
+            ActionRegistry::toLower(req.requested_action);
+        return action == "matrix" || action == "ode" || action == "pde" ||
+               action == "rref" || action == "trace" ||
+               action == "eigenvalues" || action == "det" ||
+               action == "inverse" || action == "rank" ||
+               action == "transpose" || action == "multiply" ||
+               action == "product_matrix" || action == "matrix_add" ||
+               action == "matrix_subtract" || action == "matrix_scale" ||
+               action == "solve_system";
     }
 
     SolveOutcome execute(const SolveRequest& req) const override {
         detail::ParsedInput p = detail::parseInput(req.expression, req.variable);
-        if (!p.ok) return {};
+        const std::string requested =
+            ActionRegistry::toLower(req.requested_action);
+        const auto isRawMatrixAction = [](const std::string& a) {
+            return a == "matrix" || a == "det" || a == "inverse" ||
+                   a == "rank" || a == "transpose" || a == "multiply" ||
+                   a == "product_matrix" || a == "rref" || a == "trace" ||
+                   a == "eigenvalues";
+        };
+        if (!p.ok) {
+            // A raw matrix ("[[1,2],[3,4]]" or "1,2;3,4") is not a general
+            // expression; an explicit matrix action accepts it as the argument.
+            if (!isRawMatrixAction(requested)) return {};
+            const ParsedMatrix raw = parseUnifiedMatrix(req.expression);
+            if (!raw.ok) return {};
+            for (const auto& row : raw.rows)
+                for (const auto& cell : row) {
+                    const detail::ParsedInput cp =
+                        detail::parseInput(cell, req.variable);
+                    if (!cp.ok || !cp.expr || cp.is_call || cp.is_relation)
+                        return {};
+                }
+        }
 
-        if (p.is_call && (p.call == "rref" || p.call == "trace" ||
-                          p.call == "eigenvalues")) {
-            if (p.call_args.empty()) return {};
+        const std::string call =
+            p.ok && p.is_call ? ActionRegistry::toLower(p.call) : requested;
+        const std::vector<std::string> callArgs =
+            (p.ok && p.is_call) ? p.call_args
+                                : std::vector<std::string>{req.expression};
+
+        if (p.ok && p.is_call && requested != "matrix" && requested != "auto") {
+            const auto callSpec = ActionRegistry::instance().lookup(p.call);
+            if (callSpec && callSpec->canonical != requested) {
+                SolveOutcome out;
+                out.handled = true;
+                out.closed_form = false;
+                out.numeric_only = false;
+                out.diagnostic_code = "matrix.action_mismatch";
+                out.result_ir = req.input_ir;
+                return out;
+            }
+        }
+        if (p.ok && !p.is_call && (call == "matrix" || call == "auto")) return {};
+
+        if (call == "rref" || call == "trace" || call == "eigenvalues") {
+            if (callArgs.empty()) return {};
             Matrix A;
-            if (!parseSingleMatrix(p.call_args, &A)) return {};
+            if (!parseSingleMatrix(callArgs, &A, req.variable)) return {};
             SolveOutcome out;
             out.handled = true;
             out.numeric_only = false;
-            if (p.call == "trace") {
+            if (call == "trace") {
                 Ex value = traceOf(A);
                 if (!value) {
                     out.closed_form = false;
@@ -615,7 +672,7 @@ public:
                 detail::addStep(done, "Trace", detail::latex(value), "matrix.trace");
                 return done;
             }
-            if (p.call == "rref") {
+            if (call == "rref") {
                 Matrix R = reduceRows(A);
                 out.closed_form = true;
                 out.result_expr = matrixText(R);
@@ -644,21 +701,20 @@ public:
             out.closed_form = true;
             out.result_expr = plainText;
             out.result_latex = text;
-            if (roots.empty()) {
-                out.result_ir = req.input_ir;
-            } else {
-                assignResultIR(out, detail::irFromExpr(roots.front()),
-                               req.input_ir);
-            }
+            std::vector<IRPtr> rootIr;
+            rootIr.reserve(roots.size());
+            for (const auto& root : roots)
+                rootIr.push_back(detail::irFromExpr(root));
+            assignResultIR(out, irList(std::move(rootIr)), req.input_ir);
             detail::addStep(out, "Characteristic polynomial", text,
                             "matrix.eigenvalues");
             return out;
         }
 
-        if (p.is_call && p.call == "solve_system") {
-            if (p.call_args.size() < 2) return {};
-            const std::vector<std::string> equations = listElements(p.call_args[0]);
-            std::vector<std::string> vars = listElements(p.call_args[1]);
+        if (call == "solve_system") {
+            if (callArgs.size() < 2) return {};
+            const std::vector<std::string> equations = listElements(callArgs[0]);
+            std::vector<std::string> vars = listElements(callArgs[1]);
             std::vector<Ex> solution;
             SolveOutcome out;
             out.handled = true;
@@ -689,35 +745,41 @@ public:
             return out;
         }
 
-        if (!p.is_call) return {};
-
-        const bool scaleCall = p.call == "matrix_scale" ||
-                               p.call == "scale_matrix" ||
-                               p.call == "matrix_scalar";
-        const bool subtractCall = p.call == "matrix_subtract" ||
-                                  p.call == "subtract_matrices";
-        if (p.call == "matrix_add" || p.call == "add_matrices" ||
-            p.call == "matrix_subtract" || p.call == "subtract_matrices" ||
+        const bool scaleCall = call == "matrix_scale" ||
+                               call == "scale_matrix" ||
+                               call == "matrix_scalar";
+        const bool subtractCall = call == "matrix_subtract" ||
+                                  call == "subtract_matrices";
+        if (call == "matrix_add" || call == "add_matrices" ||
+            call == "matrix_subtract" || call == "subtract_matrices" ||
             scaleCall) {
-            if (p.call_args.empty()) return {};
-            Matrix A;
-            if (!parseMatrix(p.call_args[0], &A)) return {};
+            if (callArgs.empty()) return {};
             SolveOutcome out;
             out.handled = true;
             out.numeric_only = false;
             Matrix C;
             std::string stepRule;
             if (scaleCall) {
-                if (p.call_args.size() < 2) return {};
+                if (callArgs.size() < 2) return {};
+                std::string matrixTextInput;
+                for (size_t i = 0; i + 1 < callArgs.size(); ++i) {
+                    if (i) matrixTextInput += ",";
+                    matrixTextInput += detail::trim(callArgs[i]);
+                }
+                Matrix A;
+                if (!parseMatrix(matrixTextInput, &A, req.variable)) return {};
                 detail::ParsedInput scalar =
-                    detail::parseInput(detail::trim(p.call_args[1]), "x");
-                if (!scalar.ok) return {};
+                    detail::parseInput(detail::trim(callArgs.back()), req.variable);
+                if (!scalar.ok || !scalar.expr || scalar.is_relation ||
+                    scalar.is_call)
+                    return {};
                 C = scaleMatrix(A, scalar.expr);
                 stepRule = "matrix.scale";
             } else {
-                if (p.call_args.size() < 2) return {};
-                Matrix B;
-                if (!parseMatrix(p.call_args[1], &B)) return {};
+                if (callArgs.size() < 2) return {};
+                Matrix A, B;
+                if (!parseMatrix(callArgs[0], &A, req.variable)) return {};
+                if (!parseMatrix(callArgs[1], &B, req.variable)) return {};
                 C = addMatrices(A, B, subtractCall);
                 stepRule = "matrix.add";
             }
@@ -734,23 +796,23 @@ public:
             return out;
         }
 
-        if (p.call == "det" || p.call == "inverse" || p.call == "rank" ||
-            p.call == "transpose" || p.call == "multiply" ||
-            p.call == "product_matrix") {
-            if (p.call_args.empty()) return {};
+        if (call == "det" || call == "inverse" || call == "rank" ||
+            call == "transpose" || call == "multiply" ||
+            call == "product_matrix") {
+            if (callArgs.empty()) return {};
             Matrix A;
-            if (p.call == "multiply" || p.call == "product_matrix") {
-                if (!parseMatrix(p.call_args[0], &A)) return {};
+            if (call == "multiply" || call == "product_matrix") {
+                if (!parseMatrix(callArgs[0], &A, req.variable)) return {};
             } else {
-                if (!parseSingleMatrix(p.call_args, &A)) return {};
+                if (!parseSingleMatrix(callArgs, &A, req.variable)) return {};
             }
             SolveOutcome out;
             out.handled = true;
             out.numeric_only = false;
-            if (p.call == "multiply" || p.call == "product_matrix") {
-                if (p.call_args.size() < 2) return {};
+            if (call == "multiply" || call == "product_matrix") {
+                if (callArgs.size() < 2) return {};
                 Matrix B;
-                if (!parseMatrix(p.call_args[1], &B)) return {};
+                if (!parseMatrix(callArgs[1], &B, req.variable)) return {};
                 Matrix C = multiply(A, B);
                 if (C.empty()) {
                     out.closed_form = false;
@@ -761,28 +823,37 @@ public:
                 out.result_expr = matrixText(C);
                 out.result_latex = irToLatex(matrixIR(C));
                 assignResultIR(out, matrixIR(C), req.input_ir);
+                detail::addStep(out, "Matrix product", out.result_latex,
+                                "matrix.multiply");
                 return out;
             }
-            if (p.call == "transpose") {
+            if (call == "transpose") {
                 Matrix T = transpose(A);
                 out.closed_form = true;
                 out.result_expr = matrixText(T);
                 out.result_latex = irToLatex(matrixIR(T));
                 assignResultIR(out, matrixIR(T), req.input_ir);
+                detail::addStep(out, "Transpose", out.result_latex,
+                                "matrix.transpose");
                 return out;
             }
-            if (p.call == "rank") {
+            if (call == "rank") {
                 Ex r = rankOf(A);
-                return detail::outcomeFor(req, r);
+                SolveOutcome done = detail::outcomeFor(req, r);
+                detail::addStep(done, "Rank", done.result_latex, "matrix.rank");
+                return done;
             }
-            if (p.call == "det") {
+            if (call == "det") {
                 Ex d = determinant(A);
                 if (!d) {
                     out.closed_form = false;
                     out.diagnostic_code = "matrix.not_square";
                     return out;
                 }
-                return detail::outcomeFor(req, d);
+                SolveOutcome done = detail::outcomeFor(req, d);
+                detail::addStep(done, "Determinant", done.result_latex,
+                                "matrix.det");
+                return done;
             }
             Matrix inv;
             if (!invert(A, &inv)) {
@@ -796,18 +867,20 @@ public:
             out.result_expr = matrixText(inv);
             out.result_latex = irToLatex(matrixIR(inv));
             assignResultIR(out, matrixIR(inv), req.input_ir);
+            detail::addStep(out, "Matrix inverse", out.result_latex,
+                            "matrix.inverse");
             return out;
         }
 
-        if (p.call == "ode" || p.call == "dsolve" || p.call == "pde") {
-            if (p.call_args.empty()) return {};
+        if (call == "ode" || call == "dsolve" || call == "pde") {
+            if (callArgs.empty()) return {};
             std::string callText;
-            for (size_t i = 0; i < p.call_args.size(); ++i) {
+            for (size_t i = 0; i < callArgs.size(); ++i) {
                 if (i) callText += ", ";
-                callText += detail::trim(p.call_args[i]);
+                callText += detail::trim(callArgs[i]);
             }
             ode::Result r;
-            if (p.call == "pde") {
+            if (call == "pde") {
                 r = ode::solvePDE(callText, "en");
             } else {
                 ode::OdeOptions options;

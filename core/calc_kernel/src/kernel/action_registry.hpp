@@ -116,12 +116,12 @@ private:
         r.add({"taylor", "maclaurin"}, "calculus");
         r.add({"subs"}, "calculus");
         r.add({"evalf"}, "calculus", /*numeric_allowed=*/true);
-        // Matrices and linear algebra.  The requested action is normalised to
-        // "matrix" so the workbench plugin needs one comparison.
-        r.add({"matrix", "det", "inverse", "rank", "transpose", "multiply",
-               "product_matrix"},
-              "workbench_bridge");
-        r.group({"rref", "trace", "eigenvalues"}, "workbench_bridge");
+        // Matrices and linear algebra.  Each operation keeps its canonical
+        // name so an explicit action and a call can be checked against each
+        // other; the workbench bridge owns all of them.
+        r.group({"matrix", "det", "inverse", "rank", "transpose", "multiply",
+                 "product_matrix", "rref", "trace", "eigenvalues"},
+                "workbench_bridge");
         r.add({"matrix_add", "add_matrices"}, "workbench_bridge");
         r.add({"matrix_subtract", "subtract_matrices"}, "workbench_bridge");
         r.add({"matrix_scale", "scale_matrix", "matrix_scalar"},

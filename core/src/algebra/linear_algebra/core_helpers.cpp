@@ -32,8 +32,12 @@ void addStep(Result& r, const std::string& titleKey, const Ex& math,
 
 // Zero-snapping threshold for this workbench; the formatter itself lives in
 // topic_common.hpp so the rule is stated once.
-std::string numStr(double v, int digits) {
-    return formatNumber(v, digits, 1e-13);
+std::string numStr(double v, int digits, double scale) {
+    // The zero-snapping threshold is relative to the caller's scale so that a
+    // genuinely tiny eigenvalue (1e-15 of a 1e-15 matrix) is not printed as 0,
+    // while rounding noise beside an order-one entry still snaps to zero.
+    const double ref = (scale > 0.0 && std::isfinite(scale)) ? scale : 1.0;
+    return formatNumber(v, digits, 1e-13 * ref);
 }
 
 Ex simp(const Ex& e) {
@@ -89,6 +93,19 @@ bool zeroEx(const Ex& e) {
     }
 }
 
+// A zero test used to pick pivots in elimination: a symbolic cancellation that
+// survives simplify but vanishes under strong simplification must be zero, or
+// the elimination divides by a pivot that is actually zero.
+bool isProvablyZero(const Ex& e) {
+    if (!e) return true;
+    if (zeroFast(e)) return true;
+    try {
+        return tidy(e)->isZero();
+    } catch (...) {
+        return false;
+    }
+}
+
 size_t sizeOf(const Ex& e) {
     if (!e) return 0;
     size_t s = 1;
@@ -115,7 +132,7 @@ bool hasDivision(const Ex& e) {
 std::string normalizeText(int row, const Ex& pivot) {
     const std::string r = "R" + std::to_string(row + 1);
     Ex p = simp(pivot);
-    if (p->isNum() && p->num.n == -1) return r + " <- -" + r;
+    if (p->isMinusOne()) return r + " <- -" + r;
     if (p->isNum() && p->num.isInt()) return r + " <- " + r + " / " +
                                                 std::to_string(p->num.n);
     return r + " <- " + r + " / (" + toPlain(p) + ")";
@@ -213,15 +230,32 @@ bool parseMatrixText(const std::string& raw, SMat& A, std::string& code,
     replaceAll(s, "\xC2\xB7", "*");      // U+00B7 middle dot
     replaceAll(s, "\xC3\x97", "*");      // U+00D7 multiplication sign
     replaceAll(s, "\xE2\x8B\x85", "*");  // U+22C5 dot operator
-    for (char& c : s) {
-        if (c == '\n' || c == '\r') c = ';';
-    }
     if (s.find('[') != std::string::npos) {
-        replaceAll(s, "],[", ";");
-        replaceAll(s, "];[", ";");
+        for (size_t i = 0; i + 1 < s.size();) {
+            if (s[i] == ']') {
+                size_t j = i + 1;
+                while (j < s.size() &&
+                       std::isspace(static_cast<unsigned char>(s[j])))
+                    ++j;
+                if (j < s.size() && (s[j] == ',' || s[j] == ';')) {
+                    ++j;
+                    while (j < s.size() &&
+                           std::isspace(static_cast<unsigned char>(s[j])))
+                        ++j;
+                    if (j < s.size() && s[j] == '[') {
+                        s.replace(i, j - i + 1, ";");
+                        continue;
+                    }
+                }
+            }
+            ++i;
+        }
         s.erase(std::remove_if(s.begin(), s.end(),
                                [](char c) { return c == '[' || c == ']'; }),
                 s.end());
+    }
+    for (char& c : s) {
+        if (c == '\n' || c == '\r') c = ';';
     }
     // A row typed without commas ("1 2 3") is three entries, not the number
     // 123.  Split such a row on whitespace, but only when every token is a
@@ -355,9 +389,9 @@ bool parseMatrixText(const std::string& raw, SMat& A, std::string& code,
 }
 
 bool parseVectorText(const std::string& raw, std::vector<Ex>& v,
-                     std::string& code) {
+                     std::string& code, int maxSize) {
     SMat M;
-    if (!parseMatrixText(raw, M, code, 8)) return false;
+    if (!parseMatrixText(raw, M, code, maxSize)) return false;
     if (M.size() == 1) {
         v = M.front();
         return true;
@@ -386,7 +420,7 @@ SMat multiplyMatrices(const SMat& A, const SMat& B) {
         for (int j = 0; j < m; ++j) {
             Ex sum = Num(0);
             for (int k = 0; k < (int)B.size(); ++k)
-                if (!zeroFast(A[i][k]) && !zeroFast(B[k][j]))
+                if (!zeroEx(A[i][k]) && !zeroEx(B[k][j]))
                     sum = Add(sum, Mul(A[i][k], B[k][j]));
             C[i][j] = simp(sum);
         }
@@ -395,11 +429,14 @@ SMat multiplyMatrices(const SMat& A, const SMat& B) {
 }
 
 std::vector<Ex> multiplyMatrixVector(const SMat& A, const std::vector<Ex>& v) {
+    if (A.empty()) return {};
+    for (const auto& row : A)
+        if (row.size() != v.size()) return {};
     std::vector<Ex> out(A.size(), Num(0));
     for (size_t i = 0; i < A.size(); ++i) {
         Ex sum = Num(0);
         for (size_t j = 0; j < A[i].size(); ++j)
-            if (!zeroFast(A[i][j]) && !zeroFast(v[j]))
+            if (!zeroEx(A[i][j]) && !zeroEx(v[j]))
                 sum = Add(sum, Mul(A[i][j], v[j]));
         out[i] = simp(sum);
     }
@@ -411,7 +448,7 @@ std::string rowOpText(int target, int pivot, const Ex& factor) {
     const std::string p = "R" + std::to_string(pivot + 1);
     Ex f = simp(factor);
     if (f->isOne()) return t + " <- " + t + " - " + p;
-    if (f->isNum() && f->num.n == -1) return t + " <- " + t + " + " + p;
+    if (f->isMinusOne()) return t + " <- " + t + " + " + p;
     return t + " <- " + t + " - (" + toPlain(f) + ") " + p;
 }
 
@@ -428,7 +465,7 @@ Rref rowReduce(SMat A, bool recordOps) {
         size_t bestSize = (size_t)-1;
         for (int r = row; r < rows; ++r) {
             Ex v = simp(out.m[r][col]);
-            if (v->isZero()) continue;
+            if (isProvablyZero(v)) continue;
             const size_t s = sizeOf(v);
             if (s < bestSize) {
                 bestSize = s;
@@ -453,7 +490,7 @@ Rref rowReduce(SMat A, bool recordOps) {
         for (int r = 0; r < rows; ++r) {
             if (r == row) continue;
             Ex factor = simp(out.m[r][col]);
-            if (factor->isZero()) continue;
+            if (isProvablyZero(factor)) continue;
             for (int j = col; j < cols; ++j)
                 out.m[r][j] = simp(Add(out.m[r][j],
                                        Mul(Num(-1), factor, out.m[row][j])));
@@ -475,7 +512,7 @@ Determinant determinantByElimination(SMat A) {
         size_t bestSize = (size_t)-1;
         for (int r = k; r < n; ++r) {
             Ex v = simp(A[r][k]);
-            if (v->isZero()) continue;
+            if (isProvablyZero(v)) continue;
             const size_t s = sizeOf(v);
             if (s < bestSize) {
                 bestSize = s;
@@ -501,7 +538,7 @@ Determinant determinantByElimination(SMat A) {
         diagonal.push_back(pivot);
         for (int r = k + 1; r < n; ++r) {
             Ex factor = simp(Mul(A[r][k], Pow(pivot, Num(-1))));
-            if (factor->isZero()) continue;
+            if (isProvablyZero(factor)) continue;
             for (int j = k; j < n; ++j)
                 A[r][j] = simp(Add(A[r][j],
                                    Mul(Num(-1), factor, A[k][j])));
@@ -511,7 +548,7 @@ Determinant determinantByElimination(SMat A) {
     Ex value = sign;
     for (auto& d : diagonal) value = Mul(value, d);
     out.value = tidy(value);
-    out.singular = out.value->isZero();
+    out.singular = isProvablyZero(out.value);
     return out;
 }
 
@@ -523,6 +560,45 @@ Ex determinantByCofactors(const SMat& A) {
     if (n == 2)
         return simp(Add(Mul(A[0][0], A[1][1]),
                         Mul(Num(-1), A[0][1], A[1][0])));
+    // Laplace expansion is factorial; keep it as an independent small-size
+    // certificate.  Beyond 5x5 use an O(n 2^n) subset expansion for symbolic
+    // matrices (elimination introduces denominators that hide the polynomial)
+    // and elimination for numeric matrices.
+    if (n > 5) {
+        bool symbolic = false;
+        for (const auto& row : A) {
+            for (const auto& entry : row)
+                if (hasSymbols(entry)) {
+                    symbolic = true;
+                    break;
+                }
+            if (symbolic) break;
+        }
+        if (!symbolic || n > 8) return determinantByElimination(A).value;
+        const size_t states = static_cast<size_t>(1) << n;
+        std::vector<Ex> dp(states, Num(0));
+        dp[0] = Num(1);
+        for (int row = 0; row < n; ++row) {
+            std::vector<Ex> next(states, Num(0));
+            for (size_t mask = 0; mask < states; ++mask) {
+                if (!dp[mask] || isProvablyZero(dp[mask])) continue;
+                if (__builtin_popcountll(static_cast<unsigned long long>(mask)) != row)
+                    continue;
+                for (int col = 0; col < n; ++col) {
+                    if (mask & (static_cast<size_t>(1) << col)) continue;
+                    Ex term = Mul(dp[mask], A[row][col]);
+                    const size_t higher =
+                        mask >> (col + 1);
+                    if (__builtin_popcountll(static_cast<unsigned long long>(higher)) & 1)
+                        term = Mul(Num(-1), term);
+                    const size_t target = mask | (static_cast<size_t>(1) << col);
+                    next[target] = Add(next[target], term);
+                }
+            }
+            dp.swap(next);
+        }
+        return tidy(dp[states - 1]);
+    }
     Ex total = Num(0);
     for (int j = 0; j < n; ++j) {
         if (zeroFast(A[0][j])) continue;
@@ -554,7 +630,7 @@ Inverse inverseByGaussJordan(const SMat& A, bool recordOps) {
         size_t bestSize = (size_t)-1;
         for (int r = k; r < n; ++r) {
             Ex v = simp(aug[r][k]);
-            if (v->isZero()) continue;
+            if (isProvablyZero(v)) continue;
             const size_t s = sizeOf(v);
             if (s < bestSize) {
                 bestSize = s;
@@ -579,7 +655,7 @@ Inverse inverseByGaussJordan(const SMat& A, bool recordOps) {
         for (int r = 0; r < n; ++r) {
             if (r == k) continue;
             Ex factor = simp(aug[r][k]);
-            if (factor->isZero()) continue;
+            if (isProvablyZero(factor)) continue;
             for (int j = 0; j < 2 * n; ++j)
                 aug[r][j] = simp(Add(aug[r][j],
                                      Mul(Num(-1), factor, aug[k][j])));
@@ -604,7 +680,7 @@ Lu luDecompose(SMat A) {
         size_t bestSize = (size_t)-1;
         for (int r = k; r < n; ++r) {
             Ex v = simp(out.U[r][k]);
-            if (v->isZero()) continue;
+            if (isProvablyZero(v)) continue;
             const size_t s = sizeOf(v);
             if (s < bestSize) {
                 bestSize = s;
@@ -629,7 +705,7 @@ Lu luDecompose(SMat A) {
         if (hasSymbols(pivot)) out.symbolic = true;
         for (int i = k + 1; i < n; ++i) {
             Ex factor = simp(Mul(out.U[i][k], Pow(pivot, Num(-1))));
-            if (factor->isZero()) continue;
+            if (isProvablyZero(factor)) continue;
             out.L[i][k] = tidy(factor);
             for (int j = k; j < n; ++j)
                 out.U[i][j] = simp(Add(out.U[i][j],
@@ -658,16 +734,26 @@ bool matricesEqual(const SMat& A, const SMat& B) {
 // decimal approximations.
 bool matricesClose(const SMat& A, const SMat& B, double tol) {
     if (A.size() != B.size()) return false;
+    double scale = 0.0;
     for (size_t i = 0; i < A.size(); ++i) {
         if (A[i].size() != B[i].size()) return false;
         for (size_t j = 0; j < A[i].size(); ++j) {
             bool okA = false, okB = false;
             const double a = evalReal(A[i][j], {}, &okA);
             const double b = evalReal(B[i][j], {}, &okB);
-            if (!okA || !okB) return false;
-            if (std::fabs(a - b) > tol * std::max(1.0, std::fabs(a))) return false;
+            if (!okA || !okB || !std::isfinite(a) || !std::isfinite(b))
+                return false;
+            scale = std::max({scale, std::fabs(a), std::fabs(b)});
         }
     }
+    const double ref = std::max(1e-300, scale);
+    for (size_t i = 0; i < A.size(); ++i)
+        for (size_t j = 0; j < A[i].size(); ++j) {
+            bool okA = false, okB = false;
+            const double a = evalReal(A[i][j], {}, &okA);
+            const double b = evalReal(B[i][j], {}, &okB);
+            if (std::fabs(a - b) > tol * ref) return false;
+        }
     return true;
 }
 

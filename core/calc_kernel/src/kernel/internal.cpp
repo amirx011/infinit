@@ -330,8 +330,12 @@ Ex exprFromIR(const IRPtr& n) {
             return ode::Add(exprFromIR(n->args[0]),
                             ode::Mul(ode::Num(-1), exprFromIR(n->args[1])));
         }
-        case IRKind::List:
-            return ode::Num(0);
+        case IRKind::List: {
+            std::vector<Ex> args;
+            args.reserve(n->args.size());
+            for (const auto& a : n->args) args.push_back(exprFromIR(a));
+            return ode::Fn("List", args);
+        }
     }
     return ode::Num(0);
 }

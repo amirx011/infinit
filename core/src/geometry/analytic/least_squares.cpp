@@ -18,9 +18,20 @@ bool solveLinearExact(std::vector<std::vector<Ex>> A, std::vector<Ex> b,
                       std::vector<Ex>* x) {
     const int n = static_cast<int>(A.size());
     for (int col = 0; col < n; ++col) {
-        int pivot = col;
-        while (pivot < n && geom::isZeroEx(A[pivot][col])) ++pivot;
-        if (pivot == n) return false;
+        int pivot = -1;
+        double bestMagnitude = -1.0;
+        for (int row = col; row < n; ++row) {
+            if (geom::isZeroEx(A[row][col])) continue;
+            bool ok = false;
+            const double value = geom::realValue(A[row][col], &ok);
+            const double magnitude =
+                ok && std::isfinite(value) ? std::fabs(value) : 0.0;
+            if (pivot < 0 || magnitude > bestMagnitude) {
+                pivot = row;
+                bestMagnitude = magnitude;
+            }
+        }
+        if (pivot < 0) return false;
         std::swap(A[pivot], A[col]);
         std::swap(b[pivot], b[col]);
         const Ex inv = Pow(A[col][col], Num(-1));

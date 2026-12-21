@@ -3,6 +3,8 @@
 
 #include "algebra/linear_algebra/internal.hpp"
 
+#include <charconv>
+
 namespace ode {
 
 using namespace linalg_detail;
@@ -12,6 +14,17 @@ using namespace linalg_detail;
 #endif
 
 namespace linalg_detail {
+
+bool parseStrictInt(const std::string& raw, int& out) {
+    const std::string t = trimText(raw);
+    if (t.empty()) return false;
+    int v = 0;
+    const auto res =
+        std::from_chars(t.data(), t.data() + t.size(), v, 10);
+    if (res.ec != std::errc() || res.ptr != t.data() + t.size()) return false;
+    out = v;
+    return true;
+}
 
 // ---------------------------------------------------------------- A^perp
 Result linalgOrthogonalComplement(const TopicRequest& req) {
@@ -69,9 +82,7 @@ Result linalgGraph(const TopicRequest& req) {
     Result r;
     baseId(r, "linalg_graph", "x");
     int n = 0;
-    try {
-        n = std::stoi(req.text("nodes", "3"));
-    } catch (...) {
+    if (!parseStrictInt(req.text("nodes", "3"), n)) {
         failCode(r, "linalg_bad_matrix");
         return r;
     }
@@ -94,18 +105,21 @@ Result linalgGraph(const TopicRequest& req) {
                 failCode(r, "linalg_bad_matrix");
                 return r;
             }
-            try {
-                const int a = std::stoi(trimText(token.substr(0, dash)));
-                const int b = std::stoi(trimText(token.substr(dash + 1)));
-                if (a < 1 || b < 1 || a > n || b > n || a == b) {
-                    failCode(r, "linalg_bad_matrix");
-                    return r;
-                }
-                edges.emplace_back(a - 1, b - 1);
-            } catch (...) {
+            int a = 0, b = 0;
+            if (!parseStrictInt(token.substr(0, dash), a) ||
+                !parseStrictInt(token.substr(dash + 1), b)) {
                 failCode(r, "linalg_bad_matrix");
                 return r;
             }
+            if (a < 1 || b < 1 || a > n || b > n || a == b) {
+                failCode(r, "linalg_bad_matrix");
+                return r;
+            }
+            if (edges.size() >= 64) {
+                failCode(r, "linalg_too_large");
+                return r;
+            }
+            edges.emplace_back(a - 1, b - 1);
         } else {
             cur.push_back(raw[i]);
         }
@@ -211,7 +225,8 @@ Result linalgFft(const TopicRequest& req) {
     baseId(r, "linalg_fft", "X");
     std::vector<Ex> signal;
     std::string code;
-    if (!parseVectorText(req.text("signal", "1, 2, 3, 4"), signal, code)) {
+    if (!parseVectorText(req.text("signal", "1, 2, 3, 4"), signal, code, 16)) {
+        if (code == "linalg_too_large") code = "linalg_fft_length";
         failCode(r, code);
         return r;
     }
@@ -311,6 +326,9 @@ Result linalgSimilarity(const TopicRequest& req) {
     addStep(r, "step.title.invert_the_matrix",
             Sym("P^{-1} = " + matText(inv.value)),
             "step.note.the_inverse_is_read_off_the_right_half");
+    addCheck(r, "check.inverse_times_the_matrix_is_the_identity",
+             matricesEqual(multiplyMatrices(P, inv.value), identityMatrix(n)),
+             "", "", "P P^{-1} = I");
     const SMat B = multiplyMatrices(multiplyMatrices(inv.value, A), P);
     addStep(r, "step.title.multiply_the_matrix",
             Sym("B = P^{-1} A P = " + matText(B)),
@@ -350,6 +368,15 @@ Result linalgMatrixExp(const TopicRequest& req) {
         return r;
     }
     const int n = (int)A.size();
+    double numericScale = 0.0;
+    for (const auto& row : A)
+        for (const auto& entry : row) {
+            bool ok = false;
+            const double v = evalReal(entry, {}, &ok);
+            if (ok && std::isfinite(v))
+                numericScale = std::max(numericScale, std::fabs(v));
+        }
+    const double aScale = std::max(1e-300, numericScale);
     addStep(r, "step.title.write_the_matrix", Sym("A = " + matText(A)));
 
     if (n == 1) {
@@ -390,7 +417,7 @@ Result linalgMatrixExp(const TopicRequest& req) {
                                    : A[i][j];
         const Ex alpha = Fn("exp", {Mul(half, Sym("t"))});
         SMat E(n, std::vector<Ex>(n, Num(0)));
-        if (std::fabs(d) < 1e-12) {
+        if (std::fabs(d) < 1e-12 * std::max(1e-300, aScale * aScale)) {
             for (int i = 0; i < n; ++i)
                 for (int j = 0; j < n; ++j) {
                     const Ex id = (i == j) ? Num(1) : Num(0);
@@ -470,8 +497,8 @@ Result linalgMatrixExp(const TopicRequest& req) {
                     if (used[k]) continue;
                     used[k] = true;
                     const std::complex<double> ck = d.cP[i][k] * d.cPinv[k][j];
-                    if (std::fabs(lam[k].imag()) <= 1e-9) {
-                        if (std::abs(ck) < 1e-12) continue;
+                    if (std::fabs(lam[k].imag()) <= 1e-9 * aScale) {
+                        if (std::abs(ck) < 1e-12 * aScale) continue;
                         terms.push_back(
                             Mul(approxEx(ck.real()),
                                 Fn("exp", {Mul(approxEx(lam[k].real()),
@@ -482,7 +509,9 @@ Result linalgMatrixExp(const TopicRequest& req) {
                     for (size_t k2 = k + 1; k2 < m; ++k2) {
                         if (used[k2]) continue;
                         if (std::abs(lam[k2] - std::conj(lam[k])) <
-                            1e-6 * std::max(1.0, std::abs(lam[k]))) {
+                            1e-6 * std::max({std::abs(lam[k]),
+                                             std::abs(lam[k2]),
+                                             1e-12 * aScale})) {
                             partner = k2;
                             break;
                         }
@@ -508,7 +537,7 @@ Result linalgMatrixExp(const TopicRequest& req) {
                             Fn("cos", {Mul(approxEx(b), Sym("t"))})),
                         Mul(approxEx(sinCoef),
                             Fn("sin", {Mul(approxEx(b), Sym("t"))})));
-                    if (std::fabs(a) < 1e-12) {
+                    if (std::fabs(a) < 1e-12 * aScale) {
                         terms.push_back(inside);
                     } else {
                         terms.push_back(

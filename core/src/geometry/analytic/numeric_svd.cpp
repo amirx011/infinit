@@ -24,13 +24,24 @@ Mat3d identity3d() {
 void jacobiEigen3(const Mat3d& input, double values[3], Mat3d* vectors) {
     Mat3d a = input;
     Mat3d v = identity3d();
+    double scale = 0.0;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            scale = std::max(scale, std::fabs(input.m[i][j]));
+    if (!(scale > 0.0) || !std::isfinite(scale)) {
+        for (int i = 0; i < 3; ++i) values[i] = 0.0;
+        *vectors = v;
+        return;
+    }
+    const double offTol = 1e-16 * scale;
+    const double pivotTol = 1e-18 * scale;
     for (int sweep = 0; sweep < 64; ++sweep) {
         const double off = std::fabs(a.m[0][1]) + std::fabs(a.m[0][2]) +
                            std::fabs(a.m[1][2]);
-        if (off < 1e-16) break;
+        if (off <= offTol) break;
         for (int p = 0; p < 2; ++p) {
             for (int q = p + 1; q < 3; ++q) {
-                if (std::fabs(a.m[p][q]) < 1e-18) continue;
+                if (std::fabs(a.m[p][q]) <= pivotTol) continue;
                 const double theta =
                     (a.m[q][q] - a.m[p][p]) / (2.0 * a.m[p][q]);
                 const double t =
@@ -77,11 +88,29 @@ std::string mat3dText(const Mat3d& m, int digits) {
 // M = U diag(sigma) V^T for the numeric linear part.  Returns the largest
 // reconstruction error so the caller can attach an honest check.
 double svd3(const Mat3d& m, double sigma[3], Mat3d* u, Mat3d* v) {
+    double mScale = 0.0;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            mScale = std::max(mScale, std::fabs(m.m[i][j]));
+    if (!(mScale > 0.0) || !std::isfinite(mScale)) {
+        for (int i = 0; i < 3; ++i) sigma[i] = 0.0;
+        *u = identity3d();
+        *v = identity3d();
+        double error = 0.0;
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+                error = std::max(error, std::fabs(m.m[i][j]));
+        return error;
+    }
+    Mat3d nrm{};
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            nrm.m[i][j] = m.m[i][j] / mScale;
     Mat3d mtm{};
     for (int i = 0; i < 3; ++i) {
         for (int j = 0; j < 3; ++j) {
             double s = 0.0;
-            for (int k = 0; k < 3; ++k) s += m.m[k][i] * m.m[k][j];
+            for (int k = 0; k < 3; ++k) s += nrm.m[k][i] * nrm.m[k][j];
             mtm.m[i][j] = s;
         }
     }
@@ -97,9 +126,11 @@ double svd3(const Mat3d& m, double sigma[3], Mat3d* u, Mat3d* v) {
                 order[i] = order[j];
                 order[j] = tmp;
             }
+    double sigmaNorm[3] = {0.0, 0.0, 0.0};
     for (int i = 0; i < 3; ++i) {
         const int src = order[i];
-        sigma[i] = std::sqrt(std::max(0.0, values[src]));
+        sigmaNorm[i] = std::sqrt(std::max(0.0, values[src]));
+        sigma[i] = sigmaNorm[i] * mScale;
         for (int k = 0; k < 3; ++k) v->m[k][i] = vec.m[k][src];
     }
     Mat3d uu = identity3d();
@@ -121,12 +152,13 @@ double svd3(const Mat3d& m, double sigma[3], Mat3d* u, Mat3d* v) {
             }
         }
     };
+    const double rankTol = 1e-12 * sigmaNorm[0];
     for (int i = 0; i < 3; ++i) {
-        if (sigma[i] > 1e-12) {
+        if (sigmaNorm[i] > rankTol) {
             for (int k = 0; k < 3; ++k) {
                 double s = 0.0;
-                for (int j = 0; j < 3; ++j) s += m.m[k][j] * v->m[j][i];
-                uu.m[k][i] = s / sigma[i];
+                for (int j = 0; j < 3; ++j) s += nrm.m[k][j] * v->m[j][i];
+                uu.m[k][i] = s / sigmaNorm[i];
             }
         } else {
             completeColumn(i);
@@ -424,7 +456,7 @@ Result geomTransform3dTopicImpl(const TopicRequest& req) {
                                   dec(sigma[2]) + ")");
             r.functions.push_back("svd_U = " + mat3dText(u));
             r.functions.push_back("svd_V = " + mat3dText(v));
-            if (sigma[2] > 1e-12)
+            if (sigma[0] > 0.0 && sigma[2] > 1e-12 * sigma[0])
                 r.functions.push_back("svd_condition = " +
                                       dec(sigma[0] / sigma[2]));
             addCheck(r, "check.geom_transform3_svd", error <= 1e-7, "", "",

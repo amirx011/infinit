@@ -3,6 +3,8 @@
 
 #include "algebra/linear_algebra/internal.hpp"
 
+#include <limits>
+
 namespace ode {
 
 using namespace linalg_detail;
@@ -34,6 +36,16 @@ Result linalgPositiveDefinite(const TopicRequest& req) {
         return r;
     }
 
+    double aScale = 0.0;
+    for (const auto& row : A)
+        for (const auto& entry : row) {
+            bool ok = false;
+            const double v = evalReal(entry, {}, &ok);
+            if (ok && std::isfinite(v))
+                aScale = std::max(aScale, std::fabs(v));
+        }
+    aScale = std::max(aScale, 1e-300);
+
     std::vector<Ex> minors;
     bool numericOk = true;
     bool positive = true;
@@ -51,7 +63,7 @@ Result linalgPositiveDefinite(const TopicRequest& req) {
         const double v = evalReal(m, {}, &ok);
         if (!ok || !std::isfinite(v)) {
             numericOk = false;
-        } else if (v <= 1e-10) {
+        } else if (v <= 1e-10 * std::pow(aScale, k)) {
             positive = false;
         }
     }
@@ -78,7 +90,7 @@ Result linalgPositiveDefinite(const TopicRequest& req) {
                 if (!hasSymbols(sum)) {
                     bool ok = false;
                     const double v = evalReal(sum, {}, &ok);
-                    if (ok && std::isfinite(v) && v <= 1e-12) {
+                    if (ok && std::isfinite(v) && v <= 1e-12 * aScale) {
                         failCode(r, "linalg_not_positive_definite");
                         return r;
                     }
@@ -149,89 +161,107 @@ void fillOrthonormalColumn(std::vector<std::vector<double>>& U, int rows,
 
 SvdData computeSvd(const std::vector<std::vector<double>>& A) {
     SvdData out;
+    if (A.empty() || A.front().empty()) return out;
     const int m = (int)A.size();
     const int n = (int)A.front().size();
     if (m >= n) {
-        std::vector<std::vector<double>> B(n, std::vector<double>(n, 0.0));
-        for (int i = 0; i < n; ++i)
-            for (int j = 0; j < n; ++j) {
-                double s = 0.0;
-                for (int k = 0; k < m; ++k) s += A[k][i] * A[k][j];
-                B[i][j] = s;
+        std::vector<std::vector<double>> B = A;
+        std::vector<std::vector<double>> V(n, std::vector<double>(n, 0.0));
+        for (int i = 0; i < n; ++i) V[i][i] = 1.0;
+        // One-sided Jacobi on A itself, never on A^T A: squaring the condition
+        // number would erase singular values below sqrt(eps) * sigma_max.
+        for (int sweep = 0; sweep < 80; ++sweep) {
+            bool changed = false;
+            for (int p = 0; p < n; ++p) {
+                for (int q = p + 1; q < n; ++q) {
+                    double alpha = 0.0, beta = 0.0, gamma = 0.0;
+                    for (int i = 0; i < m; ++i) {
+                        alpha += B[i][p] * B[i][p];
+                        beta += B[i][q] * B[i][q];
+                        gamma += B[i][p] * B[i][q];
+                    }
+                    if (std::fabs(gamma) <=
+                        1e-15 * std::sqrt(alpha) * std::sqrt(beta))
+                        continue;
+                    changed = true;
+                    const double zeta = (beta - alpha) / (2.0 * gamma);
+                    const double sign = zeta >= 0.0 ? 1.0 : -1.0;
+                    const double t =
+                        sign / (std::fabs(zeta) + std::sqrt(1.0 + zeta * zeta));
+                    const double c = 1.0 / std::sqrt(1.0 + t * t);
+                    const double s = c * t;
+                    for (int i = 0; i < m; ++i) {
+                        const double bp = B[i][p], bq = B[i][q];
+                        B[i][p] = c * bp - s * bq;
+                        B[i][q] = s * bp + c * bq;
+                    }
+                    for (int i = 0; i < n; ++i) {
+                        const double vp = V[i][p], vq = V[i][q];
+                        V[i][p] = c * vp - s * vq;
+                        V[i][q] = s * vp + c * vq;
+                    }
+                }
             }
-        std::vector<double> ev;
-        std::vector<std::vector<double>> V;
-        jacobiEigen(B, ev, V);
-        out.sv.resize(n);
-        out.V.assign(n, std::vector<double>(n, 0.0));
-        for (int j = 0; j < n; ++j) {
-            out.sv[j] = std::sqrt(std::max(ev[j], 0.0));
-            for (int i = 0; i < n; ++i) out.V[i][j] = V[i][j];
+            if (!changed) break;
         }
-        // A zero eigenvalue of A^T A comes back as round-off, and its square
-        // root is far above the old absolute threshold.  Cut relative to the
-        // largest singular value so the rank and the null directions stay
-        // clean.
-        double smax = 0.0;
-        for (double v : out.sv) smax = std::max(smax, v);
-        const double cutoff = 1e-7 * smax;
-        for (int j = 0; j < n; ++j)
-            if (out.sv[j] <= cutoff) out.sv[j] = 0.0;
+        std::vector<std::pair<double, int>> order;
+        for (int j = 0; j < n; ++j) {
+            double ss = 0.0;
+            for (int i = 0; i < m; ++i) ss += B[i][j] * B[i][j];
+            order.emplace_back(std::sqrt(ss), j);
+        }
+        std::sort(order.begin(), order.end(),
+                  [](const auto& a, const auto& b) { return a.first > b.first; });
+        out.sv.assign(n, 0.0);
         out.U.assign(m, std::vector<double>(n, 0.0));
-        for (int j = 0; j < n; ++j) {
-            if (out.sv[j] > 0.0) {
-                for (int i = 0; i < m; ++i) {
-                    double s = 0.0;
-                    for (int k = 0; k < n; ++k)
-                        s += A[i][k] * out.V[k][j];
-                    out.U[i][j] = s / out.sv[j];
-                }
-            } else {
-                fillOrthonormalColumn(out.U, m, j);
-            }
-        }
+        out.V.assign(n, std::vector<double>(n, 0.0));
         out.S.assign(n, std::vector<double>(n, 0.0));
-        for (int i = 0; i < n; ++i) out.S[i][i] = out.sv[i];
-    } else {
-        std::vector<std::vector<double>> B(m, std::vector<double>(m, 0.0));
-        for (int i = 0; i < m; ++i)
-            for (int j = 0; j < m; ++j) {
-                double s = 0.0;
-                for (int k = 0; k < n; ++k) s += A[i][k] * A[j][k];
-                B[i][j] = s;
+        const double smax = order.empty() ? 0.0 : order.front().first;
+        const double cutoff = std::numeric_limits<double>::epsilon() *
+                              std::max(m, n) * smax;
+        for (int j = 0; j < n; ++j) {
+            const int src = order[j].second;
+            double sigma = order[j].first;
+            if (sigma <= cutoff) sigma = 0.0;
+            out.sv[j] = sigma;
+            out.S[j][j] = sigma;
+            for (int i = 0; i < n; ++i) out.V[i][j] = V[i][src];
+            if (sigma > 0.0) {
+                for (int i = 0; i < m; ++i) out.U[i][j] = B[i][src] / sigma;
             }
-        std::vector<double> ev;
-        std::vector<std::vector<double>> U;
-        jacobiEigen(B, ev, U);
-        out.sv.resize(m);
-        out.U.assign(m, std::vector<double>(m, 0.0));
-        for (int j = 0; j < m; ++j) {
-            out.sv[j] = std::sqrt(std::max(ev[j], 0.0));
-            for (int i = 0; i < m; ++i) out.U[i][j] = U[i][j];
         }
-        double smax = 0.0;
-        for (double v : out.sv) smax = std::max(smax, v);
-        const double cutoff = 1e-7 * smax;
-        for (int j = 0; j < m; ++j)
-            if (out.sv[j] <= cutoff) out.sv[j] = 0.0;
-        out.V.assign(n, std::vector<double>(m, 0.0));
-        for (int j = 0; j < m; ++j) {
-            if (out.sv[j] > 0.0) {
-                for (int i = 0; i < n; ++i) {
-                    double s = 0.0;
-                    for (int k = 0; k < m; ++k)
-                        s += A[k][i] * out.U[k][j];
-                    out.V[i][j] = s / out.sv[j];
+        for (int j = 0; j < n; ++j) {
+            if (out.sv[j] > 0.0) continue;
+            for (int e = 0; e < m; ++e) {
+                std::vector<double> v(m, 0.0);
+                v[e] = 1.0;
+                for (int j2 = 0; j2 < j; ++j2) {
+                    double d = 0.0;
+                    for (int i = 0; i < m; ++i) d += v[i] * out.U[i][j2];
+                    for (int i = 0; i < m; ++i) v[i] -= d * out.U[i][j2];
                 }
-            } else {
-                fillOrthonormalColumn(out.V, n, j);
+                double nv = 0.0;
+                for (int i = 0; i < m; ++i) nv += v[i] * v[i];
+                nv = std::sqrt(nv);
+                if (nv > 1e-8) {
+                    for (int i = 0; i < m; ++i) out.U[i][j] = v[i] / nv;
+                    break;
+                }
             }
         }
-        out.S.assign(m, std::vector<double>(m, 0.0));
-        for (int i = 0; i < m; ++i) out.S[i][i] = out.sv[i];
+        for (int j = 0; j < n; ++j)
+            if (out.sv[j] > cutoff) out.rank++;
+    } else {
+        std::vector<std::vector<double>> At(n, std::vector<double>(m, 0.0));
+        for (int i = 0; i < m; ++i)
+            for (int j = 0; j < n; ++j) At[j][i] = A[i][j];
+        SvdData t = computeSvd(At);
+        out.sv = t.sv;
+        out.S = t.S;
+        out.U = t.V; // m x m
+        out.V = t.U; // n x m
+        out.rank = t.rank;
     }
-    for (double v : out.sv)
-        if (v > 0.0) ++out.rank;
     return out;
 }
 
@@ -312,7 +342,6 @@ Result linalgSvd(const TopicRequest& req) {
     r.functions.push_back("S = " + matText(approxMatrix(s.S)));
     r.functions.push_back("V = " + matText(approxMatrix(s.V)));
     r.functions.push_back("A^+ = " + matText(approxMatrix(pinv)));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -362,16 +391,17 @@ Result linalgNorm(const TopicRequest& req) {
                 (std::isfinite(cond) ? numStr(cond, 6) : "inf")),
             "step.note.the_condition_number_measures_error_amplification");
     addCheck(r, "check.spectral_norm_is_at_most_the_frobenius_norm",
-             spectral <= fro + 1e-8, "", "", "||A||_2 <= ||A||_F");
+             spectral <= fro + 1e-9 * std::max(1e-300, fro), "", "",
+             "||A||_2 <= ||A||_F");
+    const double geom = std::sqrt(one * inf);
     addCheck(r, "check.norm_two_is_at_most_the_geometric_mean",
-             spectral <= std::sqrt(one * inf) + 1e-8, "", "",
+             spectral <= geom + 1e-9 * std::max(1e-300, geom), "", "",
              "||A||_2 <= sqrt(||A||_1 ||A||_inf)");
 
     r.solution = Sym("||A||_1 = " + numStr(one, 6) + ",   ||A||_inf = " +
                      numStr(inf, 6) + ",   ||A||_2 = " +
                      numStr(spectral, 6) + ",   cond_2(A) = " +
                      (std::isfinite(cond) ? numStr(cond, 6) : "inf"));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -418,6 +448,13 @@ Result linalgPowerIteration(const TopicRequest& req) {
         failCode(r, "linalg_numeric_required");
         return r;
     }
+    double aScale = 0.0;
+    for (const auto& row : N)
+        for (double v : row) aScale = std::max(aScale, std::fabs(v));
+    const double aRef = std::max(1e-300, aScale);
+    const double convergeTol = 1e-8 * aRef;
+    const double stepStopTol = 1e-12 * aRef;
+    const double finalTol = 1e-5 * aRef;
     std::vector<Ex> startEx;
     std::vector<double> userStart(n, 1.0);
     const bool hasUserStart =
@@ -487,13 +524,13 @@ Result linalgPowerIteration(const TopicRequest& req) {
                 stepResidual += d * d;
             }
             stepResidual = std::sqrt(stepResidual);
-            if (iter == 1 || iter >= nextCapture || stepResidual < 1e-12) {
+            if (iter == 1 || iter >= nextCapture || stepResidual < stepStopTol) {
                 attemptSnapshots.push_back(x);
                 attemptMu.push_back(mu);
                 attemptIter.push_back(iter);
                 if (iter >= nextCapture) nextCapture *= 2;
             }
-            if (stepResidual < 1e-12) break;
+            if (stepResidual < stepStopTol) break;
         }
         std::vector<double> ax(n, 0.0);
         for (int i = 0; i < n; ++i)
@@ -508,7 +545,7 @@ Result linalgPowerIteration(const TopicRequest& req) {
         // the next eigenvalue.  Every attempt is a valid eigenpair, so keep
         // the converged one with the largest magnitude instead of the first
         // one that happens to converge.
-        const bool converged = residual < 1e-8;
+        const bool converged = residual < convergeTol;
         bool take = false;
         if (converged) {
             if (!bestConverged || std::fabs(mu) > std::fabs(bestMu) + 1e-12)
@@ -536,8 +573,9 @@ Result linalgPowerIteration(const TopicRequest& req) {
                     ",   x = " + tupleText(v)),
                 "step.note.power_iteration_follows_the_dominant_eigenvector");
     }
-    // Eight printed digits make a residual of 1e-5 invisible in the answer.
-    if (bestResidual > 1e-5) {
+    // Eight printed digits make a residual of 1e-5 relative to the scale
+    // invisible in the answer.
+    if (!std::isfinite(bestResidual) || bestResidual > finalTol) {
         r.ok = false;
         r.verified = false;
         r.errorCode = "linalg_power_iteration_not_converged";
@@ -572,7 +610,6 @@ Result linalgPowerIteration(const TopicRequest& req) {
                      tupleText(xEx));
     r.functions.push_back("lambda_1 = " + numStr(bestMu, 8));
     r.functions.push_back("v_1 = " + tupleText(xEx));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -675,6 +712,10 @@ Result linalgQrAlgorithm(const TopicRequest& req) {
         return r;
     }
     const int n = (int)N.size();
+    double aScale = 0.0;
+    for (const auto& row : N)
+        for (double v : row) aScale = std::max(aScale, std::fabs(v));
+    const double aRef = std::max(1e-300, aScale);
     double initialOff = 0.0;
     for (int i = 0; i < n; ++i)
         for (int j = i + 1; j < n; ++j) initialOff += N[i][j] * N[i][j];
@@ -692,7 +733,8 @@ Result linalgQrAlgorithm(const TopicRequest& req) {
         while (lo > 0) {
             const double scale = std::fabs(Ak[lo - 1][lo - 1]) +
                                  std::fabs(Ak[lo][lo]);
-            if (std::fabs(Ak[lo][lo - 1]) <= 1e-14 * std::max(1.0, scale))
+            if (std::fabs(Ak[lo][lo - 1]) <=
+                1e-14 * std::max(aRef, scale))
                 break;
             --lo;
         }
@@ -750,9 +792,10 @@ Result linalgQrAlgorithm(const TopicRequest& req) {
         for (int j = i + 1; j < n; ++j) finalOff += Ak[i][j] * Ak[i][j];
     finalOff = std::sqrt(finalOff);
     addCheck(r, "check.qr_iteration_reduces_the_off_diagonal_part",
-             finalOff <= initialOff + 1e-9, "", "",
+             finalOff <= initialOff + 1e-9 * aRef, "", "",
              "offdiag(A_k) decreases");
-    if (finalOff > 1e-6) r.warnings.push_back("warning.qr_not_converged");
+    if (!std::isfinite(finalOff) || finalOff > 1e-6 * aRef)
+        r.warnings.push_back("warning.qr_not_converged");
     std::vector<Ex> values(n, Num(0));
     std::string list;
     for (int i = 0; i < n; ++i) {
@@ -767,7 +810,6 @@ Result linalgQrAlgorithm(const TopicRequest& req) {
     for (int i = 0; i < n; ++i)
         r.functions.push_back("lambda_" + std::to_string(i + 1) + " = " +
                               numStr(Ak[i][i], 8));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -791,6 +833,11 @@ Result linalgIterative(const TopicRequest& req) {
         failCode(r, "linalg_dimension_mismatch");
         return r;
     }
+    const std::string method = req.text("method", "jacobi");
+    if (method != "jacobi" && method != "gauss_seidel" && method != "gs") {
+        failCode(r, "linalg_bad_method");
+        return r;
+    }
     addStep(r, "step.title.write_the_matrix",
             Sym("A = " + matText(A) + ",   b = " + tupleText(b)));
     std::vector<std::vector<double>> N;
@@ -811,17 +858,25 @@ Result linalgIterative(const TopicRequest& req) {
             return r;
         }
     }
+    double aScale = 0.0;
+    for (const auto& row : N)
+        for (double v : row) aScale = std::max(aScale, std::fabs(v));
+    const double aRef = std::max(1e-300, aScale);
     for (int i = 0; i < n; ++i)
-        if (std::fabs(N[i][i]) < 1e-14) {
+        if (!std::isfinite(N[i][i]) || std::fabs(N[i][i]) < 1e-14 * aRef) {
             failCode(r, "linalg_singular_matrix");
             return r;
         }
-    const bool gaussSeidel = req.text("method", "jacobi") == "gauss_seidel";
+    const bool gaussSeidel =
+        method == "gauss_seidel" || method == "gs";
     std::vector<double> x(n, 0.0);
     std::vector<double> old(n, 0.0);
     double initialResidual = 0.0;
     for (int i = 0; i < n; ++i) initialResidual += rhs[i] * rhs[i];
     initialResidual = std::sqrt(initialResidual);
+    const double bNorm = initialResidual;
+    const double xBlowupLimit =
+        1e8 * std::max(1.0, bNorm / std::max(aRef, 1e-300));
     int lastIteration = 0;
     bool blewUp = false;
     for (int iter = 1; iter <= 1000; ++iter) {
@@ -849,8 +904,13 @@ Result linalgIterative(const TopicRequest& req) {
                     "step.note.jacobi_and_gauss_seidel_trade_storage_for_iterations");
         }
         double magnitude = 0.0;
-        for (double v : x) magnitude = std::max(magnitude, std::fabs(v));
-        if (magnitude > 1e6) {
+        bool nonFinite = false;
+        for (double v : x) {
+            if (!std::isfinite(v)) nonFinite = true;
+            else magnitude = std::max(magnitude, std::fabs(v));
+        }
+        if (nonFinite || !std::isfinite(magnitude) ||
+            magnitude > xBlowupLimit) {
             blewUp = true;
             break;
         }
@@ -865,12 +925,14 @@ Result linalgIterative(const TopicRequest& req) {
     // A residual is meaningful only relative to the size of b.  The plan
     // forbids presenting an unverified iterate as the answer, so a divergence
     // or a residual above 1e-5 relative is an error, not a warning.
-    const double tolerance = 1e-5 * std::max(1.0, initialResidual);
+    const double tolerance = 1e-5 * std::max(1e-300, initialResidual);
     const bool diverged =
-        blewUp || (initialResidual > 0.0 && residual > initialResidual);
-    addCheck(r, "check.iterative_residual_is_small", residual <= tolerance,
-             "", "", "||A x - b|| = " + numStr(residual, 4));
-    if (diverged || residual > tolerance) {
+        blewUp || !std::isfinite(residual) ||
+        (initialResidual > 0.0 && residual > initialResidual);
+    addCheck(r, "check.iterative_residual_is_small",
+             std::isfinite(residual) && residual <= tolerance, "", "",
+             "||A x - b|| = " + numStr(residual, 4));
+    if (diverged || !std::isfinite(residual) || residual > tolerance) {
         r.ok = false;
         r.verified = false;
         r.errorCode = diverged ? "linalg_iterative_diverged"
@@ -884,7 +946,6 @@ Result linalgIterative(const TopicRequest& req) {
     r.solution = Sym("x = " + tupleText(xEx) +
                      ",   ||A x - b|| = " + numStr(residual, 8));
     r.functions.push_back("x = " + tupleText(xEx));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -895,14 +956,15 @@ Result linalgLp(const TopicRequest& req) {
     std::vector<Ex> c;
     std::string code;
     if (!parseVectorText(req.text("objective", "3, 2"), c, code) ||
-        (int)c.size() != 2) {
+        c.empty()) {
         failCode(r, "linalg_dimension_mismatch");
         return r;
     }
+    const int n = (int)c.size();
     SMat A;
     if (!parseMatrixText(req.text("constraints", "1, 1; 1, 0; 0, 1"), A,
                          code, 8) ||
-        (int)A.front().size() != 2) {
+        A.empty() || (int)A.front().size() != n) {
         failCode(r, "linalg_dimension_mismatch");
         return r;
     }
@@ -920,8 +982,8 @@ Result linalgLp(const TopicRequest& req) {
             Sym("A = " + matText(A) + ",   b = " + tupleText(b) +
                 ",   c = " + tupleText(c)));
 
-    std::vector<std::vector<double>> Ad(m, std::vector<double>(2, 0.0));
-    std::vector<double> bd(m, 0.0), cd(2, 0.0);
+    std::vector<std::vector<double>> Ad(m, std::vector<double>(n, 0.0));
+    std::vector<double> bd(m, 0.0), cd(n, 0.0);
     for (int i = 0; i < m; ++i) {
         if (hasSymbols(b[i])) {
             failCode(r, "linalg_numeric_required");
@@ -937,7 +999,7 @@ Result linalgLp(const TopicRequest& req) {
             failCode(r, "linalg_lp_negative_rhs");
             return r;
         }
-        for (int j = 0; j < 2; ++j) {
+        for (int j = 0; j < n; ++j) {
             if (hasSymbols(A[i][j])) {
                 failCode(r, "linalg_numeric_required");
                 return r;
@@ -949,7 +1011,7 @@ Result linalgLp(const TopicRequest& req) {
             }
         }
     }
-    for (int j = 0; j < 2; ++j) {
+    for (int j = 0; j < n; ++j) {
         if (hasSymbols(c[j])) {
             failCode(r, "linalg_numeric_required");
             return r;
@@ -962,37 +1024,56 @@ Result linalgLp(const TopicRequest& req) {
         }
     }
 
-    const int cols = 2 + m + 1;
+    const int cols = n + m + 1;
     std::vector<std::vector<double>> T(m + 1,
                                        std::vector<double>(cols, 0.0));
     for (int i = 0; i < m; ++i) {
-        for (int j = 0; j < 2; ++j) T[i][j] = Ad[i][j];
-        T[i][2 + i] = 1.0;
+        for (int j = 0; j < n; ++j) T[i][j] = Ad[i][j];
+        T[i][n + i] = 1.0;
         T[i][cols - 1] = bd[i];
     }
-    for (int j = 0; j < 2; ++j) T[m][j] = -cd[j];
+    for (int j = 0; j < n; ++j) T[m][j] = -cd[j];
     std::vector<int> basis(m, 0);
-    for (int i = 0; i < m; ++i) basis[i] = 2 + i;
+    for (int i = 0; i < m; ++i) basis[i] = n + i;
     addStep(r, "step.title.build_the_tableau",
             Sym("T = " + matText(approxMatrix(T))),
             "step.note.the_tableau_holds_the_slacks_and_the_reduced_costs");
 
-    bool unbounded = false;
-    for (int iter = 0; iter < 50; ++iter) {
+    double cScale = 0.0;
+    for (double v : cd) cScale = std::max(cScale, std::fabs(v));
+    cScale = std::max(1e-300, cScale);
+    double aScale = 0.0;
+    for (int i = 0; i < m; ++i)
+        for (int j = 0; j < n; ++j)
+            aScale = std::max(aScale, std::fabs(Ad[i][j]));
+    const double costTol = 1e-10 * cScale;
+    const double pivTol = 1e-12 * std::max(1e-300, aScale);
+
+    bool optimal = false, unbounded = false;
+    for (int iter = 0; iter < 500; ++iter) {
         int enter = -1;
-        double best = -1e-9;
-        for (int j = 0; j < cols - 1; ++j)
-            if (T[m][j] < best) {
-                best = T[m][j];
+        // Bland's rule (smallest index with negative reduced cost) prevents
+        // cycling and terminates on degenerate vertices.
+        for (int j = 0; j < cols - 1; ++j) {
+            if (T[m][j] < -costTol) {
                 enter = j;
+                break;
             }
-        if (enter < 0) break;
+        }
+        if (enter < 0) {
+            optimal = true;
+            break;
+        }
         int leave = -1;
-        double bestRatio = 1e18;
+        double bestRatio = std::numeric_limits<double>::infinity();
         for (int i = 0; i < m; ++i) {
-            if (T[i][enter] > 1e-9) {
+            if (T[i][enter] > pivTol) {
                 const double ratio = T[i][cols - 1] / T[i][enter];
-                if (ratio < bestRatio - 1e-12) {
+                const double tieTol =
+                    leave < 0 ? 0.0 : 1e-12 * (1.0 + std::fabs(bestRatio));
+                if (leave < 0 || ratio < bestRatio - tieTol ||
+                    (std::fabs(ratio - bestRatio) <= tieTol &&
+                     basis[i] < basis[leave])) {
                     bestRatio = ratio;
                     leave = i;
                 }
@@ -1003,11 +1084,15 @@ Result linalgLp(const TopicRequest& req) {
             break;
         }
         const double pivot = T[leave][enter];
+        if (!std::isfinite(pivot) || std::fabs(pivot) <= pivTol) {
+            unbounded = true;
+            break;
+        }
         for (int j = 0; j < cols; ++j) T[leave][j] /= pivot;
         for (int i = 0; i <= m; ++i) {
             if (i == leave) continue;
             const double factor = T[i][enter];
-            if (std::fabs(factor) < 1e-15) continue;
+            if (std::fabs(factor) <= pivTol) continue;
             for (int j = 0; j < cols; ++j) T[i][j] -= factor * T[leave][j];
         }
         basis[leave] = enter;
@@ -1020,28 +1105,57 @@ Result linalgLp(const TopicRequest& req) {
         failCode(r, "linalg_lp_unbounded");
         return r;
     }
-    std::vector<double> x(2, 0.0);
+    if (!optimal) {
+        failCode(r, "linalg_lp_not_converged");
+        return r;
+    }
+    std::vector<double> x(n, 0.0);
     for (int i = 0; i < m; ++i)
-        if (basis[i] < 2) x[basis[i]] = T[i][cols - 1];
-    const double value = cd[0] * x[0] + cd[1] * x[1];
+        if (basis[i] < n) x[basis[i]] = T[i][cols - 1];
+    double value = 0.0;
+    double xMag = 0.0;
+    for (int j = 0; j < n; ++j) {
+        value += cd[j] * x[j];
+        xMag += std::fabs(x[j]);
+        if (!std::isfinite(x[j])) {
+            failCode(r, "linalg_lp_not_converged");
+            return r;
+        }
+    }
+    if (!std::isfinite(value)) {
+        failCode(r, "linalg_lp_not_converged");
+        return r;
+    }
     bool feasible = true;
     for (int i = 0; i < m; ++i) {
-        double lhs = Ad[i][0] * x[0] + Ad[i][1] * x[1];
-        if (lhs > bd[i] + 1e-7) feasible = false;
+        double lhs = 0.0;
+        for (int j = 0; j < n; ++j) lhs += Ad[i][j] * x[j];
+        const double scale =
+            std::max({1e-300, std::fabs(bd[i]), std::fabs(lhs),
+                      aScale * xMag});
+        if (lhs > bd[i] + 1e-7 * scale) feasible = false;
     }
     if (!feasible) {
         failCode(r, "linalg_lp_infeasible");
         return r;
     }
+    std::string xText;
+    for (int j = 0; j < n; ++j) {
+        if (j) xText += ", ";
+        xText += numStr(x[j], 8);
+    }
+    std::string solutionXText;
+    for (int j = 0; j < n; ++j) {
+        if (j) solutionXText += ", ";
+        solutionXText += numStr(x[j], 6);
+    }
     addCheck(r, "check.simplex_vertex_is_feasible", feasible, "", "",
              "A x <= b, x >= 0");
     addStep(r, "step.title.read_the_optimum",
-            Sym("x = (" + numStr(x[0], 8) + ", " + numStr(x[1], 8) +
-                "),   z = " + numStr(value, 8)),
+            Sym("x = (" + xText + "),   z = " + numStr(value, 8)),
             "step.note.the_optimum_is_attained_at_a_vertex");
-    r.solution = Sym("x = (" + numStr(x[0], 6) + ", " + numStr(x[1], 6) +
-                     "),   z = " + numStr(value, 8));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
+    r.solution = Sym("x = (" + solutionXText + "),   z = " +
+                     numStr(value, 8));
     return r;
 }
 
@@ -1074,6 +1188,11 @@ Result linalgGame(const TopicRequest& req) {
                 return r;
             }
         }
+    double aScale = 0.0;
+    for (int i = 0; i < 2; ++i)
+        for (int j = 0; j < 2; ++j)
+            aScale = std::max(aScale, std::fabs(a[i][j]));
+    const double aRef = std::max(1e-300, aScale);
     const double rowMin0 = std::min(a[0][0], a[0][1]);
     const double rowMin1 = std::min(a[1][0], a[1][1]);
     const double maximin = std::max(rowMin0, rowMin1);
@@ -1081,7 +1200,7 @@ Result linalgGame(const TopicRequest& req) {
     const double colMax1 = std::max(a[0][1], a[1][1]);
     const double minimax = std::min(colMax0, colMax1);
 
-    if (std::fabs(maximin - minimax) < 1e-9) {
+    if (std::fabs(maximin - minimax) < 1e-9 * aRef) {
         const int row = rowMin0 >= rowMin1 ? 0 : 1;
         const int col = colMax0 <= colMax1 ? 0 : 1;
         addStep(r, "step.title.find_the_saddle_point",
@@ -1100,7 +1219,7 @@ Result linalgGame(const TopicRequest& req) {
     }
 
     const double denom = a[0][0] + a[1][1] - a[0][1] - a[1][0];
-    if (std::fabs(denom) < 1e-12) {
+    if (std::fabs(denom) < 1e-12 * aRef) {
         failCode(r, "linalg_numeric_required");
         return r;
     }
@@ -1115,13 +1234,13 @@ Result linalgGame(const TopicRequest& req) {
     const double rowPayoff = p * (q * a[0][0] + (1.0 - q) * a[0][1]) +
                              (1.0 - p) * (q * a[1][0] + (1.0 - q) * a[1][1]);
     addCheck(r, "check.mixed_strategies_attain_the_value",
-             std::fabs(rowPayoff - value) < 1e-7, "", "",
-             "expected payoff = " + numStr(rowPayoff, 8));
+             std::fabs(rowPayoff - value) <
+                 1e-7 * std::max(aRef, std::fabs(value)),
+             "", "", "expected payoff = " + numStr(rowPayoff, 8));
     r.solution = Sym("value = " + numStr(value, 8) + ",   row strategy = (" +
                      numStr(p, 6) + ", " + numStr(1.0 - p, 6) +
                      "),   column strategy = (" + numStr(q, 6) + ", " +
                      numStr(1.0 - q, 6) + ")");
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 

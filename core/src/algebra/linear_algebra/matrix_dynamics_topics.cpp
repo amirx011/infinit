@@ -174,13 +174,93 @@ bool parseRationalEntry(const std::string& raw, Rational& out) {
     const bool decimal = s.find('.') != std::string::npos || s.find('e') != std::string::npos ||
                          s.find('E') != std::string::npos;
     if (decimal) {
-        char* end = nullptr;
-        errno = 0;
-        const double v = std::strtod(s.c_str(), &end);
-        if (errno || end == s.c_str() || *end != '\0' || !std::isfinite(v) ||
-            std::fabs(v) > 1e9)
-            return false;
-        out = Rational::fromDouble(v, 1000000);
+        // Parse a decimal (including scientific notation) exactly instead of
+        // rounding through a fixed denominator: 1e-8 would otherwise collapse
+        // to 0 in Rational::fromDouble(v, 1000000).
+        size_t pos = 0;
+        bool neg = false;
+        if (pos < s.size() && (s[pos] == '+' || s[pos] == '-')) {
+            neg = s[pos] == '-';
+            ++pos;
+        }
+        std::string digits;
+        int fracDigits = 0;
+        bool sawDigit = false;
+        bool sawDot = false;
+        while (pos < s.size()) {
+            const char ch = s[pos];
+            if (ch >= '0' && ch <= '9') {
+                digits.push_back(ch);
+                sawDigit = true;
+                if (sawDot) ++fracDigits;
+                ++pos;
+            } else if (ch == '.' && !sawDot) {
+                sawDot = true;
+                ++pos;
+            } else {
+                break;
+            }
+        }
+        if (!sawDigit) return false;
+        int exp10 = 0;
+        if (pos < s.size() && (s[pos] == 'e' || s[pos] == 'E')) {
+            ++pos;
+            bool expNeg = false;
+            if (pos < s.size() && (s[pos] == '+' || s[pos] == '-')) {
+                expNeg = s[pos] == '-';
+                ++pos;
+            }
+            if (pos >= s.size()) return false;
+            int expVal = 0;
+            while (pos < s.size()) {
+                const char ch = s[pos];
+                if (ch < '0' || ch > '9') return false;
+                if (expVal > 100000) return false;
+                expVal = expVal * 10 + (ch - '0');
+                ++pos;
+            }
+            exp10 = expNeg ? -expVal : expVal;
+        }
+        if (pos != s.size()) return false;
+        size_t first = 0;
+        while (first < digits.size() && digits[first] == '0') ++first;
+        if (first == digits.size()) {
+            out = Rational(0);
+            return true;
+        }
+        digits.erase(0, first);
+        int exponent = exp10 - fracDigits;
+        while (!digits.empty() && digits.back() == '0') {
+            digits.pop_back();
+            ++exponent;
+        }
+        if (digits.empty()) {
+            out = Rational(0);
+            return true;
+        }
+        if (digits.size() > 18) return false;
+        unsigned long long magnitude = 0;
+        for (const char ch : digits)
+            magnitude = magnitude * 10ULL + static_cast<unsigned long long>(ch - '0');
+        if (exponent >= 0) {
+            for (int i = 0; i < exponent; ++i) {
+                if (magnitude > static_cast<unsigned long long>(INT64_MAX) / 10ULL)
+                    return false;
+                magnitude *= 10ULL;
+            }
+            if (magnitude > 1000000000ULL) return false;
+            const long long value = static_cast<long long>(magnitude);
+            out = Rational(neg ? -value : value);
+        } else {
+            const int denExp = -exponent;
+            if (denExp > 18) return false;
+            unsigned long long denominator = 1ULL;
+            for (int i = 0; i < denExp; ++i) denominator *= 10ULL;
+            if (magnitude > static_cast<unsigned long long>(INT64_MAX)) return false;
+            const long long value = static_cast<long long>(magnitude);
+            out = Rational(neg ? -value : value,
+                           static_cast<long long>(denominator));
+        }
         return true;
     }
     char* end = nullptr;
@@ -384,19 +464,27 @@ Ex numericComplexEx(double re, double im) {
 
 std::vector<std::complex<double>> durandKernerRoots(const Poly& p) {
     const int n = p.deg();
-    std::vector<std::complex<double>> z(n);
+    std::vector<std::complex<double>> z;
     if (n <= 0) return z;
     const double lead = p.c[n].toDouble();
-    double radius = 1.0;
+    if (!std::isfinite(lead) || lead == 0.0) return {};
+    double maxRoot = 0.0;
     for (int i = 0; i < n; ++i) {
         const double ratio = std::fabs(p.c[i].toDouble() / lead);
-        radius = std::max(radius, 1.0 + ratio);
+        if (!std::isfinite(ratio)) return {};
+        // Fujiwara bound: |root| <= 2 max_i |c_i / c_n|^(1/(n-i)).
+        maxRoot = std::max(maxRoot, std::pow(ratio, 1.0 / (n - i)));
     }
+    const double radius = std::max(1.0, 2.0 * maxRoot);
+    if (!std::isfinite(radius)) return {};
+    z.resize(n);
     for (int i = 0; i < n; ++i) {
         const double angle = 2.0 * kPi * i / n + 0.4;
-        z[i] = std::polar(std::pow(radius, 1.0 / n), angle);
+        z[i] = std::polar(radius, angle);
     }
-    for (int iter = 0; iter < 400; ++iter) {
+    const double tol = 1e-12 * std::max(1.0, radius);
+    bool converged = false;
+    for (int iter = 0; iter < 5000; ++iter) {
         double moved = 0.0;
         for (int i = 0; i < n; ++i) {
             std::complex<double> numerator(0.0, 0.0);
@@ -409,11 +497,20 @@ std::vector<std::complex<double>> durandKernerRoots(const Poly& p) {
             }
             if (std::abs(denominator) < 1e-300) continue;
             const std::complex<double> delta = numerator / denominator;
+            if (!std::isfinite(delta.real()) || !std::isfinite(delta.imag()))
+                return {};
             z[i] -= delta;
             moved = std::max(moved, std::abs(delta));
         }
-        if (moved < 1e-13) break;
+        if (!std::isfinite(moved)) return {};
+        if (moved < tol) {
+            converged = true;
+            break;
+        }
     }
+    if (!converged) return {};
+    for (const auto& root : z)
+        if (!std::isfinite(root.real()) || !std::isfinite(root.imag())) return {};
     return z;
 }
 
@@ -906,9 +1003,13 @@ LinearPortrait classifyLinearPortrait(double a, double b, double c, double d) {
     p.tr = a + d;
     p.det = a * d - b * c;
     p.disc = p.tr * p.tr - 4.0 * p.det;
-    const double scale = 1.0 + std::fabs(p.tr) + std::fabs(p.det);
-    const double tol = 1e-9 * scale;
-    if (p.disc >= -tol) {
+    const double entryScale = std::max(std::max(std::fabs(a), std::fabs(b)),
+                                       std::max(std::fabs(c), std::fabs(d)));
+    const double scale = std::max(entryScale, 1e-300);
+    const double trTol = 1e-9 * scale;
+    const double detTol = 1e-9 * scale * scale;
+    const double discTol = detTol;
+    if (p.disc >= -discTol) {
         const double root = std::sqrt(std::max(0.0, p.disc));
         p.l1re = (p.tr + root) / 2.0;
         p.l2re = (p.tr - root) / 2.0;
@@ -917,14 +1018,14 @@ LinearPortrait classifyLinearPortrait(double a, double b, double c, double d) {
         p.l1im = std::sqrt(-p.disc) / 2.0;
         p.l2im = -p.l1im;
     }
-    if (p.det < -tol) {
+    if (p.det < -detTol) {
         p.code = "saddle";
-    } else if (std::fabs(p.det) <= tol) {
+    } else if (std::fabs(p.det) <= detTol) {
         p.code = "degenerate";
-    } else if (p.disc > tol) {
+    } else if (p.disc > discTol) {
         p.code = p.tr < 0.0 ? "stable_node" : "unstable_node";
-    } else if (p.disc < -tol) {
-        p.code = std::fabs(p.tr) <= tol
+    } else if (p.disc < -discTol) {
+        p.code = std::fabs(p.tr) <= trTol
                      ? "center"
                      : (p.tr < 0.0 ? "stable_spiral" : "unstable_spiral");
     } else {
@@ -1145,10 +1246,15 @@ bool newtonCritical(const Ex& f, const Ex& g, const Ex& fx, const Ex& fy,
             const double nx = x + damping * dx;
             const double ny = y + damping * dy;
             if (nx < xmin - margin || nx > xmax + margin || ny < ymin - margin ||
-                ny > ymax + margin)
-                break;
+                ny > ymax + margin) {
+                damping *= 0.5;
+                continue;
+            }
             double nf = 0.0, ng = 0.0;
-            if (!evalBivariate(f, nx, ny, nf) || !evalBivariate(g, nx, ny, ng)) break;
+            if (!evalBivariate(f, nx, ny, nf) || !evalBivariate(g, nx, ny, ng)) {
+                damping *= 0.5;
+                continue;
+            }
             if (std::fabs(nf) + std::fabs(ng) < norm) {
                 x = nx;
                 y = ny;

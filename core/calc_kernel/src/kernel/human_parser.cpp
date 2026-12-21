@@ -19,7 +19,10 @@ const std::unordered_set<std::string>& knownFunctions() {
         "ceil",   "diff",     "integral", "int",    "lim",      "limit",
         "sum",    "product",  "solve",   "factor",  "expand",   "simplify",
         "taylor", "det",      "rank",    "rref",    "integrate", "subs",
-        "evalf",  "jacobian_det", "mgf_pmf"};
+        "evalf",  "jacobian_det", "mgf_pmf", "inverse", "transpose", "trace",
+        "eigenvalues", "multiply", "product_matrix", "matrix_add",
+        "add_matrices", "matrix_subtract", "subtract_matrices", "matrix_scale",
+        "scale_matrix", "matrix_scalar", "solve_system"};
     return kFns;
 }
 

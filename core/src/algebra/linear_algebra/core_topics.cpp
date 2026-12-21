@@ -195,7 +195,7 @@ Result linalgInverse(const TopicRequest& req) {
     const Determinant d = determinantByElimination(A);
     addStep(r, "step.title.compute_the_determinant",
             Sym("det(A) = " + plain(d.value)));
-    if (d.value->isZero()) {
+    if (isProvablyZero(d.value)) {
         addStep(r, "step.title.invert_the_matrix",
                 Sym("A is singular, so A^{-1} does not exist"),
                 "step.note.a_singular_matrix_has_no_inverse");
@@ -275,7 +275,7 @@ Result linalgInverse(const TopicRequest& req) {
                     tidy(Mul(adj[i][j], Pow(det, Num(-1))));
         if (det->isOne())
             invText = matText(adj);
-        else if (det->isNum() && det->num.n == -1)
+        else if (det->isMinusOne())
             invText = "-" + matText(adj);
         else
             invText = reciprocalFactor(det) + " * " + matText(adj);
@@ -430,14 +430,14 @@ std::string combinationText(const std::vector<Ex>& c, const std::string& prefix)
     std::string out;
     for (size_t i = 0; i < c.size(); ++i) {
         Ex v = simp(c[i]);
-        if (v->isZero()) continue;
+        if (zeroEx(v)) continue;
         bool neg = false;
         Ex mag = v;
         if (v->isNum() && v->num.isNeg()) {
             neg = true;
             mag = Num(v->num.abs());
         } else if (v->isMul() && v->args.size() == 2 && v->args[0]->isNum() &&
-                   v->args[0]->num.n == -1) {
+                   v->args[0]->isMinusOne()) {
             neg = true;
             mag = v->args[1];
         }
@@ -459,7 +459,7 @@ std::string combinationText(const std::vector<Ex>& c, const std::string& prefix)
 std::vector<Ex> linearCombination(const SMat& V, const std::vector<Ex>& c) {
     std::vector<Ex> out(V.front().size(), Num(0));
     for (size_t i = 0; i < V.size() && i < c.size(); ++i) {
-        if (zeroFast(c[i])) continue;
+        if (zeroEx(c[i])) continue;
         for (size_t j = 0; j < out.size(); ++j)
             out[j] = simp(Add(out[j], Mul(c[i], V[i][j])));
     }
@@ -484,8 +484,8 @@ Combination combineToTarget(const SMat& V, const std::vector<Ex>& b) {
     for (int i = 0; i < n; ++i) {
         bool zeroCoeffs = true;
         for (int j = 0; j < m; ++j)
-            if (!zeroFast(out.rref[i][j])) zeroCoeffs = false;
-        if (zeroCoeffs && !zeroFast(out.rref[i][m])) return out;
+            if (!isProvablyZero(out.rref[i][j])) zeroCoeffs = false;
+        if (zeroCoeffs && !isProvablyZero(out.rref[i][m])) return out;
     }
     for (int p : out.pivots)
         if (p == m) return out;
@@ -785,7 +785,7 @@ Result linalgCoordinates(const TopicRequest& req) {
             "step.note.coordinates_solve_b_c_equals_v");
     const SMat Bc = columnMatrix(B);
     const Determinant d = determinantByElimination(Bc);
-    if (d.value->isZero()) {
+    if (isProvablyZero(d.value)) {
         failCode(r, "linalg_not_a_basis");
         return r;
     }
@@ -847,7 +847,7 @@ Result linalgChangeBasis(const TopicRequest& req) {
     const SMat Bc = columnMatrix(B), Cc = columnMatrix(C);
     const Determinant db = determinantByElimination(Bc);
     const Determinant dc = determinantByElimination(Cc);
-    if (db.value->isZero() || dc.value->isZero()) {
+    if (isProvablyZero(db.value) || isProvablyZero(dc.value)) {
         failCode(r, "linalg_not_a_basis");
         return r;
     }

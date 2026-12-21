@@ -5,6 +5,7 @@
 #include "kernel/action_registry.hpp"
 #include "kernel/internal.hpp"
 #include "kernel/json.hpp"
+#include "kernel/matrix_parser.hpp"
 
 #include "calc_kernel/core/registry.hpp"
 
@@ -16,6 +17,25 @@ namespace {
 
 using detail::Ex;
 using detail::ParsedInput;
+
+bool isExplicitMatrixAction(const std::string& action) {
+    return action == "matrix" || action == "det" || action == "inverse" ||
+           action == "rank" || action == "transpose" || action == "multiply" ||
+           action == "product_matrix" || action == "rref" ||
+           action == "trace" || action == "eigenvalues";
+}
+
+bool isRawMatrixInput(const std::string& text, const std::string& variable) {
+    const ParsedMatrix matrix = parseUnifiedMatrix(text);
+    if (!matrix.ok) return false;
+    for (const auto& row : matrix.rows) {
+        for (const auto& cell : row) {
+            const ParsedInput p = detail::parseInput(cell, variable);
+            if (!p.ok || !p.expr || p.is_call || p.is_relation) return false;
+        }
+    }
+    return true;
+}
 
 std::string normaliseAction(std::string action) {
     std::transform(action.begin(), action.end(), action.begin(),
@@ -76,6 +96,7 @@ std::string evalJson(const std::string& request_json) {
         }
     }
 
+    bool rawMatrixInput = false;
     if (input_ir) {
         req.input_ir = *input_ir;
         req.expression = irToExpression(input_ir);
@@ -104,14 +125,20 @@ std::string evalJson(const std::string& request_json) {
             expression = human.canonical_expr;
         }
 
-        ParsedInput parsed = detail::parseInput(expression, req.variable);
-        if (!parsed.ok) {
-            return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"
-                   "\"diagnostic_code\":\"calc.bad_expression\",\"error\":" +
-                   detail::quoteJson(parsed.error) + ",\"next_actions\":[]}";
+        const std::string explicitAction = normaliseAction(req.requested_action);
+        rawMatrixInput = !explicitAction.empty() &&
+                         isExplicitMatrixAction(explicitAction) &&
+                         isRawMatrixInput(expression, req.variable);
+        if (!rawMatrixInput) {
+            ParsedInput parsed = detail::parseInput(expression, req.variable);
+            if (!parsed.ok) {
+                return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"
+                       "\"diagnostic_code\":\"calc.bad_expression\",\"error\":" +
+                       detail::quoteJson(parsed.error) + ",\"next_actions\":[]}";
+            }
+            IRPtr ir = detail::irFromExpr(parsed.expr);
+            if (ir) req.input_ir = *ir;
         }
-        IRPtr ir = detail::irFromExpr(parsed.expr);
-        if (ir) req.input_ir = *ir;
     } else {
         return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"
                "\"diagnostic_code\":\"calc.bad_request\",\"error\":\"missing expression\","
@@ -119,7 +146,8 @@ std::string evalJson(const std::string& request_json) {
     }
     req.expression = expression;
 
-    ParsedInput parsed = detail::parseInput(expression, req.variable);
+    ParsedInput parsed;
+    if (!rawMatrixInput) parsed = detail::parseInput(expression, req.variable);
     req.requested_action = resolveAction(req, parsed);
 
     // The plugins are stateless, so one immutable registry serves every
@@ -139,6 +167,13 @@ std::string evalJson(const std::string& request_json) {
     SolveOutcome outcome;
     try {
         outcome = registry.dispatch(req);
+    } catch (const ode::OverflowError& e) {
+        outcome.handled = true;
+        outcome.closed_form = false;
+        outcome.numeric_only = false;
+        outcome.diagnostic_code = "integer_overflow";
+        outcome.result_ir = req.input_ir;
+        outcome.proof.steps.push_back({"Internal limit", "", e.what(), "integer_overflow"});
     } catch (const std::exception& e) {
         outcome.handled = true;
         outcome.closed_form = false;

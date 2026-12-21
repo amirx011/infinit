@@ -2,16 +2,21 @@
 //
 // The checks use reference formulas and reference values, never the engine's
 // own intermediate strings.
+#include "algebra/linear_algebra/internal.hpp"
 #include "foundation/expression/expr.hpp"
+#include "foundation/expression/poly.hpp"
 #include "foundation/numeric/numeric.hpp"
 #include "foundation/model/solver.hpp"
 #include "workbenches/topics.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <complex>
 #include <iostream>
 #include <limits>
 #include <map>
 #include <string>
+#include <vector>
 
 using namespace ode;
 
@@ -41,6 +46,20 @@ static bool allChecksOk(const Result& r) {
         if (!c.ok) return false;
     }
     return true;
+}
+
+static void expectOk(const Result& r, const std::string& what) {
+    expect(r.ok && r.verified && allChecksOk(r), what);
+}
+
+static void expectFail(const Result& r, const std::string& code,
+                       const std::string& what) {
+    expect(!r.ok && r.errorCode == code && !r.verified, what);
+}
+
+static bool hasFn(const Result& r, const std::string& entry) {
+    return std::find(r.functions.begin(), r.functions.end(), entry) !=
+           r.functions.end();
 }
 
 static std::string allFunctions(const Result& r) {
@@ -825,8 +844,8 @@ static void testExtendedTopics() {
         expect(r.ok, "the similar matrix is computed");
         expect(toPlain(r.solution) == "B = P^{-1} A P = [[-2, -4]; [3, 7]]",
                "B matches the reference");
-        expect(r.checks.size() == 2 && allChecksOk(r),
-               "the trace and determinant invariants hold");
+        expect(r.checks.size() == 3 && allChecksOk(r),
+               "the trace, determinant and P P^{-1} invariants hold");
     }
     {
         Result r = solve("linalg_similarity",
@@ -1250,6 +1269,970 @@ static bool hasWarning(const Result& r, const std::string& code) {
     return false;
 }
 
+// Phase 4 of the deep audit: permanent regression tests for the linear
+// algebra, dynamical-systems, ODE and polynomial findings.  Every successful
+// case also asserts that verified matches the recorded checks.
+static void testPhase4Regressions() {
+    // ------------------------------------------------------------ LA-002
+    {
+        Result r = solve("linalg_numeric_eigen", {{"matrix", "0, -1; 1, 0"}});
+        expectOk(r, "LA-002 rotation matrix eigenvalues converge");
+        expect(toPlain(r.solution) == "lambda_1 = -1i,   lambda_2 = 1i",
+               "LA-002 rotation eigenvalues are the expected imaginary pair");
+    }
+    {
+        Result r = solve("linalg_numeric_eigen",
+                         {{"matrix", "0, 0, 1; 1, 0, 0; 0, 1, 0"}});
+        expectOk(r, "LA-002 3x3 cyclic permutation eigenvalues converge");
+        expect(toPlain(r.solution) ==
+                   "lambda_1 = -0.5 - 0.8660254i,   lambda_2 = -0.5 + 0.8660254i,   "
+                   "lambda_3 = 1",
+               "LA-002 cyclic permutation exposes all cube roots of unity");
+    }
+    {
+        Result r = solve("linalg_numeric_eigen",
+                         {{"matrix", "2e-15, 1e-15; 1e-15, 2e-15"}});
+        expectOk(r, "LA-002 tiny scaled matrix eigenvalues converge");
+        expect(toPlain(r.solution) == "lambda_1 = 3e-15,   lambda_2 = 1e-15",
+               "LA-002 deflation threshold is scaled to the matrix");
+    }
+    {
+        Result r = solve(
+            "linalg_numeric_eigen",
+            {{"matrix", "0, 0, 0, 0, 1; 1, 0, 0, 0, 0; 0, 1, 0, 0, 0; "
+                        "0, 0, 1, 0, 0; 0, 0, 0, 1, 0"}});
+        expectOk(r, "LA-002 5x5 cyclic shift (z^5 - 1) converges");
+    }
+
+    // ------------------------------------------------------------ LA-003
+    {
+        Result r = solve("linalg_iterative",
+                         {{"matrix", "4, 1; 1, 3"},
+                          {"rhs", "sin(pi/2), sqrt(4)"},
+                          {"method", "jacobi"}},
+                         {{"max_iter", 100}, {"tol", 1e-10}});
+        expectOk(r, "LA-003 parenthesised trig/sqrt rhs is parsed");
+        expect(toPlain(r.solution) == "x = (1/11, 7/11),   ||A x - b|| = 0",
+               "LA-003 sin(pi/2), sqrt(4) gives the exact rational solution");
+    }
+    {
+        Result r = solve("linalg_iterative",
+                         {{"matrix", "4, 1; 1, 3"},
+                          {"rhs", "1/(2+3), 2"}, {"method", "jacobi"}},
+                         {{"max_iter", 100}, {"tol", 1e-10}});
+        expectOk(r, "LA-003 rational expression rhs is parsed");
+        expect(toPlain(r.solution) == "x = (-7/55, 39/55),   ||A x - b|| = 0",
+               "LA-003 1/(2+3) stays a quotient instead of losing parentheses");
+    }
+    {
+        Result r = solve("linalg_numeric_solve",
+                         {{"matrix", "4, 1; 1, 3"},
+                          {"rhs", "sqrt(2), 1/(2+3)"}});
+        expectOk(r, "LA-003 numeric solver parses radical/quotient rhs");
+        expect(toPlain(r.solution) ==
+                   "x = (0.367513, -0.0558376),   ||A x - b|| = 0",
+               "LA-003 numeric solve returns the expected solution");
+    }
+
+    // ------------------------------------------------------------ LA-004
+    for (const char* method : {"cg", "bicgstab", "gmres"}) {
+        Result r = solve("linalg_sparse_solve",
+                         {{"matrix", "1 1 4; 1 2 1; 2 1 1; 2 2 3"},
+                          {"rhs", "1e-9, 2e-9"}, {"method", method}},
+                         {{"max_iter", 100}});
+        expectOk(r, std::string("LA-004 tiny rhs sparse ") + method +
+                       " solves");
+        expect(toPlain(r.solution) ==
+                   "x = (9.09091e-11, 6.36364e-10),   ||A x - b|| = 0",
+               std::string("LA-004 tiny rhs sparse ") + method +
+                   " does not collapse to zero");
+    }
+    for (const char* method : {"jacobi", "gauss_seidel"}) {
+        Result r = solve("linalg_sparse_solve",
+                         {{"matrix", "1 1 4; 1 2 1; 2 1 1; 2 2 3"},
+                          {"rhs", "1e-9, 2e-9"}, {"method", method}},
+                         {{"max_iter", 100}});
+        expectFail(r, "linalg_iterative_not_converged",
+                   std::string("LA-004 tiny rhs sparse ") + method +
+                       " reports non-convergence");
+    }
+
+    // ------------------------------------------------------------ LA-005
+    {
+        const std::string mm =
+            "%%MatrixMarket matrix coordinate real symmetric\n"
+            "% sym\n"
+            "2 2 2\n"
+            "1 1 2\n"
+            "2 1 1\n";
+        Result r = solve("linalg_sparse_solve",
+                         {{"matrix", mm}, {"rhs", "3, 4"},
+                          {"method", "gmres"}},
+                         {{"max_iter", 20}});
+        expectOk(r, "LA-005 MatrixMarket symmetric matrix solves");
+        expect(toPlain(r.solution) == "x = (4, -5),   ||A x - b|| = 0",
+               "LA-005 symmetric entry fills the mirrored position");
+    }
+    {
+        const std::string mm =
+            "%%MatrixMarket matrix coordinate real skew-symmetric\n"
+            "2 2 1\n"
+            "2 1 1\n";
+        Result r = solve("linalg_sparse_solve",
+                         {{"matrix", mm}, {"rhs", "1, 2"},
+                          {"method", "gmres"}});
+        expectOk(r, "LA-005 MatrixMarket skew-symmetric matrix solves");
+        expect(toPlain(r.solution) == "x = (2, -1),   ||A x - b|| = 0",
+               "LA-005 skew-symmetric entry fills with the opposite sign");
+    }
+    {
+        const std::string mm =
+            "%%MatrixMarket matrix coordinate pattern symmetric\n"
+            "2 2 1\n"
+            "2 1\n";
+        Result r = solve("linalg_sparse_power", {{"matrix", mm}});
+        expectFail(r, "linalg_power_iteration_not_converged",
+                   "LA-005 MatrixMarket pattern symmetric is parsed as a "
+                   "symmetric zero-diagonal matrix");
+    }
+    {
+        const std::string mm =
+            "%%MatrixMarket matrix coordinate complex general\n"
+            "2 2 1\n"
+            "1 1 2 3\n";
+        Result r = solve("linalg_sparse_solve",
+                         {{"matrix", mm}, {"rhs", "1, 2"},
+                          {"method", "gmres"}});
+        expectFail(r, "linalg_numeric_required",
+                   "LA-005 complex MatrixMarket entries are refused cleanly");
+    }
+    {
+        const std::string mm =
+            "%%MatrixMarket matrix coordinate real general\n"
+            "2 3 1\n"
+            "1 1 1\n";
+        Result r = solve("linalg_sparse_solve",
+                         {{"matrix", mm}, {"rhs", "1, 2"},
+                          {"method", "gmres"}});
+        expectFail(r, "linalg_not_square",
+                   "LA-005 rectangular MatrixMarket header is refused");
+    }
+
+    // ------------------------------------------------------------ LA-006
+    {
+        Result r = solve("linalg_sparse_power",
+                         {{"matrix", "1 2 1\n2 1 -1"},
+                          {"method", "inverse"}});
+        expectFail(r, "linalg_power_iteration_not_converged",
+                   "LA-006 inverse iteration reports breakdown instead of "
+                   "dividing by zero");
+    }
+    {
+        Result r = solve("linalg_sparse_power", {{"matrix", "1 1 4; 2 2 1"}});
+        expectOk(r, "LA-006 sparse power iteration finds the dominant value");
+        expect(toPlain(r.solution).find("lambda = 4") != std::string::npos,
+               "LA-006 power iteration eigenvalue is the dominant 4");
+    }
+    {
+        Result r = solve("linalg_sparse_power",
+                         {{"matrix", "1 1 4; 2 2 1"}, {"method", "inverse"}});
+        expectOk(r, "LA-006 sparse inverse iteration finds the smallest value");
+        expect(toPlain(r.solution).find("lambda = 1") != std::string::npos,
+               "LA-006 inverse iteration eigenvalue is the smallest 1");
+    }
+
+    // ------------------------------------------------------------ LA-007
+    {
+        Result r = solve("linalg_sparse_solve",
+                         {{"matrix", "1 1 4; 1 2 2; 2 1 3; 2 2 1"},
+                          {"rhs", "1, 2"}, {"method", "gmres"}},
+                         {{"max_iter", 1}});
+        expectFail(r, "linalg_iterative_not_converged",
+                   "LA-007 GMRES honours max_iter = 1");
+    }
+    {
+        Result r = solve("linalg_sparse_solve",
+                         {{"matrix", "1 1 4; 1 2 2; 2 1 3; 2 2 1"},
+                          {"rhs", "1, 2"}, {"method", "gmres"}},
+                         {{"max_iter", 2}});
+        expectOk(r, "LA-007 GMRES converges with max_iter = 2");
+        expect(toPlain(r.solution) == "x = (1.5, -2.5),   ||A x - b|| = 0",
+               "LA-007 GMRES solution is exact at the allowed iteration");
+    }
+
+    // ------------------------------------------------------------ LA-008
+    {
+        Result r = solve("linalg_numeric_least_squares",
+                         {{"matrix", "1e8, 0; 0, 1e8; 1e8, 1e8"},
+                          {"rhs", "1e8, 2e8, 3e8"}});
+        expectOk(r, "LA-008 large-scale least squares verifies");
+        expect(toPlain(r.solution) == "x = (1, 2),   ||b - A x|| = 0",
+               "LA-008 large-scale normal equations are satisfied");
+    }
+    {
+        Result r = solve("linalg_numeric_least_squares",
+                         {{"matrix", "1e-8, 0; 0, 1e-8; 1e-8, 1e-8"},
+                          {"rhs", "1e-8, 2e-8, 3e-8"}});
+        expectOk(r, "LA-008 tiny-scale least squares verifies");
+        expect(toPlain(r.solution) == "x = (1, 2),   ||b - A x|| = 0",
+               "LA-008 tiny-scale normal equations are satisfied");
+    }
+
+    // ------------------------------------------------------------ LA-009
+    {
+        Result r = solve("linalg_numeric_lu",
+                         {{"matrix", "1e-12, 0; 0, 2e-12"}});
+        expectOk(r, "LA-009 tiny-scale LU verifies");
+        expect(toPlain(r.solution) ==
+                   "P A = L U,   L = [[1, 0]; [0, 1]],   "
+                   "U = [[1e-12, 0]; [0, 2e-12]]",
+               "LA-009 tiny-scale LU keeps the scale");
+    }
+    {
+        Result r = solve("linalg_numeric_cholesky",
+                         {{"matrix", "1e-12, 0; 0, 2e-12"}});
+        expectOk(r, "LA-009 tiny-scale Cholesky verifies");
+        expect(toPlain(r.solution) ==
+                   "L = [[1e-06, 0]; [0, 1.41421e-06]]",
+               "LA-009 tiny-scale Cholesky keeps the scale");
+    }
+    {
+        Result r = solve("linalg_numeric_svd",
+                         {{"matrix", "1e-12, 0; 0, 2e-12"}});
+        expectOk(r, "LA-009 tiny-scale numeric SVD verifies");
+        expect(toPlain(r.solution) ==
+                   "sigma = sigma_1 = 2e-12,   sigma_2 = 1e-12,   rank = 2",
+               "LA-009 tiny-scale singular values keep rank 2");
+    }
+    {
+        Result r = solve("linalg_numeric_qr",
+                         {{"matrix", "1e-12, 0; 0, 2e-12"}});
+        expectOk(r, "LA-009 tiny-scale numeric QR verifies");
+        expect(toPlain(r.solution) ==
+                   "Q = [[-1, 0]; [0, -1]],   "
+                   "R = [[-1e-12, 0]; [0, -2e-12]]",
+               "LA-009 tiny-scale QR keeps the scale");
+    }
+
+    // ------------------------------------------------------------ LA-010
+    {
+        Result r = solve("linalg_numeric_eigen",
+                         {{"matrix", "4, 2; 2, 3"}});
+        expectOk(r, "LA-010 numeric eigen records both checks");
+        expect(r.checks.size() == 2,
+               "LA-010 eigenvector and independence checks are both present");
+        expect(toPlain(r.solution) ==
+                   "lambda_1 = 5.5615528,   lambda_2 = 1.4384472",
+               "LA-010 numeric eigen values are correct");
+    }
+
+    // ------------------------------------------------------------ LA-011
+    {
+        Result r = solve("linalg_gaussian",
+                         {{"matrix", "1, 1; 1, 1"}, {"rhs", "1; 1"}});
+        expectOk(r, "LA-011 underdetermined system verifies");
+        expect(hasWarning(r, "warning.linear_system_infinite_solutions"),
+               "LA-011 infinite solutions are labelled");
+        expect(toPlain(r.solution) == "x = (1, 0) + t_1 [[-1]; [1]]",
+               "LA-011 parametric solution is complete");
+    }
+    {
+        Result r = solve("linalg_gaussian",
+                         {{"matrix", "1, 1; 1, 1"}, {"rhs", "1; 2"}});
+        expectFail(r, "linalg_inconsistent_system",
+                   "LA-011 inconsistent parallel system is refused");
+    }
+    {
+        Result r = solve("linalg_gaussian",
+                         {{"matrix", "sin(pi), 1; 1, 0"}, {"rhs", "1; 2"}});
+        expectOk(r, "LA-011 sin(pi) pivot is treated as exact zero");
+        expect(toPlain(r.solution) == "x = (2, 1)",
+               "LA-011 symbolic-zero pivot swaps rows correctly");
+    }
+
+    // ------------------------------------------------------------ LA-012
+    {
+        Result r = solve("linalg_matrix_scalar",
+                         {{"matrix", "1, -2; 3, 4"},
+                          {"scalar", "1e-10"}});
+        expectOk(r, "LA-012 tiny scalar multiplication verifies");
+        expect(toPlain(r.solution) ==
+                   "c A = [[1/10000000000, -1/5000000000]; "
+                   "[3/10000000000, 1/2500000000]]",
+               "LA-012 tiny scalar is represented exactly");
+        expect(r.assumptions.empty(),
+               "LA-012 exact rational scaling needs no generic assumption");
+    }
+
+    // ------------------------------------------------------------ LA-013
+    {
+        Result r = solve("linear_solve",
+                         {{"equations", "4x + y = 1; x + 3y = 2"},
+                          {"vars", "x, y"}, {"method", "bogus"}});
+        expectFail(r, "linalg_bad_method",
+                   "LA-013 linear_solve rejects an unknown method");
+    }
+    {
+        Result r = solve("linear_solve",
+                         {{"equations", "4x + y = 1; x + 3y = 2"},
+                          {"vars", "x, y"}, {"method", "cramer"}});
+        expectOk(r, "LA-013 linear_solve accepts Cramer's rule");
+        expect(toPlain(r.solution) == "x = (2, 1)",
+               "LA-013 Cramer solution is correct");
+    }
+    {
+        Result r = solve("linalg_iterative",
+                         {{"matrix", "4, 1; 1, 3"}, {"rhs", "1, 2"},
+                          {"method", "typo"}});
+        expectFail(r, "linalg_bad_method",
+                   "LA-013 linalg_iterative rejects an unknown method");
+    }
+    {
+        Result r = solve("linalg_sparse_solve",
+                         {{"matrix", "1 1 4; 1 2 1; 2 1 1; 2 2 3"},
+                          {"rhs", "5, 4"}, {"method", "typo"}});
+        expectFail(r, "linalg_bad_method",
+                   "LA-013 linalg_sparse_solve rejects an unknown method");
+    }
+    {
+        Result r = solve("linalg_sparse_power",
+                         {{"matrix", "1 1 2; 2 2 2"},
+                          {"method", "typo"}});
+        expectFail(r, "linalg_bad_method",
+                   "LA-013 linalg_sparse_power rejects an unknown method");
+    }
+
+    // ------------------------------------------------------------ LA-014
+    for (const char* text : {"[[2, 1], [1, -1]]", "[[1,2];[3,4]]",
+                             "[1,2],[3,4]"}) {
+        Result r = solve("linalg_det", {{"matrix", text}});
+        expectOk(r, std::string("LA-014 determinant parses matrix ") + text);
+        expect(toPlain(r.solution) ==
+                   (std::string(text) == "[[2, 1], [1, -1]]"
+                        ? "det(A) = -3"
+                        : "det(A) = -2"),
+               std::string("LA-014 determinant value for ") + text);
+    }
+
+    // ------------------------------------------------------- LA-015/LA-019
+    {
+        Result r = solve(
+            "linalg_fft",
+            {{"signal", "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16"}});
+        expectOk(r, "LA-015 FFT accepts 16 samples through signal");
+        expect(toPlain(r.solution).find("X_15 = ") != std::string::npos,
+               "LA-015 FFT reports all 16 frequency bins");
+    }
+    {
+        Result r = solve("linalg_fft",
+                         {{"signal",
+                           "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17"}});
+        expectFail(r, "linalg_fft_length",
+                   "LA-015 FFT rejects a 17-sample input");
+    }
+    {
+        Result r = solve("linalg_svd", {{"matrix", "1e8, 0; 0, 5"}});
+        expectOk(r, "LA-019 exact SVD keeps the small singular value");
+        expect(toPlain(r.solution) ==
+                   "sigma = (sigma_1 = 1e+08,   sigma_2 = 5),   rank = 2,   "
+                   "cond(A) = 2e+07",
+               "LA-019 exact SVD of diag(1e8, 5) is correct");
+    }
+    {
+        Result r = solve("linalg_numeric_svd",
+                         {{"matrix", "1e8, 0; 0, 5"}});
+        expectOk(r, "LA-019 numeric SVD does not form A^T A");
+        expect(toPlain(r.solution) ==
+                   "sigma = sigma_1 = 1e+08,   sigma_2 = 5,   rank = 2",
+               "LA-019 numeric SVD retains rank 2 for diag(1e8, 5)");
+    }
+
+    // ------------------------------------------------------- LA-016/LA-017
+    {
+        Result r = solve("linalg_det",
+                         {{"matrix", "sin(pi), 1; 1, 0"}});
+        expectOk(r, "LA-016 determinant treats sin(pi) as exact zero");
+        expect(toPlain(r.solution) == "det(A) = -1",
+               "LA-016 determinant with symbolic zero is -1");
+    }
+    {
+        Result r = solve("linalg_rank",
+                         {{"matrix", "sin(pi), 1; 1, 0"}});
+        expectOk(r, "LA-016 rank treats sin(pi) as exact zero");
+        expect(toPlain(r.solution) == "rank(A) = 2,  nullity(A) = 0",
+               "LA-016 rank with symbolic zero is 2");
+    }
+    {
+        Result r = solve("linalg_inverse",
+                         {{"matrix", "sin(pi), 1; 1, 0"}});
+        expectOk(r, "LA-016 inverse treats sin(pi) as exact zero");
+        expect(toPlain(r.solution) == "A^{-1} = [[0, 1]; [1, 0]]",
+               "LA-016 inverse with symbolic zero is the swap matrix");
+    }
+    {
+        Result r = solve("linalg_lu",
+                         {{"matrix", "sin(pi), 1; 1, 0"}});
+        expectOk(r, "LA-016 LU treats sin(pi) as exact zero");
+        expect(toPlain(r.solution) ==
+                   "L = [[1, 0]; [0, 1]],  U = [[1, 0]; [0, 1]],  "
+                   "P = [[0, 1]; [1, 0]]",
+               "LA-016 LU with symbolic zero swaps the rows");
+    }
+    {
+        Result r = solve("linalg_gaussian",
+                         {{"matrix", "sin(pi), 1; 1, 0"},
+                          {"rhs", "1; 2"}});
+        expectOk(r, "LA-016 Gaussian solve treats sin(pi) as exact zero");
+        expect(toPlain(r.solution) == "x = (2, 1)",
+               "LA-016 Gaussian solution with symbolic zero is exact");
+    }
+    {
+        Result r = solve("linalg_inverse", {{"matrix", "-1"}});
+        expectOk(r, "LA-017 inverse of -1 verifies");
+        expect(toPlain(r.solution) == "A^{-1} = [[-1]]",
+               "LA-017 scalar -1 inverse is not treated as minus identity");
+    }
+    {
+        Result r = solve("linalg_inverse",
+                         {{"matrix", "-2, 0; 0, -1"}});
+        expectOk(r, "LA-017 inverse of diag(-2, -1) verifies");
+        expect(toPlain(r.solution) == "A^{-1} = [[-1/2, 0]; [0, -1]]",
+               "LA-017 negative diagonal inverse keeps the rationals");
+    }
+    expect(linalg_detail::isProvablyZero(parseExpr("sin(pi)")),
+           "LA-016 isProvablyZero recognises sin(pi)");
+    expect(!linalg_detail::isProvablyZero(parseExpr("1+1")),
+           "LA-016 isProvablyZero rejects a nonzero constant");
+
+    // ------------------------------------------------------------ LA-018
+    {
+        Result r = solve(
+            "matrix_eigen",
+            {{"matrix", "500,0,0,0,0,0; 0,600,0,0,0,0; 0,0,700,0,0,0; "
+                        "0,0,0,800,0,0; 0,0,0,0,900,0; 0,0,0,0,0,1000"}});
+        expectFail(r, "matrix_too_large",
+                   "LA-018 matrix_eigen refuses a 6x6 matrix");
+    }
+    {
+        Result r = solve("matrix_eigen", {{"matrix", "500, 0; 0, 600"}});
+        expectOk(r, "LA-018 matrix_eigen solves a large diagonal 2x2");
+        const std::string plain = toPlain(r.solution);
+        expect(plain.find("500") != std::string::npos &&
+                   plain.find("600") != std::string::npos,
+               "LA-018 matrix_eigen recovers 500 and 600");
+    }
+    {
+        Poly ch;
+        ch.c = {Rational(1)};
+        const Rational roots[] = {Rational(500), Rational(600),
+                                  Rational(700), Rational(800),
+                                  Rational(900), Rational(1000)};
+        for (const Rational& root : roots) {
+            Poly factor;
+            factor.c = {Rational(-root.n, root.d), Rational(1)};
+            ch = polyMul(ch, factor);
+        }
+        bool converged = false;
+        const std::vector<std::complex<double>> rootsOut =
+            linalg_detail::charPolyRoots(ch, &converged);
+        expect(rootsOut.size() == 6 && converged,
+               "LA-018 charPolyRoots converges on diag(500..1000)");
+        std::vector<double> realRoots;
+        for (const auto& z : rootsOut) {
+            expect(std::fabs(z.imag()) < 1e-6,
+                   "LA-018 Fujiwara roots of a real diagonal matrix are real");
+            realRoots.push_back(z.real());
+        }
+        std::sort(realRoots.begin(), realRoots.end());
+        if (realRoots.size() == 6) {
+            for (int i = 0; i < 6; ++i) {
+                expect(std::fabs(realRoots[static_cast<size_t>(i)] -
+                                 (500.0 + 100.0 * i)) < 1e-6,
+                       "LA-018 charPolyRoots accuracy is better than 1e-6");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ LA-020
+    {
+        Result r = solve("linalg_lp",
+                         {{"objective", "3, 2"},
+                          {"constraints", "1, 1; 1, 0; 0, 1"},
+                          {"bounds", "4, 2, 3"}});
+        expectOk(r, "LA-020 standard LP verifies");
+        expect(toPlain(r.solution) == "x = (2, 2),   z = 10",
+               "LA-020 standard LP optimum is (2, 2) with z = 10");
+    }
+    {
+        Result r = solve("linalg_lp",
+                         {{"objective", "1e-10, 1e-10"},
+                          {"constraints", "1, 1; 1, 0; 0, 1"},
+                          {"bounds", "4, 2, 3"}});
+        expectOk(r, "LA-020 tiny-objective LP verifies");
+        expect(toPlain(r.solution) == "x = (2, 2),   z = 4e-10",
+               "LA-020 tiny objective is not rounded away");
+    }
+    {
+        Result r = solve("linalg_lp",
+                         {{"objective", "1, 0"}, {"constraints", "0, 1"},
+                          {"bounds", "1"}});
+        expectFail(r, "linalg_lp_unbounded",
+                   "LA-020 unbounded LP is detected");
+    }
+    {
+        Result r = solve("linalg_lp",
+                         {{"objective", "1, 0"},
+                          {"constraints", "1, 0; 0, 1"},
+                          {"bounds", "0, 0"}});
+        expectOk(r, "LA-020 degenerate LP at the origin verifies");
+        expect(toPlain(r.solution) == "x = (0, 0),   z = 0",
+               "LA-020 degenerate LP optimum is the origin");
+    }
+    {
+        // Beale's four-variable cycling example: Bland's rule exits at the
+        // optimum x = (0.04, 0, 1, 0), z = 0.05 instead of cycling.
+        Result r = solve(
+            "linalg_lp",
+            {{"objective", "3/4, -150, 1/50, -6"},
+             {"constraints",
+              "1/4, -60, -1/25, 9; 1/2, -90, -1/50, 3; 0, 0, 1, 0"},
+             {"bounds", "0, 0, 1"}});
+        expectOk(r, "LA-020 Beale four-variable cycling LP verifies");
+        expect(toPlain(r.solution) == "x = (0.04, 0, 1, 0),   z = 0.05",
+               "LA-020 Bland's rule reaches the Beale optimum without cycling");
+    }
+
+    // ------------------------------------------------------------ LA-021
+    {
+        Result r = solve("linalg_iterative",
+                         {{"matrix", "14, 8; 8, 2"}, {"rhs", "1, 2"},
+                          {"method", "jacobi"}},
+                         {{"max_iter", 100}});
+        expectFail(r, "linalg_iterative_diverged",
+                   "LA-021 divergent Jacobi iteration is refused");
+        expect(r.checks.size() == 1 && !r.checks[0].ok &&
+                   r.checks[0].nameKey ==
+                       "check.iterative_residual_is_small",
+               "LA-021 divergence records the failed residual check");
+    }
+    {
+        Result r = solve("linalg_iterative",
+                         {{"matrix", "0, 0; 0, 0"}, {"rhs", "1, 2"}});
+        expectFail(r, "linalg_singular_matrix",
+                   "LA-021 singular iterative system is refused");
+    }
+    {
+        Result r = solve("linalg_iterative",
+                         {{"matrix", "1e308, 0; 0, 1e308"},
+                          {"rhs", "1, 2"}});
+        expectFail(r, "linalg_entry_invalid",
+                   "LA-021 huge entry is refused instead of producing NaN");
+    }
+    {
+        Result r = solve("linalg_iterative",
+                         {{"matrix", "4, 1; 1, 3"}, {"rhs", "1, 2"},
+                          {"method", "gauss_seidel"}},
+                         {{"max_iter", 100}});
+        expectOk(r, "LA-021 Gauss-Seidel on the small system verifies");
+        expect(toPlain(r.solution) == "x = (1/11, 7/11),   ||A x - b|| = 0",
+               "LA-021 Gauss-Seidel exact solution");
+    }
+
+    // ------------------------------------------------------------ LA-022
+    {
+        Result r = solve("linalg_power",
+                         {{"matrix", "0, 1; -1, 0"}, {"power", "3"}});
+        expectOk(r, "LA-022 matrix power cube verifies");
+        expect(toPlain(r.solution) == "A^3 = [[0, -1]; [1, 0]]",
+               "LA-022 rotation cubed is -rotation");
+    }
+    {
+        Result r = solve("linalg_power",
+                         {{"matrix", "1, 2; 3, 4"}, {"power", "2"}});
+        expectOk(r, "LA-022 matrix square verifies");
+        expect(toPlain(r.solution) == "A^2 = [[7, 10]; [15, 22]]",
+               "LA-022 [[1,2],[3,4]] squared is correct");
+    }
+    {
+        Result r = solve("linalg_power",
+                         {{"matrix", "1e308, 0; 0, 1e308"},
+                          {"power", "2"}});
+        expectFail(r, "linalg_entry_invalid",
+                   "LA-022 power rejects entries whose square overflows");
+    }
+
+    // ------------------------------------------------------------ LA-023
+    {
+        Result r = solve("linalg_positive_definite",
+                         {{"matrix", "1e-8, 0; 0, 2e-8"}});
+        expectOk(r, "LA-023 tiny positive definite matrix verifies");
+        expect(toPlain(r.solution) ==
+                   "A = L L^T,   L = [[1/10000, 0]; [0, 1/10000*sqrt(2)]]",
+               "LA-023 tiny Cholesky factor is exact");
+    }
+    {
+        Result r = solve("linalg_positive_definite",
+                         {{"matrix", "1e-5, 0; 0, 2e-5"}});
+        expectOk(r, "LA-023 1e-5 positive definite matrix verifies");
+        expect(toPlain(r.solution) ==
+                   "A = L L^T,   L = [[1/1000*sqrt(10), 0]; "
+                   "[0, 1/500*sqrt(5)]]",
+               "LA-023 1e-5 Cholesky factor is exact");
+    }
+    {
+        Result r = solve("linalg_power_iteration",
+                         {{"matrix", "2e-12, 0; 0, 3e-12"}});
+        expectOk(r, "LA-023 tiny power iteration verifies");
+        expect(toPlain(r.solution) == "lambda_1 = 3e-12,   v_1 = (0, 1)",
+               "LA-023 tiny power iteration finds 3e-12");
+    }
+    {
+        Result r = solve("linalg_qr_algorithm",
+                         {{"matrix", "2e-12, 1e-12; 1e-12, 3e-12"}});
+        expectOk(r, "LA-023 tiny QR algorithm verifies");
+        expect(toPlain(r.solution) ==
+                   "lambda_1 = 1.381966e-12,   lambda_2 = 3.618034e-12",
+               "LA-023 tiny QR algorithm resolves both eigenvalues");
+    }
+    {
+        Result r = solve("linalg_game",
+                         {{"matrix", "3e-12, 0; 0, 2e-12"}});
+        expectOk(r, "LA-023 tiny matrix game verifies");
+        expect(toPlain(r.solution) ==
+                   "value = 1.2e-12,   row strategy = (0.4, 0.6),   "
+                   "column strategy = (0.4, 0.6)",
+               "LA-023 tiny zero-sum game has value 1.2e-12");
+    }
+    {
+        Result r = solve("linalg_matrix_exp",
+                         {{"matrix", "1e-8, 0; 0, 2e-8"}});
+        expectOk(r, "LA-023 tiny matrix exponential verifies");
+        expect(r.checks.size() == 1 &&
+                   r.checks[0].nameKey ==
+                       "check.exponential_at_zero_is_the_identity",
+               "LA-023 tiny matrix exponential records its check");
+    }
+    {
+        Result r = solve("linalg_matrix_exp",
+                         {{"matrix", "0, -1; 1, 0"}});
+        expectOk(r, "LA-023 rotation matrix exponential verifies");
+        expect(toPlain(r.solution) ==
+                   "e^{At} = [[cos(t), -sin(t)]; [sin(t), cos(t)]]",
+               "LA-023 rotation exponential is exact");
+    }
+
+    // ------------------------------------------------------------ LA-024
+    {
+        Result r = solve(
+            "linalg_det",
+            {{"matrix", "1, 2, 3, 4, 5, 6; 2, 4, 6, 8, 10, 12; "
+                        "0, 1, 1, 1, 1, 1; 0, 1, 2, 3, 4, 5; "
+                        "0, 1, 3, 5, 7, 9; 0, 1, 4, 7, 10, 13"}});
+        expectOk(r, "LA-024 singular 6x6 determinant verifies without n!");
+        expect(toPlain(r.solution) == "det(A) = 0",
+               "LA-024 singular 6x6 determinant is zero");
+        expect(hasWarning(r, "warning.singular_matrix"),
+               "LA-024 singular 6x6 determinant is labelled");
+    }
+
+    // ------------------------------------------------------------ LA-025
+    {
+        std::string edges;
+        for (int i = 0; i < 65; ++i)
+            edges += (i ? ", 1-2" : "1-2");
+        Result r = solve("linalg_graph",
+                         {{"nodes", "3"}, {"edges", edges}});
+        expectFail(r, "linalg_too_large",
+                   "LA-025 more than 64 edges is refused");
+    }
+    {
+        Result r = solve("linalg_graph",
+                         {{"nodes", "3"}, {"edges", "1-2x"}});
+        expectFail(r, "linalg_bad_matrix",
+                   "LA-025 malformed edge text is refused");
+    }
+    {
+        Result r = solve("linalg_graph",
+                         {{"nodes", "3"}, {"edges", "1-4"}});
+        expectFail(r, "linalg_bad_matrix",
+                   "LA-025 out-of-range node is refused");
+    }
+    {
+        Result r = solve("linalg_graph",
+                         {{"nodes", "3"}, {"edges", "1-2, 2-3, 3-1"}});
+        expectOk(r, "LA-025 triangle graph verifies");
+        expect(toPlain(r.solution) ==
+                   "components = 1,   rank(B) = 2,   cycle dimension = 1",
+               "LA-025 triangle has one cycle");
+        expect(r.checks.size() == 2,
+               "LA-025 both null-space certificates are recorded");
+    }
+
+    // ------------------------------------------------------------ LA-026
+    {
+        Result r = solve("linalg_change_basis",
+                         {{"basis_b", "1, 2; 2, 4"},
+                          {"basis_c", "1, 0; 0, 1"},
+                          {"vector", "1, 2"}});
+        expectFail(r, "linalg_not_a_basis",
+                   "LA-026 change of basis refuses a singular basis");
+    }
+    {
+        Result r = solve("linalg_change_basis",
+                         {{"basis_b", "1, 0; 0, 1"},
+                          {"basis_c", "1, 1; 0, 1"},
+                          {"vector", "1, 2"}});
+        expectOk(r, "LA-026 legit change of basis verifies");
+        expect(toPlain(r.solution) == "P_{C<-B} = [[1, 0]; [-1, 1]]",
+               "LA-026 basis transition matrix is C^{-1} B");
+    }
+    {
+        Result r = solve("linalg_similarity",
+                         {{"matrix", "1, 2; 3, 4"},
+                          {"change", "1, 1; 2, 2"}});
+        expectFail(r, "linalg_singular_matrix",
+                   "LA-026 similarity refuses a singular change matrix");
+    }
+    {
+        Result r = solve("linalg_similarity",
+                         {{"matrix", "1, 2; 3, 4"},
+                          {"change", "1, 1; 0, 1"}});
+        expectOk(r, "LA-026 legit similarity verifies");
+        expect(toPlain(r.solution) ==
+                   "B = P^{-1} A P = [[-2, -4]; [3, 7]]",
+               "LA-026 similarity transform is correct");
+        expect(hasFn(r, "P^{-1} = [[1, -1]; [0, 1]]"),
+               "LA-026 similarity reports the inverse change matrix");
+    }
+    {
+        Result r = solve("linalg_projection",
+                         {{"basis", "1, 0; 0, 1"},
+                          {"vector", "1, 2, 3"}});
+        expectFail(r, "linalg_dimension_mismatch",
+                   "LA-026 projection rejects a mismatched vector dimension");
+    }
+    {
+        Result r = solve("linalg_projection",
+                         {{"basis", "1, 0; 0, 1"}, {"vector", "1, 2"}});
+        expectOk(r, "LA-026 projection onto R^2 verifies");
+        expect(toPlain(r.solution) ==
+                   "proj_W(v) = (1, 2),   v - proj_W(v) = (0, 0),   "
+                   "distance = 0",
+               "LA-026 projection of a vector already in the plane is itself");
+    }
+    {
+        Result r = solve(
+            "linalg_qr",
+            {{"matrix", "1, 2, 3, 4, 5, 6; 0, 1, 1, 1, 1, 1; "
+                        "0, 0, 2, 3, 4, 5; 0, 0, 0, 1, 2, 3; "
+                        "0, 0, 0, 0, 1, 2; 0, 0, 0, 0, 0, 1"}});
+        expectOk(r, "LA-026 QR supports 6x6 matrices");
+        const std::string plain = toPlain(r.solution);
+        expect(plain.find("Q = [[1, 0, 0, 0, 0, 0]") != std::string::npos &&
+                   plain.find("R = [[1, 2, 3, 4, 5, 6]; [0, 1, 1, 1, 1, 1]; "
+                              "[0, 0, 2, 3, 4, 5]") != std::string::npos,
+               "LA-026 6x6 staircase QR is Q = I, R = A");
+    }
+    {
+        Result r = solve(
+            "linalg_gram_schmidt",
+            {{"vectors", "1, 1, 0; 1, 0, 1; 1, 1, 1; 2, 2, 0"}});
+        expectOk(r, "LA-026 Gram-Schmidt with a dependent vector verifies");
+        expect(hasWarning(r, "warning.linearly_dependent"),
+               "LA-026 Gram-Schmidt labels the dependent vector");
+        expect(r.checks.size() == 3 && r.functions.size() == 6,
+               "LA-026 Gram-Schmidt skips the duplicate and keeps 3 vectors");
+        expect(hasFn(r, "u_2 = [[1/2]; [-1/2]; [1]]") &&
+                   hasFn(r, "u_3 = [[-1/3]; [1/3]; [1/3]]"),
+               "LA-026 Gram-Schmidt orthogonal basis is exact");
+    }
+    {
+        std::vector<Ex> a = {parseExpr("1"), parseExpr("i")};
+        std::vector<Ex> b = {parseExpr("i"), parseExpr("1")};
+        const Ex d = linalg_detail::dotProduct(a, b);
+        expect(linalg_detail::isProvablyZero(d),
+               "LA-026 complex dot product conjugates its first argument");
+        std::vector<Ex> c = {parseExpr("1"), parseExpr("i")};
+        const Ex norm = linalg_detail::dotProduct(a, c);
+        expect(toPlain(norm) == "-i^2 + 1",
+               "LA-026 (1, i) dot (1, i) conjugates i to -i before multiplying");
+    }
+
+    // --------------------------------------------------------- ODE-LA-001
+    {
+        Result r = solve("system_repeated",
+                         {{"matrix", "3, 1, 0; 0, 3, 1; 0, 0, 3"}});
+        expectOk(r, "ODE-LA-001 3x3 Jordan block verifies");
+        expect(r.checks.size() == 2,
+               "ODE-LA-001 Jordan block has both real checks");
+        const std::string plain = toPlain(r.solution);
+        expect(plain.find("x1(t) =") != std::string::npos &&
+                   plain.find("x2(t) =") != std::string::npos &&
+                   plain.find("x3(t) =") != std::string::npos &&
+                   plain.find("x4(t) =") == std::string::npos,
+               "ODE-LA-001 Jordan block reports exactly three solutions");
+        expect(hasFn(r, "Phi(t) = [[exp(3*t), t*exp(3*t), "
+                       "1/2*t^2*exp(3*t)]; [0, exp(3*t), t*exp(3*t)]; "
+                       "[0, 0, exp(3*t)]]"),
+               "ODE-LA-001 Jordan block fundamental matrix is exact");
+    }
+    {
+        Result r = solve("system_repeated",
+                         {{"matrix", "3, 1, 0; 0, 3, 0; 0, 0, 5"}});
+        expectOk(r, "ODE-LA-001 mixed repeated block verifies");
+        expect(r.checks.size() == 2,
+               "ODE-LA-001 mixed block has both real checks");
+        const std::string plain = toPlain(r.solution);
+        expect(plain.find("x3(t) =") != std::string::npos &&
+                   plain.find("x4(t) =") == std::string::npos,
+               "ODE-LA-001 mixed block reports exactly three solutions");
+        expect(hasFn(r, "Phi(t) = [[exp(3*t), t*exp(3*t), 0]; "
+                       "[0, exp(3*t), 0]; [0, 0, exp(5*t)]]"),
+               "ODE-LA-001 mixed fundamental matrix is exact");
+    }
+
+    // --------------------------------------------------------- ODE-LA-002
+    {
+        Result r = solve("system_repeated", {{"matrix", "inf, 0; 0, 1"}});
+        expectFail(r, "bad_matrix",
+                   "ODE-LA-002 inf entry is refused");
+    }
+    {
+        Result r = solve("system_repeated", {{"matrix", "nan, 0; 0, 1"}});
+        expectFail(r, "bad_matrix",
+                   "ODE-LA-002 nan entry is refused");
+    }
+    {
+        std::string diag10;
+        for (int i = 0; i < 10; ++i) {
+            if (i) diag10 += "; ";
+            for (int j = 0; j < 10; ++j) {
+                if (j) diag10 += ", ";
+                diag10 += (i == j) ? "2" : "0";
+            }
+        }
+        Result r = solve("system_repeated", {{"matrix", diag10}});
+        expectFail(r, "bad_matrix",
+                   "ODE-LA-002 10x10 system exceeds the dimension cap");
+    }
+    {
+        Result r = solve("system_nonhomogeneous",
+                         {{"matrix", "0, 1; -2, -3"}, {"rhs", "0, 1"}});
+        expectOk(r, "ODE-LA-002 nonhomogeneous system verifies");
+        expect(r.checks.size() == 3,
+               "ODE-LA-002 nonhomogeneous system records all checks");
+        expect(hasFn(r, "Phi(t) = [[-exp(-2*t) + 2*exp(-t), "
+                       "exp(-t) - exp(-2*t)]; [2*(exp(-2*t) - exp(-t)), "
+                       "-exp(-t) + 2*exp(-2*t)]]"),
+               "ODE-LA-002 fundamental matrix is exact");
+    }
+
+    // ------------------------------------------------------- DYN-LA-001
+    {
+        Result r = solve("matrix_eigen",
+                         {{"matrix", "1e-8, 0; 0, 2e-8"}});
+        expectOk(r, "DYN-LA-001 tiny matrix_eigen verifies");
+        const std::string plain = toPlain(r.solution);
+        expect(plain.find("1/100000000") != std::string::npos &&
+                   plain.find("1/50000000") != std::string::npos,
+               "DYN-LA-001 tiny eigenvalues are exact rationals");
+        expect(r.checks.size() == 3,
+               "DYN-LA-001 matrix_eigen records all three checks");
+    }
+    {
+        Result r = solve("matrix_eigen", {{"matrix", "0, -1; 1, 0"}});
+        expectOk(r, "DYN-LA-001 rotation matrix_eigen verifies");
+        expect(r.checks.size() == 3,
+               "DYN-LA-001 rotation eigenvalues satisfy every check");
+    }
+    {
+        Result r = solve("phase_portrait", {},
+                         {{"a", 2e-8}, {"b", 0.0}, {"c", 0.0}, {"d", 1e-8}});
+        expectOk(r, "DYN-LA-001 tiny unstable node portrait verifies");
+        expect(toPlain(r.solution) == "unstable node",
+               "DYN-LA-001 tiny positive trace/determinant is unstable");
+        expect(r.checks.size() == 3,
+               "DYN-LA-001 unstable node records all three checks");
+    }
+    {
+        Result r = solve("phase_portrait", {},
+                         {{"a", 0.0}, {"b", -2e-8}, {"c", 2e-8}, {"d", 0.0}});
+        expectOk(r, "DYN-LA-001 tiny centre portrait verifies");
+        expect(toPlain(r.solution) == "centre",
+               "DYN-LA-001 tiny pure imaginary pair is a centre");
+        expect(r.checks.size() == 2,
+               "DYN-LA-001 centre records its two checks");
+    }
+    {
+        Result r = solve("critical_points",
+                         {{"f", "x - x^2 - x*y"},
+                          {"g", "y*x - 0.5*y"}});
+        expectOk(r, "DYN-LA-001 critical points verify");
+        expect(toPlain(r.solution) ==
+                   "P1 = (0, 0): saddle;  P2 = (0.5, 0.5): stable spiral;  "
+                   "P3 = (1, 0): saddle",
+               "DYN-LA-001 critical point classifications are correct");
+        expect(r.checks.size() == 3,
+               "DYN-LA-001 critical points record all three checks");
+    }
+
+    // ------------------------------------------------------- POLY-LA-001
+    {
+        auto samePoly = [](const Poly& lhs, const Poly& rhs) {
+            Poly a = lhs;
+            Poly b = rhs;
+            a.trim();
+            b.trim();
+            if (a.c.size() != b.c.size()) return false;
+            for (size_t i = 0; i < a.c.size(); ++i)
+                if (a.c[i].n != b.c[i].n || a.c[i].d != b.c[i].d)
+                    return false;
+            return true;
+        };
+        auto rebuild = [](const std::vector<Factor>& factors) {
+            Poly out;
+            out.c = {Rational(1)};
+            for (const auto& f : factors)
+                for (int k = 0; k < f.mult; ++k)
+                    out = polyMul(out, f.p);
+            return out;
+        };
+
+        Poly p;
+        p.c = {Rational(-9223372036854775807LL), Rational(0), Rational(1)};
+        std::vector<Factor> out;
+        expect(factorPolynomial(p, out) && !out.empty(),
+               "POLY-LA-001 factorPolynomial handles INT64_MAX coefficient");
+        expect(samePoly(rebuild(out), p.monic()),
+               "POLY-LA-001 INT64_MAX factorisation reconstructs the monic form");
+
+        Poly linear;
+        linear.c = {Rational(1), Rational(8999999999999999999LL)};
+        std::vector<Factor> linOut;
+        expect(factorPolynomial(linear, linOut) && !linOut.empty(),
+               "POLY-LA-001 19-digit leading coefficient factors");
+        expect(samePoly(rebuild(linOut), linear.monic()),
+               "POLY-LA-001 19-digit linear factorisation reconstructs monic");
+
+        Poly minPoly;
+        minPoly.c = {Rational(std::numeric_limits<long long>::min()),
+                     Rational(0), Rational(1)};
+        std::vector<Factor> minOut;
+        bool minOk = false;
+        try {
+            minOk = factorPolynomial(minPoly, minOut);
+        } catch (const std::exception&) {
+            minOk = false;
+        }
+        expect(!minOk || !minOut.empty(),
+               "POLY-LA-001 INT64_MIN coefficient is rejected or factored");
+        if (minOk && !minOut.empty()) {
+            expect(samePoly(rebuild(minOut), minPoly.monic()),
+                   "POLY-LA-001 INT64_MIN factorisation reconstructs monic");
+        }
+    }
+}
+
 static void testAdvancedLinearAlgebra() {
     // Exact matrix arithmetic and elimination.
     {
@@ -1485,6 +2468,7 @@ int main() {
     testApplicationTopics();
     testExtendedTopics();
     testPhase2Regressions();
+    testPhase4Regressions();
     testAdvancedLinearAlgebra();
     if (failures == 0) {
         std::cout << "all linear tests passed\n";

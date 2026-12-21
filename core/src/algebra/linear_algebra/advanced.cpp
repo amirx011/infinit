@@ -106,35 +106,105 @@ bool parseNumericMatrixText(const std::string& raw, DMat& A, std::string& code,
 
 bool parseNumericVectorText(const std::string& raw, DVec& v, std::string& code,
                             int maxN) {
-    std::string s = raw;
+    std::string s = trimText(raw);
     replaceAll(s, "\xE2\x88\x92", "-");
     replaceAll(s, "\xE2\x8B\x85", "*");
     replaceAll(s, "\xC2\xB7", "*");
-    replaceAll(s, "[", " ");
-    replaceAll(s, "]", " ");
-    replaceAll(s, "(", " ");
-    replaceAll(s, ")", " ");
-    for (char& c : s) {
-        if (c == ',' || c == ';' || c == '\n' || c == '\r' || c == '\t')
-            c = ' ';
+    if (s.size() >= 2 &&
+        ((s.front() == '[' && s.back() == ']') ||
+         (s.front() == '(' && s.back() == ')'))) {
+        int depth = 0;
+        bool wraps = true;
+        for (size_t i = 0; i < s.size(); ++i) {
+            if (s[i] == '[' || s[i] == '(')
+                ++depth;
+            else if (s[i] == ']' || s[i] == ')') {
+                --depth;
+                if (depth == 0 && i + 1 != s.size()) {
+                    wraps = false;
+                    break;
+                }
+            }
+        }
+        if (wraps && depth == 0) s = trimText(s.substr(1, s.size() - 2));
     }
+
+    std::vector<std::string> tokens;
+    if (s.find(',') != std::string::npos || s.find(';') != std::string::npos ||
+        s.find('\n') != std::string::npos) {
+        std::string cur;
+        int paren = 0, bracket = 0;
+        for (char c : s) {
+            if (c == '(')
+                ++paren;
+            else if (c == ')')
+                --paren;
+            else if (c == '[')
+                ++bracket;
+            else if (c == ']')
+                --bracket;
+            if (paren < 0 || bracket < 0) {
+                code = "linalg_bad_rhs";
+                return false;
+            }
+            if ((c == ',' || c == ';' || c == '\n' || c == '\r') &&
+                paren == 0 && bracket == 0) {
+                const std::string t = trimText(cur);
+                if (!t.empty()) tokens.push_back(t);
+                cur.clear();
+            } else {
+                cur.push_back(c);
+            }
+        }
+        if (paren != 0 || bracket != 0) {
+            code = "linalg_bad_rhs";
+            return false;
+        }
+        const std::string t = trimText(cur);
+        if (!t.empty()) tokens.push_back(t);
+    } else {
+        std::string cur;
+        int paren = 0;
+        for (char c : s) {
+            if (c == '(')
+                ++paren;
+            else if (c == ')')
+                --paren;
+            if (std::isspace(static_cast<unsigned char>(c)) && paren == 0) {
+                if (!cur.empty()) {
+                    tokens.push_back(cur);
+                    cur.clear();
+                }
+            } else {
+                cur.push_back(c);
+            }
+        }
+        if (!cur.empty()) tokens.push_back(cur);
+    }
+
     v.clear();
-    std::string tok;
-    auto flush = [&]() -> bool {
-        if (tok.empty()) return true;
-        if ((int)v.size() >= maxN) {
-            code = "linalg_too_large";
+    if (tokens.empty()) {
+        code = "linalg_bad_rhs";
+        return false;
+    }
+    if ((int)tokens.size() > maxN) {
+        code = "linalg_too_large";
+        return false;
+    }
+    v.reserve(tokens.size());
+    for (const auto& tok : tokens) {
+        if (!tok.empty() && tok.front() == '[') {
+            code = "linalg_bad_rhs";
             return false;
         }
         Ex e;
         try {
             e = parseExpr(tok);
         } catch (...) {
-            code = "linalg_counter_invalid";
-            return false;
+            e = nullptr;
         }
         if (!e) {
-            code = "linalg_counter_invalid";
+            code = "linalg_bad_rhs";
             return false;
         }
         if (hasSymbols(e)) {
@@ -148,20 +218,6 @@ bool parseNumericVectorText(const std::string& raw, DVec& v, std::string& code,
             return false;
         }
         v.push_back(x);
-        tok.clear();
-        return true;
-    };
-    for (char c : s) {
-        if (isspace((unsigned char)c)) {
-            if (!flush()) return false;
-        } else {
-            tok.push_back(c);
-        }
-    }
-    if (!flush()) return false;
-    if (v.empty()) {
-        code = "linalg_bad_rhs";
-        return false;
     }
     code.clear();
     return true;
@@ -287,7 +343,7 @@ bool denseClose(const DMat& A, const DMat& B, double tol) {
 
 bool denseSymmetric(const DMat& A, double tol = 1e-12) {
     if (A.empty() || A.size() != A.front().size()) return false;
-    double scale = std::max(1.0, denseMaxAbs(A));
+    const double scale = denseMaxAbs(A);
     for (size_t i = 0; i < A.size(); ++i)
         for (size_t j = i + 1; j < A.size(); ++j)
             if (std::fabs(A[i][j] - A[j][i]) > tol * scale) return false;
@@ -309,7 +365,7 @@ DenseLu denseLuFactor(const DMat& A, double tol = 1e-14) {
     out.P = denseIdentity(n);
     out.perm.resize(n);
     std::iota(out.perm.begin(), out.perm.end(), 0);
-    const double scale = std::max(1.0, denseMaxAbs(A));
+    const double scale = denseMaxAbs(A);
     for (int k = 0; k < n; ++k) {
         int pivot = k;
         double best = std::fabs(out.U[k][k]);
@@ -348,6 +404,7 @@ bool denseLuSolve(const DenseLu& lu, const DVec& b, DVec& x) {
     for (int i = 0; i < n; ++i) {
         double s = b[lu.perm[i]];
         for (int j = 0; j < i; ++j) s -= lu.L[i][j] * y[j];
+        if (!std::isfinite(s)) return false;
         y[i] = s;
     }
     x.assign(n, 0.0);
@@ -355,7 +412,9 @@ bool denseLuSolve(const DenseLu& lu, const DVec& b, DVec& x) {
         if (std::fabs(lu.U[i][i]) < 1e-300) return false;
         double s = y[i];
         for (int j = i + 1; j < n; ++j) s -= lu.U[i][j] * x[j];
+        if (!std::isfinite(s)) return false;
         x[i] = s / lu.U[i][i];
+        if (!std::isfinite(x[i])) return false;
     }
     return true;
 }
@@ -428,117 +487,18 @@ bool denseQrReduced(const DMat& A, DMat& Q, DMat& R) {
     return true;
 }
 
-// ---------------------------------------------------------------- dense SVD
-struct DenseSvd {
-    DMat U, S, V; // reduced: A = U S V^T
-    DVec sv;
-    int rank = 0;
-};
-
-DenseSvd denseSvdCompute(const DMat& A) {
-    DenseSvd out;
-    const int m = (int)A.size();
-    const int n = (int)A.front().size();
-    if (m >= n) {
-        DMat B = A;
-        DMat V = denseIdentity(n);
-        for (int sweep = 0; sweep < 80; ++sweep) {
-            bool changed = false;
-            for (int p = 0; p < n; ++p) {
-                for (int q = p + 1; q < n; ++q) {
-                    double alpha = 0.0, beta = 0.0, gamma = 0.0;
-                    for (int i = 0; i < m; ++i) {
-                        alpha += B[i][p] * B[i][p];
-                        beta += B[i][q] * B[i][q];
-                        gamma += B[i][p] * B[i][q];
-                    }
-                    if (std::fabs(gamma) <= 1e-15 * std::sqrt(alpha * beta)) continue;
-                    changed = true;
-                    const double zeta = (beta - alpha) / (2.0 * gamma);
-                    const double sign = zeta >= 0.0 ? 1.0 : -1.0;
-                    const double t = sign / (std::fabs(zeta) + std::sqrt(1.0 + zeta * zeta));
-                    const double c = 1.0 / std::sqrt(1.0 + t * t);
-                    const double s = c * t;
-                    for (int i = 0; i < m; ++i) {
-                        const double bp = B[i][p], bq = B[i][q];
-                        B[i][p] = c * bp - s * bq;
-                        B[i][q] = s * bp + c * bq;
-                    }
-                    for (int i = 0; i < n; ++i) {
-                        const double vp = V[i][p], vq = V[i][q];
-                        V[i][p] = c * vp - s * vq;
-                        V[i][q] = s * vp + c * vq;
-                    }
-                }
-            }
-            if (!changed) break;
-        }
-        std::vector<std::pair<double, int>> order;
-        for (int j = 0; j < n; ++j) {
-            double s = 0.0;
-            for (int i = 0; i < m; ++i) s += B[i][j] * B[i][j];
-            order.emplace_back(std::sqrt(s), j);
-        }
-        std::sort(order.begin(), order.end(),
-                  [](const auto& a, const auto& b) { return a.first > b.first; });
-        out.sv.assign(n, 0.0);
-        out.U.assign(m, DVec(n, 0.0));
-        out.V.assign(n, DVec(n, 0.0));
-        out.S.assign(n, DVec(n, 0.0));
-        const double smax = order.empty() ? 0.0 : order.front().first;
-        const double cutoff = std::max(1e-12, 1e-10 * std::max(m, n)) * smax;
-        for (int j = 0; j < n; ++j) {
-            const int src = order[j].second;
-            double sigma = order[j].first;
-            if (sigma <= cutoff) sigma = 0.0;
-            out.sv[j] = sigma;
-            out.S[j][j] = sigma;
-            for (int i = 0; i < n; ++i) out.V[i][j] = V[i][src];
-            if (sigma > 0.0) {
-                for (int i = 0; i < m; ++i) out.U[i][j] = B[i][src] / sigma;
-            }
-        }
-        // Complete orthonormal U columns for zero singular values.
-        for (int j = 0; j < n; ++j) {
-            if (out.sv[j] > 0.0) continue;
-            for (int e = 0; e < m; ++e) {
-                DVec v(m, 0.0);
-                v[e] = 1.0;
-                for (int j2 = 0; j2 < j; ++j2) {
-                    double d = 0.0;
-                    for (int i = 0; i < m; ++i) d += v[i] * out.U[i][j2];
-                    for (int i = 0; i < m; ++i) v[i] -= d * out.U[i][j2];
-                }
-                double nv = vectorNorm2(v);
-                if (nv > 1e-8) {
-                    for (int i = 0; i < m; ++i) out.U[i][j] = v[i] / nv;
-                    break;
-                }
-            }
-        }
-        for (int j = 0; j < n; ++j)
-            if (out.sv[j] > cutoff) out.rank++;
-    } else {
-        DMat At = denseTranspose(A);
-        DenseSvd t = denseSvdCompute(At);
-        out.sv = t.sv;
-        out.S = t.S;
-        out.U = t.V; // m x m
-        out.V = t.U; // n x m
-        out.rank = t.rank;
-    }
-    return out;
-}
-
 bool denseCholesky(const DMat& A, DMat& L) {
     const int n = (int)A.size();
     L.assign(n, DVec(n, 0.0));
+    double maxDiag = 0.0;
+    for (int i = 0; i < n; ++i) maxDiag = std::max(maxDiag, std::fabs(A[i][i]));
     for (int i = 0; i < n; ++i) {
         for (int j = 0; j <= i; ++j) {
             double s = A[i][j];
             for (int k = 0; k < j; ++k) s -= L[i][k] * L[j][k];
             if (i == j) {
-                if (!(s > 1e-14)) return false;
+                if (!std::isfinite(s) || !(s > 1e-14 * std::max(1e-300, maxDiag)))
+                    return false;
                 L[i][j] = std::sqrt(s);
             } else {
                 if (L[j][j] <= 1e-300) return false;
@@ -597,6 +557,13 @@ void complexHessenberg(CMatD& H) {
 bool complexEigenvalues(const DMat& A, CVec& values) {
     const int n = (int)A.size();
     if (n == 0) return false;
+    const double matScale = denseMaxAbs(A);
+    if (!std::isfinite(matScale)) return false;
+    if (matScale == 0.0) {
+        values.assign(n, std::complex<double>(0.0, 0.0));
+        return true;
+    }
+    const double eps = std::numeric_limits<double>::epsilon();
     CMatD H = toComplex(A);
     complexHessenberg(H);
     values.clear();
@@ -611,8 +578,10 @@ bool complexEigenvalues(const DMat& A, CVec& values) {
         }
         int lo = hi;
         while (lo > 0) {
-            const double scale = std::abs(H[lo - 1][lo - 1]) + std::abs(H[lo][lo]);
-            if (std::abs(H[lo][lo - 1]) <= 1e-14 * std::max(1.0, scale)) {
+            const double scale =
+                std::abs(H[lo - 1][lo - 1]) + std::abs(H[lo][lo]);
+            const double ref = scale > 0.0 ? scale : matScale;
+            if (std::abs(H[lo][lo - 1]) <= 10.0 * eps * ref) {
                 H[lo][lo - 1] = 0.0;
                 break;
             }
@@ -624,17 +593,26 @@ bool complexEigenvalues(const DMat& A, CVec& values) {
             iter = 0;
             continue;
         }
-        const std::complex<double> a = H[hi - 1][hi - 1];
-        const std::complex<double> b = H[hi - 1][hi];
-        const std::complex<double> c = H[hi][hi - 1];
-        const std::complex<double> d = H[hi][hi];
-        const std::complex<double> tr = a + d;
-        const std::complex<double> disc =
-            std::sqrt(tr * tr - 4.0 * (a * d - b * c));
-        const std::complex<double> l1 = 0.5 * (tr + disc);
-        const std::complex<double> l2 = 0.5 * (tr - disc);
-        const std::complex<double> mu =
-            (std::abs(l1 - d) <= std::abs(l2 - d)) ? l1 : l2;
+        std::complex<double> mu;
+        if (iter > 0 && iter % 10 == 0) {
+            const double s =
+                std::abs(H[hi][hi - 1]) +
+                (hi - 1 > lo ? std::abs(H[hi - 1][hi - 2]) : 0.0);
+            mu = std::complex<double>(0.75 * s, 0.4375 * s);
+        } else {
+            const std::complex<double> a = H[hi - 1][hi - 1];
+            const std::complex<double> b = H[hi - 1][hi];
+            const std::complex<double> c = H[hi][hi - 1];
+            const std::complex<double> d = H[hi][hi];
+            const std::complex<double> tr = a + d;
+            const std::complex<double> disc =
+                std::sqrt(tr * tr - 4.0 * (a * d - b * c));
+            const std::complex<double> l1 = 0.5 * (tr + disc);
+            const std::complex<double> l2 = 0.5 * (tr - disc);
+            mu = (std::abs(l1 - d) <= std::abs(l2 - d)) ? l1 : l2;
+        }
+        if (!std::isfinite(mu.real()) || !std::isfinite(mu.imag()))
+            return false;
         for (int i = lo; i <= hi; ++i) H[i][i] -= mu;
         struct Rot {
             int i;
@@ -678,10 +656,15 @@ bool complexEigenvalues(const DMat& A, CVec& values) {
         }
         for (int i = lo; i <= hi; ++i) H[i][i] += mu;
         ++iter;
-        const double scale = std::max(1.0, std::abs(H[hi][hi]));
-        if (iter > 30 && std::abs(H[hi][hi - 1]) <= 1e-12 * scale) {
+        const double ref = std::max(
+            matScale * 1e-12,
+            std::abs(H[hi][hi]) + std::abs(H[hi - 1][hi - 1]));
+        if (iter > 30 && std::abs(H[hi][hi - 1]) <= 1e-12 * ref) {
             H[hi][hi - 1] = 0.0;
         }
+        if (!std::isfinite(H[hi][hi].real()) ||
+            !std::isfinite(H[hi][hi].imag()))
+            return false;
     }
     if (hi >= 0) return false;
     if ((int)values.size() != n) return false;
@@ -696,7 +679,7 @@ CVec complexEigenvector(const DMat& A, std::complex<double> lambda) {
     const int n = (int)A.size();
     CMatD B = toComplex(A);
     for (int i = 0; i < n; ++i) B[i][i] -= lambda;
-    const double tol = 1e-9 * std::max(1.0, denseMaxAbs(A));
+    const double tol = 1e-9 * std::max(1e-300, denseMaxAbs(A));
     std::vector<int> pivots;
     CMatD R;
     const int rank = complexRref(B, tol, pivots, R);
@@ -720,7 +703,7 @@ bool complexAvMinusLambdaVSmall(const DMat& A, const CVec& v,
                                 std::complex<double> lambda) {
     const int n = (int)A.size();
     if ((int)v.size() != n) return false;
-    double scale = std::max(1.0, denseMaxAbs(A));
+    double scale = std::max(1e-300, denseMaxAbs(A));
     double vnorm = 0.0;
     for (const auto& z : v) vnorm += std::norm(z);
     vnorm = std::sqrt(vnorm);
@@ -762,6 +745,11 @@ double sparseResidual(const SparseMatrix& A, const DVec& x, const DVec& b) {
     return vectorNorm2(r);
 }
 
+std::string lowerAscii(std::string s) {
+    for (char& c : s) c = (char)std::tolower(static_cast<unsigned char>(c));
+    return s;
+}
+
 bool parseSparseMatrix(const std::string& raw, SparseMatrix& A,
                        std::string& code, bool& hadHeader) {
     hadHeader = false;
@@ -797,9 +785,32 @@ bool parseSparseMatrix(const std::string& raw, SparseMatrix& A,
     int mmRows = -1, mmCols = -1;
     size_t mmNnz = 0;
     bool expectMmHeader = matrixMarket;
+    enum class MmSymmetry { General, Symmetric, SkewSymmetric, Hermitian };
+    MmSymmetry mmSym = MmSymmetry::General;
+    bool mmPattern = false;
     for (const auto& rawLine : lines) {
         std::string line = trimText(rawLine);
         if (line.empty()) continue;
+        if (line.rfind("%%MatrixMarket", 0) == 0) {
+            std::istringstream hdr(line);
+            std::string banner, obj, fmt, field, sym;
+            if (hdr >> banner >> obj >> fmt >> field >> sym) {
+                const std::string lowerField = lowerAscii(field);
+                const std::string lowerSym = lowerAscii(sym);
+                mmPattern = (lowerField == "pattern");
+                if (lowerField == "complex") {
+                    code = "linalg_numeric_required";
+                    return false;
+                }
+                if (lowerSym == "symmetric")
+                    mmSym = MmSymmetry::Symmetric;
+                else if (lowerSym == "skew-symmetric")
+                    mmSym = MmSymmetry::SkewSymmetric;
+                else if (lowerSym == "hermitian")
+                    mmSym = MmSymmetry::Hermitian;
+            }
+            continue;
+        }
         if (line[0] == '%' || line[0] == '#') continue;
         if (expectMmHeader) {
             std::istringstream in(line);
@@ -813,8 +824,15 @@ bool parseSparseMatrix(const std::string& raw, SparseMatrix& A,
         data.push_back(line);
     }
     if (matrixMarket) {
-        if (mmRows <= 0 || mmCols != mmRows || mmRows > kSparseMaxN ||
-            mmNnz > kSparseMaxNnz) {
+        if (mmRows <= 0 || mmCols <= 0) {
+            code = "linalg_bad_matrix";
+            return false;
+        }
+        if (mmRows != mmCols) {
+            code = "linalg_not_square";
+            return false;
+        }
+        if (mmRows > kSparseMaxN || mmNnz > kSparseMaxNnz) {
             code = "linalg_too_large";
             return false;
         }
@@ -850,34 +868,57 @@ bool parseSparseMatrix(const std::string& raw, SparseMatrix& A,
             if (c == ',' || c == ';' || c == '\t') c = ' ';
         std::istringstream in(norm);
         long long i = 0, j = 0;
-        std::string valTok;
-        if (!(in >> i >> j >> valTok)) {
+        bool parsed = (bool)(in >> i >> j);
+        if (parsed && !mmPattern) {
+            std::string valTok;
+            if (!(in >> valTok)) {
+                code = "linalg_bad_matrix";
+                return false;
+            }
+            Ex e;
+            try {
+                e = parseExpr(valTok);
+            } catch (...) {
+                e = nullptr;
+            }
+            if (!e || hasSymbols(e)) {
+                code = hasSymbols(e ? e : Num(0)) ? "linalg_numeric_required"
+                                                   : "linalg_entry_invalid";
+                return false;
+            }
+            bool ok = false;
+            const double v = evalReal(e, {}, &ok);
+            if (!ok || !std::isfinite(v)) {
+                code = "linalg_numeric_required";
+                return false;
+            }
+            if (i < 1 || j < 1 || i > kSparseMaxN || j > kSparseMaxN) {
+                code = "linalg_too_large";
+                return false;
+            }
+            if (A.n == 0) inferred = std::max(inferred, (int)std::max(i, j));
+            trip.push_back({(int)i - 1, (int)j - 1, v});
+            if (mmSym != MmSymmetry::General && i != j) {
+                const double mirrored =
+                    (mmSym == MmSymmetry::SkewSymmetric) ? -v : v;
+                trip.push_back({(int)j - 1, (int)i - 1, mirrored});
+            }
+        } else if (parsed && mmPattern) {
+            if (i < 1 || j < 1 || i > kSparseMaxN || j > kSparseMaxN) {
+                code = "linalg_too_large";
+                return false;
+            }
+            if (A.n == 0) inferred = std::max(inferred, (int)std::max(i, j));
+            trip.push_back({(int)i - 1, (int)j - 1, 1.0});
+            if (mmSym != MmSymmetry::General && i != j) {
+                const double mirrored =
+                    (mmSym == MmSymmetry::SkewSymmetric) ? -1.0 : 1.0;
+                trip.push_back({(int)j - 1, (int)i - 1, mirrored});
+            }
+        } else {
             code = "linalg_bad_matrix";
             return false;
         }
-        if (i < 1 || j < 1 || i > kSparseMaxN || j > kSparseMaxN) {
-            code = "linalg_too_large";
-            return false;
-        }
-        Ex e;
-        try {
-            e = parseExpr(valTok);
-        } catch (...) {
-            e = nullptr;
-        }
-        if (!e || hasSymbols(e)) {
-            code = hasSymbols(e ? e : Num(0)) ? "linalg_numeric_required"
-                                               : "linalg_entry_invalid";
-            return false;
-        }
-        bool ok = false;
-        const double v = evalReal(e, {}, &ok);
-        if (!ok || !std::isfinite(v)) {
-            code = "linalg_numeric_required";
-            return false;
-        }
-        if (A.n == 0) inferred = std::max(inferred, (int)std::max(i, j));
-        trip.push_back({(int)i - 1, (int)j - 1, v});
         if (trip.size() > kSparseMaxNnz) {
             code = "linalg_too_large";
             return false;
@@ -943,8 +984,14 @@ IterResult sparseCg(const SparseMatrix& A, const DVec& b, double tol,
     IterResult out;
     const int n = A.n;
     DVec x(n, 0.0), r = b, p = r, Ap(n, 0.0);
-    const double bnorm = std::max(1.0, vectorNorm2(b));
-    const double target = tol * bnorm;
+    const double rawBnorm = vectorNorm2(b);
+    if (rawBnorm == 0.0) {
+        out.converged = true;
+        out.x = x;
+        out.residual = 0.0;
+        return out;
+    }
+    const double target = tol * rawBnorm;
     out.residual = vectorNorm2(r);
     if (out.residual <= target) {
         out.converged = true;
@@ -992,9 +1039,15 @@ IterResult sparseBiCGStab(const SparseMatrix& A, const DVec& b, double tol,
                           int maxIter) {
     IterResult out;
     const int n = A.n;
-    DVec x(n, 0.0), r = b, rhat = r, p(n, 0.0), v(n, 0.0), s(n, 0.0), t(n, 0.0);
-    const double bnorm = std::max(1.0, vectorNorm2(b));
-    const double target = tol * bnorm;
+    DVec x(n, 0.0), r = b, rhat = b, p(n, 0.0), v(n, 0.0), s(n, 0.0), t(n, 0.0);
+    const double rawBnorm = vectorNorm2(b);
+    if (rawBnorm == 0.0) {
+        out.converged = true;
+        out.x = x;
+        out.residual = 0.0;
+        return out;
+    }
+    const double target = tol * rawBnorm;
     out.residual = vectorNorm2(r);
     if (out.residual <= target) {
         out.converged = true;
@@ -1025,10 +1078,27 @@ IterResult sparseBiCGStab(const SparseMatrix& A, const DVec& b, double tol,
         const double snorm = vectorNorm2(s);
         if (snorm <= target) {
             for (int i = 0; i < n; ++i) x[i] += alpha * p[i];
-            out.converged = true;
             out.residual = sparseResidual(A, x, b);
-            out.x = x;
-            return out;
+            if (out.residual <= target) {
+                out.converged = true;
+                out.x = x;
+                return out;
+            }
+            if (!std::isfinite(out.residual)) {
+                out.breakdown = true;
+                break;
+            }
+            // The recursive residual fell below the target before the true
+            // residual did.  Restart from the measured residual instead of
+            // reporting a false convergence (large Laplacian systems lose the
+            // recurrence after a few hundred steps).
+            for (int i = 0; i < n; ++i) r[i] = b[i];
+            DVec Ax = sparseMultiply(A, x);
+            for (int i = 0; i < n; ++i) r[i] -= Ax[i];
+            std::fill(p.begin(), p.end(), 0.0);
+            std::fill(v.begin(), v.end(), 0.0);
+            rho = alpha = omega = 1.0;
+            continue;
         }
         t = sparseMultiply(A, s);
         double tt = 0.0, ts = 0.0;
@@ -1045,12 +1115,15 @@ IterResult sparseBiCGStab(const SparseMatrix& A, const DVec& b, double tol,
             x[i] += alpha * p[i] + omega * s[i];
             r[i] = s[i] - omega * t[i];
         }
-        out.residual = vectorNorm2(r);
+        out.residual = sparseResidual(A, x, b);
         if (out.residual <= target) {
             out.converged = true;
             out.x = x;
-            out.residual = sparseResidual(A, x, b);
             return out;
+        }
+        if (!std::isfinite(out.residual)) {
+            out.breakdown = true;
+            break;
         }
         if (std::fabs(omega) < 1e-300) {
             out.breakdown = true;
@@ -1068,8 +1141,14 @@ IterResult sparseGmres(const SparseMatrix& A, const DVec& b, double tol,
     IterResult out;
     const int n = A.n;
     DVec x(n, 0.0);
-    const double bnorm = std::max(1.0, vectorNorm2(b));
-    const double target = tol * bnorm;
+    const double rawBnorm = vectorNorm2(b);
+    if (rawBnorm == 0.0) {
+        out.converged = true;
+        out.x = x;
+        out.residual = 0.0;
+        return out;
+    }
+    const double target = tol * rawBnorm;
     int total = 0;
     double residual = vectorNorm2(b);
     if (residual <= target) {
@@ -1091,13 +1170,21 @@ IterResult sparseGmres(const SparseMatrix& A, const DVec& b, double tol,
         DVec cs(m, 0.0), sn(m, 0.0), g(m + 1, 0.0);
         g[0] = beta;
         int k = 0;
-        for (; k < m; ++k) {
+        for (; k < m && total < maxIter; ++k) {
             ++total;
             DVec w = sparseMultiply(A, V[k]);
             for (int j = 0; j <= k; ++j) {
                 double h = 0.0;
                 for (int i = 0; i < n; ++i) h += w[i] * V[j][i];
                 H[j][k] = h;
+                for (int i = 0; i < n; ++i) w[i] -= h * V[j][i];
+            }
+            // Reorthogonalize (CGS2) so loss of orthogonality cannot corrupt
+            // the Arnoldi relation after a restart or near convergence.
+            for (int j = 0; j <= k; ++j) {
+                double h = 0.0;
+                for (int i = 0; i < n; ++i) h += w[i] * V[j][i];
+                H[j][k] += h;
                 for (int i = 0; i < n; ++i) w[i] -= h * V[j][i];
             }
             const double hNext = vectorNorm2(w);
@@ -1172,7 +1259,15 @@ IterResult sparseRelaxation(const SparseMatrix& A, const DVec& b, double tol,
         }
     }
     DVec x(n, 0.0), old(n, 0.0);
-    const double target = tol * std::max(1.0, vectorNorm2(b));
+    const double rawBnorm = vectorNorm2(b);
+    if (rawBnorm == 0.0) {
+        out.converged = true;
+        out.x = x;
+        out.residual = 0.0;
+        return out;
+    }
+    const double target = tol * rawBnorm;
+    double lastResidual = sparseResidual(A, x, b);
     for (int it = 1; it <= maxIter; ++it) {
         out.iterations = it;
         old = x;
@@ -1190,19 +1285,20 @@ IterResult sparseRelaxation(const SparseMatrix& A, const DVec& b, double tol,
             change = std::max(change, std::fabs(x[i] - old[i]));
             magnitude = std::max(magnitude, std::fabs(x[i]));
         }
-        out.residual = sparseResidual(A, x, b);
-        if (!std::isfinite(magnitude) || magnitude > 1e12) {
+        lastResidual = sparseResidual(A, x, b);
+        if (!std::isfinite(magnitude) || !std::isfinite(lastResidual) ||
+            magnitude > 1e12) {
             out.breakdown = true;
             break;
         }
-        if (out.residual <= target) {
+        if (lastResidual <= target) {
             out.converged = true;
             break;
         }
         if (change < 1e-15) break;
     }
     out.x = x;
-    out.residual = sparseResidual(A, x, b);
+    out.residual = lastResidual;
     return out;
 }
 
@@ -1470,8 +1566,8 @@ Result linalgGaussian(const TopicRequest& req) {
     for (int i = 0; i < m; ++i) {
         bool zeroRow = true;
         for (int j = 0; j < n; ++j)
-            if (!zeroFast(g.m[i][j])) zeroRow = false;
-        if (zeroRow && !zeroFast(g.m[i][n])) inconsistent = true;
+            if (!isProvablyZero(g.m[i][j])) zeroRow = false;
+        if (zeroRow && !isProvablyZero(g.m[i][n])) inconsistent = true;
     }
     if (inconsistent) {
         failCode(r, "linalg_inconsistent_system");
@@ -1483,9 +1579,40 @@ Result linalgGaussian(const TopicRequest& req) {
         if (p < n) x[p] = g.m[i][n];
     }
     const bool unique = (int)g.pivots.size() == n;
-    addStep(r, "step.title.solve_the_linear_equation",
-            Sym("x = " + tupleText(x) +
-                (unique ? "" : "   (free variables set to zero)")));
+    std::vector<int> freeCols;
+    if (!unique) {
+        for (int c = 0; c < n; ++c)
+            if (std::find(g.pivots.begin(), g.pivots.end(), c) ==
+                g.pivots.end())
+                freeCols.push_back(c);
+    }
+    std::string generalText;
+    if (unique) {
+        generalText = "x = " + tupleText(x);
+    } else {
+        std::string freeText;
+        for (size_t j = 0; j < freeCols.size(); ++j) {
+            if (!freeText.empty()) freeText += ",   ";
+            freeText += "x_" + std::to_string(freeCols[j] + 1) + " = t_" +
+                        std::to_string(j + 1);
+        }
+        if (!freeText.empty())
+            addStep(r, "step.title.free_variables", Sym(freeText),
+                    "step.note.free_variables_are_set_to_zero_for_the_particular_solution");
+        generalText = "x = " + tupleText(x);
+        for (size_t j = 0; j < freeCols.size(); ++j) {
+            std::vector<Ex> v(n, Num(0));
+            v[freeCols[j]] = Num(1);
+            for (int i = 0; i < (int)g.pivots.size(); ++i) {
+                const int p = g.pivots[i];
+                if (p < n)
+                    v[p] = simp(Mul(Num(-1), g.m[i][freeCols[j]]));
+            }
+            generalText += " + t_" + std::to_string(j + 1) + " " +
+                           vectorText(v);
+        }
+    }
+    addStep(r, "step.title.solve_the_linear_equation", Sym(generalText));
     const std::vector<Ex> ax = multiplyMatrixVector(A, x);
     bool residualOk = true;
     for (int i = 0; i < m; ++i)
@@ -1493,7 +1620,7 @@ Result linalgGaussian(const TopicRequest& req) {
     addCheck(r, "check.linear_system_solution_satisfies_every_equation",
              residualOk, "", "", "A x = b");
     if (!unique) r.warnings.push_back("warning.linear_system_infinite_solutions");
-    r.solution = Sym("x = " + tupleText(x));
+    r.solution = Sym(generalText);
     for (int i = 0; i < n; ++i)
         r.functions.push_back("x_" + std::to_string(i + 1) + " = " +
                               toPlain(tidy(x[i])));
@@ -1557,7 +1684,6 @@ Result linalgNumericSolve(const TopicRequest& req) {
     r.solution = Sym("x = " + numericVectorText(x) +
                      ",   ||A x - b|| = " + numStr(residual, 6));
     fillApproxVector(r, "x", x);
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -1590,7 +1716,6 @@ Result linalgNumericInverse(const TopicRequest& req) {
              "", "", "A A^{-1} = I");
     r.solution = Sym("A^{-1} = " + numericMatrixText(inv));
     r.functions.push_back("A^{-1} = " + numericMatrixText(inv));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -1628,7 +1753,6 @@ Result linalgNumericLu(const TopicRequest& req) {
     r.functions.push_back("L = " + numericMatrixText(lu.L));
     r.functions.push_back("U = " + numericMatrixText(lu.U));
     r.functions.push_back("P = " + numericMatrixText(lu.P));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -1667,7 +1791,6 @@ Result linalgNumericQr(const TopicRequest& req) {
                      numericMatrixText(R));
     r.functions.push_back("Q = " + numericMatrixText(Q));
     r.functions.push_back("R = " + numericMatrixText(R));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -1708,7 +1831,6 @@ Result linalgNumericCholesky(const TopicRequest& req) {
              "L is lower triangular");
     r.solution = Sym("L = " + numericMatrixText(L));
     r.functions.push_back("L = " + numericMatrixText(L));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -1723,7 +1845,7 @@ Result linalgNumericSvd(const TopicRequest& req) {
         return r;
     }
     addStep(r, "step.title.write_the_matrix", Sym("A = " + numericMatrixText(A)));
-    const DenseSvd svd = denseSvdCompute(A);
+    const SvdData svd = computeSvd(A);
     std::string svText;
     for (size_t i = 0; i < svd.sv.size(); ++i) {
         if (i) svText += ",   ";
@@ -1773,7 +1895,6 @@ Result linalgNumericSvd(const TopicRequest& req) {
         for (double s : svd.sv) v.push_back(approxEx(s));
         return v;
     }()));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -1792,11 +1913,14 @@ Result linalgNumericEigen(const TopicRequest& req) {
         return r;
     }
     const int n = (int)A.size();
+    const double matScale = std::max(1e-300, denseMaxAbs(A));
     addStep(r, "step.title.write_the_matrix", Sym("A = " + numericMatrixText(A)));
-    std::vector<Ex> eigenEx;
-    std::vector<CVec> vectors;
+    struct EigenPair {
+        std::complex<double> lambda;
+        CVec v;
+    };
+    std::vector<EigenPair> pairs;
     CVec values;
-    std::vector<std::complex<double>> realValues;
     if (denseSymmetric(A)) {
         std::vector<double> vals;
         std::vector<std::vector<double>> vecs;
@@ -1808,8 +1932,9 @@ Result linalgNumericEigen(const TopicRequest& req) {
             const double lambda = vals[j];
             values.push_back(std::complex<double>(lambda, 0.0));
             CVec v(n, 0.0);
-            for (int i = 0; i < n; ++i) v[i] = std::complex<double>(vecs[i][j], 0.0);
-            vectors.push_back(std::move(v));
+            for (int i = 0; i < n; ++i)
+                v[i] = std::complex<double>(vecs[i][j], 0.0);
+            pairs.push_back({std::complex<double>(lambda, 0.0), std::move(v)});
         }
         addStep(r, "step.title.find_the_eigenvalues",
                 Sym(eigenValueText(values)),
@@ -1828,8 +1953,10 @@ Result linalgNumericEigen(const TopicRequest& req) {
         for (const auto& z : values) {
             bool found = false;
             for (size_t k = 0; k < distinct.size(); ++k) {
-                if (std::abs(z - distinct[k]) <=
-                    1e-6 * std::max(1.0, std::abs(z))) {
+                const double tol =
+                    1e-6 * std::max({std::abs(z), std::abs(distinct[k]),
+                                     1e-12 * matScale});
+                if (std::abs(z - distinct[k]) <= tol) {
                     ++algebraic[k];
                     found = true;
                     break;
@@ -1844,14 +1971,14 @@ Result linalgNumericEigen(const TopicRequest& req) {
         for (size_t k = 0; k < distinct.size(); ++k) {
             const CVec v = complexEigenvector(A, distinct[k]);
             if (!v.empty()) {
-                vectors.push_back(v);
+                pairs.push_back({distinct[k], v});
                 ++geometricTotal;
             }
             if (algebraic[k] > 1 && !v.empty()) {
                 // Try to complete the eigenspace for a repeated eigenvalue.
                 CMatD B = toComplex(A);
                 for (int i = 0; i < n; ++i) B[i][i] -= distinct[k];
-                const double tol = 1e-9 * std::max(1.0, denseMaxAbs(A));
+                const double tol = 1e-9 * matScale;
                 std::vector<int> pivots;
                 CMatD R;
                 const int rank = complexRref(B, tol, pivots, R);
@@ -1869,15 +1996,15 @@ Result linalgNumericEigen(const TopicRequest& req) {
                     if (nw < 1e-12) continue;
                     for (auto& z : w) z /= nw;
                     bool duplicate = false;
-                    for (const auto& old : vectors)
-                        if (old.size() == w.size()) {
+                    for (const auto& old : pairs)
+                        if (old.v.size() == w.size()) {
                             std::complex<double> overlap = 0.0;
                             for (size_t i = 0; i < w.size(); ++i)
-                                overlap += std::conj(old[i]) * w[i];
+                                overlap += std::conj(old.v[i]) * w[i];
                             if (std::abs(overlap) > 1.0 - 1e-8) duplicate = true;
                         }
                     if (!duplicate) {
-                        vectors.push_back(w);
+                        pairs.push_back({distinct[k], w});
                         ++geometricTotal;
                     }
                 }
@@ -1886,12 +2013,12 @@ Result linalgNumericEigen(const TopicRequest& req) {
         if (geometricTotal < n) r.warnings.push_back("warning.matrix_defective");
     }
     std::string vecText;
-    for (size_t k = 0; k < vectors.size(); ++k) {
+    for (size_t k = 0; k < pairs.size(); ++k) {
         if (k) vecText += ",   ";
         vecText += "v_" + std::to_string(k + 1) + " = (";
         for (int i = 0; i < n; ++i) {
             if (i) vecText += ", ";
-            vecText += complexText(vectors[k][i].real(), vectors[k][i].imag(), 6);
+            vecText += complexText(pairs[k].v[i].real(), pairs[k].v[i].imag(), 6);
         }
         vecText += ")";
     }
@@ -1899,38 +2026,31 @@ Result linalgNumericEigen(const TopicRequest& req) {
         addStep(r, "step.title.find_the_eigenvectors", Sym(vecText),
                 "step.note.eigenvectors_solve_a_minus_lambda_i_v_0");
     }
-    bool residualsOk = !vectors.empty();
-    for (const auto& v : vectors) {
-        bool matched = false;
-        for (const auto& lambda : values) {
-            if (complexAvMinusLambdaVSmall(A, v, lambda)) {
-                matched = true;
-                break;
-            }
-        }
-        if (!matched) residualsOk = false;
+    bool residualsOk = !pairs.empty();
+    for (const auto& pair : pairs) {
+        if (!complexAvMinusLambdaVSmall(A, pair.v, pair.lambda))
+            residualsOk = false;
     }
     addCheck(r, "check.eigenvectors_satisfy_av_lambda_v", residualsOk, "", "",
              "A v = lambda v");
     if (denseSymmetric(A)) {
         addCheck(r, "check.eigenvectors_are_independent",
-                 (int)vectors.size() == n && residualsOk, "", "",
+                 (int)pairs.size() == n && residualsOk, "", "",
                  "orthonormal eigenvectors");
     }
     r.solution = Sym(eigenValueText(values));
     for (size_t i = 0; i < values.size(); ++i)
         r.functions.push_back("lambda_" + std::to_string(i + 1) + " = " +
                               complexText(values[i].real(), values[i].imag(), 8));
-    for (size_t k = 0; k < vectors.size(); ++k) {
+    for (size_t k = 0; k < pairs.size(); ++k) {
         std::string line = "v_" + std::to_string(k + 1) + " = (";
         for (int i = 0; i < n; ++i) {
             if (i) line += ", ";
-            line += complexText(vectors[k][i].real(), vectors[k][i].imag(), 6);
+            line += complexText(pairs[k].v[i].real(), pairs[k].v[i].imag(), 6);
         }
         line += ")";
         r.functions.push_back(line);
     }
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -1977,7 +2097,8 @@ Result linalgNumericLeastSquares(const TopicRequest& req) {
     for (int i = n - 1; i >= 0; --i) {
         double s = qtb[i];
         for (int j = i + 1; j < n; ++j) s -= R[i][j] * x[j];
-        if (std::fabs(R[i][i]) < 1e-12 * std::max(1.0, denseMaxAbs(A))) {
+        if (std::fabs(R[i][i]) <
+            1e-12 * std::max(1e-300, denseMaxAbs(A))) {
             fullRank = false;
             break;
         }
@@ -1994,7 +2115,13 @@ Result linalgNumericLeastSquares(const TopicRequest& req) {
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < m; ++i) atr[j] += A[i][j] * residual[i];
     const double normalResidual = vectorNorm2(atr);
-    const double scale = std::max(1.0, vectorNorm2(b));
+    long double frob2 = 0.0;
+    for (const auto& row : A)
+        for (double v : row) frob2 += (long double)v * v;
+    const double aFrob = (double)std::sqrt(frob2);
+    const double bNorm = vectorNorm2(b);
+    const double xNorm = vectorNorm2(x);
+    const double scale = std::max(1.0, aFrob * (bNorm + aFrob * xNorm));
     addStep(r, "step.title.solve_the_normal_equations",
             Sym("x = " + numericVectorText(x)));
     addStep(r, "step.title.compute_the_residual",
@@ -2008,7 +2135,6 @@ Result linalgNumericLeastSquares(const TopicRequest& req) {
     r.solution = Sym("x = " + numericVectorText(x) +
                      ",   ||b - A x|| = " + numStr(vectorNorm2(residual), 6));
     fillApproxVector(r, "x", x);
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -2039,7 +2165,7 @@ Result linalgNumericNorm(const TopicRequest& req) {
         ninf = std::max(ninf, s);
     }
     nfro = std::sqrt(nfro);
-    const DenseSvd svd = denseSvdCompute(A);
+    const SvdData svd = computeSvd(A);
     const double n2 = svd.sv.empty() ? 0.0 : svd.sv.front();
     const double smin = svd.sv.empty() ? 0.0 : svd.sv.back();
     const double cond = smin > 0.0 ? n2 / smin : std::numeric_limits<double>::infinity();
@@ -2065,7 +2191,6 @@ Result linalgNumericNorm(const TopicRequest& req) {
     r.functions.push_back("norm_2 = " + numStr(n2, 8));
     r.functions.push_back("cond_2 = " +
                           (std::isfinite(cond) ? numStr(cond, 8) : "infinity"));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -2084,7 +2209,7 @@ Result linalgSparseSolve(const TopicRequest& req) {
     }
     DVec b;
     if (!parseNumericVectorText(req.text("rhs", "5, 4"), b, code, A.n)) {
-        failCode(r, code == "linalg_counter_invalid" ? "linalg_bad_rhs" : code);
+        failCode(r, code);
         return r;
     }
     if ((int)b.size() != A.n) {
@@ -2092,6 +2217,13 @@ Result linalgSparseSolve(const TopicRequest& req) {
         return r;
     }
     const std::string method = req.text("method", "bicgstab");
+    const bool validMethod = method == "cg" || method == "gmres" ||
+                             method == "jacobi" || method == "gauss_seidel" ||
+                             method == "gs" || method == "bicgstab";
+    if (!validMethod) {
+        failCode(r, "linalg_bad_method");
+        return r;
+    }
     const double tol = std::max(1e-14, std::min(1e-2, req.number("tol", 1e-8)));
     const int maxIter = clampedInt(req.number("max_iter", 2000), 1, 100000);
     addStep(r, "step.title.write_the_matrix",
@@ -2110,7 +2242,7 @@ Result linalgSparseSolve(const TopicRequest& req) {
     } else {
         res = sparseBiCGStab(A, b, tol, maxIter);
     }
-    const double bnorm = std::max(1.0, vectorNorm2(b));
+    const double rawBnorm = vectorNorm2(b);
     addStep(r, "step.title.run_the_algorithm",
             Sym("iterations = " + std::to_string(res.iterations) +
                 ",   ||A x - b|| = " + numStr(res.residual, 8)),
@@ -2124,11 +2256,12 @@ Result linalgSparseSolve(const TopicRequest& req) {
         r.errorCode = res.breakdown ? "linalg_iterative_diverged"
                                     : "linalg_iterative_not_converged";
         r.errorDetail = "||A x - b|| = " + numStr(res.residual, 6) +
-                        ", tolerance = " + numStr(tol * bnorm, 6);
+                        ", tolerance = " + numStr(tol * rawBnorm, 6);
         return r;
     }
+    const double checkTol = rawBnorm == 0.0 ? 0.0 : 1e-5 * rawBnorm;
     addCheck(r, "check.iterative_residual_is_small",
-             res.residual <= 1e-5 * bnorm, "", "",
+             res.residual <= checkTol, "", "",
              "||A x - b|| = " + numStr(res.residual, 6));
     r.hasNumeric = true;
     r.numericValue = res.residual;
@@ -2137,7 +2270,6 @@ Result linalgSparseSolve(const TopicRequest& req) {
     fillApproxVector(r, "x", res.x);
     r.functions.push_back("iterations = " + std::to_string(res.iterations));
     r.functions.push_back("residual = " + numStr(res.residual, 8));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 
@@ -2154,6 +2286,12 @@ Result linalgSparsePower(const TopicRequest& req) {
         return r;
     }
     const std::string method = req.text("method", "power");
+    const bool isInverse =
+        (method == "inverse" || method == "inverse_iteration");
+    if (!isInverse && method != "power" && method != "power_iteration") {
+        failCode(r, "linalg_bad_method");
+        return r;
+    }
     const int maxIter = clampedInt(req.number("max_iter", 1000), 1, 100000);
     const double tol = std::max(1e-14, std::min(1e-3, req.number("tol", 1e-8)));
     addStep(r, "step.title.write_the_matrix",
@@ -2177,7 +2315,7 @@ Result linalgSparsePower(const TopicRequest& req) {
     for (int it = 1; it <= maxIter; ++it) {
         iterations = it;
         DVec y;
-        if (method == "inverse" || method == "inverse_iteration") {
+        if (isInverse) {
             IterResult solve = sparseBiCGStab(A, x, 1e-12, 1000);
             if (!solve.converged) {
                 breakdown = true;
@@ -2194,9 +2332,15 @@ Result linalgSparsePower(const TopicRequest& req) {
         }
         double dot = 0.0;
         for (int i = 0; i < A.n; ++i) dot += x[i] * y[i];
-        lambda = (method == "inverse" || method == "inverse_iteration")
-                     ? 1.0 / dot
-                     : dot;
+        if (isInverse && std::fabs(dot) <= 1e-15 * ynorm) {
+            breakdown = true;
+            break;
+        }
+        lambda = isInverse ? (1.0 / dot) : dot;
+        if (!std::isfinite(lambda)) {
+            breakdown = true;
+            break;
+        }
         const double align = dot < 0.0 ? -1.0 : 1.0;
         for (int i = 0; i < A.n; ++i) y[i] = align * y[i] / ynorm;
         double diff = 0.0;
@@ -2237,7 +2381,6 @@ Result linalgSparsePower(const TopicRequest& req) {
     fillApproxVector(r, "v", x);
     r.functions.push_back("iterations = " + std::to_string(iterations));
     r.functions.push_back("residual = " + numStr(residual, 8));
-    r.assumptions.push_back("assumption.generic_symbolic_pivots");
     return r;
 }
 

@@ -3793,6 +3793,125 @@ int main() {
                "an empty clip window is refused");
     }
 
+    // ------------------------------------------------------- GEO-LA-001
+    {
+        TopicRequest req;
+        req.topic = "geom_quadratic_form";
+        req.lang = "en";
+        req.strs = {{"n", "3"}, {"m", "1 0 0; 0 0 0; 0 0 0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "rank-one 3x3 form verifies");
+        expect(r.solution &&
+                   toPlain(r.solution) ==
+                       "definiteness = positive semidefinite",
+               "diag(1,0,0) is positive semidefinite, not indeterminate");
+        expect(hasFn(r, "signature = (1, 0, 2)") && hasFn(r, "rank = 1") &&
+                   hasFn(r, "diagonal = y_3^2"),
+               "diag(1,0,0) has signature (1,0,2), rank 1 and diagonal y_3^2");
+        expect(hasCheck(r, "check.geom_quadratic_form_trace") &&
+                   hasCheck(r, "check.geom_quadratic_form_signature") &&
+                   r.checks.size() == 2,
+               "diag(1,0,0) records trace and signature checks");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_quadratic_form";
+        req.lang = "en";
+        req.strs = {{"n", "3"}, {"m", "0 0 0; 0 0 0; 0 0 0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "zero 3x3 form verifies");
+        expect(r.solution &&
+                   toPlain(r.solution) == "definiteness = zero form",
+               "the zero 3x3 form is classified as zero");
+        expect(hasFn(r, "signature = (0, 0, 3)") && hasFn(r, "rank = 0"),
+               "the zero 3x3 form has signature (0,0,3) and rank 0");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_quadratic_form";
+        req.lang = "en";
+        req.strs = {{"n", "3"}, {"m", "-1 0 0; 0 0 0; 0 0 0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "negative semidefinite 3x3 form verifies");
+        expect(r.solution &&
+                   toPlain(r.solution) ==
+                       "definiteness = negative semidefinite",
+               "diag(-1,0,0) is negative semidefinite");
+        expect(hasFn(r, "signature = (0, 1, 2)") && hasFn(r, "rank = 1"),
+               "diag(-1,0,0) has signature (0,1,2) and rank 1");
+    }
+
+    // ------------------------------------------------------- GEO-LA-002
+    {
+        TopicRequest req;
+        req.topic = "geom_transform_3d";
+        req.lang = "en";
+        req.strs = {{"kind", "scale"}, {"sx", "1"}, {"sy", "1"},
+                    {"sz", "1e-6"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "tiny 3D scale verifies");
+        expect(hasFn(r, "det = 1/1000000"),
+               "det of diag(1, 1, 1e-6) is exact");
+        expect(hasCheck(r, "check.geom_transform3_svd") &&
+                   hasCheck(r, "check.geom_transform3_columns") &&
+                   hasCheck(r, "check.geom_transform3_point") &&
+                   r.checks.size() == 4,
+               "the invertible tiny scale records all four checks");
+        expect(hasWarning(r, "warning.geom_transform_numeric_quaternion") &&
+                   hasWarning(r, "warning.geom_transform_numeric_svd"),
+               "numeric quaternion and SVD warnings are both present");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_transform_3d";
+        req.lang = "en";
+        req.strs = {{"kind", "scale"}, {"sx", "1"}, {"sy", "2"},
+                    {"sz", "1e-5"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "anisotropic tiny 3D scale verifies");
+        expect(hasFn(r, "det = 1/50000"),
+               "det of diag(1, 2, 1e-5) is exact");
+        expect(r.checks.size() == 4,
+               "the anisotropic scale records all four checks");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_least_squares_fit";
+        req.lang = "en";
+        req.strs = {{"xs", "0, 1e-5, 2e-5"},
+                    {"ys", "1e-5, 2e-5, 3e-5"}, {"degree", "1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "tiny-scale least-squares fit verifies");
+        expect(r.solution &&
+                   toPlain(r.solution) ==
+                       "p(x) = (1/100000) x^0 + (1) x^1",
+               "the tiny-scale line is y = 1e-5 + x");
+        expect(hasFn(r, "c_0 = 1/100000") && hasFn(r, "c_1 = 1") &&
+                   hasFn(r, "sse = 0"),
+               "the tiny-scale coefficients and zero SSE are exact");
+        expect(hasCheck(r, "check.geom_fit_normal_equations") &&
+                   hasCheck(r, "check.geom_fit_orthogonal_residual") &&
+                   hasCheck(r, "check.geom_fit_sse") &&
+                   r.checks.size() == 3,
+               "the tiny-scale fit records all three checks");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_least_squares_fit";
+        req.lang = "en";
+        req.strs = {{"xs", "0, 1, 2, 3"}, {"ys", "0, 0, 1, 1"},
+                    {"degree", "1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "least-squares line fit verifies");
+        expect(r.solution &&
+                   toPlain(r.solution) ==
+                       "p(x) = (-1/10) x^0 + (2/5) x^1",
+               "the fitted line has slope 2/5 and intercept -1/10");
+        expect(hasFn(r, "c_0 = -1/10") && hasFn(r, "c_1 = 2/5") &&
+                   hasFn(r, "sse = 1/5"),
+               "coefficients and residual sum of squares are exact");
+    }
+
     if (failures == 0) {
         std::cout << "geometry: all checks passed\n";
         return 0;

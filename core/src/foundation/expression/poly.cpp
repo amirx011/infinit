@@ -125,15 +125,37 @@ static std::vector<long long> divisorsLL(long long n) {
     return d;
 }
 
+static bool clearPolynomialCoefficients(const Poly& p,
+                                        std::vector<long long>& a) {
+    long long L = 1;
+    for (const auto& x : p.c) {
+        if (x.d <= 0) return false;
+        const long long g = std::gcd(L, x.d);
+        const long long factor = x.d / g;
+        long long next = 0;
+        if (mulOverflows(L, factor, &next)) return false;
+        L = next;
+    }
+    a.clear();
+    a.reserve(p.c.size());
+    for (const auto& x : p.c) {
+        long long scaled = 0;
+        if (mulOverflows(x.n, L / x.d, &scaled)) return false;
+        a.push_back(scaled);
+    }
+    return true;
+}
+
 static bool findRationalRoot(const Poly& p0, Rational& root) {
     Poly p = p0;
     p.trim();
     if (p.deg() < 1) return false;
-    long long L = p.contentDen();
     std::vector<long long> a;
-    for (auto& x : p.c) a.push_back(x.n * (L / x.d));
+    if (!clearPolynomialCoefficients(p, a) || a.empty()) return false;
     if (a[0] == 0) { root = Rational(0); return true; }
-    long long a0 = std::llabs(a[0]), an = std::llabs(a.back());
+    if (a[0] == INT64_MIN || a.back() == INT64_MIN) return false;
+    const long long a0 = a[0] < 0 ? -a[0] : a[0];
+    const long long an = a.back() < 0 ? -a.back() : a.back();
     auto nums = divisorsLL(a0);
     auto dens = divisorsLL(an);
     for (long long num : nums) {
@@ -141,7 +163,11 @@ static bool findRationalRoot(const Poly& p0, Rational& root) {
         for (long long den : dens) {
             for (int s = -1; s <= 1; s += 2) {
                 Rational r(s * num, den);
-                if (p.eval(r).isZero()) { root = r; return true; }
+                try {
+                    if (p.eval(r).isZero()) { root = r; return true; }
+                } catch (const std::exception&) {
+                    return false;
+                }
             }
         }
     }
@@ -155,7 +181,7 @@ static bool factorMonic(const Poly& p0, std::vector<Factor>& facs, int depth = 0
     Rational r;
     if (findRationalRoot(p, r)) {
         Poly f;
-        f.c = {Rational(-r.n, r.d), Rational(1)};
+        f.c = {-r, Rational(1)};
         int m = 0;
         while (p.deg() >= 1) {
             Poly q, rem;
@@ -172,15 +198,14 @@ static bool factorMonic(const Poly& p0, std::vector<Factor>& facs, int depth = 0
     if (p.deg() == 2) { facs.push_back({p, 1}); return true; }
     // try splitting with a monic quadratic x^2 + b x + c
     if (p.deg() >= 3 && p.deg() <= 8) {
-        long long L = p.contentDen();
         std::vector<long long> a;
-        for (auto& x : p.c) a.push_back(x.n * (L / x.d));
-        if (p.c.size() > 0) {
-            long long c0 = a[0];
+        if (clearPolynomialCoefficients(p, a) && !a.empty()) {
+            const long long c0 = a[0];
             for (long long c : divisorsLL(c0)) {
                 if (c == 0) continue;
                 for (int s : {1, -1}) {
-                    long long cc = s * c;
+                    long long cc = 0;
+                    if (mulOverflows(s, c, &cc)) continue;
                     for (long long b = -40; b <= 40; ++b) {
                         Poly q;
                         q.c = {Rational(cc), Rational(b), Rational(1)};

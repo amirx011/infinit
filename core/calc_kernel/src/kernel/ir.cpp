@@ -154,6 +154,9 @@ std::string irToLatex(const IRPtr& n) {
                 return "\\left|" + irToLatex(n->args[0]) + "\\right|";
             if ((f == "ln" || f == "log") && n->args.size() == 1)
                 return "\\ln\\left(" + irToLatex(n->args[0]) + "\\right)";
+            if (f == "rref" && n->args.size() == 1)
+                return "\\operatorname{rref}\\left(" + irToLatex(n->args[0]) +
+                       "\\right)";
             if (f == "log" && n->args.size() == 2)
                 return "\\log_{" + irToLatex(n->args[1]) + "}\\left(" +
                        irToLatex(n->args[0]) + "\\right)";

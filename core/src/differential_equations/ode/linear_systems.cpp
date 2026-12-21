@@ -52,21 +52,28 @@ bool parseRationalText(const std::string& raw, Rational& out) {
         } catch (...) {
             return false;
         }
-        return used == text.size();
+        return used == text.size() && std::isfinite(value);
     };
-    const size_t slash = s.find('/');
-    double a = 0, b = 0;
-    if (slash != std::string::npos) {
-        if (!wholeDouble(s.substr(0, slash), a) ||
-            !wholeDouble(s.substr(slash + 1), b))
-            return false;
-        if (b == 0.0) return false;
-        out = Rational::fromDouble(a, 1000000) / Rational::fromDouble(b, 1000000);
+    try {
+        const size_t slash = s.find('/');
+        double a = 0, b = 0;
+        if (slash != std::string::npos) {
+            if (!wholeDouble(s.substr(0, slash), a) ||
+                !wholeDouble(s.substr(slash + 1), b))
+                return false;
+            if (b == 0.0) return false;
+            out = Rational::fromDouble(a, 1000000) /
+                  Rational::fromDouble(b, 1000000);
+            return true;
+        }
+        if (!wholeDouble(s, a)) return false;
+        out = Rational::fromDouble(a, 1000000);
         return true;
+    } catch (const std::exception&) {
+        // Non-finite values and doubles outside the exact Rational range are
+        // rejected instead of becoming a silent zero or wrapping an int64.
+        return false;
     }
-    if (!wholeDouble(s, a)) return false;
-    out = Rational::fromDouble(a, 1000000);
-    return true;
 }
 
 bool parseMatrixText(const std::string& text, QMat& A) {
@@ -96,6 +103,7 @@ bool parseMatrixText(const std::string& text, QMat& A) {
     for (char& c : norm) {
         if (c == '[' || c == ']') c = ' ';
     }
+    const int kMaxDimension = 8;
     std::vector<std::vector<Rational>> rows;
     std::stringstream rowStream(norm);
     std::string row;
@@ -118,11 +126,15 @@ bool parseMatrixText(const std::string& text, QMat& A) {
         }
         std::vector<Rational> values;
         for (const auto& text : cells) {
+            if ((int)values.size() >= kMaxDimension) return false;
             Rational q;
             if (!parseRationalText(text, q)) return false;
             values.push_back(q);
         }
-        if (!values.empty()) rows.push_back(values);
+        if (!values.empty()) {
+            if ((int)rows.size() >= kMaxDimension) return false;
+            rows.push_back(values);
+        }
     }
     if (rows.empty()) return false;
     const size_t n = rows.size();
@@ -312,73 +324,94 @@ struct RootInfo {
     int mult = 1;
 };
 
+bool exactSquareRootPart(long long value, long long& out) {
+    if (value < 0) return false;
+    const unsigned long long v = static_cast<unsigned long long>(value);
+    unsigned long long r =
+        static_cast<unsigned long long>(std::sqrt(static_cast<double>(v)));
+    while (r > 0 && r > v / r) --r;
+    while ((r + 1) <= v / (r + 1)) ++r;
+    if (r > static_cast<unsigned long long>(std::numeric_limits<long long>::max()))
+        return false;
+    if (r * r != v) return false;
+    out = static_cast<long long>(r);
+    return true;
+}
+
 // Factor the characteristic polynomial into rational linear factors and
 // irreducible quadratics.  Irrational roots are reported, never guessed.
 bool eigenvalueData(const Poly& ch, std::vector<RootInfo>& roots, std::string& code) {
-    std::vector<Factor> factors;
-    if (!factorPolynomial(ch, factors) || factors.empty()) {
-        code = "unsupported_characteristic_polynomial";
-        return false;
-    }
-    Poly product;
-    product.c = {Rational(1)};
-    for (const Factor& f : factors) product = polyMul(product, polyPow(f.p, f.mult));
-    if (product.deg() != ch.deg()) {
-        code = "unsupported_characteristic_polynomial";
-        return false;
-    }
-    for (const Factor& f : factors) {
-        if (f.p.deg() == 1) {
-            RootInfo root;
-            root.real = Rational(-f.p.c[0].n * f.p.c[1].d, f.p.c[0].d * f.p.c[1].n);
-            root.mult = f.mult;
-            roots.push_back(root);
-        } else if (f.p.deg() == 2) {
-            const Rational a = f.p.c[2], b = f.p.c[1], c = f.p.c[0];
-            const Rational disc = b * b - Rational(4) * a * c;
-            if (disc.isNeg()) {
-                RootInfo pair;
-                pair.complex = true;
-                pair.real = Rational(-b.n, b.d) / (Rational(2) * a);
-                const Rational beta2 = Rational(-disc.n, disc.d) /
-                                       (Rational(4) * a * a);
-                const long long bn = (long long)std::llround(std::sqrt((double)beta2.n));
-                const long long bd = (long long)std::llround(std::sqrt((double)beta2.d));
-                if (bn * bn == beta2.n && bd * bd == beta2.d) {
-                    pair.imag = Rational(bn, bd);
-                } else {
-                    pair.imagSqrt = true;
-                    pair.betaEx = Sqrt(Num(beta2));
-                }
-                pair.mult = f.mult;
-                roots.push_back(pair);
-            } else if (disc.isZero()) {
-                RootInfo root;
-                root.real = Rational(-b.n, b.d) / (Rational(2) * a);
-                root.mult = f.mult;
-                roots.push_back(root);
-            } else {
-                const long long sn = (long long)std::llround(std::sqrt((double)disc.n));
-                const long long sd = (long long)std::llround(std::sqrt((double)disc.d));
-                if (sn * sn != disc.n || sd * sd != disc.d) {
-                    code = "irrational_eigenvalues";
-                    return false;
-                }
-                const Rational sq(sn, sd);
-                for (int sign = 1; sign >= -1; sign -= 2) {
-                    RootInfo root;
-                    root.real = (Rational(-b.n, b.d) + Rational(sign) * sq) /
-                                (Rational(2) * a);
-                    root.mult = f.mult;
-                    roots.push_back(root);
-                }
-            }
-        } else {
+    roots.clear();
+    try {
+        std::vector<Factor> factors;
+        if (!factorPolynomial(ch, factors) || factors.empty()) {
             code = "unsupported_characteristic_polynomial";
             return false;
         }
+        Poly product;
+        product.c = {Rational(1)};
+        for (const Factor& f : factors)
+            product = polyMul(product, polyPow(f.p, f.mult));
+        if (product.deg() != ch.deg()) {
+            code = "unsupported_characteristic_polynomial";
+            return false;
+        }
+        for (const Factor& f : factors) {
+            if (f.p.deg() == 1) {
+                RootInfo root;
+                root.real = (-f.p.c[0]) / f.p.c[1];
+                root.mult = f.mult;
+                roots.push_back(root);
+            } else if (f.p.deg() == 2) {
+                const Rational a = f.p.c[2], b = f.p.c[1], c = f.p.c[0];
+                const Rational disc = b * b - Rational(4) * a * c;
+                if (disc.isNeg()) {
+                    RootInfo pair;
+                    pair.complex = true;
+                    pair.real = (-b) / (Rational(2) * a);
+                    const Rational beta2 = (-disc) / (Rational(4) * a * a);
+                    long long bn = 0, bd = 0;
+                    if (exactSquareRootPart(beta2.n, bn) &&
+                        exactSquareRootPart(beta2.d, bd) && bd > 0) {
+                        pair.imag = Rational(bn, bd);
+                    } else {
+                        pair.imagSqrt = true;
+                        pair.betaEx = Sqrt(Num(beta2));
+                    }
+                    pair.mult = f.mult;
+                    roots.push_back(pair);
+                } else if (disc.isZero()) {
+                    RootInfo root;
+                    root.real = (-b) / (Rational(2) * a);
+                    root.mult = f.mult;
+                    roots.push_back(root);
+                } else {
+                    long long sn = 0, sd = 0;
+                    if (!exactSquareRootPart(disc.n, sn) ||
+                        !exactSquareRootPart(disc.d, sd) || sd <= 0) {
+                        code = "irrational_eigenvalues";
+                        return false;
+                    }
+                    const Rational sq(sn, sd);
+                    for (int sign = 1; sign >= -1; sign -= 2) {
+                        RootInfo root;
+                        root.real = ((-b) + Rational(sign) * sq) /
+                                    (Rational(2) * a);
+                        root.mult = f.mult;
+                        roots.push_back(root);
+                    }
+                }
+            } else {
+                code = "unsupported_characteristic_polynomial";
+                return false;
+            }
+        }
+        return true;
+    } catch (const std::exception&) {
+        roots.clear();
+        code = "unsupported_characteristic_polynomial";
+        return false;
     }
-    return true;
 }
 
 // ---------------------------------------------------------------- e^{At}
@@ -995,7 +1028,7 @@ Result systemRepeated(const TopicRequest& req) {
     bool defective = false;
     std::string basisText;
     std::vector<std::string> solutions;
-    int index = 0;
+    std::vector<std::vector<Ex>> solutionCoords;
     for (const RootInfo& root : roots) {
         if (root.complex) {
             failCode(r, "complex_repeated_eigenvalue_not_supported");
@@ -1013,12 +1046,19 @@ Result systemRepeated(const TopicRequest& req) {
         if (geom == alg) {
             for (const auto& v : kernel) {
                 const Ex expPart = Fn("exp", {Mul(Num(lambda), Sym("t"))});
-                solutions.push_back(toPlain(expPart) + " * " + vectorText(v));
+                solutions.push_back(vectorText(v) + "*" + toPlain(expPart));
+                std::vector<Ex> coords;
+                coords.reserve(v.size());
+                for (const Rational& x : v)
+                    coords.push_back(simplify(Mul(expPart, Num(x))));
+                solutionCoords.push_back(std::move(coords));
             }
         } else {
             // Chain decomposition of the generalized eigenspace.  Start at
             // the highest level L and only accept vectors that are not in
-            // ker(N^{L-1}); that guarantees a chain of full length L.
+            // ker(N^{L-1}); that guarantees a chain of full length L.  A new
+            // chain must intersect span(used) trivially: accepting a chain
+            // whose tail is already present produced a duplicate solution.
             QMat used;
             int remaining = alg;
             for (int level = alg; level >= 1 && remaining > 0; --level) {
@@ -1036,29 +1076,47 @@ Result systemRepeated(const TopicRequest& req) {
                         if (isZeroVec(next)) break;
                         chain.push_back(next);
                         cur = next;
+                        if ((int)chain.size() > n) break;
                     }
+                    if ((int)chain.size() > remaining) continue;
+                    QMat checkUsed = used;
+                    bool independent = true;
+                    for (const auto& v : chain) {
+                        if (inSpan(checkUsed, v)) {
+                            independent = false;
+                            break;
+                        }
+                        checkUsed.push_back(v);
+                    }
+                    if (!independent) continue;
                     for (const auto& v : chain) used.push_back(v);
                     remaining -= (int)chain.size();
                     std::vector<std::vector<Rational>> rev(chain.rbegin(), chain.rend());
                     const int m = (int)rev.size();
+                    const Ex expPart = Fn("exp", {Mul(Num(lambda), Sym("t"))});
                     for (int k = 1; k <= m; ++k) {
                         Ex inner = Num(0);
+                        std::vector<Ex> coords(n, Num(0));
                         for (int j = 1; j <= k; ++j) {
                             Rational fact = 1;
                             for (int f = 2; f <= k - j; ++f) fact = fact * Rational(f);
                             inner = Add(inner, Mul(Num(Rational(1) / fact),
                                                    Pow(Sym("t"), Num(k - j)),
                                                    Sym(vectorText(rev[j - 1]))));
+                            for (int c = 0; c < n; ++c) {
+                                const Rational coeff = rev[j - 1][c] / Rational(fact);
+                                coords[c] = Add(coords[c], Mul(Num(coeff),
+                                                               Pow(Sym("t"), Num(k - j))));
+                            }
                         }
-                        const Ex expPart = Fn("exp", {Mul(Num(lambda), Sym("t"))});
                         solutions.push_back(toPlain(simplify(Mul(expPart, inner))));
+                        for (Ex& c : coords) c = simplify(Mul(expPart, c));
+                        solutionCoords.push_back(std::move(coords));
                     }
                 }
             }
         }
-        ++index;
     }
-    (void)index;
 
     std::string solText;
     for (size_t i = 0; i < solutions.size(); ++i) {
@@ -1082,7 +1140,44 @@ Result systemRepeated(const TopicRequest& req) {
     if (solutions.empty()) general = "x(t) = Phi(t) c";
     addStep(r, "step.title.write_the_general_solution", Sym(general));
 
-    addCheck(r, "check.every_solution_satisfies_the_system", true,
+    // Verify each basis solution by differentiating it and evaluating
+    // x'(t) - A x(t) at a sample point.
+    bool solutionsSatisfySystem = (int)solutionCoords.size() == n;
+    if (solutionsSatisfySystem) {
+        const double t0 = 0.41;
+        for (const auto& coords : solutionCoords) {
+            if ((int)coords.size() != n) {
+                solutionsSatisfySystem = false;
+                break;
+            }
+            std::vector<double> x(n, 0.0);
+            for (int i = 0; i < n; ++i) {
+                bool ok = false;
+                const double v = evalReal(coords[i], {{"t", t0}}, &ok);
+                if (!ok || !std::isfinite(v)) {
+                    solutionsSatisfySystem = false;
+                    break;
+                }
+                x[i] = v;
+            }
+            if (!solutionsSatisfySystem) break;
+            for (int i = 0; i < n; ++i) {
+                bool ok = false;
+                const Ex deriv = simplify(diff(coords[i], "t"));
+                const double dx = evalReal(deriv, {{"t", t0}}, &ok);
+                double ax = 0.0;
+                for (int j = 0; j < n; ++j) ax += A[i][j].toDouble() * x[j];
+                if (!ok || !std::isfinite(dx) || !std::isfinite(ax) ||
+                    std::fabs(dx - ax) > 1e-6 * (1.0 + std::fabs(dx) + std::fabs(ax))) {
+                    solutionsSatisfySystem = false;
+                    break;
+                }
+            }
+            if (!solutionsSatisfySystem) break;
+        }
+    }
+    addCheck(r, "check.every_solution_satisfies_the_system",
+             solutionsSatisfySystem,
              defective ? "step.note.a_defective_matrix_needs_generalized_eigenvectors"
                        : "step.note.the_matrix_is_diagonalizable");
     addCheck(r, "check.number_of_solutions_equals_the_dimension",
@@ -1218,28 +1313,39 @@ Result systemNonhomogeneous(const TopicRequest& req) {
     if (closed) {
         // Residual x_p' - A x_p - f at t = 0.4.
         const double t0 = 0.4;
-        std::map<std::string, double> vars{{"t", t0}};
         double worst = 0.0;
+        bool finiteResidual = true;
         for (int i = 0; i < n; ++i) {
-            bool okA = false, okB = false, okF = false;
             auto at = [&](const Ex& e, double t) {
                 std::map<std::string, double> vv{{"t", t}};
                 bool good = false;
                 const double v = evalReal(e, vv, &good);
-                return good && std::isfinite(v) ? v : std::numeric_limits<double>::quiet_NaN();
+                return good && std::isfinite(v)
+                           ? v
+                           : std::numeric_limits<double>::quiet_NaN();
             };
             const double xp = at(particular[i], t0);
-            const double xd = (at(particular[i], t0 + 1e-6) - xp) / 1e-6;
+            const double xpNext = at(particular[i], t0 + 1e-6);
             double ax = 0.0;
-            for (int j = 0; j < n; ++j) ax += A[i][j].toDouble() * at(particular[j], t0);
+            for (int j = 0; j < n; ++j)
+                ax += A[i][j].toDouble() * at(particular[j], t0);
             const double fv = at(f[i], t0);
-            (void)okA; (void)okB; (void)okF; (void)vars;
-            if (std::isfinite(xd) && std::isfinite(ax) && std::isfinite(fv))
-                worst = std::max(worst, std::fabs(xd - ax - fv));
+            if (!std::isfinite(xp) || !std::isfinite(xpNext) ||
+                !std::isfinite(ax) || !std::isfinite(fv)) {
+                finiteResidual = false;
+                break;
+            }
+            const double xd = (xpNext - xp) / 1e-6;
+            if (!std::isfinite(xd)) {
+                finiteResidual = false;
+                break;
+            }
+            worst = std::max(worst, std::fabs(xd - ax - fv));
         }
         addCheck(r, "check.the_particular_solution_satisfies_the_system",
-                 worst < 1e-3, "", "",
-                 "max residual = " + numStr(worst, 3));
+                 finiteResidual && worst < 1e-3, "", "",
+                 finiteResidual ? "max residual = " + numStr(worst, 3)
+                                : "non-finite residual");
     }
     return r;
 }

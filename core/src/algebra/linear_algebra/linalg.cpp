@@ -27,89 +27,97 @@
 namespace ode {
 using namespace linalg_detail;
 
-Result linalgRankTopic(const TopicRequest& req) { return linalgRank(req); }
-Result linalgDetTopic(const TopicRequest& req) { return linalgDet(req); }
-Result linalgInverseTopic(const TopicRequest& req) { return linalgInverse(req); }
-Result linalgLuTopic(const TopicRequest& req) { return linalgLu(req); }
-Result linalgSolveTopic(const TopicRequest& req) { return linalgSolve(req); }
-Result linalgSpanTopic(const TopicRequest& req) { return linalgSpan(req); }
-Result linalgIndependenceTopic(const TopicRequest& req) {
-    return linalgIndependence(req);
+namespace {
+// Keep `verified` consistent with the recorded checks for every linalg topic.
+Result checked(Result r) {
+    syncVerified(r);
+    return r;
 }
-Result linalgBasisTopic(const TopicRequest& req) { return linalgBasis(req); }
+} // namespace
+
+Result linalgRankTopic(const TopicRequest& req) { return checked(linalgRank(req)); }
+Result linalgDetTopic(const TopicRequest& req) { return checked(linalgDet(req)); }
+Result linalgInverseTopic(const TopicRequest& req) { return checked(linalgInverse(req)); }
+Result linalgLuTopic(const TopicRequest& req) { return checked(linalgLu(req)); }
+Result linalgSolveTopic(const TopicRequest& req) { return checked(linalgSolve(req)); }
+Result linalgSpanTopic(const TopicRequest& req) { return checked(linalgSpan(req)); }
+Result linalgIndependenceTopic(const TopicRequest& req) {
+    return checked(linalgIndependence(req));
+}
+Result linalgBasisTopic(const TopicRequest& req) { return checked(linalgBasis(req)); }
 Result linalgCoordinatesTopic(const TopicRequest& req) {
-    return linalgCoordinates(req);
+    return checked(linalgCoordinates(req));
 }
 Result linalgChangeBasisTopic(const TopicRequest& req) {
-    return linalgChangeBasis(req);
+    return checked(linalgChangeBasis(req));
 }
 Result linalgSubspaceTopic(const TopicRequest& req) {
-    return linalgSubspace(req);
+    return checked(linalgSubspace(req));
 }
 Result linalgProjectionTopic(const TopicRequest& req) {
-    return linalgProjection(req);
+    return checked(linalgProjection(req));
 }
 Result linalgGramSchmidtTopic(const TopicRequest& req) {
-    return linalgGramSchmidt(req);
+    return checked(linalgGramSchmidt(req));
 }
-Result linalgQrTopic(const TopicRequest& req) { return linalgQr(req); }
+Result linalgQrTopic(const TopicRequest& req) { return checked(linalgQr(req)); }
 Result linalgLeastSquaresTopic(const TopicRequest& req) {
-    return linalgLeastSquares(req);
+    return checked(linalgLeastSquares(req));
 }
 Result linalgDiagonalizeTopic(const TopicRequest& req) {
-    return linalgDiagonalize(req);
+    return checked(linalgDiagonalize(req));
 }
-Result linalgPowerTopic(const TopicRequest& req) { return linalgPower(req); }
+Result linalgPowerTopic(const TopicRequest& req) { return checked(linalgPower(req)); }
 
 Result linalgOrthogonalComplementTopic(const TopicRequest& req) {
-    return linalgOrthogonalComplement(req);
+    return checked(linalgOrthogonalComplement(req));
 }
-Result linalgGraphTopic(const TopicRequest& req) { return linalgGraph(req); }
-Result linalgFftTopic(const TopicRequest& req) { return linalgFft(req); }
+Result linalgGraphTopic(const TopicRequest& req) { return checked(linalgGraph(req)); }
+Result linalgFftTopic(const TopicRequest& req) { return checked(linalgFft(req)); }
 Result linalgSimilarityTopic(const TopicRequest& req) {
-    return linalgSimilarity(req);
+    return checked(linalgSimilarity(req));
 }
 Result linalgMatrixExpTopic(const TopicRequest& req) {
-    return linalgMatrixExp(req);
+    return checked(linalgMatrixExp(req));
 }
 Result linalgPositiveDefiniteTopic(const TopicRequest& req) {
-    return linalgPositiveDefinite(req);
+    return checked(linalgPositiveDefinite(req));
 }
-Result linalgSvdTopic(const TopicRequest& req) { return linalgSvd(req); }
-Result linalgNormTopic(const TopicRequest& req) { return linalgNorm(req); }
+Result linalgSvdTopic(const TopicRequest& req) { return checked(linalgSvd(req)); }
+Result linalgNormTopic(const TopicRequest& req) { return checked(linalgNorm(req)); }
 Result linalgPowerIterationTopic(const TopicRequest& req) {
-    return linalgPowerIteration(req);
+    return checked(linalgPowerIteration(req));
 }
 Result linalgQrAlgorithmTopic(const TopicRequest& req) {
-    return linalgQrAlgorithm(req);
+    return checked(linalgQrAlgorithm(req));
 }
 Result linalgIterativeTopic(const TopicRequest& req) {
-    return linalgIterative(req);
+    return checked(linalgIterative(req));
 }
-Result linalgLpTopic(const TopicRequest& req) { return linalgLp(req); }
-Result linalgGameTopic(const TopicRequest& req) { return linalgGame(req); }
+Result linalgLpTopic(const TopicRequest& req) { return checked(linalgLp(req)); }
+Result linalgGameTopic(const TopicRequest& req) { return checked(linalgGame(req)); }
 Result linalgSymmetricTopic(const TopicRequest& req) {
-    return linalgSymmetric(req);
+    return checked(linalgSymmetric(req));
 }
 
-Result linalgMatrixAddTopic(const TopicRequest& req) { return linalgMatrixAdd(req); }
-Result linalgMatrixSubtractTopic(const TopicRequest& req) { return linalgMatrixSubtract(req); }
-Result linalgMatrixScalarTopic(const TopicRequest& req) { return linalgMatrixScalar(req); }
-Result linalgMatrixMultiplyTopic(const TopicRequest& req) { return linalgMatrixMultiply(req); }
-Result linalgTransposeTopic(const TopicRequest& req) { return linalgTranspose(req); }
-Result linalgTraceTopic(const TopicRequest& req) { return linalgTrace(req); }
-Result linalgRrefTopic(const TopicRequest& req) { return linalgRref(req); }
-Result linalgGaussianTopic(const TopicRequest& req) { return linalgGaussian(req); }
-Result linalgNumericSolveTopic(const TopicRequest& req) { return linalgNumericSolve(req); }
-Result linalgNumericInverseTopic(const TopicRequest& req) { return linalgNumericInverse(req); }
-Result linalgNumericLuTopic(const TopicRequest& req) { return linalgNumericLu(req); }
-Result linalgNumericQrTopic(const TopicRequest& req) { return linalgNumericQr(req); }
-Result linalgNumericCholeskyTopic(const TopicRequest& req) { return linalgNumericCholesky(req); }
-Result linalgNumericSvdTopic(const TopicRequest& req) { return linalgNumericSvd(req); }
-Result linalgNumericEigenTopic(const TopicRequest& req) { return linalgNumericEigen(req); }
-Result linalgNumericLeastSquaresTopic(const TopicRequest& req) { return linalgNumericLeastSquares(req); }
-Result linalgNumericNormTopic(const TopicRequest& req) { return linalgNumericNorm(req); }
-Result linalgSparseSolveTopic(const TopicRequest& req) { return linalgSparseSolve(req); }
-Result linalgSparsePowerTopic(const TopicRequest& req) { return linalgSparsePower(req); }
+Result linalgMatrixAddTopic(const TopicRequest& req) { return checked(linalgMatrixAdd(req)); }
+Result linalgMatrixSubtractTopic(const TopicRequest& req) { return checked(linalgMatrixSubtract(req)); }
+Result linalgMatrixScalarTopic(const TopicRequest& req) { return checked(linalgMatrixScalar(req)); }
+Result linalgMatrixMultiplyTopic(const TopicRequest& req) { return checked(linalgMatrixMultiply(req)); }
+Result linalgTransposeTopic(const TopicRequest& req) { return checked(linalgTranspose(req)); }
+Result linalgTraceTopic(const TopicRequest& req) { return checked(linalgTrace(req)); }
+Result linalgRrefTopic(const TopicRequest& req) { return checked(linalgRref(req)); }
+Result linalgGaussianTopic(const TopicRequest& req) { return checked(linalgGaussian(req)); }
+Result linalgNumericSolveTopic(const TopicRequest& req) { return checked(linalgNumericSolve(req)); }
+Result linalgNumericInverseTopic(const TopicRequest& req) { return checked(linalgNumericInverse(req)); }
+Result linalgNumericLuTopic(const TopicRequest& req) { return checked(linalgNumericLu(req)); }
+Result linalgNumericQrTopic(const TopicRequest& req) { return checked(linalgNumericQr(req)); }
+Result linalgNumericCholeskyTopic(const TopicRequest& req) { return checked(linalgNumericCholesky(req)); }
+Result linalgNumericSvdTopic(const TopicRequest& req) { return checked(linalgNumericSvd(req)); }
+Result linalgNumericEigenTopic(const TopicRequest& req) { return checked(linalgNumericEigen(req)); }
+Result linalgNumericLeastSquaresTopic(const TopicRequest& req) { return checked(linalgNumericLeastSquares(req)); }
+Result linalgNumericNormTopic(const TopicRequest& req) { return checked(linalgNumericNorm(req)); }
+Result linalgSparseSolveTopic(const TopicRequest& req) { return checked(linalgSparseSolve(req)); }
+Result linalgSparsePowerTopic(const TopicRequest& req) { return checked(linalgSparsePower(req)); }
 
 } // namespace ode

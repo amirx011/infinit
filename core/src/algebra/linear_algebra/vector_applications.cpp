@@ -14,10 +14,38 @@ using namespace linalg_detail;
 namespace linalg_detail {
 
 // ---------------------------------------------------------------- applications
+Ex conjugateEx(const Ex& e) {
+    if (!e) return e;
+    if (e->isSym("i")) return Mul(Num(-1), e);
+    if (e->isNum() || e->isSym()) return e;
+    if (e->isAdd()) {
+        std::vector<Ex> terms;
+        terms.reserve(e->args.size());
+        for (const auto& a : e->args) terms.push_back(conjugateEx(a));
+        return Add(terms);
+    }
+    if (e->isMul()) {
+        std::vector<Ex> factors;
+        factors.reserve(e->args.size());
+        for (const auto& a : e->args) factors.push_back(conjugateEx(a));
+        return Mul(factors);
+    }
+    if (e->isPow() && e->args.size() == 2)
+        return Pow(conjugateEx(e->args[0]), conjugateEx(e->args[1]));
+    if (e->isFunc("conj") && e->args.size() == 1) return e->args[0];
+    if (e->isFunc()) {
+        std::vector<Ex> args;
+        args.reserve(e->args.size());
+        for (const auto& a : e->args) args.push_back(conjugateEx(a));
+        return Fn(e->name, args);
+    }
+    return e;
+}
+
 Ex dotProduct(const std::vector<Ex>& a, const std::vector<Ex>& b) {
     Ex s = Num(0);
     for (size_t i = 0; i < a.size() && i < b.size(); ++i)
-        s = Add(s, Mul(a[i], b[i]));
+        s = Add(s, Mul(conjugateEx(a[i]), b[i]));
     return simp(s);
 }
 
@@ -60,7 +88,7 @@ SMat transposeMatrix(const SMat& A) {
 
 bool zeroVector(const std::vector<Ex>& v) {
     for (const auto& e : v)
-        if (!zeroFast(e)) return false;
+        if (!isProvablyZero(e)) return false;
     return true;
 }
 
@@ -87,8 +115,8 @@ bool solveSquareSystem(const SMat& G, const std::vector<Ex>& b,
     for (int i = 0; i < n; ++i) {
         bool zeroRow = true;
         for (int j = 0; j < n; ++j)
-            if (!zeroFast(g.m[i][j])) zeroRow = false;
-        if (zeroRow && !zeroFast(g.m[i][n])) return false;
+            if (!isProvablyZero(g.m[i][j])) zeroRow = false;
+        if (zeroRow && !isProvablyZero(g.m[i][n])) return false;
     }
     if ((int)g.pivots.size() != n) return false;
     x.assign(n, Num(0));
