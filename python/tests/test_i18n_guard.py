@@ -5,7 +5,10 @@ L1  every translation file has the same keys (or an explicit gap), no empty
     values, and the same placeholders as the English source; six catalogues
     ship: en, fa, de, es, fr and ru
 L1b the English catalogue falls back to Persian for no sentence
-L1c English prose in the other catalogues is a measured, shrink-only baseline
+L1c English prose in the other five catalogues is a measured, shrink-only
+    baseline
+L1d no catalogue value is its own key
+L1e the Persian catalogue translates every English sentence
 L2  every dotted key used in Dart or C++ exists in the translation catalogues
 L3  Python verification scripts contain no Persian/Arabic text
 
@@ -115,6 +118,15 @@ def _english_prose(value: str) -> bool:
     text = MATH_SPAN.sub("", str(value))
     text = PLACEHOLDER.sub(" ", text)
     return bool(re.search(r"[A-Za-z]{4,}", text))
+
+
+def _english_sentence(value: str) -> bool:
+    """True when a value is more than one word, unlike a label or a name."""
+    text = MATH_SPAN.sub("", str(value))
+    text = PLACEHOLDER.sub(" ", text)
+    text = SUPERSCRIPT.sub("", text)
+    words = re.findall(r"[A-Za-z]{2,}", text)
+    return len(words) >= 2 and any(len(word) >= 4 for word in words)
 
 
 def _relative(path: pathlib.Path) -> str:
@@ -279,7 +291,7 @@ def test_l1_translation_keys_match():
                 problems.append(f"fa: missing keys {missing}")
             gaps = []
         else:
-            # The ten fallback catalogues may only lag by the documented list.
+            # The four fallback catalogues may only lag by the documented list.
             gaps = [key for key in missing if key not in documented]
             if gaps:
                 problems.append(f"{language}: undocumented missing keys {gaps}")
@@ -326,7 +338,7 @@ def test_l1b_english_catalogue_is_persian_free():
 
 
 def test_l1c_english_prose_in_fallback_catalogues_is_shrink_only():
-    """Count the sentences the four other catalogues still carry in English.
+    """Count the sentences the other five catalogues still carry in English.
 
     Translating them is a translator's job, not a test's, but the count may not
     grow: a new English string in a translated catalogue is a regression.
@@ -369,6 +381,45 @@ def test_l1c_english_prose_in_fallback_catalogues_is_shrink_only():
             )
     assert not problems, "English prose in fallback catalogues:\n" + "\n".join(
         problems
+    )
+
+
+def test_l1d_no_catalogue_value_is_its_own_key():
+    """A raw key shown as a translation is a missing insertion, not a label."""
+    catalogues = _catalogues()
+    problems = [
+        f"{language}:{key}"
+        for language, catalogue in catalogues.items()
+        for key, value in catalogue.items()
+        if str(value) == key
+    ]
+    assert not problems, "translation equals its own key:\n" + "\n".join(
+        problems
+    )
+
+
+def test_l1e_persian_translates_every_english_sentence():
+    """Persian is complete: an English sentence must not stay untranslated.
+
+    Single-word proper nouns and solver names (`LaTeX`, `Otsu`, `Sauvola`,
+    `BiCGSTAB`, `GMRES`) are labels, not sentences, and are allowed.
+    """
+    catalogues = _catalogues()
+    if "en" not in catalogues or "fa" not in catalogues:
+        return
+    english = catalogues["en"]
+    persian = catalogues["fa"]
+    persian_letters = re.compile(r"[\u0600-\u06FF]")
+    offenders = [
+        key
+        for key, source in english.items()
+        if not key.startswith("__meta.")
+        and _english_sentence(source)
+        and not persian_letters.search(str(persian.get(key, "")))
+    ]
+    assert not offenders, (
+        "fa.json carries English sentences without Persian text: "
+        + ", ".join(offenders)
     )
 
 

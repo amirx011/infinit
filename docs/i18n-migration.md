@@ -62,7 +62,7 @@ Counts are lines containing Persian/Arabic characters (L0 pattern).
 
 ```
 engine (C++/Dart)  ->  keys, codes, math and plain params
-assets/i18n/*.json ->  one flat catalogue per language (same keys everywhere)
+assets/i18n/*.json ->  one flat catalogue per language (six catalogues; gaps documented)
 UI (Flutter)       ->  L10n.t(key, params), direction and math widgets
 math               ->  ExView / LaTeX, never inside a translated sentence
 ```
@@ -81,7 +81,7 @@ math               ->  ExView / LaTeX, never inside a translated sentence
 | Task | Status | Evidence |
 | --- | --- | --- |
 | T0 reference harness | done | `python/tests/brief_harness.py` — 47 passed |
-| P1 L0–L3 guard rails | done | `python/tests/test_i18n_guard.py` — 5 passed |
+| P1 L0–L3 guard rails | done | `python/tests/test_i18n_guard.py` — 8 passed |
 | I1 catalogue + dispatch | done | `catalog.dart`, `l10n.dart` |
 | I2 result data model | done | `core/src/solver.hpp`, `i18n/result.dart` |
 | I3 direction in UI only | done | `i18n/sentence.dart`, `result_view.dart` |
@@ -110,7 +110,7 @@ entry remains.
 ```
 ctest --test-dir core/build --output-on-failure     # 7/7
 python3 python/tests/brief_harness.py               # 47 passed, 0 failed
-python3 -m pytest python/tests/test_i18n_guard.py   # 5 passed
+python3 -m pytest python/tests/test_i18n_guard.py   # 8 passed
 flutter test --no-pub                               # 123 passed
 flutter analyze --no-pub                            # no issues
 ```

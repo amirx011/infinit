@@ -6,8 +6,7 @@
 # number here is lowered in the same commit.  Math, placeholder-only templates
 # and labels such as f(x) are not counted.
 #
-# fa has four entries by design: LaTeX is a proper noun, the home entry
-# placeholder stays "Type here…" in every language (D-105), and the sparse
+# fa has three entries by design: LaTeX is a proper noun, and the sparse
 # solver names BiCGSTAB and GMRES are international algorithm names.
 #
 # The discrete/probability catalogue adds two entries to de/es/fr: the proper
@@ -19,7 +18,7 @@
 # French word for moments and is spelled exactly as in English.
 # The assistant adds two French entries: « Assistant » is spelled the same in
 # both languages for the role label and the navigation label.
-fa	4
+fa	3
 de	2014
 es	1988
 fr	2021

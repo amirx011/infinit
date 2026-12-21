@@ -6,7 +6,7 @@
 // method depends on, and the two or three key formulas in order.
 //
 // Everything here is language-free LaTeX; the labels around it come from the
-// translation catalogue, so the same plan reads correctly in all 12 locales.
+// translation catalogue, so the same plan reads correctly in all six locales.
 import 'models.dart';
 
 class SolutionPlan {

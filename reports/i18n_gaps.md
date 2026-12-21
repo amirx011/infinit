@@ -2,15 +2,17 @@
 
 The source catalogue is `app/assets/i18n/en.json`; `fa.json` is complete. The
 four fallback catalogues never show a raw key because missing values resolve to
-English, but they lag in two ways, both measured in `reports/i18n_audit.md`:
+English, but they lag in two ways, both measured by
+`python/tests/test_i18n_guard.py`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
    English value. There are 1,922 such keys today (7,688 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
-   catalogues translate the main UI, but 1,975 to 2,014 sentences each are
-   byte-for-byte English: solver steps, theorem statements, check descriptions and many field descriptions. That is 7,986 strings in
-   total, recorded per language in `i18n_english_fallback_baseline.txt`.
+   catalogues translate the main UI, but 1,974 to 2,021 sentences each are
+   byte-for-byte English: solver steps, theorem statements, check descriptions
+   and many field descriptions. That is 7,997 strings in total, recorded per
+   language in `i18n_english_fallback_baseline.txt`.
 
 Nothing is broken by (2): the sentence is correct English and the interface
 still works. It is a language-coverage gap, not a wrong answer. The guard
@@ -19,19 +21,19 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,649 keys).
+- `en.json` — source language (5,962 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
-  guard. It keeps three English proper nouns on purpose: `LaTeX`, `Otsu` and
-  `Sauvola` (`scan.lab.*`).
+  guard. It keeps three English labels on purpose: the proper noun `LaTeX` and
+  the solver names `BiCGSTAB` and `GMRES`.
 
 ## English prose per catalogue
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 3,727 | 1,922 | 2,011 |
-| `es` | 3,727 | 1,922 | 1,987 |
-| `fr` | 3,727 | 1,922 | 2,016 |
-| `ru` | 3,727 | 1,922 | 1,973 |
+| `de` | 4,040 | 1,922 | 2,014 |
+| `es` | 4,040 | 1,922 | 1,988 |
+| `fr` | 4,040 | 1,922 | 2,021 |
+| `ru` | 4,040 | 1,922 | 1,974 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,
@@ -60,7 +62,7 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.add_to_favorites` `ui.all_areas` `ui.all_modules` `ui.answer` `ui.answer_appears_here`
 `ui.approximate_rk4` `ui.area.applications` `ui.area.applications.blurb` `ui.area.calculus`
 `ui.area.calculus.blurb` `ui.area.de` `ui.area.de.blurb` `ui.area.geometry`
-`ui.area.geometry.blurb` `ui.area.linalg` `ui.area.linalg.blurb` `ui.areas` `ui.ask_hint` `ui.ask_scan` `ui.ask_type`
+`ui.area.geometry.blurb` `ui.area.linalg` `ui.area.linalg.blurb` `ui.areas` `ui.ask_scan`
 `ui.ask_write` `ui.browse_modules` `ui.browse_modules_subtitle` `ui.cancelled`
 `ui.check_by_substitution` `ui.clear_favorites` `ui.clear_input_shortcut`
 `ui.collapse_all` `ui.copy_answer` `ui.copy_latex`
