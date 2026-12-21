@@ -8,6 +8,7 @@ class PackedContext {
     required this.notebookEnv,
     required this.activeContext,
     required this.route,
+    this.referenceContext,
   });
 
   final String basePrefix;
@@ -15,6 +16,10 @@ class PackedContext {
   final Map<String, dynamic> notebookEnv;
   final Map<String, dynamic>? activeContext;
   final AssistantRoute route;
+
+  /// Excerpt from the offline study library, or the own-knowledge policy when
+  /// the library has no match. Appended only to the current user turn.
+  final Map<String, dynamic>? referenceContext;
 
   String get systemPrompt =>
       toolSchemas.isEmpty ? basePrefix : '$basePrefix\n\n$toolSchemas';
@@ -55,6 +60,7 @@ For any integral, derivative, limit, equation, simplification or other computati
     Map<String, dynamic> notebookEnv = const {},
     Map<String, dynamic>? activeContext,
     Map<String, dynamic>? pageMetadata,
+    Map<String, dynamic>? referenceContext,
   }) {
     final math = route == AssistantRoute.mathAgent;
     final context = <String, dynamic>{};
@@ -77,6 +83,12 @@ For any integral, derivative, limit, equation, simplification or other computati
           ? Map<String, dynamic>.from(notebookEnv)
           : const <String, dynamic>{},
       activeContext: context.isEmpty ? null : context,
+      referenceContext:
+          route != AssistantRoute.fastChat &&
+              referenceContext != null &&
+              referenceContext.isNotEmpty
+          ? Map<String, dynamic>.from(referenceContext)
+          : null,
     );
   }
 }

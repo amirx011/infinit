@@ -392,6 +392,56 @@ void main() {
     expect(captured!.workbench, 'topic');
   });
 
+  testWidgets('result view publishes the visible result to the page reader', (
+    tester,
+  ) async {
+    final reading = AssistantPageReading();
+    final result = SolveResult.fromJson({
+      'ok': true,
+      'mode': 'topic',
+      'type_id': 'growth',
+      'solution': {'plain': 'e^x', 'latex': 'e^x'},
+      'steps': [
+        {
+          'title': 'Recognize the pattern',
+          'note': '',
+          'math': {'plain': 'y = e^x'},
+        },
+      ],
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: const [OdeColors.light]),
+        home: AssistantPageReadingScope(
+          reading: reading,
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: ResultView(
+                result: result,
+                l10n: const L10n(Locale('en')),
+                problem: 'dy/dx = y',
+                problemFields: const {'workbench': 'topic'},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final visible = reading.snapshot;
+    expect(visible['problem'], 'dy/dx = y');
+    expect(visible['answer'], 'e^x');
+    expect(visible['workbench'], 'topic');
+    expect(visible['type_id'], 'growth');
+    expect(visible['steps'], ['Recognize the pattern — y = e^x']);
+    expect(visible['fields'], {'workbench': 'topic'});
+
+    reading.clearResult();
+    expect(reading.snapshot, isEmpty);
+  });
+
   testWidgets('does not auto-load on mount and loads only on request', (
     tester,
   ) async {

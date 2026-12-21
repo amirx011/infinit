@@ -151,13 +151,18 @@ Problem → Root Cause → Fix / Guardrail.
 
 ## 12. i18n guard rejects non-ASCII Persian in Dart source
 
-- **Problem:** Adding Persian router keywords directly as UTF-8 in Dart files
-  tripped the i18n leak guard and risked treating source copy as UI text.
-- **Root Cause:** User-facing Persian lives in `app/assets/i18n/*.json`; the
-  guard scans Dart sources for non-ASCII text.
-- **Fix / Guardrail:** Write regex literals with `\uXXXX` escapes and keep all
-  new user strings in all six locale files with identical keys/placeholders.
-  Run `scripts/audit/check_i18n.sh` after any i18n or router change.
+- **Problem:** Adding Persian router keywords or glossary aliases directly as
+  UTF-8 in Dart files tripped the i18n leak guard and risked treating source
+  copy as UI text.
+- **Root Cause:** User-facing Persian lives in `app/assets/i18n/*.json`, and
+  the guard scans every Dart file under `app/lib/`, including comments and
+  regex literals. Input-vocabulary data is not UI copy.
+- **Fix / Guardrail:** Keep Persian/English stopwords and concept aliases in
+  `app/assets/assistant/study_i18n_terms.json` and load them once with
+  `StudyConcepts.load()` before routing/search. Write Persian regex parts with
+  `\uXXXX` escapes, keep new user strings in all six locale files with
+  identical keys/placeholders, and run `scripts/audit/check_i18n.sh` after any
+  router or i18n change.
 
 ## 13. Prompt evaluation beyond llama.cpp `n_batch` and KV prefix loss
 
@@ -199,3 +204,48 @@ Problem → Root Cause → Fix / Guardrail.
   (cancel + unload) before updating state, and `unloadModel()` shares that
   helper. `app/test/assistant_engine_test.dart` covers both the deleted-file
   and cleared-selection reload paths.
+
+## 16. Conceptual math answers must be grounded or honest about the source
+
+- **Problem:** Definitional questions such as "دترمینان چیه" had no data
+  source, could fall into the exact-core tool loop, or risked inventing an app
+  citation when the study library did not cover the topic.
+- **Root Cause:** The router only knew app-context, math and fast-chat lanes;
+  `study_site.html` was only a WebView asset, and general questions were
+  routed to fast chat with no own-knowledge instruction.
+- **Fix / Guardrail:** `StudyLibrary` parses `window.STUDY_DATA` from the
+  bundled `study_site.html` and indexes 55 articles; `StudyMatch.excerpt`
+  keeps TeX annotations and clips the grounded excerpt. `AssistantHarness`
+  retrieves deterministically for `studyExplain`, attaches a `study_library`
+  `[reference]` or turns a miss into `ownKnowledge` with a `model_knowledge`
+  instruction that forbids claiming the library. General questions take the
+  `ownKnowledge` lane with tools off. `study_library_test.dart` and the
+  harness tests cover hits, TeX extraction, scoring, and misses.
+
+## 17. Page-visible result must reach the global assistant without rebuild loops
+
+- **Problem:** The assistant received page titles and notebook env but not the
+  visible `ResultView` problem/answer/steps or the active curriculum article,
+  so "explain this result" lacked the content it referred to.
+- **Root Cause:** Shared widgets had no page-reading channel to the shell, and
+  the shell's context provider only knew route metadata and field values.
+- **Fix / Guardrail:** `AssistantPageReadingScope` wraps the shell and
+  `ResultView.build` reports a filtered snapshot (no `setState`, no change
+  notifier) into `AssistantPageReading`; navigation clears it. The shell merges
+  `visible_result`, curriculum `article` details and the last 12 notebook
+  cells into `[workbench_context]`, and the router only selects
+  `contextualExplain` for explicit page/result questions, never passive
+  metadata. `assistant_page_test.dart` checks publishing and clearing.
+
+## 18. Navigator-pushed routes sit outside the shell's assistant host
+
+- **Problem:** The study browser and module directory opened via
+  `Navigator.push` had no floating assistant, even though the shell wrapped
+  its body stack with `GlobalAssistantHost`.
+- **Root Cause:** A pushed `MaterialPageRoute` builds above the shell's
+  `GlobalAssistantHost`, not inside its stack.
+- **Fix / Guardrail:** Wrap every pushed route with `_withAssistantHost` in
+  `main.dart` (sharing `_assistantController`, storage and settings callbacks)
+  and supply that page's `contextProvider`. Keep the shell's
+  `AssistantPageReadingScope` around the stack so shared result widgets can
+  publish live readings.

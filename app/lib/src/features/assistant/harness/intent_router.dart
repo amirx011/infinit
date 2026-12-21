@@ -1,3 +1,5 @@
+import 'study_library.dart';
+
 /// Deterministic pre-LLM routing for the assistant.
 ///
 /// The router runs before a single token is generated, so greetings and plain
@@ -9,6 +11,14 @@ enum AssistantRoute {
 
   /// Conceptual or "Explain with Assistant" questions about supplied context.
   contextualExplain,
+
+  /// Definition or "what is" math questions grounded in the offline study
+  /// library. Falls back to [ownKnowledge] when the library has no match.
+  studyExplain,
+
+  /// General questions answered from the model's own knowledge when the app
+  /// data does not cover them.
+  ownKnowledge,
 
   /// Equations, expressions, notebook references and compute requests.
   mathAgent,
@@ -39,6 +49,22 @@ class RouteDecision {
 
   static const contextualExplain = RouteDecision(
     route: AssistantRoute.contextualExplain,
+    enableTools: false,
+    enableThinking: true,
+    maxOutputTokens: 768,
+    maxThinkTokens: 256,
+  );
+
+  static const studyExplain = RouteDecision(
+    route: AssistantRoute.studyExplain,
+    enableTools: false,
+    enableThinking: false,
+    maxOutputTokens: 768,
+    maxThinkTokens: 0,
+  );
+
+  static const ownKnowledge = RouteDecision(
+    route: AssistantRoute.ownKnowledge,
     enableTools: false,
     enableThinking: true,
     maxOutputTokens: 768,
@@ -147,7 +173,77 @@ class AssistantIntentRouter {
 
   static final _questionMark = RegExp('[?\u061f]');
 
+  static final _concreteExpression = RegExp(
+    r'(?:\d|[\u06F0-\u06F9\u0660-\u0669]|\\[a-zA-Z]+|'
+    r'\b(?:sin|cos|tan|cot|sec|csc|log|ln|exp|sqrt|det|lim|int|sum|prod)\s*\(|'
+    r'[=^*/+<>]|[\u0370-\u03ff]|'
+    r'(?:^|\s)[a-zA-Z]\s*[+\-*/=]\s*[a-zA-Z0-9])',
+    unicode: true,
+  );
+
+  /// Definition or explanation framing, in English and Persian.
+  static final _definitionQuestion = RegExp(
+    r"(?:\b(?:what\s+(?:is|are|does|do)|what's|define|definition\s+of|"
+    r'meaning\s+of|explain|describe|concept\s+of|tell\s+me\s+about|'
+    r'difference\s+between|how\s+(?:does|do|is|are|can))\b|'
+    '(\u0686\u06cc\u0633\u062a|\u0686\u06cc\u0647|\u06cc\u0639\u0646\u06cc\\s*\u0686\u06cc|'
+    '\u06cc\u0639\u0646\u06cc\\s*\u0686\u0647|\u062a\u0639\u0631\u06cc\u0641|\u062a\u0648\u0636\u06cc\u062d|'
+    '\u0634\u0631\u062d|\u0628\u0633\u0637|\u0628\u06cc\u0627\u0646|\u0641\u0631\u0642|\u062a\u0641\u0627\u0648\u062a|'
+    '\u0686\u06af\u0648\u0646\u0647|\u0686\u0637\u0648\u0631))',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  /// General question words that should not be treated as small talk.
+  static final _questionWords = RegExp(
+    r'(?:\b(?:who|whom|whose|where|when|which|summarize|summarise|summary|'
+    r'overview|meaning)\b|'
+    '(\u06a9\u062c\u0627|\u06a9\u06cc|\u0686\u0646\u062f|\u0686\u0647\\s*\u06a9\u0627\u0631|'
+    '\u062e\u0644\u0627\u0635\u0647|\u062c\u0645\u0639\\s*\u0628\u0646\u062f\u06cc|\u0628\u0631\u0631\u0633\u06cc|'
+    '\u0628\u0647\\s*\u0645\u0646\\s*\u0628\u06af\u0648|\u0628\u0647\\s*\u0645\u0646\\s*\u0628\u06af\u0648\u06cc\u062f))',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  /// Requests about the current page or the visible result on it.
+  static final _pageQuestion = RegExp(
+    r'(?:\b(?:this|current)\s+(?:page|screen|result|answer|step|problem|'
+    r'section|graph|chart|notebook|article)\b|'
+    '(\u0627\u06cc\u0646\\s*(\u0635\u0641\u062d\u0647|\u0646\u062a\u06cc\u062c\u0647|\u062c\u0648\u0627\u0628|'
+    '\u0642\u0633\u0645\u062a|\u0628\u062e\u0634|\u0645\u0631\u062d\u0644\u0647|\u0645\u0633\u0626\u0644\u0647|'
+    '\u0641\u0631\u0645\u0648\u0644|\u0646\u0645\u0648\u062f\u0627\u0631|\u062f\u0641\u062a\u0631\u0686\u0647|'
+    '\u0645\u0642\u0627\u0644\u0647))|'
+    '(\u0622\u0646\\s*\u0635\u0641\u062d\u0647|\u0622\u0646\\s*\u0646\u062a\u06cc\u062c\u0647))',
+    caseSensitive: false,
+    unicode: true,
+  );
+
   bool isComputeRequest(String message) => _computeRequest.hasMatch(message);
+
+  /// True for a conceptual math question ("what is a determinant?",
+  /// "explain the Laplace transform") rather than a compute request.
+  bool isStudyConceptQuestion(String message) {
+    final text = _clean(message);
+    if (text.isEmpty) return false;
+    if (_directCompute.hasMatch(text)) return false;
+    if (_concreteExpression.hasMatch(message)) return false;
+    final definitional =
+        _definitionQuestion.hasMatch(text) || _explainQuestion.hasMatch(text);
+    if (!definitional) return false;
+    // A bare compute verb in a conceptual question ("what is a determinant?")
+    // is the topic, not a request to run the core.  The imperative form was
+    // already rejected by _directCompute, and concrete expressions above.
+    return StudyConcepts.mentionsConcept(message) ||
+        _mathKeyword.hasMatch(text);
+  }
+
+  bool _isGeneralQuestion(String text, String raw) {
+    return _definitionQuestion.hasMatch(text) ||
+        _questionWords.hasMatch(text) ||
+        _questionMark.hasMatch(raw) ||
+        _explainQuestion.hasMatch(text) ||
+        _pageQuestion.hasMatch(text);
+  }
 
   bool isMathMessage(String message) {
     if (isComputeRequest(message)) return true;
@@ -169,6 +265,7 @@ class AssistantIntentRouter {
   RouteDecision route(
     String message, {
     bool hasContext = false,
+    bool hasPageContext = false,
     bool explicitCompute = false,
   }) {
     final text = _clean(message);
@@ -187,14 +284,25 @@ class AssistantIntentRouter {
     }
 
     final explain = _explainQuestion.hasMatch(text);
+    final direct = _directCompute.hasMatch(text);
     // "Why was the integrating factor used?" carries math vocabulary but is a
     // question about supplied steps, not a request to recompute.  Only an
     // imperative compute request overrides the contextual explanation lane.
-    if (hasContext &&
-        explain &&
-        !explicitCompute &&
-        !_directCompute.hasMatch(text)) {
+    if (hasContext && explain && !explicitCompute && !direct) {
       return RouteDecision.contextualExplain;
+    }
+
+    // An explicit question about the visible page/result explains that
+    // context instead of going to lookup.  Passive page metadata alone never
+    // forces this lane for an unrelated question.
+    if (hasPageContext && !direct && _pageQuestion.hasMatch(text)) {
+      return RouteDecision.contextualExplain;
+    }
+
+    // Conceptual math questions go to the offline study library first; the
+    // harness falls back to the model's own knowledge when no article matches.
+    if (isStudyConceptQuestion(message)) {
+      return RouteDecision.studyExplain;
     }
 
     if (isMathMessage(text)) return RouteDecision.mathAgent;
@@ -203,9 +311,10 @@ class AssistantIntentRouter {
 
     if (hasContext) return RouteDecision.contextualExplain;
 
-    if (explain || _questionMark.hasMatch(text)) {
-      return RouteDecision.contextualExplain;
-    }
+    // Everything else that is a real question — math or not — may be answered
+    // from the model's own knowledge instead of being limited to app data.
+    // The packer still attaches passive page metadata to this lane.
+    if (_isGeneralQuestion(text, message)) return RouteDecision.ownKnowledge;
 
     return RouteDecision.fastChat;
   }

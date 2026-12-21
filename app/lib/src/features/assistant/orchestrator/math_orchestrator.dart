@@ -193,6 +193,7 @@ class MathOrchestrator {
     required String userMessage,
     Map<String, dynamic> notebookEnv = const {},
     Map<String, dynamic>? activeWorkbenchContext,
+    Map<String, dynamic>? referenceContext,
     RouteDecision? decision,
     String? basePrefix,
     String? systemPrompt,
@@ -240,6 +241,7 @@ class MathOrchestrator {
           userMessage: userMessage,
           notebookEnv: notebookEnv,
           context: activeWorkbenchContext,
+          referenceContext: referenceContext,
           templateMode: templateMode,
           thinkingDirective: thinking,
         ) +

@@ -1,8 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/features/assistant/harness/intent_router.dart';
+import 'package:infinit/src/features/assistant/harness/study_library.dart';
 import 'package:infinit/src/features/assistant/harness/thinking_budget.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(StudyConcepts.load);
+
   const router = AssistantIntentRouter();
 
   group('AssistantIntentRouter', () {
@@ -46,6 +50,68 @@ void main() {
         expect(decision.enableTools, isFalse, reason: text);
         expect(decision.maxThinkTokens, 256, reason: text);
       }
+    });
+
+    test('routes conceptual math questions to studyExplain', () {
+      for (final text in [
+        'دترمینان چیه',
+        'فضای برداری چیه',
+        'تبدیل لاپلاس رو توضیح بده',
+        'what is a determinant?',
+        'explain vector spaces',
+      ]) {
+        final decision = router.route(text);
+        expect(decision.route, AssistantRoute.studyExplain, reason: text);
+        expect(decision.enableTools, isFalse, reason: text);
+        expect(decision.enableThinking, isFalse, reason: text);
+        expect(decision.maxOutputTokens, 768, reason: text);
+      }
+    });
+
+    test('routes general out-of-app questions to ownKnowledge', () {
+      for (final text in [
+        'پایتخت فرانسه کجاست؟',
+        'Who wrote Hamlet?',
+        'What is the capital of France?',
+        'Explain quantum entanglement',
+      ]) {
+        final decision = router.route(text);
+        expect(decision.route, AssistantRoute.ownKnowledge, reason: text);
+        expect(decision.enableTools, isFalse, reason: text);
+        expect(decision.enableThinking, isTrue, reason: text);
+        expect(decision.maxThinkTokens, 256, reason: text);
+      }
+    });
+
+    test(
+      'concrete expressions stay on mathAgent when phrased as questions',
+      () {
+        for (final text in [
+          'What is 2+2?',
+          'what is det(A)?',
+          'مشتق x^2 را پیدا کن',
+        ]) {
+          final decision = router.route(text);
+          expect(decision.route, AssistantRoute.mathAgent, reason: text);
+          expect(decision.enableTools, isTrue, reason: text);
+        }
+      },
+    );
+
+    test('page questions use page context without hijacking concepts', () {
+      for (final text in [
+        'این نتیجه رو توضیح بده',
+        'What does this result mean?',
+        'Why was this step taken?',
+      ]) {
+        final decision = router.route(text, hasPageContext: true);
+        expect(decision.route, AssistantRoute.contextualExplain, reason: text);
+      }
+      final passive = router.route(
+        'تبدیل لاپلاس رو توضیح بده',
+        hasPageContext: true,
+      );
+      expect(passive.route, AssistantRoute.studyExplain);
     });
 
     test('introspection never reaches math tools', () {

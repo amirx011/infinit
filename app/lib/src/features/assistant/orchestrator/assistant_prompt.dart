@@ -218,6 +218,7 @@ Exact-or-no-closed-form rule:
     required String userMessage,
     Map<String, dynamic> notebookEnv = const {},
     Map<String, dynamic>? context,
+    Map<String, dynamic>? referenceContext,
     String templateMode = kChatTemplateChatml,
     String thinkingDirective = '',
   }) {
@@ -231,6 +232,11 @@ Exact-or-no-closed-form rule:
       body
         ..writeln('[workbench_context]')
         ..writeln(_prettyJson(context));
+    }
+    if (referenceContext != null && referenceContext.isNotEmpty) {
+      body
+        ..writeln('[reference]')
+        ..writeln(_prettyJson(referenceContext));
     }
     if (thinkingDirective.isNotEmpty) {
       body.writeln(thinkingDirective);

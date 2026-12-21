@@ -4,6 +4,8 @@ import 'package:infinit/src/features/assistant/data/mock_llm_engine.dart';
 import 'package:infinit/src/features/assistant/harness/assistant_harness.dart';
 import 'package:infinit/src/features/assistant/harness/context_packer.dart';
 import 'package:infinit/src/features/assistant/harness/intent_router.dart';
+import 'package:infinit/src/features/assistant/harness/knowledge_reference.dart';
+import 'package:infinit/src/features/assistant/harness/study_library.dart';
 import 'package:infinit/src/features/assistant/harness/thinking_budget.dart';
 import 'package:infinit/src/features/assistant/harness/tool_gatekeeper.dart';
 import 'package:infinit/src/features/assistant/orchestrator/assistant_prompt.dart';
@@ -68,6 +70,7 @@ AssistantHarness _harness(
   bool enableThinking = true,
   ToolGatekeeper? gatekeeper,
   int maxSteps = 6,
+  StudyLibrary? studyLibrary,
 }) {
   final orchestrator = MathOrchestrator(
     engine: engine,
@@ -78,10 +81,16 @@ AssistantHarness _harness(
     thinkingMode: kThinkingModeHybridQwen,
     gatekeeper: gatekeeper ?? ToolGatekeeper(),
   );
-  return AssistantHarness(orchestrator: orchestrator);
+  return AssistantHarness(
+    orchestrator: orchestrator,
+    studyLibrary: studyLibrary,
+  );
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(StudyConcepts.load);
+
   group('Golden Suite: Zero-Tool Greetings', () {
     for (final sample in ['hi', 'سلام', 'thanks']) {
       test(
@@ -514,6 +523,184 @@ void main() {
         expect(formatted, contains('visible-7'));
         expect(formatted, isNot(contains('secret')));
         expect(formatted, isNot(contains('thought|')));
+      },
+    );
+  });
+
+  group('Study library grounding and own knowledge', () {
+    test(
+      'conceptual math question is grounded in the offline study library',
+      () async {
+        final bridge = _FakeBridge();
+        final engine = MockLlmEngine(
+          responder: (_, _, _) => const ['Determinant explanation.'],
+        );
+        final library = StudyLibrary([
+          StudyArticle(
+            id: 'la_determinants',
+            section: 'linearAlgebra',
+            group: 'laFoundations',
+            title: 'Determinants and the characteristic polynomial',
+            subtitle: 'One alternating multilinear function.',
+            shortAnswer:
+                'The determinant is the alternating multilinear volume scale '
+                'of a linear map.',
+            shortMath: 'det(A) = sum sign(sigma) prod a_i,sigma(i)',
+            keyIdeas: ['The determinant multiplies under composition.'],
+            theory: ['Expanding along a row computes the determinant.'],
+            pitfalls: ['Changing row order flips the sign.'],
+            searchText: 'determinant matrix multilinear volume',
+          ),
+        ]);
+        final harness = _harness(
+          engine,
+          bridge,
+          enableThinking: false,
+          studyLibrary: library,
+        );
+
+        await harness.runTurn(userMessage: 'دترمینان چیه').toList();
+
+        expect(harness.lastDecision?.route, AssistantRoute.studyExplain);
+        expect(harness.lastDecision?.enableTools, isFalse);
+        expect(harness.lastDecision?.enableThinking, isFalse);
+        expect(harness.lastStudyMatch?.article.id, 'la_determinants');
+        final reference = harness.lastPackedContext!.referenceContext!;
+        expect(reference['source'], 'study_library');
+        expect(reference['article']['id'], 'la_determinants');
+        expect(reference['article']['section'], 'linearAlgebra');
+        expect(reference['excerpt'], contains('Title: Determinants'));
+        expect(
+          reference['excerpt'],
+          contains('The determinant is the alternating multilinear'),
+        );
+        expect(reference['instruction'], AssistantReference.studyInstruction);
+
+        final prompt = engine.generateCalls.single['prompt'] as String;
+        expect(prompt, contains('[reference]'));
+        expect(prompt, contains('"source": "study_library"'));
+        expect(prompt, contains('"id": "la_determinants"'));
+        expect(prompt, contains('primarily from this excerpt'));
+        expect(engine.generateCalls.single['grammar'], isNull);
+        expect(engine.systemPrefix, isNot(contains('[reference]')));
+        expect(bridge.evaluateCalls, isEmpty);
+        expect(bridge.solveCalls, isEmpty);
+      },
+    );
+
+    test(
+      'library miss falls back to own knowledge without claiming the library',
+      () async {
+        final bridge = _FakeBridge();
+        final engine = MockLlmEngine(
+          responder: (_, _, _) => const ['General explanation.'],
+        );
+        final harness = _harness(
+          engine,
+          bridge,
+          enableThinking: true,
+          studyLibrary: StudyLibrary.empty(),
+        );
+
+        await harness.runTurn(userMessage: 'دترمینان چیه').toList();
+
+        expect(harness.lastDecision?.route, AssistantRoute.ownKnowledge);
+        expect(harness.lastDecision?.enableTools, isFalse);
+        expect(harness.lastStudyMatch, isNull);
+        final reference = harness.lastPackedContext!.referenceContext!;
+        expect(reference['source'], 'model_knowledge');
+        expect(reference['library_search'], 'no_match');
+        expect(
+          reference['instruction'],
+          AssistantReference.ownKnowledgeInstruction,
+        );
+        expect(
+          reference['instruction'],
+          contains('No matching study-library article'),
+        );
+
+        final prompt = engine.generateCalls.single['prompt'] as String;
+        expect(prompt, contains('[reference]'));
+        expect(prompt, contains('"source": "model_knowledge"'));
+        expect(prompt, contains('"library_search": "no_match"'));
+        expect(prompt, isNot(contains('"source": "study_library"')));
+        expect(engine.generateCalls.single['grammar'], isNull);
+        expect(engine.systemPrefix, isNot(contains('model_knowledge')));
+        expect(bridge.evaluateCalls, isEmpty);
+        expect(bridge.solveCalls, isEmpty);
+      },
+    );
+
+    test('out-of-app question takes the general own-knowledge lane', () async {
+      final bridge = _FakeBridge();
+      final engine = MockLlmEngine(responder: (_, _, _) => const ['پاریس.']);
+      final harness = _harness(
+        engine,
+        bridge,
+        enableThinking: true,
+        studyLibrary: StudyLibrary.empty(),
+      );
+
+      await harness.runTurn(userMessage: 'پایتخت فرانسه کجاست؟').toList();
+
+      expect(harness.lastDecision?.route, AssistantRoute.ownKnowledge);
+      expect(harness.lastDecision?.enableTools, isFalse);
+      expect(harness.lastStudyMatch, isNull);
+      final reference = harness.lastPackedContext!.referenceContext!;
+      expect(reference['source'], 'model_knowledge');
+      expect(reference.containsKey('library_search'), isFalse);
+      expect(reference['instruction'], AssistantReference.generalInstruction);
+      final prompt = engine.generateCalls.single['prompt'] as String;
+      expect(prompt, contains('[reference]'));
+      expect(prompt, contains('"source": "model_knowledge"'));
+      expect(prompt, contains('own general knowledge'));
+      expect(prompt, isNot(contains('study_library')));
+      expect(engine.generateCalls.single['grammar'], isNull);
+      expect(engine.systemPrefix, isNot(contains('own general knowledge')));
+    });
+
+    test(
+      'page content reading reaches the prompt and does not force tools',
+      () async {
+        final bridge = _FakeBridge();
+        final engine = MockLlmEngine(
+          responder: (_, _, _) => const ['It is the derivative result.'],
+        );
+        final harness = _harness(
+          engine,
+          bridge,
+          enableThinking: true,
+          studyLibrary: StudyLibrary.empty(),
+        );
+
+        await harness
+            .runTurn(
+              userMessage: 'این نتیجه رو توضیح بده',
+              pageMetadata: const {
+                'title': 'Derivatives',
+                'page_id': 4,
+                'visible_result': {
+                  'problem': 'x^2',
+                  'answer': '2*x',
+                  'workbench': 'derivative',
+                  'steps': ['power rule'],
+                },
+              },
+            )
+            .toList();
+
+        expect(harness.lastDecision?.route, AssistantRoute.contextualExplain);
+        expect(harness.lastDecision?.enableTools, isFalse);
+        final prompt = engine.generateCalls.single['prompt'] as String;
+        expect(prompt, contains('[workbench_context]'));
+        expect(prompt, contains('"visible_result"'));
+        expect(prompt, contains('"problem": "x^2"'));
+        expect(prompt, contains('"answer": "2*x"'));
+        expect(prompt, contains('"steps"'));
+        expect(prompt, contains('power rule'));
+        expect(prompt, isNot(contains('[reference]')));
+        expect(engine.generateCalls.single['grammar'], isNull);
+        expect(bridge.evaluateCalls, isEmpty);
       },
     );
   });
