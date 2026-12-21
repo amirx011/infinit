@@ -864,6 +864,13 @@ Result linalgChangeBasis(const TopicRequest& req) {
         }
     }
     const Rref g = rowReduce(aug, true);
+    bool basisOk = (int)g.pivots.size() == n;
+    for (int i = 0; i < n && basisOk; ++i)
+        if (g.pivots[i] != i) basisOk = false;
+    if (!basisOk) {
+        failCode(r, "linalg_not_a_basis");
+        return r;
+    }
     for (const auto& op : g.ops) addStep(r, "step.title.eliminate", Sym(op));
     addStep(r, "step.title.build_the_transition_matrix", Sym(matText(g.m)),
             "step.note.the_transition_matrix_columns_are_c_coordinates");

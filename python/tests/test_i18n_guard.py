@@ -14,7 +14,7 @@ L3  Python verification scripts contain no Persian/Arabic text
 
 The source catalogue is ``en.json``; ``fa.json`` must be complete.  The four
 other catalogues may lag, but every missing key has to be on the complete list
-in ``reports/i18n_gaps.md`` and the count of English sentences they still carry
+in ``docs/i18n_gaps.md`` and the count of English sentences they still carry
 has to match ``i18n_english_fallback_baseline.txt``.
 """
 
@@ -28,7 +28,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ALLOWLIST = ROOT / "i18n_leak_allowlist.txt"
 BASELINE = ROOT / "i18n_english_fallback_baseline.txt"
-GAPS = ROOT / "reports" / "i18n_gaps.md"
+GAPS = ROOT / "docs" / "i18n_gaps.md"
 I18N_DIR = ROOT / "app" / "assets" / "i18n"
 APP_LIB = ROOT / "app" / "lib"
 
@@ -318,7 +318,7 @@ def test_l1_translation_keys_match():
         if closed:
             problems.append(
                 f"{language}: {len(closed)} documented gaps are now translated, "
-                f"remove them from reports/i18n_gaps.md: {closed[:10]}"
+                f"remove them from docs/i18n_gaps.md: {closed[:10]}"
             )
 
     assert not problems, "translation key mismatch:\n" + "\n".join(problems)

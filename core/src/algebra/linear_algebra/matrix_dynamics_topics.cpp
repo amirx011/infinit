@@ -24,6 +24,11 @@ Result linearSystem(const TopicRequest& req, bool en) {
     const double tr = a + d;
     const double det = a * d - b * c;
     const double disc = tr * tr - 4.0 * det;
+    const double entryScale =
+        std::max({std::fabs(a), std::fabs(b), std::fabs(c), std::fabs(d)});
+    const double entryRef = std::max(entryScale, 1e-300);
+    const double trTol = 1e-9 * entryRef;
+    const double discTol = 1e-9 * entryRef * entryRef;
     r.normalized = Sym("X' = A X");
     r.order = 1;
 
@@ -46,7 +51,7 @@ Result linearSystem(const TopicRequest& req, bool en) {
         else if (equals(lam, A)) { vx = Num(1); vy = Num(0); }
         else { vx = Num(0); vy = Num(1); }
     };
-    if (disc > 1e-10) {
+    if (disc > discTol) {
         const Ex l1 = simplify(Mul(Add(trE, Sqrt(discE)), Num(Rational(1, 2))));
         const Ex l2 = simplify(Mul(Add(trE, Mul(Num(-1), Sqrt(discE))), Num(Rational(1, 2))));
         const double l1d = (tr + std::sqrt(disc)) / 2.0;
@@ -65,7 +70,7 @@ Result linearSystem(const TopicRequest& req, bool en) {
         const Ex e2 = expEx(Mul(l2, Sym("t")));
         xSol = Add(Mul(Sym("C_1"), v1x, e1), Mul(Sym("C_2"), v2x, e2));
         ySol = Add(Mul(Sym("C_1"), v1y, e1), Mul(Sym("C_2"), v2y, e2));
-    } else if (std::fabs(disc) <= 1e-10) {
+    } else if (std::fabs(disc) <= discTol) {
         const Ex l = simplify(Mul(trE, Num(Rational(1, 2))));
         const double ld = tr / 2.0;
         kindEn = ld < 0 ? "stable degenerate node" : "unstable degenerate node";
@@ -94,8 +99,8 @@ Result linearSystem(const TopicRequest& req, bool en) {
         const Ex alpha = simplify(Mul(trE, Num(Rational(1, 2))));
         const Ex beta = simplify(Mul(Sqrt(simplify(Mul(Num(-1), discE))), Num(Rational(1, 2))));
         const double alphaD = tr / 2.0;
-        kindEn = std::fabs(alphaD) < 1e-10 ? "center" : (alphaD < 0 ? "stable spiral" : "unstable spiral");
-        kindCode = std::fabs(alphaD) < 1e-10 ? "center" : (alphaD < 0 ? "stable_spiral" : "unstable_spiral");
+        kindEn = std::fabs(alphaD) <= trTol ? "center" : (alphaD < 0 ? "stable spiral" : "unstable spiral");
+        kindCode = std::fabs(alphaD) <= trTol ? "center" : (alphaD < 0 ? "stable_spiral" : "unstable_spiral");
         
         const Ex ux = B;
         const Ex uy = simplify(Add(alpha, Mul(Num(-1), A)));

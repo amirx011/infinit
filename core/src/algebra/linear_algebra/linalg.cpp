@@ -119,5 +119,35 @@ Result linalgNumericLeastSquaresTopic(const TopicRequest& req) { return checked(
 Result linalgNumericNormTopic(const TopicRequest& req) { return checked(linalgNumericNorm(req)); }
 Result linalgSparseSolveTopic(const TopicRequest& req) { return checked(linalgSparseSolve(req)); }
 Result linalgSparsePowerTopic(const TopicRequest& req) { return checked(linalgSparsePower(req)); }
+Result linalgComplexHermitianTopic(const TopicRequest& req) {
+    return checked(linalgComplexHermitian(req));
+}
+Result linalgSchurPolarTopic(const TopicRequest& req) {
+    return checked(linalgSchurPolar(req));
+}
+Result linalgGeneralizedEigenTopic(const TopicRequest& req) {
+    return checked(linalgGeneralizedEigen(req));
+}
+Result linalgJordanTopic(const TopicRequest& req) {
+    return checked(linalgJordan(req));
+}
+Result linalgPreconditioningTopic(const TopicRequest& req) {
+    return checked(linalgPreconditioning(req));
+}
+Result linalgKrylovTopic(const TopicRequest& req) {
+    return checked(linalgKrylov(req));
+}
+Result linalgLowRankTopic(const TopicRequest& req) {
+    return checked(linalgLowRank(req));
+}
+Result linalgRegularizationTopic(const TopicRequest& req) {
+    return checked(linalgRegularization(req));
+}
+Result linalgMatrixEquationsTopic(const TopicRequest& req) {
+    return checked(linalgMatrixEquations(req));
+}
+Result linalgMatrixFunctionsTopic(const TopicRequest& req) {
+    return checked(linalgMatrixFunctions(req));
+}
 
 } // namespace ode

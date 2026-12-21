@@ -26,7 +26,7 @@ Map<String, String> _english() {
 }
 
 /// Every catalogue must share the English key set, or every gap must be
-/// written down in `reports/i18n_gaps.md`; nothing may be silently missing.
+/// written down in `docs/i18n_gaps.md`; nothing may be silently missing.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => I18n.instance = await I18n.load());
@@ -43,11 +43,11 @@ void main() {
     expect(missing, isEmpty, reason: missing.join('\n'));
   });
 
-  test('every missing key is listed in reports/i18n_gaps.md', () {
+  test('every missing key is listed in docs/i18n_gaps.md', () {
     final english = _english().keys.toSet();
     // Only the machine-readable list at the end is authoritative; the prose
     // above it may mention keys that are already translated.
-    final gaps = File('../reports/i18n_gaps.md').readAsStringSync();
+    final gaps = File('../docs/i18n_gaps.md').readAsStringSync();
     final list = gaps.contains('## Complete list')
         ? gaps.substring(gaps.indexOf('## Complete list'))
         : gaps;
@@ -74,7 +74,7 @@ void main() {
       undocumented,
       isEmpty,
       reason:
-          'Add these keys to reports/i18n_gaps.md:\n'
+          'Add these keys to docs/i18n_gaps.md:\n'
           '${undocumented.join('\n')}',
     );
     final stale = documented.difference(missingAnywhere);

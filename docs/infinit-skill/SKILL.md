@@ -462,7 +462,7 @@ mark the case as honestly unsupported.
 
 - `en.json` and `fa.json` are complete and placeholder-identical; the four
   fallback catalogues (`de`, `es`, `fr`, `ru`) may omit only the keys listed in
-  `reports/i18n_gaps.md` (`python/tests/test_i18n_guard.py`).
+  `docs/i18n_gaps.md` (`python/tests/test_i18n_guard.py`).
 - No catalogue value may equal its own key, and `fa.json` must translate every
   English sentence (single-word labels such as `LaTeX`, `BiCGSTAB` and `GMRES`
   are allowed). Their own guard tests (L1d/L1e) fail on either anomaly.
@@ -575,6 +575,24 @@ Linear algebra is exact and property-tested, not spot-checked.
 - Matrix input is parsed by the native engine; the Flutter cell grid is only a
   front end. Home examples carry `matrix` as one string on the way in, but the
   workbench splits it into cells.
+
+- The advanced layer (`advanced_linear.hpp`, public; `advanced_linear_detail.hpp`,
+  private; `advanced_*.cpp`) covers complex/Hermitian QR, Cholesky and
+  eigendecomposition, Schur/polar/QZ/Jordan forms, Bunch–Kaufman LDLT, IC(0)/
+  ILU(0)-preconditioned sparse solves, Lanczos/Arnoldi, randomized SVD,
+  Tikhonov/TSVD, Sylvester/Riccati and principal matrix square root/logarithm.
+  Every tolerance scales with the matrix/vector norms (never a fixed absolute
+  epsilon), every output is guarded by `std::isfinite`, and every workbench
+  topic emits `addCheck(...)` certificates through `syncVerified`. Principal
+  `matrix_sqrt`/`matrix_log` reject non-positive/negative-real branch cuts with
+  `linalg_matrix_*_branch_cut` diagnostics instead of guessing a branch.
+- The advanced calc-kernel actions are registered in `action_registry.hpp`,
+  accepted by `knownFunctions()` in `human_parser.cpp`, dispatched in
+  `workbench_bridge.cpp`, and return structured nested `irList` factors. Keep
+  complex inputs on `linalg_adv::parseComplexMatrix` (`i`/`j` accepted; `;`
+  rows, `,` entries) rather than the real-only parser. Regression blocks:
+  `core/test/test_linear.cpp` (`testAdvancedLinearAlgebraRoadmap`) and
+  `core/calc_kernel/test/test_main.cpp` (`ADV-LA-001`).
 
 ### 3.13 Model hub (GGUF download/import) contract
 

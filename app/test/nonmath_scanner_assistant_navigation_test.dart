@@ -910,8 +910,8 @@ void main() {
 
   group('navigation tables', () {
     test('the highest page index is the assistant', () {
-      expect(kLastPageIndex, 293);
-      expect(kAssistantPage, 293);
+      expect(kLastPageIndex, 303);
+      expect(kAssistantPage, 303);
     });
     test('fixed destinations keep stable indices', () {
       expect(kSavedPage, 163);
@@ -922,6 +922,9 @@ void main() {
     test('linalg arithmetic range bounds are correct', () {
       expect(kLinalgArithmeticPage, 275);
       expect(kLinalgSparsePowerPage, 292);
+      expect(kLinalgAdvancedFirstPage, 293);
+      expect(kLinalgAdvancedLastPage, 302);
+      expect(kLinalgLastPage, 302);
     });
     test('topic page keys are unique and inside the tree bounds', () {
       expect(kTopicPages.keys.toSet().length, kTopicPages.length);
@@ -939,6 +942,8 @@ void main() {
       expect(kTopicPages[263], isNull);
       expect(kTopicPages[275], 'linalg_matrix_add');
       expect(kTopicPages[292], 'linalg_sparse_power');
+      expect(kTopicPages[293], 'linalg_complex_hermitian');
+      expect(kTopicPages[302], 'linalg_matrix_functions');
     });
     test('the notebook page is not in the topic map', () {
       expect(kTopicPages.containsKey(kNotebookPage), isFalse);

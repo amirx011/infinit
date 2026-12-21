@@ -7,6 +7,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "algebra/linear_algebra/internal.hpp"
+#include "algebra/linear_algebra/advanced_linear.hpp"
 
 #include <cmath>
 #include <complex>
@@ -131,7 +132,8 @@ bool parseNumericVectorText(const std::string& raw, DVec& v, std::string& code,
 
     std::vector<std::string> tokens;
     if (s.find(',') != std::string::npos || s.find(';') != std::string::npos ||
-        s.find('\n') != std::string::npos) {
+        s.find('\n') != std::string::npos ||
+        s.find('\r') != std::string::npos) {
         std::string cur;
         int paren = 0, bracket = 0;
         for (char c : s) {
@@ -170,6 +172,10 @@ bool parseNumericVectorText(const std::string& raw, DVec& v, std::string& code,
                 ++paren;
             else if (c == ')')
                 --paren;
+            if (paren < 0) {
+                code = "linalg_bad_rhs";
+                return false;
+            }
             if (std::isspace(static_cast<unsigned char>(c)) && paren == 0) {
                 if (!cur.empty()) {
                     tokens.push_back(cur);
@@ -178,6 +184,10 @@ bool parseNumericVectorText(const std::string& raw, DVec& v, std::string& code,
             } else {
                 cur.push_back(c);
             }
+        }
+        if (paren != 0) {
+            code = "linalg_bad_rhs";
+            return false;
         }
         if (!cur.empty()) tokens.push_back(cur);
     }
@@ -329,14 +339,20 @@ bool denseClose(const DMat& A, const DMat& B, double tol) {
     if (A.size() != B.size()) return false;
     double scale = 0.0;
     for (const auto& row : A)
-        for (double v : row) scale = std::max(scale, std::fabs(v));
+        for (double v : row) {
+            if (!std::isfinite(v)) return false;
+            scale = std::max(scale, std::fabs(v));
+        }
     for (const auto& row : B)
-        for (double v : row) scale = std::max(scale, std::fabs(v));
-    scale = std::max(1.0, scale);
+        for (double v : row) {
+            if (!std::isfinite(v)) return false;
+            scale = std::max(scale, std::fabs(v));
+        }
+    const double ref = std::max(1e-300, scale);
     for (size_t i = 0; i < A.size(); ++i) {
         if (A[i].size() != B[i].size()) return false;
         for (size_t j = 0; j < A[i].size(); ++j)
-            if (std::fabs(A[i][j] - B[i][j]) > tol * scale) return false;
+            if (std::fabs(A[i][j] - B[i][j]) > tol * ref) return false;
     }
     return true;
 }
@@ -668,8 +684,11 @@ bool complexEigenvalues(const DMat& A, CVec& values) {
     }
     if (hi >= 0) return false;
     if ((int)values.size() != n) return false;
-    std::sort(values.begin(), values.end(), [](const auto& a, const auto& b) {
-        if (std::fabs(a.real() - b.real()) > 1e-10) return a.real() < b.real();
+    const double sortTol = 1e-10 * matScale;
+    std::sort(values.begin(), values.end(), [sortTol](const auto& a,
+                                                      const auto& b) {
+        if (std::fabs(a.real() - b.real()) > sortTol)
+            return a.real() < b.real();
         return a.imag() < b.imag();
     });
     return true;
@@ -970,6 +989,263 @@ bool parseSparseMatrix(const std::string& raw, SparseMatrix& A,
     return true;
 }
 
+// ---------------------------------------------------------------- preconditioners
+int sparseEntryIndex(const SparseMatrix& A, int row, int col) {
+    int lo = A.rowPtr[row], hi = A.rowPtr[row + 1] - 1;
+    while (lo <= hi) {
+        const int mid = (lo + hi) / 2;
+        const int c = A.col[mid];
+        if (c == col) return mid;
+        if (c < col) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return -1;
+}
+
+struct SparsePrecond {
+    enum class Kind { None, IC0, ILU0 };
+    Kind kind = Kind::None;
+    int n = 0;
+    SparseMatrix L;          // IC(0): lower triangular factor incl. diagonal
+    SparseMatrix Lt;         // IC(0): transpose of L for the back solve
+    SparseMatrix W;          // ILU(0): combined L (unit) and U pattern/values
+    std::vector<int> diag;   // IC(0): position of L[i][i] in L.val; ILU(0): U[i][i] in W.val
+    std::vector<double> diagVal;  // IC(0): L[i][i]
+
+    bool apply(const DVec& r, DVec& z) const {
+        if (kind == Kind::None) {
+            z = r;
+            return true;
+        }
+        if (n <= 0 || (int)r.size() != n) return false;
+        z.assign(n, 0.0);
+        if (kind == Kind::IC0) {
+            DVec y(n, 0.0);
+            for (int i = 0; i < n; ++i) {
+                double s = r[i];
+                for (int k = L.rowPtr[i]; k < L.rowPtr[i + 1]; ++k) {
+                    const int j = L.col[k];
+                    if (j >= i) break;
+                    s -= L.val[k] * y[j];
+                }
+                const double d = diagVal[i];
+                if (!(std::fabs(d) > 1e-300) || !std::isfinite(d)) return false;
+                y[i] = s / d;
+            }
+            for (int i = n - 1; i >= 0; --i) {
+                double s = y[i];
+                for (int k = Lt.rowPtr[i]; k < Lt.rowPtr[i + 1]; ++k) {
+                    const int j = Lt.col[k];
+                    if (j <= i) continue;
+                    s -= Lt.val[k] * z[j];
+                }
+                const double d = diagVal[i];
+                z[i] = s / d;
+            }
+            return true;
+        }
+        // ILU(0): forward solve with the unit lower factor, backward with U.
+        DVec y(n, 0.0);
+        for (int i = 0; i < n; ++i) {
+            double s = r[i];
+            for (int k = W.rowPtr[i]; k < W.rowPtr[i + 1]; ++k) {
+                const int j = W.col[k];
+                if (j >= i) break;
+                s -= W.val[k] * y[j];
+            }
+            y[i] = s;
+        }
+        for (int i = n - 1; i >= 0; --i) {
+            double s = y[i];
+            for (int k = W.rowPtr[i]; k < W.rowPtr[i + 1]; ++k) {
+                const int j = W.col[k];
+                if (j <= i) continue;
+                s -= W.val[k] * z[j];
+            }
+            const double d = W.val[diag[i]];
+            if (!(std::fabs(d) > 1e-300) || !std::isfinite(d)) return false;
+            z[i] = s / d;
+        }
+        return true;
+    }
+};
+
+bool buildIC0(const SparseMatrix& A, SparsePrecond& P, std::string& code) {
+    const int n = A.n;
+    if (n <= 0) {
+        code = "linalg_bad_matrix";
+        return false;
+    }
+    double scaleA = 0.0;
+    for (double v : A.val) scaleA = std::max(scaleA, std::fabs(v));
+    scaleA = std::max(scaleA, 1e-300);
+    const double symTol = 256.0 * std::numeric_limits<double>::epsilon() *
+                          scaleA * std::max(1, n);
+    for (int i = 0; i < n; ++i) {
+        for (int k = A.rowPtr[i]; k < A.rowPtr[i + 1]; ++k) {
+            const int j = A.col[k];
+            const int mirror = sparseEntryIndex(A, j, i);
+            const double other = mirror >= 0 ? A.val[mirror] : 0.0;
+            if (std::fabs(A.val[k] - other) > symTol) {
+                code = "linalg_not_symmetric";
+                return false;
+            }
+        }
+    }
+    SparseMatrix L;
+    L.n = n;
+    L.rowPtr.assign(n + 1, 0);
+    P.diag.assign(n, -1);
+    P.diagVal.assign(n, 0.0);
+    for (int i = 0; i < n; ++i) {
+        for (int k = A.rowPtr[i]; k < A.rowPtr[i + 1]; ++k) {
+            if (A.col[k] <= i) {
+                L.col.push_back(A.col[k]);
+                L.val.push_back(A.val[k]);
+            }
+        }
+        L.rowPtr[i + 1] = (int)L.col.size();
+        const int first = L.rowPtr[i];
+        const int last = L.rowPtr[i + 1] - 1;
+        if (last < first || L.col[last] != i) {
+            code = "linalg_singular_matrix";
+            return false;
+        }
+        P.diag[i] = last;
+    }
+    const double pivotTol = 128.0 * std::numeric_limits<double>::epsilon() *
+                            scaleA * std::max(1, n);
+    for (int i = 0; i < n; ++i) {
+        const int diagPos = P.diag[i];
+        for (int idx = L.rowPtr[i]; idx < diagPos; ++idx) {
+            const int kcol = L.col[idx];
+            const int kDiag = P.diag[kcol];
+            double sum = L.val[idx];
+            int a = L.rowPtr[i];
+            int b = L.rowPtr[kcol];
+            while (a < idx && b < kDiag) {
+                const int ca = L.col[a], cb = L.col[b];
+                if (ca < cb) ++a;
+                else if (cb < ca) ++b;
+                else {
+                    sum -= L.val[a] * L.val[b];
+                    ++a;
+                    ++b;
+                }
+            }
+            const double dk = P.diagVal[kcol];
+            if (!(std::fabs(dk) > 1e-300) || !std::isfinite(dk)) {
+                code = "linalg_singular_matrix";
+                return false;
+            }
+            const double v = sum / dk;
+            if (!std::isfinite(v)) {
+                code = "linalg_not_positive_definite";
+                return false;
+            }
+            L.val[idx] = v;
+        }
+        double d = L.val[diagPos];
+        for (int idx = L.rowPtr[i]; idx < diagPos; ++idx) {
+            const double v = L.val[idx];
+            d -= v * v;
+        }
+        if (!std::isfinite(d) || d <= pivotTol) {
+            code = "linalg_not_positive_definite";
+            return false;
+        }
+        const double root = std::sqrt(d);
+        P.diagVal[i] = root;
+        L.val[diagPos] = root;
+    }
+    // Transpose of the lower triangular factor.
+    std::vector<std::vector<std::pair<int, double>>> rows(n);
+    for (int i = 0; i < n; ++i) {
+        for (int k = L.rowPtr[i]; k < L.rowPtr[i + 1]; ++k)
+            rows[L.col[k]].push_back({i, L.val[k]});
+    }
+    SparseMatrix Lt;
+    Lt.n = n;
+    Lt.rowPtr.assign(n + 1, 0);
+    for (int i = 0; i < n; ++i) {
+        std::sort(rows[i].begin(), rows[i].end(),
+                  [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (const auto& [c, v] : rows[i]) {
+            Lt.col.push_back(c);
+            Lt.val.push_back(v);
+        }
+        Lt.rowPtr[i + 1] = (int)Lt.col.size();
+    }
+    P.kind = SparsePrecond::Kind::IC0;
+    P.n = n;
+    P.L = std::move(L);
+    P.Lt = std::move(Lt);
+    P.W = SparseMatrix();
+    code.clear();
+    return true;
+}
+
+bool buildILU0(const SparseMatrix& A, SparsePrecond& P, std::string& code) {
+    const int n = A.n;
+    if (n <= 0 || A.nnz() == 0) {
+        code = "linalg_bad_matrix";
+        return false;
+    }
+    SparseMatrix W = A;
+    double scaleA = 0.0;
+    for (double v : W.val) scaleA = std::max(scaleA, std::fabs(v));
+    scaleA = std::max(scaleA, 1e-300);
+    P.diag.assign(n, -1);
+    for (int i = 0; i < n; ++i) {
+        const int pos = sparseEntryIndex(W, i, i);
+        if (pos < 0) {
+            code = "linalg_singular_matrix";
+            return false;
+        }
+        P.diag[i] = pos;
+    }
+    const double pivotTol = 64.0 * std::numeric_limits<double>::epsilon() *
+                            scaleA * std::max(1, n);
+    for (int i = 0; i < n; ++i) {
+        const int rowEnd = W.rowPtr[i + 1];
+        for (int idx = W.rowPtr[i]; idx < rowEnd; ++idx) {
+            const int k = W.col[idx];
+            if (k >= i) break;
+            const int kDiag = P.diag[k];
+            const double pivot = W.val[kDiag];
+            if (!std::isfinite(pivot) || std::fabs(pivot) <= pivotTol) {
+                code = "linalg_singular_matrix";
+                return false;
+            }
+            const double lik = W.val[idx] / pivot;
+            if (!std::isfinite(lik)) {
+                code = "linalg_singular_matrix";
+                return false;
+            }
+            W.val[idx] = lik;
+            for (int kj = kDiag + 1; kj < W.rowPtr[k + 1]; ++kj) {
+                const int j = W.col[kj];
+                const int ij = sparseEntryIndex(W, i, j);
+                if (ij >= 0) W.val[ij] -= lik * W.val[kj];
+            }
+        }
+        const int diagPos = P.diag[i];
+        if (!std::isfinite(W.val[diagPos]) ||
+            std::fabs(W.val[diagPos]) <= pivotTol) {
+            code = "linalg_singular_matrix";
+            return false;
+        }
+    }
+    P.kind = SparsePrecond::Kind::ILU0;
+    P.n = n;
+    P.W = std::move(W);
+    P.L = SparseMatrix();
+    P.Lt = SparseMatrix();
+    P.diagVal.clear();
+    code.clear();
+    return true;
+}
+
 // ---------------------------------------------------------------- iterative methods
 struct IterResult {
     bool converged = false;
@@ -980,10 +1256,12 @@ struct IterResult {
 };
 
 IterResult sparseCg(const SparseMatrix& A, const DVec& b, double tol,
-                    int maxIter) {
+                    int maxIter, const SparsePrecond* pre = nullptr) {
     IterResult out;
     const int n = A.n;
-    DVec x(n, 0.0), r = b, p = r, Ap(n, 0.0);
+    DVec x(n, 0.0), r = b, p = r, Ap(n, 0.0), z(n, 0.0);
+    const bool usePre = pre && pre->kind != SparsePrecond::Kind::None &&
+                        pre->kind == SparsePrecond::Kind::IC0;
     const double rawBnorm = vectorNorm2(b);
     if (rawBnorm == 0.0) {
         out.converged = true;
@@ -998,8 +1276,17 @@ IterResult sparseCg(const SparseMatrix& A, const DVec& b, double tol,
         out.x = x;
         return out;
     }
+    if (usePre) {
+        if (!pre->apply(r, z)) {
+            out.breakdown = true;
+            return out;
+        }
+        p = z;
+    } else {
+        z = r;
+    }
     double rr = 0.0;
-    for (double v : r) rr += v * v;
+    for (int i = 0; i < n; ++i) rr += r[i] * z[i];
     for (int it = 1; it <= maxIter; ++it) {
         out.iterations = it;
         Ap = sparseMultiply(A, p);
@@ -1026,9 +1313,23 @@ IterResult sparseCg(const SparseMatrix& A, const DVec& b, double tol,
             return out;
         }
         if (rrNew < 1e-300) break;
-        const double beta = rrNew / rr;
-        for (int i = 0; i < n; ++i) p[i] = r[i] + beta * p[i];
-        rr = rrNew;
+        if (usePre) {
+            if (!pre->apply(r, z)) {
+                out.breakdown = true;
+                break;
+            }
+        } else {
+            z = r;
+        }
+        double rzNew = 0.0;
+        for (int i = 0; i < n; ++i) rzNew += r[i] * z[i];
+        if (std::fabs(rzNew) < 1e-300 || !std::isfinite(rzNew)) {
+            out.breakdown = true;
+            break;
+        }
+        const double beta = rzNew / rr;
+        for (int i = 0; i < n; ++i) p[i] = z[i] + beta * p[i];
+        rr = rzNew;
     }
     out.x = x;
     out.residual = sparseResidual(A, x, b);
@@ -1036,10 +1337,12 @@ IterResult sparseCg(const SparseMatrix& A, const DVec& b, double tol,
 }
 
 IterResult sparseBiCGStab(const SparseMatrix& A, const DVec& b, double tol,
-                          int maxIter) {
+                          int maxIter, const SparsePrecond* pre = nullptr) {
     IterResult out;
     const int n = A.n;
     DVec x(n, 0.0), r = b, rhat = b, p(n, 0.0), v(n, 0.0), s(n, 0.0), t(n, 0.0);
+    const bool usePre = pre && pre->kind != SparsePrecond::Kind::None;
+    DVec phat(n, 0.0), shat(n, 0.0);
     const double rawBnorm = vectorNorm2(b);
     if (rawBnorm == 0.0) {
         out.converged = true;
@@ -1066,7 +1369,15 @@ IterResult sparseBiCGStab(const SparseMatrix& A, const DVec& b, double tol,
         const double beta = (rhoNew / rho) * (alpha / omega);
         for (int i = 0; i < n; ++i)
             p[i] = r[i] + beta * (p[i] - omega * v[i]);
-        v = sparseMultiply(A, p);
+        if (usePre) {
+            if (!pre->apply(p, phat)) {
+                out.breakdown = true;
+                break;
+            }
+        } else {
+            phat = p;
+        }
+        v = sparseMultiply(A, phat);
         double rhatv = 0.0;
         for (int i = 0; i < n; ++i) rhatv += rhat[i] * v[i];
         if (std::fabs(rhatv) < 1e-300) {
@@ -1077,7 +1388,7 @@ IterResult sparseBiCGStab(const SparseMatrix& A, const DVec& b, double tol,
         for (int i = 0; i < n; ++i) s[i] = r[i] - alpha * v[i];
         const double snorm = vectorNorm2(s);
         if (snorm <= target) {
-            for (int i = 0; i < n; ++i) x[i] += alpha * p[i];
+            for (int i = 0; i < n; ++i) x[i] += alpha * phat[i];
             out.residual = sparseResidual(A, x, b);
             if (out.residual <= target) {
                 out.converged = true;
@@ -1100,7 +1411,15 @@ IterResult sparseBiCGStab(const SparseMatrix& A, const DVec& b, double tol,
             rho = alpha = omega = 1.0;
             continue;
         }
-        t = sparseMultiply(A, s);
+        if (usePre) {
+            if (!pre->apply(s, shat)) {
+                out.breakdown = true;
+                break;
+            }
+        } else {
+            shat = s;
+        }
+        t = sparseMultiply(A, shat);
         double tt = 0.0, ts = 0.0;
         for (int i = 0; i < n; ++i) {
             tt += t[i] * t[i];
@@ -1112,7 +1431,7 @@ IterResult sparseBiCGStab(const SparseMatrix& A, const DVec& b, double tol,
         }
         omega = ts / tt;
         for (int i = 0; i < n; ++i) {
-            x[i] += alpha * p[i] + omega * s[i];
+            x[i] += alpha * phat[i] + omega * shat[i];
             r[i] = s[i] - omega * t[i];
         }
         out.residual = sparseResidual(A, x, b);
@@ -1137,10 +1456,12 @@ IterResult sparseBiCGStab(const SparseMatrix& A, const DVec& b, double tol,
 }
 
 IterResult sparseGmres(const SparseMatrix& A, const DVec& b, double tol,
-                       int maxIter, int restart = 30) {
+                       int maxIter, int restart = 30,
+                       const SparsePrecond* pre = nullptr) {
     IterResult out;
     const int n = A.n;
     DVec x(n, 0.0);
+    const bool usePre = pre && pre->kind != SparsePrecond::Kind::None;
     const double rawBnorm = vectorNorm2(b);
     if (rawBnorm == 0.0) {
         out.converged = true;
@@ -1172,7 +1493,12 @@ IterResult sparseGmres(const SparseMatrix& A, const DVec& b, double tol,
         int k = 0;
         for (; k < m && total < maxIter; ++k) {
             ++total;
-            DVec w = sparseMultiply(A, V[k]);
+            DVec wv = V[k];
+            if (usePre && !pre->apply(V[k], wv)) {
+                out.breakdown = true;
+                break;
+            }
+            DVec w = sparseMultiply(A, wv);
             for (int j = 0; j <= k; ++j) {
                 double h = 0.0;
                 for (int i = 0; i < n; ++i) h += w[i] * V[j][i];
@@ -1234,8 +1560,14 @@ IterResult sparseGmres(const SparseMatrix& A, const DVec& b, double tol,
             y[i] = s / H[i][i];
         }
         if (out.breakdown) break;
+        DVec corr(n, 0.0);
         for (int j = 0; j < k; ++j)
-            for (int i = 0; i < n; ++i) x[i] += V[j][i] * y[j];
+            for (int i = 0; i < n; ++i) corr[i] += V[j][i] * y[j];
+        if (usePre && !pre->apply(corr, corr)) {
+            out.breakdown = true;
+            break;
+        }
+        for (int i = 0; i < n; ++i) x[i] += corr[i];
         residual = sparseResidual(A, x, b);
     }
     out.x = x;
@@ -1249,11 +1581,14 @@ IterResult sparseRelaxation(const SparseMatrix& A, const DVec& b, double tol,
                             int maxIter, bool gaussSeidel) {
     IterResult out;
     const int n = A.n;
+    double aMax = 0.0;
+    for (double v : A.val) aMax = std::max(aMax, std::fabs(v));
+    const double aRef = std::max(1e-300, aMax);
     DVec diag(n, 0.0);
     for (int i = 0; i < n; ++i) {
         for (int k = A.rowPtr[i]; k < A.rowPtr[i + 1]; ++k)
             if (A.col[k] == i) diag[i] = A.val[k];
-        if (std::fabs(diag[i]) < 1e-14) {
+        if (!std::isfinite(diag[i]) || std::fabs(diag[i]) < 1e-14 * aRef) {
             out.breakdown = true;
             return out;
         }
@@ -1266,6 +1601,8 @@ IterResult sparseRelaxation(const SparseMatrix& A, const DVec& b, double tol,
         out.residual = 0.0;
         return out;
     }
+    const double xBlowupLimit =
+        1e8 * std::max(1.0, rawBnorm / aRef);
     const double target = tol * rawBnorm;
     double lastResidual = sparseResidual(A, x, b);
     for (int it = 1; it <= maxIter; ++it) {
@@ -1281,24 +1618,36 @@ IterResult sparseRelaxation(const SparseMatrix& A, const DVec& b, double tol,
             x[i] = s / diag[i];
         }
         double change = 0.0, magnitude = 0.0;
+        bool nonFinite = false;
         for (int i = 0; i < n; ++i) {
+            if (!std::isfinite(x[i]))
+                nonFinite = true;
+            else
+                magnitude = std::max(magnitude, std::fabs(x[i]));
             change = std::max(change, std::fabs(x[i] - old[i]));
-            magnitude = std::max(magnitude, std::fabs(x[i]));
         }
-        lastResidual = sparseResidual(A, x, b);
-        if (!std::isfinite(magnitude) || !std::isfinite(lastResidual) ||
-            magnitude > 1e12) {
+        const double xRef = std::max(1e-300, magnitude);
+        if (nonFinite || !std::isfinite(magnitude) ||
+            magnitude > xBlowupLimit) {
             out.breakdown = true;
             break;
         }
-        if (lastResidual <= target) {
-            out.converged = true;
-            break;
+        if (it == maxIter || it % 16 == 0 || change <= tol * xRef) {
+            lastResidual = sparseResidual(A, x, b);
+            if (!std::isfinite(lastResidual)) {
+                out.breakdown = true;
+                break;
+            }
+            if (lastResidual <= target) {
+                out.converged = true;
+                break;
+            }
         }
-        if (change < 1e-15) break;
+        if (change < 1e-15 * xRef) break;
     }
     out.x = x;
-    out.residual = lastResidual;
+    out.residual = sparseResidual(A, x, b);
+    if (!std::isfinite(out.residual)) out.breakdown = true;
     return out;
 }
 
@@ -1406,7 +1755,7 @@ Result linalgMatrixScalar(const TopicRequest& req) {
     addStep(r, "step.title.result", Sym("c A = " + matText(C)));
     bool scalarCheck = false;
     std::string scalarCheckText;
-    if (zeroEx(scalar)) {
+    if (isProvablyZero(scalar)) {
         // A zero scalar has no reciprocal; certify the actual identity 0 A = 0
         // instead of presenting a vacuous (1/0)(0 A) = A check.
         scalarCheck = true;
@@ -1421,7 +1770,8 @@ Result linalgMatrixScalar(const TopicRequest& req) {
                 scaledBack[i][j] = tidy(Mul(C[i][j], Pow(scalar, Num(-1))));
         scalarCheck = matricesEqual(scaledBack, A);
         scalarCheckText = "(1/c)(cA) = A";
-        r.assumptions.push_back("assumption.generic_symbolic_pivots");
+        if (hasSymbols(scalar))
+            r.assumptions.push_back("assumption.generic_symbolic_pivots");
     }
     addCheck(r, "check.left_equals_right", scalarCheck, "", "",
              scalarCheckText);
@@ -2121,7 +2471,8 @@ Result linalgNumericLeastSquares(const TopicRequest& req) {
     const double aFrob = (double)std::sqrt(frob2);
     const double bNorm = vectorNorm2(b);
     const double xNorm = vectorNorm2(x);
-    const double scale = std::max(1.0, aFrob * (bNorm + aFrob * xNorm));
+    const double scale =
+        std::max(1e-300, aFrob * (bNorm + aFrob * xNorm));
     addStep(r, "step.title.solve_the_normal_equations",
             Sym("x = " + numericVectorText(x)));
     addStep(r, "step.title.compute_the_residual",
@@ -2216,11 +2567,31 @@ Result linalgSparseSolve(const TopicRequest& req) {
         failCode(r, "linalg_dimension_mismatch");
         return r;
     }
-    const std::string method = req.text("method", "bicgstab");
-    const bool validMethod = method == "cg" || method == "gmres" ||
-                             method == "jacobi" || method == "gauss_seidel" ||
-                             method == "gs" || method == "bicgstab";
-    if (!validMethod) {
+    const std::string method = lowerAscii(req.text("method", "bicgstab"));
+    std::string solver = method;
+    std::string preName = lowerAscii(req.text("preconditioner", "none"));
+    if (method == "preconditioned") {
+        solver = "auto";
+        if (preName == "none") preName = "auto";
+    } else if (method == "pcg" || method == "preconditioned_cg" ||
+               method == "ic0") {
+        solver = "cg";
+        preName = "ic0";
+    } else if (method == "preconditioned_gmres") {
+        solver = "gmres";
+        preName = "ilu0";
+    } else if (method == "preconditioned_bicgstab" || method == "pilu" ||
+               method == "ilu0") {
+        solver = "bicgstab";
+        preName = "ilu0";
+    }
+    const bool validSolver =
+        solver == "cg" || solver == "gmres" || solver == "jacobi" ||
+        solver == "gauss_seidel" || solver == "gs" ||
+        solver == "bicgstab" || solver == "auto";
+    const bool validPre = preName == "none" || preName == "ic0" ||
+                          preName == "ilu0" || preName == "auto";
+    if (!validSolver || !validPre) {
         failCode(r, "linalg_bad_method");
         return r;
     }
@@ -2229,18 +2600,77 @@ Result linalgSparseSolve(const TopicRequest& req) {
     addStep(r, "step.title.write_the_matrix",
             Sym("A: " + std::to_string(A.n) + " x " + std::to_string(A.n) +
                 ", nnz = " + std::to_string(A.nnz()) + ",   method = " + method));
+    SparsePrecond pre;
+    bool usePre = false;
+    if (preName == "ic0") {
+        if (!buildIC0(A, pre, code)) {
+            failCode(r, code);
+            return r;
+        }
+        usePre = true;
+    } else if (preName == "ilu0") {
+        if (!buildILU0(A, pre, code)) {
+            failCode(r, code);
+            return r;
+        }
+        usePre = true;
+    } else if (preName == "auto") {
+        if (solver == "auto" || solver == "cg") {
+            if (buildIC0(A, pre, code)) {
+                usePre = true;
+                solver = "cg";
+            } else if (solver == "cg") {
+                if (!buildILU0(A, pre, code)) {
+                    failCode(r, code);
+                    return r;
+                }
+                usePre = true;
+            } else {
+                solver = "bicgstab";
+                if (!buildILU0(A, pre, code)) {
+                    failCode(r, code);
+                    return r;
+                }
+                usePre = true;
+            }
+        } else {
+            if (!buildILU0(A, pre, code)) {
+                failCode(r, code);
+                return r;
+            }
+            usePre = true;
+        }
+    }
+    if (solver == "auto") {
+        if (buildIC0(A, pre, code)) {
+            usePre = true;
+            solver = "cg";
+        } else if (buildILU0(A, pre, code)) {
+            usePre = true;
+            solver = "bicgstab";
+        } else {
+            failCode(r, code);
+            return r;
+        }
+    }
     IterResult res;
-    if (method == "cg") {
-        res = sparseCg(A, b, tol, maxIter);
-    } else if (method == "gmres") {
+    if (solver == "cg") {
+        res = sparseCg(A, b, tol, maxIter, usePre ? &pre : nullptr);
+    } else if (solver == "gmres") {
         res = sparseGmres(A, b, tol, maxIter,
-                          clampedInt(req.number("restart", 30), 2, 200));
-    } else if (method == "jacobi") {
+                          clampedInt(req.number("restart", 30), 2, 200),
+                          usePre ? &pre : nullptr);
+    } else if (solver == "jacobi") {
         res = sparseRelaxation(A, b, tol, maxIter, false);
-    } else if (method == "gauss_seidel" || method == "gs") {
+    } else if (solver == "gauss_seidel" || solver == "gs") {
         res = sparseRelaxation(A, b, tol, maxIter, true);
     } else {
-        res = sparseBiCGStab(A, b, tol, maxIter);
+        res = sparseBiCGStab(A, b, tol, maxIter, usePre ? &pre : nullptr);
+    }
+    if (usePre) {
+        r.functions.push_back(std::string("preconditioner = ") +
+                              (pre.kind == SparsePrecond::Kind::IC0 ? "ic0"
+                                                                    : "ilu0"));
     }
     const double rawBnorm = vectorNorm2(b);
     addStep(r, "step.title.run_the_algorithm",
@@ -2389,5 +2819,211 @@ Result linalgSparsePower(const TopicRequest& req) {
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC visibility pop
 #endif
+
+namespace linalg_adv {
+namespace {
+
+SparseSolveResult runSparseSolver(const linalg_detail::SparseMatrix& A,
+                                  const DVec& b,
+                                  const std::string& methodArg,
+                                  const std::string& preArg, double tolArg,
+                                  int maxIterArg, int restartArg) {
+    SparseSolveResult out;
+    out.size = A.n;
+    out.nnz = static_cast<int>(A.nnz());
+    if (static_cast<int>(b.size()) != A.n) {
+        out.code = "linalg_dimension_mismatch";
+        return out;
+    }
+    std::string method = methodArg;
+    for (char& c : method)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    std::string solver = method;
+    std::string preName = preArg;
+    for (char& c : preName)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (preName.empty()) preName = "auto";
+    if (method == "preconditioned" || method == "preconditioned_solve") {
+        solver = "auto";
+        if (preName == "none") preName = "auto";
+    } else if (method == "pcg" || method == "preconditioned_cg" ||
+               method == "ic0") {
+        solver = "cg";
+        preName = "ic0";
+    } else if (method == "preconditioned_gmres" || method == "pgmres") {
+        solver = "gmres";
+        preName = "ilu0";
+    } else if (method == "preconditioned_bicgstab" || method == "pilu" ||
+               method == "ilu0") {
+        solver = "bicgstab";
+        preName = "ilu0";
+    }
+    const bool validSolver =
+        solver == "cg" || solver == "gmres" || solver == "jacobi" ||
+        solver == "gauss_seidel" || solver == "gs" ||
+        solver == "bicgstab" || solver == "auto";
+    const bool validPre = preName == "none" || preName == "ic0" ||
+                          preName == "ilu0" || preName == "auto";
+    if (!validSolver || !validPre) {
+        out.code = "linalg_bad_method";
+        return out;
+    }
+    const double tol = std::max(1e-14, std::min(1e-2, tolArg));
+    const int maxIter = std::max(1, std::min(100000, maxIterArg));
+    const int restart = std::max(2, std::min(200, restartArg));
+    linalg_detail::SparsePrecond pre;
+    bool usePre = false;
+    std::string code;
+    if (preName == "ic0") {
+        if (!linalg_detail::buildIC0(A, pre, code)) {
+            out.code = code;
+            return out;
+        }
+        usePre = true;
+    } else if (preName == "ilu0") {
+        if (!linalg_detail::buildILU0(A, pre, code)) {
+            out.code = code;
+            return out;
+        }
+        usePre = true;
+    } else if (preName == "auto") {
+        if (solver == "auto" || solver == "cg") {
+            if (linalg_detail::buildIC0(A, pre, code)) {
+                usePre = true;
+                solver = "cg";
+            } else if (solver == "cg") {
+                if (!linalg_detail::buildILU0(A, pre, code)) {
+                    out.code = code;
+                    return out;
+                }
+                usePre = true;
+            } else {
+                solver = "bicgstab";
+                if (!linalg_detail::buildILU0(A, pre, code)) {
+                    out.code = code;
+                    return out;
+                }
+                usePre = true;
+            }
+        } else {
+            if (!linalg_detail::buildILU0(A, pre, code)) {
+                out.code = code;
+                return out;
+            }
+            usePre = true;
+        }
+    }
+    if (solver == "auto") {
+        if (linalg_detail::buildIC0(A, pre, code)) {
+            usePre = true;
+            solver = "cg";
+        } else if (linalg_detail::buildILU0(A, pre, code)) {
+            usePre = true;
+            solver = "bicgstab";
+        } else {
+            out.code = code;
+            return out;
+        }
+    }
+    auto res = linalg_detail::sparseBiCGStab(A, b, tol, maxIter,
+                                             usePre ? &pre : nullptr);
+    if (solver == "cg")
+        res = linalg_detail::sparseCg(A, b, tol, maxIter,
+                                      usePre ? &pre : nullptr);
+    else if (solver == "gmres")
+        res = linalg_detail::sparseGmres(A, b, tol, maxIter, restart,
+                                         usePre ? &pre : nullptr);
+    else if (solver == "jacobi")
+        res = linalg_detail::sparseRelaxation(A, b, tol, maxIter, false);
+    else if (solver == "gauss_seidel" || solver == "gs")
+        res = linalg_detail::sparseRelaxation(A, b, tol, maxIter, true);
+    out.x = res.x;
+    out.residual = res.residual;
+    out.iterations = res.iterations;
+    out.preconditioner = usePre
+                             ? (pre.kind == linalg_detail::SparsePrecond::Kind::IC0
+                                    ? "ic0"
+                                    : "ilu0")
+                             : "none";
+    if (!res.converged || res.breakdown) {
+        out.code = res.breakdown ? "linalg_iterative_diverged"
+                                 : "linalg_iterative_not_converged";
+        return out;
+    }
+    out.ok = true;
+    return out;
+}
+
+} // namespace
+
+SparseSolveResult sparsePreconditionedSolve(const DMat& A, const DVec& b,
+                                            const std::string& method,
+                                            const std::string& preconditioner,
+                                            double tol, int maxIter,
+                                            int restart) {
+    SparseSolveResult out;
+    if (A.empty() || A.front().empty()) {
+        out.code = "linalg_bad_matrix";
+        return out;
+    }
+    const int n = static_cast<int>(A.size());
+    for (const auto& row : A)
+        if (static_cast<int>(row.size()) != n) {
+            out.code = "linalg_not_square";
+            return out;
+        }
+    linalg_detail::SparseMatrix S;
+    S.n = n;
+    S.rowPtr.assign(n + 1, 0);
+    for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < n; ++j) {
+            if (!std::isfinite(A[i][j])) {
+                out.code = "linalg_numeric_required";
+                return out;
+            }
+            if (A[i][j] != 0.0) {
+                S.col.push_back(j);
+                S.val.push_back(A[i][j]);
+            }
+        }
+        S.rowPtr[i + 1] = static_cast<int>(S.col.size());
+    }
+    return runSparseSolver(S, b, method, preconditioner, tol, maxIter, restart);
+}
+
+SparseSolveResult sparsePreconditionedSolveText(
+    const std::string& matrix, const std::string& rhs,
+    const std::string& method, const std::string& preconditioner, double tol,
+    int maxIter, int restart) {
+    DMat dense;
+    std::string code;
+    if (parseRealMatrix(matrix, dense, code) && !dense.empty() &&
+        dense.size() == dense.front().size()) {
+        DVec b;
+        if (!parseRealVector(rhs, b, code, 400)) {
+            SparseSolveResult out;
+            out.code = code;
+            return out;
+        }
+        return sparsePreconditionedSolve(dense, b, method, preconditioner, tol,
+                                         maxIter, restart);
+    }
+    linalg_detail::SparseMatrix S;
+    bool hadHeader = false;
+    if (!linalg_detail::parseSparseMatrix(matrix, S, code, hadHeader)) {
+        SparseSolveResult out;
+        out.code = code.empty() ? "linalg_bad_matrix" : code;
+        return out;
+    }
+    DVec b;
+    if (!linalg_adv::parseRealVector(rhs, b, code, 400)) {
+        SparseSolveResult out;
+        out.code = code;
+        return out;
+    }
+    return runSparseSolver(S, b, method, preconditioner, tol, maxIter, restart);
+}
+
+} // namespace linalg_adv
 
 } // namespace ode

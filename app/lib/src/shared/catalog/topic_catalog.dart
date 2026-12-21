@@ -1164,11 +1164,7 @@ final kTopicCatalog = <String, TopicSpec>{
         initial: '1, 2; 3, 4',
         matrix: true,
       ),
-      TopicField(
-        'scalar',
-        labelKey: 'topic.field.scalar',
-        initial: '2',
-      ),
+      TopicField('scalar', labelKey: 'topic.field.scalar', initial: '2'),
     ],
     examples: [
       'A = [[1, 2], [3, 4]], c = 2  →  2A',
@@ -1514,6 +1510,325 @@ final kTopicCatalog = <String, TopicSpec>{
     examples: [
       'A = [[2, 1], [1, 2]]  →  λ = 3',
       'A 1000×1000 stencil  →  the dominant eigenpair',
+    ],
+  ),
+  'linalg_complex_hermitian': TopicSpec(
+    id: 'linalg_complex_hermitian',
+    icon: Icons.blur_on_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.complex_matrix',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '1, i; -i, 2',
+      ),
+    ],
+    chart: 'linalg',
+    chartFamily: 'complex_hermitian',
+    examples: [
+      'A = [[1, i], [-i, 2]]  →  A is Hermitian and its eigenvalues are real',
+      'A = [[0, i], [i, 0]]  →  A is unitary',
+    ],
+  ),
+  'linalg_schur_polar': TopicSpec(
+    id: 'linalg_schur_polar',
+    icon: Icons.grid_on_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.complex_matrix',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '1, 2; 3, 4',
+      ),
+      TopicField(
+        'operation',
+        labelKey: 'topic.field.operation',
+        initial: 'schur',
+        choices: [
+          TopicChoice('schur', 'topic.linalg_schur_polar.operation.schur'),
+          TopicChoice('polar', 'topic.linalg_schur_polar.operation.polar'),
+        ],
+      ),
+    ],
+    chart: 'linalg',
+    chartFamily: 'schur_polar',
+    examples: [
+      'A = [[1, 2], [3, 4]]  →  A = Q T Q^H',
+      'A = [[1, 2], [3, 4]]  →  the polar factor U and P',
+    ],
+  ),
+  'linalg_generalized_eigen': TopicSpec(
+    id: 'linalg_generalized_eigen',
+    icon: Icons.auto_graph_rounded,
+    fields: [
+      TopicField(
+        'matrix_a',
+        labelKey: 'topic.field.matrix_a',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '1, 0; 0, 2',
+      ),
+      TopicField(
+        'matrix_b',
+        labelKey: 'topic.field.matrix_b',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '2, 1; 0, 1',
+      ),
+    ],
+    chart: 'linalg',
+    chartFamily: 'generalized_eigen',
+    examples: [
+      'A = [[1, 0], [0, 2]], B = [[2, 1], [0, 1]]  →  A x = λ B x',
+      'A = [[1, 2], [3, 4]], B = [[2, 0], [0, 1]]  →  QZ factors',
+    ],
+  ),
+  'linalg_jordan': TopicSpec(
+    id: 'linalg_jordan',
+    icon: Icons.compare_arrows_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.complex_matrix',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '2, 1; 0, 2',
+      ),
+    ],
+    chart: 'linalg',
+    chartFamily: 'jordan',
+    examples: [
+      'A = [[2, 1], [0, 2]]  →  A = P J P^{-1}',
+      'A = [[0, -1], [1, 0]]  →  complex conjugate eigenpair',
+    ],
+  ),
+  'linalg_preconditioning': TopicSpec(
+    id: 'linalg_preconditioning',
+    icon: Icons.tune_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.matrix_numeric',
+        hintKey: 'topic.field.matrix_numeric.hint',
+        initial: '4, 1; 1, 3',
+      ),
+      TopicField(
+        'rhs',
+        labelKey: 'topic.field.rhs',
+        hintKey: 'topic.field.rhs.hint',
+        initial: '5, 4',
+      ),
+    ],
+    chart: 'linalg',
+    chartFamily: 'preconditioning',
+    examples: [
+      'A = [[4, 1], [1, 3]], b = (5, 4)  →  diagonal preconditioning',
+      'A = [[100000000, 1], [1, 1]]  →  condition number reduction',
+    ],
+  ),
+  'linalg_krylov': TopicSpec(
+    id: 'linalg_krylov',
+    icon: Icons.trending_up_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.complex_matrix',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '4, 1; 1, 3',
+      ),
+      TopicField(
+        'method',
+        labelKey: 'topic.field.method',
+        initial: 'lanczos',
+        choices: [
+          TopicChoice('lanczos', 'topic.linalg_krylov.method.lanczos'),
+          TopicChoice('arnoldi', 'topic.linalg_krylov.method.arnoldi'),
+        ],
+      ),
+      TopicField(
+        'max_iter',
+        labelKey: 'topic.field.max_iter',
+        initial: '50',
+        numeric: true,
+      ),
+      TopicField(
+        'tol',
+        labelKey: 'topic.field.tolerance',
+        initial: '1e-10',
+        numeric: true,
+      ),
+    ],
+    chart: 'linalg',
+    chartFamily: 'krylov',
+    examples: [
+      'A = [[4, 1], [1, 3]]  →  Lanczos eigenpairs',
+      'A = [[1, 2], [3, 4]]  →  Arnoldi eigenpairs',
+    ],
+  ),
+  'linalg_low_rank': TopicSpec(
+    id: 'linalg_low_rank',
+    icon: Icons.compress_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.complex_matrix',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '1, 2, 3; 4, 5, 6; 7, 8, 9',
+      ),
+      TopicField(
+        'target_rank',
+        labelKey: 'topic.field.target_rank',
+        initial: '2',
+        numeric: true,
+      ),
+      TopicField(
+        'oversample',
+        labelKey: 'topic.field.oversample',
+        initial: '2',
+        numeric: true,
+      ),
+      TopicField(
+        'power_iterations',
+        labelKey: 'topic.field.power_iterations',
+        initial: '1',
+        numeric: true,
+      ),
+    ],
+    chart: 'linalg',
+    chartFamily: 'low_rank',
+    examples: [
+      'A = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]  →  rank-2 approximation',
+      'A = [[1, 2], [2, 4]]  →  rank-1 approximation',
+    ],
+  ),
+  'linalg_regularization': TopicSpec(
+    id: 'linalg_regularization',
+    icon: Icons.show_chart_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.complex_matrix',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '1, 0; 0, 0.01; 0, 0',
+      ),
+      TopicField(
+        'rhs',
+        labelKey: 'topic.field.rhs',
+        hintKey: 'topic.field.rhs.hint',
+        initial: '1, 1, 0',
+      ),
+      TopicField(
+        'method',
+        labelKey: 'topic.field.method',
+        initial: 'tikhonov',
+        choices: [
+          TopicChoice(
+            'tikhonov',
+            'topic.linalg_regularization.method.tikhonov',
+          ),
+          TopicChoice('tsvd', 'topic.linalg_regularization.method.tsvd'),
+        ],
+      ),
+      TopicField(
+        'lambda',
+        labelKey: 'topic.field.regularization_lambda',
+        initial: '0.1',
+        numeric: true,
+      ),
+      TopicField(
+        'rel_tol',
+        labelKey: 'topic.field.rel_tol',
+        initial: '1e-2',
+        numeric: true,
+      ),
+    ],
+    chart: 'linalg',
+    chartFamily: 'regularization',
+    examples: [
+      'A = [[1, 0], [0, 0.01], [0, 0]], b = (1, 1, 0)  →  Tikhonov solution',
+      'A = [[1, 0], [0, 0.01], [0, 0]], b = (1, 1, 0)  →  TSVD solution',
+    ],
+  ),
+  'linalg_matrix_equations': TopicSpec(
+    id: 'linalg_matrix_equations',
+    icon: Icons.functions_rounded,
+    fields: [
+      TopicField(
+        'method',
+        labelKey: 'topic.field.method',
+        initial: 'sylvester',
+        choices: [
+          TopicChoice(
+            'sylvester',
+            'topic.linalg_matrix_equations.method.sylvester',
+          ),
+          TopicChoice(
+            'riccati',
+            'topic.linalg_matrix_equations.method.riccati',
+          ),
+        ],
+      ),
+      TopicField(
+        'matrix_a',
+        labelKey: 'topic.field.matrix_a',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '1, 2; 0, 3',
+      ),
+      TopicField(
+        'matrix_b',
+        labelKey: 'topic.field.matrix_b',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '-2, 1; 0, -4',
+      ),
+      TopicField(
+        'matrix_c',
+        labelKey: 'topic.field.matrix_c',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '1, 0; 0, 1',
+      ),
+      TopicField(
+        'matrix_q',
+        labelKey: 'topic.field.matrix_q',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '1, 0; 0, 1',
+      ),
+      TopicField(
+        'matrix_r',
+        labelKey: 'topic.field.matrix_r',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '1, 0; 0, 1',
+      ),
+    ],
+    chart: 'linalg',
+    chartFamily: 'matrix_equations',
+    examples: [
+      'A = [[1, 2], [0, 3]], B = [[-2, 1], [0, -4]], C = I  →  Sylvester equation',
+      'A = [[-1, 1], [0, -2]], B = I, Q = R = I  →  Riccati equation',
+    ],
+  ),
+  'linalg_matrix_functions': TopicSpec(
+    id: 'linalg_matrix_functions',
+    icon: Icons.timeline_rounded,
+    fields: [
+      TopicField(
+        'matrix',
+        labelKey: 'topic.field.complex_matrix',
+        hintKey: 'topic.field.complex_matrix.hint',
+        initial: '4, 1; 1, 3',
+      ),
+      TopicField(
+        'method',
+        labelKey: 'topic.field.method',
+        initial: 'sqrt',
+        choices: [
+          TopicChoice('sqrt', 'topic.linalg_matrix_functions.method.sqrt'),
+          TopicChoice('log', 'topic.linalg_matrix_functions.method.log'),
+        ],
+      ),
+    ],
+    chart: 'linalg',
+    chartFamily: 'matrix_functions',
+    examples: [
+      'A = [[4, 1], [1, 3]]  →  principal square root S',
+      'A = [[4, 1], [1, 3]]  →  principal logarithm L',
+      'A = [[-1, 0], [0, 1]]  →  the negative-real branch cut fails cleanly',
     ],
   ),
   'matrix_eigen': TopicSpec(
@@ -4838,12 +5153,19 @@ final kTopicCatalog = <String, TopicSpec>{
     id: 'geom_riemann_metric',
     icon: Icons.public_rounded,
     fields: [
-      _choiceFieldWithKey('task', 'all', _riemannTaskChoices,
-                          'topic.field.task'),
+      _choiceFieldWithKey(
+        'task',
+        'all',
+        _riemannTaskChoices,
+        'topic.field.task',
+      ),
       _textFieldWithKey('guu', '1', 'topic.geom_riemann_metric.field.guu'),
       _textFieldWithKey('guv', '0', 'topic.geom_riemann_metric.field.guv'),
-      _textFieldWithKey('gvv', 'sin(u)^2',
-                        'topic.geom_riemann_metric.field.gvv'),
+      _textFieldWithKey(
+        'gvv',
+        'sin(u)^2',
+        'topic.geom_riemann_metric.field.gvv',
+      ),
       _textFieldWithKey('u0', '1', 'topic.geom_riemann_metric.field.u0'),
       _textFieldWithKey('v0', '0.5', 'topic.geom_riemann_metric.field.v0'),
     ],
@@ -4857,8 +5179,12 @@ final kTopicCatalog = <String, TopicSpec>{
     id: 'geom_conic_properties',
     icon: Icons.architecture_rounded,
     fields: [
-      _choiceFieldWithKey('task', 'elements', _conicPropertyChoices,
-                          'topic.field.task'),
+      _choiceFieldWithKey(
+        'task',
+        'elements',
+        _conicPropertyChoices,
+        'topic.field.task',
+      ),
       _textFieldWithKey('a', '1', 'topic.field.a'),
       _textFieldWithKey('b', '0', 'topic.field.b'),
       _textFieldWithKey('c', '4', 'topic.field.c'),
@@ -6402,9 +6728,17 @@ final kTopicCatalog = <String, TopicSpec>{
     id: 'prob_regression_multiple',
     icon: Icons.multiline_chart_rounded,
     fields: [
-      _choiceFieldWithKey('task', 'fit', _regressionTaskChoices, 'topic.field.task'),
-      _textFieldWithKey('x', '1,2;2,1;2,3;3,2;3,4;4,3;4,5;5,4',
-                        'topic.field.predictors'),
+      _choiceFieldWithKey(
+        'task',
+        'fit',
+        _regressionTaskChoices,
+        'topic.field.task',
+      ),
+      _textFieldWithKey(
+        'x',
+        '1,2;2,1;2,3;3,2;3,4;4,3;4,5;5,4',
+        'topic.field.predictors',
+      ),
       _textFieldWithKey('y', '0,1,1,0,1,0,1,1', 'topic.field.response'),
       _numField('degree', '2'),
       _numField('alpha', '0.05'),

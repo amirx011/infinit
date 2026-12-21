@@ -12,7 +12,7 @@ foundation/
   numeric/          exact rational helpers, RPN evaluator and numeric certificates
   presentation/     LaTeX conversion/document, localization, step hints, topics request
 algebra/
-  linear_algebra/   symbolic matrices, decompositions, spectral and numeric methods
+  linear_algebra/   symbolic matrices, decompositions, spectral/numeric and advanced complex/sparse methods
 analysis/
   calculus/         differentiation, integration, limits, calculus applications/topics
   special_functions/ Bessel, Legendre, Laguerre, Chebyshev, quadrature helpers

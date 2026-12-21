@@ -19,10 +19,23 @@ using detail::Ex;
 using detail::ParsedInput;
 
 bool isExplicitMatrixAction(const std::string& action) {
-    return action == "matrix" || action == "det" || action == "inverse" ||
-           action == "rank" || action == "transpose" || action == "multiply" ||
-           action == "product_matrix" || action == "rref" ||
-           action == "trace" || action == "eigenvalues";
+    if (action == "matrix" || action == "det" || action == "inverse" ||
+        action == "rank" || action == "transpose" || action == "multiply" ||
+        action == "product_matrix" || action == "rref" ||
+        action == "trace" || action == "eigenvalues")
+        return true;
+    return action == "hermitian_transpose" || action == "conj_transpose" ||
+           action == "is_hermitian" || action == "is_unitary" ||
+           action == "complex_qr" || action == "complex_cholesky" ||
+           action == "hermitian_eigen" || action == "schur" ||
+           action == "polar" || action == "qz" ||
+           action == "generalized_eigen" || action == "jordan" ||
+           action == "ldlt" || action == "sparse_preconditioned_solve" ||
+           action == "lanczos" || action == "arnoldi" ||
+           action == "randomized_svd" || action == "tikhonov" ||
+           action == "tsvd" || action == "sylvester" ||
+           action == "riccati" || action == "matrix_sqrt" ||
+           action == "matrix_log";
 }
 
 bool isRawMatrixInput(const std::string& text, const std::string& variable) {

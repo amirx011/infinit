@@ -108,6 +108,14 @@ set(ODECORE_LINEAR_SOURCES
     src/algebra/linear_algebra/numeric_methods.cpp
     src/algebra/linear_algebra/vector_applications.cpp
     src/algebra/linear_algebra/advanced.cpp
+    src/algebra/linear_algebra/advanced_common.cpp
+    src/algebra/linear_algebra/advanced_complex.cpp
+    src/algebra/linear_algebra/advanced_schur.cpp
+    src/algebra/linear_algebra/advanced_forms.cpp
+    src/algebra/linear_algebra/advanced_jordan.cpp
+    src/algebra/linear_algebra/advanced_sparse.cpp
+    src/algebra/linear_algebra/advanced_functions.cpp
+    src/algebra/linear_algebra/advanced_topics.cpp
 )
 set(ODECORE_DISCRETE_SOURCES
     src/discrete_mathematics/engine/combinatorics.cpp

@@ -22,7 +22,13 @@ const std::unordered_set<std::string>& knownFunctions() {
         "evalf",  "jacobian_det", "mgf_pmf", "inverse", "transpose", "trace",
         "eigenvalues", "multiply", "product_matrix", "matrix_add",
         "add_matrices", "matrix_subtract", "subtract_matrices", "matrix_scale",
-        "scale_matrix", "matrix_scalar", "solve_system"};
+        "scale_matrix", "matrix_scalar", "solve_system",
+        "hermitian_transpose", "conj_transpose", "is_hermitian", "is_unitary",
+        "complex_qr", "complex_cholesky", "hermitian_eigen", "schur", "polar",
+        "qz", "generalized_eigen", "jordan", "ldlt",
+        "sparse_preconditioned_solve", "lanczos", "arnoldi",
+        "randomized_svd", "tikhonov", "tsvd", "sylvester", "riccati",
+        "matrix_sqrt", "matrix_log"};
     return kFns;
 }
 

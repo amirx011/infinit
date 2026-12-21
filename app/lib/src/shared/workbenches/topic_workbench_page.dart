@@ -233,6 +233,12 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
     'coeffs',
     'ics',
     'matrix',
+    'matrix_a',
+    'matrix_b',
+    'matrix_c',
+    'matrix_q',
+    'matrix_r',
+    'rhs',
     'f',
     'F',
     'g',
@@ -413,6 +419,11 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
           vertexCount: count,
           edgesText: params['edges']?.toString() ?? '',
           l10n: l,
+        );
+      case 'linalg':
+        return LinalgTopicChart(
+          family: spec.chartFamily ?? spec.id,
+          params: params,
         );
     }
     return null;

@@ -14,18 +14,25 @@
 /// workbenches, 258–262 are the number-theory, relation and independence
 /// workbenches added by the second audit, 263 is the reactive notebook, and
 /// 264+ are the gap-fill workbenches added by the discrete/statistics/geometry
-/// plan, and 275–292 are the matrix-arithmetic, dense-numerical and sparse
-/// linear-algebra workbenches. 293 is the local math reasoning assistant.
+/// plan, 275–292 are the matrix-arithmetic, dense-numerical and sparse
+/// linear-algebra workbenches, 293–302 are the advanced linear-algebra
+/// workbenches, and 303 is the local math reasoning assistant.
 ///
 /// The former study-library indices are retired: 19 and 61–64, 116–125,
 /// 157–162 and 207–212. They are never routed again, and persisted start or
 /// resume values that point at them are reset on load.
-const int kLastPageIndex = 293;
+const int kLastPageIndex = 303;
 
 /// First and last of the matrix-arithmetic, dense-numerical and sparse
 /// workbenches appended after the gap-fill plan.
 const int kLinalgArithmeticPage = 275;
 const int kLinalgSparsePowerPage = 292;
+
+/// First and last of the advanced linear-algebra workbenches (complex,
+/// spectral forms, Krylov, regularization, matrix equations and functions).
+const int kLinalgAdvancedFirstPage = 293;
+const int kLinalgAdvancedLastPage = 302;
+const int kLinalgLastPage = 302;
 
 /// Destinations that are not part of the module tree. They sit above the
 /// catalog in the drawer, so they get fixed indices instead of slots in
@@ -35,7 +42,7 @@ const int kAboutPage = 164;
 
 /// Local math reasoning assistant; a top-level destination outside the module
 /// tree, addressed by a fixed index like Saved and About.
-const int kAssistantPage = 293;
+const int kAssistantPage = 303;
 
 /// Legacy “Solve anything” route. The page was merged into the notebook; 165
 /// stays routable because persisted start-page and history values still carry
@@ -307,4 +314,14 @@ const Map<int, String> kTopicPages = <int, String>{
   290: 'linalg_numeric_norm',
   291: 'linalg_sparse_solve',
   292: 'linalg_sparse_power',
+  293: 'linalg_complex_hermitian',
+  294: 'linalg_schur_polar',
+  295: 'linalg_generalized_eigen',
+  296: 'linalg_jordan',
+  297: 'linalg_preconditioning',
+  298: 'linalg_krylov',
+  299: 'linalg_low_rank',
+  300: 'linalg_regularization',
+  301: 'linalg_matrix_equations',
+  302: 'linalg_matrix_functions',
 };

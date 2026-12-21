@@ -4,7 +4,10 @@
 
 #include "kernel/json.hpp"
 
+#include <cstdio>
+#include <cstdlib>
 #include <sstream>
+#include <string>
 
 namespace calc_kernel {
 namespace {
@@ -31,10 +34,6 @@ std::string rationalLatex(const std::string& literal) {
     const std::string d = literal.substr(slash + 1);
     if (d == "1") return n;
     return "\\frac{" + n + "}{" + d + "}";
-}
-
-bool isNegativeTerm(const IRPtr& n) {
-    return n && n->kind == IRKind::Number && !n->name.empty() && n->name[0] == '-';
 }
 
 } // namespace
@@ -117,29 +116,51 @@ std::string irToLatex(const IRPtr& n) {
             if (n->args.empty()) return "0";
             std::string out;
             for (size_t i = 0; i < n->args.size(); ++i) {
-                const IRPtr& a = n->args[i];
+                const std::string term = irToLatex(n->args[i]);
                 if (i == 0) {
-                    out += irToLatex(a);
-                } else if (isNegativeTerm(a)) {
-                    out += " - " + rationalLatex(a->name.substr(1));
+                    out += term;
+                } else if (!term.empty() && term[0] == '-') {
+                    out += " - " + term.substr(1);
+                } else if (!term.empty() && term[0] == '+') {
+                    out += " + " + term.substr(1);
                 } else {
-                    out += " + " + irToLatex(a);
+                    out += " + " + term;
                 }
             }
             return out;
         }
         case IRKind::Mul: {
             if (n->args.empty()) return "1";
+            bool negative = false;
+            std::vector<IRPtr> factors;
+            for (const IRPtr& a : n->args) {
+                if (a && a->kind == IRKind::Number && !a->name.empty() &&
+                    a->name[0] == '-') {
+                    negative = !negative;
+                    const std::string rest = a->name.substr(1);
+                    if (rest != "1") {
+                        auto flipped = std::make_shared<MathIRNode>(*a);
+                        flipped->name = rest;
+                        factors.push_back(flipped);
+                    }
+                } else if (a && a->kind == IRKind::Number &&
+                           a->name == "-1") {
+                    negative = !negative;
+                } else {
+                    factors.push_back(a);
+                }
+            }
+            if (factors.empty()) return negative ? "-1" : "1";
             std::string out;
-            for (size_t i = 0; i < n->args.size(); ++i) {
+            for (size_t i = 0; i < factors.size(); ++i) {
                 if (i) out += " \\cdot ";
-                IRPtr a = n->args[i];
+                IRPtr a = factors[i];
                 if ((a->kind == IRKind::Add || a->kind == IRKind::Relation))
                     out += "\\left(" + irToLatex(a) + "\\right)";
                 else
                     out += irToLatex(a);
             }
-            return out;
+            return negative ? "-" + out : out;
         }
         case IRKind::Pow:
             if (n->args.size() != 2) return "0";
@@ -157,6 +178,31 @@ std::string irToLatex(const IRPtr& n) {
             if (f == "rref" && n->args.size() == 1)
                 return "\\operatorname{rref}\\left(" + irToLatex(n->args[0]) +
                        "\\right)";
+            if ((f == "hermitian_transpose" || f == "conj_transpose" ||
+                 f == "adjoint") &&
+                n->args.size() == 1)
+                return irToLatex(n->args[0]) + "^{H}";
+            if (f == "decimal" && !n->args.empty()) {
+                const std::string lit =
+                    n->args[0] && n->args[0]->kind == IRKind::Number
+                        ? n->args[0]->name
+                        : "";
+                const size_t slash = lit.find('/');
+                const double num = std::strtod(lit.c_str(), nullptr);
+                const double den =
+                    slash == std::string::npos
+                        ? 1.0
+                        : std::strtod(lit.c_str() + slash + 1, nullptr);
+                const double value = den != 0.0 ? num / den : num;
+                int digits = 8;
+                if (n->args.size() > 1 && n->args[1] &&
+                    n->args[1]->kind == IRKind::Number)
+                    digits = std::max(1, std::min(15,
+                        std::atoi(n->args[1]->name.c_str())));
+                char buffer[64];
+                std::snprintf(buffer, sizeof(buffer), "%.*g", digits, value);
+                return std::string(buffer);
+            }
             if (f == "log" && n->args.size() == 2)
                 return "\\log_{" + irToLatex(n->args[1]) + "}\\left(" +
                        irToLatex(n->args[0]) + "\\right)";
@@ -174,9 +220,15 @@ std::string irToLatex(const IRPtr& n) {
                    irToLatex(n->args[1]);
         case IRKind::List: {
             bool matrix = !n->args.empty();
-            for (const auto& a : n->args)
+            bool structured = false;
+            for (const auto& a : n->args) {
                 if (!a || a->kind != IRKind::List) matrix = false;
-            if (matrix) {
+                else if (!a->args.empty()) {
+                    for (const auto& cell : a->args)
+                        if (cell && cell->kind == IRKind::List) structured = true;
+                }
+            }
+            if (matrix && !structured) {
                 std::string out = "\\begin{pmatrix}";
                 for (size_t r = 0; r < n->args.size(); ++r) {
                     if (r) out += " \\\\ ";
@@ -187,6 +239,15 @@ std::string irToLatex(const IRPtr& n) {
                     }
                 }
                 return out + "\\end{pmatrix}";
+            }
+            if (structured) {
+                // A structured list of factor matrices (QR, Schur, QZ, ...).
+                std::string out = "\\left(";
+                for (size_t i = 0; i < n->args.size(); ++i) {
+                    if (i) out += ",\\; ";
+                    out += irToLatex(n->args[i]);
+                }
+                return out + "\\right)";
             }
             std::string out = "\\{";
             for (size_t i = 0; i < n->args.size(); ++i) {

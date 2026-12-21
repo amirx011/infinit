@@ -418,6 +418,7 @@ that mentions its own name is refused as recursive.
 | `matrix_add` | `add_matrices` |
 | `matrix_subtract` | `subtract_matrices` |
 | `matrix_scale` | `scale_matrix`, `matrix_scalar` |
+| `hermitian_transpose` | `conj_transpose` |
 | `ode` | `dsolve` |
 | `prime_factor` | `factor_integer` |
 
@@ -428,7 +429,7 @@ that mentions its own name is refused as recursive.
 | Algebra | `simplify`, `expand`, `factor`, `partial_fractions` |
 | Equations | `solve`, `inequality`, `solve_system` |
 | Calculus | `differentiate`, `integrate`, `limit`, `sum`, `series`, `product`, `taylor`, `subs`, `evalf` |
-| Linear algebra | `matrix`, `rref`, `trace`, `eigenvalues`, `matrix_add`, `matrix_subtract`, `matrix_scale` |
+| Linear algebra | `matrix`, `rref`, `trace`, `eigenvalues`, `matrix_add`, `matrix_subtract`, `matrix_scale`, `hermitian_transpose`, `is_hermitian`, `is_unitary`, `complex_qr`, `complex_cholesky`, `hermitian_eigen`, `schur`, `polar`, `qz`, `generalized_eigen`, `jordan`, `ldlt`, `sparse_preconditioned_solve`, `lanczos`, `arnoldi`, `randomized_svd`, `tikhonov`, `tsvd`, `sylvester`, `riccati`, `matrix_sqrt`, `matrix_log` |
 | Differential equations | `ode`, `pde` |
 | Number theory | `prime_factor`, `isprime`, `gcd`, `lcm`, `modinv`, `crt`, `jacobi`, `primitive_root` |
 | Combinatorics | `comb`, `perm`, `stirling1`, `stirling2`, `derangement`, `bell`, `catalan`, `partition`, `fib`, `lucas`, `euler_phi`, `carmichael`, `recurrence`, `berlekamp_massey` |
@@ -443,6 +444,9 @@ that mentions its own name is refused as recursive.
 | What | Limit |
 |---|---|
 | Exact matrix path (determinant, inverse, elimination) | 8×8 |
+| Advanced complex matrix input (QR, Cholesky, Schur, QZ, Jordan, matrix functions) | 80×80 |
+| Real dense preconditioning input | 200×200 |
+| Sparse solve input | 20,000 rows/columns and 400,000 nonzeros |
 | Exact integers | signed 64-bit; `2^62` is exact, `2^63` is refused |
 | Derivative order | 10 |
 

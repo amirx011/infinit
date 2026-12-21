@@ -92,10 +92,7 @@ final _pixel = Uint8List.fromList(const [
   0x82,
 ]);
 
-ScanResult _reading({
-  String expression = 'x+1=2',
-  double confidence = 0.9,
-}) {
+ScanResult _reading({String expression = 'x+1=2', double confidence = 0.9}) {
   return ScanResult(
     expression: expression,
     latex: r'x + 1 = 2',
@@ -137,9 +134,7 @@ Future<({int unique, double opaque, double luma})> _pixelStats(
   WidgetTester tester,
 ) async {
   final boundary = await shotBoundary(tester);
-  final image = await tester.runAsync(
-    () => boundary.toImage(pixelRatio: 1),
-  );
+  final image = await tester.runAsync(() => boundary.toImage(pixelRatio: 1));
   expect(image, isNotNull, reason: 'toImage returned no frame');
   final frame = image!;
   final bytes = await tester.runAsync(
@@ -216,36 +211,34 @@ void main() {
     });
   }
 
-  testWidgets('the ODE workbench renders on all viewports without native core', (
-    tester,
-  ) async {
-    for (final entry in _sizes.entries) {
-      for (final dark in const [false, true]) {
-        await _pumpScreen(
-          tester,
-          size: entry.value,
-          dark: dark,
-          startPage: 2,
-        );
-        expect(find.byKey(const ValueKey('ode-')), findsOneWidget);
-        expect(find.text(L10n(const Locale('en')).t('ui.solve_equation')),
-            findsWidgets);
-        await _dispose(tester);
+  testWidgets(
+    'the ODE workbench renders on all viewports without native core',
+    (tester) async {
+      for (final entry in _sizes.entries) {
+        for (final dark in const [false, true]) {
+          await _pumpScreen(
+            tester,
+            size: entry.value,
+            dark: dark,
+            startPage: 2,
+          );
+          expect(find.byKey(const ValueKey('ode-')), findsOneWidget);
+          expect(
+            find.text(L10n(const Locale('en')).t('ui.solve_equation')),
+            findsWidgets,
+          );
+          await _dispose(tester);
+        }
       }
-    }
-  });
+    },
+  );
 
   testWidgets('settings renders on phone and desktop in both themes', (
     tester,
   ) async {
     for (final size in const [phoneSize, desktopSize]) {
       for (final dark in const [false, true]) {
-        await _pumpScreen(
-          tester,
-          size: size,
-          dark: dark,
-          startPage: 22,
-        );
+        await _pumpScreen(tester, size: size, dark: dark, startPage: 22);
         expect(find.byKey(const ValueKey('settings')), findsOneWidget);
         expect(
           find.text(L10n(const Locale('en')).t('ui.appearance')),
@@ -261,12 +254,7 @@ void main() {
   ) async {
     for (final size in const [phoneSize, desktopSize]) {
       for (final dark in const [false, true]) {
-        await _pumpScreen(
-          tester,
-          size: size,
-          dark: dark,
-          startPage: 263,
-        );
+        await _pumpScreen(tester, size: size, dark: dark, startPage: 263);
         expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
         expect(
           find.text(L10n(const Locale('en')).t('ui.notebook')),
@@ -280,7 +268,7 @@ void main() {
   testWidgets('assistant, saved and about screens paint without native core', (
     tester,
   ) async {
-    for (final startPage in const [163, 164, 293]) {
+    for (final startPage in const [163, 164, 303]) {
       for (final dark in const [false, true]) {
         await _pumpScreen(
           tester,
@@ -406,10 +394,7 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.text(l10n.t('scan.confirm.title')), findsOneWidget);
-      expect(
-        find.text(l10n.t('scan.confirm.insert')),
-        findsOneWidget,
-      );
+      expect(find.text(l10n.t('scan.confirm.insert')), findsOneWidget);
       if (confidence < 0.55) {
         expect(find.text(l10n.t('scan.confirm.unsure')), findsOneWidget);
       }

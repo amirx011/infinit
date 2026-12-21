@@ -757,7 +757,7 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == kGeomMeshSimplifyPage) {
       return l10n.t('topic.geom_mesh_simplify.title');
     }
-    if (_index >= kLinalgArithmeticPage && _index <= kLinalgSparsePowerPage) {
+    if (_index >= kLinalgArithmeticPage && _index <= kLinalgLastPage) {
       final topic = kTopicPages[_index];
       if (topic != null) return l10n.t('topic.$topic.title');
     }

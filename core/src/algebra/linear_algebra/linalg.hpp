@@ -98,5 +98,16 @@ Result linalgNumericNormTopic(const TopicRequest& req);
 // Sparse storage and iterative methods.
 Result linalgSparseSolveTopic(const TopicRequest& req);
 Result linalgSparsePowerTopic(const TopicRequest& req);
+// Advanced complex, spectral, sparse, regularization and matrix functions.
+Result linalgComplexHermitianTopic(const TopicRequest& req);
+Result linalgSchurPolarTopic(const TopicRequest& req);
+Result linalgGeneralizedEigenTopic(const TopicRequest& req);
+Result linalgJordanTopic(const TopicRequest& req);
+Result linalgPreconditioningTopic(const TopicRequest& req);
+Result linalgKrylovTopic(const TopicRequest& req);
+Result linalgLowRankTopic(const TopicRequest& req);
+Result linalgRegularizationTopic(const TopicRequest& req);
+Result linalgMatrixEquationsTopic(const TopicRequest& req);
+Result linalgMatrixFunctionsTopic(const TopicRequest& req);
 
 } // namespace ode

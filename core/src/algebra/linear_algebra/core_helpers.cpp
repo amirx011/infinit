@@ -552,6 +552,15 @@ Determinant determinantByElimination(SMat A) {
     return out;
 }
 
+int popcountMask(size_t mask) {
+    int count = 0;
+    while (mask) {
+        mask &= mask - 1;
+        ++count;
+    }
+    return count;
+}
+
 // Independent certificate: Laplace expansion along the first row.
 Ex determinantByCofactors(const SMat& A) {
     const int n = (int)A.size();
@@ -582,14 +591,14 @@ Ex determinantByCofactors(const SMat& A) {
             std::vector<Ex> next(states, Num(0));
             for (size_t mask = 0; mask < states; ++mask) {
                 if (!dp[mask] || isProvablyZero(dp[mask])) continue;
-                if (__builtin_popcountll(static_cast<unsigned long long>(mask)) != row)
+                if (popcountMask(mask) != row)
                     continue;
                 for (int col = 0; col < n; ++col) {
                     if (mask & (static_cast<size_t>(1) << col)) continue;
                     Ex term = Mul(dp[mask], A[row][col]);
                     const size_t higher =
                         mask >> (col + 1);
-                    if (__builtin_popcountll(static_cast<unsigned long long>(higher)) & 1)
+                    if (popcountMask(higher) & 1)
                         term = Mul(Num(-1), term);
                     const size_t target = mask | (static_cast<size_t>(1) << col);
                     next[target] = Add(next[target], term);

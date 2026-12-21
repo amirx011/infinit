@@ -6,7 +6,7 @@ English, but they lag in two ways, both measured by
 `python/tests/test_i18n_guard.py`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 1,922 such keys today (7,688 strings over four
+   English value. There are 2,020 such keys today (8,080 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
    catalogues translate the main UI, but 1,974 to 2,021 sentences each are
@@ -21,7 +21,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,962 keys).
+- `en.json` — source language (6,064 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English labels on purpose: the proper noun `LaTeX` and
   the solver names `BiCGSTAB` and `GMRES`.
@@ -30,10 +30,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 4,040 | 1,922 | 2,014 |
-| `es` | 4,040 | 1,922 | 1,988 |
-| `fr` | 4,040 | 1,922 | 2,021 |
-| `ru` | 4,040 | 1,922 | 1,974 |
+| `de` | 4,044 | 2,020 | 2,014 |
+| `es` | 4,044 | 2,020 | 1,988 |
+| `fr` | 4,044 | 2,020 | 2,021 |
+| `ru` | 4,044 | 2,020 | 1,974 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,
@@ -42,7 +42,7 @@ smaller groups. The geometry tool pages and the global surface module add
 topic, field, choice, step, check, warning and error strings to the same
 groups.
 
-The 1,922 missing keys are the work of recent UI work: shell, the calculator
+The 2,020 missing keys are the work of recent UI work: shell, the calculator
 input, result actions, method names and reasons, curriculum topics, Persian
 numerals and the geometry campaign tool pages. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -721,3 +721,101 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `step.title.geom_riemann_metric` `step.note.geom_riemann_metric` `step.title.geom_riemann_inverse` `step.note.geom_riemann_inverse` `step.title.geom_riemann_symbols` `step.note.geom_riemann_symbols` `step.title.geom_riemann_tensor` `step.note.geom_riemann_tensor` `step.title.geom_riemann_ricci` `step.note.geom_riemann_ricci` `step.title.geom_riemann_geodesic` `step.note.geom_riemann_geodesic` `check.geom_riemann_symmetry` `check.geom_riemann_compatibility` `check.geom_riemann_brioschi` `check.geom_riemann_scalar_trace` `check.geom_riemann_geodesic_euler`
 `error.geom_singular_metric` `error.geom_no_real_tangents` `error.geom_point_off_conic` `error.geom_degenerate_conic`
 `ui.licences_native` `ui.licences_native_note`
+`nav.group.linalg.advanced`
+`topic.field.complex_matrix`
+`topic.field.complex_matrix.hint`
+`topic.field.operation`
+`topic.field.matrix_a`
+`topic.field.matrix_c`
+`topic.field.matrix_q`
+`topic.field.matrix_r`
+`topic.field.rhs`
+`topic.field.rhs.hint`
+`topic.field.target_rank`
+`topic.field.oversample`
+`topic.field.power_iterations`
+`topic.field.regularization_lambda`
+`topic.field.rel_tol`
+`topic.linalg_complex_hermitian.title`
+`topic.linalg_complex_hermitian.blurb`
+`topic.linalg_schur_polar.title`
+`topic.linalg_schur_polar.blurb`
+`topic.linalg_schur_polar.operation.schur`
+`topic.linalg_schur_polar.operation.polar`
+`topic.linalg_generalized_eigen.title`
+`topic.linalg_generalized_eigen.blurb`
+`topic.linalg_jordan.title`
+`topic.linalg_jordan.blurb`
+`topic.linalg_preconditioning.title`
+`topic.linalg_preconditioning.blurb`
+`topic.linalg_krylov.title`
+`topic.linalg_krylov.blurb`
+`topic.linalg_krylov.method.lanczos`
+`topic.linalg_krylov.method.arnoldi`
+`topic.linalg_low_rank.title`
+`topic.linalg_low_rank.blurb`
+`topic.linalg_regularization.title`
+`topic.linalg_regularization.blurb`
+`topic.linalg_regularization.method.tikhonov`
+`topic.linalg_regularization.method.tsvd`
+`topic.linalg_matrix_equations.title`
+`topic.linalg_matrix_equations.blurb`
+`topic.linalg_matrix_equations.method.sylvester`
+`topic.linalg_matrix_equations.method.riccati`
+`topic.linalg_matrix_functions.title`
+`topic.linalg_matrix_functions.blurb`
+`topic.linalg_matrix_functions.method.sqrt`
+`topic.linalg_matrix_functions.method.log`
+`step.title.build_the_low_rank_factors`
+`step.title.conjugate_transpose`
+`step.title.decompose_the_matrix`
+`step.title.evaluate_the_matrix_function`
+`step.title.form_the_preconditioner`
+`step.title.regularize_the_system`
+`step.title.run_the_krylov_iteration`
+`step.title.solve_the_matrix_equation`
+`step.title.verify_the_factorization`
+`check.conjugate_transpose_is_involutive`
+`check.generalized_eigenvalues_are_measured`
+`check.hermitian_and_unitary_defects_measured`
+`check.hermitian_factorization_holds`
+`check.jordan_reconstructs_the_matrix`
+`check.krylov_residual_is_small`
+`check.low_rank_error_within_bound`
+`check.matrix_log_round_trip_holds`
+`check.matrix_square_root_reconstructs_the_matrix`
+`check.polar_factor_is_positive_semidefinite`
+`check.polar_factor_is_unitary`
+`check.polar_factors_satisfy_a_equals_up`
+`check.preconditioned_residual_is_small`
+`check.preconditioner_diagonal_is_positive`
+`check.qz_reconstructs_both_matrices`
+`check.regularized_solution_is_finite`
+`check.riccati_residual_is_small`
+`check.schur_reconstructs_the_matrix`
+`check.sylvester_residual_is_small`
+`check.unitary_factor_is_unitary`
+`error.linalg_jordan_not_converged`
+`error.linalg_krylov_not_converged`
+`error.linalg_matrix_exp_overflow`
+`error.linalg_matrix_log_branch_cut`
+`error.linalg_matrix_log_domain`
+`error.linalg_matrix_log_unavailable`
+`error.linalg_matrix_sqrt_branch_cut`
+`error.linalg_matrix_sqrt_unavailable`
+`error.linalg_not_hermitian`
+`error.linalg_qz_not_converged`
+`error.linalg_riccati_no_stable_subspace`
+`error.linalg_riccati_not_converged`
+`error.linalg_schur_not_converged`
+`error.linalg_svd_unavailable`
+`error.linalg_sylvester_singular`
+`step.note.conjugate_transpose`
+`step.note.verify_the_factorization`
+`step.note.decompose_the_matrix`
+`step.note.form_the_preconditioner`
+`step.note.run_the_algorithm`
+`step.note.build_the_low_rank_factors`
+`step.note.regularize_the_system`
+`step.note.solve_the_matrix_equation`
+`step.note.evaluate_the_matrix_function`

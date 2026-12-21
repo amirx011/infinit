@@ -357,3 +357,36 @@ put the visible label in its `tooltip` plus a compact accent badge. Do not
 - **Rule:** when a document call has a topic workbench with a richer proof,
   route the matching literal form to that topic rather than accepting the
   kernel's shorthand. Regression in `app/test/native_engine_test.dart`.
+
+### 7.27 Advanced linear algebra tolerances and structured factors
+
+- **Trap:** fixed absolute tolerances broke `1e-15`-scaled systems, and the
+  `1e-8` Jordan cluster tolerance missed defective conjugate-pair Schur blocks;
+  real-only parsing also rejected complex entries.
+- **Fix:** every advanced tolerance is scaled by the matrix/vector norms (with a
+  `1e-300` floor), complex inputs parse through `linalg_adv::parseComplexMatrix`,
+  and factor actions emit nested `irList` tuples (`[Q, T]`, `[P, J]`, ...) so
+  LaTeX and UI callers see each matrix separately. Branch-cut matrices fail
+  cleanly with `linalg_matrix_sqrt_branch_cut` / `linalg_matrix_log_branch_cut`.
+- **Rule:** do not add fixed-scale epsilons to advanced solvers or parse complex
+  matrices through the real workbench parser; keep ill-conditioned/tiny/huge
+  scale, branch-cut and non-Hermitian rejection cases in the permanent
+  `testAdvancedLinearAlgebraRoadmap` and `ADV-LA-001` suites.
+
+### 7.28 Topic workbench crashed on Linux when a string field threw
+
+- **Symptom:** pressing **Show the answer and steps** on Linux desktop aborted
+  with `std::invalid_argument` after `ode_solve` returned; the stack showed
+  `std::stod` in `api_detail::handleRaw` and `_Unwind_RaiseException` resolved
+  from `libflutter_linux_gtk.so`.
+- **Cause:** topic requests carry `lang: "en"`, and the numeric-string probe
+  called `std::stod("en")` inside a `try/catch`. The Flutter Linux embedder is
+  earlier in the global load order than `libgcc_s`, and its exported
+  `_Unwind_RaiseException` cannot unwind into libstdc++'s personality, so the
+  caught exception terminated the process.
+- **Fix:** parse optional numeric topic strings with non-throwing `std::strtod`
+  (`core/src/api/request_handling.cpp`), checking end-of-string, `ERANGE` and
+  `std::isfinite`; never rely on a C++ exception crossing the FFI boundary.
+- **Rule:** when an app action crashes inside a core `try/catch`, reproduce it
+  on the Linux desktop bundle and verify the core path does not throw at all;
+  passing CLI/ctest runs do not load the Flutter embedder's unwinder.

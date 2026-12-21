@@ -256,7 +256,7 @@ Diagonalization numericDiagonalize(const SMat& A, const Poly& ch) {
     CMat D(n, std::vector<std::complex<double>>(n, 0.0));
     for (int i = 0; i < n; ++i) D[i][i] = values[i];
     CMat Pinv;
-    if (!complexInverse(P, Pinv, 1e-10 * matScale)) {
+    if (!complexInverse(P, Pinv, 1e-10)) {
         out.code = "linalg_not_diagonalizable";
         return out;
     }
@@ -284,7 +284,7 @@ Diagonalization numericDiagonalize(const SMat& A, const Poly& ch) {
     out.complexEigen = false;
     for (const auto& z : values) {
         out.eigenvalues.push_back(complexToEx(z));
-        if (std::fabs(z.imag()) > 1e-7) out.complexEigen = true;
+        if (std::fabs(z.imag()) > 1e-7 * matScale) out.complexEigen = true;
     }
     out.cP = P;
     out.cPinv = Pinv;
@@ -770,6 +770,7 @@ Ex approxEx(double v) {
     if (std::isnan(v)) return Sym("nan");
     if (!std::isfinite(v)) return Sym(v < 0 ? "-inf" : "inf");
     if (v == 0.0) return Num(0);
+    if (std::fabs(v) >= 9.0e18) return Sym(numStr(v, 8, std::fabs(v)));
     const Rational q = Rational::fromDouble(v, 10000);
     if (q.d != 0 &&
         std::fabs(q.toDouble() - v) <= 1e-9 * std::fabs(v)) {

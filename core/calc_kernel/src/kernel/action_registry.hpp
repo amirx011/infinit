@@ -126,6 +126,17 @@ private:
         r.add({"matrix_subtract", "subtract_matrices"}, "workbench_bridge");
         r.add({"matrix_scale", "scale_matrix", "matrix_scalar"},
               "workbench_bridge");
+        // Advanced linear algebra: complex/Hermitian foundations, normal and
+        // spectral forms, preconditioned Krylov solvers, regularization,
+        // matrix equations and matrix functions.
+        r.add({"hermitian_transpose", "conj_transpose"}, "workbench_bridge");
+        r.group({"is_hermitian", "is_unitary", "complex_qr",
+                 "complex_cholesky", "hermitian_eigen", "schur", "polar", "qz",
+                 "generalized_eigen", "jordan", "ldlt",
+                 "sparse_preconditioned_solve", "lanczos", "arnoldi",
+                 "randomized_svd", "tikhonov", "tsvd", "sylvester", "riccati",
+                 "matrix_sqrt", "matrix_log"},
+                "workbench_bridge");
         r.add({"ode", "dsolve"}, "workbench_bridge");
         r.add({"pde"}, "workbench_bridge");
         // Exact discrete mathematics and number theory.

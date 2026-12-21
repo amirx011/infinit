@@ -120,6 +120,16 @@ Result solveTopic(const TopicRequest& req) {
         if (t == "linalg_numeric_norm") return linalgNumericNormTopic(req);
         if (t == "linalg_sparse_solve") return linalgSparseSolveTopic(req);
         if (t == "linalg_sparse_power") return linalgSparsePowerTopic(req);
+        if (t == "linalg_complex_hermitian") return linalgComplexHermitianTopic(req);
+        if (t == "linalg_schur_polar") return linalgSchurPolarTopic(req);
+        if (t == "linalg_generalized_eigen") return linalgGeneralizedEigenTopic(req);
+        if (t == "linalg_jordan") return linalgJordanTopic(req);
+        if (t == "linalg_preconditioning") return linalgPreconditioningTopic(req);
+        if (t == "linalg_krylov") return linalgKrylovTopic(req);
+        if (t == "linalg_low_rank") return linalgLowRankTopic(req);
+        if (t == "linalg_regularization") return linalgRegularizationTopic(req);
+        if (t == "linalg_matrix_equations") return linalgMatrixEquationsTopic(req);
+        if (t == "linalg_matrix_functions") return linalgMatrixFunctionsTopic(req);
         if (t == "matrix_eigen") return matrixEigen(req, en);
         if (t == "phase_portrait") return phasePortrait(req, en);
         if (t == "critical_points") return criticalPoints(req, en);

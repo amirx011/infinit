@@ -383,7 +383,12 @@ Result linalgQr(const TopicRequest& req) {
         std::vector<std::vector<double>> Qn, Rn, An;
         if (numericMatrix(Q, Qn) && numericMatrix(R, Rn) &&
             numericMatrix(A, An)) {
-            reconstructs = closeMatrix(multiplyNumeric(Qn, Rn), An, 1e-7);
+            double aMax = 0.0;
+            for (const auto& row : An)
+                for (double v : row) aMax = std::max(aMax, std::fabs(v));
+            const double aRef = std::max(1e-300, aMax);
+            reconstructs =
+                closeMatrix(multiplyNumeric(Qn, Rn), An, 1e-7 * aRef);
             std::vector<std::vector<double>> identity(
                 n, std::vector<double>(n, 0.0));
             for (int i = 0; i < n; ++i) identity[i][i] = 1.0;

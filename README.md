@@ -42,10 +42,11 @@ The Colab-style notebook runs one plain-text expression per cell, with definitio
 - `diff(x^2)` → `2*x`, `integral(x^5 + x^2*y)dx`, `lim(sin(x)/x, x->0)`, `taylor(sin(x), x, 0, 3)`
 - `solve(x^2 - 4 = 0)`, `dsolve(y' = x*y)`, `det([[1,2],[3,4]])` → `-2`, `binom_pmf(10, 5, 1/2)` → `63/256`
 - `f(x) := x^3 - 3*x` defines a function; the full operator list, rules and examples are in [`docs/input-guide.md`](docs/input-guide.md) and [`docs/notebook-architecture.md`](docs/notebook-architecture.md).
+- Advanced linear algebra: `conj_transpose([[1, i], [-i, 2]])`, `hermitian_eigen([[2, 1], [1, 2]])`, `schur([[1, 2], [3, 4]])`, `polar([[1, 2], [3, 4]])`, `jordan([[2, 1], [0, 2]])`, `ldlt([[0, 1, 1], [1, 0, 1], [1, 1, 0]])`, `tikhonov([[1, 0], [0, 0.01], [0, 0]], [1, 1, 0], 0.1)`, `sylvester([[1, 2], [0, 3]], [[-2, 1], [0, -4]], [[1, 0], [0, 1]])` and `matrix_sqrt([[4, 1], [1, 3]])`.
 
 ### Linear algebra, models, discrete math and geometry
 
-- **Linear algebra:** 50 tools in ten groups — matrices and elimination, vector spaces, orthogonality, eigenvalues, positive definite and SVD, numerical linear algebra, optimization and games, matrix arithmetic, dense numerical methods (Cholesky, numeric SVD/eigen, QR least squares) and sparse iterative solvers — each with a worked example and graph, matrix or numeric report.
+- **Linear algebra:** 60 tools in eleven groups — matrices and elimination, vector spaces, orthogonality, eigenvalues, positive definite and SVD, numerical linear algebra, optimization and games, matrix arithmetic, dense numerical methods (Cholesky, numeric SVD/eigen, QR least squares), sparse iterative solvers and advanced numerical methods (complex/Hermitian QR, Cholesky and eigenproblems; Schur, polar, QZ/generalized eigen and Jordan forms; LDLᵀ; IC(0)/ILU(0)-preconditioned Krylov solvers and Krylov eigenpairs; randomized SVD; Tikhonov/TSVD; Sylvester and Riccati equations; principal square root and logarithm) — each with a worked example and graph, matrix or numeric report.
 - **Models and transforms:** phase portraits, stability, Lotka–Volterra, Laplace/Fourier transforms, convolution, Euler/Heun/RK4/Adams–Bashforth methods, growth and decay, cooling, logistic growth, mixing, springs, circuits, free fall, plus PDEs (transport, characteristics, separation of variables, heat/wave/Laplace equations).
 - **Discrete mathematics, probability and statistics:** counting, Stirling/Bell numbers, partitions, CRT and modular inverses, primality and 64-bit factorisation, truth tables and Quine–McCluskey, graphs, probability families, Bayesian updating, descriptive statistics, regression, hypothesis tests, ANOVA, Markov chains, and recurrences with exact closed forms, Master theorem or Akra–Bazzi.
 - **Geometry:** 39 tool pages plus three interactive 3D engine pages (implicit surfaces, space curves and parametric surfaces) covering plane and triangle geometry, 3D vectors/lines/planes/spheres, conics, quadrics, curvature, Frenet frames, geodesics, projective geometry, Bézier curves, Delaunay/Voronoi, clipping, convex hull and mesh simplification.
@@ -60,7 +61,7 @@ Off by default. When enabled in Settings it explains a solved result using the e
 
 ### Study library
 
-A standalone English library of 55 offline articles (key ideas, explanation, two worked examples, common mistakes) covers calculus, differential equations, transforms, series, systems, numerics, linear algebra and geometry; twelve articles carry interactive 3D figures with static SVG posters. It is one self-contained HTML file (`app/assets/study/study_site.html`) opened in the in-app browser, with a system-browser fallback on desktop without WebView. The source lives in the private [`amirx011/infinit-study`](https://github.com/amirx011/infinit-study) repository and `scripts/common/stage_study_site.sh` stages a verified release asset before a build (see [`docs/study/library.md`](docs/study/library.md)).
+A standalone English library of 55 offline articles (key ideas, explanation, two worked examples, common mistakes) covers calculus, differential equations, transforms, series, systems, numerics, linear algebra and geometry; twelve articles carry interactive 3D figures with static SVG posters. The ten advanced linear-algebra workbenches in the app carry their own explanations, worked examples, primary-reference citations and CustomPaint geometric diagrams; see [`docs/study/library.md`](docs/study/library.md). It is one self-contained HTML file (`app/assets/study/study_site.html`) opened in the in-app browser, with a system-browser fallback on desktop without WebView. The source lives in the private [`amirx011/infinit-study`](https://github.com/amirx011/infinit-study) repository and `scripts/common/stage_study_site.sh` stages a verified release asset before a build (see [`docs/study/library.md`](docs/study/library.md)).
 
 ### Interface
 
@@ -71,9 +72,9 @@ Dark, light and system themes, six accent palettes, high-contrast mode, reduced 
 - **Exact, not approximate.** An integral with no elementary antiderivative stays as an exact `Integral(...)` node with `closed_form = false`; it is never replaced by a decimal.
 - **Unsupported forms fail explicitly.** A first-order equation outside the supported families returns `ode.f16` with the forms tried; an unsupported higher-order form returns `ode.f14`; calculator forms without a closed form return a stable diagnostic code. Unsupported functions return `unknown_function`.
 - **Numerical fallback is limited.** Only non-linear second-order equations get the labelled RK4 path, with `numeric_only = true`; every other failed equation stays unsolved.
-- **Parser limits.** The expression parser has a depth limit of 200; implicit multiplication is accepted (`2x` means `2*x`).
+- **Parser limits.** The expression parser has a depth limit of 200; implicit multiplication is accepted (`2x` means `2*x`). Advanced complex matrices are accepted up to 80×80 with `i` or `j`, real dense workbench input up to 200×200, and sparse input up to 20,000 rows/columns and 400,000 nonzeros; iterative solvers report a diagnostic instead of an inexact answer when they hit their step limit.
 - **Scanner accuracy.** The recognizer is a small INT8 model, strongest on clear printed formulas and the handwriting board; it does not claim 90–100% on arbitrary handwritten pages. Readings are shown for confirmation and can be edited or retyped.
-- **Translations.** English and Persian are hand-written; the other four catalogues fall back to English for the keys listed in [`reports/i18n_gaps.md`](reports/i18n_gaps.md).
+- **Translations.** English and Persian are hand-written; the other four catalogues fall back to English for the keys listed in [`docs/i18n_gaps.md`](docs/i18n_gaps.md).
 
 ## Install
 
@@ -142,7 +143,7 @@ The exact calculator is measured against SymPy, used only by development scripts
 - **158 / 158** kernel contract checks, **126 / 126** equations and inequalities, **133 / 133** limits (one oracle case skipped), **100 / 100** indefinite and **35 / 35** definite integrals, **48 / 48** trigonometric equations.
 - **277 / 277** `ctest` tests with the ONNX recognizer enabled (276 without it), **3 / 3** scanner tests, **706** Flutter widget tests (13 skipped).
 
-Run `./scripts/common/run_tests.sh` for the full suite or `core/build/calc_kernel/calc_kernel_test` for contract tests. Detailed results are in [`reports/calc_kernel_accuracy.md`](reports/calc_kernel_accuracy.md).
+Run `./scripts/common/run_tests.sh` for the full suite or `core/build/calc_kernel/calc_kernel_test` for contract tests. The test suites print the measured results.
 
 ## License
 

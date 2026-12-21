@@ -4,6 +4,9 @@
 #include "api/internal.hpp"
 #include "calc_kernel/ir/human_parser.hpp"
 
+#include <cerrno>
+#include <cstdlib>
+
 using namespace api_detail;
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -384,15 +387,18 @@ ode::Result handleRaw(const JVal& req) {
             } else if (item.second.kind == JVal::Str) {
                 topic.strs[item.first] = item.second.s;
                 // A number sent as text ("0.1" instead of 0.1) must not be
-                // silently replaced by the topic default.
-                try {
-                    size_t used = 0;
-                    const std::string& raw = item.second.s;
-                    const double value = std::stod(raw, &used);
-                    if (used == raw.size() && std::isfinite(value))
-                        topic.nums[item.first] = value;
-                } catch (...) {
-                }
+                // silently replaced by the topic default. Parse without
+                // throwing: a topic field is usually text such as "en" or a
+                // matrix, and an exception escaping the C ABI aborts the app
+                // when the Flutter embedder interposes the unwinder.
+                const std::string& raw = item.second.s;
+                const char* begin = raw.c_str();
+                char* end = nullptr;
+                errno = 0;
+                const double value = std::strtod(begin, &end);
+                if (end != begin && *end == '\0' && errno != ERANGE &&
+                    std::isfinite(value))
+                    topic.nums[item.first] = value;
             }
         }
         return ode::solveTopic(topic);

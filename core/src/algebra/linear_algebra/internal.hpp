@@ -328,9 +328,6 @@ Result linalgPositiveDefinite(const TopicRequest& req);
 
 double dotNumeric(const std::vector<double>& a, const std::vector<double>& b);
 
-void fillOrthonormalColumn(std::vector<std::vector<double>>& U, int rows,
-                           int col);
-
 struct SvdData {
     std::vector<std::vector<double>> U, S, V;
     std::vector<double> sv;
@@ -385,6 +382,17 @@ Result linalgNumericNorm(const TopicRequest& req);
 
 Result linalgSparseSolve(const TopicRequest& req);
 Result linalgSparsePower(const TopicRequest& req);
+
+Result linalgComplexHermitian(const TopicRequest& req);
+Result linalgSchurPolar(const TopicRequest& req);
+Result linalgGeneralizedEigen(const TopicRequest& req);
+Result linalgJordan(const TopicRequest& req);
+Result linalgPreconditioning(const TopicRequest& req);
+Result linalgKrylov(const TopicRequest& req);
+Result linalgLowRank(const TopicRequest& req);
+Result linalgRegularization(const TopicRequest& req);
+Result linalgMatrixEquations(const TopicRequest& req);
+Result linalgMatrixFunctions(const TopicRequest& req);
 
 } // namespace linalg_detail
 

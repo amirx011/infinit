@@ -21,3 +21,4 @@ part 'plot_canvas.dart';
 part 'plot_widgets.dart';
 part 'plot_3d.dart';
 part 'plot_stats.dart';
+part 'plot_linalg.dart';

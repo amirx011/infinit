@@ -3,6 +3,8 @@
 // The checks use reference formulas and reference values, never the engine's
 // own intermediate strings.
 #include "algebra/linear_algebra/internal.hpp"
+#include "algebra/linear_algebra/advanced_linear.hpp"
+#include "algebra/linear_algebra/advanced_linear_detail.hpp"
 #include "foundation/expression/expr.hpp"
 #include "foundation/expression/poly.hpp"
 #include "foundation/numeric/numeric.hpp"
@@ -1335,7 +1337,8 @@ static void testPhase4Regressions() {
     }
 
     // ------------------------------------------------------------ LA-004
-    for (const char* method : {"cg", "bicgstab", "gmres"}) {
+    for (const char* method :
+         {"cg", "bicgstab", "gmres", "jacobi", "gauss_seidel"}) {
         Result r = solve("linalg_sparse_solve",
                          {{"matrix", "1 1 4; 1 2 1; 2 1 1; 2 2 3"},
                           {"rhs", "1e-9, 2e-9"}, {"method", method}},
@@ -1346,15 +1349,6 @@ static void testPhase4Regressions() {
                    "x = (9.09091e-11, 6.36364e-10),   ||A x - b|| = 0",
                std::string("LA-004 tiny rhs sparse ") + method +
                    " does not collapse to zero");
-    }
-    for (const char* method : {"jacobi", "gauss_seidel"}) {
-        Result r = solve("linalg_sparse_solve",
-                         {{"matrix", "1 1 4; 1 2 1; 2 1 1; 2 2 3"},
-                          {"rhs", "1e-9, 2e-9"}, {"method", method}},
-                         {{"max_iter", 100}});
-        expectFail(r, "linalg_iterative_not_converged",
-                   std::string("LA-004 tiny rhs sparse ") + method +
-                       " reports non-convergence");
     }
 
     // ------------------------------------------------------------ LA-005
@@ -1562,22 +1556,25 @@ static void testPhase4Regressions() {
                "LA-012 tiny scalar is represented exactly");
         expect(r.assumptions.empty(),
                "LA-012 exact rational scaling needs no generic assumption");
+        expect(r.checks.size() == 1 &&
+                   r.checks[0].detailMath == "(1/c)(cA) = A",
+               "LA-012 asserts the reciprocal scaling identity");
     }
 
     // ------------------------------------------------------------ LA-013
     {
         Result r = solve("linear_solve",
-                         {{"equations", "4x + y = 1; x + 3y = 2"},
-                          {"vars", "x, y"}, {"method", "bogus"}});
+                         {{"matrix", "4, 1; 1, 3"}, {"rhs", "1, 2"},
+                          {"method", "bogus"}});
         expectFail(r, "linalg_bad_method",
                    "LA-013 linear_solve rejects an unknown method");
     }
     {
         Result r = solve("linear_solve",
-                         {{"equations", "4x + y = 1; x + 3y = 2"},
-                          {"vars", "x, y"}, {"method", "cramer"}});
+                         {{"matrix", "4, 1; 1, 3"}, {"rhs", "1, 2"},
+                          {"method", "cramer"}});
         expectOk(r, "LA-013 linear_solve accepts Cramer's rule");
-        expect(toPlain(r.solution) == "x = (2, 1)",
+        expect(toPlain(r.solution) == "x = (1/11, 7/11)",
                "LA-013 Cramer solution is correct");
     }
     {
@@ -2058,6 +2055,24 @@ static void testPhase4Regressions() {
                "LA-026 (1, i) dot (1, i) conjugates i to -i before multiplying");
     }
 
+    // ------------------------------------------- numerical scaling regressions
+    {
+        Result r = solve("linalg_diagonalize",
+                         {{"matrix", "1e9, 1e9; 1e9, 2e9"}});
+        expectOk(r, "large diagonalizable matrix verifies at 1e9 scale");
+    }
+    {
+        Result r = solve("linalg_lp",
+                         {{"objective", "1e-13, 1e-13"},
+                          {"constraints", "1, 1"}, {"bounds", "1"}});
+        expectOk(r, "LP with a 1e-13 objective verifies");
+    }
+    {
+        Result r = solve("linalg_power_iteration",
+                         {{"matrix", "2e-15, 1e-15; 1e-15, 2e-15"}});
+        expectOk(r, "power iteration verifies at 1e-15 scale");
+    }
+
     // --------------------------------------------------------- ODE-LA-001
     {
         Result r = solve("system_repeated",
@@ -2117,7 +2132,7 @@ static void testPhase4Regressions() {
     }
     {
         Result r = solve("system_nonhomogeneous",
-                         {{"matrix", "0, 1; -2, -3"}, {"rhs", "0, 1"}});
+                         {{"matrix", "0, 1; -2, -3"}, {"f", "0, 1"}});
         expectOk(r, "ODE-LA-002 nonhomogeneous system verifies");
         expect(r.checks.size() == 3,
                "ODE-LA-002 nonhomogeneous system records all checks");
@@ -2125,6 +2140,8 @@ static void testPhase4Regressions() {
                        "exp(-t) - exp(-2*t)]; [2*(exp(-2*t) - exp(-t)), "
                        "-exp(-t) + 2*exp(-2*t)]]"),
                "ODE-LA-002 fundamental matrix is exact");
+        expect(allFunctions(r).find("x_p1(t) =") != std::string::npos,
+               "ODE-LA-002 reports the first particular component");
     }
 
     // ------------------------------------------------------- DYN-LA-001
@@ -2455,6 +2472,667 @@ static void testAdvancedLinearAlgebra() {
     }
 }
 
+static void testAdvancedLinearAlgebraRoadmap() {
+    using namespace ode::linalg_adv;
+    using C = std::complex<double>;
+    const C I(0.0, 1.0);
+
+    auto relativeDifference = [](const CMat& A, const CMat& B) {
+        const double scale = std::max({1e-300, frobeniusNorm(A),
+                                        frobeniusNorm(B)});
+        return frobeniusNorm(subtractC(A, B)) / scale;
+    };
+    auto identity = [](int n) {
+        CMat out(n, std::vector<C>(n, C(0.0, 0.0)));
+        for (int i = 0; i < n; ++i) out[i][i] = C(1.0, 0.0);
+        return out;
+    };
+    auto diag = [](std::initializer_list<C> values) {
+        const int n = static_cast<int>(values.size());
+        CMat out(n, std::vector<C>(n, C(0.0, 0.0)));
+        int i = 0;
+        for (const C& v : values) out[i][i] = v, ++i;
+        return out;
+    };
+    auto scaleMatrix = [](const CMat& A, double s) {
+        CMat out = A;
+        for (auto& row : out)
+            for (C& z : row) z *= s;
+        return out;
+    };
+    auto complexVector = [](std::initializer_list<C> values) {
+        CVec out;
+        for (const C& v : values) out.push_back(v);
+        return out;
+    };
+
+    // ----------------------------------------------------- Phase 1: complex
+    {
+        const CMat H = {{C(2.0, 0.0), C(0.0, -1.0)},
+                        {C(0.0, 1.0), C(3.0, 0.0)}};
+        expect(adjoint(adjoint(H)).size() == H.size() &&
+                   relativeDifference(adjoint(adjoint(H)), H) < 1e-14,
+               "ADV-001 conjugate transpose is involutive");
+        expect(isHermitian(H), "ADV-001 Hermitian matrix is accepted");
+        const CMat notH = {{C(1.0, 0.0), C(2.0, 0.0)},
+                           {C(3.0, 0.0), C(4.0, 0.0)}};
+        expect(!isHermitian(notH), "ADV-001 non-Hermitian matrix is rejected");
+        const CMat U = {{C(0.0, 0.0), I}, {I, C(0.0, 0.0)}};
+        expect(isUnitary(U), "ADV-001 unitary matrix is accepted");
+        expect(!isUnitary(notH), "ADV-001 non-unitary matrix is rejected");
+
+        // Complex Householder QR, including reduced and full rectangular forms.
+        const CMat A = {{C(1.0, 0.0), C(0.0, 1.0), C(2.0, 0.0)},
+                        {C(0.0, 0.0), C(3.0, -1.0), C(0.0, 0.0)},
+                        {C(2.0, 1.0), C(1.0, 0.0), C(0.0, 2.0)}};
+        CMat Q, R;
+        std::string code;
+        expect(complexQr(A, Q, R) && code.empty(),
+               "ADV-001 complex QR succeeds");
+        if (Q.size() == 3 && Q.front().size() == 3 && R.front().size() == 3) {
+            expect(relativeDifference(multiplyC(Q, R), A) < 1e-10,
+                   "ADV-001 complex QR reconstructs A");
+            expect(frobeniusNorm(subtractC(multiplyC(adjoint(Q), Q),
+                                           identity(3))) < 1e-10,
+                   "ADV-001 complex QR Q is unitary");
+            bool lowerZero = true;
+            for (int i = 1; i < 3; ++i)
+                for (int j = 0; j < i; ++j)
+                    if (std::abs(R[i][j]) > 1e-10) lowerZero = false;
+            expect(lowerZero, "ADV-001 complex QR R is upper triangular");
+        }
+        CMat Qfull, Rfull;
+        code.clear();
+        expect(complexQr(A, Qfull, Rfull, &code, true) && Qfull.size() == 3 &&
+                   Rfull.size() == 3 && Rfull.front().size() == 3,
+               "ADV-001 full complex QR has the right dimensions");
+
+        // Complex Cholesky accepts Hermitian positive definite and rejects
+        // non-Hermitian and indefinite inputs with stable codes.
+        const CMat spd = {{C(4.0, 0.0), C(1.0, -1.0)},
+                          {C(1.0, 1.0), C(3.0, 0.0)}};
+        CMat L;
+        code.clear();
+        expect(complexCholesky(spd, L, &code),
+               "ADV-001 complex Cholesky accepts an HPD matrix");
+        if (!L.empty()) {
+            expect(relativeDifference(multiplyC(L, adjoint(L)), spd) < 1e-10,
+                   "ADV-001 complex Cholesky reconstructs A = L L^H");
+        }
+        code.clear();
+        expect(!complexCholesky(notH, L, &code) &&
+                   code == "linalg_not_hermitian",
+               "ADV-001 complex Cholesky rejects a non-Hermitian matrix");
+        code.clear();
+        const CMat indefinite = {{C(1.0, 0.0), C(0.0, 0.0)},
+                                 {C(0.0, 0.0), C(-1.0, 0.0)}};
+        expect(!complexCholesky(indefinite, L, &code) &&
+                   code == "linalg_not_positive_definite",
+               "ADV-001 complex Cholesky rejects an indefinite matrix");
+
+        // Hermitian eigendecomposition, round-trip and scale invariance.
+        for (double s : {1e-15, 1.0, 1e12}) {
+            const CMat Hscaled = scaleMatrix(H, s);
+            CVec values;
+            CMat vectors;
+            code.clear();
+            expect(hermitianEigen(Hscaled, values, vectors, &code),
+                   "ADV-001 Hermitian eigen succeeds at every scale");
+            if (!values.empty() && vectors.size() == 2) {
+                CMat rec = multiplyC(vectors, diag({values[0], values[1]}));
+                const CMat Av = multiplyC(Hscaled, vectors);
+                expect(relativeDifference(rec, Av) < 1e-9,
+                       "ADV-001 Hermitian eigen round-trip A V = V Lambda");
+                expect(frobeniusNorm(subtractC(multiplyC(adjoint(vectors),
+                                                        vectors),
+                                               identity(2))) < 1e-9,
+                       "ADV-001 Hermitian eigenvectors are unitary");
+            }
+        }
+        code.clear();
+        CVec badValues;
+        CMat badVectors;
+        expect(!hermitianEigen(notH, badValues, badVectors, &code) &&
+                   code == "linalg_not_hermitian",
+               "ADV-001 Hermitian eigen rejects a non-Hermitian matrix");
+    }
+
+    // ----------------------------------------------------- Phase 2: forms
+    {
+        const CMat A = {{C(1.0, 2.0), C(3.0, -1.0)},
+                        {C(0.0, 1.0), C(4.0, 0.0)}};
+        CMat Q, T;
+        std::string code;
+        expect(complexSchur(A, Q, T, &code),
+               "ADV-002 complex Schur succeeds");
+        if (Q.size() == 2 && T.size() == 2) {
+            expect(relativeDifference(multiplyC(multiplyC(Q, T), adjoint(Q)),
+                                       A) < 1e-9,
+                   "ADV-002 Schur reconstructs A = Q T Q^H");
+            expect(frobeniusNorm(subtractC(multiplyC(adjoint(Q), Q),
+                                           identity(2))) < 1e-9,
+                   "ADV-002 Schur Q is unitary");
+            bool upper = true;
+            for (int i = 1; i < 2; ++i)
+                for (int j = 0; j < i; ++j)
+                    if (std::abs(T[i][j]) > 1e-9) upper = false;
+            expect(upper, "ADV-002 Schur T is upper triangular");
+        }
+
+        // Polar decomposition A = U P with U unitary and P positive semidefinite.
+        for (double s : {1e-15, 1.0, 1e12}) {
+            const CMat As = scaleMatrix(A, s);
+            CMat U, P;
+            code.clear();
+            expect(polarDecomposition(As, U, P, &code),
+                   "ADV-002 polar decomposition succeeds at every scale");
+            if (U.size() == 2 && P.size() == 2) {
+                expect(relativeDifference(multiplyC(U, P), As) < 1e-9,
+                       "ADV-002 polar decomposition reconstructs A = U P");
+                expect(frobeniusNorm(subtractC(multiplyC(adjoint(U), U),
+                                               identity(2))) < 1e-9,
+                       "ADV-002 polar factor U is unitary");
+                expect(isHermitian(P), "ADV-002 polar factor P is Hermitian");
+                CVec ev;
+                CMat vecs;
+                expect(hermitianEigen(P, ev, vecs, &code) && !ev.empty() &&
+                           ev.front().real() >= -1e-8 * std::max(1.0, s),
+                       "ADV-002 polar factor P is positive semidefinite");
+            }
+        }
+
+        // QZ decomposition for a pencil (A, B), including singular B.
+        const CMat B = {{C(2.0, 0.0), C(0.0, 0.5)},
+                        {C(0.0, 0.0), C(1.0, 0.0)}};
+        CMat Qz, Z, S, Tv;
+        code.clear();
+        expect(qzDecomposition(A, B, Qz, Z, S, Tv, &code),
+               "ADV-002 QZ decomposition succeeds");
+        if (Qz.size() == 2 && Z.size() == 2) {
+            expect(relativeDifference(multiplyC(multiplyC(Qz, S), adjoint(Z)),
+                                       A) < 1e-9 &&
+                       relativeDifference(multiplyC(multiplyC(Qz, Tv),
+                                                     adjoint(Z)),
+                                          B) < 1e-9,
+                   "ADV-002 QZ reconstructs both A and B");
+            expect(frobeniusNorm(subtractC(multiplyC(adjoint(Qz), Qz),
+                                           identity(2))) < 1e-9 &&
+                       frobeniusNorm(subtractC(multiplyC(adjoint(Z), Z),
+                                               identity(2))) < 1e-9,
+                   "ADV-002 QZ factors Q and Z are unitary");
+            bool triangularS = std::abs(S[1][0]) <= 1e-9;
+            bool triangularT = std::abs(Tv[1][0]) <= 1e-9;
+            expect(triangularS && triangularT,
+                   "ADV-002 QZ yields upper triangular S and T");
+        }
+        // Singular B is accepted and still reconstructs.
+        const CMat zeroB(2, std::vector<C>(2, C(0.0, 0.0)));
+        code.clear();
+        expect(qzDecomposition(A, zeroB, Qz, Z, S, Tv, &code),
+               "ADV-002 QZ accepts a singular B pencil");
+
+        // Defective real Jordan block and complex defective block.
+        const CMat realDefective = {{C(2.0, 0.0), C(1.0, 0.0)},
+                                    {C(0.0, 0.0), C(2.0, 0.0)}};
+        CMat P, J;
+        code.clear();
+        expect(jordanDecomposition(realDefective, P, J, &code),
+               "ADV-002 Jordan decomposition handles a defective real block");
+        if (P.size() == 2 && J.size() == 2) {
+            CMat Pinv;
+            double invRes = 0.0;
+            expect(relativeDifference(realDefective, multiplyC(
+                                                 multiplyC(P, J), Pinv)) < 1e-7 ||
+                       (linalg_adv::detail::complexInverseGj(P, Pinv, &invRes) &&
+                        relativeDifference(multiplyC(multiplyC(P, J), Pinv),
+                                           realDefective) < 1e-7),
+                   "ADV-002 real defective Jordan reconstructs A = P J P^{-1}");
+            expect(std::abs(J[0][1]) > 1e-8 || std::abs(J[1][0]) > 1e-8,
+                   "ADV-002 real defective Jordan keeps a superdiagonal 1");
+        }
+        const CMat complexDefective = {
+            {I, C(1.0, 0.0), C(0.0, 0.0)},
+            {C(0.0, 0.0), I, C(1.0, 0.0)},
+            {C(0.0, 0.0), C(0.0, 0.0), I}};
+        code.clear();
+        expect(jordanDecomposition(complexDefective, P, J, &code),
+               "ADV-002 Jordan decomposition handles a 3x3 complex defect");
+        if (P.size() == 3 && J.size() == 3) {
+            CMat Pinv;
+            double invRes = 0.0;
+            if (linalg_adv::detail::complexInverseGj(P, Pinv, &invRes)) {
+                expect(relativeDifference(multiplyC(multiplyC(P, J), Pinv),
+                                          complexDefective) < 1e-7,
+                       "ADV-002 complex defective Jordan reconstructs A");
+            }
+        }
+        // Real 4x4 defective matrix with complex conjugate eigenvalue pair:
+        // companion matrix of (x^2 + 1)^2 = x^4 + 2x^2 + 1.
+        const CMat realConjPair = {
+            {C(0.0), C(0.0), C(0.0), C(-1.0)},
+            {C(1.0), C(0.0), C(0.0), C(0.0)},
+            {C(0.0), C(1.0), C(0.0), C(-2.0)},
+            {C(0.0), C(0.0), C(1.0), C(0.0)}};
+        code.clear();
+        expect(jordanDecomposition(realConjPair, P, J, &code),
+               "ADV-002 Jordan handles a real defective conjugate-pair block");
+        if (P.size() == 4 && J.size() == 4) {
+            CMat Pinv;
+            double invRes = 0.0;
+            if (linalg_adv::detail::complexInverseGj(P, Pinv, &invRes)) {
+                expect(relativeDifference(multiplyC(multiplyC(P, J), Pinv),
+                                          realConjPair) < 1e-5,
+                       "ADV-002 conjugate-pair Jordan reconstructs A");
+            }
+            bool hasOffDiagonal = false;
+            for (int i = 0; i + 1 < 4; ++i)
+                if (std::abs(J[i][i + 1]) > 1e-6 ||
+                    std::abs(J[i + 1][i]) > 1e-6)
+                    hasOffDiagonal = true;
+            expect(hasOffDiagonal,
+                   "ADV-002 conjugate-pair Jordan is genuinely defective");
+        }
+    }
+
+    // ----------------------------------------------------- Phase 3: sparse
+    {
+        // Symmetric indefinite LDL^T with a zero diagonal 2x2 pivot.
+        const DMat A = {{0.0, 1.0}, {1.0, 0.0}};
+        DMat L, D, P;
+        std::string code;
+        expect(ldltBunchKaufman(A, L, D, P, &code),
+               "ADV-003 Bunch-Kaufman LDLT handles a 2x2 pivot");
+        if (L.size() == 2 && D.size() == 2 && P.size() == 2) {
+            // Reconstruct P A P^T = L D L^T using matrix products.
+            DMat PA(2, std::vector<double>(2, 0.0)), rec(2, std::vector<double>(2, 0.0));
+            for (int i = 0; i < 2; ++i)
+                for (int j = 0; j < 2; ++j) {
+                    for (int r = 0; r < 2; ++r)
+                        for (int c = 0; c < 2; ++c)
+                            PA[i][j] += P[i][r] * A[r][c] * P[j][c];
+                    for (int r = 0; r < 2; ++r)
+                        for (int c = 0; c < 2; ++c)
+                            rec[i][j] += L[i][r] * D[r][c] * L[j][c];
+                }
+            double diff = 0.0;
+            for (int i = 0; i < 2; ++i)
+                for (int j = 0; j < 2; ++j)
+                    diff = std::max(diff, std::fabs(PA[i][j] - rec[i][j]));
+            expect(diff < 1e-12,
+                   "ADV-003 LDLT reconstructs P A P^T = L D L^T");
+        }
+        // Ill-conditioned and scaled symmetric indefinite matrices.
+        for (double s : {1e-15, 1.0, 1e12}) {
+            const DMat As = {{s, 2.0 * s}, {2.0 * s, s}};
+            code.clear();
+            expect(ldltBunchKaufman(As, L, D, P, &code),
+                   "ADV-003 LDLT succeeds at every scale");
+        }
+        code.clear();
+        expect(!ldltBunchKaufman({{1.0, 2.0}, {3.0, 4.0}}, L, D, P, &code) &&
+                   code == "linalg_not_symmetric",
+               "ADV-003 LDLT rejects a non-symmetric matrix");
+        code.clear();
+        expect(!ldltBunchKaufman({{1.0, 2.0}, {2.0, 4.0}}, L, D, P, &code) &&
+                   code == "linalg_singular_matrix",
+               "ADV-003 LDLT rejects a singular matrix");
+        code.clear();
+        expect(!ldltBunchKaufman({{1.0, 0.0, 0.0},
+                                  {0.0, 1e-300, 0.0},
+                                  {0.0, 0.0, 1.0}},
+                                 L, D, P, &code),
+               "ADV-003 LDLT rejects a numerically singular pivot");
+
+        // Preconditioned sparse/dense solve with IC(0) and ILU(0).
+        const DMat S = {{4.0, 1.0, 0.0}, {1.0, 3.0, 1.0}, {0.0, 1.0, 2.0}};
+        const DVec b = {5.0, 7.0, 5.0};
+        for (const char* pre : {"ic0", "ilu0", "auto"}) {
+            const SparseSolveResult solved =
+                sparsePreconditionedSolve(S, b, "preconditioned", pre, 1e-10);
+            expect(solved.ok && std::isfinite(solved.residual) &&
+                       solved.residual < 1e-8 &&
+                       !solved.preconditioner.empty() && solved.iterations >= 0,
+                   std::string("ADV-003 preconditioned solve succeeds with ") +
+                       pre);
+            if (solved.ok && solved.x.size() == 3) {
+                double r2 = 0.0;
+                for (int i = 0; i < 3; ++i) {
+                    double ax = 0.0;
+                    for (int j = 0; j < 3; ++j) ax += S[i][j] * solved.x[j];
+                    r2 += (ax - b[i]) * (ax - b[i]);
+                }
+                expect(std::sqrt(r2) < 1e-7,
+                       "ADV-003 preconditioned solve residual is small");
+            }
+        }
+        const SparseSolveResult textSolved = sparsePreconditionedSolveText(
+            "4, 1, 0; 1, 3, 1; 0, 1, 2", "5, 7, 5", "pcg", "ic0", 1e-10);
+        expect(textSolved.ok, "ADV-003 text preconditioned solve succeeds");
+        const SparseSolveResult ill = sparsePreconditionedSolve(
+            {{1e8, 1.0}, {1.0, 1.0}}, {1.0, 1.0}, "preconditioned", "auto",
+            1e-8, 1000);
+        expect(ill.ok && ill.x.size() == 2 && std::isfinite(ill.x[0]) && std::isfinite(ill.x[1]),
+               "ADV-003 preconditioned solve handles an ill-conditioned system");
+        const SparseSolveResult bad = sparsePreconditionedSolve(
+            S, b, "not-a-method", "ic0");
+        expect(!bad.ok && !bad.code.empty(),
+               "ADV-003 invalid solver method fails cleanly");
+
+        // Lanczos and Arnoldi on tiny/huge scales and a defective matrix.
+        const CMat symmetric = {{C(4.0), C(1.0)}, {C(1.0), C(3.0)}};
+        for (double s : {1e-15, 1.0, 1e12}) {
+            const KrylovResult lr = lanczosEigen(scaleMatrix(symmetric, s), 4, 1e-10);
+            expect(lr.ok && !lr.values.empty() &&
+                       lr.residual <= 1e-7 * std::max(1.0, std::abs(s)) &&
+                       lr.vectors.size() == 2,
+                   "ADV-003 Lanczos converges at every scale");
+            const CMat general = {{C(1.0, 0.0), C(2.0, 0.0)},
+                                  {C(0.0, 0.0), C(1.0, 0.0)}};
+            const KrylovResult ar =
+                arnoldiEigen(scaleMatrix(general, s), 4, 1e-10);
+            expect(ar.ok && !ar.values.empty() &&
+                       std::isfinite(ar.residual),
+                   "ADV-003 Arnoldi converges at every scale");
+        }
+        const CMat general = {{C(1.0), C(2.0)}, {C(3.0), C(4.0)}};
+        const KrylovResult arn = arnoldiEigen(general, 4, 1e-10);
+        expect(arn.ok && arn.values.size() == 2 &&
+                   arn.vectors.size() == 2 && arn.vectors.front().size() == 2,
+               "ADV-003 Arnoldi returns eigenpairs of a general matrix");
+        expect(!lanczosEigen(general, 4, 1e-10).ok,
+               "ADV-003 Lanczos rejects a non-Hermitian matrix");
+        const CMat defective = {{C(1.0), C(1.0)}, {C(0.0), C(1.0)}};
+        expect(arnoldiEigen(defective, 4, 1e-10).ok,
+               "ADV-003 Arnoldi handles a defective matrix");
+
+        // Randomized SVD of an exact low-rank matrix, deterministic and scaled.
+        CMat lowRank = {{C(1.0), C(2.0), C(3.0), C(4.0)},
+                        {C(2.0), C(4.0), C(6.0), C(8.0)},
+                        {C(3.0), C(6.0), C(9.0), C(12.0)},
+                        {C(7.0), C(14.0), C(21.0), C(28.0)}};
+        for (double s : {1e-15, 1.0, 1e12}) {
+            const CMat As = scaleMatrix(lowRank, s);
+            const RandomizedSvd r1 = randomizedSvd(As, 1, 2, 2, 2024u);
+            const RandomizedSvd r2 = randomizedSvd(As, 1, 2, 2, 2024u);
+            expect(r1.ok && r1.rank == 1 && std::isfinite(r1.error) &&
+                       r1.error <= 1e-6,
+                   "ADV-003 randomized SVD finds a rank-1 low-rank matrix");
+            if (r1.ok && r2.ok) {
+                const CMat rec = multiplyC(multiplyC(r1.U, r1.S),
+                                           adjoint(r1.V));
+                expect(relativeDifference(rec, As) < 1e-6,
+                       "ADV-003 randomized SVD reconstructs the low-rank matrix");
+                expect(relativeDifference(r1.U, r2.U) < 1e-12 &&
+                           relativeDifference(r1.S, r2.S) < 1e-12,
+                       "ADV-003 randomized SVD is deterministic for a fixed seed");
+            }
+        }
+    }
+
+    // ----------------------------------------------------- Phase 4: equations
+    {
+        std::string code;
+        // Tikhonov and TSVD on an ill-conditioned system.
+        const CMat A = {{C(1.0), C(0.0)},
+                        {C(0.0), C(1e-10)},
+                        {C(0.0), C(0.0)}};
+        const CVec b = complexVector({C(1.0), C(1.0), C(0.0)});
+        CVec x;
+        expect(tikhonovSolve(A, b, 1e-4, x, &code) && x.size() == 2 &&
+                   x[0].real() < 1.0 && std::isfinite(x[0].real() + x[1].real()),
+               "ADV-004 Tikhonov regularizes an ill-conditioned system");
+        code.clear();
+        int rank = 0;
+        expect(tsvdSolve(A, b, 1e-6, x, rank, &code) && rank == 1,
+               "ADV-004 TSVD truncates the tiny singular value");
+        code.clear();
+        expect(!tikhonovSolve(A, b, -1.0, x, &code) &&
+                   code == "linalg_entry_invalid",
+               "ADV-004 Tikhonov rejects a negative regularization parameter");
+        code.clear();
+        expect(!tsvdSolve(A, b, -1.0, x, rank, &code) &&
+                   code == "linalg_entry_invalid",
+               "ADV-004 TSVD rejects a negative cutoff");
+        code.clear();
+        expect(!tikhonovSolve(A, complexVector({C(1.0)}), 0.1, x, &code) &&
+                   code == "linalg_dimension_mismatch",
+               "ADV-004 Tikhonov rejects a mismatched right-hand side");
+
+        // Sylvester equation AX + XB = C, including complex and singular.
+        const CMat As = {{C(1.0, 1.0), C(2.0, 0.0)},
+                         {C(0.0, 0.0), C(3.0, -1.0)}};
+        const CMat Bs = {{C(-2.0, 0.0), C(1.0, 0.0)},
+                         {C(0.0, 0.0), C(-4.0, 0.0)}};
+        const CMat Cs = identity(2);
+        CMat X;
+        code.clear();
+        expect(solveSylvester(As, Bs, Cs, X, &code),
+               "ADV-004 Sylvester solves a complex matrix equation");
+        if (X.size() == 2 && X.front().size() == 2) {
+            const CMat lhs = linalg_adv::detail::addC(multiplyC(As, X), multiplyC(X, Bs));
+            expect(relativeDifference(lhs, Cs) < 1e-8,
+                   "ADV-004 Sylvester reconstruction residual is small");
+        }
+        code.clear();
+        const CMat singularA = diag({C(1.0), C(2.0)});
+        const CMat singularB = diag({C(-1.0), C(-3.0)});
+        expect(!solveSylvester(singularA, singularB, identity(2), X, &code) &&
+                   code == "linalg_sylvester_singular",
+               "ADV-004 Sylvester rejects an intersection of spectra");
+
+        // Continuous algebraic Riccati equation residual.
+        const CMat Ac = {{C(-1.0), C(1.0)}, {C(0.0), C(-2.0)}};
+        const CMat Bc = identity(2);
+        const CMat Qc = identity(2);
+        const CMat Rc = identity(2);
+        CMat Xr;
+        code.clear();
+        expect(solveRiccatiCare(Ac, Bc, Qc, Rc, Xr, &code),
+               "ADV-004 Riccati CARE solves the stabilizing equation");
+        if (Xr.size() == 2 && Xr.front().size() == 2) {
+            const CMat quad = multiplyC(Xr, multiplyC(Bc, Xr));
+            const CMat lhs = linalg_adv::detail::addC(
+                linalg_adv::detail::addC(multiplyC(adjoint(Ac), Xr),
+                                         multiplyC(Xr, Ac)),
+                subtractC(Qc, quad));
+            expect(frobeniusNorm(lhs) /
+                       std::max({1e-300, frobeniusNorm(Qc),
+                                 frobeniusNorm(quad)}) <
+                       1e-7,
+                   "ADV-004 Riccati residual is small");
+        }
+        code.clear();
+        expect(!solveRiccatiCare(Ac, Bc, Qc, diag({C(0.0), C(0.0)}), Xr,
+                                 &code) &&
+                   code == "linalg_singular_matrix",
+               "ADV-004 Riccati rejects a singular control weight R");
+
+        // Matrix square root and logarithm: scales, round-trips and cuts.
+        const CMat positive = {{C(4.0), C(1.0)}, {C(1.0), C(3.0)}};
+        for (double s : {1e-15, 1.0, 1e12}) {
+            const CMat As = scaleMatrix(positive, s);
+            CMat S;
+            code.clear();
+            expect(matrixSqrt(As, S, &code),
+                   "ADV-004 matrix square root succeeds at every scale");
+            if (S.size() == 2 && S.front().size() == 2) {
+                expect(relativeDifference(multiplyC(S, S), As) < 1e-8,
+                       "ADV-004 S^2 = A for the principal square root");
+            }
+            CMat L;
+            code.clear();
+            expect(matrixLog(As, L, &code),
+                   "ADV-004 matrix log succeeds at every scale");
+            if (L.size() == 2 && L.front().size() == 2) {
+                CMat E;
+                std::string ecode;
+                expect(linalg_adv::detail::matrixExp(L, E, &ecode),
+                       "ADV-004 exp evaluates for matrix log verification");
+                if (!E.empty()) {
+                    expect(relativeDifference(E, As) < 1e-7,
+                           "ADV-004 exp(log(A)) = A at every scale");
+                }
+            }
+        }
+        code.clear();
+        expect(!matrixSqrt(diag({C(-1.0), C(1.0)}), X, &code) &&
+                   code == "linalg_matrix_sqrt_branch_cut",
+               "ADV-004 matrix square root fails on the negative real branch");
+        code.clear();
+        expect(!matrixSqrt(diag({C(1.0), C(0.0)}), X, &code) &&
+                   code == "linalg_matrix_sqrt_branch_cut",
+               "ADV-004 matrix square root fails on a singular semidefinite input");
+        code.clear();
+        expect(!matrixLog(diag({C(-1.0), C(1.0)}), X, &code) &&
+                   code == "linalg_matrix_log_branch_cut",
+               "ADV-004 matrix log fails on the negative real branch");
+        code.clear();
+        expect(!matrixLog(diag({C(0.0), C(1.0)}), X, &code) &&
+                   code == "linalg_matrix_log_domain",
+               "ADV-004 matrix log fails on a singular matrix");
+        // A complex matrix with a conjugate pair but no negative-real
+        // eigenvalue has a principal logarithm.
+        const CMat rotation = {{C(0.0), C(-1.0)}, {C(1.0), C(0.0)}};
+        code.clear();
+        expect(matrixLog(rotation, X, &code),
+               "ADV-004 matrix log accepts a rotation with eigenvalues ±i");
+        if (!X.empty()) {
+            CMat E;
+            std::string ecode;
+            expect(linalg_adv::detail::matrixExp(X, E, &ecode) &&
+                       relativeDifference(E, rotation) < 1e-7,
+                   "ADV-004 exp(log(rotation)) = rotation");
+        }
+    }
+
+    // ------------------------------------------ ill-conditioned matrices
+    {
+        std::string code;
+        for (double kappa : {1e8, 1e12}) {
+            const CMat A = diag({C(1.0), C(1.0 / kappa)});
+            // QR and Schur stay accurate for a graded diagonal matrix.
+            CMat Q, R;
+            code.clear();
+            expect(complexQr(A, Q, R, &code) &&
+                       relativeDifference(multiplyC(Q, R), A) < 1e-9,
+                   "ADV-006 complex QR handles an ill-conditioned matrix");
+            CMat Qs, T;
+            code.clear();
+            expect(complexSchur(A, Qs, T, &code) &&
+                       relativeDifference(multiplyC(multiplyC(Qs, T),
+                                                   adjoint(Qs)),
+                                          A) < 1e-9,
+                   "ADV-006 Schur handles an ill-conditioned matrix");
+            // Hermitian eigenproblem and SVD expose the condition number.
+            const CMat H = diag({C(kappa), C(1.0)});
+            CVec vals;
+            CMat vecs;
+            code.clear();
+            expect(hermitianEigen(H, vals, vecs, &code) && vals.size() == 2,
+                   "ADV-006 Hermitian eigen handles condition 1e8-1e12");
+            if (vals.size() == 2) {
+                const double ratio =
+                    std::abs(vals[1].real()) / std::abs(vals[0].real());
+                expect(std::isfinite(ratio) && ratio > 0.9 / kappa,
+                       "ADV-006 Hermitian eigen preserves the tiny eigenvalue");
+            }
+            const ComplexSvd svd = complexSvd(diag({C(1.0), C(1.0 / kappa)}));
+            expect(svd.ok && std::isfinite(svd.sv[0].real() / svd.sv[1].real()),
+                   "ADV-006 SVD handles an ill-conditioned matrix");
+            // Polar decomposition still reconstructs the tiny component.
+            CMat U, P;
+            code.clear();
+            expect(polarDecomposition(A, U, P, &code) &&
+                       relativeDifference(multiplyC(U, P), A) < 1e-9,
+                   "ADV-006 polar decomposition handles an ill-conditioned matrix");
+            // LDLT, Sylvester and matrix functions at the same condition.
+            DMat L, D, Pm;
+            code.clear();
+            expect(ldltBunchKaufman({{kappa, 0.0}, {0.0, 1.0}}, L, D, Pm,
+                                    &code),
+                   "ADV-006 LDLT handles an ill-conditioned SPD matrix");
+            CMat S, Lg;
+            code.clear();
+            expect(matrixSqrt(H, S, &code) &&
+                       relativeDifference(multiplyC(S, S), H) < 1e-8,
+                   "ADV-006 matrix square root handles condition 1e12");
+            code.clear();
+            expect(matrixLog(H, Lg, &code),
+                   "ADV-006 matrix log handles condition 1e12");
+            // Regularized solvers remain finite and TSVD truncates the small
+            // singular value.
+            const CVec b = complexVector({C(1.0), C(1.0)});
+            CVec x;
+            code.clear();
+            expect(tikhonovSolve(A, b, 1e-3, x, &code) && x.size() == 2 &&
+                       std::isfinite(x[0].real()) && std::isfinite(x[1].real()),
+                   "ADV-006 Tikhonov handles an ill-conditioned matrix");
+            int rank = 0;
+            code.clear();
+            expect(tsvdSolve(A, b, 1e-6, x, rank, &code) && rank == 1,
+                   "ADV-006 TSVD truncates the ill-conditioned component");
+            // Symmetric positive definite preconditioned solve.
+            const DMat SPD = {{kappa, 0.0}, {0.0, 1.0}};
+            const DVec rhs = {kappa, 1.0};
+            const SparseSolveResult solved = sparsePreconditionedSolve(
+                SPD, rhs, "preconditioned", "auto", 1e-10, 1000);
+            expect(solved.ok && solved.x.size() == 2 &&
+                       std::isfinite(solved.x[0]) && std::isfinite(solved.x[1]) &&
+                       std::fabs(solved.x[0] - 1.0) < 1e-6 &&
+                       std::fabs(solved.x[1] - 1.0) < 1e-6,
+                   "ADV-006 preconditioned solve handles condition 1e8-1e12");
+        }
+    }
+
+    // ------------------------------------------------ topic wrappers + checks
+    {
+        const char* topics[] = {
+            "linalg_complex_hermitian", "linalg_schur_polar",
+            "linalg_generalized_eigen", "linalg_jordan",
+            "linalg_preconditioning", "linalg_krylov", "linalg_low_rank",
+            "linalg_regularization", "linalg_matrix_equations",
+            "linalg_matrix_functions"};
+        for (const char* topic : topics) {
+            const Result r = solve(topic, {});
+            expect(r.ok && r.verified && allChecksOk(r),
+                   std::string("ADV-005 topic passes its checks: ") + topic);
+            expect(!r.steps.empty(),
+                   std::string("ADV-005 topic emits steps: ") + topic);
+            expect(!r.functions.empty(),
+                   std::string("ADV-005 topic emits functions: ") + topic);
+        }
+        // Adversarial topic inputs: branch cuts and singular systems fail
+        // cleanly without emitting a fake check.
+        {
+            Result r = solve("linalg_matrix_functions",
+                             {{"matrix", "-1, 0; 0, 1"}, {"method", "log"}});
+            expect(!r.ok && r.errorCode == "linalg_matrix_log_branch_cut" &&
+                       r.checks.empty(),
+                   "ADV-005 matrix-function topic rejects the log branch cut");
+        }
+        {
+            Result r = solve("linalg_matrix_functions",
+                             {{"matrix", "4, 1; 1, 3"}, {"method", "sqrt"}});
+            expect(r.ok && r.verified && allChecksOk(r),
+                   "ADV-005 matrix-function topic certifies the square root");
+        }
+        {
+            Result r = solve("linalg_matrix_equations",
+                             {{"matrix_a", "1, 0; 0, 1"},
+                              {"matrix_b", "-1, 0; 0, -1"},
+                              {"method", "sylvester"}});
+            expect(!r.ok && r.errorCode == "linalg_sylvester_singular",
+                   "ADV-005 matrix-equation topic rejects a singular pencil");
+        }
+        {
+            Result r = solve("linalg_preconditioning",
+                             {{"matrix", "1e8, 0; 0, 1"}, {"rhs", "1; 1"}});
+            expect(r.ok && r.verified && allChecksOk(r),
+                   "ADV-005 preconditioning topic handles cond 1e8");
+        }
+    }
+}
+
 int main() {
     testSystemTheory();
     testComplexEigen();
@@ -2470,6 +3148,7 @@ int main() {
     testPhase2Regressions();
     testPhase4Regressions();
     testAdvancedLinearAlgebra();
+    testAdvancedLinearAlgebraRoadmap();
     if (failures == 0) {
         std::cout << "all linear tests passed\n";
         return 0;

@@ -964,9 +964,17 @@ int main() {
         check(r, "[[1,2];[3,4]] det", "-2",
               "CK-002 requested action accepts a raw matrix argument");
         r = eval("[[1,2],[3,4]]", "matrix");
-        expect(!flag(r, "ok") &&
-                   field(r, "diagnostic_code") == "calc.unsupported_form",
-               "CK-002 bare matrix action refuses a raw matrix");
+        check(r, "[[1,2],[3,4]] matrix", "[[1,2],[3,4]]",
+              "CK-002 explicit matrix action returns the raw matrix");
+        expect(flag(r, "closed_form") && hasRule(r, "matrix.result"),
+               "CK-002 matrix action records its proof step");
+        {
+            const Json* ir = r.get("result_ir");
+            expect(ir && field(*ir, "kind") == "list" &&
+                       ir->get("args") && ir->get("args")->isArray() &&
+                       ir->get("args")->array.size() == 2,
+                   "CK-002 matrix result_ir keeps both rows");
+        }
         r = eval("[[1,2],[3,4]]", "auto");
         expect(field(r, "diagnostic_code") == "calc.bad_expression",
                "CK-002 auto action refuses a raw matrix");
@@ -990,6 +998,13 @@ int main() {
               "CK-003 an ordinary linear system still solves");
         expect(hasRule(r, "matrix.solve_system"),
                "CK-003 linear system records its proof step");
+        {
+            const Json* ir = r.get("result_ir");
+            expect(ir && field(*ir, "kind") == "list" &&
+                       ir->get("args") && ir->get("args")->isArray() &&
+                       ir->get("args")->array.size() == 2,
+                   "CK-003 result_ir carries every solution component");
+        }
     }
 
     // ------------------------------------------------------- CK-004
@@ -1115,6 +1130,227 @@ int main() {
         expect(!flag(r, "ok") &&
                    field(r, "diagnostic_code") == "calc.unsupported_form",
                "POLY-LA-001 INT64_MIN coefficient is refused cleanly");
+    }
+
+
+    // ------------------------------------------------ ADV-LA-001: calc_kernel
+    // Advanced linear algebra actions, aliases, structured factor lists and
+    // failure codes (phases 1-4 of the advanced linear algebra roadmap).
+    {
+        struct Case {
+            const char* expression;
+            const char* rule;
+        };
+        const Case cases[] = {
+            {"hermitian_transpose([[1, i], [-i, 2]])",
+             "matrix.hermitian_transpose"},
+            {"conj_transpose([[1, 2], [3, 4]])",
+             "matrix.hermitian_transpose"},
+            {"complex_qr([[1, i], [0, 1]])", "matrix.complex_qr"},
+            {"complex_cholesky([[2, i], [-i, 2]])",
+             "matrix.complex_cholesky"},
+            {"hermitian_eigen([[2, 1], [1, 2]])", "matrix.hermitian_eigen"},
+            {"schur([[1, 2], [3, 4]])", "matrix.schur"},
+            {"polar([[1, 2], [3, 4]])", "matrix.polar"},
+            {"qz([[1, 2], [3, 4]], [[2, 0], [0, 1]])", "matrix.qz"},
+            {"generalized_eigen([[1, 2], [3, 4]], [[2, 0], [0, 1]])",
+             "matrix.generalized_eigen"},
+            {"jordan([[1, 1], [0, 1]])", "matrix.jordan"},
+            {"ldlt([[2, 1], [1, 2]])", "matrix.ldlt"},
+            {"sparse_preconditioned_solve([[4, 1], [1, 3]], [1, 2])",
+             "matrix.sparse_preconditioned_solve"},
+            {"lanczos([[4, 1], [1, 3]])", "matrix.lanczos"},
+            {"arnoldi([[1, 2], [3, 4]])", "matrix.arnoldi"},
+            {"randomized_svd([[1, 2, 3], [4, 5, 6], [7, 8, 9]], 2)",
+             "matrix.randomized_svd"},
+            {"tikhonov([[1, 0], [0, 0.01]], [1, 1], 0.1)",
+             "matrix.tikhonov"},
+            {"tsvd([[1, 0], [0, 0.01], [0, 0]], [1, 1, 0], 0.001)",
+             "matrix.tsvd"},
+            {"sylvester([[1, 2], [0, 3]], [[-2, 1], [0, -4]], "
+             "[[1, 0], [0, 1]])",
+             "matrix.sylvester"},
+            {"riccati([[-1, 1], [0, -2]], [[1, 0], [0, 1]], "
+             "[[1, 0], [0, 1]], [[1, 0], [0, 1]])",
+             "matrix.riccati"},
+            {"matrix_sqrt([[4, 0], [0, 9]])", "matrix.matrix_sqrt"},
+            {"matrix_log([[2, 0], [0, 3]])", "matrix.matrix_log"},
+        };
+        for (const auto& item : cases) {
+            Json r = eval(item.expression);
+            expect(flag(r, "ok") && flag(r, "closed_form") &&
+                       hasRule(r, item.rule),
+                   std::string("ADV-LA-001 action succeeds with step: ") +
+                       item.expression);
+            expect(field(r, "diagnostic_code").empty(),
+                   std::string("ADV-LA-001 action has no diagnostic: ") +
+                       item.expression);
+        }
+
+        // Predicates answer booleans as symbolic true/false.
+        Json herm = eval("is_hermitian([[2, i], [-i, 2]])");
+        check(herm, "is_hermitian([[2, i], [-i, 2]])", "true",
+              "ADV-LA-001 Hermitian predicate accepts a Hermitian matrix");
+        Json notHerm = eval("is_hermitian([[1, 2], [3, 4]])");
+        check(notHerm, "is_hermitian([[1, 2], [3, 4]])", "false",
+              "ADV-LA-001 Hermitian predicate rejects a non-Hermitian matrix");
+        Json unit = eval("is_unitary([[0, i], [i, 0]])");
+        check(unit, "is_unitary([[0, i], [i, 0]])", "true",
+              "ADV-LA-001 unitary predicate accepts a unitary matrix");
+        Json notUnit = eval("is_unitary([[1, 2], [3, 4]])");
+        check(notUnit, "is_unitary([[1, 2], [3, 4]])", "false",
+              "ADV-LA-001 unitary predicate rejects a non-unitary matrix");
+        expect(hasRule(herm, "matrix.is_hermitian") &&
+                   hasRule(unit, "matrix.is_unitary"),
+               "ADV-LA-001 predicate steps are recorded");
+
+        // Explicit action with bare matrix rows is accepted for raw actions.
+        Json bare = eval("1, i; -i, 2", "complex_cholesky");
+        check(bare, "1, i; -i, 2 | complex_cholesky", "[[1, 0]; [-i, 1]]",
+              "ADV-LA-001 explicit bare complex matrix action parses");
+        expect(hasRule(bare, "matrix.complex_cholesky"),
+               "ADV-LA-001 explicit action records its step");
+
+        // Structured factor IR: one list containing matrix lists, so LaTeX
+        // renders factor matrices side by side rather than one large matrix.
+        const char* factorExprs[] = {
+            "complex_qr([[1, i], [0, 1]])",
+            "hermitian_eigen([[2, 1], [1, 2]])",
+            "schur([[1, 2], [3, 4]])",
+            "polar([[1, 2], [3, 4]])",
+            "qz([[1, 2], [3, 4]], [[2, 0], [0, 1]])",
+            "generalized_eigen([[1, 2], [3, 4]], [[2, 0], [0, 1]])",
+            "jordan([[1, 1], [0, 1]])",
+            "ldlt([[2, 1], [1, 2]])",
+            "lanczos([[4, 1], [1, 3]])",
+            "randomized_svd([[1, 2, 3], [4, 5, 6], [7, 8, 9]], 2)",
+        };
+        for (const char* expression : factorExprs) {
+            Json r = eval(expression);
+            const Json* ir = r.get("result_ir");
+            const bool outerList =
+                ir && field(*ir, "kind") == "list" && ir->get("args") &&
+                ir->get("args")->isArray() && ir->get("args")->array.size() >= 2;
+            bool everyFactorMatrixList = outerList;
+            if (outerList) {
+                for (const auto& factor : ir->get("args")->array) {
+                    if (field(factor, "kind") != "list" ||
+                        !factor.get("args") || !factor.get("args")->isArray()) {
+                        everyFactorMatrixList = false;
+                        break;
+                    }
+                    for (const auto& row : factor.get("args")->array) {
+                        if (field(row, "kind") != "list") {
+                            everyFactorMatrixList = false;
+                            break;
+                        }
+                    }
+                    if (!everyFactorMatrixList) break;
+                }
+            }
+            expect(everyFactorMatrixList,
+                   std::string("ADV-LA-001 factor IR is a list of matrices: ") +
+                       expression);
+        }
+
+        // Structured factor LaTeX uses a tuple outside pmatrix.
+        const calc_kernel::IRPtr factorIr = calc_kernel::irList(
+            {calc_kernel::irList({calc_kernel::irList(
+                 {calc_kernel::irNumber("1"), calc_kernel::irNumber("0")}),
+              calc_kernel::irList({calc_kernel::irNumber("0"),
+                                   calc_kernel::irNumber("1")})}),
+             calc_kernel::irList({calc_kernel::irList(
+                                      {calc_kernel::irNumber("2"),
+                                       calc_kernel::irNumber("3")}),
+                                  calc_kernel::irList(
+                                      {calc_kernel::irNumber("4"),
+                                       calc_kernel::irNumber("5")})})});
+        const std::string factorTex = calc_kernel::irToLatex(factorIr);
+        expect(factorTex.rfind("\\left(", 0) == 0 &&
+                   factorTex.find("\\end{pmatrix},\\; \\begin{pmatrix}") !=
+                       std::string::npos,
+               "ADV-LA-001 structured factor list renders as a tuple");
+
+        // Adjoint notation and negative imaginary units render cleanly.
+        const calc_kernel::IRPtr adj = calc_kernel::irCall(
+            "hermitian_transpose", {calc_kernel::irSymbol("A")});
+        expect(calc_kernel::irToLatex(adj) == "A^{H}",
+               "ADV-LA-001 adjoint call renders as A^{H}");
+        const calc_kernel::IRPtr adjAlias = calc_kernel::irCall(
+            "conj_transpose", {calc_kernel::irSymbol("A")});
+        expect(calc_kernel::irToLatex(adjAlias) == "A^{H}",
+               "ADV-LA-001 conj_transpose renders as A^{H}");
+        Json ctrans = eval("hermitian_transpose([[1, i], [-i, 2]])");
+        expect(field(ctrans, "result_latex").find("-1 \\cdot i") ==
+                   std::string::npos,
+               "ADV-LA-001 LaTeX does not print -1 \\cdot i");
+
+        // Clean failures and domain rejections.
+        struct Failure {
+            const char* expression;
+            const char* code;
+        };
+        const Failure failures[] = {
+            {"complex_cholesky([[1, 2], [3, 4]])", "linalg_not_hermitian"},
+            {"complex_cholesky([[1, 0], [0, -1]])",
+             "linalg_not_positive_definite"},
+            {"matrix_sqrt([[-1, 0], [0, 1]])",
+             "linalg_matrix_sqrt_branch_cut"},
+            {"matrix_log([[-1, 0], [0, 1]])",
+             "linalg_matrix_log_branch_cut"},
+            {"matrix_log([[0, 0], [0, 1]])", "linalg_matrix_log_domain"},
+            {"ldlt([[1, 2], [3, 4]])", "linalg_not_symmetric"},
+            {"tikhonov([[1, 0], [0, 1]], [1], 0.1)",
+             "linalg_dimension_mismatch"},
+            {"complex_qr([[1, 2], [3]])", "linalg_ragged_matrix"},
+            {"sylvester([[1, 0], [0, 1]], [[-1, 0], [0, 1]], "
+             "[[1, 0], [0, 1]])",
+             "linalg_sylvester_singular"},
+            {"jordan([[1, 2, 3], [4, 5, 6]])", "linalg_not_square"},
+            {"lanczos([[1, 2, 3], [4, 5, 6]])", "linalg_not_square"},
+        };
+        for (const auto& item : failures) {
+            const Json r = eval(item.expression);
+            const std::string got = field(r, "diagnostic_code");
+            const bool ok = item.code[0] != '\0'
+                                ? (!flag(r, "closed_form") && got == item.code)
+                                : !flag(r, "closed_form");
+            expect(ok,
+                   std::string("ADV-LA-001 action fails cleanly: ") +
+                       item.expression + " got=" + got);
+        }
+        Json badSqrt = eval("matrix_sqrt([[-1, 0], [0, 1]])");
+        expect(field(badSqrt, "diagnostic_code") ==
+                       "linalg_matrix_sqrt_branch_cut" &&
+                   !flag(badSqrt, "closed_form"),
+               "ADV-LA-001 matrix square root rejects the negative branch");
+        Json badLog = eval("matrix_log([[-1, 0], [0, 1]])");
+        expect(field(badLog, "diagnostic_code") ==
+                       "linalg_matrix_log_branch_cut" &&
+                   !flag(badLog, "closed_form"),
+               "ADV-LA-001 matrix log rejects the negative real branch");
+        Json badLdlt = eval("ldlt([[1, 2], [3, 4]])");
+        expect(!flag(badLdlt, "closed_form") &&
+                   field(badLdlt, "diagnostic_code") == "linalg_not_symmetric",
+               "ADV-LA-001 LDLT rejects a non-symmetric matrix");
+
+        // The parser does not treat these names as session variables and the
+        // action registry resolves both canonical names and aliases.
+        calc_kernel::SessionEnv env;
+        const char* names[] = {
+            "hermitian_transpose", "conj_transpose", "is_hermitian",
+            "is_unitary", "complex_qr", "complex_cholesky", "hermitian_eigen",
+            "schur", "polar", "qz", "generalized_eigen", "jordan", "ldlt",
+            "sparse_preconditioned_solve", "lanczos", "arnoldi",
+            "randomized_svd", "tikhonov", "tsvd", "sylvester", "riccati",
+            "matrix_sqrt", "matrix_log"};
+        for (const char* name : names) env.variables[name] = "99";
+        for (const char* name : names) {
+            const std::string expr = std::string(name) + "(x)";
+            expect(calc_kernel::expandSessionEnv(expr, env) == expr,
+                   std::string("ADV-LA-001 session variable does not shadow ") +
+                       name);
+        }
     }
 
     std::cout << (checks - failures) << "/" << checks << " checks passed\n";

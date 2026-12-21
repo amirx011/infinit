@@ -8,7 +8,7 @@ import '../../../shared/widgets/widgets.dart';
 /// The linear-algebra section home.
 ///
 /// The section is large enough that a single workbench is a poor landing page:
-/// this map shows the ten shelves, how many workbenches each holds, and the
+/// this map shows the eleven shelves, how many workbenches each holds, and the
 /// article shelf, so the reader picks a chapter instead of scrolling a drawer.
 class LinearAlgebraPage extends StatelessWidget {
   const LinearAlgebraPage({
@@ -41,8 +41,16 @@ class LinearAlgebraPage extends StatelessWidget {
         _Entry(131, 'topic.linalg_span.title', Icons.blur_on_rounded),
         _Entry(132, 'topic.linalg_independence.title', Icons.rule_rounded),
         _Entry(133, 'topic.linalg_basis.title', Icons.account_tree_rounded),
-        _Entry(134, 'topic.linalg_coordinates.title', Icons.my_location_rounded),
-        _Entry(135, 'topic.linalg_change_basis.title', Icons.swap_horiz_rounded),
+        _Entry(
+          134,
+          'topic.linalg_coordinates.title',
+          Icons.my_location_rounded,
+        ),
+        _Entry(
+          135,
+          'topic.linalg_change_basis.title',
+          Icons.swap_horiz_rounded,
+        ),
         _Entry(136, 'topic.linalg_subspace.title', Icons.checklist_rounded),
         _Entry(144, 'topic.linalg_graph.title', Icons.hub_rounded),
       ],
@@ -86,7 +94,11 @@ class LinearAlgebraPage extends StatelessWidget {
           Icons.filter_center_focus_rounded,
         ),
         _Entry(142, 'topic.linalg_power.title', Icons.bolt_rounded),
-        _Entry(146, 'topic.linalg_similarity.title', Icons.compare_arrows_rounded),
+        _Entry(
+          146,
+          'topic.linalg_similarity.title',
+          Icons.compare_arrows_rounded,
+        ),
         _Entry(147, 'topic.linalg_matrix_exp.title', Icons.timeline_rounded),
         _Entry(156, 'topic.linalg_symmetric.title', Icons.balance_rounded),
       ],
@@ -113,11 +125,7 @@ class LinearAlgebraPage extends StatelessWidget {
           'topic.linalg_power_iteration.title',
           Icons.trending_up_rounded,
         ),
-        _Entry(
-          152,
-          'topic.linalg_qr_algorithm.title',
-          Icons.qr_code_2_rounded,
-        ),
+        _Entry(152, 'topic.linalg_qr_algorithm.title', Icons.qr_code_2_rounded),
         _Entry(153, 'topic.linalg_iterative.title', Icons.sync_rounded),
       ],
     ),
@@ -135,7 +143,11 @@ class LinearAlgebraPage extends StatelessWidget {
       entries: [
         _Entry(275, 'topic.linalg_matrix_add.title', Icons.add_box_rounded),
         _Entry(276, 'topic.linalg_matrix_scalar.title', Icons.exposure_rounded),
-        _Entry(277, 'topic.linalg_matrix_multiply.title', Icons.grid_view_rounded),
+        _Entry(
+          277,
+          'topic.linalg_matrix_multiply.title',
+          Icons.grid_view_rounded,
+        ),
         _Entry(278, 'topic.linalg_transpose.title', Icons.flip_rounded),
         _Entry(279, 'topic.linalg_trace.title', Icons.drag_handle_rounded),
         _Entry(280, 'topic.linalg_rref.title', Icons.table_chart_rounded),
@@ -146,7 +158,11 @@ class LinearAlgebraPage extends StatelessWidget {
       icon: Icons.straighten_rounded,
       titleKey: 'nav.group.linalg.dense_numeric',
       entries: [
-        _Entry(282, 'topic.linalg_numeric_solve.title', Icons.calculate_rounded),
+        _Entry(
+          282,
+          'topic.linalg_numeric_solve.title',
+          Icons.calculate_rounded,
+        ),
         _Entry(283, 'topic.linalg_numeric_inverse.title', Icons.flip_rounded),
         _Entry(284, 'topic.linalg_numeric_lu.title', Icons.call_split_rounded),
         _Entry(285, 'topic.linalg_numeric_qr.title', Icons.qr_code_2_rounded),
@@ -162,7 +178,11 @@ class LinearAlgebraPage extends StatelessWidget {
           'topic.linalg_numeric_least_squares.title',
           Icons.show_chart_rounded,
         ),
-        _Entry(290, 'topic.linalg_numeric_norm.title', Icons.straighten_rounded),
+        _Entry(
+          290,
+          'topic.linalg_numeric_norm.title',
+          Icons.straighten_rounded,
+        ),
       ],
     ),
     _Shelf(
@@ -170,7 +190,47 @@ class LinearAlgebraPage extends StatelessWidget {
       titleKey: 'nav.group.linalg.sparse',
       entries: [
         _Entry(291, 'topic.linalg_sparse_solve.title', Icons.sync_rounded),
-        _Entry(292, 'topic.linalg_sparse_power.title', Icons.trending_up_rounded),
+        _Entry(
+          292,
+          'topic.linalg_sparse_power.title',
+          Icons.trending_up_rounded,
+        ),
+      ],
+    ),
+    _Shelf(
+      icon: Icons.blur_on_rounded,
+      titleKey: 'nav.group.linalg.advanced',
+      entries: [
+        _Entry(
+          293,
+          'topic.linalg_complex_hermitian.title',
+          Icons.blur_on_rounded,
+        ),
+        _Entry(294, 'topic.linalg_schur_polar.title', Icons.grid_on_rounded),
+        _Entry(
+          295,
+          'topic.linalg_generalized_eigen.title',
+          Icons.auto_graph_rounded,
+        ),
+        _Entry(296, 'topic.linalg_jordan.title', Icons.compare_arrows_rounded),
+        _Entry(297, 'topic.linalg_preconditioning.title', Icons.tune_rounded),
+        _Entry(298, 'topic.linalg_krylov.title', Icons.trending_up_rounded),
+        _Entry(299, 'topic.linalg_low_rank.title', Icons.compress_rounded),
+        _Entry(
+          300,
+          'topic.linalg_regularization.title',
+          Icons.show_chart_rounded,
+        ),
+        _Entry(
+          301,
+          'topic.linalg_matrix_equations.title',
+          Icons.functions_rounded,
+        ),
+        _Entry(
+          302,
+          'topic.linalg_matrix_functions.title',
+          Icons.timeline_rounded,
+        ),
       ],
     ),
   ];
@@ -223,11 +283,7 @@ class LinearAlgebraPage extends StatelessWidget {
                 children: [
                   for (var i = 0; i < shelves.length; i++) ...[
                     if (i > 0) const SizedBox(height: 16),
-                    _ShelfCard(
-                      shelf: shelves[i],
-                      l10n: l10n,
-                      onOpen: onOpen,
-                    ),
+                    _ShelfCard(shelf: shelves[i], l10n: l10n, onOpen: onOpen),
                   ],
                 ],
               );
@@ -328,10 +384,8 @@ class _ShelfCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   l10n.t(shelf.titleKey),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -386,7 +440,9 @@ class _EntryRow extends StatelessWidget {
                     : l10n.t('ui.add_to_favorites'),
                 onPressed: () => settings.toggleModuleFavorite(entry.page),
                 icon: Icon(
-                  saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                  saved
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
                   size: 17,
                   color: saved ? c.accent : c.muted,
                 ),

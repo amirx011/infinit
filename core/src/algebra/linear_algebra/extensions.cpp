@@ -285,7 +285,14 @@ Result linalgFft(const TopicRequest& req) {
             inverseOk = false;
     addCheck(r, "check.inverse_dft_reconstructs_the_signal", inverseOk, "", "",
              "F^{-1} F x = x");
-    addStep(r, "step.title.numeric_value", Sym("x = " + tupleText(signal)),
+    std::string backText;
+    for (int i = 0; i < n; ++i) {
+        if (i) backText += ",   ";
+        backText += "x_" + std::to_string(i + 1) + " = " +
+                    complexText(back[i].real(), back[i].imag());
+    }
+    addStep(r, "step.title.numeric_value",
+            Sym("F^{-1}(F(x)) = (" + backText + ")"),
             "step.note.the_numeric_value_is_an_approximation");
 
     r.solution = Sym(spectrum);
@@ -323,6 +330,8 @@ Result linalgSimilarity(const TopicRequest& req) {
         failCode(r, "linalg_singular_matrix");
         return r;
     }
+    if (inv.symbolic)
+        r.assumptions.push_back("assumption.generic_symbolic_pivots");
     addStep(r, "step.title.invert_the_matrix",
             Sym("P^{-1} = " + matText(inv.value)),
             "step.note.the_inverse_is_read_off_the_right_half");
@@ -516,7 +525,10 @@ Result linalgMatrixExp(const TopicRequest& req) {
                             break;
                         }
                     }
-                    if (partner == m) continue;
+                    if (partner == m) {
+                        failCode(r, "linalg_eigenvalues_unavailable");
+                        return r;
+                    }
                     used[partner] = true;
                     std::complex<double> ck2 =
                         d.cP[i][partner] * d.cPinv[partner][j];

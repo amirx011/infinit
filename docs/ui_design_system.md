@@ -290,7 +290,7 @@ in the workbench rather than stealing keys from every page.
   `Flexible`, never in an unbounded `Row`.
 - Directional icons use `MirrorIcon`; mathematical arrows do not.
 - User-facing text lives in `assets/i18n/<language>.json`. A missing key must
-  be on the complete list in `reports/i18n_gaps.md`; the parity test enforces
+  be on the complete list in `docs/i18n_gaps.md`; the parity test enforces
   both directions.
 - Persian numerals apply to counts and preference labels through `L10n.n`,
   never to formulas or input.
