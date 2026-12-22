@@ -3,7 +3,6 @@
 // can land last and resurrect a setting the reader already changed.
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
@@ -37,7 +36,7 @@ void main() {
     final persistence = _OrderedPersistence();
     final settings = AppSettings(persistence: persistence);
 
-    final first = settings.setThemeMode(ThemeMode.light);
+    final first = settings.setPalette('frost');
     final second = settings.setShowGraphs(false);
 
     // Nothing may reach storage until the microtask that starts the chain; the
@@ -52,6 +51,6 @@ void main() {
 
     expect(persistence.completed, [0, 1]);
     expect(persistence.writes.last['show_graphs'], 'false');
-    expect(persistence.writes.last['theme'], 'light');
+    expect(persistence.writes.last['palette'], 'frost');
   });
 }

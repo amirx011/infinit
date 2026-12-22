@@ -89,11 +89,12 @@ void main() {
         'library_favorites':
             '[{"page": 5, "input": "x^2", "answer": "2x", "at": 1}, 7, '
             '{"page": "bad"}]',
-        'theme': 'light',
+        'palette': 'frost',
       });
       final settings = await _settings(persistence);
       expect(settings.favorites.single.input, 'x^2');
-      expect(settings.themeMode, ThemeMode.light);
+      expect(settings.palette, 'frost');
+      expect(settings.isDark, isFalse);
     });
 
     test('reset clears the library', () async {
@@ -179,7 +180,9 @@ void main() {
 
   testWidgets('a bookmark can be removed from the home screen', (tester) async {
     final settings = await _settings();
-    await settings.toggleFavorite(_entry(page: 12, input: 'x^2', answer: 'x = 0'));
+    await settings.toggleFavorite(
+      _entry(page: 12, input: 'x^2', answer: 'x = 0'),
+    );
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 

@@ -45,11 +45,13 @@ needs 4.5:1):
 | accent on page | 4.8:1 | 5.5:1 |
 
 There are six named palettes: four dark (`indigo`, `rose`, `catppuccin`,
-`emerald`) and two light (`paper`, `frost`). Each palette owns its native
-surface hierarchy, text tokens and accents. Rendering a palette in the
-opposite light/dark mode keeps the base surfaces and only tints them with the
-palette accent, and high-contrast mode overrides both; every combination is
-checked for WCAG contrast in `contrast_test.dart`.
+`emerald`) and two light (`paper`, `frost`). A palette is the single appearance
+choice: its native brightness decides whether the app renders light or dark
+surfaces, and there is no separate light/dark/system selector. Each palette
+owns its native surface hierarchy, text tokens and accents; `indigo` keeps the
+Cursor Charcoal dark surfaces. High-contrast mode still overrides both, and
+every palette/mode combination is checked for WCAG contrast in
+`contrast_test.dart`.
 
 ## 3. Spacing
 

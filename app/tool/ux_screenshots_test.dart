@@ -31,7 +31,7 @@ Future<AppSettings> _settings({
   final settings = AppSettings(persistence: MemorySettingsPersistence());
   await settings.load();
   await settings.setLocale(locale);
-  await settings.setThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
+  await settings.setPalette(dark ? 'indigo' : 'frost');
   await settings.setTextScale(textScale);
   await settings.setStartPage(startPage);
   return settings;

@@ -407,8 +407,6 @@ class _AppDrawer extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
               child: Column(
                 children: [
-                  _ThemeSwitch(l10n: l10n, settings: settings),
-                  const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
@@ -459,88 +457,6 @@ class _AppDrawer extends StatelessWidget {
       label: l10n.t(labelKey),
       selected: _at(page),
       onTap: () => onSelected(page),
-    );
-  }
-}
-
-/// Theme is the setting people change most, so it sits in the drawer footer as
-/// three explicit choices instead of a menu that hides the current one.
-class _ThemeSwitch extends StatelessWidget {
-  const _ThemeSwitch({required this.l10n, required this.settings});
-
-  final L10n l10n;
-  final AppSettings settings;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final options = <(ThemeMode, IconData, String)>[
-      (ThemeMode.light, Icons.light_mode_outlined, l10n.t('ui.light')),
-      (ThemeMode.dark, Icons.dark_mode_outlined, l10n.t('ui.dark')),
-      (ThemeMode.system, Icons.brightness_auto_outlined, l10n.t('ui.system')),
-    ];
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: c.cardAlt,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: c.line),
-      ),
-      child: Row(
-        children: [
-          for (final option in options)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: settings.themeMode == option.$1,
-                label: option.$3,
-                child: Material(
-                  color: settings.themeMode == option.$1
-                      ? c.card
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                  child: InkWell(
-                    onTap: () => settings.setThemeMode(option.$1),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            option.$2,
-                            size: 16,
-                            color: settings.themeMode == option.$1
-                                ? c.accent
-                                : c.muted,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              option.$3,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'Vazirmatn',
-                                fontSize: 12,
-                                fontWeight: settings.themeMode == option.$1
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: settings.themeMode == option.$1
-                                    ? c.text
-                                    : c.muted,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

@@ -60,7 +60,10 @@ void main() {
     expect(find.text('Recognition'), findsNothing);
     expect(find.text('About'), findsNothing);
     expect(find.text('Template scanner'), findsNothing);
-    expect(find.textContaining('Reads handwriting and photos offline'), findsNothing);
+    expect(
+      find.textContaining('Reads handwriting and photos offline'),
+      findsNothing,
+    );
   });
 
   test('every preference survives a restart', () async {
@@ -68,7 +71,6 @@ void main() {
     final first = AppSettings(persistence: store);
     await first.load();
 
-    await first.setThemeMode(ThemeMode.dark);
     await first.setPalette('emerald');
     await first.setLocale(const Locale('fa'));
     await first.setTextScale(1.25);
@@ -83,8 +85,8 @@ void main() {
     final second = AppSettings(persistence: store);
     await second.load();
 
-    expect(second.themeMode, ThemeMode.dark);
     expect(second.palette, 'emerald');
+    expect(second.isDark, isTrue);
     expect(second.locale.languageCode, 'fa');
     expect(second.textScale, 1.25);
     expect(second.showSteps, isFalse);

@@ -6,12 +6,12 @@ English, but they lag in two ways, both measured by
 `python/tests/test_i18n_guard.py`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 2,029 such keys today (8,116 strings over four
+   English value. There are 2,055 such keys today (8,220 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
    catalogues translate the main UI, but 1,974 to 2,021 sentences each are
    byte-for-byte English: solver steps, theorem statements, check descriptions
-   and many field descriptions. That is 7,997 strings in total, recorded per
+   and many field descriptions. That is 7,964 strings in total, recorded per
    language in `i18n_english_fallback_baseline.txt`.
 
 Nothing is broken by (2): the sentence is correct English and the interface
@@ -21,7 +21,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (6,122 keys).
+- `en.json` — source language (6,114 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English labels on purpose: the proper noun `LaTeX` and
   the solver names `BiCGSTAB` and `GMRES`.
@@ -30,10 +30,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 4,067 | 2,055 | 2,010 |
-| `es` | 4,067 | 2,055 | 1,984 |
-| `fr` | 4,067 | 2,055 | 2,017 |
-| `ru` | 4,067 | 2,055 | 1,970 |
+| `de` | 4,059 | 2,055 | 2,005 |
+| `es` | 4,059 | 2,055 | 1,980 |
+| `fr` | 4,059 | 2,055 | 2,013 |
+| `ru` | 4,059 | 2,055 | 1,966 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,

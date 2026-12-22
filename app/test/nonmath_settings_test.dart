@@ -11,9 +11,7 @@ import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/models/library.dart';
 
 Future<AppSettings> _load([Map<String, String>? initial]) async {
-  final settings = AppSettings(
-    persistence: MemorySettingsPersistence(initial),
-  );
+  final settings = AppSettings(persistence: MemorySettingsPersistence(initial));
   await settings.load();
   return settings;
 }
@@ -33,8 +31,8 @@ void main() {
   });
 
   group('defaults', () {
-    test('theme starts dark', () async {
-      expect((await _load()).themeMode, ThemeMode.dark);
+    test('isDark starts true with the indigo default', () async {
+      expect((await _load()).isDark, isTrue);
     });
     test('locale starts as the build default', () async {
       expect((await _load()).locale, const Locale('en'));
@@ -108,9 +106,10 @@ void main() {
       expect((await _load()).isPersian, isFalse);
       expect((await _load({'locale': 'fa'})).isPersian, isTrue);
     });
-    test('isDark follows the loaded theme', () async {
+    test('isDark follows the selected palette', () async {
       expect((await _load()).isDark, isTrue);
-      expect((await _load({'theme': 'light'})).isDark, isFalse);
+      expect((await _load({'palette': 'frost'})).isDark, isFalse);
+      expect((await _load({'palette': 'rose'})).isDark, isTrue);
     });
     test('resumePage uses start page without restore', () async {
       final settings = await _load({'start_page': '7', 'last_page': '12'});
@@ -127,17 +126,11 @@ void main() {
   });
 
   group('loading persisted values', () {
-    test('reads a light theme', () async {
-      expect((await _load({'theme': 'light'})).themeMode, ThemeMode.light);
-    });
-    test('reads a system theme', () async {
-      expect((await _load({'theme': 'system'})).themeMode, ThemeMode.system);
-    });
-    test('reads a dark theme', () async {
-      expect((await _load({'theme': 'dark'})).themeMode, ThemeMode.dark);
-    });
-    test('an unknown theme falls back to dark', () async {
-      expect((await _load({'theme': 'neon'})).themeMode, ThemeMode.dark);
+    test('ignores a retired stored theme and uses the palette', () async {
+      expect((await _load({'theme': 'light'})).isDark, isTrue);
+      final light = await _load({'theme': 'dark', 'palette': 'frost'});
+      expect(light.palette, 'frost');
+      expect(light.isDark, isFalse);
     });
 
     test('reads a supported locale', () async {
@@ -336,36 +329,13 @@ void main() {
     test('a failing persistence load keeps defaults', () async {
       final settings = AppSettings(persistence: _ThrowingPersistence());
       await settings.load();
-      expect(settings.themeMode, ThemeMode.dark);
+      expect(settings.palette, 'indigo');
+      expect(settings.isDark, isTrue);
       expect(settings.loaded, isTrue);
     });
   });
 
   group('mutations', () {
-    test('setThemeMode switches and persists', () async {
-      final store = MemorySettingsPersistence();
-      final settings = AppSettings(persistence: store);
-      await settings.load();
-      await settings.setThemeMode(ThemeMode.light);
-      expect(settings.themeMode, ThemeMode.light);
-      expect((await store.load())['theme'], 'light');
-    });
-    test('setThemeMode with the same value is a no-op', () async {
-      final settings = await _load();
-      var notified = 0;
-      settings.addListener(() => notified++);
-      await settings.setThemeMode(ThemeMode.dark);
-      expect(notified, 0);
-    });
-    test('toggleTheme alternates dark and light', () async {
-      final settings = await _load();
-      settings.toggleTheme();
-      expect(settings.themeMode, ThemeMode.light);
-      await Future<void>.delayed(Duration.zero);
-      settings.toggleTheme();
-      expect(settings.themeMode, ThemeMode.dark);
-      await Future<void>.delayed(Duration.zero);
-    });
     test('setLocale stores a supported language', () async {
       final settings = await _load();
       await settings.setLocale(const Locale('fa'));
@@ -407,23 +377,23 @@ void main() {
       settings.addListener(() => notified++);
       await settings.setPalette('rose');
       expect(settings.palette, 'rose');
-      expect(settings.themeMode, ThemeMode.dark);
+      expect(settings.isDark, isTrue);
       expect(notified, 1);
     });
-    test('setPalette applies a light palette with light mode', () async {
+    test('setPalette applies a light palette with light surfaces', () async {
       final settings = await _load();
       await settings.setPalette('paper');
       expect(settings.palette, 'paper');
-      expect(settings.themeMode, ThemeMode.light);
+      expect(settings.isDark, isFalse);
       await settings.setPalette('frost');
       expect(settings.palette, 'frost');
-      expect(settings.themeMode, ThemeMode.light);
+      expect(settings.isDark, isFalse);
     });
     test('setPalette maps an unknown palette to indigo', () async {
       final settings = await _load({'palette': 'rose'});
       await settings.setPalette('unknown');
       expect(settings.palette, 'indigo');
-      expect(settings.themeMode, ThemeMode.dark);
+      expect(settings.isDark, isTrue);
     });
     test('setPalette with the same palette is a no-op', () async {
       final settings = await _load();
@@ -433,32 +403,32 @@ void main() {
       expect(notified, 0);
     });
     test(
-      'setPalette restores the native mode of the selected palette',
+      'choosing a palette swaps between light and dark appearance',
       () async {
         final settings = await _load();
-        await settings.setThemeMode(ThemeMode.light);
-        await settings.setPalette('indigo');
-        expect(settings.themeMode, ThemeMode.dark);
-        await settings.setThemeMode(ThemeMode.dark);
-        await settings.setPalette('indigo');
-        expect(settings.themeMode, ThemeMode.dark);
+        await settings.setPalette('paper');
+        expect(settings.isDark, isFalse);
+        await settings.setPalette('emerald');
+        expect(settings.isDark, isTrue);
+        await settings.setPalette('frost');
+        expect(settings.isDark, isFalse);
       },
     );
     test('legacy palette ids migrate to their successors', () async {
       final ocean = await _load({'palette': 'ocean'});
       expect(ocean.palette, 'frost');
-      expect(ocean.themeMode, ThemeMode.light);
+      expect(ocean.isDark, isFalse);
       final amber = await _load({'palette': 'amber'});
       expect(amber.palette, 'paper');
-      expect(amber.themeMode, ThemeMode.light);
+      expect(amber.isDark, isFalse);
       final graphite = await _load({'palette': 'graphite'});
       expect(graphite.palette, 'indigo');
-      expect(graphite.themeMode, ThemeMode.dark);
+      expect(graphite.isDark, isTrue);
     });
-    test('an explicit stored theme survives a palette migration', () async {
+    test('a retired stored theme does not override the palette', () async {
       final settings = await _load({'palette': 'ocean', 'theme': 'dark'});
       expect(settings.palette, 'frost');
-      expect(settings.themeMode, ThemeMode.dark);
+      expect(settings.isDark, isFalse);
     });
     test('setDecimalPlaces accepts 2, 4 and 6', () async {
       final settings = await _load();
@@ -558,7 +528,6 @@ void main() {
       final first = AppSettings(persistence: store);
       await first.load();
       await first.setPalette('emerald');
-      await first.setThemeMode(ThemeMode.light);
       await first.setLocale(const Locale('fa'));
       await first.setTextScale(1.12);
       await first.setHighContrast(true);
@@ -580,7 +549,8 @@ void main() {
 
       final second = AppSettings(persistence: store);
       await second.load();
-      expect(second.themeMode, ThemeMode.light);
+      expect(second.palette, 'emerald');
+      expect(second.isDark, isTrue);
       expect(second.locale, const Locale('fa'));
       expect(second.textScale, 1.12);
       expect(second.palette, 'emerald');
@@ -612,7 +582,7 @@ void main() {
         'llm_threads': '8',
       });
       await settings.resetDefaults();
-      expect(settings.themeMode, ThemeMode.dark);
+      expect(settings.isDark, isTrue);
       expect(settings.locale, const Locale('en'));
       expect(settings.palette, 'indigo');
       expect(settings.textScale, 1.0);
@@ -628,7 +598,7 @@ void main() {
       await settings.resetDefaults();
       final stored = await store.load();
       expect(stored['palette'], 'indigo');
-      expect(stored['theme'], 'dark');
+      expect(stored.containsKey('theme'), isFalse);
       expect(stored['locale'], 'en');
     });
     test('rapid writes leave the newest preferences on disk', () async {
@@ -647,7 +617,7 @@ void main() {
       final settings = AppSettings(persistence: store);
       await settings.load();
       await settings.setPalette('rose');
-      await settings.setThemeMode(ThemeMode.light);
+      await settings.setTextScale(1.12);
       expect(settings.palette, 'rose');
       expect(store.saved, isNotEmpty);
     });
@@ -667,12 +637,15 @@ void main() {
       await settings.toggleFavorite(item);
       expect(settings.isFavorite(item), isFalse);
     });
-    test('the same input in another workbench is a separate bookmark', () async {
-      final settings = await _load();
-      await settings.toggleFavorite(_entry(page: 5, input: 'x^2'));
-      await settings.toggleFavorite(_entry(page: 6, input: 'x^2'));
-      expect(settings.favorites.length, 2);
-    });
+    test(
+      'the same input in another workbench is a separate bookmark',
+      () async {
+        final settings = await _load();
+        await settings.toggleFavorite(_entry(page: 5, input: 'x^2'));
+        await settings.toggleFavorite(_entry(page: 6, input: 'x^2'));
+        expect(settings.favorites.length, 2);
+      },
+    );
     test('new bookmarks are placed first', () async {
       final settings = await _load();
       await settings.toggleFavorite(_entry(input: 'a', at: 1));
@@ -810,10 +783,7 @@ void main() {
     });
     test('module favorites getter is unmodifiable', () async {
       final settings = await _load();
-      expect(
-        () => settings.moduleFavorites.add(1),
-        throwsUnsupportedError,
-      );
+      expect(() => settings.moduleFavorites.add(1), throwsUnsupportedError);
     });
   });
 

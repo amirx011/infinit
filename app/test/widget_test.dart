@@ -114,9 +114,9 @@ void main() {
     I18n.instance = await I18n.load();
   });
 
-  testWidgets('defaults to dark mode and English', (tester) async {
+  testWidgets('defaults to the indigo palette and English', (tester) async {
     final settings = await _settings();
-    expect(settings.themeMode, ThemeMode.dark);
+    expect(settings.isDark, isTrue);
     expect(settings.locale.languageCode, 'en');
     expect(settings.palette, 'indigo');
 
@@ -999,25 +999,50 @@ void main() {
     await _awaitEngine(tester, find.byKey(const ValueKey('multi-curve-ready')));
   });
 
-  testWidgets('opens settings and switches theme', (tester) async {
+  testWidgets('settings uses the palette instead of a theme switch', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.settings_rounded).first);
+    await tester.tap(find.byIcon(Icons.menu_rounded).first);
     await tester.pumpAndSettle();
+    final drawer = find.byType(Drawer);
+    expect(drawer, findsOneWidget);
+    for (final retired in const ['System', 'Light', 'Dark']) {
+      expect(
+        find.descendant(of: drawer, matching: find.text(retired)),
+        findsNothing,
+      );
+    }
+    final settingsItem = find.descendant(
+      of: drawer,
+      matching: find.text('Settings'),
+    );
+    await tester.ensureVisible(settingsItem);
+    await tester.pumpAndSettle();
+    await tester.tap(settingsItem);
+    await tester.pumpAndSettle();
+
     expect(find.text('Settings'), findsWidgets);
     expect(find.text('Appearance'), findsWidgets);
     expect(find.text('Language'), findsOneWidget);
-    expect(find.text('System'), findsOneWidget);
+    for (final retired in const ['System mode', 'Light mode', 'Dark mode']) {
+      expect(find.text(retired), findsNothing);
+    }
 
-    await tester.tap(find.text('Light'));
+    final dropdown = find.byKey(const ValueKey('palette-indigo'));
+    await tester.ensureVisible(dropdown);
     await tester.pumpAndSettle();
-    expect(settings.themeMode, ThemeMode.light);
-
-    await tester.tap(find.text('System'));
+    await tester.tap(dropdown);
     await tester.pumpAndSettle();
-    expect(settings.themeMode, ThemeMode.system);
+    await tester.tap(find.byKey(const ValueKey('palette-option-frost')).last);
+    await tester.pumpAndSettle();
+    expect(settings.palette, 'frost');
+    expect(settings.isDark, isFalse);
   });
 
   test('desktop mode is stored with the other preferences', () async {
@@ -1590,9 +1615,7 @@ void main() {
     expect(context.colors.accent, OdePalette.indigo.darkAccent);
   });
 
-  testWidgets('changes the colour palette and mode from settings', (
-    tester,
-  ) async {
+  testWidgets('changes the colour palette from settings', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
@@ -1604,7 +1627,7 @@ void main() {
     expect(find.text('Color palette'), findsOneWidget);
     expect(find.text('Indigo'), findsOneWidget);
     expect(settings.palette, 'indigo');
-    expect(settings.themeMode, ThemeMode.dark);
+    expect(settings.isDark, isTrue);
 
     final dropdown = find.byKey(const ValueKey('palette-indigo'));
     await tester.ensureVisible(dropdown);
@@ -1632,16 +1655,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('palette-option-frost')).last);
     await tester.pumpAndSettle();
     expect(settings.palette, 'frost');
-    expect(settings.themeMode, ThemeMode.light);
+    expect(settings.isDark, isFalse);
     expect(find.text('Frost'), findsOneWidget);
 
-    // A dark palette switches the mode back to dark.
+    // A dark palette returns the app to dark surfaces.
     await tester.tap(find.byKey(const ValueKey('palette-frost')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('palette-option-emerald')).last);
     await tester.pumpAndSettle();
     expect(settings.palette, 'emerald');
-    expect(settings.themeMode, ThemeMode.dark);
+    expect(settings.isDark, isTrue);
   });
 
   testWidgets('searches modules from the command palette', (tester) async {

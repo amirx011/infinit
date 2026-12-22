@@ -77,7 +77,8 @@ Future<void> loadUxFonts() async {
   // flutter_math reads KaTeX fonts from the pub cache under its package name.
   // Linux keeps the cache under $HOME/.pub-cache; Windows keeps it under
   // %LOCALAPPDATA%\Pub\Cache, and PUB_CACHE overrides both.
-  final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+  final home =
+      Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
   final pubCacheRoots = <String>[
     if (Platform.environment['PUB_CACHE'] case final custom?)
       '$custom/hosted/pub.dev',
@@ -99,7 +100,10 @@ Future<void> loadUxFonts() async {
       .whereType<Directory>()
       .where(
         (dir) =>
-            dir.path.split(Platform.pathSeparator).last.startsWith('flutter_math_fork-') ||
+            dir.path
+                .split(Platform.pathSeparator)
+                .last
+                .startsWith('flutter_math_fork-') ||
             dir.path.split('/').last.startsWith('flutter_math_fork-'),
       )
       .toList();
@@ -128,7 +132,7 @@ Future<AppSettings> uxSettings({
   final settings = AppSettings(persistence: MemorySettingsPersistence());
   await settings.load();
   await settings.setLocale(locale);
-  await settings.setThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
+  await settings.setPalette(dark ? 'indigo' : 'frost');
   await settings.setTextScale(textScale);
   await settings.setStartPage(startPage);
   return settings;

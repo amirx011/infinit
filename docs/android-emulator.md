@@ -74,6 +74,5 @@ There should be exactly one `ir.infinit` entry.
   closed form)
 - Higher-order solution graph and the `f` / `f'` derivative graph
 - Turning **Graphs** off removes the plot, turning it back on restores it
-- Choosing a palette in the settings dropdown applies its surfaces and native
-  light/dark mode, keeps the session alive and leaves the launcher icon
-  unchanged
+- Choosing a palette in the settings dropdown applies its native light or dark
+  surfaces, keeps the session alive and leaves the launcher icon unchanged

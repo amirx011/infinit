@@ -200,8 +200,6 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  _QuickPreferences(settings: s, l10n: l),
                 ],
               ),
             ),
@@ -222,10 +220,6 @@ class _SettingsPageState extends State<SettingsPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _themeMode(context, s, l),
-                          const SizedBox(height: 20),
-                          Divider(color: c.line, height: 1),
-                          const SizedBox(height: 18),
                           _accent(context, s, l),
                           const SizedBox(height: 14),
                           _SwitchRow(
@@ -375,53 +369,6 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _themeMode(BuildContext context, AppSettings s, L10n l) {
-    final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _OptionGrid(
-          children: [
-            _OptionTile(
-              icon: Icons.brightness_auto_rounded,
-              label: l.t('ui.system_mode'),
-              subtitle: l.t('ui.follow_the_os'),
-              selected: s.themeMode == ThemeMode.system,
-              onTap: () => s.setThemeMode(ThemeMode.system),
-            ),
-            _OptionTile(
-              icon: Icons.light_mode_rounded,
-              label: l.t('ui.light_mode'),
-              subtitle: l.t('ui.bright_surfaces'),
-              selected: s.themeMode == ThemeMode.light,
-              onTap: () => s.setThemeMode(ThemeMode.light),
-            ),
-            _OptionTile(
-              icon: Icons.dark_mode_rounded,
-              label: l.t('ui.dark_mode'),
-              subtitle: l.t('ui.low_light_workspace'),
-              selected: s.themeMode == ThemeMode.dark,
-              onTap: () => s.setThemeMode(ThemeMode.dark),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Icon(Icons.info_outline_rounded, size: 15, color: c.muted),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                l.t('ui.system_follows_the_desktop_or_device_appearance'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 
@@ -1089,131 +1036,6 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 }
 
-class _QuickPreferences extends StatelessWidget {
-  const _QuickPreferences({required this.settings, required this.l10n});
-
-  final AppSettings settings;
-  final L10n l10n;
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          _QuickGroup(
-            icon: Icons.brightness_6_outlined,
-            children: [
-              _QuickChip(
-                label: l10n.t('ui.system'),
-                selected: settings.themeMode == ThemeMode.system,
-                onTap: () => settings.setThemeMode(ThemeMode.system),
-              ),
-              _QuickChip(
-                label: l10n.t('ui.light'),
-                selected: settings.themeMode == ThemeMode.light,
-                onTap: () => settings.setThemeMode(ThemeMode.light),
-              ),
-              _QuickChip(
-                label: l10n.t('ui.dark'),
-                selected: settings.themeMode == ThemeMode.dark,
-                onTap: () => settings.setThemeMode(ThemeMode.dark),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickGroup extends StatelessWidget {
-  const _QuickGroup({required this.icon, required this.children});
-
-  final IconData icon;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(9, 3, 3, 3),
-      decoration: BoxDecoration(
-        color: c.cardAlt,
-        borderRadius: BorderRadius.circular(100),
-        border: Border.all(color: c.line),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: c.muted),
-          const SizedBox(width: 7),
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            children[i],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickChip extends StatelessWidget {
-  const _QuickChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(100),
-          child: AnimatedContainer(
-            duration: OdeMotion.of(context, const Duration(milliseconds: 160)),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: selected
-                  ? c.accent.withValues(alpha: 0.10)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(100),
-              border: Border.all(
-                color: selected ? c.accent.withValues(alpha: 0.55) : c.line,
-                width: selected ? 1.3 : 1,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: 'Vazirmatn',
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    color: c.text,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({
     required this.icon,
@@ -1615,10 +1437,13 @@ class _SwitchRow extends StatelessWidget {
               ],
             ),
           ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeThumbColor: c.accent,
+          Semantics(
+            label: title,
+            child: Switch(
+              value: value,
+              onChanged: onChanged,
+              activeThumbColor: c.accent,
+            ),
           ),
         ],
       ),

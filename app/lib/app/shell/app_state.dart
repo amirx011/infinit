@@ -50,7 +50,6 @@ class AppSettings extends ChangeNotifier {
   AppSettings({SettingsPersistence? persistence})
     : _persistence = persistence ?? PlatformSettingsPersistence();
 
-  static const _themeKey = 'theme';
   static const _localeKey = 'locale';
   static const _textScaleKey = 'text_scale';
   static const _reduceMotionKey = 'reduce_motion';
@@ -81,7 +80,6 @@ class AppSettings extends ChangeNotifier {
 
   final SettingsPersistence _persistence;
 
-  ThemeMode _themeMode = ThemeMode.dark;
   Locale _locale = defaultLocale();
   double _textScale = 1.0;
   bool _reduceMotion = false;
@@ -111,7 +109,6 @@ class AppSettings extends ChangeNotifier {
   bool _assistantFloatingButton = false;
   bool _loaded = false;
 
-  ThemeMode get themeMode => _themeMode;
   Locale get locale => _locale;
   double get textScale => _textScale;
   bool get reduceMotion => _reduceMotion;
@@ -176,21 +173,13 @@ class AppSettings extends ChangeNotifier {
   /// Page opened at launch: the last visited one when the reader asked for it.
   int get resumePage => _restoreSession ? _lastPage : _startPage;
   bool get isPersian => _locale.languageCode == 'fa';
-  bool get isDark => _themeMode == ThemeMode.dark;
+  bool get isDark => OdePalette.byId(_palette).isDark;
 
   Future<void> load() async {
     try {
       final values = await _persistence.load();
-      final theme = values[_themeKey];
       final locale = values[_localeKey];
       _palette = _knownPalette(values[_paletteKey]);
-      _themeMode = switch (theme) {
-        'light' => ThemeMode.light,
-        'system' => ThemeMode.system,
-        'dark' => ThemeMode.dark,
-        _ =>
-          OdePalette.byId(_palette).isDark ? ThemeMode.dark : ThemeMode.light,
-      };
       _locale = Locale(
         isSupportedLanguage(locale ?? '')
             ? locale!
@@ -274,13 +263,6 @@ class AppSettings extends ChangeNotifier {
     return value.clamp(512, 32768);
   }
 
-  Future<void> setThemeMode(ThemeMode mode) async {
-    if (_themeMode == mode) return;
-    _themeMode = mode;
-    notifyListeners();
-    await _persist();
-  }
-
   Future<void> setLocale(Locale locale) async {
     final code = isSupportedLanguage(locale.languageCode)
         ? locale.languageCode
@@ -311,10 +293,8 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> setPalette(String value) async {
     final palette = OdePalette.byId(value);
-    final mode = palette.isDark ? ThemeMode.dark : ThemeMode.light;
-    if (_palette == palette.id && _themeMode == mode) return;
+    if (_palette == palette.id) return;
     _palette = palette.id;
-    _themeMode = mode;
     notifyListeners();
     await _persist();
   }
@@ -588,7 +568,6 @@ class AppSettings extends ChangeNotifier {
   }
 
   void _resetFields() {
-    _themeMode = ThemeMode.dark;
     _locale = defaultLocale();
     _textScale = 1.0;
     _reduceMotion = false;
@@ -618,8 +597,6 @@ class AppSettings extends ChangeNotifier {
     _assistantFloatingButton = false;
   }
 
-  void toggleTheme() => setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
-
   /// Serializes preference writes.
   ///
   /// Rapid note/record calls each start a write; without a queue their
@@ -628,11 +605,6 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> _persist() {
     final snapshot = <String, String>{
-      _themeKey: switch (_themeMode) {
-        ThemeMode.light => 'light',
-        ThemeMode.system => 'system',
-        ThemeMode.dark => 'dark',
-      },
       _localeKey: _locale.languageCode,
       _textScaleKey: _textScale.toStringAsFixed(2),
       _reduceMotionKey: _reduceMotion ? 'true' : 'false',

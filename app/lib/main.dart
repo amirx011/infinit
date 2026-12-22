@@ -134,18 +134,11 @@ class _InfinitAppState extends State<InfinitApp> {
           title: 'infinit',
           debugShowCheckedModeBanner: false,
           theme: buildOdeTheme(
-            dark: false,
+            dark: palette.isDark,
             palette: palette,
             highContrast: settings.highContrast,
             compact: settings.compact,
           ),
-          darkTheme: buildOdeTheme(
-            dark: true,
-            palette: palette,
-            highContrast: settings.highContrast,
-            compact: settings.compact,
-          ),
-          themeMode: settings.themeMode,
           locale: settings.locale,
           supportedLocales: [
             for (final language in appLanguages) Locale(language.code),
@@ -157,10 +150,7 @@ class _InfinitAppState extends State<InfinitApp> {
           ],
           builder: (context, child) {
             final media = MediaQuery.of(context);
-            final dark =
-                settings.themeMode == ThemeMode.dark ||
-                (settings.themeMode == ThemeMode.system &&
-                    media.platformBrightness == Brightness.dark);
+            final dark = palette.isDark;
             final chrome = OdeColors.themed(
               palette: palette,
               dark: dark,
@@ -416,10 +406,8 @@ class HomeScreenState extends State<HomeScreen> {
   /// launch is reported without disturbing the current page.
   Future<void> _openStudySite({String? articleId}) async {
     final l10n = L10n(widget.settings.locale);
-    final dark =
-        widget.settings.themeMode == ThemeMode.dark ||
-        (widget.settings.themeMode == ThemeMode.system &&
-            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+    final palette = OdePalette.byId(widget.settings.palette);
+    final dark = palette.isDark;
     if (StudySiteLauncher.supportsInAppWebView) {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -434,7 +422,7 @@ class HomeScreenState extends State<HomeScreen> {
               l10n: l10n,
               darkMode: dark,
               colors: OdeColors.themed(
-                palette: OdePalette.byId(widget.settings.palette),
+                palette: palette,
                 dark: dark,
                 highContrast: widget.settings.highContrast,
               ),

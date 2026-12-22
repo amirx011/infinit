@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
@@ -77,10 +76,7 @@ void main() {
       final chrome = _chromeCalls(calls);
       expect(chrome, isNotEmpty);
       final args = chrome.first.arguments as Map;
-      final expected = OdeColors.themed(
-        palette: OdePalette.indigo,
-        dark: true,
-      );
+      final expected = OdeColors.themed(palette: OdePalette.indigo, dark: true);
       expect(args['dark'], isTrue);
       expect(args['background'], expected.background.toARGB32());
       expect(args['foreground'], expected.text.toARGB32());
@@ -88,23 +84,20 @@ void main() {
     });
   });
 
-  testWidgets('switching to the light theme repaints the title bar', (
+  testWidgets('switching to a light palette repaints the title bar', (
     tester,
   ) async {
     await _withPlatform(TargetPlatform.linux, () async {
       final settings = await _settings();
       final calls = await pumpApp(tester, settings);
 
-      await settings.setThemeMode(ThemeMode.light);
+      await settings.setPalette('frost');
       await tester.pumpAndSettle();
 
       final chrome = _chromeCalls(calls);
       expect(chrome.length, greaterThan(1));
       final args = chrome.last.arguments as Map;
-      final expected = OdeColors.themed(
-        palette: OdePalette.indigo,
-        dark: false,
-      );
+      final expected = OdeColors.themed(palette: OdePalette.frost, dark: false);
       expect(args['dark'], isFalse);
       expect(args['background'], expected.background.toARGB32());
       expect(args['foreground'], expected.text.toARGB32());
