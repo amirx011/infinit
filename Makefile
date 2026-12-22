@@ -1,5 +1,5 @@
 SHELL := /usr/bin/bash
-.PHONY: all core test linux android install uninstall clean
+.PHONY: all core test harness linux android install uninstall clean
 
 all: core
 
@@ -8,6 +8,9 @@ core:
 
 test:
 	./scripts/common/run_tests.sh
+
+harness:
+	python3 scripts/run_all_harnesses.py
 
 linux:
 	./scripts/linux/build_linux.sh

@@ -252,12 +252,29 @@ def main() -> int:
         default=ROOT / "core" / "build" / "lib" / "libodecore.so",
     )
     parser.add_argument("--report", type=pathlib.Path, default=DEFAULT_REPORT)
+    parser.add_argument(
+        "--json-out",
+        type=pathlib.Path,
+        default=None,
+        help="also write the per-case readings as JSON for harnesses and agents",
+    )
     args = parser.parse_args()
 
     core = Core(args.library)
     typed, typed_passed = run_typed(core)
     rendered, totals = run_rendered(core)
     write_report(args.report, typed, typed_passed, rendered, totals)
+    if args.json_out is not None:
+        args.json_out.parent.mkdir(parents=True, exist_ok=True)
+        args.json_out.write_text(
+            json.dumps(
+                {"typed": typed, "rendered": rendered, "totals": totals},
+                indent=2,
+                ensure_ascii=False,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
 
     total = len(typed)
     print(f"typed: {typed_passed} / {total}")

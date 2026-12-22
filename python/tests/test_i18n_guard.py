@@ -61,7 +61,6 @@ SKIP_DIRS = {
     "__pycache__",
     "build",
     "dist",
-    "mathrecog_research",
     "node_modules",
     # Downloaded third-party sources (llama.cpp, opencv) are not project text.
     "third_party",
@@ -222,7 +221,13 @@ def _read_baseline() -> dict[str, int]:
     return baseline
 
 
-def test_l0_no_new_language_leaks():
+def language_leak_report() -> dict:
+    """Collect the L0 scan without asserting, so harnesses can emit JSON.
+
+    ``grown`` maps a path to ``(actual, allowed)``; ``stale`` maps a path to
+    ``(allowed, actual)`` for every allowlist entry that no longer matches.
+    A stale entry is either a file whose count shrank, or a file that is gone.
+    """
     actual: dict[str, int] = {}
     samples: dict[str, list[str]] = {}
     for relative, path in _scan_text_files():
@@ -240,21 +245,34 @@ def test_l0_no_new_language_leaks():
         if count > allowed.get(path, 0)
     }
     stale = {
-        path: count
-        for path, count in allowed.items()
-        if actual.get(path, 0) != count
+        path: (cap, actual.get(path, 0))
+        for path, cap in allowed.items()
+        if actual.get(path, 0) != cap
+    }
+    return {
+        "actual": actual,
+        "samples": samples,
+        "allowlist": allowed,
+        "grown": grown,
+        "stale": stale,
     }
 
+
+def test_l0_no_new_language_leaks():
+    report = language_leak_report()
+    samples = report["samples"]
+
     problems: list[str] = []
-    for path in sorted(grown):
-        count, cap = grown[path]
+    for path in sorted(report["grown"]):
+        count, cap = report["grown"][path]
         problems.append(
             f"{path}: {count} language line(s), allowlist has {cap}\n  "
             + "\n  ".join(samples.get(path, []))
         )
-    for path in sorted(stale):
+    for path in sorted(report["stale"]):
+        cap, count = report["stale"][path]
         problems.append(
-            f"{path}: allowlist has {stale[path]}, file has {actual.get(path, 0)}"
+            f"{path}: allowlist has {cap}, file has {count}"
             " (shrink the allowlist in the same commit)"
         )
     assert not problems, "i18n language leak:\n" + "\n".join(problems)
@@ -339,17 +357,14 @@ def test_l1b_english_catalogue_is_persian_free():
     )
 
 
-def test_l1c_english_prose_in_fallback_catalogues_is_shrink_only():
-    """Count the sentences the other five catalogues still carry in English.
-
-    Translating them is a translator's job, not a test's, but the count may not
-    grow: a new English string in a translated catalogue is a regression.
-    """
+def english_fallback_report() -> dict | None:
+    """Count English prose carried by fallback catalogues without asserting."""
     catalogues = _catalogues()
     if "en" not in catalogues:
-        return
+        return None
     english = catalogues["en"]
     baseline = _read_baseline()
+    rows: dict[str, dict] = {}
     problems: list[str] = []
 
     for language in ALL_LANGUAGES:
@@ -366,6 +381,12 @@ def test_l1c_english_prose_in_fallback_catalogues_is_shrink_only():
         )
         actual = len(prose)
         expected = baseline.get(language)
+        rows[language] = {
+            "actual": actual,
+            "baseline": expected,
+            "delta": None if expected is None else actual - expected,
+            "keys": prose,
+        }
         if expected is None:
             problems.append(
                 f"{language}: no baseline entry (measured {actual}); add it to "
@@ -381,8 +402,20 @@ def test_l1c_english_prose_in_fallback_catalogues_is_shrink_only():
                 f"{language}: {actual} English sentences, baseline {expected}; "
                 f"lower the baseline in the same commit"
             )
-    assert not problems, "English prose in fallback catalogues:\n" + "\n".join(
-        problems
+    return {"rows": rows, "problems": problems}
+
+
+def test_l1c_english_prose_in_fallback_catalogues_is_shrink_only():
+    """Count the sentences the other five catalogues still carry in English.
+
+    Translating them is a translator's job, not a test's, but the count may not
+    grow: a new English string in a translated catalogue is a regression.
+    """
+    report = english_fallback_report()
+    if report is None:
+        return
+    assert not report["problems"], "English prose in fallback catalogues:\n" + "\n".join(
+        report["problems"]
     )
 
 

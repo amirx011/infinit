@@ -15,5 +15,20 @@ are run from the repository root.
 `.gitignore` keeps it local to this machine.
 
 The common commands are also exposed through the top-level `Makefile`
-(`make core`, `make test`, `make linux`, `make android`, `make install`,
-`make uninstall`).
+(`make core`, `make test`, `make harness`, `make linux`, `make android`,
+`make install`, `make uninstall`).
+
+The root-level harnesses are the machine-readable entry point for agents and
+CI:
+
+| Script | What it checks | Report |
+|---|---|---|
+| `harness_i18n_guard.py` | L0 language leaks, stale allowlist entries and the English fallback baseline (reuses `python/tests/test_i18n_guard.py`) | `reports/harness_i18n_report.json` |
+| `harness_mathrecog_eval.py` | exact-match and average CER of the pinned formula readings in `testdata/mathrecog_eval.jsonl` against the recorded thresholds; regenerate the manifest from `scanner/tools/run_corpus.py --json-out` after a model/preprocessing change | `reports/harness_mathrecog_report.json` |
+| `run_all_harnesses.py` | runs both Python harnesses plus the Flutter UX smoke tests (`ux_matrix_test.dart`, `narrow_layout_test.dart`, `a11y_test.dart`), then writes one verdict | `reports/harness_summary.json` |
+
+All three use exit code `0` pass, `1` regression failure, `2` environment or
+setup error, and write only into the git-ignored `reports/` directory.
+`run_all_harnesses.py` records a suite that exits `2` (or a missing Flutter SDK)
+as `SKIP`; use `--skip-ux` for a fast Python-only run or `--only <suite>` to
+pick one.
