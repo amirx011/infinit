@@ -681,18 +681,14 @@ Result laplacePeriodicImpl(const TopicRequest& req, bool en) {
         return r;
     }
     r.normalized = f;
-    // Verify periodicity at a few interior sample points.
-    bool periodic = true;
+    // Report how far f is from global period T.  A textbook input may instead
+    // be one period defined on [0, T) and extended periodically; the formula
+    // below uses only the one-period integral in either case.
     double worstPeriod = 0.0;
     for (double tv : {0.17, 0.53, 1.11, 2.03}) {
         double a = 0.0, b = 0.0;
         if (!evalAt(f, "t", tv, a) || !evalAt(f, "t", tv + T, b)) continue;
         worstPeriod = std::max(worstPeriod, std::fabs(a - b));
-        if (std::fabs(a - b) > 1e-6 * (1.0 + std::fabs(a))) periodic = false;
-    }
-    if (!periodic) {
-        failCode(r, "not_periodic");
-        return r;
     }
     const Ex S = Sym("s"), Tt = Sym("t");
     const Ex denom = Add(Num(1), Mul(Num(-1), expEx(Mul(Num(-1), S, numEx(T)))));
@@ -816,12 +812,12 @@ Result volterraImpl(const TopicRequest& req, bool en) {
     if (integralOnly) {
         // Y(s) = F(s) / (1 - lambda K(s)).
         Ynum = expand(Mul(Fnum, Kden));
-        Yden = expand(Mul(Fden, Add(Kden, Mul(Num(-lambda), Knum))));
+        Yden = expand(Mul(Fden, Add(Kden, Mul(numEx(-lambda), Knum))));
     } else {
         // s Y(s) - y0 = F(s) + lambda K(s) Y(s).
         Ynum = expand(Add(Mul(Fnum, Kden), Mul(numEx(y0), Mul(Fden, Kden))));
         Yden = expand(Add(Mul(S, Mul(Fden, Kden)),
-                          Mul(Num(-lambda), Mul(Fden, Knum))));
+                          Mul(numEx(-lambda), Mul(Fden, Knum))));
     }
     Ex y = inverseLaplaceWithConstants(Ynum, Yden, "s", "t");
     if (!y) {
@@ -1027,6 +1023,7 @@ bool transformLorentzian(const Ex& f, const FourierConvention& c, Ex& out) {
                 if (denExpr) return false;
                 denExpr = fac->args[0];
             } else {
+                if (dependsOn(fac, "x")) return false;
                 scale = Mul(scale, fac);
             }
         }
@@ -1075,18 +1072,15 @@ bool transformSinc(const Ex& f, const FourierConvention& c, Ex& out) {
     bool hasInvX = false;
     std::vector<Ex> rf = rest->isMul() ? rest->args : std::vector<Ex>{rest};
     for (const auto& fac : rf) {
-        if (fac->isSym("x")) {
+        if (fac->isPow() && fac->args.size() == 2 &&
+            fac->args[0]->isSym("x") && fac->args[1]->isNum() &&
+            fac->args[1]->num.isInt() && fac->args[1]->num.n == -1) {
             if (hasInvX) return false;
             hasInvX = true;
-        } else if (fac->isPow() && fac->args.size() == 2 &&
-                   fac->args[0]->isSym("x") && fac->args[1]->isNum() &&
-                   fac->args[1]->num.isInt() && fac->args[1]->num.n == -1) {
-            if (hasInvX) return false;
-            hasInvX = true;
-        } else if (!dependsOn(fac, "x")) {
-            coeff = Mul(coeff, fac);
-        } else {
+        } else if (dependsOn(fac, "x")) {
             return false;
+        } else {
+            coeff = Mul(coeff, fac);
         }
     }
     if (!hasInvX) return false;
@@ -1125,7 +1119,8 @@ bool transformRectSteps(const Ex& f, const FourierConvention& c, Ex& out) {
         Ex uNode;
         std::vector<Ex> facs = term->isMul() ? term->args : std::vector<Ex>{term};
         for (const auto& fac : facs) {
-            if (fac->isFunc("u") && fac->args.size() == 1) {
+            if ((fac->isFunc("u") || fac->isFunc("heaviside")) &&
+                fac->args.size() == 1) {
                 if (uNode) return false;
                 uNode = fac;
             } else {
@@ -1183,7 +1178,16 @@ bool transformRectSteps(const Ex& f, const FourierConvention& c, Ex& out) {
                        Pow(Mul(K, c.w), Num(-1)));
         (void)half;
     }
-    out = simpStrong(Mul(fourierNorm(c), sign, integral));
+    Ex amp = Num(1);
+    double ampVal = 0.0;
+    bool ampOk = false;
+    try { ampOk = evalAt(cA, "x", 0.0, ampVal); } catch (...) {}
+    if (ampOk && std::isfinite(ampVal)) {
+        amp = numEx(std::fabs(ampVal));
+    } else {
+        amp = Fn("abs", {cA});
+    }
+    out = simpStrong(Mul(fourierNorm(c), amp, sign, integral));
     return out != nullptr;
 }
 
@@ -1226,7 +1230,10 @@ bool transformSincFunc(const Ex& f, const FourierConvention& c, Ex& out) {
                        Mul(Num(-1), Fn("u", {Add(c.w, Mul(Num(-1), width))})));
     Ex base = Mul(fourierNorm(c), Sym("pi"), Pow(absA, Num(-1)), indicator);
     if (!isZeroEx(b)) {
-        Ex sigma = c.sign > 0 ? Num(-1) : Num(1);
+        // Standard convention (e^{-i K w x}) has the positive shift phase;
+        // fourierSymbolicImpl applies the single w -> -w substitution for
+        // the opposite sign convention.
+        Ex sigma = Num(1);
         Ex exponent = Mul(Mul(Sym("i"), sigma, K, c.w),
                           Mul(b, Pow(a, Num(-1))));
         Ex phase = expEx(exponent);
