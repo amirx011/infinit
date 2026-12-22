@@ -562,9 +562,25 @@ Result logisticHarvesting(const TopicRequest& req, bool en, bool alleeDefault) {
            std::fabs(tr.y.front()[0] - p0) < 1e-12,
            "P(0) = " + fmt(tr.y.front()[0]));
     if (H > Hmsy) {
-        addRaw(r, "the population collapses when H exceeds MSY",
-               pEnd <= 1e-6,
-               "P(end) = " + fmt(pEnd));
+        bool extinct = pEnd <= 1e-6;
+        double Tcheck = std::max(t, 20.0 / rr);
+        double checkEnd = pEnd;
+        for (int attempt = 0; !extinct && attempt < 8; ++attempt) {
+            numeric::OdeTrajectory extTr =
+                numeric::integrateOde(rhs, 0.0, {p0}, Tcheck, opt, events);
+            if (!extTr.ok) {
+                checkEnd = NAN;
+                break;
+            }
+            checkEnd = extTr.y.back()[0];
+            if (!extTr.eventT.empty() || checkEnd <= 1e-6) {
+                extinct = true;
+                break;
+            }
+            Tcheck *= 2.0;
+        }
+        addRaw(r, "the population collapses when H exceeds MSY", extinct,
+               "P(" + fmt(Tcheck) + ") = " + fmt(checkEnd));
     } else if (eqs.size() == 2 && p0 > eqs[0]) {
         const double probeT = std::max(t, 40.0 / rr);
         numeric::OdeTrajectory longTr =
@@ -602,8 +618,9 @@ Result epidemic(const TopicRequest& req, bool en, bool seirDefault) {
     if (!std::isfinite(beta) || beta <= 0.0 || !std::isfinite(gamma) ||
         gamma <= 0.0 || !std::isfinite(N) || N <= 0.0 ||
         !std::isfinite(s0) || s0 < 0.0 || !std::isfinite(i0) || i0 < 0.0 ||
-        !std::isfinite(e0) || e0 < 0.0 || !std::isfinite(sigma) ||
-        sigma <= 0.0 || !std::isfinite(t) || t <= 0.0) {
+        !std::isfinite(e0) || e0 < 0.0 || !std::isfinite(r0init) ||
+        r0init < 0.0 || !std::isfinite(sigma) || sigma <= 0.0 ||
+        !std::isfinite(t) || t <= 0.0) {
         failCode(r, "bad_arguments");
         r.errorDetail =
             "epidemic model needs beta, gamma, sigma, N > 0 and non-negative counts";
@@ -694,7 +711,6 @@ Result epidemic(const TopicRequest& req, bool en, bool seirDefault) {
     }
     double S, E, I, R;
     unpack(tr.y.back(), S, E, I, R);
-    r.numericValue = I;
     r.functions.push_back("final state at t = " + fmt(T) + ": S = " + fmt(S) +
                           ", I = " + fmt(I) + ", R = " + fmt(R));
     if (seir)
@@ -703,7 +719,7 @@ Result epidemic(const TopicRequest& req, bool en, bool seirDefault) {
     // Value at requested time.
     numeric::OdeTrajectory atTr =
         numeric::integrateOde(rhs, 0.0, y0, t, opt);
-    double St, Et, It, Rt;
+    double St = 0.0, Et = 0.0, It = 0.0, Rt = 0.0;
     if (atTr.ok) {
         unpack(atTr.y.back(), St, Et, It, Rt);
         std::string stateLine = "state at t = " + fmt(t) + ": S = " + fmt(St);
@@ -711,6 +727,7 @@ Result epidemic(const TopicRequest& req, bool en, bool seirDefault) {
         stateLine += ", I = " + fmt(It) + ", R = " + fmt(Rt);
         r.functions.push_back(stateLine);
     }
+    r.numericValue = atTr.ok ? It : tr.y.back()[seir ? 2 : 1];
 
     // Conservation of the total population.
     double maxCons = 0.0;
