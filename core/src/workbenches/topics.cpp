@@ -61,6 +61,47 @@ Result solveTopic(const TopicRequest& req) {
         if (t == "damped_oscillation") return oscillator(req, en, false);
         if (t == "circuit") return oscillator(req, en, true);
         if (t == "falling_body") return fallingBody(req, en);
+        if (t == "polar_orthogonal_trajectories" || t == "polar_orthogonal" ||
+            t == "polar_trajectories")
+            return polarOrthogonalTopic(req, en);
+        if (t == "isoclines" || t == "ode_isoclines" ||
+            t == "isoclines_analytic")
+            return isoclinesWorkbenchTopic(req, en);
+        if (t == "ode_family" || t == "ode_from_family" ||
+            t == "family_ode" || t == "curve_family_ode")
+            return odeFamilyTopicPublic(req, en);
+        if (t == "classic_curve" || t == "classic_curves")
+            return classicCurveTopicPublic(req, en);
+        if (t == "tractrix" || t == "catenary" || t == "pursuit_curve" ||
+            t == "brachistochrone") {
+            TopicRequest q = req;
+            q.strs["curve"] = t == "pursuit_curve" ? "pursuit" : t;
+            return classicCurveTopicPublic(q, en);
+        }
+        if (t == "quadratic_drag" || t == "quadratic_air_drag" ||
+            t == "drag_quadratic")
+            return quadraticDragTopic(req, en);
+        if (t == "nonlinear_pendulum" || t == "pendulum")
+            return nonlinearPendulumTopic(req, en);
+        if (t == "logistic_harvesting" || t == "logistic_harvest" ||
+            t == "harvesting")
+            return logisticHarvestingTopic(req, en, false);
+        if (t == "allee_effect" || t == "logistic_allee" || t == "allee")
+            return logisticHarvestingTopic(req, en, true);
+        if (t == "sir" || t == "sir_model" || t == "epidemic" ||
+            t == "epidemiology")
+            return epidemicTopic(req, en, false);
+        if (t == "seir" || t == "seir_model")
+            return epidemicTopic(req, en, true);
+        if (t == "coupled_oscillators" || t == "coupled_oscillator" ||
+            t == "normal_modes")
+            return coupledOscillatorsTopic(req, en);
+        if (t == "multi_tank_mixing" || t == "tank_cascade" ||
+            t == "mixing_tanks")
+            return multiTankMixingTopic(req, en);
+        if (t == "torricelli" || t == "torricelli_law" ||
+            t == "draining_tank")
+            return torricelliTopicPublic(req, en);
         if (t == "euler") return numericalOde(req, en, NumMethod::Euler);
         if (t == "heun") return numericalOde(req, en, NumMethod::Heun);
         if (t == "rk4") return numericalOde(req, en, NumMethod::Rk4);

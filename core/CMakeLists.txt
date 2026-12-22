@@ -140,6 +140,8 @@ set(ODECORE_TOPICS_SOURCES
     src/workbenches/helpers.cpp
     src/algebra/linear_algebra/matrix_dynamics_topics.cpp
     src/differential_equations/workbenches/ode_applications.cpp
+    src/differential_equations/workbenches/geometric_ode.cpp
+    src/differential_equations/workbenches/applied_modeling.cpp
     src/differential_equations/workbenches/separation.cpp
     src/differential_equations/workbenches/series_and_pde.cpp
     src/differential_equations/pde/pde_input.cpp
@@ -476,6 +478,9 @@ if(ODE_BUILD_TESTS)
   add_executable(odetest_topic_regressions test/test_topic_regressions.cpp)
   target_link_libraries(odetest_topic_regressions PRIVATE odecore)
 
+  add_executable(odetest_phase6 test/test_applied_phase6.cpp)
+  target_link_libraries(odetest_phase6 PRIVATE odecore)
+
   add_executable(odetest_geometry test/test_geometry.cpp)
   target_link_libraries(odetest_geometry PRIVATE odecore)
 
@@ -504,6 +509,7 @@ if(ODE_BUILD_TESTS)
   add_test(NAME pde_series COMMAND odetest_pde_series)
   add_test(NAME calculus_topics COMMAND odetest_calculus_topics)
   add_test(NAME topic_regressions COMMAND odetest_topic_regressions)
+  add_test(NAME phase6 COMMAND odetest_phase6)
   add_test(NAME geometry COMMAND odetest_geometry)
   add_test(NAME latex_conv COMMAND odetest_latex_conv)
   add_test(NAME latex_doc COMMAND odetest_latex_doc)

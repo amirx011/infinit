@@ -110,6 +110,20 @@ Result oscillator(const TopicRequest& req, bool en, bool circuit);
 
 Result fallingBody(const TopicRequest& req, bool en);
 
+// Phase 6 geometric and applied modelling workbenches.
+Result polarOrthogonalTopic(const TopicRequest& req, bool en);
+Result isoclinesWorkbenchTopic(const TopicRequest& req, bool en);
+Result odeFamilyTopicPublic(const TopicRequest& req, bool en);
+Result classicCurveTopicPublic(const TopicRequest& req, bool en);
+Result quadraticDragTopic(const TopicRequest& req, bool en);
+Result nonlinearPendulumTopic(const TopicRequest& req, bool en);
+Result logisticHarvestingTopic(const TopicRequest& req, bool en,
+                               bool alleeDefault);
+Result epidemicTopic(const TopicRequest& req, bool en, bool seirDefault);
+Result coupledOscillatorsTopic(const TopicRequest& req, bool en);
+Result multiTankMixingTopic(const TopicRequest& req, bool en);
+Result torricelliTopicPublic(const TopicRequest& req, bool en);
+
 // ---------------------------------------------------------------- numerical ODE
 enum class NumMethod { Euler, Heun, Rk4 };
 

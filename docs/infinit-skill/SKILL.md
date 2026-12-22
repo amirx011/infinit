@@ -458,6 +458,20 @@ Rules:
 Do not weaken tolerance or skip a check to make a test pass. Fix the solver or
 mark the case as honestly unsupported.
 
+Applied modelling and geometric workbenches use `numeric::integrateOde`
+(DOPRI5, `rtol=1e-10`, `atol=1e-12`) with independent residual, conservation,
+energy and event checks; `EventSpec` (`g`, `direction`, `terminal`, `name`)
+locates extinction/peak events, and `stateAt` interpolates the reported value at
+the requested time. Handle degenerate endpoints before integrating (zero
+population/extinction at `t=0`, post-drain Torricelli height `0`, tractrix
+`0 < y < a`, pursuit `0 < k < 1`). When eliminating parameters from an implicit
+curve family, eliminate each parameter pairwise by taking the resultant of one
+base equation with every other equation containing it (a parameter present in a
+single equation is determined by that equation and is dropped); chaining
+resultants into one equation loses constraints. `Fn("cosh"/"sinh"/"tanh"/"ln"/"abs", ...)`
+is the AST form for those functions; `diff`/`evalReal` understand it, but
+`Sym("cosh(...)")` is just a symbol.
+
 ### 3.8 i18n contract
 
 - `en.json` and `fa.json` are complete and placeholder-identical; the four
@@ -483,6 +497,13 @@ mark the case as honestly unsupported.
 - User-facing prose and formulas follow `references/language/SKILL.md` and
   `references/math/SKILL.md`; those are style contracts, not extra locale
   files.
+- Every literal `"error.*"`/`"ode.*"` key and every `failCode(...)`,
+  `errorCode = ...` and `EngineError(...)` code in `core/src/**/*.cpp` is
+  scanned by `test_i18n_guard.py` L2. A new failure code needs its
+  `error.<code>` value in all six catalogues in the same change, or reuse an
+  existing code. Raw non-dotted `Check.name`/`Check.detail` strings and raw
+  notes need no catalogue key; dotted `step.title.*`/`step.hint.*` strings must
+  already exist.
 
 
 ### 3.9 Scanner and camera contracts
@@ -715,6 +736,10 @@ cd /home/RooTx/Desktop/infinit
 ```
 
 `ctest` does **not** rebuild. After editing C++, run `build_core.sh` first.
+A new workbench must also be declared in `core/src/workbenches/internal.hpp`,
+added to `core/CMakeLists.txt` and routed in `core/src/workbenches/topics.cpp`;
+targeted `ctest -R` can pass while the full `run_tests.sh` still fails an i18n,
+route or contract guard.
 To rebuild only one native test target:
 
 ```bash
