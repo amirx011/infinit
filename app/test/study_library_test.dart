@@ -1,8 +1,19 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/features/assistant/harness/study_library.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  final siteFile = File('assets/study/study_site.html');
+  final hasRealSite =
+      siteFile.existsSync() &&
+      siteFile.lengthSync() >= 900 * 1024 &&
+      !siteFile.readAsStringSync().contains('infinit-placeholder');
+  final siteSkip = hasRealSite
+      ? false
+      : 'study library not staged; run scripts/common/stage_study_site.sh';
 
   group('StudyLibrary', () {
     late StudyLibrary library;
@@ -12,7 +23,7 @@ void main() {
     });
 
     test('parses the staged asset into searchable articles', () {
-      expect(library.articles, hasLength(55));
+      expect(library.articles, hasLength(65));
       final derivative = library.articles.firstWhere(
         (article) => article.id == 'derivative',
       );
@@ -22,7 +33,7 @@ void main() {
       expect(derivative.keyIdeas, isNotEmpty);
       expect(derivative.theory, isNotEmpty);
       expect(derivative.pitfalls, isNotEmpty);
-    });
+    }, skip: siteSkip);
 
     test('extracts math annotations as TeX instead of MathML', () {
       final html =
@@ -106,7 +117,7 @@ void main() {
         expect(match.excerpt, isNot(contains('<math')));
         expect(match.score, greaterThanOrEqualTo(4));
       }
-    });
+    }, skip: siteSkip);
 
     test('Laplace transform questions hit a Laplace article', () {
       final match = library.search('تبدیل لاپلاس رو توضیح بده');
@@ -115,13 +126,13 @@ void main() {
       expect(match.excerpt, contains('Laplace'));
       expect(match.matchedTerms, contains('laplace'));
       expect(match.matchedTerms, contains('transform'));
-    });
+    }, skip: siteSkip);
 
     test('returns null when the library does not cover the question', () {
       expect(library.search('bake sourdough bread'), isNull);
       expect(StudyLibrary.empty().search('دترمینان چیه'), isNull);
       expect(StudyLibrary.empty().articles, isEmpty);
-    });
+    }, skip: siteSkip);
 
     test('placeholder or malformed HTML yields no data', () {
       expect(StudyLibrary.extractStudyData('<html>not bundled</html>'), isNull);

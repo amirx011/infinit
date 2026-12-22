@@ -96,6 +96,22 @@ jobs:
       - name: Install the monospace golden font
         run: sudo apt-get install -y --no-install-recommends fonts-noto-core
 
+      # The English study library is private and git-ignored in this repository.
+      # Stage the pinned release asset when the secret is available so the
+      # study-library and try-expression tests run against the real corpus; a
+      # fork pull request has no secret and skips those asset-bound assertions.
+      - name: Stage the study library
+        env:
+          STUDY_REPO_TOKEN: ${{ secrets.STUDY_REPO_TOKEN }}
+          STUDY_SITE_REF: ${{ vars.STUDY_SITE_REF }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${STUDY_REPO_TOKEN:-}" && -n "${STUDY_SITE_REF:-}" ]]; then
+            bash scripts/common/stage_study_site.sh
+          else
+            echo "::warning title=Study library not staged::STUDY_REPO_TOKEN or STUDY_SITE_REF is unavailable; asset-bound Flutter tests will be skipped."
+          fi
+
       - name: Build native core for FFI tests
         run: |
           cmake -S core -B core/build -DODE_BUILD_TESTS=OFF -DODE_BUILD_STATIC=ON
