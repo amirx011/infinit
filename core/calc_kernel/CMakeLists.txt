@@ -68,6 +68,11 @@ if(ODE_BUILD_TESTS)
   target_link_libraries(human_parser_test PRIVATE calc_kernel)
   add_test(NAME human_parser_test COMMAND human_parser_test)
 
+  add_executable(de_bridge_test test/de_bridge_test.cpp)
+  target_include_directories(de_bridge_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(de_bridge_test PRIVATE calc_kernel)
+  add_test(NAME de_bridge_test COMMAND de_bridge_test)
+
   # Development tool used by test/limits_corpus.py to measure Gruntz accuracy.
   add_executable(calc_kernel_query test/query_tool.cpp)
   target_include_directories(calc_kernel_query PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)

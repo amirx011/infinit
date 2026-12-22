@@ -87,7 +87,7 @@ struct Compiler {
                     {"tanh", ODE_TANH}, {"asinh", ODE_ASINH}, {"acosh", ODE_ACOSH}, {"atanh", ODE_ATANH},
                     {"sech", ODE_SECH}, {"csch", ODE_CSCH}, {"gamma", ODE_GAMMA},
                     {"erf", ODE_ERF}, {"erfc", ODE_ERFC}, {"fact", ODE_FACT},
-                    {"u", ODE_STEP}, {"delta", ODE_DELTA}
+                    {"u", ODE_STEP}, {"delta", ODE_DELTA}, {"sinc", ODE_SINC}
                 };
                 auto it = ops.find(n);
                 if (it == ops.end()) { ok = false; return; }

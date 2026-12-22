@@ -94,17 +94,46 @@ double besselJPrime(double nu, double x) {
 double besselZero(int n, double nu) {
     if (n < 1 || nu < 0 || !std::isfinite(nu))
         return std::numeric_limits<double>::quiet_NaN();
-    // The first zero never precedes this lower bound; subsequent zeros are
-    // separated by roughly pi, so a fixed scan step is safe.
-    double x = std::max(1e-6, nu + 1e-6);
-    double f = besselJ(nu, x);
+    // McMahon's expansion gives a starting value accurate to O(1/k) even for
+    // large order.  Newton from there converges in a handful of steps and
+    // never skips or collides with a neighbouring zero.
+    const double mu = 4.0 * nu * nu;
+    const double beta = (n + 0.5 * nu - 0.25) * kPi;
+    double x = beta;
+    if (std::fabs(beta) > 1e-12) {
+        const double b8 = 8.0 * beta;
+        x = beta - (mu - 1.0) / b8 -
+            (4.0 * (mu - 1.0) * (7.0 * mu - 31.0)) / (3.0 * b8 * b8 * b8);
+        x = std::max(x, 1e-12);
+    }
+    if (std::isfinite(x) && x > 0.0) {
+        double guess = x;
+        for (int iter = 0; iter < 50; ++iter) {
+            const double f = besselJ(nu, guess);
+            const double fp = besselJPrime(nu, guess);
+            if (!std::isfinite(f) || !std::isfinite(fp) || std::fabs(fp) < 1e-30)
+                break;
+            const double step = f / fp;
+            guess -= step;
+            if (guess <= 0.0) { guess = x; break; }
+            if (std::fabs(step) < 1e-14 * std::max(1.0, guess)) {
+                if (std::fabs(besselJ(nu, guess)) < 1e-8) return guess;
+                break;
+            }
+        }
+        if (std::fabs(besselJ(nu, guess)) < 1e-8) return guess;
+    }
+    // Fallback: the first zero never precedes this lower bound; subsequent
+    // zeros are separated by roughly pi, so a fixed scan step is safe.
+    double scanX = std::max(1e-6, nu + 1e-6);
+    double f = besselJ(nu, scanX);
     int found = 0;
     const double step = 0.1;
-    for (int iter = 0; iter < 100000 && x < 1e6; ++iter) {
-        const double next = x + step;
+    for (int iter = 0; iter < 100000 && scanX < 1e6; ++iter) {
+        const double next = scanX + step;
         const double fNext = besselJ(nu, next);
         if (std::isfinite(f) && std::isfinite(fNext) && f * fNext < 0) {
-            double lo = x, hi = next;
+            double lo = scanX, hi = next;
             double flo = f;
             for (int k = 0; k < 200; ++k) {
                 const double mid = 0.5 * (lo + hi);
@@ -120,7 +149,7 @@ double besselZero(int n, double nu) {
             ++found;
             if (found == n) return 0.5 * (lo + hi);
         }
-        x = next;
+        scanX = next;
         f = fNext;
     }
     return std::numeric_limits<double>::quiet_NaN();

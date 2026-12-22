@@ -632,8 +632,7 @@ int main() {
     }
 
     // Step-by-step contract: one real mathematical action per step. These
-    // counts are documented in INFINIT_TECHNICAL_AUDIT.md and guard against
-    // reintroducing padded or duplicated setup steps.
+    // counts guard against reintroducing padded or duplicated setup steps.
     {
         Result r = solve("y' + y = x");
         expect(r.ok && r.steps.size() == 3, "linear equation emits 3 steps");

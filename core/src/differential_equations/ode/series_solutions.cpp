@@ -194,17 +194,36 @@ Result seriesPower(const TopicRequest& req) {
         failCode(r, "bad_expression");
         return r;
     }
-    Poly P, Q;
-    if (!toPoly(expand(p), "x", P) || !toPoly(expand(q), "x", Q)) {
-        failCode(r, "not_polynomial");
+    // Taylor coefficients of p and q around x0.  Polynomial coefficients are
+    // shifted directly; rational functions with a nonzero denominator at x0
+    // are divided as power series, so p = 1/(1-x) expands like any analytic
+    // coefficient.
+    auto taylorCoeffs = [&](const Ex& e, std::vector<Rational>& coeffs,
+                            bool& polynomialCase, Poly& shiftedPoly) {
+        Poly P;
+        if (toPoly(expand(e), "x", P)) {
+            shiftedPoly = shiftPoly(P, x0);
+            polynomialCase = true;
+            coeffs.assign(terms, Rational(0));
+            for (size_t i = 0; i < shiftedPoly.c.size(); ++i)
+                if ((int)i < terms) coeffs[i] = shiftedPoly.c[i];
+            return true;
+        }
+        Poly num, den, nc, dc;
+        if (!asRationalPoly(e, "x", num, den)) return false;
+        if (!cancelAt(num, den, x0, nc, dc)) return false;
+        if (!seriesDivision(shiftPoly(nc, x0), shiftPoly(dc, x0), terms, coeffs))
+            return false;
+        polynomialCase = false;
+        return true;
+    };
+    std::vector<Rational> Pc, Qc;
+    bool pPoly = false, qPoly = false;
+    Poly Ps, Qs;
+    if (!taylorCoeffs(p, Pc, pPoly, Ps) || !taylorCoeffs(q, Qc, qPoly, Qs)) {
+        failCode(r, "not_rational_coefficients");
         return r;
     }
-
-    const Poly Ps = shiftPoly(P, x0);
-    const Poly Qs = shiftPoly(Q, x0);
-    auto coeff = [](const Poly& poly, int i) {
-        return i >= 0 && i < (int)poly.c.size() ? poly.c[i] : Rational(0);
-    };
 
     std::vector<Rational> y1(terms), y2(terms);
     y1[0] = Rational(1);
@@ -214,8 +233,8 @@ Result seriesPower(const TopicRequest& req) {
             Rational sum = 0;
             for (int j = 0; j <= k; ++j) {
                 const Rational ap = a[k - j + 1];
-                sum = sum + coeff(Ps, j) * Rational(k - j + 1) * ap;
-                sum = sum + coeff(Qs, j) * a[k - j];
+                sum = sum + Pc[j] * Rational(k - j + 1) * ap;
+                sum = sum + Qc[j] * a[k - j];
             }
             const Rational den = Rational((long long)(k + 2)) * Rational((long long)(k + 1));
             return Rational(-sum.n, sum.d) / den;
@@ -237,10 +256,21 @@ Result seriesPower(const TopicRequest& req) {
             Sym("y = sum a_n t^n,  n = 0.." + std::to_string(terms - 1)));
     addStep(r, "step.title.collect_equal_powers",
             Sym("(k+2)(k+1)a_{k+2} + sum_{j=0..k} [ (j+1)a_{j+1}P_{k-j} + a_j Q_{k-j} ] = 0"));
+    auto taylorText = [&](const std::vector<Rational>& c) {
+        std::string out;
+        for (int i = 0; i < terms; ++i) {
+            if (c[i].isZero()) continue;
+            if (!out.empty()) out += " + ";
+            out += rat(c[i]);
+            if (i == 1) out += "*t";
+            else if (i > 1) out += "*t^" + std::to_string(i);
+        }
+        if (out.empty()) out = "0";
+        return out + (terms > 5 ? " + ..." : "");
+    };
     addStepRaw(r, "step.title.recurrence",
                Sym("a_{k+2} = -[sum_{j=0..k} ((j+1)a_{j+1}P_{k-j} + a_j Q_{k-j})] / ((k+2)(k+1))"),
-               "P(t) = " + toPlain(polyIn(Ps, "t")) + ";  Q(t) = " +
-                   toPlain(polyIn(Qs, "t")));
+               "P(t) = " + taylorText(Pc) + ";  Q(t) = " + taylorText(Qc));
     auto presented = [&](const std::vector<Rational>& a, Rational r) {
         Ex e = buildSeries(a, x0, r);
         try {
@@ -255,34 +285,45 @@ Result seriesPower(const TopicRequest& req) {
             "step.note.the_second_basis_has_a0_0_and_a1_1");
 
     // Residual: the truncated series satisfies the ODE through degree terms-3.
-    Poly Y1;
-    Y1.c = y1;
-    Poly Y2;
-    Y2.c = y2;
-    Poly d1 = Y1.derivative();
-    Poly dd1 = d1.derivative();
-    Poly res = polyAdd(polyAdd(dd1, polyMul(Ps, d1)), polyMul(Qs, Y1));
-    if (!res.isZero()) res.trim();
+    // Coefficients of y' and y'' feed the product with the series P(t), Q(t).
     const int checkUpTo = std::max(0, terms - 3);
+    auto residualCoeff = [&](const std::vector<Rational>& a, int i) {
+        Rational coeff = Rational((long long)(i + 2)) * a[i + 2] *
+                         Rational((long long)(i + 1));
+        // P(t) y'(t): sum_j P_j (i-j+1) a_{i-j+1}
+        for (int j = 0; j <= i; ++j) {
+            const int idx = i - j;
+            coeff = coeff + Pc[j] * Rational((long long)(idx + 1)) * a[idx + 1];
+            coeff = coeff + Qc[j] * a[idx];
+        }
+        return coeff;
+    };
     bool residualOk = true;
+    std::string residualNote;
     for (int i = 0; i <= checkUpTo; ++i) {
-        if (!(i < (int)res.c.size() ? res.c[i] : Rational(0)).isZero()) {
+        const Rational v1 = residualCoeff(y1, i);
+        const Rational v2 = residualCoeff(y2, i);
+        if (!v1.isZero() || !v2.isZero()) {
             residualOk = false;
+            residualNote = "nonzero coefficient at t^" + std::to_string(i) +
+                           ": y1 -> " + rat(v1) + ", y2 -> " + rat(v2);
             break;
         }
     }
     addStepRaw(r, "step.title.check_by_substitution",
                Sym("residual coefficients 0.." + std::to_string(checkUpTo) + " = 0"),
                residualOk ? "the residual vanishes through the computed order"
-                          : "residual = " + toPlain(polyIn(res, "t")));
+                          : residualNote);
     addCheck(r, "check.the_series_satisfies_the_ode", residualOk);
     const Rational y1At0 = Poly{y1}.eval(Rational(0));
     const Rational y2At0 = Poly{y2}.eval(Rational(0));
     addCheck(r, "check.initial_values_at_the_expansion_point",
              y1At0 == Rational(1) && y2At0 == Rational(0),
              "", "", "y1(x0) = " + rat(y1At0) + ", y2(x0) = " + rat(y2At0));
-    addCheck(r, "check.radius_is_infinite_for_polynomial_coefficients", true,
-             "step.note.polynomial_coefficients_are_entire_so_the_series_converges_everywhere");
+    if (pPoly && qPoly) {
+        addCheck(r, "check.radius_is_infinite_for_polynomial_coefficients", true,
+                 "step.note.polynomial_coefficients_are_entire_so_the_series_converges_everywhere");
+    }
     r.closedForm = true;
     return r;
 }
@@ -543,7 +584,7 @@ Result seriesFrobenius(const TopicRequest& req) {
     Rational r1 = (-B + sq) / two;
     Rational r2 = (-B - sq) / two;
     if (r2 < r1) std::swap(r1, r2);          // r1 is the smaller root
-    const Rational diff = r2 - r1;
+    const Rational rootGap = r2 - r1;
     const bool repeated = sq.isZero();
 
     bool bigOk = true, smallOk = false;
@@ -565,8 +606,99 @@ Result seriesFrobenius(const TopicRequest& req) {
 
     r.solution = buildSeries(primary.coeffs, x0, primaryRoot);
     r.functions.push_back("y1 = " + seriesText(primary.coeffs, x0, primaryRoot));
+    // Explicit logarithmic second solution:
+    //   y2 = C y1 ln|x-x0| + |x-x0|^r1 sum b_n (x-x0)^n.
+    // For a repeated root C is normalised to 1 and b_0 = 1; for an
+    // integer-difference resonance C is fixed by the vanishing indicial
+    // denominator at n = r2 - r1.
+    auto makeLogSeries = [&](std::vector<Rational>& b, Rational& cLog) -> bool {
+        const Rational rSmall = r1;
+        const int m = repeated ? 0 : (int)rootGap.n;
+        auto Pk = [&](int k) { return k < (int)P.size() ? P[k] : Rational(0); };
+        auto Qk = [&](int k) { return k < (int)Q.size() ? Q[k] : Rational(0); };
+        auto indicial = [&](Rational s) {
+            return s * (s - Rational(1)) + info.p0 * s + info.q0;
+        };
+        auto S = [&](const std::vector<Rational>& coeff, Rational r, int n) {
+            Rational sum = 0;
+            for (int k = 1; k <= n; ++k) {
+                const Rational s = r + Rational(n - k);
+                sum = sum + coeff[n - k] * (Pk(k) * s + Qk(k));
+            }
+            return sum;
+        };
+        auto H = [&](int k) {
+            Rational h = sBig.coeffs[k] *
+                         (Rational(2) * (r2 + Rational(k)) - Rational(1));
+            for (int l = 0; l <= k; ++l)
+                h = h + Pk(l) * sBig.coeffs[k - l];
+            return h;
+        };
+        b.assign(terms, Rational(0));
+        b[0] = Rational(1);
+        if (!repeated) {
+            for (int n = 1; n < m && n < terms; ++n) {
+                const Rational den = indicial(rSmall + Rational(n));
+                if (den.isZero()) return false;
+                const Rational num = S(b, rSmall, n);
+                b[n] = Rational(-num.n, num.d) / den;
+            }
+            const Rational H0 = H(0);
+            if (H0.isZero()) return false;
+            const Rational Sm = S(b, rSmall, m);
+            cLog = Rational(-Sm.n, Sm.d) / H0;
+            if (m < terms) b[m] = Rational(0);
+        } else {
+            cLog = Rational(1);
+        }
+        const int start = repeated ? 1 : m + 1;
+        for (int n = start; n < terms; ++n) {
+            const Rational den = indicial(rSmall + Rational(n));
+            if (den.isZero()) return false;
+            Rational rhs = S(b, rSmall, n) + cLog * H(n - m);
+            b[n] = Rational(-rhs.n, rhs.d) / den;
+        }
+        return true;
+    };
+    std::vector<Rational> logCoeffs;
+    Rational logC(0);
+    bool haveExplicitLog = false;
+    if (!secondAvailable && (repeated || rootGap.isInt())) {
+        haveExplicitLog = makeLogSeries(logCoeffs, logC);
+    }
     if (secondAvailable) {
         r.functions.push_back("y2 = " + seriesText(sBig.coeffs, x0, r2));
+    } else if (haveExplicitLog) {
+        r.closedForm = false;
+        const Ex shifted = Add(Sym("x"), Num(Rational(0) - x0));
+        const Ex y1 = buildSeries(sBig.coeffs, x0, r2);
+        const Ex logBase = Fn("ln", {Fn("abs", {shifted})});
+        Ex y2 = Mul(Num(logC), y1, logBase);
+        const Ex seriesSmall = buildSeries(logCoeffs, x0, r1);
+        y2 = Add(y2, seriesSmall);
+        try { y2 = simplifyStrong(y2); } catch (...) {}
+        r.functions.push_back("y2 = " + toPlain(y2));
+        // Verify the explicit second solution against the ODE numerically
+        // away from the singular point.
+        bool logResidualOk = true;
+        try {
+            Ex yp = diff(y2, "x");
+            Ex ypp = diff(yp, "x");
+            Ex residual = simplify(Add(ypp, Mul(p, yp), Mul(q, y2)));
+            for (double delta : {0.03, 0.07, 0.13}) {
+                bool pointOk = false;
+                const double v = evalReal(residual, {{"x", x0d + delta}}, &pointOk);
+                if (!pointOk || !std::isfinite(v) || std::fabs(v) > 1e-6) {
+                    logResidualOk = false;
+                    break;
+                }
+            }
+        } catch (...) {
+            logResidualOk = false;
+        }
+        addCheck(r, "check.the_second_series_satisfies_the_recurrence",
+                 logResidualOk, "", "",
+                 "y2 = " + toPlain(y2));
     } else {
         // Reduction of order is the honest form when a logarithm is required.
         // Expanding y1^-2 term by term can overflow the exact coefficients for
@@ -595,7 +727,7 @@ Result seriesFrobenius(const TopicRequest& req) {
         const Ex y = buildSeries(coeffs, x0, root);
         const Ex yp = ode::diff(y, "x");
         const Ex ypp = ode::diff(yp, "x");
-        const Ex shifted = Add(Sym("x"), Num(-x0));
+        const Ex shifted = Add(Sym("x"), Num(Rational(0) - x0));
         const Ex residual = Mul(Pow(shifted, Num(2)),
                                 Add(ypp, Mul(p, yp), Mul(q, y)));
         const double order = (double)root.n / (double)root.d + terms - 1.0;
@@ -608,7 +740,8 @@ Result seriesFrobenius(const TopicRequest& req) {
                 evalReal(residual, {{"x", x0d + delta}}, &pointOk);
             if (!pointOk || !std::isfinite(value)) { allOk = false; break; }
             const double scale = std::pow(delta, order);
-            if (std::fabs(value) > 1e4 * scale) { allOk = false; break; }
+            const double threshold = std::max(1e-10, 1e4 * scale);
+            if (std::fabs(value) > threshold) { allOk = false; break; }
         }
         return allOk;
     };
@@ -621,7 +754,7 @@ Result seriesFrobenius(const TopicRequest& req) {
             Sym("r(r-1) + (" + rat(info.p0) + ")r + (" + rat(info.q0) + ") = 0"));
     addStepRaw(r, "step.title.solve_the_indicial_equation",
                Sym("r1 = " + rat(r1) + ",  r2 = " + rat(r2)),
-               (repeated || diff.isInt())
+               (repeated || rootGap.isInt())
                    ? "the roots differ by an integer; a logarithm may be needed"
                             : "the roots differ by a non-integer; two Frobenius series exist");
     auto presentedSeries = [&](const std::vector<Rational>& a, Rational r) {
@@ -855,7 +988,9 @@ Result eulerEquation(const TopicRequest& req) {
     }
     addCheck(r, "check.the_characteristic_polynomial_was_factored", true,
              "", "", toPlain(polyIn(ch, "r")));
-    r.closedForm = !needsLog || !complexRoots;
+    addCheck(r, "check.the_basis_satisfies_the_equation", residualOk,
+             "", "", worstResidual);
+    r.closedForm = true;
     return r;
 }
 
@@ -869,7 +1004,8 @@ Result legendre(const TopicRequest& req) {
         failCode(r, "degree_out_of_range");
         return r;
     }
-    if (!std::isfinite(xd) || std::fabs(xd) >= 1.0) {
+    const double qVar = req.number("q", 0.0);
+    if (!std::isfinite(xd) || (std::fabs(xd) >= 1.0 && qVar != 0.0)) {
         failCode(r, "point_outside_the_interval");
         return r;
     }
@@ -903,7 +1039,7 @@ Result legendre(const TopicRequest& req) {
     addStep(r, "step.title.evaluate_at_the_point",
             Sym("P_" + std::to_string(n) + "(" + rat(x) + ") = " + rat(value)));
 
-    if (req.number("q", 0.0) != 0.0) {
+    if (qVar != 0.0) {
         // Q_n = 1/2 P_n ln((1+x)/(1-x)) - sum_{k=1..n} P_{k-1} P_{n-k} / k
         Ex logTerm = Fn("ln", {Mul(Add(Num(1), Sym("x")),
                                    Pow(Add(Num(1), Mul(Num(-1), Sym("x"))),
@@ -1020,7 +1156,34 @@ Result seriesSingularPointsTopic(const TopicRequest& req) {
     return seriesSingularPoints(req);
 }
 Result seriesFrobeniusTopic(const TopicRequest& req) { return seriesFrobenius(req); }
-Result eulerEquationTopic(const TopicRequest& req) { return eulerEquation(req); }
+Result eulerEquationTopic(const TopicRequest& req) {
+    if (req.strs.count("equation") || req.strs.count("ode")) {
+        const std::string eq = req.text("equation", req.text("ode"));
+        if (!eq.empty()) {
+            OdeOptions opt;
+            opt.lang = req.lang;
+            Ex parsed;
+            try {
+                parsed = parseODEExpr(eq, "x", nullptr, {"x", "y"});
+            } catch (...) {
+                Result r;
+                baseId(r, "euler_equations", "x");
+                failCode(r, "bad_expression");
+                return r;
+            }
+            // A linear equation with missing y can be solved by the higher
+            // order Cauchy-Euler path; fall back to the coefficient parser
+            // only when no equation text was supplied.
+            (void)parsed;
+            if (req.strs.count("equation") || req.strs.count("ode")) {
+                // Route through solveODE only when the text is an equation;
+                // the solver handles both homogeneous and non-homogeneous n>=2.
+                return solveODE(eq, opt);
+            }
+        }
+    }
+    return eulerEquation(req);
+}
 Result legendreTopic(const TopicRequest& req) { return legendre(req); }
 Result besselTopic(const TopicRequest& req) { return bessel(req); }
 

@@ -41,7 +41,8 @@ enum OdeOp {
     ODE_DELTA = 31,
     ODE_GAMMA = 32,
     ODE_SECH = 33,
-    ODE_CSCH = 34
+    ODE_CSCH = 34,
+    ODE_SINC = 35
 };
 
 typedef struct {

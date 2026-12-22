@@ -6,7 +6,7 @@ English, but they lag in two ways, both measured by
 `python/tests/test_i18n_guard.py`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 2,020 such keys today (8,080 strings over four
+   English value. There are 2,029 such keys today (8,116 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
    catalogues translate the main UI, but 1,974 to 2,021 sentences each are
@@ -21,7 +21,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (6,064 keys).
+- `en.json` — source language (6,096 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English labels on purpose: the proper noun `LaTeX` and
   the solver names `BiCGSTAB` and `GMRES`.
@@ -30,10 +30,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 4,044 | 2,020 | 2,014 |
-| `es` | 4,044 | 2,020 | 1,988 |
-| `fr` | 4,044 | 2,020 | 2,021 |
-| `ru` | 4,044 | 2,020 | 1,974 |
+| `de` | 4,044 | 2,052 | 2,014 |
+| `es` | 4,044 | 2,052 | 1,988 |
+| `fr` | 4,044 | 2,052 | 2,021 |
+| `ru` | 4,044 | 2,052 | 1,974 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,
@@ -42,7 +42,7 @@ smaller groups. The geometry tool pages and the global surface module add
 topic, field, choice, step, check, warning and error strings to the same
 groups.
 
-The 2,020 missing keys are the work of recent UI work: shell, the calculator
+The 2,052 missing keys are the work of recent UI work: shell, the calculator
 input, result actions, method names and reasons, curriculum topics, Persian
 numerals and the geometry campaign tool pages. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -819,3 +819,35 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `step.note.regularize_the_system`
 `step.note.solve_the_matrix_equation`
 `step.note.evaluate_the_matrix_function`
+`check.the_basis_satisfies_the_equation`
+`error.newton_not_converged`
+`error.bad_mass_matrix`
+`error.inconsistent_initial_condition`
+`error.invalid_problem`
+`error.max_steps_exceeded`
+`error.step_size_underflow`
+`error.unsupported_derivative`
+`error.incompatible_boundary_data`
+`error.cfl_violation`
+`error.max_iterations`
+`check.the_boundary_conditions_are_satisfied`
+`check.the_boundary_conditions_hold`
+`check.the_collocation_residual_is_small`
+`check.the_greens_function_has_the_expected_jump`
+`check.the_observed_order_is_close_to_four`
+`check.the_solution_converges`
+`check.the_symbolic_residual_is_zero`
+`error.bad_boundary_conditions`
+`step.title.apply_the_beam_boundary_conditions`
+`step.title.check_the_symbolic_residual`
+`step.title.construct_the_greens_function`
+`step.title.discretize_the_fourth_derivative`
+`step.title.find_the_homogeneous_basis`
+`step.title.find_the_shooting_slope`
+`step.title.integrate_the_initial_value_problem`
+`step.title.set_up_the_shooting_problem`
+`step.title.solve_the_nonlinear_system`
+`step.title.solve_the_pentadiagonal_system`
+`step.title.verify_the_shooting_solution`
+`step.title.write_the_beam_equation`
+`step.title.write_the_collocation_equations`

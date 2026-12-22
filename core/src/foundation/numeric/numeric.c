@@ -56,6 +56,7 @@ double ode_eval_rpn(const OdeInstr* code, int n, const double* vars) {
                     /* sampling is deliberately away from the impulse */
                     st[sp - 1] = 0.0;
                     break;
+                case ODE_SINC: st[sp - 1] = (u == 0.0) ? 1.0 : sin(u) / u; break;
                 case ODE_GAMMA: st[sp - 1] = tgamma(u); break;
                 case ODE_SECH: st[sp - 1] = 1.0 / cosh(u); break;
                 case ODE_CSCH: st[sp - 1] = 1.0 / sinh(u); break;

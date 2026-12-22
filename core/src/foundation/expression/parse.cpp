@@ -318,6 +318,22 @@ struct Parser {
                 // rewrite that would turn 1/sech(x) into 1/1/cosh(x).
                 else if (lower == "sech") out = Pow(Fn("cosh", args), Num(-1));
                 else if (lower == "csch") out = Pow(Fn("sinh", args), Num(-1));
+                else if (lower == "sinc") {
+                    if (args.size() != 1)
+                        throw EngineError("bad_argument", "sinc takes one argument",
+                                          "sinc needs one argument");
+                    out = Fn("sinc", args);
+                }
+                else if (lower == "rect") {
+                    if (args.size() != 1)
+                        throw EngineError("bad_argument", "rect takes one argument",
+                                          "rect needs one argument");
+                    Ex halfPos = Add(args[0], Num(Rational(1, 2)));
+                    Ex halfNeg = Add(args[0], Num(Rational(-1, 2)));
+                    out = Add(Fn("u", {halfPos}), Mul(Num(-1), Fn("u", {halfNeg})));
+                }
+                else if (lower == "heaviside" || lower == "step")
+                    out = Fn("u", args);
                 else if (lower == "deriv" && args.size() == 3) {
                     // produced by preprocessDifferentials for dy/dx, d^2y/dx^2
                     std::string v = args[1]->isSym() ? args[1]->name : indep;
@@ -578,13 +594,18 @@ std::string preprocessDifferentials(const std::string& in, const std::string& in
     return s;
 }
 
+// Shorter names carry a negative lookahead for the suffix of any longer
+// known function name (sin vs sinh/sinc, cos vs cosh, erf vs erfc, ...).
+// Without it the regex engine backtracks into `sin`+`c` for `sinc(x)`;
+// a broad alnum lookahead would also stop guarded forms such as `sinx`.
 static const char* kFunctionNames =
-    "erfc|erf|asinh|acosh|atanh|asin|acos|atan|sinh|cosh|tanh|sin|cos|tan|cot|sec|csc|ln|log|exp|sqrt|abs";
+    "heaviside|sinc|rect|step|erfc|erf(?!c)|asinh|acosh|atanh|asin(?!h)|acos(?!h)|atan(?!h)|sinh|cosh|tanh|sin(?!h|c)|cos(?!h)|tan(?!h)|cot|sec|csc|ln|log|exp|sqrt|abs";
 
 // Names that must survive the implicit-product splitter as a unit. Function
 // names were already handled above; the constants, differential symbols and
 // Greek variable names would otherwise turn into a product of letters.
 static const char* kProtectedNames[] = {
+    "heaviside", "sinc", "rect", "step",
     "erfc", "erf", "asinh", "acosh", "atanh", "asin", "acos", "atan",
     "sinh", "cosh", "tanh", "sin", "cos", "tan", "cot", "sec", "csc",
     "ln", "log", "exp", "sqrt", "abs", "Deriv", "Integral",
@@ -639,6 +660,7 @@ bool containsProtectedMulti(const std::string& run) {
 // `end`.  Longest wins so `sinh` is not read as `sin` followed by `h`.
 size_t functionLengthAt(const std::string& s, size_t pos, size_t end) {
     static const char* names[] = {
+        "heaviside", "sinc", "rect", "step",
         "asinh", "acosh", "atanh", "erfc", "asin", "acos", "atan", "sinh",
         "cosh", "tanh", "sqrt", "sin", "cos", "tan", "cot", "sec", "csc",
         "erf", "exp", "log", "abs", "ln"};

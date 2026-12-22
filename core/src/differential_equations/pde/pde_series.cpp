@@ -1000,6 +1000,7 @@ bool buildModes(const std::string& bc, double L, double h, double alpha,
             auto F = [&](double mu) { return mu * std::tan(mu * L) - h; };
             double flo = F(lo);
             if (!(flo < 0)) continue;
+            if (!(F(hi) > 0)) continue;
             for (int it = 0; it < 200; ++it) {
                 const double mid = 0.5 * (lo + hi);
                 const double fm = F(mid);
@@ -1067,6 +1068,7 @@ Result heatOtherBc(const TopicRequest& req) {
                             "mixed or robin";
         return r;
     }
+    if (bc == "insulated" && N < 2) N = 2;
     N = std::min(N, (int)modes.size());
     modes.resize(N);
 

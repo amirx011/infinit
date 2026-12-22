@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdio>
 #include <exception>
+#include <limits>
 #include <map>
 #include <set>
 #include <sstream>
@@ -192,7 +193,74 @@ std::string readDenomVar(const std::string& s, size_t& i) {
 
 bool isCoordinate(const std::string& name) {
     return name == "x" || name == "y" || name == "t" ||
-           name == "z" || name == "r" || name == "theta" || name == "s";
+           name == "z" || name == "r" || name == "theta" ||
+           name == "phi" || name == "s";
+}
+
+// Read a run of coordinate names in a subscript such as `rr`, `thetatheta`
+// or `rtheta`.  Longer names are matched greedily before single letters.
+bool scanSubscriptCoords(const std::string& s, size_t start, size_t& end,
+                         std::map<std::string, int>& vars, int& total) {
+    vars.clear();
+    total = 0;
+    size_t p = start;
+    while (p < s.size()) {
+        if (s.compare(p, 5, "theta") == 0) {
+            vars["theta"] += 1;
+            total += 1;
+            p += 5;
+            continue;
+        }
+        if (s.compare(p, 3, "phi") == 0) {
+            vars["phi"] += 1;
+            total += 1;
+            p += 3;
+            continue;
+        }
+        const char c = s[p];
+        if (c == 'x' || c == 'y' || c == 't' || c == 'r') {
+            vars[std::string(1, c)] += 1;
+            total += 1;
+            ++p;
+            continue;
+        }
+        break;
+    }
+    end = p;
+    return total >= 1 && total <= 10;
+}
+
+bool parseSubscriptCoords(const std::string& content,
+                          std::map<std::string, int>& vars, int& total) {
+    vars.clear();
+    total = 0;
+    for (size_t i = 0; i < content.size();) {
+        const char c = content[i];
+        if (c == ' ' || c == ',') {
+            ++i;
+            continue;
+        }
+        if (content.compare(i, 5, "theta") == 0) {
+            vars["theta"] += 1;
+            total += 1;
+            i += 5;
+            continue;
+        }
+        if (content.compare(i, 3, "phi") == 0) {
+            vars["phi"] += 1;
+            total += 1;
+            i += 3;
+            continue;
+        }
+        if (c == 'x' || c == 'y' || c == 't' || c == 'r') {
+            vars[std::string(1, c)] += 1;
+            total += 1;
+            ++i;
+            continue;
+        }
+        return false;
+    }
+    return total >= 1 && total <= 10;
 }
 
 // Parse ∂^n u / ∂x^a ∂y^b ... starting at `start`.
@@ -285,7 +353,9 @@ bool parseDifferentialDeriv(const std::string& s, size_t start, size_t& end,
     malformed = false;
     size_t i = start;
     if (i >= s.size() || s[i] != 'd') return false;
-    if (i > 0 && (isIdentPart(s[i - 1]) || s[i - 1] == '_')) return false;
+    if (i > 0 && (std::isalpha(static_cast<unsigned char>(s[i - 1])) ||
+                  s[i - 1] == '_'))
+        return false;
     ++i;
     int leading = 1;
     skipSpaces(s, i);
@@ -426,26 +496,25 @@ NormalizedNotation normalizePdeNotation(const std::string& raw) {
             after = close + 1;
         } else {
             size_t p = k;
-            while (p < stage.size() &&
-                   (stage[p] == 'x' || stage[p] == 'y' || stage[p] == 't' ||
-                    stage[p] == ','))
-                ++p;
+            std::map<std::string, int> tmpVars;
+            int tmpTotal = 0;
+            if (!scanSubscriptCoords(stage, k, p, tmpVars, tmpTotal)) {
+                text += base;
+                continue;
+            }
+            // A subscript run must end at a delimiter, not in the middle of
+            // an unrelated identifier.
+            if (p < stage.size() &&
+                (isIdentPart(stage[p]) || stage[p] == '_')) {
+                text += base;
+                continue;
+            }
             content = stage.substr(k, p - k);
             after = p;
         }
         std::map<std::string, int> vars;
-        bool valid = !content.empty();
         int total = 0;
-        for (char ch : content) {
-            if (ch == ' ' || ch == ',') continue;
-            if (ch != 'x' && ch != 'y' && ch != 't') {
-                valid = false;
-                break;
-            }
-            vars[std::string(1, ch)] += 1;
-            ++total;
-        }
-        if (!valid || total < 1 || total > 10) {
+        if (!parseSubscriptCoords(content, vars, total)) {
             text += base;
             continue;
         }
@@ -634,6 +703,11 @@ struct EquationData {
     std::map<std::string, double> derivs;
     double uCoef = 0.0;
     double constant = 0.0;
+    // Terms independent of u and its derivatives (the right-hand side source
+    // moved to the left as in lhs - rhs = 0).
+    Ex source = nullptr;
+    // Quasilinear coefficients of terms u * u_<coord>.
+    std::map<std::string, double> quasilinear;
 };
 
 std::string derivKey(const PartialDeriv& d) {
@@ -673,14 +747,63 @@ bool extractEquation(const Ex& parsed, const std::vector<PartialDeriv>& derivs,
     else if (expanded) terms.push_back(expanded);
 
     std::string dep;
+    for (const auto& kv : markerMap) {
+        if (kv.second.dep.empty()) continue;
+        if (dep.empty()) dep = kv.second.dep;
+        else if (dep != kv.second.dep) {
+            errorCode = "unsupported_form";
+            return false;
+        }
+    }
+    std::vector<Ex> sourceTerms;
     for (const auto& term : terms) {
         if (!term) continue;
+        // A term with no derivative marker and no dependent variable is part
+        // of the inhomogeneous source Q(x,t) rather than a coefficient.
+        bool tiedToUnknown = false;
+        std::vector<std::string> termSyms;
+        collectSymbols(term, termSyms);
+        for (const auto& name : termSyms) {
+            if (markerMap.count(name) || (!dep.empty() && name == dep)) {
+                tiedToUnknown = true;
+                break;
+            }
+        }
+        if (!tiedToUnknown) {
+            double cv = 0.0;
+            if (constantNumber(term, &cv)) {
+                out.constant += cv;
+            } else {
+                sourceTerms.push_back(term);
+            }
+            continue;
+        }
         std::vector<Ex> factors;
         collectTermFactors(term, factors);
         double coeff = 1.0;
         std::string entity;  // "" constant, "u", or derivative key
+        bool entityIsDeriv = false;
+        bool haveSecond = false;
+        std::string secondEntity;
+        bool secondIsDeriv = false;
         bool bad = false;
-        int entities = 0;
+
+        auto addEntity = [&](const std::string& name, bool isDeriv) -> bool {
+            if (entity.empty()) {
+                entity = name;
+                entityIsDeriv = isDeriv;
+                return true;
+            }
+            if (!haveSecond) {
+                if (entityIsDeriv != isDeriv) {
+                    haveSecond = true;
+                    secondEntity = name;
+                    secondIsDeriv = isDeriv;
+                    return true;
+                }
+            }
+            return false;
+        };
 
         for (const auto& f : factors) {
             if (!f) { bad = true; break; }
@@ -696,8 +819,10 @@ bool extractEquation(const Ex& parsed, const std::vector<PartialDeriv>& derivs,
                         errorCode = "unsupported_form";
                         return false;
                     }
-                    if (entities > 0) { bad = true; break; }
-                    entity = derivKey(mit->second);
+                    if (!addEntity(derivKey(mit->second), true)) {
+                        bad = true;
+                        break;
+                    }
                     for (const auto& kv : mit->second.vars) {
                         if (!isCoordinate(kv.first)) {
                             errorCode = "unsupported_form";
@@ -708,7 +833,6 @@ bool extractEquation(const Ex& parsed, const std::vector<PartialDeriv>& derivs,
                         errorCode = "unsupported_form";
                         return false;
                     }
-                    ++entities;
                     continue;
                 }
                 if (f->name == "pi") { coeff *= kPi; continue; }
@@ -716,16 +840,12 @@ bool extractEquation(const Ex& parsed, const std::vector<PartialDeriv>& derivs,
                 // The dependent variable is known once a derivative has been
                 // seen; `u` itself is always accepted as the dependent name.
                 if (!dep.empty() && f->name == dep) {
-                    if (entities > 0) { bad = true; break; }
-                    entity = "u";
-                    ++entities;
+                    if (!addEntity("u", false)) { bad = true; break; }
                     continue;
                 }
                 if (dep.empty() && f->name == "u") {
                     dep = "u";
-                    if (entities > 0) { bad = true; break; }
-                    entity = "u";
-                    ++entities;
+                    if (!addEntity("u", false)) { bad = true; break; }
                     continue;
                 }
                 // A bare symbol can still be a constant expression only if it
@@ -747,6 +867,11 @@ bool extractEquation(const Ex& parsed, const std::vector<PartialDeriv>& derivs,
                         break;
                     }
                     coeff *= std::pow(b, p);
+                    continue;
+                }
+                double pv = 0.0;
+                if (base && exp && constantNumber(f, &pv)) {
+                    coeff *= pv;
                     continue;
                 }
                 // Any power of a derivative, dependent variable, coordinate
@@ -782,11 +907,18 @@ bool extractEquation(const Ex& parsed, const std::vector<PartialDeriv>& derivs,
             errorCode = "unsupported_form";
             return false;
         }
-        if (entities > 1) {
-            errorCode = "unsupported_form";
-            return false;
-        }
-        if (entities == 0) {
+        if (haveSecond) {
+            const bool firstVar = !entityIsDeriv && entity == "u";
+            const bool firstDeriv = entityIsDeriv;
+            const bool secondVar = !secondIsDeriv && secondEntity == "u";
+            const bool secondDeriv = secondIsDeriv;
+            if (!((firstVar && secondDeriv) || (firstDeriv && secondVar))) {
+                errorCode = "unsupported_form";
+                return false;
+            }
+            const std::string& dk = firstDeriv ? entity : secondEntity;
+            out.quasilinear[dk] += coeff;
+        } else if (entity.empty()) {
             out.constant += coeff;
         } else if (entity == "u") {
             out.uCoef += coeff;
@@ -799,6 +931,7 @@ bool extractEquation(const Ex& parsed, const std::vector<PartialDeriv>& derivs,
         return false;
     }
     out.dep = dep;
+    if (!sourceTerms.empty()) out.source = Add(sourceTerms);
     // Remove terms that cancelled numerically so form detection sees the
     // equation the reader actually wrote.
     for (auto it = out.derivs.begin(); it != out.derivs.end();) {
@@ -807,6 +940,321 @@ bool extractEquation(const Ex& parsed, const std::vector<PartialDeriv>& derivs,
     }
     if (std::fabs(out.uCoef) < kPdeEps) out.uCoef = 0.0;
     if (std::fabs(out.constant) < kPdeEps) out.constant = 0.0;
+    for (auto it = out.quasilinear.begin(); it != out.quasilinear.end();) {
+        if (std::fabs(it->second) < kPdeEps) it = out.quasilinear.erase(it);
+        else ++it;
+    }
+    return true;
+}
+
+Ex simplifyPdeSafe(const Ex& e);
+bool isZeroExpr(const Ex& e);
+Result callTopic(const std::string& topic, const std::string& lang,
+                 const std::map<std::string, double>& nums,
+                 const std::map<std::string, std::string>& strs);
+
+struct PolarEquationData {
+    std::string dep;
+    std::map<std::string, Ex> derivs;
+    Ex uCoef = Num(0);
+    Ex source = Num(0);
+};
+
+bool extractPolarEquation(const Ex& parsed, const std::vector<PartialDeriv>& derivs,
+                          PolarEquationData& out, std::string& errorCode) {
+    std::map<std::string, PartialDeriv> markerMap;
+    for (size_t i = 0; i < derivs.size(); ++i)
+        markerMap["__pde" + std::to_string(i)] = derivs[i];
+
+    Ex expanded;
+    try {
+        expanded = expand(parsed);
+    } catch (...) {
+        expanded = parsed;
+    }
+    std::vector<Ex> terms;
+    if (expanded && expanded->isAdd()) terms = expanded->args;
+    else if (expanded) terms.push_back(expanded);
+
+    std::string dep;
+    for (const auto& kv : markerMap) {
+        if (kv.second.dep.empty()) continue;
+        if (dep.empty()) dep = kv.second.dep;
+        else if (dep != kv.second.dep) {
+            errorCode = "unsupported_form";
+            return false;
+        }
+    }
+    std::vector<Ex> sourceTerms;
+    for (const auto& term : terms) {
+        if (!term) continue;
+        std::vector<std::string> syms;
+        collectSymbols(term, syms);
+        bool tied = false;
+        for (const auto& name : syms) {
+            if (markerMap.count(name) || (!dep.empty() && name == dep) ||
+                name == "u") {
+                tied = true;
+                break;
+            }
+        }
+        if (!tied) {
+            sourceTerms.push_back(term);
+            continue;
+        }
+        std::vector<Ex> factors;
+        collectTermFactors(term, factors);
+        Ex coeff = Num(1);
+        std::string entity;
+        bool bad = false;
+        for (const auto& f : factors) {
+            if (!f) { bad = true; break; }
+            if (f->isSym()) {
+                const auto mit = markerMap.find(f->name);
+                if (mit != markerMap.end()) {
+                    if (dep.empty()) dep = mit->second.dep;
+                    if (mit->second.dep != dep) {
+                        errorCode = "unsupported_form";
+                        return false;
+                    }
+                    if (!entity.empty()) { bad = true; break; }
+                    entity = derivKey(mit->second);
+                    continue;
+                }
+                if (f->name == dep || f->name == "u") {
+                    if (dep.empty()) dep = f->name;
+                    if (!entity.empty()) { bad = true; break; }
+                    entity = "u";
+                    continue;
+                }
+                coeff = Mul(coeff, f);
+                continue;
+            }
+            std::vector<std::string> fsyms;
+            collectSymbols(f, fsyms);
+            bool hasEntity = false;
+            for (const auto& name : fsyms) {
+                if (markerMap.count(name) || (!dep.empty() && name == dep) ||
+                    name == "u") {
+                    hasEntity = true;
+                    break;
+                }
+            }
+            if (hasEntity) { bad = true; break; }
+            coeff = Mul(coeff, f);
+        }
+        if (bad) {
+            errorCode = "unsupported_form";
+            return false;
+        }
+        if (entity.empty()) {
+            sourceTerms.push_back(term);
+            continue;
+        }
+        if (entity == "u") out.uCoef = Add(out.uCoef, coeff);
+        else out.derivs[entity] = Add(out.derivs[entity], coeff);
+    }
+    if (dep.empty()) {
+        errorCode = "unsupported_form";
+        return false;
+    }
+    out.dep = dep;
+    out.uCoef = simplifyPdeSafe(out.uCoef);
+    out.source = sourceTerms.empty() ? Num(0) : simplifyPdeSafe(Add(sourceTerms));
+    for (auto& kv : out.derivs) kv.second = simplifyPdeSafe(kv.second);
+    return true;
+}
+
+double evalPolarCoeff(const Ex& e, double r, double theta) {
+    bool ok = false;
+    const double v = evalReal(e, {{"r", r},
+                                  {"theta", theta},
+                                  {"x", r * std::cos(theta)},
+                                  {"y", r * std::sin(theta)}},
+                              &ok);
+    return ok && std::isfinite(v) ? v : std::numeric_limits<double>::quiet_NaN();
+}
+
+bool matchPolarForm(const PolarEquationData& eq, bool& spherical, double& k2,
+                    Ex& rhsSource) {
+    for (const auto& kv : eq.derivs) {
+        if (kv.first != "rr" && kv.first != "r" &&
+            kv.first != "thetatheta" && kv.first != "theta")
+            return false;
+    }
+    auto get = [&](const std::string& key) -> Ex {
+        const auto it = eq.derivs.find(key);
+        return it == eq.derivs.end() ? Num(0) : it->second;
+    };
+    const Ex A = get("rr");
+    if (!A || isZeroExpr(A)) return false;
+    const Ex Cr = get("r");
+    const Ex Ctt = get("thetatheta");
+    const Ex Ct = get("theta");
+    const double rPts[] = {0.7, 1.3, 2.1};
+    const double thPts[] = {0.4, 1.1, 2.0};
+    bool polarMatch = true, sphereMatch = true;
+    for (double r : rPts) {
+        for (double th : thPts) {
+            const double a = evalPolarCoeff(A, r, th);
+            if (!std::isfinite(a) || std::fabs(a) < 1e-12) return false;
+            const double cr = evalPolarCoeff(Cr, r, th) / a;
+            const double ctt = evalPolarCoeff(Ctt, r, th) / a;
+            const double ct = evalPolarCoeff(Ct, r, th) / a;
+            if (!std::isfinite(cr) || !std::isfinite(ctt) || !std::isfinite(ct))
+                return false;
+            if (std::fabs(ctt) > 1e-8) {
+                const double want = 1.0 / (r * r);
+                if (std::fabs(ctt - want) > 1e-5 * (1.0 + std::fabs(ctt) + want))
+                    return false;
+            }
+            if (std::fabs(cr - 1.0 / r) > 1e-5 * (1.0 + std::fabs(cr)))
+                polarMatch = false;
+            if (std::fabs(cr - 2.0 / r) > 1e-5 * (1.0 + std::fabs(cr)))
+                sphereMatch = false;
+            if (std::fabs(ct) > 1e-6 * (1.0 + std::fabs(ct)))
+                polarMatch = false;
+            const double st = std::sin(th);
+            if (std::fabs(st) > 1e-8) {
+                const double wantCt = std::cos(th) / (st * r * r);
+                if (std::fabs(ct - wantCt) >
+                    1e-4 * (1.0 + std::fabs(ct) + std::fabs(wantCt)))
+                    sphereMatch = false;
+            } else {
+                sphereMatch = false;
+            }
+        }
+    }
+    if (!polarMatch && !sphereMatch) return false;
+    spherical = !polarMatch && sphereMatch;
+    double kVal = 0.0;
+    bool haveK = false;
+    for (double r : rPts) {
+        for (double th : thPts) {
+            const double a = evalPolarCoeff(A, r, th);
+            const double cu = evalPolarCoeff(eq.uCoef, r, th) / a;
+            if (!std::isfinite(cu)) return false;
+            if (!haveK) {
+                kVal = cu;
+                haveK = true;
+            } else if (std::fabs(cu - kVal) >
+                       1e-5 * (1.0 + std::fabs(cu) + std::fabs(kVal))) {
+                return false;
+            }
+        }
+    }
+    if (haveK && std::fabs(kVal) > 1e-8) {
+        if (kVal < 0.0) return false;
+        k2 = kVal;
+    } else {
+        k2 = 0.0;
+    }
+    rhsSource = simplifyPdeSafe(Mul(Num(-1), eq.source));
+    return true;
+}
+
+bool polarRadius(const Ex& e, double& out) {
+    double v = 0.0;
+    if (constantNumber(e, &v)) {
+        if (!(v > 1e-12) || !std::isfinite(v)) return false;
+        out = v;
+        return true;
+    }
+    std::vector<std::string> syms;
+    collectSymbols(e, syms);
+    if (syms.size() == 1) {
+        if (syms[0] == "R" || syms[0] == "a" || syms[0] == "L" ||
+            syms[0] == "l" || syms[0] == "R1") {
+            out = 1.0;
+            return true;
+        }
+        if (syms[0] == "R2") {
+            out = 2.0;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool trySolvePolarPde(const Ex& parsed, const std::vector<PartialDeriv>& derivs,
+                      const std::vector<PointCondition>& conditions,
+                      const std::string& lang, Result& out) {
+    PolarEquationData eq;
+    std::string errorCode;
+    if (!extractPolarEquation(parsed, derivs, eq, errorCode)) return false;
+    auto onlyRT = [](const Ex& e) {
+        return !dependsOnAny(e, {"x", "y", "t", "z", "s", "phi"});
+    };
+    if (!onlyRT(eq.uCoef) || !onlyRT(eq.source)) return false;
+    for (const auto& kv : eq.derivs)
+        if (!onlyRT(kv.second)) return false;
+    bool spherical = false;
+    double k2 = 0.0;
+    Ex rhsSource;
+    if (!matchPolarForm(eq, spherical, k2, rhsSource)) return false;
+
+    struct RadialBC {
+        double R = 0.0;
+        Ex f;
+    };
+    std::vector<RadialBC> bcs;
+    for (const auto& c : conditions) {
+        if (c.dep != eq.dep || c.derivative) return false;
+        if (!c.args[1] || !c.args[1]->isSym("theta")) return false;
+        double R = 0.0;
+        if (!polarRadius(c.args[0], R)) return false;
+        if (dependsOnAny(c.value, {"r", "x", "y", "t", "z", "s", "phi"}))
+            return false;
+        bcs.push_back({R, c.value});
+    }
+    std::sort(bcs.begin(), bcs.end(),
+              [](const RadialBC& a, const RadialBC& b) { return a.R < b.R; });
+    for (size_t i = 1; i < bcs.size(); ++i) {
+        if (std::fabs(bcs[i].R - bcs[i - 1].R) < 1e-9) return false;
+    }
+    const bool hasSource = !isZeroExpr(rhsSource);
+    if (spherical) {
+        if (bcs.size() > 1 || hasSource || k2 > 1e-12) return false;
+        const double R = bcs.empty() ? 1.0 : bcs[0].R;
+        Ex f = bcs.empty() ? parseExpr("cos(theta)") : bcs[0].f;
+        std::map<std::string, double> nums{{"R", R}, {"n", 5.0}};
+        std::map<std::string, std::string> strs{{"f", toPlain(f)}};
+        out = callTopic("pde_sphere", lang, nums, strs);
+        return true;
+    }
+    if (bcs.size() >= 2) {
+        if (bcs.size() > 2 || hasSource || k2 > 1e-12) return false;
+        const double R1 = bcs[0].R, R2 = bcs[1].R;
+        if (!(R2 > R1)) return false;
+        std::map<std::string, double> nums{{"R1", R1}, {"R2", R2}, {"n", 5.0}};
+        std::map<std::string, std::string> strs{
+            {"f1", toPlain(bcs[0].f)}, {"f2", toPlain(bcs[1].f)}};
+        out = callTopic("pde_annulus", lang, nums, strs);
+        return true;
+    }
+    const double R = bcs.empty() ? 1.0 : bcs[0].R;
+    if (k2 > 1e-12) {
+        if (bcs.empty()) return false;
+        const double k = std::sqrt(k2);
+        std::map<std::string, double> nums{
+            {"R", R}, {"k", k}, {"m", 4.0}, {"N", 8.0}};
+        std::map<std::string, std::string> strs{
+            {"domain", "disk"}, {"f", toPlain(rhsSource)}};
+        out = callTopic("pde_helmholtz", lang, nums, strs);
+        return true;
+    }
+    if (hasSource) {
+        if (bcs.empty()) return false;
+        std::map<std::string, double> nums{{"R", R}, {"m", 4.0}, {"N", 8.0}};
+        std::map<std::string, std::string> strs{
+            {"domain", "disk"}, {"f", toPlain(rhsSource)}};
+        out = callTopic("pde_poisson", lang, nums, strs);
+        return true;
+    }
+    Ex f = bcs.empty() ? parseExpr("sin(theta)") : bcs[0].f;
+    std::map<std::string, double> nums{{"R", R}, {"n", 5.0}};
+    std::map<std::string, std::string> strs{{"f", toPlain(f)}};
+    out = callTopic("pde_disk", lang, nums, strs);
     return true;
 }
 
@@ -898,7 +1346,25 @@ Ex renameExSymbol(const Ex& e, const std::string& from, const std::string& to) {
 
 void renameTextYToT(std::string& s) {
     s = replaceAll(s, "u_y", "u_t");
-    s = replaceAll(s, "dy", "dt");
+    {
+        std::string out;
+        out.reserve(s.size());
+        for (size_t i = 0; i < s.size();) {
+            if (s.compare(i, 2, "dy") == 0) {
+                const bool leftWord = i > 0 &&
+                    (isIdentPart(s[i - 1]) || s[i - 1] == '_');
+                const bool rightWord = i + 2 < s.size() &&
+                    (isIdentPart(s[i + 2]) || s[i + 2] == '_');
+                if (!leftWord && !rightWord) {
+                    out += "dt";
+                    i += 2;
+                    continue;
+                }
+            }
+            out += s[i++];
+        }
+        s = std::move(out);
+    }
     std::string out;
     for (size_t i = 0; i < s.size(); ++i) {
         const char c = s[i];
@@ -948,6 +1414,11 @@ void renameYToT(Result& r) {
 // Rewrite the accepted symbolic side names (`L`, `a`, `l`) to the parameter
 // name the target workbench substitutes.  Without this a profile such as
 // sin(pi*x/L) would keep an unresolved symbol when the side was named `a`.
+Ex simplifyPdeSafe(const Ex& e) {
+    if (!e) return e;
+    try { return simplify(e); } catch (...) { return e; }
+}
+
 Ex canonicalProfile(Ex profile, const std::string& canonical,
                     std::initializer_list<const char*> aliases) {
     if (!profile) return profile;
@@ -1009,17 +1480,36 @@ Result solvePDE(const std::string& input, const std::string& lang) {
             topics_detail::failFrom(r, e, "pde");
             return r;
         }
-        EquationData eq;
-        std::string errorCode;
-        if (!extractEquation(parsed, norm.derivs, eq, errorCode))
-            return makeFailure(errorCode);
-
         // Parse all remaining clauses as point/boundary conditions.
         std::vector<PointCondition> conditions;
+        std::string errorCode;
         for (size_t i = 1; i < clauses.size(); ++i) {
             if (!parseConditionClause(clauses[i], conditions, errorCode))
                 return makeFailure(errorCode);
         }
+
+        // Polar/spherical equations carry variable coefficients (1/r, 1/r^2,
+        // cot(theta)/r^2), so they get a dedicated extractor before the
+        // constant-coefficient path.
+        bool polarCandidate = false;
+        for (const auto& d : norm.derivs) {
+            for (const auto& kv : d.vars) {
+                if (kv.first == "r" || kv.first == "theta" || kv.first == "phi")
+                    polarCandidate = true;
+            }
+        }
+        if (polarCandidate) {
+            Result polarResult;
+            if (trySolvePolarPde(parsed, norm.derivs, conditions, lang,
+                                 polarResult)) {
+                polarResult.mode = "pde";
+                return polarResult;
+            }
+        }
+
+        EquationData eq;
+        if (!extractEquation(parsed, norm.derivs, eq, errorCode))
+            return makeFailure(errorCode);
         for (const auto& c : conditions) {
             if (!c.dep.empty() && c.dep != eq.dep) return makeFailure("bad_expression");
         }
@@ -1062,18 +1552,92 @@ Result solvePDE(const std::string& input, const std::string& lang) {
             return true;
         };
 
+        // Undo the lhs - rhs form of the parsed equation to recover the
+        // right-hand side source: parsed = ... + source - rhs.
+        Ex rhsSource = nullptr;
+        if (eq.source || !closeZero(eq.constant)) {
+            if (eq.source) rhsSource = Mul(Num(-1), eq.source);
+            if (!closeZero(eq.constant))
+                rhsSource = rhsSource ? Add(rhsSource, numEx(-eq.constant))
+                                      : numEx(-eq.constant);
+            try { rhsSource = simplify(rhsSource); } catch (...) {}
+        }
+        const bool hasRhsSource = rhsSource && !isZeroExpr(rhsSource);
+
+        // ------------------------------------------- quasilinear first order
+        if (!eq.quasilinear.empty()) {
+            if (hasSecondOrder || eq.quasilinear.size() != 1 ||
+                eq.quasilinear.count("x") == 0) {
+                return makeFailure("unsupported_form");
+            }
+            for (const auto& kv : eq.derivs) {
+                if (kv.first != "t" && kv.first != "x")
+                    return makeFailure("unsupported_form");
+            }
+            const double ct = coefficient("t");
+            const double qx = eq.quasilinear["x"];
+            const double cx = coefficient("x");
+            if (closeZero(ct) || closeZero(qx) || !closeZero(eq.uCoef) ||
+                !closeZero(eq.constant) || eq.source) {
+                return makeFailure("unsupported_form");
+            }
+            Ex profile;
+            bool profileSeen = false;
+            for (const auto& c : conditions) {
+                if (c.dep != eq.dep) return makeFailure("bad_expression");
+                if (c.derivative) return makeFailure("unsupported_form");
+                if (c.args[0]->isSym("x") && coordIsZero(c.args[1])) {
+                    if (profileSeen) {
+                        try {
+                            if (!equals(profile, c.value))
+                                return makeFailure("unsupported_form");
+                        } catch (...) {
+                            return makeFailure("unsupported_form");
+                        }
+                    } else {
+                        profileSeen = true;
+                        profile = c.value;
+                    }
+                    continue;
+                }
+                return makeFailure("unsupported_form");
+            }
+            if (profile &&
+                dependsOnAnySymbol(profile, {"t", "y", "z", "r", "theta", "s"}))
+                return makeFailure("bad_profile");
+            std::map<std::string, double> nums;
+            std::map<std::string, std::string> strs;
+            if (profile) strs["f"] = toPlain(profile);
+            Result r;
+            const double a = qx / ct;
+            const double b = cx / ct;
+            if (closeZero(b)) {
+                nums["c"] = a;
+                r = callTopic("pde_burgers", lang, nums, strs);
+            } else {
+                strs["speed"] = toPlain(Add(Mul(numEx(a), Sym("u")), numEx(b)));
+                r = callTopic("pde_quasilinear", lang, nums, strs);
+            }
+            r.mode = "pde";
+            return r;
+        }
+
         // ------------------------------------------------------------ heat
         if (hasSecondOrder && hasOnlyKeys({"t", "xx"}) &&
             !closeZero(coefficient("t")) && !closeZero(coefficient("xx")) &&
-            closeZero(eq.uCoef) && closeZero(eq.constant)) {
+            closeZero(eq.uCoef)) {
             const double ct = coefficient("t");
             const double cxx = coefficient("xx");
-            const double alpha = -cxx / ct;
-            if (!std::isfinite(alpha) || std::fabs(alpha) < kPdeEps)
+            const double diffusivity = -cxx / ct;
+            if (!std::isfinite(diffusivity) || diffusivity <= kPdeEps)
+                return makeFailure("bad_coefficients");
+            const double alpha = std::sqrt(diffusivity);
+            if (!std::isfinite(alpha) || alpha <= kPdeEps)
                 return makeFailure("bad_coefficients");
             Ex profile;
             double L = kPi;
             bool lengthSet = false;
+            bool hasSpatialBoundary = false;
             std::vector<std::string> coords{"x", "t"};
             for (const auto& c : conditions) {
                 if (c.dep != eq.dep) return makeFailure("bad_expression");
@@ -1091,6 +1655,7 @@ Result solvePDE(const std::string& input, const std::string& lang) {
                 // zero Dirichlet boundary at x = 0 or x = L
                 if (c.args[1]->isSym("t")) {
                     if (!isZeroExpr(c.value)) return makeFailure("unsupported_form");
+                    hasSpatialBoundary = true;
                     if (coordIsZero(c.args[0])) continue;
                     double side = 0.0;
                     bool symbolic = false;
@@ -1105,11 +1670,25 @@ Result solvePDE(const std::string& input, const std::string& lang) {
                 return makeFailure("unsupported_form");
             }
             if (conditions.empty() && !profile) { /* use workbench defaults */ }
+            // No spatial boundary data means the problem lives on the whole
+            // line: use the heat-kernel / Fourier workbench.
+            if (!hasSpatialBoundary && profile && !hasRhsSource) {
+                std::map<std::string, double> knums{{"alpha", alpha}};
+                std::map<std::string, std::string> kstrs{{"f", toPlain(profile)}};
+                return callTopic("pde_heat_kernel", lang, knums, kstrs);
+            }
             std::map<std::string, double> nums{{"alpha", alpha}, {"L", L}, {"n", 5.0}};
             std::map<std::string, std::string> strs;
             if (profile) {
                 profile = canonicalProfile(profile, "L", {"L", "a", "l"});
                 strs["f"] = toPlain(profile);
+            }
+            if (hasRhsSource) {
+                Ex source = simplifyPdeSafe(Mul(numEx(1.0 / ct), rhsSource));
+                source = canonicalProfile(source, "L", {"L", "a", "l"});
+                if (dependsOnAnySymbol(source, {"y", "z", "r", "theta", "s"}))
+                    return makeFailure("bad_profile");
+                strs["Q"] = toPlain(source);
             }
             return callTopic("heat", lang, nums, strs);
         }
@@ -1117,7 +1696,7 @@ Result solvePDE(const std::string& input, const std::string& lang) {
         // ------------------------------------------------------------ wave
         if (hasSecondOrder && hasOnlyKeys({"tt", "xx"}) &&
             !closeZero(coefficient("tt")) && !closeZero(coefficient("xx")) &&
-            closeZero(eq.uCoef) && closeZero(eq.constant)) {
+            closeZero(eq.uCoef)) {
             const double ctt = coefficient("tt");
             const double cxx = coefficient("xx");
             const double speed2 = -cxx / ctt;
@@ -1127,6 +1706,9 @@ Result solvePDE(const std::string& input, const std::string& lang) {
             if (!std::isfinite(speed) || speed <= 1e-12)
                 return makeFailure("bad_coefficients");
             Ex profile;
+            Ex velocity;
+            bool hasVelocity = false;
+            bool hasSpatialBoundary = false;
             double L = kPi;
             bool lengthSet = false;
             for (const auto& c : conditions) {
@@ -1140,17 +1722,22 @@ Result solvePDE(const std::string& input, const std::string& lang) {
                     continue;
                 }
                 if (c.derivative) {
-                    // zero initial velocity u_t(x,0) = 0
+                    // initial velocity u_t(x,0) = g(x)
                     if (c.deriv.total == 1 && c.deriv.vars.size() == 1 &&
                         c.deriv.vars.count("t") &&
                         c.args[0]->isSym("x") && coordIsZero(c.args[1])) {
-                        if (!isZeroExpr(c.value)) return makeFailure("unsupported_form");
+                        if (dependsOn(c.value, "t") ||
+                            dependsOnAnySymbol(c.value, {"y", "z", "r", "theta", "s"}))
+                            return makeFailure("bad_profile");
+                        velocity = c.value;
+                        hasVelocity = true;
                         continue;
                     }
                     return makeFailure("unsupported_form");
                 }
                 if (c.args[1]->isSym("t")) {
                     if (!isZeroExpr(c.value)) return makeFailure("unsupported_form");
+                    hasSpatialBoundary = true;
                     if (coordIsZero(c.args[0])) continue;
                     double side = 0.0;
                     bool symbolic = false;
@@ -1170,13 +1757,33 @@ Result solvePDE(const std::string& input, const std::string& lang) {
                 profile = canonicalProfile(profile, "L", {"L", "a", "l"});
                 strs["f"] = profileForWave(profile, L);
             }
+            if (hasVelocity) {
+                velocity = canonicalProfile(velocity, "L", {"L", "a", "l"});
+                strs["g"] = profileForWave(velocity, L);
+            }
+            if (!hasSpatialBoundary && hasVelocity && !isZeroExpr(velocity)) {
+                // Whole-line d'Alembert solution when no boundary data is
+                // supplied and the initial velocity is nonzero.
+                if (hasRhsSource) return makeFailure("unsupported_form");
+                std::map<std::string, double> wnums{
+                    {"c", speed}, {"L", L}, {"N", 10.0}, {"x0", 0.5 * L}};
+                std::map<std::string, std::string> wstrs = strs;
+                wstrs["domain"] = "infinite";
+                return callTopic("wave_derivation", lang, wnums, wstrs);
+            }
+            if (hasRhsSource) {
+                Ex source = simplifyPdeSafe(Mul(numEx(1.0 / ctt), rhsSource));
+                source = canonicalProfile(source, "L", {"L", "a", "l"});
+                if (dependsOnAnySymbol(source, {"y", "z", "r", "theta", "s"}))
+                    return makeFailure("bad_profile");
+                strs["F"] = profileForWave(source, L);
+            }
             return callTopic("wave", lang, nums, strs);
         }
 
-        // -------------------------------------------------- Laplace/separation
+        // ------------------------------------ Laplace/Poisson/Helmholtz
         if (hasSecondOrder && hasOnlyKeys({"xx", "yy"}) &&
-            !closeZero(coefficient("xx")) && !closeZero(coefficient("yy")) &&
-            closeZero(eq.uCoef) && closeZero(eq.constant)) {
+            !closeZero(coefficient("xx")) && !closeZero(coefficient("yy"))) {
             const double A = coefficient("xx");
             const double C = coefficient("yy");
             bool equalCoeffs = std::fabs(A - C) <= 1e-9 * (1.0 + std::fabs(A) + std::fabs(C));
@@ -1227,6 +1834,35 @@ Result solvePDE(const std::string& input, const std::string& lang) {
                     }
                     return makeFailure("unsupported_form");
                 }
+                const double F = eq.uCoef;
+                const bool forced = hasRhsSource || !closeZero(F);
+                if (forced) {
+                    if (topProfileSeen && !isZeroExpr(profile))
+                        return makeFailure("unsupported_form");
+                    if (!closeZero(eq.constant))
+                        return makeFailure("unsupported_form");
+                    Ex source = rhsSource;
+                    if (source) {
+                        try {
+                            source = simplify(Mul(source,
+                                                  Pow(numEx(A), Num(-1))));
+                        } catch (...) {
+                        }
+                    } else {
+                        source = Num(0);
+                    }
+                    std::map<std::string, double> nums{
+                        {"a", a}, {"b", b}, {"nx", 6.0}, {"ny", 6.0}};
+                    std::map<std::string, std::string> strs;
+                    strs["f"] = toPlain(source);
+                    const double k2 = F / A;
+                    if (k2 > 1e-12) {
+                        nums["k"] = std::sqrt(k2);
+                        return callTopic("pde_helmholtz", lang, nums, strs);
+                    }
+                    if (k2 < -1e-12) return makeFailure("unsupported_form");
+                    return callTopic("pde_poisson", lang, nums, strs);
+                }
                 std::map<std::string, double> nums{{"a", a}, {"b", b}, {"n", 5.0}};
                 std::map<std::string, std::string> strs;
                 if (topProfileSeen) {
@@ -1235,6 +1871,10 @@ Result solvePDE(const std::string& input, const std::string& lang) {
                 }
                 return callTopic("laplace_pde", lang, nums, strs);
             }
+
+            if (hasRhsSource || !closeZero(eq.uCoef) ||
+                !closeZero(eq.constant))
+                return makeFailure("unsupported_form");
 
             // Pure A u_xx + C u_yy = 0: the separation workbench handles the
             // general ratio and returns the eigenfunction series.

@@ -5,13 +5,17 @@
 #include "geometry/geometry.hpp"
 
 #include "differential_equations/ode/series_solutions.hpp"
+#include "differential_equations/ode/advanced_symbolic.hpp"
 #include "differential_equations/ode/linear_systems.hpp"
 #include "algebra/linear_algebra/linalg.hpp"
 #include "differential_equations/dynamical_systems/dynamical_systems.hpp"
 #include "differential_equations/boundary_value/bvp.hpp"
 #include "differential_equations/boundary_value/special_series.hpp"
 #include "differential_equations/pde/pde_series.hpp"
+#include "differential_equations/pde/pde_numeric.hpp"
+#include "differential_equations/pde/pde_advanced.hpp"
 #include "analysis/calculus/calculus_topics.hpp"
+#include "analysis/transforms/advanced_transforms.hpp"
 #include "workbenches/discrete_probability/topics_discrete.hpp"
 
 #include "analysis/calculus/calculus_ext.hpp"
@@ -105,6 +109,11 @@ Result solveTopic(const TopicRequest& req) {
         if (t == "euler") return numericalOde(req, en, NumMethod::Euler);
         if (t == "heun") return numericalOde(req, en, NumMethod::Heun);
         if (t == "rk4") return numericalOde(req, en, NumMethod::Rk4);
+        if (t == "ode_numeric") return numericOdeTopic(req, en);
+        if (t == "ode_event") return numericOdeTopic(req, en);
+        if (t == "numeric_ode_system" || t == "ode_numeric_system")
+            return numericOdeSystemTopic(req, en);
+        if (t == "ode_dae") return numericDaeTopic(req, en);
         if (t == "multistep") return multistep(req, en);
         if (t == "error_convergence") return errorConvergence(req, en);
         if (t == "linear_system") return linearSystem(req, en);
@@ -183,15 +192,61 @@ Result solveTopic(const TopicRequest& req) {
         if (t == "pde_characteristics") return characteristicsPde(req, en);
         if (t == "pde_classify") return classifyPde(req, en);
         if (t == "pde_separation") return separationPde(req, en);
+        if (t == "pde_heat_numeric") return pdeHeatNumericTopic(req, en);
+        if (t == "pde_wave_numeric") return pdeWaveNumericTopic(req, en);
+        if (t == "pde_mol") return pdeMolTopic(req, en);
+        if (t == "pde_poisson_numeric") return pdePoissonNumericTopic(req, en);
+        if (t == "pde_heat_2d") return pdeHeat2DNumericTopic(req, en);
+        if (t == "pde_wave_2d") return pdeWave2DNumericTopic(req, en);
+        if (t == "pde_heat_kernel" || t == "pde_heat_real" || t == "heat_kernel")
+            return pdeHeatKernelTopic(req, en);
+        if (t == "pde_burgers") return pdeBurgersTopic(req, en);
+        if (t == "pde_quasilinear") return pdeQuasilinearTopic(req, en);
+        if (t == "pde_disk") return pdeDiskTopic(req, en);
+        if (t == "pde_annulus") return pdeAnnulusTopic(req, en);
+        if (t == "pde_membrane") return pdeMembraneTopic(req, en);
+        if (t == "pde_sphere") return pdeSphereTopic(req, en);
+        if (t == "pde_poisson" || t == "pde_poisson_disk")
+            return pdePoissonTopic(req, en);
+        if (t == "pde_helmholtz" || t == "pde_helmholtz_disk")
+            return pdeHelmholtzTopic(req, en);
+        if (t == "pde_classify_var") return pdeClassifyVarTopic(req, en);
         if (t == "laplace") return laplaceTransform(req, en);
         if (t == "inverse_laplace") return inverseLaplace(req, en);
         if (t == "transform_derivatives") return transformDerivatives(req, en);
-        if (t == "laplace_ivp") return laplaceIvp(req, en);
+        if (t == "laplace_ivp") {
+            const bool higher =
+                req.nums.count("order") || req.strs.count("order") ||
+                req.strs.count("coeffs") || req.strs.count("coefficients") ||
+                req.strs.count("ics") || req.strs.count("y3") ||
+                req.nums.count("y3") || req.nums.count("a3") ||
+                req.strs.count("a3") || req.nums.count("w0") ||
+                req.strs.count("w0") || req.nums.count("y2") ||
+                req.strs.count("y2") || req.strs.count("ypp0");
+
+            if (higher) return laplaceIvpHigherTopic(req, en);
+            return laplaceIvp(req, en);
+        }
+        if (t == "laplace_ivp_higher" || t == "higher_order_laplace_ivp" ||
+            t == "laplace_higher")
+            return laplaceIvpHigherTopic(req, en);
+        if (t == "laplace_system" || t == "laplace_systems" ||
+            t == "system_laplace")
+            return laplaceSystemTopic(req, en);
+        if (t == "laplace_periodic" || t == "periodic_laplace" ||
+            t == "periodic_functions")
+            return laplacePeriodicTopic(req, en);
+        if (t == "volterra" || t == "volterra_equation" ||
+            t == "integro_differential" || t == "volterra_integral")
+            return volterraTopic(req, en);
         if (t == "step_functions") return stepFunctions(req, en);
         if (t == "discontinuous_forcing") return discontinuousForcing(req, en);
         if (t == "impulse") return impulse(req, en);
         if (t == "convolution") return convolution(req, en);
         if (t == "fourier_transform") return fourierTransform(req, en);
+        if (t == "fourier_symbolic" || t == "symbolic_fourier_transform" ||
+            t == "symbolic_fourier")
+            return fourierSymbolicTopic(req, en);
         if (t == "ode_linear") return odeLinear(req, en);
         if (t == "ode_stiff") return odeStiff(req, en);
         if (t == "series_power") return seriesPowerTopic(req);
@@ -200,6 +255,16 @@ Result solveTopic(const TopicRequest& req) {
         if (t == "euler_equations") return eulerEquationTopic(req);
         if (t == "special_legendre") return legendreTopic(req);
         if (t == "special_bessel") return besselTopic(req);
+        if (t == "d_operator" || t == "inverse_operator" || t == "differential_operator")
+            return dOperatorTopic(req, en);
+        if (t == "singular_solutions" || t == "singular_solution")
+            return singularSolutionsTopic(req, en);
+        if (t == "abel_ode" || t == "abel_equation" || t == "abel")
+            return abelTopic(req, en);
+        if (t == "lie_symmetry" || t == "lie_point_symmetry" || t == "symmetry")
+            return lieSymmetryTopic(req, en);
+        if (t == "picard_lindelof" || t == "picard" || t == "picard_iteration")
+            return picardLindelofTopic(req, en);
         if (t == "system_theory") return systemTheoryTopic(req);
         if (t == "system_complex_eigen") return systemComplexEigenTopic(req);
         if (t == "system_fundamental") return systemFundamentalTopic(req);
@@ -211,10 +276,24 @@ Result solveTopic(const TopicRequest& req) {
         if (t == "limit_cycle") return limitCycleTopic(req);
         if (t == "chaos_attractor") return chaosAttractorTopic(req);
         if (t == "local_linearization") return localLinearizationTopic(req);
+        if (t == "bifurcation_analysis" || t == "bifurcation" ||
+            t == "bifurcation_diagram" || t == "equilibrium_continuation")
+            return bifurcationAnalysisTopic(req);
+        if (t == "hamiltonian_system" || t == "hamiltonian" ||
+            t == "gradient_system" || t == "gradient" ||
+            t == "conservative_system")
+            return hamiltonianGradientTopic(req);
+        if (t == "bendixson_dulac" || t == "bendixson_dulac_criterion" ||
+            t == "dulac" || t == "closed_orbit_criterion")
+            return bendixsonDulacTopic(req);
         if (t == "bvp_two_point") return bvpTwoPointTopic(req);
         if (t == "bvp_occurrence") return bvpOccurrenceTopic(req);
         if (t == "sturm_liouville") return sturmLiouvilleTopic(req);
         if (t == "bvp_nonhomogeneous") return bvpNonhomogeneousTopic(req);
+        if (t == "bvp_shooting" || t == "bvp_nonlinear_shooting") return bvpShootingTopic(req);
+        if (t == "bvp_collocation" || t == "bvp_lobatto" || t == "bvp4c") return bvpCollocationTopic(req);
+        if (t == "euler_bernoulli_beam" || t == "beam_bvp") return eulerBernoulliBeamTopic(req);
+        if (t == "bvp_symbolic" || t == "bvp_greens_function" || t == "ode_greens_function") return bvpSymbolicTopic(req);
         if (t == "sturm_liouville_singular") return sturmLiouvilleSingularTopic(req);
         if (t == "bessel_series") return besselSeriesTopic(req);
         if (t == "orthogonal_series") return orthogonalSeriesTopic(req);

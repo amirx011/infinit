@@ -7,6 +7,7 @@
 #include "foundation/expression/poly.hpp"
 #include "foundation/model/solver.hpp"
 #include "foundation/numeric/numeric.hpp"
+#include "differential_equations/numerical/ode_numeric.hpp"
 #include "analysis/special_functions/special_functions.hpp"
 #include "foundation/presentation/localize.hpp"
 #include <algorithm>
@@ -456,7 +457,8 @@ bool applyInitialConditions(Result& base, const std::vector<InitialCondition>& i
                             const std::string& x, const std::string& y, Ex& solOut,
                             Ex& explicitOut, bool& isExplicitOut);
 
-bool tryNumericIVP(Builder& b, const std::string& equation);
+bool tryNumericIVP(Builder& b, const std::string& equation,
+                   const std::vector<InitialCondition>& ics);
 
 Ex determinant(std::vector<std::vector<Ex>> m);
 

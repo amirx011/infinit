@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "differential_equations/dynamical_systems/dynamical_systems.hpp"
 
+#include "differential_equations/numerical/ode_numeric.hpp"
+
 #include "foundation/expression/expr.hpp"
 #include "foundation/numeric/numeric.hpp"
 #include "foundation/expression/poly.hpp"
@@ -85,19 +87,27 @@ Classification classify2(const double J[2][2]) {
         } else if (c.det < 0) {
             c.kind = "saddle";
             c.stability = "unstable";
-        } else if (c.re1 < -1e-10) {
-            // Equal real eigenvalues give a defective (degenerate) node, not a
-            // plain node: the phase portrait has a single eigendirection.
-            c.kind = std::fabs(c.re1 - c.re2) < 1e-10 ? "stable_degenerate_node"
-                                                     : "stable_node";
-            c.stability = "asymptotically_stable";
-        } else if (c.re2 > 1e-10) {
-            c.kind = std::fabs(c.re1 - c.re2) < 1e-10 ? "unstable_degenerate_node"
-                                                     : "unstable_node";
-            c.stability = "unstable";
         } else {
-            c.kind = "degenerate";
-            c.stability = "inconclusive";
+            const bool repeated =
+                std::fabs(c.re1 - c.re2) <= 1e-10 * std::max(1.0, std::fabs(c.re1));
+            // J = lambda I is a proper (star) node with every direction an
+            // eigenvector; only a repeated root with a single eigenvector is
+            // the defective/degenerate node.
+            const bool scalar = std::fabs(J[0][0] - J[1][1]) < 1e-10 &&
+                                std::fabs(J[0][1]) < 1e-10 &&
+                                std::fabs(J[1][0]) < 1e-10;
+            if (c.re1 < -1e-10) {
+                c.kind = (repeated && !scalar) ? "stable_degenerate_node"
+                                                : "stable_node";
+                c.stability = "asymptotically_stable";
+            } else if (c.re2 > 1e-10) {
+                c.kind = (repeated && !scalar) ? "unstable_degenerate_node"
+                                                : "unstable_node";
+                c.stability = "unstable";
+            } else {
+                c.kind = "degenerate";
+                c.stability = "inconclusive";
+            }
         }
     } else {
         c.re1 = c.re2 = 0.5 * c.trace;
@@ -301,11 +311,15 @@ Result competingSpecies(const TopicRequest& req) {
         std::fabs(f) < 1e-14;
     std::string coexistence;
     if (degenerate)
-        coexistence = "coexistence condition is degenerate (a coefficient is zero)";
+        coexistence = "degenerate coefficients: coexistence condition requires positive competition and growth rates";
+    else if (a <= 0 || b <= 0 || c <= 0 || d <= 0 || e <= 0 || f <= 0)
+        coexistence = "coexistence condition requires positive competition and growth rates";
+    else if (a / c > d / f && d / e > a / b)
+        coexistence = "stable coexistence: both species survive at the interior equilibrium";
+    else if (a / b > d / e && d / f > a / c)
+        coexistence = "bistable exclusion (saddle interior point): outcome depends on initial populations";
     else
-        coexistence = (a / b > d / e && d / f > a / c)
-                          ? "coexistence is possible: both species survive"
-                          : "competitive exclusion: one species drives the other out";
+        coexistence = "competitive exclusion: one species drives the other out";
     r.functions.push_back(coexistence);
 
     // Nullclines.
@@ -358,6 +372,15 @@ Result liapunov(const TopicRequest& req) {
     if (!std::isfinite(x0) || !std::isfinite(y0)) {
         failCode(r, "bad_point");
         return r;
+    }
+    {
+        const double fx0 = eval2(f, x0, y0), gy0 = eval2(g, x0, y0);
+        if (!std::isfinite(fx0) || !std::isfinite(gy0) ||
+            std::hypot(fx0, gy0) > 1e-7) {
+            failCode(r, "bad_point");
+            r.errorDetail = "liapunov: (x0, y0) is not an equilibrium of the system";
+            return r;
+        }
     }
 
     // Linearization and the Lyapunov equation A^T P + P A = -I.
@@ -436,6 +459,10 @@ Result liapunov(const TopicRequest& req) {
     Ex Vdot = simplify(Add(Mul(diff(V, "x"), f), Mul(diff(V, "y"), g)));
     const double vAtPoint = eval2(V, x0, y0);
     const bool vZero = std::fabs(vAtPoint) < 1e-10;
+    const double vGradX = eval2(diff(V, "x"), x0, y0);
+    const double vGradY = eval2(diff(V, "y"), x0, y0);
+    const bool gradientZero = std::isfinite(vGradX) && std::isfinite(vGradY) &&
+                              std::hypot(vGradX, vGradY) < 1e-7;
 
     // Definiteness of a quadratic form by Sylvester's criterion; otherwise
     // sample a small circle and report numeric evidence only.
@@ -478,6 +505,19 @@ Result liapunov(const TopicRequest& req) {
             if (!std::isfinite(v) || v <= 1e-10) positiveDefinite = false;
         }
         positiveSemidefinite = positiveDefinite;
+    }
+    // A positive-definite candidate must vanish at the point with a zero
+    // gradient and stay positive on a small circle; the Hessian alone does
+    // not see a linear term such as V = x + x^2 + y^2.
+    bool circlePositive = true;
+    for (int k = 0; k < 64; ++k) {
+        const double a = 2 * kPi * k / 64.0;
+        const double v = eval2(V, x0 + 0.1 * std::cos(a), y0 + 0.1 * std::sin(a));
+        if (!std::isfinite(v) || v <= 1e-10) circlePositive = false;
+    }
+    if (!vZero || !gradientZero || !circlePositive) {
+        positiveDefinite = false;
+        positiveSemidefinite = false;
     }
 
     double vdMin = 0, vdMax = 0;
@@ -557,6 +597,78 @@ Result liapunov(const TopicRequest& req) {
 }
 
 // ---------------------------------------------------------------- 83
+namespace {
+
+// Integrate a planar field with the shared adaptive DOPRI5 core and collect
+// transversal crossings of the section y = 0, split by crossing direction.
+struct SectionCrossings {
+    std::vector<double> upT, upX, downT, downX;
+    bool ok = false;
+};
+
+SectionCrossings integratePlanarSection(const Ex& f, const Ex& g,
+                                        double x0, double y0,
+                                        double tmax, double h) {
+    SectionCrossings out;
+    PreparedReal pf(f), pg(g);
+    if (!pf.ok() || !pg.ok()) return out;
+    numeric::OdeNumOptions opt;
+    opt.method = "dopri5";
+    opt.rtol = 1e-8;
+    opt.atol = 1e-10;
+    opt.hMax = h > 0 ? h : 0.0;
+    opt.denseOutput = true;
+    numeric::RhsFn rhs = [&](double t, const std::vector<double>& y,
+                             std::vector<double>& dy) {
+        (void)t;
+        pf.set("x", y[0]);
+        pf.set("y", y[1]);
+        pg.set("x", y[0]);
+        pg.set("y", y[1]);
+        bool a = false, b = false;
+        const double fx = pf.eval(&a);
+        const double gy = pg.eval(&b);
+        if (!a || !b || !std::isfinite(fx) || !std::isfinite(gy)) return false;
+        dy = {fx, gy};
+        return true;
+    };
+    std::vector<numeric::EventSpec> events;
+    auto sectionG = [](double t, const std::vector<double>& y) {
+        (void)t;
+        return y.size() >= 2 ? y[1] : std::numeric_limits<double>::quiet_NaN();
+    };
+    numeric::EventSpec up;
+    up.g = sectionG;
+    up.direction = 1;
+    up.name = "up";
+    numeric::EventSpec down;
+    down.g = sectionG;
+    down.direction = -1;
+    down.name = "down";
+    events.push_back(up);
+    events.push_back(down);
+    auto tr = numeric::integrateOde(rhs, 0.0, {x0, y0}, tmax, opt, events);
+    if (!tr.ok) return out;
+    out.ok = true;
+    for (size_t i = 0; i < tr.eventT.size(); ++i) {
+        if (i >= tr.eventY.size() || tr.eventY[i].size() < 2) continue;
+        const double cx = tr.eventY[i][0];
+        if (cx <= 0.0) continue;
+        const std::string& name =
+            i < tr.eventName.size() ? tr.eventName[i] : std::string();
+        if (name == "up") {
+            out.upT.push_back(tr.eventT[i]);
+            out.upX.push_back(cx);
+        } else if (name == "down") {
+            out.downT.push_back(tr.eventT[i]);
+            out.downX.push_back(cx);
+        }
+    }
+    return out;
+}
+
+} // namespace
+
 Result limitCycle(const TopicRequest& req) {
     Result r;
     baseId(r, "limit_cycle", "t");
@@ -579,29 +691,24 @@ Result limitCycle(const TopicRequest& req) {
         return r;
     }
 
-    std::vector<Point2> orbit;
-    if (!rk4Planar(f, g, x0, y0, 0.0, tmax, h, orbit)) {
+    // Poincare section: transversal crossings of y = 0 with x > 0.  The
+    // crossings are located on the dense DOPRI5 output by the shared event
+    // root finder, so the section points are not tied to the step grid.
+    SectionCrossings section = integratePlanarSection(f, g, x0, y0, tmax, h);
+    if (!section.ok) {
         failCode(r, "integration_failed");
         return r;
     }
-
-    // Poincare section: downward crossings of y = 0 with x > 0.  For the
-    // Van der Pol cycle the positive-x return is where y turns from positive
-    // to negative; its mirror at x < 0 is a different branch.
+    // Accept either orientation: Van der Pol is clockwise, the standard
+    // counterclockwise cycle crosses y = 0 upward on the right half-plane.
+    const bool chosenUp = section.upT.size() > section.downT.size();
     std::vector<double> crossT, crossX;
-    for (size_t i = 1; i < orbit.size(); ++i) {
-        const Point2& p = orbit[i - 1];
-        const Point2& q = orbit[i];
-        if (p.y > 0.0 && q.y <= 0.0) {
-            const double w = q.y - p.y;
-            const double frac = std::fabs(w) < 1e-15 ? 0.0 : (-p.y) / w;
-            const double cx = p.x + frac * (q.x - p.x);
-            // The section is the right half of y = 0; a return in x <= 0 is a
-            // different branch and must not be mixed in.
-            if (cx <= 0.0) continue;
-            crossT.push_back(p.t + frac * h);
-            crossX.push_back(cx);
-        }
+    if (chosenUp) {
+        crossT = std::move(section.upT);
+        crossX = std::move(section.upX);
+    } else {
+        crossT = std::move(section.downT);
+        crossX = std::move(section.downX);
     }
     // Drop the transient: keep the last half of the crossings.
     const size_t keepFrom = crossT.size() > 4 ? crossT.size() / 2 : 0;
@@ -635,20 +742,12 @@ Result limitCycle(const TopicRequest& req) {
     for (size_t i = 1; i < keptX.size(); ++i)
         maxJump = std::max(maxJump, std::fabs(keptX[i] - keptX[i - 1]));
 
-    // Nearby orbit: does it approach the section value?
-    std::vector<Point2> near;
+    // Nearby orbit: does it approach the section value with the same
+    // crossing orientation as the chosen section?
     double attraction = std::numeric_limits<double>::quiet_NaN();
-    if (rk4Planar(f, g, x0 + 1e-3, y0, 0.0, tmax, h, near)) {
-        std::vector<double> nearCross;
-        for (size_t i = 1; i < near.size(); ++i) {
-            if (near[i - 1].y > 0.0 && near[i].y <= 0.0) {
-                const double w = near[i].y - near[i - 1].y;
-                const double frac =
-                    std::fabs(w) < 1e-15 ? 0.0 : (-near[i - 1].y) / w;
-                const double cx = near[i - 1].x + frac * (near[i].x - near[i - 1].x);
-                if (cx > 0.0) nearCross.push_back(cx);
-            }
-        }
+    SectionCrossings near = integratePlanarSection(f, g, x0 + 1e-3, y0, tmax, h);
+    if (near.ok) {
+        const std::vector<double>& nearCross = chosenUp ? near.upX : near.downX;
         if (!nearCross.empty())
             attraction = std::fabs(nearCross.back() - keptX.back());
     }

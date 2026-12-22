@@ -231,7 +231,8 @@ Ex polynomialParticular(const std::vector<Ex>& a, const Ex& rhs,
     const int dR = (int)rc.size() - 1;
     for (int deg = dR; deg <= dR + 3; ++deg) {
         const int ncol = deg + 1;
-        std::vector<std::vector<Ex>> M(ncol, std::vector<Ex>(ncol, Num(0)));
+        std::vector<std::vector<Ex>> cols(ncol);
+        int nrow = ncol;
         for (int j = 0; j < ncol; ++j) {
             Ex lj = Num(0);
             for (int k = 0; k < (int)a.size() && k <= j; ++k) {
@@ -241,11 +242,15 @@ Ex polynomialParticular(const std::vector<Ex>& a, const Ex& rhs,
             }
             std::vector<Ex> cs;
             if (!polyCoeffs(expand(lj), x, cs)) return nullptr;
-            for (int r = 0; r < ncol; ++r)
-                M[r][j] = r < (int)cs.size() ? simplify(cs[r]) : Num(0);
+            if ((int)cs.size() > nrow) nrow = (int)cs.size();
+            cols[j] = std::move(cs);
         }
-        std::vector<Ex> rv(ncol, Num(0));
-        for (int r = 0; r < ncol; ++r) rv[r] = r < (int)rc.size() ? rc[r] : Num(0);
+        std::vector<std::vector<Ex>> M(nrow, std::vector<Ex>(ncol, Num(0)));
+        for (int j = 0; j < ncol; ++j)
+            for (int r = 0; r < (int)cols[j].size() && r < nrow; ++r)
+                M[r][j] = simplify(cols[j][r]);
+        std::vector<Ex> rv(nrow, Num(0));
+        for (int r = 0; r < nrow; ++r) rv[r] = r < (int)rc.size() ? rc[r] : Num(0);
         std::vector<Ex> coef;
         if (!solveAugmented(M, rv, ncol, coef)) continue;
         Ex y = Num(0);
@@ -367,6 +372,7 @@ bool solveSpecialCanonical(Builder& b, const Ex& F, const std::vector<Ex>& a,
                             "", "");
                     return true;
                 }
+                if (part) sol = simplify(Add(sol, part));
                 setSolution(b.r, "linear_higher", sol, true, sol);
                 b.r.method = "special_function";
                 verifyExplicit(b.r, F, sol, b.x, b.y, b.en);
@@ -393,8 +399,8 @@ bool solveSpecialCanonical(Builder& b, const Ex& F, const std::vector<Ex>& a,
         }
     }
 
-    // Laguerre: x y'' + (1 - x) y' + n y = 0  (P = 1/x - 1).
-    if (zero(Add(P, Add(Num(-1), Pow(X, Num(-1)))))) {
+    // Laguerre: x y'' + (1 - x) y' + n y = 0  (P = 1/x - 1), so P + (1 - 1/x) = 0.
+    if (zero(Add(P, Add(Num(1), Mul(Num(-1), Pow(X, Num(-1))))))) {
         Ex nn = simplify(Mul(Q, X));
         if (constant(nn) && nn->num.isInt() && nn->num.n >= 0 && nn->num.n <= 12) {
             const int k = (int)nn->num.n;

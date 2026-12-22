@@ -335,8 +335,7 @@ Ex tryExplicit(const Ex& eq, const std::string& x, const std::string& y,
         // branch of p to continue and the other is recovered by the final
         // integration constant.
         const bool invertible = expo && !expo->num.isZero() &&
-                                (allowEvenPower || expo->num.isNeg() ||
-                                 expo->num.n % 2 != 0);
+                                (allowEvenPower || expo->num.n % 2 != 0);
         if (good && base && invertible && !kk->isZero()) {
             Ex rhs = simplify(expand(Mul(Num(-1), rest, Pow(kk, Num(-1)))));
             Ex inv = Pow(expo, Num(-1));
@@ -505,6 +504,10 @@ void verifyImplicit(Result& r, const Ex& u, const Ex& M, const Ex& N, const std:
     try {
         Ex ux = simplify(diff(u, x));
         Ex uy = simplify(diff(u, y));
+        if ((!ux || ux->isZero()) && (!uy || uy->isZero())) {
+            addCheckKey(r, "ode.c_exactness", false, "ode.c_exact_fail");
+            return;
+        }
         Ex rel = simplify(Add(Mul(ux, N), Mul(Num(-1), Mul(uy, M))));
         std::vector<std::string> nsyms;
         collectSymbols(rel, nsyms);

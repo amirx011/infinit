@@ -353,6 +353,7 @@ bool tryRiccati(Builder& b, const Ex& yp, const std::vector<TermPow>& ts) {
     if (!b.opt.particular.empty()) {
         std::string dep;
         y1 = parseODEExpr(b.opt.particular, b.x, &dep, {b.x, b.y, "c"});
+        if (y1 && !satisfiesRiccati(y1, Pc, Q, R, b.x, b.y)) y1 = nullptr;
     } else {
         y1 = findParticular(Pc, Q, R, b.x, b.y, yp);
     }
@@ -411,6 +412,12 @@ bool tryRiccati(Builder& b, const Ex& yp, const std::vector<TermPow>& ts) {
                 ysol = oneConstant(ysol);
                 b.step("ode.t17", ysol, "ode.n14");
                 setSolution(b.r, "riccati", ysol, true, ysol);
+                b.r.normalized = yp;
+                if (b.r.closedForm)
+                    verifyExplicit(b.r,
+                                   Add(b.P, Mul(Num(-1), Add(Mul(Pc, Pow(Sym(b.y), Num(2))),
+                                                             Mul(Q, Sym(b.y)), R))),
+                                   ysol, b.x, b.y, b.en);
                 return true;
             }
         }
@@ -483,14 +490,15 @@ bool tryBernoulli(Builder& b, const Ex& yp, const std::vector<TermPow>& ts) {
     // For odd integer n the power 1−n is even, so y ↦ y^(1−n) is not
     // one-to-one: solving for y explicitly would silently discard the
     // negative branch.  Keep the complete family implicitly instead.
-    const bool losesBranch = n.isInt() && (n.n % 2 != 0);
+    const Rational om = Rational(1) - n;
+    const bool losesBranch = (om.n % 2 == 0);
     if (losesBranch) {
         // The linear solution is v = (C + intRhs)/mu, so the constant-free
         // family relation is mu·v - intRhs = C.  The UI appends `= C`.
         Ex implicit = simplify(Add(Mul(mu, Pow(b.Y, oneMinusN)),
                                    Mul(Num(-1), intRhs)));
         b.step("ode.t21", implicit, "ode.n18");
-        b.r.singular.push_back(Num(0));
+        if (!n.isNeg() && !n.isZero()) b.r.singular.push_back(Num(0));
         setSolution(b.r, "bernoulli", implicit, false, nullptr);
         verifyImplicit(b.r, implicit,
                        Mul(Num(-1), Add(Mul(Pc, Sym(b.y)), Mul(Q, Pow(Sym(b.y), nEx)))),
@@ -498,7 +506,7 @@ bool tryBernoulli(Builder& b, const Ex& yp, const std::vector<TermPow>& ts) {
         return true;
     }
     b.step("ode.t22", ysol, "ode.n19");
-    b.r.singular.push_back(Num(0));
+    if (!n.isNeg() && !n.isZero()) b.r.singular.push_back(Num(0));
     setSolution(b.r, "bernoulli", ysol, true, ysol);
     if (b.r.closedForm)
         verifyExplicit(b.r, Add(b.P, Mul(Num(-1), Add(Mul(Pc, Sym(b.y)), Mul(Q, Pow(Sym(b.y), nEx))))),
@@ -775,10 +783,15 @@ bool trySeparable(Builder& b, const Ex& yp) {
     Ex ype = expand(yp);
     // Normalise at x = 0 when possible: it keeps g(y) free of stray constants.
     Ex g = nullptr;
-    for (int pt : {0, 1, 2}) {
+    for (int pt : {0, 1, 2, 3, 5, -1, 7, 11}) {
         try {
             Ex cand = expand(simplify(substitute(ype, b.x, Num(pt))));
-            if (!cand->isZero() && !dependsOn(cand, b.x)) { g = cand; break; }
+            if (!cand || cand->isZero() || dependsOn(cand, b.x)) continue;
+            bool ok = false;
+            const double probe = evalReal(cand, {{b.y, 1.37}}, &ok);
+            if (!ok || !std::isfinite(probe)) continue;
+            g = cand;
+            break;
         } catch (...) {}
     }
     if (!g) return false;
@@ -867,6 +880,7 @@ bool tryLinearSub(Builder& b, const Ex& yp0) {
     Ex rhs = simplify(Add(a, fu));
     if (rhs->isZero()) return false;
     Ex Ig = integrate(Pow(rhs, Num(-1)), "u");
+    if (hasUnevaluatedIntegral(Ig)) return false;
     Ex solU = Add(Ig, Mul(Num(-1), Sym(b.x)));
     Ex sol = substituteSubexpr(solU, Sym("u"), u);
     b.r.order = 1;
@@ -877,6 +891,7 @@ bool tryLinearSub(Builder& b, const Ex& yp0) {
     Ex ex = tryExplicit(Add(sol, Mul(Num(-1), Cst(1))), b.x, b.y);
     setSolution(b.r, "linear_sub", sol, ex != nullptr, ex);
     b.r.normalized = yp;
+    verifyImplicit(b.r, sol, Mul(Num(-1), yp), Num(1), b.x, b.y, b.en);
     return true;
 }
 
@@ -1016,10 +1031,10 @@ bool tryExact(Builder& b, const Ex& F, const Ex& M, const Ex& N, bool fromForm,
         Ex den = simplify(Add(Mul(Sym(b.x), M), Mul(Num(-1), Mul(Sym(b.y), N))));
         // u = xy: μ'/μ = -(M_y - N_x)/(xM - yN), so the sign is negated here.
         Ex f3 = simplify(Mul(Num(-1), d, Pow(den, Num(-1))));
-        Ex sub = substituteSubexpr(f3, Mul(Sym(b.x), Sym(b.y)), Sym("u"));
+        Ex sub = simplify(substitute(f3, b.y, Mul(Sym("u"), Pow(Sym(b.x), Num(-1)))));
         if (!dependsOn(sub, b.x) && !dependsOn(sub, b.y)) {
             Ex mu = stripAbs(simplify(expOf(integrate(sub, "u"))));
-            mu = substituteSubexpr(mu, Sym("u"), Mul(Sym(b.x), Sym(b.y)));
+            mu = substitute(mu, "u", Mul(Sym(b.x), Sym(b.y)));
             tries.push_back({mu, "μ(xy) = e^(∫ f(u) du), u = xy"});
         }
     } catch (...) {}
@@ -1027,10 +1042,10 @@ bool tryExact(Builder& b, const Ex& F, const Ex& M, const Ex& N, bool fromForm,
         Ex den = simplify(Add(Mul(Num(-1), M), N)); // N-M
         Ex f4 = simplify(Mul(d, Pow(den, Num(-1))));
         Ex u = Add(Sym(b.x), Sym(b.y));
-        Ex sub = substituteSubexpr(f4, u, Sym("u"));
+        Ex sub = simplify(substitute(f4, b.y, Add(Sym("u"), Mul(Num(-1), Sym(b.x)))));
         if (!dependsOn(sub, b.x) && !dependsOn(sub, b.y)) {
             Ex mu = stripAbs(simplify(expOf(integrate(sub, "u"))));
-            mu = substituteSubexpr(mu, Sym("u"), u);
+            mu = substitute(mu, "u", u);
             tries.push_back({mu, "μ(x+y) = e^(∫ f(u) du), u = x+y"});
         }
     } catch (...) {}

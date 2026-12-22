@@ -101,8 +101,8 @@ for QR, Schur, QZ, SVD, polar and Bunch–Kaufman; Higham *Functions of Matrices
 for matrix square root/logarithm; Saad *Iterative Methods* and *Numerical
 Methods for Large Eigenvalue Problems* for IC(0)/ILU(0), Krylov methods and
 reorthogonalization; Halko, Martinsson & Tropp (SIAM Review 2011) for
-randomized SVD; Bartels & Stewart (CACM 1972) for Sylvester; Laub (IEEE TAC
-1979) for Riccati; Horn & Johnson *Matrix Analysis* for Jordan and Hermitian
+randomized SVD; Bartels & Stewart (CACM 1972) for Sylvester; Byers (LAA
+1987) for Riccati; Horn & Johnson *Matrix Analysis* for Jordan and Hermitian
 theory; Trefethen & Bau for the geometric intuition used in the diagrams.
 
 ## Workbench topics and actions

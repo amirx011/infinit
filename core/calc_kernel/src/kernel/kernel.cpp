@@ -128,7 +128,11 @@ std::string evalJson(const std::string& request_json) {
         if (!env.variables.empty() || !env.functions.empty())
             expression = expandSessionEnv(expression, env);
 
-        if (request.flag("human", true)) {
+        const std::string explicitAction = normaliseAction(req.requested_action);
+        const bool rawDeAction =
+            explicitAction == "ode" || explicitAction == "pde" ||
+            explicitAction == "ode_system";
+        if (!rawDeAction && request.flag("human", true)) {
             const HumanParseResult human = parseHumanMath(expression);
             if (!human.ok) {
                 return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"
@@ -137,12 +141,10 @@ std::string evalJson(const std::string& request_json) {
             }
             expression = human.canonical_expr;
         }
-
-        const std::string explicitAction = normaliseAction(req.requested_action);
-        rawMatrixInput = !explicitAction.empty() &&
+        rawMatrixInput = !rawDeAction && !explicitAction.empty() &&
                          isExplicitMatrixAction(explicitAction) &&
                          isRawMatrixInput(expression, req.variable);
-        if (!rawMatrixInput) {
+        if (!rawMatrixInput && !rawDeAction) {
             ParsedInput parsed = detail::parseInput(expression, req.variable);
             if (!parsed.ok) {
                 return "{\"ok\":false,\"closed_form\":false,\"numeric_only\":false,"

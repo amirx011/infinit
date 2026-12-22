@@ -94,8 +94,9 @@ int main() {
         expect(allChecksOk(r), "the larger-root Frobenius series verifies");
         expect(!r.closedForm, "an integer difference needs a logarithm");
         expect(r.functions.size() >= 2 &&
-                   r.functions[1].find("y2 = y1 * integral") == 0,
-               "the smaller root is given by reduction of order");
+                   r.functions[1].find("y2 = ") == 0 &&
+                   r.functions[1].find("ln(abs(x))") != std::string::npos,
+               "the smaller root is given by an explicit logarithmic series");
 
         r = solve("series_frobenius", {{"x0", 0}, {"terms", 10}},
                   {{"p", "1/x"}, {"q", "(x-4)/x^2"}});

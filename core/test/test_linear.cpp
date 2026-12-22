@@ -3133,6 +3133,37 @@ static void testAdvancedLinearAlgebraRoadmap() {
     }
 }
 
+static void testPhase5Regressions() {
+    // Repeated complex eigenvalues: real Jordan chains and Phi(0) = I.
+    {
+        const std::string mat = "0, 1, 0, 0; -1, 0, 0, 0; 0, 0, 0, 1; 0, 0, -1, 0";
+        for (const char* topic : {"system_repeated", "system_fundamental",
+                                  "system_theory", "system_complex_eigen"}) {
+            Result r = solve(topic, {{"matrix", mat}});
+            expect(r.ok && allChecksOk(r),
+                   std::string("diagonal repeated complex eigenvalues: ") + topic);
+        }
+    }
+    {
+        // [J, I; 0, J] with J the 2x2 rotation has a non-trivial Jordan chain.
+        const std::string mat =
+            "0, 1, 1, 0; -1, 0, 0, 1; 0, 0, 0, 1; 0, 0, -1, 0";
+        for (const char* topic : {"system_repeated", "system_fundamental",
+                                  "system_theory", "system_complex_eigen"}) {
+            Result r = solve(topic, {{"matrix", mat}});
+            expect(r.ok && allChecksOk(r),
+                   std::string("Jordan repeated complex eigenvalues: ") + topic);
+            if (r.ok) {
+                const std::string txt = allFunctions(r) + allStepMath(r);
+                expect(txt.find("t*") != std::string::npos ||
+                           txt.find("t *") != std::string::npos,
+                       std::string("the repeated complex Jordan block has a t factor: ") +
+                           topic);
+            }
+        }
+    }
+}
+
 int main() {
     testSystemTheory();
     testComplexEigen();
@@ -3149,6 +3180,7 @@ int main() {
     testPhase4Regressions();
     testAdvancedLinearAlgebra();
     testAdvancedLinearAlgebraRoadmap();
+    testPhase5Regressions();
     if (failures == 0) {
         std::cout << "all linear tests passed\n";
         return 0;

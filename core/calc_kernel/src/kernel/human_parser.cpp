@@ -28,7 +28,8 @@ const std::unordered_set<std::string>& knownFunctions() {
         "qz", "generalized_eigen", "jordan", "ldlt",
         "sparse_preconditioned_solve", "lanczos", "arnoldi",
         "randomized_svd", "tikhonov", "tsvd", "sylvester", "riccati",
-        "matrix_sqrt", "matrix_log"};
+        "matrix_sqrt", "matrix_log", "ode", "dsolve", "ode_system",
+        "numeric_ode_system", "pde"};
     return kFns;
 }
 

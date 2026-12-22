@@ -138,6 +138,7 @@ private:
                  "matrix_sqrt", "matrix_log"},
                 "workbench_bridge");
         r.add({"ode", "dsolve"}, "workbench_bridge");
+        r.add({"ode_system", "numeric_ode_system"}, "workbench_bridge");
         r.add({"pde"}, "workbench_bridge");
         // Exact discrete mathematics and number theory.
         r.add({"prime_factor", "factor_integer"}, "number_theory");

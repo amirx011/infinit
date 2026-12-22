@@ -1,0 +1,712 @@
+// infinit — adaptive numerical ODE/DAE workbench topics (Phase 1).
+// SPDX-License-Identifier: Apache-2.0
+
+#include "workbenches/internal.hpp"
+
+#include "differential_equations/numerical/ode_numeric.hpp"
+#include "foundation/numeric/numeric.hpp"
+
+#include <cmath>
+#include <optional>
+#include <sstream>
+
+namespace ode {
+
+using namespace topics_detail;
+
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC visibility push(hidden)
+#endif
+
+namespace topics_detail {
+
+namespace {
+
+PreparedReal compileOrEmpty(const Ex& e) { return PreparedReal(e); }
+
+std::vector<std::string> splitExpressionList(const std::string& raw) {
+    std::vector<std::string> out;
+    const char sep = raw.find(';') != std::string::npos ? ';' : ',';
+    std::string cur;
+    int depth = 0;
+    for (char c : raw) {
+        if (c == '(' || c == '[' || c == '{') ++depth;
+        else if (c == ')' || c == ']' || c == '}') --depth;
+        if (c == sep && depth == 0) {
+            out.push_back(trim(cur));
+            cur.clear();
+        } else {
+            cur.push_back(c);
+        }
+    }
+    out.push_back(trim(cur));
+    while (!out.empty() && out.back().empty()) out.pop_back();
+    return out;
+}
+
+bool parseNumberList(const std::string& raw, std::vector<double>& out) {
+    out.clear();
+    const auto parts = splitExpressionList(raw);
+    if (parts.empty()) return false;
+    for (const auto& part : parts) {
+        bool ok = false;
+        try {
+            const Ex e = parseExpr(part);
+            const double v = evalReal(e, {}, &ok);
+            if (!ok || !std::isfinite(v)) return false;
+            out.push_back(v);
+        } catch (...) {
+            return false;
+        }
+    }
+    return !out.empty();
+}
+
+bool parseMatrix2(const std::string& text, std::vector<std::vector<double>>& M) {
+    M.clear();
+    std::string s = text;
+    for (char& c : s)
+        if (c == ';' || c == '\n') c = ',';
+    std::vector<double> vals;
+    std::string cur;
+    auto flush = [&]() {
+        const std::string t = trim(cur);
+        if (t.empty()) return false;
+        bool ok = false;
+        Ex e;
+        try {
+            e = parseExpr(t);
+            const double v = evalReal(e, {}, &ok);
+            if (!ok || !std::isfinite(v)) return false;
+            vals.push_back(v);
+        } catch (...) {
+            return false;
+        }
+        return true;
+    };
+    for (char c : s) {
+        if (c == ',') {
+            if (!flush()) return false;
+            cur.clear();
+        } else {
+            cur.push_back(c);
+        }
+    }
+    if (!flush()) return false;
+    const int n = (int)std::llround(std::sqrt((double)vals.size()));
+    if (n <= 0 || n * n != (int)vals.size()) return false;
+    M.assign(n, std::vector<double>(n, 0.0));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j) M[i][j] = vals[i * n + j];
+    return true;
+}
+
+void fillTrajectory(Result& r, const numeric::OdeTrajectory& tr) {
+    if (!tr.sampleT.empty() && tr.sampleT.size() == tr.sampleY.size()) {
+        r.trajectoryX = tr.sampleT;
+        r.trajectoryY = tr.sampleY;
+    } else {
+        r.trajectoryX = tr.t;
+        r.trajectoryY = tr.y;
+    }
+    r.eventX = tr.eventT;
+    r.eventY = tr.eventY;
+    r.eventName = tr.eventName;
+    r.numericMethod = tr.method;
+    r.numericSteps = tr.steps;
+    r.numericRejected = tr.rejected;
+    r.numericError = tr.errorEstimate;
+    r.numericStiff = tr.stiff;
+}
+
+void addRawCheck(Result& r, const std::string& name, bool ok,
+                 const std::string& detail) {
+    Check c;
+    c.name = name;
+    c.ok = ok;
+    c.detail = detail;
+    r.checks.push_back(c);
+    if (!ok) r.verified = false;
+}
+
+} // namespace
+
+Result numericOdeTopic(const TopicRequest& req, bool en) {
+    (void)en;
+    Result r;
+    baseId(r, "topic", "ode_numeric", "x");
+    const std::string fText = req.text("f", "x + y");
+    const std::string gText = req.text("g", "");
+    Ex f, g;
+    try {
+        f = parseExpr(fText);
+        if (!gText.empty()) g = parseExpr(gText);
+    } catch (const std::exception& e) {
+        failFrom(r, e, "adaptive ode");
+        return r;
+    }
+    const std::string &xf = "x";
+    (void)xf;
+    const double x0 = req.number("x0", 0.0);
+    const double xend = req.number("xend", req.number("x1", 1.0));
+    const double y0 = req.number("y0", 1.0);
+    const double z0 = req.number("z0", 0.0);
+    if (!std::isfinite(x0) || !std::isfinite(xend) || !std::isfinite(y0) ||
+        xend == x0) {
+        failCode(r, "bad_interval");
+        return r;
+    }
+    numeric::OdeNumOptions opt;
+    const double rtolIn = req.number("rtol", 1e-6);
+    const double atolIn = req.number("atol", 1e-9);
+    if (!std::isfinite(rtolIn) || !std::isfinite(atolIn) || rtolIn <= 0.0 ||
+        atolIn <= 0.0) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    opt.rtol = rtolIn;
+    opt.atol = atolIn;
+    const std::string method = req.text("method", "auto");
+    if (!(method == "auto" || method == "dopri5" || method == "dop853" ||
+          method == "bdf" || method == "bdf2" || method == "stiff" ||
+          method == "radau")) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    opt.method = method == "stiff" ? "bdf" : method;
+    if (req.nums.count("hinit")) opt.hInit = req.number("hinit", 0.0);
+    if (req.nums.count("hmax")) opt.hMax = req.number("hmax", 0.0);
+    opt.denseSamples = clampedInt(req.number("dense", 80.0), 0, 4000);
+
+    PreparedReal pf(f);
+    if (!pf.ok()) {
+        failCode(r, "bad_expression");
+        return r;
+    }
+    std::optional<PreparedReal> pg;
+    bool system = (bool)g;
+    if (system) {
+        pg.emplace(g);
+        if (!pg->ok()) {
+            failCode(r, "bad_expression");
+            return r;
+        }
+    }
+    std::vector<double> y0vec = system ? std::vector<double>{y0, z0}
+                                       : std::vector<double>{y0};
+    numeric::RhsFn rhs = [&](double t, const std::vector<double>& y,
+                             std::vector<double>& dy) {
+        dy.assign(y.size(), 0.0);
+        bool ok = false;
+        pf.set("x", t);
+        pf.set("t", t);
+        pf.set("y", y[0]);
+        if (system) {
+            pf.set("z", y[1]);
+            const double v = pf.eval(&ok);
+            if (!ok) return false;
+            dy[0] = v;
+            pg->set("x", t);
+            pg->set("t", t);
+            pg->set("y", y[0]);
+            pg->set("z", y[1]);
+            const double w = pg->eval(&ok);
+            if (!ok) return false;
+            dy[1] = w;
+        } else {
+            const double v = pf.eval(&ok);
+            if (!ok) return false;
+            dy[0] = v;
+        }
+        return true;
+    };
+
+    std::vector<numeric::EventSpec> events;
+    std::optional<PreparedReal> eventProgram;
+    const std::string eventText = req.text("event", "");
+    if (!eventText.empty()) {
+        Ex ev;
+        try {
+            ev = parseExpr(eventText);
+        } catch (const std::exception& e) {
+            failFrom(r, e, "event");
+            return r;
+        }
+        eventProgram.emplace(ev);
+        if (!eventProgram->ok()) {
+            failCode(r, "invalid_expression");
+            return r;
+        }
+        numeric::EventSpec spec;
+        spec.g = [&](double t, const std::vector<double>& y) {
+            eventProgram->set("x", t);
+            eventProgram->set("t", t);
+            eventProgram->set("y", y[0]);
+            if (system) eventProgram->set("z", y[1]);
+            bool ok = false;
+            const double v = eventProgram->eval(&ok);
+            return ok ? v : std::numeric_limits<double>::quiet_NaN();
+        };
+        spec.direction = clampedInt(req.number("event_dir", 0.0), -1, 1);
+        spec.terminal = req.number("event_terminal", 0.0) != 0.0;
+        spec.name = "g";
+        events.push_back(spec);
+    }
+
+    numeric::OdeTrajectory tr = numeric::integrateOde(rhs, x0, y0vec, xend, opt, events);
+    if (!tr.ok) {
+        r.ok = false;
+        r.verified = false;
+        if (tr.errorCode.empty())
+            r.errorCode = "evaluation_failed";
+        else if (tr.errorCode == "bad_interval" || tr.errorCode == "bad_arguments")
+            r.errorCode = tr.errorCode;
+        else
+            r.errorCode = "evaluation_failed";
+        r.errorDetail = tr.errorDetail;
+        return r;
+    }
+    fillTrajectory(r, tr);
+    const double tFinal = tr.t.empty() ? xend : tr.t.back();
+    r.normalized = Sym((system ? "y' = " + fText + ", z' = " + gText
+                               : "y' = " + fText));
+    r.solution = system
+                     ? Sym("y(" + numStr(tFinal) + ") = " + numStr(tr.y.back()[0]) +
+                           ", z(" + numStr(tFinal) + ") = " + numStr(tr.y.back()[1]))
+                     : smartNum(tr.y.back()[0]);
+    r.hasNumeric = true;
+    r.numericValue = tr.y.back()[0];
+    r.point = "x=" + numStr(tFinal);
+    r.closedForm = false;
+    r.numericOnly = true;
+    r.method = tr.method;
+    r.numericNote = "Adaptive numerical integration; the plotted trajectory is the computed approximation.";
+
+    addStep(r, "step.title.write_the_update_rule",
+            Sym("y' = " + fText + (system ? ",  z' = " + gText : "")),
+            "step.note.start_from_x0_y0_and_advance_one_step_at_a_time");
+    addStep(r, "step.title.read_the_final_value", smartNum(tr.y.back()[0]), "", "",
+            "y(" + numStr(tFinal) + ") = " + numStr(tr.y.back()[0], 10));
+
+    // Independent refinement check: rerun with a ten times tighter tolerance.
+    numeric::OdeNumOptions fine = opt;
+    fine.rtol *= 0.1;
+    fine.atol *= 0.1;
+    fine.denseSamples = 0;
+    numeric::OdeTrajectory ref = numeric::integrateOde(rhs, x0, y0vec, xend, fine, events);
+    double diff = std::numeric_limits<double>::infinity();
+    if (ref.ok && !ref.y.empty() && ref.y.back().size() == tr.y.back().size()) {
+        diff = 0.0;
+        for (size_t i = 0; i < tr.y.back().size(); ++i) {
+            const double scale = 1.0 + std::fabs(tr.y.back()[i]);
+            diff = std::max(diff, std::fabs(tr.y.back()[i] - ref.y.back()[i]) / scale);
+        }
+    }
+    const bool refineOk = std::isfinite(diff) && diff < 100.0 * opt.rtol + 1e-9;
+    addRawCheck(r, "refinement agreement", refineOk,
+                "endpoint difference = " + numStr(diff, 6));
+    addRawCheck(r, "initial condition matches",
+                !tr.t.empty() && tr.t.front() == x0,
+                "x(0) = " + numStr(tr.t.empty() ? 0.0 : tr.t.front()));
+    bool finiteOk = !tr.y.empty();
+    for (const auto& st : tr.y)
+        for (double v : st)
+            if (!std::isfinite(v)) finiteOk = false;
+    addRawCheck(r, "trajectory is finite", finiteOk,
+                "finite state at every accepted step");
+    if (opt.method == "bdf2" || opt.method == "bdf" || tr.stiff)
+        r.warnings.push_back("ode.w2");
+    return r;
+}
+
+// General n-dimensional adaptive ODE system workbench.  The vector field is
+// given either as a semicolon/comma list in `f` or as `f1, f2, ...`; the
+// initial state is a list in `y0` or individual `y0_1, ...` fields.
+Result numericOdeSystemTopic(const TopicRequest& req, bool en) {
+    (void)en;
+    Result r;
+    baseId(r, "topic", "ode_numeric_system", "x");
+
+    std::vector<std::string> fTexts;
+    bool indexed = req.strs.count("f1") > 0 || req.nums.count("f1") > 0;
+    int nHint = 0;
+    if (req.nums.count("n")) {
+        const double nv = req.number("n", 0.0);
+        if (!std::isfinite(nv) || nv < 1 || nv > 50) {
+            failCode(r, "bad_arguments");
+            return r;
+        }
+        nHint = static_cast<int>(std::llround(nv));
+    }
+    if (indexed) {
+        const int limit = nHint > 0 ? nHint : 50;
+        for (int i = 1; i <= limit; ++i) {
+            const std::string key = "f" + std::to_string(i);
+            if (!req.strs.count(key) && !req.nums.count(key)) break;
+            fTexts.push_back(req.text(key, "0"));
+        }
+    }
+    if (fTexts.empty()) {
+        const std::string raw = req.listText("f", "");
+        if (raw.empty()) {
+            failCode(r, "bad_expression");
+            return r;
+        }
+        fTexts = splitExpressionList(raw);
+    }
+    if (fTexts.empty() || fTexts.size() > 50) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    const int n = static_cast<int>(fTexts.size());
+    if (nHint > 0 && nHint != n) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+
+    std::vector<double> y0vec;
+    const std::string y0Raw = req.listText("y0", "");
+    if (!y0Raw.empty()) {
+        if (!parseNumberList(y0Raw, y0vec)) {
+            failCode(r, "bad_arguments");
+            return r;
+        }
+    }
+    if (y0vec.empty()) {
+        for (int i = 1; i <= n; ++i) {
+            const char* keys[] = {"y0_", "y", "v"};
+            bool found = false;
+            double value = 0.0;
+            {
+                const std::string k = "y0_" + std::to_string(i);
+                if (req.nums.count(k)) { value = req.number(k, 0.0); found = true; }
+            }
+            if (!found) {
+                const std::string k = "y" + std::to_string(i) + "0";
+                if (req.nums.count(k)) { value = req.number(k, 0.0); found = true; }
+            }
+            if (!found) {
+                const std::string k = "y" + std::to_string(i) + "_0";
+                if (req.nums.count(k)) { value = req.number(k, 0.0); found = true; }
+            }
+            (void)keys;
+            if (!found || !std::isfinite(value)) {
+                failCode(r, "bad_arguments");
+                return r;
+            }
+            y0vec.push_back(value);
+        }
+    }
+    if (static_cast<int>(y0vec.size()) != n) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+
+    std::vector<Ex> fields;
+    fields.reserve(n);
+    try {
+        for (const auto& text : fTexts) fields.push_back(parseExpr(text));
+    } catch (const std::exception& e) {
+        failFrom(r, e, "ode system");
+        return r;
+    }
+    std::vector<PreparedReal> programs;
+    programs.reserve(n);
+    for (const auto& field : fields) {
+        PreparedReal p(field);
+        if (!p.ok()) {
+            failCode(r, "bad_expression");
+            return r;
+        }
+        programs.push_back(std::move(p));
+    }
+
+    const double x0 = req.number("x0", 0.0);
+    const double xend = req.number("xend", req.number("x1", 1.0));
+    if (!std::isfinite(x0) || !std::isfinite(xend) || xend == x0) {
+        failCode(r, "bad_interval");
+        return r;
+    }
+    numeric::OdeNumOptions opt;
+    const double rtolIn = req.number("rtol", 1e-6);
+    const double atolIn = req.number("atol", 1e-9);
+    if (!std::isfinite(rtolIn) || !std::isfinite(atolIn) || rtolIn <= 0.0 ||
+        atolIn <= 0.0) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    opt.rtol = rtolIn;
+    opt.atol = atolIn;
+    const std::string method = req.text("method", "auto");
+    if (!(method == "auto" || method == "dopri5" || method == "dop853" ||
+          method == "bdf" || method == "bdf2" || method == "stiff" ||
+          method == "radau")) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    opt.method = method == "stiff" ? "bdf" : method;
+    if (req.nums.count("hinit")) opt.hInit = req.number("hinit", 0.0);
+    if (req.nums.count("hmax")) opt.hMax = req.number("hmax", 0.0);
+    opt.denseSamples = clampedInt(req.number("dense", 80.0), 0, 4000);
+
+    auto bindProgram = [&](PreparedReal& p, double t,
+                           const std::vector<double>& state) {
+        p.set("x", t);
+        p.set("t", t);
+        p.set("y", state.empty() ? 0.0 : state[0]);
+        p.set("z", state.size() > 1 ? state[1] : 0.0);
+        for (size_t i = 0; i < state.size(); ++i)
+            p.set("y" + std::to_string(i + 1), state[i]);
+    };
+    numeric::RhsFn rhs = [&](double t, const std::vector<double>& state,
+                             std::vector<double>& dy) {
+        if (state.size() != static_cast<size_t>(n))
+            return false;
+        dy.assign(n, 0.0);
+        for (int i = 0; i < n; ++i) {
+            bindProgram(programs[i], t, state);
+            bool ok = false;
+            const double v = programs[i].eval(&ok);
+            if (!ok || !std::isfinite(v)) return false;
+            dy[i] = v;
+        }
+        return true;
+    };
+
+    std::vector<numeric::EventSpec> events;
+    std::optional<PreparedReal> eventProgram;
+    const std::string eventText = req.text("event", "");
+    if (!eventText.empty()) {
+        Ex ev;
+        try {
+            ev = parseExpr(eventText);
+        } catch (const std::exception& e) {
+            failFrom(r, e, "event");
+            return r;
+        }
+        eventProgram.emplace(ev);
+        if (!eventProgram->ok()) {
+            failCode(r, "invalid_expression");
+            return r;
+        }
+        numeric::EventSpec spec;
+        spec.g = [&](double t, const std::vector<double>& state) {
+            bindProgram(*eventProgram, t, state);
+            bool ok = false;
+            const double v = eventProgram->eval(&ok);
+            return ok ? v : std::numeric_limits<double>::quiet_NaN();
+        };
+        spec.direction = clampedInt(req.number("event_dir", 0.0), -1, 1);
+        spec.terminal = req.number("event_terminal", 0.0) != 0.0;
+        spec.name = "g";
+        events.push_back(spec);
+    }
+
+    numeric::OdeTrajectory tr =
+        numeric::integrateOde(rhs, x0, y0vec, xend, opt, events);
+    if (!tr.ok) {
+        r.ok = false;
+        r.verified = false;
+        if (tr.errorCode == "bad_interval" || tr.errorCode == "bad_arguments")
+            r.errorCode = tr.errorCode;
+        else
+            r.errorCode = "evaluation_failed";
+        r.errorDetail = tr.errorDetail;
+        return r;
+    }
+    fillTrajectory(r, tr);
+    const double tFinal = tr.t.empty() ? xend : tr.t.back();
+    r.normalized = Sym("y' = F(x, y),  n = " + std::to_string(n));
+    std::ostringstream finalText;
+    for (int i = 0; i < n; ++i) {
+        if (i) finalText << ", ";
+        finalText << "y" << (i + 1) << "(" << numStr(tFinal) << ") = "
+                   << numStr(tr.y.back()[i], 10);
+    }
+    r.solution = Sym(finalText.str());
+    r.hasNumeric = true;
+    r.numericValue = tr.y.back()[0];
+    r.point = "x=" + numStr(tFinal);
+    r.closedForm = false;
+    r.numericOnly = true;
+    r.method = tr.method;
+    r.numericNote =
+        "Adaptive numerical integration of an n-dimensional ODE system; the "
+        "trajectory is the computed approximation.";
+    addStep(r, "step.title.write_the_update_rule",
+            Sym("y' = F(x, y),  n = " + std::to_string(n)),
+            "step.note.start_from_x0_y0_and_advance_one_step_at_a_time");
+    addStep(r, "step.title.read_the_final_value", Sym(finalText.str()), "", "",
+            finalText.str());
+
+    numeric::OdeNumOptions fine = opt;
+    fine.rtol *= 0.1;
+    fine.atol *= 0.1;
+    fine.denseSamples = 0;
+    numeric::OdeTrajectory ref =
+        numeric::integrateOde(rhs, x0, y0vec, xend, fine, events);
+    double diff = std::numeric_limits<double>::infinity();
+    if (ref.ok && !ref.y.empty() && ref.y.back().size() == tr.y.back().size()) {
+        diff = 0.0;
+        for (int i = 0; i < n; ++i) {
+            const double scale = 1.0 + std::fabs(tr.y.back()[i]);
+            diff = std::max(diff, std::fabs(tr.y.back()[i] - ref.y.back()[i]) / scale);
+        }
+    }
+    const bool refineOk = std::isfinite(diff) && diff < 100.0 * opt.rtol + 1e-9;
+    addRawCheck(r, "refinement agreement", refineOk,
+                "endpoint difference = " + numStr(diff, 6));
+    addRawCheck(r, "initial condition matches",
+                !tr.t.empty() && tr.t.front() == x0,
+                "x(0) = " + numStr(tr.t.empty() ? 0.0 : tr.t.front()));
+    bool finiteOk = !tr.y.empty();
+    for (const auto& st : tr.y)
+        for (double v : st)
+            if (!std::isfinite(v)) finiteOk = false;
+    addRawCheck(r, "trajectory is finite", finiteOk,
+                "finite state at every accepted step");
+    if (opt.method == "bdf2" || opt.method == "bdf" || tr.stiff)
+        r.warnings.push_back("ode.w2");
+    return r;
+}
+
+Result numericDaeTopic(const TopicRequest& req, bool en) {
+    (void)en;
+    Result r;
+    baseId(r, "topic", "ode_dae", "x");
+    const std::string f1Text = req.text("f1", "cos(x) - y");
+    const std::string f2Text = req.text("f2", "z - sin(x)");
+    Ex f1, f2;
+    try {
+        f1 = parseExpr(f1Text);
+        f2 = parseExpr(f2Text);
+    } catch (const std::exception& e) {
+        failFrom(r, e, "dae");
+        return r;
+    }
+    std::vector<std::vector<double>> M;
+    if (!parseMatrix2(req.matrixText("mass", "1,0;0,0"), M) || M.size() != 2) {
+        failCode(r, "bad_matrix");
+        return r;
+    }
+    const double x0 = req.number("x0", 0.0);
+    const double xend = req.number("xend", 2.0);
+    const double y0 = req.number("y0", 0.0);
+    const double z0 = req.number("z0", 0.0);
+    if (!std::isfinite(x0) || !std::isfinite(xend) || xend == x0) {
+        failCode(r, "bad_interval");
+        return r;
+    }
+    PreparedReal p1(f1), p2(f2);
+    if (!p1.ok() || !p2.ok()) {
+        failCode(r, "bad_expression");
+        return r;
+    }
+    numeric::RhsFn rhs = [&](double t, const std::vector<double>& y,
+                             std::vector<double>& out) {
+        out.assign(2, 0.0);
+        bool ok = false;
+        p1.set("x", t);
+        p1.set("t", t);
+        p1.set("y", y[0]);
+        p1.set("z", y[1]);
+        const double v = p1.eval(&ok);
+        if (!ok) return false;
+        p2.set("x", t);
+        p2.set("t", t);
+        p2.set("y", y[0]);
+        p2.set("z", y[1]);
+        const double w = p2.eval(&ok);
+        if (!ok) return false;
+        out[0] = v;
+        out[1] = w;
+        return true;
+    };
+    numeric::OdeNumOptions opt;
+    const double drtol = req.number("rtol", 1e-6);
+    const double datol = req.number("atol", 1e-9);
+    if (!std::isfinite(drtol) || !std::isfinite(datol) || drtol <= 0.0 ||
+        datol <= 0.0) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    opt.rtol = drtol;
+    opt.atol = datol;
+    const std::string dmethod = req.text("method", "bdf");
+    if (!(dmethod == "auto" || dmethod == "bdf" || dmethod == "bdf2" ||
+          dmethod == "stiff" || dmethod == "radau")) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    opt.method = dmethod == "stiff" ? "bdf" : dmethod;
+    opt.denseSamples = clampedInt(req.number("dense", 80.0), 0, 4000);
+    numeric::OdeTrajectory tr =
+        numeric::integrateDae(M, rhs, x0, {y0, z0}, xend, opt);
+    if (!tr.ok) {
+        r.ok = false;
+        r.verified = false;
+        if (tr.errorCode.empty())
+            r.errorCode = "evaluation_failed";
+        else if (tr.errorCode == "bad_mass_matrix")
+            r.errorCode = "bad_matrix";
+        else if (tr.errorCode == "bad_interval" ||
+                 tr.errorCode == "bad_arguments")
+            r.errorCode = tr.errorCode;
+        else
+            r.errorCode = "evaluation_failed";
+        r.errorDetail = tr.errorDetail;
+        return r;
+    }
+    fillTrajectory(r, tr);
+    r.normalized = Sym("M y' = F(x, y)");
+    r.solution = Sym("y(" + numStr(xend) + ") = " + numStr(tr.y.back()[0]) +
+                     ", z(" + numStr(xend) + ") = " + numStr(tr.y.back()[1]));
+    r.hasNumeric = true;
+    r.numericValue = tr.y.back()[0];
+    r.closedForm = false;
+    r.numericOnly = true;
+    r.method = tr.method;
+    r.numericNote = "Index-1 DAE integrated with adaptive BDF2.";
+    r.point = "x=" + numStr(xend);
+    addStep(r, "step.title.write_the_system",
+            Sym("M y' = F,  M = [" + req.matrixText("mass", "1,0;0,0") + "]"));
+    addStep(r, "step.title.read_the_final_value",
+            Sym("y(" + numStr(xend) + ") = " + numStr(tr.y.back()[0]) +
+                ", z = " + numStr(tr.y.back()[1])));
+    addRawCheck(r, "initial condition matches",
+                !tr.t.empty() && tr.t.front() == x0,
+                "x = " + numStr(tr.t.empty() ? 0.0 : tr.t.front()));
+    // Algebraic residual on every row where the mass matrix has a zero row.
+    const std::vector<double>& last = tr.y.back();
+    for (size_t row = 0; row < M.size(); ++row) {
+        bool zeroRow = true;
+        for (size_t col = 0; col < M[row].size(); ++col) {
+            if (std::fabs(M[row][col]) > 1e-14) zeroRow = false;
+        }
+        if (!zeroRow) continue;
+        PreparedReal& pr = row == 0 ? p1 : p2;
+        bool evalOk = false;
+        pr.set("x", xend);
+        pr.set("t", xend);
+        pr.set("y", last[0]);
+        pr.set("z", last[1]);
+        const double alg = pr.eval(&evalOk);
+        const bool algOk = evalOk && std::isfinite(alg) && std::fabs(alg) < 1e-5;
+        addRawCheck(r, "algebraic constraint holds", algOk,
+                    "f" + std::to_string(row + 1) + " at endpoint = " +
+                        numStr(alg, 6));
+    }
+    addRawCheck(r, "trajectory is finite",
+                std::all_of(tr.y.back().begin(), tr.y.back().end(),
+                            [](double v) { return std::isfinite(v); }),
+                "finite endpoint state");
+    return r;
+}
+
+} // namespace topics_detail
+
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC visibility pop
+#endif
+
+} // namespace ode

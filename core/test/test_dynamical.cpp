@@ -192,12 +192,98 @@ static void testLocalLinearization() {
     }
 }
 
+static void testPhase5Dynamics() {
+    // Bifurcation workbench: 1D normal forms and a 2D Hopf/fold.
+    {
+        Result r = solve("bifurcation_analysis", {}, {{"f", "mu - x^2"}});
+        expect(r.ok && allChecksOk(r), "the saddle-node point is located");
+        expect(toPlain(r.solution).find("saddle-node") != std::string::npos,
+               "the 1D fold is classified as saddle-node");
+        expect(std::fabs(evalReal(r.value, {}, nullptr)) < 1e-6,
+               "the saddle-node parameter is mu = 0");
+    }
+    {
+        Result r = solve("bifurcation", {}, {{"f", "mu*x - x^2"}});
+        expect(r.ok && allChecksOk(r), "the transcritical point is located");
+        expect(toPlain(r.solution).find("transcritical") != std::string::npos,
+               "the transcritical normal form is classified");
+    }
+    {
+        Result r = solve("bifurcation", {}, {{"f", "mu*x - x^3"}});
+        expect(r.ok && allChecksOk(r), "the pitchfork point is located");
+        const std::string sol = toPlain(r.solution);
+        expect(sol.find("pitchfork") != std::string::npos &&
+                   sol.find("supercritical") != std::string::npos,
+               "the symmetric pitchfork is supercritical");
+        expect(allFunctions(r).find("transcritical") == std::string::npos,
+               "degenerate pitchfork does not emit spurious nearby folds");
+    }
+    {
+        Result r = solve("bifurcation_analysis",
+                         {},
+                         {{"f", "mu*x - y"}, {"g", "x + mu*y"}});
+        expect(r.ok && allChecksOk(r), "the 2D Hopf point is located");
+        expect(toPlain(r.solution).find("Hopf") != std::string::npos,
+               "the trace crossing is classified as Hopf");
+        const std::string txt = allFunctions(r);
+        expect(txt.find("omega = 1") != std::string::npos,
+               "the Hopf frequency is reported");
+    }
+    {
+        Result r = solve("bifurcation_analysis",
+                         {},
+                         {{"f", "mu - x^2"}, {"g", "-y"}});
+        expect(r.ok && allChecksOk(r), "the 2D equilibrium fold is located");
+        expect(toPlain(r.solution).find("saddle-node") != std::string::npos,
+               "the 2D Jacobian determinant zero is a saddle-node");
+    }
+
+    // Hamiltonian and gradient structures.
+    {
+        Result r = solve("hamiltonian_system", {}, {{"f", "y"}, {"g", "-x"}});
+        expect(r.ok && allChecksOk(r), "the harmonic oscillator is Hamiltonian");
+        expect(toPlain(r.solution).find("H(x,y)") != std::string::npos &&
+                   allFunctions(r).find("energy drift") != std::string::npos,
+               "the conserved quantity is constructed and verified");
+    }
+    {
+        Result r = solve("gradient_system", {}, {{"f", "-x"}, {"g", "-y"}});
+        expect(r.ok && allChecksOk(r), "the radial sink is a gradient system");
+        expect(toPlain(r.solution).find("V(x,y)") != std::string::npos,
+               "the gradient potential is constructed");
+        expect(allFunctions(r).find("non-increasing") != std::string::npos,
+               "the potential monotonicity check is reported");
+    }
+    {
+        Result r = solve("hamiltonian_system", {}, {{"f", "x^2"}, {"g", "x*y"}});
+        expect(!r.ok && r.errorCode == "unsupported",
+               "a field with neither structure is refused");
+    }
+
+    // Bendixson-Dulac closed-orbit test.
+    {
+        Result r = solve("bendixson_dulac", {}, {{"f", "x"}, {"g", "y"}});
+        expect(r.ok && allChecksOk(r), "a positive divergence rules out cycles");
+        expect(toPlain(r.solution).find("no closed orbit") != std::string::npos,
+               "the Dulac conclusion is explicit");
+    }
+    {
+        Result r = solve("bendixson_dulac",
+                         {},
+                         {{"f", "y"}, {"g", "(1 - x^2)*y - x"}});
+        expect(r.ok, "the sign-changing Van der Pol divergence is computed");
+        expect(toPlain(r.solution).find("inconclusive") != std::string::npos,
+               "a sign-changing divergence cannot rule out cycles");
+    }
+}
+
 int main() {
     testCompetingSpecies();
     testLiapunov();
     testLimitCycle();
     testChaos();
     testLocalLinearization();
+    testPhase5Dynamics();
     if (failures == 0) {
         std::cout << "all dynamical tests passed\n";
         return 0;

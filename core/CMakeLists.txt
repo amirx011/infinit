@@ -24,12 +24,17 @@ set(ODECORE_CORE_SOURCES
 )
 set(ODECORE_ODE_SOURCES
     src/differential_equations/ode/series_solutions.cpp
+    src/differential_equations/ode/advanced_symbolic.cpp
     src/analysis/special_functions/special_functions.cpp
     src/differential_equations/boundary_value/special_series.cpp
     src/differential_equations/pde/pde_series.cpp
+    src/differential_equations/pde/pde_numeric.cpp
+    src/differential_equations/pde/pde_advanced.cpp
     src/differential_equations/boundary_value/bvp.cpp
+    src/differential_equations/boundary_value/bvp_advanced.cpp
     src/differential_equations/ode/linear_systems.cpp
     src/differential_equations/dynamical_systems/dynamical_systems.cpp
+    src/differential_equations/dynamical_systems/advanced_dynamics.cpp
     src/differential_equations/ode/api.cpp
     src/differential_equations/ode/first_order.cpp
     src/differential_equations/ode/helpers.cpp
@@ -37,6 +42,7 @@ set(ODECORE_ODE_SOURCES
     src/differential_equations/ode/properties.cpp
     src/differential_equations/ode/trajectories.cpp
     src/differential_equations/ode/variable_coefficients.cpp
+    src/differential_equations/numerical/ode_numeric.cpp
 )
 set(ODECORE_CALCULUS_SOURCES
     src/analysis/calculus/calculus_api.cpp
@@ -142,10 +148,12 @@ set(ODECORE_TOPICS_SOURCES
     src/differential_equations/workbenches/ode_applications.cpp
     src/differential_equations/workbenches/geometric_ode.cpp
     src/differential_equations/workbenches/applied_modeling.cpp
+    src/differential_equations/workbenches/numeric_topics.cpp
     src/differential_equations/workbenches/separation.cpp
     src/differential_equations/workbenches/series_and_pde.cpp
     src/differential_equations/pde/pde_input.cpp
     src/analysis/transforms/transforms.cpp
+    src/analysis/transforms/advanced_transforms.cpp
 )
 set(ODECORE_TOPICS_DISCRETE_SOURCES
     src/workbenches/discrete_probability/topics_discrete.cpp
@@ -478,6 +486,14 @@ if(ODE_BUILD_TESTS)
   add_executable(odetest_topic_regressions test/test_topic_regressions.cpp)
   target_link_libraries(odetest_topic_regressions PRIVATE odecore)
 
+  add_executable(odetest_audit_regressions test/test_audit_regressions.cpp)
+  target_link_libraries(odetest_audit_regressions PRIVATE odecore)
+
+  add_executable(odetest_ode_numeric test/test_ode_numeric.cpp)
+  target_link_libraries(odetest_ode_numeric PRIVATE odecore)
+  add_executable(odetest_advanced_ode test/test_advanced_ode.cpp)
+  target_link_libraries(odetest_advanced_ode PRIVATE odecore)
+
   add_executable(odetest_phase6 test/test_applied_phase6.cpp)
   target_link_libraries(odetest_phase6 PRIVATE odecore)
 
@@ -509,6 +525,9 @@ if(ODE_BUILD_TESTS)
   add_test(NAME pde_series COMMAND odetest_pde_series)
   add_test(NAME calculus_topics COMMAND odetest_calculus_topics)
   add_test(NAME topic_regressions COMMAND odetest_topic_regressions)
+  add_test(NAME audit_regressions COMMAND odetest_audit_regressions)
+  add_test(NAME ode_numeric COMMAND odetest_ode_numeric)
+  add_test(NAME advanced_ode COMMAND odetest_advanced_ode)
   add_test(NAME phase6 COMMAND odetest_phase6)
   add_test(NAME geometry COMMAND odetest_geometry)
   add_test(NAME latex_conv COMMAND odetest_latex_conv)

@@ -16,5 +16,8 @@ Result liapunovTopic(const TopicRequest& req);
 Result limitCycleTopic(const TopicRequest& req);
 Result chaosAttractorTopic(const TopicRequest& req);
 Result localLinearizationTopic(const TopicRequest& req);
+Result bifurcationAnalysisTopic(const TopicRequest& req);
+Result hamiltonianGradientTopic(const TopicRequest& req);
+Result bendixsonDulacTopic(const TopicRequest& req);
 
 } // namespace ode

@@ -54,7 +54,7 @@ std::string mathArrayLatexJson(const std::vector<std::string>& v) {
 //
 // Every top-level key is always present, even when the run left it empty or
 // null.  The app and the SymPy oracle address these keys directly, and the
-// public contract in reports/ documents them: dropping `solution`,
+// public contract in docs/api.md documents them: dropping `solution`,
 // `error_code` or `has_numeric` to save a few bytes changes how a caller reads
 // an answer.  Only nested step/check extras that were already conditional stay
 // conditional.
@@ -368,6 +368,32 @@ std::string resultJson(const ode::Result& r) {
                                   : ode::toLatexText(r.numericRhs));
     text("numeric_note", r.numericNote);
     if (isJsonObjectText(r.numericNoteParams)) put("numeric_note_params", r.numericNoteParams);
+    {
+        std::ostringstream tj;
+        tj << "{\"method\":" << q(r.numericMethod)
+           << ",\"steps\":" << r.numericSteps
+           << ",\"rejected\":" << r.numericRejected
+           << ",\"stiff\":" << (r.numericStiff ? "true" : "false")
+           << ",\"error_estimate\":" << numJson(r.numericError)
+           << ",\"x\":" << numArrayJson(r.trajectoryX)
+           << ",\"y\":[";
+        for (size_t i = 0; i < r.trajectoryY.size(); ++i) {
+            if (i) tj << ",";
+            tj << numArrayJson(r.trajectoryY[i]);
+        }
+        tj << "],\"events\":[";
+        for (size_t i = 0; i < r.eventX.size(); ++i) {
+            if (i) tj << ",";
+            tj << "{\"x\":" << numJson(r.eventX[i])
+               << ",\"y\":" << numArrayJson(i < r.eventY.size() ? r.eventY[i]
+                                                                : std::vector<double>{})
+               << ",\"name\":" << q(i < r.eventName.size() ? r.eventName[i]
+                                                               : std::string())
+               << "}";
+        }
+        tj << "]}";
+        put("numeric_trajectory", tj.str());
+    }
 
     o << "}";
     return o.str();

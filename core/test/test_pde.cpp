@@ -521,6 +521,60 @@ static void testFreeFormPdes() {
         expect(r.ok && plain(r.solution) == "0",
                "Laplace with zero boundary data returns the zero solution");
     }
+    // Polar/spherical natural syntax routes to the advanced workbenches.
+    {
+        Result r = solvePDE(
+            "u_rr + (1/r)*u_r + (1/r^2)*u_thetatheta = 0, "
+            "u(1,theta)=sin(theta)");
+        expect(r.ok && r.typeId == "pde_disk",
+               "polar Laplace on a disk routes to pde_disk");
+        expect(allChecksOk(r), "free-form disk Laplace checks pass");
+    }
+    {
+        Result r = solvePDE(
+            "u_rr + (1/r)*u_r + (1/r^2)*u_thetatheta = 0, "
+            "u(1,theta)=0, u(2,theta)=sin(theta)");
+        expect(r.ok && r.typeId == "pde_annulus",
+               "polar Laplace on an annulus routes to pde_annulus");
+        expect(allChecksOk(r), "free-form annulus Laplace checks pass");
+    }
+    {
+        Result r = solvePDE(
+            "u_rr + (2/r)*u_r + (1/r^2)*u_thetatheta + "
+            "cot(theta)/r^2*u_theta = 0, u(1,theta)=cos(theta)");
+        expect(r.ok && r.typeId == "pde_sphere",
+               "spherical Laplace routes to pde_sphere");
+        expect(allChecksOk(r), "free-form sphere Laplace checks pass");
+    }
+    {
+        Result r = solvePDE(
+            "u_rr + (1/r)*u_r + (1/r^2)*u_thetatheta = -4, u(1,theta)=0");
+        expect(r.ok && r.typeId == "pde_poisson",
+               "polar Poisson on a disk routes to pde_poisson");
+        expect(allChecksOk(r), "free-form disk Poisson checks pass");
+    }
+    {
+        Result r = solvePDE(
+            "u_rr + (1/r)*u_r + (1/r^2)*u_thetatheta + 4*u = sin(theta), "
+            "u(1,theta)=0");
+        expect(r.ok && r.typeId == "pde_helmholtz",
+               "polar Helmholtz on a disk routes to pde_helmholtz");
+        expect(allChecksOk(r), "free-form disk Helmholtz checks pass");
+    }
+    {
+        Result r = solvePDE("u_t = u_xx, u(x,0)=exp(-x^2)");
+        expect(r.ok && r.typeId == "pde_heat_kernel",
+               "whole-line heat with no boundaries routes to the heat kernel");
+        expect(plain(r.solution).find("4*t + 1") != std::string::npos,
+               "Gaussian heat profile widens as 1 + 4 alpha^2 t");
+        expect(allChecksOk(r), "free-form heat kernel checks pass");
+    }
+    {
+        Result r = solvePDE("u_t + (2*u+1)*u_x = 0, u(x,0)=sin(x)");
+        expect(r.ok && r.typeId == "pde_quasilinear",
+               "affine quasilinear transport routes to pde_quasilinear");
+        expect(allChecksOk(r), "free-form quasilinear checks pass");
+    }
     // Refusals are explicit, never a guessed answer.
     {
         Result r = solvePDE("u_x^2 + u_yy = 0");
@@ -545,8 +599,59 @@ static void testFreeFormPdes() {
     {
         Result r = solvePDE(
             "u_tt = 4*u_xx, u(x,0)=sin(x), u_t(x,0)=1");
-        expect(!r.ok && r.errorCode == "unsupported_form",
-               "nonzero initial velocity is refused");
+        expect(r.ok && r.typeId == "wave_derivation",
+               "nonzero initial velocity without boundaries uses d'Alembert");
+        expect(allChecksOk(r),
+               "infinite-line wave with nonzero initial velocity verifies");
+    }
+    {
+        Result r = solvePDE(
+            "u_tt = 4*u_xx, u(x,0)=sin(x), u_t(x,0)=sin(x), "
+            "u(0,t)=u(pi,t)=0");
+        expect(r.ok && r.typeId == "wave",
+               "nonzero initial velocity with boundaries uses the wave series");
+        expect(hasCheck(r, "check.initial_velocity") && allChecksOk(r),
+               "finite-domain wave verifies its initial velocity");
+    }
+    {
+        Result r = solvePDE(
+            "u_t = u_xx + sin(x), u(x,0)=0, u(0,t)=u(pi,t)=0");
+        expect(r.ok && r.typeId == "heat", "inhomogeneous heat equation solves");
+        expect(plain(r.solution).find("exp(-t)") != std::string::npos,
+               "heat source produces the expected transient");
+        expect(allChecksOk(r), "inhomogeneous heat checks pass");
+    }
+    {
+        Result r = solvePDE(
+            "u_tt = u_xx + sin(x), u(x,0)=0, u_t(x,0)=0, "
+            "u(0,t)=u(pi,t)=0");
+        expect(r.ok && r.typeId == "wave", "inhomogeneous wave equation solves");
+        expect(plain(r.solution).find("cos(t)") != std::string::npos,
+               "wave source produces the expected forced mode");
+        expect(allChecksOk(r), "inhomogeneous wave checks pass");
+    }
+    {
+        Result r = solvePDE(
+            "u_xx + u_yy = -2*sin(x)*sin(y), u(0,y)=0, u(pi,y)=0, "
+            "u(x,0)=0, u(x,pi)=0");
+        expect(r.ok && r.typeId == "pde_poisson", "free-form Poisson solves");
+        expect(plain(r.solution) == "sin(x)*sin(y)",
+               "Poisson recovers sin(x)sin(y)");
+        expect(allChecksOk(r), "free-form Poisson checks pass");
+    }
+    {
+        Result r = solvePDE(
+            "u_xx + u_yy + 4*u = sin(x)*sin(y), u(0,y)=0, u(pi,y)=0, "
+            "u(x,0)=0, u(x,pi)=0");
+        expect(r.ok && r.typeId == "pde_helmholtz",
+               "free-form Helmholtz solves");
+        expect(allChecksOk(r), "free-form Helmholtz checks pass");
+    }
+    {
+        Result r = solvePDE("u_t + u*u_x = 0, u(x,0)=sin(x)");
+        expect(r.ok && r.typeId == "pde_burgers",
+               "free-form Burgers routes to the shock-time workbench");
+        expect(allChecksOk(r), "free-form Burgers checks pass");
     }
     {
         Result r = solvePDE(
@@ -571,6 +676,357 @@ static void testFreeFormPdes() {
     }
 }
 
+
+static void testAdvancedPdes() {
+    // Burgers: sin(x) has min f' = -1, so t_s = 1.
+    {
+        Result r = solve("pde_burgers", {});
+        expect(r.ok, "Burgers with sin(x) solves");
+        bool valueOk = false;
+        const double v = evalReal(r.value, {}, &valueOk);
+        expect(valueOk && std::fabs(v - 1.0) < 1e-6,
+               "Burgers shock time for sin(x) is 1");
+        expect(allChecksOk(r), "Burgers residual and shock checks pass");
+        expect(hasStep(r, "step.title.find_the_characteristic_curves"),
+               "Burgers shows the characteristic curves");
+    }
+    {
+        Result r = solve("pde_burgers", {{"c", -1}}, {{"f", "sin(x)"}});
+        expect(r.ok, "Burgers with negative speed solves");
+        bool valueOk = false;
+        const double v = evalReal(r.value, {}, &valueOk);
+        expect(valueOk && std::fabs(v - 1.0) < 1e-6,
+               "negative speed still gives shock time 1 for sin(x)");
+        expect(allChecksOk(r), "negative-speed Burgers checks pass");
+    }
+    {
+        Result r = solve("pde_burgers", {{"xmin", 0}, {"xmax", 3}},
+                         {{"f", "x - 0.5*x^2"}});
+        expect(r.ok, "Burgers with a quadratic profile solves");
+        bool valueOk = false;
+        const double v = evalReal(r.value, {}, &valueOk);
+        // min f' = 1 - x = -2 at x = 3, so t_s = 0.5.
+        expect(valueOk && std::fabs(v - 0.5) < 1e-5,
+               "quadratic profile shock time matches -1/min f'");
+    }
+    {
+        Result r = solve("pde_quasilinear", {},
+                         {{"speed", "2*u + 1"}, {"f", "sin(x)"}});
+        expect(r.ok, "affine quasilinear transport solves");
+        bool valueOk = false;
+        const double v = evalReal(r.value, {}, &valueOk);
+        expect(valueOk && std::fabs(v - 0.5) < 1e-6,
+               "speed 2u+1 gives shock time 1/2");
+        expect(allChecksOk(r), "quasilinear checks pass");
+    }
+    {
+        Result r = solve("pde_quasilinear", {}, {{"speed", "u^2"}});
+        expect(!r.ok && r.errorCode == "unsupported_form",
+               "non-affine speed is refused honestly");
+    }
+
+    // Disk and annulus Laplace problems.
+    {
+        Result r = solve("pde_disk", {{"R", 2}}, {{"f", "sin(theta)"}});
+        expect(r.ok, "disk Laplace problem solves");
+        expect(plain(r.solution).find("r") != std::string::npos &&
+                   plain(r.solution).find("sin(theta)") != std::string::npos,
+               "disk harmonic mode is proportional to r sin(theta)");
+        expect(allChecksOk(r), "disk boundary and polar residual checks pass");
+    }
+    {
+        Result r = solve("pde_annulus", {{"R1", 1}, {"R2", 2}},
+                         {{"f1", "0"}, {"f2", "sin(theta)"}});
+        expect(r.ok, "annulus Laplace problem solves");
+        expect(allChecksOk(r), "annulus boundary and polar residual checks pass");
+    }
+    {
+        Result r = solve("pde_annulus", {{"R1", 2}, {"R2", 1}});
+        expect(!r.ok && r.errorCode == "bad_length",
+               "annulus refuses an inverted radial range");
+    }
+    {
+        Result r = solve("pde_disk", {{"R", 2}, {"bc", 1}},
+                         {{"bc", "neumann"}, {"f", "cos(theta)"}});
+        expect(r.ok, "disk Neumann problem solves");
+        expect(plain(r.solution).find("r") != std::string::npos &&
+                   plain(r.solution).find("cos(theta)") != std::string::npos,
+               "disk Neumann mode grows linearly in r");
+        expect(allChecksOk(r), "disk Neumann boundary and residual checks pass");
+    }
+    {
+        Result r = solve("pde_disk", {},
+                         {{"bc", "neumann"}, {"f", "1"}});
+        expect(!r.ok && r.errorCode == "incompatible_boundary_data",
+               "disk Neumann data with nonzero mean are refused");
+    }
+    {
+        Result r = solve("pde_annulus",
+                         {{"R1", 1}, {"R2", 2}, {"bc", 1}},
+                         {{"bc", "neumann"}, {"f1", "cos(theta)"},
+                          {"f2", "2*cos(theta)"}});
+        expect(r.ok, "annulus Neumann problem solves");
+        expect(allChecksOk(r), "annulus Neumann boundary and residual checks pass");
+    }
+    {
+        Result r = solve("pde_annulus",
+                         {{"R1", 1}, {"R2", 2}},
+                         {{"bc", "dirichlet_neumann"}, {"f1", "0"},
+                          {"f2", "cos(theta)"}});
+        expect(r.ok, "mixed annulus problem solves");
+        expect(allChecksOk(r), "mixed annulus boundary and residual checks pass");
+    }
+    {
+        Result r = solve("pde_annulus",
+                         {{"R1", 1}, {"R2", 2}},
+                         {{"bc", "neumann"}, {"f1", "1"}, {"f2", "1"}});
+        expect(!r.ok && r.errorCode == "incompatible_boundary_data",
+               "annulus Neumann compatibility condition is enforced");
+    }
+
+    // Circular membrane heat and wave (with initial velocity).
+    {
+        Result r = solve("pde_membrane", {{"N", 8}}, {{"f", "1 - r^2/R^2"}});
+        expect(r.ok, "circular membrane heat problem solves");
+        expect(allChecksOk(r), "membrane heat checks pass");
+    }
+    {
+        Result r = solve("pde_membrane", {{"N", 8}},
+                         {{"kind", "wave"}, {"f", "1 - r^2/R^2"}, {"g", "r"}});
+        expect(r.ok, "circular membrane wave with initial velocity solves");
+        expect(hasCheck(r, "check.initial_velocity"),
+               "membrane wave reports its initial-velocity check");
+        expect(allChecksOk(r), "membrane wave checks pass");
+    }
+
+    // Axisymmetric Laplace on a sphere.
+    {
+        Result r = solve("pde_sphere", {{"R", 2}}, {{"f", "cos(theta)"}});
+        expect(r.ok, "spherical Laplace problem solves");
+        expect(plain(r.solution).find("cos(theta)") != std::string::npos,
+               "spherical mode P_1 gives r cos(theta)");
+        expect(allChecksOk(r), "sphere boundary, residual and Legendre checks pass");
+    }
+
+    // Poisson and Helmholtz on rectangles and disks.
+    {
+        Result r = solve("pde_poisson", {},
+                         {{"f", "-2*sin(x)*sin(y)"}});
+        expect(r.ok, "symbolic rectangle Poisson solves");
+        expect(plain(r.solution) == "sin(x)*sin(y)",
+               "rectangle Poisson with -2 sin(x)sin(y) gives sin(x)sin(y)");
+        expect(allChecksOk(r), "rectangle Poisson checks pass");
+    }
+    {
+        Result r = solve("pde_poisson", {{"R", 1}, {"N", 14}, {"m", 2}},
+                         {{"domain", "disk"}, {"f", "-4"}});
+        expect(r.ok, "disk Poisson solves with Bessel eigenfunctions");
+        bool valueOk = false;
+        const double v = evalReal(r.value, {}, &valueOk);
+        // u(0.4, 0.3) = 1 - 0.4^2 = 0.84 for Delta u = -4.
+        expect(valueOk && std::fabs(v - 0.84) < 2e-2,
+               "disk Poisson recovers 1 - r^2 for constant source -4");
+        expect(allChecksOk(r), "disk Poisson boundary and residual checks pass");
+    }
+    {
+        Result r = solve("pde_helmholtz", {{"k", 2}},
+                         {{"f", "sin(x)*sin(y)"}});
+        expect(r.ok, "symbolic rectangle Helmholtz solves");
+        expect(plain(r.solution) == "1/2*sin(x)*sin(y)",
+               "rectangle Helmholtz divides by k^2 - lambda");
+        expect(allChecksOk(r), "rectangle Helmholtz checks pass");
+    }
+    {
+        Result r = solve("pde_helmholtz",
+                         {{"k", 1.4142135623730951}},
+                         {{"f", "sin(x)*sin(y)"}});
+        expect(!r.ok && r.errorCode == "resonance_not_solvable",
+               "resonant Helmholtz forcing is refused explicitly");
+    }
+    {
+        Result r = solve("pde_helmholtz_disk",
+                         {{"R", 1}, {"k", 2.4048255577}, {"N", 4}, {"m", 1}},
+                         {{"f", "1"}});
+        expect(!r.ok && r.errorCode == "resonance_not_solvable",
+               "disk Helmholtz resonance is reported");
+    }
+    {
+        Result r = solve("pde_helmholtz_disk", {{"R", 1}, {"k", 2}, {"N", 12}, {"m", 2}},
+                         {{"f", "r*cos(theta)"}});
+        expect(r.ok && allChecksOk(r), "nonresonant disk Helmholtz solves and verifies");
+    }
+
+    // Variable-coefficient classification: Tricomi and constant limits.
+    {
+        Result r = solve("pde_classify_var", {});
+        expect(r.ok, "Tricomi classification solves");
+        const std::string s = plain(r.solution);
+        expect(s.find("hyperbolic for y < 0") != std::string::npos &&
+                   s.find("elliptic for y > 0") != std::string::npos,
+               "Tricomi is hyperbolic below y = 0 and elliptic above");
+        expect(allChecksOk(r), "Tricomi discriminant sign check passes");
+    }
+    {
+        Result r = solve("pde_classify_var",
+                         {{"A", 1}, {"B", 0}, {"C", -1}});
+        expect(r.ok && plain(r.solution).find("hyperbolic everywhere") != std::string::npos,
+               "constant positive discriminant is hyperbolic everywhere");
+    }
+    {
+        Result r = solve("pde_classify_var",
+                         {{"A", 1}, {"B", 0}, {"C", 1}});
+        expect(r.ok && plain(r.solution).find("elliptic everywhere") != std::string::npos,
+               "constant negative discriminant is elliptic everywhere");
+    }
+    {
+        Result r = solve("pde_classify_var", {{"A", 1}, {"B", 0}},
+                         {{"C", "x"}});
+        expect(r.ok &&
+                   plain(r.solution).find("hyperbolic for x < 0") != std::string::npos,
+               "x-dependent discriminant reports its parabolic line");
+    }
+
+    // Heat equation on the whole line: polynomial, Gaussian, trigonometric
+    // and general heat-kernel quadrature profiles.
+    {
+        Result r = solve("pde_heat_kernel", {{"x", 1}, {"t", 1}},
+                         {{"f", "x^2"}});
+        expect(r.ok && plain(r.solution) == "x^2 + 2*t",
+               "heat kernel maps x^2 to x^2 + 2 alpha^2 t");
+        expect(allChecksOk(r), "polynomial heat-kernel checks pass");
+    }
+    {
+        Result r = solve("pde_heat_kernel", {{"x", 0}, {"t", 0.5}},
+                         {{"f", "exp(-x^2)"}});
+        expect(r.ok && plain(r.solution).find("4*t + 1") != std::string::npos,
+               "Gaussian heat-kernel profile widens with 1 + 4 alpha^2 t");
+        expect(allChecksOk(r), "Gaussian heat-kernel checks pass");
+    }
+    {
+        Result r = solve("pde_heat_kernel", {{"x", 0}, {"t", 1}},
+                         {{"f", "sin(x) + 2*cos(3*x)"}});
+        expect(r.ok && plain(r.solution).find("exp(-9*t)") != std::string::npos,
+               "trigonometric heat-kernel modes decay at alpha^2 k^2");
+        expect(allChecksOk(r), "trigonometric heat-kernel checks pass");
+    }
+    {
+        Result r = solve("pde_heat_kernel", {{"x", 0}, {"t", 1}},
+                         {{"f", "1/(1+x^2)"}});
+        expect(r.ok && r.numericOnly, "general heat-kernel profile uses quadrature");
+        expect(allChecksOk(r), "general heat-kernel checks pass");
+    }
+}
+
+static void testNumericPdes() {
+    {
+        Result r = solve("pde_heat_numeric", {});
+        expect(r.ok && r.numericOnly, "Crank-Nicolson heat topic solves numerically");
+        expect(allChecksOk(r), "Crank-Nicolson heat checks pass");
+        bool ok = false;
+        const double v = evalReal(r.value, {}, &ok);
+        // u(pi/2, 0.1) = exp(-0.1) for the default profile.
+        expect(ok && std::fabs(v - std::exp(-0.1)) < 2e-3,
+               "Crank-Nicolson heat matches exp(-t) at the midpoint");
+    }
+    {
+        Result r = solve("pde_heat_numeric",
+                         {{"nx", 40}, {"T", 0.1}},
+                         {{"f", "0"}, {"Q", "sin(x)"}});
+        expect(r.ok && allChecksOk(r), "Crank-Nicolson heat with source verifies");
+        bool ok = false;
+        const double v = evalReal(r.value, {}, &ok);
+        expect(ok && std::fabs(v - (1.0 - std::exp(-0.1))) < 3e-3,
+               "heat source sin(x) from rest gives 1 - exp(-t)");
+    }
+    {
+        Result r = solve("pde_heat_numeric", {{"alpha", -1}});
+        expect(!r.ok && r.errorCode == "bad_arguments",
+               "negative diffusivity is refused");
+    }
+    {
+        Result r = solve("pde_wave_numeric", {});
+        expect(r.ok && r.numericOnly, "leapfrog wave topic solves numerically");
+        expect(allChecksOk(r), "leapfrog wave checks pass");
+        bool ok = false;
+        const double v = evalReal(r.value, {}, &ok);
+        // u(pi/2, 1) = cos(1) for c = 1, L = pi.
+        expect(ok && std::fabs(v - std::cos(1.0)) < 5e-2,
+               "leapfrog wave matches cos(t) sin(x)");
+    }
+    {
+        Result r = solve("pde_wave_numeric",
+                         {{"nx", 80}, {"nt", 64}, {"c", 1}},
+                         {{"f", "sin(x)"}, {"g", "sin(x)"}});
+        expect(r.ok && allChecksOk(r), "leapfrog wave with initial velocity verifies");
+    }
+    {
+        Result r = solve("pde_wave_numeric", {{"cfl", 2}});
+        expect(!r.ok && r.errorCode == "cfl_violation",
+               "CFL above one is refused");
+    }
+    {
+        Result r = solve("pde_wave_numeric", {{"nx", 10}, {"nt", 2}, {"T", 1}});
+        expect(!r.ok && r.errorCode == "cfl_violation",
+               "explicit time step violating CFL is refused");
+    }
+    for (const char* kind : {"heat", "wave"}) {
+        Result r = solve("pde_mol", {{"nx", 40}, {"T", 0.1}},
+                         {{"pde", kind}, {"f", "sin(x)"}, {"g", "sin(x)"}});
+        expect(r.ok && allChecksOk(r),
+               std::string("method of lines ") + kind + " verifies");
+        bool ok = false;
+        const double v = evalReal(r.value, {}, &ok);
+        const double exact = std::string(kind) == "heat"
+                                 ? std::exp(-0.1)
+                                 : std::cos(0.1) + std::sin(0.1);
+        expect(ok && std::fabs(v - exact) < 3e-2,
+               std::string("method of lines ") + kind + " matches the series");
+    }
+    for (const char* solverName : {"cg", "sor"}) {
+        Result r = solve("pde_poisson_numeric", {{"nx", 20}, {"ny", 20}},
+                         {{"solver", solverName}});
+        expect(r.ok && allChecksOk(r),
+               std::string("2D Poisson ") + solverName + " verifies");
+        bool ok = false;
+        const double v = evalReal(r.value, {}, &ok);
+        expect(ok && std::fabs(v - 1.0) < 2e-2,
+               std::string("2D Poisson ") + solverName + " matches sin(x)sin(y)");
+    }
+    {
+        Result r = solve("pde_poisson_numeric", {{"a", 0}});
+        expect(!r.ok && r.errorCode == "bad_sides",
+               "zero Poisson side is refused");
+    }
+    {
+        Result r = solve("pde_heat_2d", {});
+        expect(r.ok && r.numericOnly, "2D ADI heat topic solves numerically");
+        expect(allChecksOk(r), "2D ADI heat checks pass");
+        bool ok = false;
+        const double v = evalReal(r.value, {}, &ok);
+        expect(ok && std::fabs(v - std::exp(-0.2)) < 2e-2,
+               "2D ADI heat matches exp(-2t) sin(x)sin(y)");
+    }
+    {
+        Result r = solve("pde_heat_2d", {{"alpha", -1}});
+        expect(!r.ok && r.errorCode == "bad_arguments",
+               "negative 2D diffusivity is refused");
+    }
+    {
+        Result r = solve("pde_wave_2d", {});
+        expect(r.ok && r.numericOnly, "2D leapfrog wave topic solves numerically");
+        expect(allChecksOk(r), "2D leapfrog wave checks pass");
+        bool ok = false;
+        const double v = evalReal(r.value, {}, &ok);
+        expect(ok && std::fabs(v - std::cos(std::sqrt(2.0))) < 5e-2,
+               "2D wave matches cos(sqrt(2) t) sin(x)sin(y)");
+    }
+    {
+        Result r = solve("pde_wave_2d", {{"nx", 10}, {"ny", 10}, {"nt", 2}});
+        expect(!r.ok && r.errorCode == "cfl_violation",
+               "2D wave CFL violation is refused");
+    }
+}
+
 int main() {
     testFirstOrder();
     testCharacteristics();
@@ -578,6 +1034,8 @@ int main() {
     testSeparation();
     testSeriesPdes();
     testFreeFormPdes();
+    testAdvancedPdes();
+    testNumericPdes();
     if (failures == 0) {
         std::cout << "PDE topics: all tests passed\n";
     } else {

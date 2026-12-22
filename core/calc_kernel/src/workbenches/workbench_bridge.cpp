@@ -1202,7 +1202,9 @@ public:
     bool can_handle(const SolveRequest& req) const override {
         const std::string action =
             ActionRegistry::toLower(req.requested_action);
-        return action == "matrix" || action == "ode" || action == "pde" ||
+        return action == "matrix" || action == "ode" || action == "dsolve" ||
+               action == "ode_system" ||
+               action == "pde" ||
                action == "rref" || action == "trace" ||
                action == "eigenvalues" || action == "det" ||
                action == "inverse" || action == "rank" ||
@@ -1227,6 +1229,9 @@ public:
         detail::ParsedInput p = detail::parseInput(req.expression, req.variable);
         const std::string requested =
             ActionRegistry::toLower(req.requested_action);
+        const bool isRawDeAction = requested == "ode" || requested == "dsolve" ||
+                                   requested == "ode_system" ||
+                                   requested == "pde";
         const auto isRawMatrixAction = [](const std::string& a) {
             if (a == "matrix" || a == "det" || a == "inverse" ||
                 a == "rank" || a == "transpose" || a == "multiply" ||
@@ -1242,18 +1247,23 @@ public:
                    a == "matrix_log";
         };
         if (!p.ok) {
-            // A raw matrix ("[[1,2],[3,4]]" or "1,2;3,4") is not a general
-            // expression; an explicit matrix action accepts it as the argument.
-            if (!isRawMatrixAction(requested)) return {};
-            const ParsedMatrix raw = parseUnifiedMatrix(req.expression);
-            if (!raw.ok) return {};
-            for (const auto& row : raw.rows)
-                for (const auto& cell : row) {
-                    const detail::ParsedInput cp =
-                        detail::parseInput(cell, req.variable);
-                    if (!cp.ok || !cp.expr || cp.is_call || cp.is_relation)
-                        return {};
-                }
+            // A raw ODE/PDE equation or initial/boundary clauses are not a
+            // single general expression; the explicit action passes them to
+            // solveODE/solvePDE unmodified.
+            if (!isRawMatrixAction(requested) && !isRawDeAction) return {};
+            if (!isRawDeAction) {
+                // A raw matrix ("[[1,2],[3,4]]" or "1,2;3,4") is not a general
+                // expression; an explicit matrix action accepts it as the argument.
+                const ParsedMatrix raw = parseUnifiedMatrix(req.expression);
+                if (!raw.ok) return {};
+                for (const auto& row : raw.rows)
+                    for (const auto& cell : row) {
+                        const detail::ParsedInput cp =
+                            detail::parseInput(cell, req.variable);
+                        if (!cp.ok || !cp.expr || cp.is_call || cp.is_relation)
+                            return {};
+                    }
+            }
         }
 
         const std::string call =
@@ -1527,15 +1537,75 @@ public:
             return out;
         }
 
-        if (call == "ode" || call == "dsolve" || call == "pde") {
-            if (callArgs.empty()) return {};
-            std::string callText;
-            for (size_t i = 0; i < callArgs.size(); ++i) {
-                if (i) callText += ", ";
-                callText += detail::trim(callArgs[i]);
+        if (call == "ode_system") {
+            if (!p.ok || callArgs.size() < 4) return {};
+            ode::TopicRequest treq;
+            treq.topic = "numeric_ode_system";
+            treq.lang = "en";
+            treq.strs["f"] = cleanToken(callArgs[0]);
+            treq.strs["y0"] = cleanToken(callArgs[1]);
+            double x0 = 0.0, xend = 1.0;
+            if (!parseDoubleText(callArgs[2], x0) ||
+                !parseDoubleText(callArgs[3], xend))
+                return {};
+            treq.nums["x0"] = x0;
+            treq.nums["xend"] = xend;
+            if (callArgs.size() > 4)
+                treq.strs["method"] = cleanToken(callArgs[4]);
+            if (callArgs.size() > 5) {
+                double rtol = 0.0;
+                if (parseDoubleText(callArgs[5], rtol)) treq.nums["rtol"] = rtol;
             }
+            if (callArgs.size() > 6) {
+                double atol = 0.0;
+                if (parseDoubleText(callArgs[6], atol)) treq.nums["atol"] = atol;
+            }
+            ode::Result r = ode::solveTopic(treq);
+            SolveOutcome out;
+            out.handled = true;
+            out.numeric_only = r.numericOnly;
+            out.closed_form = r.ok && r.closedForm && !r.numericOnly;
+            if (r.solution) {
+                out.result_expr = detail::plain(r.solution);
+                out.result_latex = detail::latex(r.solution);
+                assignResultIR(out, detail::irFromExpr(r.solution), req.input_ir);
+            } else {
+                out.result_ir = req.input_ir;
+            }
+            for (const auto& s : r.steps) {
+                out.proof.steps.push_back({
+                    s.title.empty() ? s.titleKey : s.title,
+                    s.math ? detail::latex(s.math) : s.noteMath,
+                    s.note.empty() ? s.noteKey : s.note,
+                    s.titleKey
+                });
+            }
+            if (!r.ok)
+                out.diagnostic_code =
+                    r.errorCode.empty() ? "ode.unsupported" : r.errorCode;
+            return out;
+        }
+
+        if (call == "ode" || call == "dsolve" || call == "pde" || isRawDeAction) {
+            std::string callText;
+            if (p.ok && p.is_call && !callArgs.empty()) {
+                for (size_t i = 0; i < callArgs.size(); ++i) {
+                    if (i) callText += ", ";
+                    callText += detail::trim(callArgs[i]);
+                }
+            } else if (isRawDeAction) {
+                callText = detail::trim(req.expression);
+            } else if (!callArgs.empty()) {
+                for (size_t i = 0; i < callArgs.size(); ++i) {
+                    if (i) callText += ", ";
+                    callText += detail::trim(callArgs[i]);
+                }
+            } else {
+                return {};
+            }
+            const bool isPde = call == "pde" || requested == "pde";
             ode::Result r;
-            if (call == "pde") {
+            if (isPde) {
                 r = ode::solvePDE(callText, "en");
             } else {
                 ode::OdeOptions options;
@@ -1545,17 +1615,45 @@ public:
             }
             SolveOutcome out;
             out.handled = true;
-            out.numeric_only = false;
-            out.closed_form = r.ok && r.closedForm;
-            out.result_expr = r.solution ? detail::plain(r.solution) : "";
-            out.result_latex = r.solution ? detail::latex(r.solution) : "";
-            if (r.solution) {
-                assignResultIR(out, detail::irFromExpr(r.solution),
-                               req.input_ir);
+            out.numeric_only = r.numericOnly;
+            out.closed_form = r.ok && r.closedForm && !r.numericOnly;
+            ode::Ex displayEx =
+                (r.isExplicit && r.explicitY) ? r.explicitY : r.solution;
+            if (displayEx) {
+                out.result_expr = detail::plain(displayEx);
+                out.result_latex = detail::latex(displayEx);
+                if (!r.isExplicit && !isPde && r.mode == "ode") {
+                    out.result_expr += " = C";
+                    out.result_latex += " = C";
+                }
+                assignResultIR(out, detail::irFromExpr(displayEx), req.input_ir);
+            } else if (r.paramX && r.paramY) {
+                out.result_expr = "x(" + r.paramName + ") = " +
+                                  detail::plain(r.paramX) + ", y(" +
+                                  r.paramName + ") = " + detail::plain(r.paramY);
+                out.result_latex = "x(" + r.paramName + ") = " +
+                                   detail::latex(r.paramX) + ",\\; y(" +
+                                   r.paramName + ") = " +
+                                   detail::latex(r.paramY);
+                out.result_ir = req.input_ir;
+            } else if (r.numericOnly && !r.numericRhs.empty()) {
+                out.result_expr = r.numericRhs;
+                out.result_latex = r.numericRhs;
+                out.result_ir = req.input_ir;
             } else {
                 out.result_ir = req.input_ir;
             }
-            if (!r.ok) out.diagnostic_code = r.errorCode.empty() ? "ode.unsupported" : r.errorCode;
+            for (const auto& s : r.steps) {
+                out.proof.steps.push_back({
+                    s.title.empty() ? s.titleKey : s.title,
+                    s.math ? detail::latex(s.math) : s.noteMath,
+                    s.note.empty() ? s.noteKey : s.note,
+                    s.titleKey
+                });
+            }
+            if (!r.ok)
+                out.diagnostic_code =
+                    r.errorCode.empty() ? "ode.unsupported" : r.errorCode;
             return out;
         }
         return {};

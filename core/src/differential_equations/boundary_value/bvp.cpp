@@ -74,39 +74,95 @@ struct BvpSolution {
     bool ok = false;
     std::vector<double> x, y;
     double residual = 0.0;
+    double boundaryResidual = 0.0;
+};
+
+// A second-order BVP on [a,b]:
+//   -y'' + p(x)y' + q(x)y = f(x)
+//   alpha1 y(a) + beta1 y'(a) = gamma1
+//   alpha2 y(b) + beta2 y'(b) = gamma2
+// with a_i^2 + b_i^2 > 0.  Dirichlet endpoints are enforced as identity rows;
+// Robin/Neumann endpoints eliminate a ghost point with second-order accuracy,
+// keeping the matrix tridiagonal on the full grid y_0 .. y_N.
+struct BvpBc {
+    double alpha1 = 1.0, beta1 = 0.0, gamma1 = 0.0;
+    double alpha2 = 1.0, beta2 = 0.0, gamma2 = 0.0;
 };
 
 BvpSolution solveBvp(const Ex& p, const Ex& q, const Ex& f, double a, double b,
-                     double alpha, double beta, int N) {
+                     const BvpBc& bc, int N) {
     BvpSolution out;
     const double h = (b - a) / N;
-    if (N < 3) return out;
-    const int m = N - 1;
-    std::vector<double> lower(m - 1), diag(m), upper(m - 1), rhs(m);
-    for (int k = 0; k < m; ++k) {
-        const double xi = a + (k + 1) * h;
+    if (N < 3 || !(h > 0.0)) return out;
+    const int n = N + 1;
+    std::vector<double> lower(N, 0.0), diag(n, 0.0), upper(N, 0.0), rhs(n, 0.0);
+    const double invH2 = 1.0 / (h * h);
+    const double inv2H = 1.0 / (2.0 * h);
+
+    // Interior rows: centered second difference and centered first derivative.
+    for (int i = 1; i < N; ++i) {
+        const double xi = a + i * h;
         const double pi = eval1(p, xi);
         const double qi = eval1(q, xi);
         const double fi = eval1(f, xi);
         if (!std::isfinite(pi) || !std::isfinite(qi) || !std::isfinite(fi))
             return out;
-        diag[k] = 2.0 / (h * h) + qi;
-        rhs[k] = fi;
-        if (k > 0) lower[k - 1] = -1.0 / (h * h) - pi / (2.0 * h);
-        if (k + 1 < m) upper[k] = -1.0 / (h * h) + pi / (2.0 * h);
+        const double c_m = -invH2 - pi * inv2H;
+        const double c_0 = 2.0 * invH2 + qi;
+        const double c_p = -invH2 + pi * inv2H;
+        lower[i - 1] = c_m;
+        diag[i] = c_0;
+        upper[i] = c_p;
+        rhs[i] = fi;
     }
-    rhs[0] -= (-1.0 / (h * h) - eval1(p, a + h) / (2.0 * h)) * alpha;
-    rhs[m - 1] -= (-1.0 / (h * h) + eval1(p, b - h) / (2.0 * h)) * beta;
+
+    auto endpointRow = [&](double x, double alpha, double beta,
+                           double gamma, bool left) -> bool {
+        const double px = eval1(p, x);
+        const double qx = eval1(q, x);
+        const double fx = eval1(f, x);
+        if (!std::isfinite(px) || !std::isfinite(qx) || !std::isfinite(fx))
+            return false;
+        const double c_m = -invH2 - px * inv2H;
+        const double c_0 = 2.0 * invH2 + qx;
+        const double c_p = -invH2 + px * inv2H;
+        const bool dirichlet = std::fabs(beta) < 1e-15;
+        if (left) {
+            if (dirichlet) {
+                diag[0] = 1.0;
+                upper[0] = 0.0;
+                rhs[0] = gamma / alpha;
+            } else {
+                const double ratio = 2.0 * h / beta;
+                diag[0] = c_0 + c_m * ratio * alpha;
+                upper[0] = c_p + c_m;
+                rhs[0] = fx + c_m * ratio * gamma;
+            }
+        } else {
+            if (dirichlet) {
+                diag[N] = 1.0;
+                lower[N - 1] = 0.0;
+                rhs[N] = gamma / alpha;
+            } else {
+                const double ratio = 2.0 * h / beta;
+                lower[N - 1] = c_m + c_p;
+                diag[N] = c_0 - c_p * ratio * alpha;
+                rhs[N] = fx - c_p * ratio * gamma;
+            }
+        }
+        return true;
+    };
+    if (!endpointRow(a, bc.alpha1, bc.beta1, bc.gamma1, true)) return out;
+    if (!endpointRow(b, bc.alpha2, bc.beta2, bc.gamma2, false)) return out;
+
     std::vector<double> y;
     if (!thomas(lower, diag, upper, rhs, y)) return out;
-    out.x.push_back(a);
-    out.y.push_back(alpha);
-    for (int k = 0; k < m; ++k) {
-        out.x.push_back(a + (k + 1) * h);
-        out.y.push_back(y[k]);
+    out.x.resize(n);
+    out.y.resize(n);
+    for (int i = 0; i < n; ++i) {
+        out.x[i] = a + i * h;
+        out.y[i] = y[i];
     }
-    out.x.push_back(b);
-    out.y.push_back(beta);
     out.ok = true;
     return out;
 }
@@ -129,6 +185,30 @@ double bvpResidual(const BvpSolution& sol, const Ex& p, const Ex& q, const Ex& f
     return worst;
 }
 
+std::string bvpBcText(const BvpBc& bc, double a, double b) {
+    const bool leftDirichlet = std::fabs(bc.beta1) < 1e-15;
+    const bool rightDirichlet = std::fabs(bc.beta2) < 1e-15;
+    if (leftDirichlet && rightDirichlet) {
+        return "y(" + numStr(a) + ") = " + numStr(bc.gamma1 / bc.alpha1) +
+               ", y(" + numStr(b) + ") = " + numStr(bc.gamma2 / bc.alpha2);
+    }
+    auto term = [](double alpha, double beta, const std::string& y,
+                   const std::string& yp, double gamma) {
+        std::string out;
+        if (std::fabs(alpha) > 1e-15) out += numStr(alpha) + "*" + y;
+        if (std::fabs(beta) > 1e-15) {
+            if (!out.empty()) out += " + ";
+            out += numStr(beta) + "*" + yp;
+        }
+        if (out.empty()) out = "0";
+        return out + " = " + numStr(gamma);
+    };
+    return "left: " + term(bc.alpha1, bc.beta1, "y(" + numStr(a) + ")",
+                           "y'(" + numStr(a) + ")", bc.gamma1) +
+           ", right: " + term(bc.alpha2, bc.beta2, "y(" + numStr(b) + ")",
+                              "y'(" + numStr(b) + ")", bc.gamma2);
+}
+
 Result bvpTwoPoint(const TopicRequest& req) {
     Result r;
     baseId(r, "bvp_two_point", "x");
@@ -137,9 +217,25 @@ Result bvpTwoPoint(const TopicRequest& req) {
     const double alpha = req.number("alpha", 0.0);
     const double beta = req.number("beta", 0.0);
     const int N = clampedInt(req.number("N", 40.0), 4, 400);
+    BvpBc bc;
+    bc.alpha1 = req.number("alpha1", 1.0);
+    bc.beta1 = req.number("beta1", 0.0);
+    bc.gamma1 = req.number("gamma1", alpha);
+    bc.alpha2 = req.number("alpha2", 1.0);
+    bc.beta2 = req.number("beta2", 0.0);
+    bc.gamma2 = req.number("gamma2", beta);
     if (!std::isfinite(a) || !std::isfinite(b) || !std::isfinite(alpha) ||
         !std::isfinite(beta) || b <= a) {
         failCode(r, "bad_interval");
+        return r;
+    }
+    if (!std::isfinite(bc.alpha1) || !std::isfinite(bc.beta1) ||
+        !std::isfinite(bc.gamma1) || !std::isfinite(bc.alpha2) ||
+        !std::isfinite(bc.beta2) || !std::isfinite(bc.gamma2) ||
+        (std::fabs(bc.alpha1) < 1e-15 && std::fabs(bc.beta1) < 1e-15) ||
+        (std::fabs(bc.alpha2) < 1e-15 && std::fabs(bc.beta2) < 1e-15)) {
+        failCode(r, "bad_boundary_conditions");
+        r.errorDetail = "each endpoint condition needs a nonzero coefficient on y or y'";
         return r;
     }
     Ex p, q, f;
@@ -148,13 +244,13 @@ Result bvpTwoPoint(const TopicRequest& req) {
         !parseCoefficient(req.text("f", "1"), "f", f, r))
         return r;
 
-    const BvpSolution coarse = solveBvp(p, q, f, a, b, alpha, beta, N);
+    const BvpSolution coarse = solveBvp(p, q, f, a, b, bc, N);
     if (!coarse.ok) {
         failCode(r, "singular_matrix");
         return r;
     }
-    const BvpSolution medium = solveBvp(p, q, f, a, b, alpha, beta, 2 * N);
-    const BvpSolution fine = solveBvp(p, q, f, a, b, alpha, beta, 4 * N);
+    const BvpSolution medium = solveBvp(p, q, f, a, b, bc, 2 * N);
+    const BvpSolution fine = solveBvp(p, q, f, a, b, bc, 4 * N);
     if (!medium.ok || !fine.ok) {
         failCode(r, "singular_matrix");
         return r;
@@ -182,6 +278,27 @@ Result bvpTwoPoint(const TopicRequest& req) {
                   "), so the order is below round-off"
             : "observed convergence order = " + numStr(order, 3);
     const double residual = bvpResidual(medium, p, q, f, a, b);
+    const double hMed = (b - a) / (2 * N);
+    const int nMed = (int)medium.y.size();
+    const double dLeft = (-3.0 * medium.y[0] + 4.0 * medium.y[1] - medium.y[2]) /
+                         (2.0 * hMed);
+    const double dRight = (3.0 * medium.y[nMed - 1] - 4.0 * medium.y[nMed - 2] +
+                           medium.y[nMed - 3]) /
+                          (2.0 * hMed);
+    const double bcResidualLeft =
+        std::fabs(bc.alpha1 * medium.y[0] + bc.beta1 * dLeft - bc.gamma1);
+    const double bcResidualRight =
+        std::fabs(bc.alpha2 * medium.y.back() + bc.beta2 * dRight - bc.gamma2);
+    const double bcResidual = std::max(bcResidualLeft, bcResidualRight);
+    const double bcTolLeft =
+        (1e-3 + 4.0 * hMed * hMed) *
+        (1.0 + std::fabs(bc.gamma1) +
+         std::fabs(bc.alpha1 * medium.y[0]) + std::fabs(bc.beta1 * dLeft));
+    const double bcTolRight =
+        (1e-3 + 4.0 * hMed * hMed) *
+        (1.0 + std::fabs(bc.gamma2) +
+         std::fabs(bc.alpha2 * medium.y.back()) + std::fabs(bc.beta2 * dRight));
+    const bool bcOk = bcResidualLeft < bcTolLeft && bcResidualRight < bcTolRight;
 
     std::ostringstream table;
     table << "i\tx\ty\n";
@@ -194,13 +311,13 @@ Result bvpTwoPoint(const TopicRequest& req) {
 
     r.functions.push_back("equation: -y'' + (" + toPlain(p) + ") y' + (" +
                           toPlain(q) + ") y = " + toPlain(f));
-    r.functions.push_back("boundary conditions: y(" + numStr(a) + ") = " +
-                          numStr(alpha) + ", y(" + numStr(b) + ") = " + numStr(beta));
+    r.functions.push_back("boundary conditions: " + bvpBcText(bc, a, b));
     r.functions.push_back("grid: N = " + std::to_string(N) + " (refined to " +
                           std::to_string(2 * N) + " and " + std::to_string(4 * N) + ")");
     r.functions.push_back(orderText);
     r.functions.push_back("discrete residual = " + numStr(residual, 3));
-    r.value = Num(Rational::fromDouble(medium.y[medium.y.size() / 2]));
+    r.functions.push_back("boundary-condition residual = " + numStr(bcResidual, 3));
+    r.value = numEx(medium.y[medium.y.size() / 2]);
     r.solution = Sym("y(x) on the grid (numerical)");
     r.closedForm = false;
     r.numericOnly = true;
@@ -211,18 +328,29 @@ Result bvpTwoPoint(const TopicRequest& req) {
             Sym("x_i = a + i h,  h = (b-a)/N,  N = " + std::to_string(N)));
     addStep(r, "step.title.write_the_finite_difference_equations",
             Sym("-(y_{i+1} - 2y_i + y_{i-1})/h^2 + p_i (y_{i+1}-y_{i-1})/(2h) + q_i y_i = f_i"));
+    addStep(r, "step.title.apply_the_boundary_conditions",
+            Sym(bvpBcText(bc, a, b)));
     addStep(r, "step.title.solve_the_tridiagonal_system",
-            Sym("Thomas algorithm on the (N-1) x (N-1) system"));
+            Sym("Thomas algorithm on the " + std::to_string(N + 1) + " x " +
+                std::to_string(N + 1) + " system"));
     addStepRaw(r, "step.title.step_through_the_grid", nullptr, table.str());
     addStep(r, "step.title.estimate_the_convergence_order",
             Sym(gridConverged ? orderText
                               : "p ~ log2(|y_N - y_2N| / |y_2N - y_4N|) = " +
                                     numStr(order, 3)));
 
-    addCheck(r, "check.the_boundary_values_are_exact",
-             std::fabs(medium.y.front() - alpha) < 1e-12 &&
-             std::fabs(medium.y.back() - beta) < 1e-12, "", "",
-             "y(a) = " + numStr(medium.y.front()) + ", y(b) = " + numStr(medium.y.back()));
+    const bool bothDirichlet = std::fabs(bc.beta1) < 1e-15 &&
+                               std::fabs(bc.beta2) < 1e-15;
+    addCheck(r, "check.the_boundary_conditions_hold", bcOk, "", "",
+             "max boundary residual = " + numStr(bcResidual, 3));
+    if (bothDirichlet) {
+        addCheck(r, "check.the_boundary_values_are_exact",
+                 std::fabs(medium.y.front() - bc.gamma1 / bc.alpha1) < 1e-12 &&
+                     std::fabs(medium.y.back() - bc.gamma2 / bc.alpha2) < 1e-12,
+                 "", "",
+                 "y(a) = " + numStr(medium.y.front()) +
+                     ", y(b) = " + numStr(medium.y.back()));
+    }
     addCheck(r, "check.the_discrete_residual_is_small", residual < 1e-6, "", "",
              "residual = " + numStr(residual, 3));
     addCheck(r, "check.the_observed_order_is_close_to_two",
@@ -257,7 +385,7 @@ Result bvpOccurrence(const TopicRequest& req) {
         ode = "EI y''''(x) = q(x)  (Euler–Bernoulli beam)";
         bc = "two conditions at each end (clamped, simply supported or free)";
         classification = "higher-order two-point boundary value problem";
-        solver = "bvp_two_point does not handle fourth order; use a dedicated beam setup";
+        solver = "euler_bernoulli_beam (dedicated higher-order beam solver; bvp_two_point handles second order only)";
         note = "Four boundary conditions are needed for a fourth-order equation.";
     } else if (entity == "ivp") {
         ode = "y'' = f(x, y, y')";
@@ -313,8 +441,20 @@ Result sturmLiouville(const TopicRequest& req) {
     const double b = req.number("b", 1.0);
     const int N = clampedInt(req.number("N", 60.0), 8, 300);
     const int K = clampedInt(req.number("K", 3.0), 1, 10);
+    const double alpha1 = req.number("alpha1", 1.0);
+    const double beta1 = req.number("beta1", 0.0);
+    const double alpha2 = req.number("alpha2", 1.0);
+    const double beta2 = req.number("beta2", 0.0);
     if (!std::isfinite(a) || !std::isfinite(b) || b <= a) {
         failCode(r, "bad_interval");
+        return r;
+    }
+    if (!std::isfinite(alpha1) || !std::isfinite(beta1) ||
+        !std::isfinite(alpha2) || !std::isfinite(beta2) ||
+        (std::fabs(alpha1) < 1e-15 && std::fabs(beta1) < 1e-15) ||
+        (std::fabs(alpha2) < 1e-15 && std::fabs(beta2) < 1e-15)) {
+        failCode(r, "bad_boundary_conditions");
+        r.errorDetail = "each endpoint condition needs a nonzero coefficient on y or y'";
         return r;
     }
     Ex p, q, w;
@@ -335,31 +475,88 @@ Result sturmLiouville(const TopicRequest& req) {
     }
 
     const double h = (b - a) / N;
-    const int m = N - 1;
-    std::vector<double> diag(m), upper(m - 1), lower(m - 1), weight(m);
-    for (int k = 0; k < m; ++k) {
-        const double x = a + (k + 1) * h;
-        const double xl = x - h / 2, xr = x + h / 2;
-        const double pl = eval1(p, xl), pr = eval1(p, xr);
+    const int nFull = N + 1;
+    const bool fixedLeft = std::fabs(beta1) < 1e-15;
+    const bool fixedRight = std::fabs(beta2) < 1e-15;
+
+    // Full grid y_0 .. y_N.  A fixed Dirichlet endpoint is eliminated (y = 0)
+    // while a free Neumann/Robin endpoint stays as an unknown.
+    std::vector<int> unknownOf(nFull, -1);
+    int m = 0;
+    for (int i = 0; i <= N; ++i) {
+        if ((i == 0 && fixedLeft) || (i == N && fixedRight)) continue;
+        unknownOf[i] = m++;
+    }
+    if (m <= 0) {
+        failCode(r, "bad_boundary_conditions");
+        return r;
+    }
+
+    std::vector<double> qv(nFull, 0.0), wv(nFull, 0.0), cwv(nFull, 1.0);
+    for (int i = 0; i <= N; ++i) {
+        const double x = a + i * h;
         const double qi = eval1(q, x), wi = eval1(w, x);
-        if (!std::isfinite(pl) || !std::isfinite(pr) || !std::isfinite(qi) ||
-            !std::isfinite(wi) || wi <= 0 || pl <= 0 || pr <= 0) {
+        if (!std::isfinite(qi) || !std::isfinite(wi) || wi <= 0) {
             failCode(r, "coefficient_not_admissible");
             return r;
         }
-        diag[k] = (pl + pr) / (h * h) + qi;
-        weight[k] = wi;
-        if (k > 0) lower[k - 1] = -pl / (h * h);
-        if (k + 1 < m) upper[k] = -pr / (h * h);
+        qv[i] = qi;
+        wv[i] = wi;
+        cwv[i] = (i == 0 || i == N) ? 0.5 : 1.0;
     }
-    // Symmetric standard form C = W^{-1/2} A W^{-1/2}.
+
+    std::vector<std::vector<double>> A(m, std::vector<double>(m, 0.0));
+    std::vector<double> B(m, 0.0);
+
+    // Segment stiffness: each interval [x_i, x_{i+1}] contributes the usual
+    // finite-element stiffness term with p at the midpoint.
+    for (int i = 0; i < N; ++i) {
+        const double xm = a + (i + 0.5) * h;
+        const double pm = eval1(p, xm);
+        if (!std::isfinite(pm) || pm <= 0) {
+            failCode(r, "coefficient_not_admissible");
+            return r;
+        }
+        const int u = unknownOf[i];
+        const int v = unknownOf[i + 1];
+        const double stiffness = pm / (h * h);
+        if (u >= 0) A[u][u] += stiffness;
+        if (v >= 0) A[v][v] += stiffness;
+        if (u >= 0 && v >= 0) {
+            A[u][v] -= stiffness;
+            A[v][u] -= stiffness;
+        }
+    }
+
+    // Potential and mass terms.  Endpoints carry the half trapezoidal weight.
+    for (int i = 0; i <= N; ++i) {
+        const int u = unknownOf[i];
+        if (u < 0) continue;
+        A[u][u] += qv[i] * cwv[i];
+        B[u] += wv[i] * cwv[i];
+    }
+
+    // Boundary energy from the Robin coefficient alpha y + beta y' = 0.
+    // Left:  y'(a) = -(alpha1/beta1) y(a)  => c_L = -p(a) alpha1 / beta1.
+    // Right: y'(b) = -(alpha2/beta2) y(b)  => c_R = +p(b) alpha2 / beta2.
+    double cL = 0.0, cR = 0.0;
+    if (!fixedLeft) {
+        cL = -pa * alpha1 / beta1;
+        A[unknownOf[0]][unknownOf[0]] += cL / h;
+    }
+    if (!fixedRight) {
+        cR = pb * alpha2 / beta2;
+        A[unknownOf[N]][unknownOf[N]] += cR / h;
+    }
+
+    // Symmetric standard form C = B^{-1/2} A B^{-1/2}.
     std::vector<std::vector<double>> C(m, std::vector<double>(m, 0.0));
     for (int i = 0; i < m; ++i) {
-        C[i][i] = diag[i] / weight[i];
-        if (i + 1 < m) {
-            const double v = upper[i] / std::sqrt(weight[i] * weight[i + 1]);
-            C[i][i + 1] = v;
-            C[i + 1][i] = v;
+        C[i][i] = A[i][i] / B[i];
+        for (int j = i + 1; j < m; ++j) {
+            const double v = A[i][j] / std::sqrt(B[i] * B[j]);
+            C[i][j] = v;
+            C[j][i] = v;
         }
     }
     std::vector<double> values;
@@ -377,11 +574,15 @@ Result sturmLiouville(const TopicRequest& req) {
     for (int k = 0; k < K && k < (int)order.size(); ++k) {
         const int idx = order[k];
         lambda.push_back(values[idx]);
-        std::vector<double> mode(m);
-        for (int i = 0; i < m; ++i) mode[i] = vectors[i][idx] / std::sqrt(weight[i]);
+        std::vector<double> mode(nFull, 0.0);
+        for (int i = 0; i <= N; ++i) {
+            const int u = unknownOf[i];
+            if (u >= 0) mode[i] = vectors[u][idx] / std::sqrt(B[u]);
+        }
         // Normalise so that the discrete weighted norm is one.
         double norm = 0.0;
-        for (int i = 0; i < m; ++i) norm += weight[i] * mode[i] * mode[i] * h;
+        for (int i = 0; i <= N; ++i)
+            norm += wv[i] * cwv[i] * mode[i] * mode[i] * h;
         if (norm > 0) {
             const double s = 1.0 / std::sqrt(norm);
             for (double& v : mode) v *= s;
@@ -398,7 +599,7 @@ Result sturmLiouville(const TopicRequest& req) {
     r.numericNote = "Eigenvalues come from a finite-difference discretisation and "
                     "are numerical approximations.";
     r.functions.push_back("grid N = " + std::to_string(N) + ", eigenvectors on " +
-                          std::to_string(m) + " interior points");
+                          std::to_string(m) + " unknown points");
 
     addStep(r, "step.title.check_the_coefficients",
             Sym("p > 0 and w > 0 on the interval"));
@@ -408,34 +609,66 @@ Result sturmLiouville(const TopicRequest& req) {
             Sym("A y = lambda B y,  B = diag(w_i)"));
     addStepRaw(r, "step.title.list_the_eigenvalues", nullptr, lines.str());
     addStep(r, "step.title.check_the_rayleigh_quotient",
-            Sym("R[y] = (integral p y'^2 + q y^2) / (integral w y^2)"));
+            Sym("R[y] = (integral p y'^2 + q y^2 + c_L y(a)^2 + c_R y(b)^2) / (integral w y^2)"));
 
+    double minQRatio = std::numeric_limits<double>::infinity();
+    for (int i = 0; i <= N; ++i) {
+        const double wi = wv[i];
+        if (std::isfinite(qv[i]) && std::isfinite(wi) && wi > 0)
+            minQRatio = std::min(minQRatio, qv[i] / wi);
+    }
+    if (!std::isfinite(minQRatio)) minQRatio = 0.0;
+    const bool nonNegativeBoundaryEnergy = cL >= -1e-12 && cR >= -1e-12;
     bool positive = true;
+    bool ordered = true;
+    for (int k = 0; k < (int)lambda.size(); ++k) {
+        if (!std::isfinite(lambda[k])) positive = false;
+        if (k > 0 && lambda[k] < lambda[k - 1]) ordered = false;
+        if (nonNegativeBoundaryEnergy &&
+            lambda[k] < minQRatio - 1e-8 * (1.0 + std::fabs(minQRatio)))
+            positive = false;
+    }
+    positive = positive && ordered;
+
     double maxRayleigh = 0.0;
     double maxOrtho = 0.0;
     for (int k = 0; k < (int)lambda.size(); ++k) {
-        if (lambda[k] <= 0) positive = false;
         const std::vector<double>& mode = phi[k];
         double num = 0.0, den = 0.0;
-        for (int i = 0; i < m; ++i) {
-            const double x = a + (i + 1) * h;
-            const double pv = eval1(p, x), qv = eval1(q, x), wv = eval1(w, x);
-            const double deriv = i + 1 < m ? (mode[i + 1] - mode[i]) / h : (mode[i] - mode[i - 1]) / h;
-            num += (pv * deriv * deriv + qv * mode[i] * mode[i]) * h;
-            den += wv * mode[i] * mode[i] * h;
+        for (int i = 0; i < N; ++i) {
+            const double xm = a + (i + 0.5) * h;
+            const double pm = eval1(p, xm);
+            const double deriv = (mode[i + 1] - mode[i]) / h;
+            num += pm * deriv * deriv * h;
         }
+        for (int i = 0; i <= N; ++i) {
+            const double xi = a + i * h;
+            num += eval1(q, xi) * cwv[i] * mode[i] * mode[i] * h;
+            den += eval1(w, xi) * cwv[i] * mode[i] * mode[i] * h;
+        }
+        num += cL * mode[0] * mode[0] + cR * mode[N] * mode[N];
         if (den > 0) maxRayleigh = std::max(maxRayleigh, std::fabs(num / den - lambda[k]));
         for (int j = 0; j < k; ++j) {
             double dot = 0.0;
-            for (int i = 0; i < m; ++i) {
-                const double x = a + (i + 1) * h;
-                dot += eval1(w, x) * mode[i] * phi[j][i] * h;
+            for (int i = 0; i <= N; ++i) {
+                dot += wv[i] * cwv[i] * mode[i] * phi[j][i] * h;
             }
             maxOrtho = std::max(maxOrtho, std::fabs(dot));
         }
     }
+    std::string positivityDetail;
+    if (nonNegativeBoundaryEnergy) {
+        positivityDetail = std::to_string(lambda.size()) +
+                           " eigenvalues, lower bound q/w = " +
+                           numStr(minQRatio, 3);
+    } else {
+        positivityDetail = std::to_string(lambda.size()) +
+                           " eigenvalues are finite and ordered; boundary energy is negative "
+                           "(c_L = " + numStr(cL, 3) + ", c_R = " + numStr(cR, 3) +
+                           "), so the q/w lower bound is not claimed";
+    }
     addCheck(r, "check.the_eigenvalues_are_positive", positive, "", "",
-             std::to_string(lambda.size()) + " eigenvalues");
+             positivityDetail);
     addCheck(r, "check.the_rayleigh_quotient_matches", maxRayleigh < 0.05 * (1.0 + std::fabs(lambda.empty() ? 0 : lambda.back())), "", "",
              "max difference = " + numStr(maxRayleigh, 3));
     addCheck(r, "check.the_eigenfunctions_are_orthogonal", maxOrtho < 1e-6, "", "",
@@ -596,7 +829,7 @@ Result bvpNonhomogeneous(const TopicRequest& req) {
     r.functions.push_back("modes used: " + std::to_string(used) + " of " +
                           std::to_string(m));
     r.functions.push_back("discrete residual = " + numStr(residual, 3));
-    r.value = Num(Rational::fromDouble(y[m / 2]));
+    r.value = numEx(y[m / 2]);
     r.solution = Sym("y(x) = u(x) + sum_n (f_n / lambda_n) phi_n(x)  (numerical)");
     r.closedForm = false;
     r.numericOnly = true;

@@ -216,3 +216,167 @@ def test_pde_errors(engine: Engine, payload, code):
     native = engine.call({"mode": "topic", "lang": "en", **payload})
     assert not native["ok"]
     assert native["error_code"] == code
+
+# ---------------------------------------------------------------- Phase 3
+def pde(engine: Engine, text: str) -> dict:
+    return engine.call({"mode": "pde", "input": text, "lang": "en"})
+
+
+def test_free_form_heat_and_wave_sources_and_velocity(engine: Engine):
+    T = sp.Symbol("t")
+    loc = {**LOCALS, "t": T}
+
+    native = pde(engine, "u_t = u_xx + sin(x), u(x,0)=0, u(0,t)=u(pi,t)=0")
+    assert native["ok"] and native["type_id"] == "heat"
+    assert_checks(native)
+    u = sympy_of(native["solution"])
+    assert sp.simplify(sp.diff(u, T) - sp.diff(u, X, 2) - sp.sin(X)) == 0
+    assert sp.simplify(u.subs(T, 0)) == 0
+
+    native = pde(
+        engine,
+        "u_tt = 4*u_xx, u(x,0)=sin(x), u_t(x,0)=sin(2*x), u(0,t)=u(pi,t)=0",
+    )
+    assert native["ok"] and native["type_id"] == "wave"
+    assert_checks(native)
+    u = sympy_of(native["solution"])
+    assert abs(float(sp.diff(u, T).subs({X: sp.pi / 3, T: 0})) -
+               float(sp.sin(2 * sp.pi / 3))) < 1e-2
+
+    native = pde(
+        engine,
+        "u_tt = 4*u_xx, u(x,0)=sin(x), u_t(x,0)=cos(x)",
+    )
+    assert native["ok"] and native["type_id"] == "wave_derivation"
+    assert_checks(native)
+    assert "integral" in native["solution"]["plain"]
+
+
+def test_burgers_and_quasilinear(engine: Engine):
+    native = topic(engine, "pde_burgers")
+    assert_checks(native)
+    assert float(native["value"]["plain"]) == pytest.approx(1.0, rel=1e-6)
+    native = topic(engine, "pde_burgers", c=-1, f="sin(x)")
+    assert_checks(native)
+    assert float(native["value"]["plain"]) == pytest.approx(1.0, rel=1e-6)
+    native = topic(engine, "pde_quasilinear", speed="2*u + 1")
+    assert_checks(native)
+    assert float(sp.sympify(native["value"]["plain"])) == pytest.approx(0.5, rel=1e-6)
+    bad = topic(engine, "pde_quasilinear", speed="u^2")
+    assert not bad["ok"] and bad["error_code"] == "unsupported_form"
+
+
+def test_curvilinear_laplace_and_membrane(engine: Engine):
+    native = topic(engine, "pde_disk", R=2, f="sin(theta)")
+    assert_checks(native)
+    u = sympy_of(native["solution"])
+    R = sp.Symbol("r")
+    TH = sp.Symbol("theta")
+    assert sp.simplify(u - (R / 2) * sp.sin(TH)) == 0
+
+    native = topic(engine, "pde_disk", R=2, bc="neumann", f="cos(theta)")
+    assert_checks(native)
+    u = sympy_of(native["solution"])
+    assert sp.simplify(sp.diff(u, R).subs(R, 2) - sp.cos(TH)) == 0
+    bad = topic(engine, "pde_disk", bc="neumann", f="1")
+    assert not bad["ok"] and bad["error_code"] == "incompatible_boundary_data"
+
+    native = topic(engine, "pde_annulus", R1=1, R2=2, f1="0", f2="sin(theta)")
+    assert_checks(native)
+    u = sympy_of(native["solution"])
+    assert sp.simplify(u.subs(R, 1)) == 0
+    assert sp.simplify(u.subs(R, 2) - sp.sin(TH)) == 0
+
+    native = topic(engine, "pde_annulus", R1=1, R2=2,
+                   bc="dirichlet_neumann", f1="0", f2="cos(theta)")
+    assert_checks(native)
+    u = sympy_of(native["solution"])
+    assert sp.simplify(u.subs(R, 1)) == 0
+    assert sp.simplify(sp.diff(u, R).subs(R, 2) - sp.cos(TH)) == 0
+
+    native = topic(engine, "pde_membrane", N=8, f="1 - r^2/R^2")
+    assert_checks(native)
+    native = topic(engine, "pde_membrane", N=8, kind="wave",
+                   f="1 - r^2/R^2", g="r")
+    assert_checks(native)
+
+    native = topic(engine, "pde_sphere", R=2, f="cos(theta)")
+    assert_checks(native)
+    # Spherical harmonic P_1(cos theta) is r cos(theta)/2 on r < 2.
+    assert native["value"]["plain"] is not None
+
+
+def test_rectangle_and_disk_poisson_helmholtz(engine: Engine):
+    native = topic(engine, "pde_poisson", f="-2*sin(x)*sin(y)")
+    assert_checks(native)
+    assert sympy_of(native["solution"]) == sp.sin(X) * sp.sin(Y)
+    native = topic(engine, "pde_helmholtz", k=2, f="sin(x)*sin(y)")
+    assert_checks(native)
+    assert sp.simplify(sympy_of(native["solution"]) -
+                       sp.sin(X) * sp.sin(Y) / 2) == 0
+    resonant = topic(engine, "pde_helmholtz", k=str(float(sp.sqrt(2))),
+                     f="sin(x)*sin(y)")
+    assert not resonant["ok"] and resonant["error_code"] == "resonance_not_solvable"
+
+    native = topic(engine, "pde_poisson", domain="disk", R=1, f="-4",
+                   N=14, m=2)
+    assert_checks(native)
+    assert float(native["value"]["plain"]) == pytest.approx(0.84, abs=2e-2)
+    native = topic(engine, "pde_helmholtz_disk", R=1, k=2, N=12, m=2,
+                   f="r*cos(theta)")
+    assert_checks(native)
+    resonant = topic(engine, "pde_helmholtz_disk", R=1, k=2.4048255577,
+                     N=4, m=1, f="1")
+    assert not resonant["ok"] and resonant["error_code"] == "resonance_not_solvable"
+
+
+def test_variable_coefficient_classification(engine: Engine):
+    native = topic(engine, "pde_classify_var")
+    assert_checks(native)
+    text = native["solution"]["plain"]
+    assert "hyperbolic for y < 0" in text
+    assert "elliptic for y > 0" in text
+    native = topic(engine, "pde_classify_var", A=1, B=0, C=-1)
+    assert_checks(native)
+    assert "hyperbolic everywhere" in native["solution"]["plain"]
+    native = topic(engine, "pde_classify_var", A=1, B=0, C=1)
+    assert_checks(native)
+    assert "elliptic everywhere" in native["solution"]["plain"]
+
+
+def test_numerical_pde_topics(engine: Engine):
+    native = topic(engine, "pde_heat_numeric")
+    assert_checks(native)
+    assert float(native["value"]["plain"]) == pytest.approx(
+        float(sp.exp(-sp.Rational(1, 10))), abs=2e-3
+    )
+    native = topic(engine, "pde_heat_numeric", nx=40, T=0.1, f="0", Q="sin(x)")
+    assert_checks(native)
+    assert float(native["value"]["plain"]) == pytest.approx(
+        1 - float(sp.exp(-sp.Rational(1, 10))), abs=3e-3
+    )
+
+    native = topic(engine, "pde_wave_numeric")
+    assert_checks(native)
+    assert float(native["value"]["plain"]) == pytest.approx(float(sp.cos(1)), abs=5e-2)
+    bad = topic(engine, "pde_wave_numeric", cfl=2)
+    assert not bad["ok"] and bad["error_code"] == "cfl_violation"
+
+    for kind in ("heat", "wave"):
+        native = topic(engine, "pde_mol", nx=40, T=0.1, pde=kind,
+                       f="sin(x)", g="sin(x)")
+        assert_checks(native)
+        expected = (
+            float(sp.exp(-sp.Rational(1, 10)))
+            if kind == "heat"
+            else float(sp.cos(sp.Rational(1, 10)) + sp.sin(sp.Rational(1, 10)))
+        )
+        assert float(native["value"]["plain"]) == pytest.approx(expected, abs=3e-2)
+
+    for solver in ("cg", "sor"):
+        native = topic(engine, "pde_poisson_numeric", nx=20, ny=20, solver=solver)
+        assert_checks(native)
+        assert float(native["value"]["plain"]) == pytest.approx(1.0, abs=2e-2)
+    bad = topic(engine, "pde_poisson_numeric", a=0)
+    assert not bad["ok"] and bad["error_code"] == "bad_sides"
+

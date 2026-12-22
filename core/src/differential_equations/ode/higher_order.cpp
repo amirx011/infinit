@@ -92,14 +92,19 @@ Ex constCoeffSolution(const std::vector<Ex>& a, const std::string& x, Builder& b
             Rational r = -f.p.c[0] / f.p.c[1];
             roots.push_back({Num(r), Num(0), f.mult, false});
         } else if (f.p.deg() == 2) {
-            const Rational p = f.p.c[1], q = f.p.c[0];
-            const Rational disc = p * p - q * Rational(4);
+            const Rational a2 = f.p.c[2], b1 = f.p.c[1], c0 = f.p.c[0];
+            const Rational disc = b1 * b1 - Rational(4) * a2 * c0;
             if (disc.isNeg()) {
-                const Rational alpha = -p * Rational(1, 2);
-                const Ex beta = simplify(Mul(Sqrt(Num(-disc)), Num(Rational(1, 2))));
+                const Rational alpha = -b1 / (Rational(2) * a2);
+                const Ex beta = simplify(Mul(
+                    Sqrt(Num(-disc)),
+                    Pow(Num(Rational(2) * a2.abs()), Num(-1))));
                 roots.push_back({Num(alpha), beta, f.mult, true});
+            } else if (disc.isZero()) {
+                roots.push_back({Num(-b1 / (Rational(2) * a2)), Num(0),
+                                 2 * f.mult, false});
             } else {
-                const auto real = solveQuadraticExact(Rational(1), p, q);
+                const auto real = solveQuadraticExact(a2, b1, c0);
                 for (const auto& root : real)
                     roots.push_back({root, Num(0), f.mult, false});
             }
@@ -158,14 +163,19 @@ bool constCoeffBasis(const std::vector<Ex>& a, const std::string& x,
         if (f.p.deg() == 1) {
             roots.push_back({Num(-f.p.c[0] / f.p.c[1]), Num(0), f.mult, false});
         } else if (f.p.deg() == 2) {
-            Rational p = f.p.c[1], q = f.p.c[0];
-            Rational disc = p * p - q * Rational(4);
+            const Rational a2 = f.p.c[2], b1 = f.p.c[1], c0 = f.p.c[0];
+            const Rational disc = b1 * b1 - Rational(4) * a2 * c0;
             if (disc.isNeg()) {
-                Rational alpha = -p * Rational(1, 2);
-                Ex beta = simplify(Mul(Sqrt(Num(-disc)), Num(Rational(1, 2))));
+                const Rational alpha = -b1 / (Rational(2) * a2);
+                const Ex beta = simplify(Mul(
+                    Sqrt(Num(-disc)),
+                    Pow(Num(Rational(2) * a2.abs()), Num(-1))));
                 roots.push_back({Num(alpha), beta, f.mult, true});
+            } else if (disc.isZero()) {
+                roots.push_back({Num(-b1 / (Rational(2) * a2)), Num(0),
+                                 2 * f.mult, false});
             } else {
-                for (const auto& root : solveQuadraticExact(Rational(1), p, q))
+                for (const auto& root : solveQuadraticExact(a2, b1, c0))
                     roots.push_back({root, Num(0), f.mult, false});
             }
         } else {
@@ -767,19 +777,30 @@ Ex reduceTrigPowers(const Ex& a) {
         }
         return Pow(base, a->args[1]);
     }
-    if (a->kind == Kind::Mul && a->args.size() == 2) {
-        Ex l = reduceTrigPowers(a->args[0]);
-        Ex r = reduceTrigPowers(a->args[1]);
-        if (l->isFunc() && r->isFunc() && l->args.size() == 1 &&
-            r->args.size() == 1) {
-            const bool sinCos =
-                (l->name == "sin" && r->name == "cos") ||
-                (l->name == "cos" && r->name == "sin");
-            if (sinCos && toPlain(l->args[0]) == toPlain(r->args[0]))
-                return Mul(Num(Rational(1, 2)),
-                           Fn("sin", {Mul(Num(2), l->args[0])}));
+    if (a->kind == Kind::Mul) {
+        std::vector<Ex> facs;
+        facs.reserve(a->args.size());
+        for (auto& c : a->args) facs.push_back(reduceTrigPowers(c));
+        for (size_t i = 0; i < facs.size(); ++i) {
+            if (!facs[i]->isFunc() || facs[i]->args.size() != 1) continue;
+            for (size_t j = i + 1; j < facs.size(); ++j) {
+                if (!facs[j]->isFunc() || facs[j]->args.size() != 1) continue;
+                const Ex& l = facs[i];
+                const Ex& r = facs[j];
+                const bool sinCos =
+                    (l->name == "sin" && r->name == "cos") ||
+                    (l->name == "cos" && r->name == "sin");
+                if (sinCos && toPlain(l->args[0]) == toPlain(r->args[0])) {
+                    std::vector<Ex> rest;
+                    for (size_t k = 0; k < facs.size(); ++k)
+                        if (k != i && k != j) rest.push_back(facs[k]);
+                    rest.push_back(Mul(Num(Rational(1, 2)),
+                                       Fn("sin", {Mul(Num(2), l->args[0])})));
+                    return reduceTrigPowers(Mul(rest));
+                }
+            }
         }
-        return Mul(l, r);
+        return Mul(facs);
     }
     if (a->args.empty()) return a;
     std::vector<Ex> v;
@@ -1052,6 +1073,14 @@ Ex integrateReciprocal(const Ex& p, const std::string& y) {
     // den = A u^2 + K with u = y + B/(2A).
     Ex u = Add(Sym(y), Mul(B, Pow(Mul(Num(2), A), Num(-1))));
     Ex K = simplify(Add(C, Mul(Num(-1), Pow(B, Num(2)), Pow(Mul(Num(4), A), Num(-1)))));
+    if (K->isZero()) {
+        if (expo->isNum() && expo->num == Rational(-1))
+            return simplify(Mul(Num(-1), coeff, Pow(A, Num(-1)), Pow(u, Num(-1))));
+        if (expo->isNum() && expo->num == Rational(-1, 2))
+            return simplify(Mul(coeff, Pow(Sqrt(A), Num(-1)),
+                                Fn("ln", {Fn("abs", {u})})));
+        return direct;
+    }
     const bool negA = A->isNum() && A->num.isNeg();
     const bool negK = K->isNum() && K->num.isNeg();
     // ∫ du/(K + A u²): the coefficient carries the sign of A, and the
@@ -1175,6 +1204,10 @@ bool solveMissingDependent(Builder& b, const Ex& F, int order) {
         b.fail("ode.f2", pjson({{"p0", pName}, {"p1", rr.error}}));
         return true;
     }
+    if (rr.numericOnly || (!rr.isExplicit && !rr.solution)) {
+        b.fail("ode.f2", pjson({{"p0", pName}, {"p1", rr.error}}));
+        return true;
+    }
 
     Ex pSol = rr.isExplicit ? rr.explicitY : nullptr;
     if (!pSol && rr.solution)
@@ -1245,6 +1278,10 @@ bool solveMissingIndependent(Builder& b, const Ex& F, int order) {
         b.fail("ode.f6", pjson({{"p0", pName}, {"p1", rr.error}}));
         return true;
     }
+    if (rr.numericOnly || (!rr.isExplicit && !rr.solution)) {
+        b.fail("ode.f6", pjson({{"p0", pName}, {"p1", rr.error}}));
+        return true;
+    }
 
     Ex pSol = rr.isExplicit ? rr.explicitY : nullptr;
     if (!pSol && rr.solution) pSol = isolatePFromRelation(rr.solution, b.y, pName);
@@ -1275,7 +1312,9 @@ bool solveMissingIndependent(Builder& b, const Ex& F, int order) {
         Ex ux = simplify(diff(relation, b.x));
         Ex uy = simplify(diff(relation, b.y));
         Ex cond = simplify(Add(ux, Mul(pSol, uy)));
-        bool good = cond->isZero() || numericallyZero(cond, {b.x, b.y}, 8, 1e-6);
+        std::vector<std::string> syms;
+        collectSymbols(cond, syms);
+        bool good = cond->isZero() || numericallyZero(cond, syms, 8, 1e-6);
         addCheckKey(b.r, "ode.c_implicit", good,
                     good ? "ode.c_implicit_ok" : "ode.c_implicit_fail");
     }
@@ -1349,7 +1388,7 @@ bool cauchyEulerBase(const std::vector<Ex>& a, int n, const std::string& x,
     const Rational lead = cs[m]->num;
     if (lead.isZero()) return false;
     tau = Rational(0);
-    if (m >= 2) tau = cs[m - 1]->num / (lead * Rational(m));
+    if (m >= 1) tau = cs[m - 1]->num / (lead * Rational(m));
     Ex th = Add(Sym(x), Num(tau));
     // ratio must equal lead * (x + tau)^m exactly.
     if (!simplify(Add(expand(ratio), Mul(Num(-1), expand(Mul(Num(lead), Pow(th, Num(m)))))))->isZero())
@@ -1432,14 +1471,19 @@ bool cauchyEulerRoots(const Poly& ch, std::vector<CharRoot>& roots) {
             if (f.p.c[1].isZero()) return false;
             roots.push_back({Num(-f.p.c[0] / f.p.c[1]), Num(0), f.mult, false});
         } else if (f.p.deg() == 2) {
-            const Rational p = f.p.c[1], q = f.p.c[0];
-            const Rational disc = p * p - Rational(4) * q;
+            const Rational a2 = f.p.c[2], b1 = f.p.c[1], c0 = f.p.c[0];
+            const Rational disc = b1 * b1 - Rational(4) * a2 * c0;
             if (disc.isNeg()) {
-                roots.push_back({Num(-p * Rational(1, 2)),
-                                 simplify(Mul(Sqrt(Num(-disc)), Num(Rational(1, 2)))),
-                                 f.mult, true});
+                const Rational alpha = -b1 / (Rational(2) * a2);
+                const Ex beta = simplify(Mul(
+                    Sqrt(Num(-disc)),
+                    Pow(Num(Rational(2) * a2.abs()), Num(-1))));
+                roots.push_back({Num(alpha), beta, f.mult, true});
+            } else if (disc.isZero()) {
+                roots.push_back({Num(-b1 / (Rational(2) * a2)), Num(0),
+                                 2 * f.mult, false});
             } else {
-                for (const auto& root : solveQuadraticExact(Rational(1), p, q))
+                for (const auto& root : solveQuadraticExact(a2, b1, c0))
                     roots.push_back({root, Num(0), f.mult, false});
             }
         } else {
@@ -1518,7 +1562,6 @@ bool solveCauchyEuler(Builder& b, const Ex& F, const std::vector<Ex>& a,
 
     Ex sol = hom;
     if (!rhs->isZero()) {
-        if (n != 2) return false;
         // Work in u with theta = e^u, where the equation has constant
         // coefficients d_k.  The forcing becomes G(u) = rhs(theta - tau)
         // * theta^n / a_n; this handles sec(ln x), x^3 and x^2 ln x at once.
@@ -1529,17 +1572,24 @@ bool solveCauchyEuler(Builder& b, const Ex& F, const std::vector<Ex>& a,
                             Pow(substitute(a[n], b.x, xOfU), Num(-1)),
                             Pow(expOf(U), Num(n))));
         std::vector<Ex> A;
-        for (int k = 0; k <= n; ++k) A.push_back(Num(d[k]));
+        A.reserve(n + 1);
+        for (int k = 0; k <= n; ++k)
+            A.push_back(Num(k < (int)ch.c.size() ? ch.c[k] : Rational(0)));
+        const size_t stepMark = b.r.steps.size();
         Ex part;
         bool got = false;
         if (!hasUnevaluatedIntegral(G)) {
             Ex partU;
-            if (variationOfParameters(A, G, uName, b, partU)) {
+            const bool transformedOk =
+                n == 2 ? variationOfParameters(A, G, uName, b, partU)
+                       : variationOfParametersN(A, G, uName, b, partU);
+            if (transformedOk) {
                 part = simplify(substitute(partU, uName, Fn("ln", {theta})));
                 got = part != nullptr && residualVanishes(a, rhs, part, b.x);
             }
         }
-        if (!got) {
+        if (!got && n == 2) {
+            b.r.steps.resize(stepMark);
             // Fall back to variation of parameters directly in x.  Some
             // forcings (x^m e^x) integrate more easily before the
             // logarithm is taken.
@@ -1557,6 +1607,8 @@ bool solveCauchyEuler(Builder& b, const Ex& F, const std::vector<Ex>& a,
                     }
                 }
             }
+        } else if (!got) {
+            b.r.steps.resize(stepMark);
         }
         if (!part) return false;
         sol = simplify(Add(hom, part));

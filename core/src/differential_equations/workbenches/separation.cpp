@@ -28,7 +28,7 @@ Result separationPde(const TopicRequest& req, bool en) {
         failCode(r, "bad_principal_part");
         return r;
     }
-    if (std::fabs(L) < 1e-12) {
+    if (!std::isfinite(L) || L <= 1e-12) {
         failCode(r, "bad_length");
         return r;
     }

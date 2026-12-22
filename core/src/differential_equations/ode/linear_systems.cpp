@@ -240,6 +240,34 @@ Rational matrixDeterminant(QMat M) {
     return det;
 }
 
+bool inverseMatrix(const QMat& A, QMat& inv) {
+    const int n = (int)A.size();
+    if (n == 0) return false;
+    QMat M(n, std::vector<Rational>(2 * n, Rational(0)));
+    for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < n; ++j) M[i][j] = A[i][j];
+        M[i][n + i] = Rational(1);
+    }
+    for (int col = 0; col < n; ++col) {
+        int pivot = col;
+        while (pivot < n && M[pivot][col].isZero()) ++pivot;
+        if (pivot == n) return false;
+        std::swap(M[pivot], M[col]);
+        const Rational p = M[col][col];
+        for (int j = 0; j < 2 * n; ++j) M[col][j] = M[col][j] / p;
+        for (int row = 0; row < n; ++row) {
+            if (row == col || M[row][col].isZero()) continue;
+            const Rational f = M[row][col];
+            for (int j = 0; j < 2 * n; ++j)
+                M[row][j] = M[row][j] - f * M[col][j];
+        }
+    }
+    inv.assign(n, std::vector<Rational>(n, Rational(0)));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j) inv[i][j] = M[i][n + j];
+    return true;
+}
+
 // Faddeev–LeVerrier: p(r) = r^n + c[1] r^{n-1} + ... + c[n].
 Poly characteristicPolynomial(const QMat& A) {
     const int n = (int)A.size();
@@ -314,6 +342,220 @@ bool inSpan(const QMat& rows, const std::vector<Rational>& v) {
     return matrixRank(extended) == before;
 }
 
+// ---------------------------------------------------------------- complex rationals for repeated complex eigenvalues
+struct CQ {
+    Rational re = 0;
+    Rational im = 0;
+};
+
+CQ cq(Rational r, Rational i = Rational(0)) { return CQ{r, i}; }
+bool isCZero(const CQ& z) { return z.re.isZero() && z.im.isZero(); }
+CQ cAdd(const CQ& a, const CQ& b) { return CQ{a.re + b.re, a.im + b.im}; }
+CQ cSub(const CQ& a, const CQ& b) { return CQ{a.re - b.re, a.im - b.im}; }
+CQ cNeg(const CQ& a) { return CQ{Rational(-a.re.n, a.re.d), Rational(-a.im.n, a.im.d)}; }
+CQ cMul(const CQ& a, const CQ& b) {
+    return CQ{a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re};
+}
+CQ cDiv(const CQ& a, const CQ& b) {
+    const Rational den = b.re * b.re + b.im * b.im;
+    return CQ{(a.re * b.re + a.im * b.im) / den,
+              (a.im * b.re - a.re * b.im) / den};
+}
+
+using CQMat = std::vector<std::vector<CQ>>;
+
+CQMat addCMatrices(const CQMat& A, const CQMat& B) {
+    const int n = (int)A.size();
+    CQMat C = A;
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j) C[i][j] = cAdd(A[i][j], B[i][j]);
+    return C;
+}
+
+CQMat scaleCMatrix(const CQMat& A, const CQ& s) {
+    CQMat C = A;
+    for (auto& row : C)
+        for (auto& v : row) v = cMul(v, s);
+    return C;
+}
+
+CQMat multiplyCMatrices(const CQMat& A, const CQMat& B) {
+    const int n = (int)A.size();
+    CQMat C(n, std::vector<CQ>(n, CQ{}));
+    for (int i = 0; i < n; ++i)
+        for (int k = 0; k < n; ++k)
+            if (!isCZero(A[i][k]))
+                for (int j = 0; j < n; ++j)
+                    C[i][j] = cAdd(C[i][j], cMul(A[i][k], B[k][j]));
+    return C;
+}
+
+CQMat cIdentity(int n) {
+    CQMat I(n, std::vector<CQ>(n, CQ{}));
+    for (int i = 0; i < n; ++i) I[i][i] = cq(Rational(1));
+    return I;
+}
+
+CQMat cMatrixPower(const CQMat& A, int k) {
+    CQMat R = cIdentity((int)A.size());
+    for (int i = 0; i < k; ++i) R = multiplyCMatrices(R, A);
+    return R;
+}
+
+std::vector<CQ> cMatVec(const CQMat& A, const std::vector<CQ>& v) {
+    std::vector<CQ> out(A.size(), CQ{});
+    for (size_t i = 0; i < A.size(); ++i)
+        for (size_t j = 0; j < v.size(); ++j)
+            out[i] = cAdd(out[i], cMul(A[i][j], v[j]));
+    return out;
+}
+
+bool isZeroCVec(const std::vector<CQ>& v) {
+    for (const auto& z : v)
+        if (!isCZero(z)) return false;
+    return true;
+}
+
+int rowReduceC(CQMat& M, std::vector<int>& pivots) {
+    const int rows = (int)M.size();
+    const int cols = rows ? (int)M[0].size() : 0;
+    int rank = 0;
+    pivots.clear();
+    for (int col = 0; col < cols && rank < rows; ++col) {
+        int pivot = rank;
+        while (pivot < rows && isCZero(M[pivot][col])) ++pivot;
+        if (pivot == rows) continue;
+        std::swap(M[pivot], M[rank]);
+        const CQ p = M[rank][col];
+        for (int j = col; j < cols; ++j) M[rank][j] = cDiv(M[rank][j], p);
+        for (int row = 0; row < rows; ++row) {
+            if (row == rank || isCZero(M[row][col])) continue;
+            const CQ f = M[row][col];
+            for (int j = col; j < cols; ++j)
+                M[row][j] = cSub(M[row][j], cMul(f, M[rank][j]));
+        }
+        pivots.push_back(col);
+        ++rank;
+    }
+    return rank;
+}
+
+std::vector<std::vector<CQ>> nullspaceC(const CQMat& A) {
+    CQMat M = A;
+    std::vector<int> pivots;
+    const int rank = rowReduceC(M, pivots);
+    const int n = A.empty() ? 0 : (int)A[0].size();
+    std::vector<bool> isPivot(n, false);
+    for (int c : pivots) isPivot[c] = true;
+    std::vector<std::vector<CQ>> basis;
+    for (int freeCol = 0; freeCol < n; ++freeCol) {
+        if (isPivot[freeCol]) continue;
+        std::vector<CQ> v(n, CQ{});
+        v[freeCol] = cq(Rational(1));
+        for (int r = 0; r < rank; ++r)
+            v[pivots[r]] = cNeg(M[r][freeCol]);
+        basis.push_back(v);
+    }
+    return basis;
+}
+
+int matrixRankC(CQMat M) {
+    std::vector<int> pivots;
+    return rowReduceC(M, pivots);
+}
+
+bool inSpanC(const CQMat& rows, const std::vector<CQ>& v) {
+    const int before = matrixRankC(rows);
+    CQMat extended = rows;
+    extended.push_back(v);
+    return matrixRankC(extended) == before;
+}
+
+// General real chain decomposition for a real eigenvalue lambda.
+bool realChains(const QMat& A, Rational lambda, int alg,
+                std::vector<std::vector<std::vector<Rational>>>& chains) {
+    const int n = (int)A.size();
+    const QMat N = addMatrices(A, scaleMatrix(identityMatrix(n),
+                                              Rational(-lambda.n, lambda.d)));
+    QMat used;
+    int remaining = alg;
+    for (int level = alg; level >= 1 && remaining > 0; --level) {
+        const QMat Nl = matrixPower(N, level);
+        const QMat Nprev = level > 1 ? matrixPower(N, level - 1) : QMat{};
+        const auto candidates = nullspace(Nl);
+        for (const auto& w : candidates) {
+            if (remaining <= 0) break;
+            if (inSpan(used, w)) continue;
+            if (level > 1 && isZeroVec(matVec(Nprev, w))) continue;
+            std::vector<std::vector<Rational>> chain{w};
+            std::vector<Rational> cur = w;
+            while (true) {
+                const std::vector<Rational> next = matVec(N, cur);
+                if (isZeroVec(next)) break;
+                chain.push_back(next);
+                cur = next;
+                if ((int)chain.size() > n) break;
+            }
+            if ((int)chain.size() > remaining) continue;
+            QMat checkUsed = used;
+            bool independent = true;
+            for (const auto& v : chain) {
+                if (inSpan(checkUsed, v)) { independent = false; break; }
+                checkUsed.push_back(v);
+            }
+            if (!independent) continue;
+            for (const auto& v : chain) used.push_back(v);
+            remaining -= (int)chain.size();
+            chains.push_back(std::vector<std::vector<Rational>>(chain.rbegin(), chain.rend()));
+        }
+    }
+    return remaining == 0;
+}
+
+// General complex chain decomposition for lambda = alpha + i beta.
+bool complexChains(const QMat& A, Rational alpha, Rational beta, int alg,
+                   std::vector<std::vector<std::vector<CQ>>>& chains) {
+    const int n = (int)A.size();
+    CQMat N(n, std::vector<CQ>(n, CQ{}));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+            N[i][j] = cq(A[i][j] - (i == j ? alpha : Rational(0)),
+                         i == j ? -beta : Rational(0));
+    CQMat used;
+    int remaining = alg;
+    for (int level = alg; level >= 1 && remaining > 0; --level) {
+        const CQMat Nl = cMatrixPower(N, level);
+        const CQMat Nprev = level > 1 ? cMatrixPower(N, level - 1) : CQMat{};
+        const auto candidates = nullspaceC(Nl);
+        for (const auto& w : candidates) {
+            if (remaining <= 0) break;
+            if (inSpanC(used, w)) continue;
+            if (level > 1 && isZeroCVec(cMatVec(Nprev, w))) continue;
+            std::vector<std::vector<CQ>> chain{w};
+            std::vector<CQ> cur = w;
+            while (true) {
+                const std::vector<CQ> next = cMatVec(N, cur);
+                if (isZeroCVec(next)) break;
+                chain.push_back(next);
+                cur = next;
+                if ((int)chain.size() > n) break;
+            }
+            if ((int)chain.size() > remaining) continue;
+            CQMat checkUsed = used;
+            bool independent = true;
+            for (const auto& v : chain) {
+                if (inSpanC(checkUsed, v)) { independent = false; break; }
+                checkUsed.push_back(v);
+            }
+            if (!independent) continue;
+            for (const auto& v : chain) used.push_back(v);
+            remaining -= (int)chain.size();
+            chains.push_back(std::vector<std::vector<CQ>>(chain.rbegin(), chain.rend()));
+        }
+    }
+    return remaining == 0;
+}
+
 // ---------------------------------------------------------------- eigenvalues
 struct RootInfo {
     bool complex = false;
@@ -383,7 +625,7 @@ bool eigenvalueData(const Poly& ch, std::vector<RootInfo>& roots, std::string& c
                 } else if (disc.isZero()) {
                     RootInfo root;
                     root.real = (-b) / (Rational(2) * a);
-                    root.mult = f.mult;
+                    root.mult = 2 * f.mult;
                     roots.push_back(root);
                 } else {
                     long long sn = 0, sd = 0;
@@ -671,6 +913,167 @@ ExMatrix mixedFundamental(const QMat& A, const std::vector<RootInfo>& roots,
     return phi;
 }
 
+struct BasisSolution {
+    std::vector<Ex> coords;
+    std::string text;
+    std::vector<Rational> init;  // real initial vector at t = 0
+};
+
+std::string vectorBasisText(const std::vector<Ex>& coords) {
+    std::string s = "[";
+    for (size_t i = 0; i < coords.size(); ++i) {
+        if (i) s += ", ";
+        s += toPlain(coords[i]);
+    }
+    return s + "]";
+}
+
+// Real exponential-polynomial basis for one real root; chains are stored from
+// the eigenvector to the top of the chain.
+bool realRootSolutions(const QMat& A, const RootInfo& root,
+                       std::vector<BasisSolution>& out) {
+    const int n = (int)A.size();
+    std::vector<std::vector<std::vector<Rational>>> chains;
+    if (!realChains(A, root.real, root.mult, chains)) return false;
+    const Ex t = Sym("t");
+    for (const auto& rev : chains) {
+        const int m = (int)rev.size();
+        for (int k = 1; k <= m; ++k) {
+            std::vector<Ex> coords(n, Num(0));
+            for (int j = 1; j <= k; ++j) {
+                Rational fact = 1;
+                for (int f = 2; f <= k - j; ++f) fact = fact * Rational(f);
+                Ex factor = Mul(Num(Rational(1) / fact), Pow(t, Num(k - j)));
+                for (int c = 0; c < n; ++c) {
+                    if (rev[j - 1][c].isZero()) continue;
+                    coords[c] = Add(coords[c], Mul(factor, Num(rev[j - 1][c])));
+                }
+            }
+            const Ex expPart = Fn("exp", {Mul(Num(root.real), t)});
+            for (int c = 0; c < n; ++c)
+                coords[c] = simplify(Mul(expPart, coords[c]));
+            out.push_back({coords, vectorBasisText(coords), rev[k - 1]});
+        }
+    }
+    return true;
+}
+
+// Real and imaginary parts of the complex exponential-polynomial basis for a
+// repeated complex pair alpha +- i beta.  Each complex chain solution produces
+// two real vector solutions.
+bool complexRootSolutions(const QMat& A, const RootInfo& root,
+                          std::vector<BasisSolution>& out) {
+    if (root.imagSqrt) return false;
+    const int n = (int)A.size();
+    std::vector<std::vector<std::vector<CQ>>> chains;
+    if (!complexChains(A, root.real, root.imag, root.mult, chains)) return false;
+    const Ex t = Sym("t");
+    const Ex expPart = Fn("exp", {Mul(Num(root.real), t)});
+    const Ex cosT = Fn("cos", {Mul(Num(root.imag), t)});
+    const Ex sinT = Fn("sin", {Mul(Num(root.imag), t)});
+    for (const auto& rev : chains) {
+        const int m = (int)rev.size();
+        for (int k = 1; k <= m; ++k) {
+            std::vector<Ex> re(n, Num(0)), im(n, Num(0));
+            for (int j = 1; j <= k; ++j) {
+                Rational fact = 1;
+                for (int f = 2; f <= k - j; ++f) fact = fact * Rational(f);
+                const Rational scale = Rational(1) / fact;
+                const Ex power = Pow(t, Num(k - j));
+                for (int c = 0; c < n; ++c) {
+                    const CQ v = rev[j - 1][c];
+                    if (isCZero(v)) continue;
+                    const Ex ur = Mul(Num(v.re * scale), power);
+                    const Ex vi = Mul(Num(v.im * scale), power);
+                    re[c] = Add(re[c], Add(Mul(ur, cosT),
+                                            Mul(Num(-1), vi, sinT)));
+                    im[c] = Add(im[c], Add(Mul(ur, sinT), Mul(vi, cosT)));
+                }
+            }
+            std::vector<Ex> reOut(n), imOut(n);
+            for (int c = 0; c < n; ++c) {
+                reOut[c] = simplify(Mul(expPart, re[c]));
+                imOut[c] = simplify(Mul(expPart, im[c]));
+            }
+            std::vector<Rational> initRe(n, Rational(0)), initIm(n, Rational(0));
+            for (int c = 0; c < n; ++c) {
+                initRe[c] = rev[k - 1][c].re;
+                initIm[c] = rev[k - 1][c].im;
+            }
+            out.push_back({reOut, vectorBasisText(reOut), initRe});
+            out.push_back({imOut, vectorBasisText(imOut), initIm});
+        }
+    }
+    return true;
+}
+
+bool buildSolutionBasis(const QMat& A, const std::vector<RootInfo>& roots,
+                        std::vector<BasisSolution>& basis, std::string& code) {
+    basis.clear();
+    for (const RootInfo& root : roots) {
+        std::vector<BasisSolution> part;
+        bool ok = false;
+        if (root.complex) {
+            if (root.imagSqrt) {
+                code = "irrational_complex_eigenvalues_not_supported";
+                return false;
+            }
+            ok = complexRootSolutions(A, root, part);
+        } else {
+            ok = realRootSolutions(A, root, part);
+        }
+        if (!ok) {
+            code = "unsupported_eigenvalue_pattern";
+            return false;
+        }
+        basis.insert(basis.end(), part.begin(), part.end());
+    }
+    const int n = (int)A.size();
+    if ((int)basis.size() != n) return false;
+    QMat B0(n, std::vector<Rational>(n, Rational(0)));
+    for (int col = 0; col < n; ++col)
+        for (int row = 0; row < n; ++row) B0[row][col] = basis[col].init[row];
+    QMat invB0;
+    if (!inverseMatrix(B0, invB0)) return false;
+    // Phi(t) = B(t) B(0)^{-1} so that Phi(0) is exactly the identity.
+    std::vector<BasisSolution> normalized;
+    normalized.reserve(n);
+    for (int col = 0; col < n; ++col) {
+        BasisSolution ns;
+        ns.coords.assign(n, Num(0));
+        for (int comp = 0; comp < n; ++comp) {
+            for (int k = 0; k < n; ++k) {
+                const Rational coeff = invB0[k][col];
+                if (coeff.isZero() || !basis[k].coords[comp]) continue;
+                ns.coords[comp] = Add(ns.coords[comp],
+                                      Mul(Num(coeff), basis[k].coords[comp]));
+            }
+        }
+        for (int row = 0; row < n; ++row)
+            ns.coords[row] = simplify(ns.coords[row]);
+        ns.init.assign(n, Rational(0));
+        ns.init[col] = Rational(1);
+        ns.text = vectorBasisText(ns.coords);
+        normalized.push_back(std::move(ns));
+    }
+    basis = std::move(normalized);
+    return true;
+}
+
+ExMatrix basisToFundamental(const QMat& A, const std::vector<BasisSolution>& basis) {
+    const int n = (int)A.size();
+    ExMatrix phi(n, std::vector<EntryTerms>(n));
+    for (int col = 0; col < (int)basis.size() && col < n; ++col) {
+        for (int row = 0; row < n; ++row) {
+            if (!basis[col].coords[row]) continue;
+            Term term;
+            term.coeff = basis[col].coords[row];
+            phi[row][col].push_back(term);
+        }
+    }
+    return phi;
+}
+
 bool buildFundamental(const QMat& A, ExMatrix& phi, std::string& code) {
     const int n = (int)A.size();
     const Poly ch = characteristicPolynomial(A);
@@ -714,6 +1117,22 @@ bool buildFundamental(const QMat& A, ExMatrix& phi, std::string& code) {
             if (mixedOk) return true;
         }
     }
+    // Generic real basis construction for repeated complex eigenvalues (and
+    // any rational-beta complex configuration the specialized paths do not
+    // handle).  It uses the real Jordan chains of each eigenvalue directly.
+    bool rationalComplex = true;
+    for (const RootInfo& root : roots)
+        if (root.complex && root.imagSqrt) rationalComplex = false;
+    if (rationalComplex) {
+        std::vector<BasisSolution> basis;
+        std::string basisCode;
+        if (buildSolutionBasis(A, roots, basis, basisCode) &&
+            (int)basis.size() == n) {
+            phi = basisToFundamental(A, basis);
+            code.clear();
+            return true;
+        }
+    }
     code = "unsupported_eigenvalue_pattern";
     return false;
 }
@@ -741,6 +1160,37 @@ bool matrixNear(const std::vector<std::vector<double>>& M, double t, double tol)
             if (!std::isfinite(M[i][j]) || std::fabs(M[i][j] - target) > tol) return false;
         }
     return true;
+}
+
+// Central-difference check of Phi' = A Phi, scaled by the magnitudes of A and
+// Phi so a large matrix does not fail merely because the absolute residual is
+// proportional to ||A|| ||Phi||.
+double fundamentalResidual(const QMat& A, const ExMatrix& phi, double t0,
+                           double& scale) {
+    const int n = (int)A.size();
+    const double h = 1e-6;
+    const auto atT = evalMatrix(phi, t0);
+    const auto atPlus = evalMatrix(phi, t0 + h);
+    const auto atMinus = evalMatrix(phi, t0 - h);
+    double maxResidual = 0.0;
+    double normA = 0.0, normPhi = 0.0;
+    for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < n; ++j) {
+            normA = std::max(normA, std::fabs(A[i][j].toDouble()));
+            normPhi = std::max(normPhi, std::fabs(atT[i][j]));
+            if (!std::isfinite(atT[i][j]) || !std::isfinite(atPlus[i][j]) ||
+                !std::isfinite(atMinus[i][j])) {
+                scale = std::numeric_limits<double>::infinity();
+                return std::numeric_limits<double>::infinity();
+            }
+            const double deriv = (atPlus[i][j] - atMinus[i][j]) / (2.0 * h);
+            double ax = 0.0;
+            for (int k = 0; k < n; ++k) ax += A[i][k].toDouble() * atT[k][j];
+            maxResidual = std::max(maxResidual, std::fabs(deriv - ax));
+        }
+    }
+    scale = 1.0 + normA * std::max(1.0, normPhi);
+    return maxResidual;
 }
 
 double detNumeric(const std::vector<std::vector<double>>& M) {
@@ -822,22 +1272,20 @@ Result systemTheory(const TopicRequest& req) {
     const auto at0 = evalMatrix(phi, 0.0);
     addCheck(r, "check.phi_at_zero_is_the_identity", matrixNear(at0, 0.0, 1e-9));
     const double t0 = 0.37;
+    double residualScale = 0.0;
+    const double maxResidual = fundamentalResidual(A, phi, t0, residualScale);
+    addCheck(r, "check.phi_satisfies_the_system",
+             std::isfinite(maxResidual) &&
+                 maxResidual <= 1e-4 * residualScale,
+             "", "", "max |Phi' - A Phi| = " + numStr(maxResidual, 3));
     const auto atT = evalMatrix(phi, t0);
-    const auto atTp = evalMatrix(phi, t0 + 1e-6);
-    double maxResidual = 0.0;
-    for (int i = 0; i < n; ++i)
-        for (int j = 0; j < n; ++j) {
-            double deriv = (atTp[i][j] - atT[i][j]) / 1e-6;
-            double ax = 0.0;
-            for (int k = 0; k < n; ++k) ax += A[i][k].toDouble() * atT[k][j];
-            maxResidual = std::max(maxResidual, std::fabs(deriv - ax));
-        }
-    addCheck(r, "check.phi_satisfies_the_system", maxResidual < 1e-4, "", "",
-             "max |Phi' - A Phi| = " + numStr(maxResidual, 3));
     const double detPhi = detNumeric(atT);
     const double abel = std::exp(matrixTrace(A).toDouble() * t0);
-    addCheck(r, "check.abel_identity", std::fabs(detPhi - abel) < 1e-6, "", "",
-             "det Phi(t) = " + numStr(detPhi) + ", e^(tr A t) = " + numStr(abel));
+    addCheck(r, "check.abel_identity",
+             std::fabs(detPhi - abel) <= 1e-6 * (1.0 + std::fabs(detPhi) +
+                                                 std::fabs(abel)),
+             "", "", "det Phi(t) = " + numStr(detPhi) + ", e^(tr A t) = " +
+                          numStr(abel));
     return r;
 }
 
@@ -930,8 +1378,24 @@ Result systemComplexEigen(const TopicRequest& req) {
 
     const auto at0 = evalMatrix(phi, 0.0);
     addCheck(r, "check.phi_at_zero_is_the_identity", matrixNear(at0, 0.0, 1e-9));
-    addCheck(r, "check.eigenvalues_have_zero_real_part_when_expected", true,
+    bool eigenvaluesOk = true;
+    const Rational traceA = matrixTrace(A);
+    for (const RootInfo& root : roots) {
+        if (!root.complex) {
+            eigenvaluesOk = false;
+            continue;
+        }
+        if (traceA.isZero() && !root.real.isZero()) eigenvaluesOk = false;
+        if (n == 2 && root.real * Rational(2) != traceA) eigenvaluesOk = false;
+    }
+    addCheck(r, "check.eigenvalues_have_zero_real_part_when_expected", eigenvaluesOk,
              "", "", eigenLines(roots));
+    double residualScale = 0.0;
+    const double maxResidual = fundamentalResidual(A, phi, 0.31, residualScale);
+    addCheck(r, "check.phi_satisfies_the_system",
+             std::isfinite(maxResidual) &&
+                 maxResidual <= 1e-4 * residualScale,
+             "", "", "max |Phi' - A Phi| = " + numStr(maxResidual, 3));
     return r;
 }
 
@@ -965,22 +1429,20 @@ Result systemFundamental(const TopicRequest& req) {
     const auto at0 = evalMatrix(phi, 0.0);
     addCheck(r, "check.phi_at_zero_is_the_identity", matrixNear(at0, 0.0, 1e-9));
     const double t0 = 0.41;
+    double residualScale = 0.0;
+    const double maxResidual = fundamentalResidual(A, phi, t0, residualScale);
+    addCheck(r, "check.phi_satisfies_the_system",
+             std::isfinite(maxResidual) &&
+                 maxResidual <= 1e-4 * residualScale,
+             "", "", "max |Phi' - A Phi| = " + numStr(maxResidual, 3));
     const auto atT = evalMatrix(phi, t0);
-    const auto atTp = evalMatrix(phi, t0 + 1e-6);
-    double maxResidual = 0.0;
-    for (int i = 0; i < n; ++i)
-        for (int j = 0; j < n; ++j) {
-            double deriv = (atTp[i][j] - atT[i][j]) / 1e-6;
-            double ax = 0.0;
-            for (int k = 0; k < n; ++k) ax += A[i][k].toDouble() * atT[k][j];
-            maxResidual = std::max(maxResidual, std::fabs(deriv - ax));
-        }
-    addCheck(r, "check.phi_satisfies_the_system", maxResidual < 1e-4, "", "",
-             "max |Phi' - A Phi| = " + numStr(maxResidual, 3));
     const double detPhi = detNumeric(atT);
     const double abel = std::exp(matrixTrace(A).toDouble() * t0);
-    addCheck(r, "check.abel_identity", std::fabs(detPhi - abel) < 1e-6, "", "",
-             "det Phi(t) = " + numStr(detPhi) + ", e^(tr A t) = " + numStr(abel));
+    addCheck(r, "check.abel_identity",
+             std::fabs(detPhi - abel) <= 1e-6 * (1.0 + std::fabs(detPhi) +
+                                                 std::fabs(abel)),
+             "", "", "det Phi(t) = " + numStr(detPhi) + ", e^(tr A t) = " +
+                          numStr(abel));
     return r;
 }
 
@@ -1031,8 +1493,33 @@ Result systemRepeated(const TopicRequest& req) {
     std::vector<std::vector<Ex>> solutionCoords;
     for (const RootInfo& root : roots) {
         if (root.complex) {
-            failCode(r, "complex_repeated_eigenvalue_not_supported");
-            return r;
+            if (root.imagSqrt) {
+                failCode(r, "complex_repeated_eigenvalue_not_supported");
+                return r;
+            }
+            std::vector<BasisSolution> part;
+            if (!complexRootSolutions(A, root, part) || part.empty()) {
+                failCode(r, "complex_repeated_eigenvalue_not_supported");
+                return r;
+            }
+            basisText += "lambda = " + rat(root.real) + " +/- " +
+                         rat(root.imag) + " i: algebraic " +
+                         std::to_string(root.mult) + ", geometric " +
+                         std::to_string(nullspaceC([&]() {
+                             const int n = (int)A.size();
+                             CQMat N(n, std::vector<CQ>(n, CQ{}));
+                             for (int i = 0; i < n; ++i)
+                                 for (int j = 0; j < n; ++j)
+                                     N[i][j] = cq(A[i][j] - (i == j ? root.real : Rational(0)),
+                                                  i == j ? -root.imag : Rational(0));
+                             return N;
+                         }()).size()) + " (real pair)\n";
+            if ((int)part.size() < 2 * root.mult) defective = true;
+            for (const auto& s : part) {
+                solutions.push_back(s.text);
+                solutionCoords.push_back(s.coords);
+            }
+            continue;
         }
         const Rational lambda = root.real;
         const QMat N = addMatrices(A, scaleMatrix(identityMatrix(n),
@@ -1206,10 +1693,41 @@ Result systemNonhomogeneous(const TopicRequest& req) {
 
     std::vector<Ex> f(n);
     {
-        std::stringstream ss(req.text("f", "1, 0"));
-        std::string piece;
+        std::string raw = req.text("f", "1, 0");
+        auto trimLocal = [](std::string t) {
+            while (!t.empty() && std::isspace((unsigned char)t.front()))
+                t.erase(t.begin());
+            while (!t.empty() && std::isspace((unsigned char)t.back()))
+                t.pop_back();
+            return t;
+        };
+        raw = trimLocal(raw);
+        // Strip one enclosing vector bracket so both "1, 0" and "[1, 0]" are
+        // split into components.  Split only top-level commas so nested calls
+        // such as sin(t, 1) stay intact.
+        if (raw.size() >= 2 && raw.front() == '[' && raw.back() == ']')
+            raw = trimLocal(raw.substr(1, raw.size() - 2));
+        std::vector<std::string> pieces;
+        std::string cur;
+        int paren = 0, bracket = 0, brace = 0;
+        for (char ch : raw) {
+            if (ch == '(') ++paren;
+            else if (ch == ')' && paren > 0) --paren;
+            else if (ch == '[') ++bracket;
+            else if (ch == ']' && bracket > 0) --bracket;
+            else if (ch == '{') ++brace;
+            else if (ch == '}' && brace > 0) --brace;
+            if (ch == ',' && paren == 0 && bracket == 0 && brace == 0) {
+                pieces.push_back(trimLocal(cur));
+                cur.clear();
+            } else {
+                cur.push_back(ch);
+            }
+        }
+        pieces.push_back(trimLocal(cur));
         int i = 0;
-        while (std::getline(ss, piece, ',') && i < n) {
+        for (const std::string& piece : pieces) {
+            if (i >= n) break;
             try {
                 f[i] = parseExpr(piece);
             } catch (const std::exception& e) {
@@ -1390,10 +1908,10 @@ Result systemRk4(const TopicRequest& req) {
         return okf && okg;
     };
 
-    auto run = [&](double step, std::vector<double>* xs, std::vector<double>* ys) {
+    auto run = [&](double step, int count, std::vector<double>* xs,
+                   std::vector<double>* ys) {
         double t = t0, x = x0, y = y0;
         if (xs) { xs->clear(); ys->clear(); xs->push_back(x); ys->push_back(y); }
-        const int count = clampedInt((T - t0) / step, 0, 40000);
         for (int i = 0; i < count; ++i) {
             double k1x, k1y, k2x, k2y, k3x, k3y, k4x, k4y;
             if (!rhs(t, x, y, k1x, k1y)) return false;
@@ -1421,12 +1939,12 @@ Result systemRk4(const TopicRequest& req) {
     };
 
     std::vector<double> xs, ys;
-    if (!run(h, &xs, &ys)) {
+    if (!run(h, steps, &xs, &ys)) {
         failCode(r, "evaluation_failed");
         return r;
     }
     std::vector<double> xh, yh;
-    if (!run(h / 2, &xh, &yh)) {
+    if (!run(h / 2, 2 * steps, &xh, &yh)) {
         failCode(r, "evaluation_failed");
         return r;
     }
@@ -1446,7 +1964,7 @@ Result systemRk4(const TopicRequest& req) {
               << numStr(xs[i]) << "\t" << numStr(ys[i]) << "\n";
     }
 
-    r.value = Num(Rational::fromDouble(xf));
+    r.value = numEx(xf);
     r.solution = Sym("x(" + numStr(T) + ") = " + numStr(xf) + ",  y(" + numStr(T) +
                      ") = " + numStr(yf));
     r.closedForm = false;

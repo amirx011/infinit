@@ -58,7 +58,7 @@ Result newtonCooling(const TopicRequest& req, bool en) {
     const Ex solution =
         Add(numEx(room), Mul(numEx(t0 - room), expEx(Mul(Num(-1), numEx(k), Sym("t")))));
     r.solution = solution;
-    r.normalized = Add(Mul(Num(-1), numEx(k), Add(Sym("T"), Num(-room))), Sym("T'"));
+    r.normalized = Add(Sym("T'"), Mul(numEx(k), Add(Sym("T"), numEx(-room))));
     r.hasNumeric = true;
     r.numericValue = room + (t0 - room) * std::exp(-k * t);
     r.point = "t=" + numStr(t);
@@ -97,7 +97,7 @@ Result logistic(const TopicRequest& req, bool en) {
     const double carry = req.number("K", 1000.0);
     const double p0 = req.number("p0", 50.0);
     const double t = req.number("t", 10.0);
-    if (std::fabs(carry) < 1e-12 || std::fabs(p0) < 1e-12) {
+    if (carry <= 0.0 || p0 <= 0.0) {
         failCode(r, "bad_capacity");
         return r;
     }
@@ -112,7 +112,11 @@ Result logistic(const TopicRequest& req, bool en) {
     r.point = "t=" + numStr(t);
 
     addStep(r, "step.title.state_the_logistic_model", Sym("P' = r P (1 - P/K)"), "step.note.growth_slows_as_the_population_approaches_the_carrying_capacity_k");
-    addStep(r, "step.title.separate_and_integrate", Add(numEx(carry), Mul(Sym("C"), expEx(Mul(Num(-1), numEx(rate), Sym("t"))))), "step.note.partial_fractions_give_the_general_solution");
+    addStep(r, "step.title.separate_and_integrate",
+            Mul(numEx(carry),
+                Pow(Add(Num(1), Mul(Sym("C"), expEx(Mul(Num(-1), numEx(rate), Sym("t"))))),
+                    Num(-1))),
+            "step.note.partial_fractions_give_the_general_solution");
     addStep(r, "step.title.apply_p_0_p0", solution, "step.note.the_constant_is_fixed_by_the_initial_population");
     addStep(r, "step.title.evaluate", smartNum(r.numericValue), "", "",
             "P(" + numStr(t) + ") = " + numStr(r.numericValue));
@@ -490,7 +494,7 @@ Result numericalOde(const TopicRequest& req, bool en, NumMethod method) {
             y += h * k1;
         } else if (method == NumMethod::Heun) {
             const double k2 = evalF(f, "x", x + h, "y", y + h * k1, &ok);
-            if (!ok) {
+            if (!ok || !std::isfinite(k2)) {
                 failCode(r, "not_evaluable");
                 return r;
             }
@@ -506,6 +510,10 @@ Result numericalOde(const TopicRequest& req, bool en, NumMethod method) {
                 return r;
             }
             y += h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
+        }
+        if (!std::isfinite(y)) {
+            failCode(r, "not_evaluable");
+            return r;
         }
         x = x0 + (i + 1) * h;
         if (i < 24) table << (i + 1) << "\t" << numStr(x) << "\t" << numStr(y) << "\n";

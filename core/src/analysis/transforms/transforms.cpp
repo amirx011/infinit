@@ -237,7 +237,7 @@ Ex laplaceOf(const Ex& f, const std::string& t, std::string& rule, bool& ok) {
             if (!arg->isMul()) return false;
             Ex rest = Num(1);
             for (const auto& factor : arg->args) {
-                if (!dependsOn(factor, t)) rate = rate ? rate : factor;
+                if (!dependsOn(factor, t)) rate = rate ? Mul(rate, factor) : factor;
                 else rest = Mul(rest, factor);
             }
             return rest->isSym(t) && rate != nullptr;
@@ -307,29 +307,45 @@ Ex laplaceOf(const Ex& f, const std::string& t, std::string& rule, bool& ok) {
             return true;
         };
         Ex expFactor, trigFactor, polyFactor, coef = Num(1);
+        bool hasOtherT = false;
+        bool polyMonomial = false;
         for (const auto& factor : f->args) {
             if (factor->isFunc("exp") && factor->args.size() == 1) {
                 // A constant exponential such as e^(-1) is just a coefficient;
                 // only the t-dependent factor belongs to the shift table.
                 if (!dependsOn(factor, t)) coef = Mul(coef, factor);
                 else if (!expFactor) expFactor = factor;
-                else { ok = false; return nullptr; }
+                else { hasOtherT = true; }
             }
             else if ((factor->isFunc("sin") || factor->isFunc("cos")) &&
                      dependsOn(factor, t)) {
-                if (trigFactor) { ok = false; return nullptr; }
-                trigFactor = factor;
+                if (trigFactor) hasOtherT = true;
+                else trigFactor = factor;
             }
-            else if (factor->isSym(t))
-                polyFactor = factor;  // t itself is t^1
+            else if (factor->isSym(t)) {
+                if (polyFactor) hasOtherT = true;
+                else { polyFactor = factor; polyMonomial = true; }
+            }
             else if (factor->isPow() && factor->args[0]->isSym(t) && factor->args[1]->isNum() &&
-                     factor->args[1]->num.isInt() && factor->args[1]->num.n > 0)
-                polyFactor = factor;
+                     factor->args[1]->num.isInt() && factor->args[1]->num.n > 0) {
+                if (polyFactor) hasOtherT = true;
+                else { polyFactor = factor; polyMonomial = true; }
+            }
             else if (!dependsOn(factor, t))
                 coef = Mul(coef, factor);
+            else {
+                // A polynomial written as a sum such as t^2 + 1 belongs to
+                // the polynomial factor, not to the unsupported terms.
+                std::map<long long, Rational> probe;
+                if (!polyFactor && polynomialMonomials(factor, probe) &&
+                    !probe.empty())
+                    polyFactor = factor;
+                else
+                    hasOtherT = true;
+            }
         }
         Ex rate, offset, freq;
-        if (expFactor && trigFactor && !polyFactor &&
+        if (!hasOtherT && expFactor && trigFactor && !polyFactor &&
             decomposePhase(expFactor->args[0], rate, offset) &&
             linearRate(trigFactor->args[0], freq)) {
             const Ex shift = Add(Sym("s"), Mul(Num(-1), rate));
@@ -343,7 +359,7 @@ Ex laplaceOf(const Ex& f, const std::string& t, std::string& rule, bool& ok) {
             rule = "L{e^(at) cos(bt)} = (s-a)/((s-a)^2+b^2)";
             return Mul(Mul(coef, expOffset), Mul(shift, Pow(den, Num(-1))));
         }
-        if (expFactor && polyFactor && !trigFactor &&
+        if (!hasOtherT && expFactor && polyFactor && polyMonomial && !trigFactor &&
             decomposePhase(expFactor->args[0], rate, offset)) {
             long long n = 1;
             if (polyFactor->isPow() && polyFactor->args.size() == 2 &&
@@ -360,7 +376,7 @@ Ex laplaceOf(const Ex& f, const std::string& t, std::string& rule, bool& ok) {
         // L{e^(at) p(t)} with a polynomial that is not just t^n: multiply it
         // out and add the shifted entry for each power, so exp(-t)*(t^2+1)
         // becomes 2/(s+1)^3 + 1/(s+1).
-        if (expFactor && decomposePhase(expFactor->args[0], rate, offset)) {
+        if (!hasOtherT && expFactor && decomposePhase(expFactor->args[0], rate, offset)) {
             Ex others = Num(1);
             for (const auto& factor : f->args)
                 if (factor != expFactor) others = Mul(others, factor);
@@ -385,7 +401,7 @@ Ex laplaceOf(const Ex& f, const std::string& t, std::string& rule, bool& ok) {
         }
         // L{t^n f(t)} = (-1)^n d^n/ds^n F(s).  This is what turns t cos t and
         // t e^(-t) sin(3t) into table entries once the rest is transformed.
-        if (polyFactor) {
+        if (!hasOtherT && polyFactor && polyMonomial) {
             Ex g = Num(1);
             for (const auto& factor : f->args)
                 if (factor != polyFactor) g = Mul(g, factor);
@@ -771,7 +787,12 @@ Result inverseLaplace(const TopicRequest& req, bool en) {
                    numIsOne && !s2Coef) {
             // Linear denominator B(s - a): shift the exponential and scale.
             const double shift = -C / B;
-            f = Mul(numEx(1.0 / B), Pow(Sym("t"), Num(power - 1)),
+            const double bPow = std::pow(B, static_cast<double>(power));
+            if (!std::isfinite(bPow) || std::fabs(bPow) < 1e-300) {
+                failCode(r, "integer_overflow");
+                return r;
+            }
+            f = Mul(numEx(1.0 / bPow), Pow(Sym("t"), Num(power - 1)),
                     Num(Rational(1, factorialValue)),
                     expEx(Mul(numEx(shift), Sym("t"))));
             rule = "1/(B(s-a)^n) -> t^(n-1)/(B (n-1)!) e^(at)";
@@ -1124,7 +1145,7 @@ Result transformDerivatives(const TopicRequest& req, bool en) {
                  "s = " + numStr(probeS) + ": integral = " + numStr(probeGot) +
                      ", sF(s) - f(0) = " + numStr(probeWant));
     } else {
-        addCheck(r, "check.transform_of_derivative", true, "check.transform_pair_valid");
+        addCheck(r, "check.transform_of_derivative", false, "check.transform_pair_valid");
     }
     return r;
 }
@@ -1302,7 +1323,7 @@ Result stepFunctions(const TopicRequest& req, bool en) {
                  "s = " + numStr(probeS) + ": integral = " + numStr(probeGot) +
                      ", e^(-as)F(s) = " + numStr(probeWant));
     } else {
-        addCheck(r, "check.time_shift", true, "check.transform_pair_valid");
+        addCheck(r, "check.time_shift", false, "check.transform_pair_valid");
     }
     return r;
 }
@@ -1556,7 +1577,7 @@ Result impulse(const TopicRequest& req, bool en) {
                  "s = " + numStr(probeS) + ": integral = " + numStr(probeGot) +
                      ", Y(s) = " + numStr(probeWant));
     } else {
-        addCheck(r, "check.impulse_response", true, "check.transform_pair_valid");
+        addCheck(r, "check.impulse_response", false, "check.transform_pair_valid");
     }
 
     // Away from the impulse the equation is homogeneous, so substitution is a

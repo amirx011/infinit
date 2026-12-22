@@ -360,12 +360,22 @@ bool buildCustomSingular(const Ex& pExp, const Ex& qExp, const Ex& wExp,
     // Orthogonality of the discrete eigenvectors under the weight.
     std::vector<int> modes;
     for (int k = 0; k < K && k < (int)order.size(); ++k) modes.push_back(order[k]);
+    // C = W^{-1/2} A W^{-1/2} stores z = W^{1/2} v, so the physical
+    // eigenfunction is v = W^{-1/2} z.
+    std::vector<std::vector<double>> physModes;
+    physModes.reserve(modes.size());
+    for (int idx : modes) {
+        std::vector<double> v(m);
+        for (int r = 0; r < m; ++r)
+            v[r] = vectors[r][idx] / std::sqrt(weight[r]);
+        physModes.push_back(std::move(v));
+    }
     double maxOff = 0.0, maxNorm = 0.0;
-    for (size_t i = 0; i < modes.size(); ++i) {
-        for (size_t j = 0; j < modes.size(); ++j) {
+    for (size_t i = 0; i < physModes.size(); ++i) {
+        for (size_t j = 0; j < physModes.size(); ++j) {
             double value = 0.0;
             for (int r = 0; r < m; ++r)
-                value += weight[r] * vectors[r][modes[i]] * vectors[r][modes[j]] * h;
+                value += weight[r] * physModes[i][r] * physModes[j][r] * h;
             if (i == j) maxNorm = std::max(maxNorm, std::fabs(value));
             else maxOff = std::max(maxOff, std::fabs(value));
         }
@@ -373,16 +383,17 @@ bool buildCustomSingular(const Ex& pExp, const Ex& qExp, const Ex& wExp,
     p.orthogonalDefect = maxOff / std::max(1e-12, maxNorm);
 
     // Discrete residual of A v = lambda W v for the first reported mode.
-    if (!modes.empty()) {
-        const int idx = modes.front();
-        const double lambda = values[idx];
+    if (!physModes.empty()) {
+        const auto& v0 = physModes.front();
+        const double lambda = values[modes.front()];
         double worst = 0.0, scale = 1.0;
         for (int r = 0; r < m; ++r) {
-            double lhs = diag[r] * vectors[r][idx];
-            if (r > 0) lhs += upper[r - 1] * vectors[r - 1][idx];
-            if (r + 1 < m) lhs += upper[r] * vectors[r + 1][idx];
-            worst = std::max(worst, std::fabs(lhs - lambda * weight[r] * vectors[r][idx]));
-            scale = std::max(scale, std::fabs(lambda * weight[r] * vectors[r][idx]));
+            double lhs = diag[r] * v0[r];
+            if (r > 0) lhs += upper[r - 1] * v0[r - 1];
+            if (r + 1 < m) lhs += upper[r] * v0[r + 1];
+            const double rhs = lambda * weight[r] * v0[r];
+            worst = std::max(worst, std::fabs(lhs - rhs));
+            scale = std::max(scale, std::fabs(rhs));
         }
         p.odeResidual = worst / scale;
     }

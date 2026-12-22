@@ -98,6 +98,6 @@ by the input norm and every result is checked with `std::isfinite`.
 Golub & Van Loan (4th ed.), Higham *Functions of Matrices* and *Accuracy and
 Stability of Numerical Algorithms*, Saad *Iterative Methods* and *Numerical
 Methods for Large Eigenvalue Problems*, Halko–Martinsson–Tropp (2011),
-Bartels–Stewart (1972), Laub (1979), Horn–Johnson and Trefethen–Bau. The
+Bartels–Stewart (1972), Byers (1987), Horn–Johnson and Trefethen–Bau. The
 kernel follows the repository's portable C++17 rules; no GCC-only builtins are
 introduced in the advanced path.

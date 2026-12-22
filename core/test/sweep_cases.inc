@@ -49,7 +49,7 @@
     {'T', "system_nonhomogeneous|matrix=1, 0; 0, 2|f=1, 0", "", "system_nonhomogeneous"},
     {'T', "system_rk4|f=x - 0.5*x*y|g=-y + 0.1*x*y|t0=0|T=5|h=0.05|x0=2|y0=1.5|method=rk4", "", "system_rk4"},
     {'T', "competing_species|a=1|b=0.3|c=0.2|d=0.8|e=0.4|f=0.44999999999999996", "", "competing_species"},
-    {'T', "liapunov|f=-x + 2*x^2*y|g=-y|y0=1.0|g=-y", "", "liapunov"},
+    {'T', "liapunov|f=-x + 2*x^2*y|g=-y|y0=0|g=-y", "", "liapunov"},
     {'T', "limit_cycle|f=y|g=1*(1 - x^2)*y - x|x0=2|y0=0|tmax=40|h=0.0075", "", "limit_cycle"},
     {'T', "chaos_attractor|system=lorenz|x0=1|y0=1|z0=1|tmax=40|h=0.0075", "", "chaos_attractor"},
     {'T', "local_linearization|f=x - x^2 - x*y|g=y*x - 0.5*y|xmin=-1|xmax=2|ymin=-1|ymax=3.0", "", "local_linearization"},

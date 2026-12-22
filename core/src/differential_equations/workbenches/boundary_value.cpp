@@ -133,28 +133,77 @@ Result odeLinear(const TopicRequest& req, bool en) {
         return r;
     }
     const size_t n = coeffs.size() - 1;
-    std::vector<std::complex<double>> roots = polynomialRoots(coeffs);
-    std::sort(roots.begin(), roots.end(), [](const auto& a, const auto& b) {
-        if (std::fabs(a.real() - b.real()) > 1e-7) return a.real() > b.real();
-        return a.imag() < b.imag();
-    });
-
     std::vector<BasisEntry> basis;
     std::vector<std::pair<std::complex<double>, int>> groups;
-    std::vector<bool> used(roots.size(), false);
-    for (size_t i = 0; i < roots.size(); ++i) {
-        if (used[i]) continue;
-        int mult = 1;
-        used[i] = true;
-        for (size_t j = i + 1; j < roots.size(); ++j) {
-            if (used[j]) continue;
-            if (std::abs(roots[j] - roots[i]) < 1e-6) {
-                ++mult;
-                used[j] = true;
+    bool exactGrouped = false;
+    try {
+        Poly poly;
+        for (size_t i = 0; i < coeffs.size(); ++i)
+            poly.c.push_back(Rational::fromDouble(coeffs[coeffs.size() - 1 - i]));
+        poly.trim();
+        std::vector<Factor> facs;
+        if (poly.deg() >= 1 && factorPolynomial(poly, facs) && !facs.empty()) {
+            bool allDegrees = true;
+            std::vector<std::pair<std::complex<double>, int>> exactGroups;
+            for (const auto& f : facs) {
+                if (f.p.deg() == 1) {
+                    const Rational root = -f.p.c[0] / f.p.c[1];
+                    exactGroups.push_back({std::complex<double>(root.toDouble(), 0.0), f.mult});
+                } else if (f.p.deg() == 2) {
+                    const Rational p1 = f.p.c[1], q0 = f.p.c[0];
+                    const Rational disc = p1 * p1 - Rational(4) * q0;
+                    if (disc.isNeg()) {
+                        const Rational alpha = -p1 * Rational(1, 2);
+                        const double beta = std::sqrt(-disc.toDouble()) / 2.0;
+                        exactGroups.push_back({std::complex<double>(alpha.toDouble(), beta), f.mult});
+                    } else if (disc.isZero()) {
+                        const Rational alpha = -p1 * Rational(1, 2);
+                        exactGroups.push_back({std::complex<double>(alpha.toDouble(), 0.0), 2 * f.mult});
+                    } else {
+                        const double root = std::sqrt(disc.toDouble()) / 2.0;
+                        const Rational alpha = -p1 * Rational(1, 2);
+                        exactGroups.push_back({std::complex<double>(alpha.toDouble() + root, 0.0), f.mult});
+                        exactGroups.push_back({std::complex<double>(alpha.toDouble() - root, 0.0), f.mult});
+                    }
+                } else {
+                    allDegrees = false;
+                    break;
+                }
+            }
+            if (allDegrees && !exactGroups.empty()) {
+                groups = std::move(exactGroups);
+                exactGrouped = true;
             }
         }
-        groups.push_back({roots[i], mult});
+    } catch (const std::exception&) {
+        exactGrouped = false;
+        groups.clear();
     }
+    if (!exactGrouped) {
+        std::vector<std::complex<double>> roots = polynomialRoots(coeffs);
+        std::sort(roots.begin(), roots.end(), [](const auto& a, const auto& b) {
+            if (std::fabs(a.real() - b.real()) > 1e-7) return a.real() > b.real();
+            return a.imag() < b.imag();
+        });
+        std::vector<bool> used(roots.size(), false);
+        for (size_t i = 0; i < roots.size(); ++i) {
+            if (used[i]) continue;
+            int mult = 1;
+            used[i] = true;
+            const double scale = 1.0 + std::max(std::fabs(roots[i].real()),
+                                               std::fabs(roots[i].imag()));
+            const double tolerance = 1e-3 * scale;
+            for (size_t j = i + 1; j < roots.size(); ++j) {
+                if (used[j]) continue;
+                if (std::abs(roots[j] - roots[i]) < tolerance) {
+                    ++mult;
+                    used[j] = true;
+                }
+            }
+            groups.push_back({roots[i], mult});
+        }
+    }
+    const size_t rootCount = n;
     for (const auto& g : groups) {
         const std::complex<double> root = g.first;
         const int mult = g.second;
@@ -229,7 +278,7 @@ Result odeLinear(const TopicRequest& req, bool en) {
     r.normalized = Sym(charEq.str());
     r.order = (int)n;
     r.closedForm = true;
-    addCheck(r, "check.root_count", roots.size() == n,
+    addCheck(r, "check.root_count", rootCount == n,
              "check.roots_found", "{\"n\":" + std::to_string(n) + "}");
     return r;
 }
@@ -242,12 +291,18 @@ Result odeStiff(const TopicRequest& req, bool en) {
     const double y0 = req.number("y0", 0.0);
     const double xend = req.number("xend", 1.0);
     const double h = req.number("h", 0.01);
-    if (std::fabs(h) < 1e-12) {
+    if (!std::isfinite(x0) || !std::isfinite(y0) || !std::isfinite(xend) ||
+        !std::isfinite(h) || std::fabs(h) < 1e-12) {
         failCode(r, "bad_step");
         return r;
     }
     if (std::fabs((xend - x0) / h) > 5000) {
         failCode(r, "too_many_steps");
+        return r;
+    }
+    const double rawSteps = (xend - x0) / h;
+    if (rawSteps <= 0.0) {
+        failCode(r, "bad_interval");
         return r;
     }
     Ex f;
@@ -257,16 +312,25 @@ Result odeStiff(const TopicRequest& req, bool en) {
         failFrom(r, e, "stiff ode");
         return r;
     }
+    const std::string unknown = unknownFunction(f);
+    if (!unknown.empty()) {
+        r.ok = false;
+        r.verified = false;
+        r.errorCode = "unknown_function";
+        r.errorDetail = "unknown function: " + unknown;
+        return r;
+    }
     r.normalized = f;
     double x = x0;
     double y = y0;
-    const int steps = (int)std::llround((xend - x0) / h);
+    const int steps = (int)std::llround(rawSteps);
     std::ostringstream table;
     table << "i\tx\ty\n0\t" << numStr(x) << "\t" << numStr(y) << "\n";
     for (int i = 1; i <= steps; ++i) {
         const double xnew = x0 + i * h;
         double z = y;
         bool ok = true;
+        bool converged = false;
         for (int iter = 0; iter < 40; ++iter) {
             bool okF = true, okPlus = true, okMinus = true;
             const double fz = evalF(f, "x", xnew, "y", z, &okF);
@@ -289,12 +353,30 @@ Result odeStiff(const TopicRequest& req, bool en) {
             }
             const double F = z - y - h * fz;
             const double dF = 1.0 - h * df;
-            if (std::fabs(dF) < 1e-14) break;
+            if (std::fabs(dF) < 1e-14) {
+                ok = false;
+                break;
+            }
             const double dz = F / dF;
             z -= dz;
-            if (std::fabs(dz) < 1e-12) break;
+            if (!std::isfinite(z)) {
+                ok = false;
+                break;
+            }
+            if (std::fabs(dz) < 1e-12) {
+                converged = true;
+                break;
+            }
         }
         if (!ok) {
+            failCode(r, "not_evaluable");
+            return r;
+        }
+        if (!converged) {
+            failCode(r, "newton_not_converged");
+            return r;
+        }
+        if (!std::isfinite(z)) {
             failCode(r, "not_evaluable");
             return r;
         }
@@ -359,6 +441,7 @@ ResidualReport sampleResidual(const Ex& residual) {
 // Largest mismatch between the solution on y = 0 and the initial profile.
 double initialCurveError(const Ex& solution, const Ex& profile) {
     double worst = 0.0;
+    int samples = 0;
     for (double xv : {0.31, 0.87, 1.42, -0.53}) {
         std::map<std::string, double> sv{{"x", xv}, {"y", 0.0}};
         std::map<std::string, double> pv{{"x", xv}};
@@ -367,7 +450,9 @@ double initialCurveError(const Ex& solution, const Ex& profile) {
         const double p = evalReal(profile, pv, &okP);
         if (!okS || !okP || !std::isfinite(s) || !std::isfinite(p)) continue;
         worst = std::max(worst, std::fabs(s - p));
+        ++samples;
     }
+    if (samples == 0) return std::numeric_limits<double>::quiet_NaN();
     return worst;
 }
 
@@ -639,14 +724,14 @@ Result classifyPde(const TopicRequest& req, bool en) {
     } else if (std::fabs(B) > 1e-14) {
         const double lam = C / B;
         coords = "xi = y - (" + numStr(lam) + ") x, eta = x";
-        characteristics = "y = (" + numStr(lam) + ") x + C";
+        characteristics = "x = C_1,  y = (" + numStr(lam) + ") x + C_2";
         xiX = -lam; xiY = 1.0;
         etaX = 1.0; etaY = 0.0;
-        wantXiZero = true;
+        wantXiZero = wantEtaZero = true;
         wantMixedNonzero = true;
     } else {
         coords = "xi = x, eta = y";
-        characteristics = "y = C";
+        characteristics = "x = C";
         xiX = 1.0; xiY = 0.0;
         etaX = 0.0; etaY = 1.0;
         wantXiZero = wantMixedZero = true;

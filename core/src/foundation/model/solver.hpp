@@ -4,6 +4,8 @@
 #include "foundation/expression/expr.hpp"
 #include "foundation/presentation/localize.hpp"
 
+#include <limits>
+
 namespace ode {
 
 struct Step {
@@ -223,6 +225,19 @@ struct Result {
     std::string numericRhs;
     std::string numericNote;
     std::string numericNoteParams;
+    // Adaptive numerical trajectory (Phase 1 numerical core).  `trajectoryX`
+    // and `trajectoryY` are aligned; each `trajectoryY[i]` is the state
+    // vector [y, y', ...] at `trajectoryX[i]`.
+    std::vector<double> trajectoryX;
+    std::vector<std::vector<double>> trajectoryY;
+    std::vector<double> eventX;
+    std::vector<std::vector<double>> eventY;
+    std::vector<std::string> eventName;
+    std::string numericMethod;
+    int numericSteps = 0;
+    int numericRejected = 0;
+    double numericError = 0.0;
+    bool numericStiff = false;
     // True when every reported check passed.  `ok` says the solver produced an
     // answer; `verified` says the answer survived independent verification.
     bool verified = true;
@@ -330,6 +345,10 @@ struct OdeOptions {
     int simplifyAttempts = 0; // internal retry depth for the simplification pass
     bool steps = true;
     bool verify = true;
+    // Optional end point for the integrated fallback.  NaN keeps the default x0 + 1.
+    double numericEnd = std::numeric_limits<double>::quiet_NaN();
+    double numericRtol = 1e-6;
+    double numericAtol = 1e-9;
 };
 
 Result solveODE(const std::string& input, const OdeOptions& opt = {});

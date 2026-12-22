@@ -301,8 +301,57 @@ Result solveEnvelope(const std::string& input, const std::string& c, bool orthog
                     Ex sC = simplify(Mul(Num(-1), Cx, Pow(Cy, Num(-1))));
                     sF = simplify(substitute(sF, c, cv));
                     Ex gap = simplify(Add({sF, Mul(Num(-1), sC)}));
-                    tangent = gap->isZero() || numericallyZero(gap, {x, y}, 8, 1e-7);
-                    tangencyKnown = true;
+                    if (gap->isZero()) {
+                        tangent = true;
+                        tangencyKnown = true;
+                    } else {
+                        // Check the tangency condition on points of the
+                        // candidate curve itself.  Testing at arbitrary (x, y)
+                        // in the plane asks an identity to hold off the curve,
+                        // which rejects valid envelopes such as y^2 + 4x = 0.
+                        auto sampleBranches = [&](const std::string& var,
+                                                  const std::string& freeVar,
+                                                  const std::vector<double>& probes) {
+                            bool tested = false, okAll = true;
+                            std::vector<Ex> brs = quadraticBranches(curve, var);
+                            for (const auto& br : brs) {
+                                for (double fv : probes) {
+                                    std::map<std::string, double> env{{freeVar, fv}};
+                                    bool okBr = false;
+                                    const double val = evalReal(br, env, &okBr);
+                                    if (!okBr || !std::isfinite(val)) continue;
+                                    std::map<std::string, double> vars{{x, 0.0}, {y, 0.0}};
+                                    vars[freeVar] = fv;
+                                    vars[var] = val;
+                                    bool okC = false;
+                                    const double cvv = evalReal(curve, vars, &okC);
+                                    if (!okC || !std::isfinite(cvv) ||
+                                        std::fabs(cvv) > 1e-6 * (1.0 + std::fabs(val)))
+                                        continue;
+                                    bool okSf = false, okSc = false;
+                                    const double sfv = evalReal(sF, vars, &okSf);
+                                    const double scv = evalReal(sC, vars, &okSc);
+                                    if (!okSf || !okSc || !std::isfinite(sfv) ||
+                                        !std::isfinite(scv))
+                                        continue;
+                                    if (std::fabs(sfv - scv) >
+                                        1e-6 * (1.0 + std::fabs(sfv) + std::fabs(scv)))
+                                        okAll = false;
+                                    tested = true;
+                                }
+                                if (tested && !okAll) break;
+                            }
+                            return tested ? std::pair<bool, bool>{true, okAll}
+                                          : std::pair<bool, bool>{false, false};
+                        };
+                        std::vector<double> probes = {-3.0, -1.7, -0.6, 0.4, 1.3, 2.5, 4.1};
+                        auto res = sampleBranches(y, x, probes);
+                        if (!res.first) res = sampleBranches(x, y, probes);
+                        if (res.first) {
+                            tangent = res.second;
+                            tangencyKnown = true;
+                        }
+                    }
                 } else if (Fy->isZero() && Cy->isZero()) {
                     tangent = true; // both tangents are vertical
                     tangencyKnown = true;
@@ -341,6 +390,8 @@ Result solveEnvelope(const std::string& input, const std::string& c, bool orthog
                     r.warnings.push_back("ode.w6");
                     addStepKey(r, "ode.t.orthogonal_eq", nullptr, "", "",
                                "y' = -1 / (" + toPretty(slope) + ")");
+                } else if (slope->isZero()) {
+                    r.warnings.push_back("ode.w5");
                 } else {
                     Ex ortho = simplify(Mul(Num(-1), Pow(slope, Num(-1))));
                     addStepKey(r, "ode.s9", slope);

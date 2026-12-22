@@ -76,8 +76,8 @@ bool parseInitialCondition(const std::string& raw, const std::string& y,
     const size_t lp = s.find('(');
     if (lp == std::string::npos) return false;
     std::string head = trim(s.substr(0, lp));
-    if (head.empty() || head[0] != y[0]) return false;
-    size_t pos = 1;
+    if (head.empty() || head.rfind(y, 0) != 0) return false;
+    size_t pos = y.size();
     int order = 0;
     while (pos < head.size() && head[pos] == '\'') { ++order; ++pos; }
     if (pos < head.size() && head[pos] == '^') {
@@ -119,9 +119,14 @@ bool parseInitialCondition(const std::string& raw, const std::string& y,
 std::vector<std::string> constantNames(const Ex& e) {
     std::vector<std::string> syms, out;
     collectSymbols(e, syms);
+    auto isIntegrationConst = [](const std::string& s) {
+        if (s == "C") return true;
+        if (s.size() < 2 || s[0] != 'C') return false;
+        return std::all_of(s.begin() + 1, s.end(),
+                           [](unsigned char c) { return std::isdigit(c); });
+    };
     for (auto& s : syms)
-        if (s.size() >= 1 && s[0] == 'C' && s != "cos" && s != "cot" && s != "csc")
-            out.push_back(s);
+        if (isIntegrationConst(s)) out.push_back(s);
     std::sort(out.begin(), out.end(), [](const std::string& a, const std::string& b) {
         if (a == "C") return b != "C";
         if (b == "C") return false;
@@ -204,16 +209,21 @@ bool applyInitialConditions(Result& base, const std::vector<InitialCondition>& i
                 for (const auto& kv : subs) e = substitute(e, kv.first, kv.second);
                 return simplify(e);
             };
+            auto hasAnyConstant = [&](const Ex& expr) {
+                for (const auto& name : names)
+                    if (dependsOn(expr, name)) return true;
+                return false;
+            };
             std::map<std::string, Ex> zero;
             for (const auto& n : names) zero[n] = Num(0);
             Ex g0 = evalAt(zero);
-            if (!g0->isNum()) return false;
+            if (!g0 || dependsOn(g0, x) || hasAnyConstant(g0)) return false;
             std::vector<Ex> row;
             for (const auto& n : names) {
                 auto unit = zero;
                 unit[n] = Num(1);
                 Ex v = evalAt(unit);
-                if (!v->isNum()) return false;
+                if (!v || dependsOn(v, x) || hasAnyConstant(v)) return false;
                 row.push_back(simplify(Add(v, Mul(Num(-1), g0))));
             }
             M.push_back(row);
@@ -294,12 +304,14 @@ bool applyInitialConditions(Result& base, const std::vector<InitialCondition>& i
     return false;
 }
 
-// Last-resort numeric answer for an initial value problem with no supported
-// closed form.  The highest derivative is isolated and the resulting first
-// order system is integrated by the UI with RK4.  Only called when the input
-// actually carries initial conditions, so ordinary unsupported equations keep
-// their honest symbolic error.
-bool tryNumericIVP(Builder& b, const std::string& equation) {
+// Numeric answer for an initial value problem with no supported closed form.
+// The highest derivative is isolated, the resulting first-order system is
+// integrated inside the C++ core with adaptive DOPRI5 (or BDF2 when stiffness
+// is detected), and the full trajectory is exposed for plotting and checks.
+// Only called when the input actually carries initial conditions, so ordinary
+// unsupported equations keep their honest symbolic error.
+bool tryNumericIVP(Builder& b, const std::string& equation,
+                   const std::vector<InitialCondition>& ics) {
     Ex F;
     try {
         F = parseODEExpr(equation, b.x, nullptr, {b.x, b.y, "c"});
@@ -307,15 +319,13 @@ bool tryNumericIVP(Builder& b, const std::string& equation) {
         return false;
     }
     const int order = maxOrderOf(F, b.x);
-    if (order < 1 || order > 6) return false;
+    if (order < 1 || order > 10) return false;
     Ex marker = Sym("__q");
     Ex G = substituteSubexpr(F, Deriv(Sym(b.y), b.x, order), marker);
     std::vector<Ex> cs;
     if (!polyCoeffs(expand(G), "__q", cs) || cs.size() != 2 || cs[1]->isZero()) return false;
     Ex rhs = simplify(expand(Mul(Num(-1), cs[0], Pow(cs[1], Num(-1)))));
     if (!rhs) return false;
-    // Lower derivatives become state variables in the first-order system;
-    // only an un-isolated top derivative would make the fallback invalid.
     bool badDeriv = false;
     std::function<void(const Ex&)> scanDeriv = [&](const Ex& e) {
         if (!e || badDeriv) return;
@@ -327,7 +337,43 @@ bool tryNumericIVP(Builder& b, const std::string& equation) {
     scanDeriv(rhs);
     if (badDeriv) return false;
 
-    b.r.ok = true;
+    // Collect the numeric initial state from the parsed conditions.
+    if (ics.empty()) return false;
+    double x0 = 0.0;
+    bool havePoint = false;
+    std::vector<double> y0(order, 0.0);
+    std::vector<bool> haveOrder(order, false);
+    bool assumedZero = false;
+    for (const auto& ic : ics) {
+        if (ic.order < 0 || ic.order >= order) continue;
+        bool okP = false, okV = false;
+        const double p = evalReal(ic.point, {}, &okP);
+        const double v = evalReal(ic.value, {}, &okV);
+        if (!okP || !okV || !std::isfinite(p) || !std::isfinite(v)) return false;
+        if (!havePoint) {
+            x0 = p;
+            havePoint = true;
+        } else if (std::fabs(p - x0) > 1e-9 * std::max(1.0, std::fabs(x0))) {
+            return false; // two-point boundary conditions are not an IVP
+        }
+        y0[ic.order] = v;
+        haveOrder[ic.order] = true;
+    }
+    if (!havePoint) return false;
+    for (int k = 0; k < order; ++k)
+        if (!haveOrder[k]) assumedZero = true;
+
+    numeric::OdeNumOptions nopt;
+    nopt.rtol = b.opt.numericRtol > 0 ? b.opt.numericRtol : 1e-6;
+    nopt.atol = b.opt.numericAtol > 0 ? b.opt.numericAtol : 1e-9;
+    nopt.denseSamples = 80;
+    double xEnd = b.opt.numericEnd;
+    if (!std::isfinite(xEnd) || xEnd == x0) xEnd = x0 + 1.0;
+    numeric::OdeTrajectory traj;
+    const bool integrated =
+        numeric::integrateSymbolicRhs(rhs, b.x, b.y, order, x0, y0, xEnd, traj, nopt);
+
+    b.r.ok = integrated;
     b.r.order = order;
     b.r.normalized = F;
     b.r.typeId = order == 1 ? "numeric_first_order"
@@ -341,12 +387,75 @@ bool tryNumericIVP(Builder& b, const std::string& equation) {
                                  : (order == 2 ? "ode.n.numeric_second_order"
                                                : "ode.n.numeric_higher_order");
     b.r.numericNoteParams = pjson({{"rhs", toPlain(rhs)}});
+    b.r.errorCode.clear();
+    b.r.errorParams.clear();
+    b.r.errorDetail.clear();
     b.r.steps.clear();
     b.r.checks.clear();
     b.r.warnings.clear();
+    if (!traj.sampleT.empty() && traj.sampleT.size() == traj.sampleY.size()) {
+        b.r.trajectoryX = traj.sampleT;
+        b.r.trajectoryY = traj.sampleY;
+    } else {
+        b.r.trajectoryX = traj.t;
+        b.r.trajectoryY = traj.y;
+    }
+    b.r.eventX = traj.eventT;
+    b.r.eventY = traj.eventY;
+    b.r.eventName = traj.eventName;
+    b.r.numericMethod = traj.method;
+    b.r.numericSteps = traj.steps;
+    b.r.numericRejected = traj.rejected;
+    b.r.numericError = traj.errorEstimate;
+    b.r.numericStiff = traj.stiff;
+    if (!integrated) {
+        b.r.errorCode = traj.errorCode.empty() ? "integration_failed" : traj.errorCode;
+        b.r.errorDetail = traj.errorDetail;
+        return true;
+    }
     b.step("ode.t.numeric_ivp", F, "ode.n.numeric_ivp",
            pjson({{"order", std::to_string(order)}, {"rhs", toPlain(rhs)}}));
     addCheckKey(b.r, "ode.c11", true, "ode.c12");
+    // Independent numerical checks: the trajectory starts at the requested
+    // state and its endpoint/initial state are finite.
+    bool initialOk = !traj.y.empty() && (int)traj.y.front().size() == order;
+    if (initialOk) {
+        for (int k = 0; k < order; ++k)
+            if (std::fabs(traj.y.front()[k] - y0[k]) >
+                1e-12 * std::max(1.0, std::fabs(y0[k])))
+                initialOk = false;
+    }
+    bool finiteOk = !traj.t.empty() && std::isfinite(traj.t.back());
+    if (finiteOk) {
+        for (double v : traj.y.back())
+            if (!std::isfinite(v)) finiteOk = false;
+    }
+    Check ci;
+    ci.name = "initial state reproduced";
+    ci.ok = initialOk;
+    ci.detail = initialOk ? "trajectory starts at the requested initial state"
+                          : "trajectory start does not match the initial state";
+    b.r.checks.push_back(ci);
+    Check cf;
+    cf.name = "trajectory is finite";
+    cf.ok = finiteOk;
+    cf.detail = finiteOk ? "trajectory endpoint is finite"
+                         : "trajectory contains a non-finite value";
+    b.r.checks.push_back(cf);
+    if (assumedZero) {
+        Check cw;
+        cw.name = "missing initial derivatives";
+        cw.ok = true;
+        cw.detail = "missing higher-order initial conditions were taken as zero";
+        b.r.checks.push_back(cw);
+    }
+    if (initialOk && finiteOk) {
+        b.r.verified = true;
+        for (const auto& c : b.r.checks)
+            if (!c.ok) b.r.verified = false;
+    } else {
+        b.r.verified = false;
+    }
     b.r.warnings.push_back("ode.w2");
     return true;
 }
@@ -369,14 +478,23 @@ Result solveODE(const std::string& input, const OdeOptions& opt) {
         // in the same string as the equation.
         std::vector<InitialCondition> ics;
         std::string odeText = input;
+        std::string icDep = opt.y;
         {
             const auto parts = splitTopLevelCommas(input);
             if (parts.size() > 1) {
+                std::string detected;
+                try {
+                    parseODEExpr(parts[0], opt.x, &detected, {opt.x, opt.y, "c"});
+                } catch (...) {
+                    detected.clear();
+                }
+                if (!detected.empty() && detected != "dx" && detected != "dy")
+                    icDep = detected;
                 std::vector<InitialCondition> parsed;
                 bool ok = true;
                 for (size_t i = 1; i < parts.size(); ++i) {
                     InitialCondition ic;
-                    if (!parseInitialCondition(parts[i], opt.y, ic)) { ok = false; break; }
+                    if (!parseInitialCondition(parts[i], icDep, ic)) { ok = false; break; }
                     parsed.push_back(ic);
                 }
                 if (ok && !parsed.empty()) {
@@ -386,15 +504,17 @@ Result solveODE(const std::string& input, const OdeOptions& opt) {
             }
         }
         if (!ics.empty()) {
-            Result base = solveODE(odeText, opt);
+            OdeOptions childOpt = opt;
+            childOpt.y = icDep;
+            Result base = solveODE(odeText, childOpt);
             base.timeMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                               std::chrono::steady_clock::now() - t0).count();
-            if (!base.ok) {
+            if (!base.ok || base.numericOnly) {
                 Result numeric;
                 numeric.mode = "ode";
                 numeric.engine = "native";
-                Builder nb(numeric, opt);
-                if (tryNumericIVP(nb, odeText)) {
+                Builder nb(numeric, childOpt);
+                if (tryNumericIVP(nb, odeText, ics)) {
                     numeric.timeMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                                          std::chrono::steady_clock::now() - t0).count();
                     return numeric;
@@ -403,7 +523,7 @@ Result solveODE(const std::string& input, const OdeOptions& opt) {
             }
             Ex sol, ex;
             bool expl = false;
-            if (applyInitialConditions(base, ics, opt.x, opt.y, sol, ex, expl)) {
+            if (applyInitialConditions(base, ics, opt.x, icDep, sol, ex, expl)) {
                 base.solution = sol;
                 base.explicitY = expl ? ex : nullptr;
                 base.isExplicit = expl;
@@ -555,10 +675,15 @@ Result solveODE(const std::string& input, const OdeOptions& opt) {
                     Ex sq = Sqrt(disc);
                     Ex den = Mul(Num(2), cs[2]);
                     Ex linear = Mul(Num(-1), cs[1], Pow(den, Num(-1)));
-                    Ex coeff = Mul(sq, Pow(den, Num(-1)));
-                    Ex shift = simplify(Mul(linear, Pow(coeff, Num(-1))));
-                    root1 = simplify(Mul(coeff, Add(shift, Num(1))));
-                    root2 = simplify(Mul(coeff, Add(shift, Num(-1))));
+                    if (disc->isZero()) {
+                        root1 = simplify(linear);
+                        root2 = root1;
+                    } else {
+                        Ex coeff = Mul(sq, Pow(den, Num(-1)));
+                        Ex shift = simplify(Mul(linear, Pow(coeff, Num(-1))));
+                        root1 = simplify(Mul(coeff, Add(shift, Num(1))));
+                        root2 = simplify(Mul(coeff, Add(shift, Num(-1))));
+                    }
                 }
                 // solve each branch independently (without steps duplication)
                 const bool twoBranches = !equals(root1, root2);

@@ -14,5 +14,9 @@ Result bvpTwoPointTopic(const TopicRequest& req);
 Result bvpOccurrenceTopic(const TopicRequest& req);
 Result sturmLiouvilleTopic(const TopicRequest& req);
 Result bvpNonhomogeneousTopic(const TopicRequest& req);
+Result bvpShootingTopic(const TopicRequest& req);
+Result bvpCollocationTopic(const TopicRequest& req);
+Result eulerBernoulliBeamTopic(const TopicRequest& req);
+Result bvpSymbolicTopic(const TopicRequest& req);
 
 } // namespace ode

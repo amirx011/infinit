@@ -745,7 +745,8 @@ static const char* kKnownFunctions[] = {
     "sin", "cos", "tan", "cot", "sec", "csc",
     "asin", "acos", "atan", "asinh", "acosh", "atanh",
     "sinh", "cosh", "tanh", "sech", "csch", "exp", "ln", "log", "sqrt", "abs",
-    "erf", "erfc", "fact", "deriv", "integral", "u", "delta"
+    "erf", "erfc", "fact", "deriv", "integral", "u", "delta",
+    "rect", "sinc", "heaviside", "step"
 };
 
 bool isKnownFunctionName(const std::string& name) {

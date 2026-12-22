@@ -175,7 +175,7 @@ Result fourierSeries(const TopicRequest& req, bool en) {
     int terms = (int)std::llround(req.number("n", 5.0));
     if (terms < 1) terms = 1;
     if (terms > 20) terms = 20;
-    if (std::fabs(L) < 1e-12) {
+    if (!std::isfinite(L) || L <= 1e-12) {
         failCode(r, "bad_half_period");
         return r;
     }
@@ -321,6 +321,66 @@ void addSineBoundaryCheck(Result& r, double L) {
                  ", sin(pi) = " + numStr(okRight ? right : 0.0));
 }
 
+bool isZeroExpression(const Ex& e) {
+    if (!e) return true;
+    try {
+        Ex s = simplify(e);
+        return !s || s->isZero();
+    } catch (...) {
+        return false;
+    }
+}
+
+// Definite integral of an expression over one variable, using the exact
+// integrator.  Returns nullptr when no antiderivative is available.
+Ex integrateDefinite(const Ex& integrand, const std::string& var,
+                     const Ex& lower, const Ex& upper) {
+    Ex anti;
+    try {
+        anti = integrate(integrand, var);
+    } catch (...) {
+        return nullptr;
+    }
+    if (!anti) return nullptr;
+    try {
+        Ex hi = substitute(anti, var, upper);
+        Ex lo = substitute(anti, var, lower);
+        Ex val = simplify(Add(hi, Mul(Num(-1), lo)));
+        if (!val) return nullptr;
+        return val;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+// Sine coefficient 2/L * integral_0^L Q(x,t) sin(n pi x/L) dx.  The result may
+// still depend on t; nullptr means the x-integral was not closed.
+Ex projectSineSymbolic(const Ex& Q, double L, int n) {
+    if (!Q || isZeroExpression(Q)) return Num(0);
+    const Ex k = piMultiple(n, L);
+    Ex integrand = Mul(Q, sinEx(Mul(k, Sym("x"))));
+    Ex value = integrateDefinite(integrand, "x", Num(0), numOrPi(L));
+    if (!value) return nullptr;
+    if (hasUnevaluatedIntegral(value)) return nullptr;
+    try {
+        return simplify(Mul(Num(2), Pow(numOrPi(L), Num(-1)), value));
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+double evalTwoVar(const Ex& e, const char* v1, double a, const char* v2, double b) {
+    bool ok = false;
+    const double v = evalReal(e, {{v1, a}, {v2, b}}, &ok);
+    return ok && std::isfinite(v) ? v : std::numeric_limits<double>::quiet_NaN();
+}
+
+double evalInX(const Ex& e, double x) {
+    bool ok = false;
+    const double v = evalReal(e, {{"x", x}}, &ok);
+    return ok && std::isfinite(v) ? v : std::numeric_limits<double>::quiet_NaN();
+}
+
 Result heatEquation(const TopicRequest& req, bool en) {
     Result r;
     baseId(r, "topic", "heat", "x");
@@ -330,6 +390,10 @@ Result heatEquation(const TopicRequest& req, bool en) {
     if (terms < 1) terms = 1;
     if (terms > 20) terms = 20;
     const std::string input = req.text("f", "sin(pi*x/L)");
+    if (!std::isfinite(alpha) || alpha <= 0.0) {
+        failCode(r, "bad_coefficients");
+        return r;
+    }
     if (L <= 1e-12) {
         failCode(r, "bad_length");
         return r;
@@ -341,7 +405,7 @@ Result heatEquation(const TopicRequest& req, bool en) {
     }
     f = substitute(f, "L", numEx(L));
     f = substitute(f, "pi", Sym("pi"));
-    r.normalized = Sym("u_t = alpha u_xx");
+    r.normalized = Sym("u_t = alpha^2 u_xx");
     const std::string unknown = unknownFunction(f);
     if (!unknown.empty()) {
         r.ok = false;
@@ -354,6 +418,26 @@ Result heatEquation(const TopicRequest& req, bool en) {
     if (checkDomain(f, "x", {}, 0.0, L, &issue)) {
         failDomain(r, en, issue);
         return r;
+    }
+    Ex Q;
+    bool hasSource = false;
+    const std::string qInput = req.text("Q", "0");
+    if (!qInput.empty() && trim(qInput) != "0") {
+        try { Q = parseExpr(qInput); } catch (const std::exception& e) {
+            failFrom(r, e, "heat source");
+            return r;
+        }
+        Q = substitute(Q, "L", numEx(L));
+        Q = substitute(Q, "pi", Sym("pi"));
+        const std::string unknownQ = unknownFunction(Q);
+        if (!unknownQ.empty()) {
+            r.ok = false;
+            r.verified = false;
+            r.errorCode = "unknown_function";
+            r.errorDetail = "unknown function: " + unknownQ;
+            return r;
+        }
+        hasSource = !isZeroExpression(Q);
     }
     std::vector<Ex> parts;
     std::ostringstream coeffs;
@@ -371,15 +455,101 @@ Result heatEquation(const TopicRequest& req, bool en) {
             return r;
         }
         coeffs << n << "\t" << numStr(bn) << "\n";
-        if (std::fabs(bn) < 1e-10) continue;
-        const Ex decay = expEx(Mul(Num(-1), numEx(alpha), Mul(k, k), Sym("t")));
-        parts.push_back(Mul(smartNum(bn), basis, decay));
+        const Ex decay = expEx(Mul(Num(-1), numEx(alpha * alpha), Mul(k, k), Sym("t")));
+        if (!hasSource) {
+            if (std::fabs(bn) < 1e-10) continue;
+            parts.push_back(Mul(smartNum(bn), basis, decay));
+            continue;
+        }
+        Ex qn = projectSineSymbolic(Q, L, n);
+        if (!qn) {
+            r.ok = false;
+            r.verified = false;
+            r.errorCode = "not_integrable";
+            r.errorDetail = "source Q could not be projected at n = " + std::to_string(n);
+            return r;
+        }
+        const bool qZero = isZeroExpression(qn);
+        if (qZero && std::fabs(bn) < 1e-10) continue;
+        const Ex lambda = Mul(numEx(alpha * alpha), Mul(k, k));
+        Ex T;
+        if (qZero) {
+            T = Mul(smartNum(bn), decay);
+        } else if (!dependsOn(qn, "t")) {
+            // Constant-in-time source: particular solution q_n / lambda.
+            Ex steady = Mul(qn, Pow(lambda, Num(-1)));
+            T = Add(Mul(smartNum(bn), decay),
+                    Mul(steady, Add(Num(1), Mul(Num(-1), decay))));
+            T = simplify(T);
+        } else {
+            // Duhamel: T_n = e^{-lambda t} (b_n + int_0^t e^{lambda s} q_n(s) ds).
+            const Ex s = Sym("s");
+            Ex qs = substitute(qn, "t", s);
+            Ex integrand = Mul(expEx(Mul(lambda, s)), qs);
+            Ex anti = integrate(integrand, "s");
+            if (!anti || hasUnevaluatedIntegral(anti)) {
+                r.ok = false;
+                r.verified = false;
+                r.errorCode = "not_integrable";
+                r.errorDetail = "modal Duhamel integral failed at n = " +
+                                std::to_string(n);
+                return r;
+            }
+            Ex atT = substitute(anti, "s", Sym("t"));
+            Ex at0 = substitute(anti, "s", Num(0));
+            Ex integral = Add(atT, Mul(Num(-1), at0));
+            T = Mul(decay, Add(smartNum(bn), integral));
+            T = simplify(T);
+        }
+        if (!T) {
+            r.ok = false;
+            r.verified = false;
+            r.errorCode = "not_integrable";
+            r.errorDetail = "modal solution vanished during simplification";
+            return r;
+        }
+        parts.push_back(Mul(T, basis));
     }
     r.solution = parts.empty() ? Num(0) : Add(parts);
     addStep(r, "step.title.separate_the_variables", Sym("u(x,t) = X(x) T(t)"), "step.note.the_boundary_conditions_u_0_t_u_l_t_0_give_sine_eigenfunctions");
     addStepRaw(r, "step.title.compute_the_fourier_coefficients", nullptr, coeffs.str());
-    addStep(r, "step.title.write_the_series_solution", r.solution, "step.note.each_mode_decays_at_its_own_rate");
+    addStep(r, "step.title.write_the_series_solution", r.solution,
+            hasSource ? "step.note.each_mode_satisfies_the_equation_and_the_boundary_conditions"
+                      : "step.note.each_mode_decays_at_its_own_rate");
     addSineBoundaryCheck(r, L);
+    if (hasSource) {
+        // Independent numeric residual of the closed-form series against the
+        // PDE and the initial datum, evaluated from the returned expression.
+        const double x0 = 0.4 * L;
+        const double t0 = std::min(0.1, 0.1 * L * L / (alpha * alpha));
+        const double u0 = evalTwoVar(r.solution, "x", x0, "t", t0);
+        const double dt = 1e-5 * std::max(1.0, t0);
+        const double dx = 1e-3 * L;
+        const double ut = (evalTwoVar(r.solution, "x", x0, "t", t0 + dt) -
+                           evalTwoVar(r.solution, "x", x0, "t", t0 - dt)) / (2 * dt);
+        const double uxx = (evalTwoVar(r.solution, "x", x0 + dx, "t", t0) -
+                            2.0 * u0 +
+                            evalTwoVar(r.solution, "x", x0 - dx, "t", t0)) / (dx * dx);
+        const double qv = evalTwoVar(Q, "x", x0, "t", t0);
+        const double residual = ut - alpha * alpha * uxx - qv;
+        const double scale = std::max(1.0, std::fabs(u0) + std::fabs(qv));
+        addCheck(r, "check.pde_residual",
+                 std::isfinite(residual) && std::fabs(residual) < 0.25 * scale,
+                 "", "", "u_t - alpha^2 u_xx - Q = " + numStr(residual, 3));
+        double icWorst = 0.0;
+        double icScale = 1.0;
+        for (int j = 1; j < 8; ++j) {
+            const double xv = L * j / 8.0;
+            const double sv = evalTwoVar(r.solution, "x", xv, "t", 0.0);
+            const double fv = evalInX(f, xv);
+            if (std::isfinite(sv) && std::isfinite(fv)) {
+                icWorst = std::max(icWorst, std::fabs(sv - fv));
+                icScale = std::max(icScale, std::fabs(fv));
+            }
+        }
+        addCheck(r, "check.initial_condition", icWorst < 0.5 * icScale, "", "",
+                 "max |u(x,0) - f(x)| = " + numStr(icWorst, 3));
+    }
     return r;
 }
 
@@ -392,7 +562,7 @@ Result waveEquation(const TopicRequest& req, bool en) {
     if (terms < 1) terms = 1;
     if (terms > 20) terms = 20;
     const std::string input = req.text("f", "sin(pi*x/L)");
-    if (L <= 1e-12) {
+    if (!std::isfinite(a) || a <= 0.0 || L <= 1e-12) {
         failCode(r, "bad_length");
         return r;
     }
@@ -416,9 +586,52 @@ Result waveEquation(const TopicRequest& req, bool en) {
         failDomain(r, en, issue);
         return r;
     }
+    Ex g;
+    bool hasVelocity = false;
+    const std::string gInput = req.text("g", "0");
+    if (!gInput.empty() && trim(gInput) != "0") {
+        try { g = parseExpr(gInput); } catch (const std::exception& e) {
+            failFrom(r, e, "wave velocity");
+            return r;
+        }
+        g = substitute(g, "L", numEx(L));
+        const std::string unknownG = unknownFunction(g);
+        if (!unknownG.empty()) {
+            r.ok = false;
+            r.verified = false;
+            r.errorCode = "unknown_function";
+            r.errorDetail = "unknown function: " + unknownG;
+            return r;
+        }
+        DomainIssue gIssue;
+        if (checkDomain(g, "x", {}, 0.0, L, &gIssue)) {
+            failDomain(r, en, gIssue);
+            return r;
+        }
+        hasVelocity = !isZeroExpression(g);
+    }
+    Ex F;
+    bool hasSource = false;
+    const std::string fInput = req.text("F", "0");
+    if (!fInput.empty() && trim(fInput) != "0") {
+        try { F = parseExpr(fInput); } catch (const std::exception& e) {
+            failFrom(r, e, "wave source");
+            return r;
+        }
+        F = substitute(F, "L", numEx(L));
+        const std::string unknownF = unknownFunction(F);
+        if (!unknownF.empty()) {
+            r.ok = false;
+            r.verified = false;
+            r.errorCode = "unknown_function";
+            r.errorDetail = "unknown function: " + unknownF;
+            return r;
+        }
+        hasSource = !isZeroExpression(F);
+    }
     std::vector<Ex> parts;
     std::ostringstream coeffs;
-    coeffs << "n\tA_n\n";
+    coeffs << (hasVelocity ? "n\tA_n\tB_n\n" : "n\tA_n\n");
     for (int n = 1; n <= terms; ++n) {
         const Ex k = piMultiple(n, L);
         const Ex basis = sinEx(Mul(k, Sym("x")));
@@ -431,16 +644,149 @@ Result waveEquation(const TopicRequest& req, bool en) {
                             std::to_string(n);
             return r;
         }
-        coeffs << n << "\t" << numStr(an) << "\n";
-        if (std::fabs(an) < 1e-10) continue;
-        const Ex mode = cosEx(Mul(numEx(a), k, Sym("t")));
-        parts.push_back(Mul(smartNum(an), basis, mode));
+        double bn = 0.0;
+        if (hasVelocity) {
+            const double mu = n * kPi / L;
+            bn = 2.0 / (a * mu * L) * simpson(Mul(g, basis), "x", 0.0, L);
+            if (!validCoefficient(bn)) {
+                r.ok = false;
+                r.verified = false;
+                r.errorCode = "not_integrable";
+                r.errorDetail = "non-finite velocity coefficient at n = " +
+                                std::to_string(n);
+                return r;
+            }
+        }
+        if (hasVelocity)
+            coeffs << n << "\t" << numStr(an) << "\t" << numStr(bn) << "\n";
+        else
+            coeffs << n << "\t" << numStr(an) << "\n";
+        if (!hasSource && !hasVelocity) {
+            if (std::fabs(an) < 1e-10) continue;
+            const Ex mode = cosEx(Mul(numEx(a), k, Sym("t")));
+            parts.push_back(Mul(smartNum(an), basis, mode));
+            continue;
+        }
+        const Ex w = Mul(numEx(a), k);
+        Ex fn = Num(0);
+        if (hasSource) {
+            fn = projectSineSymbolic(F, L, n);
+            if (!fn) {
+                r.ok = false;
+                r.verified = false;
+                r.errorCode = "not_integrable";
+                r.errorDetail = "source F could not be projected at n = " +
+                                std::to_string(n);
+                return r;
+            }
+        }
+        const bool fnZero = isZeroExpression(fn);
+        if (!hasVelocity && fnZero) {
+            if (std::fabs(an) < 1e-10) continue;
+            parts.push_back(Mul(smartNum(an), basis, cosEx(Mul(w, Sym("t")))));
+            continue;
+        }
+        Ex T;
+        if (fnZero) {
+            T = Add(Mul(smartNum(an), cosEx(Mul(w, Sym("t")))),
+                    Mul(smartNum(bn), sinEx(Mul(w, Sym("t")))));
+            T = simplify(T);
+        } else if (!dependsOn(fn, "t")) {
+            // Constant forcing: particular solution f_n / w^2 * (1 - cos(wt)).
+            Ex hom = Add(Mul(smartNum(an), cosEx(Mul(w, Sym("t")))),
+                         Mul(smartNum(bn), sinEx(Mul(w, Sym("t")))));
+            Ex part = Mul(fn, Pow(Mul(w, w), Num(-1)),
+                          Add(Num(1), Mul(Num(-1), cosEx(Mul(w, Sym("t"))))));
+            T = simplify(Add(hom, part));
+        } else {
+            // Duhamel: (1/w) int_0^t sin(w(t-s)) f_n(s) ds.
+            const Ex s = Sym("s");
+            Ex fs = substitute(fn, "t", s);
+            Ex kernel = sinEx(Mul(w, Add(Sym("t"), Mul(Num(-1), s))));
+            Ex anti = integrate(Mul(kernel, fs), "s");
+            if (!anti || hasUnevaluatedIntegral(anti)) {
+                r.ok = false;
+                r.verified = false;
+                r.errorCode = "not_integrable";
+                r.errorDetail = "modal Duhamel integral failed at n = " +
+                                std::to_string(n);
+                return r;
+            }
+            Ex atT = substitute(anti, "s", Sym("t"));
+            Ex at0 = substitute(anti, "s", Num(0));
+            Ex part = Mul(Pow(w, Num(-1)), Add(atT, Mul(Num(-1), at0)));
+            Ex hom = Add(Mul(smartNum(an), cosEx(Mul(w, Sym("t")))),
+                         Mul(smartNum(bn), sinEx(Mul(w, Sym("t")))));
+            T = simplify(Add(hom, part));
+        }
+        if (!T) {
+            r.ok = false;
+            r.verified = false;
+            r.errorCode = "not_integrable";
+            r.errorDetail = "modal solution vanished during simplification";
+            return r;
+        }
+        parts.push_back(Mul(T, basis));
     }
     r.solution = parts.empty() ? Num(0) : Add(parts);
     addStep(r, "step.title.separate_the_variables", Sym("u(x,t) = X(x) T(t)"), "step.note.the_fixed_ends_give_sine_modes_time_is_harmonic");
     addStepRaw(r, "step.title.compute_the_coefficients", nullptr, coeffs.str());
-    addStep(r, "step.title.write_the_series_solution", r.solution, "step.note.the_initial_velocity_is_taken_as_zero");
+    addStep(r, "step.title.write_the_series_solution", r.solution,
+            hasVelocity ? "step.note.use_the_initial_displacement_and_velocity_to_fix_the_two_constants"
+                        : (hasSource ? "step.note.each_mode_satisfies_the_equation_and_the_boundary_conditions"
+                                     : "step.note.the_initial_velocity_is_taken_as_zero"));
     addSineBoundaryCheck(r, L);
+    if (hasVelocity) {
+        const double dt = 1e-6 * std::max(1.0, L / a);
+        double velWorst = 0.0, velScale = 1.0;
+        for (int j = 1; j < 8; ++j) {
+            const double xv = L * j / 8.0;
+            const double ut0 = (evalTwoVar(r.solution, "x", xv, "t", dt) -
+                                evalTwoVar(r.solution, "x", xv, "t", -dt)) / (2 * dt);
+            const double gv = evalInX(g, xv);
+            if (std::isfinite(ut0) && std::isfinite(gv)) {
+                velWorst = std::max(velWorst, std::fabs(ut0 - gv));
+                velScale = std::max(velScale, std::fabs(gv));
+            }
+        }
+        addCheck(r, "check.initial_velocity", velWorst < 0.35 * velScale,
+                 "", "", "max |u_t(x,0) - g(x)| = " + numStr(velWorst, 5));
+    }
+    if (hasSource) {
+        const double x0 = 0.4 * L;
+        const double t0 = 0.1 * L / a;
+        const double u0 = evalTwoVar(r.solution, "x", x0, "t", t0);
+        const double dt = 1e-5 * std::max(1.0, t0);
+        const double dx = 1e-3 * L;
+        const double utt = (evalTwoVar(r.solution, "x", x0, "t", t0 + dt) -
+                            2.0 * u0 +
+                            evalTwoVar(r.solution, "x", x0, "t", t0 - dt)) / (dt * dt);
+        const double uxx = (evalTwoVar(r.solution, "x", x0 + dx, "t", t0) -
+                            2.0 * u0 +
+                            evalTwoVar(r.solution, "x", x0 - dx, "t", t0)) / (dx * dx);
+        const double fv = evalTwoVar(F, "x", x0, "t", t0);
+        const double residual = utt - a * a * uxx - fv;
+        const double scale = std::max(1.0, std::fabs(u0) + std::fabs(fv));
+        addCheck(r, "check.pde_residual",
+                 std::isfinite(residual) && std::fabs(residual) < 0.25 * scale,
+                 "", "", "u_tt - a^2 u_xx - F = " + numStr(residual, 3));
+    }
+    if (hasVelocity || hasSource) {
+        // Initial displacement check at a sample of points.
+        double icWorst = 0.0;
+        double icScale = 1.0;
+        for (int j = 1; j < 8; ++j) {
+            const double xv = L * j / 8.0;
+            const double sv = evalTwoVar(r.solution, "x", xv, "t", 0.0);
+            const double fv = evalInX(f, xv);
+            if (std::isfinite(sv) && std::isfinite(fv)) {
+                icWorst = std::max(icWorst, std::fabs(sv - fv));
+                icScale = std::max(icScale, std::fabs(fv));
+            }
+        }
+        addCheck(r, "check.initial_condition", icWorst < 0.5 * icScale, "", "",
+                 "max |u(x,0) - f(x)| = " + numStr(icWorst, 3));
+    }
     return r;
 }
 

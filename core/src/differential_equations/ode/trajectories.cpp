@@ -334,7 +334,7 @@ Result solveTrajectory(const std::string& input, const std::string& c,
         r.assumptions.insert(r.assumptions.end(), rr.assumptions.begin(), rr.assumptions.end());
         r.checks.insert(r.checks.end(), rr.checks.begin(), rr.checks.end());
         Ex traj = rr.isExplicit && rr.explicitY ? rr.explicitY : rr.solution;
-        if (!renamedFinal) r.steps.push_back({familyTitle, traj, familyNote(rr.isExplicit)});
+        if (!renamedFinal) addStepKey(r, familyTitle, traj, familyNote(rr.isExplicit));
         r.trajectory = traj;
         r.trajectoryExplicit = rr.isExplicit;
         r.trajectorySlope = trajSlope;
