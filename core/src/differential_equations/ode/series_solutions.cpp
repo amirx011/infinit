@@ -614,6 +614,7 @@ Result seriesFrobenius(const TopicRequest& req) {
     auto makeLogSeries = [&](std::vector<Rational>& b, Rational& cLog) -> bool {
         const Rational rSmall = r1;
         const int m = repeated ? 0 : (int)rootGap.n;
+        if (m >= terms) return false;
         auto Pk = [&](int k) { return k < (int)P.size() ? P[k] : Rational(0); };
         auto Qk = [&](int k) { return k < (int)Q.size() ? Q[k] : Rational(0); };
         auto indicial = [&](Rational s) {
@@ -684,11 +685,18 @@ Result seriesFrobenius(const TopicRequest& req) {
         try {
             Ex yp = diff(y2, "x");
             Ex ypp = diff(yp, "x");
-            Ex residual = simplify(Add(ypp, Mul(p, yp), Mul(q, y2)));
+            Ex shifted = Add(Sym("x"), Num(Rational(0) - x0));
+            Ex residual = Mul(Pow(shifted, Num(2)),
+                              Add(ypp, Mul(p, yp), Mul(q, y2)));
             for (double delta : {0.03, 0.07, 0.13}) {
                 bool pointOk = false;
-                const double v = evalReal(residual, {{"x", x0d + delta}}, &pointOk);
-                if (!pointOk || !std::isfinite(v) || std::fabs(v) > 1e-6) {
+                const double dx = delta;
+                const double v =
+                    evalReal(residual, {{"x", x0d + delta}}, &pointOk);
+                const double tol =
+                    std::max(1e-8, 1e3 * std::pow(std::fabs(dx),
+                                                   std::max(2, terms - 2)));
+                if (!pointOk || !std::isfinite(v) || std::fabs(v) > tol) {
                     logResidualOk = false;
                     break;
                 }
