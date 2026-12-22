@@ -574,52 +574,137 @@ Result numericDaeTopic(const TopicRequest& req, bool en) {
     (void)en;
     Result r;
     baseId(r, "topic", "ode_dae", "x");
-    const std::string f1Text = req.text("f1", "cos(x) - y");
-    const std::string f2Text = req.text("f2", "z - sin(x)");
-    Ex f1, f2;
+    std::vector<std::string> fTexts;
+    if (req.strs.count("f1") || req.nums.count("f1")) {
+        for (int i = 1; i <= 50; ++i) {
+            const std::string key = "f" + std::to_string(i);
+            if (!req.strs.count(key) && !req.nums.count(key)) break;
+            fTexts.push_back(req.text(key, "0"));
+        }
+    } else if (req.strs.count("f") || req.nums.count("f")) {
+        fTexts = splitExpressionList(req.listText("f", ""));
+    } else {
+        fTexts = {"cos(x) - y", "z - sin(x)"};
+    }
+    if (fTexts.empty() || fTexts.size() > 50) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    const int n = static_cast<int>(fTexts.size());
+    std::vector<Ex> fields;
+    fields.reserve(n);
     try {
-        f1 = parseExpr(f1Text);
-        f2 = parseExpr(f2Text);
+        for (const auto& text : fTexts) fields.push_back(parseExpr(text));
     } catch (const std::exception& e) {
         failFrom(r, e, "dae");
         return r;
     }
+    std::vector<PreparedReal> programs;
+    programs.reserve(n);
+    for (const auto& field : fields) {
+        PreparedReal p(field);
+        if (!p.ok()) {
+            failCode(r, "bad_expression");
+            return r;
+        }
+        programs.push_back(std::move(p));
+    }
+
     std::vector<std::vector<double>> M;
-    if (!parseMatrix2(req.matrixText("mass", "1,0;0,0"), M) || M.size() != 2) {
+    const std::string massDefault = n == 2 ? "1,0;0,0" : "";
+    if (!parseMatrix2(req.matrixText("mass", massDefault), M) ||
+        static_cast<int>(M.size()) != n) {
         failCode(r, "bad_matrix");
         return r;
     }
+    for (const auto& row : M) {
+        if (static_cast<int>(row.size()) != n) {
+            failCode(r, "bad_matrix");
+            return r;
+        }
+    }
+
     const double x0 = req.number("x0", 0.0);
     const double xend = req.number("xend", 2.0);
-    const double y0 = req.number("y0", 0.0);
-    const double z0 = req.number("z0", 0.0);
+    std::vector<double> y0vec;
+    {
+        const std::string y0Raw = req.listText("y0", "");
+        if (!y0Raw.empty()) {
+            std::vector<double> parsed;
+            if (!parseNumberList(y0Raw, parsed)) {
+                failCode(r, "bad_arguments");
+                return r;
+            }
+            if (static_cast<int>(parsed.size()) == n) y0vec = parsed;
+            else if (!(n == 2 && parsed.size() == 1)) {
+                failCode(r, "bad_arguments");
+                return r;
+            }
+        }
+        if (y0vec.empty()) {
+            std::vector<double> indexed;
+            bool allIndexed = true;
+            for (int i = 1; i <= n; ++i) {
+                bool found = false;
+                double value = 0.0;
+                const std::string keys[] = {"y0_" + std::to_string(i),
+                                            "y" + std::to_string(i) + "_0"};
+                for (const auto& key : keys) {
+                    if (req.nums.count(key)) {
+                        value = req.number(key, 0.0);
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found || !std::isfinite(value)) {
+                    allIndexed = false;
+                    break;
+                }
+                indexed.push_back(value);
+            }
+            if (allIndexed && static_cast<int>(indexed.size()) == n) {
+                y0vec = indexed;
+            } else if (n == 2) {
+                y0vec = {req.number("y0", 0.0), req.number("z0", 0.0)};
+            } else if (n == 1) {
+                y0vec = {req.number("y0", 0.0)};
+            } else {
+                failCode(r, "bad_arguments");
+                return r;
+            }
+        }
+    }
+    for (double v : y0vec) {
+        if (!std::isfinite(v)) {
+            failCode(r, "bad_arguments");
+            return r;
+        }
+    }
     if (!std::isfinite(x0) || !std::isfinite(xend) || xend == x0) {
         failCode(r, "bad_interval");
         return r;
     }
-    PreparedReal p1(f1), p2(f2);
-    if (!p1.ok() || !p2.ok()) {
-        failCode(r, "bad_expression");
-        return r;
-    }
+
+    auto bindProgram = [&](PreparedReal& p, double t,
+                           const std::vector<double>& state) {
+        p.set("x", t);
+        p.set("t", t);
+        p.set("y", state.empty() ? 0.0 : state[0]);
+        p.set("z", state.size() > 1 ? state[1] : 0.0);
+        for (size_t i = 0; i < state.size(); ++i)
+            p.set("y" + std::to_string(i + 1), state[i]);
+    };
     numeric::RhsFn rhs = [&](double t, const std::vector<double>& y,
                              std::vector<double>& out) {
-        out.assign(2, 0.0);
-        bool ok = false;
-        p1.set("x", t);
-        p1.set("t", t);
-        p1.set("y", y[0]);
-        p1.set("z", y[1]);
-        const double v = p1.eval(&ok);
-        if (!ok) return false;
-        p2.set("x", t);
-        p2.set("t", t);
-        p2.set("y", y[0]);
-        p2.set("z", y[1]);
-        const double w = p2.eval(&ok);
-        if (!ok) return false;
-        out[0] = v;
-        out[1] = w;
+        if (static_cast<int>(y.size()) != n) return false;
+        out.assign(n, 0.0);
+        for (int i = 0; i < n; ++i) {
+            bindProgram(programs[i], t, y);
+            bool ok = false;
+            const double v = programs[i].eval(&ok);
+            if (!ok || !std::isfinite(v)) return false;
+            out[i] = v;
+        }
         return true;
     };
     numeric::OdeNumOptions opt;
@@ -641,7 +726,7 @@ Result numericDaeTopic(const TopicRequest& req, bool en) {
     opt.method = dmethod == "stiff" ? "bdf" : dmethod;
     opt.denseSamples = clampedInt(req.number("dense", 80.0), 0, 4000);
     numeric::OdeTrajectory tr =
-        numeric::integrateDae(M, rhs, x0, {y0, z0}, xend, opt);
+        numeric::integrateDae(M, rhs, x0, y0vec, xend, opt);
     if (!tr.ok) {
         r.ok = false;
         r.verified = false;
@@ -657,47 +742,54 @@ Result numericDaeTopic(const TopicRequest& req, bool en) {
         r.errorDetail = tr.errorDetail;
         return r;
     }
+    auto componentName = [](int i) {
+        if (i == 0) return std::string("y");
+        if (i == 1) return std::string("z");
+        return "y" + std::to_string(i + 1);
+    };
     fillTrajectory(r, tr);
+    const std::vector<double>& last = tr.y.back();
+    std::string finalText;
+    for (int i = 0; i < n; ++i) {
+        if (i) finalText += ", ";
+        finalText += componentName(i) + "(" + numStr(xend) + ") = " +
+                     numStr(last[i]);
+    }
     r.normalized = Sym("M y' = F(x, y)");
-    r.solution = Sym("y(" + numStr(xend) + ") = " + numStr(tr.y.back()[0]) +
-                     ", z(" + numStr(xend) + ") = " + numStr(tr.y.back()[1]));
+    r.solution = Sym(finalText);
     r.hasNumeric = true;
-    r.numericValue = tr.y.back()[0];
+    r.numericValue = last[0];
     r.closedForm = false;
     r.numericOnly = true;
     r.method = tr.method;
-    r.numericNote = "Index-1 DAE integrated with adaptive BDF2.";
+    r.numericNote = tr.method == "radau"
+                        ? "Index-1 DAE integrated with adaptive Radau IIA."
+                        : "Index-1 DAE integrated with adaptive BDF1-5.";
     r.point = "x=" + numStr(xend);
     addStep(r, "step.title.write_the_system",
-            Sym("M y' = F,  M = [" + req.matrixText("mass", "1,0;0,0") + "]"));
-    addStep(r, "step.title.read_the_final_value",
-            Sym("y(" + numStr(xend) + ") = " + numStr(tr.y.back()[0]) +
-                ", z = " + numStr(tr.y.back()[1])));
+            Sym("M y' = F,  M = [" + req.matrixText("mass", massDefault) + "]"));
+    addStep(r, "step.title.read_the_final_value", Sym(finalText));
     addRawCheck(r, "initial condition matches",
                 !tr.t.empty() && tr.t.front() == x0,
                 "x = " + numStr(tr.t.empty() ? 0.0 : tr.t.front()));
     // Algebraic residual on every row where the mass matrix has a zero row.
-    const std::vector<double>& last = tr.y.back();
-    for (size_t row = 0; row < M.size(); ++row) {
+    for (int row = 0; row < n; ++row) {
         bool zeroRow = true;
-        for (size_t col = 0; col < M[row].size(); ++col) {
+        for (int col = 0; col < n; ++col) {
             if (std::fabs(M[row][col]) > 1e-14) zeroRow = false;
         }
         if (!zeroRow) continue;
-        PreparedReal& pr = row == 0 ? p1 : p2;
+        bindProgram(programs[row], xend, last);
         bool evalOk = false;
-        pr.set("x", xend);
-        pr.set("t", xend);
-        pr.set("y", last[0]);
-        pr.set("z", last[1]);
-        const double alg = pr.eval(&evalOk);
-        const bool algOk = evalOk && std::isfinite(alg) && std::fabs(alg) < 1e-5;
+        const double alg = programs[row].eval(&evalOk);
+        const bool algOk =
+            evalOk && std::isfinite(alg) && std::fabs(alg) < 1e-5;
         addRawCheck(r, "algebraic constraint holds", algOk,
                     "f" + std::to_string(row + 1) + " at endpoint = " +
                         numStr(alg, 6));
     }
     addRawCheck(r, "trajectory is finite",
-                std::all_of(tr.y.back().begin(), tr.y.back().end(),
+                std::all_of(last.begin(), last.end(),
                             [](double v) { return std::isfinite(v); }),
                 "finite endpoint state");
     return r;
