@@ -145,5 +145,26 @@ class L10n {
     return out;
   }
 
+  /// Re-localizes a label that was persisted as another language's default.
+  ///
+  /// Older notebook records stored the current translation of
+  /// `ui.notebook_untitled` as the notebook name. A stored value matching any
+  /// catalogue's default for [key] follows the active language; any real
+  /// user-provided value is returned trimmed. A null or blank value becomes
+  /// the active language's default.
+  String localizedPlaceholder(String? saved, String key) {
+    final value = saved?.trim();
+    if (value != null && value.isNotEmpty) {
+      for (final language in I18n.instance.languages) {
+        final candidate = I18n.instance.value(language, key)?.trim();
+        if (candidate != null && candidate.isNotEmpty && value == candidate) {
+          return t(key);
+        }
+      }
+      return value;
+    }
+    return t(key);
+  }
+
   static L10n of(BuildContext context) => L10n(Localizations.localeOf(context));
 }

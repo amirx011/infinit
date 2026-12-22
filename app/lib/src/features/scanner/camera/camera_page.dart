@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../shared/i18n/l10n.dart';
+import '../../../shared/ui/theme.dart';
 import '../recognition/scan_router.dart';
 import '../engine/scanner_engine.dart';
 import 'desktop_camera.dart';
@@ -340,10 +341,10 @@ class _CameraScanPageState extends State<CameraScanPage>
         : (_width > 0 && _height > 0 ? _width / _height : 1.333);
     final ready = _isDesktop ? desktop != null : texture != null;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: OdeColors.darkGutter,
       appBar: AppBar(
         title: Text(l.t('scan.camera.title')),
-        backgroundColor: Colors.black,
+        backgroundColor: OdeColors.darkGutter,
         foregroundColor: Colors.white,
         actions: [
           if (!_isDesktop)

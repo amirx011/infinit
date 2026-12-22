@@ -187,6 +187,33 @@ void main() {
     expect(directory.length, directory.toSet().length);
   });
 
+  test('the navigation tree reaches every linear algebra workbench', () async {
+    final l10n = const L10n(Locale('en'));
+    final nav = navReachableIndices(l10n).toSet();
+    for (var page = 275; page <= 302; ++page) {
+      expect(nav, contains(page), reason: 'page $page is not reachable');
+    }
+  });
+
+  testWidgets('the command palette finds the advanced linear algebra topics', (
+    tester,
+  ) async {
+    _phone(tester);
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.byIcon(Icons.search_rounded).first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'complex hermitian');
+    await tester.pumpAndSettle();
+    expect(find.text('Complex Hermitian & unitary'), findsOneWidget);
+
+    await tester.tap(find.text('Complex Hermitian & unitary'));
+    await tester.pumpAndSettle();
+    expect(find.text('Complex Hermitian & unitary'), findsWidgets);
+  });
+
   testWidgets('the current module and its input survive a resize', (
     tester,
   ) async {

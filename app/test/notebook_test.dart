@@ -6,6 +6,7 @@ import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/engine/native_engine.dart';
 import 'package:infinit/src/features/notebook/model/kernel_result.dart';
+import 'package:infinit/src/features/notebook/controller/notebook_workspace.dart';
 import 'package:infinit/src/features/notebook/model/notebook_document.dart';
 import 'package:infinit/src/features/notebook/pages/notebook_page.dart';
 import 'package:infinit/src/features/notebook/widgets/notebook_result_view.dart';
@@ -988,5 +989,41 @@ void main() {
     final afterY = tester.getTopLeft(find.text('Run all')).dy;
     expect(afterY, lessThan(beforeY));
     expect(afterY, greaterThanOrEqualTo(0));
+  });
+
+  testWidgets('a stored default notebook name follows the active language', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final faName = I18n.instance.value('fa', 'ui.notebook_untitled')!;
+    final workspace = NotebookWorkspace(
+      l10n: const L10n(Locale('en')),
+      document: NotebookDocument.empty(),
+    );
+    addTearDown(workspace.dispose);
+    workspace.replaceDocument(
+      NotebookDocument.empty(),
+      changeSaved: true,
+      savedName: faName,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: NotebookPage(
+            engine: null,
+            l10n: const L10n(Locale('en')),
+            workspace: workspace,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notebook'), findsWidgets);
+    expect(find.text('Untitled notebook'), findsOneWidget);
+    expect(find.text(faName), findsNothing);
   });
 }

@@ -235,6 +235,7 @@ void main() {
       }
     }
 
+    Directory('../reports').createSync(recursive: true);
     File('../reports/i18n_errors.json')
         .writeAsStringSync(const JsonEncoder.withIndent(' ').convert(rows));
     stdout.writeln(

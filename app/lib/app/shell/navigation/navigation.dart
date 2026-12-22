@@ -190,7 +190,9 @@ class _AppDrawer extends StatelessWidget {
     );
     return Drawer(
       width: drawerWidth,
-      backgroundColor: c.card,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? c.backgroundAlt
+          : c.card,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -231,7 +233,12 @@ class _AppDrawer extends StatelessWidget {
                   IconButton(
                     tooltip: l10n.t('ui.close_menu'),
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close_rounded, size: 18, color: c.muted),
+                    icon: SystemIcon(
+                      kind: SystemIconKind.close,
+                      fallback: Icons.close_rounded,
+                      size: 18,
+                      color: c.muted,
+                    ),
                     visualDensity: VisualDensity.compact,
                   ),
                 ],
@@ -1303,6 +1310,134 @@ List<_DrawerEntry> _navSections(L10n l10n) {
           children: [
             topic(154, Icons.linear_scale_rounded, 'topic.linalg_lp.title'),
             topic(155, Icons.sports_esports_rounded, 'topic.linalg_game.title'),
+          ],
+        ),
+        _DrawerEntry.group(
+          icon: Icons.calculate_rounded,
+          label: l10n.t('nav.group.linalg.arithmetic'),
+          children: [
+            topic(275, Icons.add_box_rounded, 'topic.linalg_matrix_add.title'),
+            topic(
+              276,
+              Icons.exposure_rounded,
+              'topic.linalg_matrix_scalar.title',
+            ),
+            topic(
+              277,
+              Icons.grid_view_rounded,
+              'topic.linalg_matrix_multiply.title',
+            ),
+            topic(278, Icons.flip_rounded, 'topic.linalg_transpose.title'),
+            topic(279, Icons.drag_handle_rounded, 'topic.linalg_trace.title'),
+            topic(280, Icons.table_chart_rounded, 'topic.linalg_rref.title'),
+            topic(281, Icons.functions_rounded, 'topic.linalg_gaussian.title'),
+          ],
+        ),
+        _DrawerEntry.group(
+          icon: Icons.straighten_rounded,
+          label: l10n.t('nav.group.linalg.dense_numeric'),
+          children: [
+            topic(
+              282,
+              Icons.calculate_rounded,
+              'topic.linalg_numeric_solve.title',
+            ),
+            topic(
+              283,
+              Icons.flip_rounded,
+              'topic.linalg_numeric_inverse.title',
+            ),
+            topic(
+              284,
+              Icons.call_split_rounded,
+              'topic.linalg_numeric_lu.title',
+            ),
+            topic(
+              285,
+              Icons.qr_code_2_rounded,
+              'topic.linalg_numeric_qr.title',
+            ),
+            topic(
+              286,
+              Icons.check_circle_rounded,
+              'topic.linalg_numeric_cholesky.title',
+            ),
+            topic(
+              287,
+              Icons.auto_graph_rounded,
+              'topic.linalg_numeric_svd.title',
+            ),
+            topic(
+              288,
+              Icons.blur_on_rounded,
+              'topic.linalg_numeric_eigen.title',
+            ),
+            topic(
+              289,
+              Icons.show_chart_rounded,
+              'topic.linalg_numeric_least_squares.title',
+            ),
+            topic(
+              290,
+              Icons.straighten_rounded,
+              'topic.linalg_numeric_norm.title',
+            ),
+          ],
+        ),
+        _DrawerEntry.group(
+          icon: Icons.hub_rounded,
+          label: l10n.t('nav.group.linalg.sparse'),
+          children: [
+            topic(291, Icons.sync_rounded, 'topic.linalg_sparse_solve.title'),
+            topic(
+              292,
+              Icons.trending_up_rounded,
+              'topic.linalg_sparse_power.title',
+            ),
+          ],
+        ),
+        _DrawerEntry.group(
+          icon: Icons.blur_on_rounded,
+          label: l10n.t('nav.group.linalg.advanced'),
+          children: [
+            topic(
+              293,
+              Icons.blur_on_rounded,
+              'topic.linalg_complex_hermitian.title',
+            ),
+            topic(294, Icons.grid_on_rounded, 'topic.linalg_schur_polar.title'),
+            topic(
+              295,
+              Icons.auto_graph_rounded,
+              'topic.linalg_generalized_eigen.title',
+            ),
+            topic(
+              296,
+              Icons.compare_arrows_rounded,
+              'topic.linalg_jordan.title',
+            ),
+            topic(
+              297,
+              Icons.tune_rounded,
+              'topic.linalg_preconditioning.title',
+            ),
+            topic(298, Icons.trending_up_rounded, 'topic.linalg_krylov.title'),
+            topic(299, Icons.compress_rounded, 'topic.linalg_low_rank.title'),
+            topic(
+              300,
+              Icons.show_chart_rounded,
+              'topic.linalg_regularization.title',
+            ),
+            topic(
+              301,
+              Icons.functions_rounded,
+              'topic.linalg_matrix_equations.title',
+            ),
+            topic(
+              302,
+              Icons.timeline_rounded,
+              'topic.linalg_matrix_functions.title',
+            ),
           ],
         ),
       ],

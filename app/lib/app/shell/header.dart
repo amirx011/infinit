@@ -33,124 +33,113 @@ class _Header extends StatelessWidget {
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 700;
         final showPalette = constraints.maxWidth >= 880;
-        final c = context.colors;
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: c.card.withValues(alpha: 0.86),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: c.line),
-          ),
-          child: SizedBox(
-            height: 48,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Row(
-                children: [
-                  _RoundIconButton(
-                    tooltip: l10n.t('ui.open_menu'),
-                    icon: Icons.menu_rounded,
-                    onPressed: onMenu,
-                  ),
-                  if (onBack != null) ...[
-                    const SizedBox(width: 2),
-                    _RoundIconButton(
-                      tooltip: l10n.t('ui.back'),
-                      icon: Icons.arrow_back_rounded,
-                      mirror: true,
-                      onPressed: onBack!,
-                    ),
-                  ],
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: isHome
-                          // The mark and the wordmark are one lockup, so their
-                          // order and orientation stay the same in every
-                          // language: mark, then "infinit".
-                          ? Directionality(
-                              textDirection: TextDirection.ltr,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  InfinitMark(size: compact ? 22 : 26),
-                                  SizedBox(width: compact ? 6 : 9),
-                                  Flexible(
-                                    child: Text(
-                                      title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge
-                                          ?.copyWith(
-                                            fontFamily: 'SpaceGrotesk',
-                                            fontSize: compact ? 17 : 20,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: -0.4,
-                                          ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(
-                                    fontFamily: 'Vazirmatn',
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.2,
-                                  ),
-                            ),
-                    ),
-                  ),
-                  if (showPalette) ...[
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: _HeaderSearch(l10n: l10n, onTap: onSearch),
-                      ),
-                    ),
-                  ],
-                  if (onShortcuts != null && !compact) ...[
-                    const SizedBox(width: 4),
-                    _RoundIconButton(
-                      tooltip: l10n.t('ui.keyboard_shortcuts'),
-                      icon: Icons.keyboard_alt_outlined,
-                      onPressed: onShortcuts!,
-                    ),
-                  ],
-                  // The palette field already is the search on wide screens.
-                  if (!showPalette) ...[
-                    const SizedBox(width: 2),
-                    _RoundIconButton(
-                      tooltip: _isMobilePlatform
-                          ? l10n.t('ui.search_modules')
-                          : l10n.t('ui.search_modules_ctrl_k'),
-                      icon: Icons.search_rounded,
-                      onPressed: onSearch,
-                    ),
-                  ],
-                  // A phone has room for the page name, search and one action.
-                  // Settings stays in the drawer, one clearly labelled tap away.
-                  // Below 360 dp the brand needs that room more than the gear does.
-                  if (!compact ||
-                      (isHome && MediaQuery.sizeOf(context).width >= 360)) ...[
-                    const SizedBox(width: 2),
-                    _RoundIconButton(
-                      tooltip: l10n.t('ui.settings_ctrl'),
-                      icon: Icons.settings_rounded,
-                      onPressed: onSettings,
-                    ),
-                  ],
-                ],
+        return SizedBox(
+          key: const ValueKey('app-header'),
+          height: 48,
+          child: Row(
+            children: [
+              _RoundIconButton(
+                tooltip: l10n.t('ui.open_menu'),
+                icon: Icons.menu_rounded,
+                systemIcon: SystemIconKind.menu,
+                onPressed: onMenu,
               ),
-            ),
+              if (onBack != null) ...[
+                const SizedBox(width: 2),
+                _RoundIconButton(
+                  tooltip: l10n.t('ui.back'),
+                  icon: Icons.arrow_back_rounded,
+                  mirror: true,
+                  onPressed: onBack!,
+                ),
+              ],
+              const SizedBox(width: 4),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: isHome
+                      // The mark and the wordmark are one lockup, so their
+                      // order and orientation stay the same in every
+                      // language: mark, then "infinit".
+                      ? Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              InfinitMark(size: compact ? 22 : 26),
+                              SizedBox(width: compact ? 6 : 9),
+                              Flexible(
+                                child: Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(
+                                        fontFamily: 'SpaceGrotesk',
+                                        fontSize: compact ? 17 : 20,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.4,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                fontFamily: 'Vazirmatn',
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.2,
+                              ),
+                        ),
+                ),
+              ),
+              if (showPalette) ...[
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: _HeaderSearch(l10n: l10n, onTap: onSearch),
+                  ),
+                ),
+              ],
+              if (onShortcuts != null && !compact) ...[
+                const SizedBox(width: 4),
+                _RoundIconButton(
+                  tooltip: l10n.t('ui.keyboard_shortcuts'),
+                  icon: Icons.keyboard_alt_outlined,
+                  onPressed: onShortcuts!,
+                ),
+              ],
+              // The palette field already is the search on wide screens.
+              if (!showPalette) ...[
+                const SizedBox(width: 2),
+                _RoundIconButton(
+                  tooltip: _isMobilePlatform
+                      ? l10n.t('ui.search_modules')
+                      : l10n.t('ui.search_modules_ctrl_k'),
+                  icon: Icons.search_rounded,
+                  onPressed: onSearch,
+                ),
+              ],
+              // A phone has room for the page name, search and one action.
+              // Settings stays in the drawer, one clearly labelled tap away.
+              // Below 360 dp the brand needs that room more than the gear does.
+              if (!compact ||
+                  (isHome && MediaQuery.sizeOf(context).width >= 360)) ...[
+                const SizedBox(width: 2),
+                _RoundIconButton(
+                  tooltip: l10n.t('ui.settings_ctrl'),
+                  icon: Icons.settings_rounded,
+                  onPressed: onSettings,
+                ),
+              ],
+            ],
           ),
         );
       },
@@ -279,12 +268,17 @@ class _RoundIconButton extends StatelessWidget {
     required this.tooltip,
     required this.icon,
     required this.onPressed,
+    this.systemIcon,
     this.mirror = false,
   });
 
   final String tooltip;
   final IconData icon;
   final VoidCallback onPressed;
+
+  /// When set, the desktop takes the glyph from the operating system; other
+  /// platforms keep [icon].
+  final SystemIconKind? systemIcon;
 
   /// Back and forward arrows follow the reading direction; a tool that has a
   /// fixed direction (a settings cog) does not.
@@ -293,21 +287,35 @@ class _RoundIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final Widget glyph;
+    if (systemIcon != null) {
+      glyph = SystemIcon(
+        kind: systemIcon!,
+        fallback: icon,
+        size: 18,
+        color: c.muted,
+      );
+    } else if (mirror) {
+      glyph = MirrorIcon(icon, size: 18, color: c.muted);
+    } else {
+      glyph = Icon(icon, size: 18, color: c.muted);
+    }
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
       style: IconButton.styleFrom(
-        backgroundColor: c.cardAlt,
-        side: BorderSide(color: c.line),
-        // The disc stays 34; the padded tap target keeps 48 for the
+        foregroundColor: c.muted,
+        backgroundColor: Colors.transparent,
+        hoverColor: c.accent.withValues(alpha: 0.10),
+        highlightColor: c.accent.withValues(alpha: 0.16),
+        shape: const CircleBorder(),
+        // The glyph stays 18; the padded tap target keeps 48 for the
         // accessibility guideline.
-        minimumSize: const Size(34, 34),
-        padding: const EdgeInsets.all(8),
+        minimumSize: const Size(36, 36),
+        padding: const EdgeInsets.all(9),
         tapTargetSize: MaterialTapTargetSize.padded,
       ),
-      icon: mirror
-          ? MirrorIcon(icon, size: 18, color: c.muted)
-          : Icon(icon, size: 18, color: c.muted),
+      icon: glyph,
     );
   }
 }

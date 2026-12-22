@@ -54,23 +54,43 @@ static void my_application_set_brand_icon(GtkWindow* window) {
   }
 }
 
+// The app's own palette drives the title bar so it blends with the content
+// instead of the desktop theme.  Defaults mirror the dark ocean theme (the
+// app's startup theme); Dart refines them through `infinit/system_ui`.
+static gboolean g_chrome_dark = TRUE;
+static guint32 g_chrome_background = 0xFF181818;
+static guint32 g_chrome_foreground = 0xFFECECEC;
+static guint32 g_chrome_muted = 0xFF9A9A9A;
+
 // Modern, borderless window buttons for the custom header bar.  The system
 // decorations are replaced so the title bar matches the app instead of the
 // desktop theme, while the icons stay symbolic and follow the GTK theme.
-static void my_application_install_window_css(void) {
-  static gboolean installed = FALSE;
-  if (installed) {
-    return;
-  }
-  installed = TRUE;
-
-  GtkCssProvider* provider = gtk_css_provider_new();
-  const gchar* css =
+static void my_application_apply_window_css(void) {
+  static GtkCssProvider* provider = nullptr;
+  const gdouble hover = g_chrome_dark ? 0.14 : 0.08;
+  const gdouble active = g_chrome_dark ? 0.24 : 0.14;
+  g_autofree gchar* css = g_strdup_printf(
       "headerbar.infinit-header {"
       "  min-height: 48px;"
       "  padding: 0 6px;"
       "  border-radius: 0;"
+      "  border: none;"
       "  box-shadow: none;"
+      "  background-image: none;"
+      "  background-color: #%06x;"
+      "  color: #%06x;"
+      "}"
+      "headerbar.infinit-header:backdrop {"
+      "  background-color: #%06x;"
+      "  color: #%06x;"
+      "}"
+      "headerbar.infinit-header .title {"
+      "  color: #%06x;"
+      "  font-weight: 700;"
+      "}"
+      "headerbar.infinit-header .subtitle {"
+      "  color: #%06x;"
+      "  font-size: 11px;"
       "}"
       ".infinit-window-button {"
       "  min-width: 32px;"
@@ -82,13 +102,14 @@ static void my_application_install_window_css(void) {
       "  background-color: transparent;"
       "  border: 1px solid transparent;"
       "  box-shadow: none;"
+      "  color: #%06x;"
       "}"
       ".infinit-window-button:hover {"
-      "  background-color: rgba(127, 127, 127, 0.18);"
-      "  border-color: rgba(127, 127, 127, 0.12);"
+      "  background-color: rgba(128, 128, 128, %.2f);"
+      "  border-color: rgba(128, 128, 128, 0.12);"
       "}"
       ".infinit-window-button:active {"
-      "  background-color: rgba(127, 127, 127, 0.28);"
+      "  background-color: rgba(128, 128, 128, %.2f);"
       "}"
       ".infinit-window-button.close:hover {"
       "  background-color: #e01b24;"
@@ -98,12 +119,20 @@ static void my_application_install_window_css(void) {
       ".infinit-window-button.close:active {"
       "  background-color: #c01c28;"
       "  color: #ffffff;"
-      "}";
-  gtk_css_provider_load_from_data(provider, css, -1, nullptr);
-  gtk_style_context_add_provider_for_screen(
-      gdk_screen_get_default(), GTK_STYLE_PROVIDER(provider),
-      GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-  g_object_unref(provider);
+      "}",
+      g_chrome_background & 0xFFFFFF, g_chrome_muted & 0xFFFFFF,
+      g_chrome_background & 0xFFFFFF, g_chrome_muted & 0xFFFFFF,
+      g_chrome_foreground & 0xFFFFFF, g_chrome_muted & 0xFFFFFF,
+      g_chrome_muted & 0xFFFFFF, hover, active);
+  if (provider == nullptr) {
+    provider = gtk_css_provider_new();
+    gtk_css_provider_load_from_data(provider, css, -1, nullptr);
+    gtk_style_context_add_provider_for_screen(
+        gdk_screen_get_default(), GTK_STYLE_PROVIDER(provider),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  } else {
+    gtk_css_provider_load_from_data(provider, css, -1, nullptr);
+  }
 }
 
 typedef enum {
@@ -113,9 +142,131 @@ typedef enum {
   INFINIT_WINDOW_ICON_CLOSE
 } InfinitWindowIcon;
 
-// Draw the window controls with Cairo instead of loading them from the icon
-// theme.  Symbolic names such as window-minimize-symbolic are absent on many
-// desktops, which left the buttons blank.
+// Symbolic names differ between distro icon themes; try the widely used ones
+// in order and let the draw callback above take over when none exists.
+static const gchar* const* my_application_window_icon_names(
+    InfinitWindowIcon icon) {
+  static const gchar* const minimize[] = {"window-minimize-symbolic",
+                                          "window-minimize",
+                                          "list-remove-symbolic", nullptr};
+  static const gchar* const maximize[] = {"window-maximize-symbolic",
+                                          "window-maximize", nullptr};
+  static const gchar* const restore[] = {"window-restore-symbolic",
+                                         "window-restore", nullptr};
+  static const gchar* const close[] = {"window-close-symbolic", "window-close",
+                                       nullptr};
+  switch (icon) {
+    case INFINIT_WINDOW_ICON_MINIMIZE:
+      return minimize;
+    case INFINIT_WINDOW_ICON_MAXIMIZE:
+      return maximize;
+    case INFINIT_WINDOW_ICON_RESTORE:
+      return restore;
+    case INFINIT_WINDOW_ICON_CLOSE:
+      return close;
+  }
+  return close;
+}
+
+// KDE's window decoration assets use their own stems, and the restore glyph
+// is called "maximized" there.
+static const gchar* my_application_window_icon_stem(InfinitWindowIcon icon) {
+  switch (icon) {
+    case INFINIT_WINDOW_ICON_MINIMIZE:
+      return "minimize";
+    case INFINIT_WINDOW_ICON_MAXIMIZE:
+      return "maximize";
+    case INFINIT_WINDOW_ICON_RESTORE:
+      return "maximized";
+    case INFINIT_WINDOW_ICON_CLOSE:
+      return "close";
+  }
+  return "close";
+}
+
+static gboolean my_application_is_kde(void) {
+  const gchar* desktop = g_getenv("XDG_CURRENT_DESKTOP");
+  if (desktop != nullptr && g_strrstr(desktop, "KDE") != nullptr) {
+    return TRUE;
+  }
+  const gchar* session = g_getenv("DESKTOP_SESSION");
+  if (session != nullptr &&
+      (g_strrstr(session, "plasma") != nullptr ||
+       g_strrstr(session, "kde") != nullptr)) {
+    return TRUE;
+  }
+  return g_strcmp0(g_getenv("KDE_FULL_SESSION"), "true") == 0;
+}
+
+static GdkPixbuf* my_application_load_icon_file(const gchar* path,
+                                                gint pixel_size) {
+  if (!g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
+    return nullptr;
+  }
+  g_autoptr(GError) error = nullptr;
+  return gdk_pixbuf_new_from_file_at_scale(path, pixel_size, pixel_size, TRUE,
+                                           &error);
+}
+
+// Finds the glyph the desktop itself uses for window buttons. KDE's KWin
+// decorations are not part of the icon theme, so on Plasma the GTK assets
+// generated by kde-gtk-config (or the active Breeze theme assets) win; other
+// desktops resolve the icon theme, and only when nothing exists does the
+// Cairo fallback draw the primitive shapes.
+static GdkPixbuf* my_application_load_window_icon(InfinitWindowIcon icon,
+                                                   gint pixel_size) {
+  const gchar* stem = my_application_window_icon_stem(icon);
+  const gboolean kde = my_application_is_kde();
+  if (kde) {
+    g_autofree gchar* generated = g_build_filename(
+        g_get_user_config_dir(), "gtk-3.0", "assets", nullptr);
+    g_autofree gchar* name = g_strdup_printf("%s-normal.svg", stem);
+    g_autofree gchar* path = g_build_filename(generated, name, nullptr);
+    if (GdkPixbuf* pixbuf = my_application_load_icon_file(path, pixel_size)) {
+      return pixbuf;
+    }
+    const gchar* themes[] = {g_chrome_dark ? "Breeze-Dark" : "Breeze",
+                             g_chrome_dark ? "Breeze" : "Breeze-Dark"};
+    const gchar* const* data_dirs = g_get_system_data_dirs();
+    for (gsize t = 0; t < G_N_ELEMENTS(themes); t++) {
+      for (gsize d = 0; data_dirs[d] != nullptr; d++) {
+        g_autofree gchar* breeze = g_build_filename(
+            data_dirs[d], "themes", themes[t], "assets", nullptr);
+        g_autofree gchar* breeze_name =
+            g_strdup_printf("breeze-%s-symbolic.svg", stem);
+        g_autofree gchar* breeze_path =
+            g_build_filename(breeze, breeze_name, nullptr);
+        if (GdkPixbuf* pixbuf =
+                my_application_load_icon_file(breeze_path, pixel_size)) {
+          return pixbuf;
+        }
+      }
+    }
+  }
+
+  GtkIconTheme* theme = gtk_icon_theme_get_default();
+  for (const gchar* const* name = my_application_window_icon_names(icon);
+       *name != nullptr; ++name) {
+    GtkIconInfo* info = gtk_icon_theme_lookup_icon(
+        theme, *name, pixel_size,
+        static_cast<GtkIconLookupFlags>(GTK_ICON_LOOKUP_FORCE_SIZE |
+                                        GTK_ICON_LOOKUP_GENERIC_FALLBACK));
+    if (info == nullptr) {
+      continue;
+    }
+    g_autoptr(GError) error = nullptr;
+    GdkPixbuf* pixbuf = gtk_icon_info_load_icon(info, &error);
+    g_object_unref(info);
+    if (pixbuf != nullptr) {
+      return pixbuf;
+    }
+  }
+  return nullptr;
+}
+
+// Draws the resolved system glyph as an alpha mask tinted with the button's
+// current CSS colour; falls back to hand-drawn primitives when the desktop
+// ships no usable icon.
 static gboolean my_application_draw_window_icon(GtkWidget* widget,
                                                 cairo_t* cr,
                                                 gpointer data) {
@@ -128,19 +279,43 @@ static gboolean my_application_draw_window_icon(GtkWidget* widget,
   GdkRGBA color;
   gtk_style_context_get_color(context, gtk_widget_get_state_flags(owner),
                               &color);
-  gdk_cairo_set_source_rgba(cr, &color);
 
   const InfinitWindowIcon icon = (InfinitWindowIcon)GPOINTER_TO_INT(
       g_object_get_data(G_OBJECT(widget), "infinit-window-icon"));
   const double width = gtk_widget_get_allocated_width(widget);
   const double height = gtk_widget_get_allocated_height(widget);
+  const gint scale = gtk_widget_get_scale_factor(widget);
+  const double glyph = 18.0;
+
+  GdkPixbuf* pixbuf = my_application_load_window_icon(
+      icon, (gint)(glyph * (scale > 0 ? scale : 1) + 0.5));
+  if (pixbuf != nullptr) {
+    const gint pw = gdk_pixbuf_get_width(pixbuf);
+    const gint ph = gdk_pixbuf_get_height(pixbuf);
+    cairo_surface_t* surface =
+        gdk_cairo_surface_create_from_pixbuf(pixbuf, 1, nullptr);
+    if (surface != nullptr && pw > 0 && ph > 0) {
+      cairo_save(cr);
+      cairo_translate(cr, (width - glyph) / 2.0, (height - glyph) / 2.0);
+      cairo_scale(cr, glyph / pw, glyph / ph);
+      gdk_cairo_set_source_rgba(cr, &color);
+      cairo_mask_surface(cr, surface, 0, 0);
+      cairo_restore(cr);
+    }
+    if (surface != nullptr) {
+      cairo_surface_destroy(surface);
+    }
+    g_object_unref(pixbuf);
+    return FALSE;
+  }
+
   const double cx = width / 2.0;
   const double cy = height / 2.0;
   const double half = 4.6;
+  gdk_cairo_set_source_rgba(cr, &color);
   cairo_set_line_width(cr, 1.9);
   cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
   cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
-
   switch (icon) {
     case INFINIT_WINDOW_ICON_MINIMIZE:
       cairo_move_to(cr, cx - half, cy);
@@ -166,18 +341,37 @@ static gboolean my_application_draw_window_icon(GtkWidget* widget,
   return FALSE;
 }
 
+static void my_application_set_window_button_icon(GtkButton* button,
+                                                  InfinitWindowIcon icon) {
+  GtkWidget* drawing = gtk_button_get_image(button);
+  if (drawing == nullptr || !GTK_IS_DRAWING_AREA(drawing)) {
+    drawing = gtk_drawing_area_new();
+    gtk_widget_set_size_request(drawing, 20, 20);
+    g_signal_connect(drawing, "draw",
+                     G_CALLBACK(my_application_draw_window_icon), nullptr);
+    gtk_widget_show(drawing);
+    gtk_button_set_image(button, drawing);
+  }
+  g_object_set_data(G_OBJECT(drawing), "infinit-window-icon",
+                    GINT_TO_POINTER((gint)icon));
+  gtk_widget_queue_draw(drawing);
+}
+
+static void my_application_window_button_state_changed(GtkWidget* widget,
+                                                       GtkStateFlags previous,
+                                                       gpointer data) {
+  (void)previous;
+  (void)data;
+  GtkWidget* drawing = gtk_button_get_image(GTK_BUTTON(widget));
+  if (drawing != nullptr) {
+    gtk_widget_queue_draw(drawing);
+  }
+}
+
 static GtkButton* my_application_window_button(InfinitWindowIcon icon,
                                                const gchar* tooltip,
                                                const gchar* css_class) {
   GtkButton* button = GTK_BUTTON(gtk_button_new());
-  GtkWidget* drawing = gtk_drawing_area_new();
-  gtk_widget_set_size_request(drawing, 20, 20);
-  g_object_set_data(G_OBJECT(drawing), "infinit-window-icon",
-                    GINT_TO_POINTER((gint)icon));
-  g_signal_connect(drawing, "draw",
-                   G_CALLBACK(my_application_draw_window_icon), nullptr);
-  gtk_widget_show(drawing);
-  gtk_button_set_image(button, drawing);
   gtk_button_set_relief(button, GTK_RELIEF_NONE);
   gtk_widget_set_tooltip_text(GTK_WIDGET(button), tooltip);
   gtk_widget_set_valign(GTK_WIDGET(button), GTK_ALIGN_CENTER);
@@ -187,6 +381,10 @@ static GtkButton* my_application_window_button(InfinitWindowIcon icon,
   if (css_class != nullptr) {
     gtk_style_context_add_class(context, css_class);
   }
+  g_signal_connect(button, "state-flags-changed",
+                   G_CALLBACK(my_application_window_button_state_changed),
+                   nullptr);
+  my_application_set_window_button_icon(button, icon);
   return button;
 }
 
@@ -196,17 +394,14 @@ static void my_application_minimize(GtkButton* button, gpointer data) {
 }
 
 static void my_application_update_maximize_icon(GtkWindow* window) {
-  GtkWidget* drawing = GTK_WIDGET(
-      g_object_get_data(G_OBJECT(window), "infinit-maximize-image"));
-  if (drawing == nullptr) {
+  GtkButton* button = GTK_BUTTON(
+      g_object_get_data(G_OBJECT(window), "infinit-maximize-button"));
+  if (button == nullptr) {
     return;
   }
-  g_object_set_data(
-      G_OBJECT(drawing), "infinit-window-icon",
-      GINT_TO_POINTER((gint)(gtk_window_is_maximized(window)
-                                 ? INFINIT_WINDOW_ICON_RESTORE
-                                 : INFINIT_WINDOW_ICON_MAXIMIZE)));
-  gtk_widget_queue_draw(drawing);
+  my_application_set_window_button_icon(
+      button, gtk_window_is_maximized(window) ? INFINIT_WINDOW_ICON_RESTORE
+                                              : INFINIT_WINDOW_ICON_MAXIMIZE);
 }
 
 static void my_application_toggle_maximize(GtkButton* button, gpointer data) {
@@ -255,8 +450,7 @@ static GtkHeaderBar* my_application_build_header_bar(GtkWindow* window) {
   GtkButton* close = my_application_window_button(
       INFINIT_WINDOW_ICON_CLOSE, "Close", "close");
 
-  g_object_set_data(G_OBJECT(window), "infinit-maximize-image",
-                    gtk_button_get_image(maximize));
+  g_object_set_data(G_OBJECT(window), "infinit-maximize-button", maximize);
 
   g_signal_connect(minimize, "clicked",
                    G_CALLBACK(my_application_minimize), window);
@@ -281,6 +475,7 @@ static GtkHeaderBar* my_application_build_header_bar(GtkWindow* window) {
 // Dart, and Ctrl+V asks this process for an image or a file path from the
 // clipboard. Keeping it here means no extra plugin and no network.
 static FlMethodChannel* g_import_channel = nullptr;
+static FlMethodChannel* g_system_ui_channel = nullptr;
 
 static void prune_old_pastes(const gchar* directory) {
   GDir* dir = g_dir_open(directory, 0, nullptr);
@@ -352,6 +547,118 @@ static gchar* clipboard_import_path(void) {
   return path;
 }
 
+static GdkPixbuf* load_theme_icon(const gchar* name, gint size) {
+  GtkIconTheme* theme = gtk_icon_theme_get_default();
+  GtkIconInfo* info = gtk_icon_theme_lookup_icon(
+      theme, name, size,
+      static_cast<GtkIconLookupFlags>(GTK_ICON_LOOKUP_FORCE_SIZE |
+                                      GTK_ICON_LOOKUP_GENERIC_FALLBACK));
+  if (info == nullptr) {
+    return nullptr;
+  }
+  GError* error = nullptr;
+  GdkPixbuf* pixbuf = gtk_icon_info_load_icon(info, &error);
+  if (pixbuf == nullptr && error != nullptr) {
+    g_error_free(error);
+  }
+  g_object_unref(info);
+  return pixbuf;
+}
+
+static gboolean read_chrome_color(FlValue* args, const gchar* key,
+                                  guint32* out) {
+  FlValue* value = fl_value_lookup_string(args, key);
+  if (value == nullptr || fl_value_get_type(value) != FL_VALUE_TYPE_INT) {
+    return FALSE;
+  }
+  const gint64 raw = fl_value_get_int(value);
+  if (raw < 0) {
+    return FALSE;
+  }
+  *out = (guint32)raw;
+  return TRUE;
+}
+
+// Dart asks for an icon by semantic name list (open menu, close window) and
+// sends the active palette so the title bar keeps the app's colours. Icons
+// come from the active GTK icon theme; the first name it resolves wins and
+// the PNG bytes go back to Flutter for tinting with the app palette.
+static void system_ui_method_call_cb(FlMethodChannel* channel,
+                                     FlMethodCall* method_call,
+                                     gpointer user_data) {
+  const gchar* method = fl_method_call_get_name(method_call);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(method, "chrome") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+      FlValue* dark = fl_value_lookup_string(args, "dark");
+      if (dark != nullptr && fl_value_get_type(dark) == FL_VALUE_TYPE_BOOL) {
+        g_chrome_dark = fl_value_get_bool(dark);
+      }
+      read_chrome_color(args, "background", &g_chrome_background);
+      read_chrome_color(args, "foreground", &g_chrome_foreground);
+      read_chrome_color(args, "muted", &g_chrome_muted);
+    }
+    my_application_apply_window_css();
+    response = FL_METHOD_RESPONSE(
+        fl_method_success_response_new(fl_value_new_null()));
+  } else if (g_strcmp0(method, "icon") != 0) {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  } else {
+    FlValue* args = fl_method_call_get_args(method_call);
+    FlValue* names = nullptr;
+    gint size = 96;
+    if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+      names = fl_value_lookup_string(args, "names");
+      FlValue* requested_size = fl_value_lookup_string(args, "size");
+      if (requested_size != nullptr &&
+          fl_value_get_type(requested_size) == FL_VALUE_TYPE_INT) {
+        const gint64 value = fl_value_get_int(requested_size);
+        if (value > 0 && value <= 512) {
+          size = (gint)value;
+        }
+      }
+    }
+    GdkPixbuf* pixbuf = nullptr;
+    if (names != nullptr && fl_value_get_type(names) == FL_VALUE_TYPE_LIST) {
+      const size_t count = fl_value_get_length(names);
+      for (size_t i = 0; i < count && pixbuf == nullptr; i++) {
+        FlValue* name = fl_value_get_list_value(names, i);
+        if (name == nullptr ||
+            fl_value_get_type(name) != FL_VALUE_TYPE_STRING) {
+          continue;
+        }
+        pixbuf = load_theme_icon(fl_value_get_string(name), size);
+      }
+    }
+    if (pixbuf == nullptr) {
+      response = FL_METHOD_RESPONSE(
+          fl_method_success_response_new(fl_value_new_null()));
+    } else {
+      gchar* buffer = nullptr;
+      gsize buffer_size = 0;
+      g_autoptr(GError) error = nullptr;
+      if (gdk_pixbuf_save_to_buffer(pixbuf, &buffer, &buffer_size, "png",
+                                    &error, nullptr)) {
+        g_autoptr(FlValue) bytes = fl_value_new_uint8_list(
+            (const uint8_t*)buffer, buffer_size);
+        response = FL_METHOD_RESPONSE(fl_method_success_response_new(bytes));
+      } else {
+        response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+            "icon_encode_failed",
+            error != nullptr ? error->message : "Could not encode icon",
+            nullptr));
+      }
+      g_free(buffer);
+      g_object_unref(pixbuf);
+    }
+  }
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &error)) {
+    g_warning("Failed to respond to system UI call: %s", error->message);
+  }
+}
+
 static void import_method_call_cb(FlMethodChannel* channel,
                                   FlMethodCall* method_call,
                                   gpointer user_data) {
@@ -403,7 +710,7 @@ static void my_application_activate(GApplication* application) {
   // A custom header bar gives every desktop the same three modern window
   // controls (minimize, maximize/restore, close) instead of the toolkit or
   // window-manager defaults.  The bar also keeps the drag area and title.
-  my_application_install_window_css();
+  my_application_apply_window_css();
   GtkHeaderBar* header_bar = my_application_build_header_bar(window);
   gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   gtk_window_set_title(window, "infinit");
@@ -417,9 +724,8 @@ static void my_application_activate(GApplication* application) {
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;
-  // Background defaults to black, override it here if necessary, e.g. #00000000
-  // for transparent.
-  gdk_rgba_parse(&background_color, "#000000");
+  // Match the dark app canvas so startup never flashes pure black.
+  gdk_rgba_parse(&background_color, "#181818");
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
@@ -441,6 +747,16 @@ static void my_application_activate(GApplication* application) {
   fl_method_channel_set_method_call_handler(g_import_channel,
                                             import_method_call_cb, nullptr,
                                             nullptr);
+
+  // System menu/close icons for the in-app header: the distro's GTK icon
+  // theme is the source of truth instead of Flutter Material glyphs.
+  g_autoptr(FlStandardMethodCodec) system_ui_codec =
+      fl_standard_method_codec_new();
+  g_system_ui_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "infinit/system_ui", FL_METHOD_CODEC(system_ui_codec));
+  fl_method_channel_set_method_call_handler(
+      g_system_ui_channel, system_ui_method_call_cb, nullptr, nullptr);
   gtk_drag_dest_set(GTK_WIDGET(window), GTK_DEST_DEFAULT_ALL, nullptr, 0,
                     GDK_ACTION_COPY);
   gtk_drag_dest_add_uri_targets(GTK_WIDGET(window));
@@ -486,6 +802,7 @@ static void my_application_shutdown(GApplication* application) {
 
   // Perform any actions required at application shutdown.
   g_clear_object(&g_import_channel);
+  g_clear_object(&g_system_ui_channel);
 
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }

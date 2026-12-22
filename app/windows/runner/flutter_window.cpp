@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <flutter/standard_method_codec.h>
+#include <dwmapi.h>
 #include <shellapi.h>
 #include <windows.h>
 
@@ -12,6 +13,46 @@
 #include "utils.h"
 
 namespace {
+
+// Dwm attribute ids from dwmapi.h; defined here so older SDKs still compile.
+constexpr DWORD kDwmwaBorderColor = 34;
+constexpr DWORD kDwmwaCaptionColor = 35;
+constexpr DWORD kDwmwaTextColor = 36;
+#ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
+#define DWMWA_USE_IMMERSIVE_DARK_MODE 20
+#endif
+
+COLORREF ColorRefFromArgb(int64_t argb) {
+  const BYTE red = static_cast<BYTE>((argb >> 16) & 0xFF);
+  const BYTE green = static_cast<BYTE>((argb >> 8) & 0xFF);
+  const BYTE blue = static_cast<BYTE>(argb & 0xFF);
+  return RGB(red, green, blue);
+}
+
+int64_t ChromeNumber(const flutter::EncodableMap& args, const char* key) {
+  const auto it = args.find(flutter::EncodableValue(std::string(key)));
+  if (it == args.end()) return 0;
+  if (const auto* number = std::get_if<int32_t>(&it->second)) return *number;
+  if (const auto* number = std::get_if<int64_t>(&it->second)) return *number;
+  return 0;
+}
+
+// Paints the native caption with the app's palette. Windows 11 honours the
+// caption and text colours; Windows 10 keeps its own colour but the dark-mode
+// flag and the system-drawn window buttons stay native either way.
+void ApplyWindowChrome(HWND window, bool dark, COLORREF background,
+                       COLORREF foreground) {
+  if (window == nullptr) return;
+  const BOOL dark_mode = dark ? TRUE : FALSE;
+  ::DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_mode,
+                          sizeof(dark_mode));
+  const COLORREF border = background;
+  ::DwmSetWindowAttribute(window, kDwmwaCaptionColor, &background,
+                          sizeof(background));
+  ::DwmSetWindowAttribute(window, kDwmwaTextColor, &foreground,
+                          sizeof(foreground));
+  ::DwmSetWindowAttribute(window, kDwmwaBorderColor, &border, sizeof(border));
+}
 
 // Copies the clipboard image into a temporary BMP, which the Dart decoder can
 // read without a new image dependency. Returns an empty string on failure.
@@ -126,6 +167,37 @@ bool FlutterWindow::OnCreate() {
         result->NotImplemented();
       });
 
+  system_ui_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "infinit/system_ui",
+          &flutter::StandardMethodCodec::GetInstance());
+  system_ui_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "chrome") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+        if (args == nullptr) {
+          result->Error("bad_args", "Expected a map");
+          return;
+        }
+        bool dark = false;
+        const auto dark_it =
+            args->find(flutter::EncodableValue(std::string("dark")));
+        if (dark_it != args->end()) {
+          if (const auto* value = std::get_if<bool>(&dark_it->second)) {
+            dark = *value;
+          }
+        }
+        ApplyWindowChrome(GetHandle(), dark,
+                          ColorRefFromArgb(ChromeNumber(*args, "background")),
+                          ColorRefFromArgb(ChromeNumber(*args, "foreground")));
+        result->Success();
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -142,6 +214,10 @@ void FlutterWindow::OnDestroy() {
   if (import_channel_) {
     import_channel_->SetMethodCallHandler(nullptr);
     import_channel_ = nullptr;
+  }
+  if (system_ui_channel_) {
+    system_ui_channel_->SetMethodCallHandler(nullptr);
+    system_ui_channel_ = nullptr;
   }
   ::DragAcceptFiles(GetHandle(), FALSE);
   if (flutter_controller_) {

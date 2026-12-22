@@ -19,8 +19,8 @@ import 'support/ux_harness.dart';
 /// "Desktop" here is 1280 dp: wide enough for the shell to show its inline
 /// search, still narrow enough that the sidebar is hidden. The sidebar carries
 /// the engine version, which would otherwise pin every desktop golden to a
-/// build number. The 1440 dp desktop with the sidebar is captured as a review
-/// image in `reports/ux/after/`.
+/// build number. The 1440 dp desktop with the sidebar is captured locally as a
+/// review image by `tool/ux_screenshots_test.dart` (git-ignored output).
 const _sizes = <String, Size>{
   'phone': phoneSize,
   'tablet': tabletSize,

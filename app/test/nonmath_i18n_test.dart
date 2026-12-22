@@ -25,9 +25,27 @@ const _confirmText = {
     'Vom neuronalen Erkennungsmodell gelesen',
     ', ',
   ],
-  'es': ['Insertar', 'Revisar', 'Repetir', 'Leído por el reconocedor neuronal', ', '],
-  'fr': ['Insérer', 'Vérifier', 'Reprendre', 'Lu par le reconnaisseur neuronal', ', '],
-  'ru': ['Вставить', 'Проверить', 'Повторить', 'Распознано нейросетевой моделью', ', '],
+  'es': [
+    'Insertar',
+    'Revisar',
+    'Repetir',
+    'Leído por el reconocedor neuronal',
+    ', ',
+  ],
+  'fr': [
+    'Insérer',
+    'Vérifier',
+    'Reprendre',
+    'Lu par le reconnaisseur neuronal',
+    ', ',
+  ],
+  'ru': [
+    'Вставить',
+    'Проверить',
+    'Повторить',
+    'Распознано нейросетевой моделью',
+    ', ',
+  ],
 };
 
 const _metadata = {
@@ -111,26 +129,23 @@ void main() {
       }
 
       test('downloading placeholder fills both counts', () {
-        final filled = L10n(
-          Locale(code),
-        ).t('assistant.models.downloading', {'received': '3', 'total': '5'});
+        final filled = L10n(Locale(code))
+            .t('assistant.models.downloading', {'received': '3', 'total': '5'});
         expect(filled, contains('3'));
         expect(filled, contains('5'));
         expect(filled, isNot(contains('{')));
       });
 
       test('seed placeholder fills the problem', () {
-        final filled = L10n(
-          Locale(code),
-        ).t('assistant.seed.problem', {'problem': 'x + 1 = 2'});
+        final filled = L10n(Locale(code))
+            .t('assistant.seed.problem', {'problem': 'x + 1 = 2'});
         expect(filled, contains('x + 1 = 2'));
         expect(filled, isNot(contains('{')));
       });
 
       test('missing parameter keeps the placeholder token', () {
-        final filled = L10n(
-          Locale(code),
-        ).t('assistant.seed.problem', {'other': 'ignored'});
+        final filled = L10n(Locale(code))
+            .t('assistant.seed.problem', {'other': 'ignored'});
         expect(filled, contains('{problem}'));
       });
 
@@ -216,10 +231,7 @@ void main() {
     });
 
     test('english() exposes the English source text', () {
-      expect(
-        I18n.instance.english('scan.confirm.again'),
-        'Retake',
-      );
+      expect(I18n.instance.english('scan.confirm.again'), 'Retake');
       expect(I18n.instance.english('assistant.err.timeout'), isNotNull);
     });
 
@@ -359,6 +371,35 @@ void main() {
       addTearDown(() => DigitStyle.persian = false);
       expect(const L10n(Locale('fa')).n(42), '۴۲');
       expect(const L10n(Locale('en')).n(42), '42');
+    });
+  });
+
+  group('localized placeholders', () {
+    const key = 'ui.notebook_untitled';
+
+    test('a stored default name follows the active language', () {
+      final faDefault = I18n.instance.value('fa', key)!;
+      final enDefault = I18n.instance.value('en', key)!;
+      final deDefault = I18n.instance.value('de', key)!;
+      expect(
+        const L10n(Locale('en')).localizedPlaceholder(faDefault, key),
+        enDefault,
+      );
+      expect(
+        const L10n(Locale('fa')).localizedPlaceholder(enDefault, key),
+        faDefault,
+      );
+      expect(
+        const L10n(Locale('ru')).localizedPlaceholder(deDefault, key),
+        I18n.instance.value('ru', key),
+      );
+    });
+
+    test('a user title stays intact and blank uses the default', () {
+      const en = L10n(Locale('en'));
+      expect(en.localizedPlaceholder(' Algebra ', key), 'Algebra');
+      expect(en.localizedPlaceholder(null, key), 'Untitled notebook');
+      expect(en.localizedPlaceholder('   ', key), 'Untitled notebook');
     });
   });
 }

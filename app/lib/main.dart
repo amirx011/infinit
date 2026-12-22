@@ -54,6 +54,8 @@ import 'src/domains/geometry/pages/param_surface_page.dart';
 import 'src/domains/calculus/pages/partial_page.dart';
 import 'src/domains/calculus/pages/series_page.dart';
 import 'src/features/study/study_site.dart';
+import 'src/shared/ui/desktop_chrome.dart';
+import 'src/shared/ui/system_icon.dart';
 import 'src/shared/ui/theme.dart';
 import 'src/shared/ux/solve_journal.dart';
 import 'src/shared/widgets/widgets.dart';
@@ -155,63 +157,91 @@ class _InfinitAppState extends State<InfinitApp> {
           ],
           builder: (context, child) {
             final media = MediaQuery.of(context);
-            return SettingsScope(
-              settings: settings,
-              // Shortcuts live above the virtual desktop window.  The zoom
-              // toolbar is drawn outside the page tree, so an inner shortcut
-              // scope stopped working as soon as one of its buttons took focus.
-              child: CallbackShortcuts(
-                bindings: {
-                  const SingleActivator(
-                    LogicalKeyboardKey.keyK,
-                    control: true,
-                  ): () =>
-                      _home.currentState?.openSearch(),
-                  const SingleActivator(
-                    LogicalKeyboardKey.keyK,
-                    meta: true,
-                  ): () =>
-                      _home.currentState?.openSearch(),
-                  const SingleActivator(
-                    LogicalKeyboardKey.comma,
-                    control: true,
-                  ): () =>
-                      _home.currentState?.openSettings(),
-                  const SingleActivator(
-                    LogicalKeyboardKey.comma,
-                    meta: true,
-                  ): () =>
-                      _home.currentState?.openSettings(),
-                  const SingleActivator(LogicalKeyboardKey.f1): () =>
-                      _home.currentState?.openShortcuts(),
-                  const SingleActivator(
-                    LogicalKeyboardKey.keyB,
-                    control: true,
-                  ): () =>
-                      _home.currentState?.toggleSidebar(),
-                  const SingleActivator(
-                    LogicalKeyboardKey.keyB,
-                    meta: true,
-                  ): () =>
-                      _home.currentState?.toggleSidebar(),
-                },
-                child: Focus(
-                  autofocus: true,
-                  child: DesktopViewport(
-                    l10n: L10n(settings.locale),
-                    enabled: settings.desktopMode && settings.isMobile,
-                    onSearch: () => _home.currentState?.openSearch(),
-                    onSettings: () => _home.currentState?.openSettings(),
-                    child: MediaQuery(
-                      data: media.copyWith(
-                        textScaler: TextScaler.linear(settings.textScale),
-                        disableAnimations: settings.reduceMotion,
+            final dark =
+                settings.themeMode == ThemeMode.dark ||
+                (settings.themeMode == ThemeMode.system &&
+                    media.platformBrightness == Brightness.dark);
+            final chrome = OdeColors.themed(
+              palette: palette,
+              dark: dark,
+              highContrast: settings.highContrast,
+            );
+            final content = DesktopChromeSync(
+              dark: dark,
+              background: chrome.background,
+              foreground: chrome.text,
+              muted: chrome.muted,
+              child: SettingsScope(
+                settings: settings,
+                // Shortcuts live above the virtual desktop window.  The zoom
+                // toolbar is drawn outside the page tree, so an inner shortcut
+                // scope stopped working as soon as one of its buttons took
+                // focus.
+                child: CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(
+                      LogicalKeyboardKey.keyK,
+                      control: true,
+                    ): () =>
+                        _home.currentState?.openSearch(),
+                    const SingleActivator(
+                      LogicalKeyboardKey.keyK,
+                      meta: true,
+                    ): () =>
+                        _home.currentState?.openSearch(),
+                    const SingleActivator(
+                      LogicalKeyboardKey.comma,
+                      control: true,
+                    ): () =>
+                        _home.currentState?.openSettings(),
+                    const SingleActivator(
+                      LogicalKeyboardKey.comma,
+                      meta: true,
+                    ): () =>
+                        _home.currentState?.openSettings(),
+                    const SingleActivator(LogicalKeyboardKey.f1): () =>
+                        _home.currentState?.openShortcuts(),
+                    const SingleActivator(
+                      LogicalKeyboardKey.keyB,
+                      control: true,
+                    ): () =>
+                        _home.currentState?.toggleSidebar(),
+                    const SingleActivator(
+                      LogicalKeyboardKey.keyB,
+                      meta: true,
+                    ): () =>
+                        _home.currentState?.toggleSidebar(),
+                  },
+                  child: Focus(
+                    autofocus: true,
+                    child: DesktopViewport(
+                      l10n: L10n(settings.locale),
+                      enabled: settings.desktopMode && settings.isMobile,
+                      onSearch: () => _home.currentState?.openSearch(),
+                      onSettings: () => _home.currentState?.openSettings(),
+                      child: MediaQuery(
+                        data: media.copyWith(
+                          textScaler: TextScaler.linear(settings.textScale),
+                          disableAnimations: settings.reduceMotion,
+                        ),
+                        child: child ?? const SizedBox.shrink(),
                       ),
-                      child: child ?? const SizedBox.shrink(),
                     ),
                   ),
                 ),
               ),
+            );
+            if (!dark) return content;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: const SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                statusBarIconBrightness: Brightness.light,
+                statusBarBrightness: Brightness.dark,
+                systemNavigationBarColor: OdeColors.darkGutter,
+                systemNavigationBarIconBrightness: Brightness.light,
+                systemNavigationBarDividerColor: OdeColors.darkLine,
+              ),
+              child: content,
             );
           },
           home: HomeScreen(

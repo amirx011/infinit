@@ -35,6 +35,11 @@ class FlutterWindow : public Win32Window {
   // image into a path the Dart scanner can read.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       import_channel_;
+
+  // App palette -> native window caption, so the title bar matches the app
+  // instead of the Windows personalisation colour.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      system_ui_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

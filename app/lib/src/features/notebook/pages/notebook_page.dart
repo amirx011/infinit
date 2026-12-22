@@ -310,7 +310,10 @@ class _NotebookPageState extends State<NotebookPage> {
   Future<String?> _askName() async {
     final l = widget.l10n;
     final controller = TextEditingController(
-      text: _workspace.savedName ?? l.t('ui.notebook_untitled'),
+      text: l.localizedPlaceholder(
+        _workspace.savedName,
+        'ui.notebook_untitled',
+      ),
     );
     final name = await showDialog<String>(
       context: context,
@@ -350,7 +353,7 @@ class _NotebookPageState extends State<NotebookPage> {
     try {
       final saved = await store.save(
         id: asNew ? null : _workspace.savedId,
-        name: name,
+        name: l.localizedPlaceholder(name, 'ui.notebook_untitled'),
         document: _controller.document,
       );
       _workspace.markSaved(saved);
@@ -391,7 +394,12 @@ class _NotebookPageState extends State<NotebookPage> {
                         itemBuilder: (context, index) {
                           final entry = saved[index];
                           return ListTile(
-                            title: Text(entry.name),
+                            title: Text(
+                              l.localizedPlaceholder(
+                                entry.name,
+                                'ui.notebook_untitled',
+                              ),
+                            ),
                             subtitle: Text(
                               '${_dateLabel(entry.updatedAt)} · '
                               '${l.t('ui.notebook_cells', {'n': '${entry.document.cells.length}'})}',
@@ -438,7 +446,8 @@ class _NotebookPageState extends State<NotebookPage> {
   }
 
   String _exportName() {
-    final raw = (_workspace.savedName ?? widget.l10n.t('ui.notebook_untitled'))
+    final raw = widget.l10n
+        .localizedPlaceholder(_workspace.savedName, 'ui.notebook_untitled')
         .trim();
     final cleaned = raw.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
     return cleaned.isEmpty ? 'notebook' : cleaned;
@@ -800,7 +809,10 @@ class _NotebookPageState extends State<NotebookPage> {
                 child: PageTitle(
                   icon: Icons.menu_book_outlined,
                   title: l.t('ui.notebook'),
-                  subtitle: _workspace.savedName ?? l.t('ui.notebook_untitled'),
+                  subtitle: l.localizedPlaceholder(
+                    _workspace.savedName,
+                    'ui.notebook_untitled',
+                  ),
                 ),
               ),
             ),

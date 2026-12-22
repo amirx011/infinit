@@ -176,27 +176,40 @@ class OdeColors extends ThemeExtension<OdeColors> {
 
   final Color glow;
 
+  /// Cursor-style charcoal palette used for the dark theme. Keeping these as
+  /// semantic tokens lets widgets opt into the same surface hierarchy without
+  /// scattering colour literals across feature modules.
+  static const darkCanvas = Color(0xFF181818);
+  static const darkGutter = Color(0xFF141414);
+  static const darkSurfaceLow = Color(0xFF1C1C1C);
+  static const darkSurface = Color(0xFF1F1F1F);
+  static const darkSurfaceHigh = Color(0xFF252526);
+  static const darkSurfaceHighest = Color(0xFF2D2D2E);
+  static const darkLine = Color(0xFF2B2B2B);
+  static const darkInk = Color(0xFFECECEC);
+  static const darkMuted = Color(0xFF9A9A9A);
+
   static const dark = OdeColors(
-    background: Color(0xFF070B12),
-    backgroundAlt: Color(0xFF0A111C),
-    card: Color(0xFF0E1624),
-    cardAlt: Color(0xFF141F31),
-    line: Color(0xFF24324A),
-    text: Color(0xFFF2F6FF),
-    muted: Color(0xFF96A6C0),
+    background: darkCanvas,
+    backgroundAlt: darkGutter,
+    card: darkSurface,
+    cardAlt: darkSurfaceHigh,
+    line: darkLine,
+    text: darkInk,
+    muted: darkMuted,
     accent: Color(0xFF4F8DF7),
-    accentSoft: Color(0xFF102447),
+    accentSoft: Color(0xFF202A3C),
     accentAlt: Color(0xFF8B8CF9),
-    accentAltSoft: Color(0xFF1A1D43),
+    accentAltSoft: Color(0xFF262840),
     warning: Color(0xFFF2B45C),
     warningSoft: Color(0xFF2A2318),
     success: Color(0xFF34D399),
     successSoft: Color(0xFF102A22),
     info: Color(0xFF22D3EE),
-    infoSoft: Color(0xFF0B2530),
+    infoSoft: Color(0xFF10252B),
     creative: Color(0xFFF472B6),
     creativeSoft: Color(0xFF2A1626),
-    glow: Color(0xFF1E3A8A),
+    glow: Color(0xFF2A2A2A),
   );
 
   static const light = OdeColors(
@@ -240,17 +253,17 @@ class OdeColors extends ThemeExtension<OdeColors> {
         Color.alphaBlend(accent.withValues(alpha: amount), color);
 
     final background = highContrast
-        ? (dark ? const Color(0xFF04070E) : const Color(0xFFF8FAFE))
-        : tint(base.background, dark ? 0.022 : 0.010);
+        ? (dark ? const Color(0xFF101010) : const Color(0xFFF8FAFE))
+        : (dark ? base.background : tint(base.background, 0.010));
     final backgroundAlt = highContrast
-        ? (dark ? const Color(0xFF070D18) : const Color(0xFFEEF3FB))
-        : tint(base.backgroundAlt, dark ? 0.018 : 0.008);
+        ? (dark ? const Color(0xFF0C0C0C) : const Color(0xFFEEF3FB))
+        : (dark ? base.backgroundAlt : tint(base.backgroundAlt, 0.008));
     final card = highContrast
-        ? (dark ? const Color(0xFF0B1322) : Colors.white)
-        : tint(base.card, dark ? 0.010 : 0.004);
+        ? (dark ? const Color(0xFF191919) : Colors.white)
+        : (dark ? base.card : tint(base.card, 0.004));
     final cardAlt = highContrast
-        ? (dark ? const Color(0xFF111C31) : const Color(0xFFF7FAFF))
-        : tint(base.cardAlt, dark ? 0.016 : 0.006);
+        ? (dark ? const Color(0xFF222223) : const Color(0xFFF7FAFF))
+        : (dark ? base.cardAlt : tint(base.cardAlt, 0.006));
 
     return base.copyWith(
       background: background,
@@ -258,13 +271,13 @@ class OdeColors extends ThemeExtension<OdeColors> {
       card: card,
       cardAlt: cardAlt,
       line: highContrast
-          ? (dark ? const Color(0xFF42567A) : const Color(0xFFB7C5DC))
-          : tint(base.line, dark ? 0.05 : 0.02),
+          ? (dark ? const Color(0xFF454545) : const Color(0xFFB7C5DC))
+          : (dark ? base.line : tint(base.line, 0.02)),
       text: highContrast
-          ? (dark ? Colors.white : const Color(0xFF050A14))
+          ? (dark ? const Color(0xFFF5F5F5) : const Color(0xFF050A14))
           : base.text,
       muted: highContrast
-          ? (dark ? const Color(0xFFC7D3E8) : const Color(0xFF3B4964))
+          ? (dark ? const Color(0xFFC8C8C8) : const Color(0xFF3B4964))
           : base.muted,
       accent: accent,
       accentSoft: Color.alphaBlend(
@@ -389,10 +402,18 @@ ThemeData buildOdeTheme({
         onPrimary: dark ? const Color(0xFF06101F) : Colors.white,
         secondary: c.accentAlt,
         onSecondary: dark ? const Color(0xFF0B1024) : Colors.white,
-        surface: c.card,
+        surface: dark ? c.background : c.card,
         onSurface: c.text,
+        onSurfaceVariant: dark ? c.muted : null,
+        surfaceContainerLowest: dark ? c.backgroundAlt : null,
+        surfaceContainerLow: dark ? OdeColors.darkSurfaceLow : null,
+        surfaceContainer: dark ? c.card : null,
+        surfaceContainerHigh: dark ? c.cardAlt : null,
+        surfaceContainerHighest: dark
+            ? OdeColors.darkSurfaceHighest
+            : null,
         outline: c.line,
-        outlineVariant: c.line.withValues(alpha: 0.65),
+        outlineVariant: dark ? c.line : c.line.withValues(alpha: 0.65),
         error: dark ? const Color(0xFFF08A80) : const Color(0xFFB3261E),
       );
 
@@ -445,7 +466,7 @@ ThemeData buildOdeTheme({
 
   final controlRadius = BorderRadius.circular(compact ? 12 : 14);
 
-  return base.copyWith(
+  final theme = base.copyWith(
     extensions: [c],
     textTheme: textTheme.copyWith(
       headlineSmall: role(
@@ -678,26 +699,60 @@ ThemeData buildOdeTheme({
       selectionHandleColor: c.accent,
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: c.card,
+      backgroundColor: dark ? c.cardAlt : c.card,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: c.card,
-      modalBackgroundColor: c.card,
+      backgroundColor: dark ? c.cardAlt : c.card,
+      modalBackgroundColor: dark ? c.cardAlt : c.card,
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
     ),
   );
+
+  if (!dark) return theme;
+
+  return theme.copyWith(
+    appBarTheme: AppBarThemeData(
+      backgroundColor: c.background,
+      foregroundColor: c.text,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: c.backgroundAlt,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: c.accentSoft,
+    ),
+    bottomNavigationBarTheme: BottomNavigationBarThemeData(
+      backgroundColor: c.backgroundAlt,
+      selectedItemColor: c.accent,
+      unselectedItemColor: c.muted,
+    ),
+    drawerTheme: DrawerThemeData(
+      backgroundColor: c.backgroundAlt,
+      surfaceTintColor: Colors.transparent,
+    ),
+    cardTheme: CardThemeData(
+      color: c.card,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
+  );
 }
 
-BoxDecoration pageBackground(OdeColors c) => BoxDecoration(
-  gradient: LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [c.backgroundAlt, c.background, c.background],
-    stops: const [0, 0.5, 1],
-  ),
-);
+BoxDecoration pageBackground(OdeColors c) => c.background.computeLuminance() <
+        0.2
+    ? BoxDecoration(color: c.background)
+    : BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [c.backgroundAlt, c.background, c.background],
+          stops: const [0, 0.5, 1],
+        ),
+      );
