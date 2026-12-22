@@ -119,7 +119,7 @@ class StudyMatch {
   }
 }
 
-/// Searchable index over the 55 articles in `assets/study/study_site.html`.
+/// Searchable index over the 65 articles in `assets/study/study_site.html`.
 class StudyLibrary {
   StudyLibrary(Iterable<StudyArticle> articles)
     : articles = List.unmodifiable(articles),

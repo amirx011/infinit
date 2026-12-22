@@ -3,7 +3,7 @@
 #
 # The source is private; this repo only sees the staged artifact. The check
 # proves the artifact is the real library (not the public-build placeholder),
-# is big enough to hold 55 articles, and references no external host except the
+# is big enough to hold 65 articles, and references no external host except the
 # standard MathML/SVG namespaces and React's offline error-decoder string.
 set -euo pipefail
 
@@ -46,8 +46,8 @@ if ! grep -q 'id="root"' "$ASSET"; then
   echo "error: study library has no #root element" >&2
   exit 1
 fi
-if ! grep -q 'Fifty-five self-contained' "$ASSET"; then
-  echo "error: study library is missing the 55-article description" >&2
+if ! grep -q 'Sixty-five self-contained' "$ASSET"; then
+  echo "error: study library is missing the 65-article description" >&2
   exit 1
 fi
 

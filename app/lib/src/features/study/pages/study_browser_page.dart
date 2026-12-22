@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../shared/i18n/l10n.dart';
+import '../../../shared/ui/theme.dart';
 import '../study_site.dart';
 
 typedef StudySiteSessionFactory = Future<StudySiteSession> Function({
@@ -82,7 +85,7 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(
-          widget.darkMode ? const Color(0xFF111318) : const Color(0xFFF6F3EC),
+          widget.darkMode ? OdeColors.darkCanvas : const Color(0xFFF6F3EC),
         )
         ..setNavigationDelegate(
           NavigationDelegate(
@@ -133,14 +136,46 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
     }
   }
 
+  /// Matches the bundled reader's dark tokens to the app's charcoal palette.
+  /// The site is generated from a separate repository, so the WebView applies
+  /// the surface overrides at runtime instead of rewriting the staged asset.
+  static const _charcoalCss = r'''
+html[data-theme="dark"] {
+  --paper: #181818;
+  --paper-2: #141414;
+  --surface: #1F1F1F;
+  --surface-2: #252526;
+  --ink: #ECECEC;
+  --ink-2: #C9C9C9;
+  --muted: #9A9A9A;
+  --line: #2B2B2B;
+  --line-strong: #3A3A3A;
+  --accent-soft: #262A30;
+  --warm-soft: #2A2420;
+  --demo-grid: #3A3A3A;
+  --demo-muted: #9A9A9A;
+}
+''';
+
   Future<void> _syncTheme(bool dark) async {
     final controller = _controller;
     if (controller == null) return;
     final theme = dark ? 'dark' : 'light';
+    final css = jsonEncode(_charcoalCss);
     try {
       await controller.runJavaScript(
         "if (window.__infinitSetTheme) { window.__infinitSetTheme('$theme'); } "
-        "else { document.documentElement.setAttribute('data-theme', '$theme'); }",
+        "else { document.documentElement.setAttribute('data-theme', '$theme'); } "
+        "(function (css) {"
+        "  var id = 'infinit-charcoal';"
+        "  var el = document.getElementById(id);"
+        "  if (!el) {"
+        "    el = document.createElement('style');"
+        "    el.id = id;"
+        "    if (document.head) document.head.appendChild(el);"
+        "  }"
+        "  el.textContent = css;"
+        "})($css);",
       );
     } catch (_) {}
   }

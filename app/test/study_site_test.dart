@@ -75,6 +75,16 @@ void main() {
     'fourier_pde',
     'nonlinear',
     'laplace_more',
+    'linalg_complex_hermitian',
+    'linalg_schur_polar',
+    'linalg_generalized_eigen',
+    'linalg_jordan',
+    'linalg_preconditioning',
+    'linalg_krylov',
+    'linalg_low_rank',
+    'linalg_regularization',
+    'linalg_matrix_equations',
+    'linalg_matrix_functions',
   ];
 
   final siteFile = File('assets/study/study_site.html');

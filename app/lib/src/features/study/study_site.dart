@@ -45,7 +45,7 @@ class StudySiteLauncher {
   static const String _stampName = '.study_site.stamp';
   static const MethodChannel _channel = MethodChannel('ir.infinit/settings');
 
-  /// Anything smaller cannot be the generated library with 55 articles; the
+  /// Anything smaller cannot be the generated library with 65 articles; the
   /// placeholder is a few kilobytes and the real file is well over a megabyte.
   static const int minimumStudyBytes = 900 * 1024;
 

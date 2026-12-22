@@ -214,7 +214,7 @@ Problem → Root Cause → Fix / Guardrail.
   `study_site.html` was only a WebView asset, and general questions were
   routed to fast chat with no own-knowledge instruction.
 - **Fix / Guardrail:** `StudyLibrary` parses `window.STUDY_DATA` from the
-  bundled `study_site.html` and indexes 55 articles; `StudyMatch.excerpt`
+  bundled `study_site.html` and indexes 65 articles; `StudyMatch.excerpt`
   keeps TeX annotations and clips the grounded excerpt. `AssistantHarness`
   retrieves deterministically for `studyExplain`, attaches a `study_library`
   `[reference]` or turns a miss into `ownKnowledge` with a `model_knowledge`
