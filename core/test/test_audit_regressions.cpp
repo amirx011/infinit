@@ -775,6 +775,305 @@ int main() {
                "P1-5 Poisson SOR uses the optimal relaxation parameter");
     }
 
+    // ---------------------------------------------------------------- Pass-3 P0/P1
+    {
+        // P0-3.1: Bessel nu = 5 (indicial difference m = 10 >= terms) must not
+        // read past the coefficient buffer; short truncations must verify too.
+        Result bessel5 = topic("series_frobenius", {{"x0", 0}, {"terms", 8}},
+                               {{"p", "1/x"}, {"q", "1 - 25/x^2"}});
+        expect(bessel5.ok && bessel5.verified && allChecksOk(bessel5),
+               "P0-3.1 Bessel nu = 5 Frobenius series verifies");
+        expect(functionsText(bessel5).find("1/x^5") != std::string::npos,
+               "P0-3.1 Bessel nu = 5 returns the r = -5 series");
+        Result shortSeries = topic("series_frobenius", {{"terms", 4}},
+                                   {{"p", "1/x"}, {"q", "1 - 25/x^2"}});
+        expect(shortSeries.ok && shortSeries.verified &&
+                   allChecksOk(shortSeries),
+               "P0-3.1 short Frobenius truncation verifies");
+
+        // P0-3.2: fractional lambda survives in both Volterra branches.
+        Result vol = topic("volterra", {{"lambda", 0.5}},
+                           {{"kind", "integral"}, {"kernel", "t"},
+                            {"f", "1"}});
+        bool volOk = false;
+        const double volVal =
+            vol.solution ? evalReal(vol.solution, {{"t", 0.4}}, &volOk) : 0.0;
+        expect(vol.ok && vol.verified && allChecksOk(vol) && volOk &&
+                   std::fabs(volVal -
+                             std::cosh(std::sqrt(0.5) * 0.4)) < 1e-8,
+               "P0-3.2 Volterra integral equation keeps lambda = 0.5");
+        Result volId = topic("volterra", {{"lambda", 1.5}, {"y0", 1}},
+                             {{"kernel", "1"}, {"f", "0"}});
+        bool volIdOk = false;
+        const double volIdVal =
+            volId.solution
+                ? evalReal(volId.solution, {{"t", 0.4}}, &volIdOk)
+                : 0.0;
+        expect(volId.ok && volId.verified && allChecksOk(volId) &&
+                   volIdOk &&
+                   std::fabs(volIdVal -
+                             std::cosh(std::sqrt(1.5) * 0.4)) < 1e-8,
+               "P0-3.2 Volterra integro-differential equation keeps lambda = 1.5");
+
+        // P0-3.3: Fourier table matchers do not manufacture bogus transforms.
+        Result xSin = topic("fourier_symbolic", {}, {{"f", "x*sin(x)"}});
+        expect(!xSin.ok && xSin.errorCode == "unsupported_form",
+               "P0-3.3 x*sin(x) is not treated as sin(x)/x");
+        Result lorentz =
+            topic("fourier_symbolic", {}, {{"f", "x/(x^2+1)"}});
+        expect(!lorentz.ok ||
+                   (lorentz.solution && !dependsOn(lorentz.solution, "x")),
+               "P0-3.3 x/(x^2+1) does not leak x into the frequency domain");
+        Result amp = topic("fourier_symbolic", {},
+                           {{"f", "5*u(x+1)-5*u(x-1)"}});
+        expect(amp.ok && amp.verified && allChecksOk(amp) &&
+                   solText(amp).find("10*sin(w)/w") != std::string::npos,
+               "P0-3.3 rect step amplitude 5 is preserved");
+        Result shiftedSinc =
+            topic("fourier_symbolic", {}, {{"f", "sinc(x-1)"}});
+        expect(shiftedSinc.ok && shiftedSinc.verified &&
+                   solText(shiftedSinc).find("exp(-i*w)") != std::string::npos,
+               "P0-3.3 shifted sinc has the standard phase sign");
+        Result flippedSinc = topic("fourier_symbolic", {{"sign", 1}},
+                                   {{"f", "sinc(x-1)"}});
+        expect(flippedSinc.ok && flippedSinc.verified &&
+                   solText(flippedSinc).find("exp(i*w)") != std::string::npos,
+               "P0-3.3 sign +1 flips the sinc phase exactly once");
+        Result sinc2 = topic("fourier_symbolic", {}, {{"f", "sinc(2*x)"}});
+        expect(sinc2.ok && sinc2.verified,
+               "P0-3.3 unshifted sinc(2*x) still transforms");
+
+        // P0-3.4: dropped Gaussian prefactor from completing the square.
+        Result heat = topic("pde_heat_kernel", {{"x", 1}, {"t", 0}},
+                            {{"f", "exp(-x^2+2*x)"}});
+        bool heatOk = false;
+        const double heatVal =
+            heat.solution
+                ? evalReal(heat.solution, {{"x", 1.0}, {"t", 0.0}}, &heatOk)
+                : 0.0;
+        expect(heat.ok && heat.verified && allChecksOk(heat) && heatOk &&
+                   std::fabs(heatVal - std::exp(1.0)) < 1e-6,
+               "P0-3.4 heat kernel keeps exp(-x^2+2*x) completing-the-square amplitude");
+
+        // P0-3.5: polar source scaling and nonzero boundary data.
+        Result polar = solvePDE(
+            "-u_rr - (1/r)*u_r - (1/r^2)*u_thetatheta = 4, u(1,theta)=0");
+        bool polarOk = false;
+        const double polarVal =
+            polar.value ? evalReal(polar.value, {}, &polarOk) : 0.0;
+        expect(polar.ok && polar.verified && allChecksOk(polar) && polarOk &&
+                   std::fabs(polarVal - 0.84) < 5e-3,
+               "P0-3.5 polar -Delta u = 4 solves with the right sign");
+        Result polarScaled = solvePDE(
+            "r^2*u_rr + r*u_r + u_thetatheta = -4*r^2, u(1,theta)=0");
+        bool scaledOk = false;
+        const double scaledVal =
+            polarScaled.value
+                ? evalReal(polarScaled.value, {}, &scaledOk)
+                : 0.0;
+        expect(polarScaled.ok && polarScaled.verified &&
+                   allChecksOk(polarScaled) && scaledOk &&
+                   std::fabs(scaledVal - 0.84) < 5e-3,
+               "P0-3.5 polar rhsSource is divided by the u_rr coefficient");
+        Result polarBc = solvePDE(
+            "-u_rr - (1/r)*u_r - (1/r^2)*u_thetatheta = 4, u(1,theta)=1");
+        expect(!polarBc.ok && polarBc.errorCode == "unsupported_pde_bc",
+               "P0-3.5 polar Poisson rejects nonzero boundary data");
+        Result helmBc = solvePDE(
+            "-u_rr - (1/r)*u_r - (1/r^2)*u_thetatheta = 4*u, u(1,theta)=1");
+        expect(!helmBc.ok && helmBc.errorCode == "unsupported_pde_bc",
+               "P0-3.5 polar Helmholtz rejects nonzero boundary data");
+        Result laplaceBc = solvePDE(
+            "-u_rr - (1/r)*u_r - (1/r^2)*u_thetatheta = 0, u(1,theta)=1");
+        expect(laplaceBc.ok && laplaceBc.verified &&
+                   allChecksOk(laplaceBc) && solText(laplaceBc) == "1",
+               "P0-3.5 polar Laplace still accepts nonzero boundary data");
+
+        // P0-3.6: numeric verification fallback in d_operator/lie_symmetry.
+        Result lie = topic("lie_symmetry", {}, {{"ode", "y' = y/x"}});
+        expect(lie.ok && lie.verified && allChecksOk(lie) &&
+                   solText(lie).find("ln") != std::string::npos,
+               "P0-3.6 Lie symmetry y' = y/x verifies and solves");
+        Result dop = topic("d_operator", {},
+                           {{"operator", "D^2+1"}, {"f", "sin(x)"}});
+        expect(dop.ok && dop.verified && allChecksOk(dop) &&
+                   solText(dop).find("cos") != std::string::npos,
+               "P0-3.6 d_operator numeric fallback accepts arbitrary constants");
+
+        // P0-3.7: epidemic numeric value at the requested time.
+        Result sir = topic("sir", {{"beta", 0.4}, {"gamma", 0.1},
+                                   {"N", 1000}, {"I0", 10}, {"t", 20}});
+        expect(sir.ok && sir.verified && allChecksOk(sir) &&
+                   sir.hasNumeric &&
+                   std::fabs(sir.numericValue - 404.7080755) < 1e-2,
+               "P0-3.7 SIR reports I(20), not the distant final I(T)");
+        Result sirNeg = topic("sir", {{"beta", 0.4}, {"gamma", 0.1},
+                                      {"N", 1000}, {"I0", 10}, {"t", 20},
+                                      {"R0init", -1}});
+        expect(!sirNeg.ok && sirNeg.errorCode == "bad_arguments",
+               "P0-3.7 epidemic rejects negative R0init");
+        Result seir = topic("seir", {{"beta", 0.4}, {"gamma", 0.1},
+                                     {"sigma", 0.25}, {"N", 1000},
+                                     {"I0", 10}, {"t", 5}});
+        expect(seir.ok && seir.verified && allChecksOk(seir) &&
+                   std::fabs(seir.numericValue - 13.19515011) < 1e-2,
+               "P0-3.7 SEIR numeric value is I(t), not E(t)");
+
+        // P0-3.8: implicit family verification evaluates the ODE itself.
+        Result family =
+            topic("ode_family", {},
+                  {{"family", "x^2 + y^2 = c1*x + c2"}});
+        expect(family.ok && family.verified && allChecksOk(family) &&
+                   functionsText(family).find("differential equation") !=
+                       std::string::npos,
+               "P0-3.8 implicit family verification passes");
+
+        // P0-3.9: complex eigen systems with real eigenvalues / zero trace.
+        Result cx3 = topic(
+            "system_complex_eigen", {},
+            {{"matrix", "[[0,-1,0],[1,0,0],[0,0,2]]"}});
+        expect(cx3.ok && cx3.verified && allChecksOk(cx3) &&
+                   functionsText(cx3).find("lambda = 2") != std::string::npos &&
+                   functionsText(cx3).find("0 +/- 1 i") != std::string::npos,
+               "P0-3.9 3x3 real + complex pair eigen system verifies");
+        Result cx4 = topic(
+            "system_complex_eigen", {},
+            {{"matrix",
+              "[[1,-1,0,0],[1,1,0,0],[0,0,-1,-1],[0,0,1,-1]]"}});
+        expect(cx4.ok && cx4.verified && allChecksOk(cx4),
+               "P0-3.9 zero-trace 4x4 complex eigen system verifies");
+
+        // Pass-3 P1.1: DOP853 stiff failure falls back to Radau in auto mode.
+        Result stiff = topic("ode_numeric",
+                             {{"x0", 0}, {"y0", 1}, {"xend", 1},
+                              {"rtol", 1e-12}, {"atol", 1e-14},
+                              {"dense", 0}},
+                             {{"f", "-1e8*y"}, {"method", "auto"}});
+        expect(stiff.ok && stiff.verified && allChecksOk(stiff) &&
+                   stiff.method == "radau" &&
+                   std::fabs(stiff.numericValue) < 1e-6,
+               "Pass-3 P1.1 DOP853 stiff failure falls back to Radau");
+
+        // Pass-3 P1.2: general n x n DAE and true method label.
+        Result dae = topic(
+            "ode_dae", {{"x0", 0}, {"xend", 1}, {"dense", 20}},
+            {{"mass", "1,0,0;0,0,0;0,0,0"},
+             {"f", "-y; y2 + y3 - 1; y2 - y3"},
+             {"y0", "1,0,0"}});
+        expect(dae.ok && dae.verified && allChecksOk(dae) &&
+                   dae.numericNote.find("BDF1-5") != std::string::npos &&
+                   solText(dae).find("z(1) = 0.5") != std::string::npos &&
+                   solText(dae).find("y3(1) = 0.5") != std::string::npos,
+               "Pass-3 P1.2 3x3 DAE solves and reports adaptive BDF1-5");
+        Result daeRadau = topic(
+            "ode_dae", {{"x0", 0}, {"xend", 1}, {"dense", 20}},
+            {{"mass", "1,0;0,0"},
+             {"f", "-y; z - exp(-x)"},
+             {"y0", "1,1"},
+             {"method", "radau"}});
+        expect(daeRadau.ok && daeRadau.verified && allChecksOk(daeRadau) &&
+                   daeRadau.numericNote.find("Radau IIA") !=
+                       std::string::npos &&
+                   daeRadau.numericNote.find("BDF2") == std::string::npos,
+               "Pass-3 P1.2 DAE reports adaptive Radau IIA when selected");
+
+        // Pass-3 P1.3: bifurcation pitchfork guard/samples and Dulac sampling.
+        Result degenerateBif =
+            topic("bifurcation_analysis", {{"pmin", -2}, {"pmax", 2}},
+                  {{"f", "p + p*x + x^3"}, {"param", "p"}});
+        expect(degenerateBif.ok &&
+                   solText(degenerateBif).find("pitchfork") ==
+                       std::string::npos,
+               "Pass-3 P1.3 non-pitchfork has f_p != 0 and is not classified");
+        Result bif =
+            topic("bifurcation_analysis",
+                  {{"pmin", -2}, {"pmax", 2}, {"samples", 5}},
+                  {{"f", "p*x - x^3"}, {"param", "p"}});
+        auto countOccurrences = [](const std::string& hay,
+                                   const std::string& needle) {
+            int count = 0;
+            for (size_t pos = 0;
+                 (pos = hay.find(needle, pos)) != std::string::npos;
+                 pos += needle.size())
+                ++count;
+            return count;
+        };
+        expect(bif.ok &&
+                   solText(bif).find("pitchfork") != std::string::npos &&
+                   countOccurrences(functionsText(bif), "  p = ") == 6,
+               "Pass-3 P1.3 continuation honors the samples parameter");
+        Result dulac =
+            topic("bendixson_dulac",
+                  {{"xmin", 0}, {"xmax", 3}, {"ymin", 0}, {"ymax", 3}},
+                  {{"f", "y"}, {"g", "x"}, {"B", "1/(x*y)"}});
+        expect(dulac.ok && dulac.verified && allChecksOk(dulac) &&
+                   solText(dulac).find("strictly negative") !=
+                       std::string::npos,
+               "Pass-3 P1.3 Bendixson-Dulac samples interior cell centers");
+
+        // Pass-3 P1.4: one-period periodic extension in laplace_periodic.
+        Result periodic =
+            topic("laplace_periodic", {{"T", 1}}, {{"f", "t"}});
+        expect(periodic.ok && periodic.verified && allChecksOk(periodic) &&
+                   solText(periodic).find("exp(-s)") != std::string::npos,
+               "Pass-3 P1.4 one-period sawtooth Laplace transform solves");
+
+        // Pass-3 P1.5: harvesting collapse check uses a long horizon.
+        Result harvest = topic("logistic_harvesting",
+                               {{"r", 1}, {"K", 100}, {"P0", 50},
+                                {"H", 30}, {"t", 1}});
+        bool collapseCheck = false;
+        for (const auto& c : harvest.checks) {
+            const bool matches =
+                c.nameKey.rfind("the population collapses", 0) == 0 ||
+                c.name.rfind("the population collapses", 0) == 0;
+            if (matches && c.ok &&
+                c.detail.find("P(20)") != std::string::npos)
+                collapseCheck = true;
+        }
+        expect(harvest.ok && harvest.verified && allChecksOk(harvest) &&
+                   collapseCheck,
+               "Pass-3 P1.5 harvesting above MSY checks extinction on the long horizon");
+
+        // Pass-3 P1.6: Green's function output and coarse-grid collocation.
+        Result greens = topic("bvp_greens_function", {{"a", 0}, {"b", 1}},
+                              {{"eq", "-y'' = 1"}});
+        expect(greens.ok && greens.verified && allChecksOk(greens) &&
+                   greens.solution && plain(greens.solution) != "0" &&
+                   plain(greens.solution).find("u(") != std::string::npos,
+               "Pass-3 P1.6 bvp_greens_function reports the piecewise Green's function");
+        Result colloc = topic(
+            "bvp_collocation",
+            {{"a", 0}, {"b", 1}, {"ya", 0}, {"yb", 1}, {"N", 4}},
+            {{"equation", "y'' = 6*x"}});
+        expect(colloc.ok && colloc.verified && allChecksOk(colloc) &&
+                   hasCheckWithPrefix(
+                       colloc, "check.the_observed_order_is_close_to_four"),
+               "Pass-3 P1.6 coarse-grid collocation retains fourth-order checks");
+
+        // Pass-3 P1.7: defective flag for repeated complex roots.
+        Result repDef = topic(
+            "system_repeated", {},
+            {{"matrix", "1,-1,1,0;1,1,0,1;0,0,1,-1;0,0,1,1"}});
+        bool defectiveNote = false;
+        for (const auto& c : repDef.checks)
+            if (c.detailKey ==
+                "step.note.a_defective_matrix_needs_generalized_eigenvectors")
+                defectiveNote = true;
+        expect(repDef.ok && repDef.verified && allChecksOk(repDef) &&
+                   defectiveNote &&
+                   functionsText(repDef).find("geometric 1 (real pair)") !=
+                       std::string::npos,
+               "Pass-3 P1.7 defective repeated complex root is flagged");
+        Result repGood = topic(
+            "system_repeated", {},
+            {{"matrix", "1,-1,0,0;1,1,0,0;0,0,1,-1;0,0,1,1"}});
+        expect(repGood.ok && repGood.verified && allChecksOk(repGood) &&
+                   functionsText(repGood).find("geometric 2 (real pair)") !=
+                       std::string::npos,
+               "Pass-3 P1.7 diagonalizable repeated complex root is not flagged");
+    }
+
     if (failures == 0) {
         std::cout << "All audit regression tests passed.\n";
         return 0;
