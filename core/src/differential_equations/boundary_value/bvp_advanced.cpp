@@ -989,11 +989,19 @@ Result bvpCollocation(const TopicRequest& req) {
     const double hOut = (d.b - d.a) / (nOut - 1);
     double residual = 0.0;
     double rhsScale = 1.0;
-    for (int i = 1; i + 1 < nOut; ++i) {
+    // Fourth-order central differences for y' and y'' so an accurate
+    // fourth-order Lobatto IIIa solution is not penalized by O(h^2)
+    // truncation error on coarse grids (N = 4..8).
+    for (int i = 2; i + 2 < nOut; ++i) {
         const double ypp =
-            (medium.y[i + 1] - 2.0 * medium.y[i] + medium.y[i - 1]) /
-            (hOut * hOut);
-        const double yp = (medium.y[i + 1] - medium.y[i - 1]) / (2.0 * hOut);
+            (-medium.y[i - 2] + 16.0 * medium.y[i - 1] -
+             30.0 * medium.y[i] + 16.0 * medium.y[i + 1] -
+             medium.y[i + 2]) /
+            (12.0 * hOut * hOut);
+        const double yp =
+            (medium.y[i - 2] - 8.0 * medium.y[i - 1] +
+             8.0 * medium.y[i + 1] - medium.y[i + 2]) /
+            (12.0 * hOut);
         double rhsVal = 0.0;
         if (!numeric::symbolicRhsResidual(d.rhs, "x", d.dep, 2, medium.x[i],
                                           {medium.y[i], yp}, rhsVal)) {
@@ -2098,7 +2106,18 @@ Result bvpSymbolic(const TopicRequest& req) {
         r.functions.push_back("Green's function (x >= s): G(x,s) = " +
                               toPlain(greenRight));
     }
-    r.solution = solved;
+    if (wantGreens && hasGreen) {
+        // Report the piecewise Green's function itself (not the homogeneous
+        // BVP solution, which can be identically zero).
+        Ex stepLeft =
+            Fn("u", {Add(sSym, Mul(Num(-1), Sym("x")))});
+        Ex stepRight =
+            Fn("u", {Add(Sym("x"), Mul(Num(-1), sSym))});
+        r.solution = simplify(Add(Mul(greenLeft, stepLeft),
+                                  Mul(greenRight, stepRight)));
+    } else {
+        r.solution = solved;
+    }
     r.closedForm = true;
     r.numericOnly = false;
     r.isExplicit = true;
