@@ -1336,8 +1336,27 @@ OdeTrajectory integrateOde(const RhsFn& f, double t0, const std::vector<double>&
         std::vector<std::vector<double>> ys{y};
         std::vector<DenseStep> segments;
         EventState evState;
-        runDop853(f, t0, y0, tEnd, opt, events, tr, ts, ys, segments, evState,
-                  t, y);
+        const int rejectedBefore = tr.rejected;
+        const bool dopOk =
+            runDop853(f, t0, y0, tEnd, opt, events, tr, ts, ys, segments,
+                      evState, t, y);
+        if (!dopOk && autoMode &&
+            (tr.errorCode == "step_size_underflow" ||
+             tr.rejected - rejectedBefore >= 6)) {
+            // A stiff problem can defeat the explicit 8th-order method even
+            // at tight tolerances; resume from the last accepted state with
+            // the implicit Radau solver.
+            tr.errorCode.clear();
+            tr.errorDetail.clear();
+            tr.ok = false;
+            tr.stiff = true;
+            tr.method = "radau";
+            // The explicit attempt already spent the shared step budget on
+            // rejected/undersized steps; the implicit restart gets its own.
+            tr.steps = 0;
+            runRadau(std::vector<std::vector<double>>{}, f, t, y, tEnd, opt,
+                     events, tr, ts, ys, segments, evState, t, y);
+        }
         if (tr.errorCode.empty()) tr.ok = true;
         tr.t = ts;
         tr.y = ys;
