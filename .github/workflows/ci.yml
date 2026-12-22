@@ -17,7 +17,9 @@ jobs:
         run: cmake -S core -B core/build -DODE_BUILD_TESTS=ON -DODE_BUILD_STATIC=ON
 
       - name: Build
-        run: cmake --build core/build --parallel
+        # A bare --parallel hands GNU Make -j with no limit; on a large tree
+        # that spawns every compile at once and the hosted runner shuts down.
+        run: cmake --build core/build --parallel "$(nproc)"
 
       - name: Test
         run: ctest --test-dir core/build --output-on-failure
@@ -25,7 +27,7 @@ jobs:
       - name: Build and test the scanner
         run: |
           cmake -S scanner -B scanner/build
-          cmake --build scanner/build --parallel
+          cmake --build scanner/build --parallel "$(nproc)"
           ctest --test-dir scanner/build --output-on-failure
 
   python:
@@ -47,7 +49,7 @@ jobs:
       - name: Build native core
         run: |
           cmake -S core -B core/build -DODE_BUILD_TESTS=OFF -DODE_BUILD_STATIC=ON
-          cmake --build core/build --parallel
+          cmake --build core/build --parallel "$(nproc)"
 
       - name: Oracle tests
         working-directory: python
@@ -115,7 +117,7 @@ jobs:
       - name: Build native core for FFI tests
         run: |
           cmake -S core -B core/build -DODE_BUILD_TESTS=OFF -DODE_BUILD_STATIC=ON
-          cmake --build core/build --parallel
+          cmake --build core/build --parallel "$(nproc)"
 
       - name: Test
         working-directory: app
