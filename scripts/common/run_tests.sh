@@ -51,7 +51,8 @@ python3 "$ROOT/python/bughunt/classify_ode.py"
 echo
 echo "== LaTeX → expression converter round-trip =="
 # The default corpus (39 hand-written expressions plus 300 random trees) is the
-# one reports/converter.md records; a smaller run would overwrite it.
+# one recorded in the local, git-ignored reports/converter.md; a smaller run
+# would overwrite it.
 python3 "$ROOT/python/tests/compare_latex.py" --random 300
 
 echo
@@ -73,8 +74,9 @@ if [[ -x "$FLUTTER_BIN/flutter" ]]; then
   # Warnings and errors are still fatal, which is the guard AN-002 asked for.
   (cd "$ROOT/app" && flutter analyze --no-pub --no-fatal-infos && flutter test --no-pub)
 
-  # The two harnesses below write into reports/, so they are opt-in: a normal
-  # run must not rewrite the reviewed screenshots or the measured numbers.
+  # The two harnesses below write into the git-ignored reports/, so they are
+  # opt-in: a normal run must not rewrite the reviewed screenshots or the
+  # measured numbers.
   if [[ -n "${INFINIT_UX_REPORTS:-}" ]]; then
     echo
     echo "== UI screenshots and performance report =="
@@ -82,7 +84,7 @@ if [[ -x "$FLUTTER_BIN/flutter" ]]; then
     (cd "$ROOT/app" && flutter test tool/ux_perf_test.dart)
   else
     echo "SKIPPED: UI screenshots and reports. Set INFINIT_UX_REPORTS=1 to"
-    echo "         regenerate reports/ux/after/ and reports/ux_perf.md."
+    echo "         regenerate the git-ignored reports/ux/after/ and reports/ux_perf.md."
   fi
 else
   echo "Flutter SDK not found at $FLUTTER_BIN; skipping UI tests."

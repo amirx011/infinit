@@ -35,13 +35,13 @@ Measured in 2026-12 on the committed corpus:
 
 - C++ INT8 path: 48/48 exact; end to end through Dart: 36/36.
 - Android `SM_A175F` (arm64-v8a): 36/36 exact, about 0.77 s per reading.
-- Converter round trip: 324/324; the core suite is 277/277 with ONNX enabled.
+- Converter round trip: 324/324.
 
 The corpus is small and synthetic. The product must not claim 90-100 % on
 arbitrary handwritten pages; do not turn these numbers into such a claim. Known
 gaps: the decoder has no `past_key_values` cache (latency only), and a Windows
-release built without `INFINIT_RECOGNIZER=1` ships with no reader. Check
-`reports/scanner_v2_completion.md` before claiming a Windows scanner.
+release built without `INFINIT_RECOGNIZER=1` ships with no reader; verify the
+build before claiming a Windows scanner.
 
 Benchmark command (from the repo root; needs the ONNX Runtime on the loader
 path):
@@ -122,9 +122,9 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
 **Tests that pin the scanner**
 
 ```bash
-ctest --test-dir core/build --output-on-failure     # 277 with the recognizer, 276 without
-ctest --test-dir scanner/build --output-on-failure  # 3 tests: ink, camera, tokenizer
-cd app && flutter analyze && flutter test            # full suite ~792 passed locally (ONNX runtime on loader path)
+ctest --test-dir core/build --output-on-failure
+ctest --test-dir scanner/build --output-on-failure
+cd app && flutter analyze && flutter test
 python3 -m pytest python/tests/test_i18n_guard.py -q # 5 tests
 ```
 

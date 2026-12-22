@@ -7,8 +7,8 @@ ground truth the current scanner already scores 12/12 on.
 
 ## Why
 
-`reports/scanner_v2_spike.md` records the outcome. The short version: the
-model reads every committed sample correctly except one `-` read as `\cdot`,
+The outcome: the model reads every committed sample correctly except one
+`-` read as `\cdot`,
 so the replacement is worth pursuing, but the numbers are from 48 synthetic
 images and must not be quoted as an accuracy guarantee.
 
@@ -46,7 +46,7 @@ Cases come from two places:
 `android_bench.cpp` is the device bench: it normalises a pre-resized 384×384
 RGB dump, runs the encoder once, then greedy decode until EOS, and prints
 per-stage milliseconds plus the token ids. Weights go to the cache, never to
-git; the build and `adb` commands are in `reports/scanner_v2_android.md`.
+git.
 
 ```sh
 python3 scanner/tools/mfr_spike/quantize.py     # INT8 pair, 118 MB -> 31 MB

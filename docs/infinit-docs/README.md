@@ -11,4 +11,3 @@ matching area, not on every task.
 | `screenshots-pipeline.md` | store (Myket) and README screenshot rules |
 
 The skill itself: `docs/infinit-skill/SKILL.md`.
-Backup of the previous skill (with the Persian mirror): `~/Desktop/infinit-skill-backup-20261217.tar.gz`.

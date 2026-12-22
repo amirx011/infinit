@@ -1,6 +1,6 @@
 """Run 1,000 mixed solves and sample the process RSS.
 
-Phase 6, step 3 of ANOMALY_AUDIT_PLAN.md.  A single long-lived process calls the
+A single long-lived process calls the
 same ctypes bridge the app uses.  RSS after every 100 calls decides whether a
 per-request allocation survives the call.  The first sample is taken after a
 warm-up so the library is mapped.
@@ -69,10 +69,12 @@ def main() -> int:
         "integral, derivative, Wronskian, direction field, a topic and a rejected",
         "equation.",
     ]
-    (ROOT / "reports" / "memory_solves.md").write_text(
+    reports = ROOT / "reports"
+    reports.mkdir(parents=True, exist_ok=True)
+    (reports / "memory_solves.md").write_text(
         "\n".join(lines) + "\n", encoding="utf-8"
     )
-    (ROOT / "reports" / "memory_solves.json").write_text(
+    (reports / "memory_solves.json").write_text(
         json.dumps({"before_kb": before, "peak_kb": peak, "growth_kb": growth,
                     "steady_kb": steady, "samples_kb": samples}, indent=1) + "\n",
         encoding="utf-8",

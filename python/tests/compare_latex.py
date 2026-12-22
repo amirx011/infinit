@@ -273,7 +273,9 @@ def main() -> int:
         for text, latex, reason in skipped[:40]:
             lines.append(f"| `{text}` | `{latex}` | {reason} |")
         lines.append("")
-    Path(args.out).write_text("\n".join(lines), encoding="utf-8")
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines), encoding="utf-8")
     print(f"{passed}/{total} = {rate:.1%}")
     for text, latex, _, detail in rows[:15]:
         print(f"  FAIL {text}\n       latex: {latex}\n       {detail}")

@@ -15,8 +15,7 @@ while IFS= read -r hit; do
   printf 'check_brand: retired brand: %s\n' "$hit" >&2
   bad=1
 done < <(git grep -nE 'Infinit[ _-]?Lab|infinit[_-]lab|InfinitLab' -- . \
-  ':!docs/infinit-docs' ':!reports' ':!mathrecog_research' \
-  ':!scripts/audit/check_brand.sh' || true)
+  ':!docs/infinit-docs' ':!scripts/audit/check_brand.sh' || true)
 
 [[ "$bad" -eq 0 ]] || exit 1
 echo "check_brand: OK"

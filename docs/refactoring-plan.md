@@ -1,23 +1,13 @@
-# Behavior-preserving refactor plan
+# Behavior-preserving refactor map
 
-This is a living checklist for decomposing the largest modules without
-changing public behavior. Every slice must compile, pass its focused tests,
-and keep the C ABI, JSON contracts, routes, localization keys, and Dart APIs
-unchanged. A facade file stays in place when existing imports depend on it.
+This is the map of the completed decomposition of the largest modules. The
+decomposition kept public behavior unchanged: every slice compiled, passed its
+focused tests, and preserved the C ABI, JSON contracts, routes, localization
+keys, and Dart APIs. A facade file stays in place when existing imports depend
+on it.
 
-## Baseline
-
-Recorded before the first extraction, at `e633ccd`:
-
-- Native: `ctest --test-dir core/build` — 277/277 passed.
-- Flutter: `flutter test` — 706 passed, 13 skipped.
-- Analyze: 0 errors, 0 warnings, 158 informational deprecation notices.
-- Audits: all `scripts/audit/check_*.sh` passed.
-- Python oracle: 801 passed, 5 skipped, 4 pre-existing failures in
-  `tests/test_linalg_suite.py` and `tests/test_matrix_topics.py` (empty-matrix
-  validation and a suite-size guard); the CI job runs `pytest` from `python/`,
-  not from the repository root. Commit `103feaa` fixed the empty-matrix ones,
-  so the oracle is now 805 passed, 5 skipped.
+Run the test commands for current counts; do not carry stale gate numbers in
+this document.
 
 ## Flutter (`app/lib`)
 

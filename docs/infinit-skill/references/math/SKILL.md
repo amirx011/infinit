@@ -16,7 +16,7 @@ The app renders math with `flutter_math_fork`, whose parser is a Dart port of Ka
 So this skill defines an **output contract**: write math in a fixed, predictable format using only commands the renderer is expected to support.
 
 > The app extracts math with `$…$` (inline) and `$$…$$` (display) — that is what
-> `MathText` in `app/lib/src/widgets.dart` implements. If the delimiters change,
+> `MathText` in `app/lib/src/shared/widgets/math_text.dart` implements. If the delimiters change,
 > update rule 2 below. See `flutter-integration.md` for the Dart side.
 
 ## Output contract

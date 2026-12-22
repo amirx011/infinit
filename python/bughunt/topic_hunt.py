@@ -1998,7 +1998,9 @@ def main() -> int:
     report = {"seed": args.seed, "cases_per_feature": args.cases,
               "wall_seconds": round(wall, 1), "failures": failures,
               "features": summary}
-    pathlib.Path(args.json).write_text(json.dumps(report, indent=1) + "\n")
+    out = pathlib.Path(args.json)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=1) + "\n")
     print(f"wrote {args.json}")
     return 1 if failures else 0
 

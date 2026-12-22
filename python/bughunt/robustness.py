@@ -276,7 +276,9 @@ def main() -> int:
                 print(f"    ~ slow {item['seconds']}s | "
                       f"{json.dumps(item['request'])[:120]}")
 
-    pathlib.Path(args.json).write_text(json.dumps(report, indent=1) + "\n")
+    out = pathlib.Path(args.json)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=1) + "\n")
     print(f"wrote {args.json}")
     problems = (len(report.get("determinism", {}).get("mismatches", [])) +
                 len(report.get("parity", {}).get("math_differences", [])) +

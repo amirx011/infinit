@@ -1,6 +1,6 @@
 """Run the examples printed in README.md and docs/*.md against the real core.
 
-Phase 5 of ANOMALY_AUDIT_PLAN.md.  Three kinds of claim are executable:
+Three kinds of claim are executable:
 
 1. every ```json request block in the documentation (``docs/api.md``);
 2. every ODE listed under "Sample inputs" in ``docs/expressions.md``;
@@ -253,7 +253,9 @@ def main() -> int:
         "stale_phrases": stale_count,
         "problems": problems,
     }
-    (ROOT / "reports" / "doc_tests.json").write_text(
+    out = ROOT / "reports" / "doc_tests.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
         json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
     for problem in problems:

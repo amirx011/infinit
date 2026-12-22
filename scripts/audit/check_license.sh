@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The product, the badge, the bundled licence text and the About page must all
-# say Apache-2.0 (ANOMALY_AUDIT_PLAN.md phase 7).
+# say Apache-2.0.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

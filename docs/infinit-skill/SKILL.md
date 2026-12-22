@@ -8,16 +8,12 @@ description: Work on the infinit repository (C++17 exact ODE/calculus engine + F
 This file is the working memory of the project: what the architecture is, which
 parts are contracts, how to test, and which mistakes were already made and
 fixed. Read it before touching the engine. Older detail lives in
-`/home/RooTx/Desktop/infinit/docs/infinit-docs/`.
+`docs/infinit-docs/`.
 
 Repository root in this environment: `/home/RooTx/Desktop/infinit`.
 
-The owner's longer campaigns live in `references/` next to this file:
+The reference material next to this file:
 
-- `references/BUG_HUNT_AND_FIX_PLAN.md` — module-by-module bug hunt, ODE and
-  linear algebra first.
-- `references/ANOMALY_AUDIT_PLAN.md` — cross-cutting consistency audit
-  (versions, license, i18n, dead UI, artifacts).
 - `references/language/SKILL.md` — balanced Persian and plain English for
   replies, UI copy and release notes.
 - `references/math/SKILL.md` — math output contract for the app's
@@ -27,9 +23,8 @@ The owner's longer campaigns live in `references/` next to this file:
   lines triggers a review, 800 a high-priority one; neither is an automatic
   split. Read it before any large-file refactor; §2.1 applies it to this repo.
 
-They are plans and references, not proof that every item is done. Read the
-matching one before starting such a campaign; the durable rules distilled from
-the two plans are in §0.1 and §3.10–3.12.
+Read the matching one before starting work that touches it. The durable rules
+for owner-run campaigns are in §0.1 and §3.10–3.12.
 
 ---
 
@@ -37,10 +32,10 @@ the two plans are in §0.1 and §3.10–3.12.
 
 Do **not** run builds or packaging on your own initiative, and never rebuild
 the release artifacts just to confirm that nothing broke. This covers
-`scripts/build_linux.sh`, `scripts/build_android.sh`,
-`scripts/build_android_fa.sh`, `scripts/build_android_apks.sh`,
-`scripts/build_windows.ps1`, `scripts/package_linux.sh`,
-`scripts/package_rpm.sh`, `scripts/package_appimage.sh`, and anything else that
+`scripts/linux/build_linux.sh`, `scripts/android/build_android.sh`,
+`scripts/android/build_android_fa.sh`, `scripts/android/build_android_apks.sh`,
+`scripts/windows/build_windows.ps1`, `scripts/linux/package_linux.sh`,
+`scripts/linux/package_rpm.sh`, `scripts/linux/package_appimage.sh`, and anything else that
 writes to `release/`, `dist/` or `app/build/` and takes minutes.
 
 When a change needs a build, say so and ask first: what to build, for which
@@ -53,8 +48,7 @@ yes.
 
 ## 0.1 Owner's autonomy, evidence and reporting rules
 
-Distilled from the two plans in `references/`. These apply whenever the owner
-hands over a multi-phase task.
+These apply whenever the owner hands over a multi-phase task.
 
 - **Self-verify.** The owner does not review code line by line. Prove each
   phase with tests, measurements and saved command output. Never claim a result
@@ -65,18 +59,20 @@ hands over a multi-phase task.
   restriction, an irreversible/destructive action (delete, force-push, publish,
   rewrite history), or credentials only the owner has.
 - **Batch other questions.** Give a recommended default for each, keep working
-  on everything that does not depend on the answer, and record the default in
-  `reports/DECISIONS.md` if no answer arrives.
-- **Baseline first.** Run the full suite before starting and save it. Never
-  delete, skip, weaken or special-case a test to make a change pass.
+  on everything that does not depend on the answer, and state the chosen
+  default in the final reply (and commit message when relevant) if no answer
+  arrives.
+- **Baseline first.** Run the full suite before starting and keep its measured
+  output locally (under the git-ignored `reports/` directory). Never delete,
+  skip, weaken or special-case a test to make a change pass.
 - **English in the repository.** Code, comments, docs, reports and commit
   messages are English. User-facing text goes through the 6 locale files;
   write `en` and `fa` yourself, follow the existing fallback for the rest and
   list the gaps.
-- **Keep the audit trail.** `reports/PROGRESS.md`, `reports/DECISIONS.md`,
-  `reports/baseline.md`, the findings file and one final report. Durable cases
-  graduate into `python/tests`, `core/test` or `app/test`; reports are not the
-  test suite.
+- **Keep the evidence in permanent tests.** Durable cases graduate into
+  `python/tests`, `core/test` or `app/test`; do not keep status, roadmap,
+  handoff or campaign report files in Git. `git log` and the test suite are the
+  record.
 - **One final message.** Report what was done, measured numbers, what is below
   target or unverified, and what needs the owner.
 
@@ -94,7 +90,7 @@ study-library change — before reporting completion:
    discoveries and recurring fixes are mandatory, not optional.
 2. **Write it into the relevant skill.** Update `SKILL.md`; put style/math/
    file-length rules in the matching `references/` file and long reference
-   material in `/home/RooTx/Desktop/infinit/docs/infinit-docs/`. A lesson that exists only
+   material in `docs/infinit-docs/`. A lesson that exists only
    in chat history is lost.
 3. **Edit, do not append blindly.** Merge into the owning section, update stale
    numbers/paths/contracts, and remove obsolete or duplicated entries (for
@@ -192,7 +188,7 @@ app/
   assets/i18n/*.json       6 locales; en/fa complete, de/es/fr/ru gaps listed
   assets/scanner/model_v2/ encoder/decoder ONNX + vocab, staged and loaded once
   assets/study/study_site.html  built study library staged inside the app
-  (the source is the private amirx011/infinit-study repo: 55 articles, English,
+  (the source is the private amirx011/infinit-study repo: 65 articles, English,
    LTR, stable article ids; this public repo has no site/ source checkout.
    scripts/common/stage_study_site.sh stages a prebuilt file, a local clone,
    or the verified STUDY_SITE_REF release asset; releases never ship the
@@ -319,6 +315,10 @@ notebook. Keep that redirect: 165 lives in persisted state.
   Android reuses the `ir.infinit/settings` channel. Exported documents are
   `infinit.notebook/1`; import rejects any other schema. Tests inject
   `MemoryNotebookStorage`, so never write to the reader's disk from a test.
+  Persisted titles that are just a localized default (`ui.notebook_untitled`)
+  must be rendered through `L10n.localizedPlaceholder`, never raw: an older
+  session may have saved the label in another language, and switching locale
+  must not leave mixed-language titles on the page.
 - `data/notebook_export.dart` writes a self-contained HTML report with print
   styles; PDF comes from the browser's print dialog, not from a new package.
   MathJax is a CDN enhancement, so the LaTeX source must stay readable offline.
@@ -486,7 +486,7 @@ is the AST form for those functions; `diff`/`evalReal` understand it, but
 - The core emits text only in `en` and `fa`; other locales are UI-only.
 - The offline study site staged at `app/assets/study/study_site.html` is
   deliberately **English-only, LTR and locale-independent**. Its source and
-  55-article corpus live in the private `amirx011/infinit-study` repository
+  65-article corpus live in the private `amirx011/infinit-study` repository
   (current release ref `site-v1.2.0`); the public repo only stages the verified
   built asset and guards it with `scripts/audit/check_study_site.sh`.
 - The same request returns the same mathematical result in `en` and `fa`; only
@@ -508,7 +508,7 @@ is the AST form for those functions; `diff`/`evalReal` understand it, but
 
 ### 3.9 Scanner and camera contracts
 
-Moved to `/home/RooTx/Desktop/infinit/docs/infinit-docs/scanner-contract.md`. Read it before changing the scanner or camera; the test gates in §5 and §11 still apply.
+Moved to `docs/infinit-docs/scanner-contract.md`. Read it before changing the scanner or camera; the test gates in §5 and §11 still apply.
 
 ### 3.10 Non-homogeneous linear ODE method selection
 
@@ -529,7 +529,7 @@ shared declarations in `core/src/differential_equations/ode/internal.hpp` is the
    `Integral` node and say so; never approximate.
 4. When both apply, use a deterministic cost model (unknown coefficients after
    resonance versus Wronskian integrals) and record the threshold in
-   `reports/DECISIONS.md`.
+   `docs/ode_method_selection.md`.
 5. **Reduction of order is not the default** for non-homogeneous
    constant-coefficient equations. It is for finding a second homogeneous
    solution when one is known (variable coefficients) and for missing-`x` /
@@ -547,10 +547,10 @@ non-UC forcing.
 
 An anomaly is a place where the app, build, docs or data disagree with
 themselves or reality. Permanent guards live in `scripts/audit/` and run from
-`scripts/run_tests.sh`.
+`scripts/common/run_tests.sh`.
 
 - **Version:** `app/pubspec.yaml` is the only source.
-  `app/lib/src/app_version.dart` is generated by `scripts/gen_app_version.sh`;
+  `app/lib/src/app_version.dart` is generated by `scripts/common/gen_app_version.sh`;
   Settings, About, release file names and package metadata must all agree. The
   engine version is separate and labelled "Engine version". Never hard-code an
   app version in Dart.
@@ -596,7 +596,6 @@ Linear algebra is exact and property-tested, not spot-checked.
 - Matrix input is parsed by the native engine; the Flutter cell grid is only a
   front end. Home examples carry `matrix` as one string on the way in, but the
   workbench splits it into cells.
-
 - The advanced layer (`advanced_linear.hpp`, public; `advanced_linear_detail.hpp`,
   private; `advanced_*.cpp`) covers complex/Hermitian QR, Cholesky and
   eigendecomposition, Schur/polar/QZ/Jordan forms, Bunch–Kaufman LDLT, IC(0)/
@@ -615,7 +614,47 @@ Linear algebra is exact and property-tested, not spot-checked.
   `core/test/test_linear.cpp` (`testAdvancedLinearAlgebraRoadmap`) and
   `core/calc_kernel/test/test_main.cpp` (`ADV-LA-001`).
 
-### 3.13 Model hub (GGUF download/import) contract
+### 3.13 Boundary value problems and Sturm–Liouville
+
+- `bvp_two_point` solves `-y'' + p y' + q y = f` on the full grid
+  `y_0..y_N` with `alpha_i y + beta_i y' = gamma_i` (`alpha1/beta1/gamma1`,
+  `alpha2/beta2/gamma2`; legacy `alpha`/`beta` are Dirichlet values). Robin and
+  Neumann endpoints eliminate a ghost point with second-order accuracy while
+  keeping the tridiagonal Thomas system `n=N+1`; reject
+  `alpha_i=beta_i=0` with `bad_boundary_conditions`. Keep the `i\tx\ty`
+  functions table format: `python/bughunt/topic_hunt.py` parses it.
+- `sturm_liouville` keeps Dirichlet endpoints fixed at zero and treats
+  Robin/Neumann endpoints as full-grid unknowns in the symmetric generalized
+  eigenproblem `A y = lambda B y`. Boundary energy is
+  `c_L=-p(a) alpha1/beta1` and `c_R=+p(b) alpha2/beta2`; include it in the
+  Rayleigh quotient, and when either coefficient is negative do not claim the
+  `min(q/w)` lower bound — report finite/ordered eigenvalues with an honest
+  detail instead. Keep the check keys
+  `check.the_eigenvalues_are_positive`,
+  `check.the_rayleigh_quotient_matches` and
+  `check.the_eigenfunctions_are_orthogonal`.
+- Advanced Phase 4 topics live in
+  `core/src/differential_equations/boundary_value/bvp_advanced.cpp`
+  (`bvp_shooting`/`bvp_nonlinear_shooting`,
+  `bvp_collocation`/`bvp_lobatto`/`bvp4c`,
+  `euler_bernoulli_beam`/`beam_bvp`,
+  `bvp_symbolic`/`bvp_greens_function`/`ode_greens_function`). They are
+  core-only; register new `.cpp` files in `core/CMakeLists.txt` and dispatch
+  aliases in `core/src/workbenches/topics.cpp`.
+- `parseSecondOrder` accepts a full `y'' = f(x,y,y')` equation or an RHS
+  containing `y'`; reject `y''` or higher in the RHS. `substitute` does not
+  descend into `Deriv` nodes — use `substituteSubexpr` when isolating `y''` or
+  transforming `Deriv(y,x,k)`. `symbolicRhsResidual` returns the evaluated
+  right-hand side in its `residual` output parameter, so compare finite
+  differences against it as `ypp - rhs`, not `ypp - (residual)`.
+- Symbolic BVP answers use exact rationals (`numEx`) and `constCoeffBasis`
+  plus an exact linear solve; never introduce floating-point constants into
+  `solution`/`explicitY`. The symbolic residual and boundary conditions are
+  checked symbolically with a numeric fallback only for certified zero tests.
+- `bvp_occurrence`'s beam recommendation names `euler_bernoulli_beam` and keeps
+  the phrase `higher-order` so `topic_hunt.py` passes.
+
+### 3.14 Model hub (GGUF download/import) contract
 
 - `assistant/src/gguf_inspect.cpp` (C ABI `infinit_llm_inspect_gguf_json`)
   validates the header without loading weights: `GGUF` magic, version 2/3,
@@ -732,10 +771,10 @@ Library lookup order lives in `app/lib/src/engine/native_engine.dart` and starts
 
 ```bash
 cd /home/RooTx/Desktop/infinit
-./scripts/build_core.sh          # Ninja, Release, tests ON
+./scripts/common/build_core.sh          # Ninja, Release, tests ON
 ```
 
-`ctest` does **not** rebuild. After editing C++, run `build_core.sh` first.
+`ctest` does **not** rebuild. After editing C++, run `scripts/common/build_core.sh` first.
 A new workbench must also be declared in `core/src/workbenches/internal.hpp`,
 added to `core/CMakeLists.txt` and routed in `core/src/workbenches/topics.cpp`;
 targeted `ctest -R` can pass while the full `run_tests.sh` still fails an i18n,
@@ -750,7 +789,7 @@ cmake --build core/build --target odetest_regression -j4
 
 ```bash
 # all gates, the recommended command
-./scripts/run_tests.sh
+./scripts/common/run_tests.sh
 
 # individually
 ctest --test-dir core/build --output-on-failure
@@ -782,7 +821,7 @@ Notes:
   `check_docs.sh` / `check_contract.sh` from the root.
 - Local APK builds need
   `--android-skip-build-dependency-validation`:
-  `FLUTTER_BIN=/home/RooTx/flutter/bin bash scripts/build_android.sh --android-skip-build-dependency-validation`.
+  `FLUTTER_BIN=/home/RooTx/flutter/bin bash scripts/android/build_android.sh --android-skip-build-dependency-validation`.
 - `flutter test`/`pub get` may rewrite `app/pubspec.lock` when the local SDK
   differs. Do not commit that churn unless you intentionally upgrade Flutter.
 - Scanner changes have an extra gate: rebuild `core/build` (readings load
@@ -791,25 +830,30 @@ Notes:
 - The audit guards are cheap enough to run with every change:
   `bash scripts/audit/check_i18n.sh`, `check_versions.sh`, `check_license.sh`.
   `run_tests.sh` calls all of them.
+- The agent harnesses run with `make harness` (`scripts/run_all_harnesses.py`):
+  `harness_i18n_guard.py` wraps the real L0/L1c guard and reports stale
+  allowlist entries and baseline deltas; `harness_mathrecog_eval.py` gates the
+  pinned recognizer readings in `testdata/mathrecog_eval.jsonl` (pytest runs
+  the same scorer via `python/tests/test_mathrecog_golden.py`; regenerate the
+  manifest with `scanner/tools/run_corpus.py --json-out` on an ONNX build after
+  a model/preprocessing change, never lower the thresholds silently); the
+  third suite runs the Flutter UX goldens, narrow-layout and accessibility
+  tests. All write JSON under the git-ignored `reports/` and use exit 0 pass
+  / 1 regression / 2 environment error.
 - Flutter golden tests are part of the contract. After an intentional visual
   change, regenerate the affected images with
   `flutter test --update-goldens <test>` and inspect them; never lower the
   comparator tolerance to make a stale golden pass. The harness must pin
   `EditableText.debugDeterministicCursor = true` before pumping, or the cursor
   blink makes goldens flaky.
-- Current measured local baseline (2026-12, Flutter 3.50.0 with the ONNX
-  Runtime library on `LD_LIBRARY_PATH`): full `flutter test` **792 passed**
-  after the home-notebook change; `flutter analyze` has no errors/warnings
-  (only info-level SDK deprecations). `ctest` is **277/277** with the
-  recognizer, **276** without it, and **277/277** when built with
-  `-DINFINIT_PORTABLE_OVERFLOW` to exercise the MSVC/no-builtin fallback.
-  Recount after adding tests instead of repeating a stale number, and say
-  which build the number came from.
+- Do not keep typed gate counts here: run the commands above for the current
+  numbers and say which build they came from (for example with or without the
+  recognizer, and with `-DINFINIT_PORTABLE_OVERFLOW` when relevant).
 - Python oracle/regression tests need `statsmodels>=0.14` (pinned in
   `python/requirements.txt`); CI installs it. If a regression test imports
   statsmodels locally, install the requirements first.
-- `scripts/run_tests.sh` therefore validates the app without exercising the
-  ONNX recognizer. Run `INFINIT_RECOGNIZER=1 ./scripts/run_tests.sh` before a
+- `scripts/common/run_tests.sh` therefore validates the app without exercising the
+  ONNX recognizer. Run `INFINIT_RECOGNIZER=1 ./scripts/common/run_tests.sh` before a
   release that ships the model, or run the scanner tests separately against an
   ONNX-enabled build.
 - For parser, JSON API or numeric changes, run `bash scripts/audit/fuzz_api.sh`
@@ -825,7 +869,7 @@ Notes:
 - Asset set is fixed at **10 files**: Linux 4 (`.tar.gz`, `.deb`, RPM,
   AppImage), Android 3 (universal, `arm64-v8a`, `x86_64` — 32-bit Android was
   dropped), Windows 2 (`Setup.exe`, portable zip), plus `SHA256SUMS`. The
-  Persian-default APK is a local build (`scripts/build_android_fa.sh`), not a
+  Persian-default APK is a local build (`scripts/android/build_android_fa.sh`), not a
   CI asset. Latest published release is `v1.1.6`; `v1.1.5` is a tag without a
   published GitHub Release.
 - Do not create a release tag unless the user asks.
@@ -843,7 +887,7 @@ Notes:
   reading` (or a `000` from `curl`) while DNS still resolves. It is transient:
   retry the push instead of rewriting history or changing the remote. A commit
   can sit locally, verified, until connectivity returns.
-- A tag build checks `scripts/bump_version.py --show` against the tag. A
+- A tag build checks `scripts/common/bump_version.py --show` against the tag. A
   mismatch fails in "Version and tag" before any build starts.
 - Verify a finished release through the GitHub API without `gh`:
   `/repos/<owner>/<repo>/releases/tags/vX.Y.Z` lists asset sizes and upload
@@ -855,7 +899,7 @@ Notes:
 
 ### 5.4 Linux bundle: FlexiBLAS and runtime libraries
 
-`scripts/build_linux.sh` is the only supported Linux bundle builder. It has
+`scripts/linux/build_linux.sh` is the only supported Linux bundle builder. It has
 traps that already caused a release abort:
 
 - **FlexiBLAS abort.** `libodecore` links the FlexiBLAS wrapper, which loads
@@ -884,7 +928,7 @@ traps that already caused a release abort:
 
 ### 5.5 Store and README screenshots
 
-Moved to `/home/RooTx/Desktop/infinit/docs/infinit-docs/screenshots-pipeline.md`. Read it before rebuilding store or README images.
+Moved to `docs/infinit-docs/screenshots-pipeline.md`. Read it before rebuilding store or README images.
 
 ## 6. Where to change what
 
@@ -899,15 +943,17 @@ Moved to `/home/RooTx/Desktop/infinit/docs/infinit-docs/screenshots-pipeline.md`
 | Graph mode | the owning `core/src/visualization/plotting/*.cpp`, request in `core/src/api/graph_json.cpp` | shape assertions in tests |
 | Flutter page | `app/lib/src/domains/<domain>/pages/` (generic workbenches: `app/lib/src/shared/workbenches/`), `_page` switch in `main.dart` | page index, nav entry, command palette, widgets tests |
 | Nav entry / icon | `_navSections` in `app/lib/app/shell/navigation/navigation.dart` | reserved index list, `kTopicCatalog`, 6 locales |
-| Home header / wordmark | `_Header` in `app/lib/app/shell/header.dart`, `_screenTitle` in `main.dart` | `InfinitMark` sizing, RTL check, home goldens |
+| Home header / wordmark | `_Header` in `app/lib/app/shell/header.dart`, `SystemIcon` in `app/lib/src/shared/ui/system_icon.dart`, `_screenTitle` in `main.dart` | `InfinitMark` sizing, RTL check, home goldens. The header is transparent over the page background; desktop menu/close glyphs come from the OS (`infinit/system_ui` GTK theme lookup on Linux, Segoe Fluent/MDL2 on Windows) with a Material fallback. Do not paint a card surface behind the bar. |
+| Native window chrome | `app/linux/runner/my_application.cc` (GTK header bar CSS, system window buttons), `app/windows/runner/flutter_window.cpp` (DWM caption colours), `DesktopChromeSync` in `app/lib/src/shared/ui/desktop_chrome.dart` | `infinit/system_ui` method `chrome` sends the resolved app palette (`dark`, `background`, `foreground`, `muted`; computed from settings, not `Theme.of`, so theme animation sends no intermediate colours). Linux startup defaults match the dark charcoal palette (`#181818` window/header, `#ECECEC` ink, `#9A9A9A` muted) so launch never flashes pure black. Linux repaints `headerbar.infinit-header` and draws the three window buttons as tinted alpha masks of the desktop's own glyphs: on KDE (window decorations are not in the icon theme) first `~/.config/gtk-3.0/assets/{minimize,maximize,maximized,close}-normal.svg` generated by kde-gtk-config, then `breeze-<stem>-symbolic.svg` from the Breeze/Breeze-Dark theme assets; elsewhere the GTK icon theme's `window-minimize/maximize/restore/close-symbolic` names; Cairo primitives only if nothing resolves. Windows keeps native system caption buttons and sets `DWMWA_CAPTION_COLOR`/`DWMWA_TEXT_COLOR`/`DWMWA_BORDER_COLOR` (Win11) plus immersive dark mode. Flutter goldens never show this native chrome; the Linux runner change needs a desktop rebuild and the Windows runner is only verified when compiled on Windows. |
+| Dark theme palette | `app/lib/src/shared/ui/theme.dart` (`OdeColors.dark*`, `OdeColors.themed`, `buildOdeTheme`) | Cursor Charcoal is the single dark palette: canvas `#181818`, gutter `#141414`, card `#1F1F1F`, elevated `#252526`, border `#2B2B2B`, ink `#ECECEC`, muted `#9A9A9A`. Dark base surfaces stay exact (never accent-tinted); light mode keeps its tint. Dark `appBarTheme`/`navigationBarTheme`/`drawerTheme`/`dialogTheme`/`bottomSheetTheme`/`cardTheme` disable the M3 surface tint and use the matching layer. Study WebView dark CSS tokens are overridden at runtime from the staged site repo in `study_browser_page.dart`. Assert the tokens in `test/theme_switch_test.dart` and inspect/regenerate the matrix dark goldens. |
 | Home entry / embedded notebook | `_HomePage`, `_HomeActions` in `app/lib/app/shell/home.dart`; `NotebookPage` in `app/lib/src/features/notebook/pages/notebook_page.dart`; `_HomePage` call sites in `app/lib/main.dart` | pass `engine`, `engineError`, `store` at every call site; cell 48 dp targets and wrapped controls; widget/a11y tests; 18 home goldens |
 | Examples | `_Examples` in `app/lib/app/shell/home.dart`, `ExampleList` in `app/lib/src/shared/widgets/learning.dart`, `ExampleRow` in `app/lib/src/shared/widgets/calc_widgets.dart` | home rows always visible; each module list collapses under `examples-toggle`, rows out of the tree when closed, 20 module pages |
 | Math surface styling | `MathBlock` in `app/lib/src/shared/widgets/math_text.dart`, `MathInputField` in `app/lib/src/shared/ux/math_input.dart` | flat surface, accent rule, workbench goldens |
 | Flutter goldens | `app/test/goldens/matrix/`, `design_golden_test.dart` | regenerate and inspect; never lower tolerance |
-| Offline study site | private `amirx011/infinit-study` repo, `scripts/common/stage_study_site.sh`, `scripts/audit/check_study_site.sh`, `app/lib/src/features/study/study_site.dart`, `app/assets/study/` | build/stage the verified asset (`STUDY_SITE_REF`, currently `site-v1.2.0`), 55-article/4 MiB guard, WebView/navigation tests |
+| Offline study site | private `amirx011/infinit-study` repo, `scripts/common/stage_study_site.sh`, `scripts/audit/check_study_site.sh`, `app/lib/src/features/study/study_site.dart`, `app/assets/study/` | build/stage the verified asset (`STUDY_SITE_REF`, currently `site-v1.2.0`), 65-article/4 MiB guard, WebView/navigation tests |
 | Store screenshots | `app/test/store_screens_test.dart`, `scripts/common/make_store_assets.py` | clean `docs/store/captures/`, 10 scenes × 2 themes, captions, contact sheets |
 | README images | `scripts/common/make_github_assets.py`, `scripts/common/regenerate_github_images.sh` | 5 phone + 5 desktop English shots, brand footer on desktop, README Screens section |
-| Linux bundle runtime | `scripts/build_linux.sh` | FlexiBLAS backends, forbidden system libs, `ldd` checks |
+| Linux bundle runtime | `scripts/linux/build_linux.sh` | FlexiBLAS backends, forbidden system libs, `ldd` checks |
 | Scanner input / preprocessing | `scanner/src/image.cpp` | corpus run (§3.9), 384×384 and EXIF cases |
 | Scanner model / decoding | `scanner/src/onnx_engine.cpp`, `tokenizer.cpp` | greedy/beam parity, `scanner_tokenizer` test |
 | Ink path | `scanner/src/ink.cpp`, `scanner_api.cpp` | `scanner_ink`, board goldens |
@@ -915,8 +961,9 @@ Moved to `/home/RooTx/Desktop/infinit/docs/infinit-docs/screenshots-pipeline.md`
 | Camera (desktop) | `scanner/src/camera.{hpp,cpp}`, `scanner_api.cpp` | C ABI tests, `desktop_camera.dart` |
 | Camera (Android) | `MainActivity.kt`, `camera_page.dart` | channel tests, no system-camera intent |
 | Confirmation card | `app/lib/src/features/scanner/flow/scan_confirm.dart` | `scan_confirm_test.dart`, 6 locales |
-| Release packaging | `.github/workflows/release.yml`, `scripts/package_*` | asset-count test, docs |
-| Windows DLLs | `scripts/build_windows.ps1` | zip must contain only release OpenCV DLLs (§3.9) |
+| Release packaging | `.github/workflows/release.yml`, `scripts/linux/package_*` | asset-count test, docs |
+| Agent harnesses | `scripts/harness_*.py`, `scripts/run_all_harnesses.py`, `testdata/mathrecog_eval.jsonl` | `scripts/README.md`, `SKILL.md §5.2`, `make harness` |
+| Windows DLLs | `scripts/windows/build_windows.ps1` | zip must contain only release OpenCV DLLs (§3.9) |
 | Skill references | `references/`, `docs/infinit-skill/` | update `SKILL.md`; links relative to each reference folder; no project code |
 
 ---
@@ -924,7 +971,7 @@ Moved to `/home/RooTx/Desktop/infinit/docs/infinit-docs/screenshots-pipeline.md`
 
 ## 7. Casebook
 
-Moved to `/home/RooTx/Desktop/infinit/docs/infinit-docs/casebook.md` (symptom, root cause, fix, regression). Consult it before touching a related area; the durable rules are in §3 and §8.
+Moved to `docs/infinit-docs/casebook.md` (symptom, root cause, fix, regression). Consult it before touching a related area; the durable rules are in §3 and §8.
 
 ## 8. Do not touch (hard rules)
 
@@ -978,8 +1025,8 @@ Moved to `/home/RooTx/Desktop/infinit/docs/infinit-docs/casebook.md` (symptom, r
     unrun test or a "should work" is a fail.
 21. **Do not quote scanner accuracy beyond the measured corpus.** 48/48 on the
     C++ path and 36/36 through Dart are corpus numbers, not a promise for
-    arbitrary handwriting; update `reports/scanner_v2_completion.md` when you
-    re-measure.
+    arbitrary handwriting; update `docs/infinit-docs/scanner-contract.md` and
+    `scanner/README.md` when you re-measure.
 22. **Do not let a plan document override the owner's no-build rule.** Plan
     approval covers the builds the plan names; tags, publishing and destructive
     steps still need explicit approval.
@@ -1031,10 +1078,9 @@ gate numbers here; they go stale in a week.
 
 Before claiming a change is complete:
 
-1. `./scripts/build_core.sh` succeeds.
-2. `ctest --test-dir core/build --output-on-failure` is fully green (currently
-   277 tests with the recognizer; also test `-DINFINIT_PORTABLE_OVERFLOW` for
-   portable-arithmetic changes).
+1. `./scripts/common/build_core.sh` succeeds.
+2. `ctest --test-dir core/build --output-on-failure` is fully green (also test
+   `-DINFINIT_PORTABLE_OVERFLOW` for portable-arithmetic changes).
 3. `cd python && python3 -m pytest -q` is green (and you added a regression
    for every fixed bug).
 4. `python3 tests/compare_cpp.py` has no failures.
@@ -1078,7 +1124,7 @@ Rebuild with `cmake --build core/build --target odetest_regression -j4`.
 ### Add a locale key
 
 Add the same key and placeholders to all 6 files in `app/assets/i18n/` (or
-document a fallback gap in `reports/i18n_gaps.md`), then run
+document a fallback gap in `docs/i18n_gaps.md`), then run
 `python3 -m pytest tests/test_i18n_guard.py` from `python/`.
 
 ### Rebuild the store and README images
@@ -1136,8 +1182,12 @@ Always free the returned pointer with `ode_free`.
 - Measure, do not assume. Save the command and the number.
 - When a plan lists phases, run them in order and verify the exit gates
   yourself; do not ask permission to continue.
-- Keep `reports/` current so an interrupted campaign can resume from
-  `PROGRESS.md`, `DECISIONS.md` and `git log`.
+- Keep the checkout clean: when you download, extract, or generate a file that
+  the project does not need, delete it; if it is a recurring local artifact
+  (build output, fetched weights, reference books, generated reports), add it
+  to `.gitignore` instead of leaving it untracked in the tree. Do not leave
+  status, roadmap or handoff files in Git; `git log` and the test suite are the
+  record.
 - If a fix is risky or out of scope, log it with a recommended fix and keep
   going; do not silently widen the change.
 - Before finishing, write durable lessons (debugging root causes, recurring

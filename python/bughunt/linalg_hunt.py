@@ -858,7 +858,9 @@ def main() -> int:
         "failures": failed_total,
         "features": summary,
     }
-    pathlib.Path(args.json).write_text(json.dumps(payload, indent=1), encoding="utf-8")
+    out = pathlib.Path(args.json)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=1), encoding="utf-8")
     print(f"wrote {args.json}")
     return 0 if failed_total == 0 else 1
 

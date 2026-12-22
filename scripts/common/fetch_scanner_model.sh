@@ -69,13 +69,8 @@ fi
 echo "Release asset unreachable; falling back to fetch + quantize" >&2
 PYTHON="${PYTHON:-python3}"
 if ! "$PYTHON" -c 'import onnxruntime' 2>/dev/null; then
-  venv_python="$ROOT/mathrecog_research/.venv/bin/python"
-  if [[ -x "$venv_python" ]] && "$venv_python" -c 'import onnxruntime' 2>/dev/null; then
-    PYTHON="$venv_python"
-  else
-    echo "A Python with onnxruntime is required for the fallback; set PYTHON." >&2
-    exit 1
-  fi
+  echo "A Python with onnxruntime is required for the fallback; set PYTHON." >&2
+  exit 1
 fi
 
 "$PYTHON" "$ROOT/scanner/tools/mfr_spike/fetch_model.py"

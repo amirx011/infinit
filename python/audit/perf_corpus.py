@@ -1,6 +1,6 @@
 """Time every solve in the fixed corpora and write the slowest twenty.
 
-Phase 6, step 2 of ANOMALY_AUDIT_PLAN.md.  The timings are wall-clock around
+The timings are wall-clock around
 one `ode_solve` call through the same ctypes bridge the app's tests use.  The
 first call is a warm-up and is not counted; each case is then run three times
 and the median is reported, so a scheduler hiccup cannot decide the table.
@@ -88,8 +88,10 @@ def main() -> int:
         "stall a frame; the phase 8 scroll trace stayed at 4.2 ms mean."
     )
 
-    (ROOT / "reports" / "perf_solves.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    (ROOT / "reports" / "perf_solves.json").write_text(
+    reports = ROOT / "reports"
+    reports.mkdir(parents=True, exist_ok=True)
+    (reports / "perf_solves.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (reports / "perf_solves.json").write_text(
         json.dumps(
             [{"ms": ms, "case": label, "mode": mode} for ms, label, mode in slowest],
             ensure_ascii=False,

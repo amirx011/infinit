@@ -281,7 +281,7 @@ put the visible label in its `tooltip` plus a compact accent badge. Do not
   nothing rewrote the asset names quoted in docs and helper scripts.
 - **Fix:** `bump_version.py` now rewrites `infinit-lab-<old>` and
   `infinit-lab_<old>` in `.md`, `.sh` and `.txt` files (skipping `.git`,
-  `build`, `reports`, `mathrecog_research`), the release workflow commits every
+  `build`, `reports`, `.dart_tool`), the release workflow commits every
   tracked change with `git add -u`, and a unit test pins the rewrite.
 - **Rule:** a version is not single-source unless every printed artifact name
   moves with it. Run `check_versions.sh` after a bump, not only before.

@@ -28,10 +28,9 @@ Measured on the committed corpus:
 
 - 36/36 bundled PNG/photo pairs read exactly end to end through Dart
   (`app/test/scanner_neural_read_test.dart`).
-- 48/48 on the C++ INT8 path, 324/324 on the LaTeX round-trip suite
-  (`reports/scanner_v2_engine.md`).
+- 48/48 on the C++ INT8 path, 324/324 on the LaTeX round-trip suite.
 - Android arm64 phone: 36/36 exact through the installed app, ≈0.77 s per
-  reading (`reports/scanner_v2_android.md`).
+  reading.
 
 The model is not claimed to reach 90–100% on arbitrary handwritten pages.
 Every reading is confirmed by the user and can be edited, replaced from an
@@ -180,9 +179,9 @@ python3 tools/metrics.py              # corpus metrics
 `corpus/` holds 50 typed solver cases and 50 rendered formulas, each as a
 clean and a photo-like page. `scripts/common/run_corpus.sh` rebuilds the pages, runs
 the typed half through the exact solver and the rendered half through the
-shipped INT8 reader, then solves whatever text came back. The committed
-report is `reports/scanner_corpus.md`. On the maintainer's machine it records
-50/50 typed answers, 49/50 clean readings and 50/50 photo readings; the one
+shipped INT8 reader, then solves whatever text came back. The script writes
+its report to `reports/scanner_corpus.md` (git-ignored). On the maintainer's
+machine it records 50/50 typed answers, 49/50 clean readings and 50/50 photo readings; the one
 clean miss is `x/2` read as `X/2`, left in the report rather than hidden.
 
 ## OpenCV's role

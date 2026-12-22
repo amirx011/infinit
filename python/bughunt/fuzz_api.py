@@ -338,7 +338,9 @@ def main() -> int:
 
     summary["wall_seconds"] = round(time.monotonic() - started, 1)
     summary["problems_count"] = len(summary["problems"])
-    pathlib.Path(args.json).write_text(json.dumps(summary, indent=1) + "\n")
+    out = pathlib.Path(args.json)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(summary, indent=1) + "\n")
     print(f"wrote {args.json}")
     return 1 if summary["problems"] else 0
 

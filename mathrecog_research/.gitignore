@@ -1,7 +1,0 @@
-# Local research workspace; artifacts are not committed.
-.venv/
-models/
-data/
-vendor/
-__pycache__/
-*.pyc

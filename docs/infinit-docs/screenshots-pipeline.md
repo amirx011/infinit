@@ -51,7 +51,7 @@ Raw captures and generated framed sets are ignored by Git (`/docs/store/`,
 `/docs/ui/screenshots/`, `/docs/images/github/`); only the two README composites
 stay tracked. Captions live in `scripts/common/store_captions.json` (three
 groups of ten scenes, Persian and English). The Persian Myket upload folder
-outside the repo, `~/Desktop/myket-fa/`, is refreshed by its `regenerate.sh`
+outside the repository is refreshed by its local `regenerate.sh`
 (captures, frames, icon, banner and listings).
 
 Never run `dart format` across all of `app/lib/main.dart`; it rewrites unrelated

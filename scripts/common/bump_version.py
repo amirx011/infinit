@@ -65,7 +65,7 @@ def next_release(
 
 
 TEXT_SUFFIXES = {".md", ".sh", ".txt"}
-SKIP_DIRS = {".git", "build", "reports", "mathrecog_research", ".dart_tool"}
+SKIP_DIRS = {".git", "build", "reports", ".dart_tool"}
 
 
 def rewrite_release_names(old: str, new: str) -> int:

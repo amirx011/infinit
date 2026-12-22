@@ -857,7 +857,9 @@ def main() -> int:
             print(f"    ! {problem}", flush=True)
 
     wall = time.time() - started
-    pathlib.Path(args.json).write_text(json.dumps(
+    out = pathlib.Path(args.json)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(
         {"seed": args.seed, "cases_per_feature": args.cases,
          "wall_seconds": round(wall, 1), "failures": failures,
          "features": summary}, indent=2))

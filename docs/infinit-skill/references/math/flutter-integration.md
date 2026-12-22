@@ -1,6 +1,6 @@
 # Flutter integration notes (for the developer)
 
-The Dart snippets below are sketches: they have not been compiled or run. In infinit the real implementation is `app/lib/src/widgets.dart` (`MathText`, `MathBlock`, `inlineSafeMath`); read that before copying anything.
+The Dart snippets below are sketches: they have not been compiled or run. In infinit the real implementation is `app/lib/src/shared/widgets/math_text.dart` (`MathText`, `MathBlock`, `inlineSafeMath`); read that before copying anything.
 
 ## Contents
 1. Who is who (TeX, LaTeX, KaTeX, MathJax, flutter_math)

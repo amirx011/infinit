@@ -878,9 +878,8 @@ the source of the cell the reader is reading.
 8. Update tests that expect a “Solve anything” page or tooltip; they must now
    expect a notebook cell seeded with the expression and the same solve
    behaviour.
-9. Update `README.md`, `docs/architecture.md`, `docs/refactoring-plan.md`,
-   `docs/i18n-migration.md` and the scanner route notes that mention the
-   universal solver.
+9. Update `README.md`, `docs/architecture.md`, `docs/refactoring-plan.md`
+   and the scanner route notes that mention the universal solver.
 
 No page IDs are renumbered. No persisted route becomes invalid.
 

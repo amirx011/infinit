@@ -43,7 +43,7 @@ while IFS=: read -r file line text; do
     bad "$file:$line names $name_version but pubspec is $APP_VERSION"
   fi
 done < <(grep -rn "infinit-[0-9]" --include=*.md --include=*.sh --include=*.txt . \
-           --exclude-dir=reports --exclude-dir=mathrecog_research --exclude-dir=.git || true)
+           --exclude-dir=reports --exclude-dir=.git || true)
 
 echo "3. hard-coded app versions in Dart"
 if grep -rnE "'[0-9]+\.[0-9]+\.[0-9]+(\+[0-9]+)?'" app/lib --include=*.dart | grep -v "app_version.dart"; then

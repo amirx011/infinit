@@ -93,6 +93,7 @@ def main() -> int:
         if len(failures) > 200:
             lines.append(f"| … | {len(failures) - 200} more | | | |")
 
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{stats['pass']}/{stats['total']} = {stats['rate'] * 100:.1f}% "
           f"(mean {stats['mean_seconds'] * 1000:.0f} ms)")
