@@ -709,7 +709,7 @@ Result odeFamilyTopic(const TopicRequest& req, bool en) {
                 vars[xv] = xval; vars[yv] = yRoot;
                 for (int j = 1; j <= order; ++j) vars[dname(j)] = ys[j];
                 bool okE = false;
-                const double res = evalMap(odeOut, vars, &okE);
+                const double res = evalMap(ode, vars, &okE);
                 if (!okE) continue;
                 testedAny = true;
                 worst = std::max(worst, std::fabs(res));

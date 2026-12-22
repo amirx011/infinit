@@ -423,16 +423,22 @@ Result dOperatorTopic(const TopicRequest& req, bool en) {
     bool residualOk = isZeroEx(residual);
     double worst = 0.0;
     if (!residualOk) {
+        bool numOk = true;
         int finite = 0;
         for (double xv : {0.17, 0.43, 0.71, 1.19, 1.67}) {
             bool o = false;
-            const double v = evalReal(residual, {{"x", xv}}, &o);
+            std::map<std::string, double> vars{{"x", xv}};
+            for (int i = 1; i <= n; ++i) vars["C" + std::to_string(i)] = 1.0;
+            const double v = evalReal(residual, vars, &o);
             if (!o || !std::isfinite(v)) continue;
             ++finite;
             worst = std::max(worst, std::fabs(v));
-            if (std::fabs(v) > 1e-6 * (1.0 + std::fabs(v))) residualOk = false;
+            if (std::fabs(v) > 1e-6 * (1.0 + std::fabs(v))) {
+                numOk = false;
+                break;
+            }
         }
-        residualOk = residualOk && finite >= 2;
+        residualOk = numOk && finite >= 2;
     }
     // Independently check each homogeneous basis element against P(D).
     bool basisOk = !basis.empty();
@@ -841,7 +847,11 @@ bool solveAutonomousReduced(const Ex& G, const Ex& rSym, const Ex& sSym,
     Ex g = simplify(G);
     independent = g && !dependsOn(g, "s");
     if (!independent || !g) return false;
-    if (isZeroEx(g)) return false;
+    if (isZeroEx(g)) {
+        // dr/ds = 0  =>  r(x, y) = C.
+        relation = rSym;
+        return true;
+    }
     Ex anti = integrate(Pow(g, Num(-1)), "r");
     relation = Add(anti, Mul(Num(-1), sSym));
     return true;
@@ -972,18 +982,23 @@ Result lieSymmetryTopic(const TopicRequest& req, bool en) {
     bool detOk = isZeroEx(detEq);
     double worstDet = 0.0;
     if (!detOk) {
+        bool numOk = true;
         int finite = 0;
         for (double xv : {0.17, 0.39, 0.73}) {
             for (double yv : {-0.4, 0.2, 0.6}) {
                 bool ok = false;
                 const double v = evalAtXY(detEq, xv, yv, &ok);
-                if (!ok) continue;
+                if (!ok || !std::isfinite(v)) continue;
                 ++finite;
                 worstDet = std::max(worstDet, std::fabs(v));
-                if (std::fabs(v) > 1e-7) detOk = false;
+                if (std::fabs(v) > 1e-7) {
+                    numOk = false;
+                    break;
+                }
             }
+            if (!numOk) break;
         }
-        detOk = detOk && finite >= 2;
+        detOk = numOk && finite >= 2;
     }
     addStep(r, "step.title.write_the_equation_in_standard_form", F);
     addStep(r, "step.title.write_the_system",
@@ -1057,11 +1072,12 @@ Result lieSymmetryTopic(const TopicRequest& req, bool en) {
         failCode(r, "unsupported_symmetry_form");
         return r;
     }
-    bool reducedOk = false;
+    bool reducedIndependent = false;
     Ex relation;
-    reducedOk = solveAutonomousReduced(G, rSym, sSym, reducedOk, relation);
+    const bool reducedOk =
+        solveAutonomousReduced(G, rSym, sSym, reducedIndependent, relation);
     (void)reducedOk;
-    bool independent = G && !dependsOn(G, "s");
+    const bool independent = reducedIndependent;
     r.functions.push_back("r = " + toPlain(rOfXY));
     r.functions.push_back("s = " + toPlain(sOfXY));
     r.functions.push_back("reduced ODE: dr/ds = " + toPlain(simp(G)));
