@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/overview.png" alt="infinit: the dark desktop workbench with an exact solution and its steps, a direction field and a determinant on a phone, under the line Exact answers. Every step." width="100%">
+  <img src="docs/images/overview.png" alt="infinit: the dark desktop workbench with an exact solution and its steps, overlaid by a direction field on a phone, under the line Exact answers. Every step." width="100%">
 </p>
 
 <h1 align="center">infinit</h1>
@@ -16,7 +16,7 @@ infinit is an offline desktop and mobile workbench for differential equations, c
 The same engine and Flutter interface run on Linux, Windows and Android in six languages (English, Persian, Spanish, French, German and Russian), with Persian switching the layout to right-to-left.
 
 <p align="center">
-  <img src="docs/images/mobile.png" alt="The same solved equation on a phone in light mode and in dark mode, two tilted phone frames side by side" width="100%">
+  <img src="docs/images/mobile.png" alt="The solved equation and the direction field on two dark phones side by side" width="100%">
 </p>
 
 ## What it does
@@ -26,6 +26,7 @@ The same engine and Flutter interface run on Linux, Windows and Android in six l
 - **First order:** separable, exact, first-order linear, Bernoulli, homogeneous, integrating factor, Riccati, Clairaut, Lagrange, and linear substitutions.
 - **Higher order:** constant-coefficient equations of second and higher order, direct integration, and order reduction for equations missing `x` or `y`.
 - **Every family, not just the first match:** each family the equation belongs to is listed with its derivation, potential function and substitution; graphs include the direction field and solution curves (or sampled RK4 trajectories for higher-order equations).
+- **Numerical, boundary value and series workbenches:** Euler, Heun, RK4, Adams–Bashforth, stiff and event-aware integrators, systems and DAEs, error/convergence studies, shooting and collocation, finite differences, Euler–Bernoulli beams, Sturm–Liouville problems (regular and singular), power/Frobenius/Bessel/Legendre series and Green's functions.
 
 ### Calculus and exact analysis
 
@@ -47,7 +48,8 @@ The Colab-style notebook runs one plain-text expression per cell, with definitio
 ### Linear algebra, models, discrete math and geometry
 
 - **Linear algebra:** 60 tools in eleven groups — matrices and elimination, vector spaces, orthogonality, eigenvalues, positive definite and SVD, numerical linear algebra, optimization and games, matrix arithmetic, dense numerical methods (Cholesky, numeric SVD/eigen, QR least squares), sparse iterative solvers and advanced numerical methods (complex/Hermitian QR, Cholesky and eigenproblems; Schur, polar, QZ/generalized eigen and Jordan forms; LDLᵀ; IC(0)/ILU(0)-preconditioned Krylov solvers and Krylov eigenpairs; randomized SVD; Tikhonov/TSVD; Sylvester and Riccati equations; principal square root and logarithm) — each with a worked example and graph, matrix or numeric report.
-- **Models and transforms:** phase portraits, stability, Lotka–Volterra, Laplace/Fourier transforms, convolution, Euler/Heun/RK4/Adams–Bashforth methods, growth and decay, cooling, logistic growth, mixing, springs, circuits, free fall, plus PDEs (transport, characteristics, separation of variables, heat/wave/Laplace equations).
+- **Models and transforms:** phase portraits, stability and bifurcation, Lotka–Volterra, SIR/SEIR and coupled oscillators, Laplace/Fourier transforms (IVPs, systems, periodic forcing), convolution, Euler/Heun/RK4/Adams–Bashforth methods, growth and decay, cooling, logistic growth, mixing, springs, circuits and free fall.
+- **Partial differential equations and applications:** transport, characteristics, classification and separation of variables; heat, wave and Laplace equations on a rectangle; finite-difference heat, wave and Poisson solvers in 1D and 2D; method of lines, Burgers/quasilinear equations, and polar, annular, membrane and spherical domains.
 - **Discrete mathematics, probability and statistics:** counting, Stirling/Bell numbers, partitions, CRT and modular inverses, primality and 64-bit factorisation, truth tables and Quine–McCluskey, graphs, probability families, Bayesian updating, descriptive statistics, regression, hypothesis tests, ANOVA, Markov chains, and recurrences with exact closed forms, Master theorem or Akra–Bazzi.
 - **Geometry:** 39 tool pages plus three interactive 3D engine pages (implicit surfaces, space curves and parametric surfaces) covering plane and triangle geometry, 3D vectors/lines/planes/spheres, conics, quadrics, curvature, Frenet frames, geodesics, projective geometry, Bézier curves, Delaunay/Voronoi, clipping, convex hull and mesh simplification.
 
@@ -109,7 +111,7 @@ scripts/common/fetch_scanner_model.sh                 # verified INT8 pair, ~31 
 ./scripts/common/run_tests.sh                         # full test suite
 ```
 
-`INFINIT_RECOGNIZER=1` (default on Android/Linux) fetches ONNX Runtime, stages the weights and builds the engine against it; `INFINIT_NEURAL_REVIEW=1` adds beam alternatives; `INFINIT_RECOGNIZER=0` omits the recognizer. Windows keeps the recognizer opt-in (`$env:INFINIT_RECOGNIZER = '1'`). All three platforms include the optional assistant runtime by default (`INFINIT_ASSISTANT=0` omits it). Linux sysroot helper: `./scripts/linux/setup_gtk_sysroot.sh`. Android release APKs are signed with `app/android/infinit-release.jks` via `app/android/key.properties` (both git-ignored); `scripts/android/verify_apk_signature.sh` checks the result. Store screenshots regenerate from the real widget tree with `INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart` in `app/` followed by `python3 scripts/common/make_store_assets.py`.
+`INFINIT_RECOGNIZER=1` (default on Android/Linux) fetches ONNX Runtime, stages the weights and builds the engine against it; `INFINIT_NEURAL_REVIEW=1` adds beam alternatives; `INFINIT_RECOGNIZER=0` omits the recognizer. Windows keeps the recognizer opt-in (`$env:INFINIT_RECOGNIZER = '1'`). All three platforms include the optional assistant runtime by default (`INFINIT_ASSISTANT=0` omits it). Linux sysroot helper: `./scripts/linux/setup_gtk_sysroot.sh`. Android release APKs are signed with `app/android/infinit-release.jks` via `app/android/key.properties` (both git-ignored); `scripts/android/verify_apk_signature.sh` checks the result. Store screenshots regenerate from the real widget tree with `INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart` in `app/` followed by `python3 scripts/common/make_store_assets.py`; the README composites and GitHub gallery rebuild from the same capture with `scripts/common/regenerate_github_images.sh`.
 
 ## Project structure
 
@@ -140,8 +142,8 @@ Flutter facades use `part`/`part of`, keeping private state, widget identity and
 
 The exact calculator is measured against SymPy, used only by development scripts and never linked into the shipped library; a case passes only when the answer is exactly equivalent or the kernel reports `closed_form = false` with a diagnostic code. Current results:
 
-- **158 / 158** kernel contract checks, **126 / 126** equations and inequalities, **133 / 133** limits (one oracle case skipped), **100 / 100** indefinite and **35 / 35** definite integrals, **48 / 48** trigonometric equations.
-- **277 / 277** `ctest` tests with the ONNX recognizer enabled (276 without it), **3 / 3** scanner tests, **706** Flutter widget tests (13 skipped).
+- **422 / 422** calculator-kernel checks, **1060** SymPy oracle tests passed (5 skipped), **68** native-vs-SymPy cross-check cases passed (1 skipped), **406 / 406** ODE classification cases, **324 / 324** LaTeX round-trip cases.
+- **281 / 281** core `ctest` tests (282 with the ONNX recognizer compiled in), **3 / 3** scanner tests, **1622** Flutter widget tests passed (25 skipped).
 
 Run `./scripts/common/run_tests.sh` for the full suite or `core/build/calc_kernel/calc_kernel_test` for contract tests. The test suites print the measured results.
 

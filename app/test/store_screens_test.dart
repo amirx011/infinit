@@ -6,10 +6,10 @@
 //
 // Every run starts by deleting ../docs/store/captures, so a scene that no
 // longer exists cannot leave a stale image behind. Ten scenes are captured in
-// four sets - Persian light/dark for Myket, English light/dark for the English
-// reference - and the English extras add one README hero, a result/graph pair
-// and six desktop workbenches (notebook included). scripts/common/make_store_assets.py
-// and scripts/common/make_github_assets.py frame them.
+// two dark sets - Persian for Myket and English for the README reference - and
+// the English extras add one README hero, a result/graph pair and six desktop
+// workbenches (notebook included). scripts/common/make_store_assets.py and
+// scripts/common/make_github_assets.py frame them.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -33,20 +33,17 @@ final bool _enabled = Platform.environment['INFINIT_CAPTURE'] == '1';
 /// A focused run (--plain-name) sets this so it does not wipe the other sets.
 final bool _keepCaptures = Platform.environment['INFINIT_CAPTURE_KEEP'] == '1';
 
-/// One output set: a locale, a theme and the folder under docs/store/captures.
+/// One output set: a locale and the folder under docs/store/captures.
 class _Set {
-  const _Set(this.folder, this.locale, this.dark);
+  const _Set(this.folder, this.locale);
 
   final String folder;
   final String locale;
-  final bool dark;
 }
 
 const _sets = <_Set>[
-  _Set('fa-light', 'fa', false),
-  _Set('fa-dark', 'fa', true),
-  _Set('en-light', 'en', false),
-  _Set('en-dark', 'en', true),
+  _Set('fa-dark', 'fa'),
+  _Set('en-dark', 'en'),
 ];
 
 Directory get _captures => Directory('../docs/store/captures');
@@ -230,12 +227,12 @@ void main() {
   });
   setUp(guardLayoutErrors);
 
-  // ---- Ten scenes, each captured in all four sets ------------------------
+  // ---- Ten scenes, each captured in both dark sets -----------------------
 
   testWidgets('home', (tester) async {
     for (final set in _sets) {
       final l = L10n(Locale(set.locale));
-      await _openApp(tester, l, _phone, dark: set.dark);
+      await _openApp(tester, l, _phone, dark: true);
       await _save(tester, set.folder, '01-home');
     }
   }, skip: !_enabled);
@@ -243,7 +240,7 @@ void main() {
   testWidgets('solved equation', (tester) async {
     for (final set in _sets) {
       final l = L10n(Locale(set.locale));
-      await _openApp(tester, l, _phone, dark: set.dark, startPage: 2);
+      await _openApp(tester, l, _phone, dark: true, startPage: 2);
       await _solveOde(tester, l);
       await _save(tester, set.folder, '02-result');
     }
@@ -252,7 +249,7 @@ void main() {
   testWidgets('direction field', (tester) async {
     for (final set in _sets) {
       final l = L10n(Locale(set.locale));
-      await _openApp(tester, l, _phone, dark: set.dark, startPage: 2);
+      await _openApp(tester, l, _phone, dark: true, startPage: 2);
       await _solveOde(tester, l);
       await tester.tap(find.text(l.t('ui.graph')));
       await _settleEngine(tester);
@@ -275,7 +272,7 @@ void main() {
         await tester.pumpWidget(
           _page(
             ScanFlowPage(l10n: l, bytes: bytes, debugResult: reading),
-            dark: set.dark,
+            dark: true,
             rtl: l.isRtl,
           ),
         );
@@ -296,7 +293,7 @@ void main() {
       await tester.pumpWidget(
         _page(
           HandwritingBoardPage(l10n: l, debugInk: _demoInk),
-          dark: set.dark,
+          dark: true,
           rtl: l.isRtl,
         ),
       );
@@ -308,7 +305,7 @@ void main() {
   testWidgets('matrix determinant', (tester) async {
     for (final set in _sets) {
       final l = L10n(Locale(set.locale));
-      await _openApp(tester, l, _phone, dark: set.dark, startPage: 128);
+      await _openApp(tester, l, _phone, dark: true, startPage: 128);
       await _save(tester, set.folder, '06-matrix');
     }
   }, skip: !_enabled);
@@ -316,7 +313,7 @@ void main() {
   testWidgets('3D curve', (tester) async {
     for (final set in _sets) {
       final l = L10n(Locale(set.locale));
-      await _openApp(tester, l, _phone, dark: set.dark, startPage: 213);
+      await _openApp(tester, l, _phone, dark: true, startPage: 213);
       await _settleEngine(tester, milliseconds: 1600);
       // The plot sits below the input card; scroll it into the frame.
       for (var i = 0; i < 3; i++) {
@@ -331,7 +328,7 @@ void main() {
   testWidgets('parametric surface', (tester) async {
     for (final set in _sets) {
       final l = L10n(Locale(set.locale));
-      await _openApp(tester, l, _phone, dark: set.dark, startPage: 214);
+      await _openApp(tester, l, _phone, dark: true, startPage: 214);
       await _settleEngine(tester, milliseconds: 1600);
       // This form is taller than the curve one.
       for (var i = 0; i < 4; i++) {
@@ -346,7 +343,7 @@ void main() {
   testWidgets('settings', (tester) async {
     for (final set in _sets) {
       final l = L10n(Locale(set.locale));
-      await _openApp(tester, l, _phone, dark: set.dark, startPage: 22);
+      await _openApp(tester, l, _phone, dark: true, startPage: 22);
       await _save(tester, set.folder, '09-settings');
     }
   }, skip: !_enabled);
@@ -354,7 +351,7 @@ void main() {
   testWidgets('about', (tester) async {
     for (final set in _sets) {
       final l = L10n(Locale(set.locale));
-      await _openApp(tester, l, _phone, dark: set.dark, startPage: 164);
+      await _openApp(tester, l, _phone, dark: true, startPage: 164);
       await _save(tester, set.folder, '10-about');
     }
   }, skip: !_enabled);

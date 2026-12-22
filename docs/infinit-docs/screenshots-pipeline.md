@@ -4,15 +4,17 @@ Moved out of the engineering skill on 2026-12-17. Reference material, not the da
 
 ### 5.5 Store and README screenshots
 
-Two audiences, one capture run; never mock a screen:
+Two audiences, one dark-only capture run; never mock a screen:
 
-- **Myket:** 10 Persian scenes in light and the same 10 in dark, 1080×1920,
-  framed on the app's paper palette with one Persian caption. Persian only.
-- **GitHub README:** English only. Two composites
-  (`docs/images/overview.png`, `docs/images/mobile.png`) plus 10 local gallery
-  images in `docs/images/github/` (ignored by Git): five phone shots and five
-  desktop shots. Each desktop frame carries the brand mark and wordmark in a
-  footer strip, with a large faint mark bleeding off the bottom-right corner.
+- **Myket:** 10 Persian scenes, dark only, 1080×1920. Each frame uses the
+  charcoal technical-grid backdrop, a numbered masthead (`01 / 10`) and one
+  Persian caption above a framed capture. Persian only.
+- **GitHub README:** English only, dark only. Two composites
+  (`docs/images/overview.png`, `docs/images/mobile.png`) plus 11 local gallery
+  images in `docs/images/github/` (ignored by Git): five phone shots and six
+  desktop shots. Phone cards carry the brand masthead and accent rule; desktop
+  cards pair the brand masthead with a wide framed window. No light-mode shots
+  are captured or framed.
 
 The harness is `app/test/store_screens_test.dart`:
 
@@ -21,35 +23,37 @@ cd app
 INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
 ```
 
-A full run deletes `docs/store/captures/` first, then writes `fa-light`,
-`fa-dark`, `en-light`, `en-dark` and `en-extra`. A renamed or dropped scene
-therefore cannot leave a stale image. `INFINIT_CAPTURE_KEEP=1` keeps the tree
-for focused iteration only and is never used for a release. The ten scenes are
-home, a solved equation, the direction field, scan review, the ink board, a
-matrix determinant, a 3D curve, a parametric surface, settings and about. A
-full run takes about 46 seconds.
+A full run deletes `docs/store/captures/` first, then writes `fa-dark`,
+`en-dark` and `en-extra`. A renamed or dropped scene therefore cannot leave a
+stale image. `INFINIT_CAPTURE_KEEP=1` keeps the tree for focused iteration only
+and is never used for a release. The ten scenes are home, a solved equation,
+the direction field, scan review, the ink board, a matrix determinant, a 3D
+curve, a parametric surface, settings and about. A full run takes about a
+minute and a half.
 
 Framing:
 
-- `python3 scripts/common/make_store_assets.py` builds the three Myket sets,
-  the icon copies, the banner and both contact sheets, and clears stale framed
-  files before writing. Pillow must be built with libraqm; the script stops
-  instead of drawing disconnected Persian letters.
+- `python3 scripts/common/make_store_assets.py` builds the two dark Myket sets
+  (Persian primary at the folder root, English reference under `en/`), the icon
+  copies, the banner and one dark contact sheet, and clears stale framed files
+  before writing. Pillow must be built with libraqm; the script stops instead
+  of drawing disconnected Persian letters.
 - `scripts/common/regenerate_github_images.sh` is the standalone GitHub entry
   point. It resolves Flutter from `PATH` or `$FLUTTER_SDK`, exports the ONNX
-  Runtime loader path, captures the English screens and calls
+  Runtime loader path, captures the dark English screens and calls
   `make_github_assets.py`. The desktop row needs its own `en-extra` captures:
   a solved equation with the solution path, a matrix answer, a 3D curve, a
-  parametric surface and settings. Curve and surface need a scroll before the
-  shot, or the plot is below the fold.
+  parametric surface, settings and the notebook. Curve and surface need a
+  scroll before the shot, or the plot is below the fold.
 - `make_github_assets.py` imports the framing helpers from
-  `make_store_assets.py`; run both from the repo root. Desktop frames are wider,
-  so they get `frame_desktop_shot` rather than `frame_shot`, and after framing
-  each one shows the brand mark.
+  `make_store_assets.py`; run both from the repo root. Every frame is dark:
+  the hero layers the desktop result and the direction-field phone over one
+  charcoal grid, the mobile composite pairs two tilted dark phones, and the
+  gallery cards keep the same palette and brand masthead.
 
 Raw captures and generated framed sets are ignored by Git (`/docs/store/`,
 `/docs/ui/screenshots/`, `/docs/images/github/`); only the two README composites
-stay tracked. Captions live in `scripts/common/store_captions.json` (three
+stay tracked. Captions live in `scripts/common/store_captions.json` (two dark
 groups of ten scenes, Persian and English). The Persian Myket upload folder
 outside the repository is refreshed by its local `regenerate.sh`
 (captures, frames, icon, banner and listings).

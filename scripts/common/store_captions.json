@@ -1,6 +1,6 @@
 {
   "persian": {
-    "captures": "fa-light",
+    "captures": "fa-dark",
     "out": ".",
     "rtl": true,
     "scenes": [
@@ -56,65 +56,8 @@
       }
     ]
   },
-  "persian_dark": {
-    "captures": "fa-dark",
-    "out": "dark",
-    "rtl": true,
-    "scenes": [
-      {
-        "shot": "01-home",
-        "out": "01-home",
-        "caption": "هر مسئله را بنویس؛ جواب و مسیر حلش را ببین."
-      },
-      {
-        "shot": "02-result",
-        "out": "02-result",
-        "caption": "جواب دقیق، گام‌های حل و بررسی نهایی."
-      },
-      {
-        "shot": "03-graph",
-        "out": "03-graph",
-        "caption": "میدان جهت و خانوادهٔ جواب‌ها را ببین."
-      },
-      {
-        "shot": "04-scan",
-        "out": "04-scan",
-        "caption": "دوربین را بگیر؛ خواندهٔ عبارت را قبل از حل بررسی کن."
-      },
-      {
-        "shot": "05-ink",
-        "out": "05-ink",
-        "caption": "با انگشت بنویس؛ تخته همان لحظه می‌خواند."
-      },
-      {
-        "shot": "06-matrix",
-        "out": "06-matrix",
-        "caption": "ماتریس را وارد کن؛ دترمینان و مراحلش را بگیر."
-      },
-      {
-        "shot": "07-curve",
-        "out": "07-curve",
-        "caption": "منحنی‌های سه‌بعدی را از هر زاویه بچرخان."
-      },
-      {
-        "shot": "08-surface",
-        "out": "08-surface",
-        "caption": "رویه‌ها و شکل‌های فضایی را کاوش کن."
-      },
-      {
-        "shot": "09-settings",
-        "out": "09-settings",
-        "caption": "ظاهر، فونت و پالتِ دلخواهت را انتخاب کن."
-      },
-      {
-        "shot": "10-about",
-        "out": "10-about",
-        "caption": "نسخه، منابع و اطلاعات پروژه در یک نگاه."
-      }
-    ]
-  },
   "english": {
-    "captures": "en-light",
+    "captures": "en-dark",
     "out": "en",
     "rtl": false,
     "scenes": [

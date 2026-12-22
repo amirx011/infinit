@@ -950,9 +950,9 @@ Moved to `docs/infinit-docs/screenshots-pipeline.md`. Read it before rebuilding 
 | Examples | `_Examples` in `app/lib/app/shell/home.dart`, `ExampleList` in `app/lib/src/shared/widgets/learning.dart`, `ExampleRow` in `app/lib/src/shared/widgets/calc_widgets.dart` | home rows always visible; each module list collapses under `examples-toggle`, rows out of the tree when closed, 20 module pages |
 | Math surface styling | `MathBlock` in `app/lib/src/shared/widgets/math_text.dart`, `MathInputField` in `app/lib/src/shared/ux/math_input.dart` | flat surface, accent rule, workbench goldens |
 | Flutter goldens | `app/test/goldens/matrix/`, `design_golden_test.dart` | regenerate and inspect; never lower tolerance |
-| Offline study site | private `amirx011/infinit-study` repo, `scripts/common/stage_study_site.sh`, `scripts/audit/check_study_site.sh`, `app/lib/src/features/study/study_site.dart`, `app/assets/study/` | build/stage the verified asset (`STUDY_SITE_REF`, currently `site-v1.2.0`), 65-article/4 MiB guard, WebView/navigation tests |
-| Store screenshots | `app/test/store_screens_test.dart`, `scripts/common/make_store_assets.py` | clean `docs/store/captures/`, 10 scenes × 2 themes, captions, contact sheets |
-| README images | `scripts/common/make_github_assets.py`, `scripts/common/regenerate_github_images.sh` | 5 phone + 5 desktop English shots, brand footer on desktop, README Screens section |
+| Offline study site | private `amirx011/infinit-study` repo, `scripts/common/stage_study_site.sh`, `scripts/audit/check_study_site.sh`, `app/lib/src/features/study/study_site.dart`, `app/assets/study/` | build/stage the verified asset (`STUDY_SITE_REF`, currently `site-v1.3.0`), 65-article/4 MiB guard, WebView/navigation tests |
+| Store screenshots | `app/test/store_screens_test.dart`, `scripts/common/make_store_assets.py` | clean `docs/store/captures/`, 10 scenes, dark only, captions, one contact sheet |
+| README images | `scripts/common/make_github_assets.py`, `scripts/common/regenerate_github_images.sh` | 5 phone + 6 desktop dark English shots, brand mastheads, two tracked dark README composites |
 | Linux bundle runtime | `scripts/linux/build_linux.sh` | FlexiBLAS backends, forbidden system libs, `ldd` checks |
 | Scanner input / preprocessing | `scanner/src/image.cpp` | corpus run (§3.9), 384×384 and EXIF cases |
 | Scanner model / decoding | `scanner/src/onnx_engine.cpp`, `tokenizer.cpp` | greedy/beam parity, `scanner_tokenizer` test |
@@ -1133,13 +1133,13 @@ document a fallback gap in `docs/i18n_gaps.md`), then run
 cd app
 INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
 cd ../..
-python3 scripts/common/make_store_assets.py    # Myket, Persian, light + dark
-scripts/common/regenerate_github_images.sh     # English GitHub set + heroes
+python3 scripts/common/make_store_assets.py    # Myket, Persian, dark only
+scripts/common/regenerate_github_images.sh     # English dark GitHub set + heroes
 ```
 
-Inspect the contact sheets in `docs/ui/screenshots/phase-8/` and the gallery in
+Inspect the contact sheet in `docs/ui/screenshots/phase-8/` and the gallery in
 `docs/images/github/` (both generated locally and ignored by Git). A full
-capture run takes about 46 seconds; use `INFINIT_CAPTURE_KEEP=1` only while
+capture run takes about a minute and a half; use `INFINIT_CAPTURE_KEEP=1` only while
 iterating on one scene. If `flutter` picks the wrong SDK, pass
 `FLUTTER_SDK=/home/RooTx/flutter`.
 

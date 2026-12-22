@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Rebuild the English GitHub images: the README hero, the light/dark phone
-# pair and the ten-shot gallery under docs/images/github.
+# Rebuild the dark English GitHub images: the README hero, the dark phone
+# pair and the eleven-shot gallery under docs/images/github.
 #
 #   scripts/common/regenerate_github_images.sh
 #
