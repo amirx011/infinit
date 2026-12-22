@@ -21,7 +21,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (6,096 keys).
+- `en.json` — source language (6,122 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English labels on purpose: the proper noun `LaTeX` and
   the solver names `BiCGSTAB` and `GMRES`.
@@ -30,10 +30,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 4,044 | 2,052 | 2,014 |
-| `es` | 4,044 | 2,052 | 1,988 |
-| `fr` | 4,044 | 2,052 | 2,021 |
-| `ru` | 4,044 | 2,052 | 1,974 |
+| `de` | 4,067 | 2,055 | 2,010 |
+| `es` | 4,067 | 2,055 | 1,984 |
+| `fr` | 4,067 | 2,055 | 2,017 |
+| `ru` | 4,067 | 2,055 | 1,970 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,
@@ -42,7 +42,7 @@ smaller groups. The geometry tool pages and the global surface module add
 topic, field, choice, step, check, warning and error strings to the same
 groups.
 
-The 2,052 missing keys are the work of recent UI work: shell, the calculator
+The 2,055 missing keys are the work of recent UI work: shell, the calculator
 input, result actions, method names and reasons, curriculum topics, Persian
 numerals and the geometry campaign tool pages. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -88,7 +88,7 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.method.runge_kutta` `ui.method.separable` `ui.method.special_function`
 `ui.method.undetermined_coefficients` `ui.method.variation_of_parameters`
 `ui.no_favorites_matches` `ui.no_favorites_yet`
-`ui.numeric_graph_note` `ui.persian_digits` `ui.persian_digits_subtitle` `ui.plot_timed_out`
+`ui.numeric_graph_note` `ui.palette.catppuccin` `ui.palette.frost` `ui.palette.paper` `ui.persian_digits` `ui.persian_digits_subtitle` `ui.plot_timed_out`
 `ui.preview` `ui.preview_unavailable` `ui.problem` `ui.quick_areas`
 `ui.recognition` `ui.recognition_subtitle` `ui.recognizer_builtin` `ui.recognizer_builtin_subtitle` `ui.remove_from_favorites`
 `ui.save_problem` `ui.saved_problem` `ui.search_favorites` `ui.see_all` `ui.show_keypad` `ui.solve_shortcut` `ui.steps`

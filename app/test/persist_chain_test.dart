@@ -30,9 +30,6 @@ class _OrderedPersistence implements SettingsPersistence {
     if (index == 0) await _gate.future;
     completed.add(index);
   }
-
-  @override
-  Future<void> setLauncherPalette(String palette) async {}
 }
 
 void main() {

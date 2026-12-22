@@ -23,6 +23,7 @@ class StudyBrowserPage extends StatefulWidget {
     super.key,
     required this.l10n,
     required this.darkMode,
+    this.colors,
     this.articleId,
     this.onTryExpression,
     this.sessionFactory,
@@ -30,6 +31,10 @@ class StudyBrowserPage extends StatefulWidget {
 
   final L10n l10n;
   final bool darkMode;
+
+  /// Resolved palette colours for the current mode; defaults to the base
+  /// light/dark tokens when omitted.
+  final OdeColors? colors;
   final String? articleId;
   final ValueChanged<String>? onTryExpression;
   final StudySiteSessionFactory? sessionFactory;
@@ -53,7 +58,9 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
   @override
   void didUpdateWidget(covariant StudyBrowserPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.darkMode != widget.darkMode && _controller != null) {
+    if ((oldWidget.darkMode != widget.darkMode ||
+            oldWidget.colors != widget.colors) &&
+        _controller != null) {
       _syncTheme(widget.darkMode);
     }
   }
@@ -85,7 +92,9 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(
-          widget.darkMode ? OdeColors.darkCanvas : const Color(0xFFF6F3EC),
+          (widget.colors ??
+                  (widget.darkMode ? OdeColors.dark : OdeColors.light))
+              .background,
         )
         ..setNavigationDelegate(
           NavigationDelegate(
@@ -136,38 +145,47 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
     }
   }
 
-  /// Matches the bundled reader's dark tokens to the app's charcoal palette.
-  /// The site is generated from a separate repository, so the WebView applies
-  /// the surface overrides at runtime instead of rewriting the staged asset.
-  static const _charcoalCss = r'''
-html[data-theme="dark"] {
-  --paper: #181818;
-  --paper-2: #141414;
-  --surface: #1F1F1F;
-  --surface-2: #252526;
-  --ink: #ECECEC;
-  --ink-2: #C9C9C9;
-  --muted: #9A9A9A;
-  --line: #2B2B2B;
-  --line-strong: #3A3A3A;
-  --accent-soft: #262A30;
-  --warm-soft: #2A2420;
-  --demo-grid: #3A3A3A;
-  --demo-muted: #9A9A9A;
-}
+  /// Overrides the bundled reader's tokens with the active app palette. The
+  /// site is generated from a separate repository, so the WebView applies the
+  /// surface overrides at runtime instead of rewriting the staged asset.
+  static String _paletteCss(OdeColors c) {
+    String hex(Color color) =>
+        '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+
+    final ink2 = Color.lerp(c.text, c.muted, 0.25)!;
+    final lineStrong = Color.lerp(c.line, c.text, 0.10)!;
+    final tokens =
+        '''
+  --paper: ${hex(c.background)};
+  --paper-2: ${hex(c.backgroundAlt)};
+  --surface: ${hex(c.card)};
+  --surface-2: ${hex(c.cardAlt)};
+  --ink: ${hex(c.text)};
+  --ink-2: ${hex(ink2)};
+  --muted: ${hex(c.muted)};
+  --line: ${hex(c.line)};
+  --line-strong: ${hex(lineStrong)};
+  --accent-soft: ${hex(c.accentSoft)};
+  --warm-soft: ${hex(c.warningSoft)};
+  --demo-grid: ${hex(lineStrong)};
+  --demo-muted: ${hex(c.muted)};
 ''';
+    return 'html[data-theme="dark"] {$tokens}\n'
+        'html[data-theme="light"] {$tokens}';
+  }
 
   Future<void> _syncTheme(bool dark) async {
     final controller = _controller;
     if (controller == null) return;
     final theme = dark ? 'dark' : 'light';
-    final css = jsonEncode(_charcoalCss);
+    final colors = widget.colors ?? (dark ? OdeColors.dark : OdeColors.light);
+    final css = jsonEncode(_paletteCss(colors));
     try {
       await controller.runJavaScript(
         "if (window.__infinitSetTheme) { window.__infinitSetTheme('$theme'); } "
         "else { document.documentElement.setAttribute('data-theme', '$theme'); } "
         "(function (css) {"
-        "  var id = 'infinit-charcoal';"
+        "  var id = 'infinit-palette';"
         "  var el = document.getElementById(id);"
         "  if (!el) {"
         "    el = document.createElement('style');"

@@ -218,12 +218,12 @@ void main() {
 
     test('reads each known palette', () async {
       for (final palette in [
-        'ocean',
         'indigo',
-        'emerald',
-        'amber',
         'rose',
-        'graphite',
+        'catppuccin',
+        'emerald',
+        'paper',
+        'frost',
       ]) {
         expect((await _load({'palette': palette})).palette, palette);
       }
@@ -407,12 +407,23 @@ void main() {
       settings.addListener(() => notified++);
       await settings.setPalette('rose');
       expect(settings.palette, 'rose');
+      expect(settings.themeMode, ThemeMode.dark);
       expect(notified, 1);
+    });
+    test('setPalette applies a light palette with light mode', () async {
+      final settings = await _load();
+      await settings.setPalette('paper');
+      expect(settings.palette, 'paper');
+      expect(settings.themeMode, ThemeMode.light);
+      await settings.setPalette('frost');
+      expect(settings.palette, 'frost');
+      expect(settings.themeMode, ThemeMode.light);
     });
     test('setPalette maps an unknown palette to indigo', () async {
       final settings = await _load({'palette': 'rose'});
       await settings.setPalette('unknown');
       expect(settings.palette, 'indigo');
+      expect(settings.themeMode, ThemeMode.dark);
     });
     test('setPalette with the same palette is a no-op', () async {
       final settings = await _load();
@@ -420,6 +431,34 @@ void main() {
       settings.addListener(() => notified++);
       await settings.setPalette('indigo');
       expect(notified, 0);
+    });
+    test(
+      'setPalette restores the native mode of the selected palette',
+      () async {
+        final settings = await _load();
+        await settings.setThemeMode(ThemeMode.light);
+        await settings.setPalette('indigo');
+        expect(settings.themeMode, ThemeMode.dark);
+        await settings.setThemeMode(ThemeMode.dark);
+        await settings.setPalette('indigo');
+        expect(settings.themeMode, ThemeMode.dark);
+      },
+    );
+    test('legacy palette ids migrate to their successors', () async {
+      final ocean = await _load({'palette': 'ocean'});
+      expect(ocean.palette, 'frost');
+      expect(ocean.themeMode, ThemeMode.light);
+      final amber = await _load({'palette': 'amber'});
+      expect(amber.palette, 'paper');
+      expect(amber.themeMode, ThemeMode.light);
+      final graphite = await _load({'palette': 'graphite'});
+      expect(graphite.palette, 'indigo');
+      expect(graphite.themeMode, ThemeMode.dark);
+    });
+    test('an explicit stored theme survives a palette migration', () async {
+      final settings = await _load({'palette': 'ocean', 'theme': 'dark'});
+      expect(settings.palette, 'frost');
+      expect(settings.themeMode, ThemeMode.dark);
     });
     test('setDecimalPlaces accepts 2, 4 and 6', () async {
       final settings = await _load();
@@ -518,10 +557,10 @@ void main() {
       final store = MemorySettingsPersistence();
       final first = AppSettings(persistence: store);
       await first.load();
+      await first.setPalette('emerald');
       await first.setThemeMode(ThemeMode.light);
       await first.setLocale(const Locale('fa'));
       await first.setTextScale(1.12);
-      await first.setPalette('emerald');
       await first.setHighContrast(true);
       await first.setCompact(true);
       await first.setStartPage(17);
@@ -597,7 +636,7 @@ void main() {
       final settings = AppSettings(persistence: store);
       await settings.load();
       await Future.wait([
-        settings.setPalette('ocean'),
+        settings.setPalette('frost'),
         settings.setPalette('emerald'),
         settings.setPalette('rose'),
       ]);
@@ -854,9 +893,6 @@ class _ThrowingPersistence implements SettingsPersistence {
 
   @override
   Future<void> save(Map<String, String> values) async {}
-
-  @override
-  Future<void> setLauncherPalette(String palette) async {}
 }
 
 class _FlakyPersistence extends MemorySettingsPersistence {

@@ -233,13 +233,13 @@ class _InfinitAppState extends State<InfinitApp> {
             );
             if (!dark) return content;
             return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: const SystemUiOverlayStyle(
+              value: SystemUiOverlayStyle(
                 statusBarColor: Colors.transparent,
                 statusBarIconBrightness: Brightness.light,
                 statusBarBrightness: Brightness.dark,
-                systemNavigationBarColor: OdeColors.darkGutter,
+                systemNavigationBarColor: chrome.backgroundAlt,
                 systemNavigationBarIconBrightness: Brightness.light,
-                systemNavigationBarDividerColor: OdeColors.darkLine,
+                systemNavigationBarDividerColor: chrome.line,
               ),
               child: content,
             );
@@ -433,6 +433,11 @@ class HomeScreenState extends State<HomeScreen> {
             child: StudyBrowserPage(
               l10n: l10n,
               darkMode: dark,
+              colors: OdeColors.themed(
+                palette: OdePalette.byId(widget.settings.palette),
+                dark: dark,
+                highContrast: widget.settings.highContrast,
+              ),
               articleId: articleId,
               onTryExpression: _openNotebookWithInitial,
             ),

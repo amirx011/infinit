@@ -49,30 +49,14 @@ ADB="$ANDROID_HOME/platform-tools/adb"
 The 320x640 default panel is too narrow for the header; the size/density
 override above produces a normal phone layout.
 
-## Launcher icon switching
+## Launcher icon
 
-Each accent palette has its own pre-rendered icon behind an `activity-alias`.
-Android cannot recolor a launcher icon in place, and changing the enabled state
-of the alias that owns a running task closes that task even with
-`DONT_KILL_APP`. The aliases therefore point at `LauncherActivity`, a
-zero-work trampoline that hands the launch to `MainActivity` and finishes. The
-task belongs to `MainActivity`, so the alias can be switched the moment the
-palette changes, while the app is still on screen.
+The launcher icon is a fixed resource (`@mipmap/ic_launcher` and
+`@mipmap/ic_launcher_round`) declared directly on `MainActivity`. Changing the
+in-app colour palette does not recolor or switch the launcher icon, and there
+are no activity aliases or per-palette icon resources.
 
-`applyLauncherIcon` enables the new alias first and turns the old one off
-second, so the package always keeps one launcher entry and the launcher never
-renders the app as disabled or greyed out.
-
-Every alias except the boot alias has `enabled="false"` in the manifest, so
-resetting it with `COMPONENT_ENABLED_STATE_DEFAULT` hides it without an explicit
-disable, which is the request Android treats as a package change. Only the first
-switch, away from `LauncherIndigo`, sends an explicit `DISABLED`, because that
-alias has to start enabled for a fresh install to have an icon at all.
-
-`LauncherIndigoAlt` is an identical twin of the boot icon used when the user
-returns to indigo: `LauncherIndigo` stays disabled after the first switch.
-
-To check the active alias:
+To confirm the package exposes one launcher entry:
 
 ```bash
 "$ADB" shell cmd package query-activities --brief \
@@ -80,7 +64,7 @@ To check the active alias:
   grep ir.infinit
 ```
 
-There should be exactly one `ir.infinit` entry at any time.
+There should be exactly one `ir.infinit` entry.
 
 ## What was checked
 
@@ -90,5 +74,6 @@ There should be exactly one `ir.infinit` entry at any time.
   closed form)
 - Higher-order solution graph and the `f` / `f'` derivative graph
 - Turning **Graphs** off removes the plot, turning it back on restores it
-- Switching the accent palette keeps the session alive and updates the launcher
-  icon immediately, without leaving the app
+- Choosing a palette in the settings dropdown applies its surfaces and native
+  light/dark mode, keeps the session alive and leaves the launcher icon
+  unchanged

@@ -427,6 +427,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _accent(BuildContext context, AppSettings s, L10n l) {
     final c = context.colors;
+    final selected = OdePalette.byId(s.palette);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -436,31 +437,25 @@ class _SettingsPageState extends State<SettingsPage> {
               ?.copyWith(fontWeight: FontWeight.w600, color: c.text),
         ),
         const SizedBox(height: 8),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 620
-                ? 3
-                : (constraints.maxWidth >= 320 ? 2 : 1);
-            const gap = 10.0;
-            final width =
-                (constraints.maxWidth - gap * (columns - 1)) / columns;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final palette in OdePalette.all)
-                  SizedBox(
-                    width: width,
-                    child: _PaletteTile(
-                      palette: palette,
-                      selected: s.palette == palette.id,
-                      dark: Theme.of(context).brightness == Brightness.dark,
-                      label: l.t(palette.labelKey),
-                      onTap: () => s.setPalette(palette.id),
-                    ),
-                  ),
-              ],
-            );
+        DropdownButtonFormField<String>(
+          key: ValueKey('palette-${selected.id}'),
+          initialValue: selected.id,
+          isExpanded: true,
+          decoration: const InputDecoration(),
+          items: [
+            for (final palette in OdePalette.all)
+              DropdownMenuItem(
+                key: ValueKey('palette-option-${palette.id}'),
+                value: palette.id,
+                child: _PaletteOption(
+                  palette: palette,
+                  label: l.t(palette.labelKey),
+                  modeLabel: l.t(palette.isDark ? 'ui.dark' : 'ui.light'),
+                ),
+              ),
+          ],
+          onChanged: (value) {
+            if (value != null) s.setPalette(value);
           },
         ),
         const SizedBox(height: 18),
@@ -1496,80 +1491,78 @@ class _OptionTile extends StatelessWidget {
   }
 }
 
-class _PaletteTile extends StatelessWidget {
-  const _PaletteTile({
+class _PaletteOption extends StatelessWidget {
+  const _PaletteOption({
     required this.palette,
-    required this.selected,
-    required this.dark,
     required this.label,
-    required this.onTap,
+    required this.modeLabel,
   });
 
   final OdePalette palette;
-  final bool selected;
-  final bool dark;
   final String label;
-  final VoidCallback onTap;
+  final String modeLabel;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final accent = dark ? palette.darkAccent : palette.lightAccent;
-    final alt = dark ? palette.darkAlt : palette.lightAlt;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: OdeMotion.of(context, const Duration(milliseconds: 170)),
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+    final surfaces = palette.nativeSurfaces!;
+    final accent = palette.isDark ? palette.darkAccent : palette.lightAccent;
+    final alt = palette.isDark ? palette.darkAlt : palette.lightAlt;
+    return Row(
+      children: [
+        Container(
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: surfaces.background,
+            border: Border.all(color: c.line),
+          ),
+          child: Container(
+            width: 11,
+            height: 11,
             decoration: BoxDecoration(
-              color: selected ? c.accent.withValues(alpha: 0.08) : c.cardAlt,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected ? c.accent.withValues(alpha: 0.6) : c.line,
-                width: selected ? 1.3 : 1,
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [accent, alt],
               ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [accent, alt],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Vazirmatn',
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: c.text,
-                    ),
-                  ),
-                ),
-                if (selected)
-                  Icon(Icons.check_rounded, size: 16, color: c.accent),
-              ],
             ),
           ),
         ),
-      ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: 'Vazirmatn',
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Icon(
+          palette.isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+          size: 13,
+          color: c.muted,
+        ),
+        const SizedBox(width: 3),
+        Text(
+          modeLabel,
+          maxLines: 1,
+          style: TextStyle(
+            fontFamily: 'Vazirmatn',
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: c.muted,
+          ),
+        ),
+      ],
     );
   }
 }

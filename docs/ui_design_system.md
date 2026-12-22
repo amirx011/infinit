@@ -27,25 +27,29 @@ except for transparency.
 
 | Role | Meaning | Light | Dark |
 |---|---|---|---|
-| `background` / `backgroundAlt` | page and page wells | `#F5F7FA` / `#EBEFF5` | `#070B12` / `#0A111C` |
-| `card` / `cardAlt` | raised surface / inset surface | `#FFFFFF` / `#F7F9FC` | `#0E1624` / `#141F31` |
-| `line` | borders and dividers | `#E0E6EF` | `#24324A` |
-| `text` | primary copy | `#0B1220` | `#F2F6FF` |
-| `muted` | secondary copy | `#58657A` | `#96A6C0` |
+| `background` / `backgroundAlt` | page and page wells | `#F5F7FA` / `#EBEFF5` | `#181818` / `#141414` |
+| `card` / `cardAlt` | raised surface / inset surface | `#FFFFFF` / `#F7F9FC` | `#1F1F1F` / `#252526` |
+| `line` | borders and dividers | `#E0E6EF` | `#2B2B2B` |
+| `text` | primary copy | `#0B1220` | `#ECECEC` |
+| `muted` | secondary copy | `#58657A` | `#9A9A9A` |
 | `accent` | primary action and selection | palette | palette |
 | `success` / `warning` / `info` / `creative` | status and subject tints | see theme | see theme |
 
-Measured contrast on the base palette (WCAG 2.1, normal text needs 4.5:1):
+Measured contrast on the default `indigo` palette (WCAG 2.1, normal text
+needs 4.5:1):
 
 | Pair | Light | Dark |
 |---|---|---|
-| text on page | 17.0:1 | 18.2:1 |
-| muted on page | 5.1:1 | 8.0:1 |
-| accent on page | 4.8:1 | 6.1:1 |
+| text on page | 17.3:1 | 15.0:1 |
+| muted on page | 5.5:1 | 6.3:1 |
+| accent on page | 4.8:1 | 5.5:1 |
 
-Six accent palettes and a high-contrast mode change `accent`, `accentAlt`,
-`info` and `creative` only; the surface and text roles above stay fixed, so the
-contrast table keeps holding for every palette.
+There are six named palettes: four dark (`indigo`, `rose`, `catppuccin`,
+`emerald`) and two light (`paper`, `frost`). Each palette owns its native
+surface hierarchy, text tokens and accents. Rendering a palette in the
+opposite light/dark mode keeps the base surfaces and only tints them with the
+palette accent, and high-contrast mode overrides both; every combination is
+checked for WCAG contrast in `contrast_test.dart`.
 
 ## 3. Spacing
 

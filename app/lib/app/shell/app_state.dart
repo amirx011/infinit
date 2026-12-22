@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../src/shared/i18n/l10n.dart';
 import '../../src/shared/models/library.dart';
+import '../../src/shared/ui/theme.dart';
 import '../../src/features/settings/settings_store.dart';
 
 /// Text sizes offered by the settings page. Stored as a number so the list can
@@ -182,10 +183,13 @@ class AppSettings extends ChangeNotifier {
       final values = await _persistence.load();
       final theme = values[_themeKey];
       final locale = values[_localeKey];
+      _palette = _knownPalette(values[_paletteKey]);
       _themeMode = switch (theme) {
         'light' => ThemeMode.light,
         'system' => ThemeMode.system,
-        _ => ThemeMode.dark,
+        'dark' => ThemeMode.dark,
+        _ =>
+          OdePalette.byId(_palette).isDark ? ThemeMode.dark : ThemeMode.light,
       };
       _locale = Locale(
         isSupportedLanguage(locale ?? '')
@@ -194,7 +198,6 @@ class AppSettings extends ChangeNotifier {
       );
       _textScale = _readTextScale(values[_textScaleKey]);
       _reduceMotion = values[_reduceMotionKey] == 'true';
-      _palette = _knownPalette(values[_paletteKey]);
       _highContrast = values[_highContrastKey] == 'true';
       _compact = values[_compactKey] == 'true';
       _startPage = int.tryParse(values[_startPageKey] ?? '') ?? 0;
@@ -226,7 +229,6 @@ class AppSettings extends ChangeNotifier {
     }
     _loaded = true;
     notifyListeners();
-    await _persistence.setLauncherPalette(_palette);
   }
 
   static double _readTextScale(String? raw) {
@@ -254,10 +256,7 @@ class AppSettings extends ChangeNotifier {
     return host.isEmpty ? 'huggingface.co' : host;
   }
 
-  static String _knownPalette(String? raw) => switch (raw) {
-    'ocean' || 'indigo' || 'emerald' || 'amber' || 'rose' || 'graphite' => raw!,
-    _ => 'indigo',
-  };
+  static String _knownPalette(String? raw) => OdePalette.normalizeId(raw);
 
   static int _readDecimalPlaces(String? raw) {
     final value = int.tryParse(raw ?? '') ?? 0;
@@ -311,12 +310,13 @@ class AppSettings extends ChangeNotifier {
   }
 
   Future<void> setPalette(String value) async {
-    final palette = _knownPalette(value);
-    if (_palette == palette) return;
-    _palette = palette;
+    final palette = OdePalette.byId(value);
+    final mode = palette.isDark ? ThemeMode.dark : ThemeMode.light;
+    if (_palette == palette.id && _themeMode == mode) return;
+    _palette = palette.id;
+    _themeMode = mode;
     notifyListeners();
     await _persist();
-    await _persistence.setLauncherPalette(palette);
   }
 
   Future<void> setHighContrast(bool value) async {
@@ -585,7 +585,6 @@ class AppSettings extends ChangeNotifier {
     _resetFields();
     notifyListeners();
     await _persist();
-    await _persistence.setLauncherPalette(_palette);
   }
 
   void _resetFields() {

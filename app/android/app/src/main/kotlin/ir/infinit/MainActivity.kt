@@ -1,11 +1,9 @@
 package ir.infinit
 
 import android.app.Activity
-import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -57,31 +55,6 @@ class MainActivity : FlutterActivity() {
     private val captureKey = "capture_enabled"
     private val captureCountKey = "capture_count"
     private var cameraPreview: CameraPreviewController? = null
-
-    // LauncherIndigo is the only alias enabled in the manifest so a fresh
-    // install has the default icon.  Every other alias starts disabled and is
-    // enabled at runtime.  LauncherIndigoAlt is a runtime copy of the indigo
-    // icon: the boot alias is disabled on the first switch and stays that way,
-    // so returning to indigo uses the copy.  Aliases target the LauncherActivity
-    // trampoline, so switching one never closes the running task and can happen
-    // at once.
-    private val bootAlias = "ir.infinit.LauncherIndigo"
-    private val indigoAlias = "ir.infinit.LauncherIndigoAlt"
-    private val runtimeAliases = listOf(
-        indigoAlias,
-        "ir.infinit.LauncherRose",
-        "ir.infinit.LauncherOcean",
-        "ir.infinit.LauncherEmerald",
-        "ir.infinit.LauncherAmber",
-        "ir.infinit.LauncherGraphite",
-    )
-    private val paletteAliases = mapOf(
-        "rose" to "ir.infinit.LauncherRose",
-        "ocean" to "ir.infinit.LauncherOcean",
-        "emerald" to "ir.infinit.LauncherEmerald",
-        "amber" to "ir.infinit.LauncherAmber",
-        "graphite" to "ir.infinit.LauncherGraphite",
-    )
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -289,14 +262,6 @@ class MainActivity : FlutterActivity() {
                     "set_desktop_mode" -> {
                         applyDesktopMode(call.arguments as? Boolean ?: false)
                         result.success(null)
-                    }
-                    "set_launcher_icon" -> {
-                        val palette = call.arguments as? String
-                        if (palette == null) {
-                            result.error("bad_args", "Expected a palette id", null)
-                        } else {
-                            result.success(applyLauncherIcon(palette))
-                        }
                     }
                     else -> result.notImplemented()
                 }
@@ -666,67 +631,4 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun applyLauncherIcon(palette: String): Boolean {
-        val target = targetAlias(palette)
-        val current = currentAlias()
-        // The new alias is enabled before the old one is turned off, so the
-        // package always keeps at least one launcher entry and the launcher
-        // never shows it as disabled.
-        return if (current == target) true else switchAlias(target, current)
-    }
-
-    private fun switchAlias(target: String, previous: String?): Boolean = try {
-        val manager = packageManager
-        setAliasState(manager, target, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
-        if (previous != null && previous != target) {
-            // A runtime alias's manifest default is disabled, so restoring that
-            // default turns it off without an explicit disable request.  Only
-            // LauncherIndigo, which is enabled in the manifest, needs an
-            // explicit disable.
-            val state = if (previous == bootAlias) {
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            } else {
-                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
-            }
-            setAliasState(manager, previous, state)
-        }
-        true
-    } catch (error: Exception) {
-        false
-    }
-
-    private fun targetAlias(palette: String): String {
-        val alias = paletteAliases[palette]
-        if (alias != null) return alias
-        // Any unknown value, including "indigo", falls back to indigo.  Once
-        // the boot alias has been disabled it must stay disabled, so use the
-        // copy.
-        return if (componentState(bootAlias) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
-            indigoAlias
-        } else {
-            bootAlias
-        }
-    }
-
-    private fun currentAlias(): String? {
-        for (alias in runtimeAliases) {
-            if (componentState(alias) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return alias
-        }
-        return if (componentState(bootAlias) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
-            bootAlias
-        } else {
-            null
-        }
-    }
-
-    private fun componentState(alias: String): Int =
-        packageManager.getComponentEnabledSetting(ComponentName(this, alias))
-
-    // Skip aliases whose state already matches so a normal launch does not make
-    // the launcher rebuild its entries.
-    private fun setAliasState(manager: PackageManager, alias: String, state: Int) {
-        val component = ComponentName(this, alias)
-        if (manager.getComponentEnabledSetting(component) == state) return
-        manager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
-    }
 }

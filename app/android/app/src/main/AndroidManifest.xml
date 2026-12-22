@@ -26,122 +26,12 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
         </activity>
 
-        <!-- Hands every launcher-alias start to MainActivity and finishes, so
-             no task is owned by an alias.  noHistory keeps it out of the back
-             stack without hiding the task from recents. -->
-        <activity
-            android:name=".LauncherActivity"
-            android:exported="true"
-            android:noHistory="true"
-            android:theme="@style/LaunchTheme" />
-
-        <!--
-            One launcher alias per accent palette.  Android cannot recolor a
-            launcher icon at runtime, so the app enables the alias whose icon
-            matches the palette chosen in settings.
-
-            LauncherIndigo is the only alias enabled in the manifest, so a
-            fresh install shows the default icon.  Every alias targets the
-            LauncherActivity trampoline instead of MainActivity: the task then
-            never belongs to an alias, so an alias can be switched while the
-            app is in front without closing the task.  LauncherIndigoAlt is an
-            identical copy used after the first switch, so the manifest default
-            for LauncherIndigo can stay "enabled" and still be turned off at
-            runtime.
-        -->
-        <activity-alias
-            android:name=".LauncherIndigo"
-            android:targetActivity=".LauncherActivity"
-            android:exported="true"
-            android:enabled="true"
-            android:icon="@mipmap/ic_launcher_indigo"
-            android:roundIcon="@mipmap/ic_launcher_indigo_round"
-            android:label="infinit">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name=".LauncherIndigoAlt"
-            android:targetActivity=".LauncherActivity"
-            android:exported="true"
-            android:enabled="false"
-            android:icon="@mipmap/ic_launcher_indigo"
-            android:roundIcon="@mipmap/ic_launcher_indigo_round"
-            android:label="infinit">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name=".LauncherRose"
-            android:targetActivity=".LauncherActivity"
-            android:exported="true"
-            android:enabled="false"
-            android:icon="@mipmap/ic_launcher_rose"
-            android:roundIcon="@mipmap/ic_launcher_rose_round"
-            android:label="infinit">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name=".LauncherOcean"
-            android:targetActivity=".LauncherActivity"
-            android:exported="true"
-            android:enabled="false"
-            android:icon="@mipmap/ic_launcher_ocean"
-            android:roundIcon="@mipmap/ic_launcher_ocean_round"
-            android:label="infinit">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name=".LauncherEmerald"
-            android:targetActivity=".LauncherActivity"
-            android:exported="true"
-            android:enabled="false"
-            android:icon="@mipmap/ic_launcher_emerald"
-            android:roundIcon="@mipmap/ic_launcher_emerald_round"
-            android:label="infinit">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name=".LauncherAmber"
-            android:targetActivity=".LauncherActivity"
-            android:exported="true"
-            android:enabled="false"
-            android:icon="@mipmap/ic_launcher_amber"
-            android:roundIcon="@mipmap/ic_launcher_amber_round"
-            android:label="infinit">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name=".LauncherGraphite"
-            android:targetActivity=".LauncherActivity"
-            android:exported="true"
-            android:enabled="false"
-            android:icon="@mipmap/ic_launcher_graphite"
-            android:roundIcon="@mipmap/ic_launcher_graphite_round"
-            android:label="infinit">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-        </activity-alias>
         <!-- The handwriting export copies its JSONL into cache/captures and
              hands that one file to the system share sheet.  Without this
              provider the export channel silently returns null. -->

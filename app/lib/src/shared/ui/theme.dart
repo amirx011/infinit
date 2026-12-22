@@ -1,13 +1,51 @@
 import 'package:flutter/material.dart';
 
-/// A named accent palette. Backgrounds and typography stay consistent; only
-/// the accents (and the very subtle tint they cast on surfaces) change, so the
-/// app keeps one visual identity while users can make it their own.
+/// Surface and semantic tokens for a palette's native light or dark mode.
+///
+/// Accent roles come from [OdePalette], so one palette record plus these
+/// surfaces describes a complete theme.
+@immutable
+class OdePaletteSurfaces {
+  const OdePaletteSurfaces({
+    required this.background,
+    required this.backgroundAlt,
+    required this.surfaceLow,
+    required this.card,
+    required this.cardAlt,
+    required this.surfaceHighest,
+    required this.line,
+    required this.text,
+    required this.muted,
+    required this.warning,
+    required this.warningSoft,
+    required this.success,
+    required this.successSoft,
+  });
+
+  final Color background;
+  final Color backgroundAlt;
+  final Color surfaceLow;
+  final Color card;
+  final Color cardAlt;
+  final Color surfaceHighest;
+  final Color line;
+  final Color text;
+  final Color muted;
+  final Color warning;
+  final Color warningSoft;
+  final Color success;
+  final Color successSoft;
+}
+
+/// A named colour theme. Each palette has a native light or dark mode with its
+/// own surface hierarchy and accents; rendering it in the opposite mode uses
+/// the standard base surfaces with the palette accents.
 @immutable
 class OdePalette {
   const OdePalette({
     required this.id,
     required this.labelKey,
+    required this.brightness,
     required this.darkAccent,
     required this.lightAccent,
     required this.darkAlt,
@@ -16,10 +54,13 @@ class OdePalette {
     required this.lightInfo,
     required this.darkCreative,
     required this.lightCreative,
+    this.nativeSurfaces,
   });
 
   final String id;
   final String labelKey;
+  final Brightness brightness;
+  final OdePaletteSurfaces? nativeSurfaces;
   final Color darkAccent;
   final Color lightAccent;
   final Color darkAlt;
@@ -29,22 +70,13 @@ class OdePalette {
   final Color darkCreative;
   final Color lightCreative;
 
-  static const ocean = OdePalette(
-    id: 'ocean',
-    labelKey: 'ui.palette.ocean',
-    darkAccent: Color(0xFF5CC8FF),
-    lightAccent: Color(0xFF0B5C8A),
-    darkAlt: Color(0xFF5EEAD4),
-    lightAlt: Color(0xFF115E59),
-    darkInfo: Color(0xFF38BDF8),
-    lightInfo: Color(0xFF0369A1),
-    darkCreative: Color(0xFFFBBF24),
-    lightCreative: Color(0xFFB45309),
-  );
+  bool get isDark => brightness == Brightness.dark;
 
   static const indigo = OdePalette(
     id: 'indigo',
     labelKey: 'ui.palette.indigo',
+    brightness: Brightness.dark,
+    nativeSurfaces: _charcoalSurfaces,
     darkAccent: Color(0xFF4F8DF7),
     lightAccent: Color(0xFF2563EB),
     darkAlt: Color(0xFF8B8CF9),
@@ -55,35 +87,11 @@ class OdePalette {
     lightCreative: Color(0xFFA21CAF),
   );
 
-  static const emerald = OdePalette(
-    id: 'emerald',
-    labelKey: 'ui.palette.emerald',
-    darkAccent: Color(0xFF34D399),
-    lightAccent: Color(0xFF046C4E),
-    darkAlt: Color(0xFF2DD4BF),
-    lightAlt: Color(0xFF115E59),
-    darkInfo: Color(0xFF38BDF8),
-    lightInfo: Color(0xFF0369A1),
-    darkCreative: Color(0xFFFBBF24),
-    lightCreative: Color(0xFFB45309),
-  );
-
-  static const amber = OdePalette(
-    id: 'amber',
-    labelKey: 'ui.palette.amber',
-    darkAccent: Color(0xFFFBBF24),
-    lightAccent: Color(0xFF92400E),
-    darkAlt: Color(0xFFFB923C),
-    lightAlt: Color(0xFF9A3412),
-    darkInfo: Color(0xFF38BDF8),
-    lightInfo: Color(0xFF0369A1),
-    darkCreative: Color(0xFFF472B6),
-    lightCreative: Color(0xFFBE185D),
-  );
-
   static const rose = OdePalette(
     id: 'rose',
     labelKey: 'ui.palette.rose',
+    brightness: Brightness.dark,
+    nativeSurfaces: _darkRoseSurfaces,
     darkAccent: Color(0xFFFB7185),
     lightAccent: Color(0xFFBE123C),
     darkAlt: Color(0xFFF0ABFC),
@@ -94,39 +102,200 @@ class OdePalette {
     lightCreative: Color(0xFFB45309),
   );
 
-  static const graphite = OdePalette(
-    id: 'graphite',
-    labelKey: 'ui.palette.graphite',
-    darkAccent: Color(0xFFA8B6CC),
-    lightAccent: Color(0xFF475569),
-    darkAlt: Color(0xFF7DD3FC),
-    lightAlt: Color(0xFF0369A1),
+  static const catppuccin = OdePalette(
+    id: 'catppuccin',
+    labelKey: 'ui.palette.catppuccin',
+    brightness: Brightness.dark,
+    nativeSurfaces: _catppuccinSurfaces,
+    darkAccent: Color(0xFF89B4FA),
+    lightAccent: Color(0xFF1E5BC6),
+    darkAlt: Color(0xFFCBA6F7),
+    lightAlt: Color(0xFF6D28D9),
+    darkInfo: Color(0xFF89DCEB),
+    lightInfo: Color(0xFF0369A1),
+    darkCreative: Color(0xFFF5C2E7),
+    lightCreative: Color(0xFFA21CAF),
+  );
+
+  static const emerald = OdePalette(
+    id: 'emerald',
+    labelKey: 'ui.palette.emerald',
+    brightness: Brightness.dark,
+    nativeSurfaces: _emeraldSurfaces,
+    darkAccent: Color(0xFF34D399),
+    lightAccent: Color(0xFF046C4E),
+    darkAlt: Color(0xFF2DD4BF),
+    lightAlt: Color(0xFF115E59),
     darkInfo: Color(0xFF38BDF8),
     lightInfo: Color(0xFF0369A1),
-    darkCreative: Color(0xFFF0ABFC),
+    darkCreative: Color(0xFFFBBF24),
+    lightCreative: Color(0xFFB45309),
+  );
+
+  static const paper = OdePalette(
+    id: 'paper',
+    labelKey: 'ui.palette.paper',
+    brightness: Brightness.light,
+    nativeSurfaces: _paperSurfaces,
+    darkAccent: Color(0xFFFBBF24),
+    lightAccent: Color(0xFF92400E),
+    darkAlt: Color(0xFFFB923C),
+    lightAlt: Color(0xFF9A3412),
+    darkInfo: Color(0xFF38BDF8),
+    lightInfo: Color(0xFF0369A1),
+    darkCreative: Color(0xFFF472B6),
+    lightCreative: Color(0xFFBE185D),
+  );
+
+  static const frost = OdePalette(
+    id: 'frost',
+    labelKey: 'ui.palette.frost',
+    brightness: Brightness.light,
+    nativeSurfaces: _frostSurfaces,
+    darkAccent: Color(0xFF5CC8FF),
+    lightAccent: Color(0xFF0B5C8A),
+    darkAlt: Color(0xFF5EEAD4),
+    lightAlt: Color(0xFF115E59),
+    darkInfo: Color(0xFF38BDF8),
+    lightInfo: Color(0xFF0369A1),
+    darkCreative: Color(0xFFFBBF24),
     lightCreative: Color(0xFFA21CAF),
   );
 
   static const all = <OdePalette>[
-    ocean,
     indigo,
-    emerald,
-    amber,
     rose,
-    graphite,
+    catppuccin,
+    emerald,
+    paper,
+    frost,
   ];
 
-  static OdePalette byId(String id) =>
-      all.firstWhere((p) => p.id == id, orElse: () => indigo);
+  /// Maps stored ids from the retired accent-only palettes to their successors.
+  static String normalizeId(String? raw) => switch (raw) {
+    'ocean' => 'frost',
+    'amber' => 'paper',
+    'graphite' => 'indigo',
+    'indigo' ||
+    'rose' ||
+    'catppuccin' ||
+    'emerald' ||
+    'paper' ||
+    'frost' => raw!,
+    _ => 'indigo',
+  };
+
+  static OdePalette byId(String id) {
+    final normalized = normalizeId(id);
+    return all.firstWhere((palette) => palette.id == normalized);
+  }
 }
+
+const _charcoalSurfaces = OdePaletteSurfaces(
+  background: Color(0xFF181818),
+  backgroundAlt: Color(0xFF141414),
+  surfaceLow: Color(0xFF1C1C1C),
+  card: Color(0xFF1F1F1F),
+  cardAlt: Color(0xFF252526),
+  surfaceHighest: Color(0xFF2D2D2E),
+  line: Color(0xFF2B2B2B),
+  text: Color(0xFFECECEC),
+  muted: Color(0xFF9A9A9A),
+  warning: Color(0xFFF2B45C),
+  warningSoft: Color(0xFF2A2318),
+  success: Color(0xFF34D399),
+  successSoft: Color(0xFF102A22),
+);
+
+const _darkRoseSurfaces = OdePaletteSurfaces(
+  background: Color(0xFF1A1115),
+  backgroundAlt: Color(0xFF130C10),
+  surfaceLow: Color(0xFF1D1317),
+  card: Color(0xFF21161B),
+  cardAlt: Color(0xFF2A1B22),
+  surfaceHighest: Color(0xFF2F2027),
+  line: Color(0xFF3B2730),
+  text: Color(0xFFF5E8EC),
+  muted: Color(0xFFB39AA5),
+  warning: Color(0xFFF2B45C),
+  warningSoft: Color(0xFF3B2A18),
+  success: Color(0xFF34D399),
+  successSoft: Color(0xFF123027),
+);
+
+const _catppuccinSurfaces = OdePaletteSurfaces(
+  background: Color(0xFF181825),
+  backgroundAlt: Color(0xFF11111B),
+  surfaceLow: Color(0xFF1A1C29),
+  card: Color(0xFF1E1E2E),
+  cardAlt: Color(0xFF313244),
+  surfaceHighest: Color(0xFF3A3C4F),
+  line: Color(0xFF45475A),
+  text: Color(0xFFCDD6F4),
+  muted: Color(0xFFA6ADC8),
+  warning: Color(0xFFF9E2AF),
+  warningSoft: Color(0xFF3B382A),
+  success: Color(0xFFA6E3A1),
+  successSoft: Color(0xFF1D3B2C),
+);
+
+const _emeraldSurfaces = OdePaletteSurfaces(
+  background: Color(0xFF0E1916),
+  backgroundAlt: Color(0xFF0A1311),
+  surfaceLow: Color(0xFF101C18),
+  card: Color(0xFF12201C),
+  cardAlt: Color(0xFF182B25),
+  surfaceHighest: Color(0xFF1F352D),
+  line: Color(0xFF264037),
+  text: Color(0xFFE4F2EC),
+  muted: Color(0xFF9AB5A8),
+  warning: Color(0xFFF2B45C),
+  warningSoft: Color(0xFF352A16),
+  success: Color(0xFF34D399),
+  successSoft: Color(0xFF123A2D),
+);
+
+const _paperSurfaces = OdePaletteSurfaces(
+  background: Color(0xFFF6F0E4),
+  backgroundAlt: Color(0xFFEEE5D6),
+  surfaceLow: Color(0xFFF8F3E9),
+  card: Color(0xFFFFFCF5),
+  cardAlt: Color(0xFFFAF4E9),
+  surfaceHighest: Color(0xFFE7DCC9),
+  line: Color(0xFFE3D7C3),
+  text: Color(0xFF241B10),
+  muted: Color(0xFF675A48),
+  warning: Color(0xFF9A5C0A),
+  warningSoft: Color(0xFFF7E8CD),
+  success: Color(0xFF166534),
+  successSoft: Color(0xFFE1F1E5),
+);
+
+const _frostSurfaces = OdePaletteSurfaces(
+  background: Color(0xFFEFF5FB),
+  backgroundAlt: Color(0xFFE4EEF7),
+  surfaceLow: Color(0xFFF3F8FC),
+  card: Color(0xFFFFFFFF),
+  cardAlt: Color(0xFFF5F9FD),
+  surfaceHighest: Color(0xFFE0EBF5),
+  line: Color(0xFFD2E0EE),
+  text: Color(0xFF0A1929),
+  muted: Color(0xFF4E6175),
+  warning: Color(0xFF9A5C0A),
+  warningSoft: Color(0xFFF5EBD8),
+  success: Color(0xFF166534),
+  successSoft: Color(0xFFE1F2E8),
+);
 
 @immutable
 class OdeColors extends ThemeExtension<OdeColors> {
   const OdeColors({
     required this.background,
     required this.backgroundAlt,
+    required this.surfaceLow,
     required this.card,
     required this.cardAlt,
+    required this.surfaceHighest,
     required this.line,
     required this.text,
     required this.muted,
@@ -147,8 +316,10 @@ class OdeColors extends ThemeExtension<OdeColors> {
 
   final Color background;
   final Color backgroundAlt;
+  final Color surfaceLow;
   final Color card;
   final Color cardAlt;
+  final Color surfaceHighest;
   final Color line;
   final Color text;
   final Color muted;
@@ -192,8 +363,10 @@ class OdeColors extends ThemeExtension<OdeColors> {
   static const dark = OdeColors(
     background: darkCanvas,
     backgroundAlt: darkGutter,
+    surfaceLow: darkSurfaceLow,
     card: darkSurface,
     cardAlt: darkSurfaceHigh,
+    surfaceHighest: darkSurfaceHighest,
     line: darkLine,
     text: darkInk,
     muted: darkMuted,
@@ -215,8 +388,10 @@ class OdeColors extends ThemeExtension<OdeColors> {
   static const light = OdeColors(
     background: Color(0xFFF5F7FA),
     backgroundAlt: Color(0xFFEBEFF5),
+    surfaceLow: Color(0xFFF2F5FA),
     card: Color(0xFFFFFFFF),
     cardAlt: Color(0xFFF7F9FC),
+    surfaceHighest: Color(0xFFE8EDF5),
     line: Color(0xFFE0E6EF),
     text: Color(0xFF0B1220),
     muted: Color(0xFF58657A),
@@ -235,15 +410,19 @@ class OdeColors extends ThemeExtension<OdeColors> {
     glow: Color(0xFFC7DBFF),
   );
 
-  /// Builds the palette-aware colour set. The base surfaces keep their tested
-  /// contrast; the accent tint is deliberately small so charts and formulas
-  /// stay readable on every preset.
+  /// Builds the palette-aware colour set.
+  ///
+  /// A palette renders its native surfaces when the requested mode matches
+  /// its brightness. In the opposite mode the standard base surfaces are kept
+  /// and only tinted with the palette accent, so text and controls stay
+  /// readable on every combination.
   static OdeColors themed({
     required OdePalette palette,
     required bool dark,
     bool highContrast = false,
   }) {
     final base = dark ? OdeColors.dark : OdeColors.light;
+    final native = dark == palette.isDark ? palette.nativeSurfaces : null;
     final accent = dark ? palette.darkAccent : palette.lightAccent;
     final alt = dark ? palette.darkAlt : palette.lightAlt;
     final info = dark ? palette.darkInfo : palette.lightInfo;
@@ -254,31 +433,47 @@ class OdeColors extends ThemeExtension<OdeColors> {
 
     final background = highContrast
         ? (dark ? const Color(0xFF101010) : const Color(0xFFF8FAFE))
-        : (dark ? base.background : tint(base.background, 0.010));
+        : (native?.background ??
+              (dark
+                  ? tint(base.background, 0.020)
+                  : tint(base.background, 0.010)));
     final backgroundAlt = highContrast
         ? (dark ? const Color(0xFF0C0C0C) : const Color(0xFFEEF3FB))
-        : (dark ? base.backgroundAlt : tint(base.backgroundAlt, 0.008));
+        : (native?.backgroundAlt ??
+              (dark
+                  ? tint(base.backgroundAlt, 0.015)
+                  : tint(base.backgroundAlt, 0.008)));
+    final surfaceLow = highContrast
+        ? (dark ? const Color(0xFF151515) : const Color(0xFFF2F6FC))
+        : (native?.surfaceLow ?? tint(base.surfaceLow, dark ? 0.018 : 0.008));
     final card = highContrast
         ? (dark ? const Color(0xFF191919) : Colors.white)
-        : (dark ? base.card : tint(base.card, 0.004));
+        : (native?.card ?? tint(base.card, dark ? 0.020 : 0.004));
     final cardAlt = highContrast
         ? (dark ? const Color(0xFF222223) : const Color(0xFFF7FAFF))
-        : (dark ? base.cardAlt : tint(base.cardAlt, 0.006));
+        : (native?.cardAlt ?? tint(base.cardAlt, dark ? 0.025 : 0.006));
+    final surfaceHighest = highContrast
+        ? (dark ? const Color(0xFF2A2A2C) : const Color(0xFFE2E9F4))
+        : (native?.surfaceHighest ??
+              tint(base.surfaceHighest, dark ? 0.030 : 0.012));
 
     return base.copyWith(
       background: background,
       backgroundAlt: backgroundAlt,
+      surfaceLow: surfaceLow,
       card: card,
       cardAlt: cardAlt,
+      surfaceHighest: surfaceHighest,
       line: highContrast
           ? (dark ? const Color(0xFF454545) : const Color(0xFFB7C5DC))
-          : (dark ? base.line : tint(base.line, 0.02)),
+          : (native?.line ??
+                (dark ? tint(base.line, 0.04) : tint(base.line, 0.02))),
       text: highContrast
           ? (dark ? const Color(0xFFF5F5F5) : const Color(0xFF050A14))
-          : base.text,
+          : (native?.text ?? base.text),
       muted: highContrast
           ? (dark ? const Color(0xFFC8C8C8) : const Color(0xFF3B4964))
-          : base.muted,
+          : (native?.muted ?? base.muted),
       accent: accent,
       accentSoft: Color.alphaBlend(
         accent.withValues(alpha: dark ? (highContrast ? 0.22 : 0.17) : 0.11),
@@ -289,6 +484,10 @@ class OdeColors extends ThemeExtension<OdeColors> {
         alt.withValues(alpha: dark ? (highContrast ? 0.22 : 0.16) : 0.10),
         background,
       ),
+      warning: native?.warning ?? base.warning,
+      warningSoft: native?.warningSoft ?? base.warningSoft,
+      success: native?.success ?? base.success,
+      successSoft: native?.successSoft ?? base.successSoft,
       info: info,
       infoSoft: Color.alphaBlend(
         info.withValues(alpha: dark ? 0.16 : 0.10),
@@ -307,8 +506,10 @@ class OdeColors extends ThemeExtension<OdeColors> {
   OdeColors copyWith({
     Color? background,
     Color? backgroundAlt,
+    Color? surfaceLow,
     Color? card,
     Color? cardAlt,
+    Color? surfaceHighest,
     Color? line,
     Color? text,
     Color? muted,
@@ -329,8 +530,10 @@ class OdeColors extends ThemeExtension<OdeColors> {
     return OdeColors(
       background: background ?? this.background,
       backgroundAlt: backgroundAlt ?? this.backgroundAlt,
+      surfaceLow: surfaceLow ?? this.surfaceLow,
       card: card ?? this.card,
       cardAlt: cardAlt ?? this.cardAlt,
+      surfaceHighest: surfaceHighest ?? this.surfaceHighest,
       line: line ?? this.line,
       text: text ?? this.text,
       muted: muted ?? this.muted,
@@ -356,8 +559,10 @@ class OdeColors extends ThemeExtension<OdeColors> {
     return OdeColors(
       background: Color.lerp(background, other.background, t)!,
       backgroundAlt: Color.lerp(backgroundAlt, other.backgroundAlt, t)!,
+      surfaceLow: Color.lerp(surfaceLow, other.surfaceLow, t)!,
       card: Color.lerp(card, other.card, t)!,
       cardAlt: Color.lerp(cardAlt, other.cardAlt, t)!,
+      surfaceHighest: Color.lerp(surfaceHighest, other.surfaceHighest, t)!,
       line: Color.lerp(line, other.line, t)!,
       text: Color.lerp(text, other.text, t)!,
       muted: Color.lerp(muted, other.muted, t)!,
@@ -384,7 +589,7 @@ extension OdeTheme on BuildContext {
 
 ThemeData buildOdeTheme({
   required bool dark,
-  OdePalette palette = OdePalette.ocean,
+  OdePalette palette = OdePalette.indigo,
   bool highContrast = false,
   bool compact = false,
 }) {
@@ -406,12 +611,10 @@ ThemeData buildOdeTheme({
         onSurface: c.text,
         onSurfaceVariant: dark ? c.muted : null,
         surfaceContainerLowest: dark ? c.backgroundAlt : null,
-        surfaceContainerLow: dark ? OdeColors.darkSurfaceLow : null,
+        surfaceContainerLow: dark ? c.surfaceLow : null,
         surfaceContainer: dark ? c.card : null,
         surfaceContainerHigh: dark ? c.cardAlt : null,
-        surfaceContainerHighest: dark
-            ? OdeColors.darkSurfaceHighest
-            : null,
+        surfaceContainerHighest: dark ? c.surfaceHighest : null,
         outline: c.line,
         outlineVariant: dark ? c.line : c.line.withValues(alpha: 0.65),
         error: dark ? const Color(0xFFF08A80) : const Color(0xFFB3261E),
@@ -745,8 +948,8 @@ ThemeData buildOdeTheme({
   );
 }
 
-BoxDecoration pageBackground(OdeColors c) => c.background.computeLuminance() <
-        0.2
+BoxDecoration pageBackground(OdeColors c) =>
+    c.background.computeLuminance() < 0.2
     ? BoxDecoration(color: c.background)
     : BoxDecoration(
         gradient: LinearGradient(

@@ -17,15 +17,6 @@ Future<AppSettings> _settings() async {
   return settings;
 }
 
-class _RecordingPersistence extends MemorySettingsPersistence {
-  String? launcherPalette;
-
-  @override
-  Future<void> setLauncherPalette(String palette) async {
-    launcherPalette = palette;
-  }
-}
-
 /// Native calls run on a background isolate, so widget tests must give the real
 /// event loop time to deliver the result before pumping a frame. Poll for the
 /// expected widget so slow CI runners do not fail on a fixed delay.
@@ -1349,7 +1340,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.settings_rounded).first);
     await tester.pumpAndSettle();
 
-    final dropdown = find.byType(DropdownButtonFormField<String>);
+    final dropdown = find.byKey(const ValueKey('locale-en'));
     await tester.ensureVisible(dropdown);
     await tester.pumpAndSettle();
     await tester.tap(dropdown);
@@ -1582,22 +1573,6 @@ void main() {
     expect(find.byKey(const ValueKey('domain-chart')), findsOneWidget);
   });
 
-  test('palette changes follow the launcher icon', () async {
-    final persistence = _RecordingPersistence();
-    final settings = AppSettings(persistence: persistence);
-    await settings.load();
-    expect(settings.palette, 'indigo');
-    expect(persistence.launcherPalette, 'indigo');
-
-    await settings.setPalette('emerald');
-    expect(settings.palette, 'emerald');
-    expect(persistence.launcherPalette, 'emerald');
-
-    await settings.resetDefaults();
-    expect(settings.palette, 'indigo');
-    expect(persistence.launcherPalette, 'indigo');
-  });
-
   test('an unknown stored palette falls back to indigo', () async {
     final settings = AppSettings(
       persistence: MemorySettingsPersistence({'palette': 'unknown'}),
@@ -1615,7 +1590,9 @@ void main() {
     expect(context.colors.accent, OdePalette.indigo.darkAccent);
   });
 
-  testWidgets('changes the accent palette from settings', (tester) async {
+  testWidgets('changes the colour palette and mode from settings', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
@@ -1624,15 +1601,47 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.settings_rounded).first);
     await tester.pumpAndSettle();
-    expect(find.text('Accent palette'), findsOneWidget);
+    expect(find.text('Color palette'), findsOneWidget);
     expect(find.text('Indigo'), findsOneWidget);
     expect(settings.palette, 'indigo');
+    expect(settings.themeMode, ThemeMode.dark);
 
-    await tester.ensureVisible(find.text('Emerald'));
+    final dropdown = find.byKey(const ValueKey('palette-indigo'));
+    await tester.ensureVisible(dropdown);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Emerald'));
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+
+    // All six choices are present in the dropdown menu. The button keeps its
+    // own hidden copy of every item, so the open menu holds a second copy.
+    for (final id in const [
+      'indigo',
+      'rose',
+      'catppuccin',
+      'emerald',
+      'paper',
+      'frost',
+    ]) {
+      expect(
+        find.byKey(ValueKey('palette-option-$id')),
+        findsWidgets,
+        reason: id,
+      );
+    }
+
+    await tester.tap(find.byKey(const ValueKey('palette-option-frost')).last);
+    await tester.pumpAndSettle();
+    expect(settings.palette, 'frost');
+    expect(settings.themeMode, ThemeMode.light);
+    expect(find.text('Frost'), findsOneWidget);
+
+    // A dark palette switches the mode back to dark.
+    await tester.tap(find.byKey(const ValueKey('palette-frost')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('palette-option-emerald')).last);
     await tester.pumpAndSettle();
     expect(settings.palette, 'emerald');
+    expect(settings.themeMode, ThemeMode.dark);
   });
 
   testWidgets('searches modules from the command palette', (tester) async {

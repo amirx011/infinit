@@ -74,15 +74,74 @@ void main() {
     expect(theme.cardTheme.surfaceTintColor, Colors.transparent);
     expect(theme.dividerTheme.color, line);
 
+    final indigo = OdeColors.themed(palette: OdePalette.indigo, dark: true);
+    expect(indigo.background, canvas);
+    expect(indigo.backgroundAlt, gutter);
+    expect(indigo.surfaceLow, const Color(0xFF1C1C1C));
+    expect(indigo.card, surface);
+    expect(indigo.cardAlt, elevated);
+    expect(indigo.surfaceHighest, const Color(0xFF2D2D2E));
+    expect(indigo.line, line);
+    expect(indigo.text, const Color(0xFFECECEC));
+    expect(indigo.muted, const Color(0xFF9A9A9A));
+  });
+
+  test('there are four dark palettes and two light ones', () {
+    expect(OdePalette.all, hasLength(6));
+    expect(OdePalette.all.where((palette) => palette.isDark).map((p) => p.id), [
+      'indigo',
+      'rose',
+      'catppuccin',
+      'emerald',
+    ]);
+    expect(
+      OdePalette.all.where((palette) => !palette.isDark).map((p) => p.id),
+      ['paper', 'frost'],
+    );
+    expect(OdePalette.all.toSet().length, 6);
+  });
+
+  test('each palette uses its native surfaces in its own mode', () {
     for (final palette in OdePalette.all) {
-      final c = OdeColors.themed(palette: palette, dark: true);
-      expect(c.background, canvas, reason: palette.id);
-      expect(c.backgroundAlt, gutter, reason: palette.id);
-      expect(c.card, surface, reason: palette.id);
-      expect(c.cardAlt, elevated, reason: palette.id);
-      expect(c.line, line, reason: palette.id);
-      expect(c.text, const Color(0xFFECECEC), reason: palette.id);
-      expect(c.muted, const Color(0xFF9A9A9A), reason: palette.id);
+      final native = palette.nativeSurfaces!;
+      final c = OdeColors.themed(palette: palette, dark: palette.isDark);
+      expect(c.background, native.background, reason: palette.id);
+      expect(c.backgroundAlt, native.backgroundAlt, reason: palette.id);
+      expect(c.surfaceLow, native.surfaceLow, reason: palette.id);
+      expect(c.card, native.card, reason: palette.id);
+      expect(c.cardAlt, native.cardAlt, reason: palette.id);
+      expect(c.surfaceHighest, native.surfaceHighest, reason: palette.id);
+      expect(c.line, native.line, reason: palette.id);
+      expect(c.text, native.text, reason: palette.id);
+      expect(c.muted, native.muted, reason: palette.id);
+      expect(c.warning, native.warning, reason: palette.id);
+      expect(c.success, native.success, reason: palette.id);
+      expect(
+        c.accent,
+        palette.isDark ? palette.darkAccent : palette.lightAccent,
+        reason: palette.id,
+      );
+    }
+  });
+
+  test('the opposite mode falls back to the base surfaces', () {
+    final light = OdeColors.light;
+    final dark = OdeColors.dark;
+    for (final palette in OdePalette.all) {
+      final opposite = OdeColors.themed(
+        palette: palette,
+        dark: !palette.isDark,
+      );
+      final base = palette.isDark ? light : dark;
+      expect(opposite.background, isNot(palette.nativeSurfaces!.background));
+      expect(opposite.card, isNot(palette.nativeSurfaces!.card));
+      expect(opposite.text, base.text, reason: palette.id);
+      expect(opposite.muted, base.muted, reason: palette.id);
+      expect(
+        opposite.accent,
+        palette.isDark ? palette.lightAccent : palette.darkAccent,
+        reason: palette.id,
+      );
     }
   });
 }
