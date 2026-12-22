@@ -55,9 +55,12 @@ These apply whenever the owner hands over a multi-phase task.
   you did not measure; if a device or platform cannot be checked, say so.
 - **Run the phases continuously.** Do not ask "should I continue?" or "is this
   OK?". Exit gates are yours to verify. Stop only for a real blocker.
-- **Ask only for four things:** spending money, accepting a license
-  restriction, an irreversible/destructive action (delete, force-push, publish,
-  rewrite history), or credentials only the owner has.
+- **Ask only for five things:** spending money, accepting a license
+  restriction, downloading or uploading anything (files, packages,
+  dependencies, models, assets, data — including `curl`/`wget`, `git clone`,
+  package-manager installs and remote uploads; ask first and wait for the
+  owner's approval), an irreversible/destructive action (delete, force-push,
+  publish, rewrite history), or credentials only the owner has.
 - **Batch other questions.** Give a recommended default for each, keep working
   on everything that does not depend on the answer, and state the chosen
   default in the final reply (and commit message when relevant) if no answer
@@ -1174,6 +1177,9 @@ Always free the returned pointer with `ode_free`.
 - Keep the user's language: Persian for prose, English for code, paths and
   identifiers.
 - Do not create release tags or publish artifacts unless explicitly asked.
+- Never download or upload anything without asking the owner first and waiting
+  for approval (`§0.1`); this covers packages, dependencies, models, assets,
+  data, cloned repositories and remote pushes/uploads.
 - Screenshots are evidence: capture them from the real app, never mock a
   screen, and never hand-edit a framed store image.
 - After moving a tag, let the running release workflow finish before touching

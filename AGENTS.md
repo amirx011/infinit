@@ -15,6 +15,9 @@
 ## Owner rules
 
 - Builds, packaging and releases only when asked (`SKILL.md §0`).
+- Never download or upload anything (files, packages, dependencies, models,
+  assets, data) without asking the owner first and waiting for approval
+  (`SKILL.md §0.1`).
 - Never move or force-push a published tag. One release per week at most.
 - Commits: one logical change group, root cause in the message, no drive-by refactors.
 - Replies: Persian prose, English for code, paths, identifiers and commit messages.
