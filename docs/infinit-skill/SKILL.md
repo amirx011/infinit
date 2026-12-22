@@ -475,6 +475,41 @@ resultants into one equation loses constraints. `Fn("cosh"/"sinh"/"tanh"/"ln"/"a
 is the AST form for those functions; `diff`/`evalReal` understand it, but
 `Sym("cosh(...)")` is just a symbol.
 
+Pass-3 audit rules (all covered by `core/test/test_audit_regressions.cpp`):
+
+- **Frobenius/Volterra:** bail out of the logarithmic second solution when the
+  indicial gap `m >= terms` (never read past the coefficient buffer), and check
+  the residual after multiplying by `(x-x0)^2` with a truncation-scaled
+  tolerance. Volterra kernels use exact `numEx(lambda)`; `Num(double)` truncates
+  fractional `lambda` to an integer.
+- **Transforms and PDE matchers:** a Fourier table matcher must reject any
+  remaining `x` factor except the exact `x^-1` in `sinc`, preserve the step
+  amplitude, and apply the `w -> -w` convention flip once. Laplace periodic
+  support uses the one-period integral instead of rejecting a function that is
+  periodic only after extension. Gaussian-profile matching must fold the
+  completing-the-square factor `exp(c0 + a*center^2)` into the amplitude, and
+  polar inputs divide `rhsSource` by the `u_rr` coefficient; nonzero rim data
+  is rejected for polar Poisson/Helmholtz (`unsupported_pde_bc`) but remains
+  valid for pure Laplace.
+- **Numeric certificates:** do not let a `detOk = false` or `residualOk = false`
+  entry state force the fallback to remain false; track `numOk` separately and
+  require at least two finite samples. Bind arbitrary constants (`C1..Cn = 1`)
+  before `evalReal`, never evaluate a `Deriv` node numerically, and verify the
+  unsubstituted implicit ODE `ode`, not `odeOut`. For an autonomous reduction
+  with `dr/ds = 0`, report the relation `r = C`.
+- **Time-dependent workbenches:** take `epidemic`'s `numericValue` from the
+  state integrated to the requested `t` (SEIR uses the `I` index), and verify
+  harvesting collapse over a sufficiently long horizon rather than the user's
+  possibly short `t`.
+- **Dynamics:** a pitchfork needs `|f_p| <= tol`, continuation uses the
+  requested `samples`, and each point evaluation keeps its own `ok` flag.
+  Bendixson–Dulac samples interior cell centers so axis singularities such as
+  `B = 1/(x*y)` never enter the range.
+- **Stiff auto mode:** when DOP853 returns `step_size_underflow` or repeated
+  rejections in `auto`, clear the explicit error and restart Radau from the last
+  accepted state; the explicit attempt's spent step budget must be reset so the
+  implicit restart can actually run.
+
 ### 3.8 i18n contract
 
 - `en.json` and `fa.json` are complete and placeholder-identical; the four
@@ -616,6 +651,11 @@ Linear algebra is exact and property-tested, not spot-checked.
   rows, `,` entries) rather than the real-only parser. Regression blocks:
   `core/test/test_linear.cpp` (`testAdvancedLinearAlgebraRoadmap`) and
   `core/calc_kernel/test/test_main.cpp` (`ADV-LA-001`).
+- Complex eigen-trace certificates sum each complex root as
+  `2 * mult * Re(lambda)` and each real root as `mult * Re(lambda)`, requiring
+  at least one complex pair; never special-case zero trace. For repeated
+  complex roots compute the geometric multiplicity as the complex nullspace
+  dimension of `A - lambda I` and flag `defective` when `geom < mult`.
 
 ### 3.13 Boundary value problems and Sturm–Liouville
 
@@ -656,6 +696,15 @@ Linear algebra is exact and property-tested, not spot-checked.
   checked symbolically with a numeric fallback only for certified zero tests.
 - `bvp_occurrence`'s beam recommendation names `euler_bernoulli_beam` and keeps
   the phrase `higher-order` so `topic_hunt.py` passes.
+- `bvp_greens_function` reports the piecewise Green's function itself in
+  `r.solution` via `u(s-x)` and `u(x-s)` steps, not the homogeneous solution
+  (which may be identically zero). `bvp_collocation` verifies the ODE with
+  fourth-order central differences on `i = 2..n-3`, so an accurate Lobatto IIIa
+  answer is not false-failed on coarse grids (`N = 4..8`).
+- `ode_dae` accepts arbitrary `n x n` mass matrices and `f1..fn` or list `f`
+  with matching `y0`/indexed initial values; its note names the actual solver
+  (`adaptive Radau IIA` or `adaptive BDF1-5`), and its residual checks evaluate
+  the original field programs at the endpoint.
 
 ### 3.14 Model hub (GGUF download/import) contract
 
