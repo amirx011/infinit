@@ -6112,5 +6112,6 @@
  "error.unsupported_operator": "The polynomial differential operator must have order 1 to 6 and constant coefficients.",
  "error.unsupported_order": "The requested differential order is outside the supported range.",
  "error.unsupported_symmetry_form": "The supplied Lie symmetry has an unsupported form.",
+ "error.unsupported_pde_bc": "Nonzero boundary data is not supported for this polar PDE form.",
  "step.note.each_mode_satisfies_the_equation_and_the_initial_condition": "Each mode satisfies the equation and the initial condition."
 }

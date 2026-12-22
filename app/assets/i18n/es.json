@@ -4057,5 +4057,6 @@
  "error.unsupported_operator": "El operador diferencial polinómico debe tener orden de 1 a 6 y coeficientes constantes.",
  "error.unsupported_order": "El orden diferencial solicitado está fuera del rango admitido.",
  "error.unsupported_symmetry_form": "La simetría de Lie proporcionada tiene una forma no admitida.",
+ "error.unsupported_pde_bc": "Los datos de contorno no nulos no se admiten para esta forma de EDP polar.",
  "step.note.each_mode_satisfies_the_equation_and_the_initial_condition": "Cada modo satisface la ecuación y la condición inicial."
 }

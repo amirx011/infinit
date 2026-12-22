@@ -1149,7 +1149,7 @@ bool matchPolarForm(const PolarEquationData& eq, bool& spherical, double& k2,
     } else {
         k2 = 0.0;
     }
-    rhsSource = simplifyPdeSafe(Mul(Num(-1), eq.source));
+    rhsSource = simplifyPdeSafe(Mul(Num(-1), eq.source, Pow(A, Num(-1))));
     return true;
 }
 
@@ -1233,6 +1233,13 @@ bool trySolvePolarPde(const Ex& parsed, const std::vector<PartialDeriv>& derivs,
         return true;
     }
     const double R = bcs.empty() ? 1.0 : bcs[0].R;
+    // Poisson and Helmholtz on a disk are solved with homogeneous boundary
+    // data; pure Laplace still supports a nonzero rim value via pde_disk.
+    if ((k2 > 1e-12 || hasSource) && !bcs.empty() && bcs[0].f &&
+        !isZeroExpr(bcs[0].f)) {
+        failCode(out, "unsupported_pde_bc");
+        return true;
+    }
     if (k2 > 1e-12) {
         if (bcs.empty()) return false;
         const double k = std::sqrt(k2);

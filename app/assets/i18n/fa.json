@@ -6112,5 +6112,6 @@
  "error.unsupported_operator": "عملگر دیفرانسیلی چندجمله‌ای باید مرتبهٔ ۱ تا ۶ و ضرایب ثابت داشته باشد.",
  "error.unsupported_order": "مرتبهٔ دیفرانسیلی خواسته‌شده خارج از محدودهٔ پشتیبانی‌شده است.",
  "error.unsupported_symmetry_form": "تقارن لی داده‌شده شکل پشتیبانی‌نشده‌ای دارد.",
+ "error.unsupported_pde_bc": "دادهٔ مرزی ناصفر برای این شکل PDE قطبی پشتیبانی نمی‌شود.",
  "step.note.each_mode_satisfies_the_equation_and_the_initial_condition": "هر مُد معادله و شرط اولیه را ارضا می‌کند."
 }

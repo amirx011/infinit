@@ -4057,5 +4057,6 @@
  "error.unsupported_operator": "Der polynomiale Differentialoperator muss die Ordnung 1 bis 6 und konstante Koeffizienten haben.",
  "error.unsupported_order": "Die angeforderte Differentialordnung liegt außerhalb des unterstützten Bereichs.",
  "error.unsupported_symmetry_form": "Die angegebene Lie-Symmetrie hat eine nicht unterstützte Form.",
+ "error.unsupported_pde_bc": "Nichtverschwindende Randdaten werden für diese polare PDE-Form nicht unterstützt.",
  "step.note.each_mode_satisfies_the_equation_and_the_initial_condition": "Jede Mode erfüllt die Gleichung und die Anfangsbedingung."
 }

@@ -4057,5 +4057,6 @@
  "error.unsupported_operator": "L'opérateur différentiel polynomial doit être d'ordre 1 à 6 et à coefficients constants.",
  "error.unsupported_order": "L'ordre différentiel demandé est hors de la plage prise en charge.",
  "error.unsupported_symmetry_form": "La symétrie de Lie fournie a une forme non prise en charge.",
+ "error.unsupported_pde_bc": "Les données aux limites non nulles ne sont pas prises en charge pour cette forme d'EDP polaire.",
  "step.note.each_mode_satisfies_the_equation_and_the_initial_condition": "Chaque mode satisfait l'équation et la condition initiale."
 }

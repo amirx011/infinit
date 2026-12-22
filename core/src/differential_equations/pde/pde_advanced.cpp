@@ -242,7 +242,7 @@ bool matchGaussianProfile(const Ex& f, double& amp, double& a, double& center) {
     if (!(c2 < -1e-12)) return false;
     a = -c2;
     center = -c1 / (2.0 * c2);
-    (void)c0;
+    amp *= std::exp(c0 + a * center * center);
     return std::isfinite(amp) && std::isfinite(a) && std::isfinite(center);
 }
 
