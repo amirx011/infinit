@@ -295,7 +295,7 @@ Result bifurcationAnalysis(const TopicRequest& req) {
             return true;
         };
         // Critical-point grid seeds in (x, p).
-        const int gridDiv = 8;
+        const int gridDiv = std::clamp(samples, 2, 40);
         for (int i = 0; i <= gridDiv; ++i) {
             for (int j = 0; j <= gridDiv; ++j) {
                 std::vector<double> seed{
@@ -325,8 +325,9 @@ Result bifurcationAnalysis(const TopicRequest& req) {
                     if (std::fabs(fpv) > t1) b.kind = "saddle-node";
                     else if (std::fabs(fxpv) > t1) b.kind = "transcritical";
                     else b.kind = "degenerate";
-                } else if (std::fabs(fxxxv) > t1 && std::fabs(fxpv) > t1) {
-                    // Normal form x' = f_xp (p-p*) x + f_xxx/6 x^3.
+                } else if (std::fabs(fxxxv) > t1 && std::fabs(fxpv) > t1 &&
+                           std::fabs(fpv) <= t1) {
+                    // Normal form x' = f_xp (p-p*) x + f_xxx/6 x^3 with f_p = 0.
                     const double a = fxxxv / 6.0;
                     const double bb = fxpv;
                     b.kind = (a * bb < 0.0) ? "pitchfork (supercritical)"
@@ -341,8 +342,8 @@ Result bifurcationAnalysis(const TopicRequest& req) {
         report << "equilibrium continuation over " << pvar << " in ["
                << numStr(pmin) << ", " << numStr(pmax) << "]:\n";
         const int rootSamples = 80;
-        for (int s = 0; s <= 8; ++s) {
-            const double pv = pmin + (pmax - pmin) * s / 8.0;
+        for (int s = 0; s <= samples; ++s) {
+            const double pv = pmin + (pmax - pmin) * s / (double)samples;
             std::vector<double> roots;
             auto evalAt = [&](double xv, bool& ok) {
                 pf.set(xvar, xv);
@@ -417,7 +418,9 @@ Result bifurcationAnalysis(const TopicRequest& req) {
         };
         auto traceAt = [&](const std::vector<double>& v, bool& ok) {
             set3(v);
-            const double a = pfx.eval(&ok), b = pgy.eval(&ok);
+            bool ok1 = false, ok2 = false;
+            const double a = pfx.eval(&ok1), b = pgy.eval(&ok2);
+            ok = ok1 && ok2;
             return a + b;
         };
         auto detAt = [&](const std::vector<double>& v, bool& ok) {
@@ -527,21 +530,23 @@ Result bifurcationAnalysis(const TopicRequest& req) {
         // Hopf: solve F=G=trace=0 in (x, y, p).
         auto hopfResidual = [&](const std::vector<double>& v, std::vector<double>& out) {
             set3(v);
-            bool a = false, b = false;
-            const double fv = pf.eval(&a), gv = pg.eval(&b);
-            if (!a || !b || !std::isfinite(fv) || !std::isfinite(gv)) return false;
-            const double tr = traceAt(v, a);
-            if (!a || !std::isfinite(tr)) return false;
+            bool ok1 = false, ok2 = false;
+            const double fv = pf.eval(&ok1), gv = pg.eval(&ok2);
+            if (!ok1 || !ok2 || !std::isfinite(fv) || !std::isfinite(gv)) return false;
+            bool ok3 = false;
+            const double tr = traceAt(v, ok3);
+            if (!ok3 || !std::isfinite(tr)) return false;
             out = {fv, gv, tr};
             return true;
         };
         auto foldResidual = [&](const std::vector<double>& v, std::vector<double>& out) {
             set3(v);
-            bool a = false, b = false;
-            const double fv = pf.eval(&a), gv = pg.eval(&b);
-            if (!a || !b || !std::isfinite(fv) || !std::isfinite(gv)) return false;
-            const double dv = detAt(v, a);
-            if (!a || !std::isfinite(dv)) return false;
+            bool ok1 = false, ok2 = false;
+            const double fv = pf.eval(&ok1), gv = pg.eval(&ok2);
+            if (!ok1 || !ok2 || !std::isfinite(fv) || !std::isfinite(gv)) return false;
+            bool ok3 = false;
+            const double dv = detAt(v, ok3);
+            if (!ok3 || !std::isfinite(dv)) return false;
             out = {fv, gv, dv};
             return true;
         };
@@ -562,12 +567,13 @@ Result bifurcationAnalysis(const TopicRequest& req) {
             std::vector<double> sol;
             if (solveLM(hopfResidual, seed, sol)) {
                 set3(sol);
-                bool ok = false;
-                const double fv = pf.eval(&ok), gv = pg.eval(&ok);
-                if (ok) {
-                    const double tr = traceAt(sol, ok);
-                    const double detv = detAt(sol, ok);
-                    if (ok && std::hypot(fv, gv) <= 1e-6 &&
+                bool okF = false, okG = false;
+                const double fv = pf.eval(&okF), gv = pg.eval(&okG);
+                if (okF && okG) {
+                    bool okT = false, okD = false;
+                    const double tr = traceAt(sol, okT);
+                    const double detv = detAt(sol, okD);
+                    if (okT && okD && std::hypot(fv, gv) <= 1e-6 &&
                         std::fabs(tr) <= 1e-5 && detv > 1e-6 &&
                         inWindow(sol)) {
                         Bifurcation b;
@@ -581,12 +587,13 @@ Result bifurcationAnalysis(const TopicRequest& req) {
             }
             if (solveLM(foldResidual, seed, sol)) {
                 set3(sol);
-                bool ok = false;
-                const double fv = pf.eval(&ok), gv = pg.eval(&ok);
-                if (ok) {
-                    const double tr = traceAt(sol, ok);
-                    const double detv = detAt(sol, ok);
-                    if (ok && std::hypot(fv, gv) <= 1e-6 &&
+                bool okF = false, okG = false;
+                const double fv = pf.eval(&okF), gv = pg.eval(&okG);
+                if (okF && okG) {
+                    bool okT = false, okD = false;
+                    const double tr = traceAt(sol, okT);
+                    const double detv = detAt(sol, okD);
+                    if (okT && okD && std::hypot(fv, gv) <= 1e-6 &&
                         std::fabs(detv) <= 1e-5 && inWindow(sol)) {
                         Bifurcation b;
                         b.kind = std::fabs(tr) < 1e-5
@@ -1017,10 +1024,12 @@ Result bendixsonDulac(const TopicRequest& req) {
     double maxV = -std::numeric_limits<double>::infinity();
     bool finite = true;
     const int grid = 49;
+    const double dx = (xmax - xmin) / grid;
+    const double dy = (ymax - ymin) / grid;
     for (int i = 0; i < grid && finite; ++i) {
-        const double xv = xmin + (xmax - xmin) * i / (grid - 1);
+        const double xv = xmin + (i + 0.5) * dx;
         for (int j = 0; j < grid; ++j) {
-            const double yv = ymin + (ymax - ymin) * j / (grid - 1);
+            const double yv = ymin + (j + 0.5) * dy;
             pdiv.set("x", xv);
             pdiv.set("y", yv);
             bool ok = false;
