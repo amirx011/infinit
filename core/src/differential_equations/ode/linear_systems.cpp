@@ -1378,16 +1378,18 @@ Result systemComplexEigen(const TopicRequest& req) {
 
     const auto at0 = evalMatrix(phi, 0.0);
     addCheck(r, "check.phi_at_zero_is_the_identity", matrixNear(at0, 0.0, 1e-9));
-    bool eigenvaluesOk = true;
     const Rational traceA = matrixTrace(A);
+    bool eigenvaluesOk = false;
+    Rational sumReal(0);
     for (const RootInfo& root : roots) {
-        if (!root.complex) {
-            eigenvaluesOk = false;
-            continue;
+        if (root.complex) {
+            eigenvaluesOk = true;
+            sumReal = sumReal + Rational(2 * root.mult) * root.real;
+        } else {
+            sumReal = sumReal + Rational(root.mult) * root.real;
         }
-        if (traceA.isZero() && !root.real.isZero()) eigenvaluesOk = false;
-        if (n == 2 && root.real * Rational(2) != traceA) eigenvaluesOk = false;
     }
+    eigenvaluesOk = eigenvaluesOk && (sumReal == traceA);
     addCheck(r, "check.eigenvalues_have_zero_real_part_when_expected", eigenvaluesOk,
              "", "", eigenLines(roots));
     double residualScale = 0.0;
@@ -1502,19 +1504,20 @@ Result systemRepeated(const TopicRequest& req) {
                 failCode(r, "complex_repeated_eigenvalue_not_supported");
                 return r;
             }
+            const int geom = (int)nullspaceC([&]() {
+                const int n = (int)A.size();
+                CQMat N(n, std::vector<CQ>(n, CQ{}));
+                for (int i = 0; i < n; ++i)
+                    for (int j = 0; j < n; ++j)
+                        N[i][j] = cq(A[i][j] - (i == j ? root.real : Rational(0)),
+                                      i == j ? -root.imag : Rational(0));
+                return N;
+            }()).size();
             basisText += "lambda = " + rat(root.real) + " +/- " +
                          rat(root.imag) + " i: algebraic " +
                          std::to_string(root.mult) + ", geometric " +
-                         std::to_string(nullspaceC([&]() {
-                             const int n = (int)A.size();
-                             CQMat N(n, std::vector<CQ>(n, CQ{}));
-                             for (int i = 0; i < n; ++i)
-                                 for (int j = 0; j < n; ++j)
-                                     N[i][j] = cq(A[i][j] - (i == j ? root.real : Rational(0)),
-                                                  i == j ? -root.imag : Rational(0));
-                             return N;
-                         }()).size()) + " (real pair)\n";
-            if ((int)part.size() < 2 * root.mult) defective = true;
+                         std::to_string(geom) + " (real pair)\n";
+            if (geom < root.mult) defective = true;
             for (const auto& s : part) {
                 solutions.push_back(s.text);
                 solutionCoords.push_back(s.coords);
