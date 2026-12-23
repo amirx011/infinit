@@ -33,6 +33,15 @@ has_assistant_abi() {
   return 0
 }
 
+has_sqlite_abi() {
+  local lib="$1" sym syms
+  syms="$(nm -D --defined-only "$lib" 2>/dev/null || true)"
+  for sym in sqlite3_libversion sqlite3_open_v2; do
+    grep -q " ${sym}\$" <<<"$syms" || return 1
+  done
+  return 0
+}
+
 check_bundle_assets() {
   local assets_dir="$1" label="$2"
   local db="$assets_dir/assets/assistant/knowledge/assistant_docs.sqlite"
@@ -94,10 +103,11 @@ else
     note "$BUNDLE_LIB ABI checked"
   fi
   check_bundle_assets "$BUNDLE/data/flutter_assets" "$BUNDLE"
-  if [[ -s "$BUNDLE/lib/libsqlite3.so" ]]; then
-    note "$BUNDLE/lib/libsqlite3.so present"
+  if [[ -s "$BUNDLE/lib/libsqlite3.so" ]] &&
+     has_sqlite_abi "$BUNDLE/lib/libsqlite3.so"; then
+    note "$BUNDLE/lib/libsqlite3.so exports SQLite symbols"
   else
-    bad "$BUNDLE/lib/libsqlite3.so is missing (native sqlite3 runtime)"
+    bad "$BUNDLE/lib/libsqlite3.so is missing or is not SQLite (native sqlite3 runtime)"
   fi
   if [[ -x "$BUNDLE/infinit" ]]; then
     missing="$(ldd "$BUNDLE/infinit" 2>/dev/null | awk '/not found/ {print $1}')"
@@ -137,31 +147,37 @@ RELEASE_APK="app/build/app/outputs/flutter-apk/app-release.apk"
 if [[ ! -f "$RELEASE_APK" ]]; then
   note "skipped (no release APK in app/build)"
 else
-  if unzip -l "$RELEASE_APK" | grep -q 'assets/flutter_assets/assets/assistant/knowledge/assistant_docs.sqlite' &&
-     unzip -l "$RELEASE_APK" | grep -q 'assets/flutter_assets/assets/assistant/knowledge/knowledge_manifest.json'; then
+  apk_entries="$(unzip -l "$RELEASE_APK")"
+  if grep -q 'assets/flutter_assets/assets/assistant/knowledge/assistant_docs.sqlite' <<<"$apk_entries" &&
+     grep -q 'assets/flutter_assets/assets/assistant/knowledge/knowledge_manifest.json' <<<"$apk_entries"; then
     note "APK knowledge assets present"
   else
     bad "$RELEASE_APK is missing bundled knowledge assets"
   fi
   for abi in arm64-v8a x86_64; do
-    if ! unzip -l "$RELEASE_APK" | grep -q "lib/$abi/libodecore.so"; then
+    if ! grep -q "lib/$abi/libodecore.so" <<<"$apk_entries"; then
       bad "$RELEASE_APK is missing lib/$abi/libodecore.so"
+      continue
+    fi
+    if ! grep -q "lib/$abi/libsqlite3.so" <<<"$apk_entries"; then
+      bad "$RELEASE_APK is missing lib/$abi/libsqlite3.so"
       continue
     fi
     tmp="$(mktemp -d)"
     unzip -p "$RELEASE_APK" "lib/$abi/libodecore.so" > "$tmp/libodecore.so"
+    unzip -p "$RELEASE_APK" "lib/$abi/libsqlite3.so" > "$tmp/libsqlite3.so"
     if has_kernel_abi "$tmp/libodecore.so" && has_assistant_abi "$tmp/libodecore.so"; then
       note "APK lib/$abi/libodecore.so exports both C ABIs"
     else
       bad "APK lib/$abi/libodecore.so does not export both C ABIs"
     fi
+    if has_sqlite_abi "$tmp/libsqlite3.so"; then
+      note "APK lib/$abi/libsqlite3.so exports SQLite symbols"
+    else
+      bad "APK lib/$abi/libsqlite3.so does not export SQLite symbols"
+    fi
     rm -rf "$tmp"
   done
-  if unzip -l "$RELEASE_APK" | grep -Eq 'lib/(arm64-v8a|x86_64)/libsqlite3\.so'; then
-    note "APK ships libsqlite3.so"
-  else
-    bad "$RELEASE_APK is missing libsqlite3.so"
-  fi
 fi
 
 if [[ "$fail" -ne 0 ]]; then
