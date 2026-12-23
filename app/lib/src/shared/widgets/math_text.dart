@@ -524,6 +524,9 @@ class MirrorIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final child = Icon(icon, size: size, color: color);
     if (Directionality.of(context) != TextDirection.rtl) return child;
+    // Material's directional glyphs already mirror inside [Icon]; wrapping
+    // them again turns the mirror back off. Only flip custom static glyphs.
+    if (icon.matchTextDirection) return child;
     return Transform.flip(flipX: true, child: child);
   }
 }

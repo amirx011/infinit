@@ -40,9 +40,7 @@ void main() {
   });
 
   testWidgets('two formulas in one sentence are both typeset', (tester) async {
-    await tester.pumpWidget(
-      _host(const MathText(r'$x$ and $y$')),
-    );
+    await tester.pumpWidget(_host(const MathText(r'$x$ and $y$')));
     expect(find.byType(Math), findsNWidgets(2));
   });
 
@@ -60,6 +58,10 @@ void main() {
       _host(MathText('$rtl \$\\frac{1}{2}\$ $rtl'), rtl: true),
     );
     expect(find.byType(Math), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.byType(Math))),
+      TextDirection.ltr,
+    );
   });
 
   test('inline math keeps delimiters but drops their sizing hints', () {
@@ -97,10 +99,7 @@ void main() {
   });
 
   test('spoken math recurses into nested fractions', () {
-    expect(
-      spokenMath(r'\frac{\frac{a}{b}}{c}'),
-      'a over b over c',
-    );
+    expect(spokenMath(r'\frac{\frac{a}{b}}{c}'), 'a over b over c');
   });
 
   test('spoken math keeps the index of an n-th root', () {
@@ -121,9 +120,7 @@ void main() {
   testWidgets('tapping an inline formula opens the enlarged view', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      _host(const MathText(r'see $\frac{1}{2}$ here')),
-    );
+    await tester.pumpWidget(_host(const MathText(r'see $\frac{1}{2}$ here')));
     await tester.tapAt(tester.getCenter(find.byType(Math)));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);

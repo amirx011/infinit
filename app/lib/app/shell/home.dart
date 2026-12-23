@@ -408,7 +408,6 @@ class _HomeToolRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     final body = Theme.of(context).textTheme;
     return InkWell(
       onTap: onTap,
@@ -454,11 +453,7 @@ class _HomeToolRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(
-                rtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
-                size: 17,
-                color: c.muted,
-              ),
+              Icon(Icons.arrow_forward_rounded, size: 17, color: c.muted),
             ],
           ),
         ),
@@ -683,7 +678,6 @@ class _HomeStudyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final body = Theme.of(context).textTheme;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     return _HoverSurface(
       onTap: onTap,
       radius: 18,
@@ -735,7 +729,7 @@ class _HomeStudyCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Icon(
-                rtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+                Icons.arrow_forward_rounded,
                 size: 18,
                 color: hovered ? c.accent : c.muted,
               ),
@@ -1178,9 +1172,7 @@ class _WideCard extends StatelessWidget {
               constraints: const BoxConstraints.tightFor(width: 34, height: 34),
             ),
             Icon(
-              l10nDirection(context) == TextDirection.rtl
-                  ? Icons.arrow_back_rounded
-                  : Icons.arrow_forward_rounded,
+              Icons.arrow_forward_rounded,
               size: 16,
               color: hovered ? c.accent : c.muted,
             ),
@@ -1249,5 +1241,3 @@ class _HoverSurfaceState extends State<_HoverSurface> {
     );
   }
 }
-
-TextDirection l10nDirection(BuildContext context) => Directionality.of(context);

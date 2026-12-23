@@ -129,9 +129,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
                                     ),
                                   const SizedBox(width: 8),
                                   Icon(
-                                    l.isFa
-                                        ? Icons.arrow_back_rounded
-                                        : Icons.arrow_forward_rounded,
+                                    Icons.arrow_forward_rounded,
                                     size: 15,
                                     color: c.muted,
                                   ),

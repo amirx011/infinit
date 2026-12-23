@@ -55,7 +55,7 @@ Future<void> _openOde(WidgetTester tester) async {
   await tester.tap(
     find.descendant(
       of: find.byType(Drawer),
-      matching: find.text('Browse all modules'),
+      matching: find.text('All modules'),
     ),
   );
   await tester.pumpAndSettle();

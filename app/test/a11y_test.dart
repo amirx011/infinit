@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
@@ -200,8 +201,62 @@ void main() {
     final flipped = tester
         .widgetList<Transform>(find.byType(Transform))
         .where((transform) => transform.transform.storage[0] == -1);
-    expect(flipped, isNotEmpty);
+    // Material's directional glyph already mirrors inside Icon; MirrorIcon
+    // must not add a second flip that would cancel it out.
+    expect(flipped, hasLength(1));
+
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.rtl,
+        child: const Center(child: MirrorIcon(Icons.circle_outlined, size: 16)),
+      ),
+    );
+    final staticFlip = tester
+        .widgetList<Transform>(find.byType(Transform))
+        .where((transform) => transform.transform.storage[0] == -1);
+    expect(staticFlip, hasLength(1));
   });
+
+  testWidgets(
+    'home and command palette arrows follow RTL without double flips',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      try {
+        tester.view.physicalSize = const Size(1200, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          InfinitApp(settings: await _settings(locale: const Locale('fa'))),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
+        expect(find.byIcon(Icons.arrow_forward_rounded), findsWidgets);
+
+        await tester.tap(find.byIcon(Icons.search_rounded).first);
+        await tester.pumpAndSettle();
+        final dialog = find.byType(Dialog);
+        expect(
+          find.descendant(
+            of: dialog,
+            matching: find.byIcon(Icons.arrow_back_rounded),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: dialog,
+            matching: find.byIcon(Icons.arrow_forward_rounded),
+          ),
+          findsWidgets,
+        );
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+  );
 
   test('animations stay short enough to read as feedback', () {
     for (final duration in [OdeMotion.fast, OdeMotion.base, OdeMotion.slow]) {
