@@ -4058,5 +4058,6 @@
  "error.unsupported_order": "El orden diferencial solicitado está fuera del rango admitido.",
  "error.unsupported_symmetry_form": "La simetría de Lie proporcionada tiene una forma no admitida.",
  "error.unsupported_pde_bc": "Los datos de contorno no nulos no se admiten para esta forma de EDP polar.",
+ "error.geom_transform_numeric_failure": "La transformación no pudo evaluarse como una matriz numérica finita.",
  "step.note.each_mode_satisfies_the_equation_and_the_initial_condition": "Cada modo satisface la ecuación y la condición inicial."
 }

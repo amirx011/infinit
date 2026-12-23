@@ -4320,6 +4320,7 @@
  "error.geom_underdetermined": "There are too few points for the chosen degree.",
  "error.geom_unknown_euler_order": "The Euler order must be one of the supported three-axis orders.",
  "error.geom_unknown_transform": "The transformation kind is not supported.",
+ "error.geom_transform_numeric_failure": "The transformation could not be evaluated as a finite numeric matrix.",
  "topic.geom_surface_tangent.title": "Tangent plane and normal",
  "topic.geom_surface_tangent.blurb": "The parametric derivatives, the unit normal and the tangent plane at a point of a surface.",
  "ui.type.geom_surface_tangent": "Tangent plane and normal",

@@ -66,6 +66,9 @@ SKIP_DIRS = {
     "third_party",
 }
 
+# Local multi-session archives are ignored by Git and are not project source.
+SKIP_DIR_PREFIXES = ("infinit-sessions-backup-",)
+
 # Test code quotes the localized strings it asserts on, and the screenshot
 # harness picks labels in the language it is photographing; neither is shipped
 # UI copy, so neither belongs in the leak scan.
@@ -152,7 +155,10 @@ def _scan_text_files():
         if not path.is_file() or path.suffix not in TEXT_SUFFIXES:
             continue
         relative = _relative(path)
-        if set(pathlib.PurePosixPath(relative).parts) & SKIP_DIRS:
+        parts = pathlib.PurePosixPath(relative).parts
+        if set(parts) & SKIP_DIRS:
+            continue
+        if any(part.startswith(SKIP_DIR_PREFIXES) for part in parts):
             continue
         if relative.startswith(SKIP_PREFIXES):
             continue

@@ -4320,6 +4320,7 @@
  "error.geom_underdetermined": "برای درجهٔ برگزیده نقطه‌ها بسیار کم‌اند.",
  "error.geom_unknown_euler_order": "ترتیب اویلر باید یکی از ترتیب‌های سه‌محوری پشتیبانی‌شده باشد.",
  "error.geom_unknown_transform": "نوع تبدیل پشتیبانی نمی‌شود.",
+ "error.geom_transform_numeric_failure": "تبدیل را نمی‌توان به‌صورت ماتریس عددی متناهی ارزیابی کرد.",
  "topic.geom_surface_tangent.title": "صفحهٔ مماس و بردار عمود",
  "topic.geom_surface_tangent.blurb": "مشتق‌های پارامتری، بردار عمود یکه و صفحهٔ مماس در یک نقطه از سطح.",
  "ui.type.geom_surface_tangent": "صفحهٔ مماس و بردار عمود",

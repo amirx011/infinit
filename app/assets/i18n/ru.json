@@ -4058,5 +4058,6 @@
  "error.unsupported_order": "Запрошенный порядок дифференцирования вне поддерживаемого диапазона.",
  "error.unsupported_symmetry_form": "Предоставленная симметрия Ли имеет неподдерживаемую форму.",
  "error.unsupported_pde_bc": "Ненулевые граничные данные не поддерживаются для этой полярной формы УЧП.",
+ "error.geom_transform_numeric_failure": "Преобразование не удалось вычислить как конечную числовую матрицу.",
  "step.note.each_mode_satisfies_the_equation_and_the_initial_condition": "Каждая мода удовлетворяет уравнению и начальному условию."
 }
