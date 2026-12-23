@@ -145,8 +145,8 @@ Result geomTransform2dTopicImpl(const TopicRequest& req) {
         bool consistent = zeroLinear
                               ? (geom::isZeroEx(t.tx) && geom::isZeroEx(t.ty))
                               : (geom::isZeroEx(Add({Mul(ma, t.ty),
-                                                     Mul(Num(-1), Mul(t.b, t.tx))})) &&
-                                 geom::isZeroEx(Add({Mul(t.c, t.ty),
+                                                     Mul(Num(-1), Mul(t.c, t.tx))})) &&
+                                 geom::isZeroEx(Add({Mul(t.b, t.ty),
                                                      Mul(Num(-1), Mul(md, t.tx))})));
         r.functions.push_back("fixed_point = " +
                               std::string(consistent ? "infinitely many"

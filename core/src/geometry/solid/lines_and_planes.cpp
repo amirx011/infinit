@@ -102,6 +102,11 @@ Result geomLinePlane3dTopic(const TopicRequest& req) {
     }
 
     if (mode == "plane2lines") {
+        if (geom::isZeroEx(geom::normSq3(lineDir)) ||
+            geom::isZeroEx(geom::normSq3(secondDir))) {
+            geom::failCode(r, "geom_degenerate_line");
+            return r;
+        }
         geom::Vec3Ex n = geom::cross3(lineDir, secondDir);
         if (geom::isZeroEx(geom::normSq3(n))) {
             geom::failCode(r, "geom_parallel_lines");

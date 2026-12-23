@@ -94,14 +94,15 @@ Result geomSurfaceTangentTopicImpl(const TopicRequest& req) {
                 {Mul(a[0], b[0]), Mul(a[1], b[1]), Mul(a[2], b[2])}));
         };
         const Ex g[3] = {Fx, Fy, Fz};
-        const Ex cross = simplifyStrong(Add(
-            {Mul(t1[1], t2[2]), Mul(Num(-1), Mul(t1[2], t2[1]))}));
+        const geom::Vec3Ex tv1{t1[0], t1[1], t1[2]};
+        const geom::Vec3Ex tv2{t2[0], t2[1], t2[2]};
+        const Ex crossNormSq = geom::normSq3(geom::cross3(tv1, tv2));
         addCheck(r, "check.geom_surface_on_level",
                  geom::nearEqual(Fp, Num(0), 1e-9), "", "",
                  "F(p) = 0");
         addCheck(r, "check.geom_surface_tangent_normal",
                  geom::isZeroEx(dot(g, t1)) && geom::isZeroEx(dot(g, t2)) &&
-                     !geom::isZeroEx(cross),
+                     !geom::isZeroEx(crossNormSq),
                  "", "", "grad F . t_1 = grad F . t_2 = 0");
         addCheck(r, "check.geom_surface_plane",
                  geom::isZeroEx(Add({Mul(Fx, x0), Mul(Fy, y0), Mul(Fz, z0),
@@ -254,9 +255,9 @@ Result geomSecondFundamentalTopicImpl(const TopicRequest& req) {
     const Ex uvz = atPoint(diff(diff(s.z, kU), kV), u0, v0);
     const Ex vuz = atPoint(diff(diff(s.z, kV), kU), u0, v0);
     addCheck(r, "check.geom_surface_mixed_partial",
-             geom::isZeroEx(Add({uvx, Mul(Num(-1), vux), uvy,
-                                 Mul(Num(-1), vuy), uvz,
-                                 Mul(Num(-1), vuz)})),
+             geom::isZeroEx(Add({uvx, Mul(Num(-1), vux)})) &&
+                 geom::isZeroEx(Add({uvy, Mul(Num(-1), vuy)})) &&
+                 geom::isZeroEx(Add({uvz, Mul(Num(-1), vuz)})),
              "", "", "r_uv = r_vu");
     addCheck(r, "check.geom_surface_second_normal",
              geom::isZeroEx(Add({Mul(L.N[0], L.ru[0]),
@@ -401,18 +402,24 @@ Result geomSurfaceCurvatureTopicImpl(const TopicRequest& req) {
     }
 
     // Lines of curvature: both principal directions annihilate the ODE.
+    auto readReal = [](const Ex& e, bool* allOk) {
+        bool local = false;
+        const double value = geom::realValue(e, &local);
+        if (!local || !std::isfinite(value)) *allOk = false;
+        return value;
+    };
     {
         bool okCoefficients = true;
-        const double A = geom::realValue(lineA, &okCoefficients);
-        const double B = geom::realValue(lineB, &okCoefficients);
-        const double C = geom::realValue(lineC, &okCoefficients);
+        const double A = readReal(lineA, &okCoefficients);
+        const double B = readReal(lineB, &okCoefficients);
+        const double C = readReal(lineC, &okCoefficients);
         bool okDirections = true;
         double a1 = 0, b1 = 0, a2 = 0, b2 = 0;
         if (p.exact && dirs.exact) {
-            a1 = geom::realValue(dirs.a1, &okDirections);
-            b1 = geom::realValue(dirs.b1, &okDirections);
-            a2 = geom::realValue(dirs.a2, &okDirections);
-            b2 = geom::realValue(dirs.b2, &okDirections);
+            a1 = readReal(dirs.a1, &okDirections);
+            b1 = readReal(dirs.b1, &okDirections);
+            a2 = readReal(dirs.a2, &okDirections);
+            b2 = readReal(dirs.b2, &okDirections);
         } else {
             a1 = dirs.na1;
             b1 = dirs.nb1;
@@ -438,19 +445,19 @@ Result geomSurfaceCurvatureTopicImpl(const TopicRequest& req) {
     // its principal curvature.
     {
         bool okForms = true;
-        const double E = geom::realValue(L.E, &okForms);
-        const double F = geom::realValue(L.F, &okForms);
-        const double G = geom::realValue(L.G, &okForms);
-        const double e = geom::realValue(L.e, &okForms);
-        const double f = geom::realValue(L.f, &okForms);
-        const double g = geom::realValue(L.g, &okForms);
+        const double E = readReal(L.E, &okForms);
+        const double F = readReal(L.F, &okForms);
+        const double G = readReal(L.G, &okForms);
+        const double e = readReal(L.e, &okForms);
+        const double f = readReal(L.f, &okForms);
+        const double g = readReal(L.g, &okForms);
         bool okDirections = true;
         double a1 = 0, b1 = 0, a2 = 0, b2 = 0;
         if (p.exact && dirs.exact) {
-            a1 = geom::realValue(dirs.a1, &okDirections);
-            b1 = geom::realValue(dirs.b1, &okDirections);
-            a2 = geom::realValue(dirs.a2, &okDirections);
-            b2 = geom::realValue(dirs.b2, &okDirections);
+            a1 = readReal(dirs.a1, &okDirections);
+            b1 = readReal(dirs.b1, &okDirections);
+            a2 = readReal(dirs.a2, &okDirections);
+            b2 = readReal(dirs.b2, &okDirections);
         } else {
             a1 = dirs.na1;
             b1 = dirs.nb1;
@@ -464,8 +471,8 @@ Result geomSurfaceCurvatureTopicImpl(const TopicRequest& req) {
                 if (std::fabs(den) <= 1e-15) return 1e300;
                 return (e * a * a + 2.0 * f * a * b + g * b * b) / den;
             };
-            const double target1 = geom::realValue(p.k1);
-            const double target2 = geom::realValue(p.k2);
+            const double target1 = p.exact ? geom::realValue(p.k1) : p.n1;
+            const double target2 = p.exact ? geom::realValue(p.k2) : p.n2;
             auto agrees = [&](double got, double want) {
                 return std::fabs(got - want) <=
                        1e-8 * std::max(1.0, std::fabs(want));
@@ -555,10 +562,16 @@ Result geomSurfaceCurvesTopicImpl(const TopicRequest& req) {
     bool asymAll = false;
     std::vector<double> asym;
     {
-        bool ok = false;
-        const double e = geom::realValue(L.e, &ok);
-        const double f = geom::realValue(L.f, &ok);
-        const double g = geom::realValue(L.g, &ok);
+        bool ok = true;
+        auto readReal = [](const Ex& e, bool* allOk) {
+            bool local = false;
+            const double value = geom::realValue(e, &local);
+            if (!local || !std::isfinite(value)) *allOk = false;
+            return value;
+        };
+        const double e = readReal(L.e, &ok);
+        const double f = readReal(L.f, &ok);
+        const double g = readReal(L.g, &ok);
         if (ok) {
             const double D = f * f - e * g;
             if (std::fabs(g) > 1e-12) {
@@ -569,20 +582,32 @@ Result geomSurfaceCurvesTopicImpl(const TopicRequest& req) {
                     asym.push_back(std::atan2(-f, g));
                 }
             } else if (std::fabs(f) > 1e-12) {
+                // e*c^2 + 2*f*c*s = c*(e*c + 2*f*s) = 0 -> c = 0 (pi/2)
+                // and tan(theta) = -e/(2f).
+                asym.push_back(geom::kPi / 2.0);
                 asym.push_back(std::atan2(-e, 2.0 * f));
-            } else if (std::fabs(e) <= 1e-12) {
+            } else if (std::fabs(e) > 1e-12) {
+                // e*c^2 = 0 -> unique asymptotic direction c = 0 (pi/2).
+                asym.push_back(geom::kPi / 2.0);
+            } else {
                 asymAll = true;
             }
         }
     }
     auto knAtDegrees = [&](double deg) {
-        bool ok = false;
-        const double e = geom::realValue(L.e, &ok);
-        const double f = geom::realValue(L.f, &ok);
-        const double g = geom::realValue(L.g, &ok);
-        const double E = geom::realValue(L.E, &ok);
-        const double F = geom::realValue(L.F, &ok);
-        const double G = geom::realValue(L.G, &ok);
+        bool ok = true;
+        auto readReal = [](const Ex& e, bool* allOk) {
+            bool local = false;
+            const double value = geom::realValue(e, &local);
+            if (!local || !std::isfinite(value)) *allOk = false;
+            return value;
+        };
+        const double e = readReal(L.e, &ok);
+        const double f = readReal(L.f, &ok);
+        const double g = readReal(L.g, &ok);
+        const double E = readReal(L.E, &ok);
+        const double F = readReal(L.F, &ok);
+        const double G = readReal(L.G, &ok);
         if (!ok) return 0.0;
         const double rad = deg * geom::kPi / 180.0;
         const double cc = std::cos(rad), ss = std::sin(rad);
@@ -631,13 +656,21 @@ Result geomSurfaceCurvesTopicImpl(const TopicRequest& req) {
              "", "", "n . (c r_u + s r_v) = 0");
     if (p.exact) {
         bool inRange = true;
-        const double lo = std::min(geom::realValue(p.k1),
-                                   geom::realValue(p.k2));
-        const double hi = std::max(geom::realValue(p.k1),
-                                   geom::realValue(p.k2));
-        bool ok = false;
-        const double value = geom::realValue(kn, &ok);
-        if (ok) inRange = value >= lo - 1e-7 && value <= hi + 1e-7;
+        bool kOk = true;
+        const double k1v = geom::realValue(p.k1, &kOk);
+        const double k2v = geom::realValue(p.k2, &kOk);
+        if (!kOk || !std::isfinite(k1v) || !std::isfinite(k2v)) {
+            inRange = false;
+        } else {
+            const double lo = std::min(k1v, k2v);
+            const double hi = std::max(k1v, k2v);
+            bool ok = false;
+            const double value = geom::realValue(kn, &ok);
+            if (ok && std::isfinite(value))
+                inRange = value >= lo - 1e-7 && value <= hi + 1e-7;
+            else
+                inRange = false;
+        }
         addCheck(r, "check.geom_surface_normal_curvature", inRange, "",
                  "", "k_1 <= k_n <= k_2");
     }
@@ -898,16 +931,19 @@ Result geomGeodesicsTopicImpl(const TopicRequest& req) {
     auto acceleration = [&](const std::array<double, 4>& y, double* au,
                             double* av) {
         bool ok = true;
-        const double g000 = realAt(m.gamma[0][0][0], y[0], y[1], &ok);
-        const double g001 = realAt(m.gamma[0][0][1], y[0], y[1], &ok);
-        const double g011 = realAt(m.gamma[0][1][1], y[0], y[1], &ok);
-        const double g100 = realAt(m.gamma[1][0][0], y[0], y[1], &ok);
-        const double g101 = realAt(m.gamma[1][0][1], y[0], y[1], &ok);
-        const double g111 = realAt(m.gamma[1][1][1], y[0], y[1], &ok);
-        if (!ok || !std::isfinite(g000) || !std::isfinite(g001) ||
-            !std::isfinite(g011) || !std::isfinite(g100) ||
-            !std::isfinite(g101) || !std::isfinite(g111))
-            return false;
+        auto readGamma = [&](const Ex& e) {
+            bool local = false;
+            const double value = realAt(e, y[0], y[1], &local);
+            if (!local || !std::isfinite(value)) ok = false;
+            return value;
+        };
+        const double g000 = readGamma(m.gamma[0][0][0]);
+        const double g001 = readGamma(m.gamma[0][0][1]);
+        const double g011 = readGamma(m.gamma[0][1][1]);
+        const double g100 = readGamma(m.gamma[1][0][0]);
+        const double g101 = readGamma(m.gamma[1][0][1]);
+        const double g111 = readGamma(m.gamma[1][1][1]);
+        if (!ok) return false;
         *au = -(g000 * y[2] * y[2] + 2.0 * g001 * y[2] * y[3] +
                 g011 * y[3] * y[3]);
         *av = -(g100 * y[2] * y[2] + 2.0 * g101 * y[2] * y[3] +
@@ -920,12 +956,18 @@ Result geomGeodesicsTopicImpl(const TopicRequest& req) {
     const Ex zu = diff(s.z, kU), zv = diff(s.z, kV);
     auto surfaceSpeed = [&](double u, double v, double du, double dv) {
         bool ok = true;
-        const double rux = realAt(xu, u, v, &ok);
-        const double ruy = realAt(yu, u, v, &ok);
-        const double ruz = realAt(zu, u, v, &ok);
-        const double rvx = realAt(xv, u, v, &ok);
-        const double rvy = realAt(yv, u, v, &ok);
-        const double rvz = realAt(zv, u, v, &ok);
+        auto readDeriv = [&](const Ex& e) {
+            bool local = false;
+            const double value = realAt(e, u, v, &local);
+            if (!local || !std::isfinite(value)) ok = false;
+            return value;
+        };
+        const double rux = readDeriv(xu);
+        const double ruy = readDeriv(yu);
+        const double ruz = readDeriv(zu);
+        const double rvx = readDeriv(xv);
+        const double rvy = readDeriv(yv);
+        const double rvz = readDeriv(zv);
         if (!ok) return -1.0;
         const double ax = rux * du + rvx * dv;
         const double ay = ruy * du + rvy * dv;
@@ -1086,11 +1128,12 @@ Result geomGeodesicsTopicImpl(const TopicRequest& req) {
     } else if (sphereMetric) {
         closedFormApplicable = true;
         double h0 = 0.0, maxDrift = 0.0;
+        bool evalFailed = false;
         for (std::size_t i = 0; i < path.size(); ++i) {
             bool ok = true;
             const double Gv = realAt(m.G, path[i][0], path[i][1], &ok);
             if (!ok || !std::isfinite(Gv)) {
-                closedFormOk = false;
+                evalFailed = true;
                 break;
             }
             const double invariant = Gv * path[i][3];
@@ -1103,7 +1146,7 @@ Result geomGeodesicsTopicImpl(const TopicRequest& req) {
             "closed_form = Clairaut: G(u) v' = " + geom::decimalText(h0, 6) +
             " on a sphere (max drift ~ " + geom::decimalText(maxDrift, 3) +
             ")");
-        closedFormOk = maxDrift <= 1e-4;
+        closedFormOk = !evalFailed && maxDrift <= 1e-4;
     }
     if (closedFormApplicable) {
         addCheck(r, "check.geom_geodesic_closed_form", closedFormOk, "", "",

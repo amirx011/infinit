@@ -457,7 +457,7 @@ def test_circle_theorems_match_sympy(engine: Engine) -> None:
         x0=6, y0=8,
     )
     assert not concentric["ok"]
-    assert concentric["error_code"] == "geom_no_radical_center"
+    assert concentric["error_code"] == "geom_concentric_circles"
 
 
 def test_polygon_metrics_match_sympy(engine: Engine) -> None:

@@ -92,6 +92,9 @@ struct CompiledT {
 bool simpson2d(const CompiledUV& f, double u1, double u2, double v1,
                double v2, int n, double* out);
 
+bool gaussLegendre2d(const CompiledUV& f, double u1, double u2, double v1,
+                     double v2, int n, double* out);
+
 Ex parseSurfaceExpr(const TopicRequest& req, const char* key,
                     const char* fallback, bool* ok);
 

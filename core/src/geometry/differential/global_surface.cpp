@@ -62,7 +62,8 @@ Result geomGlobalSurfaceTopicImpl(const TopicRequest& req) {
         }
 
         double total = 0.0;
-        if (!simpson2d(f, a, b, c, d, samples, &total)) {
+        if (!simpson2d(f, a, b, c, d, samples, &total) &&
+            !gaussLegendre2d(f, a, b, c, d, samples, &total)) {
             geom::failCode(r, "geom_gauss_bonnet_numeric_failure",
                            "curvature integrand");
             return r;
@@ -184,11 +185,24 @@ Result geomGlobalSurfaceTopicImpl(const TopicRequest& req) {
             const double h = (t1v - t0v) / static_cast<double>(steps);
             std::array<double, 2> x{xu, xv};
             bool valid = true;
-            const double u0c = cuF.eval(t0v, &valid);
-            const double v0c = cvF.eval(t0v, &valid);
-            const double E0 = Ef.eval(u0c, v0c, &valid);
-            const double F0 = Ff.eval(u0c, v0c, &valid);
-            const double G0 = Gf.eval(u0c, v0c, &valid);
+            auto evalCompiledT = [&](const CompiledT& f, double t) {
+                bool local = false;
+                const double value = f.eval(t, &local);
+                valid = valid && local;
+                return value;
+            };
+            auto evalCompiledUV = [&](const CompiledUV& f, double u,
+                                      double v) {
+                bool local = false;
+                const double value = f.eval(u, v, &local);
+                valid = valid && local;
+                return value;
+            };
+            const double u0c = evalCompiledT(cuF, t0v);
+            const double v0c = evalCompiledT(cvF, t0v);
+            const double E0 = evalCompiledUV(Ef, u0c, v0c);
+            const double F0 = evalCompiledUV(Ff, u0c, v0c);
+            const double G0 = evalCompiledUV(Gf, u0c, v0c);
             if (!valid) return out;
             const double norm0 = E0 * x[0] * x[0] +
                                  2.0 * F0 * x[0] * x[1] +
@@ -199,16 +213,29 @@ Result geomGlobalSurfaceTopicImpl(const TopicRequest& req) {
                 auto rhs = [&](double tt, const std::array<double, 2>& y,
                                std::array<double, 2>* dy) {
                     bool good = true;
-                    const double uu = cuF.eval(tt, &good);
-                    const double vv = cvF.eval(tt, &good);
-                    const double ud = duF.eval(tt, &good);
-                    const double vd = dvF.eval(tt, &good);
-                    const double g0 = g000.eval(uu, vv, &good);
-                    const double g1 = g001.eval(uu, vv, &good);
-                    const double g2 = g011.eval(uu, vv, &good);
-                    const double g3 = g100.eval(uu, vv, &good);
-                    const double g4 = g101.eval(uu, vv, &good);
-                    const double g5 = g111.eval(uu, vv, &good);
+                    auto evalT = [&](const CompiledT& f, double t) {
+                        bool local = false;
+                        const double value = f.eval(t, &local);
+                        good = good && local;
+                        return value;
+                    };
+                    auto evalUV = [&](const CompiledUV& f, double u,
+                                      double v) {
+                        bool local = false;
+                        const double value = f.eval(u, v, &local);
+                        good = good && local;
+                        return value;
+                    };
+                    const double uu = evalT(cuF, tt);
+                    const double vv = evalT(cvF, tt);
+                    const double ud = evalT(duF, tt);
+                    const double vd = evalT(dvF, tt);
+                    const double g0 = evalUV(g000, uu, vv);
+                    const double g1 = evalUV(g001, uu, vv);
+                    const double g2 = evalUV(g011, uu, vv);
+                    const double g3 = evalUV(g100, uu, vv);
+                    const double g4 = evalUV(g101, uu, vv);
+                    const double g5 = evalUV(g111, uu, vv);
                     if (!good) return false;
                     (*dy)[0] = -(g0 * ud + g1 * vd) * y[0] -
                                (g1 * ud + g2 * vd) * y[1];
@@ -230,12 +257,25 @@ Result geomGlobalSurfaceTopicImpl(const TopicRequest& req) {
                                  k4[i]) / 6.0;
                 }
                 if (!std::isfinite(x[0]) || !std::isfinite(x[1])) return out;
+                bool valid = true;
+                auto evalT = [&](const CompiledT& f, double t) {
+                    bool local = false;
+                    const double value = f.eval(t, &local);
+                    valid = valid && local;
+                    return value;
+                };
+                auto evalUV = [&](const CompiledUV& f, double u, double v) {
+                    bool local = false;
+                    const double value = f.eval(u, v, &local);
+                    valid = valid && local;
+                    return value;
+                };
                 const double tt = t0v + h * (step + 1);
-                const double uu = cuF.eval(tt, &valid);
-                const double vv = cvF.eval(tt, &valid);
-                const double E = Ef.eval(uu, vv, &valid);
-                const double F = Ff.eval(uu, vv, &valid);
-                const double G = Gf.eval(uu, vv, &valid);
+                const double uu = evalT(cuF, tt);
+                const double vv = evalT(cvF, tt);
+                const double E = evalUV(Ef, uu, vv);
+                const double F = evalUV(Ff, uu, vv);
+                const double G = evalUV(Gf, uu, vv);
                 if (!valid) return out;
                 const double norm = E * x[0] * x[0] +
                                     2.0 * F * x[0] * x[1] +
@@ -258,25 +298,49 @@ Result geomGlobalSurfaceTopicImpl(const TopicRequest& req) {
 
         auto pointAt = [&](double t, std::array<double, 3>* out) {
             bool valid = true;
-            const double uu = cuF.eval(t, &valid);
-            const double vv = cvF.eval(t, &valid);
-            (*out)[0] = px.eval(uu, vv, &valid);
-            (*out)[1] = py.eval(uu, vv, &valid);
-            (*out)[2] = pz.eval(uu, vv, &valid);
+            auto evalT = [&](const CompiledT& f) {
+                bool local = false;
+                const double value = f.eval(t, &local);
+                valid = valid && local;
+                return value;
+            };
+            auto evalUV = [&](const CompiledUV& f, double u, double v) {
+                bool local = false;
+                const double value = f.eval(u, v, &local);
+                valid = valid && local;
+                return value;
+            };
+            const double uu = evalT(cuF);
+            const double vv = evalT(cvF);
+            (*out)[0] = evalUV(px, uu, vv);
+            (*out)[1] = evalUV(py, uu, vv);
+            (*out)[2] = evalUV(pz, uu, vv);
             return valid && std::isfinite((*out)[0]) &&
                    std::isfinite((*out)[1]) && std::isfinite((*out)[2]);
         };
         auto vectorAt = [&](double t, double xu, double xv,
                             std::array<double, 3>* out) {
             bool valid = true;
-            const double uu = cuF.eval(t, &valid);
-            const double vv = cvF.eval(t, &valid);
-            const double ax = rux.eval(uu, vv, &valid);
-            const double ay = ruy.eval(uu, vv, &valid);
-            const double az = ruz.eval(uu, vv, &valid);
-            const double bx = rvx.eval(uu, vv, &valid);
-            const double by = rvy.eval(uu, vv, &valid);
-            const double bz = rvz.eval(uu, vv, &valid);
+            auto evalT = [&](const CompiledT& f) {
+                bool local = false;
+                const double value = f.eval(t, &local);
+                valid = valid && local;
+                return value;
+            };
+            auto evalUV = [&](const CompiledUV& f, double u, double v) {
+                bool local = false;
+                const double value = f.eval(u, v, &local);
+                valid = valid && local;
+                return value;
+            };
+            const double uu = evalT(cuF);
+            const double vv = evalT(cvF);
+            const double ax = evalUV(rux, uu, vv);
+            const double ay = evalUV(ruy, uu, vv);
+            const double az = evalUV(ruz, uu, vv);
+            const double bx = evalUV(rvx, uu, vv);
+            const double by = evalUV(rvy, uu, vv);
+            const double bz = evalUV(rvz, uu, vv);
             if (!valid) return false;
             (*out)[0] = xu * ax + xv * bx;
             (*out)[1] = xu * ay + xv * by;
@@ -284,6 +348,39 @@ Result geomGlobalSurfaceTopicImpl(const TopicRequest& req) {
             return std::isfinite((*out)[0]) &&
                    std::isfinite((*out)[1]) &&
                    std::isfinite((*out)[2]);
+        };
+        auto normalAt = [&](double t, std::array<double, 3>* out) {
+            bool valid = true;
+            auto evalT = [&](const CompiledT& f) {
+                bool local = false;
+                const double value = f.eval(t, &local);
+                valid = valid && local;
+                return value;
+            };
+            auto evalUV = [&](const CompiledUV& f, double u, double v) {
+                bool local = false;
+                const double value = f.eval(u, v, &local);
+                valid = valid && local;
+                return value;
+            };
+            const double uu = evalT(cuF);
+            const double vv = evalT(cvF);
+            const double ax = evalUV(rux, uu, vv);
+            const double ay = evalUV(ruy, uu, vv);
+            const double az = evalUV(ruz, uu, vv);
+            const double bx = evalUV(rvx, uu, vv);
+            const double by = evalUV(rvy, uu, vv);
+            const double bz = evalUV(rvz, uu, vv);
+            if (!valid) return false;
+            (*out)[0] = ay * bz - az * by;
+            (*out)[1] = az * bx - ax * bz;
+            (*out)[2] = ax * by - ay * bx;
+            const double len = std::sqrt((*out)[0] * (*out)[0] +
+                                         (*out)[1] * (*out)[1] +
+                                         (*out)[2] * (*out)[2]);
+            if (!(len > 1e-14) || !std::isfinite(len)) return false;
+            for (int i = 0; i < 3; ++i) (*out)[i] /= len;
+            return true;
         };
 
         std::array<double, 3> p0{}, p1{}, v0{}, v1{};
@@ -305,36 +402,36 @@ Result geomGlobalSurfaceTopicImpl(const TopicRequest& req) {
         double holonomy = 0.0;
         bool holonomyOk = true;
         if (closed) {
-            // The transported vector lives in the tangent basis at the end of
-            // the loop; a periodic parametrisation identifies that basis with
-            // the one at t0, so the final metric measures both vectors.
-            bool valid = true;
-            const double uu = cuF.eval(t1v, &valid);
-            const double vv = cvF.eval(t1v, &valid);
-            const double E = Ef.eval(uu, vv, &valid);
-            const double F = Ff.eval(uu, vv, &valid);
-            const double G = Gf.eval(uu, vv, &valid);
-            const double W = Wf.eval(uu, vv, &valid);
-            if (!valid || !(W > 0.0)) {
-                geom::failCode(r, "geom_singular_surface",
-                               "holonomy base point");
+            // Measure the holonomy in ambient R^3 against the surface normal
+            // at t0; this stays well-defined across chart seams and period
+            // shifts of a closed loop.
+            std::array<double, 3> n0{}, v0second{}, v1second{};
+            if (!normalAt(t0v, &n0) ||
+                !vectorAt(t0v, -b0, a0, &v0second) ||
+                !vectorAt(t1v, second.final[0], second.final[1],
+                          &v1second)) {
+                geom::failCode(r, "geom_transport_numeric_failure",
+                               "holonomy endpoint");
                 return r;
             }
-            const double rootW = std::sqrt(W);
-            auto angle = [&](double a, double b, double aT, double bT) {
-                const double cross = a * bT - b * aT;
-                const double dot = E * a * aT +
-                                   F * (a * bT + b * aT) +
-                                   G * b * bT;
-                return std::atan2(cross * rootW, dot);
+            auto ambientAngle = [&](const std::array<double, 3>& from,
+                                    const std::array<double, 3>& to) {
+                const double cx = from[1] * to[2] - from[2] * to[1];
+                const double cy = from[2] * to[0] - from[0] * to[2];
+                const double cz = from[0] * to[1] - from[1] * to[0];
+                const double sinPart =
+                    n0[0] * cx + n0[1] * cy + n0[2] * cz;
+                const double cosPart =
+                    from[0] * to[0] + from[1] * to[1] + from[2] * to[2];
+                return std::atan2(sinPart, cosPart);
             };
-            holonomy = angle(a0, b0, first.final[0], first.final[1]);
-            const double secondAngle =
-                angle(-b0, a0, second.final[0], second.final[1]);
+            holonomy = ambientAngle(v0, v1);
+            const double secondAngle = ambientAngle(v0second, v1second);
             double difference = holonomy - secondAngle;
             while (difference > geom::kPi) difference -= 2.0 * geom::kPi;
             while (difference < -geom::kPi) difference += 2.0 * geom::kPi;
-            holonomyOk = std::fabs(difference) <= 1e-4;
+            holonomyOk = std::isfinite(difference) &&
+                         std::fabs(difference) <= 1e-4;
         }
 
         auto triple = [](const std::array<double, 3>& p) {

@@ -83,7 +83,7 @@ Result geomSolids3dTopic(const TopicRequest& req) {
                                     Add({geom::sq(r1), Mul(r1, r2),
                                          geom::sq(r2)}),
                                     third));
-        diagonal = simplifyStrong(Sqrt(Add(geom::sq(Add(r1, Mul(Num(-1), r2))),
+        diagonal = simplifyStrong(Sqrt(Add(geom::sq(Add(r1, r2)),
                                            geom::sq(h))));
         hasBase = true;
     } else if (solid == "cylinder") {
@@ -127,7 +127,7 @@ Result geomSolids3dTopic(const TopicRequest& req) {
             geom::failCode(r, "geom_nonpositive_length");
             return r;
         }
-        if (geom::realValue(Add(Mul(Num(2), bigR), Mul(Num(-1), h))) <= 0.0) {
+        if (!geom::positive(Add(Mul(Num(2), bigR), Mul(Num(-1), h)))) {
             geom::failCode(r, "geom_invalid_dimensions");
             return r;
         }
@@ -146,14 +146,15 @@ Result geomSolids3dTopic(const TopicRequest& req) {
             geom::failCode(r, "geom_nonpositive_length");
             return r;
         }
-        if (geom::realValue(Add(Mul(Num(2), bigR), Mul(Num(-1), h))) <= 0.0) {
+        if (!geom::positive(Add(Mul(Num(2), bigR), Mul(Num(-1), h)))) {
             geom::failCode(r, "geom_invalid_dimensions");
             return r;
         }
         const Ex capRadius = simplifyStrong(
             Sqrt(Mul(h, Add(Mul(Num(2), bigR), Mul(Num(-1), h)))));
         lateral = simplifyStrong(Mul(Num(2), pi, bigR, h));
-        baseArea = simplifyStrong(Mul(pi, geom::sq(capRadius)));
+        // Conical boundary has radius capRadius and slant height bigR.
+        baseArea = simplifyStrong(Mul(pi, bigR, capRadius));
         surface = simplifyStrong(Add(lateral, baseArea));
         volume = simplifyStrong(Mul({Num(2), third, pi, geom::sq(bigR), h}));
         diagonal = capRadius;
@@ -161,6 +162,14 @@ Result geomSolids3dTopic(const TopicRequest& req) {
     } else if (solid == "torus") {
         if (!geom::positive(bigR) || !geom::positive(radius)) {
             geom::failCode(r, "geom_nonpositive_length");
+            return r;
+        }
+        bool rBigOk = false, rSmallOk = false;
+        const double bigRv = geom::realValue(bigR, &rBigOk);
+        const double smallRv = geom::realValue(radius, &rSmallOk);
+        if (!rBigOk || !rSmallOk || !std::isfinite(bigRv) ||
+            !std::isfinite(smallRv) || bigRv < smallRv) {
+            geom::failCode(r, "geom_invalid_dimensions");
             return r;
         }
         surface = simplifyStrong(Mul(Num(4), geom::sq(pi), bigR, radius));

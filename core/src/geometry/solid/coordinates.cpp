@@ -70,7 +70,10 @@ Result geomCoordsConvertTopic(const TopicRequest& req) {
             geom::failCode(r, "geom_nonpositive_length");
             return r;
         }
-        if (geom::realValue(phi) < 0.0 || geom::realValue(phi) > 180.0) {
+        bool phiOk = false;
+        const double phiVal = geom::realValue(phi, &phiOk);
+        if (!phiOk || !std::isfinite(phiVal) || phiVal < 0.0 ||
+            phiVal > 180.0) {
             geom::failCode(r, "geom_invalid_angle");
             return r;
         }
@@ -130,7 +133,7 @@ Result geomCoordsConvertTopic(const TopicRequest& req) {
             }
         }
         const std::map<std::string, Ex> values = {
-            {"r", radius},
+            {"r", system == "spherical" ? rho : radius},
             {"theta", geom::radians(theta)},
             {"phi", geom::radians(phi)},
             {"z", z}};
@@ -188,9 +191,12 @@ Result geomCoordsConvertTopic(const TopicRequest& req) {
     const double sinBack = std::sin(thetaBack * geom::kPi / 180.0);
     const double cosOriginal = std::cos(thetaValue * geom::kPi / 180.0);
     const double sinOriginal = std::sin(thetaValue * geom::kPi / 180.0);
+    const bool atPole = system == "spherical" &&
+                        std::hypot(xv, yv) <=
+                            1e-12 * std::max(1.0, std::fabs(zv));
     const bool azimuthRoundTrip =
-        std::fabs(cosBack - cosOriginal) <= 1e-7 &&
-        std::fabs(sinBack - sinOriginal) <= 1e-7;
+        atPole || (std::fabs(cosBack - cosOriginal) <= 1e-7 &&
+                   std::fabs(sinBack - sinOriginal) <= 1e-7);
 
     geom::addStep(r, "step.title.geom_coordinate_conversion",
                   Sym("(" + toPlain(x) + ", " + toPlain(y) +
@@ -237,8 +243,13 @@ Result geomCoordsConvertTopic(const TopicRequest& req) {
         addCheck(r, "check.geom_polar_angle_round_trip",
                  geom::nearEqual(zOut, Mul(rho, cosPhi)), "", "",
                  "z = rho cos(phi)");
-        addCheck(r, "check.geom_jacobian_positive", geom::positive(jacobian),
-                 "", "", "|J| = rho^2 sin(phi) > 0");
+        bool jacNonNegOk = false;
+        const double jacNonNegVal = geom::realValue(jacobian, &jacNonNegOk);
+        addCheck(r, "check.geom_jacobian_positive",
+                 atPole ? (jacNonNegOk && std::isfinite(jacNonNegVal) &&
+                           jacNonNegVal >= -1e-12)
+                        : geom::positive(jacobian),
+                 "", "", "|J| = rho^2 sin(phi) >= 0");
     }
     addCheck(r, "check.geom_coordinate_components_finite",
              okX && okY && okZ && std::isfinite(xv) && std::isfinite(yv) &&

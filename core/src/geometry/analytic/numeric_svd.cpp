@@ -177,6 +177,109 @@ double svd3(const Mat3d& m, double sigma[3], Mat3d* u, Mat3d* v) {
     return error;
 }
 
+// Exact rational arithmetic cannot represent very large stretches such as
+// diag(1e10, 2e10, 3e10): the determinant alone exceeds int64.  A transform
+// whose exact evaluation overflows still has a well-defined numeric answer,
+// so report that answer with scale-relative checks instead of failing the
+// whole topic.
+Result geomTransform3dNumericResult(const TopicRequest& req,
+                                    const std::string& kind,
+                                    const Transform3& t, const Ex& px,
+                                    const Ex& py, const Ex& pz) {
+    Result r;
+    geom::baseId(r, "geom_transform_3d", "x");
+
+    auto valueOf = [](const Ex& e, double* out) {
+        bool ok = false;
+        const double value = geom::realValue(e, &ok);
+        if (!ok || !std::isfinite(value)) return false;
+        *out = value;
+        return true;
+    };
+
+    double m[3][3]{};
+    bool ok = true;
+    for (int i = 0; i < 3 && ok; ++i)
+        for (int j = 0; j < 3 && ok; ++j)
+            ok = valueOf(t.m[i][j], &m[i][j]);
+    double tx = 0.0, ty = 0.0, tz = 0.0;
+    double p[3] = {0.0, 0.0, 0.0};
+    ok = ok && valueOf(t.tx, &tx) && valueOf(t.ty, &ty) &&
+         valueOf(t.tz, &tz) && valueOf(px, &p[0]) &&
+         valueOf(py, &p[1]) && valueOf(pz, &p[2]);
+    if (!ok) {
+        geom::failCode(r, "geom_transform_numeric_failure",
+                       "non-finite transform entry");
+        return r;
+    }
+
+    double mScale = 0.0;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            mScale = std::max(mScale, std::fabs(m[i][j]));
+    const double trans[3] = {tx, ty, tz};
+    const double detN =
+        m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+        m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+        m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+
+    auto dec = [](double value) { return geom::decimalText(value, 6); };
+    auto point = [&](const double v[3]) {
+        return "(" + dec(v[0]) + ", " + dec(v[1]) + ", " + dec(v[2]) + ")";
+    };
+    double origin[3] = {tx, ty, tz};
+    double imagePoint[3]{};
+    double imageBasis[3][3]{};
+    for (int row = 0; row < 3; ++row) {
+        imagePoint[row] = trans[row];
+        for (int col = 0; col < 3; ++col) {
+            imagePoint[row] += m[row][col] * p[col];
+            imageBasis[col][row] = m[row][col] + trans[row];
+        }
+    }
+
+    r.solution = Sym("det ~ " + dec(detN));
+    r.functions.push_back("kind = " + kind);
+    r.functions.push_back("matrix = " + mat3Text(t.m));
+    r.functions.push_back(
+        "homogeneous = [[" + toPlain(t.m[0][0]) + ", " +
+        toPlain(t.m[0][1]) + ", " + toPlain(t.m[0][2]) + ", " +
+        toPlain(t.tx) + "], [" + toPlain(t.m[1][0]) + ", " +
+        toPlain(t.m[1][1]) + ", " + toPlain(t.m[1][2]) + ", " +
+        toPlain(t.ty) + "], [" + toPlain(t.m[2][0]) + ", " +
+        toPlain(t.m[2][1]) + ", " + toPlain(t.m[2][2]) + ", " +
+        toPlain(t.tz) + "], [0, 0, 0, 1]]");
+    r.functions.push_back("det ~ " + dec(detN));
+    r.functions.push_back("transpose = " + mat3dText(
+        Mat3d{{{m[0][0], m[1][0], m[2][0]},
+               {m[0][1], m[1][1], m[2][1]},
+               {m[0][2], m[1][2], m[2][2]}}}, 6));
+    r.functions.push_back("image_e1 = " + point(imageBasis[0]));
+    r.functions.push_back("image_e2 = " + point(imageBasis[1]));
+    r.functions.push_back("image_e3 = " + point(imageBasis[2]));
+    r.functions.push_back("image_origin = " + point(origin));
+    r.functions.push_back("image_point = " + point(imagePoint));
+
+    Mat3d mnum{};
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) mnum.m[i][j] = m[i][j];
+    double sigma[3];
+    Mat3d u, v;
+    const double error = svd3(mnum, sigma, &u, &v);
+    r.functions.push_back("singular_values = (" + dec(sigma[0]) + ", " +
+                          dec(sigma[1]) + ", " + dec(sigma[2]) + ")");
+    r.functions.push_back("svd_U = " + mat3dText(u, 6));
+    r.functions.push_back("svd_V = " + mat3dText(v, 6));
+    if (sigma[0] > 0.0 && sigma[2] > 1e-12 * sigma[0])
+        r.functions.push_back("svd_condition = " + dec(sigma[0] / sigma[2]));
+    addCheck(r, "check.geom_transform3_svd",
+             error <= 1e-7 * std::max(1.0, mScale), "", "",
+             "M = U diag(sigma) V^T");
+    r.warnings.push_back("warning.geom_transform_numeric_svd");
+    r.warnings.push_back("warning.geom_transform_numeric_quaternion");
+    return r;
+}
+
 Result geomTransform3dTopicImpl(const TopicRequest& req) {
     Result r;
     geom::baseId(r, "geom_transform_3d", "x");
@@ -192,6 +295,13 @@ Result geomTransform3dTopicImpl(const TopicRequest& req) {
             t.ty = all[7];
             t.tz = all[11];
         } else if (all.size() == 16) {
+            if (!geom::isZeroEx(all[12]) || !geom::isZeroEx(all[13]) ||
+                !geom::isZeroEx(all[14]) ||
+                !geom::isZeroEx(Add({all[15], Num(-1)})))
+                throw EngineError(
+                    "geom_bad_matrix",
+                    "the last row of a homogeneous 4x4 matrix must be [0, 0, 0, 1]",
+                    "m");
             t.tx = all[3];
             t.ty = all[7];
             t.tz = all[11];
@@ -305,6 +415,7 @@ Result geomTransform3dTopicImpl(const TopicRequest& req) {
     const Ex px = geom::parseCoord(req, "px", "1");
     const Ex py = geom::parseCoord(req, "py", "1");
     const Ex pz = geom::parseCoord(req, "pz", "1");
+    try {
     const Ex det = det3Ex(t.m);
     const bool invertible = !geom::isZeroEx(det);
 
@@ -385,6 +496,12 @@ Result geomTransform3dTopicImpl(const TopicRequest& req) {
             qzi = 0.25 * s;
         }
     }
+    if (quat && qw < 0.0) {
+        qw = -qw;
+        qxi = -qxi;
+        qyi = -qyi;
+        qzi = -qzi;
+    }
 
     geom::addStep(r, "step.title.geom_transform3_matrix",
                   Sym("M = " + mat3Text(t.m)),
@@ -415,11 +532,18 @@ Result geomTransform3dTopicImpl(const TopicRequest& req) {
         const double angle =
             2.0 * std::acos(std::max(-1.0, std::min(1.0, qw / norm))) *
             180.0 / geom::kPi;
+        const double sinHalf = std::sqrt(qxi * qxi + qyi * qyi + qzi * qzi);
+        double ax = 0.0, ay = 0.0, az = 1.0;
+        if (sinHalf > 1e-12) {
+            ax = qxi / sinHalf;
+            ay = qyi / sinHalf;
+            az = qzi / sinHalf;
+        }
         r.functions.push_back("axis_angle = " + geom::decimalText(angle, 4) +
                               " deg about (" +
-                              geom::decimalText(qxi, 4) + ", " +
-                              geom::decimalText(qyi, 4) + ", " +
-                              geom::decimalText(qzi, 4) + ")");
+                              geom::decimalText(ax, 4) + ", " +
+                              geom::decimalText(ay, 4) + ", " +
+                              geom::decimalText(az, 4) + ")");
     } else {
         r.warnings.push_back("warning.geom_transform_numeric_quaternion");
     }
@@ -447,6 +571,11 @@ Result geomTransform3dTopicImpl(const TopicRequest& req) {
             }
         }
         if (ok) {
+            double mScale = 0.0;
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j)
+                    mScale =
+                        std::max(mScale, std::fabs(mnum.m[i][j]));
             double sigma[3];
             Mat3d u, v;
             const double error = svd3(mnum, sigma, &u, &v);
@@ -459,7 +588,8 @@ Result geomTransform3dTopicImpl(const TopicRequest& req) {
             if (sigma[0] > 0.0 && sigma[2] > 1e-12 * sigma[0])
                 r.functions.push_back("svd_condition = " +
                                       dec(sigma[0] / sigma[2]));
-            addCheck(r, "check.geom_transform3_svd", error <= 1e-7, "", "",
+            addCheck(r, "check.geom_transform3_svd",
+                     error <= 1e-7 * std::max(1.0, mScale), "", "",
                      "M = U diag(sigma) V^T");
             r.warnings.push_back("warning.geom_transform_numeric_svd");
         }
@@ -558,6 +688,9 @@ Result geomTransform3dTopicImpl(const TopicRequest& req) {
                  "", "", "|q| = 1");
     }
     return r;
+    } catch (const OverflowError&) {
+        return geomTransform3dNumericResult(req, kind, t, px, py, pz);
+    }
 }
 
 } // namespace geometry_lin_detail

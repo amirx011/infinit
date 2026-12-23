@@ -166,9 +166,12 @@ Result geomConicClassifyTopicImpl(const TopicRequest& req) {
             bool ok2 = false;
             const double l1 = geom::realValue(eigen[0], &ok1);
             const double l2 = geom::realValue(eigen[1], &ok2);
-            if (ok1 && ok2 && l1 > 0 && l2 > 0 && !geom::isZeroEx(constant)) {
-                const double lo = std::min(l1, l2);
-                const double hi = std::max(l1, l2);
+            if (ok1 && ok2 && l1 * l2 > 0.0 &&
+                !geom::isZeroEx(constant)) {
+                const double a1 = std::fabs(l1);
+                const double a2 = std::fabs(l2);
+                const double lo = std::min(a1, a2);
+                const double hi = std::max(a1, a2);
                 const double ecc = std::sqrt(std::max(0.0, 1.0 - lo / hi));
                 r.functions.push_back("eccentricity = " +
                                       geom::decimalText(ecc, 6));
@@ -268,17 +271,22 @@ Result geomConicClassifyTopicImpl(const TopicRequest& req) {
                          ecc >= 0.0 && ecc < 1.0 + 1e-9, "", "",
                          "0 <= e < 1 for an ellipse");
             } else {
-                // Hyperbola: the transverse axis follows the positive
-                // eigenvalue.
-                const bool firstPositive = l1 > 0;
-                const double lp = firstPositive ? l1 : l2;
-                const double ln = firstPositive ? l2 : l1;
-                const double mx = firstPositive ? u1x : u2x;
-                const double my = firstPositive ? u1y : u2y;
-                const double a2 = -con / lp;
-                const double b2 = con / ln;
-                if (a2 > 0 && b2 > 0) {
+                // Hyperbola: the transverse axis has -con / lambda > 0.
+                const bool firstTransverse =
+                    std::fabs(l1) > 1e-14 && (-con / l1) > 0.0;
+                const double lt = firstTransverse ? l1 : l2;
+                const double lc = firstTransverse ? l2 : l1;
+                const double mx = firstTransverse ? u1x : u2x;
+                const double my = firstTransverse ? u1y : u2y;
+                const double wx = -my;
+                const double wy = mx;
+                const double a2 =
+                    std::fabs(lt) > 1e-14 ? -con / lt : -1.0;
+                const double b2 =
+                    std::fabs(lc) > 1e-14 ? con / lc : -1.0;
+                if (a2 > 0.0 && b2 > 0.0) {
                     const double a = std::sqrt(a2);
+                    const double b = std::sqrt(b2);
                     const double cc = std::sqrt(a2 + b2);
                     const double ecc = cc / a;
                     const double f1x = cxN + cc * mx;
@@ -298,35 +306,28 @@ Result geomConicClassifyTopicImpl(const TopicRequest& req) {
                         "directrix_2 ~ " +
                         lineText(mx, my,
                                  -mx * cxN - my * cyN + dist));
-                    double m1 = 0.0, m2 = 0.0;
-                    bool asymOk = false;
-                    if (std::fabs(C) > 1e-14) {
-                        const double disc = B * B - 4.0 * A * C;
-                        if (disc > 0) {
-                            m1 = (-B + std::sqrt(disc)) / (2.0 * C);
-                            m2 = (-B - std::sqrt(disc)) / (2.0 * C);
-                            asymOk = true;
-                        }
-                    } else if (std::fabs(B) > 1e-14) {
-                        m1 = -A / B;
-                        asymOk = true;
-                    }
-                    if (asymOk) {
-                        r.functions.push_back(
-                            "asymptote_1 ~ " +
-                            lineText(m1, -1.0, cyN - m1 * cxN));
-                        r.functions.push_back(
-                            "asymptote_2 ~ " +
-                            lineText(m2, -1.0, cyN - m2 * cxN));
-                        const double q1 = A + B * m1 + C * m1 * m1;
-                        const double q2 = A + B * m2 + C * m2 * m2;
-                        const double scale = std::max(
-                            {std::fabs(A), std::fabs(B), std::fabs(C), 1.0});
-                        addCheck(r, "check.geom_conic_asymptote",
-                                 std::fabs(q1) <= 1e-6 * scale &&
-                                     std::fabs(q2) <= 1e-6 * scale,
-                                 "", "", "A + B m + C m^2 ~ 0");
-                    }
+                    const double n1x = b * mx + a * wx;
+                    const double n1y = b * my + a * wy;
+                    const double n2x = b * mx - a * wx;
+                    const double n2y = b * my - a * wy;
+                    const double k1 = -(n1x * cxN + n1y * cyN);
+                    const double k2 = -(n2x * cxN + n2y * cyN);
+                    r.functions.push_back(
+                        "asymptote_1 ~ " + lineText(n1x, n1y, k1));
+                    r.functions.push_back(
+                        "asymptote_2 ~ " + lineText(n2x, n2y, k2));
+                    const double q1 =
+                        A * n1y * n1y - B * n1x * n1y + C * n1x * n1x;
+                    const double q2 =
+                        A * n2y * n2y - B * n2x * n2y + C * n2x * n2x;
+                    const double scale =
+                        std::max({std::fabs(A), std::fabs(B), std::fabs(C),
+                                  1.0}) *
+                        std::max(1.0, a2 + b2);
+                    addCheck(r, "check.geom_conic_asymptote",
+                             std::fabs(q1) <= 1e-6 * scale &&
+                                 std::fabs(q2) <= 1e-6 * scale,
+                             "", "", "A dx^2 + B dx dy + C dy^2 ~ 0");
                     numericElements = true;
                     addCheck(r, "check.geom_conic_eccentricity", ecc > 1.0,
                              "", "", "e > 1 for a hyperbola");

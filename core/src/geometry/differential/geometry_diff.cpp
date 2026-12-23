@@ -466,6 +466,10 @@ Result geomArcReparamTopic(const TopicRequest& req) {
         geom::failCode(r, "geom_bad_parameter", toPlain(t0));
         return r;
     }
+    if (!(t1Value > t0Value)) {
+        geom::failCode(r, "geom_bad_parameter", toPlain(t1));
+        return r;
+    }
     if (zeroAt(c.speedSq, var, t0Value)) {
         geom::failCode(r, "geom_non_regular_curve", toPlain(t0));
         return r;
@@ -511,7 +515,8 @@ Result geomArcReparamTopic(const TopicRequest& req) {
         const double exact = evalReal(arcShifted, {{var, t1Value}}, &sok);
         addCheck(r, "check.geom_arc_numeric_matches",
                  qok && sok && std::isfinite(numeric) &&
-                     std::fabs(numeric - exact) < 1e-6,
+                     std::fabs(numeric - exact) <=
+                         1e-6 * std::max(1.0, std::fabs(exact)),
                  "", "", "s(" + toPlain(t1) + ") = " + toPlain(arcShifted));
         r.solution = Sym("s(t) = " + toPlain(arcShifted));
     } else {
@@ -611,31 +616,43 @@ Result geomIsoclinesTopic(const TopicRequest& req) {
             const double x = xi * 0.5;
             double prevY = -3.0;
             bool prevOk = false;
-            const double prev = evalReal(iso, {{xv, x}, {yv, prevY}}, &prevOk);
+            double prev = evalReal(iso, {{xv, x}, {yv, prevY}}, &prevOk);
             for (int yi = -11; yi <= 12 && !found; ++yi) {
                 const double y = yi * 0.25;
                 bool curOk = false;
                 const double cur = evalReal(iso, {{xv, x}, {yv, y}}, &curOk);
+                if (curOk && std::isfinite(cur) &&
+                    std::fabs(cur) <= 1e-12) {
+                    wx = x;
+                    wy = y;
+                    found = true;
+                    break;
+                }
                 if (prevOk && curOk && std::isfinite(prev) &&
                     std::isfinite(cur) && prev * cur < 0.0) {
                     double lo = prevY;
                     double hi = y;
+                    double fLo = prev;
                     for (int it = 0; it < 60; ++it) {
                         const double mid = 0.5 * (lo + hi);
                         bool mok = false;
                         const double mv =
                             evalReal(iso, {{xv, x}, {yv, mid}}, &mok);
                         if (!mok || !std::isfinite(mv)) break;
-                        if (mv * prev <= 0.0)
+                        if (mv * fLo <= 0.0) {
                             hi = mid;
-                        else
+                        } else {
                             lo = mid;
+                            fLo = mv;
+                        }
                     }
                     wx = x;
                     wy = 0.5 * (lo + hi);
                     found = true;
+                    break;
                 }
                 prevY = y;
+                prev = cur;
                 prevOk = curOk;
             }
         }
@@ -677,6 +694,11 @@ struct Eigen2 {
 };
 
 std::string phaseKind(double tr, double det, double disc) {
+    if (std::fabs(det) <= 1e-12) {
+        if (std::fabs(tr) <= 1e-12) return "degenerate_zero";
+        return tr < 0.0 ? "stable_line_of_equilibria"
+                        : "unstable_line_of_equilibria";
+    }
     if (det < 0.0) return "saddle";
     if (disc > 0.0) return tr < 0.0 ? "stable_node" : "unstable_node";
     if (disc == 0.0) return tr < 0.0 ? "stable_degenerate_node"
@@ -728,6 +750,13 @@ Eigen2 eigen2(const Ex& a, const Ex& b, const Ex& c, const Ex& d) {
         };
         eig(e.l1, &e.v1);
         eig(e.l2, &e.v2);
+        if (geom::isZeroEx(b) && geom::isZeroEx(c) &&
+            geom::nearEqual(a, d)) {
+            e.v1.x = Num(1);
+            e.v1.y = Num(0);
+            e.v2.x = Num(0);
+            e.v2.y = Num(1);
+        }
     } else {
         e.alpha = simplifyStrong(Mul(e.tr, Num(Rational(1, 2))));
         e.beta = simplifyStrong(
@@ -865,6 +894,16 @@ Result geomPhaseGeometryTopic(const TopicRequest& req) {
                 stable = "the negative eigenline";
                 unstable = "the positive eigenline";
             }
+        } else if (e.kind == "stable_line_of_equilibria" ||
+                   e.kind == "unstable_line_of_equilibria") {
+            const bool v1Nonzero = !geom::isZeroEx(e.l1);
+            const std::string line = v1Nonzero ? "span(v_1)" : "span(v_2)";
+            if (e.kind == "stable_line_of_equilibria")
+                stable = line;
+            else
+                unstable = line;
+        } else if (e.kind == "degenerate_zero") {
+            // Zero field: every point is an equilibrium.
         } else if (e.kind.rfind("stable", 0) == 0) {
             stable = "span(v_1, v_2)";
         } else if (e.kind.rfind("unstable", 0) == 0) {

@@ -2,6 +2,7 @@
 //
 // These cases are deliberately small: they pin the arithmetic primitives and
 // the result bookkeeping before any workbench is built on top of them.
+#include "geometry/geom_common.hpp"
 #include "geometry/geom_math.hpp"
 #include "visualization/plotting/graph.hpp"
 #include "foundation/model/solver.hpp"
@@ -67,6 +68,85 @@ static double tildeValue(const Result& r, const std::string& prefix) {
         }
     }
     return std::nan("");
+}
+
+
+static std::string fnText(const Result& r, const std::string& key) {
+    const std::string eq = key + " = ";
+    const std::string tilde = key + " ~ ";
+    for (const auto& entry : r.functions) {
+        if (entry.rfind(eq, 0) == 0) return entry.substr(eq.size());
+        if (entry.rfind(tilde, 0) == 0) return entry.substr(tilde.size());
+    }
+    return "";
+}
+
+static bool evalNumericText(const std::string& text, double* out) {
+    if (text.empty()) return false;
+    try {
+        Ex e = parseExpr(text);
+        if (!e) return false;
+        bool ok = false;
+        const double value = geom::realValue(e, &ok);
+        if (!ok || !std::isfinite(value)) return false;
+        *out = value;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+static bool hasVerticalAsymptoteAtOrigin(const Result& r) {
+    for (const auto& entry : r.functions) {
+        if (entry.rfind("asymptote_", 0) != 0) continue;
+        const auto sep = entry.find(" ~ ");
+        if (sep == std::string::npos) continue;
+        const std::string line = entry.substr(sep + 3);
+        const auto xp = line.find(" x + ");
+        if (xp == std::string::npos) continue;
+        const std::string rest = line.substr(xp + 5);
+        const auto yp = rest.find(" y + ");
+        if (yp == std::string::npos) continue;
+        const std::string rest2 = rest.substr(yp + 5);
+        const auto ep = rest2.rfind(" = 0");
+        if (ep == std::string::npos) continue;
+        try {
+            const double a = std::stod(line.substr(0, xp));
+            const double b = std::stod(rest.substr(0, yp));
+            const double c = std::stod(rest2.substr(0, ep));
+            if (std::fabs(a) > 1e-12 &&
+                std::fabs(b) <= 1e-9 * std::max(1.0, std::fabs(a)) &&
+                std::fabs(c) <= 1e-9 * std::max(1.0, std::fabs(a)))
+                return true;
+        } catch (...) {
+        }
+    }
+    return false;
+}
+
+static std::vector<double> asymptoticAngles(const Result& r) {
+    std::vector<double> out;
+    for (const auto& entry : r.functions) {
+        if (entry.rfind("asymptotic_", 0) != 0) continue;
+        const auto sep = entry.find(" = ");
+        if (sep == std::string::npos) continue;
+        std::string text = entry.substr(sep + 3);
+        if (text.size() > 4 && text.compare(text.size() - 4, 4, " deg") == 0)
+            text.resize(text.size() - 4);
+        try {
+            out.push_back(std::stod(text));
+        } catch (...) {
+        }
+    }
+    return out;
+}
+
+static bool hasNaNEntry(const Result& r) {
+    if (r.solution && toPlain(r.solution).find("nan") != std::string::npos)
+        return true;
+    for (const auto& entry : r.functions)
+        if (entry.find("nan") != std::string::npos) return true;
+    return false;
 }
 
 int main() {
@@ -469,8 +549,8 @@ int main() {
                     {"h3", "0"}, {"k3", "0"}, {"r3", "1"},
                     {"x0", "6"}, {"y0", "8"}};
         const Result r = solveTopic(req);
-        expect(!r.ok && r.errorCode == "geom_no_radical_center",
-               "concentric circles have no radical centre");
+        expect(!r.ok && r.errorCode == "geom_concentric_circles",
+               "concentric circles are rejected before the radical centre");
     }
 
     {
@@ -3910,6 +3990,385 @@ int main() {
         expect(hasFn(r, "c_0 = -1/10") && hasFn(r, "c_1 = 2/5") &&
                    hasFn(r, "sse = 1/5"),
                "coefficients and residual sum of squares are exact");
+    }
+
+
+    // ------------------------------------------------ Phase F regressions
+    // TEST_GEOM_TRANSFORM2D_FIXED_POINTS
+    {
+        TopicRequest req;
+        req.topic = "geom_transform_2d";
+        req.lang = "en";
+        req.strs = {{"kind", "matrix"}, {"a", "1"}, {"b", "1"},
+                    {"c", "0"}, {"d", "1"}, {"tx", "1"}, {"ty", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "shear with translation along e1 verifies");
+        expect(hasFn(r, "fixed_point = infinitely many"),
+               "a consistent shear has infinitely many fixed points");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_transform_2d";
+        req.lang = "en";
+        req.strs = {{"kind", "matrix"}, {"a", "1"}, {"b", "1"},
+                    {"c", "0"}, {"d", "1"}, {"tx", "0"}, {"ty", "1"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "shear with transverse translation verifies");
+        expect(hasFn(r, "fixed_point = none"),
+               "a shear with inconsistent translation has no fixed point");
+    }
+
+    // TEST_GEOM_QUADRIC_DET4_TRANSLATION_INVARIANT
+    {
+        TopicRequest shifted;
+        shifted.topic = "geom_quadric_classify";
+        shifted.lang = "en";
+        shifted.strs = {{"a", "1"}, {"b", "1"}, {"c", "1"},
+                        {"h", "-2"}, {"j", "0"}};
+        const Result rs = solveTopic(shifted);
+        expect(rs.ok && rs.verified, "the shifted sphere verifies");
+        expect(hasFn(rs, "det4 = -1"),
+               "x^2 + (y - 1)^2 + z^2 - 1 = 0 has det4 = -1");
+        TopicRequest base;
+        base.topic = "geom_quadric_classify";
+        base.lang = "en";
+        base.strs = {{"a", "1"}, {"b", "1"}, {"c", "1"}, {"j", "-1"}};
+        const Result rb = solveTopic(base);
+        expect(rb.ok && rb.verified, "the unshifted sphere verifies");
+        expect(hasFn(rs, "det4 = -1") && hasFn(rb, "det4 = -1"),
+               "det4 is invariant under translating the quadric");
+    }
+
+    // TEST_GEOM_COORDS_SPHERICAL_RHO_AND_POLES
+    {
+        TopicRequest req;
+        req.topic = "geom_coords_convert";
+        req.lang = "en";
+        req.strs = {{"system", "spherical"}, {"rho", "5"},
+                    {"theta", "60"}, {"phi", "45"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified,
+               "spherical conversion binds rho without an r parameter");
+        double det = 0.0;
+        expect(evalNumericText(fnText(r, "jacobian_det"), &det) &&
+                   std::fabs(std::fabs(det) -
+                             25.0 * std::sin(3.14159265358979323846 / 4.0)) <
+                       1e-6,
+               "|jacobian_det| = 25*sin(45 deg)");
+        expect(hasCheck(r, "check.geom_jacobian_determinant") &&
+                   hasFn(r, "jacobian = rho^2 sin(phi)"),
+               "the spherical Jacobian is rho^2 sin(phi)");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_coords_convert";
+        req.lang = "en";
+        req.strs = {{"system", "spherical"}, {"rho", "3"},
+                    {"theta", "60"}, {"phi", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified,
+               "spherical conversion at the north pole verifies");
+        expect(hasFn(r, "x = 0") && hasFn(r, "y = 0") && hasFn(r, "z = 3"),
+               "the pole maps to (0, 0, rho)");
+    }
+
+    // TEST_GEOM_SOLIDS_SPHERICAL_SECTOR_AND_FRUSTUM_AND_TORUS
+    {
+        TopicRequest sector;
+        sector.topic = "geom_solids_3d";
+        sector.lang = "en";
+        sector.strs = {{"solid", "spherical_sector"},
+                       {"R", "5"}, {"h", "1"}};
+        const Result r = solveTopic(sector);
+        expect(r.ok && r.verified, "the spherical sector verifies");
+        expect(hasFn(r, "surface_area = 25*pi") &&
+                   hasFn(r, "lateral_area = 10*pi") &&
+                   hasFn(r, "base_area = 15*pi"),
+               "the spherical sector uses pi*R*capRadius");
+    }
+    {
+        TopicRequest frustum;
+        frustum.topic = "geom_solids_3d";
+        frustum.lang = "en";
+        frustum.strs = {{"solid", "frustum"}, {"r1", "3"},
+                        {"r2", "1"}, {"h", "3"}};
+        const Result r = solveTopic(frustum);
+        expect(r.ok && r.verified, "the frustum verifies");
+        expect(hasFn(r, "diagonal = 5"),
+               "the frustum diagonal is sqrt((3+1)^2 + 3^2) = 5");
+    }
+    {
+        TopicRequest torus;
+        torus.topic = "geom_solids_3d";
+        torus.lang = "en";
+        torus.strs = {{"solid", "torus"}, {"R", "1"}, {"r", "5"}};
+        const Result r = solveTopic(torus);
+        expect(!r.ok && r.errorCode == "geom_invalid_dimensions",
+               "a torus requires R >= r");
+    }
+
+    // TEST_GEOM_CONIC_NEGATED_HYPERBOLA_ASYMPTOTE_CIRCLE_REFLECTION
+    {
+        TopicRequest hyp;
+        hyp.topic = "geom_conic_properties";
+        hyp.lang = "en";
+        hyp.strs = {{"a", "1"}, {"b", "0"}, {"c", "-1"},
+                    {"d", "0"}, {"e", "0"}, {"f", "1"}};
+        const Result r = solveTopic(hyp);
+        expect(r.ok && r.verified,
+               "x^2 - y^2 + 1 = 0 has conic properties");
+        expect(hasFnContaining(r, "focus_1 ~ "),
+               "the hyperbola with positive constant keeps its foci");
+    }
+    {
+        TopicRequest circle;
+        circle.topic = "geom_conic_properties";
+        circle.lang = "en";
+        circle.strs = {{"a", "-1"}, {"b", "0"}, {"c", "-1"},
+                       {"d", "0"}, {"e", "0"}, {"f", "1"}};
+        const Result r = solveTopic(circle);
+        expect(r.ok && r.verified,
+               "-x^2 - y^2 + 1 = 0 is a verified circle");
+    }
+    {
+        TopicRequest ellipse;
+        ellipse.topic = "geom_conic_properties";
+        ellipse.lang = "en";
+        ellipse.strs = {{"a", "-1"}, {"b", "0"}, {"c", "-4"},
+                        {"d", "0"}, {"e", "0"}, {"f", "4"}};
+        const Result r = solveTopic(ellipse);
+        expect(r.ok && r.verified,
+               "-x^2 - 4y^2 + 4 = 0 is a verified ellipse");
+        expect(hasFn(r, "semi-axes = (2, 1)"),
+               "the negated ellipse keeps major axis 2 and minor axis 1");
+    }
+    {
+        TopicRequest hyperbola;
+        hyperbola.topic = "geom_conic_classify";
+        hyperbola.lang = "en";
+        hyperbola.strs = {{"a", "1"}, {"b", "1"}, {"c", "0"},
+                          {"d", "0"}, {"e", "0"}, {"f", "-1"}};
+        const Result r = solveTopic(hyperbola);
+        expect(r.ok && r.verified,
+               "x^2 + xy - 1 = 0 classifies and verifies");
+        expect(r.solution && toPlain(r.solution) == "type = hyperbola",
+               "x^2 + xy - 1 = 0 is a hyperbola");
+        expect(hasVerticalAsymptoteAtOrigin(r),
+               "the asymptotes include the vertical line x = 0");
+    }
+    {
+        TopicRequest reflection;
+        reflection.topic = "geom_conic_properties";
+        reflection.lang = "en";
+        reflection.strs = {{"a", "1"}, {"b", "0"}, {"c", "1"},
+                           {"d", "0"}, {"e", "0"}, {"f", "-4"},
+                           {"task", "reflection"}, {"px", "2"}, {"py", "0"}};
+        const Result r = solveTopic(reflection);
+        expect(r.ok && r.verified, "circle reflection verifies");
+        expect(hasFn(r, "reflected = (-1, 0)"),
+               "reflection at (2, 0) on x^2 + y^2 = 4 goes toward the centre");
+    }
+
+    // TEST_GEOM_SURFACE_IMPLICIT_FX_ZERO_AND_ASYMPTOTIC_90DEG
+    {
+        const char* points[2][3] = {{"0", "0", "1"}, {"0", "1", "0"}};
+        for (int i = 0; i < 2; ++i) {
+            TopicRequest req;
+            req.topic = "geom_surface_tangent";
+            req.lang = "en";
+            req.strs = {{"form", "implicit"},
+                        {"f", "x^2+y^2+z^2-1"},
+                        {"x0", points[i][0]}, {"y0", points[i][1]},
+                        {"z0", points[i][2]}};
+            const Result r = solveTopic(req);
+            expect(r.ok && r.verified,
+                   "implicit sphere tangency verifies with F_x = 0");
+            expect(hasCheck(r, "check.geom_surface_tangent_normal"),
+                   "the implicit tangency normal check passes");
+        }
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_surface_curves";
+        req.lang = "en";
+        req.strs = {{"form", "graph"}, {"f", "x*y"},
+                    {"u0", "0"}, {"v0", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the hyperbolic paraboloid direction verifies");
+        const std::vector<double> angles = asymptoticAngles(r);
+        bool has0 = false, has90 = false;
+        for (double a : angles) {
+            if (std::fabs(a) < 1e-6) has0 = true;
+            if (std::fabs(a - 90.0) < 1e-6) has90 = true;
+        }
+        expect(has0 && has90,
+               "the saddle emits both 0 deg and 90 deg asymptotic directions");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_surface_curves";
+        req.lang = "en";
+        req.strs = {{"form", "graph"}, {"f", "x^2"},
+                    {"u0", "0"}, {"v0", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the parabolic cylinder direction verifies");
+        const std::vector<double> angles = asymptoticAngles(r);
+        bool has90 = false;
+        for (double a : angles)
+            if (std::fabs(a - 90.0) < 1e-6) has90 = true;
+        expect(has90,
+               "x^2 emits the 90 deg asymptotic direction rather than none");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_global_surface";
+        req.lang = "en";
+        req.strs = {{"case", "gauss_bonnet"}, {"form", "parametric"},
+                    {"x", "2*sin(u)*cos(v)"},
+                    {"y", "3*sin(u)*sin(v)"},
+                    {"z", "cos(u)"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "Gauss-Bonnet on the ellipsoid verifies");
+        double total = 0.0;
+        expect(evalNumericText(fnText(r, "total_curvature"), &total) &&
+                   std::fabs(total - 4.0 * 3.14159265358979323846) < 1e-4,
+               "the ellipsoid total curvature is 4*pi");
+        expect(hasCheck(r, "check.geom_gauss_bonnet"),
+               "the Gauss-Bonnet check is recorded");
+    }
+
+    // TEST_GEOM_ISOCLINES_PHASE_SINGULAR_AND_POLYGON_STAR
+    {
+        TopicRequest req;
+        req.topic = "geom_isoclines";
+        req.lang = "en";
+        req.strs = {{"f", "y^2 - 1"}, {"m", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the multi-root isocline verifies");
+        expect(hasFn(r, "isocline(0) = y^2 - 1 = 0"),
+               "the multi-root isocline equation is exact");
+        expect(hasCheck(r, "check.geom_isocline_slope"),
+               "the slope witness evaluates a nonzero root of y^2 - 1");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_phase_geometry";
+        req.lang = "en";
+        req.strs = {{"a", "1"}, {"b", "0"}, {"c", "0"}, {"d", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "diag(1, 0) phase geometry verifies");
+        const std::string sol = r.solution ? toPlain(r.solution) : "";
+        expect(sol == "type = unstable_line_of_equilibria",
+               "diag(1, 0) is a line of equilibria");
+        expect(sol != "type = unstable_node" &&
+                   sol != "type = unstable_degenerate_node",
+               "diag(1, 0) is not classified as an unstable node");
+        expect(hasFn(r, "unstable_subspace = span(v_1)") &&
+                   hasFn(r, "stable_subspace = none"),
+               "diag(1, 0) has only the unstable eigenline");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_phase_geometry";
+        req.lang = "en";
+        req.strs = {{"a", "0"}, {"b", "0"}, {"c", "0"}, {"d", "0"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the zero matrix phase geometry verifies");
+        const std::string sol = r.solution ? toPlain(r.solution) : "";
+        expect(sol == "type = degenerate_zero",
+               "the zero matrix is degenerate_zero");
+        expect(sol != "type = unstable_node" &&
+                   sol != "type = unstable_degenerate_node",
+               "the zero matrix is not classified as an unstable node");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_polygon_metrics";
+        req.lang = "en";
+        req.strs = {{"n", "5"},
+                    {"x1", "0"}, {"y1", "1"},
+                    {"x2", "sin(4*pi/5)"}, {"y2", "cos(4*pi/5)"},
+                    {"x3", "sin(8*pi/5)"}, {"y3", "cos(8*pi/5)"},
+                    {"x4", "sin(2*pi/5)"}, {"y4", "cos(2*pi/5)"},
+                    {"x5", "sin(6*pi/5)"}, {"y5", "cos(6*pi/5)"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the regular pentagram verifies");
+        expect(hasFn(r, "convex = no"),
+               "the pentagram turns by 4*pi and is not convex");
+    }
+    {
+        TopicRequest exact;
+        exact.topic = "geom_sphere_3d";
+        exact.lang = "en";
+        exact.strs = {{"case", "plane_circle"}, {"r", "5"},
+                      {"nx", "0"}, {"ny", "0"}, {"nz", "1"},
+                      {"plane_d", "-5"}};
+        const Result re = solveTopic(exact);
+        expect(re.ok && re.verified && !hasNaNEntry(re),
+               "an exact tangent plane produces a finite tangent circle");
+        expect(hasFn(re, "circle_radius = 0"),
+               "the exact tangent circle has radius zero");
+        TopicRequest perturbed = exact;
+        perturbed.strs.erase("plane_d");
+        perturbed.nums["plane_d"] = -5.0000000005;
+        const Result rp = solveTopic(perturbed);
+        expect(rp.ok && rp.verified && !hasNaNEntry(rp),
+               "a slightly outside tangent plane clamps noise without NaN");
+    }
+    {
+        TopicRequest req;
+        req.topic = "geom_transform_3d";
+        req.lang = "en";
+        req.strs = {{"kind", "scale"}, {"sx", "1e10"},
+                    {"sy", "2e10"}, {"sz", "3e10"}};
+        const Result r = solveTopic(req);
+        expect(r.ok && r.verified, "the huge scale transform verifies");
+        expect(hasCheck(r, "check.geom_transform3_svd"),
+               "the scale-relative SVD check passes at 1e10");
+        for (const auto& c : r.checks) {
+            if (c.nameKey == "check.geom_transform3_svd")
+                expect(c.ok, "the recorded SVD check is true");
+        }
+    }
+
+    // D1 shared parsing regressions (BUG-17)
+    {
+        TopicRequest req;
+        req.strs["x"] = "   ";
+        req.nums["x"] = 2.5;
+        const Ex trimmed = geom::parseCoord(req, "x", "7");
+        expect(geom::isZeroEx(Add({trimmed, Num(Rational(-5, 2))})),
+               "parseCoord trims blank text and uses the numeric field");
+        TopicRequest blank;
+        blank.strs["x"] = " \t ";
+        const Ex fallback = geom::parseCoord(blank, "x", "7");
+        expect(geom::isZeroEx(Add({fallback, Num(-7)})),
+               "parseCoord falls back when blank text has no number");
+        TopicRequest explicitReq;
+        explicitReq.strs["x"] = " 4 ";
+        explicitReq.nums["x"] = 9;
+        const Ex chosen = geom::parseCoord(explicitReq, "x", "7");
+        expect(geom::isZeroEx(Add({chosen, Num(-4)})),
+               "parseCoord trims and prefers non-blank text");
+    }
+    {
+        const std::vector<std::string> exprs =
+            geom::listTokens("1 + sqrt(2), 2 - sqrt(3)");
+        expect(exprs.size() == 2 && exprs[0] == "1 + sqrt(2)" &&
+                   exprs[1] == "2 - sqrt(3)",
+               "listTokens keeps internal spaces in expressions");
+        const std::vector<std::string> matrix =
+            geom::listTokens("1 0; 0 1");
+        expect(matrix.size() == 4 && matrix[0] == "1" &&
+                   matrix[1] == "0" && matrix[2] == "0" &&
+                   matrix[3] == "1",
+               "listTokens preserves whitespace matrix syntax with semicolons");
+        const std::vector<std::string> bracketed =
+            geom::listTokens("[1, 2; 3, 4]");
+        expect(bracketed.size() == 4 && bracketed[0] == "1" &&
+                   bracketed[1] == "2" && bracketed[2] == "3" &&
+                   bracketed[3] == "4",
+               "listTokens splits bracketed explicit separators");
     }
 
     if (failures == 0) {

@@ -56,7 +56,8 @@ bool riemannComponent(const TopicRequest& req, const char* key,
     std::vector<std::string> symbols;
     collectSymbols(e, symbols);
     for (const auto& symbol : symbols) {
-        if (symbol != kU && symbol != kV && symbol != "pi") {
+        if (symbol != kU && symbol != kV && symbol != "pi" &&
+            symbol != "e") {
             geom::failCode(r, "geom_bad_expression", raw);
             return false;
         }

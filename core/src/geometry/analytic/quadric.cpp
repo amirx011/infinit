@@ -49,12 +49,12 @@ Result geomQuadricClassifyTopicImpl(const TopicRequest& req) {
                       q.b[2] / Rational(2)};
     Rational det4 = Rational(0);
     // Expand along the last row.  The minor for column j < 3 is A with column
-    // j replaced by hb; the last cofactor is c * det(A).
+    // j replaced by hb; every replacement carries cofactor sign -1, and the
+    // last cofactor is c * det(A).
     for (int j = 0; j < 3; ++j) {
         RM3 sub = q.A;
         for (int i = 0; i < 3; ++i) sub.m[i][j] = hb[i];
-        const Rational sign = (j % 2 == 0) ? Rational(-1) : Rational(1);
-        det4 = det4 + sign * hb[j] * rdet3(sub);
+        det4 = det4 - hb[j] * rdet3(sub);
     }
     det4 = det4 + q.c * det3;
 

@@ -69,13 +69,24 @@ inline void requireNumericEntry(const Ex& e, const std::string& key) {
 inline Ex parseCoord(const TopicRequest& req, const std::string& key,
                      const std::string& fallback) {
     const auto text = req.strs.find(key);
-    if (text == req.strs.end()) {
+    std::string raw;
+    if (text != req.strs.end()) {
+        raw = text->second;
+        const auto first = raw.find_first_not_of(" \t\r\n");
+        if (first == std::string::npos) {
+            raw.clear();
+        } else {
+            const auto last = raw.find_last_not_of(" \t\r\n");
+            raw = raw.substr(first, last - first + 1);
+        }
+    }
+    if (raw.empty()) {
         const auto number = req.nums.find(key);
         if (number != req.nums.end() && std::isfinite(number->second)) {
             return simplify(Num(Rational::fromDouble(number->second)));
         }
+        raw = fallback;
     }
-    const std::string raw = text == req.strs.end() ? fallback : text->second;
     Ex e = simplify(parseExpr(raw));
     if (!e) throw EngineError("bad_characters", "invalid coordinate", key);
     requireNumericEntry(e, key);
@@ -89,22 +100,43 @@ inline Ex parseCoord(const TopicRequest& req, const std::string& key,
 // parentheses are trimmed from each token.  The parser has unary functions
 // only, which is what makes a comma inside parentheses a list separator.
 inline std::vector<std::string> listTokens(const std::string& raw) {
-    std::string text;
-    text.reserve(raw.size());
-    for (char ch : raw) {
-        if (ch == ',' || ch == ';' || ch == ':' || ch == '[' || ch == ']') {
-            text.push_back(' ');
-        } else {
-            text.push_back(ch);
-        }
-    }
     auto countChar = [](const std::string& token, char wanted) {
         return static_cast<long>(std::count(token.begin(), token.end(), wanted));
     };
-    std::istringstream in(text);
+    auto trimSpace = [](std::string& s) {
+        const auto first = s.find_first_not_of(" \t\r\n");
+        if (first == std::string::npos) {
+            s.clear();
+            return;
+        }
+        const auto last = s.find_last_not_of(" \t\r\n");
+        s = s.substr(first, last - first + 1);
+    };
+
+    bool hasExplicitSeparator = false;
+    for (char ch : raw) {
+        if (ch == ',' || ch == ';' || ch == ':' || ch == '[' || ch == ']') {
+            hasExplicitSeparator = true;
+            break;
+        }
+    }
+
+    // First split on explicit separators; internal whitespace is kept.
+    std::vector<std::string> segments;
+    std::string current;
+    for (char ch : raw) {
+        if (ch == ',' || ch == ';' || ch == ':' || ch == '[' || ch == ']') {
+            if (!current.empty()) segments.push_back(current);
+            current.clear();
+        } else {
+            current.push_back(ch);
+        }
+    }
+    if (!current.empty()) segments.push_back(current);
+
     std::vector<std::string> out;
-    std::string token;
-    while (in >> token) {
+    auto pushToken = [&](std::string token) {
+        trimSpace(token);
         while (!token.empty() && token.front() == '(' &&
                countChar(token, '(') > countChar(token, ')')) {
             token.erase(token.begin());
@@ -113,7 +145,29 @@ inline std::vector<std::string> listTokens(const std::string& raw) {
                countChar(token, ')') > countChar(token, '(')) {
             token.pop_back();
         }
+        trimSpace(token);
         if (!token.empty()) out.push_back(token);
+    };
+
+    for (std::string segment : segments) {
+        trimSpace(segment);
+        if (segment.empty()) continue;
+        std::istringstream in(segment);
+        std::vector<std::string> pieces;
+        std::string piece;
+        while (in >> piece) pieces.push_back(piece);
+        bool spacedOperator = false;
+        for (const auto& p : pieces) {
+            if (p == "+" || p == "-" || p == "*" || p == "/" || p == "^") {
+                spacedOperator = true;
+                break;
+            }
+        }
+        if (!spacedOperator && (hasExplicitSeparator || pieces.size() > 1)) {
+            for (const auto& p : pieces) pushToken(p);
+        } else {
+            pushToken(segment);
+        }
     }
     return out;
 }

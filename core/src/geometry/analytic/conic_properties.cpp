@@ -128,10 +128,11 @@ ConicFrame conicFrameOf(const Conic& c, const std::string& type) {
         const double l1 = 0.5 * (tr + disc);
         const double l2 = 0.5 * (tr - disc);
         if (type == "circle") {
-            if (l1 <= 0.0 || constant >= 0.0) return f;
+            if (std::fabs(l1) <= 1e-14 || !(-constant / l1 > 0.0)) return f;
             f.a = f.b = std::sqrt(-constant / l1);
             conicEigenvector(A, B, C, l1, &f.ux, &f.uy);
-            conicEigenvector(A, B, C, l2, &f.wx, &f.wy);
+            f.wx = -f.uy;
+            f.wy = f.ux;
             f.e = 0.0;
             f.f1x = f.f2x = f.cx;
             f.f1y = f.f2y = f.cy;
@@ -141,16 +142,19 @@ ConicFrame conicFrameOf(const Conic& c, const std::string& type) {
             return f;
         }
         if (type == "ellipse") {
-            if (l1 <= 0.0 || l2 <= 0.0 || constant >= 0.0) return f;
-            const double s1 = std::sqrt(-constant / l1);
-            const double s2 = std::sqrt(-constant / l2);
+            if (std::fabs(l1) <= 1e-14 || std::fabs(l2) <= 1e-14) return f;
+            const double r1 = -constant / l1;
+            const double r2 = -constant / l2;
+            if (!(r1 > 0.0) || !(r2 > 0.0)) return f;
+            const double s1 = std::sqrt(r1);
+            const double s2 = std::sqrt(r2);
             const bool firstMajor = s1 >= s2;
             f.a = firstMajor ? s1 : s2;
             f.b = firstMajor ? s2 : s1;
             const double lamMajor = firstMajor ? l1 : l2;
-            const double lamMinor = firstMajor ? l2 : l1;
             conicEigenvector(A, B, C, lamMajor, &f.ux, &f.uy);
-            conicEigenvector(A, B, C, lamMinor, &f.wx, &f.wy);
+            f.wx = -f.uy;
+            f.wy = f.ux;
             const double cc = std::sqrt(std::max(0.0, f.a * f.a - f.b * f.b));
             f.e = cc / f.a;
             f.f1x = f.cx + cc * f.ux;
@@ -170,18 +174,22 @@ ConicFrame conicFrameOf(const Conic& c, const std::string& type) {
             f.valid = true;
             return f;
         }
-        // Hyperbola.
-        const bool firstPositive = l1 > 0.0;
-        const double lp = firstPositive ? l1 : l2;
-        const double ln = firstPositive ? l2 : l1;
-        if (lp <= 0.0 || ln >= 0.0) return f;
-        const double a2 = -constant / lp;
-        const double b2 = constant / ln;
+        // Hyperbola: the transverse axis is whichever eigenvalue has
+        // -constant / lambda > 0.
+        if (std::fabs(l1) <= 1e-14 || std::fabs(l2) <= 1e-14 ||
+            std::fabs(constant) <= 1e-14)
+            return f;
+        const bool firstTransverse = (-constant / l1) > 0.0;
+        const double lt = firstTransverse ? l1 : l2;
+        const double lc = firstTransverse ? l2 : l1;
+        const double a2 = -constant / lt;
+        const double b2 = constant / lc;
         if (!(a2 > 0.0) || !(b2 > 0.0)) return f;
         f.a = std::sqrt(a2);
         f.b = std::sqrt(b2);
-        conicEigenvector(A, B, C, lp, &f.ux, &f.uy);
-        conicEigenvector(A, B, C, ln, &f.wx, &f.wy);
+        conicEigenvector(A, B, C, lt, &f.ux, &f.uy);
+        f.wx = -f.uy;
+        f.wy = f.ux;
         const double cc = std::sqrt(a2 + b2);
         f.e = cc / f.a;
         f.f1x = f.cx + cc * f.ux;
@@ -711,9 +719,9 @@ Result conicPropsReflection(Result& r, const Conic& c, const ConicFrame& f,
         }
         target = "parallel to the axis";
     } else if (f.type == "circle") {
-        gx = x - f.cx;
-        gy = y - f.cy;
-        target = "along the diameter away from the centre";
+        gx = f.cx - x;
+        gy = f.cy - y;
+        target = "along the diameter back toward the centre";
     } else if (f.type == "hyperbola") {
         gx = x - f.f2x;
         gy = y - f.f2y;

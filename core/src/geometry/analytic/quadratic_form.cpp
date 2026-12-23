@@ -91,11 +91,12 @@ Result geomQuadraticFormTopicImpl(const TopicRequest& req) {
     // zero here.
     if (!exactSigns) {
         if (n == 2) {
-            bool ok = true;
-            const double a = geom::realValue(q[0][0], &ok);
-            const double b = geom::realValue(q[0][1], &ok);
-            const double c = geom::realValue(q[1][1], &ok);
-            if (ok) {
+            bool aOk = false, bOk = false, cOk = false;
+            const double a = geom::realValue(q[0][0], &aOk);
+            const double b = geom::realValue(q[0][1], &bOk);
+            const double c = geom::realValue(q[1][1], &cOk);
+            if (aOk && bOk && cOk && std::isfinite(a) &&
+                std::isfinite(b) && std::isfinite(c)) {
                 const double tr = a + c;
                 const double det = a * c - b * b;
                 // A real symmetric 2x2 has a non-negative discriminant;
@@ -109,8 +110,12 @@ Result geomQuadraticFormTopicImpl(const TopicRequest& req) {
             double m[3][3];
             bool ok = true;
             for (int i = 0; i < 3; ++i)
-                for (int j = 0; j < 3; ++j)
-                    m[i][j] = geom::realValue(q[i][j], &ok);
+                for (int j = 0; j < 3; ++j) {
+                    bool local = false;
+                    const double value = geom::realValue(q[i][j], &local);
+                    if (!local || !std::isfinite(value)) ok = false;
+                    m[i][j] = value;
+                }
             if (ok) numericEigen = numericEigen3d(m);
         }
         if (numericEigen.size() == static_cast<size_t>(n)) {
@@ -164,7 +169,11 @@ Result geomQuadraticFormTopicImpl(const TopicRequest& req) {
     }
 
     geom::addStep(r, "step.title.geom_quadratic_form_matrix",
-                  Sym("Q = " + mat3Text(q)), "step.note.geom_quadratic_form_matrix");
+                  Sym("Q = " + (n == 2
+                                    ? mat2Text(q[0][0], q[0][1], q[1][0],
+                                               q[1][1])
+                                    : mat3Text(q))),
+                  "step.note.geom_quadratic_form_matrix");
     geom::addStep(r, "step.title.geom_quadratic_form_signature",
                   Sym("signature = (" + std::to_string(positive) + ", " +
                       std::to_string(negative) + ", " +

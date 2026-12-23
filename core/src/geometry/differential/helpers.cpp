@@ -53,6 +53,38 @@ bool simpson2d(const CompiledUV& f, double u1, double u2, double v1,
     return std::isfinite(*out);
 }
 
+// Composite two-point Gauss-Legendre quadrature.  Nodes stay strictly inside
+// each sub-cell, so coordinate poles sitting on the domain boundary are never
+// sampled directly.
+bool gaussLegendre2d(const CompiledUV& f, double u1, double u2, double v1,
+                     double v2, int n, double* out) {
+    if (!(u2 > u1) || !(v2 > v1)) return false;
+    if (n < 4) n = 4;
+    constexpr double kNode = 0.57735026918962576451; // 1 / sqrt(3)
+    const double hu = (u2 - u1) / static_cast<double>(n);
+    const double hv = (v2 - v1) / static_cast<double>(n);
+    double sum = 0.0;
+    for (int i = 0; i < n; ++i) {
+        const double uc = u1 + (i + 0.5) * hu;
+        const double us[2] = {uc - 0.5 * hu * kNode, uc + 0.5 * hu * kNode};
+        for (int j = 0; j < n; ++j) {
+            const double vc = v1 + (j + 0.5) * hv;
+            const double vs[2] = {vc - 0.5 * hv * kNode,
+                                  vc + 0.5 * hv * kNode};
+            for (int a = 0; a < 2; ++a) {
+                for (int b = 0; b < 2; ++b) {
+                    bool valid = false;
+                    const double val = f.eval(us[a], vs[b], &valid);
+                    if (!valid) return false;
+                    sum += val;
+                }
+            }
+        }
+    }
+    *out = sum * (0.25 * hu * hv);
+    return std::isfinite(*out);
+}
+
 Ex parseSurfaceExpr(const TopicRequest& req, const char* key,
                     const char* fallback, bool* ok) {
     const std::string raw = req.text(key, fallback);
@@ -80,7 +112,7 @@ Ex parseCurveExpr(const TopicRequest& req, const char* key,
     std::vector<std::string> symbols;
     collectSymbols(e, symbols);
     for (const auto& symbol : symbols) {
-        if (symbol != "t" && symbol != "pi") {
+        if (symbol != "t" && symbol != "pi" && symbol != "e") {
             *ok = false;
             if (foreignSymbol) *foreignSymbol = true;
             break;
@@ -344,6 +376,15 @@ PrincipalDirections principalDirections(const ShapeOperator& S,
         };
         direction(p.k1, &d.a1, &d.b1);
         direction(p.k2, &d.a2, &d.b2);
+        if (geom::isZeroEx(S.s01) && geom::isZeroEx(S.s10) &&
+            geom::nearEqual(S.s00, S.s11)) {
+            // Umbilic point: the shape operator is a multiple of the
+            // identity, so pick two orthogonal principal directions.
+            d.a1 = Num(1);
+            d.b1 = Num(0);
+            d.a2 = Num(0);
+            d.b2 = Num(1);
+        }
         d.exact = true;
         return d;
     }

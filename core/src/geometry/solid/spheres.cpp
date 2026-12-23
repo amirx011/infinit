@@ -41,7 +41,7 @@ Result geomSphere3dTopic(const TopicRequest& req) {
         const Ex radiusSq = simplifyStrong(
             Add({geom::sq(cx), geom::sq(cy), geom::sq(cz),
                  Mul(Num(-1), G)}));
-        if (geom::realValue(radiusSq) <= 0.0) {
+        if (!geom::positive(radiusSq)) {
             geom::failCode(r, "geom_degenerate_sphere");
             return r;
         }
@@ -98,7 +98,7 @@ Result geomSphere3dTopic(const TopicRequest& req) {
         const Ex radiusSq = simplifyStrong(
             Add({geom::sq(cx), geom::sq(cy), geom::sq(cz),
                  Mul(Num(-1), coeff[3])}));
-        if (geom::realValue(radiusSq) <= 0.0) {
+        if (!geom::positive(radiusSq)) {
             geom::failCode(r, "geom_degenerate_sphere");
             return r;
         }
@@ -192,7 +192,17 @@ Result geomSphere3dTopic(const TopicRequest& req) {
             geom::sub3(center, geom::scale3(scale, normal));
         const Ex circleRadiusSq = simplifyStrong(
             Add(geom::sq(radius), Mul(Num(-1), geom::sq(distance))));
-        const Ex circleRadius = simplifyStrong(Sqrt(circleRadiusSq));
+        bool rSqOk = false, rValOk = false;
+        const double rSqVal = geom::realValue(circleRadiusSq, &rSqOk);
+        const double rVal = geom::realValue(radius, &rValOk);
+        if (!rSqOk || !rValOk || !std::isfinite(rSqVal) ||
+            !std::isfinite(rVal) ||
+            rSqVal < -1e-7 * std::max(1.0, rVal * rVal)) {
+            geom::failCode(r, "geom_plane_misses_sphere");
+            return r;
+        }
+        const Ex circleRadius = simplifyStrong(
+            Sqrt(rSqVal < 0.0 ? Num(0) : circleRadiusSq));
         r.solution = Sym("C' = " + geom::vector3Text(
                              circleCenter.x, circleCenter.y, circleCenter.z) +
                          ",  r = " + toPlain(circleRadius));

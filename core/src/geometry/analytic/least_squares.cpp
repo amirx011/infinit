@@ -181,6 +181,12 @@ Result geomLeastSquaresFitTopicImpl(const TopicRequest& req) {
         sxx = simplifyStrong(sxx);
         syy = simplifyStrong(syy);
         sxy = simplifyStrong(sxy);
+        if (geom::isZeroEx(sxx) && geom::isZeroEx(syy) &&
+            geom::isZeroEx(sxy)) {
+            geom::failCode(r, "geom_singular_normal_equations",
+                           "the point cloud collapses to its centroid");
+            return r;
+        }
         const Ex tr = simplifyStrong(Add({sxx, syy}));
         const Ex det = simplifyStrong(
             Add({Mul(sxx, syy), Mul(Num(-1), geom::sq(sxy))}));
@@ -310,7 +316,10 @@ Result geomLeastSquaresFitTopicImpl(const TopicRequest& req) {
     const Ex rawDegree = geom::parseCoord(req, "degree", "1");
     bool degOk = false;
     int degree = geom::integerValue(rawDegree, &degOk);
-    if (kind == "line") degree = 1;
+    if (kind == "line") {
+        degree = 1;
+        degOk = true;
+    }
     if (!degOk || degree < 0 || degree > 6) {
         geom::failCode(r, "geom_bad_degree", toPlain(rawDegree));
         return r;

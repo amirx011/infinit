@@ -123,7 +123,8 @@ bool pointInsideHull(const Ex& x, const Ex& y,
         const double cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
         const double lengthSq = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
         if (std::fabs(cross) <= 1e-9 * std::max(1.0, std::sqrt(lengthSq)) &&
-            (px - ax) * (px - bx) + (py - ay) * (py - by) <= 1e-9) {
+            (px - ax) * (px - bx) + (py - ay) * (py - by) <=
+                1e-9 * std::max(1.0, lengthSq)) {
             return true;
         }
         if (ay <= py) {
@@ -390,8 +391,14 @@ Result geomTriangleSolverTopic(const TopicRequest& req) {
             Add(Num(180), Mul(Num(-1), alpha), Mul(Num(-1), beta1)));
         const Ex gamma2 = simplifyStrong(
             Add(Num(180), Mul(Num(-1), alpha), Mul(Num(-1), beta2)));
-        const bool valid1 = geom::positive(gamma1);
-        const bool valid2 = geom::positive(gamma2);
+        bool g1Ok = false;
+        bool g2Ok = false;
+        const double gamma1Value = geom::realValue(gamma1, &g1Ok);
+        const double gamma2Value = geom::realValue(gamma2, &g2Ok);
+        const bool valid1 =
+            g1Ok && std::isfinite(gamma1Value) && gamma1Value > 1e-9;
+        const bool valid2 =
+            g2Ok && std::isfinite(gamma2Value) && gamma2Value > 1e-9;
         if (!valid1 && !valid2) {
             geom::failCode(r, "geom_no_solution_ssa");
             return r;
@@ -477,11 +484,15 @@ Result geomTriangleSolverTopic(const TopicRequest& req) {
         secondArea = simplifyStrong(Sqrt(areaSq2));
     }
 
-    bool angleOk = false;
-    const double angleAValue = geom::realValue(angleA, &angleOk);
-    const double angleBValue = geom::realValue(angleB, &angleOk);
-    const double angleCValue = geom::realValue(angleC, &angleOk);
-    if (!angleOk) {
+    bool angleAOk = false;
+    bool angleBOk = false;
+    bool angleCOk = false;
+    const double angleAValue = geom::realValue(angleA, &angleAOk);
+    const double angleBValue = geom::realValue(angleB, &angleBOk);
+    const double angleCValue = geom::realValue(angleC, &angleCOk);
+    if (!angleAOk || !angleBOk || !angleCOk ||
+        !std::isfinite(angleAValue) || !std::isfinite(angleBValue) ||
+        !std::isfinite(angleCValue)) {
         geom::failCode(r, "geom_invalid_angle");
         return r;
     }
@@ -795,19 +806,6 @@ Result geomCircleTheoremsTopic(const TopicRequest& req) {
          Mul(Num(-1), geom::sq(h3)), Mul(Num(-1), geom::sq(k3)),
          geom::sq(r3)}));
 
-    const auto radical =
-        geom::solve2x2(radA, radB, Mul(Num(-1), radC), radA3, radB3,
-                       Mul(Num(-1), radC3));
-    if (!radical.unique) {
-        geom::failCode(r, "geom_no_radical_center");
-        return r;
-    }
-    const geom::Vec2Ex radicalCenter{radical.x, radical.y};
-    const Ex commonPower = simplifyStrong(Add(
-        {geom::sq(Add(radical.x, Mul(Num(-1), h1))),
-         geom::sq(Add(radical.y, Mul(Num(-1), k1))),
-         Mul(Num(-1), geom::sq(r1))}));
-
     const CircleHit hit = intersectCircles(C1, r1, C2, r2);
     if (hit.count == -2) {
         geom::failCode(r, "geom_coincident_circles");
@@ -821,6 +819,19 @@ Result geomCircleTheoremsTopic(const TopicRequest& req) {
         geom::failCode(r, "geom_circles_do_not_intersect");
         return r;
     }
+
+    const auto radical =
+        geom::solve2x2(radA, radB, Mul(Num(-1), radC), radA3, radB3,
+                       Mul(Num(-1), radC3));
+    if (!radical.unique) {
+        geom::failCode(r, "geom_no_radical_center");
+        return r;
+    }
+    const geom::Vec2Ex radicalCenter{radical.x, radical.y};
+    const Ex commonPower = simplifyStrong(Add(
+        {geom::sq(Add(radical.x, Mul(Num(-1), h1))),
+         geom::sq(Add(radical.y, Mul(Num(-1), k1))),
+         Mul(Num(-1), geom::sq(r1))}));
 
     r.solution = Sym("power = " + toPlain(power));
     r.functions.push_back(
@@ -1017,24 +1028,36 @@ Result geomPolygonMetricsTopic(const TopicRequest& req) {
     const Ex centroidY =
         simplifyStrong(Mul(cyNum, Pow(Mul(Num(3), signedTwice), Num(-1))));
 
-    // Convexity: every turn must have the same sign.
+    // Convexity: every turn must have the same sign and the total signed
+    // exterior turning angle must be one full revolution (rejects stars).
     bool anyPositive = false;
     bool anyNegative = false;
+    double totalTurn = 0.0;
     for (int i = 0; i < n; ++i) {
         const auto& a = points[static_cast<size_t>(i)];
         const auto& b = points[static_cast<size_t>((i + 1) % n)];
         const auto& c = points[static_cast<size_t>((i + 2) % n)];
+        const Ex inX = Add(b.x, Mul(Num(-1), a.x));
+        const Ex inY = Add(b.y, Mul(Num(-1), a.y));
+        const Ex outX = Add(c.x, Mul(Num(-1), b.x));
+        const Ex outY = Add(c.y, Mul(Num(-1), b.y));
         const Ex cross = geom::cross2(geom::sub2(b, a), geom::sub2(c, b));
+        const Ex dot = Add(Mul(inX, outX), Mul(inY, outY));
         bool ok = false;
+        bool dotOk = false;
         const double value = geom::realValue(cross, &ok);
-        if (!ok) {
+        const double dotValue = geom::realValue(dot, &dotOk);
+        if (!ok || !dotOk) {
             geom::failCode(r, "geom_degenerate_polygon");
             return r;
         }
         if (value > 1e-10) anyPositive = true;
         if (value < -1e-10) anyNegative = true;
+        totalTurn += std::atan2(value, dotValue);
     }
-    const bool convex = !(anyPositive && anyNegative);
+    const bool convex = !(anyPositive && anyNegative) &&
+                        std::fabs(std::fabs(totalTurn) - 2.0 * geom::kPi) <=
+                            1e-4;
 
     // Andrew's monotone chain on the numeric coordinates.
     std::vector<geom::Vec2Ex> sorted = points;
@@ -1113,7 +1136,8 @@ Result geomPolygonMetricsTopic(const TopicRequest& req) {
         const double cross = (bx - ax) * (pyv - ay) - (by - ay) * (pxv - ax);
         const double lengthSq = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
         if (std::fabs(cross) <= 1e-9 * std::max(1.0, std::sqrt(lengthSq)) &&
-            (pxv - ax) * (pxv - bx) + (pyv - ay) * (pyv - by) <= 1e-9) {
+            (pxv - ax) * (pxv - bx) + (pyv - ay) * (pyv - by) <=
+                1e-9 * std::max(1.0, lengthSq)) {
             onBoundary = true;
             break;
         }
