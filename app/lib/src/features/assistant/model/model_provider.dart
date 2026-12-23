@@ -1,3 +1,9 @@
+/// Marker for providers that perform remote/cloud requests and therefore must
+/// be blocked when cloud access is disabled in privacy settings.
+abstract interface class RemoteModelProvider {
+  bool get requiresCloud;
+}
+
 /// Abstract boundary between the deterministic orchestrator and any model
 /// backend (local llama.cpp, OpenAI-compatible, cloud or a deterministic mock).
 abstract class ModelProvider {

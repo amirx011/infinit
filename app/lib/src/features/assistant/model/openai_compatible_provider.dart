@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_initializing_formals
 import 'dart:async';
 import 'dart:convert';
 
@@ -9,7 +10,7 @@ import 'model_provider.dart';
 /// By default only loopback hosts (`localhost` and `127.0.0.1`) are allowed;
 /// any remote host is rejected unless the caller explicitly passes
 /// `allowRemote: true` (or uses [CloudModelProvider]).
-class OpenAICompatibleProvider implements ModelProvider {
+class OpenAICompatibleProvider implements ModelProvider, RemoteModelProvider {
   OpenAICompatibleProvider({
     required String baseUrl,
     required this.modelId,
@@ -40,7 +41,7 @@ class OpenAICompatibleProvider implements ModelProvider {
   final Map<String, String> additionalHeaders;
   final HttpTransport _transport;
   final bool _ownsTransport;
-  String? _apiKey;
+  final String? _apiKey;
   final Future<String?> Function()? _apiKeyProvider;
   HttpAbortSignal? _activeSignal;
   bool _initialized = false;
@@ -92,6 +93,9 @@ class OpenAICompatibleProvider implements ModelProvider {
 
   @override
   String get id => providerId;
+
+  @override
+  bool get requiresCloud => allowRemote;
 
   Uri _endpoint(String suffix) {
     final base = validateEndpoint(baseUrl, allowRemote: allowRemote);

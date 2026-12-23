@@ -45,6 +45,35 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
       text,
       hasContext: request.context.isNotEmpty,
     );
+    final ethical = await _ethicalGuard.evaluate(
+      request,
+      normalizedText: text,
+    );
+    if (!ethical.allowed) {
+      final code = ethical.code.isEmpty
+          ? AssistantErrorCode.guardRejected
+          : ethical.code;
+      final response = AssistantResponse(
+        requestId: requestId,
+        sessionId: request.sessionId,
+        status: AssistantStatus.rejected,
+        text: ethical.reason,
+        error: AssistantError(
+          code: code,
+          message: ethical.reason,
+          recoverable: false,
+          details: {'category': ethical.category},
+        ),
+        metadata: {
+          'route': route.route.name,
+          'scope': DomainScope.outOfScope.wireName,
+          'guarded_by': 'ethical_guard',
+        },
+      );
+      yield* _finishTerminal(requestId, state, response);
+      return;
+    }
+    _check(state);
     final scope = await _domainScopeGuard.evaluate(
       request,
       normalizedText: text,
@@ -86,7 +115,12 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
     final webRequested =
         request.options['web_search'] == true ||
         request.options['enable_web'] == true;
-    final wantWeb = webProvider.enabled || webRequested;
+    final webRequestedOrEnabled = webProvider.enabled || webRequested;
+    final webBlockedByPrivacy =
+        webRequestedOrEnabled &&
+        _privacyGate != null &&
+        !_privacyGate.webSearchAllowed;
+    final wantWeb = webRequestedOrEnabled;
     yield OrchestratorStageEvent(
       requestId: requestId,
       stage: OrchestratorStage.sourceSelection,
@@ -96,6 +130,7 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
         'core': wantCore,
         'docs': wantDocs,
         'web': wantWeb,
+        'web_allowed': !webBlockedByPrivacy,
       },
     );
 
@@ -163,19 +198,33 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
     );
     WebSearchResult? webResult;
     var webUnavailable = false;
+    var webUnauthorized = false;
     if (wantWeb) {
-      final token = WebSearchCancelToken();
-      state.webToken = token;
-      try {
-        webResult = await webProvider.search(text, cancelToken: token);
-      } catch (error) {
+      if (webBlockedByPrivacy) {
+        webUnauthorized = true;
+        webUnavailable = true;
         webResult = WebSearchResult.unavailable(
           providerId: webProvider.id,
-          message: '$error',
+          code: AssistantErrorCode.webUnauthorized,
+          message:
+              'Web search is disabled in privacy settings; no remote request '
+              'was sent.',
         );
+      } else {
+        final token = WebSearchCancelToken();
+        state.webToken = token;
+        try {
+          webResult = await webProvider.search(text, cancelToken: token);
+        } catch (error) {
+          webResult = WebSearchResult.unavailable(
+            providerId: webProvider.id,
+            message: SensitiveDataRedactor.redact('Web search failed: $error'),
+          );
+        }
+        _check(state);
+        if (!webResult.available) webUnavailable = true;
+        webResult = _redactWebResult(webResult);
       }
-      _check(state);
-      if (!webResult.available) webUnavailable = true;
       yield WebSearchEvent(requestId: requestId, result: webResult);
     }
     _check(state);
@@ -192,9 +241,18 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
     var modelText = '';
     var modelUsed = false;
     var modelUnavailable = false;
+    var cloudUnauthorized = false;
     final provider = _modelProvider;
+    final cloudBlocked =
+        provider != null &&
+        _providerRequiresCloud(provider) &&
+        _privacyGate != null &&
+        !_privacyGate.cloudAllowed;
     if (provider == null) {
       modelUnavailable = true;
+    } else if (cloudBlocked) {
+      modelUnavailable = true;
+      cloudUnauthorized = true;
     } else {
       try {
         await provider.initialize();
@@ -279,6 +337,9 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
         'no exact core result to compare against',
       );
     }
+    if (verification != null) {
+      verification = SensitiveDataRedactor.redactVerification(verification);
+    }
     yield VerificationEvent(
       requestId: requestId,
       verification: verification,
@@ -291,9 +352,13 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
       requestId: requestId,
       stage: OrchestratorStage.confidencePolicy,
     );
+    final evidenceComplete =
+        verification?.isVerified == true &&
+        (coreRead?.ok == true || citations.isNotEmpty);
     final decision = _confidencePolicy.decide(
       ConfidenceEvidence(
         verification: verification,
+        evidenceComplete: evidenceComplete,
         coreRead: coreRead,
         citations: citations,
         modelUsed: modelUsed,
@@ -316,6 +381,8 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
       ...decision.warnings,
       if (coreWarning != null) 'CORE_ERROR',
       if (docWarning.isNotEmpty) docWarning,
+      if (cloudUnauthorized) AssistantErrorCode.cloudUnauthorized,
+      if (webUnauthorized) AssistantErrorCode.webUnauthorized,
     ];
     AssistantResponse response = AssistantResponse(
       requestId: requestId,
@@ -342,21 +409,26 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
         'model_used': modelUsed,
         'model_unavailable': modelUnavailable,
         'web_unavailable': webUnavailable,
+        if (cloudUnauthorized) 'cloud_unauthorized': true,
+        if (webUnauthorized) 'web_unauthorized': true,
         if (webResult != null)
           'web_query': webResult.queryUsed,
       },
     );
-    if (modelUnavailable) {
-      response = response.copyWith(
-        error: AssistantError(
-          code: AssistantErrorCode.modelUnavailable,
-          message: coreRead?.ok == true || citations.isNotEmpty
-              ? 'The model provider is unavailable; returning verified local '
-                    'sources only.'
-              : 'No model provider and no verified local source were available.',
-          recoverable: true,
-        ),
+    if (cloudUnauthorized) {
+      final recovery = const ErrorRecovery().decide(
+        AssistantErrorCode.cloudUnauthorized,
+        hasVerifiedEvidence: coreRead?.ok == true,
+        hasLocalEvidence: citations.isNotEmpty,
       );
+      response = response.copyWith(error: recovery.error);
+    } else if (modelUnavailable) {
+      final recovery = const ErrorRecovery().decide(
+        AssistantErrorCode.modelUnavailable,
+        hasVerifiedEvidence: coreRead?.ok == true,
+        hasLocalEvidence: citations.isNotEmpty,
+      );
+      response = response.copyWith(error: recovery.error);
     } else if (decision.status == AssistantStatus.error &&
         response.error == null) {
       response = response.copyWith(
@@ -387,6 +459,7 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
         OutputGuardInput(
           response: current,
           verifyCitation: _knowledgeRetriever?.verifyCitation,
+          protectedPrompt: OrchestratorContext.systemPrompt,
         ),
       );
       if (guarded.allowed) {
@@ -414,6 +487,29 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
       requestId: requestId,
       response: current,
     );
+  }
+
+  WebSearchResult _redactWebResult(WebSearchResult result) {
+    final error = result.error;
+    if (error == null) return result;
+    final redacted = SensitiveDataRedactor.redactError(error);
+    if (redacted.message == error.message && redacted.code == error.code) {
+      return result;
+    }
+    return WebSearchResult(
+      available: result.available,
+      hits: result.hits,
+      error: redacted,
+      queryUsed: result.queryUsed,
+      providerId: result.providerId,
+    );
+  }
+
+  bool _providerRequiresCloud(ModelProvider provider) {
+    if (provider is RemoteModelProvider) {
+      return (provider as RemoteModelProvider).requiresCloud;
+    }
+    return provider.id.toLowerCase() == 'cloud';
   }
 
   AssistantResponse _cancelledResponse(AssistantRequest request) =>

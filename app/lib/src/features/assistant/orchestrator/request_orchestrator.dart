@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_initializing_formals
 import 'dart:async';
 
 import '../contracts/assistant_error.dart';
@@ -7,12 +8,16 @@ import '../contracts/source_citation.dart';
 import '../core/core_bridge.dart';
 import '../guards/confidence_policy.dart';
 import '../guards/domain_scope_guard.dart';
+import '../guards/ethical_guard.dart';
 import '../guards/input_guard.dart';
 import '../guards/output_guard.dart';
 import '../harness/intent_router.dart';
 import '../knowledge/knowledge_retriever.dart';
 import '../model/model_provider.dart';
 import '../reader/core_reader.dart';
+import '../recovery/error_recovery.dart';
+import '../security/privacy_policy.dart';
+import '../security/sensitive_data_redactor.dart';
 import '../summarizer/context_summarizer.dart';
 import '../verification/verification_engine.dart';
 import '../web/web_search_provider.dart';
@@ -47,9 +52,11 @@ class RequestOrchestrator {
     WebSearchProvider? webSearchProvider,
     ModelProvider? modelProvider,
     InputGuard inputGuard = const BasicInputGuard(),
+    EthicalGuard ethicalGuard = const BasicEthicalGuard(),
     DomainScopeGuard domainScopeGuard = const BasicDomainScopeGuard(),
     ConfidencePolicy confidencePolicy = const BasicConfidencePolicy(),
     OutputGuard outputGuard = const BasicOutputGuard(),
+    PrivacyGate? privacyGate,
     AssistantIntentRouter router = const AssistantIntentRouter(),
     ContextSummarizer summarizer = const ContextSummarizer(),
     CoreRequestPlanner planner = const CoreRequestPlanner(),
@@ -61,9 +68,11 @@ class RequestOrchestrator {
        _webSearchProvider = webSearchProvider,
        _modelProvider = modelProvider,
        _inputGuard = inputGuard,
+       _ethicalGuard = ethicalGuard,
        _domainScopeGuard = domainScopeGuard,
        _confidencePolicy = confidencePolicy,
        _outputGuard = outputGuard,
+       _privacyGate = privacyGate,
        _router = router,
        _summarizer = summarizer,
        _planner = planner,
@@ -76,9 +85,11 @@ class RequestOrchestrator {
   final WebSearchProvider? _webSearchProvider;
   final ModelProvider? _modelProvider;
   final InputGuard _inputGuard;
+  final EthicalGuard _ethicalGuard;
   final DomainScopeGuard _domainScopeGuard;
   final ConfidencePolicy _confidencePolicy;
   final OutputGuard _outputGuard;
+  final PrivacyGate? _privacyGate;
   final AssistantIntentRouter _router;
   final ContextSummarizer _summarizer;
   final CoreRequestPlanner _planner;

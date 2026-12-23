@@ -71,12 +71,13 @@ class WebSearchResult {
     String message = 'Web search is disabled by default; explicit opt-in is '
         'required.',
     String queryUsed = '',
+    String code = AssistantErrorCode.webUnavailable,
   }) => WebSearchResult(
     available: false,
     providerId: providerId,
     queryUsed: queryUsed,
     error: AssistantError(
-      code: AssistantErrorCode.webUnavailable,
+      code: code,
       message: message,
       recoverable: true,
     ),
@@ -132,23 +133,21 @@ class DisabledWebSearchProvider implements WebSearchProvider {
 class OptInWebSearchProvider implements WebSearchProvider {
   OptInWebSearchProvider({
     required this.backend,
-    bool enabled = false,
+    this.enabled = false,
     this.minimizer = const WebQueryMinimizer(),
     this.providerId = 'web_opt_in',
-  }) : _enabled = enabled;
+  });
 
   final WebSearchBackend backend;
   final WebQueryMinimizer minimizer;
-  final bool _enabled;
+  @override
+  final bool enabled;
   final String providerId;
   WebSearchCancelToken? _activeToken;
   int cancelCount = 0;
 
   @override
   String get id => providerId;
-
-  @override
-  bool get enabled => _enabled;
 
   @override
   Future<WebSearchResult> search(

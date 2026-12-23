@@ -17,6 +17,7 @@ enum ConfidenceLabel {
 class ConfidenceEvidence {
   const ConfidenceEvidence({
     required this.verification,
+    this.evidenceComplete,
     this.coreRead,
     this.citations = const [],
     this.modelUsed = false,
@@ -27,13 +28,32 @@ class ConfidenceEvidence {
   });
 
   final VerificationResult? verification;
+
+  /// Explicit evidence-completeness flag. When omitted it is derived only
+  /// from the verification result (all applicable levels must pass).
+  final bool? evidenceComplete;
   final CoreReadResult? coreRead;
   final List<SourceCitation> citations;
+
+  /// Model flags below affect only the final response status/warnings; they
+  /// never influence the discrete confidence label.
   final bool modelUsed;
   final bool modelUnavailable;
   final bool modelMismatch;
   final bool webUnavailable;
   final bool cancelled;
+
+  bool get isEvidenceComplete {
+    final explicit = evidenceComplete;
+    if (explicit != null) return explicit;
+    final result = verification;
+    if (result == null || result.status != VerificationStatus.verified) {
+      return false;
+    }
+    final applicable = result.levels.values.where((level) => level.applicable);
+    if (applicable.isEmpty) return true;
+    return applicable.every((level) => level.ok);
+  }
 }
 
 class ConfidenceDecision {
@@ -48,13 +68,15 @@ class ConfidenceDecision {
   final AssistantStatus status;
   final ConfidenceLabel label;
 
-  /// Kept null until calibrated; discrete [label] is phase 4's only signal.
+  /// Always null until calibration; the discrete [label] is the only
+  /// confidence signal exposed by the assistant.
   final double? score;
   final List<String> reasons;
   final List<String> warnings;
 }
 
-/// Injectable confidence policy. It can never promote UNVERIFIED to VERIFIED.
+/// Injectable confidence policy. It can never promote UNVERIFIED to VERIFIED
+/// and never derives confidence from a model claim.
 abstract interface class ConfidencePolicy {
   ConfidenceDecision decide(ConfidenceEvidence evidence);
 }
@@ -62,42 +84,104 @@ abstract interface class ConfidencePolicy {
 class BasicConfidencePolicy implements ConfidencePolicy {
   const BasicConfidencePolicy();
 
+  /// The confidence level depends exclusively on `verification_status` and
+  /// `evidence_complete`. UNVERIFIED, MISMATCH, INVALID_INPUT and CORE_ERROR
+  /// can never produce HIGH; a missing verification can never produce HIGH.
+  ConfidenceLabel labelFor({
+    required VerificationStatus? verificationStatus,
+    required bool evidenceComplete,
+  }) {
+    switch (verificationStatus) {
+      case VerificationStatus.verified:
+        return evidenceComplete
+            ? ConfidenceLabel.high
+            : ConfidenceLabel.medium;
+      case VerificationStatus.unverified:
+        return evidenceComplete ? ConfidenceLabel.medium : ConfidenceLabel.low;
+      case VerificationStatus.mismatch:
+      case VerificationStatus.invalidInput:
+      case VerificationStatus.coreError:
+      case null:
+        return ConfidenceLabel.low;
+    }
+  }
+
   @override
   ConfidenceDecision decide(ConfidenceEvidence evidence) {
+    final verification = evidence.verification;
+    final verificationStatus = verification?.status;
+    final evidenceComplete = evidence.isEvidenceComplete;
+    final label = labelFor(
+      verificationStatus: verificationStatus,
+      evidenceComplete: evidenceComplete,
+    );
+
     if (evidence.cancelled) {
       return const ConfidenceDecision(
         status: AssistantStatus.error,
         label: ConfidenceLabel.low,
+        score: null,
         reasons: ['cancelled'],
       );
     }
-    final verification = evidence.verification;
+
     final core = evidence.coreRead;
     final hasCitations = evidence.citations.isNotEmpty;
     final coreOk = core?.ok == true;
     final verified = verification?.isVerified == true;
-    final mismatch = evidence.modelMismatch ||
-        verification?.status == VerificationStatus.mismatch;
+    final mismatch =
+        verificationStatus == VerificationStatus.mismatch ||
+        evidence.modelMismatch;
     final warnings = <String>[];
     if (evidence.modelUnavailable) warnings.add('MODEL_UNAVAILABLE');
     if (evidence.webUnavailable) warnings.add('WEB_UNAVAILABLE');
+    if (!evidenceComplete &&
+        verificationStatus != null &&
+        !mismatch) {
+      warnings.add('EVIDENCE_INCOMPLETE');
+    }
+
+    if (verificationStatus == VerificationStatus.invalidInput) {
+      return ConfidenceDecision(
+        status: AssistantStatus.needsClarification,
+        label: label,
+        score: null,
+        warnings: warnings,
+        reasons: ['verification_status=INVALID_INPUT'],
+      );
+    }
+
+    if (verificationStatus == VerificationStatus.coreError) {
+      return ConfidenceDecision(
+        status: AssistantStatus.error,
+        label: label,
+        score: null,
+        warnings: [...warnings, 'CORE_ERROR'],
+        reasons: ['verification_status=CORE_ERROR'],
+      );
+    }
 
     if (mismatch) {
       if (verified) {
         return ConfidenceDecision(
           status: AssistantStatus.partial,
-          label: ConfidenceLabel.medium,
+          label: label,
+          score: null,
           warnings: [...warnings, 'VERIFICATION_MISMATCH'],
-          reasons: ['model claim rejected by exact verification'],
+          reasons: [
+            'verification_status=MISMATCH',
+            'model claim rejected by exact verification',
+          ],
         );
       }
       return ConfidenceDecision(
         status: hasCitations || coreOk
             ? AssistantStatus.partial
             : AssistantStatus.unverified,
-        label: ConfidenceLabel.low,
+        label: label,
+        score: null,
         warnings: [...warnings, 'VERIFICATION_MISMATCH'],
-        reasons: ['model claim mismatched the verified result'],
+        reasons: ['verification_status=MISMATCH'],
       );
     }
 
@@ -105,16 +189,43 @@ class BasicConfidencePolicy implements ConfidencePolicy {
       if (evidence.modelUnavailable) {
         return ConfidenceDecision(
           status: AssistantStatus.partial,
-          label: ConfidenceLabel.medium,
+          label: label,
+          score: null,
           warnings: warnings,
-          reasons: ['verified core result without model explanation'],
+          reasons: [
+            'verification_status=VERIFIED',
+            'evidence_complete=$evidenceComplete',
+            'verified core result without model explanation',
+          ],
         );
       }
       return ConfidenceDecision(
         status: AssistantStatus.success,
-        label: ConfidenceLabel.high,
+        label: label,
+        score: null,
         warnings: warnings,
-        reasons: [if (coreOk) 'exact core result verified'],
+        reasons: [
+          'verification_status=VERIFIED',
+          'evidence_complete=$evidenceComplete',
+          if (coreOk) 'exact core result verified',
+        ],
+      );
+    }
+
+    if (verificationStatus == VerificationStatus.unverified &&
+        !evidence.modelUnavailable) {
+      return ConfidenceDecision(
+        status: AssistantStatus.unverified,
+        label: label,
+        score: null,
+        warnings: warnings,
+        reasons: [
+          'verification_status=UNVERIFIED',
+          'evidence_complete=$evidenceComplete',
+          hasCitations
+              ? 'documentation evidence without exact verification'
+              : 'model knowledge without exact verification',
+        ],
       );
     }
 
@@ -122,7 +233,8 @@ class BasicConfidencePolicy implements ConfidencePolicy {
       if (coreOk || hasCitations) {
         return ConfidenceDecision(
           status: AssistantStatus.partial,
-          label: coreOk ? ConfidenceLabel.medium : ConfidenceLabel.low,
+          label: label,
+          score: null,
           warnings: warnings,
           reasons: [
             'model unavailable; returning deterministic source fallback',
@@ -131,7 +243,8 @@ class BasicConfidencePolicy implements ConfidencePolicy {
       }
       return ConfidenceDecision(
         status: AssistantStatus.error,
-        label: ConfidenceLabel.low,
+        label: label,
+        score: null,
         warnings: warnings,
         reasons: ['no source or model produced an answer'],
       );
@@ -140,20 +253,25 @@ class BasicConfidencePolicy implements ConfidencePolicy {
     if (coreOk) {
       return ConfidenceDecision(
         status: AssistantStatus.partial,
-        label: ConfidenceLabel.low,
+        label: label,
+        score: null,
         warnings: [...warnings, 'UNVERIFIED_EXPLANATION'],
-        reasons: ['core result present but explanation was not verified'],
+        reasons: [
+          'verification_status=${verificationStatus?.wireName ?? 'NONE'}',
+          'evidence_complete=$evidenceComplete',
+          'core result present but explanation was not verified',
+        ],
       );
     }
 
     return ConfidenceDecision(
       status: AssistantStatus.unverified,
-      label: hasCitations ? ConfidenceLabel.medium : ConfidenceLabel.low,
+      label: label,
+      score: null,
       warnings: warnings,
       reasons: [
-        hasCitations
-            ? 'documentation evidence without exact verification'
-            : 'model knowledge without exact verification',
+        'verification_status=${verificationStatus?.wireName ?? 'UNVERIFIED'}',
+        'evidence_complete=$evidenceComplete',
       ],
     );
   }

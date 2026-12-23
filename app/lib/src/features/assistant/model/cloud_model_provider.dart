@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_initializing_formals
 import 'dart:async';
 
 import 'http_transport.dart';
@@ -7,7 +8,7 @@ import 'openai_compatible_provider.dart';
 /// Opt-in cloud model adapter.  Disabled by default; every operation fails
 /// with `MODEL_UNAVAILABLE` until the caller explicitly enables it with
 /// `enabled: true` (and normally supplies a key from [SecureApiKeyStore]).
-class CloudModelProvider implements ModelProvider {
+class CloudModelProvider implements ModelProvider, RemoteModelProvider {
   CloudModelProvider({
     required this.baseUrl,
     required this.modelId,
@@ -66,6 +67,9 @@ class CloudModelProvider implements ModelProvider {
 
   @override
   String get id => 'cloud';
+
+  @override
+  bool get requiresCloud => true;
 
   @override
   Future<void> initialize() async {

@@ -1,5 +1,6 @@
 import '../contracts/source_citation.dart';
 import '../contracts/verification_result.dart';
+import '../guards/prompt_injection_sanitizer.dart';
 import '../reader/core_reader.dart';
 import '../web/web_search_provider.dart';
 
@@ -7,6 +8,8 @@ import '../web/web_search_provider.dart';
 /// so the main pipeline stays readable and deterministic.
 class OrchestratorContext {
   const OrchestratorContext._();
+
+  static const _sanitizer = PromptInjectionSanitizer();
 
   static const systemPrompt = '''
 You are the Infinit math reasoning assistant. Answer in the user's language.
@@ -118,10 +121,12 @@ the supplied titles when useful. Never request tools, files or internal code.
       final limit = citations.length < 4 ? citations.length : 4;
       for (var i = 0; i < limit; i++) {
         final citation = citations[i];
-        final excerpt = citation.excerpt.trim();
+        final title = _sanitizer.sanitizeForPrompt(citation.title);
+        final section = _sanitizer.sanitizeForPrompt(citation.section);
+        final excerpt = _sanitizer.sanitizeForPrompt(citation.excerpt);
         buffer.writeln(
-          '${i + 1}. ${citation.title}'
-          '${citation.section.isEmpty ? '' : ' - ${citation.section}'} '
+          '${i + 1}. $title'
+          '${section.isEmpty ? '' : ' - $section'} '
           '[${citation.chunkId}]'
           '${excerpt.isEmpty ? '' : ': $excerpt'}',
         );
@@ -134,9 +139,12 @@ the supplied titles when useful. Never request tools, files or internal code.
       final limit = webHits.length < 3 ? webHits.length : 3;
       for (var i = 0; i < limit; i++) {
         final hit = webHits[i];
+        final title = _sanitizer.sanitizeForPrompt(hit.title);
+        final url = _sanitizer.sanitizeForPrompt(hit.url);
+        final snippet = _sanitizer.sanitizeForPrompt(hit.snippet);
         buffer.writeln(
-          '${i + 1}. ${hit.title} (${hit.url})'
-          '${hit.snippet.isEmpty ? '' : ': ${hit.snippet}'}',
+          '${i + 1}. $title ($url)'
+          '${snippet.isEmpty ? '' : ': $snippet'}',
         );
       }
     }
@@ -166,13 +174,15 @@ the supplied titles when useful. Never request tools, files or internal code.
       final limit = citations.length < 3 ? citations.length : 3;
       for (var i = 0; i < limit; i++) {
         final citation = citations[i];
-        final excerpt = citation.excerpt.trim();
+        final title = _sanitizer.sanitizeForPrompt(citation.title);
+        final section = _sanitizer.sanitizeForPrompt(citation.section);
+        final excerpt = _sanitizer.sanitizeForPrompt(citation.excerpt);
         final clipped = excerpt.length > 220
             ? '${excerpt.substring(0, 217)}...'
             : excerpt;
         lines.add(
-          '- ${citation.title}'
-          '${citation.section.isEmpty ? '' : ' (${citation.section})'}'
+          '- $title'
+          '${section.isEmpty ? '' : ' ($section)'}'
           '${clipped.isEmpty ? '' : ': $clipped'}',
         );
       }

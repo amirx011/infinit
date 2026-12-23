@@ -5,7 +5,11 @@ abstract final class AssistantErrorCode {
   static const String modelUnavailable = 'MODEL_UNAVAILABLE';
   static const String coreError = 'CORE_ERROR';
   static const String coreTimeout = 'CORE_TIMEOUT';
+  static const String timeout = 'TIMEOUT';
   static const String webUnavailable = 'WEB_UNAVAILABLE';
+  static const String webUnauthorized = 'WEB_UNAUTHORIZED';
+  static const String cloudUnauthorized = 'CLOUD_UNAUTHORIZED';
+  static const String storageError = 'STORAGE_ERROR';
   static const String invalidInput = 'INVALID_INPUT';
   static const String cancelled = 'CANCELLED';
   static const String rejected = 'REJECTED';
