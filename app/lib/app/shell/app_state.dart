@@ -7,6 +7,7 @@ import '../../src/shared/i18n/l10n.dart';
 import '../../src/shared/models/library.dart';
 import '../../src/shared/ui/theme.dart';
 import '../../src/features/settings/settings_store.dart';
+import 'navigation/page_ids.dart';
 
 /// Text sizes offered by the settings page. Stored as a number so the list can
 /// grow without another migration. The ceiling is 125%: larger steps broke
@@ -189,15 +190,13 @@ class AppSettings extends ChangeNotifier {
       _reduceMotion = values[_reduceMotionKey] == 'true';
       _highContrast = values[_highContrastKey] == 'true';
       _compact = values[_compactKey] == 'true';
-      _startPage = int.tryParse(values[_startPageKey] ?? '') ?? 0;
-      if (kRetiredStudyPages.contains(_startPage)) _startPage = 0;
+      _startPage = _readPage(values[_startPageKey]);
       _showSteps = values[_showStepsKey] != 'false';
       _showChecks = values[_showChecksKey] != 'false';
       _showGraphs = values[_showGraphsKey] != 'false';
       _decimalPlaces = _readDecimalPlaces(values[_decimalPlacesKey]);
       _restoreSession = values[_restoreSessionKey] == 'true';
-      _lastPage = int.tryParse(values[_lastPageKey] ?? '') ?? 0;
-      if (kRetiredStudyPages.contains(_lastPage)) _lastPage = 0;
+      _lastPage = _readPage(values[_lastPageKey]);
       _haptics = values[_hapticsKey] != 'false';
       _showTheory = values[_showTheoryKey] != 'false';
       _copyLatex = values[_copyLatexKey] == 'true';
@@ -224,7 +223,7 @@ class AppSettings extends ChangeNotifier {
     // Older builds wrote the words "normal" and "large".
     if (raw == 'large') return 1.12;
     final value = double.tryParse(raw ?? '');
-    if (value == null) return 1.0;
+    if (value == null || !value.isFinite) return 1.0;
     final clamped = value.clamp(
       kTextScaleOptions.first,
       kTextScaleOptions.last,
@@ -246,6 +245,13 @@ class AppSettings extends ChangeNotifier {
   }
 
   static String _knownPalette(String? raw) => OdePalette.normalizeId(raw);
+
+  static int _readPage(String? raw) {
+    final page = int.tryParse(raw ?? '') ?? 0;
+    if (page < 0 || page > kLastPageIndex) return 0;
+    if (kRetiredStudyPages.contains(page)) return 0;
+    return page;
+  }
 
   static int _readDecimalPlaces(String? raw) {
     final value = int.tryParse(raw ?? '') ?? 0;
@@ -274,6 +280,7 @@ class AppSettings extends ChangeNotifier {
   }
 
   Future<void> setTextScale(double scale) async {
+    if (!scale.isFinite) return;
     final normalised = scale.clamp(
       kTextScaleOptions.first,
       kTextScaleOptions.last,

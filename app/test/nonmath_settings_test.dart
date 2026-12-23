@@ -166,6 +166,10 @@ void main() {
     test('a non-numeric text scale falls back to 1.0', () async {
       expect((await _load({'text_scale': 'huge'})).textScale, 1.0);
     });
+    test('a non-finite text scale falls back to 1.0', () async {
+      expect((await _load({'text_scale': 'NaN'})).textScale, 1.0);
+      expect((await _load({'text_scale': 'Infinity'})).textScale, 1.0);
+    });
 
     test('reads boolean flags set to true', () async {
       final settings = await _load({
@@ -266,6 +270,14 @@ void main() {
       final settings = await _load({'start_page': 'x', 'last_page': 'y'});
       expect(settings.startPage, 0);
       expect(settings.lastPage, 0);
+    });
+    test('an out-of-range page index falls back to zero', () async {
+      final high = await _load({'start_page': '999', 'last_page': '999'});
+      expect(high.startPage, 0);
+      expect(high.lastPage, 0);
+      final negative = await _load({'start_page': '-4', 'last_page': '-4'});
+      expect(negative.startPage, 0);
+      expect(negative.lastPage, 0);
     });
 
     test('reads the active model identifier', () async {
@@ -369,6 +381,15 @@ void main() {
       var notified = 0;
       settings.addListener(() => notified++);
       await settings.setTextScale(1.0005);
+      expect(notified, 0);
+    });
+    test('setTextScale ignores non-finite values', () async {
+      final settings = await _load();
+      var notified = 0;
+      settings.addListener(() => notified++);
+      await settings.setTextScale(double.nan);
+      await settings.setTextScale(double.infinity);
+      expect(settings.textScale, 1.0);
       expect(notified, 0);
     });
     test('setPalette accepts a known palette and notifies', () async {

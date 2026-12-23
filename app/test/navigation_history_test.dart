@@ -145,4 +145,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('infinit'), findsOneWidget);
   });
+
+  testWidgets('a corrupt saved page falls back to Home', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final settings = AppSettings(
+      persistence: MemorySettingsPersistence({
+        'library_favorites':
+            '[{"page": 999, "input": "x^2", "answer": "2x", "at": 1}]',
+      }),
+    );
+    await settings.load();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('x^2'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('infinit'), findsOneWidget);
+    expect(find.text('Modules'), findsNothing);
+    expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
+  });
 }

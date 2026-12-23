@@ -464,6 +464,12 @@ class HomeScreenState extends State<HomeScreen> {
     Map<String, String>? fields,
     AssistantSeed? assistantSeed,
   }) {
+    index =
+        index < 0 ||
+            index > kLastPageIndex ||
+            kRetiredStudyPages.contains(index)
+        ? 0
+        : index;
     final nextAssistantSeed = index == kAssistantPage ? assistantSeed : null;
     final samePage = index == _index;
     if (samePage &&
