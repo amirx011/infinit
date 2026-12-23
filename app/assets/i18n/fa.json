@@ -330,6 +330,7 @@
  "error.coefficient_not_evaluable": "ضریب در آن مقادیر قابل محاسبه نبود.",
  "error.continuity": "بررسی پیوستگی انجام نشد.",
  "error.continuity_needs_finite_point": "پیوستگی در نقطهٔ متناهی معنا ندارد.",
+ "error.core_error": "هستهٔ دقیق نتوانست ورودی را ارزیابی کند.",
  "error.definite_integral": "انتگرال معین محاسبه نشد.",
  "error.degenerate_characteristics": "جهت مشخصه منحط است، بنابراین خط اولیه نمی‌تواند جواب رو تعیین کند.",
  "error.degenerate_system": "ماتریس صفر است و هر نقطه تعادل است؛ تصویر فاز معناداری وجود ندارد.",

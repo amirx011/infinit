@@ -325,6 +325,7 @@
  "error.coefficient_not_evaluable": "The coefficient could not be evaluated at those values.",
  "error.continuity": "The continuity check could not be completed.",
  "error.continuity_needs_finite_point": "Continuity needs a finite point.",
+ "error.core_error": "Der exakte Kern konnte die Eingabe nicht auswerten.",
  "error.definite_integral": "The definite integral could not be computed.",
  "error.degenerate_characteristics": "Die Charakteristikrichtung ist entartet; die Anfangslinie kann die Lösung nicht festlegen.",
  "error.degenerate_system": "The matrix is zero, so every point is an equilibrium and there is no meaningful phase portrait.",
