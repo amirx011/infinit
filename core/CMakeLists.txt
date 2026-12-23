@@ -180,6 +180,14 @@ set(ODECORE_TOPICS_DISCRETE_SOURCES
 )
 set(ODECORE_API_SOURCES
     src/api/api.cpp
+    src/api/assistant_bridge.cpp
+    src/api/assistant_c_api.cpp
+    src/api/assistant_read_support.cpp
+    src/api/assistant_validation.cpp
+    src/api/assistant_ode_validation.cpp
+    src/api/assistant_ode_checks.cpp
+    src/api/assistant_ode_constants.cpp
+    src/api/ast_json.cpp
     src/api/graph_json.cpp
     src/api/json_helpers.cpp
     src/api/request_handling.cpp
@@ -507,6 +515,12 @@ if(ODE_BUILD_TESTS)
   add_executable(odetest_policy test/test_ode_policy.cpp)
   target_link_libraries(odetest_policy PRIVATE odecore)
 
+  add_executable(odetest_assistant_bridge test/test_assistant_bridge.cpp)
+  target_link_libraries(odetest_assistant_bridge PRIVATE odecore)
+  target_include_directories(odetest_assistant_bridge PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/calc_kernel/include
+      ${CMAKE_CURRENT_SOURCE_DIR}/calc_kernel/src)
+
   enable_testing()
   add_test(NAME algebra COMMAND odetest)
   add_test(NAME ode COMMAND odetest_ode)
@@ -539,6 +553,7 @@ if(ODE_BUILD_TESTS)
     add_test(NAME tokenizer COMMAND odetest_tokenizer)
   endif()
   add_test(NAME ode_policy COMMAND odetest_policy)
+  add_test(NAME assistant_bridge COMMAND odetest_assistant_bridge)
 
   # 250 independent sweep cases, registered one by one so a regression names
   # the exact input that broke.
