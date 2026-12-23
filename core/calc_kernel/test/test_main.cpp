@@ -3,6 +3,7 @@
 #include "calc_kernel/c_api.h"
 #include "calc_kernel/ir/math_ir.hpp"
 
+#include "kernel/geometry_actions.hpp"
 #include "kernel/internal.hpp"
 #include "kernel/json.hpp"
 #include "kernel/plugins.hpp"
@@ -1351,6 +1352,146 @@ int main() {
                    std::string("ADV-LA-001 session variable does not shadow ") +
                        name);
         }
+    }
+
+    // ------------------------------------------------------ geometry workbenches
+    {
+        Json r = eval("geom_line_2d(a1=1,b1=-1,c1=0,a2=1,b2=1,c2=-2,x0=3,y0=0)");
+        expect(flag(r, "ok") && flag(r, "closed_form") &&
+                   !flag(r, "numeric_only") &&
+                   field(r, "action") == "geom_line_2d",
+               "GEO-001 an auto geometry call resolves its action");
+        check(r, "geom_line_2d", "(1, 1)",
+              "GEO-001 geometry result reaches the calculator");
+        expect(hasRule(r, "step.title.geom_write_line_equations") &&
+                   hasRule(r, "step.title.geom_angle_between_lines"),
+               "GEO-001 geometry steps carry their proof rule ids");
+        const Json* steps = r.get("steps");
+        expect(steps && steps->isArray() && steps->array.size() == 7,
+               "GEO-001 geometry line emits the full step table");
+        expect(field(r, "diagnostic_code").empty(),
+               "GEO-001 a solved geometry topic has no diagnostic");
+
+        Json explicitCall = eval(
+            "geom_line_2d(a1=1,b1=-1,c1=0,a2=1,b2=1,c2=-2,x0=3,y0=0)",
+            "geom_line_2d");
+        expect(flag(explicitCall, "ok") &&
+                   field(explicitCall, "action") == "geom_line_2d" &&
+                   field(explicitCall, "result_expr") == "(1, 1)",
+               "GEO-001 an explicit geometry action runs the same topic");
+        Json upper = eval(
+            "GEOM_LINE_2D(a1=1,b1=-1,c1=0,a2=1,b2=1,c2=-2,x0=3,y0=0)");
+        expect(flag(upper, "ok") &&
+                   field(upper, "action") == "geom_line_2d",
+               "GEO-001 geometry call names are case-insensitive");
+        Json mismatch = eval("geom_line_2d(a1=1)", "det");
+        expect(field(mismatch, "diagnostic_code") == "matrix.action_mismatch" &&
+                   !flag(mismatch, "closed_form") &&
+                   field(mismatch, "result_expr").empty(),
+               "GEO-001 a geometry call with another requested action is refused");
+    }
+    {
+        Json r = eval("geom_conic_classify(a=1,b=0,c=1,d=-2,e=0,f=0)");
+        expect(flag(r, "ok") && flag(r, "closed_form") &&
+                   !flag(r, "numeric_only"),
+               "GEO-001 conic classification is exact");
+        check(r, "geom_conic_classify(a=1,b=0,c=1,d=-2,e=0,f=0)",
+              "type = circle", "GEO-001 conic type is returned");
+        expect(hasRule(r, "step.title.geom_conic_canonical"),
+               "GEO-001 conic classification keeps its steps");
+    }
+    {
+        Json r = eval("geom_solids_3d(solid=sphere,r=2)");
+        expect(flag(r, "ok") && flag(r, "closed_form"),
+               "GEO-001 solid geometry stays symbolic");
+        check(r, "geom_solids_3d(solid=sphere,r=2)",
+              "sphere: volume = 32/3*pi", "GEO-001 sphere volume is exact");
+        expect(hasRule(r, "step.title.geom_solid_volume") &&
+                   hasRule(r, "step.title.geom_solid_formulas"),
+               "GEO-001 solid geometry preserves its formula steps");
+        Json bad = eval("geom_solids_3d(solid=nope)");
+        expect(!flag(bad, "closed_form") &&
+                   field(bad, "diagnostic_code") == "geom_unknown_solid" &&
+                   field(bad, "result_expr").empty(),
+               "GEO-001 a bad geometry parameter returns its diagnostic");
+    }
+    {
+        Json r = eval("geom_surface_curvature()");
+        expect(flag(r, "ok") && flag(r, "closed_form") &&
+                   field(r, "result_expr") == "type = elliptic",
+               "GEO-001 surface curvature uses the default unit sphere");
+        expect(hasRule(r, "step.title.geom_surface_lines_of_curvature"),
+               "GEO-001 surface curvature keeps its curvature-line step");
+    }
+    {
+        Json bez = eval(
+            "geom_bezier_spline(points=[[0,0],[1,2],[2,2],[3,0]],t=1/2)");
+        expect(flag(bez, "ok") && !flag(bez, "closed_form") &&
+                   !flag(bez, "numeric_only") &&
+                   field(bez, "result_expr") == "B(1/2) = (3/2, 3/2)",
+               "GEO-001 a bracket-list Bezier keeps exact point and approximate length");
+        expect(hasRule(bez, "step.title.geom_bezier_bernstein"),
+               "GEO-001 the Bezier call records its steps");
+
+        Json vor = eval(
+            "geom_voronoi_delaunay(points=[[0,0],[4,0],[4,4],[0,4],[2,2]])");
+        expect(flag(vor, "ok") && flag(vor, "closed_form") &&
+                   field(vor, "result_expr") == "triangles = 4, hull = 4",
+               "GEO-001 a bracket-list Delaunay call triangulates the centre site");
+        Json clip = eval(
+            "geom_polygon_clip(subject=[[0,0],[4,0],[4,4],[0,4]],"
+            "window=[[1,1],[3,1],[3,3],[1,3]])");
+        expect(flag(clip, "ok") && flag(clip, "closed_form") &&
+                   field(clip, "result_expr") == "area = 4",
+               "GEO-001 a bracket-list clip call returns the clipped area");
+        Json hull = eval(
+            "geom_convex_hull(points=[[0,0],[4,0],[4,4],[0,4],[2,2]])");
+        expect(flag(hull, "ok") && flag(hull, "closed_form") &&
+                   field(hull, "result_expr") == "area = 16",
+               "GEO-001 a bracket-list hull call returns the hull area");
+        expect(hasRule(hull, "step.title.geom_hull_result"),
+               "GEO-001 the hull call records its result step");
+    }
+    {
+        Json parallel = eval(
+            "geom_line_2d(a1=1,b1=-1,c1=0,a2=1,b2=-1,c2=1,x0=3,y0=0)");
+        expect(!flag(parallel, "closed_form") &&
+                   field(parallel, "diagnostic_code") == "geom_parallel_lines" &&
+                   field(parallel, "result_expr").empty(),
+               "GEO-001 parallel lines report geom_parallel_lines");
+        expect(hasRule(parallel, "step.title.geom_compute_line_determinant"),
+               "GEO-001 a rejected geometry result keeps prior proof steps");
+        Json empty = eval("geom_bezier_spline(points=)");
+        expect(!flag(empty, "closed_form") &&
+                   field(empty, "diagnostic_code") == "geom_bad_data" &&
+                   field(empty, "result_expr").empty(),
+               "GEO-001 an explicit empty geometry list is rejected");
+        Json malformed = eval("geom_line_2d(a1=1,b1)");
+        expect(!flag(malformed, "closed_form") &&
+                   field(malformed, "diagnostic_code") == "geom_bad_data",
+               "GEO-001 a malformed key=value argument returns geom_bad_data");
+    }
+    {
+        calc_kernel::SessionEnv env;
+        for (const auto name : calc_kernel::detail::kGeometryActionNames)
+            env.variables[std::string(name)] = "99";
+        int protectedCount = 0;
+        for (const auto name : calc_kernel::detail::kGeometryActionNames) {
+            const std::string expr = std::string(name) + "(a=1)";
+            if (calc_kernel::expandSessionEnv(expr, env) == expr)
+                ++protectedCount;
+        }
+        expect(protectedCount == static_cast<int>(
+                                    calc_kernel::detail::kGeometryActionNames.size()),
+               "GEO-001 session variables do not shadow any geometry action");
+        env.variables.clear();
+        env.variables["a"] = "7";
+        env.variables["b"] = "9";
+        const std::string expr =
+            "geom_conic_classify(a=1,b=0,c=1,d=2*a,e=b,f=-1)";
+        expect(calc_kernel::expandSessionEnv(expr, env) ==
+                   "geom_conic_classify(a=1,b=0,c=1,d=2*(7),e=(9),f=-1)",
+               "GEO-001 session values expand but geometry keys stay intact");
     }
 
     std::cout << (checks - failures) << "/" << checks << " checks passed\n";

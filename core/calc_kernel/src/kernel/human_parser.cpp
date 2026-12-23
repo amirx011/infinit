@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "calc_kernel/ir/human_parser.hpp"
 
+#include "kernel/geometry_actions.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <optional>
@@ -12,24 +14,29 @@ namespace calc_kernel {
 namespace {
 
 const std::unordered_set<std::string>& knownFunctions() {
-    static const std::unordered_set<std::string> kFns = {
-        "sin",    "cos",      "tan",     "cot",     "sec",      "csc",
-        "asin",   "acos",     "atan",    "sinh",    "cosh",     "tanh",
-        "ln",     "log",      "exp",     "sqrt",    "abs",      "floor",
-        "ceil",   "diff",     "integral", "int",    "lim",      "limit",
-        "sum",    "product",  "solve",   "factor",  "expand",   "simplify",
-        "taylor", "det",      "rank",    "rref",    "integrate", "subs",
-        "evalf",  "jacobian_det", "mgf_pmf", "inverse", "transpose", "trace",
-        "eigenvalues", "multiply", "product_matrix", "matrix_add",
-        "add_matrices", "matrix_subtract", "subtract_matrices", "matrix_scale",
-        "scale_matrix", "matrix_scalar", "solve_system",
-        "hermitian_transpose", "conj_transpose", "is_hermitian", "is_unitary",
-        "complex_qr", "complex_cholesky", "hermitian_eigen", "schur", "polar",
-        "qz", "generalized_eigen", "jordan", "ldlt",
-        "sparse_preconditioned_solve", "lanczos", "arnoldi",
-        "randomized_svd", "tikhonov", "tsvd", "sylvester", "riccati",
-        "matrix_sqrt", "matrix_log", "ode", "dsolve", "ode_system",
-        "numeric_ode_system", "pde"};
+    static const std::unordered_set<std::string> kFns = [] {
+        std::unordered_set<std::string> fns = {
+            "sin",    "cos",      "tan",     "cot",     "sec",      "csc",
+            "asin",   "acos",     "atan",    "sinh",    "cosh",     "tanh",
+            "ln",     "log",      "exp",     "sqrt",    "abs",      "floor",
+            "ceil",   "diff",     "integral", "int",    "lim",      "limit",
+            "sum",    "product",  "solve",   "factor",  "expand",   "simplify",
+            "taylor", "det",      "rank",    "rref",    "integrate", "subs",
+            "evalf",  "jacobian_det", "mgf_pmf", "inverse", "transpose", "trace",
+            "eigenvalues", "multiply", "product_matrix", "matrix_add",
+            "add_matrices", "matrix_subtract", "subtract_matrices", "matrix_scale",
+            "scale_matrix", "matrix_scalar", "solve_system",
+            "hermitian_transpose", "conj_transpose", "is_hermitian", "is_unitary",
+            "complex_qr", "complex_cholesky", "hermitian_eigen", "schur", "polar",
+            "qz", "generalized_eigen", "jordan", "ldlt",
+            "sparse_preconditioned_solve", "lanczos", "arnoldi",
+            "randomized_svd", "tikhonov", "tsvd", "sylvester", "riccati",
+            "matrix_sqrt", "matrix_log", "ode", "dsolve", "ode_system",
+            "numeric_ode_system", "pde"};
+        for (const auto name : detail::kGeometryActionNames)
+            fns.emplace(name);
+        return fns;
+    }();
     return kFns;
 }
 
@@ -162,7 +169,8 @@ bool inBoundScope(const std::string& s, size_t pos, const std::string& name) {
 
 std::string replaceIdentifier(const std::string& s, const std::string& name,
                               const std::string& replacement,
-                              bool respectBounds) {
+                              bool respectBounds,
+                              const std::vector<bool>* protectedPositions = nullptr) {
     if (name.empty()) return s;
     std::string out;
     out.reserve(s.size());
@@ -172,7 +180,11 @@ std::string replaceIdentifier(const std::string& s, const std::string& name,
             (i == 0 || !isIdentChar(s[i - 1])) &&
             (i + name.size() == s.size() ||
              !isIdentChar(s[i + name.size()]))) {
-            if (!respectBounds || !inBoundScope(s, i, name)) {
+            const bool protectedPosition =
+                protectedPositions && i < protectedPositions->size() &&
+                (*protectedPositions)[i];
+            if (!protectedPosition &&
+                (!respectBounds || !inBoundScope(s, i, name))) {
                 out += replacement;
             } else {
                 out += name;
@@ -183,6 +195,145 @@ std::string replaceIdentifier(const std::string& s, const std::string& name,
         out.push_back(s[i++]);
     }
     return out;
+}
+
+size_t matchingParen(const std::string& s, size_t open) {
+    int depth = 0;
+    char quote = 0;
+    for (size_t i = open; i < s.size(); ++i) {
+        const char c = s[i];
+        if (quote != 0) {
+            if (c == quote) quote = 0;
+            continue;
+        }
+        if (c == '"' || c == '\'') {
+            quote = c;
+            continue;
+        }
+        if (c == '(') ++depth;
+        else if (c == ')' && --depth == 0) return i;
+    }
+    return std::string::npos;
+}
+
+// Marks the identifier positions that name `key=value` arguments of a
+// geometry call.  Session variables expand inside the values, but must never
+// rewrite argument keys such as `a=1` or `x=sin(u)`.
+void markGeometryArgumentKeys(const std::string& s, size_t open, size_t close,
+                              std::vector<bool>* mask) {
+    auto markOne = [&](size_t begin, size_t end) {
+        size_t equals = std::string::npos;
+        int depth = 0;
+        char quote = 0;
+        for (size_t k = begin; k < end; ++k) {
+            const char c = s[k];
+            if (quote != 0) {
+                if (c == quote) quote = 0;
+                continue;
+            }
+            if (c == '"' || c == '\'') {
+                quote = c;
+                continue;
+            }
+            if (c == '(' || c == '[' || c == '{') ++depth;
+            else if (c == ')' || c == ']' || c == '}') {
+                if (depth > 0) --depth;
+            } else if (c == '=' && depth == 0) {
+                equals = k;
+                break;
+            }
+        }
+        if (equals == std::string::npos) return;
+        size_t ks = begin;
+        while (ks < equals &&
+               std::isspace(static_cast<unsigned char>(s[ks])))
+            ++ks;
+        size_t ke = equals;
+        while (ke > ks &&
+               std::isspace(static_cast<unsigned char>(s[ke - 1])))
+            --ke;
+        if (ke - ks >= 2 &&
+            ((s[ks] == '"' && s[ke - 1] == '"') ||
+             (s[ks] == '\'' && s[ke - 1] == '\''))) {
+            ++ks;
+            --ke;
+            while (ks < ke &&
+                   std::isspace(static_cast<unsigned char>(s[ks])))
+                ++ks;
+            while (ke > ks &&
+                   std::isspace(static_cast<unsigned char>(s[ke - 1])))
+                --ke;
+        }
+        if (ks >= ke) return;
+        if (!(std::isalpha(static_cast<unsigned char>(s[ks])) || s[ks] == '_'))
+            return;
+        for (size_t k = ks + 1; k < ke; ++k)
+            if (!isIdentChar(s[k])) return;
+        for (size_t k = ks; k < ke; ++k) (*mask)[k] = true;
+    };
+
+    size_t start = open + 1;
+    int depth = 0;
+    char quote = 0;
+    for (size_t i = open + 1; i < close; ++i) {
+        const char c = s[i];
+        if (quote != 0) {
+            if (c == quote) quote = 0;
+            continue;
+        }
+        if (c == '"' || c == '\'') {
+            quote = c;
+            continue;
+        }
+        if (c == '(' || c == '[' || c == '{') {
+            ++depth;
+            continue;
+        }
+        if (c == ')' || c == ']' || c == '}') {
+            if (depth > 0) --depth;
+            continue;
+        }
+        if (c == ',' && depth == 0) {
+            markOne(start, i);
+            start = i + 1;
+        }
+    }
+    markOne(start, close);
+}
+
+std::vector<bool> geometryArgumentKeyMask(const std::string& s) {
+    std::vector<bool> mask(s.size(), false);
+    size_t i = 0;
+    while (i < s.size()) {
+        if (!(std::isalpha(static_cast<unsigned char>(s[i])) || s[i] == '_') ||
+            (i > 0 && isIdentChar(s[i - 1]))) {
+            ++i;
+            continue;
+        }
+        size_t end = i + 1;
+        while (end < s.size() && isIdentChar(s[end])) ++end;
+        const std::string_view name(s.data() + i, end - i);
+        if (!detail::isGeometryAction(name)) {
+            i = end;
+            continue;
+        }
+        size_t p = end;
+        while (p < s.size() &&
+               std::isspace(static_cast<unsigned char>(s[p])))
+            ++p;
+        if (p >= s.size() || s[p] != '(') {
+            i = end;
+            continue;
+        }
+        const size_t close = matchingParen(s, p);
+        if (close == std::string::npos) {
+            i = end;
+            continue;
+        }
+        markGeometryArgumentKeys(s, p, close, &mask);
+        i = close + 1;
+    }
+    return mask;
 }
 
 // sin^-1(x) -> asin(x), sin^2(x) -> (sin(x))^2.  Balanced parenthesis scanning
@@ -583,6 +734,7 @@ std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,
 
         // A named derivative f'(x) -> diff(body, param), then substitute.
         for (const auto& [name, def] : env.functions) {
+            if (knownFunctions().count(name)) continue;
             if (def.params.size() != 1 || name.empty()) continue;
             std::size_t st = 0, en = 0;
             std::string arg;
@@ -604,6 +756,7 @@ std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,
         // argument.  A call with the wrong arity is left for the kernel to
         // diagnose instead of being substituted with missing arguments.
         for (const auto& [name, def] : env.functions) {
+            if (knownFunctions().count(name)) continue;
             if (def.params.empty() || name.empty()) continue;
             std::size_t searchFrom = 0;
             while (expansions < kMaxExpansionsPerStep) {
@@ -630,10 +783,13 @@ std::string expandSessionEnv(const std::string& expr, const SessionEnv& env,
         // definition, or a variable bound by a call such as sum(..., k, ...).
         for (const auto& pattern : patterns) {
             if (cur.find(pattern.name) == std::string::npos) continue;
+            const std::vector<bool> protectedPositions =
+                geometryArgumentKeyMask(cur);
             const std::string next =
                 replaceIdentifier(cur, pattern.name,
                                   "(" + *pattern.value + ")",
-                                  /*respectBounds=*/true);
+                                  /*respectBounds=*/true,
+                                  &protectedPositions);
             if (next != cur) {
                 cur = next;
                 changed = true;

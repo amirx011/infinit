@@ -18,6 +18,37 @@ Tests call the same action registry and JSON entry point as the app. The
 advanced linear-algebra regression block is `ADV-LA-001` in
 `test/test_main.cpp`.
 
+## Geometry workbenches
+
+All 41 geometry topics are available as notebook/calculator actions named
+`geom_<topic>` (for example `geom_line_2d`, `geom_solids_3d`,
+`geom_surface_curvature`, `geom_bezier_spline`, `geom_polygon_clip`). They are
+`auto` actions resolved from the call name and also work as explicit actions.
+Arguments use `key=value` syntax:
+
+```text
+geom_line_2d(a1=1,b1=-1,c1=0,a2=1,b2=1,c2=-2,x0=3,y0=0)
+geom_solids_3d(solid=sphere,r=2)
+geom_polygon_clip(subject=[[0,0],[4,0],[4,4],[0,4]],window=[[1,1],[3,1],[3,3],[1,3]])
+```
+
+Argument values keep their original exact text (`pi/3`, `sqrt(2)`, `1/2`) and
+are also exposed numerically when they parse as finite numbers. Call splitting
+tracks parentheses and brackets, not quotes, so a value containing top-level
+commas must be bracket-wrapped (`points=[[0,0],[1,2],[2,0]]`). Malformed
+arguments return `geom_bad_data`; solver failures return the geometry
+`diagnostic_code` (`geom_parallel_lines`, `geom_unknown_solid`, ...) with no
+invented result. Geometry answers are never `numeric_only`; approximate
+workbenches report `ok`/`verified` with `closed_form=false` and keep their
+diagnostics and proof steps. Proof steps expose their catalogue key through
+`rule_id`. Session environment variables never rewrite geometry argument keys
+or shadow geometry action names. `geom_pmf` and `geom_cdf` remain discrete
+probability actions, not geometry topics.
+
+Geometry results are implemented in `core/src/geometry/` and dispatched through
+`ode::solveTopic`; the kernel bridge is
+`src/workbenches/workbench_bridge.cpp`.
+
 ## Advanced linear-algebra actions
 
 All actions are available as both explicit actions and human-parser calls

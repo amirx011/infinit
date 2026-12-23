@@ -3,6 +3,7 @@
 #include "kernel/plugins.hpp"
 
 #include "kernel/action_registry.hpp"
+#include "kernel/geometry_actions.hpp"
 #include "kernel/internal.hpp"
 #include "kernel/matrix_parser.hpp"
 #include "kernel/plugin_util.hpp"
@@ -15,6 +16,7 @@
 #include "algebra/linear_algebra/advanced_linear.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cerrno>
 #include <cmath>
 #include <complex>
@@ -612,6 +614,66 @@ std::string joinMatrixArgs(const std::vector<std::string>& args) {
         joined += detail::trim(args[i]);
     }
     return joined;
+}
+
+bool parseGeometryArguments(const std::vector<std::string>& args,
+                            ode::TopicRequest* out) {
+    for (const std::string& raw : args) {
+        const std::string arg = detail::trim(raw);
+        if (arg.empty()) return false;
+        const size_t equals = arg.find('=');
+        if (equals == std::string::npos) return false;
+        const std::string key = cleanToken(arg.substr(0, equals));
+        const std::string value = cleanToken(arg.substr(equals + 1));
+        if (key.empty() ||
+            !(std::isalpha(static_cast<unsigned char>(key[0])) || key[0] == '_'))
+            return false;
+        for (char c : key) {
+            if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_'))
+                return false;
+        }
+        // Keep the original text even when it also parses as a number: exact
+        // inputs such as "pi/3" or "sqrt(2)" must reach the workbench intact.
+        out->strs[key] = value;
+        double number = 0.0;
+        if (parseDoubleText(value, number)) out->nums[key] = number;
+    }
+    return true;
+}
+
+SolveOutcome geometryOutcome(const ode::Result& r, const SolveRequest& req) {
+    SolveOutcome out;
+    out.handled = true;
+    out.numeric_only = r.numericOnly;
+    out.closed_form = r.ok && r.closedForm && !r.numericOnly;
+    if (r.solution) {
+        out.result_expr = detail::plain(r.solution);
+        out.result_latex = detail::latex(r.solution);
+        assignResultIR(out, detail::irFromExpr(r.solution), req.input_ir);
+    } else if (!r.functions.empty()) {
+        std::string joined;
+        for (size_t i = 0; i < r.functions.size(); ++i) {
+            if (i) joined += ", ";
+            joined += r.functions[i];
+        }
+        out.result_expr = joined;
+        out.result_latex = joined;
+        out.result_ir = req.input_ir;
+    } else {
+        out.result_ir = req.input_ir;
+    }
+    for (const auto& s : r.steps) {
+        out.proof.steps.push_back({
+            s.title.empty() ? s.titleKey : s.title,
+            s.math ? detail::latex(s.math) : s.noteMath,
+            s.note.empty() ? s.noteKey : s.note,
+            s.titleKey
+        });
+    }
+    if (!r.ok)
+        out.diagnostic_code =
+            r.errorCode.empty() ? "ode.unsupported" : r.errorCode;
+    return out;
 }
 
 bool parseUnaryComplexMatrix(const std::vector<std::string>& args,
@@ -1222,7 +1284,7 @@ public:
                action == "randomized_svd" || action == "tikhonov" ||
                action == "tsvd" || action == "sylvester" ||
                action == "riccati" || action == "matrix_sqrt" ||
-               action == "matrix_log";
+               action == "matrix_log" || detail::isGeometryAction(action);
     }
 
     SolveOutcome execute(const SolveRequest& req) const override {
@@ -1285,6 +1347,23 @@ public:
             }
         }
         if (p.ok && !p.is_call && (call == "matrix" || call == "auto")) return {};
+
+        if (detail::isGeometryAction(call)) {
+            if (!p.ok) return {};
+            ode::TopicRequest treq;
+            treq.topic = call;
+            treq.lang = "en";
+            if (!parseGeometryArguments(callArgs, &treq)) {
+                SolveOutcome rejected;
+                rejected.handled = true;
+                rejected.closed_form = false;
+                rejected.numeric_only = false;
+                rejected.diagnostic_code = "geom_bad_data";
+                rejected.result_ir = req.input_ir;
+                return rejected;
+            }
+            return geometryOutcome(ode::solveTopic(treq), req);
+        }
 
         const bool advancedAction =
             call == "hermitian_transpose" || call == "conj_transpose" ||

@@ -17,6 +17,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "kernel/geometry_actions.hpp"
+
 namespace calc_kernel {
 
 struct ActionSpec {
@@ -140,6 +142,10 @@ private:
         r.add({"ode", "dsolve"}, "workbench_bridge");
         r.add({"ode_system", "numeric_ode_system"}, "workbench_bridge");
         r.add({"pde"}, "workbench_bridge");
+        // Geometry workbenches.  Exact/approximate geometry answers are not
+        // numeric-only, so StrictExact may keep their closed-form steps.
+        for (const auto name : detail::kGeometryActionNames)
+            r.add({name}, "workbench_bridge");
         // Exact discrete mathematics and number theory.
         r.add({"prime_factor", "factor_integer"}, "number_theory");
         r.group({"isprime", "gcd", "lcm"}, "number_theory");

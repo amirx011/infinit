@@ -245,6 +245,35 @@ int main() {
               "the multi-parameter call evaluates to 13");
     }
 
+    // Geometry calls keep their argument keys while session values expand.
+    {
+        SessionEnv env;
+        env.variables["a"] = "7";
+        env.variables["b"] = "9";
+        checkEqual(
+            expandSessionEnv("geom_conic_classify(a=1,b=0,c=1,d=2*a,e=b,f=-1)",
+                             env),
+            "geom_conic_classify(a=1,b=0,c=1,d=2*(7),e=(9),f=-1)",
+            "session env keeps geometry keys and expands values");
+        const auto parsed = parseHumanMath(
+            "geom_line_2d(a1=1,b1=-1,c1=0,a2=1,b2=1,c2=-2,x0=3,y0=0)");
+        check(parsed.ok &&
+                  parsed.canonical_expr ==
+                      "geom_line_2d(a1=1,b1=-1,c1=0,a2=1,b2=1,c2=-2,x0=3,y0=0)",
+              "the human parser leaves a geometry key=value call intact");
+        const char* request =
+            "{\"expression\":\"geom_conic_classify(a=1,b=0,c=1,d=-2,e=0,f=0)\","
+            "\"action\":\"auto\",\"mode\":\"strict_exact\","
+            "\"env\":{\"variables\":{\"a\":\"5\",\"b\":\"7\",\"c\":\"9\"}}}";
+        const char* raw = calc_kernel_eval_json(request);
+        const std::string json = raw ? raw : "";
+        calc_kernel_free_string(raw);
+        check(json.find("\"ok\":true") != std::string::npos &&
+                  json.find("\"result_expr\":\"type = circle\"") !=
+                      std::string::npos,
+              "session variables do not rewrite geometry argument keys");
+    }
+
     if (failures == 0) std::cout << "human_parser_test: ALL PASSED\n";
     return failures == 0 ? 0 : 1;
 }

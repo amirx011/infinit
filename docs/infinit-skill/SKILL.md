@@ -795,6 +795,71 @@ Linear algebra is exact and property-tested, not spot-checked.
   documented pre-existing gaps, so add translated keys rather than English
   fallbacks to keep `test_i18n_guard.py` green.
 
+### 3.15 Geometry workbench invariants and traps
+
+- **Parsing:** `geom::parseCoord` trims text and treats blank strings as
+  missing so `req.nums[key]` and the fallback still apply. `geom::listTokens`
+  splits on explicit separators (`, ; : [ ]`) while keeping internal spaces in
+  `"1 + sqrt(2)"`, and whitespace-splits only matrix-like segments
+  (`"1 0; 0 1"`). Keep `core/test/test_geometry.cpp` parsing regressions green.
+- **Exact overflow fallback:** `geom_transform_3d` uses exact rationals first,
+  but very large stretches (`diag(1e10, 2e10, 3e10)`) overflow `int64` in
+  `det3Ex`. Catch `OverflowError` and return the numeric transform with a
+  scale-relative SVD check (`error <= 1e-7 * max(1, max|m_ij|)`); keep the
+  exact symbolic path for non-overflow inputs. A 4×4 matrix input must end in
+  row `[0, 0, 0, 1]` (`geom_bad_matrix`).
+- **Sign-invariant conics/quadrics:** multiplying a conic equation by `-1`
+  cannot change its type or frame. Circle/ellipse require
+  `-constant / lambda > 0` for both eigenvalues; hyperbola transverse axis is
+  whichever `-constant / lambda > 0`. Emit hyperbola asymptotes from the
+  rotated frame normals `b*u +/- a*w`, which also covers vertical lines
+  (`x^2 + xy - 1 = 0`). In the quadric 4×4 determinant every column-replacement
+  cofactor is `-1`, so `det4` is translation invariant.
+- **Sphere/plane tangency:** clamp tiny negative `R^2 - d^2` within
+  `1e-7 * max(1, R^2)` to radius 0 instead of taking `sqrt` of a negative;
+  reject a genuine miss with `geom_plane_misses_sphere`.
+- **Solids/coordinates:** spherical coordinates substitute `r -> rho` in the
+  symbolic Jacobian. At `phi = 0/180 deg` the pole has `x = y = 0`,
+  `det J = 0`; report the finite non-negative Jacobian and treat the azimuth
+  round trip as vacuous there. A frustum's space diagonal is
+  `sqrt((r1 + r2)^2 + h^2)` (slant height uses `r1 - r2`);
+  `spherical_sector`'s conical boundary area is `pi*R*a`, and a torus requires
+  `R >= r`.
+- **Polygonal convexity:** same-sign turns are not enough; require the signed
+  exterior turning sum to be `±2*pi` to reject pentagrams (`±4*pi`). Scale
+  boundary dot products by `lengthSq` (`tol * max(1, lengthSq)`). Run
+  concentric/coincident circle checks before solving the radical-centre
+  equations.
+- **Differential geometry:** asymptotic directions must handle the `g = 0`
+  cases explicitly: `g = 0, f != 0` gives `theta = 90 deg` plus
+  `atan2(-e, 2f)`; `g = f = 0, e != 0` gives only `90 deg`; all zero means
+  every direction. Compute closed-loop holonomy in ambient `R^3` using the
+  surface normal at `t0` so chart seams do not break it. `gauss_bonnet`
+  falling back to open two-point Gauss–Legendre avoids evaluating coordinate
+  poles at `u = 0, pi` in Simpson. Singular 2×2 phase systems (`det = 0`) are
+  `stable/unstable_line_of_equilibria` or `degenerate_zero`, never nodes; a
+  scalar multiple of the identity gets distinct orthogonal eigenvectors.
+- **Boolean accumulation:** never pass one shared `ok` to consecutive
+  `evalReal`/`realValue` calls (“last call wins”); use distinct flags or a
+  helper that ANDs `ok = ok && local && std::isfinite(value)`.
+- **calc_kernel geometry actions (GAP-01 resolved):** all 41 `geom_*`
+  workbench topics are registered in `ActionRegistry` under `workbench_bridge`
+  from `core/calc_kernel/src/kernel/geometry_actions.hpp` and routed by
+  `WorkbenchBridgePlugin` through `ode::solveTopic`. `geom_pmf` and
+  `geom_cdf` remain discrete-probability actions and are not in the geometry
+  list. The bridge parses each call argument as `key=value`, stores the exact
+  value text in `strs` (including explicit empty values so `listText` can
+  reject empty lists), and records a finite numeric parse in `nums`; malformed
+  arguments return `geom_bad_data`. Values containing top-level commas must be
+  bracket-wrapped (`points=[[0,0],[1,0]]`) because `splitArgs` tracks `()` and
+  `[]` but not quotes. `expandSessionEnv` adds all geometry names to
+  `knownFunctions()` and masks geometry argument keys so session variables
+  expand only values. Geometry steps preserve `titleKey`/`noteKey` and the
+  bridge maps `!r.ok` to `r.errorCode`; geometry is never `numeric_only`.
+  Keep `core/calc_kernel/README.md` and the geometry catalogue keys in sync
+  (`en`/`fa` complete; the four fallback catalogues track gaps in
+  `docs/i18n_gaps.md`).
+
 ---
 
 ## 4. Request flow
