@@ -156,11 +156,19 @@ class NotebookController extends ChangeNotifier {
     if (cell == null) return;
     final hadContent = cell.source.trim().isNotEmpty;
     if (!document.setSource(cell, source)) return;
+    // Any in-flight run for the old source is stale now. Bump its token
+    // before the result can overwrite the edited cell, and stop showing a
+    // running spinner for the superseded execution.
+    cell.runToken++;
     // Typing is local to the cell editor: the page only needs a rebuild when
     // the output becomes stale or the empty/non-empty status changes the
     // notebook controls.  Autosave follows contentRevision instead.
     var rebuild = hadContent != source.trim().isNotEmpty;
-    if (cell.hasOutputs && cell.state != NotebookCellState.running) {
+    if (cell.state == NotebookCellState.running ||
+        cell.state == NotebookCellState.queued) {
+      cell.state = NotebookCellState.edited;
+      rebuild = true;
+    } else if (cell.hasOutputs) {
       if (cell.state != NotebookCellState.edited) {
         cell.state = NotebookCellState.edited;
         rebuild = true;

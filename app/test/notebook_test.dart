@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
@@ -7,6 +10,7 @@ import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/engine/native_engine.dart';
 import 'package:infinit/src/features/notebook/model/kernel_result.dart';
 import 'package:infinit/src/features/notebook/controller/notebook_workspace.dart';
+import 'package:infinit/src/features/notebook/data/notebook_store.dart';
 import 'package:infinit/src/features/notebook/model/notebook_document.dart';
 import 'package:infinit/src/features/notebook/pages/notebook_page.dart';
 import 'package:infinit/src/features/notebook/widgets/notebook_result_view.dart';
@@ -14,6 +18,24 @@ import 'package:infinit/src/shared/charts/charts.dart';
 import 'package:infinit/src/shared/editor/math_editor_view.dart';
 import 'package:infinit/src/shared/models/models.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
+
+/// A notebook file whose writes can be held open, so a widget test can close
+/// the dialog while a delete is still being persisted.
+class _GateStorage implements NotebookStorage {
+  _GateStorage(this.data);
+
+  String? data;
+  final gate = Completer<void>();
+
+  @override
+  Future<String?> read() async => data;
+
+  @override
+  Future<void> write(String value) async {
+    await gate.future;
+    data = value;
+  }
+}
 
 /// Native calls run on a background isolate, so a widget test has to let the
 /// real event loop deliver the answer before it pumps a frame.
@@ -1025,5 +1047,58 @@ void main() {
     expect(find.text('Notebook'), findsWidgets);
     expect(find.text('Untitled notebook'), findsOneWidget);
     expect(find.text(faName), findsNothing);
+  });
+  testWidgets('deleting a saved notebook after closing the dialog is safe', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final document = NotebookDocument.empty();
+    document.setSource(document.cells.first, '1 + 1');
+    final initial = jsonEncode({
+      'schema': NotebookStore.storageSchema,
+      'saved': [
+        {
+          'id': 'saved-1',
+          'name': 'Saved work',
+          'updated_at': DateTime.now().toIso8601String(),
+          'document': document.toJson(),
+        },
+      ],
+    });
+    final storage = _GateStorage(initial);
+    final store = NotebookStore(storage);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: NotebookPage(
+            engine: null,
+            l10n: const L10n(Locale('en')),
+            store: store,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Notebook file'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved work'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+    await tester.pump();
+    // The delete is waiting on the slow write; close the dialog meanwhile.
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved work'), findsNothing);
+
+    storage.gate.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 }

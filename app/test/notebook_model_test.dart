@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -96,6 +97,25 @@ class _FakeKernel implements KernelClient {
     nextActions: const [],
     steps: const [],
   );
+}
+
+/// A kernel whose answer is released explicitly, so a test can edit the cell
+/// while its run is still in flight.
+class _DeferredKernel extends _FakeKernel {
+  final _answer = Completer<KernelResult>();
+
+  void complete(String expression) => _answer.complete(_result(expression));
+
+  @override
+  Future<KernelResult> evaluate(
+    String expression, {
+    String variable = 'x',
+    String lang = 'en',
+    SessionEnvironment env = SessionEnvironment.empty,
+  }) {
+    calls.add((expression: expression, env: env));
+    return _answer.future;
+  }
 }
 
 const _l10n = L10n(Locale('en'));
@@ -609,6 +629,31 @@ void main() {
     expect(notifications, 1);
     controller.updateSource(next.id, '');
     expect(notifications, 2);
+    controller.dispose();
+  });
+
+  test('editing a running cell discards the superseded result', () async {
+    final document = NotebookDocument.empty();
+    final cell = document.cells.first;
+    document.setSource(cell, '1 + 1');
+    final kernel = _DeferredKernel();
+    final controller = _controller(document, kernel);
+
+    final run = controller.runCell(cell.id);
+    expect(cell.state, NotebookCellState.running);
+    expect(kernel.calls, hasLength(1));
+
+    controller.updateSource(cell.id, '1 + 2');
+    // The superseded run must stop showing as busy before the old answer lands.
+    expect(cell.state, NotebookCellState.edited);
+    expect(controller.busy, isFalse);
+
+    kernel.complete('1 + 1');
+    await run;
+    expect(cell.source, '1 + 2');
+    expect(cell.state, NotebookCellState.edited);
+    expect(cell.outputs, isEmpty);
+    expect(cell.executionCount, isNull);
     controller.dispose();
   });
 

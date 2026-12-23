@@ -410,6 +410,7 @@ class _NotebookPageState extends State<NotebookPage> {
                               onPressed: () async {
                                 _workspace.clearSavedReference(entry.id);
                                 await store.delete(entry.id);
+                                if (!mounted || !context.mounted) return;
                                 setDialogState(() {});
                               },
                             ),
