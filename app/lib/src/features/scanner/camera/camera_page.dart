@@ -47,6 +47,10 @@ class _CameraScanPageState extends State<CameraScanPage>
   double _sentZoom = 1;
   Offset? _focusRing;
   Timer? _ringTimer;
+  int _startToken = 0;
+  bool _starting = false;
+  bool _startAgain = false;
+  bool _paused = false;
 
   /// Linux and Windows run the OpenCV feed from the scanner library; Android
   /// draws the Camera2 texture through [_channel].
@@ -69,18 +73,22 @@ class _CameraScanPageState extends State<CameraScanPage>
     if (state == AppLifecycleState.paused) {
       // Release the camera when the app goes to the background; Android may
       // otherwise keep the sensor open for the whole task.
+      _paused = true;
+      _startToken++;
       _channel.invokeMethod<void>('previewStop').catchError((_) {});
       _desktop?.stop();
       if (mounted) setState(() => _texture = null);
-    } else if (state == AppLifecycleState.resumed &&
-        _texture == null &&
-        _error == null) {
-      _start();
+    } else if (state == AppLifecycleState.resumed) {
+      _paused = false;
+      if (_texture == null && _error == null) _start();
     }
   }
 
   @override
   void dispose() {
+    _paused = true;
+    _startToken++;
+    _startAgain = false;
     _ringTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     // Best effort: the controller keeps no Dart state, so a late native stop
@@ -91,61 +99,93 @@ class _CameraScanPageState extends State<CameraScanPage>
   }
 
   Future<void> _start() async {
-    setState(() {
-      _error = null;
-      _busy = false;
-    });
-    if (_isDesktop) {
-      // A retry, or the resume after a pause, replaces the old feed; release
-      // its buffer before opening the device again.
-      _desktop?.dispose();
-      _desktop = null;
-      final camera = DesktopCamera.open();
-      if (camera == null || !camera.start()) {
-        camera?.dispose();
-        if (!mounted) return;
-        setState(() => _error = l.t('scan.camera.unavailable'));
-        return;
-      }
-      if (!mounted) {
-        camera.dispose();
-        return;
-      }
-      setState(() {
-        _desktop = camera;
-        _texture = null;
-      });
+    if (!mounted) return;
+    if (_starting) {
+      // A retry or resume supersedes the open that is still in flight.
+      _startToken++;
+      _startAgain = true;
       return;
     }
+    _starting = true;
+    _startAgain = true;
     try {
-      final result = await _channel.invokeMapMethod<String, dynamic>(
-        'previewStart',
-      );
-      if (!mounted) return;
-      if (result == null) {
-        setState(() => _error = l.t('scan.camera.unavailable'));
-        return;
+      while (_startAgain) {
+        _startAgain = false;
+        final token = ++_startToken;
+        if (!mounted || _paused) break;
+        setState(() {
+          _error = null;
+          _busy = false;
+        });
+        if (_isDesktop) {
+          // A retry, or the resume after a pause, replaces the old feed;
+          // release its buffer before opening the device again.
+          _desktop?.dispose();
+          _desktop = null;
+          final camera = DesktopCamera.open();
+          if (camera == null || !camera.start()) {
+            camera?.dispose();
+            if (!mounted || _paused || token != _startToken) continue;
+            setState(() => _error = l.t('scan.camera.unavailable'));
+            return;
+          }
+          if (!mounted || _paused || token != _startToken) {
+            camera.dispose();
+            continue;
+          }
+          setState(() {
+            _desktop = camera;
+            _texture = null;
+          });
+          return;
+        }
+        try {
+          final result = await _channel.invokeMapMethod<String, dynamic>(
+            'previewStart',
+          );
+          if (!mounted || _paused || token != _startToken) {
+            // Pause or a newer request superseded this open. Stop the preview
+            // if it started after our stop, then let the loop start fresh.
+            if (result != null) {
+              _channel.invokeMethod<void>('previewStop').catchError((_) {});
+            }
+            continue;
+          }
+          if (result == null) {
+            setState(() => _error = l.t('scan.camera.unavailable'));
+            return;
+          }
+          setState(() {
+            _texture = (result['textureId'] as num?)?.toInt();
+            _rotation = (result['rotation'] as num?)?.toInt() ?? 0;
+            _width = (result['width'] as num?)?.toInt() ?? 0;
+            _height = (result['height'] as num?)?.toInt() ?? 0;
+            _torch = result['torch'] == true;
+            _zoom = (result['zoom'] as num?)?.toDouble() ?? 1;
+            _sentZoom = _zoom;
+            _maxZoom = (result['maxZoom'] as num?)?.toDouble() ?? 1;
+          });
+          return;
+        } on PlatformException catch (error) {
+          if (!mounted || _paused || token != _startToken) continue;
+          setState(() {
+            _error = error.code == 'permission'
+                ? l.t('scan.camera.permission')
+                : l.t('scan.camera.unavailable');
+          });
+          return;
+        } on MissingPluginException {
+          if (!mounted || _paused || token != _startToken) continue;
+          setState(() => _error = l.t('scan.camera.unavailable'));
+          return;
+        }
       }
-      setState(() {
-        _texture = (result['textureId'] as num?)?.toInt();
-        _rotation = (result['rotation'] as num?)?.toInt() ?? 0;
-        _width = (result['width'] as num?)?.toInt() ?? 0;
-        _height = (result['height'] as num?)?.toInt() ?? 0;
-        _torch = result['torch'] == true;
-        _zoom = (result['zoom'] as num?)?.toDouble() ?? 1;
-        _sentZoom = _zoom;
-        _maxZoom = (result['maxZoom'] as num?)?.toDouble() ?? 1;
-      });
-    } on PlatformException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = error.code == 'permission'
-            ? l.t('scan.camera.permission')
-            : l.t('scan.camera.unavailable');
-      });
-    } on MissingPluginException {
-      if (!mounted) return;
-      setState(() => _error = l.t('scan.camera.unavailable'));
+    } finally {
+      _starting = false;
+      if (_startAgain && mounted) {
+        _startAgain = false;
+        _start();
+      }
     }
   }
 
@@ -170,11 +210,14 @@ class _CameraScanPageState extends State<CameraScanPage>
         final path = await _channel.invokeMethod<String>('previewCapture');
         if (path != null) {
           final file = File(path);
-          bytes = await file.readAsBytes();
           try {
-            await file.delete();
-          } catch (_) {
-            // The cache directory is app-private; the OS reclaims it.
+            bytes = await file.readAsBytes();
+          } finally {
+            try {
+              await file.delete();
+            } catch (_) {
+              // The cache directory is app-private; the OS reclaims it.
+            }
           }
         }
       }

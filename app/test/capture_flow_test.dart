@@ -94,6 +94,17 @@ Future<void> _pump(
   await tester.pump();
 }
 
+Future<void> _settleValidation(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.runAsync(() async {
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+      await tester.pump();
+    }
+  });
+  await tester.pump();
+}
+
 Future<void> _confirm(WidgetTester tester) async {
   await tester.tap(find.text(const L10n(Locale('en')).t('scan.action.use')));
   // The sample is recorded off the tap, so let any isolate-backed parse and
@@ -141,6 +152,7 @@ void main() {
     final field = find.byType(TextField);
     await tester.enterText(field, 'x^2+2');
     await tester.pump();
+    await _settleValidation(tester);
     await _confirm(tester);
 
     expect(store.samples, hasLength(1));
@@ -160,6 +172,7 @@ void main() {
     // from the one the user confirmed; `format` keeps "2+3".
     await tester.enterText(find.byType(TextField), '2+3');
     await tester.pump();
+    await _settleValidation(tester);
     await _confirm(tester);
 
     expect(store.samples, hasLength(1));

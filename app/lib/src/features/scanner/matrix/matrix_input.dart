@@ -244,6 +244,7 @@ class _MatrixInputState extends State<MatrixInput> {
 
   Future<void> _pasteFromClipboard() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted) return;
     final text = data?.text;
     if (text == null || text.trim().isEmpty) return;
     _applyPasted(text, 0, 0);
@@ -251,6 +252,7 @@ class _MatrixInputState extends State<MatrixInput> {
 
   Future<void> _pasteIntoCell(int row, int column) async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted) return;
     final text = data?.text;
     if (text == null || text.trim().isEmpty) return;
     _applyPasted(text, row, column);

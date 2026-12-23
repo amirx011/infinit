@@ -91,6 +91,18 @@ Future<void> pumpFlow(
   await tester.pump();
 }
 
+/// Lets the editor's debounce fire and the isolate-backed parser answer.
+Future<void> settleValidation(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.runAsync(() async {
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+      await tester.pump();
+    }
+  });
+  await tester.pump();
+}
+
 void main() {
   setUpAll(() async {
     I18n.instance = await I18n.load();
@@ -148,6 +160,48 @@ void main() {
       ),
     );
     expect(solve.onPressed, isNull);
+  });
+
+  testWidgets('edited text waits for its own parse verdict', (tester) async {
+    final l10n = const L10n(Locale('en'));
+    await pumpFlow(tester, l10n, result(expression: 'x^2+1'));
+    FilledButton solve() => tester.widget<FilledButton>(
+      find.ancestor(
+        of: find.text(l10n.t('scan.action.use')),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(solve().onPressed, isNotNull);
+
+    await tester.enterText(find.byType(TextField).first, '2+3');
+    await tester.pump();
+    // The previous reading's verdict must not enable Solve while the new text
+    // is still waiting for its debounce and parse.
+    expect(solve().onPressed, isNull);
+    await settleValidation(tester);
+    expect(solve().onPressed, isNotNull);
+
+    await tester.enterText(find.byType(TextField).first, '2+');
+    await tester.pump();
+    expect(solve().onPressed, isNull);
+    await settleValidation(tester);
+    expect(solve().onPressed, isNull);
+  });
+
+  testWidgets('unmounting during image decode does not throw', (tester) async {
+    final l10n = const L10n(Locale('en'));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: ScanFlowPage(l10n: l10n, bytes: whitePage()),
+      ),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the review screen is right-to-left in Persian, math stays LTR', (

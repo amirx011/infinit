@@ -73,8 +73,17 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   /// Restores the last board. Drawing is local only, so this is a plain file
   /// read; a corrupt or missing file just means a blank board.
   Future<void> _restore() async {
+    final restoreRevision = _revision;
     final data = await _store.load();
-    if (!mounted || data == null) return;
+    if (!mounted ||
+        data == null ||
+        _revision != restoreRevision ||
+        _strokes.isNotEmpty ||
+        _typed.isNotEmpty ||
+        _undo.isNotEmpty) {
+      // Local ink drawn while the file was loading is newer than the draft.
+      return;
+    }
     final strokes = data['strokes'];
     final typed = data['typed'];
     // Old saves predate the size fields and used the 1600×900 canvas, which is
@@ -241,10 +250,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
 
   Future<void> _recognize() async {
     if (_strokes.isEmpty && _typed.isEmpty) {
-      setState(() {
-        _previewLatex = null;
-        _recognizeError = null;
-      });
+      setState(() => _invalidateEmptyRecognition());
       return;
     }
     if (_recognizedRevision == _revision && _previewLatex != null) return;
@@ -278,7 +284,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
           scanner: scanner,
         );
       }
-      if (!mounted || request != _request) return;
+      if (!mounted || request != _request || revision != _revision) return;
       setState(() {
         _previewLatex = result.latex.isEmpty ? result.expression : result.latex;
         _result = result;
@@ -297,12 +303,25 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         );
       }
     } catch (_) {
-      if (!mounted || request != _request) return;
+      if (!mounted || request != _request || revision != _revision) return;
       setState(() {
         _recognizing = false;
         _recognizeError = l.t('scan.board_unreadable');
       });
     }
+  }
+
+  /// Drops any in-flight reading as soon as the last stroke or symbol is
+  /// removed, so a late result cannot paint a preview for a blank board.
+  void _invalidateEmptyRecognition() {
+    if (_strokes.isNotEmpty || _typed.isNotEmpty) return;
+    _debounce?.cancel();
+    ++_request;
+    _previewLatex = null;
+    _result = null;
+    _recognizedRevision = null;
+    _recognizing = false;
+    _recognizeError = null;
   }
 
   /// The board is the canvas: it takes the size of the visible area so the whole
@@ -379,7 +398,10 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         _strokes.removeLast();
         _undo.clear();
         _redo.clear();
-        if (covered != null) _eraseInside(covered.inflate(12));
+        if (covered != null) {
+          _eraseInside(covered.inflate(12));
+        }
+        _invalidateEmptyRecognition();
       });
       return;
     }
@@ -390,6 +412,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         _undo.clear();
         _redo.clear();
         _eraseInside(area);
+        _invalidateEmptyRecognition();
       });
     }
   }
@@ -458,6 +481,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         ..clear()
         ..addAll(kept);
       ++_revision;
+      _invalidateEmptyRecognition();
     });
     _scheduleSave();
     _scheduleRecognition();
@@ -575,6 +599,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       }
       _undo.add(action);
       ++_revision;
+      _invalidateEmptyRecognition();
     });
     _scheduleSave();
     _scheduleRecognition();
@@ -593,6 +618,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       }
       _redo.add(action);
       ++_revision;
+      _invalidateEmptyRecognition();
     });
     _scheduleSave();
     _scheduleRecognition();
@@ -1125,6 +1151,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       _undo.clear();
       _redo.clear();
       ++_revision;
+      _invalidateEmptyRecognition();
     });
     _scheduleSave();
     _scheduleRecognition();

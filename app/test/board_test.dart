@@ -2,6 +2,8 @@
 // of the contract: undo/redo, a confirmed clear, the guide-lines toggle and the
 // eraser. The board reads ink through the recognizer and has no alternative
 // sheet of its own; those live on the review screen.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +21,26 @@ class _RecordingBoardStore extends BoardStore {
 
   @override
   Future<Map<String, dynamic>?> load() async => initial;
+
+  @override
+  Future<void> save(Map<String, dynamic> ink) async => saves.add(ink);
+
+  @override
+  Future<void> clear() async {}
+}
+
+class _DelayedBoardStore extends BoardStore {
+  _DelayedBoardStore(this.initial) : super(android: true);
+
+  final Map<String, dynamic>? initial;
+  final gate = Completer<void>();
+  final saves = <Map<String, dynamic>>[];
+
+  @override
+  Future<Map<String, dynamic>?> load() async {
+    await gate.future;
+    return initial;
+  }
 
   @override
   Future<void> save(Map<String, dynamic> ink) async => saves.add(ink);
@@ -520,5 +542,64 @@ void main() {
       expect(point[1], isA<num>());
     }
     expect(ink['typed'], isEmpty);
+  });
+  testWidgets('ink drawn while the draft loads is not overwritten', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final l10n = const L10n(Locale('en'));
+    final store = _DelayedBoardStore({
+      'width': 400.0,
+      'height': 400.0,
+      'savedAt': 1,
+      'strokes': [
+        [
+          [1, 1],
+          [2, 2],
+        ],
+      ],
+      'typed': <dynamic>[],
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: HandwritingBoardPage(l10n: l10n, store: store),
+      ),
+    );
+    await tester.pump();
+
+    final canvas = find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          '${widget.painter.runtimeType}' == '_InkPainter',
+    );
+    final gesture = await tester.startGesture(tester.getCenter(canvas));
+    await tester.pump();
+    await gesture.moveBy(const Offset(22, 22));
+    await tester.pump();
+    await gesture.moveBy(const Offset(22, 22));
+    await tester.pump();
+    await gesture.moveBy(const Offset(22, 22));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+
+    store.gate.complete();
+    await tester.pump();
+    await tester.pump();
+
+    // Moving to the next second flushes the debounced save.
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(store.saves, isNotEmpty);
+    final saved = store.saves.last;
+    final strokes = saved['strokes'] as List;
+    expect(strokes, hasLength(1));
+    // The local stroke never carries the coordinates of the delayed draft.
+    expect((strokes.single as List).first, isNot(equals([1, 1])));
+    expect((saved['width'] as num).toDouble(), isNot(400.0));
+    expect((saved['height'] as num).toDouble(), isNot(400.0));
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -238,6 +240,50 @@ void main() {
     await _paste(tester);
     expect(controller.text, '1, 5, 6; 3, 7, 8');
     expect(find.byType(TextField), findsNWidgets(6));
+  });
+
+  testWidgets('a paste that resolves after unmount is ignored', (tester) async {
+    final controller = TextEditingController(text: '1, 2; 3, 4');
+    addTearDown(controller.dispose);
+    final clipboard = Completer<Map<String, dynamic>?>();
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.getData') return clipboard.future;
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MatrixInput(
+              controller: controller,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(
+      find.byTooltip(const L10n(Locale('en')).t('scan.matrix.paste')),
+    );
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    clipboard.complete({'text': '5\t6\n7\t8'});
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(controller.text, '1, 2; 3, 4');
   });
 
   testWidgets('Tab and the arrow keys move between cells', (tester) async {

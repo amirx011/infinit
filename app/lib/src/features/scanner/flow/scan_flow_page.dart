@@ -83,6 +83,9 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   Timer? _validateTimer;
   String? _parseError;
   bool _validating = false;
+  int _validateRequest = 0;
+  String? _validatedText;
+  int _recognizeRequest = 0;
 
   /// Crop rotation in quarter turns. The bytes are re-encoded, so recognition
   /// and the overlay see the same upright image the user is looking at.
@@ -166,6 +169,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       ui.Codec? codec;
       try {
         descriptor = await ui.ImageDescriptor.encoded(buffer);
+        if (!mounted) return;
         _sourceWidth = descriptor.width;
         _sourceHeight = descriptor.height;
         if (_sourceWidth < 80 || _sourceHeight < 80) {
@@ -184,6 +188,10 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
           targetHeight: math.max(1, (_sourceHeight * scale).round()),
         );
         final frame = await codec.getNextFrame();
+        if (!mounted) {
+          frame.image.dispose();
+          return;
+        }
         // stb_image on the native side ignores EXIF, while Flutter's decoder
         // applies it. Re-encoding the upright frame keeps the preview, the
         // corner handles and the recognizer on the same pixels.
@@ -239,6 +247,8 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   }
 
   Future<void> _recognize(Uint8List bytes) async {
+    if (!mounted) return;
+    final request = ++_recognizeRequest;
     setState(() {
       _stage = _Stage.processing;
       _error = null;
@@ -253,7 +263,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         height: preview.height,
         scanner: scanner,
       );
-      if (!mounted) {
+      if (!mounted || request != _recognizeRequest) {
         preview.dispose();
         return;
       }
@@ -265,6 +275,8 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       _resetLines(result);
       _parseError = null;
       _validating = false;
+      _validatedText = null;
+      _validateRequest++;
       _validateTimer?.cancel();
       setState(() {
         _cropped = bytes;
@@ -279,7 +291,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       }
     } catch (error) {
       preview?.dispose();
-      if (!mounted) return;
+      if (!mounted || request != _recognizeRequest) return;
       setState(() {
         _error = error is ScannerUnavailable
             ? l.t('scan.result.not_found')
@@ -472,16 +484,29 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   /// The editor validates against the same Core parser the repair stage uses.
   /// A short debounce keeps typing responsive and avoids one isolate per key.
   void _onEdited() {
-    setState(() => _edited = true);
-    if (_result?.kind != 'expression') return;
+    final isExpression = _result?.kind == 'expression';
     _validateTimer?.cancel();
+    _validateRequest++;
+    setState(() {
+      _edited = true;
+      _parseError = null;
+      _validatedText = null;
+      _validating = isExpression;
+    });
+    if (!isExpression) return;
     _validateTimer = Timer(const Duration(milliseconds: 400), _validate);
   }
 
   Future<void> _validate() async {
+    if (!mounted) return;
     final text = _editor.text.trim();
+    final request = _validateRequest;
     if (text.isEmpty) {
-      if (mounted) setState(() => _parseError = null);
+      setState(() {
+        _parseError = null;
+        _validating = false;
+        _validatedText = null;
+      });
       return;
     }
     setState(() => _validating = true);
@@ -492,14 +517,22 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         'x': 'x',
         'lang': 'en',
       });
-      if (!mounted) return;
+      if (!mounted || request != _validateRequest) return;
+      if (_editor.text.trim() != text) return;
       setState(() {
         _parseError = result.ok ? null : result.error;
         _validating = false;
+        _validatedText = result.ok ? text : null;
       });
     } catch (_) {
+      if (!mounted || request != _validateRequest) return;
+      if (_editor.text.trim() != text) return;
       // Validation is a hint; a failed engine must not block use of the text.
-      if (mounted) setState(() => _validating = false);
+      setState(() {
+        _parseError = null;
+        _validating = false;
+        _validatedText = text;
+      });
     }
   }
 
@@ -509,14 +542,18 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   /// confidence.
   bool get _canUse {
     if (_busy || _validating) return false;
-    if (_editor.text.trim().isEmpty) return false;
+    final text = _editor.text.trim();
+    if (text.isEmpty) return false;
     if (_parseError != null) return false;
     final result = _result;
     if (result == null) return true;
     // Once the editor text changed, the per-line parse verdicts describe the
     // old reading. `_parseError` is the fresh verdict for the current text, so
     // do not let a stale `parseValid == false` keep Solve disabled.
-    if (_edited) return true;
+    if (_edited) {
+      if (result.kind == 'expression') return _validatedText == text;
+      return true;
+    }
     for (final index in _selectedLines) {
       if (index < 0 || index >= result.lineDetails.length) continue;
       if (result.lineDetails[index].parseValid == false) return false;
@@ -765,12 +802,14 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
             // Stop the native worker between stages; the isolate result is
             // ignored because the page is gone.
             _scanner?.cancel();
+            ++_recognizeRequest;
             Navigator.of(context).pop();
           },
           onManual: () {
             _scanner?.cancel();
+            ++_recognizeRequest;
             setState(() {
-              _manualReturn = _Stage.processing;
+              _manualReturn = _Stage.failed;
               _stage = _Stage.manual;
             });
           },
@@ -824,6 +863,11 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
                   ? alternative.parts
                   : current?.parts;
               final matrix = parts?['matrix'] ?? '';
+              final text = kind == 'matrix' && matrix.isNotEmpty
+                  ? matrix
+                  : alternative.expression;
+              _validateTimer?.cancel();
+              _validateRequest++;
               setState(() {
                 if (current != null) {
                   _result = current.copyWith(
@@ -833,17 +877,17 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
                     parts: parts,
                   );
                 }
-                _editor.text = kind == 'matrix' && matrix.isNotEmpty
-                    ? matrix
-                    : alternative.expression;
+                _editor.text = text;
                 _pickedLatex = alternative.latex;
                 _edited = true;
+                _validating = false;
                 // The old verdict described the old reading. The native
                 // candidate already carries its own validity, so the fresh
                 // verdict needs no isolate round-trip.
                 _parseError = alternative.valid
                     ? null
                     : l.t('scan.line.invalid');
+                _validatedText = alternative.valid ? text.trim() : null;
               });
             },
             lineOrder: _lineOrder,
