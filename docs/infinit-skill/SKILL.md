@@ -1240,7 +1240,8 @@ Before claiming a change is complete:
 10. The commit message states the root cause, not just the symptom.
 11. If the change is visual, the affected goldens are regenerated and
     inspected, and no tolerance was lowered.
-12. The version/license/i18n guards in `scripts/audit/` pass.
+12. All 14 audit guards in `scripts/audit/` (the set run by
+    `scripts/common/run_tests.sh`) pass.
 13. If a shipped screen changed, the Myket and GitHub images were rebuilt from
     a clean capture run (§5.5); stale framed files are gone and the README
     gallery matches the app.
