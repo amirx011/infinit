@@ -5,6 +5,7 @@ import 'package:infinit/main.dart';
 import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
+import 'package:infinit/src/shared/models/library.dart';
 
 Future<void> _pumpApp(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1200, 2400);
@@ -131,7 +132,9 @@ void main() {
     await tester.tap(find.byIcon(Icons.menu_rounded).first);
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(of: find.byType(Drawer), matching: find.text('Home')).first,
+      find
+          .descendant(of: find.byType(Drawer), matching: find.text('Home'))
+          .first,
     );
     await tester.pumpAndSettle();
 
@@ -151,13 +154,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final settings = AppSettings(
-      persistence: MemorySettingsPersistence({
-        'library_favorites':
-            '[{"page": 999, "input": "x^2", "answer": "2x", "at": 1}]',
-      }),
-    );
+    final settings = AppSettings(persistence: MemorySettingsPersistence());
     await settings.load();
+    await settings.toggleFavorite(
+      const LibraryEntry(page: 999, input: 'x^2', answer: '2x', at: 1),
+    );
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
