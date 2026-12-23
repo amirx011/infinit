@@ -1,0 +1,11 @@
+{
+  "asset": "assets/assistant/knowledge/assistant_docs.sqlite",
+  "chunk_count": 372,
+  "content_sha256": "e99700366cef42afe0cc3712a055b1098ca0d26f493af83a420c2555bef5950f",
+  "document_count": 66,
+  "guide_version": 1,
+  "schema_version": 1,
+  "sha256": "037e2f2bf7c317846c58005911948dd2a3cac75223f0416e246f4034ebbd3660",
+  "source_sha256": "02f7fdf930e0a8ae46df0644989f51f50a3125163ce7ecc9e223f4f2f74e59c4",
+  "sqlite_bytes": 610304
+}

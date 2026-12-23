@@ -249,3 +249,30 @@ Problem → Root Cause → Fix / Guardrail.
   and supply that page's `contextProvider`. Keep the shell's
   `AssistantPageReadingScope` around the stack so shared result widgets can
   publish live readings.
+
+## 19. Offline docs index: asset copy, FTS5 query safety and citation identity
+
+- **Problem:** Phase 3 needed an offline citation-grounded docs index on
+  Android/Linux without opening APK assets through SQLite C, without math or
+  hostile input causing `fts5 syntax error`/SQL injection, and without letting
+  a model invent citation fields.
+- **Root Cause:** SQLite cannot open Android assets directly; raw user text
+  passed to FTS5 `MATCH` is a query language (operators, quotes, colons); and
+  BM25 rows carry display metadata that must not be reconstructed upstream.
+- **Fix / Guardrail:** `scripts/common/build_knowledge_index.py` deterministically
+  extracts the 65 `study_site.html` articles plus the four-section
+  `INFINIT_USAGE` guide into an external-content FTS5 database and manifest
+  (`assistant_docs.sqlite`, `knowledge_manifest.json`); `check_knowledge_index.sh`
+  verifies schema, counts, hashes, rows and source rebuild (logical content
+  digest, because SQLite bytes can differ by version). At runtime
+  `SqliteFtsStore` verifies the asset SHA-256 before staging a copy to the app
+  files dir (Android `ir.infinit/settings` `files_dir`), stamps
+  `v<schema>:<sha256>` and opens `OpenMode.readOnly`; it reloads only when the
+  copy/stamp is missing or the manifest hash/version changes.
+  `KnowledgeQuerySanitizer` tokenizes letters only, quotes every term and builds
+  explicit operators (`AND`/`OR`/`NOT`; `NEAR` maps to `AND`; terms default to
+  `OR`), never forwarding raw punctuation or SQL. `CitationIntegrity` accepts a
+  citation only when `chunk_id`, `document_id`, `title`, `section` and
+  `source_uri` match the stored row verbatim, and the semantic reranker is an
+  abstract disabled-by-default hook that may only reorder existing FTS hits.
+  `app/test/assistant_knowledge_retrieval_test.dart` guards all of this.

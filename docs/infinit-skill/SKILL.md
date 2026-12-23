@@ -754,6 +754,20 @@ Linear algebra is exact and property-tested, not spot-checked.
   `model_knowledge` policy on a miss, naming the source honestly. General
   non-math questions use the `ownKnowledge` lane instead of entering the tool
   loop. See `docs/ASSISTANT_LESSONS_LEARNED.md` for the full casebook.
+- The offline knowledge index (Phase 3) lives at
+  `app/assets/assistant/knowledge/assistant_docs.sqlite` +
+  `knowledge_manifest.json`; rebuild with
+  `python3 scripts/common/build_knowledge_index.py` and gate with
+  `scripts/audit/check_knowledge_index.sh` (schema, counts, sha256, logical
+  content digest, source rebuild when `study_site.html` is present). The
+  index has 66 documents (65 study articles + `INFINIT_USAGE`) and an
+  external-content FTS5 table using BM25. Android cannot open assets with
+  SQLite C: `SqliteFtsStore` verifies the asset SHA-256, stages a local copy
+  only when missing or the manifest `v<schema>:<sha256>` stamp changes, and
+  opens `OpenMode.readOnly`. Never send raw text to `MATCH`:
+  `KnowledgeQuerySanitizer` builds quoted terms with explicit `AND`/`OR`/`NOT`
+  (`NEAR` -> `AND`, implicit term join -> `OR`); `CitationIntegrity` requires
+  exact stored row identity and the semantic reranker is disabled by default.
 - `thinking_mode` is curated per model, never inferred from the filename, and it
   must match the real GGUF template. `nemotron-3-nano-4b-q4km` is catalogued
   `none` although its template is Qwen3-style ChatML with `enable_thinking`
