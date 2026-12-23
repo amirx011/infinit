@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Guard: a release bundle must ship the Architecture 2 kernel.
+# Guard: a release bundle must ship the Architecture 2 kernel, the assistant
+# JSON C ABI, the bundled knowledge index and SQLite runtime, and Android ABI
+# libraries must export the same C ABI.
 #
-# The general calculator lives in core/calc_kernel and is linked into
-# libodecore.so.  A bundle built from a stale engine, or a packaging step that
-# copies the wrong library, would silently lose calc_kernel_eval_json.  This
-# check inspects the C ABI symbols in the core library and, when a Linux
-# bundle exists, in the library next to the shipped runner.
+# The general calculator lives in core/calc_kernel and the assistant contract
+# lives in core/src/api; both are linked into libodecore.so.  A bundle built
+# from a stale engine, or a packaging step that copies the wrong library, would
+# silently lose these exports or the offline knowledge assets.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
@@ -23,29 +24,80 @@ has_kernel_abi() {
   return 0
 }
 
-echo "1. core shared library exports the kernel C ABI"
+has_assistant_abi() {
+  local lib="$1" sym syms
+  syms="$(nm -D --defined-only "$lib" 2>/dev/null || true)"
+  for sym in infinit_core_read_json infinit_core_validate_json infinit_free_result; do
+    grep -q " ${sym}\$" <<<"$syms" || return 1
+  done
+  return 0
+}
+
+check_bundle_assets() {
+  local assets_dir="$1" label="$2"
+  local db="$assets_dir/assets/assistant/knowledge/assistant_docs.sqlite"
+  local manifest="$assets_dir/assets/assistant/knowledge/knowledge_manifest.json"
+  if [[ -s "$db" && -s "$manifest" ]]; then
+    note "$label knowledge assets present"
+  else
+    bad "$label is missing assistant_docs.sqlite or knowledge_manifest.json"
+  fi
+}
+
+echo "1. core shared library exports the kernel and assistant C ABIs"
 CORE_LIB="core/build/lib/libodecore.so"
 if [[ ! -e "$CORE_LIB" ]]; then
   note "skipped (build the core first)"
-elif has_kernel_abi "$CORE_LIB"; then
-  note "$CORE_LIB"
 else
-  bad "$CORE_LIB does not export calc_kernel_*; a stale library is linked"
+  if has_kernel_abi "$CORE_LIB"; then
+    note "$CORE_LIB exports calc_kernel_*"
+  else
+    bad "$CORE_LIB does not export calc_kernel_*; a stale library is linked"
+  fi
+  if has_assistant_abi "$CORE_LIB"; then
+    note "$CORE_LIB exports infinit_core_*"
+  else
+    bad "$CORE_LIB does not export infinit_core_read_json/validate_json/free_result"
+  fi
 fi
 
-echo "2. Linux release bundle ships the same ABI"
+echo "2. sqlite3_flutter_libs is declared and knowledge assets are staged"
+if grep -q '^[[:space:]]*sqlite3_flutter_libs:' app/pubspec.yaml &&
+   grep -q '^  sqlite3_flutter_libs:' app/pubspec.lock; then
+  note "sqlite3_flutter_libs is in pubspec.yaml and pubspec.lock"
+else
+  bad "sqlite3_flutter_libs is missing from pubspec.yaml or pubspec.lock"
+fi
+if grep -q '^[[:space:]]*- assets/assistant/knowledge/' app/pubspec.yaml; then
+  note "knowledge assets are declared in pubspec.yaml"
+else
+  bad "assets/assistant/knowledge/ is not declared in pubspec.yaml"
+fi
+for asset in app/assets/assistant/knowledge/assistant_docs.sqlite \
+             app/assets/assistant/knowledge/knowledge_manifest.json; do
+  [[ -s "$asset" ]] || bad "$asset is missing or empty"
+done
+
+echo "3. Linux release bundle ships the same ABIs, assets and SQLite runtime"
 BUNDLE="app/build/linux/x64/release/bundle"
-BUNDLE_LIB="$BUNDLE/lib/libodecore.so.0"
+BUNDLE_LIB="$BUNDLE/lib/libodecore.so"
 if [[ ! -d "$BUNDLE" ]]; then
   note "skipped (no release bundle in app/build)"
 else
   [[ -x "$BUNDLE/infinit" ]] || bad "$BUNDLE/infinit is missing"
   if [[ ! -f "$BUNDLE_LIB" ]]; then
     bad "$BUNDLE_LIB is missing"
-  elif has_kernel_abi "$BUNDLE_LIB"; then
-    note "$BUNDLE_LIB"
   else
-    bad "$BUNDLE_LIB does not export calc_kernel_*"
+    has_kernel_abi "$BUNDLE_LIB" || bad "$BUNDLE_LIB does not export calc_kernel_*"
+    has_assistant_abi "$BUNDLE_LIB" ||
+      bad "$BUNDLE_LIB does not export infinit_core_*"
+    note "$BUNDLE_LIB ABI checked"
+  fi
+  check_bundle_assets "$BUNDLE/data/flutter_assets" "$BUNDLE"
+  if [[ -s "$BUNDLE/lib/libsqlite3.so" ]]; then
+    note "$BUNDLE/lib/libsqlite3.so present"
+  else
+    bad "$BUNDLE/lib/libsqlite3.so is missing (native sqlite3 runtime)"
   fi
   if [[ -x "$BUNDLE/infinit" ]]; then
     missing="$(ldd "$BUNDLE/infinit" 2>/dev/null | awk '/not found/ {print $1}')"
@@ -54,6 +106,61 @@ else
     else
       note "runner dependencies resolve"
     fi
+  fi
+fi
+
+echo "4. Android ABI libraries export the same kernel and assistant ABIs"
+JNI="app/android/app/src/main/jniLibs"
+if [[ -d "$JNI" ]]; then
+  found=0
+  for abi in arm64-v8a x86_64; do
+    lib="$JNI/$abi/libodecore.so"
+    [[ -f "$lib" ]] || continue
+    found=1
+    if ! has_kernel_abi "$lib"; then
+      bad "$lib does not export calc_kernel_*"
+    elif ! has_assistant_abi "$lib"; then
+      bad "$lib does not export infinit_core_read_json/validate_json/free_result"
+    else
+      note "$lib exports both C ABIs"
+    fi
+  done
+  if [[ "$found" -eq 0 ]]; then
+    bad "$JNI exists but contains no supported ABI libodecore.so"
+  fi
+else
+  note "skipped (no staged Android jniLibs; run scripts/android/build_android.sh)"
+fi
+
+echo "5. Android release APK ships libodecore, SQLite and knowledge assets"
+RELEASE_APK="app/build/app/outputs/flutter-apk/app-release.apk"
+if [[ ! -f "$RELEASE_APK" ]]; then
+  note "skipped (no release APK in app/build)"
+else
+  if unzip -l "$RELEASE_APK" | grep -q 'assets/flutter_assets/assets/assistant/knowledge/assistant_docs.sqlite' &&
+     unzip -l "$RELEASE_APK" | grep -q 'assets/flutter_assets/assets/assistant/knowledge/knowledge_manifest.json'; then
+    note "APK knowledge assets present"
+  else
+    bad "$RELEASE_APK is missing bundled knowledge assets"
+  fi
+  for abi in arm64-v8a x86_64; do
+    if ! unzip -l "$RELEASE_APK" | grep -q "lib/$abi/libodecore.so"; then
+      bad "$RELEASE_APK is missing lib/$abi/libodecore.so"
+      continue
+    fi
+    tmp="$(mktemp -d)"
+    unzip -p "$RELEASE_APK" "lib/$abi/libodecore.so" > "$tmp/libodecore.so"
+    if has_kernel_abi "$tmp/libodecore.so" && has_assistant_abi "$tmp/libodecore.so"; then
+      note "APK lib/$abi/libodecore.so exports both C ABIs"
+    else
+      bad "APK lib/$abi/libodecore.so does not export both C ABIs"
+    fi
+    rm -rf "$tmp"
+  done
+  if unzip -l "$RELEASE_APK" | grep -Eq 'lib/(arm64-v8a|x86_64)/libsqlite3\.so'; then
+    note "APK ships libsqlite3.so"
+  else
+    bad "$RELEASE_APK is missing libsqlite3.so"
   fi
 fi
 

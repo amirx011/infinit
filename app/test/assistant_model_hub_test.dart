@@ -1117,6 +1117,7 @@ void main() {
                 storage: storage,
                 engine: engine,
                 activeModelId: 'local-math',
+                knowledgeRetrieverLoader: () async => null,
                 ggufInspector: (_) async => const GgufInfo(
                   valid: true,
                   architecture: 'qwen3',
@@ -1159,10 +1160,13 @@ void main() {
         'explain 2+2',
       );
       await tester.tap(find.byKey(const ValueKey('assistant-send')));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump();
+      for (var i = 0; i < 100 && engine.generateCalls.isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(engine.generateCalls, isNotEmpty);
       expect(engine.systemPrefix, startsWith('<|im_start|>system\n'));
       final prompt = engine.generateCalls.single['prompt'] as String;
       expect(prompt, startsWith('<|im_start|>user\n'));

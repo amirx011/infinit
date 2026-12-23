@@ -1,0 +1,485 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../catalog/model_catalog.dart';
+import '../contracts/assistant_error.dart';
+import '../contracts/assistant_request.dart';
+import '../contracts/assistant_response.dart';
+import '../core/core_bridge.dart';
+import '../guards/confidence_policy.dart';
+import '../knowledge/knowledge.dart';
+import '../model/llama_model_provider.dart';
+import '../model/model_provider.dart';
+import '../orchestrator/chat_template.dart';
+import '../orchestrator/orchestrator_events.dart';
+import '../orchestrator/request_orchestrator.dart';
+import '../reader/core_reader.dart';
+import '../security/privacy_policy.dart';
+import '../verification/verification_engine.dart';
+import 'assistant_chat_message.dart';
+import 'assistant_engine_controller.dart';
+import 'assistant_persistence.dart';
+import 'llm_engine.dart';
+
+/// Conversation state and deterministic orchestrator driver.
+///
+/// Widgets only render [messages] and call [send]/[cancel]; all core
+/// computation, model inference and SQLite persistence stay outside the UI
+/// isolate through the existing worker bridges and short-lived persistence
+/// isolates.
+class AssistantChatController extends ChangeNotifier {
+  AssistantChatController({
+    required this.engineController,
+    Directory? stateDirectory,
+    Directory? knowledgeDirectory,
+    String? stateDatabasePath,
+    this.persistenceEnabled = true,
+    this.knowledgeRetrieverLoader,
+    KnowledgeRetriever? knowledgeRetriever,
+    CoreReader? coreReader,
+    VerificationEngine? verificationEngine,
+    ModelProvider Function()? modelProviderFactory,
+    ModelProvider? modelProvider,
+    PrivacySettings privacySettings = PrivacySettings.privateDefaults,
+    PrivacyGate? privacyGate,
+    this.locale = 'en',
+  }) : _persistence = persistenceEnabled
+           ? AssistantStatePersistence(
+               directory: stateDirectory,
+               path: stateDatabasePath,
+             )
+           : null,
+       _knowledgeRetriever = knowledgeRetriever,
+       _coreReader = coreReader,
+       _verificationEngine = verificationEngine,
+       _modelProviderFactory = modelProviderFactory,
+       _modelProviderOverride = modelProvider,
+       _knowledgeDirectory = knowledgeDirectory,
+       _privacy = privacySettings,
+       _privacyGateOverride = privacyGate {
+    unawaited(initialize());
+  }
+
+  final AssistantEngineController engineController;
+  final bool persistenceEnabled;
+  final Future<KnowledgeRetriever?> Function()? knowledgeRetrieverLoader;
+  final ModelProvider Function()? _modelProviderFactory;
+  final ModelProvider? _modelProviderOverride;
+  final PrivacyGate? _privacyGateOverride;
+  final Directory? _knowledgeDirectory;
+  final AssistantStatePersistence? _persistence;
+  final String locale;
+
+  final List<AssistantChatMessage> _messages = [];
+  final Map<AssistantChatMessage, String> _messageIds = {};
+  KnowledgeRetriever? _knowledgeRetriever;
+  SqliteFtsStore? _ownedKnowledgeStore;
+  Future<KnowledgeRetriever?>? _knowledgeFuture;
+  CoreReader? _coreReader;
+  VerificationEngine? _verificationEngine;
+  CoreBridge? _ownedBridge;
+  RequestOrchestrator? _activeOrchestrator;
+  PrivacySettings _privacy;
+  Future<void>? _initFuture;
+  bool _initialized = false;
+  bool _busy = false;
+  bool _disposed = false;
+  int _messageCounter = 0;
+  String? _sessionId;
+  String _sessionTitle = '';
+
+  List<AssistantChatMessage> get messages => List.unmodifiable(_messages);
+  bool get initialized => _initialized;
+  bool get busy => _busy;
+  bool get disposed => _disposed;
+  String? get sessionId => _sessionId;
+  String get sessionTitle => _sessionTitle;
+  PrivacySettings get privacy => _privacy;
+  KnowledgeRetriever? get knowledgeRetriever => _knowledgeRetriever;
+
+  PrivacyGate get _gate => _privacyGateOverride ?? _privacy.asGate();
+
+  Future<void> initialize() {
+    if (_disposed) return Future.value();
+    return _initFuture ??= _doInitialize();
+  }
+
+  Future<void> _doInitialize() async {
+    if (_persistence != null) {
+      final state = await _persistence.loadState();
+      if (_disposed) return;
+      final privacyMap = state['privacy'];
+      if (_privacyGateOverride == null && privacyMap is Map) {
+        _privacy = PrivacySettings(
+          cloudEnabled: privacyMap['cloud_enabled'] == true,
+          webSearchEnabled: privacyMap['web_search_enabled'] == true,
+          telemetryEnabled: privacyMap['telemetry_enabled'] == true,
+          storeHistoryEnabled: privacyMap['store_history_enabled'] != false,
+        );
+      }
+      final loadedSession = state['session_id'];
+      if (loadedSession is String && loadedSession.isNotEmpty &&
+          _sessionId == null) {
+        _sessionId = loadedSession;
+        _sessionTitle = '${state['session_title'] ?? ''}';
+        final records = state['messages'];
+        if (records is List) {
+          for (final item in records) {
+            if (item is! Map) continue;
+            final map = Map<String, dynamic>.from(item);
+            final role = '${map['role'] ?? 'assistant'}';
+            final content = '${map['content'] ?? ''}';
+            final metadata = map['metadata'] is Map
+                ? Map<String, dynamic>.from(map['metadata'] as Map)
+                : const <String, dynamic>{};
+            final createdAt =
+                DateTime.tryParse('${map['created_at'] ?? ''}')?.toUtc() ??
+                DateTime.now().toUtc();
+            _messages.add(
+              AssistantChatMessage.fromStored(
+                id: map['id'] as String?,
+                role: role,
+                content: content,
+                metadata: metadata,
+                createdAt: createdAt,
+              ),
+            );
+          }
+        }
+      }
+    }
+    _initialized = true;
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> setPrivacy(PrivacySettings settings) async {
+    _privacy = settings;
+    if (!_disposed) notifyListeners();
+    if (_persistence != null) {
+      try {
+        await _persistence.savePrivacy(settings);
+      } catch (error) {
+        debugPrint('Infinit assistant: privacy save failed: $error');
+      }
+    }
+  }
+
+  String _newSessionId() =>
+      'session-${DateTime.now().toUtc().microsecondsSinceEpoch}';
+
+  String _newMessageId(String prefix) {
+    _messageCounter++;
+    return '$prefix-${DateTime.now().toUtc().microsecondsSinceEpoch}-'
+        '$_messageCounter';
+  }
+
+  String _titleFor(String text) {
+    final oneLine = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return oneLine.length <= 60 ? oneLine : '${oneLine.substring(0, 57)}...';
+  }
+
+  Future<KnowledgeRetriever?> _ensureKnowledgeRetriever() {
+    if (_knowledgeRetriever != null) {
+      return Future.value(_knowledgeRetriever);
+    }
+    return _knowledgeFuture ??= () async {
+      try {
+        final loader = knowledgeRetrieverLoader;
+        if (loader != null) {
+          return _knowledgeRetriever = await loader();
+        }
+        final store = await SqliteFtsStore.open(directory: _knowledgeDirectory);
+        _ownedKnowledgeStore = store;
+        return _knowledgeRetriever = KnowledgeRetriever(store: store);
+      } catch (error) {
+        debugPrint('Infinit assistant: knowledge index unavailable: $error');
+        return null;
+      }
+    }();
+  }
+
+  CoreReader? _ensureCoreReader() {
+    if (_coreReader != null) return _coreReader;
+    try {
+      _ownedBridge ??= CoreBridge();
+      _coreReader = CoreReader(bridge: _ownedBridge);
+      return _coreReader;
+    } catch (error) {
+      debugPrint('Infinit assistant: exact core unavailable: $error');
+      return null;
+    }
+  }
+
+  VerificationEngine? _ensureVerificationEngine() {
+    if (_verificationEngine != null) return _verificationEngine;
+    try {
+      final reader = _ensureCoreReader();
+      if (reader == null) return null;
+      final bridge = _ownedBridge ?? reader.bridge;
+      _ownedBridge ??= bridge;
+      _verificationEngine = VerificationEngine(bridge: bridge);
+      return _verificationEngine;
+    } catch (error) {
+      debugPrint('Infinit assistant: verification engine unavailable: $error');
+      return null;
+    }
+  }
+
+  ModelProvider? _buildLocalProvider() {
+    final factory = _modelProviderFactory;
+    if (factory != null) return factory();
+    final override = _modelProviderOverride;
+    if (override != null) return override;
+    if (!engineController.isLoaded) return null;
+    final loaded = engineController.loaded;
+    final engine = engineController.engineOrNull;
+    if (loaded == null || engine == null) return null;
+    final spec = loaded.spec ?? engineController.selectedSpec;
+    final overrides = loaded.overrides;
+    final info = loaded.info;
+    final template = resolveChatTemplateMode(
+      overrides.chatTemplateMode,
+      ggufChatTemplate: info?.hasChatTemplate == true
+          ? info!.chatTemplate
+          : '',
+      architecture: info?.architecture ?? '',
+    );
+    final thinkingMode = spec?.thinkingMode ?? kThinkingModeNone;
+    final thinkingEnabled =
+        overrides.enableThinking && thinkingMode != kThinkingModeNone;
+    final implicitThinking =
+        thinkingMode == kThinkingModeAlwaysThink ||
+        thinkingMode == kThinkingModeGemmaThought;
+    return LlamaModelProvider(
+      modelPath: loaded.path,
+      engine: engine,
+      params: LlmParams(
+        nCtx: engineController.effectiveContextWindow,
+        nThreads: engineController.effectiveThreads,
+      ),
+      templateMode: template,
+      wrapChatTemplate: true,
+      implicitThinking: implicitThinking,
+      enableThinking: thinkingEnabled,
+      thinkingMode: thinkingMode,
+      reuseLoadedEngine: true,
+    );
+  }
+
+  Future<void> send(
+    String rawText, {
+    Map<String, dynamic> context = const {},
+    Map<String, dynamic> options = const {},
+  }) async {
+    final text = rawText.trim();
+    if (text.isEmpty || _busy || _disposed) return;
+    await initialize();
+    if (_disposed) return;
+    _busy = true;
+    final sessionId = _sessionId ??= _newSessionId();
+    final requestId = _newMessageId('req');
+    if (_sessionTitle.isEmpty) _sessionTitle = _titleFor(text);
+    final user = AssistantChatMessage(
+      role: AssistantRole.user,
+      text: text,
+      sessionId: sessionId,
+      requestId: requestId,
+    );
+    final assistant = AssistantChatMessage(
+      role: AssistantRole.assistant,
+      text: '',
+      sessionId: sessionId,
+      requestId: requestId,
+      streaming: true,
+    );
+    final userId = _newMessageId('msg');
+    final assistantId = _newMessageId('msg');
+    _messageIds[user] = userId;
+    _messageIds[assistant] = assistantId;
+    _messages
+      ..add(user)
+      ..add(assistant);
+    if (!_disposed) notifyListeners();
+
+    if (_persistence != null && _privacy.storeHistoryEnabled) {
+      try {
+        await _persistence.saveTurnStart(
+          sessionId: sessionId,
+          title: _sessionTitle,
+          messageId: userId,
+          content: user.text,
+          createdAt: user.createdAt.toIso8601String(),
+          metadata: user.toMetadata(),
+        );
+      } catch (error) {
+        debugPrint('Infinit assistant: user message save failed: $error');
+      }
+    }
+
+    final retriever = await _ensureKnowledgeRetriever();
+    final reader = _ensureCoreReader();
+    final verifier = reader == null ? null : _ensureVerificationEngine();
+    final provider = _buildLocalProvider();
+    if (_disposed) return;
+    final orchestrator = RequestOrchestrator(
+      coreReader: reader,
+      verificationEngine: verifier,
+      knowledgeRetriever: retriever,
+      modelProvider: provider,
+      privacyGate: _gate,
+    );
+    _activeOrchestrator = orchestrator;
+    ConfidenceLabel? confidence;
+    try {
+      await for (final event in orchestrator.run(
+        AssistantRequest(
+          text: text,
+          requestId: requestId,
+          sessionId: sessionId,
+          locale: locale,
+          context: context,
+          options: {'offline': true, ...options},
+        ),
+      )) {
+        if (_disposed) break;
+        switch (event) {
+          case CoreCardEvent():
+            assistant.coreCard = event.card;
+            assistant.coreResult = event.read.rawResult;
+            notifyListeners();
+          case SourcesEvent():
+            assistant.citations = event.citations;
+            notifyListeners();
+          case ModelTextDeltaEvent():
+            assistant.text += event.delta;
+            notifyListeners();
+          case VerificationEvent():
+            assistant.verification = event.verification;
+            assistant.verificationMismatch = event.mismatch;
+            assistant.correctionText = event.correctedText;
+            if (event.mismatch &&
+                event.correctedText != null &&
+                event.correctedText!.trim().isNotEmpty) {
+              assistant.text = event.correctedText!;
+            }
+            notifyListeners();
+          case ConfidenceEvent():
+            confidence = event.decision.label;
+            assistant.confidence = confidence;
+            notifyListeners();
+          case OrchestratorResponseEvent():
+            final response = event.response;
+            assistant.status = response.status;
+            assistant.text = response.text;
+            assistant.coreCard ??= response.core;
+            assistant.verification = response.verification;
+            assistant.verificationMismatch =
+                response.verification?.status == VerificationStatus.mismatch ||
+                assistant.verificationMismatch;
+            assistant.confidence = confidence ?? assistant.confidence;
+            assistant.citations = response.citations;
+            assistant.warnings = response.warnings;
+            assistant.errorCode = _errorKeyFor(response);
+            assistant.requestId = response.requestId;
+            notifyListeners();
+          default:
+            break;
+        }
+      }
+    } catch (error) {
+      assistant.status = AssistantStatus.error;
+      assistant.errorCode = error is LlmException
+          ? error.code
+          : error is ModelProviderException
+          ? _errorKeyForCode(error.code)
+          : 'assistant.err.internal';
+      debugPrint('Infinit assistant: turn failed: $error');
+    } finally {
+      _activeOrchestrator = null;
+      assistant.status ??= AssistantStatus.error;
+      assistant.streaming = false;
+      if (!_disposed) notifyListeners();
+      if (_persistence != null && _privacy.storeHistoryEnabled) {
+        final verification = assistant.verification;
+        try {
+          await _persistence.saveTurnEnd(
+            sessionId: sessionId,
+            messageId: assistantId,
+            content: assistant.text,
+            createdAt: assistant.createdAt.toIso8601String(),
+            metadata: assistant.toMetadata(),
+            requestId: requestId,
+            verification: verification?.toJson(),
+            verificationStatusIndex: verification?.status.index,
+            evidenceComplete: verification?.isVerified,
+            confidenceLabelIndex: assistant.confidence?.index,
+          );
+        } catch (error) {
+          debugPrint('Infinit assistant: assistant message save failed: $error');
+        }
+      }
+      _busy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> cancel() async {
+    try {
+      await _activeOrchestrator?.cancel();
+    } catch (_) {}
+  }
+
+  static String? _errorKeyFor(AssistantResponse response) {
+    final error = response.error;
+    if (error == null) {
+      if (response.warnings.contains('CANCELLED')) {
+        return LlmException.cancelled;
+      }
+      return null;
+    }
+    if (error.code.toUpperCase() == AssistantErrorCode.modelUnavailable &&
+        response.status != AssistantStatus.error) {
+      return null;
+    }
+    return _errorKeyForCode(error.code);
+  }
+
+  static String? _errorKeyForCode(String code) {
+    switch (code.toUpperCase()) {
+      case AssistantErrorCode.cancelled:
+        return LlmException.cancelled;
+      case AssistantErrorCode.timeout:
+      case AssistantErrorCode.coreTimeout:
+        return LlmException.timeout;
+      case AssistantErrorCode.coreError:
+        return 'assistant.err.core_unavailable';
+      case AssistantErrorCode.modelUnavailable:
+        return 'assistant.warning.model_unavailable';
+      case AssistantErrorCode.internal:
+        return LlmException.internal;
+      case 'OUT_OF_MEMORY':
+        return LlmException.outOfMemory;
+      default:
+        return null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    unawaited(_activeOrchestrator?.cancel());
+    final bridge = _ownedBridge;
+    _ownedBridge = null;
+    if (bridge != null) unawaited(bridge.dispose().catchError((_) {}));
+    final store = _ownedKnowledgeStore;
+    _ownedKnowledgeStore = null;
+    if (store != null) {
+      try {
+        store.close();
+      } catch (_) {}
+    }
+    super.dispose();
+  }
+}

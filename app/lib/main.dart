@@ -15,6 +15,7 @@ import 'src/shared/i18n/l10n.dart';
 import 'src/shared/models/library.dart';
 import 'src/engine/native_engine.dart';
 import 'src/features/assistant/data/assistant_engine_controller.dart';
+import 'src/features/assistant/data/model_memory_lifecycle.dart';
 import 'src/features/assistant/data/model_downloader.dart';
 import 'src/features/assistant/pages/assistant_page.dart';
 import 'src/features/assistant/widgets/global_assistant_host.dart';
@@ -313,6 +314,7 @@ class HomeScreenState extends State<HomeScreen> {
   /// Live page reading published by ResultView and other shared widgets.
   final AssistantPageReading _pageReading = AssistantPageReading();
   late final AssistantEngineController _assistantController;
+  late final ModelMemoryLifecycle _assistantMemoryLifecycle;
   bool _assistantWasEnabled = false;
   NativeEngine? _engine;
   String? _engineError;
@@ -348,6 +350,14 @@ class HomeScreenState extends State<HomeScreen> {
       idleTimeout: const Duration(minutes: 5),
     );
     _configureAssistantController();
+    _assistantMemoryLifecycle = ModelMemoryLifecycle(
+      controller: _assistantController,
+    );
+    unawaited(
+      _assistantController.detectResourceProfile().then((profile) {
+        _assistantMemoryLifecycle.setProfile(profile);
+      }),
+    );
     unawaited(_assistantController.resolveSelection());
   }
 
@@ -720,6 +730,7 @@ class HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _assistantMemoryLifecycle.dispose();
     _assistantController.dispose();
     _desktopImport.stop();
     _notebookWorkspace.dispose();

@@ -273,6 +273,7 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
             coreSummary: summary,
             citations: citations,
             webHits: webResult?.hits ?? const [],
+            context: request.context,
           );
           await for (final token in provider.stream(
             prompt,

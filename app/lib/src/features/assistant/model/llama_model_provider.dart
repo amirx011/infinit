@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../catalog/model_catalog.dart';
 import '../data/ffi_llm_engine.dart';
 import '../data/llm_engine.dart';
 import '../harness/thinking_budget.dart';
@@ -18,6 +19,9 @@ class LlamaModelProvider implements ModelProvider {
     this.templateMode = kChatTemplateChatml,
     this.wrapChatTemplate = true,
     this.implicitThinking = false,
+    this.enableThinking = false,
+    this.thinkingMode = kThinkingModeNone,
+    this.reuseLoadedEngine = false,
     String? systemPrompt,
   }) : _engine = engine ?? FfiLlmEngine(),
        _systemPrompt = systemPrompt;
@@ -27,6 +31,13 @@ class LlamaModelProvider implements ModelProvider {
   final String templateMode;
   final bool wrapChatTemplate;
   final bool implicitThinking;
+  final bool enableThinking;
+  final String thinkingMode;
+
+  /// When true the shared [LlmEngine] is already resident in its worker
+  /// isolate (loaded by [AssistantEngineController]); initialization only
+  /// marks the provider ready and never reloads the GGUF.
+  final bool reuseLoadedEngine;
   final LlmEngine _engine;
   String? _systemPrompt;
   bool _initialized = false;
@@ -48,6 +59,11 @@ class LlamaModelProvider implements ModelProvider {
       );
     }
     if (_initialized) return;
+    if (reuseLoadedEngine) {
+      _initialized = true;
+      initializeCount++;
+      return;
+    }
     try {
       await _engine.loadModel(modelPath, params);
       _initialized = true;
@@ -108,10 +124,15 @@ class LlamaModelProvider implements ModelProvider {
     } on LlmException catch (error) {
       throw ModelProviderException('MODEL_UNAVAILABLE', error.message ?? error.code);
     }
+    final directive = AssistantPrompt.thinkingDirective(
+      enableThinking: enableThinking,
+      thinkingMode: thinkingMode,
+    );
     final userPrompt = wrapChatTemplate
         ? AssistantPrompt.formatUserTurn(
             userMessage: prompt,
             templateMode: templateMode,
+            thinkingDirective: directive,
           )
         : prompt;
     final stops = <String>[

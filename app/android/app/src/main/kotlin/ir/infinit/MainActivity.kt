@@ -1,9 +1,11 @@
 package ir.infinit
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -33,6 +35,7 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
     private val channelName = "ir.infinit/settings"
     private val importChannelName = "ir.infinit/model_import"
+    private val memoryChannelName = "ir.infinit/memory"
     private val importProgressChannelName = "ir.infinit/model_import/progress"
     private val prefsName = "infinit_settings"
     private val legacyNotebookKey = "notebook_store"
@@ -49,6 +52,7 @@ class MainActivity : FlutterActivity() {
     private val importExecutor = Executors.newSingleThreadExecutor()
     private var importEventSink: EventChannel.EventSink? = null
     private var pendingPickResult: MethodChannel.Result? = null
+    private var memoryChannel: MethodChannel? = null
 
     private val inkSamplesKey = "ink_samples"
     private val boardKey = "board_ink"
@@ -349,6 +353,41 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        memoryChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            memoryChannelName,
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    // Real ActivityManager memory, CPU count and Vulkan support
+                    // for the Dart ResourceProfile detector.  Values are in MiB.
+                    "memory_info" -> {
+                        try {
+                            val info = ActivityManager.MemoryInfo()
+                            val manager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                            manager.getMemoryInfo(info)
+                            val totalMb = (info.totalMem / (1024L * 1024L)).toInt()
+                            val availMb = (info.availMem / (1024L * 1024L)).toInt()
+                            val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+                            val vulkan = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                                packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL)
+                            result.success(
+                                hashMapOf(
+                                    "total_ram_mb" to totalMb,
+                                    "avail_ram_mb" to availMb,
+                                    "cpu_cores" to cores,
+                                    "vulkan" to vulkan,
+                                ),
+                            )
+                        } catch (error: Exception) {
+                            result.error("memory_info_failed", error.message ?: "memory info unavailable", null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+
         // The app owns the camera through Camera2; no system-camera intent.
         cameraPreview = CameraPreviewController(this, flutterEngine)
     }
@@ -523,7 +562,19 @@ class MainActivity : FlutterActivity() {
         cameraPreview?.onPermissionResult(requestCode, grantResults)
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        memoryChannel?.invokeMethod("onTrimMemory", level)
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        memoryChannel?.invokeMethod("onLowMemory", null)
+    }
+
     override fun onDestroy() {
+        memoryChannel = null
+
         cameraPreview?.dispose()
         cameraPreview = null
         pendingPickResult?.success(null)

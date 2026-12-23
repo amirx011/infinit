@@ -10,7 +10,8 @@ import '../data/assistant_engine_controller.dart';
 import '../data/gguf_inspector.dart';
 import '../data/llm_engine.dart';
 import '../data/model_downloader.dart';
-import '../orchestrator/tool_dispatcher.dart';
+import '../data/model_memory_lifecycle.dart';
+import '../knowledge/knowledge_retriever.dart';
 import '../pages/assistant_page.dart';
 
 /// Shell-level host that makes the assistant reachable from every page.
@@ -36,6 +37,7 @@ class GlobalAssistantHost extends StatefulWidget {
     this.hfHost,
     this.hfToken,
     this.notebookEnvProvider,
+    this.knowledgeRetrieverLoader,
     this.onActiveModelChanged,
     this.onHfHostChanged,
     this.onHfTokenChanged,
@@ -49,7 +51,7 @@ class GlobalAssistantHost extends StatefulWidget {
   final Map<String, dynamic> Function() contextProvider;
   final AssistantEngineController? controller;
   final LlmEngine? engine;
-  final MathCoreBridge? coreBridge;
+  final Object? coreBridge;
   final ModelStorage? storage;
   final List<ModelSpec> catalog;
   final String? activeModelId;
@@ -59,6 +61,7 @@ class GlobalAssistantHost extends StatefulWidget {
   final String? hfHost;
   final String? hfToken;
   final Map<String, dynamic> Function()? notebookEnvProvider;
+  final Future<KnowledgeRetriever?> Function()? knowledgeRetrieverLoader;
   final Future<void> Function(String? id)? onActiveModelChanged;
   final Future<void> Function(String host)? onHfHostChanged;
   final Future<void> Function(String token)? onHfTokenChanged;
@@ -74,6 +77,7 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
   bool _open = false;
   bool _instantiated = false;
   AssistantEngineController? _controller;
+  ModelMemoryLifecycle? _lifecycle;
   bool _ownsController = false;
 
   @override
@@ -94,6 +98,14 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
     _ownsController = widget.controller == null;
     _controller = controller;
     _configureController();
+    if (_ownsController) {
+      _lifecycle = ModelMemoryLifecycle(controller: controller);
+      unawaited(
+        controller.detectResourceProfile().then((profile) {
+          if (_controller == controller) _lifecycle?.setProfile(profile);
+        }),
+      );
+    }
     unawaited(controller.resolveSelection());
   }
 
@@ -113,6 +125,8 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
       final old = _controller;
+      _lifecycle?.dispose();
+      _lifecycle = null;
       if (_ownsController) old?.dispose();
       _bindController();
     } else {
@@ -140,6 +154,8 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
 
   @override
   void dispose() {
+    _lifecycle?.dispose();
+    _lifecycle = null;
     if (_ownsController) _controller?.dispose();
     _controller = null;
     super.dispose();
@@ -305,6 +321,7 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
                 hfHost: widget.hfHost,
                 hfToken: widget.hfToken,
                 notebookEnvProvider: widget.notebookEnvProvider,
+                knowledgeRetrieverLoader: widget.knowledgeRetrieverLoader,
                 contextProvider: widget.contextProvider,
                 onActiveModelChanged: widget.onActiveModelChanged,
                 onHfHostChanged: widget.onHfHostChanged,

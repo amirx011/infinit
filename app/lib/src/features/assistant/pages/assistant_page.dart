@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -7,17 +8,16 @@ import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../catalog/model_catalog.dart';
+import '../data/assistant_chat_controller.dart';
 import '../data/assistant_engine_controller.dart';
 import '../data/gguf_inspector.dart';
 import '../data/llm_engine.dart';
 import '../data/model_downloader.dart';
-import '../harness/assistant_harness.dart';
-import '../harness/tool_gatekeeper.dart';
-import '../orchestrator/math_orchestrator.dart';
-import '../orchestrator/tool_dispatcher.dart';
+import '../data/model_memory_lifecycle.dart';
+import '../knowledge/knowledge_retriever.dart';
+import '../model/model_provider.dart';
 import '../widgets/assistant_message_tile.dart';
 import 'model_manager_page.dart';
-import '../widgets/tool_trace_chip.dart';
 
 /// Context carried when a solved result asks the assistant for an explanation.
 class AssistantSeed {
@@ -47,8 +47,8 @@ class AssistantSeed {
   };
 }
 
-/// Local reasoning assistant: exact-core tools plus a guarded explanation
-/// stream, driven by [MathOrchestrator].
+/// Local reasoning assistant: the deterministic C++ core computes, verifies
+/// and cites first; a loaded local model only streams the explanation.
 class AssistantPage extends StatefulWidget {
   const AssistantPage({
     super.key,
@@ -74,6 +74,10 @@ class AssistantPage extends StatefulWidget {
     this.onHfHostChanged,
     this.onHfTokenChanged,
     this.autoIdleUnload = false,
+    this.chatController,
+    this.stateDirectory,
+    this.knowledgeRetrieverLoader,
+    this.modelProvider,
   });
 
   final L10n l10n;
@@ -84,7 +88,10 @@ class AssistantPage extends StatefulWidget {
 
   /// Injected runtime for tests; production creates an [FfiLlmEngine].
   final LlmEngine? engine;
-  final MathCoreBridge? coreBridge;
+
+  /// Retained for constructor compatibility; the deterministic orchestrator
+  /// talks to the C++ core through [CoreBridge], not a legacy tool dispatcher.
+  final Object? coreBridge;
   final ModelStorage? storage;
   final List<ModelSpec> catalog;
   final String? activeModelId;
@@ -96,9 +103,7 @@ class AssistantPage extends StatefulWidget {
   final Map<String, dynamic> notebookEnv;
   final Map<String, dynamic> Function()? notebookEnvProvider;
 
-  /// Lightweight description of the page the reader is currently on.  It is
-  /// attached to the turn only when non-empty so the assistant can answer in
-  /// the context of that page.
+  /// Lightweight description of the page the reader is currently on.
   final Map<String, dynamic> Function()? contextProvider;
   final AssistantSeed? seed;
   final int maxSteps;
@@ -113,19 +118,23 @@ class AssistantPage extends StatefulWidget {
   /// When true a finished turn arms the controller's idle unload timer.
   final bool autoIdleUnload;
 
+  /// Optional injected conversation controller (tests / embedding).
+  final AssistantChatController? chatController;
+  final Directory? stateDirectory;
+  final Future<KnowledgeRetriever?> Function()? knowledgeRetrieverLoader;
+  final ModelProvider? modelProvider;
+
   @override
   State<AssistantPage> createState() => _AssistantPageState();
 }
 
 class _AssistantPageState extends State<AssistantPage> {
   final _input = TextEditingController();
-  final _messages = <AssistantChatMessage>[];
   AssistantEngineController? _controller;
+  AssistantChatController? _chat;
+  ModelMemoryLifecycle? _lifecycle;
   bool _ownsController = false;
-  Object? _loadedSnapshot;
-  MathOrchestrator? _orchestrator;
-  AssistantHarness? _harness;
-  bool _sending = false;
+  bool _ownsChat = false;
   bool _seedDispatched = false;
   String? _activeModelId;
 
@@ -135,6 +144,12 @@ class _AssistantPageState extends State<AssistantPage> {
   void initState() {
     super.initState();
     _activeModelId = widget.activeModelId;
+    _bindController();
+    unawaited(_detectProfile());
+    unawaited(_initializeSelection());
+  }
+
+  void _bindController() {
     final controller =
         widget.controller ??
         AssistantEngineController(
@@ -147,8 +162,40 @@ class _AssistantPageState extends State<AssistantPage> {
     _controller = controller;
     controller.addListener(_onControllerChanged);
     _configureController();
-    _syncOrchestrator();
-    unawaited(_initializeSelection());
+    if (_ownsController) {
+      _lifecycle = ModelMemoryLifecycle(controller: controller);
+    }
+    _bindChat();
+  }
+
+  void _bindChat() {
+    final controller = _controller!;
+    final provided = widget.chatController;
+    if (provided != null) {
+      _chat = provided;
+      _ownsChat = false;
+    } else {
+      final stateDir =
+          widget.stateDirectory ?? widget.storage?.root.parent;
+      _chat = AssistantChatController(
+        engineController: controller,
+        stateDirectory: stateDir,
+        knowledgeDirectory: stateDir == null
+            ? null
+            : Directory('${stateDir.path}${Platform.pathSeparator}knowledge'),
+        knowledgeRetrieverLoader: widget.knowledgeRetrieverLoader,
+        modelProvider: widget.modelProvider,
+        locale: _l.code,
+      );
+      _ownsChat = true;
+    }
+    _chat!.addListener(_onChatChanged);
+  }
+
+  void _stopChat() {
+    _chat?.removeListener(_onChatChanged);
+    if (_ownsChat) _chat?.dispose();
+    _chat = null;
   }
 
   void _configureController() {
@@ -162,42 +209,40 @@ class _AssistantPageState extends State<AssistantPage> {
     );
   }
 
+  Future<void> _detectProfile() async {
+    final controller = _controller;
+    if (controller == null) return;
+    final profile = await controller.detectResourceProfile();
+    if (!mounted || controller != _controller) return;
+    _lifecycle?.setProfile(profile);
+  }
+
   Future<void> _initializeSelection() async {
     final controller = _controller;
     if (controller == null) return;
     await controller.resolveSelection();
     if (!mounted || controller != _controller) return;
-    setState(_syncOrchestrator);
     _scheduleSeedIfReady();
   }
 
   @override
   void didUpdateWidget(covariant AssistantPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.chatController != widget.chatController) {
+      _stopChat();
+      _lifecycle?.dispose();
+      _lifecycle = null;
       _controller?.removeListener(_onControllerChanged);
       if (_ownsController) _controller?.dispose();
       _activeModelId = widget.activeModelId;
-      final controller =
-          widget.controller ??
-          AssistantEngineController(
-            engine: widget.engine,
-            storage: widget.storage,
-            catalog: widget.catalog,
-            ggufInspector: widget.ggufInspector,
-          );
-      _ownsController = widget.controller == null;
-      _controller = controller;
-      controller.addListener(_onControllerChanged);
-      _configureController();
-      _loadedSnapshot = null;
-      _syncOrchestrator();
+      _bindController();
+      unawaited(_detectProfile());
       unawaited(_initializeSelection());
       return;
     }
     _configureController();
-    final modelChanged = oldWidget.activeModelId != widget.activeModelId;
-    if (modelChanged) {
+    if (oldWidget.activeModelId != widget.activeModelId) {
       _activeModelId = widget.activeModelId;
       final wasLoaded = _controller!.isLoaded;
       unawaited(_refreshSelection(reloadIfLoaded: wasLoaded));
@@ -210,62 +255,34 @@ class _AssistantPageState extends State<AssistantPage> {
 
   void _onControllerChanged() {
     if (!mounted) return;
-    setState(_syncOrchestrator);
+    setState(() {});
     _scheduleSeedIfReady();
   }
 
-  void _syncOrchestrator() {
-    final controller = _controller;
-    if (controller == null) return;
-    if (!controller.isLoaded) {
-      if (_loadedSnapshot != null) {
-        _loadedSnapshot = null;
-        _orchestrator = null;
-        _harness = null;
-        _sending = false;
-      }
-      return;
-    }
-    final loaded = controller.loaded;
-    if (loaded == null || identical(_loadedSnapshot, loaded)) return;
-    _loadedSnapshot = loaded;
-    final engine = controller.engine;
-    final overrides = loaded.overrides;
-    final info = loaded.info;
-    final spec = loaded.spec;
-    _orchestrator = MathOrchestrator(
-      engine: engine,
-      dispatcher: ToolDispatcher(
-        bridge: widget.coreBridge ?? NativeMathCoreBridge(),
-      ),
-      maxSteps: widget.maxSteps,
-      enableToolCalling: overrides.enableToolCalling,
-      enableThinking: overrides.enableThinking,
-      thinkingMode: spec?.thinkingMode ?? kThinkingModeNone,
-      chatTemplateMode: overrides.chatTemplateMode,
-      ggufChatTemplate: info?.hasChatTemplate == true ? info!.chatTemplate : '',
-      architecture: info?.architecture ?? '',
-      gatekeeper: ToolGatekeeper(),
-    );
-    _harness = AssistantHarness(orchestrator: _orchestrator!);
+  void _onChatChanged() {
+    if (!mounted) return;
+    setState(() {});
   }
 
   void _scheduleSeedIfReady() {
     final seed = widget.seed;
     final controller = _controller;
+    final chat = _chat;
     if (seed == null ||
         _seedDispatched ||
-        _sending ||
+        chat == null ||
+        chat.busy ||
         controller == null ||
-        !controller.isLoaded ||
-        _harness == null) {
+        !controller.isLoaded) {
       return;
     }
     _seedDispatched = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _sending) return;
-      if (!_controller!.isLoaded || _harness == null) return;
-      unawaited(_runTurn(_seedPrompt(seed), explicitCompute: true));
+      if (!mounted || chat.busy) return;
+      if (!_controller!.isLoaded) return;
+      unawaited(
+        _sendText(_seedPrompt(seed), explicitContext: _seedContext(seed)),
+      );
     });
   }
 
@@ -276,10 +293,10 @@ class _AssistantPageState extends State<AssistantPage> {
     await controller.resolveSelection();
     if (!mounted || controller != _controller) return;
     if (reloadIfLoaded && controller.isLoaded) {
-      await controller.loadActiveModel();
-      return;
+      await _loadModel();
+    } else if (mounted) {
+      setState(() {});
     }
-    setState(_syncOrchestrator);
   }
 
   String _seedPrompt(AssistantSeed seed) {
@@ -295,6 +312,11 @@ class _AssistantPageState extends State<AssistantPage> {
       }
     }
     return buffer.toString().trim();
+  }
+
+  Map<String, dynamic>? _seedContext(AssistantSeed seed) {
+    final out = seed.toContext();
+    return out.isEmpty ? null : out;
   }
 
   Map<String, dynamic> _activeEnv() {
@@ -325,129 +347,88 @@ class _AssistantPageState extends State<AssistantPage> {
     return out;
   }
 
-  Future<void> _send() => _runTurn(_input.text);
+  Map<String, dynamic> _turnContext({Map<String, dynamic>? explicitContext}) {
+    final context = <String, dynamic>{};
+    final explicit = explicitContext ?? _explicitSeedContext();
+    if (explicit != null) context.addAll(explicit);
+    final page = widget.contextProvider?.call();
+    if (page != null && page.isNotEmpty) context.addAll(page);
+    final env = _activeEnv();
+    if (env.isNotEmpty) context['notebook_env'] = env;
+    return context;
+  }
 
-  /// Explicit context comes only from a ResultView seed (or another explicit
-  /// caller).  Page/route metadata is passive and routed separately so it
-  /// cannot force contextualExplain.
-  Map<String, dynamic>? _explicitContext() {
+  Map<String, dynamic>? _explicitSeedContext() {
     final seed = widget.seed;
     if (seed == null) return null;
     final out = seed.toContext();
     return out.isEmpty ? null : out;
   }
 
-  Map<String, dynamic>? _pageMetadata() {
-    final page = widget.contextProvider?.call();
-    if (page == null || page.isEmpty) return null;
-    return Map<String, dynamic>.from(page);
+  Future<void> _send() async {
+    final text = _input.text.trim();
+    if (text.isEmpty) return;
+    _input.clear();
+    await _sendText(text);
   }
 
-  Future<void> _runTurn(String rawText, {bool explicitCompute = false}) async {
-    final text = rawText.trim();
-    final harness = _harness;
-    if (text.isEmpty || _sending || harness == null) return;
-    final user = AssistantChatMessage(role: AssistantRole.user, text: text);
-    final assistant = AssistantChatMessage(
-      role: AssistantRole.assistant,
-      text: '',
-    );
-    setState(() {
-      _messages
-        ..add(user)
-        ..add(assistant);
-      _sending = true;
-    });
-    _input.clear();
+  Future<void> _sendText(
+    String text, {
+    Map<String, dynamic>? explicitContext,
+  }) async {
+    final chat = _chat;
+    if (chat == null || chat.busy || text.trim().isEmpty) return;
     try {
-      await for (final event in harness.runTurn(
-        userMessage: text,
-        notebookEnv: _activeEnv(),
-        activeWorkbenchContext: _explicitContext(),
-        pageMetadata: _pageMetadata(),
-        explicitCompute: explicitCompute,
-      )) {
-        if (!mounted) return;
-        switch (event) {
-          case TokenDeltaEvent():
-            setState(() => assistant.text += event.text);
-          case ThoughtDeltaEvent():
-            setState(() => assistant.thought += event.text);
-          case ToolStartedEvent():
-            setState(() {
-              assistant.traces = [
-                ...assistant.traces,
-                AssistantToolTrace(tool: event.tool, args: event.args),
-              ];
-            });
-          case ToolResultEvent():
-            final result = event.coreResult;
-            final status = _traceStatusFor(result);
-            setState(() {
-              final traces = List<AssistantToolTrace>.of(assistant.traces);
-              final index = traces.lastIndexWhere(
-                (trace) =>
-                    trace.tool == event.tool &&
-                    trace.status == AssistantTraceStatus.running,
-              );
-              final trace = AssistantToolTrace(
-                tool: event.tool,
-                args: index >= 0 ? traces[index].args : const {},
-                status: status,
-                coreResult: result,
-              );
-              if (index >= 0) {
-                traces[index] = trace;
-              } else {
-                traces.add(trace);
-              }
-              assistant.traces = traces;
-            });
-          case ErrorEvent():
-            setState(() {
-              assistant.errorCode = event.code;
-              _sending = false;
-            });
-          case DoneEvent():
-            setState(() => _sending = false);
-        }
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          assistant.errorCode = error is LlmException
-              ? error.code
-              : 'assistant.err.internal';
-        });
-      }
+      await chat.send(text, context: _turnContext(explicitContext: explicitContext));
     } finally {
-      if (mounted) setState(() => _sending = false);
       if (widget.autoIdleUnload) _controller?.scheduleIdleUnload();
     }
   }
 
-  static AssistantTraceStatus _traceStatusFor(Map<String, dynamic> result) {
-    bool nonEmpty(Object? value) =>
-        value != null && value.toString().trim().isNotEmpty;
-    if (result['ok'] == false) return AssistantTraceStatus.failed;
-    if (result['closed_form'] == false) return AssistantTraceStatus.warning;
-    if (nonEmpty(result['error']) ||
-        nonEmpty(result['error_code']) ||
-        nonEmpty(result['diagnostic_code'])) {
-      return AssistantTraceStatus.warning;
-    }
-    return AssistantTraceStatus.done;
+  Future<void> _cancel() async {
+    await _chat?.cancel();
   }
 
-  Future<void> _cancel() async {
-    final harness = _harness;
-    if (harness == null) return;
-    await harness.cancel();
-    if (mounted) setState(() => _sending = false);
+  Future<void> _loadModel() async {
+    final controller = _controller;
+    if (controller == null) return;
+    await controller.loadActiveModel();
+    if (!mounted || controller != _controller) return;
+    if (!controller.loadConfirmationRequired) return;
+    final profile = controller.resourceProfile;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(_l.t('assistant.models.ram_warning_title')),
+        content: Text(
+          _l.t('assistant.models.ram_warning_message', {
+            'required': '${controller.selectedMinRamMb}',
+            'available': '${profile.availableRamMb}',
+          }),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(_l.t('assistant.models.cancel')),
+          ),
+          FilledButton(
+            key: const ValueKey('assistant-confirm-load'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(_l.t('assistant.models.continue_anyway')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || controller != _controller) return;
+    if (confirmed == true) {
+      await controller.loadActiveModel(confirm: true);
+    } else {
+      controller.clearLoadConfirmation();
+    }
   }
 
   Future<void> _unload() async {
-    if (_sending) await _cancel();
+    if (_chat?.busy ?? false) await _cancel();
     await _controller?.unloadModel();
   }
 
@@ -473,20 +454,16 @@ class _AssistantPageState extends State<AssistantPage> {
       onHfTokenChanged: widget.onHfTokenChanged,
     );
     if (!mounted || controller != _controller) return;
-    // Refresh the selected metadata/overrides without reloading a model that
-    // is already resident in memory.
     await controller.resolveSelection();
-    if (!mounted || controller != _controller) return;
-    setState(_syncOrchestrator);
   }
 
   @override
   void dispose() {
+    _stopChat();
+    _lifecycle?.dispose();
     _controller?.removeListener(_onControllerChanged);
     if (_ownsController) _controller?.dispose();
     _controller = null;
-    _orchestrator = null;
-    _harness = null;
     _input.dispose();
     super.dispose();
   }
@@ -545,7 +522,7 @@ class _AssistantPageState extends State<AssistantPage> {
             children: [
               FilledButton.icon(
                 key: const ValueKey('assistant-retry-load'),
-                onPressed: () => unawaited(controller.loadActiveModel()),
+                onPressed: _loadModel,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: Text(_l.t('assistant.retry')),
               ),
@@ -601,7 +578,7 @@ class _AssistantPageState extends State<AssistantPage> {
           actions: [
             FilledButton.icon(
               key: const ValueKey('assistant-load-model'),
-              onPressed: () => unawaited(controller.loadActiveModel()),
+              onPressed: _loadModel,
               icon: const Icon(Icons.play_arrow_rounded, size: 18),
               label: Text(_l.t('assistant.load_model')),
             ),
@@ -616,6 +593,8 @@ class _AssistantPageState extends State<AssistantPage> {
         controller.loadedSpec?.name ??
         loaded?.modelId ??
         controller.selectedName;
+    final messages = _chat?.messages ?? const <AssistantChatMessage>[];
+    final busy = _chat?.busy ?? false;
     return [
       Wrap(
         spacing: OdeSpace.sm,
@@ -642,7 +621,7 @@ class _AssistantPageState extends State<AssistantPage> {
         ),
       ],
       const SizedBox(height: OdeSpace.lg),
-      if (_messages.isEmpty)
+      if (messages.isEmpty)
         EmptyState(
           icon: Icons.psychology_alt_rounded,
           title: _l.t('assistant.empty_title'),
@@ -652,11 +631,11 @@ class _AssistantPageState extends State<AssistantPage> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < _messages.length; i++) ...[
+            for (var i = 0; i < messages.length; i++) ...[
               AssistantMessageTile(
-                message: _messages[i],
+                message: messages[i],
                 l10n: _l,
-                streaming: _sending && i == _messages.length - 1,
+                streaming: busy && i == messages.length - 1,
               ),
               const SizedBox(height: OdeSpace.md),
             ],
@@ -673,11 +652,11 @@ class _AssistantPageState extends State<AssistantPage> {
             TextField(
               key: const ValueKey('assistant-input'),
               controller: _input,
-              enabled: !_sending,
+              enabled: !busy,
               minLines: 1,
               maxLines: 4,
               textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _sending ? null : _send(),
+              onSubmitted: (_) => busy ? null : unawaited(_send()),
               decoration: InputDecoration(
                 hintText: _l.t('assistant.input_hint'),
                 border: InputBorder.none,
@@ -689,14 +668,14 @@ class _AssistantPageState extends State<AssistantPage> {
               children: [
                 Expanded(
                   child: Text(
-                    _sending
+                    busy
                         ? _l.t('assistant.thinking')
                         : _l.t('assistant.exact_core_note'),
                     style: theme.bodySmall,
                   ),
                 ),
                 const SizedBox(width: OdeSpace.sm),
-                if (_sending)
+                if (busy)
                   FilledButton.tonalIcon(
                     key: const ValueKey('assistant-cancel'),
                     onPressed: _cancel,

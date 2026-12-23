@@ -7,7 +7,6 @@ import 'package:infinit/main.dart';
 import 'package:infinit/src/features/assistant/catalog/model_catalog.dart';
 import 'package:infinit/src/features/assistant/data/mock_llm_engine.dart';
 import 'package:infinit/src/features/assistant/data/model_downloader.dart';
-import 'package:infinit/src/features/assistant/orchestrator/tool_dispatcher.dart';
 import 'package:infinit/src/features/assistant/pages/assistant_page.dart';
 import 'package:infinit/src/features/assistant/pages/model_manager_page.dart';
 import 'package:infinit/src/features/assistant/widgets/global_assistant_host.dart';
@@ -18,58 +17,6 @@ import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/shared/models/models.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
 import 'package:infinit/src/shared/widgets/widgets.dart';
-
-class _FakeBridge implements MathCoreBridge {
-  final List<String> expressions = [];
-
-  @override
-  Future<Map<String, dynamic>> evaluateExpression({
-    required String expression,
-    required String action,
-    String variable = 'x',
-    String mode = 'strict_exact',
-    Map<String, dynamic>? env,
-  }) async {
-    expressions.add(expression);
-    return const {'ok': true, 'closed_form': true, 'value': '4'};
-  }
-
-  @override
-  Future<Map<String, dynamic>> solveRequest(
-    Map<String, dynamic> request,
-  ) async {
-    return const {'ok': true, 'closed_form': true};
-  }
-
-  @override
-  Future<void> dispose() async {}
-}
-
-class _TrackingEngine extends MockLlmEngine {
-  _TrackingEngine();
-
-  int calls = 0;
-
-  @override
-  Stream<String> generate({
-    required String promptDelta,
-    String? grammarGbnf,
-    List<String> stopSequences = const [],
-  }) {
-    calls++;
-    if (grammarGbnf != null) {
-      if (calls == 1) {
-        return Stream<String>.fromIterable(const [
-          '<tool_call>{"tool":"calc_eval","args":{"expr":"2+2"}}</tool_call>',
-        ]);
-      }
-      return Stream<String>.fromIterable(const ['<answer>']);
-    }
-    return Stream<String>.fromIterable(const [
-      'The exact core evaluated 2 + 2 = 4.',
-    ]);
-  }
-}
 
 Future<void> _pumpUntil(
   WidgetTester tester,
@@ -128,7 +75,10 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpUntil(
+      tester,
+      () => find.text('No math model installed').evaluate().isNotEmpty,
+    );
     expect(find.text('No math model installed'), findsOneWidget);
     expect(
       find.text(
@@ -143,12 +93,13 @@ void main() {
   });
 
   testWidgets(
-    'runs a seeded explain turn through a tool and streams the answer',
+    'runs a seeded explain turn through the deterministic orchestrator',
     (tester) async {
       storage.root.createSync(recursive: true);
       storage.modelFile(spec.id).writeAsBytesSync(const [1, 2, 3, 4]);
-      final bridge = _FakeBridge();
-      final engine = _TrackingEngine();
+      final engine = MockLlmEngine(
+        responder: (_, _, _) => const ['The seeded explanation.'],
+      );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -161,10 +112,10 @@ void main() {
                 storage: storage,
                 engine: engine,
                 activeModelId: spec.id,
-                coreBridge: bridge,
+                knowledgeRetrieverLoader: () async => null,
                 seed: const AssistantSeed(
                   problem: '2+2',
-                  steps: ['Add the two numbers'],
+                  steps: ['Combine the two numbers'],
                   result: '4',
                   workbench: 'calc',
                 ),
@@ -185,50 +136,55 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('assistant-load-model')));
       await tester.pump();
 
-      String conversation = '';
-      for (var i = 0; i < 60; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-        final texts = tester
-            .widgetList<Text>(find.byType(Text))
-            .map((text) => text.data ?? '')
-            .join('\n');
-        conversation = texts;
-        if (texts.contains('The exact core evaluated') &&
-            !texts.contains('Working with the exact core...')) {
-          break;
-        }
-      }
-      await tester.pump();
+      await _pumpUntil(
+        tester,
+        () => find.textContaining('The seeded explanation.').evaluate().isNotEmpty,
+        tries: 200,
+      );
 
-      expect(conversation, contains('Explain the exact solution below'));
-      expect(conversation, contains('Problem: 2+2'));
-      expect(conversation, contains('Add the two numbers'));
-      expect(conversation, contains('Exact result: 4'));
+      final prompt = engine.generateCalls.last['prompt'] as String;
+      expect(prompt, contains('Explain the exact solution below'));
+      expect(prompt, contains('2+2'));
+      expect(prompt, contains('Combine the two numbers'));
+      expect(prompt, contains('Exact result: 4'));
+      expect(engine.generateCalls.last['grammar'], isNull);
       expect(
-        find.textContaining('The exact core evaluated 2 + 2 = 4.'),
+        find.textContaining('The seeded explanation.'),
         findsOneWidget,
       );
-      expect(
-        find.textContaining('Exact calculator · Verified'),
-        findsOneWidget,
+      expect(find.byKey(const ValueKey('assistant-core-card')), findsNothing);
+      await _pumpUntil(
+        tester,
+        () => find.byKey(const ValueKey('assistant-send')).evaluate().isNotEmpty,
+        tries: 200,
       );
-      expect(bridge.expressions, ['2+2']);
-      expect(engine.calls, 3);
 
       // The composer accepts a follow-up turn on the same session.
+      await tester.ensureVisible(find.byKey(const ValueKey('assistant-input')));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('assistant-input')),
         'What is 2+2?',
       );
+      await tester.ensureVisible(find.byKey(const ValueKey('assistant-send')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('assistant-send')));
+      await _pumpUntil(
+        tester,
+        () => engine.generateCalls.length >= 2,
+        tries: 200,
+      );
+      expect(engine.generateCalls.length, greaterThanOrEqualTo(2));
+      expect(engine.resetCount, greaterThanOrEqualTo(2));
+      await _pumpUntil(
+        tester,
+        () => find.byKey(const ValueKey('assistant-send')).evaluate().isNotEmpty,
+        tries: 200,
+      );
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 80)),
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pump();
-      expect(engine.resetCount, greaterThanOrEqualTo(2));
     },
   );
 
@@ -248,6 +204,7 @@ void main() {
               storage: storage,
               engine: engine,
               activeModelId: spec.id,
+              knowledgeRetrieverLoader: () async => null,
               contextProvider: () => const {
                 'title': 'Derivatives',
                 'page_id': 4,
@@ -270,12 +227,16 @@ void main() {
       tester,
       () => find.byKey(const ValueKey('assistant-input')).evaluate().isNotEmpty,
     );
+    await tester.ensureVisible(find.byKey(const ValueKey('assistant-input')));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('assistant-input')),
       'Explain why this step works',
     );
+    await tester.ensureVisible(find.byKey(const ValueKey('assistant-send')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('assistant-send')));
-    await _pumpUntil(tester, () => engine.generateCalls.isNotEmpty);
+    await _pumpUntil(tester, () => engine.generateCalls.isNotEmpty, tries: 300);
     expect(engine.generateCalls, isNotEmpty);
     final prompt = engine.generateCalls.last['prompt'] as String;
     expect(prompt, contains('[workbench_context]'));
@@ -301,6 +262,7 @@ void main() {
             catalog: [spec],
             engine: engine,
             activeModelId: spec.id,
+            knowledgeRetrieverLoader: () async => null,
             child: const Center(child: Text('Some page')),
           ),
         ),
@@ -337,7 +299,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('assistant-send')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('assistant-send')));
-    await _pumpUntil(tester, () => engine.generateCalls.isNotEmpty);
+    await _pumpUntil(tester, () => engine.generateCalls.isNotEmpty, tries: 300);
     expect(engine.generateCalls, isNotEmpty);
     final prompt = engine.generateCalls.last['prompt'] as String;
     expect(prompt, contains('"title": "Derivatives"'));

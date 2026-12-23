@@ -1,11 +1,40 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'knowledge_manifest.dart';
+
+/// Runs on a worker isolate: verifies the bundled index checksum and atomically
+/// stages the read-only SQLite file without blocking the UI isolate.
+Future<void> _stageKnowledgeFiles(Map<String, dynamic> payload) async {
+  final bytes = payload['bytes'] as Uint8List;
+  final expected = payload['sha256'] as String;
+  final digest = sha256.convert(bytes).toString();
+  if (digest != expected) {
+    throw StateError('sha256_mismatch: bundled knowledge index checksum '
+        'mismatch');
+  }
+  final dbFile = File(payload['db_path'] as String);
+  await dbFile.parent.create(recursive: true);
+  final temp = File('${dbFile.path}.tmp');
+  try {
+    await temp.writeAsBytes(bytes, flush: true);
+    if (await dbFile.exists()) await dbFile.delete();
+    await temp.rename(dbFile.path);
+    await File(payload['stamp_path'] as String)
+        .writeAsString(payload['stamp'] as String, flush: true);
+  } finally {
+    if (await temp.exists()) {
+      try {
+        await temp.delete();
+      } catch (_) {}
+    }
+  }
+}
 
 /// One preserved row of the bundled offline documentation index.
 class StoredChunk {
@@ -111,18 +140,24 @@ class SqliteFtsStore {
 
     if (needsCopy) {
       final bytes = await _loadSqliteBytes(assets, manifest);
-      final temp = File('${dbFile.path}.tmp');
       try {
-        await temp.writeAsBytes(bytes, flush: true);
-        if (await dbFile.exists()) await dbFile.delete();
-        await temp.rename(dbFile.path);
-        await stampFile.writeAsString(manifest.stamp, flush: true);
-      } finally {
-        if (await temp.exists()) {
-          try {
-            await temp.delete();
-          } catch (_) {}
+        await Isolate.run(
+          () => _stageKnowledgeFiles({
+            'bytes': bytes,
+            'sha256': manifest.sha256,
+            'stamp': manifest.stamp,
+            'db_path': dbFile.path,
+            'stamp_path': stampFile.path,
+          }),
+        );
+      } catch (error) {
+        if ('$error'.contains('sha256_mismatch')) {
+          throw const KnowledgeIndexException(
+            'sha256_mismatch',
+            'bundled knowledge index checksum mismatch',
+          );
         }
+        rethrow;
       }
       try {
         assets.evict(KnowledgeManifest.sqliteAssetPath);
@@ -200,13 +235,6 @@ class SqliteFtsStore {
       data.offsetInBytes,
       data.lengthInBytes,
     );
-    final digest = sha256.convert(bytes).toString();
-    if (digest != manifest.sha256) {
-      throw KnowledgeIndexException(
-        'sha256_mismatch',
-        'bundled knowledge index checksum mismatch',
-      );
-    }
     return bytes;
   }
 

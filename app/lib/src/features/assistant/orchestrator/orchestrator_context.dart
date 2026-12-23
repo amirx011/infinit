@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../contracts/source_citation.dart';
 import '../contracts/verification_result.dart';
 import '../guards/prompt_injection_sanitizer.dart';
@@ -104,10 +106,18 @@ the supplied titles when useful. Never request tools, files or internal code.
     String? coreSummary,
     List<SourceCitation> citations = const [],
     List<WebSearchHit> webHits = const [],
+    Map<String, dynamic> context = const {},
   }) {
     final buffer = StringBuffer()
       ..writeln('User question:')
       ..writeln(question.trim());
+    if (context.isNotEmpty) {
+      final encoded = const JsonEncoder.withIndent('  ').convert(context);
+      buffer
+        ..writeln()
+        ..writeln('[workbench_context]')
+        ..writeln(_sanitizer.sanitizeForPrompt(encoded));
+    }
     if (coreSummary != null && coreSummary.trim().isNotEmpty) {
       buffer
         ..writeln()

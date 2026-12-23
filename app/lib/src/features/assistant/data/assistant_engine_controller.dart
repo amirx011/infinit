@@ -9,6 +9,7 @@ import 'gguf_inspector.dart';
 import 'llm_engine.dart';
 import 'model_downloader.dart';
 import 'model_registry.dart';
+import 'resource_profile.dart';
 
 /// Explicit lifecycle of the shared local LLM runtime.
 enum AssistantEngineState { unloaded, loading, loaded, error }
@@ -44,12 +45,14 @@ class AssistantEngineController extends ChangeNotifier {
     ModelStorage? storage,
     List<ModelSpec> catalog = kModelCatalog,
     GgufInspector? ggufInspector,
+    ResourceProfileDetector? profileDetector,
     this.idleTimeout = const Duration(minutes: 5),
   }) : _engine = engine,
        _ownsEngine = engine == null,
        _storage = storage,
        _catalog = catalog,
-       _ggufInspector = ggufInspector;
+       _ggufInspector = ggufInspector,
+       _profileDetector = profileDetector ?? const ResourceProfileDetector();
 
   final bool _ownsEngine;
 
@@ -62,9 +65,14 @@ class AssistantEngineController extends ChangeNotifier {
   ModelStorage? _storage;
   List<ModelSpec> _catalog;
   GgufInspector? _ggufInspector;
+  final ResourceProfileDetector _profileDetector;
   String? _activeModelId;
   int _llmThreads = 0;
   int _llmMaxCtx = 4096;
+  ResourceProfile _resourceProfile = ResourceProfile.unknown;
+  bool _profileDetected = false;
+  ModelLoadDecision? _lastLoadDecision;
+  bool _loadConfirmationRequired = false;
 
   AssistantEngineState _state = AssistantEngineState.unloaded;
   String? _errorCode;
@@ -99,6 +107,14 @@ class AssistantEngineController extends ChangeNotifier {
   ModelOverrides get loadedOverrides =>
       _loaded?.overrides ?? const ModelOverrides();
   GgufInfo? get loadedInfo => _loaded?.info;
+
+  ResourceProfile get resourceProfile => _resourceProfile;
+  bool get profileDetected => _profileDetected;
+  ModelLoadDecision? get lastLoadDecision => _lastLoadDecision;
+  bool get loadConfirmationRequired => _loadConfirmationRequired;
+
+  int get effectiveThreads => _resourceProfile.resolveThreads(_llmThreads);
+  int get effectiveContextWindow => _resourceProfile.clampContext(_llmMaxCtx);
 
   LlmEngine? get engineOrNull => _engine;
   LlmEngine get engine => _engine ??= FfiLlmEngine();
@@ -138,6 +154,7 @@ class AssistantEngineController extends ChangeNotifier {
     GgufInspector? ggufInspector,
     int llmThreads = 0,
     int llmMaxCtx = 4096,
+    ResourceProfile? resourceProfile,
   }) {
     _activeModelId = activeModelId == null || activeModelId.isEmpty
         ? null
@@ -147,6 +164,56 @@ class AssistantEngineController extends ChangeNotifier {
     if (ggufInspector != null) _ggufInspector = ggufInspector;
     _llmThreads = llmThreads;
     _llmMaxCtx = llmMaxCtx;
+    if (resourceProfile != null) {
+      _resourceProfile = resourceProfile;
+      _profileDetected = true;
+    }
+  }
+
+  /// Clears a pending low-memory load confirmation after the user cancels it.
+  void clearLoadConfirmation() {
+    if (_disposed || !_loadConfirmationRequired) return;
+    _loadConfirmationRequired = false;
+    _inspectionWarning = null;
+    notifyListeners();
+  }
+
+  /// Applies an already resolved resource profile (used by tests and after
+  /// asynchronous detection).
+  void setResourceProfile(ResourceProfile profile) {
+    if (_disposed) return;
+    _resourceProfile = profile;
+    _profileDetected = true;
+    _lastLoadDecision = profile.evaluateLoad(
+      requiredRamMb: selectedMinRamMb,
+      fileSizeBytes: selectedSizeBytes,
+    );
+    notifyListeners();
+  }
+
+  /// Detects the real device memory/CPU budget: `/proc/meminfo` on Linux,
+  /// Android's native memory channel or device caps.  Runs asynchronously and
+  /// never loads a model by itself.
+  Future<ResourceProfile> detectResourceProfile({
+    ResourceProfileDetector? detector,
+    LlmEngine? engine,
+  }) async {
+    final activeDetector = detector ?? _profileDetector;
+    try {
+      final profile = await activeDetector.detect(engine: engine ?? _engine);
+      if (_disposed) return profile;
+      _resourceProfile = profile;
+      _profileDetected = true;
+      _lastLoadDecision = profile.evaluateLoad(
+        requiredRamMb: selectedMinRamMb,
+        fileSizeBytes: selectedSizeBytes,
+      );
+      notifyListeners();
+      return profile;
+    } catch (error) {
+      debugPrint('Infinit assistant: resource profile detection failed: $error');
+      return _resourceProfile;
+    }
   }
 
   /// Resolves the explicitly selected model from settings/registry without
@@ -261,10 +328,10 @@ class AssistantEngineController extends ChangeNotifier {
   }
 
   /// Explicitly loads the selected model.  Concurrent calls share one load.
-  Future<void> loadActiveModel() {
+  Future<void> loadActiveModel({bool confirm = false}) {
     final active = _activeLoad;
     if (active != null) return active;
-    final future = _loadActiveModelInternal();
+    final future = _loadActiveModelInternal(confirm: confirm);
     _activeLoad = future;
     future.whenComplete(() {
       if (identical(_activeLoad, future)) _activeLoad = null;
@@ -272,7 +339,7 @@ class AssistantEngineController extends ChangeNotifier {
     return future;
   }
 
-  Future<void> _loadActiveModelInternal() async {
+  Future<void> _loadActiveModelInternal({bool confirm = false}) async {
     cancelIdleUnload();
     await resolveSelection();
     if (_disposed) return;
@@ -309,6 +376,40 @@ class AssistantEngineController extends ChangeNotifier {
       return;
     }
 
+    final decision = _resourceProfile.evaluateLoad(
+      requiredRamMb: selectedMinRamMb,
+      fileSizeBytes: selectedSizeBytes,
+    );
+    _lastLoadDecision = decision;
+    _loadConfirmationRequired = decision.confirmRequired;
+    if (!decision.allowed) {
+      await _releaseEngine();
+      if (_disposed) return;
+      _loaded = null;
+      _state = AssistantEngineState.error;
+      _loadConfirmationRequired = false;
+      _errorCode = LlmException.outOfMemory;
+      _inspectionWarning = decision.message.isEmpty
+          ? 'resource profile rejected this model'
+          : decision.message;
+      notifyListeners();
+      return;
+    }
+    if (decision.confirmRequired && !confirm) {
+      await _releaseEngine();
+      if (_disposed) return;
+      _loaded = null;
+      _loadConfirmationRequired = true;
+      _state = AssistantEngineState.unloaded;
+      _errorCode = null;
+      _inspectionWarning = decision.message.isEmpty
+          ? 'low memory confirmation required'
+          : decision.message;
+      notifyListeners();
+      return;
+    }
+    _loadConfirmationRequired = false;
+
     final generation = ++_loadGeneration;
     _state = AssistantEngineState.loading;
     _errorCode = null;
@@ -318,12 +419,14 @@ class AssistantEngineController extends ChangeNotifier {
     final path = _selectedModelPath!;
     final overrides = _selectedOverrides;
     final entry = _selectedEntry;
-    final nCtx = entry != null ? overrides.nCtx : _llmMaxCtx;
+    final requestedCtx = entry != null ? overrides.nCtx : _llmMaxCtx;
+    final nCtx = _resourceProfile.clampContext(requestedCtx);
+    final nThreads = _resourceProfile.resolveThreads(_llmThreads);
     final engine = _engine ??= FfiLlmEngine();
     try {
       await engine.loadModel(
         path,
-        LlmParams(nCtx: nCtx, nThreads: _llmThreads),
+        LlmParams(nCtx: nCtx, nThreads: nThreads),
       );
     } catch (error) {
       if (_disposed || generation != _loadGeneration) return;
