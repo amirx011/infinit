@@ -4,6 +4,7 @@ import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/src/app_version.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/shared/models/library.dart';
 import 'package:infinit/src/features/settings/pages/settings_page.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
@@ -96,5 +97,104 @@ void main() {
     expect(second.reduceMotion, isTrue);
     expect(second.highContrast, isTrue);
     expect(second.compact, isTrue);
+  });
+  testWidgets('HF host and token save on blur and show canonical values', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settings = await _settings();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SettingsPage(
+              settings: settings,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final hostField = find.byKey(const ValueKey('settings-hf-host'));
+    await tester.ensureVisible(hostField);
+    await tester.pumpAndSettle();
+    await tester.enterText(hostField, 'https://HF-Mirror.com/org/repo');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    expect(settings.hfHost, 'hf-mirror.com');
+    final hostText = tester.widget<TextField>(
+      find.descendant(of: hostField, matching: find.byType(TextField)),
+    );
+    expect(hostText.controller?.text, 'hf-mirror.com');
+
+    final tokenField = find.byKey(const ValueKey('settings-hf-token'));
+    await tester.ensureVisible(tokenField);
+    await tester.pumpAndSettle();
+    await tester.enterText(tokenField, '  hf_secret_token  ');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    expect(settings.hfToken, 'hf_secret_token');
+    final tokenText = tester.widget<TextField>(
+      find.descendant(of: tokenField, matching: find.byType(TextField)),
+    );
+    expect(tokenText.controller?.text, 'hf_secret_token');
+  });
+
+  testWidgets('clear favorites removes problem and module bookmarks', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settings = await _settings();
+    await settings.toggleFavorite(
+      LibraryEntry(page: 5, input: 'x^2', answer: '2x', at: 1),
+    );
+    await settings.toggleModuleFavorite(172);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SettingsPage(
+              settings: settings,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final clearButton = find.widgetWithText(OutlinedButton, 'Clear favorites');
+    await tester.ensureVisible(clearButton);
+    await tester.pumpAndSettle();
+    await tester.tap(clearButton);
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(AlertDialog);
+    expect(dialog, findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: dialog,
+        matching: find.widgetWithText(FilledButton, 'Clear favorites'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(settings.favorites, isEmpty);
+    expect(settings.moduleFavorites, isEmpty);
+    expect(find.text('Favorites cleared'), findsOneWidget);
   });
 }

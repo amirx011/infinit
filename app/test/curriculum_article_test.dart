@@ -192,6 +192,55 @@ void main() {
     expect(fixedPoint.text, r'$y^{*} = 6$');
   });
 
+  testWidgets('the difference tool accepts Persian digits', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 2600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final article = kCurriculumArticles.firstWhere((a) => a.index == 68);
+    await tester.pumpWidget(_host(article: article, code: 'fa', rtl: true));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(3));
+    await tester.enterText(fields.at(0), '۰');
+    await tester.enterText(fields.at(1), '۳');
+    await tester.enterText(fields.at(2), '۱');
+    await tester.tap(find.text('نمایش جواب و مراحل'));
+    await tester.pumpAndSettle();
+
+    final fixedPoint = tester.widget<MathText>(
+      find.byKey(const ValueKey('difference-fixed-point')),
+    );
+    expect(fixedPoint.text, r'$y^{*} = 3$');
+  });
+
+  testWidgets('the difference tool rejects non-finite parameters', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 2600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final article = kCurriculumArticles.firstWhere((a) => a.index == 68);
+    await tester.pumpWidget(_host(article: article, code: 'en'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'NaN');
+    await tester.tap(find.text('Show the answer and steps'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter a function.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('difference-fixed-point')), findsNothing);
+    expect(find.text('∞'), findsNothing);
+
+    await tester.enterText(fields.at(0), '0.5');
+    await tester.tap(find.text('Show the answer and steps'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter a function.'), findsNothing);
+    expect(find.text('3.5'), findsOneWidget);
+  });
+
   testWidgets('draws the direction field for the section example', (
     tester,
   ) async {

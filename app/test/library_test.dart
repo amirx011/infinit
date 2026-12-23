@@ -4,6 +4,7 @@ import 'package:infinit/main.dart';
 import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/models/library.dart';
+import 'package:infinit/src/features/saved/pages/saved_page.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/widgets/widgets.dart';
 
@@ -199,4 +200,63 @@ void main() {
     expect(settings.favorites, isEmpty);
     expect(find.text('Favorites'), findsNothing);
   });
+  testWidgets(
+    'clearing a filtered area after its last bookmark resets the chip',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 1800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final settings = await _settings();
+      await settings.toggleFavorite(
+        _entry(page: 172, input: 'alpha', answer: 'a', at: 2),
+      );
+      await settings.toggleFavorite(
+        _entry(page: 127, input: 'beta', answer: 'b', at: 1),
+      );
+      await tester.pumpWidget(InfinitApp(settings: settings));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.byIcon(Icons.menu_rounded).first);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Favorites'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final saved = find.byType(SavedPage);
+      expect(
+        find.descendant(of: saved, matching: find.text('Geometry')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: saved, matching: find.text('Linear algebra')),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(of: saved, matching: find.text('Geometry')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('alpha'), findsOneWidget);
+      expect(find.text('beta'), findsNothing);
+
+      await tester.tap(
+        find.descendant(
+          of: saved,
+          matching: find.byIcon(Icons.delete_outline_rounded),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(settings.favorites.map((entry) => entry.input), ['beta']);
+      expect(find.text('alpha'), findsNothing);
+      expect(find.text('beta'), findsOneWidget);
+      expect(
+        find.descendant(of: saved, matching: find.text('Geometry')),
+        findsNothing,
+      );
+    },
+  );
 }

@@ -79,14 +79,17 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
       setState(() => _error = 'webview-unavailable');
       return;
     }
+    StudySiteSession? pending;
     try {
       final factory = widget.sessionFactory ?? StudySiteLauncher.startSession;
       final session = await factory(
         articleId: widget.articleId,
         darkMode: widget.darkMode,
       );
+      pending = session;
       if (!mounted) {
         await session.dispose();
+        pending = null;
         return;
       }
       final controller = WebViewController()
@@ -104,9 +107,11 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
               }
             },
             onPageFinished: (_) async {
+              if (!mounted) return;
               await _syncTheme(widget.darkMode);
             },
             onNavigationRequest: (request) {
+              if (!mounted) return NavigationDecision.prevent;
               final uri = Uri.tryParse(request.url);
               if (uri == null) return NavigationDecision.prevent;
 
@@ -139,7 +144,15 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
         _controller = controller;
         _error = null;
       });
+      pending = null;
     } catch (error) {
+      final session = pending;
+      pending = null;
+      if (session != null) {
+        try {
+          await session.dispose();
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() => _error = error.toString());
     }

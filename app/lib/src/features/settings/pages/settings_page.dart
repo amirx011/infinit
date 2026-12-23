@@ -68,53 +68,56 @@ class _SettingsPageState extends State<SettingsPage> {
   final _deviceKey = GlobalKey();
   int _active = 0;
 
-  List<_SettingsDestination> get _destinations => [
-    _SettingsDestination(
-      key: _appearanceKey,
-      icon: Icons.palette_outlined,
-      label: widget.l10n.t('ui.appearance'),
-    ),
-    _SettingsDestination(
-      key: _languageKey,
-      icon: Icons.translate_rounded,
-      label: widget.l10n.t('ui.locale'),
-    ),
-    _SettingsDestination(
-      key: _typographyKey,
-      icon: Icons.text_fields_rounded,
-      label: widget.l10n.t('ui.text_size'),
-    ),
-    _SettingsDestination(
-      key: _readingKey,
-      icon: Icons.auto_stories_outlined,
-      label: widget.l10n.t('ui.reading'),
-    ),
-    _SettingsDestination(
-      key: _solutionsKey,
-      icon: Icons.insights_rounded,
-      label: widget.l10n.t('ui.solutions_graphs'),
-    ),
-    _SettingsDestination(
-      key: _modelsKey,
-      icon: Icons.psychology_alt_rounded,
-      label: widget.l10n.t('ui.math_reasoning_models'),
-    ),
-    _SettingsDestination(
-      key: _workspaceKey,
-      icon: Icons.space_dashboard_outlined,
-      label: widget.l10n.t('ui.start_page'),
-    ),
-    _SettingsDestination(
-      key: _dataKey,
-      icon: Icons.cleaning_services_outlined,
-      label: widget.l10n.t('ui.data'),
-    ),
-    _SettingsDestination(
-      key: _deviceKey,
-      icon: Icons.devices_other_rounded,
-      label: widget.l10n.t('ui.device'),
-    ),
-  ];
+  List<_SettingsDestination> get _destinations {
+    final l = L10n(widget.settings.locale);
+    return [
+      _SettingsDestination(
+        key: _appearanceKey,
+        icon: Icons.palette_outlined,
+        label: l.t('ui.appearance'),
+      ),
+      _SettingsDestination(
+        key: _languageKey,
+        icon: Icons.translate_rounded,
+        label: l.t('ui.locale'),
+      ),
+      _SettingsDestination(
+        key: _typographyKey,
+        icon: Icons.text_fields_rounded,
+        label: l.t('ui.text_size'),
+      ),
+      _SettingsDestination(
+        key: _readingKey,
+        icon: Icons.auto_stories_outlined,
+        label: l.t('ui.reading'),
+      ),
+      _SettingsDestination(
+        key: _solutionsKey,
+        icon: Icons.insights_rounded,
+        label: l.t('ui.solutions_graphs'),
+      ),
+      _SettingsDestination(
+        key: _modelsKey,
+        icon: Icons.psychology_alt_rounded,
+        label: l.t('ui.math_reasoning_models'),
+      ),
+      _SettingsDestination(
+        key: _workspaceKey,
+        icon: Icons.space_dashboard_outlined,
+        label: l.t('ui.start_page'),
+      ),
+      _SettingsDestination(
+        key: _dataKey,
+        icon: Icons.cleaning_services_outlined,
+        label: l.t('ui.data'),
+      ),
+      _SettingsDestination(
+        key: _deviceKey,
+        icon: Icons.devices_other_rounded,
+        label: l.t('ui.device'),
+      ),
+    ];
+  }
 
   void _jumpTo(int index) {
     setState(() => _active = index);
@@ -158,9 +161,10 @@ class _SettingsPageState extends State<SettingsPage> {
     if (ok == true) {
       await widget.settings.resetDefaults();
       if (!mounted) return;
+      final active = L10n(widget.settings.locale);
       setState(() => _active = 0);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l.t('ui.default_preferences_restored'))),
+        SnackBar(content: Text(active.t('ui.default_preferences_restored'))),
       );
     }
   }
@@ -602,7 +606,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   : () => _confirmClear(
                       l,
                       title: l.t('ui.clear_favorites'),
-                      clear: s.clearFavorites,
+                      clear: () async {
+                        await s.clearFavorites();
+                        for (final page in List<int>.of(s.moduleFavorites)) {
+                          await s.removeModuleFavorite(page);
+                        }
+                      },
                       done: l.t('ui.favorites_cleared'),
                     ),
               icon: const Icon(Icons.bookmark_remove_outlined, size: 17),
@@ -778,16 +787,19 @@ class _SettingsPageState extends State<SettingsPage> {
               icon: Icons.memory_rounded,
             ),
             OutlinedButton.icon(
-              onPressed: () => showModelManagerPage(
-                context,
-                l10n: l,
-                activeModelId: s.activeModelId,
-                onActiveModelChanged: s.setActiveModelId,
-                hfHost: s.hfHost,
-                hfToken: s.hfToken,
-                onHfHostChanged: s.setHfHost,
-                onHfTokenChanged: s.setHfToken,
-              ),
+              onPressed: () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                showModelManagerPage(
+                  context,
+                  l10n: l,
+                  activeModelId: s.activeModelId,
+                  onActiveModelChanged: s.setActiveModelId,
+                  hfHost: s.hfHost,
+                  hfToken: s.hfToken,
+                  onHfHostChanged: s.setHfHost,
+                  onHfTokenChanged: s.setHfToken,
+                );
+              },
               icon: const Icon(Icons.settings_suggest_rounded, size: 17),
               label: Text(l.t('assistant.models.manage')),
             ),
@@ -848,40 +860,7 @@ class _SettingsPageState extends State<SettingsPage> {
         LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 520;
-            final hostField = TextFormField(
-              key: ValueKey('settings-hf-host-${s.hfHost}'),
-              initialValue: s.hfHost,
-              onFieldSubmitted: s.setHfHost,
-              decoration: InputDecoration(
-                labelText: l.t('assistant.hf.host'),
-                hintText: l.t('assistant.hf.host_hint'),
-                prefixIcon: Icon(Icons.public_rounded, color: c.muted),
-              ),
-            );
-            final tokenField = TextFormField(
-              key: ValueKey('settings-hf-token-${s.hfToken.hashCode}'),
-              initialValue: s.hfToken,
-              obscureText: true,
-              onFieldSubmitted: s.setHfToken,
-              decoration: InputDecoration(
-                labelText: l.t('assistant.hf.token'),
-                hintText: l.t('assistant.hf.token_hint'),
-                prefixIcon: Icon(Icons.key_rounded, color: c.muted),
-              ),
-            );
-            if (!wide) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [hostField, const SizedBox(height: 12), tokenField],
-              );
-            }
-            return Row(
-              children: [
-                Expanded(child: hostField),
-                const SizedBox(width: 12),
-                Expanded(child: tokenField),
-              ],
-            );
+            return _HfFields(settings: s, l10n: l, wide: wide);
           },
         ),
         const SizedBox(height: 10),
@@ -1491,6 +1470,143 @@ class _ShortcutRow extends StatelessWidget {
                 ?.copyWith(fontSize: 11.5),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Mirror-host and token fields that commit on blur as well as Enter.
+///
+/// The fields used to save only through `onFieldSubmitted`, so a value typed
+/// and then left by tapping "Manage models" or another control was discarded.
+class _HfFields extends StatefulWidget {
+  const _HfFields({
+    required this.settings,
+    required this.l10n,
+    required this.wide,
+  });
+
+  final AppSettings settings;
+  final L10n l10n;
+  final bool wide;
+
+  @override
+  State<_HfFields> createState() => _HfFieldsState();
+}
+
+class _HfFieldsState extends State<_HfFields> {
+  late final TextEditingController _hostController = TextEditingController(
+    text: widget.settings.hfHost,
+  );
+  late final TextEditingController _tokenController = TextEditingController(
+    text: widget.settings.hfToken,
+  );
+  final _hostFocus = FocusNode();
+  final _tokenFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _hostFocus.addListener(_onHostFocusChanged);
+    _tokenFocus.addListener(_onTokenFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _HfFields oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_hostFocus.hasFocus &&
+        _hostController.text != widget.settings.hfHost) {
+      _hostController.text = widget.settings.hfHost;
+    }
+    if (!_tokenFocus.hasFocus &&
+        _tokenController.text != widget.settings.hfToken) {
+      _tokenController.text = widget.settings.hfToken;
+    }
+  }
+
+  @override
+  void dispose() {
+    _hostFocus
+      ..removeListener(_onHostFocusChanged)
+      ..dispose();
+    _tokenFocus
+      ..removeListener(_onTokenFocusChanged)
+      ..dispose();
+    _hostController.dispose();
+    _tokenController.dispose();
+    super.dispose();
+  }
+
+  void _onHostFocusChanged() {
+    if (!_hostFocus.hasFocus) {
+      _commitHost();
+    }
+  }
+
+  void _onTokenFocusChanged() {
+    if (!_tokenFocus.hasFocus) {
+      _commitToken();
+    }
+  }
+
+  Future<void> _commitHost() async {
+    await widget.settings.setHfHost(_hostController.text);
+    if (!mounted || _hostFocus.hasFocus) return;
+    final canonical = widget.settings.hfHost;
+    if (_hostController.text != canonical) {
+      _hostController.text = canonical;
+    }
+  }
+
+  Future<void> _commitToken() async {
+    await widget.settings.setHfToken(_tokenController.text);
+    if (!mounted || _tokenFocus.hasFocus) return;
+    final canonical = widget.settings.hfToken;
+    if (_tokenController.text != canonical) {
+      _tokenController.text = canonical;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l = widget.l10n;
+    final hostField = TextFormField(
+      key: const ValueKey('settings-hf-host'),
+      controller: _hostController,
+      focusNode: _hostFocus,
+      onTapOutside: (_) => FocusScope.of(context).unfocus(),
+      onFieldSubmitted: (_) => _commitHost(),
+      decoration: InputDecoration(
+        labelText: l.t('assistant.hf.host'),
+        hintText: l.t('assistant.hf.host_hint'),
+        prefixIcon: Icon(Icons.public_rounded, color: c.muted),
+      ),
+    );
+    final tokenField = TextFormField(
+      key: const ValueKey('settings-hf-token'),
+      controller: _tokenController,
+      focusNode: _tokenFocus,
+      obscureText: true,
+      onTapOutside: (_) => FocusScope.of(context).unfocus(),
+      onFieldSubmitted: (_) => _commitToken(),
+      decoration: InputDecoration(
+        labelText: l.t('assistant.hf.token'),
+        hintText: l.t('assistant.hf.token_hint'),
+        prefixIcon: Icon(Icons.key_rounded, color: c.muted),
+      ),
+    );
+    if (!widget.wide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [hostField, const SizedBox(height: 12), tokenField],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: hostField),
+        const SizedBox(width: 12),
+        Expanded(child: tokenField),
       ],
     );
   }

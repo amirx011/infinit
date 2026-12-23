@@ -6,6 +6,7 @@
 // a classification, an existence check and a difference-equation table.
 import 'package:flutter/material.dart';
 
+import '../../../shared/ux/math_input.dart';
 import '../../../shared/widgets/calc_widgets.dart';
 import '../../../shared/charts/charts.dart';
 import '../data/curriculum_articles.dart';
@@ -485,14 +486,23 @@ class _DifferenceState extends State<_Difference> {
     super.dispose();
   }
 
+  double? _parse(TextEditingController controller) {
+    final text = normalizeMathInput(controller.text.trim());
+    final value = double.tryParse(text);
+    return value != null && value.isFinite ? value : null;
+  }
+
   void _build() {
-    final a = double.tryParse(_a.text.trim());
-    final b = double.tryParse(_b.text.trim());
-    final y0 = double.tryParse(_y0.text.trim());
+    final a = _parse(_a);
+    final b = _parse(_b);
+    final y0 = _parse(_y0);
     if (a == null || b == null || y0 == null) {
       setState(() {
         _error = widget.l10n.t('ui.enter_a_function');
         _values = null;
+        _solvedA = null;
+        _solvedB = null;
+        _solvedY0 = null;
       });
       return;
     }

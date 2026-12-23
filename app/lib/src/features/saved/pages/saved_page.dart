@@ -57,8 +57,20 @@ class _SavedPageState extends State<SavedPage> {
     final moduleSource = settings.moduleFavorites;
     final query = _query.trim().toLowerCase();
 
+    final areas = <String>{
+      for (final entry in source)
+        if (widget.areaFor(entry.page).isNotEmpty) widget.areaFor(entry.page),
+      for (final page in moduleSource)
+        if (widget.areaFor(page).isNotEmpty) widget.areaFor(page),
+    }.toList()..sort();
+    // Deleting the last bookmark of a selected area must not leave the page
+    // filtered by a chip that no longer exists.
+    final activeArea = _area != null && areas.contains(_area) ? _area : null;
+
     final modulePages = moduleSource.where((page) {
-      if (_area != null && widget.areaFor(page) != _area) return false;
+      if (activeArea != null && widget.areaFor(page) != activeArea) {
+        return false;
+      }
       if (query.isEmpty) return true;
       final destination = widget.destinationFor(page);
       return '${destination?.label ?? ''} ${widget.areaFor(page)}'
@@ -66,16 +78,10 @@ class _SavedPageState extends State<SavedPage> {
           .contains(query);
     }).toList();
 
-    final areas = <String>{
-      for (final entry in source)
-        if (widget.areaFor(entry.page).isNotEmpty)
-          widget.areaFor(entry.page),
-      for (final page in moduleSource)
-        if (widget.areaFor(page).isNotEmpty) widget.areaFor(page),
-    }.toList()..sort();
-
     final entries = source.where((entry) {
-      if (_area != null && widget.areaFor(entry.page) != _area) return false;
+      if (activeArea != null && widget.areaFor(entry.page) != activeArea) {
+        return false;
+      }
       if (query.isEmpty) return true;
       final destination = widget.destinationFor(entry.page);
       return '${entry.input} ${entry.answer} ${destination?.label ?? ''}'
@@ -113,13 +119,13 @@ class _SavedPageState extends State<SavedPage> {
             children: [
               _FilterChip(
                 label: l.t('ui.all_areas'),
-                selected: _area == null,
+                selected: activeArea == null,
                 onTap: () => setState(() => _area = null),
               ),
               for (final area in areas)
                 _FilterChip(
                   label: area,
-                  selected: _area == area,
+                  selected: activeArea == area,
                   onTap: () => setState(() => _area = area),
                 ),
             ],
@@ -127,10 +133,7 @@ class _SavedPageState extends State<SavedPage> {
         ],
         const SizedBox(height: OdeSpace.lg),
         if (entries.isEmpty && modulePages.isEmpty)
-          _EmptySaved(
-            l10n: l,
-            filtered: query.isNotEmpty || _area != null,
-          )
+          _EmptySaved(l10n: l, filtered: query.isNotEmpty || activeArea != null)
         else ...[
           if (modulePages.isNotEmpty) ...[
             SectionLabel(
@@ -442,11 +445,7 @@ class _SavedRow extends StatelessWidget {
                     ],
                     const SizedBox(height: 6),
                     Text(
-                      [
-                        label,
-                        if (area.isNotEmpty) area,
-                        stamp,
-                      ].join('  ·  '),
+                      [label, if (area.isNotEmpty) area, stamp].join('  ·  '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -506,10 +505,8 @@ class _EmptySaved extends StatelessWidget {
           Text(
             l10n.t(key),
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: c.muted,
-              height: 1.6,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: c.muted, height: 1.6),
           ),
         ],
       ),

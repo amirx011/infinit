@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/features/study/pages/study_browser_page.dart';
@@ -306,6 +307,36 @@ void main() {
     );
     expect(find.text('Open in the system browser'), findsOneWidget);
   });
+
+  // Keep this test last: WebViewPlatform.instance cannot be reset to null.
+  testWidgets('disposes the study session when controller setup fails', (
+    tester,
+  ) async {
+    final previous = WebViewPlatform.instance;
+    WebViewPlatform.instance = _ThrowingWebViewPlatform();
+    addTearDown(() {
+      if (previous != null) WebViewPlatform.instance = previous;
+    });
+
+    final session = _TrackingSession();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StudyBrowserPage(
+          l10n: const L10n(Locale('en')),
+          darkMode: false,
+          sessionFactory: ({String? articleId, bool darkMode = false}) async =>
+              session,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(session.disposed, isTrue);
+    expect(
+      find.text('The in-app browser is unavailable on this device.'),
+      findsOneWidget,
+    );
+  });
 }
 
 final Uint8List _page = Uint8List.fromList(
@@ -366,3 +397,20 @@ class _PlaceholderBundle extends CachingAssetBundle {
     return ByteData.view(bytes.buffer);
   }
 }
+
+class _TrackingSession extends StudySiteSession {
+  _TrackingSession()
+    : super(
+        uri: Uri.parse('http://127.0.0.1:1/study_site.html'),
+        file: File('unused.html'),
+      );
+
+  bool disposed = false;
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+  }
+}
+
+class _ThrowingWebViewPlatform extends WebViewPlatform {}

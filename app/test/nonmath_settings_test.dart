@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
+import 'package:infinit/app/shell/navigation/page_ids.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/models/library.dart';
@@ -320,6 +321,21 @@ void main() {
       expect(settings.favorites.length, 1);
       expect(settings.favorites.single.input, 'x^2');
     });
+    test(
+      'drops retired, out-of-range and duplicate library favourites',
+      () async {
+        final raw = jsonEncode([
+          _entry(page: 5, input: 'x^2', at: 30).toJson(),
+          _entry(page: 5, input: 'x^2', at: 20).toJson(),
+          _entry(page: 19, input: 'retired').toJson(),
+          _entry(page: kLastPageIndex + 1, input: 'over').toJson(),
+          _entry(page: 6, input: 'y^2', at: 10).toJson(),
+        ]);
+        final settings = await _load({'library_favorites': raw});
+        expect(settings.favorites.map((entry) => entry.input), ['x^2', 'y^2']);
+        expect(settings.favorites.first.at, 30);
+      },
+    );
     test('corrupt favourites JSON starts an empty list', () async {
       final settings = await _load({'library_favorites': '{not json'});
       expect(settings.favorites, isEmpty);
@@ -328,12 +344,23 @@ void main() {
       final settings = await _load({'library_favorites': '{"a": 1}'});
       expect(settings.favorites, isEmpty);
     });
-    test('reads module favourites and drops retired pages', () async {
-      final settings = await _load({
-        'module_favorites': jsonEncode([10, 19, -3, 263, 'x', 10]),
-      });
-      expect(settings.moduleFavorites, [10, 263, 10]);
-    });
+    test(
+      'reads module favourites and drops retired and invalid pages',
+      () async {
+        final settings = await _load({
+          'module_favorites': jsonEncode([
+            10,
+            19,
+            -3,
+            263,
+            'x',
+            10,
+            kLastPageIndex + 1,
+          ]),
+        });
+        expect(settings.moduleFavorites, [10, 263]);
+      },
+    );
     test('corrupt module favourites JSON starts an empty list', () async {
       final settings = await _load({'module_favorites': '[bad'});
       expect(settings.moduleFavorites, isEmpty);

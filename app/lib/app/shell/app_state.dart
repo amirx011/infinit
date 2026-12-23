@@ -544,8 +544,9 @@ class AppSettings extends ChangeNotifier {
         final page = row.toInt();
         // Bookmarks of the retired study pages would open the fallback Home,
         // so they are dropped instead of presented as dead destinations.
-        if (page < 0) continue;
+        if (page < 0 || page > kLastPageIndex) continue;
         if (kRetiredStudyPages.contains(page)) continue;
+        if (_moduleFavorites.contains(page)) continue;
         _moduleFavorites.add(page);
       }
     } catch (_) {
@@ -561,7 +562,11 @@ class AppSettings extends ChangeNotifier {
       if (decoded is! List) return;
       for (final row in decoded) {
         final entry = LibraryEntry.fromJson(row);
-        if (entry != null) target.add(entry);
+        if (entry == null) continue;
+        if (entry.page < 0 || entry.page > kLastPageIndex) continue;
+        if (kRetiredStudyPages.contains(entry.page)) continue;
+        if (target.any((item) => item.key == entry.key)) continue;
+        target.add(entry);
       }
     } catch (_) {
       // A damaged row is dropped; the rest of the preferences still load.
