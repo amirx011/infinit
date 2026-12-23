@@ -28,7 +28,7 @@ fi
 echo "Flutter: $("$FLUTTER_BIN/flutter" --version | head -1)"
 
 cd "$ROOT/app"
-INFINIT_CAPTURE=1 "$FLUTTER_BIN/flutter" test --no-pub test/store_screens_test.dart
+"$FLUTTER_BIN/flutter" test --no-pub test/store_screens_test.dart
 cd "$ROOT"
 python3 scripts/common/make_github_assets.py
 

@@ -170,7 +170,7 @@ scanner/
   src/camera.{hpp,cpp}     desktop in-app camera (OpenCV videoio; stubs otherwise)
   src/scanner_api.cpp      C ABI: model load, read, ink, camera
   tests/                   scanner tests: ink, camera, tokenizer
-  tools/                   corpus builders, metrics, mfr_engine, model fetch
+  tools/                   corpus builders/runner, mfr_engine, sample makers, model fetch
   data/model_v2/           vocab + model_meta (weights staged, not committed)
 python/
   infinit_engine/          SymPy oracle + verify_candidate / verify_parametric
@@ -969,10 +969,21 @@ Notes:
 - Python oracle/regression tests need `statsmodels>=0.14` (pinned in
   `python/requirements.txt`); CI installs it. If a regression test imports
   statsmodels locally, install the requirements first.
-- `scripts/common/run_tests.sh` therefore validates the app without exercising the
-  ONNX recognizer. Run `INFINIT_RECOGNIZER=1 ./scripts/common/run_tests.sh` before a
-  release that ships the model, or run the scanner tests separately against an
-  ONNX-enabled build.
+- `scripts/common/build_core.sh` defaults `INFINIT_RECOGNIZER=1`, matching the
+  Linux release; `INFINIT_RECOGNIZER=0` is only for a deliberate scanner-free
+  build. The recognizer tests still need the staged ONNX Runtime under
+  `scanner/third_party/onnxruntime` and the model files under
+  `scanner/data/model_v2`; without them the engine reports the recognizer off.
+  Parallel Flutter test files must pass a private `stageRoot` to
+  `ScannerEngine.load` (and `ScannerModelAssets.stage` uses a unique staging
+  directory) instead of racing on the per-user model directory.
+- `test_i18n_guard.py` scans the filesystem, not Git: even git-ignored
+  `reports/` files with Persian UI copy fail L0. Keep non-English XML/log
+  evidence outside the repository (for example `/tmp/opencode/`).
+- Tests that were skipped on a missing artifact can hide stale tests for a
+  deleted pipeline: `test_dataset_metrics.py` and its `make_dataset.py` /
+  `metrics.py` tools outlived the classical scanner and its glyph bank, so they
+  were removed with that cleanup rather than left as permanent skips.
 - For parser, JSON API or numeric changes, run `bash scripts/audit/fuzz_api.sh`
   and, when the toolchain has them, an ASan/UBSan build. A crash, hang or
   sanitizer report is a bug.
@@ -1249,16 +1260,17 @@ document a fallback gap in `docs/i18n_gaps.md`), then run
 
 ```bash
 cd app
-INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
+flutter test --no-pub test/store_screens_test.dart
 cd ../..
 python3 scripts/common/make_store_assets.py    # Myket, Persian, dark only
 scripts/common/regenerate_github_images.sh     # English dark GitHub set + heroes
 ```
 
 Inspect the contact sheet in `docs/ui/screenshots/phase-8/` and the gallery in
-`docs/images/github/` (both generated locally and ignored by Git). A full
-capture run takes about a minute and a half; use `INFINIT_CAPTURE_KEEP=1` only while
-iterating on one scene. If `flutter` picks the wrong SDK, pass
+`docs/images/github/` (both generated locally and ignored by Git). The
+capture tests now run in the default suite; a full capture run takes about a
+minute and a half. Use `INFINIT_CAPTURE_KEEP=1` only while iterating on one
+scene. If `flutter` picks the wrong SDK, pass
 `FLUTTER_SDK=/home/RooTx/flutter`.
 
 ### Inspect one request without the app

@@ -13,7 +13,7 @@ or a release note on its own. Every frame is dark-only, matching the app's
 charcoal palette; the captures come from the same widget-tree run as the Myket
 set:
 
-    INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
+    flutter test --no-pub test/store_screens_test.dart
 
     python3 scripts/common/make_github_assets.py
 """
@@ -76,7 +76,7 @@ def _require_captures() -> None:
         raise SystemExit(
             "English captures are missing: "
             + ", ".join(missing)
-            + "\nRun INFINIT_CAPTURE=1 flutter test --no-pub "
+            + "\nRun flutter test --no-pub "
             "test/store_screens_test.dart in app/ first."
         )
 

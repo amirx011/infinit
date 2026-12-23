@@ -16,11 +16,12 @@ Two audiences, one dark-only capture run; never mock a screen:
   cards pair the brand masthead with a wide framed window. No light-mode shots
   are captured or framed.
 
-The harness is `app/test/store_screens_test.dart`:
+The harness is `app/test/store_screens_test.dart`; it runs in the default
+Flutter suite and writes only to the git-ignored `docs/store/captures/`:
 
 ```bash
 cd app
-INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
+flutter test --no-pub test/store_screens_test.dart
 ```
 
 A full run deletes `docs/store/captures/` first, then writes `fa-dark`,

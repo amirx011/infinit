@@ -170,8 +170,7 @@ this pair.
 ```sh
 python3 tools/make_plain_samples.py   # printed samples
 python3 tools/make_samples.py         # layout samples (needs matplotlib)
-python3 tools/make_dataset.py         # training/evaluation dataset
-python3 tools/metrics.py              # corpus metrics
+python3 tools/run_corpus.py           # measured corpus gate
 ```
 
 ### Measured corpus

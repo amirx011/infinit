@@ -7,6 +7,7 @@
 // A build without the model assets (INFINIT_RECOGNIZER=0) simply returns null;
 // the scanner is then unavailable, because there is no classical fallback.
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 
@@ -36,7 +37,11 @@ class ScannerModelAssets {
 
     final sep = Platform.pathSeparator;
     final dir = Directory('$base${sep}model_v2');
-    final staging = Directory('${dir.path}.staging');
+    // Unique per call: parallel test files (or two app instances) stage into
+    // the same data root, and a shared `.staging` directory let one delete or
+    // truncate the files the other was loading.
+    final token = math.Random().nextInt(1 << 32);
+    final staging = Directory('${dir.path}.staging-$pid-$token');
 
     if (production) {
       try {

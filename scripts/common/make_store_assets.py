@@ -2,7 +2,7 @@
 """Frame the captured dark app screens for Myket and the English reference.
 
 Input:  docs/store/captures/fa-dark/*.png and en-dark/*.png, produced by
-        `INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart`
+        `flutter test --no-pub test/store_screens_test.dart`
         in app/.
 Output: docs/store/myket/screenshots/<scene>.png        (Persian, primary)
         docs/store/myket/screenshots/en/<scene>.png     (English reference)
@@ -766,7 +766,7 @@ def main() -> None:
         raise SystemExit(
             "Raw captures are missing: "
             + ", ".join(missing)
-            + "\nRun INFINIT_CAPTURE=1 flutter test --no-pub "
+            + "\nRun flutter test --no-pub "
             "test/store_screens_test.dart in app/ first."
         )
     screens = build_screens()

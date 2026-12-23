@@ -65,11 +65,23 @@ String? _unavailable() {
   return null;
 }
 
+late Directory _stageRoot;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(() async {
+    _stageRoot = await Directory.systemTemp.createTemp('infinit-scanner-');
+  });
+  tearDownAll(() {
+    if (_stageRoot.existsSync()) _stageRoot.deleteSync(recursive: true);
+  });
+
   test('the recognizer loads and reads an integral', () async {
-    final engine = await ScannerEngine.load(bundle: _CheckoutBundle());
+    final engine = await ScannerEngine.load(
+      bundle: _CheckoutBundle(),
+      stageRoot: _stageRoot.path,
+    );
     expect(
       await engine.loadNeural(threads: 4, bundle: _CheckoutBundle()),
       isTrue,
@@ -96,7 +108,10 @@ void main() {
   }, skip: _unavailable());
 
   test('review alternatives are a second request, not the reading', () async {
-    final engine = await ScannerEngine.load(bundle: _CheckoutBundle());
+    final engine = await ScannerEngine.load(
+      bundle: _CheckoutBundle(),
+      stageRoot: _stageRoot.path,
+    );
     final staging = await Directory.systemTemp.createTemp('infinit-neural-');
     addTearDown(() => staging.delete(recursive: true));
     expect(
@@ -127,7 +142,10 @@ void main() {
   test(
     'every bundled sample reads and converts as before',
     () async {
-      final engine = await ScannerEngine.load(bundle: _CheckoutBundle());
+      final engine = await ScannerEngine.load(
+        bundle: _CheckoutBundle(),
+        stageRoot: _stageRoot.path,
+      );
       final staging = await Directory.systemTemp.createTemp('infinit-neural-');
       addTearDown(() => staging.delete(recursive: true));
       expect(
@@ -210,7 +228,10 @@ void main() {
   );
 
   test('read() routes through the loader once the model is loaded', () async {
-    final engine = await ScannerEngine.load(bundle: _CheckoutBundle());
+    final engine = await ScannerEngine.load(
+      bundle: _CheckoutBundle(),
+      stageRoot: _stageRoot.path,
+    );
     final staging = await Directory.systemTemp.createTemp('infinit-neural-');
     addTearDown(() => staging.delete(recursive: true));
     expect(

@@ -1,10 +1,11 @@
 // Captures the store and README screens from the real widget tree.
 //
-// Run it explicitly; the full suite skips it:
+// The capture run is part of the default suite and writes into the
+// git-ignored ../docs/store/captures:
 //
-//   INFINIT_CAPTURE=1 flutter test --no-pub test/store_screens_test.dart
+//   flutter test --no-pub test/store_screens_test.dart
 //
-// Every run starts by deleting ../docs/store/captures, so a scene that no
+// Every full run starts by deleting ../docs/store/captures, so a scene that no
 // longer exists cannot leave a stale image behind. Ten scenes are captured in
 // two dark sets - Persian for Myket and English for the README reference - and
 // the English extras add one README hero, a result/graph pair and six desktop
@@ -27,8 +28,6 @@ import 'support/ux_harness.dart';
 
 const _phone = Size(390, 844);
 const _desktop = Size(1280, 860);
-
-final bool _enabled = Platform.environment['INFINIT_CAPTURE'] == '1';
 
 /// A focused run (--plain-name) sets this so it does not wipe the other sets.
 final bool _keepCaptures = Platform.environment['INFINIT_CAPTURE_KEEP'] == '1';
@@ -219,7 +218,7 @@ ScanResult _sampleReading() {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
-    if (_enabled && !_keepCaptures && _captures.existsSync()) {
+    if (!_keepCaptures && _captures.existsSync()) {
       _captures.deleteSync(recursive: true);
     }
     await loadUxFonts();
@@ -235,7 +234,7 @@ void main() {
       await _openApp(tester, l, _phone, dark: true);
       await _save(tester, set.folder, '01-home');
     }
-  }, skip: !_enabled);
+  });
 
   testWidgets('solved equation', (tester) async {
     for (final set in _sets) {
@@ -244,7 +243,7 @@ void main() {
       await _solveOde(tester, l);
       await _save(tester, set.folder, '02-result');
     }
-  }, skip: !_enabled);
+  });
 
   testWidgets('direction field', (tester) async {
     for (final set in _sets) {
@@ -259,7 +258,7 @@ void main() {
       await tester.pumpAndSettle();
       await _save(tester, set.folder, '03-graph');
     }
-  }, skip: !_enabled);
+  });
 
   testWidgets('scan review', (tester) async {
     final bytes = File('../scanner/samples/quadratic_photo.png')
@@ -284,7 +283,7 @@ void main() {
       await tester.pump();
       await _save(tester, set.folder, '04-scan');
     }
-  }, skip: !_enabled);
+  });
 
   testWidgets('ink board', (tester) async {
     for (final set in _sets) {
@@ -300,7 +299,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await _save(tester, set.folder, '05-ink');
     }
-  }, skip: !_enabled);
+  });
 
   testWidgets('matrix determinant', (tester) async {
     for (final set in _sets) {
@@ -308,7 +307,7 @@ void main() {
       await _openApp(tester, l, _phone, dark: true, startPage: 128);
       await _save(tester, set.folder, '06-matrix');
     }
-  }, skip: !_enabled);
+  });
 
   testWidgets('3D curve', (tester) async {
     for (final set in _sets) {
@@ -323,7 +322,7 @@ void main() {
       await _settleEngine(tester, milliseconds: 1600);
       await _save(tester, set.folder, '07-curve');
     }
-  }, skip: !_enabled);
+  });
 
   testWidgets('parametric surface', (tester) async {
     for (final set in _sets) {
@@ -338,7 +337,7 @@ void main() {
       await _settleEngine(tester, milliseconds: 1600);
       await _save(tester, set.folder, '08-surface');
     }
-  }, skip: !_enabled);
+  });
 
   testWidgets('settings', (tester) async {
     for (final set in _sets) {
@@ -346,7 +345,7 @@ void main() {
       await _openApp(tester, l, _phone, dark: true, startPage: 22);
       await _save(tester, set.folder, '09-settings');
     }
-  }, skip: !_enabled);
+  });
 
   testWidgets('about', (tester) async {
     for (final set in _sets) {
@@ -354,7 +353,7 @@ void main() {
       await _openApp(tester, l, _phone, dark: true, startPage: 164);
       await _save(tester, set.folder, '10-about');
     }
-  }, skip: !_enabled);
+  });
 
   // ---- English extras for the README composites and desktop gallery ------
 
@@ -370,7 +369,7 @@ void main() {
     await tester.dragFrom(const Offset(1000, 620), const Offset(0, -540));
     await tester.pumpAndSettle();
     await _save(tester, 'en-extra', 'desktop-graph-dark', pixelRatio: 1.5);
-  }, skip: !_enabled);
+  });
 
   testWidgets('English desktop pages', (tester) async {
     const l = L10n(Locale('en'));
@@ -395,7 +394,7 @@ void main() {
 
     await _openApp(tester, l, _desktop, dark: true, startPage: 22);
     await _save(tester, 'en-extra', 'desktop-settings-dark', pixelRatio: 1.5);
-  }, skip: !_enabled);
+  });
 
   testWidgets('English desktop stats extras', (tester) async {
     const l = L10n(Locale('en'));
@@ -442,7 +441,7 @@ void main() {
     await tester.dragFrom(const Offset(1000, 720), const Offset(0, -400));
     await tester.pumpAndSettle();
     await _save(tester, 'en-extra', 'desktop-prob-binomial-dark', pixelRatio: 1.5);
-  }, skip: !_enabled);
+  });
 
   testWidgets('English desktop notebook steps', (tester) async {
     const l = L10n(Locale('en'));
@@ -466,7 +465,7 @@ void main() {
     await tester.dragFrom(const Offset(1000, 700), const Offset(0, -430));
     await tester.pumpAndSettle();
     await _save(tester, 'en-extra', 'desktop-notebook-steps-dark', pixelRatio: 1.5);
-  }, skip: !_enabled);
+  });
 
   testWidgets('English matrix answer', (tester) async {
     const l = L10n(Locale('en'));
@@ -474,7 +473,7 @@ void main() {
     await tester.tap(find.text(l.t('ui.show_the_answer_and_steps')));
     await _settleEngine(tester);
     await _save(tester, 'en-extra', 'matrix-answer-dark');
-  }, skip: !_enabled);
+  });
 
   testWidgets('English desktop notebook', (tester) async {
     const l = L10n(Locale('en'));
@@ -502,7 +501,7 @@ void main() {
     await tester.dragFrom(const Offset(1000, 700), const Offset(0, -420));
     await tester.pumpAndSettle();
     await _save(tester, 'en-extra', 'desktop-notebook-results-c-dark', pixelRatio: 1.5);
-  }, skip: !_enabled);
+  });
 
   testWidgets('English desktop 3d extras', (tester) async {
     const l = L10n(Locale('en'));
@@ -601,7 +600,7 @@ void main() {
     await tester.dragFrom(const Offset(640, 520), const Offset(55, -25));
     await tester.pumpAndSettle();
     await _save(tester, 'en-extra', 'desktop-implicit-xyz-dark', pixelRatio: 1.5);
-  }, skip: !_enabled);
+  });
 
   testWidgets('English desktop notebook plot', (tester) async {
     const l = L10n(Locale('en'));
@@ -632,6 +631,6 @@ void main() {
     await tester.dragFrom(const Offset(1000, 700), const Offset(0, -140));
     await tester.pumpAndSettle();
     await _save(tester, 'en-extra', 'desktop-notebook-plot-lower-dark', pixelRatio: 1.5);
-  }, skip: !_enabled);
+  });
 }
 

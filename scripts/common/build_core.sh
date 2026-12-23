@@ -7,7 +7,9 @@ BUILD_DIR="${BUILD_DIR:-$ROOT/core/build}"
 BUILD_TYPE="${BUILD_TYPE:-Release}"
 
 CMAKE_ARGS=()
-if [[ "${INFINIT_RECOGNIZER:-0}" == 1 ]]; then
+# The recognizer is the only reader; Linux builds it in by default.  Set
+# INFINIT_RECOGNIZER=0 only for a deliberate scanner-free build.
+if [[ "${INFINIT_RECOGNIZER:-1}" == 1 ]]; then
   CMAKE_ARGS+=(-DODE_SCANNER_ONNX=ON
                -DONNXRUNTIME_ROOT="${ONNXRUNTIME_ROOT:-$ROOT/scanner/third_party/onnxruntime}")
 else

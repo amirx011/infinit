@@ -59,8 +59,17 @@ String? _unavailable() {
   return null;
 }
 
+late Directory _stageRoot;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    _stageRoot = await Directory.systemTemp.createTemp('infinit-scanner-');
+  });
+  tearDownAll(() {
+    if (_stageRoot.existsSync()) _stageRoot.deleteSync(recursive: true);
+  });
 
   test('an opaque scanner context can be created and destroyed', () {
     final library = DynamicLibrary.open(NativeEngine.instance.libraryPath);
@@ -81,7 +90,10 @@ void main() {
   });
 
   test('rejects an empty image', () async {
-    final scanner = await ScannerEngine.load(bundle: _CheckoutBundle());
+    final scanner = await ScannerEngine.load(
+      bundle: _CheckoutBundle(),
+      stageRoot: _stageRoot.path,
+    );
     expect(
       () => scanner.read(Uint8List(0)),
       throwsA(isA<ScannerUnavailable>()),
@@ -89,7 +101,10 @@ void main() {
   }, skip: _unavailable());
 
   test('reads a printed equation end to end', () async {
-    final scanner = await ScannerEngine.load(bundle: _CheckoutBundle());
+    final scanner = await ScannerEngine.load(
+      bundle: _CheckoutBundle(),
+      stageRoot: _stageRoot.path,
+    );
     final result = await scanner.read(await _sample('plain_linear.png'));
     expect(result.engine, 'onnx');
     expect(result.kind, 'expression');
@@ -99,7 +114,10 @@ void main() {
   }, skip: _unavailable());
 
   test('a cancelled request does not poison the next read', () async {
-    final scanner = await ScannerEngine.load(bundle: _CheckoutBundle());
+    final scanner = await ScannerEngine.load(
+      bundle: _CheckoutBundle(),
+      stageRoot: _stageRoot.path,
+    );
     scanner.cancel();
     final result = await scanner.read(await _sample('quadratic.png'));
     expect(result.status, 'ok');

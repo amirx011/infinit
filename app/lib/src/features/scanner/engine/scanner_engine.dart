@@ -371,22 +371,35 @@ class ScannerEngine {
 
   /// Opens the native library and loads the bundled weights once. Throws
   /// [ScannerUnavailable] when the library or the model is missing.
-  static Future<ScannerEngine> load({AssetBundle? bundle}) {
+  ///
+  /// [stageRoot] overrides the data root used to provision the weights; tests
+  /// pass a private temporary directory so parallel test files cannot race on
+  /// the per-user model directory.
+  static Future<ScannerEngine> load({AssetBundle? bundle, String? stageRoot}) {
     final existing = _instance;
     if (existing != null) return Future.value(existing);
     final pending = _loading;
     if (pending != null) return pending;
 
-    final future = _loadOnce(bundle).whenComplete(() => _loading = null);
+    final future = _loadOnce(
+      bundle,
+      stageRoot,
+    ).whenComplete(() => _loading = null);
     _loading = future;
     return future;
   }
 
-  static Future<ScannerEngine> _loadOnce(AssetBundle? bundle) async {
+  static Future<ScannerEngine> _loadOnce(
+    AssetBundle? bundle,
+    String? stageRoot,
+  ) async {
     final native = NativeEngine.instance;
     DynamicLibrary.open(native.libraryPath);
     final engine = ScannerEngine._(native.libraryPath);
-    final loaded = await engine.loadNeural(bundle: bundle);
+    final loaded = await engine.loadNeural(
+      bundle: bundle,
+      stageRoot: stageRoot,
+    );
     // Publish the instance only after the weights are in place.  Assigning it
     // before the await let a second caller take an unloaded engine and fail
     // with "the recognizer model is not loaded".
