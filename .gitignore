@@ -95,6 +95,9 @@ references/
 # and test tools, never committed.
 /reports/
 
+# Owner-requested local handoff notes; never committed.
+/HANDOFF.md
+
 # Generated store and contact-sheet images; rebuild with scripts/common/make_*.py
 /docs/store/myket/screenshots/
 /docs/store/myket/icon/
