@@ -3,6 +3,9 @@
 #include <flutter_linux/flutter_linux.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
+#include <cerrno>
+#include <sys/wait.h>
+#include <unistd.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
@@ -476,6 +479,7 @@ static GtkHeaderBar* my_application_build_header_bar(GtkWindow* window) {
 // clipboard. Keeping it here means no extra plugin and no network.
 static FlMethodChannel* g_import_channel = nullptr;
 static FlMethodChannel* g_system_ui_channel = nullptr;
+static FlMethodChannel* g_secure_keys_channel = nullptr;
 
 static void prune_old_pastes(const gchar* directory) {
   GDir* dir = g_dir_open(directory, 0, nullptr);
@@ -659,6 +663,207 @@ static void system_ui_method_call_cb(FlMethodChannel* channel,
   }
 }
 
+
+// Secure API keys use the freedesktop Secret Service through secret-tool.
+// Nothing is written to a plaintext file: if the keyring or secret-tool is
+// unavailable the handler returns KEYRING_UNAVAILABLE and Dart decides
+// between an explicit error and RAM-only session storage.
+static gchar** secure_key_argv(const gchar* verb, const gchar* key) {
+  gchar** argv = g_new0(gchar*, 8);
+  argv[0] = g_strdup("secret-tool");
+  argv[1] = g_strdup(verb);
+  if (g_strcmp0(verb, "store") == 0) {
+    argv[2] = g_strdup("--label=Infinit assistant API key");
+    argv[3] = g_strdup("service");
+    argv[4] = g_strdup("infinit");
+    argv[5] = g_strdup("key");
+    argv[6] = g_strdup(key);
+  } else {
+    argv[2] = g_strdup("service");
+    argv[3] = g_strdup("infinit");
+    argv[4] = g_strdup("key");
+    argv[5] = g_strdup(key);
+  }
+  return argv;
+}
+
+static gboolean secure_keyring_available(void) {
+  gchar** argv = secure_key_argv("lookup", "__infinit_probe__");
+  gchar* out = nullptr;
+  gchar* err = nullptr;
+  gint status = 0;
+  g_autoptr(GError) error = nullptr;
+  gboolean spawned = g_spawn_sync(
+      nullptr, argv, nullptr, G_SPAWN_SEARCH_PATH, nullptr, nullptr,
+      &out, &err, &status, &error);
+  g_strfreev(argv);
+  if (!spawned) {
+    g_clear_error(&error);
+    return FALSE;
+  }
+  gboolean ok = FALSE;
+  if (g_spawn_check_wait_status(status, &error) || (err == nullptr || *err == '\0')) {
+    ok = (err == nullptr || *err == '\0');
+  }
+  g_clear_error(&error);
+  g_free(out);
+  g_free(err);
+  return ok;
+}
+
+static gboolean secure_key_store(const gchar* key, const gchar* value, GError** error) {
+  gchar** argv = secure_key_argv("store", key);
+  gint in_fd = -1;
+  gint out_fd = -1;
+  gint err_fd = -1;
+  GPid pid = 0;
+  gboolean ok = g_spawn_async_with_pipes(
+      nullptr, argv, nullptr,
+      static_cast<GSpawnFlags>(G_SPAWN_SEARCH_PATH |
+                               G_SPAWN_DO_NOT_REAP_CHILD |
+                               G_SPAWN_STDOUT_TO_DEV_NULL |
+                               G_SPAWN_STDERR_TO_DEV_NULL),
+      nullptr, nullptr, &pid, &in_fd, &out_fd, &err_fd, error);
+  g_strfreev(argv);
+  if (!ok) return FALSE;
+  const gchar* data = value;
+  gsize remaining = strlen(value);
+  while (remaining > 0) {
+    ssize_t written = write(in_fd, data, remaining);
+    if (written < 0) {
+      if (errno == EINTR) continue;
+      break;
+    }
+    data += written;
+    remaining -= static_cast<gsize>(written);
+  }
+  close(in_fd);
+  if (out_fd >= 0) close(out_fd);
+  if (err_fd >= 0) close(err_fd);
+  gint status = 0;
+  while (waitpid(pid, &status, 0) < 0) {
+    if (errno != EINTR) break;
+  }
+  g_spawn_close_pid(pid);
+  if (!g_spawn_check_wait_status(status, error)) return FALSE;
+  return TRUE;
+}
+
+static gchar* secure_key_lookup(const gchar* key, gboolean* unavailable, GError** error) {
+  gchar** argv = secure_key_argv("lookup", key);
+  gchar* out = nullptr;
+  gchar* err = nullptr;
+  gint status = 0;
+  g_autoptr(GError) spawn_error = nullptr;
+  gboolean spawned = g_spawn_sync(
+      nullptr, argv, nullptr, G_SPAWN_SEARCH_PATH, nullptr, nullptr,
+      &out, &err, &status, &spawn_error);
+  g_strfreev(argv);
+  if (!spawned) {
+    *unavailable = TRUE;
+    g_propagate_error(error, g_steal_pointer(&spawn_error));
+    g_free(out);
+    g_free(err);
+    return nullptr;
+  }
+  if (err != nullptr && *err != '\0') {
+    *unavailable = TRUE;
+    g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "%s", err);
+    g_free(out);
+    g_free(err);
+    return nullptr;
+  }
+  gboolean ok = g_spawn_check_wait_status(status, &spawn_error);
+  g_clear_error(&spawn_error);
+  g_free(err);
+  if (!ok) {
+    // secret-tool exits non-zero with empty stderr when no key matches.
+    g_free(out);
+    return nullptr;
+  }
+  if (out == nullptr) return g_strdup("");
+  gsize length = strlen(out);
+  while (length > 0 && (out[length - 1] == '\n' || out[length - 1] == '\r')) {
+    out[--length] = '\0';
+  }
+  return out;
+}
+
+static gboolean secure_key_clear(const gchar* key) {
+  gchar** argv = secure_key_argv("clear", key);
+  gint status = 0;
+  gboolean spawned = g_spawn_sync(
+      nullptr, argv, nullptr, G_SPAWN_SEARCH_PATH, nullptr, nullptr,
+      nullptr, nullptr, &status, nullptr);
+  g_strfreev(argv);
+  return spawned;
+}
+
+static void secure_keys_method_call_cb(FlMethodChannel* channel,
+                                       FlMethodCall* method_call,
+                                       gpointer user_data) {
+  const gchar* method = fl_method_call_get_name(method_call);
+  FlValue* args = fl_method_call_get_args(method_call);
+  const gchar* key = nullptr;
+  const gchar* value = nullptr;
+  if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+    FlValue* key_value = fl_value_lookup_string(args, "key");
+    FlValue* value_value = fl_value_lookup_string(args, "value");
+    if (key_value != nullptr && fl_value_get_type(key_value) == FL_VALUE_TYPE_STRING) {
+      key = fl_value_get_string(key_value);
+    }
+    if (value_value != nullptr && fl_value_get_type(value_value) == FL_VALUE_TYPE_STRING) {
+      value = fl_value_get_string(value_value);
+    }
+  }
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(method, "status") == 0) {
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(
+        fl_value_new_bool(secure_keyring_available())));
+  } else if (g_strcmp0(method, "read") == 0 && key != nullptr) {
+    gboolean unavailable = FALSE;
+    g_autoptr(GError) error = nullptr;
+    gchar* stored = secure_key_lookup(key, &unavailable, &error);
+    if (unavailable) {
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+          "KEYRING_UNAVAILABLE",
+          error != nullptr ? error->message : "secure keyring unavailable",
+          nullptr));
+    } else {
+      g_autoptr(FlValue) result = stored == nullptr
+          ? fl_value_new_null()
+          : fl_value_new_string(stored);
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+    }
+    g_free(stored);
+  } else if (g_strcmp0(method, "write") == 0 && key != nullptr && value != nullptr) {
+    g_autoptr(GError) error = nullptr;
+    if (secure_key_store(key, value, &error)) {
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(
+          fl_value_new_null()));
+    } else {
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+          "KEYRING_UNAVAILABLE",
+          error != nullptr ? error->message : "secure keyring unavailable",
+          nullptr));
+    }
+  } else if (g_strcmp0(method, "delete") == 0 && key != nullptr) {
+    if (secure_key_clear(key)) {
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(
+          fl_value_new_null()));
+    } else {
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+          "KEYRING_UNAVAILABLE", "secure keyring unavailable", nullptr));
+    }
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &error)) {
+    g_warning("Failed to respond to secure keys call: %s", error->message);
+  }
+}
+
 static void import_method_call_cb(FlMethodChannel* channel,
                                   FlMethodCall* method_call,
                                   gpointer user_data) {
@@ -757,6 +962,13 @@ static void my_application_activate(GApplication* application) {
       "infinit/system_ui", FL_METHOD_CODEC(system_ui_codec));
   fl_method_channel_set_method_call_handler(
       g_system_ui_channel, system_ui_method_call_cb, nullptr, nullptr);
+  g_autoptr(FlStandardMethodCodec) secure_keys_codec =
+      fl_standard_method_codec_new();
+  g_secure_keys_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "ir.infinit/secure_keys", FL_METHOD_CODEC(secure_keys_codec));
+  fl_method_channel_set_method_call_handler(
+      g_secure_keys_channel, secure_keys_method_call_cb, nullptr, nullptr);
   gtk_drag_dest_set(GTK_WIDGET(window), GTK_DEST_DEFAULT_ALL, nullptr, 0,
                     GDK_ACTION_COPY);
   gtk_drag_dest_add_uri_targets(GTK_WIDGET(window));
@@ -803,6 +1015,7 @@ static void my_application_shutdown(GApplication* application) {
   // Perform any actions required at application shutdown.
   g_clear_object(&g_import_channel);
   g_clear_object(&g_system_ui_channel);
+  g_clear_object(&g_secure_keys_channel);
 
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }

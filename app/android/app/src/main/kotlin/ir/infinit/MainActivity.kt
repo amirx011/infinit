@@ -304,6 +304,51 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        val secureKeys = SecureKeyStore(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SecureKeyStore.CHANNEL)
+            .setMethodCallHandler { call, result ->
+                val args = call.arguments as? Map<*, *>
+                try {
+                    when (call.method) {
+                        "status" -> result.success(secureKeys.status())
+                        "read" -> {
+                            val key = args?.get("key") as? String
+                            if (key.isNullOrBlank()) {
+                                result.error("INVALID_ARGS", "key must not be empty", null)
+                            } else {
+                                result.success(secureKeys.read(key))
+                            }
+                        }
+                        "write" -> {
+                            val key = args?.get("key") as? String
+                            val value = args?.get("value") as? String
+                            if (key.isNullOrBlank() || value.isNullOrEmpty()) {
+                                result.error("INVALID_ARGS", "key and value are required", null)
+                            } else {
+                                secureKeys.write(key, value)
+                                result.success(null)
+                            }
+                        }
+                        "delete" -> {
+                            val key = args?.get("key") as? String
+                            if (key.isNullOrBlank()) {
+                                result.error("INVALID_ARGS", "key must not be empty", null)
+                            } else {
+                                secureKeys.delete(key)
+                                result.success(null)
+                            }
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (error: Exception) {
+                    result.error(
+                        "SECURE_STORAGE_ERROR",
+                        error.message ?: "secure storage operation failed",
+                        null,
+                    )
+                }
+            }
+
         // The app owns the camera through Camera2; no system-camera intent.
         cameraPreview = CameraPreviewController(this, flutterEngine)
     }
