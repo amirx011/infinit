@@ -120,8 +120,11 @@ class ThinkingBudgetFilter {
 
   void _recordThought(String thought) {
     if (thought.isEmpty) return;
-    if (!enabled) return;
-    if (!stripReopenedThink) _thought.write(thought);
+    if (enabled && !stripReopenedThink) _thought.write(thought);
+    // Hidden think blocks on always-think models still consume the reasoning
+    // budget; without counting them a runaway block can fill the answer
+    // window and leave no room for the visible response.
+    if (!enabled && maxThinkTokens <= 0) return;
     _thinkTokens += 1;
     if (maxThinkTokens <= 0 || _thinkTokens >= maxThinkTokens) {
       _cutOff = true;

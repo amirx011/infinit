@@ -149,6 +149,136 @@ void main() {
     expect(progress.last, body.length);
   });
 
+  test('rejects a mismatched 206 Content-Range without touching part', () async {
+    final body = Uint8List.fromList(List.generate(1024, (i) => i % 19));
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    unawaited(
+      server.forEach((request) async {
+        request.response.statusCode = HttpStatus.partialContent;
+        request.response.headers.set(
+          HttpHeaders.contentRangeHeader,
+          'bytes 500-1023/1024',
+        );
+        request.response.headers.contentLength = 524;
+        request.response.add(body.sublist(500));
+        await request.response.close();
+      }),
+    );
+    final spec = ModelSpec(
+      id: 'fixture-bad-range',
+      name: 'Bad Range',
+      url: 'http://${server.address.address}:${server.port}/bad-range.gguf',
+      sha256: _sha(body),
+      sizeBytes: body.length,
+      minRamMb: 128,
+      contextLength: 1024,
+      quantization: 'Q4',
+    );
+    await storage.root.create(recursive: true);
+    final part = storage.partFile(spec.id);
+    final prefix = body.sublist(0, 100);
+    await part.writeAsBytes(prefix, flush: true);
+    await expectLater(
+      ModelDownloader(storage: storage, inspector: _acceptGguf).download(spec),
+      throwsA(
+        isA<ModelDownloadException>().having(
+          (e) => e.code,
+          'code',
+          ModelDownloadException.httpError,
+        ),
+      ),
+    );
+    expect(await part.readAsBytes(), prefix);
+    expect(await storage.modelFile(spec.id).exists(), isFalse);
+  });
+
+  test('rejects an incomplete part when a range request gets 416', () async {
+    final body = Uint8List.fromList(List.generate(1024, (i) => i % 23));
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    unawaited(
+      server.forEach((request) async {
+        request.response.statusCode =
+            HttpStatus.requestedRangeNotSatisfiable;
+        await request.response.close();
+      }),
+    );
+    final spec = ModelSpec(
+      id: 'fixture-short-part',
+      name: 'Short Part',
+      url: 'http://${server.address.address}:${server.port}/short.gguf',
+      sha256: _sha(body),
+      sizeBytes: body.length,
+      minRamMb: 128,
+      contextLength: 1024,
+      quantization: 'Q4',
+    );
+    await storage.root.create(recursive: true);
+    final part = storage.partFile(spec.id);
+    await part.writeAsBytes(body.sublist(0, 200), flush: true);
+    await expectLater(
+      ModelDownloader(storage: storage, inspector: _acceptGguf).download(spec),
+      throwsA(
+        isA<ModelDownloadException>().having(
+          (e) => e.code,
+          'code',
+          ModelDownloadException.httpError,
+        ),
+      ),
+    );
+    expect(await storage.modelFile(spec.id).exists(), isFalse);
+    expect(await part.exists(), isFalse);
+  });
+
+  test('rejects a second concurrent download for the same model', () async {
+    final body = Uint8List.fromList(List.generate(2048, (i) => i % 29));
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final release = Completer<void>();
+    unawaited(
+      server.forEach((request) async {
+        request.response.statusCode = HttpStatus.ok;
+        request.response.headers.contentLength = body.length;
+        request.response.add(body.sublist(0, 512));
+        await request.response.flush();
+        await release.future;
+        request.response.add(body.sublist(512));
+        await request.response.close();
+      }),
+    );
+    final spec = ModelSpec(
+      id: 'fixture-concurrent',
+      name: 'Concurrent',
+      url: 'http://${server.address.address}:${server.port}/m.gguf',
+      sha256: _sha(body),
+      sizeBytes: body.length,
+      minRamMb: 128,
+      contextLength: 1024,
+      quantization: 'Q4',
+    );
+    final downloader = ModelDownloader(
+      storage: storage,
+      inspector: _acceptGguf,
+    );
+    final progress = Completer<void>();
+    final first = downloader.download(
+      spec,
+      onProgress: (received, total) {
+        if (!progress.isCompleted) progress.complete();
+      },
+    );
+    await progress.future.timeout(const Duration(seconds: 3));
+    expect(downloader.isDownloading(spec.id), isTrue);
+    await expectLater(
+      downloader.download(spec),
+      throwsA(isA<ModelDownloadException>()),
+    );
+    release.complete();
+    final file = await first.timeout(const Duration(seconds: 3));
+    expect(await file.readAsBytes(), body);
+  });
+
   test('restarts from zero when the server ignores Range', () async {
     final body = Uint8List.fromList(List.generate(512, (i) => i % 17));
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

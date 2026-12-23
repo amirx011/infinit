@@ -265,23 +265,41 @@ class FileModelRegistryPersistence implements ModelRegistryPersistence {
   @override
   Future<void> save(Object? data) async {
     await file.parent.create(recursive: true);
-    final temporary = File(
-      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpCounter++}.tmp',
-    );
+    final suffix =
+        '${DateTime.now().microsecondsSinceEpoch}.${_tmpCounter++}';
+    final temporary = File('${file.path}.$suffix.tmp');
     try {
       await temporary.writeAsString(jsonEncode(data), flush: true);
       try {
         await temporary.rename(file.path);
-      } catch (_) {
+      } on FileSystemException {
+        // Windows cannot rename over an existing file. Move the old registry
+        // aside only long enough to install the new one, and restore it if
+        // the replacement still fails.
+        final backup = File('${file.path}.$suffix.bak');
+        final hadExisting = await file.exists();
+        if (hadExisting) await file.rename(backup.path);
         try {
-          if (await file.exists()) await file.delete();
-        } catch (_) {}
-        await temporary.rename(file.path);
+          await temporary.rename(file.path);
+        } catch (_) {
+          if (hadExisting && await backup.exists()) {
+            try {
+              await backup.rename(file.path);
+            } catch (_) {}
+          }
+          rethrow;
+        }
+        if (hadExisting) {
+          try {
+            if (await backup.exists()) await backup.delete();
+          } catch (_) {}
+        }
       }
     } catch (_) {
       try {
         if (await temporary.exists()) await temporary.delete();
       } catch (_) {}
+      rethrow;
     }
   }
 }
@@ -318,6 +336,7 @@ class ModelRegistryStore extends ChangeNotifier {
   final Map<String, ModelRegistryEntry> _entries = {};
   String? _activeModelId;
   bool _loaded = false;
+  Future<void>? _saveChain;
 
   bool get loaded => _loaded;
   String? get activeModelId => _activeModelId;
@@ -345,9 +364,22 @@ class ModelRegistryStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _persist() => persistence.save(
-    ModelRegistryData(activeModelId: _activeModelId, entries: entries).toJson(),
-  );
+  Future<void> _persist() {
+    final snapshot = ModelRegistryData(
+      activeModelId: _activeModelId,
+      entries: entries,
+    ).toJson();
+    final previous = _saveChain;
+    final next = previous == null
+        ? persistence.save(snapshot)
+        : previous.then((_) => persistence.save(snapshot));
+    final tail = next.then<void>((_) {}, onError: (_) {});
+    _saveChain = tail;
+    tail.whenComplete(() {
+      if (identical(_saveChain, tail)) _saveChain = null;
+    }).ignore();
+    return next;
+  }
 
   Future<void> register(
     ModelRegistryEntry entry, {

@@ -61,6 +61,7 @@ class LocalModelImporter {
   final MethodChannel? _channel;
   final EventChannel? _progressChannel;
   final bool _android;
+  Future<void>? _operationTail;
 
   static const _channelName = 'ir.infinit/model_import';
   static const _progressChannelName = 'ir.infinit/model_import/progress';
@@ -151,6 +152,31 @@ class LocalModelImporter {
     PickedModelFile picked, {
     bool copy = false,
     void Function(int received, int? total)? onProgress,
+  }) {
+    // Serialize imports so two picks with the same filename cannot compute
+    // the same registry id or write the same .part file concurrently.
+    return _serialized(
+      () => _importPicked(picked, copy: copy, onProgress: onProgress),
+    );
+  }
+
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final previous = _operationTail;
+    final result = previous == null
+        ? action()
+        : previous.then((_) => action());
+    final tail = result.then<void>((_) {}, onError: (_) {});
+    _operationTail = tail;
+    tail.whenComplete(() {
+      if (identical(_operationTail, tail)) _operationTail = null;
+    }).ignore();
+    return result;
+  }
+
+  Future<ModelRegistryEntry> _importPicked(
+    PickedModelFile picked, {
+    bool copy = false,
+    void Function(int received, int? total)? onProgress,
   }) async {
     final registry = this.registry;
     await storage.root.create(recursive: true);
@@ -201,6 +227,15 @@ class LocalModelImporter {
   /// Re-links a registry entry whose file went missing.  Returns null when
   /// the picker is cancelled.
   Future<ModelRegistryEntry?> relocateEntry(
+    ModelRegistryEntry entry, {
+    void Function(int received, int? total)? onProgress,
+  }) {
+    return _serialized(
+      () => _relocateEntry(entry, onProgress: onProgress),
+    );
+  }
+
+  Future<ModelRegistryEntry?> _relocateEntry(
     ModelRegistryEntry entry, {
     void Function(int received, int? total)? onProgress,
   }) async {

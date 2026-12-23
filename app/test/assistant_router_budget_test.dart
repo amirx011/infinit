@@ -183,6 +183,19 @@ void main() {
       expect(filter.takeThought(), '');
     });
 
+    test('hidden thinking on a disabled budget still triggers cutoff', () {
+      final filter = ThinkingBudget(
+        enabled: false,
+        maxThinkTokens: 2,
+      ).createFilter();
+      expect(filter.add('\u003cthink\u003e'), '');
+      filter.add('one');
+      filter.add('two');
+      expect(filter.cutOff, isTrue);
+      expect(filter.thinkTokens, 2);
+      expect(filter.takeThought(), '');
+    });
+
     test(
       'implicitThinking hides pre-close text and releases content after',
       () {

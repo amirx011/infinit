@@ -441,9 +441,11 @@ class FfiLlmEngine implements LlmEngine {
   _ActiveGeneration? _active;
   bool _loaded = false;
   int _ctxAddress = 0;
+  int _loadGeneration = 0;
   _CancelDart? _cancelNative;
   Completer<void>? _shutdownAck;
   bool _disposed = false;
+  final Completer<void> _disposedSignal = Completer<void>();
 
   bool get isLoaded => _loaded;
 
@@ -561,8 +563,21 @@ class FfiLlmEngine implements LlmEngine {
       throw LlmException(LlmException.library, message: '$error');
     }
 
+    if (_disposed) {
+      _handshake = null;
+      _discardWorker(port);
+      throw const LlmException(LlmException.unavailable);
+    }
     try {
-      await ready.future.timeout(const Duration(seconds: 30));
+      await Future.any([
+        ready.future.then((_) => true),
+        _disposedSignal.future.then((_) => false),
+      ]).timeout(const Duration(seconds: 30));
+      if (_disposed) {
+        _handshake = null;
+        _discardWorker(port);
+        throw const LlmException(LlmException.unavailable);
+      }
       _ensureCancelBinding();
     } on TimeoutException {
       _handshake = null;
@@ -674,13 +689,26 @@ class FfiLlmEngine implements LlmEngine {
       throw const LlmException(LlmException.invalidArgs);
     }
     // The worker unloads any previous context before loading the new file, so
-    // a failed load must not leave stale loaded/context state behind.
+    // a failed load must not leave stale loaded/context state behind.  A
+    // generation token keeps an older overlapping load from publishing its
+    // context after a newer load has already replaced it.
+    final generation = ++_loadGeneration;
     _loaded = false;
     _ctxAddress = 0;
-    final result = await _request('load', {
-      'path': modelPath,
-      'params': _LlmParamsCodec.encode(params),
-    });
+    late final dynamic result;
+    try {
+      result = await _request('load', {
+        'path': modelPath,
+        'params': _LlmParamsCodec.encode(params),
+      });
+    } catch (_) {
+      if (generation == _loadGeneration) {
+        _loaded = false;
+        _ctxAddress = 0;
+      }
+      rethrow;
+    }
+    if (generation != _loadGeneration) return;
     _loaded = true;
     if (result is Map && result['ctx'] is num) {
       _ctxAddress = (result['ctx'] as num).toInt();
@@ -689,17 +717,13 @@ class FfiLlmEngine implements LlmEngine {
 
   @override
   Future<void> unloadModel() async {
-    if (_toWorker == null) {
-      _loaded = false;
-      _ctxAddress = 0;
-      return;
-    }
-    try {
-      await _request('unload');
-    } finally {
-      _loaded = false;
-      _ctxAddress = 0;
-    }
+    ++_loadGeneration;
+    // Clear the context address before asking the worker to free it so a
+    // concurrent cancel() cannot dereference memory being destroyed.
+    _loaded = false;
+    _ctxAddress = 0;
+    if (_toWorker == null) return;
+    await _request('unload');
   }
 
   @override
@@ -782,25 +806,29 @@ class FfiLlmEngine implements LlmEngine {
 
   @override
   Future<void> dispose() async {
-    if (_disposed) return;
+    final first = !_disposed;
     _disposed = true;
-    try {
-      await cancel();
-    } catch (_) {}
-    final port = _toWorker;
-    if (port != null) {
-      final ack = Completer<void>();
-      _shutdownAck = ack;
+    ++_loadGeneration;
+    if (!_disposedSignal.isCompleted) _disposedSignal.complete();
+    if (first) {
       try {
-        port.send({'type': 'shutdown'});
-      } catch (_) {
-        if (!ack.isCompleted) ack.complete();
-      }
-      try {
-        await ack.future.timeout(const Duration(seconds: 2));
-      } catch (_) {
-        // A stuck worker is killed below; native memory is freed by shutdown
-        // whenever the worker is responsive.
+        await cancel();
+      } catch (_) {}
+      final port = _toWorker;
+      if (port != null) {
+        final ack = Completer<void>();
+        _shutdownAck = ack;
+        try {
+          port.send({'type': 'shutdown'});
+        } catch (_) {
+          if (!ack.isCompleted) ack.complete();
+        }
+        try {
+          await ack.future.timeout(const Duration(seconds: 2));
+        } catch (_) {
+          // A stuck worker is killed below; native memory is freed by shutdown
+          // whenever the worker is responsive.
+        }
       }
     }
     _isolate?.kill(priority: Isolate.immediate);
@@ -808,8 +836,13 @@ class FfiLlmEngine implements LlmEngine {
     _toWorker = null;
     _loaded = false;
     _ctxAddress = 0;
-    _fromWorker?.close();
+    final port = _fromWorker;
     _fromWorker = null;
+    if (port != null) {
+      try {
+        port.close();
+      } catch (_) {}
+    }
     _handshake = null;
     _shutdownAck = null;
     _failAll(const LlmException(LlmException.unavailable));

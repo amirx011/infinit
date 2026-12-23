@@ -52,6 +52,30 @@ class _NoopBridge implements MathCoreBridge {
   Future<void> dispose() async {}
 }
 
+class _GatePersistence implements ModelRegistryPersistence {
+  final starts = <Completer<void>>[];
+  final writes = <Object?>[];
+  int active = 0;
+  int maxActive = 0;
+
+  @override
+  Future<Object?> load() async => null;
+
+  @override
+  Future<void> save(Object? data) async {
+    active++;
+    if (active > maxActive) maxActive = active;
+    final gate = Completer<void>();
+    starts.add(gate);
+    try {
+      await gate.future;
+      writes.add(data);
+    } finally {
+      active--;
+    }
+  }
+}
+
 class _RecordingEngine extends MockLlmEngine {
   String? loadedPath;
   LlmParams? loadedParams;
@@ -212,6 +236,48 @@ void main() {
       },
     );
 
+    test('serializes saves and propagates persistence failures', () async {
+      final persistence = _GatePersistence();
+      final store = ModelRegistryStore(persistence);
+      await store.load();
+      final first = store.register(
+        const ModelRegistryEntry(
+          id: 'first',
+          name: 'First',
+          localPath: '/first.gguf',
+          source: ModelSource.local,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(persistence.starts, hasLength(1));
+      final second = store.register(
+        const ModelRegistryEntry(
+          id: 'second',
+          name: 'Second',
+          localPath: '/second.gguf',
+          source: ModelSource.local,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(persistence.starts, hasLength(1));
+      persistence.starts[0].complete();
+      await first;
+      await Future<void>.delayed(Duration.zero);
+      expect(persistence.starts, hasLength(2));
+      persistence.starts[1].complete();
+      await second;
+      expect(persistence.maxActive, 1);
+      expect((persistence.writes.last as Map)['entries'], hasLength(2));
+
+      final target = Directory('${temp.path}/registry-is-directory');
+      await target.create(recursive: true);
+      final failing = FileModelRegistryPersistence(File(target.path));
+      await expectLater(
+        failing.save({'schema_version': 1, 'entries': []}),
+        throwsA(isA<FileSystemException>()),
+      );
+    });
+
     test('reports missing files and repairs the path on relocation', () async {
       final store = ModelRegistryStore.memory();
       await store.load();
@@ -308,6 +374,40 @@ void main() {
           host: 'huggingface.co',
         ),
         'https://huggingface.co/owner/repo/resolve/main/file.gguf',
+      );
+    });
+
+    test('preserves an explicit port and scheme on a custom mirror host', () {
+      const spec = ModelSpec(
+        id: 'm',
+        name: 'M',
+        url: 'https://huggingface.co/owner/repo/resolve/main/m.gguf',
+        sha256: '',
+        sizeBytes: 1,
+        minRamMb: 1,
+        contextLength: 4096,
+        quantization: 'Q4_K_M',
+      );
+      expect(
+        normalizeHfHost('http://127.0.0.1:8080/path'),
+        '127.0.0.1:8080',
+      );
+      final downloader = ModelDownloader(
+        storage: storage,
+        hfHost: 'http://127.0.0.1:8080',
+      );
+      expect(
+        downloader.resolveUrl(spec),
+        'http://127.0.0.1:8080/owner/repo/resolve/main/m.gguf',
+      );
+      expect(
+        buildHfDownloadUrl(
+          repo: 'owner/repo',
+          filename: 'file.gguf',
+          revision: 'main',
+          host: '127.0.0.1:8080',
+        ),
+        'https://127.0.0.1:8080/owner/repo/resolve/main/file.gguf',
       );
     });
 
@@ -614,6 +714,46 @@ void main() {
       final updated = await importer.relocateEntry(entry);
       expect(updated!.localPath, moved.absolute.path);
       expect(registry.entry('local-moved')!.localPath, moved.absolute.path);
+    });
+
+    test('serializes concurrent copies with the same filename', () async {
+      final registry = ModelRegistryStore.memory();
+      await registry.load();
+      final firstSource = File('${temp.path}/a/same.gguf')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(const [1, 1, 1, 1]);
+      final secondSource = File('${temp.path}/b/same.gguf')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(const [2, 2, 2, 2]);
+      final importer = LocalModelImporter(
+        storage: storage,
+        registry: registry,
+        inspector: _acceptGguf,
+        android: false,
+      );
+      final results = await Future.wait([
+        importer.importPicked(
+          PickedModelFile(path: firstSource.path, name: 'same.gguf', sizeBytes: 4),
+          copy: true,
+        ),
+        importer.importPicked(
+          PickedModelFile(path: secondSource.path, name: 'same.gguf', sizeBytes: 4),
+          copy: true,
+        ),
+      ]);
+      expect(results.map((entry) => entry.id).toSet(), {
+        'local-same',
+        'local-same-2',
+      });
+      expect(registry.entries, hasLength(2));
+      expect(
+        await File(results[0].localPath).readAsBytes(),
+        [1, 1, 1, 1],
+      );
+      expect(
+        await File(results[1].localPath).readAsBytes(),
+        [2, 2, 2, 2],
+      );
     });
 
     test('uses Android SAF picker + content URI copy flow', () async {

@@ -19,6 +19,18 @@ String? _nativeLibrary() {
   return null;
 }
 
+class _DelayedLoadEngine extends MockLlmEngine {
+  final Completer<void> gate = Completer<void>();
+  int loads = 0;
+
+  @override
+  Future<void> loadModel(String modelPath, LlmParams params) async {
+    loads++;
+    await gate.future;
+    await super.loadModel(modelPath, params);
+  }
+}
+
 void main() {
   group('MockLlmEngine', () {
     test('loads, sets a prefix, resets and records generate calls', () async {
@@ -123,6 +135,25 @@ void main() {
       expect(controller.loaded, isNull);
       expect(engine.isLoaded, isFalse);
       expect(engine.unloadCount, 1);
+      controller.dispose();
+    });
+
+    test('concurrent loadActiveModel calls share one engine load', () async {
+      final (temp, storage, _) = await makeModel();
+      addTearDown(() => temp.delete(recursive: true));
+      final engine = _DelayedLoadEngine();
+      final controller = AssistantEngineController(
+        engine: engine,
+        storage: storage,
+        idleTimeout: null,
+      );
+      controller.configure(activeModelId: 'fixture');
+      final first = controller.loadActiveModel();
+      final second = controller.loadActiveModel();
+      engine.gate.complete();
+      await Future.wait([first, second]);
+      expect(engine.loads, 1);
+      expect(controller.isLoaded, isTrue);
       controller.dispose();
     });
 

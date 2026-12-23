@@ -578,4 +578,29 @@ void main() {
         ? false
         : 'native libodecore.so has not been built',
   );
+
+  test('user cancellation during the decision stream does not start answer', () async {
+    late MathOrchestrator orchestrator;
+    var calls = 0;
+    final engine = MockLlmEngine(
+      stepDelay: const Duration(milliseconds: 2),
+      responder: (prompt, grammar, stops) {
+        calls++;
+        if (calls == 1) {
+          Future<void>.microtask(() => orchestrator.cancel());
+          return const ['\u003canswer\u003e'];
+        }
+        return const ['leaked answer'];
+      },
+    );
+    orchestrator = MathOrchestrator(
+      engine: engine,
+      dispatcher: ToolDispatcher(bridge: _FakeBridge()),
+    );
+
+    final events = await orchestrator.runTurn(userMessage: 'hello').toList();
+    expect(engine.generateCalls, hasLength(1));
+    expect(events.whereType<TokenDeltaEvent>(), isEmpty);
+    expect(events.whereType<ErrorEvent>(), isEmpty);
+  });
 }

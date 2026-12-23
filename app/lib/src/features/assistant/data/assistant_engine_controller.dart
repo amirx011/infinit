@@ -262,14 +262,13 @@ class AssistantEngineController extends ChangeNotifier {
 
   /// Explicitly loads the selected model.  Concurrent calls share one load.
   Future<void> loadActiveModel() {
-    if (_state == AssistantEngineState.loading) {
-      return _activeLoad ?? Future<void>.value();
-    }
+    final active = _activeLoad;
+    if (active != null) return active;
     final future = _loadActiveModelInternal();
     _activeLoad = future;
     future.whenComplete(() {
       if (identical(_activeLoad, future)) _activeLoad = null;
-    });
+    }).ignore();
     return future;
   }
 
@@ -337,9 +336,8 @@ class AssistantEngineController extends ChangeNotifier {
       return;
     }
     if (_disposed || generation != _loadGeneration) {
-      try {
-        await engine.unloadModel();
-      } catch (_) {}
+      // A newer load replaces the context or unload/dispose owns release;
+      // unloading here would free the newer load's model.
       return;
     }
 
@@ -358,9 +356,6 @@ class AssistantEngineController extends ChangeNotifier {
       debugPrint('Infinit assistant: GGUF inspection failed for $path: $error');
     }
     if (_disposed || generation != _loadGeneration) {
-      try {
-        await engine.unloadModel();
-      } catch (_) {}
       return;
     }
 

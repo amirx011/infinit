@@ -215,11 +215,14 @@ class MathOrchestrator {
     );
     try {
       await prepare(toolCalling: useTools, systemPrompt: resolvedPrompt);
+      if (_cancelledByUser) return;
       await engine.resetSession();
     } catch (error) {
+      if (_cancelledByUser) return;
       yield _errorFrom(error);
       return;
     }
+    if (_cancelledByUser) return;
 
     final stopSequences = AssistantPrompt.stopSequencesFor(templateMode);
     final thinking = AssistantPrompt.thinkingDirective(
@@ -285,9 +288,11 @@ class MathOrchestrator {
           decisionBuf.write(token);
         }
       } catch (error) {
+        if (_cancelledByUser) return;
         yield _errorFrom(error);
         return;
       }
+      if (_cancelledByUser) return;
 
       final decision = decisionBuf.toString().trim();
       if (decision.startsWith('<tool_call>')) {
@@ -320,6 +325,7 @@ class MathOrchestrator {
           args: args,
           notebookEnv: notebookEnv,
         );
+        if (_cancelledByUser) return;
         yield ToolResultEvent(tool, coreResult);
 
         promptDelta =
@@ -375,6 +381,7 @@ class MathOrchestrator {
     required bool emitThoughts,
     required _TurnCapture capture,
   }) async* {
+    if (_cancelledByUser) return;
     final filter = budget.createFilter();
     var cutoffHit = false;
     var limitHit = false;
@@ -408,16 +415,19 @@ class MathOrchestrator {
       }
     } catch (error) {
       final expectedCancel =
-          (cutoffHit || limitHit) &&
-          error is LlmException &&
-          error.code == LlmException.cancelled;
+          _cancelledByUser ||
+          ((cutoffHit || limitHit) &&
+              error is LlmException &&
+              error.code == LlmException.cancelled);
       if (!expectedCancel) {
         capture.failed = true;
         yield _errorFrom(error);
         return;
       }
+      if (_cancelledByUser) return;
     }
 
+    if (_cancelledByUser) return;
     if (!cutoffHit) {
       final tail = filter.finish();
       if (emitThoughts) {
@@ -465,15 +475,18 @@ class MathOrchestrator {
       }
     } catch (error) {
       final expectedCancel =
-          answerLimitHit &&
-          error is LlmException &&
-          error.code == LlmException.cancelled;
+          _cancelledByUser ||
+          (answerLimitHit &&
+              error is LlmException &&
+              error.code == LlmException.cancelled);
       if (!expectedCancel) {
         capture.failed = true;
         yield _errorFrom(error);
         return;
       }
+      if (_cancelledByUser) return;
     }
+    if (_cancelledByUser) return;
     final tail = answerFilter.finish();
     answerFilter.takeThought();
     if (tail.isNotEmpty) {

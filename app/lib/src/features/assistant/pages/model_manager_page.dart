@@ -580,16 +580,20 @@ class _ModelManagerPageState extends State<ModelManagerPage> {
         },
       );
       if (!mounted) return;
+      final active = updated != null && _active == entry.id;
       setState(() {
         _busy.remove(entry.id);
         _progress.remove(entry.id);
-        if (updated != null && _active == entry.id) {
+        if (active) {
           // Keep the same id; force the assistant to reload by re-calling the
           // active-model callback after the file is readable again.
           _errors.remove(entry.id);
         }
       });
       await _refreshInstalled();
+      if (active && mounted) {
+        await widget.onActiveModelChanged?.call(entry.id);
+      }
     } on ModelDownloadException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -707,6 +711,7 @@ class _ModelManagerPageState extends State<ModelManagerPage> {
     final hf = _hfDownloader;
     if (hf == null || _hfLoading) return;
     await _commitHfSettings();
+    if (!mounted) return;
     final input = _hfRepoController.text.trim();
     if (input.isEmpty) {
       setState(() {
@@ -755,6 +760,7 @@ class _ModelManagerPageState extends State<ModelManagerPage> {
     final hf = _hfDownloader;
     if (hf == null || _hfLoading) return;
     await _commitHfSettings();
+    if (!mounted) return;
     final spec = file.toModelSpec(host: _hfHost);
     if (_busy.contains(spec.id)) return;
     setState(() {

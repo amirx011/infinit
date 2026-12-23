@@ -212,6 +212,12 @@ class ModelDownloader {
         message: 'incomplete model spec',
       );
     }
+    if (_active.containsKey(spec.id)) {
+      throw const ModelDownloadException(
+        ModelDownloadException.httpError,
+        message: 'download already active for this model',
+      );
+    }
     final client = _clientFactory();
     final control = _DownloadControl(spec.id, client);
     _active[spec.id] = control;
@@ -246,6 +252,27 @@ class ModelDownloader {
           throw const ModelDownloadException(
             ModelDownloadException.httpError,
             message: 'unexpected 206 without a range request',
+          );
+        }
+        final range = _parseContentRange(
+          response.headers.value(HttpHeaders.contentRangeHeader),
+        );
+        if (range == null || range.start != existing) {
+          await response.drain<void>();
+          throw ModelDownloadException(
+            ModelDownloadException.httpError,
+            message:
+                'invalid Content-Range ${response.headers.value(HttpHeaders.contentRangeHeader)} for offset $existing',
+          );
+        }
+        if (spec.sizeBytes > 0 &&
+            range.total != null &&
+            range.total != spec.sizeBytes) {
+          await response.drain<void>();
+          throw ModelDownloadException(
+            ModelDownloadException.httpError,
+            message:
+                'Content-Range total ${range.total} does not match expected ${spec.sizeBytes}',
           );
         }
       } else if (response.statusCode == HttpStatus.ok) {
@@ -421,6 +448,15 @@ class ModelDownloader {
         message: 'partial file disappeared before verification',
       );
     }
+    if (spec.sizeBytes > 0 && await part.length() != spec.sizeBytes) {
+      final length = await part.length();
+      await storage.deletePart(spec.id);
+      throw ModelDownloadException(
+        ModelDownloadException.httpError,
+        message:
+            'partial file size mismatch: expected ${spec.sizeBytes}, got $length',
+      );
+    }
     final expected = spec.sha256.trim().toLowerCase();
     if (expected.isNotEmpty) {
       final sink = _DigestSink();
@@ -510,16 +546,25 @@ class ModelDownloader {
         repo: spec.repo,
         filename: spec.filename,
         revision: spec.revision.isEmpty ? 'main' : spec.revision,
-        host: host ?? 'huggingface.co',
+        host: hfHost ?? 'huggingface.co',
       );
     }
     if (raw.isEmpty) return '';
-    if (host == null || host.isEmpty) return raw;
+    final target = _parseHfHost(hfHost);
+    if (target == null || host == null || host.isEmpty) return raw;
     final uri = Uri.tryParse(raw);
     if (uri == null || !uri.hasScheme) return raw;
     if (!isHuggingFaceHost(uri.host)) return raw;
-    if (uri.host.toLowerCase() == host.toLowerCase()) return raw;
-    return uri.replace(scheme: 'https', host: host, port: null).toString();
+    final sameHost = uri.host.toLowerCase() == target.host.toLowerCase();
+    final samePort = !target.hasPort || uri.port == target.port;
+    if (sameHost && samePort) return raw;
+    return uri
+        .replace(
+          scheme: target.scheme,
+          host: target.host,
+          port: target.hasPort ? target.port : null,
+        )
+        .toString();
   }
 }
 
@@ -561,7 +606,7 @@ class HfModelDownloader extends ModelDownloader {
         message: 'empty repository or URL',
       );
     }
-    final effectiveHost = normalizeHfHost(hfHost ?? this.hfHost);
+    final configuredHost = hfHost ?? this.hfHost;
     final uri = Uri.tryParse(text);
     if (uri != null && uri.hasScheme && uri.scheme.startsWith('http')) {
       final last = uri.pathSegments.isEmpty ? '' : uri.pathSegments.last;
@@ -583,9 +628,14 @@ class HfModelDownloader extends ModelDownloader {
         );
       }
       final repo = '${uri.pathSegments[0]}/${uri.pathSegments[1]}';
+      final uriHost = uri.hasPort
+          ? '${uri.scheme}://${uri.host}:${uri.port}'
+          : uri.scheme == 'http' || uri.scheme == 'https'
+          ? '${uri.scheme}://${uri.host}'
+          : uri.host;
       return _fetchTree(
         repo,
-        hfHost: effectiveHost ?? uri.host,
+        hfHost: configuredHost ?? uriHost,
         hfToken: hfToken,
       );
     }
@@ -602,7 +652,7 @@ class HfModelDownloader extends ModelDownloader {
     final repo = '${segments[0].trim()}/${segments[1].trim()}';
     return _fetchTree(
       repo,
-      hfHost: effectiveHost ?? 'huggingface.co',
+      hfHost: configuredHost ?? 'huggingface.co',
       hfToken: hfToken,
     );
   }
@@ -614,10 +664,12 @@ class HfModelDownloader extends ModelDownloader {
   }) async {
     final client = _clientForFetch();
     final base = treeBaseUrl;
+    final hostUri = _parseHfHost(hfHost) ?? Uri.parse('https://huggingface.co');
     final api = base == null
         ? Uri(
-            scheme: 'https',
-            host: hfHost,
+            scheme: hostUri.scheme,
+            host: hostUri.host,
+            port: hostUri.hasPort ? hostUri.port : null,
             pathSegments: ['api', 'models', ...repo.split('/'), 'tree', 'main'],
           )
         : base.replace(
@@ -762,8 +814,15 @@ class HfRepoFile {
 
   static String _swapHost(String url, String host) {
     final uri = Uri.tryParse(url);
-    if (uri == null || !uri.hasScheme) return url;
-    return uri.replace(scheme: 'https', host: host, port: null).toString();
+    final target = _parseHfHost(host);
+    if (uri == null || !uri.hasScheme || target == null) return url;
+    return uri
+        .replace(
+          scheme: target.scheme,
+          host: target.host,
+          port: target.hasPort ? target.port : null,
+        )
+        .toString();
   }
 
   static String _guessQuant(String filename) {
@@ -804,12 +863,32 @@ String? normalizeHfHost(String? raw) {
   if (text.isEmpty) return null;
   if (text.contains('://')) {
     final uri = Uri.tryParse(text);
-    if (uri != null && uri.host.isNotEmpty) return uri.host.toLowerCase();
+    if (uri != null && uri.host.isNotEmpty) {
+      final host = uri.host.toLowerCase();
+      return uri.hasPort ? '$host:${uri.port}' : host;
+    }
     return null;
   }
   final withoutPath = text.split('/').first.trim();
   if (withoutPath.isEmpty) return null;
   return withoutPath.toLowerCase();
+}
+
+Uri? _parseHfHost(String? raw) {
+  final normalized = normalizeHfHost(raw);
+  if (normalized == null) return null;
+  var scheme = 'https';
+  final text = raw?.trim() ?? '';
+  if (text.contains('://')) {
+    final parsed = Uri.tryParse(text);
+    if (parsed != null &&
+        (parsed.scheme == 'http' || parsed.scheme == 'https')) {
+      scheme = parsed.scheme;
+    }
+  }
+  final uri = Uri.tryParse('$scheme://$normalized');
+  if (uri == null || uri.host.isEmpty) return null;
+  return uri;
 }
 
 String buildHfDownloadUrl({
@@ -824,7 +903,45 @@ String buildHfDownloadUrl({
     revision.isEmpty ? 'main' : revision,
     ...filename.split('/').where((part) => part.isNotEmpty),
   ];
-  return Uri(scheme: 'https', host: host, pathSegments: pathParts).toString();
+  final target = _parseHfHost(host);
+  if (target == null) {
+    return Uri(
+      scheme: 'https',
+      host: host,
+      pathSegments: pathParts,
+    ).toString();
+  }
+  return Uri(
+    scheme: target.scheme,
+    host: target.host,
+    port: target.hasPort ? target.port : null,
+    pathSegments: pathParts,
+  ).toString();
+}
+
+class _ContentRange {
+  const _ContentRange(this.start, this.end, this.total);
+
+  final int start;
+  final int end;
+  final int? total;
+}
+
+final _contentRangePattern = RegExp(
+  r'^bytes\s+(\d+)-(\d+)/(\d+|\*)$',
+  caseSensitive: false,
+);
+
+_ContentRange? _parseContentRange(String? header) {
+  if (header == null) return null;
+  final match = _contentRangePattern.firstMatch(header.trim());
+  if (match == null) return null;
+  final start = int.tryParse(match.group(1)!);
+  final end = int.tryParse(match.group(2)!);
+  final rawTotal = match.group(3)!;
+  final total = rawTotal == '*' ? null : int.tryParse(rawTotal);
+  if (start == null || end == null || end < start) return null;
+  return _ContentRange(start, end, total);
 }
 
 typedef ProcessRunner = Future<ProcessResult> Function(
