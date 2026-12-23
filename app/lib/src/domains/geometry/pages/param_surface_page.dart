@@ -150,6 +150,8 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
     _xExpr.text = example.xExpr;
     _yExpr.text = example.yExpr;
     _zExpr.text = example.zExpr;
+    _uVar.text = 'u';
+    _vVar.text = 'v';
     _u0.text = '${example.u0}';
     _u1.text = '${example.u1}';
     _v0.text = '${example.v0}';

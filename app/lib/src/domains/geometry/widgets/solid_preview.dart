@@ -51,18 +51,9 @@ class SolidMesh {
   static Mesh3DData? build(Map<String, dynamic> params) {
     final solid = (params['solid'] ?? 'prism').toString().toLowerCase();
     // The workbench keeps what the reader typed so `sqrt(2)` or `pi/3` stay
-    // exact, so a dimension can arrive as a string. Parse it instead of
-    // silently drawing the fallback shape.
-    double? dimension(String raw) {
-      final text = raw.trim();
-      final root = RegExp(r'^sqrt\s*\((.*)\)$').firstMatch(text);
-      if (root != null) {
-        final inner = parseScalar(root.group(1)!);
-        if (inner != null && inner >= 0) return math.sqrt(inner);
-        return null;
-      }
-      return parseScalar(text);
-    }
+    // exact, so a dimension can arrive as a string. Parse it with the full
+    // scalar grammar instead of silently drawing the fallback shape.
+    double? dimension(String raw) => parseScalar(raw.trim());
 
     double size(String key, double fallback) {
       final value = params[key];

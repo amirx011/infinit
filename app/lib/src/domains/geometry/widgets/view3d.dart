@@ -7,8 +7,35 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../engine/native_engine.dart';
+import '../../../shared/i18n/l10n.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/ui/theme.dart';
+
+/// A plot error kept as a catalogue key and its parameters so switching the
+/// interface language retranslates the banner without another computation.
+class PlotError {
+  const PlotError(this.key, [this.args]);
+
+  final String key;
+  final Map<String, String>? args;
+
+  String text(L10n l10n) => key.isNotEmpty && l10n.has(key)
+      ? l10n.t(key, args)
+      : l10n.t('ui.plot_error');
+}
+
+/// Converts an engine failure into a retranslatable error; null means the
+/// reader cancelled, which is not an error.
+PlotError? plotFailure(Object error) {
+  if (error is EngineCancelled) return null;
+  if (error is EngineTimeout) {
+    return PlotError('ui.engine_timed_out', {
+      'seconds': '${NativeEngine.timeout.inSeconds}',
+    });
+  }
+  return const PlotError('ui.engine_error');
+}
 
 class Vec3 {
   const Vec3(this.x, this.y, this.z);
@@ -66,13 +93,20 @@ class View3D {
   Offset get origin =>
       Offset(size.width / 2 + pan.dx, size.height / 2 + pan.dy);
 
+  late final double _cosYaw = math.cos(yaw);
+  late final double _sinYaw = math.sin(yaw);
+  late final double _cosPitch = math.cos(pitch);
+  late final double _sinPitch = math.sin(pitch);
+
   /// Rotates a relative vector into view space: x is right, y is depth (into
-  /// the screen) and z is up.
+  /// the screen) and z is up. The view angles are fixed for the lifetime of
+  /// this object, so the cosines and sines are computed once per frame instead
+  /// of once per vertex and triangle.
   Vec3 rotate(double x, double y, double z) {
-    final x1 = x * math.cos(yaw) - y * math.sin(yaw);
-    final y1 = x * math.sin(yaw) + y * math.cos(yaw);
-    final y2 = y1 * math.cos(pitch) - z * math.sin(pitch);
-    final z2 = y1 * math.sin(pitch) + z * math.cos(pitch);
+    final x1 = x * _cosYaw - y * _sinYaw;
+    final y1 = x * _sinYaw + y * _cosYaw;
+    final y2 = y1 * _cosPitch - z * _sinPitch;
+    final z2 = y1 * _sinPitch + z * _cosPitch;
     return Vec3(x1, y2, z2);
   }
 

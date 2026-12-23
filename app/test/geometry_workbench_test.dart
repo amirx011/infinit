@@ -151,6 +151,9 @@ void main() {
     final exact = SolidMesh.build({'solid': 'sphere', 'r': 'sqrt(2)'})!;
     expect(exact.vertexCount, numeric.vertexCount);
     expect(exact.xmax, closeTo(1.41421356237, 1e-6));
+    final root = SolidMesh.build({'solid': 'cube', 'a': '2*sqrt(2)'})!;
+    expect(root.xmax, closeTo(1.41421356237, 1e-6));
+    expect(root.zmax, closeTo(1.41421356237, 1e-6));
     // An unreadable dimension still falls back to the old default rather than
     // collapsing the shape.
     expect(SolidMesh.build({'solid': 'sphere', 'r': 'x + 1'}), isNotNull);

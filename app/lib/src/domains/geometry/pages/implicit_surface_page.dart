@@ -120,6 +120,9 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
 
   void _useExample(_Example example) {
     _input.text = example.expression;
+    _xv.text = 'x';
+    _yv.text = 'y';
+    _zv.text = 'z';
     _xmin.text = '${example.xmin}';
     _xmax.text = '${example.xmax}';
     _ymin.text = '${example.ymin}';

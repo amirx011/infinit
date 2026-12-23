@@ -56,7 +56,7 @@ class ImplicitSurfacePlot extends StatefulWidget {
 
 class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
   ImplicitMeshResult? _mesh;
-  String? _error;
+  PlotError? _error;
   bool _busy = false;
   int _generation = 0;
 
@@ -89,12 +89,6 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
     }
   }
 
-  String _errorText(String code) {
-    return code.isNotEmpty && widget.l10n.has(code)
-        ? widget.l10n.t(code)
-        : widget.l10n.t('ui.plot_error');
-  }
-
   Future<void> _load() async {
     if (!mounted || SettingsScope.maybeOf(context)?.showGraphs == false) {
       return;
@@ -105,7 +99,7 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
       setState(() {
         _busy = false;
         _mesh = null;
-        _error = widget.l10n.t(
+        _error = const PlotError(
           'ui.the_native_engine_is_not_loaded_so_the_surface_c',
         );
       });
@@ -133,14 +127,14 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
       setState(() {
         _busy = false;
         _mesh = mesh.ok ? mesh : null;
-        _error = mesh.ok ? null : _errorText(mesh.error);
+        _error = mesh.ok ? null : PlotError(mesh.error);
       });
     } catch (e) {
       if (!mounted || generation != _generation) return;
       setState(() {
         _busy = false;
         _mesh = null;
-        _error = engineFailureMessage(e, widget.l10n);
+        _error = plotFailure(e);
       });
     }
   }
@@ -152,6 +146,7 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
     }
     final c = context.colors;
     final mesh = _mesh;
+    final error = _error?.text(widget.l10n);
     return Container(
       decoration: BoxDecoration(
         color: c.card,
@@ -200,13 +195,13 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
                 ),
               ),
             )
-          else if (_error != null)
+          else if (error != null)
             SizedBox(
               height: widget.height,
               child: Center(
                 child: ErrorBanner(
                   title: widget.l10n.t('ui.could_not_draw_the_plot'),
-                  message: _error!,
+                  message: error,
                   hint: widget.l10n.t('ui.try_a_smaller_interval'),
                   onRetry: _load,
                   retryLabel: widget.l10n.t('ui.try_again'),

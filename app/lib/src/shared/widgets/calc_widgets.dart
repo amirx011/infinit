@@ -462,9 +462,10 @@ double? exToDouble(ExView? e) {
 }
 
 /// Parses a plain scalar as the input fields accept it: a decimal, a simple
-/// fraction (`3/4`), the constants `pi`/`e`, and products, quotients, powers and
-/// parentheses over those (`pi/4`, `2*pi/3`, `-e^(1/2)`). Symbolic input
-/// returns null so callers can fall back to the engine.
+/// fraction (`3/4`), the constants `pi`/`e`, `sqrt(...)`, and products,
+/// quotients, powers and parentheses over those (`pi/4`, `2*pi/3`,
+/// `-e^(1/2)`, `2*sqrt(2)`). Symbolic input returns null so callers can fall
+/// back to the engine.
 double? parseScalar(String raw) {
   final parser = _ScalarParser(raw);
   final value = parser.parse();
@@ -583,6 +584,14 @@ class _ScalarParser {
       final name = _text.substring(start, _pos).toLowerCase();
       if (name == 'pi') return math.pi;
       if (name == 'e') return math.e;
+      if (name == 'sqrt') {
+        _skipSpaces();
+        if (!_eat('(')) return null;
+        final value = _sum();
+        _skipSpaces();
+        if (!_eat(')') || value == null || value < 0) return null;
+        return math.sqrt(value);
+      }
       return null;
     }
     return null;

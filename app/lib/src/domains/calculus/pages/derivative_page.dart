@@ -48,6 +48,7 @@ class _DerivativePageState extends State<DerivativePage> {
   SolveResult? _higher;
   int _higherOrder = 4;
   String? _error;
+  String? _solvedInput;
   bool _busy = false;
 
   static const _examples = <String>[
@@ -91,25 +92,21 @@ class _DerivativePageState extends State<DerivativePage> {
     if (_busy) return;
     final engine = widget.engine;
     final l = widget.l10n;
-    if (engine == null) {
-      setState(
-        () => _error =
-            widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
-      );
-      return;
-    }
     final text = _input.text.trim();
-    if (text.isEmpty) {
-      setState(() => _error = l.t('ui.enter_an_expression'));
-      return;
-    }
+    final xVar = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
+    final inputKey = '$text\n$xVar';
+    // A new computation invalidates the requested order and the higher orders
+    // below it; changing the expression or variable invalidates every order so
+    // no stale answer can survive a failed run.
+    final sameInput = _solvedInput == inputKey && text.isNotEmpty;
     setState(() {
-      _busy = true;
-      _error = null;
-      // A new computation invalidates the requested order and the higher
-      // orders below it, so no stale answer can survive a failed run.
-      if (order == 1) {
+      if (!sameInput) {
+        _first = null;
+        _second = null;
+        _third = null;
+        _higher = null;
+        _solvedInput = null;
+      } else if (order == 1) {
         _first = null;
         _second = null;
         _third = null;
@@ -125,10 +122,27 @@ class _DerivativePageState extends State<DerivativePage> {
         _higher = null;
       }
     });
+    if (engine == null) {
+      setState(
+        () => _error =
+            widget.engineError ??
+            l.t('ui.the_computation_engine_is_unavailable'),
+      );
+      return;
+    }
+    if (text.isEmpty) {
+      setState(() => _error = l.t('ui.enter_an_expression'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _solvedInput = inputKey;
+    });
     try {
       final r = await engine.derivativeAsync(
         text,
-        x: _xv.text.trim().isEmpty ? 'x' : _xv.text.trim(),
+        x: xVar,
         order: order,
         lang: l.isFa ? 'fa' : 'en',
       );

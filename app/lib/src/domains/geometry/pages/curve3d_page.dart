@@ -117,6 +117,7 @@ class _Curve3DPageState extends State<Curve3DPage> {
     _xExpr.text = example.xExpr;
     _yExpr.text = example.yExpr;
     _zExpr.text = example.zExpr;
+    _var.text = 't';
     _t0.text = '${example.t0}';
     _t1.text = '${example.t1}';
     _samples = example.samples;

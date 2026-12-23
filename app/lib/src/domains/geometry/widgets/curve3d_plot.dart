@@ -49,7 +49,7 @@ class Curve3DPlot extends StatefulWidget {
 
 class _Curve3DPlotState extends State<Curve3DPlot> {
   Curve3DResult? _curve;
-  String? _error;
+  PlotError? _error;
   bool _busy = false;
   int _generation = 0;
 
@@ -78,12 +78,6 @@ class _Curve3DPlotState extends State<Curve3DPlot> {
     }
   }
 
-  String _errorText(String code) {
-    return code.isNotEmpty && widget.l10n.has(code)
-        ? widget.l10n.t(code)
-        : widget.l10n.t('ui.plot_error');
-  }
-
   Future<void> _load() async {
     if (!mounted || SettingsScope.maybeOf(context)?.showGraphs == false) {
       return;
@@ -94,7 +88,7 @@ class _Curve3DPlotState extends State<Curve3DPlot> {
       setState(() {
         _busy = false;
         _curve = null;
-        _error = widget.l10n.t(
+        _error = const PlotError(
           'ui.the_native_engine_is_not_loaded_so_the_curve_c',
         );
       });
@@ -118,14 +112,14 @@ class _Curve3DPlotState extends State<Curve3DPlot> {
       setState(() {
         _busy = false;
         _curve = curve.ok ? curve : null;
-        _error = curve.ok ? null : _errorText(curve.error);
+        _error = curve.ok ? null : PlotError(curve.error);
       });
     } catch (e) {
       if (!mounted || generation != _generation) return;
       setState(() {
         _busy = false;
         _curve = null;
-        _error = engineFailureMessage(e, widget.l10n);
+        _error = plotFailure(e);
       });
     }
   }
@@ -137,6 +131,7 @@ class _Curve3DPlotState extends State<Curve3DPlot> {
     }
     final c = context.colors;
     final curve = _curve;
+    final error = _error?.text(widget.l10n);
     final points = curve == null || curve.curves.isEmpty
         ? 0
         : curve.curves.first.pointCount;
@@ -188,13 +183,13 @@ class _Curve3DPlotState extends State<Curve3DPlot> {
                 ),
               ),
             )
-          else if (_error != null)
+          else if (error != null)
             SizedBox(
               height: widget.height,
               child: Center(
                 child: ErrorBanner(
                   title: widget.l10n.t('ui.could_not_draw_the_plot'),
-                  message: _error!,
+                  message: error,
                   hint: widget.l10n.t('ui.try_a_smaller_interval'),
                   onRetry: _load,
                   retryLabel: widget.l10n.t('ui.try_again'),

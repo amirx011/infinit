@@ -31,9 +31,18 @@ void main() {
       expect(parseScalar('2^3'), closeTo(8, 1e-12));
     });
 
+    test('reads square roots inside the scalar grammar', () {
+      expect(parseScalar('sqrt(2)'), closeTo(1.4142135623730951, 1e-12));
+      expect(parseScalar('2*sqrt(5)'), closeTo(4.47213595499958, 1e-12));
+      expect(parseScalar('sqrt(2) + 1'), closeTo(2.414213562373095, 1e-12));
+      expect(parseScalar('sqrt(9/4)'), closeTo(1.5, 1e-12));
+      expect(parseScalar('sqrt(-1)'), isNull);
+    });
+
     test('rejects symbolic or malformed input', () {
       expect(parseScalar('x'), isNull);
-      expect(parseScalar('sqrt(2)'), isNull);
+      expect(parseScalar('sqrt'), isNull);
+      expect(parseScalar('sqrt 2'), isNull);
       expect(parseScalar('1/0'), isNull);
       expect(parseScalar('2+'), isNull);
       expect(parseScalar(''), isNull);
