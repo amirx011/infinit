@@ -4,7 +4,7 @@
 // Linux, Android and the web without a Python or gnuplot dependency.
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/material.dart';
 
 import '../../../app/shell/app_state.dart';

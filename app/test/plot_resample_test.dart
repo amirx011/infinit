@@ -156,4 +156,27 @@ void main() {
     );
     expect(fine.arrows.length, 63);
   });
+  testWidgets('GraphTopologyView repaints when its edge list changes', (
+    tester,
+  ) async {
+    Future<CustomPainter> painter(String edges) async {
+      await tester.pumpWidget(
+        _app(GraphTopologyView(vertexCount: 4, edgesText: edges, l10n: _l10n)),
+      );
+      await tester.pump();
+      final paint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: find.byType(GraphTopologyView),
+          matching: find.byType(CustomPaint),
+        ),
+      );
+      return paint.painter!;
+    }
+
+    final first = await painter('0-1,1-2');
+    final different = await painter('0-2,2-3');
+    expect(different.shouldRepaint(first), isTrue);
+    final same = await painter('0-2,2-3');
+    expect(same.shouldRepaint(different), isFalse);
+  });
 }

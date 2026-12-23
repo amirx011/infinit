@@ -8,12 +8,32 @@ import '../../engine/native_engine.dart';
 import '../ui/theme.dart';
 import '../widgets/widgets.dart';
 
+/// Rewrites Persian and Arabic-Indic digits (and the Arabic decimal
+/// separator) to the ASCII forms the kernel parser reads.
+String normalizeMathInput(String input) {
+  final out = StringBuffer();
+  var changed = false;
+  for (final rune in input.runes) {
+    var mapped = rune;
+    if (rune >= 0x06F0 && rune <= 0x06F9) {
+      mapped = 0x30 + rune - 0x06F0;
+    } else if (rune >= 0x0660 && rune <= 0x0669) {
+      mapped = 0x30 + rune - 0x0660;
+    } else if (rune == 0x066B) {
+      mapped = 0x2E;
+    }
+    if (mapped != rune) changed = true;
+    out.writeCharCode(mapped);
+  }
+  return changed ? out.toString() : input;
+}
+
 /// A plain-language problem found while typing, before the engine is asked.
 ///
 /// It is deliberately structural: the goal is "you forgot a bracket", not a
 /// reproduction of the parser's diagnostics.
 String? mathInputProblem(String text, L10n l10n) {
-  final value = text.trim();
+  final value = normalizeMathInput(text.trim());
   if (value.isEmpty) return null;
   // Parentheses, square brackets and braces all nest.  Checking only `(`
   // let `[x+1` and `{x` reach the engine without a warning.
@@ -233,6 +253,7 @@ class _MathInputFieldState extends State<MathInputField> {
   @override
   void initState() {
     super.initState();
+    _normalizeController();
     widget.controller.addListener(_changed);
     if (widget.controller.text.isNotEmpty) _schedule();
   }
@@ -242,6 +263,7 @@ class _MathInputFieldState extends State<MathInputField> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_changed);
+      _normalizeController();
       widget.controller.addListener(_changed);
       _schedule();
     }
@@ -262,7 +284,33 @@ class _MathInputFieldState extends State<MathInputField> {
     super.dispose();
   }
 
+  /// Rewrites the field in place so Persian/Arabic digits never reach the
+  /// parser. Returns true when the value changed (and the listener re-entered).
+  bool _normalizeController() {
+    final controller = widget.controller;
+    final value = controller.value;
+    final normalized = normalizeMathInput(value.text);
+    if (normalized == value.text) return false;
+    final length = normalized.length;
+    final selection = value.selection;
+    int clampOffset(int offset) =>
+        offset < 0 ? length : offset.clamp(0, length).toInt();
+    controller.value = TextEditingValue(
+      text: normalized,
+      selection: selection.isValid
+          ? TextSelection(
+              baseOffset: clampOffset(selection.baseOffset),
+              extentOffset: clampOffset(selection.extentOffset),
+              affinity: selection.affinity,
+            )
+          : TextSelection.collapsed(offset: length),
+      composing: TextRange.empty,
+    );
+    return true;
+  }
+
   void _changed() {
+    if (_normalizeController()) return;
     setState(
       () => _problem = mathInputProblem(widget.controller.text, widget.l10n),
     );
@@ -291,7 +339,7 @@ class _MathInputFieldState extends State<MathInputField> {
 
   Future<void> _refresh() async {
     final engine = widget.engine;
-    final text = widget.controller.text.trim();
+    final text = normalizeMathInput(widget.controller.text.trim());
     if (!mounted || engine == null || text.isEmpty) return;
     if (mathInputProblem(text, widget.l10n) != null) return;
     final generation = ++_generation;
@@ -321,7 +369,7 @@ class _MathInputFieldState extends State<MathInputField> {
       preview = null;
     }
     if (!mounted || generation != _generation) return;
-    if (widget.controller.text.trim() != text) return;
+    if (normalizeMathInput(widget.controller.text.trim()) != text) return;
     setState(() {
       _preview = preview;
       _previewText = text;
@@ -336,10 +384,16 @@ class _MathInputFieldState extends State<MathInputField> {
   void _insert(_Symbol symbol) {
     final value = widget.controller.value;
     final selection = value.selection;
-    final start = selection.isValid ? selection.start : value.text.length;
-    final end = selection.isValid ? selection.end : value.text.length;
-    final text = value.text.replaceRange(start, end, symbol.insert);
-    final cursor = start + symbol.insert.length - symbol.back;
+    final length = value.text.length;
+    final insert = normalizeMathInput(symbol.insert);
+    final start = selection.isValid
+        ? selection.start.clamp(0, length).toInt()
+        : length;
+    final end = selection.isValid
+        ? selection.end.clamp(start, length).toInt()
+        : length;
+    final text = value.text.replaceRange(start, end, insert);
+    final cursor = start + insert.length - symbol.back;
     widget.controller.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: cursor),

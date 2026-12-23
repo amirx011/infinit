@@ -53,6 +53,10 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
   String? _error;
   bool _busy = false;
 
+  /// Bumped for every submission and whenever the workbench is reseeded, so a
+  /// slow answer from an older spec cannot land on the new inputs.
+  int _runToken = 0;
+
   @override
   void initState() {
     super.initState();
@@ -117,9 +121,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         _listenForSlider(field);
         _listenForSample(field);
       }
-      _result = null;
-      _params = const {};
-      _error = null;
+      _invalidateResult();
     } else if (!mapEquals(oldWidget.initial, widget.initial) &&
         widget.initial != null) {
       // A scanner reading or a "open again" card reseeds the fields even when
@@ -130,14 +132,18 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
           _controllers[field.key]?.text = restored;
         }
       }
-      _result = null;
-      _params = const {};
-      _error = null;
+      _invalidateResult();
     } else if (oldWidget.l10n.isFa != widget.l10n.isFa) {
-      _result = null;
-      _params = const {};
-      _error = null;
+      _invalidateResult();
     }
+  }
+
+  void _invalidateResult() {
+    _runToken++;
+    _busy = false;
+    _result = null;
+    _params = const {};
+    _error = null;
   }
 
   @override
@@ -199,6 +205,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         params[field.key] = text;
       }
     }
+    final token = ++_runToken;
     setState(() {
       _busy = true;
       _result = null;
@@ -210,7 +217,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         params: params,
         lang: l.isFa ? 'fa' : 'en',
       );
-      if (!mounted) return;
+      if (!mounted || token != _runToken) return;
       setState(() {
         _result = r;
         _params = params;
@@ -218,9 +225,9 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       });
       revealWidget(_resultKey);
     } on EngineCancelled {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && token == _runToken) setState(() => _busy = false);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || token != _runToken) return;
       setState(() {
         _error = engineFailureMessage(e, l);
         _result = null;

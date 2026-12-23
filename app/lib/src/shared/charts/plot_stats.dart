@@ -84,17 +84,41 @@ double _hypergeometricPmf(int population, int successes, int draws, int k) {
 }
 
 double _asDouble(dynamic value, [double fallback = 0]) {
-  if (value is num) return value.toDouble();
+  if (value is num) return value.isFinite ? value.toDouble() : fallback;
   final text = value?.toString().trim() ?? '';
   final slash = text.indexOf('/');
   if (slash > 0) {
     final numerator = double.tryParse(text.substring(0, slash));
     final denominator = double.tryParse(text.substring(slash + 1));
-    if (numerator != null && denominator != null && denominator != 0) {
-      return numerator / denominator;
+    if (numerator != null &&
+        denominator != null &&
+        denominator != 0 &&
+        numerator.isFinite &&
+        denominator.isFinite) {
+      final ratio = numerator / denominator;
+      if (ratio.isFinite) return ratio;
     }
   }
-  return double.tryParse(text) ?? fallback;
+  final parsed = double.tryParse(text);
+  return parsed != null && parsed.isFinite ? parsed : fallback;
+}
+
+/// Converts a requested support bound into an integer index without letting a
+/// non-finite or extreme value reach `ceil`, which throws on NaN.
+int _supportLast(double raw, int min, int max) {
+  if (!raw.isFinite) return max;
+  if (raw <= min) return min;
+  if (raw >= max) return max;
+  return raw.ceil().clamp(min, max);
+}
+
+/// Rounds a parsed count parameter inside a safe range before it can drive a
+/// loop, a square root or a support calculation.
+int _asInt(dynamic value, int fallback, {int min = 0, int max = 1 << 40}) {
+  final raw = _asDouble(value, fallback.toDouble());
+  if (raw <= min) return min;
+  if (raw >= max) return max;
+  return raw.round().clamp(min, max);
 }
 
 /// Bars and a cumulative curve for an exact discrete distribution.
@@ -133,14 +157,14 @@ PlotBand? _meanSigmaBand(double mean, double sd, Color color) {
       mean = _asDouble(p['lambda'], 2.5);
       variance = mean;
     case 'negbinom':
-      final successes = _asDouble(p['successes'], 2).round();
+      final successes = _asInt(p['successes'], 2);
       final probability = _asDouble(p['p'], 0.5).clamp(1e-12, 1.0);
       mean = successes * (1 - probability) / probability;
       variance = successes * (1 - probability) / (probability * probability);
     case 'hypergeometric':
-      final population = _asDouble(p['population'], 50).round();
-      final successes = _asDouble(p['successes'], 10).round();
-      final draws = _asDouble(p['draws'], 5).round();
+      final population = _asInt(p['population'], 50);
+      final successes = _asInt(p['successes'], 10);
+      final draws = _asInt(p['draws'], 5);
       if (population > 0) {
         final share = successes / population;
         mean = draws * share;
@@ -154,7 +178,7 @@ PlotBand? _meanSigmaBand(double mean, double sd, Color color) {
         }
       }
     default:
-      final n = _asDouble(p['n'], 10).round();
+      final n = _asInt(p['n'], 10, max: 400);
       final probability = _asDouble(p['p'], 0.5).clamp(0.0, 1.0);
       mean = n * probability;
       variance = n * probability * (1 - probability);
@@ -244,7 +268,8 @@ class DiscreteDistributionChart extends StatelessWidget {
         }
       case 'poisson':
         final lambda = _asDouble(p['lambda'], 2.5);
-        final last = (lambda + 4 * math.sqrt(lambda) + 2).ceil().clamp(6, 60);
+        final rate = lambda > 0 ? lambda : 0.0;
+        final last = _supportLast(rate + 4 * math.sqrt(rate) + 2, 6, 60);
         var running = 0.0;
         for (var k = 0; k <= last; k++) {
           final value = _poissonPmf(k, lambda);
@@ -254,12 +279,13 @@ class DiscreteDistributionChart extends StatelessWidget {
           cdf.add(running);
         }
       case 'negbinom':
-        final failures = _asDouble(p['failures'], 4).round();
-        final successes = _asDouble(p['successes'], 2).round();
+        final failures = _asInt(p['failures'], 4);
+        final successes = _asInt(p['successes'], 2);
         final probability = _asDouble(p['p'], 0.5);
         // The workbench accepts a wide failure count for exact arithmetic, but
         // a bar chart cannot draw millions of points.
-        final last = (failures + 4 * math.sqrt(failures + 1) + 2).ceil().clamp(
+        final last = _supportLast(
+          failures + 4 * math.sqrt(failures + 1) + 2,
           0,
           400,
         );
@@ -272,9 +298,9 @@ class DiscreteDistributionChart extends StatelessWidget {
           cdf.add(running);
         }
       case 'hypergeometric':
-        final population = _asDouble(p['population'], 50).round();
-        final successes = _asDouble(p['successes'], 10).round();
-        final draws = _asDouble(p['draws'], 5).round();
+        final population = _asInt(p['population'], 50);
+        final successes = _asInt(p['successes'], 10);
+        final draws = _asInt(p['draws'], 5);
         final last = math.min(math.min(draws, successes), 400);
         var running = 0.0;
         for (var k = 0; k <= last; k++) {
@@ -285,7 +311,9 @@ class DiscreteDistributionChart extends StatelessWidget {
           cdf.add(running);
         }
       default:
-        final n = _asDouble(p['n'], 10).round();
+        // Counts far above the visible support are capped the same way the
+        // negative-binomial chart caps its failures.
+        final n = _asInt(p['n'], 10, max: 400);
         final probability = _asDouble(p['p'], 0.5);
         var running = 0.0;
         for (var k = 0; k <= n; k++) {
@@ -448,14 +476,20 @@ class ContinuousPdfCdfChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final window = _window();
+    final rawWindow = _window();
+    final window =
+        rawWindow.min.isFinite &&
+            rawWindow.max.isFinite &&
+            rawWindow.max > rawWindow.min
+        ? rawWindow
+        : (min: 0.0, max: 1.0);
     final moments = _continuousMoments(family, params);
     final band = _meanSigmaBand(moments.mean, moments.sd, c.accent);
     const samples = 220;
     final xs = <double>[];
     final ys = <double>[];
     for (var i = 0; i <= samples; i++) {
-      final x = window.min + (window.max - window.min) * i / samples;
+      final x = window.min + (window.max - window.min) * (i / samples);
       xs.add(x);
       ys.add(_pdf(x));
     }
@@ -473,7 +507,11 @@ class ContinuousPdfCdfChart extends StatelessWidget {
         shadedYs.add(_pdf(cut.clamp(window.min, window.max)));
       }
     }
-    final maxY = ys.isEmpty ? 1.0 : ys.reduce(math.max) * 1.18;
+    var peak = 0.0;
+    for (final y in ys) {
+      if (y.isFinite && y > peak) peak = y;
+    }
+    final maxY = (peak > 0 ? peak : 1.0) * 1.18;
     return MathPlot(
       height: height,
       spec: PlotSpec(
@@ -549,7 +587,8 @@ class RejectionRegionChart extends StatelessWidget {
     if (density != 't') {
       return math.exp(-0.5 * x * x) / math.sqrt(2 * math.pi);
     }
-    final v = math.max(df ?? 10.0, 0.5);
+    final known = df;
+    final v = known != null && known.isFinite ? math.max(known, 0.5) : 10.0;
     final logNorm =
         _lgamma((v + 1) / 2) - _lgamma(v / 2) - 0.5 * math.log(v * math.pi);
     return math.exp(logNorm - ((v + 1) / 2) * math.log(1 + x * x / v));
@@ -670,7 +709,7 @@ class RegressionScatterChart extends StatelessWidget {
 
   static List<double> _parse(String text) => [
     for (final token in text.split(RegExp(r'[,;\s]+')))
-      if (double.tryParse(token) != null) double.parse(token),
+      if (double.tryParse(token) case final value? when value.isFinite) value,
   ];
 
   @override
@@ -838,7 +877,7 @@ class _GraphTopologyPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _GraphTopologyPainter oldDelegate) =>
       oldDelegate.vertexCount != vertexCount ||
-      oldDelegate.edges.length != edges.length ||
+      !listEquals(oldDelegate.edges, edges) ||
       oldDelegate.colors != colors;
 }
 
@@ -862,7 +901,8 @@ class SplineBasisChart extends StatelessWidget {
 
   static List<double> _numbers(String text) => [
     for (final token in text.split(','))
-      if (double.tryParse(token.trim()) != null) double.parse(token.trim()),
+      if (double.tryParse(token.trim()) case final value? when value.isFinite)
+        value,
   ];
 
   static SplineBasisChart? fromResult(SolveResult? result, L10n l10n) {

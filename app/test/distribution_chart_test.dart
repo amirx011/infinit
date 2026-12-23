@@ -95,6 +95,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a huge binomial trial count is capped', (tester) async {
+    await pumpChart(tester, 'binomial', {'n': 2000000000, 'p': 0.5});
+    expect(tester.takeException(), isNull);
+    final spec = tester.widget<MathPlot>(find.byType(MathPlot)).spec;
+    expect(spec.series.first.xs.length, lessThanOrEqualTo(401));
+  });
+
+  testWidgets('negative or non-finite parameters draw without throwing', (
+    tester,
+  ) async {
+    await pumpChart(tester, 'poisson', {'k': 0, 'lambda': -3.5});
+    expect(tester.takeException(), isNull);
+    await pumpChart(tester, 'negbinom', {
+      'failures': -4,
+      'successes': 2,
+      'p': 0.5,
+    });
+    expect(tester.takeException(), isNull);
+    await pumpChart(tester, 'binomial', {'n': double.nan, 'p': 0.5});
+    expect(tester.takeException(), isNull);
+    await pumpChart(tester, 'poisson', {'lambda': double.infinity});
+    expect(tester.takeException(), isNull);
+    await pumpContinuous(tester, 'gamma', {
+      'shape': double.nan,
+      'rate': double.infinity,
+    });
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the chart marks the mean and one standard deviation', (
     tester,
   ) async {

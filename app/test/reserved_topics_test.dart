@@ -102,6 +102,35 @@ void main() {
     });
   }
 
+  testWidgets('a late answer does not land on a different workbench', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_host(kTopicCatalog['discrete_gcd']!));
+    await tester.pump();
+
+    final button = find.text('Show the answer and steps');
+    await tester.ensureVisible(button);
+    await tester.pump();
+    await tester.tap(button);
+    await tester.pump();
+
+    // Switching to another workbench abandons the in-flight request.
+    await tester.pumpWidget(_host(kTopicCatalog['discrete_genfunc']!));
+    await tester.pump();
+
+    for (var attempt = 0; attempt < 20; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+
+    expect(find.text('Simplest answer'), findsNothing);
+    expect(find.text('Show the answer and steps'), findsOneWidget);
+  });
+
   // One run per module family proves the workbench renders the answer, the
   // numeric evidence and the engine tables, not just the input form.
   testWidgets('a recurrence page solves a Master theorem instance', (

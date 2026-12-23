@@ -26,14 +26,14 @@ void main() {
     });
 
     test('an unclosed bracket is reported', () {
-      expect(mathInputProblem('sin(x', l10n), l10n.t('ui.input_problem_unclosed'));
+      expect(
+        mathInputProblem('sin(x', l10n),
+        l10n.t('ui.input_problem_unclosed'),
+      );
     });
 
     test('an extra closing bracket is reported', () {
-      expect(
-        mathInputProblem('x+1)', l10n),
-        l10n.t('ui.input_problem_extra'),
-      );
+      expect(mathInputProblem('x+1)', l10n), l10n.t('ui.input_problem_extra'));
     });
 
     test('a trailing operator is reported', () {
@@ -74,10 +74,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'sin(');
     await tester.pump();
 
-    expect(
-      find.text(l10n.t('ui.input_problem_unclosed')),
-      findsOneWidget,
-    );
+    expect(find.text(l10n.t('ui.input_problem_unclosed')), findsOneWidget);
   });
 
   testWidgets('previews what the engine understood', (tester) async {
@@ -91,6 +88,30 @@ void main() {
 
     expect(find.text(l10n.t('ui.preview')), findsOneWidget);
     expect(find.byType(MathBlock), findsOneWidget);
+  });
+
+  test('foreign digits normalize to the ASCII math alphabet', () {
+    expect(normalizeMathInput('x+1'), 'x+1');
+    expect(normalizeMathInput('\u06F1\u06F2+\u0663\u0664'), '12+34');
+    expect(normalizeMathInput('\u0662\u066B\u0665'), '2.5');
+    expect(mathInputProblem('\u06F2\u066B\u06F5', l10n), isNull);
+  });
+
+  testWidgets('typing Persian digits stores ASCII and previews them', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller));
+
+    await tester.enterText(find.byType(TextField), '\u06F2+\u06F3');
+    await tester.pump();
+    expect(controller.text, '2+3');
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(find.byType(MathBlock), findsOneWidget);
+    expect(find.text(l10n.t('ui.input_problem_unclosed')), findsNothing);
   });
 
   testWidgets('the palette inserts a function template', (tester) async {
