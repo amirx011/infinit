@@ -19,7 +19,7 @@
 # The assistant adds two French entries: « Assistant » is spelled the same in
 # both languages for the role label and the navigation label.
 fa	3
-de	2005
-es	1980
-fr	2013
-ru	1966
+de	1864
+es	1842
+fr	1874
+ru	1828

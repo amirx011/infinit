@@ -6,12 +6,12 @@ English, but they lag in two ways, both measured by
 `python/tests/test_i18n_guard.py`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 2,055 such keys today (8,220 strings over four
+   English value. There are 2,037 such keys today (8,148 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
-   catalogues translate the main UI, but 1,974 to 2,021 sentences each are
+   catalogues translate the main UI, but 1,828 to 1,874 sentences each are
    byte-for-byte English: solver steps, theorem statements, check descriptions
-   and many field descriptions. That is 7,964 strings in total, recorded per
+   and many field descriptions. That is 7,408 strings in total, recorded per
    language in `i18n_english_fallback_baseline.txt`.
 
 Nothing is broken by (2): the sentence is correct English and the interface
@@ -21,7 +21,7 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (6,114 keys).
+- `en.json` — source language (5,916 keys).
 - `fa.json` — Persian, written register, complete and checked by the L0/L1
   guard. It keeps three English labels on purpose: the proper noun `LaTeX` and
   the solver names `BiCGSTAB` and `GMRES`.
@@ -30,10 +30,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 4,059 | 2,055 | 2,005 |
-| `es` | 4,059 | 2,055 | 1,980 |
-| `fr` | 4,059 | 2,055 | 2,013 |
-| `ru` | 4,059 | 2,055 | 1,966 |
+| `de` | 3,879 | 2,037 | 1,864 |
+| `es` | 3,879 | 2,037 | 1,842 |
+| `fr` | 3,879 | 2,037 | 1,874 |
+| `ru` | 3,879 | 2,037 | 1,828 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,
@@ -42,7 +42,7 @@ smaller groups. The geometry tool pages and the global surface module add
 topic, field, choice, step, check, warning and error strings to the same
 groups.
 
-The 2,055 missing keys are the work of recent UI work: shell, the calculator
+The 2,037 missing keys are the work of recent UI work: shell, the calculator
 input, result actions, method names and reasons, curriculum topics, Persian
 numerals and the geometry campaign tool pages. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -58,29 +58,29 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `scan.read_by.template` `scan.result.not_found` `ui.about.app_licence`
 `ui.about.engine` `ui.about.engine_missing` `ui.about.privacy_body`
 `ui.about.privacy_title` `ui.about.tagline`
-`ui.about.version` `ui.about_engine_version`
-`ui.add_to_favorites` `ui.all_areas` `ui.all_modules` `ui.answer` `ui.answer_appears_here`
+`ui.about.version`
+`ui.add_to_favorites` `ui.all_areas` `ui.all_modules` `ui.answer_appears_here`
 `ui.approximate_rk4` `ui.area.applications` `ui.area.applications.blurb` `ui.area.calculus`
 `ui.area.calculus.blurb` `ui.area.de` `ui.area.de.blurb` `ui.area.geometry`
 `ui.area.geometry.blurb` `ui.area.linalg` `ui.area.linalg.blurb` `ui.areas` `ui.ask_scan`
-`ui.ask_write` `ui.browse_modules` `ui.browse_modules_subtitle` `ui.cancelled`
+`ui.ask_write`
 `ui.check_by_substitution` `ui.clear_favorites` `ui.clear_input_shortcut`
 `ui.collapse_all` `ui.copy_answer` `ui.copy_latex`
 `ui.could_not_draw_the_plot` `ui.data` `ui.data_subtitle` `ui.delete` `ui.edit_input`
-`ui.engine_timed_out` `ui.example.derivative` `ui.example.integral`
-`ui.example.second_order` `ui.example.separable` `ui.example.series` `ui.expand_all`
+`ui.engine_timed_out`
+`ui.expand_all`
 `ui.families` `ui.favorite_count` `ui.favorite_problems` `ui.favorite_removed` `ui.favorites_cleared`
 `ui.first_order_not_matched` `ui.focus_input_shortcut` `ui.graph` `ui.hide_keypad`
 `ui.higher_order_not_matched` `ui.hint_check_syntax` `ui.hint_simplify_or_numeric`
 `ui.hint_unsupported_family`
 `ui.input_problem_decimal` `ui.input_problem_extra`
 `ui.input_problem_trailing` `ui.input_problem_unclosed` `ui.keypad_calculus`
-`ui.keypad_functions` `ui.keypad_letters` `ui.keypad_numbers` `ui.keypad_symbols` `ui.lab`
+`ui.keypad_functions` `ui.keypad_letters` `ui.keypad_numbers` `ui.keypad_symbols`
 `ui.licences_app` `ui.licences_font_note` `ui.licences_fonts`
 `ui.licences_offline` `ui.licences_packages`
 `ui.licences_packages_subtitle` `ui.licences_page_title` `ui.licences_subtitle`
 `ui.licences_study` `ui.licences_study_note` `ui.licences_study_notice`
-`ui.licences_view` `ui.method` `ui.method.bernoulli` `ui.method.cauchy_euler`
+`ui.licences_view` `ui.method.bernoulli` `ui.method.cauchy_euler`
 `ui.method.characteristic_equation` `ui.method.clairaut` `ui.method.direct_integration`
 `ui.method.exact` `ui.method.homogeneous_substitution` `ui.method.implicit`
 `ui.method.integrating_factor` `ui.method.lagrange` `ui.method.linear_substitution`
@@ -89,8 +89,8 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.method.undetermined_coefficients` `ui.method.variation_of_parameters`
 `ui.no_favorites_matches` `ui.no_favorites_yet`
 `ui.numeric_graph_note` `ui.palette.catppuccin` `ui.palette.frost` `ui.palette.paper` `ui.persian_digits` `ui.persian_digits_subtitle` `ui.plot_timed_out`
-`ui.preview` `ui.preview_unavailable` `ui.problem` `ui.quick_areas`
-`ui.recognition` `ui.recognition_subtitle` `ui.recognizer_builtin` `ui.recognizer_builtin_subtitle` `ui.remove_from_favorites`
+`ui.preview` `ui.preview_unavailable` `ui.quick_areas`
+`ui.remove_from_favorites`
 `ui.save_problem` `ui.saved_problem` `ui.search_favorites` `ui.see_all` `ui.show_keypad` `ui.solve_shortcut` `ui.steps`
 `ui.study_library` `ui.try_a_smaller_interval` `ui.try_again`
 `ui.type_a_function_and_a_centre_and_solve` `ui.type_a_limit_and_solve`
@@ -704,7 +704,7 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `topic.geom_convex_hull.title` `topic.geom_convex_hull.blurb` `topic.geom_convex_hull.field.points.label` `ui.type.geom_convex_hull` `step.title.geom_hull_sort` `step.note.geom_hull_sort` `step.title.geom_hull_chain` `step.note.geom_hull_chain` `step.title.geom_hull_result` `step.note.geom_hull_result` `check.geom_hull_contains_input` `check.geom_hull_convex` `check.geom_hull_vertices_from_input` `check.geom_hull_area_bound` `warning.geom_hull_duplicates` `warning.geom_hull_collinear` `warning.geom_hull_degenerate` `topic.geom_mesh_simplify.title` `topic.geom_mesh_simplify.blurb` `topic.geom_mesh_simplify.field.vertices.label` `topic.geom_mesh_simplify.field.faces.label` `topic.geom_mesh_simplify.field.target.label` `ui.type.geom_mesh_simplify` `step.title.geom_mesh_validate` `step.note.geom_mesh_validate` `step.title.geom_mesh_quadrics` `step.note.geom_mesh_quadrics` `step.title.geom_mesh_collapse` `step.note.geom_mesh_collapse` `step.title.geom_mesh_result` `step.note.geom_mesh_result` `check.geom_mesh_closed` `check.geom_mesh_consistent` `check.geom_mesh_no_degenerate_faces` `check.geom_mesh_volume_sign` `check.geom_mesh_bounds` `check.geom_mesh_reduced` `check.geom_mesh_target` `warning.geom_mesh_numeric` `warning.geom_mesh_target_unreached` `warning.geom_mesh_unchanged`
 `error.geom_nonconvex_window` `error.geom_self_intersecting_polygon` `error.invalid_number` `error.missing_argument` `check.discrete_relation_closure_contains_input` `check.discrete_relation_closure_transitive` `check.discrete_relation_flags_match` `step.note.discrete_relation_closure` `step.note.discrete_relation_matrix` `step.note.discrete_relation_order` `step.note.discrete_relation_properties` `step.title.discrete_relation_closure` `step.title.discrete_relation_matrix` `step.title.discrete_relation_order` `step.title.discrete_relation_properties` `check.discrete_crt_modulus` `check.discrete_crt_solution` `error.inconsistent_congruences` `step.note.discrete_crt_merge` `step.title.discrete_crt_merge` `check.discrete_boolean_equivalent` `check.discrete_boolean_minimal_pos` `check.discrete_boolean_minimal_sop` `step.title.discrete_boolean_forms` `step.note.discrete_boolean_forms` `step.title.discrete_boolean_minimal` `step.note.discrete_boolean_minimal` `step.title.discrete_boolean_kmap` `step.note.discrete_boolean_kmap` `step.title.discrete_boolean_equivalence` `step.note.discrete_boolean_equivalence` `check.describe_fences` `check.describe_z_scores` `check.describe_histogram_total` `step.title.describe_five_number` `step.note.describe_five_number` `step.title.describe_moments` `step.note.describe_moments` `step.title.describe_histogram` `step.note.describe_histogram` `topic.field.bin_rule` `topic.choice.quantile_inverted_cdf` `topic.choice.quantile_averaged_inverted_cdf` `topic.choice.quantile_closest_observation` `topic.choice.quantile_interpolated_inverted_cdf` `topic.choice.quantile_hazen` `topic.choice.quantile_weibull` `topic.choice.quantile_linear` `topic.choice.quantile_median_unbiased` `topic.choice.quantile_normal_unbiased` `topic.choice.bin_sturges` `topic.choice.bin_scott` `topic.choice.bin_fd` `check.geom_ssa_two_solutions` `step.title.geom_ssa_candidates` `step.note.geom_ssa_candidates` `step.title.choose_the_interval` `step.note.ci_choose_t` `step.note.ci_choose_z` `step.note.ci_choose_proportion` `step.note.ci_choose_variance` `step.note.ci_choose_difference` `check.ci_contains_estimate` `check.ci_probability_bounds` `topic.field.parameter` `topic.choice.parameter_mean` `topic.choice.parameter_proportion` `topic.choice.parameter_variance` `topic.choice.parameter_difference` `topic.choice.method_wald` `topic.choice.method_wilson` `topic.choice.method_clopper_pearson` `topic.choice.survival` `topic.choice.mean` `topic.choice.variance` `topic.field.alternative` `topic.field.alpha` `topic.choice.side_two_sided` `topic.choice.side_less` `topic.choice.side_greater` `topic.choice.method_welch` `topic.choice.method_pooled` `topic.choice.method_paired` `check.p_value_matches_decision` `check.effect_size_sign_matches_statistic` `step.title.chisq_expected_table` `step.note.chisq_expected_table` `warning.prob_low_expected_count` `check.chisq_contributions_sum` `step.title.anova_table` `step.note.anova_assumptions` `check.anova_ss_decomposition` `check.anova_f_ratio` `topic.field.x0` `step.title.regression_normal_equations` `step.note.regression_normal_equations` `check.regression_residuals_sum_zero` `check.regression_normal_equations` `check.regression_adj_r2_bounds` `topic.field.steps` `topic.field.initial` `check.markov_power_stochastic` `check.markov_initial_stochastic` `check.markov_absorption_rows_sum_one` `check.markov_period_positive` `step.title.power_analysis` `step.note.power_normal_approximation` `check.power_is_probability` `topic.choice.mgf` `topic.choice.interval` `topic.field.t` `error.prob.mgf_does_not_exist` `error.prob.mgf_diverges` `error.prob.moment_undefined` `topic.field.lower` `topic.field.upper` `topic.choice.normal_approx` `topic.choice.with_correction` `topic.choice.without_correction` `topic.choice.lower_tail` `topic.choice.upper_tail` `topic.field.evidence` `step.title.update_with_the_evidence` `step.note.sequential_update` `step.title.multiply_the_branch_probabilities` `check.sequential_update_matches_joint` `topic.choice.bfs` `topic.choice.dfs` `step.title.run_the_traversal` `check.traversal_covers_reachable_vertices` `topic.choice.bellman_ford` `topic.choice.floyd` `step.title.relax_the_edges` `step.title.compare_every_pair` `check.no_negative_cycle` `topic.choice.no_posthoc` `topic.choice.tukey` `topic.field.posthoc` `step.title.tukey_hsd` `step.note.tukey_hsd` `check.tukey_critical_value` `check.tukey_p_values` `check.tukey_intervals` `plot.rejection_region` `plot.observed_statistic` `topic.choice.first_kind_unsigned` `check.discrete_stirling_recurrence` `check.discrete_stirling_factorial` `step.title.discrete_crt_euclid` `step.note.discrete_crt_euclid` `check.discrete_crt_inverse` `topic.choice.partition_none` `topic.choice.partition_distinct` `topic.choice.partition_odd` `topic.choice.partition_atmost` `topic.field.restriction` `step.note.discrete_partitions_generating` `check.discrete_partition_count` `check.discrete_partition_restriction` `check.discrete_partition_ferrers` `step.title.geom_surface_lines_of_curvature` `step.note.geom_surface_lines_of_curvature` `step.title.geom_surface_dupin` `step.note.geom_surface_dupin` `step.title.geom_surface_meusnier` `step.note.geom_surface_meusnier` `step.title.geom_surface_euler` `step.note.geom_surface_euler` `check.geom_surface_lines_of_curvature` `check.geom_surface_euler` `check.geom_geodesic_closed_form` `check.geom_geodesic_step_error` `step.title.discrete_isprime_method` `step.note.discrete_isprime_method` `step.title.discrete_isprime_witness` `step.note.discrete_isprime_witness` `check.discrete_isprime_witness` `step.title.discrete_factorize_method` `step.note.discrete_factorize_method` `check.discrete_factorize_product` `check.discrete_factorize_prime_factors` `step.title.discrete_prim` `step.note.discrete_prim` `check.discrete_mst_tree` `check.discrete_mst_cut` `check.discrete_mst_matches_kruskal` `step.title.discrete_mincut` `step.note.discrete_mincut` `check.discrete_maxflow_conservation` `check.discrete_maxflow_mincut` `check.prob_regression_exact` `step.title.recurrence_forcing_ansatz` `step.note.recurrence_forcing_ansatz` `check.recurrence_forcing` `warning.recurrence_no_closed_form` `step.title.geom_bspline_definition` `step.note.geom_bspline_definition` `step.title.geom_bspline_knot_insertion` `step.note.geom_bspline_knot_insertion` `step.title.geom_bspline_elevation` `step.note.geom_bspline_elevation` `check.geom_bspline_partition` `check.geom_bspline_basis` `check.geom_bspline_insertion` `check.geom_bspline_elevation` `topic.field.degree` `topic.field.knots` `topic.field.weights` `topic.field.insert` `plot.spline_basis`
 `step.title.recurrence_divide_and_conquer` `step.note.recurrence_master_compare` `step.note.recurrence_akra_equation` `step.title.recurrence_case` `step.note.recurrence_growth_case` `check.recurrence_master_exponent` `check.recurrence_master_regularity` `check.recurrence_master_growth` `check.recurrence_akra_exponent` `check.recurrence_akra_growth` `warning.recurrence_akra_numeric_skipped` `topic.field.log_power` `topic.choice.linear` `topic.choice.master` `topic.choice.akra`
-`ui.notebook_cell_hint` `ui.notebook_clear_outputs` `ui.notebook_run_all`
+`ui.notebook_clear_outputs` `ui.notebook_run_all`
 `step.title.discrete_gcd_euclid` `step.title.discrete_gcd_bezout` `step.title.discrete_gcd_lcm` `step.title.discrete_gcd_diophantine` `step.title.discrete_gcd_solutions` `step.note.discrete_gcd_euclid` `step.note.discrete_gcd_bezout` `step.note.discrete_gcd_lcm` `step.note.discrete_gcd_diophantine` `step.note.discrete_gcd_solution_family` `check.discrete_gcd_divides` `check.discrete_gcd_bezout` `check.discrete_gcd_lcm` `check.discrete_gcd_diophantine` `warning.discrete_gcd_lcm_overflow` `warning.discrete_gcd_no_solution`
 `step.title.discrete_genfunc_equation` `step.title.discrete_genfunc_partial_fraction` `step.title.discrete_genfunc_closed_form` `step.title.discrete_genfunc_coefficient` `step.title.discrete_genfunc_convolution_rule` `step.title.discrete_genfunc_convolution_coefficients` `step.note.discrete_genfunc_equation` `step.note.discrete_genfunc_partial_fraction` `step.note.discrete_genfunc_closed_form` `step.note.discrete_genfunc_coefficient` `step.note.discrete_genfunc_convolution` `check.discrete_genfunc_series` `check.discrete_genfunc_recurrence` `check.discrete_genfunc_closed_form` `check.discrete_genfunc_convolution` `warning.discrete_genfunc_no_closed_form`
 `step.title.discrete_dfs_times` `step.title.discrete_edge_classes` `step.title.discrete_topological` `step.title.discrete_cycle` `step.title.discrete_scc` `step.note.discrete_dfs_times` `step.note.discrete_edge_classes` `step.note.discrete_topological` `step.note.discrete_cycle` `step.note.discrete_scc` `check.discrete_dfs_times` `check.discrete_edge_classes` `check.discrete_topological` `check.discrete_scc` `warning.discrete_graph_cycle`

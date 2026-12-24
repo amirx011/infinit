@@ -542,6 +542,12 @@ Pass-3 audit rules (all covered by `core/test/test_audit_regressions.cpp`):
   existing code. Raw non-dotted `Check.name`/`Check.detail` strings and raw
   notes need no catalogue key; dotted `step.title.*`/`step.hint.*` strings must
   already exist.
+- L2 scans the `assistant`, `scan`, `warning`, `assumption`, `cur` and
+  `linalg` namespaces too, treats `ui.why.`/`cur.` as dynamic prefixes, and
+  derives `step.note.<name>` from every C++ `step.title.<name>` (matching
+  `noteKeyFor()`). Two `warning.*` keys are asserted only by
+  `tests/test_linalg_topics.py`; a clean L2 warning list names exactly
+  `warning.iterative_diverged` and `warning.power_iteration_not_converged`.
 
 
 ### 3.9 Scanner and camera contracts
@@ -744,6 +750,14 @@ Linear algebra is exact and property-tested, not spot-checked.
 
 ### 3.14 Model hub (GGUF download/import) contract
 
+- `assistant/CMakeLists.txt` verifies the local `third_party/llama.cpp` cache:
+  a `.git` checkout must match the pinned commit (missing Git or a failing
+  `rev-parse` is fatal); a FetchContent-extracted tarball writes
+  `.infinit-llama-cpp.stamp` with version/commit/SHA-256 and later configures
+  require an exact stamp match. An unstamped offline cache is accepted only by
+  reading the full `CMakeLists.txt` (no 4 KB limit) and matching either
+  `LLAMA_VERSION_{MAJOR,MINOR,PATCH}` or `project(... VERSION X.Y.Z)`, with a
+  warning to write the stamp after verifying the SHA-256.
 - `assistant/src/gguf_inspect.cpp` (C ABI `infinit_llm_inspect_gguf_json`)
   validates the header without loading weights: `GGUF` magic, version 2/3,
   `general.architecture`, `general.file_type`, `<arch>.context_length`,
