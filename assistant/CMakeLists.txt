@@ -53,30 +53,59 @@ set(GGML_NATIVE           OFF CACHE BOOL "" FORCE)
 set(GGML_ALL_WARNINGS     OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP           OFF CACHE BOOL "" FORCE)
 
+set(_llama_stamp "${INFINIT_LLAMA_CPP_DIR}/.infinit-llama-cpp.stamp")
+set(_llama_expected_stamp
+    "version=${INFINIT_LLAMA_CPP_VERSION} commit=${INFINIT_LLAMA_CPP_COMMIT} sha256=${INFINIT_LLAMA_CPP_SHA256}")
+
 if(EXISTS "${INFINIT_LLAMA_CPP_DIR}/CMakeLists.txt")
   if(EXISTS "${INFINIT_LLAMA_CPP_DIR}/.git")
     find_package(Git QUIET)
-    if(GIT_FOUND)
-      execute_process(
-        COMMAND "${GIT_EXECUTABLE}" -C "${INFINIT_LLAMA_CPP_DIR}" rev-parse HEAD
-        OUTPUT_VARIABLE _llama_cache_head
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        RESULT_VARIABLE _llama_git_rc)
-      if(_llama_git_rc EQUAL 0 AND NOT _llama_cache_head STREQUAL INFINIT_LLAMA_CPP_COMMIT)
-        message(FATAL_ERROR
-          "third_party/llama.cpp is at ${_llama_cache_head}, expected "
-          "${INFINIT_LLAMA_CPP_COMMIT} (${INFINIT_LLAMA_CPP_VERSION}); "
-          "remove or refresh the local cache")
-      endif()
+    if(NOT GIT_FOUND)
+      message(FATAL_ERROR
+        "third_party/llama.cpp is a git checkout but Git was not found to verify "
+        "pinned commit ${INFINIT_LLAMA_CPP_COMMIT} (${INFINIT_LLAMA_CPP_VERSION})")
+    endif()
+    execute_process(
+      COMMAND "${GIT_EXECUTABLE}" -C "${INFINIT_LLAMA_CPP_DIR}" rev-parse HEAD
+      OUTPUT_VARIABLE _llama_cache_head
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      RESULT_VARIABLE _llama_git_rc)
+    if(NOT _llama_git_rc EQUAL 0)
+      message(FATAL_ERROR
+        "Failed to read HEAD commit of third_party/llama.cpp; expected "
+        "${INFINIT_LLAMA_CPP_COMMIT} (${INFINIT_LLAMA_CPP_VERSION})")
+    endif()
+    if(NOT _llama_cache_head STREQUAL INFINIT_LLAMA_CPP_COMMIT)
+      message(FATAL_ERROR
+        "third_party/llama.cpp is at ${_llama_cache_head}, expected "
+        "${INFINIT_LLAMA_CPP_COMMIT} (${INFINIT_LLAMA_CPP_VERSION}); "
+        "remove or refresh the local cache")
+    endif()
+  elseif(EXISTS "${_llama_stamp}")
+    file(READ "${_llama_stamp}" _llama_actual_stamp)
+    string(STRIP "${_llama_actual_stamp}" _llama_actual_stamp)
+    if(NOT _llama_actual_stamp STREQUAL _llama_expected_stamp)
+      message(FATAL_ERROR
+        "third_party/llama.cpp stamp mismatch:\n"
+        "  found:    ${_llama_actual_stamp}\n"
+        "  expected: ${_llama_expected_stamp}\n"
+        "Remove third_party/llama.cpp to re-fetch the pinned tarball.")
     endif()
   else()
+    # Unstamped non-git cache (for example a manually unpacked offline tarball):
+    # read the full CMakeLists.txt (no 4 KB truncation) and accept either
+    # LLAMA_VERSION_{MAJOR,MINOR,PATCH} or project(... VERSION X.Y.Z).
+    set(_llama_version_ok FALSE)
     string(REGEX MATCH "^v([0-9]+)\\.([0-9]+)\\.([0-9]+)$" _llama_ver
            "${INFINIT_LLAMA_CPP_VERSION}")
     if(_llama_ver)
       set(_llama_want_major "${CMAKE_MATCH_1}")
       set(_llama_want_minor "${CMAKE_MATCH_2}")
       set(_llama_want_patch "${CMAKE_MATCH_3}")
-      file(READ "${INFINIT_LLAMA_CPP_DIR}/CMakeLists.txt" _llama_cache_cmake LIMIT 4096)
+      set(_llama_want_xyz "${_llama_want_major}.${_llama_want_minor}.${_llama_want_patch}")
+      file(READ "${INFINIT_LLAMA_CPP_DIR}/CMakeLists.txt" _llama_cache_cmake)
+
+      set(_llama_macros_ok TRUE)
       foreach(_part MAJOR MINOR PATCH)
         if(_part STREQUAL "MAJOR")
           set(_want "${_llama_want_major}")
@@ -88,12 +117,29 @@ if(EXISTS "${INFINIT_LLAMA_CPP_DIR}/CMakeLists.txt")
         string(REGEX MATCH "LLAMA_VERSION_${_part}[ \t]+([0-9]+)" _match
                "${_llama_cache_cmake}")
         if(NOT _match OR NOT "${CMAKE_MATCH_1}" STREQUAL "${_want}")
-          message(FATAL_ERROR
-            "third_party/llama.cpp version does not match pinned "
-            "${INFINIT_LLAMA_CPP_VERSION}; remove or refresh the local cache")
+          set(_llama_macros_ok FALSE)
         endif()
       endforeach()
+
+      string(REGEX MATCH "project[ \t]*\\([^\\)]*VERSION[ \t]+([0-9]+\\.[0-9]+\\.[0-9]+)"
+             _llama_proj_match "${_llama_cache_cmake}")
+      if(_llama_macros_ok OR (_llama_proj_match AND "${CMAKE_MATCH_1}" STREQUAL "${_llama_want_xyz}"))
+        set(_llama_version_ok TRUE)
+      endif()
     endif()
+    if(NOT _llama_version_ok)
+      message(FATAL_ERROR
+        "third_party/llama.cpp has no .git checkout, no verified "
+        ".infinit-llama-cpp.stamp, and does not declare pinned version "
+        "${INFINIT_LLAMA_CPP_VERSION} in CMakeLists.txt. Remove "
+        "third_party/llama.cpp so CMake can fetch and SHA-256 verify the pinned "
+        "tarball, or verify the archive against ${INFINIT_LLAMA_CPP_SHA256} and "
+        "write '${_llama_expected_stamp}' to ${_llama_stamp}.")
+    endif()
+    message(WARNING
+      "infinit_llm: third_party/llama.cpp matched ${INFINIT_LLAMA_CPP_VERSION} "
+      "by CMake version declaration without a SHA-256 stamp; remove the cache to "
+      "re-fetch and stamp it, or write ${_llama_stamp} after verifying SHA-256.")
   endif()
   message(STATUS "infinit_llm: using cached llama.cpp at ${INFINIT_LLAMA_CPP_DIR}")
   add_subdirectory("${INFINIT_LLAMA_CPP_DIR}"
@@ -109,6 +155,7 @@ else()
     SOURCE_DIR "${INFINIT_LLAMA_CPP_DIR}"
   )
   FetchContent_MakeAvailable(llama_cpp)
+  file(WRITE "${_llama_stamp}" "${_llama_expected_stamp}\n")
 endif()
 
 add_library(infinit_llm SHARED
