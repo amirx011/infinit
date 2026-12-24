@@ -2,7 +2,7 @@
 # Install infinit for the current user (no root required).
 #
 #   ./scripts/linux/install_linux.sh
-#   ./scripts/linux/install_linux.sh dist/infinit-1.1.8-linux-x64.tar.gz
+#   ./scripts/linux/install_linux.sh dist/infinit-1.1.9-linux-x64.tar.gz
 #   ./scripts/linux/install_linux.sh --uninstall
 #
 # Installs into ~/.local (override with PREFIX=/some/prefix).
@@ -67,7 +67,7 @@ Build it first:
   ./scripts/linux/build_linux.sh
 
 or pass the packaged archive:
-  ./scripts/linux/install_linux.sh dist/infinit-1.1.8-linux-x64.tar.gz
+  ./scripts/linux/install_linux.sh dist/infinit-1.1.9-linux-x64.tar.gz
 EOF
   exit 1
 fi

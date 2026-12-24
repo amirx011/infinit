@@ -3,8 +3,8 @@
 #
 #   scripts/audit/generate_sbom.sh --target . --spdx infinit.spdx.json
 #   scripts/audit/generate_sbom.sh --target dist --version 1.1.8 \
-#     --spdx dist/infinit-1.1.8.spdx.json \
-#     --cyclonedx dist/infinit-1.1.8.cdx.json
+#     --spdx dist/infinit-1.1.9.spdx.json \
+#     --cyclonedx dist/infinit-1.1.9.cdx.json
 #
 # The Syft release tarball is downloaded from GitHub, verified against the
 # pinned SHA-256 and extracted into a cache directory.  Set INFINIT_SYFT_BIN

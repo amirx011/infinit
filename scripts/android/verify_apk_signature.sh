@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints the signing certificate of an APK and fails when it is the debug key.
 #
-#   scripts/android/verify_apk_signature.sh release/infinit-1.1.8-android.apk
+#   scripts/android/verify_apk_signature.sh release/infinit-1.1.9-android.apk
 #
 # Stores such as Myket reject an APK signed with Android's debug key, which is
 # what Flutter falls back to when app/android/key.properties is missing.
