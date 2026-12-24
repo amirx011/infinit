@@ -30,6 +30,8 @@ option(INFINIT_LLM_BUILD_TESTS "Build assistant C++ unit tests" ON)
 set(INFINIT_LLAMA_CPP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/llama.cpp"
     CACHE PATH "Local llama.cpp source cache")
 set(INFINIT_LLAMA_CPP_VERSION "v1.2.0" CACHE STRING "Pinned llama.cpp release")
+set(INFINIT_LLAMA_CPP_COMMIT "7b923e60af99239b876f33c192b736623ab573cf"
+    CACHE STRING "Pinned llama.cpp commit (docs/compliance/third_party_manifest.json)")
 set(INFINIT_LLAMA_CPP_URL
     "https://github.com/ggml-org/llama.cpp/archive/refs/tags/${INFINIT_LLAMA_CPP_VERSION}.tar.gz")
 set(INFINIT_LLAMA_CPP_SHA256
@@ -52,6 +54,47 @@ set(GGML_ALL_WARNINGS     OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP           OFF CACHE BOOL "" FORCE)
 
 if(EXISTS "${INFINIT_LLAMA_CPP_DIR}/CMakeLists.txt")
+  if(EXISTS "${INFINIT_LLAMA_CPP_DIR}/.git")
+    find_package(Git QUIET)
+    if(GIT_FOUND)
+      execute_process(
+        COMMAND "${GIT_EXECUTABLE}" -C "${INFINIT_LLAMA_CPP_DIR}" rev-parse HEAD
+        OUTPUT_VARIABLE _llama_cache_head
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        RESULT_VARIABLE _llama_git_rc)
+      if(_llama_git_rc EQUAL 0 AND NOT _llama_cache_head STREQUAL INFINIT_LLAMA_CPP_COMMIT)
+        message(FATAL_ERROR
+          "third_party/llama.cpp is at ${_llama_cache_head}, expected "
+          "${INFINIT_LLAMA_CPP_COMMIT} (${INFINIT_LLAMA_CPP_VERSION}); "
+          "remove or refresh the local cache")
+      endif()
+    endif()
+  else()
+    string(REGEX MATCH "^v([0-9]+)\\.([0-9]+)\\.([0-9]+)$" _llama_ver
+           "${INFINIT_LLAMA_CPP_VERSION}")
+    if(_llama_ver)
+      set(_llama_want_major "${CMAKE_MATCH_1}")
+      set(_llama_want_minor "${CMAKE_MATCH_2}")
+      set(_llama_want_patch "${CMAKE_MATCH_3}")
+      file(READ "${INFINIT_LLAMA_CPP_DIR}/CMakeLists.txt" _llama_cache_cmake LIMIT 4096)
+      foreach(_part MAJOR MINOR PATCH)
+        if(_part STREQUAL "MAJOR")
+          set(_want "${_llama_want_major}")
+        elseif(_part STREQUAL "MINOR")
+          set(_want "${_llama_want_minor}")
+        else()
+          set(_want "${_llama_want_patch}")
+        endif()
+        string(REGEX MATCH "LLAMA_VERSION_${_part}[ \t]+([0-9]+)" _match
+               "${_llama_cache_cmake}")
+        if(NOT _match OR NOT "${CMAKE_MATCH_1}" STREQUAL "${_want}")
+          message(FATAL_ERROR
+            "third_party/llama.cpp version does not match pinned "
+            "${INFINIT_LLAMA_CPP_VERSION}; remove or refresh the local cache")
+        endif()
+      endforeach()
+    endif()
+  endif()
   message(STATUS "infinit_llm: using cached llama.cpp at ${INFINIT_LLAMA_CPP_DIR}")
   add_subdirectory("${INFINIT_LLAMA_CPP_DIR}"
                    "${CMAKE_CURRENT_BINARY_DIR}/llama.cpp"

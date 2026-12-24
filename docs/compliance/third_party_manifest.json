@@ -239,8 +239,9 @@
         "url": "https://github.com/ggml-org/llama.cpp/archive/refs/tags/v1.2.0.tar.gz",
         "sha256": "37b7738ab4410424bc0534720c39b9cfd0157f2ee99f971b2428f512c386f895",
         "local_cache_path": "third_party/llama.cpp",
-        "local_cache_commit": null,
-        "local_cache_status": "pending_phase2_commit_record"
+        "local_cache_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+        "local_cache_status": "verified_phase2_v1_2_0_upstream_commit",
+        "commit": "7b923e60af99239b876f33c192b736623ab573cf"
       },
       {
         "name": "ONNX Runtime",
@@ -252,10 +253,10 @@
           "scripts/android/fetch_onnxruntime_android.sh"
         ],
         "checksums": {
-          "linux-x64-tgz": null,
-          "android-aar": null
+          "linux-x64-tgz": "bb169b7e374731730d2ae406fb39de7be4b315f413a9132efe896261c31bb503",
+          "android-aar": "8e8dbb412ed4939675a157702f0c1e3621b436a645af7f7244536ac20bfad628"
         },
-        "checksum_status": "pending_phase2_owner_approved_verification"
+        "checksum_status": "verified_phase2_owner_approved"
       },
       {
         "name": "OpenCV",
@@ -313,7 +314,7 @@
       "requirements_file": "python/requirements.txt",
       "pyproject_file": "python/pyproject.toml",
       "lockfile": "python/requirements.lock",
-      "lockfile_status": "pending_phase2",
+      "lockfile_status": "locked_phase2_python_3_12_hashes",
       "direct_dependencies": [
         {
           "name": "sympy",
@@ -343,7 +344,7 @@
       ]
     },
     "github_actions": {
-      "pin_status": "pending_phase2_40char_sha_pin",
+      "pin_status": "pinned_phase2_40char_sha",
       "workflows": [
         ".github/workflows/ci.yml",
         ".github/workflows/release.yml"
@@ -352,37 +353,37 @@
         {
           "repo": "actions/checkout",
           "current_ref": "v4",
-          "pinned_sha": null
+          "pinned_sha": "11d5960a326750d5838078e36cf38b85af677262"
         },
         {
           "repo": "actions/setup-python",
           "current_ref": "v5",
-          "pinned_sha": null
+          "pinned_sha": "a26af69be951a213d495a4c3e4e4022e16d87065"
         },
         {
           "repo": "subosito/flutter-action",
           "current_ref": "v2",
-          "pinned_sha": null
+          "pinned_sha": "65e5822761c45b7f5db6a348c78e39e77e3ff2dc"
         },
         {
           "repo": "actions/setup-java",
           "current_ref": "v4",
-          "pinned_sha": null
+          "pinned_sha": "cf277c60eb25467037889841efdb72551f06f6c3"
         },
         {
           "repo": "actions/upload-artifact",
           "current_ref": "v4",
-          "pinned_sha": null
+          "pinned_sha": "ea165f8d65b6e75b540449e92b4886f43607fa02"
         },
         {
           "repo": "actions/download-artifact",
           "current_ref": "v4",
-          "pinned_sha": null
+          "pinned_sha": "d3f86a106a0bac45b974a628896c90dbdf5c8093"
         },
         {
           "repo": "softprops/action-gh-release",
           "current_ref": "v2",
-          "pinned_sha": null
+          "pinned_sha": "3bb12739c298aeb8a4eeaf626c5b8d85266b0e65"
         }
       ]
     },

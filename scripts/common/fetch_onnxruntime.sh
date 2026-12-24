@@ -16,6 +16,13 @@ PLATFORM="${2:-linux-x64}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEST="$ROOT/scanner/third_party/onnxruntime"
 
+# Must match docs/compliance/third_party_manifest.json (ONNX Runtime checksums).
+EXPECTED_TARBALL_SHA256="bb169b7e374731730d2ae406fb39de7be4b315f413a9132efe896261c31bb503"
+if [[ "$VERSION" != "1.32.0" || "$PLATFORM" != "linux-x64" ]]; then
+  echo "no pinned ONNX Runtime SHA-256 for $PLATFORM $VERSION; update the script and docs/compliance/third_party_manifest.json" >&2
+  exit 1
+fi
+
 mkdir -p "$DEST/include" "$DEST/lib"
 
 # A machine that already staged the runtime (or a checkout warmed by CI) should
@@ -38,6 +45,11 @@ fetch_tarball() {
   if ! curl -fL --retry 3 --connect-timeout 20 --max-time 900 -o "$tmp/ort.tgz" "$url"; then
     rm -rf "$tmp"
     return 1
+  fi
+  if ! printf '%s  %s\n' "$EXPECTED_TARBALL_SHA256" "$tmp/ort.tgz" | sha256sum -c -; then
+    echo "ONNX Runtime tarball checksum mismatch; refusing to extract" >&2
+    rm -rf "$tmp"
+    exit 1
   fi
   tar -xzf "$tmp/ort.tgz" -C "$tmp"
   local extracted="$tmp/onnxruntime-${PLATFORM}-${VERSION}"
