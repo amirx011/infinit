@@ -43,6 +43,11 @@ mkdir -p "$ROOTDIR/DEBIAN" \
   "$ROOTDIR/usr/share/doc/infinit"
 
 cp -a "$BUNDLE"/. "$ROOTDIR/usr/lib/infinit/"
+rm -rf "$ROOTDIR/usr/lib/infinit/README.md" \
+  "$ROOTDIR/usr/lib/infinit/LICENSE" \
+  "$ROOTDIR/usr/lib/infinit/NOTICE" \
+  "$ROOTDIR/usr/lib/infinit/THIRD_PARTY_NOTICES.md" \
+  "$ROOTDIR/usr/lib/infinit/licenses"
 install -Dm644 "$ROOT/LICENSE" "$ROOTDIR/usr/share/doc/infinit/LICENSE"
 install -Dm644 "$ROOT/NOTICE" "$ROOTDIR/usr/share/doc/infinit/NOTICE"
 install -Dm644 "$ROOT/THIRD_PARTY_NOTICES.md" \

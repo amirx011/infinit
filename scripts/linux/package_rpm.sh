@@ -61,6 +61,11 @@ and needs no account.
 %install
 mkdir -p %{buildroot}/usr/lib/infinit
 cp -a "$BUNDLE"/. %{buildroot}/usr/lib/infinit/
+rm -rf %{buildroot}/usr/lib/infinit/README.md \
+  %{buildroot}/usr/lib/infinit/LICENSE \
+  %{buildroot}/usr/lib/infinit/NOTICE \
+  %{buildroot}/usr/lib/infinit/THIRD_PARTY_NOTICES.md \
+  %{buildroot}/usr/lib/infinit/licenses
 mkdir -p %{buildroot}/usr/bin
 ln -sf /usr/lib/infinit/infinit %{buildroot}/usr/bin/infinit
 install -Dm644 "$ROOT/scripts/linux/infinit.desktop" \

@@ -14,11 +14,14 @@ if [[ ! -d "$BUNDLE" ]]; then
 fi
 
 mkdir -p "$OUT"
-cp "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/THIRD_PARTY_NOTICES.md" "$BUNDLE/"
-rm -rf "$BUNDLE/licenses"
-cp -a "$ROOT/licenses" "$BUNDLE/licenses"
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+cp -a "$BUNDLE/." "$STAGE/"
+cp "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/THIRD_PARTY_NOTICES.md" "$STAGE/"
+rm -rf "$STAGE/licenses"
+cp -a "$ROOT/licenses" "$STAGE/licenses"
 ARCHIVE="$OUT/infinit-$VERSION-linux-x64.tar.gz"
-tar -czf "$ARCHIVE" -C "$BUNDLE" .
+tar -czf "$ARCHIVE" -C "$STAGE" .
 
 # Keep a ready-to-publish copy in release/ (ignored by Git).
 mkdir -p "$ROOT/release"

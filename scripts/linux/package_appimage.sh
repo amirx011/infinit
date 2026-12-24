@@ -28,6 +28,11 @@ mkdir -p "$APPDIR/usr/lib/infinit" "$APPDIR/usr/share/applications" \
   "$APPDIR/usr/share/icons/hicolor/256x256/apps" \
   "$APPDIR/usr/share/licenses/infinit"
 cp -a "$BUNDLE/." "$APPDIR/usr/lib/infinit/"
+rm -rf "$APPDIR/usr/lib/infinit/README.md" \
+  "$APPDIR/usr/lib/infinit/LICENSE" \
+  "$APPDIR/usr/lib/infinit/NOTICE" \
+  "$APPDIR/usr/lib/infinit/THIRD_PARTY_NOTICES.md" \
+  "$APPDIR/usr/lib/infinit/licenses"
 install -m644 "$DESKTOP" "$APPDIR/usr/share/applications/infinit.desktop"
 install -m644 "$ICON" "$APPDIR/usr/share/icons/hicolor/256x256/apps/infinit.png"
 install -m644 "$ROOT/LICENSE" "$APPDIR/usr/share/licenses/infinit/LICENSE"
