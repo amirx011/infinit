@@ -474,8 +474,8 @@ def test_l2_used_keys_exist_and_report_unused():
     # Keys can be passed as arguments (`messageKey:`, nav helpers) as well as
     # through `t(...)`, so scan every quoted literal with a known namespace.
     dart_key = re.compile(
-        r"'((?:nav|note|ui|topic|theorem|study|step|check|error|plot|ode)\."
-        r"[a-z][a-z0-9_.]*)'"
+        r"'((?:nav|note|ui|topic|theorem|study|step|check|error|plot|ode|"
+        r"assistant|scan|warning|assumption|cur|linalg)\.[a-z][a-z0-9_.]*)'"
     )
     for path in APP_LIB.rglob("*.dart"):
         text = path.read_text(encoding="utf-8")
@@ -491,27 +491,36 @@ def test_l2_used_keys_exist_and_report_unused():
     # The native engine is part of the code too: collect its literal keys and
     # its stable failure codes (the UI resolves `error.<code>`).
     engine_key = re.compile(
-        r'"((?:ode|step|check|error|note|ui|plot|topic)\.[a-z][a-z0-9_.]*)"'
+        r'"((?:ode|step|check|error|note|ui|plot|topic|warning|assumption|linalg)\.[a-z][a-z0-9_.]*)"'
     )
     # Every native translation unit carries the same obligation.
     failure_code = re.compile(
         r'(?:errorCode\s*=\s*|codedFailure\s*\(\s*'
         r'|failCode\s*\(\s*(?:r\s*,\s*)?|EngineError\s*\(\s*)"([a-z0-9_]+)"'
     )
+    step_title_key = re.compile(r'"step\.title\.([a-z0-9_]+)"')
     for path in (ROOT / "core" / "src").rglob("*.cpp"):
         text = path.read_text(encoding="utf-8")
         used.update(engine_key.findall(text))
         for code in failure_code.findall(text):
             used.add(f"error.{code}")
+        # `core_helpers.cpp::noteKeyFor` derives `step.note.<name>` from
+        # `step.title.<name>` when a step omits an explicit note key.
+        for title_name in step_title_key.findall(text):
+            candidate = f"step.note.{title_name}"
+            if candidate in english_keys:
+                used.add(candidate)
     # Dynamic prefixes are keys by construction, not by a literal lookup.
     for prefix in (
         "ui.type.",
         "ui.method.",
         "ui.law.",
         "ui.side.",
+        "ui.why.",
         "topic.",
         "theorem.",
         "study.",
+        "cur.",
         "nav.",
         "validation.",
         "step.note.origin_",
