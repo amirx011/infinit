@@ -81,6 +81,10 @@ void registerAppLicence() {
     final text = await rootBundle.loadString('assets/legal/LICENSE');
     yield LicenseEntryWithLineBreaks(['infinit'], text);
   });
+  LicenseRegistry.addLicense(() async* {
+    final text = await rootBundle.loadString('assets/legal/OFL-1.1.txt');
+    yield LicenseEntryWithLineBreaks(['Vazirmatn', 'Space Grotesk'], text);
+  });
 }
 
 Future<void> main() async {

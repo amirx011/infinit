@@ -67,12 +67,27 @@ install -Dm644 "$ROOT/scripts/linux/infinit.desktop" \
   %{buildroot}/usr/share/applications/infinit.desktop
 install -Dm644 "$ROOT/app/assets/branding/infinit-icon-256.png" \
   %{buildroot}/usr/share/icons/hicolor/256x256/apps/infinit.png
+mkdir -p %{buildroot}/usr/share/licenses/infinit/licenses
+install -Dm644 "$ROOT/LICENSE" \
+  %{buildroot}/usr/share/licenses/infinit/LICENSE
+install -Dm644 "$ROOT/NOTICE" \
+  %{buildroot}/usr/share/licenses/infinit/NOTICE
+install -Dm644 "$ROOT/THIRD_PARTY_NOTICES.md" \
+  %{buildroot}/usr/share/licenses/infinit/THIRD_PARTY_NOTICES.md
+cp -a "$ROOT/licenses"/. %{buildroot}/usr/share/licenses/infinit/licenses/
 
 %files
 /usr/lib/infinit
 /usr/bin/infinit
 /usr/share/applications/infinit.desktop
 /usr/share/icons/hicolor/256x256/apps/infinit.png
+%license /usr/share/licenses/infinit/LICENSE
+%license /usr/share/licenses/infinit/NOTICE
+%license /usr/share/licenses/infinit/THIRD_PARTY_NOTICES.md
+%license /usr/share/licenses/infinit/licenses/Apache-2.0.txt
+%license /usr/share/licenses/infinit/licenses/MIT.txt
+%license /usr/share/licenses/infinit/licenses/BSD-3-Clause.txt
+%license /usr/share/licenses/infinit/licenses/OFL-1.1.txt
 
 %changelog
 * $(LC_ALL=C date '+%a %b %d %Y') infinit <noreply@infinit.local> - $VERSION-$RELEASE

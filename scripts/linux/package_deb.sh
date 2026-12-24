@@ -39,9 +39,15 @@ mkdir -p "$ROOTDIR/DEBIAN" \
   "$ROOTDIR/usr/lib/infinit" \
   "$ROOTDIR/usr/bin" \
   "$ROOTDIR/usr/share/applications" \
-  "$ROOTDIR/usr/share/icons/hicolor/256x256/apps"
+  "$ROOTDIR/usr/share/icons/hicolor/256x256/apps" \
+  "$ROOTDIR/usr/share/doc/infinit"
 
 cp -a "$BUNDLE"/. "$ROOTDIR/usr/lib/infinit/"
+install -Dm644 "$ROOT/LICENSE" "$ROOTDIR/usr/share/doc/infinit/LICENSE"
+install -Dm644 "$ROOT/NOTICE" "$ROOTDIR/usr/share/doc/infinit/NOTICE"
+install -Dm644 "$ROOT/THIRD_PARTY_NOTICES.md" \
+  "$ROOTDIR/usr/share/doc/infinit/THIRD_PARTY_NOTICES.md"
+cp -a "$ROOT/licenses" "$ROOTDIR/usr/share/doc/infinit/licenses"
 ln -sf /usr/lib/infinit/infinit "$ROOTDIR/usr/bin/infinit"
 install -Dm644 "$ROOT/scripts/linux/infinit.desktop" \
   "$ROOTDIR/usr/share/applications/infinit.desktop"

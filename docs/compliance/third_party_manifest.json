@@ -875,6 +875,6 @@
     "third_party_notices": "THIRD_PARTY_NOTICES.md",
     "app_legal_assets_dir": "app/assets/legal",
     "canonical_licenses_dir": "licenses",
-    "canonical_licenses_dir_status": "pending_phase4"
+    "canonical_licenses_dir_status": "shipped_phase4"
   }
 }

@@ -14,7 +14,9 @@ if [[ ! -d "$BUNDLE" ]]; then
 fi
 
 mkdir -p "$OUT"
-cp "$ROOT/README.md" "$ROOT/LICENSE" "$BUNDLE/"
+cp "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/THIRD_PARTY_NOTICES.md" "$BUNDLE/"
+rm -rf "$BUNDLE/licenses"
+cp -a "$ROOT/licenses" "$BUNDLE/licenses"
 ARCHIVE="$OUT/infinit-$VERSION-linux-x64.tar.gz"
 tar -czf "$ARCHIVE" -C "$BUNDLE" .
 

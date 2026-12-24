@@ -23,6 +23,7 @@ class LicencesPage extends StatefulWidget {
 
 class _LicencesPageState extends State<LicencesPage> {
   String? _appLicence;
+  String? _fontLicence;
   String? _studyNotices;
   String? _nativeNotices;
 
@@ -34,11 +35,13 @@ class _LicencesPageState extends State<LicencesPage> {
 
   Future<void> _load() async {
     final app = await _read('assets/legal/LICENSE');
+    final font = await _read('assets/legal/OFL-1.1.txt');
     final study = await _read('assets/legal/STUDY_NOTICES.txt');
     final native = await _read('assets/legal/NATIVE_NOTICES.txt');
     if (!mounted) return;
     setState(() {
       _appLicence = app;
+      _fontLicence = font;
       _studyNotices = study;
       _nativeNotices = native;
     });
@@ -129,7 +132,21 @@ class _LicencesPageState extends State<LicencesPage> {
                       children: [
                         _row('Vazirmatn', 'SIL OFL 1.1'),
                         const SizedBox(height: 6),
-                        _row('Space Grotesk', 'SIL OFL 1.1'),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _row('Space Grotesk', 'SIL OFL 1.1'),
+                            ),
+                            if (_fontLicence != null)
+                              TextButton(
+                                onPressed: () => _show(
+                                  l.t('ui.licences_fonts'),
+                                  _fontLicence!,
+                                ),
+                                child: Text(l.t('ui.licences_view')),
+                              ),
+                          ],
+                        ),
                         const SizedBox(height: OdeSpace.sm),
                         Text(
                           l.t('ui.licences_font_note'),

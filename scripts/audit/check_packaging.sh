@@ -78,6 +78,52 @@ check_bundle_assets() {
   fi
 }
 
+check_legal_dir() {
+  local dir="$1" label="$2" name ok=1
+  for name in LICENSE NOTICE THIRD_PARTY_NOTICES.md; do
+    if [[ ! -s "$dir/$name" ]]; then
+      bad "$label is missing $name"
+      ok=0
+    fi
+  done
+  for name in Apache-2.0.txt MIT.txt BSD-3-Clause.txt OFL-1.1.txt; do
+    if [[ ! -s "$dir/licenses/$name" ]]; then
+      bad "$label is missing licenses/$name"
+      ok=0
+    fi
+  done
+  if [[ "$ok" -eq 1 ]]; then
+    note "$label ships LICENSE, NOTICE, THIRD_PARTY_NOTICES.md and licenses/"
+  fi
+}
+
+check_no_copyleft_libs() {
+  local dir="$1" label="$2" lib base ok=1 marker
+  for lib in "$dir"/*.so*; do
+    [[ -f "$lib" && ! -L "$lib" ]] || continue
+    base="$(basename "$lib")"
+    case "$base" in
+      libavcodec*|libavformat*|libavutil*|libswscale*|libswresample*|\
+      libavfilter*|libavdevice*|libpostproc*|libx264*|libx265*|\
+      libgstreamer*|libgstvideo*|libgstaudio*|libgstbase*|libgstpbutils*|\
+      libopencv_videoio*|libopencv_imgcodecs*)
+        bad "$label contains copyleft-risk library $base"
+        ok=0
+        ;;
+    esac
+    for marker in "GNU General Public License" "GNU Lesser General Public License" \
+                  "GPL-2.0" "GPL-3.0" "LGPL-2.1" "LGPL-3.0"; do
+      if strings "$lib" 2>/dev/null | grep -qF "$marker"; then
+        bad "$label/$base embeds copyleft marker: $marker"
+        ok=0
+      fi
+    done
+  done
+  if [[ "$ok" -eq 1 ]]; then
+    note "$label has no unexpected GPL/LGPL shared libraries"
+  fi
+}
+
 echo "1. core shared library exports the kernel and assistant C ABIs"
 CORE_LIB="core/build/lib/libodecore.so"
 if [[ ! -e "$CORE_LIB" ]]; then
@@ -203,6 +249,18 @@ else
   else
     bad "$RELEASE_APK is missing bundled knowledge assets"
   fi
+  for legal in LICENSE NATIVE_NOTICES.txt STUDY_NOTICES.txt; do
+    if grep -q "assets/flutter_assets/assets/legal/$legal" <<<"$apk_entries"; then
+      note "APK legal asset $legal present"
+    else
+      bad "$RELEASE_APK is missing assets/flutter_assets/assets/legal/$legal"
+    fi
+  done
+  if grep -q 'assets/flutter_assets/NOTICES.Z' <<<"$apk_entries"; then
+    note "APK carries Flutter LicenseRegistry notices"
+  else
+    bad "$RELEASE_APK is missing Flutter LicenseRegistry NOTICES.Z"
+  fi
   for abi in arm64-v8a x86_64; do
     if ! grep -q "lib/$abi/libodecore.so" <<<"$apk_entries"; then
       bad "$RELEASE_APK is missing lib/$abi/libodecore.so"
@@ -228,6 +286,57 @@ else
     rm -rf "$tmp"
   done
 fi
+
+echo "6. canonical legal texts and Android legal assets are present"
+check_legal_dir "$ROOT" "repository"
+if cmp -s "$ROOT/LICENSE" "$ROOT/licenses/Apache-2.0.txt"; then
+  note "licenses/Apache-2.0.txt matches LICENSE"
+else
+  bad "licenses/Apache-2.0.txt differs from LICENSE"
+fi
+for legal in LICENSE NATIVE_NOTICES.txt STUDY_NOTICES.txt OFL-1.1.txt; do
+  if [[ -s "$ROOT/app/assets/legal/$legal" ]]; then
+    note "Android asset app/assets/legal/$legal present"
+  else
+    bad "app/assets/legal/$legal is missing or empty"
+  fi
+done
+if cmp -s "$ROOT/licenses/OFL-1.1.txt" "$ROOT/app/assets/legal/OFL-1.1.txt"; then
+  note "app/assets/legal/OFL-1.1.txt matches licenses/OFL-1.1.txt"
+else
+  bad "app/assets/legal/OFL-1.1.txt differs from licenses/OFL-1.1.txt"
+fi
+
+echo "7. staged Linux bundles and packages carry legal texts and no GPL libs"
+VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' "$ROOT/app/pubspec.yaml")"
+if [[ -d "$BUNDLE" ]]; then
+  check_legal_dir "$BUNDLE" "Linux bundle"
+  check_no_copyleft_libs "$BUNDLE/lib" "Linux bundle lib/"
+else
+  note "skipped Linux bundle legal check (no release bundle)"
+fi
+shopt -s nullglob
+for pkg in "$ROOT"/dist/deb/infinit_"${VERSION}"-*_*; do
+  [[ -d "$pkg" ]] || continue
+  check_legal_dir "$pkg/usr/share/doc/infinit" "staged deb $(basename "$pkg")"
+done
+if [[ -d "$ROOT/dist/rpm/rpmbuild/BUILDROOT" ]]; then
+  for buildroot in "$ROOT"/dist/rpm/rpmbuild/BUILDROOT/*infinit*; do
+    [[ -d "$buildroot" ]] || continue
+    check_legal_dir "$buildroot/usr/share/licenses/infinit" \
+      "staged rpm $(basename "$buildroot")"
+  done
+fi
+APPIMAGE_DIR="$ROOT/dist/appimage/infinit.AppDir"
+if [[ -d "$APPIMAGE_DIR" ]] &&
+   grep -q "\"version\":\"$VERSION\"" \
+     "$APPIMAGE_DIR/usr/lib/infinit/data/flutter_assets/version.json" 2>/dev/null; then
+  check_legal_dir "$APPIMAGE_DIR/usr/share/licenses/infinit" "staged AppImage"
+  check_no_copyleft_libs "$APPIMAGE_DIR/usr/lib/infinit/lib" "staged AppImage lib/"
+else
+  note "skipped staged AppImage legal check (not present for $VERSION)"
+fi
+shopt -u nullglob
 
 if [[ "$fail" -ne 0 ]]; then
   echo "check_packaging: FAILED" >&2

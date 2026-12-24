@@ -95,6 +95,12 @@ cp -L "$(readlink -f "$ROOT/core/build/lib/libodecore.so")" \
   "$BUNDLE/lib/libodecore.so.0"
 ln -sf libodecore.so.0 "$BUNDLE/lib/libodecore.so"
 
+# Legal texts travel with every Linux bundle: the packaging scripts add these
+# to /usr/share/... but the raw tar.gz layout also carries them at its root.
+cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/THIRD_PARTY_NOTICES.md" "$BUNDLE/"
+rm -rf "$BUNDLE/licenses"
+cp -a "$ROOT/licenses" "$BUNDLE/licenses"
+
 # libodecore needs `libonnxruntime.so.1` when the recognizer is compiled in.
 # It is not on the host search path (only the build's $ORIGIN rpath finds it),
 # so ldd below cannot discover it and the bundle would miss its runtime.
