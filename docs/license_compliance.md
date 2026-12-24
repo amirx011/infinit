@@ -21,7 +21,7 @@ of four mutually exclusive tiers.
 
 | Tier | Scope & Examples | License Policy | Supply-Chain & Packaging Rules |
 |---|---|---|---|
-| **Tier 1: Shipped / Linked Software & Assets** | `infinit` source, Flutter/Dart SDK & transitive packages in `app/pubspec.lock`, linked native libs (`stb_image`, `stb_image_write`, `onnxruntime`, `llama.cpp`/`ggml`, optional `OpenCV`), bundled fonts (`app/assets/fonts/**`) | **Strict Allowlist** (see §2) | Pinned versions + SHA-256 checksums, listed in `THIRD_PARTY_NOTICES.md`, `app/assets/legal/NATIVE_NOTICES.txt`, `licenses/`, and release SBOM |
+| **Tier 1: Shipped / Linked Software & Assets** | `infinit` source, Flutter/Dart SDK & transitive packages in `app/pubspec.lock`, linked native libs (`stb_image`, `stb_image_write`, `onnxruntime`, `llama.cpp`/`ggml`, optional `OpenCV`), `sqlite3_flutter_libs` (bundled SQLite with SPDX `blessing`), bundled fonts (`app/assets/fonts/**`) | **Strict Allowlist** (see §2) | Pinned versions + SHA-256 checksums, listed in `THIRD_PARTY_NOTICES.md`, `app/assets/legal/NATIVE_NOTICES.txt`, `licenses/`, shipped in Linux and Windows packages/installers, and in the release SBOM |
 | **Tier 2: Dev, Test, Audit & CI Tooling (Non-Shipped)** | `python/requirements.txt` (`sympy`, `scipy`, `networkx`, `statsmodels`, `pytest`), GitHub Actions, audit scripts, SBOM/header CLI tools | **Permissive/OSS CLI** (never linked or copied into release artifacts; prefer `Apache-2.0`/`MIT` tools over GPL) | Actions pinned to 40-char commit SHAs; Python locked in `python/requirements.lock`; CLI tools version+SHA256 pinned |
 | **Tier 3: Host / Runner OS Environment** | `apt` packages (`libopencv-dev`, `fonts-noto-core`), system compilers, GitHub runner base image | **Out of Allowlist Scope** unless a file is copied into a release bundle | Final bundle inspection only (verify no unintended GPL `.so` or asset was copied into tar.gz/deb/rpm/AppImage/APK) |
 | **Tier 4: Dynamic On-Demand Model Catalog** | `app/assets/assistant/model_catalog.json` and Dart mirror `kModelCatalog` (user-initiated downloads from Hugging Face) | **Excluded from Software Allowlist**; governed by **Rule-Based Transparency & Denylist** (see §3) | Immutable 40-char HF `revision`, 64-char `sha256`, matching `download_url`, and Dart mirror lock-step via `verify_model_catalog.py` |
@@ -41,11 +41,14 @@ and carry no copyleft obligations):
 - `ISC`
 - `0BSD`
 - `Zlib`
+- `blessing` (public-domain dedication used by the bundled SQLite native
+  library shipped through `sqlite3_flutter_libs`)
 
 This natively covers Flutter SDK, Dart SDK, `ffi`, `file_selector`, `crypto`,
-`webview_flutter`, `flutter_math_fork`, `image`, `cupertino_icons`, transitive
-packages in `app/pubspec.lock`, `onnxruntime`, `llama.cpp`/`ggml`, and
-optional `OpenCV` without brittle per-package exemptions.
+`webview_flutter`, `flutter_math_fork`, `image`, `cupertino_icons`, `sqlite3`,
+`sqlite3_flutter_libs`, transitive packages in `app/pubspec.lock`,
+`onnxruntime`, `llama.cpp`/`ggml`, and optional `OpenCV` without brittle
+per-package exemptions.
 
 ### 2.2 Bundled Fonts (Path-Restricted)
 - `OFL-1.1` is allowed **exclusively** for font files under
@@ -113,11 +116,17 @@ with a small in-repo Python policy evaluator:
 
 - **SBOM Generation (SPDX & CycloneDX):** `Syft` (`Apache-2.0`), pinned by
   exact release version and SHA-256 checksum.
+- **Linux AppImage Packaging:** `appimagetool` (`MIT`), pinned to `1.9.1` by
+  version and SHA-256 checksum in `scripts/linux/package_appimage.sh` and
+  `docs/compliance/third_party_manifest.json`.
 - **License Policy Gate:** In-repo Python script
   `scripts/audit/check_license_policy.py` (standard library only, zero extra
   dependencies), invoked from `scripts/audit/check_license.sh`. Evaluates
   Tier 1–4 rules against `docs/compliance/third_party_manifest.json`,
   `app/pubspec.lock`, `model_catalog.json`, and (in CI/release) Syft JSON.
+  Python lock names are normalized per PEP 503; `--sbom-scope source` is the
+  strict default, while `--sbom-scope artifacts` validates built release
+  archives while still rejecting copyleft and misplaced `OFL-1.1`.
 - **Optional Source Header Check:** `google/addlicense` or
   `apache/skywalking-eyes` (`license-eye`) — both `Apache-2.0`.
 
@@ -139,157 +148,105 @@ declarative manifest:
 
 ---
 
-## 6. Phased Implementation Plan
+## 6. Implemented Compliance Controls
 
-Execute in separate, logical commits (`AGENTS.md`). Fast checks (`ctest`,
-`pytest`, `flutter analyze`, `flutter test`, `scripts/audit/*`) run at every
-phase; **stop and request owner approval** before any external download/tool
-installation (`SKILL.md §0.1`) or release build/packaging run (`SKILL.md §0`).
+These controls are enforced by repository scripts and CI; no status or roadmap
+files are tracked.
 
-### Phase 1 — Policy, Manifest & Living Memory Sync (Offline, Docs/Data Only)
-1. Commit this file at `docs/license_compliance.md`.
-2. Create `docs/compliance/third_party_manifest.json` capturing:
-   - Tier 1 code allowlist (`Apache-2.0`, `MIT`, `BSD-3-Clause`,
-     `BSD-2-Clause`, `ISC`, `0BSD`, `Zlib`),
-   - Tier 1 font allowlist (`OFL-1.1` under `app/assets/fonts/**`),
-   - Dual-license selection (`stb_image` & `stb_image_write` -> `MIT`),
-   - Native component pins (`llama.cpp` `v1.2.0` + SHA-256 from
-     `assistant/CMakeLists.txt`, `onnxruntime` `1.32.0` placeholders until
-     Phase 2 checksums are approved/verified).
-3. Update `THIRD_PARTY_NOTICES.md` and `app/assets/legal/NATIVE_NOTICES.txt`
-   to explicitly state `MIT (selected from MIT OR Unlicense)` for
-   `stb_image`/`stb_image_write` and document the Tier 4 on-demand model
-   catalog boundary.
-4. Update `docs/infinit-skill/SKILL.md §3.11` to reference
-   `docs/license_compliance.md` and the 4-tier model.
-5. Verify: `bash scripts/audit/check_license.sh` and
-   `bash scripts/audit/check_docs.sh`.
-6. Suggested commit: `docs(compliance): adopt four-tier license policy and third-party manifest`
+### 6.1 Manifest, Allowlist and Notices
+- `docs/compliance/third_party_manifest.json` records the Tier 1 allowlist,
+  including the public-domain SPDX identifier `blessing` for the SQLite native
+  library shipped through `sqlite3_flutter_libs`; `THIRD_PARTY_NOTICES.md`
+  lists `sqlite3`, `sqlite3_flutter_libs`, Vazirmatn, Space Grotesk, and the
+  remaining bundled components.
+- Dual-licensed `stb_image`/`stb_image_write` record `MIT` as the selected
+  branch. `OFL-1.1` is confined to `app/assets/fonts/**`, its text is in
+  `licenses/OFL-1.1.txt` and `app/assets/legal/OFL-1.1.txt`, and it is
+  registered in Flutter's `LicenseRegistry`.
 
-### Phase 2 — Supply-Chain Pinning & Checksum Hardening
-> **Owner Approval Gate (`SKILL.md §0.1`):** Before fetching upstream checksums
-> or resolving GitHub Action commit SHAs / pip hashes over the network, ask
-> the owner for approval to query/download those metadata values.
+### 6.2 Supply-Chain Pinning and Checksum Verification
+- GitHub Actions in `.github/workflows/` are pinned to 40-character commit
+  SHAs and checked against the manifest; Python test/build dependencies are
+  locked in `python/requirements.lock` and installed with `--require-hashes`.
+- ONNX Runtime `1.32.0` checksums are recorded in the manifest and verified by
+  each fetch path before extraction:
+  - Linux x64 tarball: `scripts/common/fetch_onnxruntime.sh` (no unverified
+    fallback).
+  - Android AAR: `scripts/android/fetch_onnxruntime_android.sh`.
+  - Windows x64 zip: `scripts/windows/build_windows.ps1` checks
+    `aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127`
+    and refuses any mismatched archive without a NuGet fallback.
+- `scripts/common/fetch_scanner_model.sh` verifies the encoder, decoder, and
+  `vocab.txt` SHA-256 checksums on both the release-asset path and the local
+  quantizer fallback.
+- `app/android/gradle/wrapper/gradle-wrapper.properties` pins
+  `distributionSha256Sum` for `gradle-9.3.1-all.zip`.
+- Pinned compliance tooling in `approved_compliance_cli`:
+  - `Syft` `1.58.0` (`Apache-2.0`) in `scripts/audit/generate_sbom.sh`.
+  - `appimagetool` `1.9.1` (`MIT`, SHA-256
+    `ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0`) in
+    `scripts/linux/package_appimage.sh`.
+- `check_license_policy.py` locks each ONNX checksum to its fetch script and
+  each CLI version/SHA-256 pair to its generator script.
 
-1. **Pin GitHub Actions to 40-char commit SHAs** (keep version tag as inline
-   comment for readability, e.g. `uses: actions/checkout@<40-char-sha> # v4`)
-   in `.github/workflows/ci.yml` and `.github/workflows/release.yml`:
-   - `actions/checkout@v4`
-   - `actions/setup-python@v5`
-   - `subosito/flutter-action@v2`
-   - `actions/setup-java@v4`
-   - `actions/upload-artifact@v4`
-   - `actions/download-artifact@v4`
-   - `softprops/action-gh-release@v2`
-2. **Enforce SHA-256 verification for ONNX Runtime downloads:**
-   - Add expected SHA-256 constants (matching
-     `docs/compliance/third_party_manifest.json`) and `sha256sum -c` checks to
-     `scripts/android/fetch_onnxruntime_android.sh` (AAR archive) and
-     `scripts/common/fetch_onnxruntime.sh` (tarball). Fail immediately on
-     mismatch before extracting.
-3. **Verify local `third_party/llama.cpp` cache:**
-   - Keep `URL_HASH SHA256` in `assistant/CMakeLists.txt` and add a check
-     warning/failing if a local git checkout at `third_party/llama.cpp` drifts
-     from the pinned `INFINIT_LLAMA_CPP_VERSION` tag/commit recorded in
-     `docs/compliance/third_party_manifest.json`.
-4. **Lock Python dev/test dependencies:**
-   - Generate `python/requirements.lock` (exact `==` pins + hashes for Python
-     3.12 CI) while keeping readable ranges in `python/requirements.txt` and
-     `python/pyproject.toml`.
-   - Point `.github/workflows/ci.yml` (`python` job) to install from
-     `python/requirements.lock` with `--require-hashes`.
-5. Verify: YAML syntax check, `bash scripts/audit/check_license.sh`, and
-   `cd python && python3 -m pytest -q`.
-6. Suggested commit: `build(supply-chain): pin CI actions, Python lockfile and ONNX checksums`
+### 6.3 SBOM Generation and Scopes
+- `scripts/audit/generate_sbom.sh` produces SPDX JSON and/or CycloneDX JSON with
+  pinned Syft and verifies its version and archive SHA-256 first. Source-tree
+  scans (`--target .` or the repository root) exclude `./dist/**` and
+  `./release/**` so git-ignored build outputs never pollute the source SBOM.
+- `scripts/audit/check_license_policy.py` normalizes Python distribution names
+  per PEP 503 and accepts `--sbom-scope {source,artifacts}` (default `source`):
+  - `source` is strict for repository scans and CI.
+  - `artifacts` is for the built archives under `dist/`: unasserted binary,
+    APK, and JAR entries may be skipped, but any reported license is still
+    evaluated, and copyleft or misplaced `OFL-1.1` remains a hard failure.
+- The release `publish` job validates the source-tree SBOM with
+  `--sbom-scope source` before `actions/download-artifact` stages the release
+  artifacts into `dist/`, then generates and validates the artifact SBOMs with
+  `--sbom-scope artifacts` and attaches them with `THIRD_PARTY_NOTICES.md`.
 
-### Phase 3 — Dynamic Model Catalog Guard & Policy Script
-1. Extend `scripts/audit/verify_model_catalog.py` to enforce Tier 4 rules:
-   - Reject missing/blank/denylisted `license` values (`""`, `"UNKNOWN"`,
-     `"TBD"`, `"All Rights Reserved"`).
-   - Classify each model's license into `permissive` vs `notice_required`
-     without failing on valid open-weight licenses (`Gemma`,
-     `NVIDIA Nemotron Open Model License`, `OpenMDW-1.1`, `CC-BY-4.0`, etc.).
-2. Add `scripts/audit/check_license_policy.py` (stdlib-only Python):
-   - Validates `docs/compliance/third_party_manifest.json` schema.
-   - Verifies that every workflow file under `.github/workflows/*.yml` uses
-     40-char commit SHAs for `uses:` lines.
-   - Verifies `app/pubspec.lock` packages against the Tier 1 allowlist (when
-     license metadata or Syft JSON is provided) and confirms `OFL-1.1` is
-     confined to `app/assets/fonts/**`.
-   - Verifies dual-license selections (`stb_image`) have an explicit allowed
-     branch recorded.
-3. Wire `check_license_policy.py` into `scripts/audit/check_license.sh` so it
-   runs automatically inside the existing 14 audit guards in
-   `scripts/common/run_tests.sh`.
-4. Add unit tests in `python/tests/` covering:
-   - Tier 1 allowed vs forbidden licenses (e.g., `BSD-3-Clause` passes,
-     `GPL-3.0-only` fails),
-   - `OFL-1.1` allowed under `app/assets/fonts/` and rejected for code,
-   - Dual-license `MIT OR Unlicense` passing when `MIT` is declared,
-   - Tier 4 dynamic model addition (new custom open-weight license passes
-     `verify_model_catalog.py`, while `"UNKNOWN"` or `""` fails).
-5. Verify: `bash scripts/audit/check_license.sh`,
-   `bash scripts/audit/check_model_catalog.sh`, and
-   `cd python && python3 -m pytest -q`.
-6. Suggested commit: `test(audit): add four-tier license policy evaluator and dynamic catalog rules`
+### 6.4 Packaging and Legal Layout
+- Canonical license texts live in `licenses/` (`Apache-2.0.txt`, `MIT.txt`,
+  `BSD-3-Clause.txt`, `OFL-1.1.txt`).
+- Linux packages ship `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, and
+  `licenses/` under their standard documentation/license directories, remove
+  the duplicate copies from `/usr/lib/infinit/`, and build the release tarball
+  in a temporary staging directory without mutating the build bundle.
+- The Android APK bundles `LICENSE`, `NATIVE_NOTICES.txt`, `STUDY_NOTICES.txt`,
+  and `OFL-1.1.txt` under `assets/flutter_assets/assets/legal/`.
+- Windows builds stage `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, and
+  `licenses/` into the portable bundle; `scripts/windows/installer.iss` sets
+  `LicenseFile` to `licenses/Apache-2.0.txt`, and the release workflow rejects
+  a bundle missing any legal file. `SHA256SUMS-windows` covers both the
+  `Setup.exe` installer and `infinit-windows-portable.zip`.
 
-### Phase 4 — Canonical `licenses/` Layout & Packaging Guards
-> **Owner Approval Gate (`SKILL.md §0`):** Edit packaging scripts and guards
-> first; only run `build_linux.sh` / `package_*.sh` / `build_android_apks.sh`
-> to test full artifacts after the owner approves spending the build time.
-
-1. Create a canonical `licenses/` directory at the repository root containing
-   the full texts of all Tier 1 licenses used in shipped bundles:
-   - `Apache-2.0.txt` (matching `LICENSE`)
-   - `MIT.txt`
-   - `BSD-3-Clause.txt`
-   - `OFL-1.1.txt`
-2. Update Linux packaging scripts so every artifact ships `LICENSE`,
-   `NOTICE`, `THIRD_PARTY_NOTICES.md`, and `licenses/`:
-   - `scripts/linux/package_linux.sh` (tar.gz bundle root)
-   - `scripts/linux/package_deb.sh` (`/usr/share/doc/infinit/` + `licenses/`)
-   - `scripts/linux/package_rpm.sh` (`%license` / `/usr/share/licenses/infinit/`)
-   - `scripts/linux/package_appimage.sh` (`usr/share/licenses/infinit/`)
-3. Confirm Android APK bundles `app/assets/legal/LICENSE`,
-   `NATIVE_NOTICES.txt`, `STUDY_NOTICES.txt`, and Flutter's `LicenseRegistry`
-   entries (including font OFL-1.1 notices).
-4. Extend `scripts/audit/check_packaging.sh` to assert:
-   - Presence of `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, and
-     `licenses/` inside staged bundles/packages when present,
-   - No unexpected GPL shared libraries copied into the Linux bundle `lib/`
-     directory (Tier 3 boundary check).
-5. Suggested commit: `build(packaging): ship canonical licenses directory and verify bundle boundaries`
-
-### Phase 5 — CI Compliance Gate & Release SBOM (`Syft`)
-> **Owner Approval Gate (`SKILL.md §0.1`):** Ask the owner before adding any
-> external tool download (`Syft`) to `.github/workflows/`.
-
-1. Add a lightweight `compliance` job to `.github/workflows/ci.yml`:
-   - Runs `bash scripts/audit/check_license.sh` and
-     `bash scripts/audit/check_model_catalog.sh`.
-   - Runs pinned `Syft` (`Apache-2.0`, verified by SHA-256) against the
-     repository/lockfiles and feeds the SPDX JSON into
-     `scripts/audit/check_license_policy.py --sbom <file>` to enforce Tier 1
-     allowlist on every PR.
-2. Extend `.github/workflows/release.yml`:
-   - Generate both `SPDX` (`infinit-<version>.spdx.json`) and `CycloneDX`
-     (`infinit-<version>.cdx.json`) SBOMs from the staged release artifacts.
-   - Attach the SBOM files and `THIRD_PARTY_NOTICES.md` as GitHub Release
-     assets alongside the existing binaries and checksums.
-3. Update `docs/infinit-skill/SKILL.md §3.11` and `§11` with the finalized
-   compliance commands and verified measurements (`SKILL.md §0.2`).
-4. Suggested commit: `ci(compliance): add SBOM generation and tiered license policy gate`
+### 6.5 Guards and Tests
+- `scripts/audit/check_license.sh` runs the policy evaluator and checks that
+  `THIRD_PARTY_NOTICES.md` names every bundled component (including `sqlite3`,
+  `sqlite3_flutter_libs`, Vazirmatn, and Space Grotesk).
+- `scripts/audit/check_packaging.sh` verifies bundle/package legal layout,
+  shared-library boundaries, Android ABI libraries, and the APK `OFL-1.1.txt`
+  asset.
+- `scripts/audit/check_model_catalog.sh` / `verify_model_catalog.py` enforce the
+  Tier 4 catalog rules; `python/tests/test_license_policy.py` covers the
+  manifest schema, policy evaluator, PEP 503 normalization, source vs artifact
+  SBOM scopes, ONNX checksum pins, and CLI pins.
+- Verification commands:
+  `bash scripts/audit/check_license.sh`,
+  `bash scripts/audit/check_packaging.sh`,
+  `bash scripts/audit/check_docs.sh`,
+  and `(cd python && python3 -m pytest -q tests/test_license_policy.py tests/test_verify_model_catalog.py)`.
 
 ---
 
 ## 7. Verification Checklist (Definition of Done — `SKILL.md §11`)
 
-Before closing any implementation phase:
+Before merging any compliance or supply-chain change:
 - `bash scripts/audit/check_license.sh` passes.
 - `bash scripts/audit/check_model_catalog.sh` passes (including when testing
   a simulated new open-weight model entry).
 - All 14 guards in `scripts/common/run_tests.sh` pass.
-- `cd python && python3 -m pytest -q` passes with the new policy unit tests.
+- `cd python && python3 -m pytest -q` passes with the policy unit tests.
 - `cd app && flutter analyze --no-fatal-infos` and `flutter test` pass (if
   UI or `model_catalog.dart` changed).
 - No status, roadmap, or handoff files were left tracked in Git, and
