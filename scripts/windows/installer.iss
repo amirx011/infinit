@@ -26,6 +26,7 @@ DisableProgramGroupPage=yes
 OutputDir={#OutputDir}
 OutputBaseFilename=infinit-{#AppVersion}-Setup
 SetupIconFile=..\..\app\assets\branding\infinit-icon.ico
+LicenseFile=..\..\licenses\Apache-2.0.txt
 UninstallDisplayIcon={app}\infinit.exe
 Compression=lzma2/max
 SolidCompression=yes

@@ -614,6 +614,15 @@ themselves or reality. Permanent guards live in `scripts/audit/` and run from
   CI runs the same gate in the `compliance` job, and releases attach
   `infinit-<version>.spdx.json`, `infinit-<version>.cdx.json`, and
   `THIRD_PARTY_NOTICES.md`.
+  Build-input and tooling downloads fail closed: `fetch_onnxruntime.sh` has no
+  unverified mirror/wheel fallback, `build_windows.ps1` refuses any ONNX
+  Runtime win-x64 zip whose SHA-256 differs from the manifest pin (no NuGet
+  fallback), and `package_appimage.sh` pins `appimagetool` 1.9.1 by version
+  and SHA-256. `check_license_policy.py` locks each ONNX checksum to its
+  fetch script. Windows bundles stage `LICENSE`, `NOTICE`,
+  `THIRD_PARTY_NOTICES.md` and `licenses/`; the installer carries the Apache
+  license and `SHA256SUMS-windows` covers both `Setup.exe` and
+  `infinit-windows-portable.zip`.
 - **i18n:** 6 locale files stay key- and placeholder-identical; no hard-coded
   user-facing strings; core text only in `en` and `fa`.
 - **Artifacts:** an artifact in `release/` or `dist/` built from an older

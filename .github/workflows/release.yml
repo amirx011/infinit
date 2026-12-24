@@ -423,16 +423,6 @@ jobs:
             }
           }
 
-      - name: Check the installer
-        shell: pwsh
-        run: |
-          $setup = Get-ChildItem release/infinit-*-Setup.exe -ErrorAction SilentlyContinue
-          if (-not $setup) { throw 'The installer was not produced.' }
-          "installer: $($setup.Name)  $([math]::Round($setup.Length / 1MB, 1)) MB"
-          $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
-          "$hash  $($setup.Name)" | Out-File -Encoding ascii release/SHA256SUMS-windows
-          Get-Content release/SHA256SUMS-windows
-
       - name: Zip the portable bundle
         shell: pwsh
         run: |
@@ -440,11 +430,42 @@ jobs:
           if (-not (Test-Path "$bundle/infinit.exe")) {
             throw 'The portable bundle is missing infinit.exe.'
           }
+          foreach ($legal in @(
+            'LICENSE',
+            'NOTICE',
+            'THIRD_PARTY_NOTICES.md',
+            'licenses/Apache-2.0.txt',
+            'licenses/MIT.txt',
+            'licenses/BSD-3-Clause.txt',
+            'licenses/OFL-1.1.txt'
+          )) {
+            if (-not (Test-Path "$bundle/$legal")) {
+              throw "The Windows bundle is missing $legal."
+            }
+          }
           # The bundle loads odecore.dll from its own folder, so the whole
           # folder travels together.
-          Compress-Archive -Path "$bundle/*" -DestinationPath release/infinit-windows-portable.zip
+          Compress-Archive -Path "$bundle/*" -DestinationPath release/infinit-windows-portable.zip -Force
           Get-Item release/infinit-windows-portable.zip |
             Select-Object Name, @{n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }
+
+      - name: Check the installer and write checksums
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release/infinit-*-Setup.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $setup) { throw 'The installer was not produced.' }
+          $portable = Get-Item release/infinit-windows-portable.zip -ErrorAction SilentlyContinue
+          if (-not $portable) { throw 'The portable zip was not produced.' }
+          "installer: $($setup.Name)  $([math]::Round($setup.Length / 1MB, 1)) MB"
+          $lines = @(
+            $setup,
+            $portable
+          ) | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          }
+          $lines | Out-File -Encoding ascii release/SHA256SUMS-windows
+          Get-Content release/SHA256SUMS-windows
 
       - name: Upload the installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

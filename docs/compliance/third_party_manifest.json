@@ -721,11 +721,13 @@
         "source": "fetched_build_input",
         "fetch_scripts": [
           "scripts/common/fetch_onnxruntime.sh",
-          "scripts/android/fetch_onnxruntime_android.sh"
+          "scripts/android/fetch_onnxruntime_android.sh",
+          "scripts/windows/build_windows.ps1"
         ],
         "checksums": {
           "linux-x64-tgz": "bb169b7e374731730d2ae406fb39de7be4b315f413a9132efe896261c31bb503",
-          "android-aar": "8e8dbb412ed4939675a157702f0c1e3621b436a645af7f7244536ac20bfad628"
+          "android-aar": "8e8dbb412ed4939675a157702f0c1e3621b436a645af7f7244536ac20bfad628",
+          "win-x64-zip": "aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127"
         },
         "checksum_status": "verified_phase2_owner_approved"
       },
@@ -868,6 +870,16 @@
         "url": "https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_linux_amd64.tar.gz",
         "generator_script": "scripts/audit/generate_sbom.sh",
         "status": "pinned_phase5"
+      },
+      {
+        "name": "appimagetool",
+        "spdx": "MIT",
+        "purpose": "Linux AppImage packaging",
+        "version": "1.9.1",
+        "sha256": "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0",
+        "url": "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage",
+        "generator_script": "scripts/linux/package_appimage.sh",
+        "status": "pinned_supply_chain"
       }
     ]
   },

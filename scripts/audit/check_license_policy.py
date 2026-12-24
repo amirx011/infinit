@@ -282,9 +282,22 @@ def validate_manifest_schema(
         problems.append("manifest: ONNX Runtime native entry is missing")
     else:
         checksums = onnx.get("checksums", {})
-        for key in ("linux-x64-tgz", "android-aar"):
+        for key in ("linux-x64-tgz", "android-aar", "win-x64-zip"):
             if not _is_sha256(checksums.get(key)):
                 problems.append(f"manifest: ONNX Runtime checksum {key} is not pinned")
+        script_by_key = {
+            "linux-x64-tgz": "scripts/common/fetch_onnxruntime.sh",
+            "android-aar": "scripts/android/fetch_onnxruntime_android.sh",
+            "win-x64-zip": "scripts/windows/build_windows.ps1",
+        }
+        for key, rel_script in script_by_key.items():
+            digest = checksums.get(key)
+            script_path = root / rel_script
+            if _is_sha256(digest) and script_path.is_file():
+                if digest not in script_path.read_text(encoding="utf-8", errors="replace"):
+                    problems.append(
+                        f"manifest: ONNX Runtime checksum {key} is not pinned in {rel_script}"
+                    )
 
     fonts = components.get("fonts", [])
     if not isinstance(fonts, list) or not fonts:

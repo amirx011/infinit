@@ -57,6 +57,8 @@ if (-not $Recognizer) {
         'reader. Set $env:INFINIT_RECOGNIZER = ''1'' to include it.')
 }
 $OnnxVersion = if ($env:ONNXRUNTIME_VERSION) { $env:ONNXRUNTIME_VERSION } else { '1.32.0' }
+# Must match docs/compliance/third_party_manifest.json (ONNX Runtime win-x64-zip).
+$ExpectedOnnxZipSha256 = 'aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127'
 $OrtRoot = Join-Path $Root 'scanner\third_party\onnxruntime'
 $ModelSource = Join-Path $Root 'scanner\data\model_v2'
 $ModelAssets = Join-Path $AppDir 'assets\scanner\model_v2'
@@ -214,6 +216,10 @@ function Ensure-OnnxRuntime {
     if ($NoBootstrap) {
         throw "ONNX Runtime is not staged in $OrtRoot and -NoBootstrap was used."
     }
+    if ($OnnxVersion -ne '1.32.0') {
+        throw ("No pinned ONNX Runtime win-x64 SHA-256 for $OnnxVersion; " +
+            'update scripts\windows\build_windows.ps1 and docs\compliance\third_party_manifest.json.')
+    }
     Write-Step "Staging ONNX Runtime $OnnxVersion (win-x64)"
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("infinit-ort-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
@@ -222,26 +228,17 @@ function Ensure-OnnxRuntime {
     try {
         $zip = Join-Path $tmp 'ort.zip'
         $url = "https://github.com/microsoft/onnxruntime/releases/download/v$OnnxVersion/onnxruntime-win-x64-$OnnxVersion.zip"
-        try {
-            Save-File $url $zip
-            Expand-Archive -Path $zip -DestinationPath $tmp -Force
-            $extracted = Join-Path $tmp "onnxruntime-win-x64-$OnnxVersion"
-            Copy-Item (Join-Path $extracted 'include\*.h') (Join-Path $OrtRoot 'include') -Force
-            Copy-Item (Join-Path $extracted 'lib\onnxruntime.dll') (Join-Path $OrtRoot 'lib') -Force
-            Copy-Item (Join-Path $extracted 'lib\onnxruntime.lib') (Join-Path $OrtRoot 'lib') -Force
+        Save-File $url $zip
+        $actual = Get-Sha256 $zip
+        if ($actual -ne $ExpectedOnnxZipSha256) {
+            throw ("ONNX Runtime zip checksum mismatch; refusing to extract " +
+                "(expected $ExpectedOnnxZipSha256, got $actual).")
         }
-        catch {
-            Write-Warning "The release zip failed ($($_.Exception.Message)); trying NuGet."
-            $nupkg = Join-Path $tmp 'ort.nupkg'
-            Save-File "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$OnnxVersion/microsoft.ml.onnxruntime.$OnnxVersion.nupkg" $nupkg
-            $nupkgZip = Join-Path $tmp 'ort-nupkg.zip'
-            Copy-Item $nupkg $nupkgZip -Force
-            $nuget = Join-Path $tmp 'nuget'
-            Expand-Archive -Path $nupkgZip -DestinationPath $nuget -Force
-            Copy-Item (Join-Path $nuget 'build\native\include\*.h') (Join-Path $OrtRoot 'include') -Force
-            Copy-Item (Join-Path $nuget 'runtimes\win-x64\native\onnxruntime.dll') (Join-Path $OrtRoot 'lib') -Force
-            Copy-Item (Join-Path $nuget 'runtimes\win-x64\native\onnxruntime.lib') (Join-Path $OrtRoot 'lib') -Force
-        }
+        Expand-Archive -Path $zip -DestinationPath $tmp -Force
+        $extracted = Join-Path $tmp "onnxruntime-win-x64-$OnnxVersion"
+        Copy-Item (Join-Path $extracted 'include\*.h') (Join-Path $OrtRoot 'include') -Force
+        Copy-Item (Join-Path $extracted 'lib\onnxruntime.dll') (Join-Path $OrtRoot 'lib') -Force
+        Copy-Item (Join-Path $extracted 'lib\onnxruntime.lib') (Join-Path $OrtRoot 'lib') -Force
     }
     finally {
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
@@ -435,6 +432,18 @@ try {
         Write-Warning ('No OpenCV runtime DLLs were found. The app still runs, ' +
             'but the in-app camera will report that it is unavailable.')
     }
+
+    Write-Step 'Staging legal notices and canonical licenses'
+    foreach ($legalFile in @('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md')) {
+        $src = Join-Path $Root $legalFile
+        if (-not (Test-Path $src)) { throw "Required legal file is missing: $src" }
+        Copy-Item $src (Join-Path $bundle $legalFile) -Force
+    }
+    $licensesSrc = Join-Path $Root 'licenses'
+    if (-not (Test-Path $licensesSrc)) { throw "Required licenses directory is missing: $licensesSrc" }
+    $licensesDst = Join-Path $bundle 'licenses'
+    if (Test-Path $licensesDst) { Remove-Item -Recurse -Force $licensesDst }
+    Copy-Item $licensesSrc $licensesDst -Recurse -Force
 
     Write-Step "App bundle ready: $bundle"
     if ($SkipInstaller) { return }

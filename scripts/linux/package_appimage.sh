@@ -46,15 +46,31 @@ exec "$HERE/usr/lib/infinit/infinit" "$@"
 LAUNCHER
 chmod 755 "$APPDIR/AppRun"
 
+# Must match docs/compliance/third_party_manifest.json (appimagetool pin).
+APPIMAGETOOL_VERSION="1.9.1"
+APPIMAGETOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage"
+
 TOOL="${APPIMAGETOOL:-}"
 if [[ -z "$TOOL" ]]; then
-  CACHE="$WORK/tool"
+  CACHE="$WORK/tool-${APPIMAGETOOL_VERSION}"
+  ARCHIVE="$CACHE/appimagetool-x86_64.AppImage"
   mkdir -p "$CACHE"
-  curl -fsSL -o "$CACHE/appimagetool" \
-    "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
-  chmod +x "$CACHE/appimagetool"
+  if [[ ! -f "$ARCHIVE" ]]; then
+    curl -fsSL --retry 3 -o "$ARCHIVE.part" "$APPIMAGETOOL_URL"
+    mv "$ARCHIVE.part" "$ARCHIVE"
+  fi
+  if ! printf '%s  %s\n' "$APPIMAGETOOL_SHA256" "$ARCHIVE" | sha256sum -c -; then
+    echo "appimagetool checksum mismatch; refusing to execute" >&2
+    rm -f "$ARCHIVE"
+    exit 1
+  fi
+  chmod +x "$ARCHIVE"
   # FUSE is not available everywhere, so unpack the tool and call it directly.
-  ( cd "$CACHE" && ./appimagetool --appimage-extract > /dev/null )
+  if [[ ! -x "$CACHE/squashfs-root/AppRun" ]]; then
+    rm -rf "$CACHE/squashfs-root"
+    ( cd "$CACHE" && ./appimagetool-x86_64.AppImage --appimage-extract > /dev/null )
+  fi
   TOOL="$CACHE/squashfs-root/AppRun"
 fi
 

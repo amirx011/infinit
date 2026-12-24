@@ -48,6 +48,48 @@ def test_syft_pin_matches_the_generator_script(manifest):
     assert "not pinned" in problems
 
 
+def test_appimagetool_pin_matches_the_generator_script(manifest):
+    tools = manifest["tier2_tooling_inventory"]["approved_compliance_cli"]
+    cli = next(entry for entry in tools if entry["name"] == "appimagetool")
+    assert cli["version"] == "1.9.1"
+    assert policy._is_sha256(cli["sha256"])
+    assert policy.validate_manifest_schema(manifest) == []
+    drifted_version = copy.deepcopy(manifest)
+    for entry in drifted_version["tier2_tooling_inventory"]["approved_compliance_cli"]:
+        if entry["name"] == "appimagetool":
+            entry["version"] = "1.9.2"
+    problems = "\n".join(policy.validate_manifest_schema(drifted_version))
+    assert "not pinned in scripts/linux/package_appimage.sh" in problems
+    drifted_hash = copy.deepcopy(manifest)
+    for entry in drifted_hash["tier2_tooling_inventory"]["approved_compliance_cli"]:
+        if entry["name"] == "appimagetool":
+            entry["sha256"] = "0" * 64
+    problems = "\n".join(policy.validate_manifest_schema(drifted_hash))
+    assert "not pinned in scripts/linux/package_appimage.sh" in problems
+
+
+def test_onnx_checksum_pins_match_fetch_scripts(manifest):
+    onnx = next(
+        entry
+        for entry in manifest["tier1_components"]["native"]
+        if entry["name"] == "ONNX Runtime"
+    )
+    assert policy._is_sha256(onnx["checksums"]["win-x64-zip"])
+    assert policy.validate_manifest_schema(manifest) == []
+    missing = copy.deepcopy(manifest)
+    for entry in missing["tier1_components"]["native"]:
+        if entry["name"] == "ONNX Runtime":
+            del entry["checksums"]["win-x64-zip"]
+    problems = "\n".join(policy.validate_manifest_schema(missing))
+    assert "manifest: ONNX Runtime checksum win-x64-zip is not pinned" in problems
+    drifted = copy.deepcopy(manifest)
+    for entry in drifted["tier1_components"]["native"]:
+        if entry["name"] == "ONNX Runtime":
+            entry["checksums"]["win-x64-zip"] = "0" * 64
+    problems = "\n".join(policy.validate_manifest_schema(drifted))
+    assert "not pinned in scripts/windows/build_windows.ps1" in problems
+
+
 def test_model_catalog_denylist_and_bundled_weight_checks(tmp_path, manifest):
     catalog_dir = tmp_path / "app" / "assets" / "assistant"
     catalog_dir.mkdir(parents=True)
