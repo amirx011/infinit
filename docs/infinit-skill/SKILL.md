@@ -594,7 +594,16 @@ themselves or reality. Permanent guards live in `scripts/audit/` and run from
   app version in Dart.
 - **License:** Apache-2.0 everywhere (`LICENSE`, README, About, package
   metadata, file headers). `NOTICE` and `THIRD_PARTY_NOTICES.md` must list every
-  bundled third-party component.
+  bundled third-party component. The four-tier compliance policy lives in
+  `docs/license_compliance.md` and the declarative manifest in
+  `docs/compliance/third_party_manifest.json`: Tier 1 shipped code uses the
+  permissive allowlist (fonts use `OFL-1.1` only under `app/assets/fonts/**`),
+  dual-licensed components record their selected branch (`stb_image` /
+  `stb_image_write` -> `MIT`), Tier 2 tooling is non-shipped and pinned, Tier 3
+  host packages are checked at the bundle boundary, and the Tier 4 on-demand
+  model catalog is metadata-only with schema/denylist enforcement and no
+  bundled weights. Run `bash scripts/audit/check_license.sh` and
+  `bash scripts/audit/check_model_catalog.sh` after touching any of these.
 - **i18n:** 6 locale files stay key- and placeholder-identical; no hard-coded
   user-facing strings; core text only in `en` and `fa`.
 - **Artifacts:** an artifact in `release/` or `dist/` built from an older

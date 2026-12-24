@@ -1,0 +1,408 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_version": "1.0.0",
+  "project": {
+    "name": "infinit",
+    "license": "Apache-2.0",
+    "policy_document": "docs/license_compliance.md",
+    "version_source": "app/pubspec.yaml",
+    "baseline_app_version": "1.1.8+121"
+  },
+  "tiers": {
+    "tier1_shipped": {
+      "description": "Shipped/linked application code, Flutter/Dart packages, native libraries, bundled fonts, and bundled study-library runtime assets.",
+      "code_allowlist_spdx": [
+        "Apache-2.0",
+        "MIT",
+        "BSD-3-Clause",
+        "BSD-2-Clause",
+        "ISC",
+        "0BSD",
+        "Zlib",
+        "blessing"
+      ],
+      "font_allowlist_spdx": [
+        "OFL-1.1"
+      ],
+      "font_allowed_paths": [
+        "app/assets/fonts/**"
+      ],
+      "dual_license_rule": "allow_if_any_branch_in_allowlist_and_selected_branch_recorded",
+      "forbidden_spdx_patterns": [
+        "GPL-*",
+        "AGPL-*",
+        "LGPL-*",
+        "MPL-*",
+        "NOASSERTION",
+        "UNKNOWN"
+      ]
+    },
+    "tier2_tooling": {
+      "description": "Non-shipped development, test, audit, and CI tooling.",
+      "shipped": false,
+      "policy": "oss_non_shipped_prefer_permissive",
+      "disallowed_in_repo_or_ci_tools": [
+        "GPL-3.0-or-later",
+        "GPL-3.0-only",
+        "AGPL-3.0-or-later"
+      ],
+      "require_github_actions_sha_pin": true,
+      "python_lockfile": "python/requirements.lock"
+    },
+    "tier3_host_os": {
+      "description": "Host/runner OS packages and compilers excluded from allowlist unless copied into a release bundle.",
+      "shipped": false,
+      "policy": "excluded_unless_copied_into_bundle",
+      "examples": [
+        "libopencv-dev",
+        "fonts-noto-core"
+      ],
+      "bundle_boundary_guard": "scripts/audit/check_packaging.sh"
+    },
+    "tier4_dynamic_model_catalog": {
+      "description": "Frequently updated catalog of user-initiated, on-demand Hugging Face models. Weights are never bundled in release artifacts.",
+      "shipped": false,
+      "distribution": "on_demand_user_initiated",
+      "catalog_path": "app/assets/assistant/model_catalog.json",
+      "dart_mirror_path": "app/lib/src/features/assistant/catalog/model_catalog.dart",
+      "guard_script": "scripts/audit/verify_model_catalog.py",
+      "hardcoded_model_exceptions": false,
+      "denylisted_license_values": [
+        "",
+        "UNKNOWN",
+        "TBD",
+        "All Rights Reserved"
+      ],
+      "permissive_badge_licenses": [
+        "Apache-2.0",
+        "MIT",
+        "BSD-3-Clause"
+      ],
+      "non_permissive_ui_requirement": "display_license_name_and_terms_notice_before_download",
+      "promotion_rule": "If any model weight is bundled in an installer or APK, it moves to tier1_shipped."
+    }
+  },
+  "dual_license_selections": [
+    {
+      "component": "stb_image",
+      "version": "2.34",
+      "path": "scanner/third_party/stb_image.h",
+      "upstream_spdx": "MIT OR Unlicense",
+      "selected_spdx": "MIT",
+      "sha256": "dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020",
+      "notice_file": "app/assets/legal/NATIVE_NOTICES.txt"
+    },
+    {
+      "component": "stb_image_write",
+      "version": "1.19",
+      "path": "scanner/third_party/stb_image_write.h",
+      "upstream_spdx": "MIT OR Unlicense",
+      "selected_spdx": "MIT",
+      "sha256": "5d89edc8bffd848f3e138b2a1dbec67aadbed591894bde16ade7c83dc233af9b",
+      "notice_file": "app/assets/legal/NATIVE_NOTICES.txt"
+    }
+  ],
+  "tier1_components": {
+    "sdk": {
+      "name": "Flutter and Dart SDK",
+      "flutter_version": "3.47.8",
+      "dart_sdk_constraint": "^3.13.7",
+      "spdx": "BSD-3-Clause",
+      "pinned_in": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/release.yml"
+      ]
+    },
+    "dart_packages": {
+      "lockfile": "app/pubspec.lock",
+      "summary": {
+        "direct_main": 11,
+        "direct_dev": 3,
+        "transitive": 64
+      },
+      "direct_main_hosted": [
+        {
+          "name": "crypto",
+          "version": "3.0.8",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "cupertino_icons",
+          "version": "1.0.9",
+          "spdx": "MIT"
+        },
+        {
+          "name": "ffi",
+          "version": "2.2.0",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "file_selector",
+          "version": "1.1.0",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "flutter_math_fork",
+          "version": "0.7.4",
+          "spdx": "MIT"
+        },
+        {
+          "name": "image",
+          "version": "4.3.0",
+          "spdx": "MIT"
+        },
+        {
+          "name": "sqlite3",
+          "version": "3.9.4",
+          "spdx": "MIT"
+        },
+        {
+          "name": "sqlite3_flutter_libs",
+          "version": "0.6.0+eol",
+          "spdx": "MIT",
+          "notes": "Packages SQLite native binaries (SQLite itself is SPDX 'blessing' / public domain); update THIRD_PARTY_NOTICES.md to list sqlite3 and sqlite3_flutter_libs explicitly."
+        },
+        {
+          "name": "webview_flutter",
+          "version": "4.14.1",
+          "spdx": "BSD-3-Clause"
+        }
+      ]
+    },
+    "fonts": [
+      {
+        "family": "Vazirmatn",
+        "spdx": "OFL-1.1",
+        "files": [
+          {
+            "path": "app/assets/fonts/Vazirmatn-Light.ttf",
+            "sha256": "6505c112fc632d39b336983e67e5fbfa9bdd6feca9ea2386ad73b406f6180706"
+          },
+          {
+            "path": "app/assets/fonts/Vazirmatn-Regular.ttf",
+            "sha256": "7f957b13dd9c23c7d415b1734d4dfd6b7b6b68de3e87a4507d1f71cd69575dd7"
+          },
+          {
+            "path": "app/assets/fonts/Vazirmatn-Medium.ttf",
+            "sha256": "48bb770f4b43dd1d01d714ae9879f19637d25a1732333d32aea867a35ba6bab6"
+          },
+          {
+            "path": "app/assets/fonts/Vazirmatn-SemiBold.ttf",
+            "sha256": "5db685207b960a5b25dce7fad9c5ebe1a4894af4edab28d3046376e17329ba9c"
+          },
+          {
+            "path": "app/assets/fonts/Vazirmatn-Bold.ttf",
+            "sha256": "0d948118ea54cf2edd3e5f2a409cb8681d8c424b6c95b84a0145452a00d68493"
+          },
+          {
+            "path": "app/assets/fonts/Vazirmatn.ttf",
+            "sha256": "696249a2c74b39ffdef55de4df2809c5b639d3ff80d618d8160a095d2fd49dca"
+          }
+        ]
+      },
+      {
+        "family": "Space Grotesk",
+        "spdx": "OFL-1.1",
+        "files": [
+          {
+            "path": "app/assets/fonts/SpaceGrotesk.ttf",
+            "sha256": "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72"
+          }
+        ]
+      }
+    ],
+    "native": [
+      {
+        "name": "stb_image",
+        "version": "2.34",
+        "spdx": "MIT",
+        "upstream_spdx": "MIT OR Unlicense",
+        "source": "vendored",
+        "path": "scanner/third_party/stb_image.h",
+        "sha256": "dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020"
+      },
+      {
+        "name": "stb_image_write",
+        "version": "1.19",
+        "spdx": "MIT",
+        "upstream_spdx": "MIT OR Unlicense",
+        "source": "vendored",
+        "path": "scanner/third_party/stb_image_write.h",
+        "sha256": "5d89edc8bffd848f3e138b2a1dbec67aadbed591894bde16ade7c83dc233af9b"
+      },
+      {
+        "name": "llama.cpp / ggml",
+        "version": "v1.2.0",
+        "spdx": "MIT",
+        "source": "cmake_fetch_or_local_cache",
+        "configured_in": "assistant/CMakeLists.txt",
+        "url": "https://github.com/ggml-org/llama.cpp/archive/refs/tags/v1.2.0.tar.gz",
+        "sha256": "37b7738ab4410424bc0534720c39b9cfd0157f2ee99f971b2428f512c386f895",
+        "local_cache_path": "third_party/llama.cpp",
+        "local_cache_commit": null,
+        "local_cache_status": "pending_phase2_commit_record"
+      },
+      {
+        "name": "ONNX Runtime",
+        "version": "1.32.0",
+        "spdx": "MIT",
+        "source": "fetched_build_input",
+        "fetch_scripts": [
+          "scripts/common/fetch_onnxruntime.sh",
+          "scripts/android/fetch_onnxruntime_android.sh"
+        ],
+        "checksums": {
+          "linux-x64-tgz": null,
+          "android-aar": null
+        },
+        "checksum_status": "pending_phase2_owner_approved_verification"
+      },
+      {
+        "name": "OpenCV",
+        "version": "host_optional",
+        "spdx": "Apache-2.0",
+        "optional_flag": "ODE_SCANNER_VIDEO",
+        "enabled_by_default_in_release": false,
+        "bundle_boundary_note": "If enabled, verify no transitive GPL libraries (such as GPL-built FFmpeg) are copied into release bundles."
+      }
+    ],
+    "scanner_bundled_weights": {
+      "release_tag": "scanner-model-v2-int8",
+      "fetch_script": "scripts/common/fetch_scanner_model.sh",
+      "files": {
+        "encoder_model.onnx": "bc981519ead2f17d9fac2b001cf525928f58fe86ba423dc607cfa068df9540d5",
+        "decoder_model.onnx": "5dabf5feb176279b68839ab21988cd9919aa3ea9281e2764765f494d2e8e1868",
+        "vocab.txt": "aa4f0f8d239b239f2f4119ac71c0d5974a569e44d412ac97fad247a1e08358e4"
+      }
+    },
+    "study_library_bundled_js": {
+      "notice_file": "app/assets/legal/STUDY_NOTICES.txt",
+      "components": [
+        {
+          "name": "three.js",
+          "version": "r187",
+          "spdx": "MIT"
+        },
+        {
+          "name": "React",
+          "version": "18",
+          "spdx": "MIT"
+        },
+        {
+          "name": "ReactDOM",
+          "version": "18",
+          "spdx": "MIT"
+        },
+        {
+          "name": "htm",
+          "version": "3.1.1",
+          "spdx": "Apache-2.0"
+        }
+      ],
+      "build_only_not_shipped": [
+        {
+          "name": "KaTeX",
+          "spdx": "MIT",
+          "notes": "Used only at build time to emit MathML; runtime not shipped."
+        }
+      ]
+    }
+  },
+  "tier2_tooling_inventory": {
+    "python": {
+      "requirements_file": "python/requirements.txt",
+      "pyproject_file": "python/pyproject.toml",
+      "lockfile": "python/requirements.lock",
+      "lockfile_status": "pending_phase2",
+      "direct_dependencies": [
+        {
+          "name": "sympy",
+          "spec": ">=1.14",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "pytest",
+          "spec": ">=8.0",
+          "spdx": "MIT"
+        },
+        {
+          "name": "scipy",
+          "spec": ">=1.18",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "networkx",
+          "spec": ">=3.7",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "statsmodels",
+          "spec": ">=0.14",
+          "spdx": "BSD-3-Clause"
+        }
+      ]
+    },
+    "github_actions": {
+      "pin_status": "pending_phase2_40char_sha_pin",
+      "workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/release.yml"
+      ],
+      "actions": [
+        {
+          "repo": "actions/checkout",
+          "current_ref": "v4",
+          "pinned_sha": null
+        },
+        {
+          "repo": "actions/setup-python",
+          "current_ref": "v5",
+          "pinned_sha": null
+        },
+        {
+          "repo": "subosito/flutter-action",
+          "current_ref": "v2",
+          "pinned_sha": null
+        },
+        {
+          "repo": "actions/setup-java",
+          "current_ref": "v4",
+          "pinned_sha": null
+        },
+        {
+          "repo": "actions/upload-artifact",
+          "current_ref": "v4",
+          "pinned_sha": null
+        },
+        {
+          "repo": "actions/download-artifact",
+          "current_ref": "v4",
+          "pinned_sha": null
+        },
+        {
+          "repo": "softprops/action-gh-release",
+          "current_ref": "v2",
+          "pinned_sha": null
+        }
+      ]
+    },
+    "approved_compliance_cli": [
+      {
+        "name": "syft",
+        "spdx": "Apache-2.0",
+        "purpose": "SPDX and CycloneDX SBOM generation",
+        "version": null,
+        "sha256": null,
+        "status": "pending_phase5_owner_approval"
+      }
+    ]
+  },
+  "legal_layout": {
+    "root_license": "LICENSE",
+    "root_notice": "NOTICE",
+    "third_party_notices": "THIRD_PARTY_NOTICES.md",
+    "app_legal_assets_dir": "app/assets/legal",
+    "canonical_licenses_dir": "licenses",
+    "canonical_licenses_dir_status": "pending_phase4"
+  }
+}

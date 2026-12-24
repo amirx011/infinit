@@ -11,6 +11,9 @@ stb_image v2.34 and stb_image_write v1.19
 https://github.com/nothings/stb
 ---------------------------------------------------------------------------
 
+Licence selected for infinit: MIT (selected from MIT OR Unlicense).
+The selected branch is recorded in docs/compliance/third_party_manifest.json.
+
 This software is available under 2 licenses -- choose whichever you prefer.
 ------------------------------------------------------------------------------
 ALTERNATIVE A - MIT License
@@ -310,3 +313,17 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---------------------------------------------------------------------------
+On-demand model catalog (Tier 4 boundary)
+---------------------------------------------------------------------------
+
+infinit does not bundle or redistribute LLM model weights in its native
+libraries, APK, installers or archives. The catalog in
+app/assets/assistant/model_catalog.json (and its Dart mirror kModelCatalog) is
+metadata only: models are downloaded from Hugging Face only after an explicit
+user action, at an immutable revision with a verified SHA-256. Model-specific
+licences are shown before download and are governed by
+docs/license_compliance.md and scripts/audit/verify_model_catalog.py, not by
+this native notice file. If a model weight is ever embedded in a release it
+moves to Tier 1 and must be added here.
