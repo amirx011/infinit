@@ -26,7 +26,8 @@ grep -q "showLicensePage" "$ROOT/app/lib/src/features/about/pages/licenses_page.
   fail "the licence page does not list the third-party packages"
 
 for component in Flutter flutter_math_fork ffi file_selector image cupertino_icons \
-                 crypto webview_flutter Vazirmatn stb_image OpenCV ONNX \
+                 crypto webview_flutter sqlite3 sqlite3_flutter_libs \
+                 Vazirmatn "Space Grotesk" stb_image OpenCV ONNX \
                  llama.cpp ggml; do
   grep -qi -- "$component" "$ROOT/THIRD_PARTY_NOTICES.md" || \
     fail "THIRD_PARTY_NOTICES.md does not list $component"

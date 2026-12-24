@@ -652,6 +652,11 @@ def validate_workflows(
     return problems
 
 
+def _normalize_python_name(name: str) -> str:
+    """Normalize a Python distribution name per PEP 503."""
+    return re.sub(r"[-_.]+", "-", name.strip().lower())
+
+
 def _python_lock_names(root: pathlib.Path) -> set[str]:
     names: set[str] = set()
     path = root / "python" / "requirements.lock"
@@ -660,7 +665,7 @@ def _python_lock_names(root: pathlib.Path) -> set[str]:
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         match = re.match(r"^([A-Za-z0-9_.-]+)==", line)
         if match:
-            names.add(match.group(1).lower())
+            names.add(_normalize_python_name(match.group(1)))
     return names
 
 
@@ -677,6 +682,7 @@ def validate_sbom(
     sbom_path: pathlib.Path,
     *,
     root: pathlib.Path = ROOT,
+    scope: str = "source",
 ) -> list[str]:
     try:
         document = json.loads(sbom_path.read_text(encoding="utf-8"))
@@ -729,7 +735,7 @@ def validate_sbom(
             continue
         if any(marker in lower_source for marker in skip_markers):
             continue
-        if name_lower == "infinit" or name_lower in python_names:
+        if name_lower == "infinit" or _normalize_python_name(name) in python_names:
             continue
         version = str(package.get("versionInfo", ""))
         expression = _sbom_license(package)
@@ -738,6 +744,12 @@ def validate_sbom(
                 expression = lock_licenses[name]
             elif name_lower in native:
                 expression = native[name_lower]
+            elif scope == "artifacts":
+                # Compiled release archives (APK/DEB/RPM/EXE) contain binary
+                # and Android runtime entries that Syft emits as NOASSERTION;
+                # any entry that *does* report a licence is still checked below,
+                # and the source-tree SBOM runs with strict scope="source".
+                continue
             else:
                 problems.append(
                     f"SBOM package {name} {version}: NOASSERTION licence (not in Tier 2)"
@@ -757,6 +769,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--manifest", type=pathlib.Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--root", type=pathlib.Path, default=ROOT)
     parser.add_argument("--sbom", type=pathlib.Path, help="SPDX JSON SBOM to evaluate")
+    parser.add_argument(
+        "--sbom-scope",
+        choices=("source", "artifacts"),
+        default="source",
+        help="Use 'source' (default, strict) for repo scans and 'artifacts' for built release archives",
+    )
     parser.add_argument(
         "--license-map",
         type=pathlib.Path,
@@ -782,7 +800,9 @@ def main(argv: list[str] | None = None) -> int:
                 validate_pubspec_lock(manifest, root=args.root, license_map=license_map)
             )
     if args.sbom is not None:
-        problems.extend(validate_sbom(manifest, args.sbom, root=args.root))
+        problems.extend(
+            validate_sbom(manifest, args.sbom, root=args.root, scope=args.sbom_scope)
+        )
     if problems:
         print(
             "\n".join(f"check_license_policy: {problem}" for problem in problems),

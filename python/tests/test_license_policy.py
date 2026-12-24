@@ -264,3 +264,70 @@ def test_sbom_rejects_forbidden_unknown_and_misplaced_ofl(tmp_path, manifest):
     assert "mystery-lib" in problems
     assert "misplaced-font" in problems
     assert "Vazirmatn" not in problems
+
+
+def test_sbom_normalizes_pep503_python_lock_names(tmp_path, manifest):
+    sbom = _write_sbom(
+        tmp_path,
+        [
+            {
+                "name": "typing_extensions",
+                "versionInfo": "4.16.0",
+                "licenseConcluded": "NOASSERTION",
+                "licenseDeclared": "NOASSERTION",
+                "sourceInfo": "acquired package info from python requirements: /python/requirements.lock",
+            },
+            {
+                "name": "python_dateutil",
+                "versionInfo": "4.0.0",
+                "licenseConcluded": "NOASSERTION",
+                "licenseDeclared": "NOASSERTION",
+                "sourceInfo": "acquired package info from python requirements: /python/requirements.lock",
+            },
+        ],
+    )
+    assert policy.validate_sbom(manifest, sbom) == []
+
+
+def test_sbom_artifacts_scope_allows_unasserted_binaries_but_blocks_copyleft(tmp_path, manifest):
+    sbom = _write_sbom(
+        tmp_path,
+        [
+            {
+                "name": "androidx.core:core",
+                "versionInfo": "1.13.1",
+                "licenseConcluded": "NOASSERTION",
+                "licenseDeclared": "NOASSERTION",
+                "sourceInfo": "acquired package info from apk: /dist/infinit-android.apk",
+            },
+            {
+                "name": "kotlin-stdlib",
+                "versionInfo": "2.0.0",
+                "licenseConcluded": "Apache-2.0",
+                "sourceInfo": "acquired package info from apk: /dist/infinit-android.apk",
+            },
+        ],
+    )
+    assert policy.validate_sbom(manifest, sbom, scope="artifacts") == []
+    assert any("NOASSERTION" in msg for msg in policy.validate_sbom(manifest, sbom, scope="source"))
+
+    tainted = _write_sbom(
+        tmp_path,
+        [
+            {
+                "name": "libavcodec",
+                "versionInfo": "6.0",
+                "licenseConcluded": "GPL-3.0-or-later",
+                "sourceInfo": "acquired package info from deb: /dist/infinit.deb",
+            },
+            {
+                "name": "misplaced-font",
+                "versionInfo": "1.0",
+                "licenseConcluded": "OFL-1.1",
+                "sourceInfo": "/dist/app/lib/misplaced_font.dart",
+            },
+        ],
+    )
+    problems = "\n".join(policy.validate_sbom(manifest, tainted, scope="artifacts"))
+    assert "libavcodec" in problems
+    assert "misplaced-font" in problems

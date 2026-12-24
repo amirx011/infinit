@@ -249,7 +249,7 @@ else
   else
     bad "$RELEASE_APK is missing bundled knowledge assets"
   fi
-  for legal in LICENSE NATIVE_NOTICES.txt STUDY_NOTICES.txt; do
+  for legal in LICENSE NATIVE_NOTICES.txt STUDY_NOTICES.txt OFL-1.1.txt; do
     if grep -q "assets/flutter_assets/assets/legal/$legal" <<<"$apk_entries"; then
       note "APK legal asset $legal present"
     else

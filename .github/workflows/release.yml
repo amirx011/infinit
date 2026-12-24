@@ -498,13 +498,22 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/audit/generate_sbom.sh \
+            --target . \
+            --name infinit \
+            --version "$VERSION" \
+            --spdx "$RUNNER_TEMP/infinit-source.spdx.json"
+          python3 scripts/audit/check_license_policy.py \
+            --sbom "$RUNNER_TEMP/infinit-source.spdx.json" \
+            --sbom-scope source
+          bash scripts/audit/generate_sbom.sh \
             --target dist \
             --name infinit \
             --version "$VERSION" \
             --spdx "dist/infinit-$VERSION.spdx.json" \
             --cyclonedx "dist/infinit-$VERSION.cdx.json"
           python3 scripts/audit/check_license_policy.py \
-            --sbom "dist/infinit-$VERSION.spdx.json"
+            --sbom "dist/infinit-$VERSION.spdx.json" \
+            --sbom-scope artifacts
           cp THIRD_PARTY_NOTICES.md dist/THIRD_PARTY_NOTICES.md
           ls -lh "dist/infinit-$VERSION.spdx.json" \
             "dist/infinit-$VERSION.cdx.json" dist/THIRD_PARTY_NOTICES.md
