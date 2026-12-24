@@ -242,6 +242,8 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
     var modelUsed = false;
     var modelUnavailable = false;
     var cloudUnauthorized = false;
+    var modelContextOverflow = false;
+    var modelContextOverflowMessage = '';
     final provider = _modelProvider;
     final cloudBlocked =
         provider != null &&
@@ -288,8 +290,24 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
         }
       } on _Cancelled {
         rethrow;
-      } catch (_) {
+      } catch (error) {
         if (state.cancelled) throw const _Cancelled();
+        final code = switch (error) {
+          ModelProviderException() => error.code,
+          LlmException() => error.code,
+          _ => '',
+        };
+        final contextOverflow =
+            _isContextOverflowCode(code) ||
+            (error is LlmException && error.statusCode == 6);
+        if (contextOverflow) {
+          modelContextOverflow = true;
+          modelContextOverflowMessage = switch (error) {
+            ModelProviderException() => error.message,
+            LlmException() => error.message ?? '',
+            _ => '',
+          };
+        }
         modelUnavailable = true;
         modelText = '';
         modelUsed = false;
@@ -408,7 +426,8 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
         'core_backend': coreRead?.backend,
         'model_provider': provider?.id,
         'model_used': modelUsed,
-        'model_unavailable': modelUnavailable,
+        'model_unavailable': modelUnavailable && !modelContextOverflow,
+        if (modelContextOverflow) 'context_overflow': true,
         'web_unavailable': webUnavailable,
         if (cloudUnauthorized) 'cloud_unauthorized': true,
         if (webUnauthorized) 'web_unauthorized': true,
@@ -416,7 +435,30 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
           'web_query': webResult.queryUsed,
       },
     );
-    if (cloudUnauthorized) {
+    if (modelContextOverflow) {
+      final recovery = const ErrorRecovery().decide(
+        AssistantErrorCode.contextFull,
+        hasVerifiedEvidence: coreRead?.ok == true,
+        hasLocalEvidence: citations.isNotEmpty,
+      );
+      response = response.copyWith(
+        status: recovery.status,
+        warnings: [
+          for (final warning in response.warnings)
+            if (warning != AssistantErrorCode.modelUnavailable) warning,
+          if (!response.warnings.contains(AssistantErrorCode.contextFull))
+            AssistantErrorCode.contextFull,
+        ],
+        error: AssistantError(
+          code: AssistantErrorCode.contextFull,
+          message: modelContextOverflowMessage.trim().isEmpty
+              ? recovery.error.message
+              : modelContextOverflowMessage,
+          details: const {},
+          recoverable: recovery.error.recoverable,
+        ),
+      );
+    } else if (cloudUnauthorized) {
       final recovery = const ErrorRecovery().decide(
         AssistantErrorCode.cloudUnauthorized,
         hasVerifiedEvidence: coreRead?.ok == true,
@@ -511,6 +553,14 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
       return (provider as RemoteModelProvider).requiresCloud;
     }
     return provider.id.toLowerCase() == 'cloud';
+  }
+
+  bool _isContextOverflowCode(String rawCode) {
+    final code = rawCode.trim().toUpperCase();
+    return code == AssistantErrorCode.contextFull ||
+        code == 'CONTEXT_OVERFLOW' ||
+        code == 'ASSISTANT.ERR.CONTEXT_FULL' ||
+        code == LlmException.contextFull.toUpperCase();
   }
 
   AssistantResponse _cancelledResponse(AssistantRequest request) =>

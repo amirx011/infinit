@@ -64,6 +64,10 @@ class AssistantMessageTile extends StatelessWidget {
         return 'assistant.err.cancelled';
       case 'CORE_ERROR':
         return 'assistant.err.core_unavailable';
+      case 'CONTEXT_FULL':
+      case 'CONTEXT_OVERFLOW':
+      case 'ASSISTANT.ERR.CONTEXT_FULL':
+        return 'assistant.err.context_full';
       default:
         return null;
     }
@@ -170,6 +174,7 @@ class AssistantMessageTile extends StatelessWidget {
                   message.warnings
                       .map(_warningKey)
                       .whereType<String>()
+                      .where((key) => key != message.errorCode)
                       .isNotEmpty) ...[
                 const SizedBox(height: OdeSpace.xs),
                 Column(
@@ -177,7 +182,8 @@ class AssistantMessageTile extends StatelessWidget {
                   children: [
                     for (final warning in message.warnings)
                       if (_warningKey(warning) case final key?)
-                        Padding(
+                        if (key != message.errorCode)
+                          Padding(
                           padding: const EdgeInsets.only(top: 2),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,

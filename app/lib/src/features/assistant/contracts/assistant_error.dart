@@ -3,6 +3,7 @@ import 'contract_version.dart';
 /// Wire error categories shared with the orchestrator and UI.
 abstract final class AssistantErrorCode {
   static const String modelUnavailable = 'MODEL_UNAVAILABLE';
+  static const String contextFull = 'CONTEXT_FULL';
   static const String coreError = 'CORE_ERROR';
   static const String coreTimeout = 'CORE_TIMEOUT';
   static const String timeout = 'TIMEOUT';

@@ -457,6 +457,10 @@ class AssistantChatController extends ChangeNotifier {
         return 'assistant.err.core_unavailable';
       case AssistantErrorCode.modelUnavailable:
         return 'assistant.warning.model_unavailable';
+      case AssistantErrorCode.contextFull:
+      case 'CONTEXT_OVERFLOW':
+      case 'ASSISTANT.ERR.CONTEXT_FULL':
+        return LlmException.contextFull;
       case AssistantErrorCode.internal:
         return LlmException.internal;
       case 'OUT_OF_MEMORY':

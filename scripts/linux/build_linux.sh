@@ -67,8 +67,8 @@ export GTK_SYSROOT="${GTK_SYSROOT:-$TOOLCHAINS/gtk-sysroot}"
 
 cd "$ROOT/app"
 if ! flutter pub get --offline; then
-  echo "Offline pub get failed; retrying online..." >&2
-  flutter pub get
+  echo "Offline pub get failed; refusing to fetch packages from the network." >&2
+  exit 1
 fi
 dart_defines=()
 if [[ "$INFINIT_RECOGNIZER" == 1 ]]; then
@@ -77,7 +77,11 @@ if [[ "$INFINIT_RECOGNIZER" == 1 ]]; then
     dart_defines+=("--dart-define=INFINIT_NEURAL_REVIEW=true")
   fi
 fi
-flutter build linux "--$MODE" "${dart_defines[@]}"
+if (( ${#dart_defines[@]} )); then
+  flutter build linux --no-pub "--$MODE" "${dart_defines[@]}"
+else
+  flutter build linux --no-pub "--$MODE"
+fi
 
 BUNDLE="$ROOT/app/build/linux/x64/$MODE/bundle"
 
@@ -105,7 +109,15 @@ if [[ "$INFINIT_RECOGNIZER" == 1 ]]; then
   cp -L "$ort_real" "$BUNDLE/lib/$(basename "$ort_real")"
   ln -sf "$(basename "$ort_real")" "$BUNDLE/lib/libonnxruntime.so.1"
   ln -sf libonnxruntime.so.1 "$BUNDLE/lib/libonnxruntime.so"
+  if [[ ! -f "$BUNDLE/lib/libonnxruntime.so.1" ]]; then
+    echo "the bundle is missing libonnxruntime.so.1 beside libodecore" >&2
+    exit 1
+  fi
 fi
+
+clean_ldd() {
+  env -u INFINIT_LLM_LIB LD_LIBRARY_PATH="" ldd "$@"
+}
 
 # FlexiBLAS loads its backend plugins from <dir of libflexiblas>/flexiblas,
 # relative to the wrapper itself. Resolve that directory from the freshly
@@ -142,7 +154,7 @@ copy_runtime_deps() {
       [[ -e "$target" ]] && continue
       cp -L "$dep" "$target"
       queue+=("$target")
-    done < <(ldd "$library" 2>/dev/null)
+    done < <(clean_ldd "$library" 2>/dev/null)
   done
 }
 
@@ -156,9 +168,13 @@ if [[ "$ASSISTANT" == 1 ]]; then
   fi
   cp -L "$ASST_LIB" "$BUNDLE/lib/libinfinit_llm.so"
   copy_runtime_deps "$BUNDLE/lib/libinfinit_llm.so"
-  if ldd "$BUNDLE/lib/libinfinit_llm.so" | grep 'not found' > /dev/null; then
+  if ! readelf -d "$BUNDLE/lib/libinfinit_llm.so" | grep '\$ORIGIN' > /dev/null; then
+    echo "libinfinit_llm has no \$ORIGIN rpath; it will not find its libraries" >&2
+    exit 1
+  fi
+  if clean_ldd "$BUNDLE/lib/libinfinit_llm.so" | grep 'not found' > /dev/null; then
     echo "libinfinit_llm has unresolved libraries:" >&2
-    ldd "$BUNDLE/lib/libinfinit_llm.so" >&2
+    clean_ldd "$BUNDLE/lib/libinfinit_llm.so" >&2
     exit 1
   fi
   if ! nm -D "$BUNDLE/lib/libinfinit_llm.so" | grep ' T infinit_llm_create' > /dev/null; then
@@ -208,21 +224,24 @@ done
 
 # grep without -q on purpose: -q exits at the first match, the producer then
 # dies of SIGPIPE, and `set -o pipefail` reports the whole check as failed.
-if ldd "$BUNDLE/infinit" | grep 'not found' > /dev/null; then
+if clean_ldd "$BUNDLE/infinit" | grep 'not found' > /dev/null; then
   echo "the app has unresolved libraries:" >&2
-  ldd "$BUNDLE/infinit" >&2
+  clean_ldd "$BUNDLE/infinit" >&2
   exit 1
 fi
-if ldd "$BUNDLE/lib/libodecore.so.0" | grep 'not found' > /dev/null; then
+if clean_ldd "$BUNDLE/lib/libodecore.so" | grep 'not found' > /dev/null; then
   echo "libodecore has unresolved libraries:" >&2
-  ldd "$BUNDLE/lib/libodecore.so.0" >&2
+  clean_ldd "$BUNDLE/lib/libodecore.so" >&2
   exit 1
 fi
-if ! readelf -d "$BUNDLE/lib/libodecore.so.0" | grep '\$ORIGIN' > /dev/null; then
+if ! readelf -d "$BUNDLE/lib/libodecore.so" | grep '\$ORIGIN' > /dev/null; then
   echo "libodecore has no \$ORIGIN rpath; it will not find its libraries" >&2
   exit 1
 fi
-for needed in libodecore.so.0 libodecore.so; do
+for needed in libodecore.so.0 libodecore.so libonnxruntime.so.1; do
+  if [[ "$needed" == libonnxruntime.so.1 && "$INFINIT_RECOGNIZER" != 1 ]]; then
+    continue
+  fi
   if [[ ! -e "$BUNDLE/lib/$needed" ]]; then
     echo "the bundle is missing $needed" >&2
     exit 1

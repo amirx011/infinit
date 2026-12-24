@@ -42,6 +42,31 @@ has_sqlite_abi() {
   return 0
 }
 
+has_llm_abi() {
+  local lib="$1" sym syms
+  syms="$(nm -D --defined-only "$lib" 2>/dev/null || true)"
+  for sym in infinit_llm_create infinit_llm_generate_begin \
+             infinit_llm_device_caps_json; do
+    grep -q " ${sym}\$" <<<"$syms" || return 1
+  done
+  return 0
+}
+
+check_clean_resolves() {
+  local lib="$1" label="$2" missing
+  if [[ ! -e "$lib" ]]; then
+    bad "$label is missing"
+    return
+  fi
+  missing="$(env -u INFINIT_LLM_LIB LD_LIBRARY_PATH="" ldd "$lib" 2>/dev/null \
+    | awk '/not found/ {print $1}' || true)"
+  if [[ -n "$missing" ]]; then
+    bad "$label cannot resolve without LD_LIBRARY_PATH: $missing"
+  else
+    note "$label dependencies resolve without LD_LIBRARY_PATH"
+  fi
+}
+
 check_bundle_assets() {
   local assets_dir="$1" label="$2"
   local db="$assets_dir/assets/assistant/knowledge/assistant_docs.sqlite"
@@ -102,6 +127,35 @@ else
       bad "$BUNDLE_LIB does not export infinit_core_*"
     note "$BUNDLE_LIB ABI checked"
   fi
+  BUNDLE_LLM="$BUNDLE/lib/libinfinit_llm.so"
+  if [[ ! -f "$BUNDLE_LLM" ]]; then
+    bad "$BUNDLE_LLM is missing"
+  else
+    if has_llm_abi "$BUNDLE_LLM"; then
+      note "$BUNDLE_LLM exports the assistant LLM C ABI"
+    else
+      bad "$BUNDLE_LLM does not export infinit_llm_create/generate/device_caps"
+    fi
+    if readelf -d "$BUNDLE_LLM" 2>/dev/null | grep -q '\$ORIGIN'; then
+      note "$BUNDLE_LLM carries an \$ORIGIN rpath"
+    else
+      bad "$BUNDLE_LLM has no \$ORIGIN rpath"
+    fi
+  fi
+  if readelf -d "$BUNDLE_LIB" 2>/dev/null | grep -q 'libonnxruntime\.so\.1'; then
+    if [[ -f "$BUNDLE/lib/libonnxruntime.so.1" ]]; then
+      note "libonnxruntime.so.1 is bundled beside libodecore"
+    else
+      bad "libonnxruntime.so.1 is missing from $BUNDLE/lib beside libodecore"
+    fi
+  fi
+  if readelf -d "$BUNDLE_LIB" 2>/dev/null | grep -q '\$ORIGIN'; then
+    note "$BUNDLE_LIB carries an \$ORIGIN rpath"
+  else
+    bad "$BUNDLE_LIB has no \$ORIGIN rpath"
+  fi
+  check_clean_resolves "$BUNDLE_LIB" "$BUNDLE_LIB"
+  check_clean_resolves "$BUNDLE_LLM" "$BUNDLE_LLM"
   check_bundle_assets "$BUNDLE/data/flutter_assets" "$BUNDLE"
   if [[ -s "$BUNDLE/lib/libsqlite3.so" ]] &&
      has_sqlite_abi "$BUNDLE/lib/libsqlite3.so"; then
@@ -110,12 +164,7 @@ else
     bad "$BUNDLE/lib/libsqlite3.so is missing or is not SQLite (native sqlite3 runtime)"
   fi
   if [[ -x "$BUNDLE/infinit" ]]; then
-    missing="$(ldd "$BUNDLE/infinit" 2>/dev/null | awk '/not found/ {print $1}')"
-    if [[ -n "$missing" ]]; then
-      bad "the runner cannot resolve: $missing"
-    else
-      note "runner dependencies resolve"
-    fi
+    check_clean_resolves "$BUNDLE/infinit" "the runner"
   fi
 fi
 

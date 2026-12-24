@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/main.dart';
 import 'package:infinit/src/features/assistant/catalog/model_catalog.dart';
+import 'package:infinit/src/features/assistant/storage/assistant_database.dart';
+import 'package:infinit/src/features/assistant/storage/message_store.dart';
+import 'package:infinit/src/features/assistant/storage/session_store.dart';
 import 'package:infinit/src/features/assistant/data/mock_llm_engine.dart';
 import 'package:infinit/src/features/assistant/data/model_downloader.dart';
 import 'package:infinit/src/features/assistant/pages/assistant_page.dart';
@@ -29,6 +32,40 @@ Future<void> _pumpUntil(
     );
     await tester.pump();
     if (condition()) return;
+  }
+}
+
+
+void _seedRestoredHistory(Directory directory) {
+  directory.createSync(recursive: true);
+  final db = AssistantDatabase.open(directory: directory);
+  try {
+    SessionStore(db).create(
+      id: 'restored-session',
+      title: 'Restored conversation',
+    );
+    final messages = MessageStore(db);
+    messages.add(
+      id: 'restored-user',
+      sessionId: 'restored-session',
+      role: 'user',
+      content: 'Earlier question about x = 3',
+    );
+    messages.add(
+      id: 'restored-assistant',
+      sessionId: 'restored-session',
+      role: 'assistant',
+      content: 'Earlier verified answer',
+      metadata: const {
+        'status': 'SUCCESS',
+        'core_card': {
+          'verified': true,
+          'result': '3',
+        },
+      },
+    );
+  } finally {
+    db.close();
   }
 }
 
@@ -58,6 +95,186 @@ void main() {
   tearDown(() async {
     if (await temp.exists()) await temp.delete(recursive: true);
   });
+
+
+  testWidgets(
+    'restores history and sends a partial turn without a model installed',
+    (tester) async {
+      final stateDir = Directory('${temp.path}/state');
+      _seedRestoredHistory(stateDir);
+      final engine = MockLlmEngine();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AssistantPage(
+                l10n: const L10n(Locale('en')),
+                catalog: const [],
+                storage: storage,
+                engine: engine,
+                stateDirectory: stateDir,
+                knowledgeRetrieverLoader: () async => null,
+              ),
+            ),
+          ),
+        ),
+      );
+      await _pumpUntil(
+        tester,
+        () =>
+            find
+                .byKey(const ValueKey('assistant-unloaded-banner'))
+                .evaluate()
+                .isNotEmpty &&
+            find.textContaining('Earlier verified answer').evaluate().isNotEmpty,
+      );
+      expect(find.text('No math model installed'), findsOneWidget);
+      expect(
+        find.text('Offline core + docs stay active without a model.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Earlier question about x = 3'), findsOneWidget);
+      expect(find.textContaining('Earlier verified answer'), findsOneWidget);
+      expect(find.byKey(const ValueKey('assistant-core-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('assistant-input')), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const ValueKey('assistant-input')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-input')),
+        'solve 2*x+3=9',
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('assistant-send')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('assistant-send')));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      await _pumpUntil(
+        tester,
+        () =>
+            find
+                .byKey(const ValueKey('assistant-status-partial'))
+                .evaluate()
+                .isNotEmpty &&
+            find
+                .byKey(const ValueKey('assistant-warning-model_unavailable'))
+                .evaluate()
+                .isNotEmpty &&
+            find
+                .byKey(const ValueKey('assistant-send'))
+                .evaluate()
+                .isNotEmpty,
+        tries: 400,
+      );
+
+      expect(find.textContaining('solve 2*x+3=9'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('assistant-warning-model_unavailable')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('assistant-status-partial')), findsOneWidget);
+      expect(find.byKey(const ValueKey('assistant-send')), findsOneWidget);
+      expect(engine.loadCount, 0);
+      expect(engine.generateCalls, isEmpty);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'restores history and sends without loading an available model',
+    (tester) async {
+      storage.root.createSync(recursive: true);
+      storage.modelFile(spec.id).writeAsBytesSync(const [1, 2, 3, 4]);
+      final stateDir = Directory('${temp.path}/state');
+      _seedRestoredHistory(stateDir);
+      final engine = MockLlmEngine(
+        responder: (_, _, _) => const ['The model must not run.'],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AssistantPage(
+                l10n: const L10n(Locale('en')),
+                catalog: [spec],
+                storage: storage,
+                engine: engine,
+                activeModelId: spec.id,
+                stateDirectory: stateDir,
+                knowledgeRetrieverLoader: () async => null,
+              ),
+            ),
+          ),
+        ),
+      );
+      await _pumpUntil(
+        tester,
+        () =>
+            find.byKey(const ValueKey('assistant-load-card')).evaluate().isNotEmpty &&
+            find.textContaining('Earlier verified answer').evaluate().isNotEmpty,
+      );
+      expect(find.text('Fixture UI'), findsOneWidget);
+      expect(find.textContaining('512 MB'), findsOneWidget);
+      expect(find.byKey(const ValueKey('assistant-load-model')), findsOneWidget);
+      expect(
+        find.text('Offline core + docs stay active without a model.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Earlier verified answer'), findsOneWidget);
+      expect(find.byKey(const ValueKey('assistant-input')), findsOneWidget);
+      expect(engine.loadCount, 0);
+
+      await tester.ensureVisible(find.byKey(const ValueKey('assistant-input')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-input')),
+        'solve 2*x+3=9',
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('assistant-send')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('assistant-send')));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      await _pumpUntil(
+        tester,
+        () =>
+            find
+                .byKey(const ValueKey('assistant-status-partial'))
+                .evaluate()
+                .isNotEmpty &&
+            find
+                .byKey(const ValueKey('assistant-warning-model_unavailable'))
+                .evaluate()
+                .isNotEmpty &&
+            find
+                .byKey(const ValueKey('assistant-send'))
+                .evaluate()
+                .isNotEmpty,
+        tries: 400,
+      );
+
+      expect(find.textContaining('solve 2*x+3=9'), findsOneWidget);
+      expect(find.byKey(const ValueKey('assistant-load-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('assistant-send')), findsOneWidget);
+      expect(engine.loadCount, 0);
+      expect(engine.generateCalls, isEmpty);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    },
+  );
 
   testWidgets('shows a model CTA that opens the model manager', (tester) async {
     await tester.pumpWidget(

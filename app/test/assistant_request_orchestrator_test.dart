@@ -8,6 +8,7 @@ import 'package:infinit/src/features/assistant/contracts/assistant_response.dart
 import 'package:infinit/src/features/assistant/core/core_bridge.dart';
 import 'package:infinit/src/features/assistant/knowledge/knowledge.dart';
 import 'package:infinit/src/features/assistant/model/mock_model_provider.dart';
+import 'package:infinit/src/features/assistant/model/model_provider.dart';
 import 'package:infinit/src/features/assistant/orchestrator/core_request_planner.dart';
 import 'package:infinit/src/features/assistant/reader/core_reader.dart';
 import 'package:infinit/src/features/assistant/orchestrator/orchestrator_events.dart';
@@ -205,6 +206,39 @@ void main() {
         expect(response.text, contains('3'));
       },
     );
+
+    test('keeps context overflow as CONTEXT_FULL with verified core fallback', () async {
+      final provider = _ThrowingModelProvider(
+        const ModelProviderException(
+          'CONTEXT_FULL',
+          'The model context window is full; increase n_ctx.',
+        ),
+      );
+      final orchestrator = RequestOrchestrator(
+        coreReader: CoreReader(bridge: bridge),
+        verificationEngine: VerificationEngine(bridge: bridge),
+        modelProvider: provider,
+      );
+      addTearDown(orchestrator.dispose);
+
+      final response = await orchestrator.respond(
+        const AssistantRequest(
+          text: 'solve 2*x+3=9',
+          requestId: 'req-context-full',
+        ),
+      );
+      expect(response.status, AssistantStatus.partial);
+      expect(response.error?.code, AssistantErrorCode.contextFull);
+      expect(response.error?.message, contains('n_ctx'));
+      expect(response.warnings, contains('CONTEXT_FULL'));
+      expect(response.warnings, isNot(contains('MODEL_UNAVAILABLE')));
+      expect(response.metadata['model_unavailable'], isFalse);
+      expect(response.metadata['context_overflow'], isTrue);
+      expect(response.metadata['model_used'], isFalse);
+      expect(response.core?['verified'], isTrue);
+      expect(response.verification?.isVerified, isTrue);
+      expect(response.text, contains('3'));
+    });
 
     test('synthesizes core trace and local docs with citation integrity', () async {
       final dir = await tempDir();
@@ -427,4 +461,20 @@ void main() {
       expect(provider.streamCalls, isEmpty);
     });
   });
+}
+
+class _ThrowingModelProvider extends MockModelProvider {
+  _ThrowingModelProvider(this.error);
+
+  final Object error;
+
+  @override
+  Stream<String> stream(
+    String prompt, {
+    String? systemPrompt,
+    String? grammarGbnf,
+    List<String> stopSequences = const [],
+    int? maxTokens,
+    double? temperature,
+  }) => Stream<String>.error(error);
 }

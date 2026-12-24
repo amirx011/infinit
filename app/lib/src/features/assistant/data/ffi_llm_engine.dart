@@ -280,11 +280,34 @@ class _LlmParamsCodec {
 class _WorkerState {
   _Bindings? bindings;
   Pointer<Void> ctx = nullptr;
+  int nCtx = 0;
 
   _Bindings get _b {
     final value = bindings;
     if (value == null) throw const LlmException(LlmException.library);
     return value;
+  }
+
+  LlmException _statusError(int status, {String? detail}) {
+    if (status == 6) {
+      final window = nCtx > 0 ? ' (currently $nCtx tokens)' : '';
+      final hint =
+          'Increase n_ctx in model settings or start a new conversation.';
+      final clean = detail?.trim() ?? '';
+      final suffix = clean.isEmpty ? '' : ' [$clean]';
+      return LlmException.fromStatus(
+        status,
+        message: 'The model context window is full$window. $hint$suffix',
+      );
+    }
+    if (status == 3) {
+      final clean = detail?.trim() ?? '';
+      return LlmException.fromStatus(
+        status,
+        message: clean.isEmpty ? 'No model is loaded.' : clean,
+      );
+    }
+    return LlmException.fromStatus(status, message: detail);
   }
 
   String readCapsJson() {
@@ -315,10 +338,11 @@ class _WorkerState {
         ..seed = params.seed;
       final status = _b.create(pathPtr, paramsPtr, outPtr);
       if (status != 0) {
-        throw LlmException.fromStatus(status);
+        throw _statusError(status);
       }
       ctx = outPtr.value;
       if (ctx == nullptr) throw const LlmException(LlmException.modelLoad);
+      nCtx = params.nCtx;
       return ctx;
     } finally {
       calloc.free(pathPtr);
@@ -332,23 +356,24 @@ class _WorkerState {
       _b.destroy(ctx);
       ctx = nullptr;
     }
+    nCtx = 0;
   }
 
   void setPrefix(String prompt) {
-    if (ctx == nullptr) throw const LlmException(LlmException.notLoaded);
+    if (ctx == nullptr) throw _statusError(3);
     final ptr = prompt.toNativeUtf8();
     try {
       final status = _b.setPrefix(ctx, ptr);
-      if (status != 0) throw LlmException.fromStatus(status);
+      if (status != 0) throw _statusError(status);
     } finally {
       calloc.free(ptr);
     }
   }
 
   void reset() {
-    if (ctx == nullptr) throw const LlmException(LlmException.notLoaded);
+    if (ctx == nullptr) throw _statusError(3);
     final status = _b.reset(ctx);
-    if (status != 0) throw LlmException.fromStatus(status);
+    if (status != 0) throw _statusError(status);
   }
 
   void generate({
@@ -358,7 +383,7 @@ class _WorkerState {
     required List<String> stopSequences,
     required void Function(Map<String, dynamic>) send,
   }) {
-    if (ctx == nullptr) throw const LlmException(LlmException.notLoaded);
+    if (ctx == nullptr) throw _statusError(3);
     final promptPtr = promptDelta.toNativeUtf8();
     final grammarPtr = grammarGbnf == null
         ? nullptr
@@ -369,10 +394,9 @@ class _WorkerState {
     try {
       final status = _b.begin(ctx, promptPtr, grammarPtr, stopsPtr);
       if (status != 0) {
-        throw LlmException.fromStatus(
+        throw _statusError(
           status,
-          message:
-              'generate_begin failed (status $status, promptBytes=${promptDelta.length})',
+          detail: 'generate_begin failed (status $status, promptBytes=${promptDelta.length})',
         );
       }
     } finally {

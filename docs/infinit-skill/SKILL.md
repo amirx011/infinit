@@ -808,6 +808,24 @@ Linear algebra is exact and property-tested, not spot-checked.
 - Every new model-hub string lives in all 6 locale files; de/es/fr/ru have
   documented pre-existing gaps, so add translated keys rather than English
   fallbacks to keep `test_i18n_guard.py` green.
+- `AssistantPage` never blocks the whole panel when no model is installed or
+  loaded: the header, persisted history and composer stay usable, with a
+  compact non-blocking banner (`assistant-unloaded-banner` or
+  `assistant-load-card`) explaining that Core + Docs still work. Sending without
+  a model returns `PARTIAL` with the exact core result, citations and
+  `MODEL_UNAVAILABLE`, and history survives reopen from `assistant_state.sqlite`.
+- Native LLM status `6` (`INFINIT_LLM_ERR_CTX_FULL`) maps to
+  `LlmException.contextFull` / `AssistantErrorCode.contextFull` /
+  `RecoveryCategory.contextFull` and surfaces as a partial answer with the
+  current `n_ctx` hint; it must not be folded into `MODEL_UNAVAILABLE`. Status
+  `3` (`NOT_LOADED`) stays a model-unavailable runtime error. `FfiLlmEngine`
+  tracks `_WorkerState.nCtx` and clears it on free.
+- Linux release bundles ship `libinfinit_llm.so` beside `libodecore.so`, with
+  DT_RPATH `$ORIGIN` (assistant `CMakeLists.txt` sets `--disable-new-dtags`) and
+  `libonnxruntime.so.1` next to it. `build_linux.sh` / `build_android.sh` refuse
+  to fall back to online `pub get` and pass `--no-pub` to `flutter build`;
+  `check_packaging.sh` verifies the assistant C ABI, `$ORIGIN` and clean-env
+  `ldd` resolution for the bundle libraries and runner.
 
 ### 3.15 Geometry workbench invariants and traps
 
@@ -1064,6 +1082,12 @@ traps that already caused a release abort:
   Flutter plugin `libfile_selector_linux_plugin.so` currently trips it. This is
   a packaging issue, not an engine issue; fix the RUNPATH with
   `patchelf`/CMake, do not delete the check.
+- **Offline builds.** `build_linux.sh` and `build_android.sh` run
+  `flutter pub get --offline`, fail instead of retrying online, and pass
+  `--no-pub` to `flutter build`. The release bundle also carries
+  `libinfinit_llm.so` with `$ORIGIN` rpath and `libonnxruntime.so.1` beside
+  `libodecore.so`; verify with `check_packaging.sh`, whose clean-env `ldd`
+  unsets `INFINIT_LLM_LIB` and `LD_LIBRARY_PATH`.
 - `dist/` artifacts are not evidence that the current tree works. If they
   predate a bundle fix, say so and rebuild only with approval.
 

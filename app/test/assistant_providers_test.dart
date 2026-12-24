@@ -387,6 +387,57 @@ void main() {
       );
       expect((await provider.healthCheck()).healthy, isFalse);
     });
+
+    test('keeps context overflow distinct from a not-loaded model', () async {
+      expect(LlmException.fromStatus(6).code, LlmException.contextFull);
+      expect(LlmException.fromStatus(3).code, LlmException.notLoaded);
+
+      final overflow = LlamaModelProvider(
+        modelPath: '/models/qwen.gguf',
+        engine: _ThrowingRuntimeEngine(
+          const LlmException(
+            LlmException.contextFull,
+            statusCode: 6,
+            message:
+                'The model context window is full. Increase n_ctx in model settings.',
+          ),
+        ),
+      );
+      addTearDown(overflow.dispose);
+      await expectLater(
+        overflow.stream('solve 2*x+3=9').toList(),
+        throwsA(
+          isA<ModelProviderException>()
+              .having((e) => e.code, 'code', 'CONTEXT_FULL')
+              .having((e) => e.message, 'message', contains('n_ctx'))
+              .having(
+                (e) => e.message,
+                'message',
+                isNot(contains('No model is loaded')),
+              ),
+        ),
+      );
+
+      final notLoaded = LlamaModelProvider(
+        modelPath: '/models/qwen.gguf',
+        engine: _ThrowingRuntimeEngine(
+          const LlmException(
+            LlmException.notLoaded,
+            statusCode: 3,
+            message: 'No model is loaded.',
+          ),
+        ),
+      );
+      addTearDown(notLoaded.dispose);
+      await expectLater(
+        notLoaded.stream('solve 2*x+3=9').toList(),
+        throwsA(
+          isA<ModelProviderException>()
+              .having((e) => e.code, 'code', 'MODEL_UNAVAILABLE')
+              .having((e) => e.message, 'message', 'No model is loaded.'),
+        ),
+      );
+    });
   });
 }
 
@@ -394,5 +445,16 @@ class _FailingLoadEngine extends MockLlmEngine {
   @override
   Future<void> loadModel(String modelPath, LlmParams params) async {
     throw const LlmException(LlmException.modelLoad, message: 'missing file');
+  }
+}
+
+class _ThrowingRuntimeEngine extends MockLlmEngine {
+  _ThrowingRuntimeEngine(this.error);
+
+  final LlmException error;
+
+  @override
+  Future<void> setSystemPrefix(String systemPrompt) async {
+    throw error;
   }
 }

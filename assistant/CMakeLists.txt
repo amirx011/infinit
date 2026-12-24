@@ -90,6 +90,16 @@ target_link_libraries(infinit_llm PRIVATE llama)
 find_package(Threads REQUIRED)
 target_link_libraries(infinit_llm PRIVATE Threads::Threads)
 
+# The Linux bundle installs libinfinit_llm beside its runtime dependencies.
+# Use DT_RPATH rather than RUNPATH so transitive dependencies also resolve
+# from the bundle directory, matching libodecore's packaging contract.
+if(UNIX AND NOT ANDROID AND NOT APPLE)
+  set_target_properties(infinit_llm PROPERTIES
+      INSTALL_RPATH "$ORIGIN"
+      BUILD_WITH_INSTALL_RPATH TRUE)
+  target_link_options(infinit_llm PRIVATE "LINKER:--disable-new-dtags")
+endif()
+
 if(MSVC)
   target_compile_options(infinit_llm PRIVATE /W3)
 else()

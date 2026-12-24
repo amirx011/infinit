@@ -10,6 +10,7 @@ import 'package:infinit/src/features/assistant/data/assistant_chat_controller.da
 import 'package:infinit/src/features/assistant/data/assistant_chat_message.dart';
 import 'package:infinit/src/features/assistant/data/assistant_engine_controller.dart';
 import 'package:infinit/src/features/assistant/data/gguf_inspector.dart';
+import 'package:infinit/src/features/assistant/data/llm_engine.dart';
 import 'package:infinit/src/features/assistant/data/mock_llm_engine.dart';
 import 'package:infinit/src/features/assistant/data/model_downloader.dart';
 import 'package:infinit/src/features/assistant/data/model_memory_lifecycle.dart';
@@ -23,6 +24,22 @@ import 'package:infinit/src/features/assistant/storage/session_store.dart';
 import 'package:infinit/src/features/assistant/storage/verification_record_store.dart';
 
 import 'assistant_knowledge_test_support.dart';
+
+class _ThrowingModelProvider extends MockModelProvider {
+  _ThrowingModelProvider(this.error);
+
+  final Object error;
+
+  @override
+  Stream<String> stream(
+    String prompt, {
+    String? systemPrompt,
+    String? grammarGbnf,
+    List<String> stopSequences = const [],
+    int? maxTokens,
+    double? temperature,
+  }) => Stream<String>.error(error);
+}
 
 ModelSpec _spec(String id, {required int minRamMb}) => ModelSpec(
   id: id,
@@ -143,6 +160,30 @@ void main() {
     expect(assistant.status, AssistantStatus.partial);
     expect(assistant.errorCode, isNull);
     expect(assistant.warnings, contains('MODEL_UNAVAILABLE'));
+    expect(assistant.coreCard?['verified'], isTrue);
+    expect(assistant.verification?.isVerified, isTrue);
+    expect(assistant.text, contains('3'));
+  });
+
+  test('offline E2E: context overflow reports CONTEXT_FULL with n_ctx hint', () async {
+    final engineController = _engineController();
+    final controller = _chat(
+      engineController: engineController,
+      modelProviderFactory: () => _ThrowingModelProvider(
+        const ModelProviderException(
+          'CONTEXT_FULL',
+          'The model context window is full; increase n_ctx.',
+        ),
+      ),
+    );
+    await controller.initialize();
+    await controller.send('solve 2*x+3=9');
+
+    final assistant = _lastAssistant(controller);
+    expect(assistant.status, AssistantStatus.partial);
+    expect(assistant.errorCode, LlmException.contextFull);
+    expect(assistant.warnings, contains('CONTEXT_FULL'));
+    expect(assistant.warnings, isNot(contains('MODEL_UNAVAILABLE')));
     expect(assistant.coreCard?['verified'], isTrue);
     expect(assistant.verification?.isVerified, isTrue);
     expect(assistant.text, contains('3'));

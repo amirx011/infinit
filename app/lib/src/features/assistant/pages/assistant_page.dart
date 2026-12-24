@@ -509,8 +509,9 @@ class _AssistantPageState extends State<AssistantPage> {
       return const [LoadingSkeleton(lines: 4)];
     }
 
+    final header = <Widget>[];
     if (controller.state == AssistantEngineState.error) {
-      return [
+      header.add(
         EmptyState(
           icon: Icons.error_outline_rounded,
           title: _l.t('assistant.load_error_title'),
@@ -530,11 +531,9 @@ class _AssistantPageState extends State<AssistantPage> {
             ],
           ),
         ),
-      ];
-    }
-
-    if (controller.state == AssistantEngineState.loading) {
-      return [
+      );
+    } else if (controller.state == AssistantEngineState.loading) {
+      header.add(
         _loadStatusCard(
           context,
           title: controller.selectedName,
@@ -545,82 +544,94 @@ class _AssistantPageState extends State<AssistantPage> {
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
         ),
-      ];
-    }
-
-    if (controller.state == AssistantEngineState.unloaded) {
+      );
+    } else if (controller.state == AssistantEngineState.unloaded) {
       final selectedId = controller.selectedModelId;
       if (selectedId == null ||
           selectedId.isEmpty ||
           !controller.selectedAvailable) {
-        return [
-          EmptyState(
-            icon: Icons.memory_rounded,
+        header.add(
+          _offlineBanner(
+            context,
+            key: const ValueKey('assistant-unloaded-banner'),
             title: _l.t('assistant.no_model_title'),
             message: _l.t('assistant.no_model_message'),
-            action: FilledButton.icon(
-              key: const ValueKey('assistant-open-model-manager'),
-              onPressed: _openManager,
-              icon: const Icon(Icons.download_rounded, size: 18),
-              label: Text(_l.t('assistant.open_model_manager')),
-            ),
+            note: _l.t('assistant.offline_core_docs_note'),
+            actions: [
+              FilledButton.icon(
+                key: const ValueKey('assistant-open-model-manager'),
+                onPressed: _openManager,
+                icon: const Icon(Icons.download_rounded, size: 18),
+                label: Text(_l.t('assistant.open_model_manager')),
+              ),
+            ],
           ),
-        ];
+        );
+      } else {
+        final ramMb = controller.selectedMinRamMb;
+        header.add(
+          _offlineBanner(
+            context,
+            key: const ValueKey('assistant-load-card'),
+            icon: Icons.memory_rounded,
+            title: controller.selectedName,
+            message: ramMb > 0
+                ? _l.t('assistant.model_ram_requirement', {'mb': '$ramMb'})
+                : _l.t('assistant.model_load_hint'),
+            note: _l.t('assistant.offline_core_docs_note'),
+            actions: [
+              FilledButton.icon(
+                key: const ValueKey('assistant-load-model'),
+                onPressed: _loadModel,
+                icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                label: Text(_l.t('assistant.load_model')),
+              ),
+              managerButton,
+            ],
+          ),
+        );
       }
-      final ramMb = controller.selectedMinRamMb;
-      return [
-        _loadStatusCard(
-          context,
-          title: controller.selectedName,
-          message: ramMb > 0
-              ? _l.t('assistant.model_ram_requirement', {'mb': '$ramMb'})
-              : _l.t('assistant.model_load_hint'),
-          actions: [
-            FilledButton.icon(
-              key: const ValueKey('assistant-load-model'),
-              onPressed: _loadModel,
-              icon: const Icon(Icons.play_arrow_rounded, size: 18),
-              label: Text(_l.t('assistant.load_model')),
+    } else {
+      final loaded = controller.loaded;
+      final modelLabel =
+          controller.loadedSpec?.name ??
+          loaded?.modelId ??
+          controller.selectedName;
+      header.add(
+        Wrap(
+          spacing: OdeSpace.sm,
+          runSpacing: OdeSpace.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (modelLabel.isNotEmpty)
+              TypeBadge(modelLabel, icon: Icons.check_circle_outline_rounded),
+            OutlinedButton.icon(
+              key: const ValueKey('assistant-unload'),
+              onPressed: () => unawaited(_unload()),
+              icon: const Icon(Icons.eject_rounded, size: 18),
+              label: Text(_l.t('assistant.unload_free_ram')),
             ),
             managerButton,
           ],
         ),
-      ];
+      );
+      if (controller.inspectionWarning != null &&
+          controller.inspectionWarning!.isNotEmpty) {
+        header.add(const SizedBox(height: OdeSpace.sm));
+        header.add(
+          Text(
+            _l.t('assistant.inspect_warning'),
+            style: theme.bodySmall?.copyWith(color: c.warning),
+          ),
+        );
+      }
     }
 
-    final loaded = controller.loaded;
-    final modelLabel =
-        controller.loadedSpec?.name ??
-        loaded?.modelId ??
-        controller.selectedName;
     final messages = _chat?.messages ?? const <AssistantChatMessage>[];
     final busy = _chat?.busy ?? false;
     return [
-      Wrap(
-        spacing: OdeSpace.sm,
-        runSpacing: OdeSpace.sm,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (modelLabel.isNotEmpty)
-            TypeBadge(modelLabel, icon: Icons.check_circle_outline_rounded),
-          OutlinedButton.icon(
-            key: const ValueKey('assistant-unload'),
-            onPressed: () => unawaited(_unload()),
-            icon: const Icon(Icons.eject_rounded, size: 18),
-            label: Text(_l.t('assistant.unload_free_ram')),
-          ),
-          managerButton,
-        ],
-      ),
-      if (controller.inspectionWarning != null &&
-          controller.inspectionWarning!.isNotEmpty) ...[
-        const SizedBox(height: OdeSpace.sm),
-        Text(
-          _l.t('assistant.inspect_warning'),
-          style: theme.bodySmall?.copyWith(color: c.warning),
-        ),
-      ],
-      const SizedBox(height: OdeSpace.lg),
+      ...header,
+      if (header.isNotEmpty) const SizedBox(height: OdeSpace.lg),
       if (messages.isEmpty)
         EmptyState(
           icon: Icons.psychology_alt_rounded,
@@ -695,6 +706,68 @@ class _AssistantPageState extends State<AssistantPage> {
         ),
       ),
     ];
+  }
+
+  Widget _offlineBanner(
+    BuildContext context, {
+    required Key key,
+    required String title,
+    required String message,
+    required String note,
+    required List<Widget> actions,
+    IconData icon = Icons.psychology_alt_rounded,
+  }) {
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    return SoftCard(
+      key: key,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      color: c.cardAlt,
+      elevated: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: c.accent, size: 20),
+              const SizedBox(width: OdeSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(message, style: theme.bodySmall),
+                    const SizedBox(height: 4),
+                    Text(
+                      note,
+                      style: theme.bodySmall?.copyWith(
+                        color: c.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: OdeSpace.sm),
+            Wrap(
+              spacing: OdeSpace.sm,
+              runSpacing: OdeSpace.sm,
+              children: actions,
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _loadStatusCard(

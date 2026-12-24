@@ -276,3 +276,55 @@ Problem → Root Cause → Fix / Guardrail.
   `source_uri` match the stored row verbatim, and the semantic reranker is an
   abstract disabled-by-default hook that may only reorder existing FTS hits.
   `app/test/assistant_knowledge_retrieval_test.dart` guards all of this.
+
+## 20. No-model state must not block history or the composer
+
+- **Problem:** With no model installed or loaded, the assistant panel replaced
+  its whole body with a load/install card, so persisted history and the
+  composer disappeared even though the exact Core + Docs lane still works.
+- **Root Cause:** `AssistantPage._body` returned an early blocking card for
+  `unloaded`/missing-model states instead of rendering the normal header,
+  message list and composer with a compact status banner.
+- **Fix / Guardrail:** `_body` always renders the header, history and composer;
+  `_offlineBanner` shows `assistant-unloaded-banner` or
+  `assistant-load-card` with Model Manager/load actions and the localized
+  `assistant.offline_core_docs_note`. Sending without a model returns
+  `PARTIAL` with the verified core result, citations and `MODEL_UNAVAILABLE`;
+  reopening restores history from `assistant_state.sqlite`.
+  `assistant_page_test.dart` and `assistant_offline_e2e_test.dart` cover both
+  states and the reopen/send flows.
+
+## 21. Context overflow is a distinct runtime failure
+
+- **Problem:** A too-small `n_ctx` surfaced as `MODEL_UNAVAILABLE` and a
+  duplicate warning, hiding the real cause from the reader.
+- **Root Cause:** The FFI status `6` (`INFINIT_LLM_ERR_CTX_FULL`) fell through
+  generic status handling and provider/orchestrator error mapping only knew
+  model-unavailable errors.
+- **Fix / Guardrail:** `_statusError` in `ffi_llm_engine.dart` maps status `6`
+  to `LlmException.contextFull` (including the current `n_ctx` hint) and
+  status `3` to `notLoaded`; `_mapRuntimeError` keeps load failures as
+  `MODEL_UNAVAILABLE` but maps context overflow to
+  `ModelProviderException('CONTEXT_FULL', ...)`. The orchestrator,
+  `ErrorRecovery`, chat controller and message tile carry `CONTEXT_FULL`
+  through to `assistant.err.context_full` with the verified core fallback and
+  no duplicate warning. `assistant_providers_test.dart`,
+  `assistant_request_orchestrator_test.dart` and
+  `assistant_offline_e2e_test.dart` guard the split.
+
+## 22. Offline release packaging for the assistant runtime
+
+- **Problem:** Linux bundles did not ship `libinfinit_llm.so` or its
+  dependencies with a resolvable `$ORIGIN` rpath, and the Linux/Android build
+  scripts could silently retry `pub get` online during an offline build.
+- **Root Cause:** `infinit_llm` lacked a DT_RPATH setup matching `libodecore`,
+  `build_linux.sh` did not copy/check it or ONNX Runtime beside the engine, and
+  both build scripts fell back to an online `pub get` and invoked
+  `flutter build` without `--no-pub`.
+- **Fix / Guardrail:** Assistant `CMakeLists.txt` sets `INSTALL_RPATH "$ORIGIN"`,
+  `BUILD_WITH_INSTALL_RPATH` and `--disable-new-dtags` on desktop Unix;
+  `build_linux.sh` copies `libinfinit_llm.so`, checks its ABI/`$ORIGIN`/clean
+  `ldd`, and stages `libonnxruntime.so.1` beside `libodecore`. Both build
+  scripts fail on offline pub-get failure and pass `--no-pub`;
+  `check_packaging.sh` asserts the bundle's assistant ABI, rpath, ONNX Runtime
+  and clean-env resolution.

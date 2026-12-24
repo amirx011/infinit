@@ -180,8 +180,8 @@ export INFINIT_NDK_VERSION="$NDK_VERSION"
 export PATH="$FLUTTER_BIN:$PATH"
 cd "$ROOT/app"
 if ! flutter pub get --offline; then
-  echo "Offline pub get failed; retrying online..." >&2
-  flutter pub get
+  echo "Offline pub get failed; refusing to fetch packages from the network." >&2
+  exit 1
 fi
 
 dart_defines=()
@@ -192,8 +192,13 @@ if [[ "$RECOGNIZER" == 1 ]]; then
   fi
 fi
 
-flutter build apk --release --target-platform android-arm64,android-x64 \
-  "${dart_defines[@]}" "$@"
+if (( ${#dart_defines[@]} )); then
+  flutter build apk --release --no-pub --target-platform android-arm64,android-x64 \
+    "${dart_defines[@]}" "$@"
+else
+  flutter build apk --release --no-pub --target-platform android-arm64,android-x64 \
+    "$@"
+fi
 
 VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' "$ROOT/app/pubspec.yaml")"
 APK="$ROOT/app/build/app/outputs/flutter-apk/app-release.apk"

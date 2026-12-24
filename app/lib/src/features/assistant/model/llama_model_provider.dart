@@ -69,10 +69,20 @@ class LlamaModelProvider implements ModelProvider {
       _initialized = true;
       initializeCount++;
     } on LlmException catch (error) {
-      throw ModelProviderException('MODEL_UNAVAILABLE', error.message ?? error.code);
+      throw _mapRuntimeError(error);
     } catch (error) {
       throw ModelProviderException('MODEL_UNAVAILABLE', '$error');
     }
+  }
+
+  static ModelProviderException _mapRuntimeError(LlmException error) {
+    if (error.code == LlmException.contextFull || error.statusCode == 6) {
+      return ModelProviderException(
+        'CONTEXT_FULL',
+        error.message ?? 'The model context window is full; increase n_ctx.',
+      );
+    }
+    return ModelProviderException('MODEL_UNAVAILABLE', error.message ?? error.code);
   }
 
   @override
@@ -122,7 +132,7 @@ class LlamaModelProvider implements ModelProvider {
       await _engine.setSystemPrefix(prefixed);
       await _engine.resetSession();
     } on LlmException catch (error) {
-      throw ModelProviderException('MODEL_UNAVAILABLE', error.message ?? error.code);
+      throw _mapRuntimeError(error);
     }
     final directive = AssistantPrompt.thinkingDirective(
       enableThinking: enableThinking,
@@ -162,7 +172,7 @@ class LlamaModelProvider implements ModelProvider {
       if (tail.isNotEmpty) yield tail;
     } on LlmException catch (error) {
       if (error.isCancelled) return;
-      throw ModelProviderException('MODEL_UNAVAILABLE', error.message ?? error.code);
+      throw _mapRuntimeError(error);
     } finally {
       if (!completed) {
         try {

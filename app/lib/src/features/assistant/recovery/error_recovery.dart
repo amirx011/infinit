@@ -8,6 +8,7 @@ import '../storage/storage_exceptions.dart';
 /// Deterministic error categories covered by [ErrorRecovery].
 enum RecoveryCategory {
   modelUnavailable('MODEL_UNAVAILABLE'),
+  contextFull('CONTEXT_FULL'),
   coreError('CORE_ERROR'),
   webUnavailable('WEB_UNAVAILABLE'),
   invalidInput('INVALID_INPUT'),
@@ -91,6 +92,20 @@ class ErrorRecovery {
     warning: AssistantErrorCode.modelUnavailable,
     message:
         'The model provider is unavailable; returning verified local sources only.',
+  );
+
+  static const _contextFull = RecoveryPolicy(
+    category: RecoveryCategory.contextFull,
+    errorCode: AssistantErrorCode.contextFull,
+    status: AssistantStatus.error,
+    recoverable: true,
+    retryable: false,
+    maxRetries: 0,
+    fallback: RecoveryFallback.localEvidence,
+    warning: AssistantErrorCode.contextFull,
+    message:
+        'The model context window is full; increase n_ctx and return the '
+        'verified local result.',
   );
 
   static const _coreError = RecoveryPolicy(
@@ -209,6 +224,7 @@ class ErrorRecovery {
 
   RecoveryPolicy policyFor(RecoveryCategory category) => switch (category) {
     RecoveryCategory.modelUnavailable => _modelUnavailable,
+    RecoveryCategory.contextFull => _contextFull,
     RecoveryCategory.coreError => _coreError,
     RecoveryCategory.webUnavailable => _webUnavailable,
     RecoveryCategory.invalidInput => _invalidInput,
@@ -233,6 +249,10 @@ class ErrorRecovery {
     if (normalized == 'MODEL_DISABLED' ||
         normalized == 'PROVIDER_UNAVAILABLE') {
       return _modelUnavailable;
+    }
+    if (normalized == 'CONTEXT_OVERFLOW' ||
+        normalized == 'ASSISTANT.ERR.CONTEXT_FULL') {
+      return _contextFull;
     }
     if (normalized == 'CLOUD_DISABLED' ||
         normalized == 'CLOUD_DISABLED_BY_SETTINGS') {
@@ -302,6 +322,7 @@ class ErrorRecovery {
           : policy.status,
       RecoveryCategory.timeout ||
       RecoveryCategory.modelUnavailable ||
+      RecoveryCategory.contextFull ||
       RecoveryCategory.coreError ||
       RecoveryCategory.unauthorizedCloud =>
         hasEvidence ? AssistantStatus.partial : AssistantStatus.error,

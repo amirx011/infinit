@@ -6,6 +6,7 @@ import '../contracts/assistant_request.dart';
 import '../contracts/assistant_response.dart';
 import '../contracts/source_citation.dart';
 import '../core/core_bridge.dart';
+import '../data/llm_engine.dart';
 import '../guards/confidence_policy.dart';
 import '../guards/domain_scope_guard.dart';
 import '../guards/ethical_guard.dart';
