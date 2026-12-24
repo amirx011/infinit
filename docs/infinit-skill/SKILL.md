@@ -627,7 +627,10 @@ themselves or reality. Permanent guards live in `scripts/audit/` and run from
   fetch script. Windows bundles stage `LICENSE`, `NOTICE`,
   `THIRD_PARTY_NOTICES.md` and `licenses/`; the installer carries the Apache
   license and `SHA256SUMS-windows` covers both `Setup.exe` and
-  `infinit-windows-portable.zip`.
+  `infinit-windows-portable.zip`. PowerShell variable names are
+  case-insensitive: keep the repo root as `$Root` and never reuse `$root` as a
+  script-scope loop variable (the OpenCV loop uses `$opencvRoot`), or legal
+  staging resolves against the wrong directory.
 - **i18n:** 6 locale files stay key- and placeholder-identical; no hard-coded
   user-facing strings; core text only in `en` and `fa`.
 - **Artifacts:** an artifact in `release/` or `dist/` built from an older

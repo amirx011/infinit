@@ -407,9 +407,9 @@ try {
     if ($env:OpenCV_DIR) { $opencvRoots += $env:OpenCV_DIR }
     if (Test-Path 'C:\tools\opencv') { $opencvRoots += 'C:\tools\opencv' }
     $seen = @{}
-    foreach ($root in $opencvRoots) {
-        if (-not (Test-Path $root)) { continue }
-        $candidates = Get-ChildItem -Path $root -Filter 'opencv*.dll' -Recurse -File `
+    foreach ($opencvRoot in $opencvRoots) {
+        if (-not (Test-Path $opencvRoot)) { continue }
+        $candidates = Get-ChildItem -Path $opencvRoot -Filter 'opencv*.dll' -Recurse -File `
             -ErrorAction SilentlyContinue |
             Where-Object {
                 # Only the 64-bit runtime. The debug world DLL ends in "d.dll"
