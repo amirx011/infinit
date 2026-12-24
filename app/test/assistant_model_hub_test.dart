@@ -171,6 +171,49 @@ void main() {
       }
     });
 
+    test('classifies model licences and derives upstream terms links', () {
+      const permissive = ModelSpec(
+        id: 'apache',
+        name: 'Apache',
+        url: 'https://hf-mirror.com/owner/repo/resolve/main/a.gguf',
+        sha256: '',
+        sizeBytes: 0,
+        minRamMb: 0,
+        contextLength: 4096,
+        quantization: '',
+        repo: 'owner/repo',
+        license: 'Apache-2.0',
+      );
+      expect(permissive.licenseNeedsNotice, isFalse);
+      expect(permissive.licenseTermsUrl, 'https://hf-mirror.com/owner/repo');
+
+      const custom = ModelSpec(
+        id: 'custom',
+        name: 'Custom',
+        url: 'https://huggingface.co/owner/custom/resolve/main/c.gguf',
+        sha256: '',
+        sizeBytes: 0,
+        minRamMb: 0,
+        contextLength: 4096,
+        quantization: '',
+        repo: 'owner/custom',
+        license: 'Gemma',
+      );
+      expect(custom.licenseNeedsNotice, isTrue);
+      expect(custom.licenseTermsUrl, 'https://huggingface.co/owner/custom');
+
+      final withoutNotice = kModelCatalog.where(
+        (spec) => !spec.licenseNeedsNotice,
+      );
+      final withNotice = kModelCatalog.where((spec) => spec.licenseNeedsNotice);
+      expect(withoutNotice, isNotEmpty);
+      expect(withNotice, isNotEmpty);
+      expect(
+        withNotice.every((spec) => (spec.licenseTermsUrl ?? '').isNotEmpty),
+        isTrue,
+      );
+    });
+
     test('parser rejects malformed documents and skips invalid entries', () {
       expect(() => parseModelCatalogJson('{}'), throwsFormatException);
       expect(() => parseModelCatalogJson('[]'), throwsFormatException);

@@ -15,7 +15,7 @@ the declarative manifest in `docs/compliance/third_party_manifest.json`.
 | Component | Version / source | Licence |
 |---|---|---|
 | Flutter and the Dart SDK | pinned by `.github/workflows/release.yml` | BSD-3-Clause |
-| `flutter_math_fork` | `app/pubspec.yaml` | MIT |
+| `flutter_math_fork` | `app/pubspec.yaml` | Apache-2.0 |
 | `ffi` | `app/pubspec.yaml` | BSD-3-Clause |
 | `file_selector` | `app/pubspec.yaml` | BSD-3-Clause |
 | `image` | `app/pubspec.yaml` | MIT |
@@ -71,6 +71,8 @@ leaves Tier 4 and must be added to this file and the Tier 1 manifest.
 
 `pytest`, `sympy`, `scipy`, `networkx`, `statsmodels` and the Flutter test SDK
 are development/test dependencies; they are not part of a release artifact.
-Transitive Dart packages are pinned in `app/pubspec.lock` and carry their own
-licences, shown on the licence page. Compliance tooling (Syft, audit scripts)
-is Apache-2.0/OSI-permissive and never ships in an artifact.
+All 78 Dart packages pinned in `app/pubspec.lock` are recorded with their
+licences in `docs/compliance/third_party_manifest.json` (`BSD-3-Clause`,
+`Apache-2.0`, `MIT` or `BSD-2-Clause`) and shown on the licence page.
+Compliance tooling (Syft, audit scripts) is Apache-2.0/OSI-permissive and never
+ships in an artifact.

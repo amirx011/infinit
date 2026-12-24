@@ -112,6 +112,51 @@ def test_rejects_unpinned_or_malformed_entries(overrides, needle):
         verify.validate_catalog_document(_document([_model(**overrides)]))
 
 
+@pytest.mark.parametrize(
+    "license_value",
+    ["", "   ", "UNKNOWN", "unknown", "TBD", "All Rights Reserved"],
+)
+def test_rejects_missing_or_denylisted_model_license(license_value):
+    with pytest.raises(verify.CatalogError, match="licen[cs]e"):
+        verify.validate_catalog_document(_document([_model(license=license_value)]))
+
+
+@pytest.mark.parametrize(
+    "license_value",
+    [
+        "Apache-2.0",
+        "MIT",
+        "BSD-3-Clause",
+        "Gemma",
+        "NVIDIA Nemotron Open Model License",
+        "OpenMDW-1.1",
+        "CC-BY-4.0",
+        "Acme Community Model Terms 2026",
+    ],
+)
+def test_accepts_dynamic_open_weight_licenses(license_value):
+    models = verify.validate_catalog_document(_document([_model(license=license_value)]))
+    assert models[0]["license"] == license_value
+    assert verify.classify_license(license_value) in {"permissive", "notice_required"}
+
+
+@pytest.mark.parametrize(
+    "license_value, expected",
+    [
+        ("Apache-2.0", "permissive"),
+        ("MIT", "permissive"),
+        ("BSD-3-Clause", "permissive"),
+        ("Gemma", "notice_required"),
+        ("NVIDIA Nemotron Open Model License", "notice_required"),
+        ("OpenMDW-1.1", "notice_required"),
+        ("CC-BY-4.0", "notice_required"),
+        ("Future Custom Model Licence", "notice_required"),
+    ],
+)
+def test_classifies_licenses_without_model_exceptions(license_value, expected):
+    assert verify.classify_license(license_value) == expected
+
+
 def test_rejects_duplicate_ids_and_bad_root():
     with pytest.raises(verify.CatalogError, match="duplicate id"):
         verify.validate_catalog_document(_document([_model(), _model()]))

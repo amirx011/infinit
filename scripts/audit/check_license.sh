@@ -43,4 +43,5 @@ for component in stb_image "ONNX Runtime" OpenCV llama.cpp ggml; do
     fail "NATIVE_NOTICES.txt does not list $component"
 done
 
+python3 "$ROOT/scripts/audit/check_license_policy.py" --root "$ROOT"
 echo "check_license: OK"

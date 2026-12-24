@@ -263,6 +263,15 @@ class MainActivity : FlutterActivity() {
                             result.success(openStudySite(path, article, theme))
                         }
                     }
+                    "open_external_url" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val url = args?.get("url") as? String
+                        if (url.isNullOrBlank()) {
+                            result.error("bad_args", "Expected a URL", null)
+                        } else {
+                            result.success(openExternalUrl(url))
+                        }
+                    }
                     "set_desktop_mode" -> {
                         applyDesktopMode(call.arguments as? Boolean ?: false)
                         result.success(null)
@@ -683,6 +692,22 @@ class MainActivity : FlutterActivity() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(chooser)
+            true
+        }
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun openExternalUrl(url: String): Boolean = try {
+        val uri = Uri.parse(url)
+        val scheme = uri.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") {
+            false
+        } else {
+            val view = Intent(Intent.ACTION_VIEW, uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(view)
             true
         }
     } catch (_: Exception) {

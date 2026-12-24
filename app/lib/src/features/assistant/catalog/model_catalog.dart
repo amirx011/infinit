@@ -71,6 +71,30 @@ class ModelSpec {
   final String license;
   final String source;
 
+  static const Set<String> _permissiveLicenses = {
+    'Apache-2.0',
+    'MIT',
+    'BSD-3-Clause',
+  };
+
+  /// True for attribution and custom open-weight licences that must surface
+  /// their name and upstream terms before the user downloads the model.
+  bool get licenseNeedsNotice {
+    final value = license.trim();
+    return value.isNotEmpty && !_permissiveLicenses.contains(value);
+  }
+
+  /// Repository page on the configured host, where upstream licence terms live.
+  String? get licenseTermsUrl {
+    final repoValue = repo.trim();
+    if (repoValue.isEmpty) return null;
+    final uri = Uri.tryParse(url);
+    final host = uri != null && uri.host.isNotEmpty
+        ? uri.host
+        : 'huggingface.co';
+    return 'https://$host/$repoValue';
+  }
+
   String get fileName => filename.isNotEmpty ? filename : '$id.gguf';
 
   String get partFileName => '$id.gguf.part';

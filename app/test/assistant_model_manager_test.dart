@@ -447,6 +447,79 @@ void main() {
     expect(assessRam(spec, DeviceCaps.unknown).insufficient, isFalse);
   });
 
+  testWidgets('non-permissive model shows a licence notice before download', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    const permissive = ModelSpec(
+      id: 'apache-model',
+      name: 'Apache Model',
+      url: 'https://huggingface.co/owner/apache/resolve/main/a.gguf',
+      sha256: 'abc',
+      sizeBytes: 100,
+      minRamMb: 1,
+      contextLength: 4096,
+      quantization: 'Q4_K_M',
+      qualityRank: 1,
+      repo: 'owner/apache',
+      license: 'Apache-2.0',
+    );
+    const custom = ModelSpec(
+      id: 'custom-model',
+      name: 'Custom Model',
+      url: 'https://huggingface.co/owner/custom/resolve/main/c.gguf',
+      sha256: 'def',
+      sizeBytes: 100,
+      minRamMb: 1,
+      contextLength: 4096,
+      quantization: 'Q4_K_M',
+      qualityRank: 2,
+      repo: 'owner/custom',
+      license: 'Gemma',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ModelManagerPage(
+              l10n: const L10n(Locale('en')),
+              catalog: const [permissive, custom],
+              storage: storage,
+              caps: const DeviceCaps(
+                totalRamMb: 8192,
+                availRamMb: 4096,
+                cpuCores: 4,
+                vulkan: false,
+              ),
+              openExternalUrl: (url) async {
+                opened.add(url);
+                return true;
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('license-notice-apache-model')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('license-notice-custom-model')),
+      findsOneWidget,
+    );
+    final terms = find.byKey(const ValueKey('license-terms-custom-model'));
+    await tester.ensureVisible(terms);
+    await tester.tap(terms);
+    await tester.pumpAndSettle();
+    expect(opened, ['https://huggingface.co/owner/custom']);
+  });
+
   testWidgets('model manager shows the empty catalogue state', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

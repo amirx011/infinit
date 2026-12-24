@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../shared/i18n/l10n.dart';
+import '../../../shared/platform/external_url.dart';
 import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -77,6 +78,7 @@ class ModelManagerPage extends StatefulWidget {
     this.hfToken,
     this.onHfHostChanged,
     this.onHfTokenChanged,
+    this.openExternalUrl,
   });
 
   final L10n l10n;
@@ -102,6 +104,9 @@ class ModelManagerPage extends StatefulWidget {
   final String? hfToken;
   final Future<void> Function(String host)? onHfHostChanged;
   final Future<void> Function(String token)? onHfTokenChanged;
+
+  /// Opens an upstream licence terms page; tests inject a recorder.
+  final Future<bool> Function(String url)? openExternalUrl;
 
   @override
   State<ModelManagerPage> createState() => _ModelManagerPageState();
@@ -338,6 +343,62 @@ class _ModelManagerPageState extends State<ModelManagerPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _openLicenseTerms(ModelSpec spec) async {
+    final url = spec.licenseTermsUrl;
+    if (url == null) return;
+    final open = widget.openExternalUrl ?? ExternalUrl.open;
+    final ok = await open(url);
+    if (!ok && mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(_l.t('assistant.models.license_link_failed'))),
+      );
+    }
+  }
+
+  Widget _licenseNotice(BuildContext context, ModelSpec spec) {
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    final termsUrl = spec.licenseTermsUrl;
+    return Container(
+      key: ValueKey('license-notice-${spec.id}'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: OdeSpace.md,
+        vertical: OdeSpace.sm,
+      ),
+      decoration: BoxDecoration(
+        color: c.cardAlt,
+        borderRadius: OdeRadius.control,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.gavel_rounded, size: 18, color: c.warning),
+              const SizedBox(width: OdeSpace.sm),
+              Expanded(
+                child: Text(
+                  _l.t('assistant.models.license_notice', {
+                    'license': spec.license,
+                  }),
+                  style: theme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+          if (termsUrl != null)
+            TextButton.icon(
+              key: ValueKey('license-terms-${spec.id}'),
+              onPressed: () => _openLicenseTerms(spec),
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: Text(_l.t('assistant.models.license_terms')),
+            ),
+        ],
       ),
     );
   }
@@ -1044,6 +1105,10 @@ class _ModelManagerPageState extends State<ModelManagerPage> {
           if (error != null) _errorRow(context, error),
           if (_ramInsufficient(spec.minRamMb))
             _ramBanner(context, spec.id, spec.minRamMb),
+          if (spec.licenseNeedsNotice) ...[
+            const SizedBox(height: OdeSpace.sm),
+            _licenseNotice(context, spec),
+          ],
           const SizedBox(height: OdeSpace.md),
           Wrap(
             spacing: OdeSpace.sm,
@@ -1535,6 +1600,7 @@ Future<void> showModelManagerPage(
   String? hfToken,
   Future<void> Function(String host)? onHfHostChanged,
   Future<void> Function(String token)? onHfTokenChanged,
+  Future<bool> Function(String url)? openExternalUrl,
 }) {
   final c = context.colors;
   return Navigator.of(context).push(
@@ -1571,6 +1637,7 @@ Future<void> showModelManagerPage(
                     hfToken: hfToken,
                     onHfHostChanged: onHfHostChanged,
                     onHfTokenChanged: onHfTokenChanged,
+                    openExternalUrl: openExternalUrl,
                   ),
                 ),
               ),

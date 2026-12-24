@@ -118,7 +118,8 @@
       "summary": {
         "direct_main": 11,
         "direct_dev": 3,
-        "transitive": 64
+        "transitive": 64,
+        "total": 78
       },
       "direct_main_hosted": [
         {
@@ -144,7 +145,7 @@
         {
           "name": "flutter_math_fork",
           "version": "0.7.4",
-          "spdx": "MIT"
+          "spdx": "Apache-2.0"
         },
         {
           "name": "image",
@@ -166,6 +167,476 @@
           "name": "webview_flutter",
           "version": "4.14.1",
           "spdx": "BSD-3-Clause"
+        }
+      ],
+      "packages": [
+        {
+          "name": "archive",
+          "version": "3.6.1",
+          "dependency": "transitive",
+          "spdx": "MIT"
+        },
+        {
+          "name": "args",
+          "version": "2.7.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "async",
+          "version": "2.13.1",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "boolean_selector",
+          "version": "2.1.2",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "characters",
+          "version": "1.4.1",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "clock",
+          "version": "1.1.3",
+          "dependency": "transitive",
+          "spdx": "Apache-2.0"
+        },
+        {
+          "name": "code_assets",
+          "version": "2.2.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "collection",
+          "version": "1.19.1",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "cross_file",
+          "version": "0.3.5+5",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "crypto",
+          "version": "3.0.8",
+          "dependency": "direct main",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "cupertino_icons",
+          "version": "1.0.9",
+          "dependency": "direct main",
+          "spdx": "MIT"
+        },
+        {
+          "name": "fake_async",
+          "version": "1.3.3",
+          "dependency": "transitive",
+          "spdx": "Apache-2.0"
+        },
+        {
+          "name": "ffi",
+          "version": "2.2.0",
+          "dependency": "direct main",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "file",
+          "version": "7.0.1",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "file_selector",
+          "version": "1.1.0",
+          "dependency": "direct main",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "file_selector_android",
+          "version": "0.5.2+11",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "file_selector_ios",
+          "version": "0.5.3+7",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "file_selector_linux",
+          "version": "0.9.4+1",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "file_selector_macos",
+          "version": "0.9.5+2",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "file_selector_platform_interface",
+          "version": "2.7.0",
+          "dependency": "direct dev",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "file_selector_web",
+          "version": "0.9.5",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "file_selector_windows",
+          "version": "0.9.3+6",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "flutter",
+          "version": "0.0.0",
+          "dependency": "direct main",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "flutter_lints",
+          "version": "6.0.0",
+          "dependency": "direct dev",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "flutter_localizations",
+          "version": "0.0.0",
+          "dependency": "direct main",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "flutter_math_fork",
+          "version": "0.7.4",
+          "dependency": "direct main",
+          "spdx": "Apache-2.0"
+        },
+        {
+          "name": "flutter_svg",
+          "version": "2.3.2",
+          "dependency": "transitive",
+          "spdx": "MIT"
+        },
+        {
+          "name": "flutter_test",
+          "version": "0.0.0",
+          "dependency": "direct dev",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "flutter_web_plugins",
+          "version": "0.0.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "glob",
+          "version": "2.2.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "hooks",
+          "version": "2.2.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "http",
+          "version": "1.6.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "http_parser",
+          "version": "4.1.2",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "image",
+          "version": "4.3.0",
+          "dependency": "direct main",
+          "spdx": "MIT"
+        },
+        {
+          "name": "intl",
+          "version": "0.20.3",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "leak_tracker",
+          "version": "11.0.2",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "leak_tracker_flutter_testing",
+          "version": "3.0.10",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "leak_tracker_testing",
+          "version": "3.0.2",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "lints",
+          "version": "6.1.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "listen",
+          "version": "1.0.1",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "logging",
+          "version": "1.3.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "matcher",
+          "version": "0.12.20",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "material_color_utilities",
+          "version": "0.13.0",
+          "dependency": "transitive",
+          "spdx": "Apache-2.0"
+        },
+        {
+          "name": "meta",
+          "version": "1.19.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "native_toolchain_c",
+          "version": "0.19.7",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "nested",
+          "version": "1.0.0",
+          "dependency": "transitive",
+          "spdx": "MIT"
+        },
+        {
+          "name": "path",
+          "version": "1.9.1",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "path_parsing",
+          "version": "1.1.0",
+          "dependency": "transitive",
+          "spdx": "MIT"
+        },
+        {
+          "name": "petitparser",
+          "version": "7.0.2",
+          "dependency": "transitive",
+          "spdx": "MIT"
+        },
+        {
+          "name": "platform",
+          "version": "3.2.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "plugin_platform_interface",
+          "version": "2.1.8",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "process",
+          "version": "5.0.6",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "provider",
+          "version": "6.1.5+1",
+          "dependency": "transitive",
+          "spdx": "MIT"
+        },
+        {
+          "name": "pub_semver",
+          "version": "2.2.1",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "record_use",
+          "version": "1.1.1",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "sky_engine",
+          "version": "0.0.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "source_span",
+          "version": "1.10.2",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "sqlite3",
+          "version": "3.9.4",
+          "dependency": "direct main",
+          "spdx": "MIT"
+        },
+        {
+          "name": "sqlite3_flutter_libs",
+          "version": "0.6.0+eol",
+          "dependency": "direct main",
+          "spdx": "MIT"
+        },
+        {
+          "name": "stack_trace",
+          "version": "1.12.2",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "stream_channel",
+          "version": "2.1.4",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "string_scanner",
+          "version": "1.4.1",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "term_glyph",
+          "version": "1.2.2",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "test_api",
+          "version": "0.7.14",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "tuple",
+          "version": "2.0.2",
+          "dependency": "transitive",
+          "spdx": "BSD-2-Clause"
+        },
+        {
+          "name": "typed_data",
+          "version": "1.4.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "vector_graphics",
+          "version": "1.2.4",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "vector_graphics_codec",
+          "version": "1.1.13",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "vector_graphics_compiler",
+          "version": "1.3.3",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "vector_math",
+          "version": "2.4.4",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "vm_service",
+          "version": "15.4.0",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "web",
+          "version": "1.1.2",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "webview_flutter",
+          "version": "4.14.1",
+          "dependency": "direct main",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "webview_flutter_android",
+          "version": "4.14.1",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "webview_flutter_platform_interface",
+          "version": "2.15.1",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "webview_flutter_wkwebview",
+          "version": "3.27.2",
+          "dependency": "transitive",
+          "spdx": "BSD-3-Clause"
+        },
+        {
+          "name": "xml",
+          "version": "6.6.1",
+          "dependency": "transitive",
+          "spdx": "MIT"
+        },
+        {
+          "name": "yaml",
+          "version": "3.1.4",
+          "dependency": "transitive",
+          "spdx": "MIT"
         }
       ]
     },

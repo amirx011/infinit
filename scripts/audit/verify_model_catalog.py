@@ -74,9 +74,26 @@ REQUIRED_INT_FIELDS = (
 REQUIRED_BOOL_FIELDS = ("supports_tool_calling",)
 THINKING_MODES = ("none", "hybrid_qwen", "always_think", "gemma_thought")
 
+# Tier 4 policy: never hardcode model-specific exceptions.  Only reject
+# unusable placeholders; every other non-empty open-weight license is valid
+# and is surfaced with an upstream terms notice in the Model Manager UI.
+DENYLISTED_LICENSE_VALUES = frozenset({"", "UNKNOWN", "TBD", "ALL RIGHTS RESERVED"})
+PERMISSIVE_MODEL_LICENSES = frozenset({"Apache-2.0", "MIT", "BSD-3-Clause"})
+
 
 class CatalogError(Exception):
     """Raised when the catalogue or mirror is malformed."""
+
+
+def classify_license(license_value: str) -> str:
+    """Return ``permissive`` or ``notice_required`` for a Tier 4 model."""
+    value = license_value.strip()
+    normalized = " ".join(value.split()).upper()
+    if not value or normalized in DENYLISTED_LICENSE_VALUES:
+        raise CatalogError(f"license must not be blank or denylisted: {license_value!r}")
+    if value in PERMISSIVE_MODEL_LICENSES:
+        return "permissive"
+    return "notice_required"
 
 
 def _resolve_quantization(filename: str) -> str:
@@ -131,6 +148,15 @@ def validate_catalog_document(document: Any, *, source: str = "catalog") -> list
             value = raw.get(field)
             if not isinstance(value, str) or not value.strip():
                 problems.append(f"{where}: {field} must be a non-empty string")
+        license_value = raw.get("license")
+        if isinstance(license_value, str) and license_value.strip():
+            try:
+                classify_license(license_value)
+            except CatalogError:
+                problems.append(
+                    f"{where}: license must not be a placeholder or denylisted value "
+                    f"({license_value!r})"
+                )
         for field in REQUIRED_INT_FIELDS:
             value = raw.get(field)
             if not _is_int(value) or value <= 0:
