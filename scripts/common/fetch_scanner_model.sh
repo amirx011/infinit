@@ -100,8 +100,9 @@ PY
 fi
 
 if [[ "$(sha_of "$DEST/encoder_model.onnx")" != "$ENCODER_SHA" ]] ||
-   [[ "$(sha_of "$DEST/decoder_model.onnx")" != "$DECODER_SHA" ]]; then
-  echo "The local quantizer produced different weights than the measured pair." >&2
+   [[ "$(sha_of "$DEST/decoder_model.onnx")" != "$DECODER_SHA" ]] ||
+   [[ "$(sha_of "$DEST/vocab.txt")" != "$VOCAB_SHA" ]]; then
+  echo "The local quantizer produced different files than the measured set." >&2
   echo "Use the release asset, or re-run the accuracy harness before shipping." >&2
   exit 1
 fi
