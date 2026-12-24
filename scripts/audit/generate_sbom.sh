@@ -83,9 +83,16 @@ if [[ -n "$CDX" ]]; then
   outputs+=(-o "cyclonedx-json=$CDX")
 fi
 
+excludes=()
+if [[ "$TARGET" == "." || "$TARGET" == "$ROOT" ]]; then
+  # Git-ignored build output directories must not pollute source-tree SBOMs.
+  excludes+=(--exclude "./dist/**" --exclude "./release/**")
+fi
+
 "$SYFT" scan "dir:$TARGET" \
   --source-name "$SOURCE_NAME" \
   --source-version "$SOURCE_VERSION" \
+  ${excludes[@]+"${excludes[@]}"} \
   -q "${outputs[@]}"
 
 if [[ -n "$SPDX" && ! -s "$SPDX" ]]; then

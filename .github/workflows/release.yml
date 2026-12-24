@@ -487,12 +487,7 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          path: dist
-          merge-multiple: true
-
-      - name: Generate release SBOMs with pinned Syft
+      - name: Validate source-tree SBOM with pinned Syft
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
@@ -505,6 +500,17 @@ jobs:
           python3 scripts/audit/check_license_policy.py \
             --sbom "$RUNNER_TEMP/infinit-source.spdx.json" \
             --sbom-scope source
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate release artifact SBOMs with pinned Syft
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
           bash scripts/audit/generate_sbom.sh \
             --target dist \
             --name infinit \

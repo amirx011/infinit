@@ -614,9 +614,11 @@ themselves or reality. Permanent guards live in `scripts/audit/` and run from
   CI runs the same gate in the `compliance` job, and releases attach
   `infinit-<version>.spdx.json`, `infinit-<version>.cdx.json`, and
   `THIRD_PARTY_NOTICES.md`. SBOM Python lock names are PEP 503-normalized;
-  `check_license_policy.py` defaults to strict `--sbom-scope source`, while
-  release validates `dist/` SBOMs with `--sbom-scope artifacts` (still rejects
-  copyleft and misplaced `OFL-1.1`, ignores unasserted binary/APK/JAR entries).
+  `generate_sbom.sh` excludes `dist/` and `release/` from source-tree scans;
+  `check_license_policy.py` defaults to strict `--sbom-scope source`, and
+  release validates the source SBOM before staging artifacts, then validates
+  `dist/` SBOMs with `--sbom-scope artifacts` (still rejects copyleft and
+  misplaced `OFL-1.1`, ignores unasserted binary/APK/JAR entries).
   Build-input and tooling downloads fail closed: `fetch_onnxruntime.sh` has no
   unverified mirror/wheel fallback, `build_windows.ps1` refuses any ONNX
   Runtime win-x64 zip whose SHA-256 differs from the manifest pin (no NuGet
