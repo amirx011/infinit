@@ -863,9 +863,11 @@
         "name": "syft",
         "spdx": "Apache-2.0",
         "purpose": "SPDX and CycloneDX SBOM generation",
-        "version": null,
-        "sha256": null,
-        "status": "pending_phase5_owner_approval"
+        "version": "1.58.0",
+        "sha256": "8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8",
+        "url": "https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_linux_amd64.tar.gz",
+        "generator_script": "scripts/audit/generate_sbom.sh",
+        "status": "pinned_phase5"
       }
     ]
   },

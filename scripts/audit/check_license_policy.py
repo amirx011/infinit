@@ -40,6 +40,7 @@ REQUIRED_TIERS = (
 TOKEN_RE = re.compile(r"\(|\)|[^\s()]+")
 IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+-]*$")
 NON_LICENSES = {"NOASSERTION", "NONE", ""}
+TIER4_DENYLISTED_LICENSES = frozenset({"", "UNKNOWN", "TBD", "ALL RIGHTS RESERVED"})
 
 
 class LicensePolicyError(Exception):
@@ -387,6 +388,25 @@ def validate_manifest_schema(
                 problems.append(f"manifest: compliance CLI {cli.get('name')} needs a version")
             if not _is_sha256(cli.get("sha256")):
                 problems.append(f"manifest: compliance CLI {cli.get('name')} needs a SHA-256")
+        generator = cli.get("generator_script")
+        if isinstance(generator, str) and generator:
+            script_path = root / generator
+            if not script_path.is_file():
+                problems.append(
+                    f"manifest: compliance CLI {cli.get('name')} generator script {generator} is missing"
+                )
+            else:
+                script_text = script_path.read_text(encoding="utf-8", errors="replace")
+                version = cli.get("version")
+                digest = cli.get("sha256")
+                if isinstance(version, str) and version and version not in script_text:
+                    problems.append(
+                        f"manifest: compliance CLI {cli.get('name')} version {version} is not pinned in {generator}"
+                    )
+                if _is_sha256(digest) and digest not in script_text:
+                    problems.append(
+                        f"manifest: compliance CLI {cli.get('name')} SHA-256 is not pinned in {generator}"
+                    )
     python = tier2.get("python", {})
     lockfile_rel = python.get("lockfile") if isinstance(python, dict) else None
     if not isinstance(lockfile_rel, str):
@@ -520,6 +540,45 @@ def validate_pubspec_lock(
                     problems.append(f"pubspec.lock package {name}: {problem}")
             for name in sorted(set(license_map) - set(locked)):
                 problems.append(f"license metadata has package {name} not in pubspec.lock")
+    return problems
+
+
+def validate_model_catalog(
+    manifest: dict[str, Any], *, root: pathlib.Path = ROOT
+) -> list[str]:
+    """Evaluate the Tier 4 metadata-only catalogue rules."""
+    problems: list[str] = []
+    path = root / "app" / "assets" / "assistant" / "model_catalog.json"
+    if not path.is_file():
+        return [f"model catalog: {path.relative_to(root) if path.is_relative_to(root) else path} is missing"]
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        return [f"model catalog: cannot read JSON: {error}"]
+    if not isinstance(document, dict):
+        return ["model catalog: root must be an object"]
+    models = document.get("models")
+    if not isinstance(models, list) or not models:
+        return ["model catalog: models must be a non-empty list"]
+    for index, model in enumerate(models):
+        if not isinstance(model, dict):
+            problems.append(f"model catalog: models[{index}] must be an object")
+            continue
+        model_id = model.get("id", f"index {index}")
+        license_value = model.get("license")
+        if not isinstance(license_value, str):
+            problems.append(f"model catalog: {model_id} is missing a string license")
+            continue
+        normalized = " ".join(license_value.split()).upper()
+        if not license_value.strip() or normalized in TIER4_DENYLISTED_LICENSES:
+            problems.append(
+                f"model catalog: {model_id} has blank or denylisted license {license_value!r}"
+            )
+    assets_dir = root / "app" / "assets"
+    if assets_dir.is_dir():
+        for bundled in sorted(assets_dir.rglob("*.gguf")):
+            rel = bundled.relative_to(root) if bundled.is_relative_to(root) else bundled
+            problems.append(f"model catalog: model weight {rel} is bundled (Tier 4 must be metadata only)")
     return problems
 
 
@@ -697,6 +756,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"check_license_policy: cannot read manifest: {error}", file=sys.stderr)
         return 1
     problems = validate_manifest_schema(manifest, root=args.root)
+    problems.extend(validate_model_catalog(manifest, root=args.root))
     problems.extend(validate_workflows(manifest, root=args.root))
     problems.extend(validate_pubspec_lock(manifest, root=args.root))
     if args.license_map is not None:

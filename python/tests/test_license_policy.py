@@ -31,8 +31,47 @@ def manifest():
 
 def test_shipped_manifest_workflows_and_lock_pass(manifest):
     assert policy.validate_manifest_schema(manifest) == []
+    assert policy.validate_model_catalog(manifest) == []
     assert policy.validate_workflows(manifest) == []
     assert policy.validate_pubspec_lock(manifest) == []
+
+
+def test_syft_pin_matches_the_generator_script(manifest):
+    cli = manifest["tier2_tooling_inventory"]["approved_compliance_cli"][0]
+    assert cli["name"] == "syft"
+    assert cli["version"] == "1.58.0"
+    assert policy._is_sha256(cli["sha256"])
+    assert policy.validate_manifest_schema(manifest) == []
+    drifted = copy.deepcopy(manifest)
+    drifted["tier2_tooling_inventory"]["approved_compliance_cli"][0]["version"] = "1.58.1"
+    problems = "\n".join(policy.validate_manifest_schema(drifted))
+    assert "not pinned" in problems
+
+
+def test_model_catalog_denylist_and_bundled_weight_checks(tmp_path, manifest):
+    catalog_dir = tmp_path / "app" / "assets" / "assistant"
+    catalog_dir.mkdir(parents=True)
+    catalog = catalog_dir / "model_catalog.json"
+    catalog.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "models": [
+                    {"id": "custom", "license": "OpenMDW-1.1"},
+                    {"id": "bad", "license": "UNKNOWN"},
+                    {"id": "blank", "license": "  "},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    problems = "\n".join(policy.validate_model_catalog(manifest, root=tmp_path))
+    assert "bad" in problems and "denylisted" in problems
+    assert "blank" in problems
+    assert "custom" not in problems
+    (tmp_path / "app" / "assets" / "assistant" / "leaked.gguf").write_bytes(b"weight")
+    problems = "\n".join(policy.validate_model_catalog(manifest, root=tmp_path))
+    assert "leaked.gguf" in problems and "metadata only" in problems
 
 
 def test_tier1_allowlist_accepts_permissive_and_rejects_copyleft(manifest):

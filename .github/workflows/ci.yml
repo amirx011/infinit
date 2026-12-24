@@ -30,6 +30,26 @@ jobs:
           cmake --build scanner/build --parallel "$(nproc)"
           ctest --test-dir scanner/build --output-on-failure
 
+  compliance:
+    name: License compliance and SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: License and model catalog guards
+        run: |
+          bash scripts/audit/check_license.sh
+          bash scripts/audit/check_model_catalog.sh
+
+      - name: Generate and validate SPDX SBOM with pinned Syft
+        run: |
+          bash scripts/audit/generate_sbom.sh \
+            --target . \
+            --spdx "$RUNNER_TEMP/infinit.spdx.json"
+          python3 scripts/audit/check_license_policy.py \
+            --sbom "$RUNNER_TEMP/infinit.spdx.json"
+
   python:
     name: SymPy oracle and cross-check
     runs-on: ubuntu-latest

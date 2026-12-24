@@ -462,10 +462,31 @@ jobs:
     needs: [prepare, linux, android, windows]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: dist
           merge-multiple: true
+
+      - name: Generate release SBOMs with pinned Syft
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          bash scripts/audit/generate_sbom.sh \
+            --target dist \
+            --name infinit \
+            --version "$VERSION" \
+            --spdx "dist/infinit-$VERSION.spdx.json" \
+            --cyclonedx "dist/infinit-$VERSION.cdx.json"
+          python3 scripts/audit/check_license_policy.py \
+            --sbom "dist/infinit-$VERSION.spdx.json"
+          cp THIRD_PARTY_NOTICES.md dist/THIRD_PARTY_NOTICES.md
+          ls -lh "dist/infinit-$VERSION.spdx.json" \
+            "dist/infinit-$VERSION.cdx.json" dist/THIRD_PARTY_NOTICES.md
 
       # The Persian-default build is for Myket only and must never leave the
       # maintainer's machine, so a stray copy fails the publish instead of
@@ -538,4 +559,7 @@ jobs:
             dist/infinit-windows-portable.zip
             dist/*-android*.apk
             dist/SHA256SUMS
+            dist/infinit-*.spdx.json
+            dist/infinit-*.cdx.json
+            dist/THIRD_PARTY_NOTICES.md
           fail_on_unmatched_files: true
