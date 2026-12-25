@@ -130,10 +130,14 @@ bool tsvdSolve(const CMat& A, const CVec& b, double relTol, CVec& x, int& rank,
                std::string* code = nullptr);
 bool solveSylvester(const CMat& A, const CMat& B, const CMat& C, CMat& X,
                     std::string* code = nullptr);
+bool solveDiscreteLyapunov(const CMat& A, const CMat& Q, CMat& X,
+                           std::string* code = nullptr);
 bool solveRiccatiCare(const CMat& A, const CMat& B, const CMat& Q,
                       const CMat& R, CMat& X, std::string* code = nullptr);
 bool matrixSqrt(const CMat& A, CMat& S, std::string* code = nullptr);
 bool matrixLog(const CMat& A, CMat& L, std::string* code = nullptr);
+bool matrixSin(const CMat& A, CMat& S, std::string* code = nullptr);
+bool matrixCos(const CMat& A, CMat& out, std::string* code = nullptr);
 
 } // namespace linalg_adv
 } // namespace ode

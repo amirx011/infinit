@@ -58,6 +58,21 @@ Ex expand(const Ex& a) {
         case Kind::Pow: {
             Ex b = expand(a->args[0]);
             Ex e = a->args[1];
+            // de Moivre: (cos u + i sin u)^n stays compact instead of
+            // expanding into a sum of trigonometric products.
+            if (e->isNum() && e->num.isInt()) {
+                Ex re, im;
+                if (splitRealImag(b, re, im)) {
+                    re = simplify(re);
+                    im = simplify(im);
+                    if (re && im && re->isFunc("cos") && re->args.size() == 1 &&
+                        im->isFunc("sin") && im->args.size() == 1 &&
+                        equals(re->args[0], im->args[0])) {
+                        Ex nu = Mul(e, re->args[0]);
+                        return Add(Fn("cos", {nu}), Mul(Sym("i"), Fn("sin", {nu})));
+                    }
+                }
+            }
             if (e->isNum() && e->num.isInt() && e->num.n > 1 && e->num.n <= 12) {
                 Ex r = b;
                 for (long long i = 1; i < e->num.n; ++i) r = expandProduct(r, b);

@@ -185,7 +185,14 @@ bool jordanDecomposition(const CMat& A, CMat& P, CMat& J, std::string* code) {
         if (a.real() != b.real()) return a.real() < b.real();
         return a.imag() < b.imag();
     });
-    const double clusterTol = 1e-6 * std::max(detail::kTiny, eigScale);
+    const double aScale = std::max(detail::kTiny, maxAbs(A));
+    // A defective eigenvalue is numerically split by Schur into a harmless
+    // cluster.  Its spread is governed by the defect size (eps^(1/k)); the
+    // cubic-root floor keeps a repeated block together without merging truly
+    // separated eigenvalues.
+    const double clusterRef = std::max({1.0, eigScale, 0.25 * aScale});
+    const double clusterTol =
+        16.0 * std::cbrt(detail::kEps) * clusterRef;
     struct Cluster {
         C lambda;
         int mult = 0;
@@ -203,7 +210,6 @@ bool jordanDecomposition(const CMat& A, CMat& P, CMat& J, std::string* code) {
         }
         if (!placed) clusters.push_back({z, 1});
     }
-    const double aScale = std::max(detail::kTiny, maxAbs(A));
     const double orthoTol = 1e-7;
     P.clear();
     std::vector<CVec> ortho;
@@ -235,8 +241,18 @@ bool jordanDecomposition(const CMat& A, CMat& P, CMat& J, std::string* code) {
                 return false;
             }
             const double maxSv = svd.sv.empty() ? 0.0 : svd.sv[0].real();
-            const double tol = detail::scaledTol(
-                std::max(detail::kTiny, maxSv), n, 1024.0);
+            // Relative SVD cutoffs degenerate when B^k is itself rounding
+            // noise from a defective nilpotent block.  Add an absolute floor
+            // proportional to the worst-case rounding in a product of k
+            // shifted matrices.
+            double bPow = 1.0;
+            for (int t = 0; t < k; ++t) bPow *= bScale;
+            if (!std::isfinite(bPow)) bPow = std::max(detail::kTiny, maxSv);
+            const double powerTol =
+                256.0 * detail::kEps * std::max(1, n) * bPow;
+            const double tol = std::max(
+                detail::scaledTol(std::max(detail::kTiny, maxSv), n, 1024.0),
+                powerTol);
             int rank = 0;
             for (const C& s : svd.sv)
                 if (s.real() > tol) ++rank;

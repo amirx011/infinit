@@ -118,6 +118,36 @@ Result linalgNumericEigenTopic(const TopicRequest& req) { return checked(linalgN
 Result linalgNumericLeastSquaresTopic(const TopicRequest& req) { return checked(linalgNumericLeastSquares(req)); }
 Result linalgNumericNormTopic(const TopicRequest& req) { return checked(linalgNumericNorm(req)); }
 Result linalgSparseSolveTopic(const TopicRequest& req) { return checked(linalgSparseSolve(req)); }
+Result linalgMatrixEquationsTopic(const TopicRequest& req) {
+    return checked(linalgMatrixEquations(req));
+}
+Result linalgMatrixFunctionsTopic(const TopicRequest& req) {
+    return checked(linalgMatrixFunctions(req));
+}
+Result linalgTensorOpsTopic(const TopicRequest& req) {
+    return checked(linalgTensorOps(req));
+}
+Result linalgMatrixCalculusTopic(const TopicRequest& req) {
+    return checked(linalgMatrixCalculus(req));
+}
+Result linalgGershgorinTopic(const TopicRequest& req) {
+    return checked(linalgGershgorin(req));
+}
+Result linalgEigenTransformsTopic(const TopicRequest& req) {
+    return checked(linalgEigenTransforms(req));
+}
+Result linalgPerturbationTopic(const TopicRequest& req) {
+    return checked(linalgPerturbation(req));
+}
+Result linalgStructuredTopic(const TopicRequest& req) {
+    return checked(linalgStructured(req));
+}
+Result linalgMarkovTopic(const TopicRequest& req) {
+    return checked(linalgMarkov(req));
+}
+Result linalgOrthogonalTopic(const TopicRequest& req) {
+    return checked(linalgOrthogonal(req));
+}
 Result linalgSparsePowerTopic(const TopicRequest& req) { return checked(linalgSparsePower(req)); }
 Result linalgComplexHermitianTopic(const TopicRequest& req) {
     return checked(linalgComplexHermitian(req));
@@ -143,11 +173,18 @@ Result linalgLowRankTopic(const TopicRequest& req) {
 Result linalgRegularizationTopic(const TopicRequest& req) {
     return checked(linalgRegularization(req));
 }
-Result linalgMatrixEquationsTopic(const TopicRequest& req) {
-    return checked(linalgMatrixEquations(req));
+
+Result optRayleighTopic(const TopicRequest& req) {
+    return checked(optRayleigh(req));
 }
-Result linalgMatrixFunctionsTopic(const TopicRequest& req) {
-    return checked(linalgMatrixFunctions(req));
+Result optKktQpTopic(const TopicRequest& req) {
+    return checked(optKktQp(req));
+}
+Result optConvex2dTopic(const TopicRequest& req) {
+    return checked(optConvex2d(req));
+}
+Result calcInequalityVerifyTopic(const TopicRequest& req) {
+    return checked(calcInequalityVerify(req));
 }
 
 } // namespace ode

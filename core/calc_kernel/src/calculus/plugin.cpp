@@ -13,6 +13,78 @@ using namespace calculus_detail;
 
 namespace calculus_detail {
 
+namespace {
+
+// Brent's method on a bracket with a sign change.  f is a prepared one-variable
+// program; tol is an absolute x tolerance (with a two-ulp floor).
+bool brentRoot(ode::PreparedReal& f, const std::string& var, double a, double b,
+               double fa, double fb, double tol, double* out) {
+    auto evalAt = [&](double x, bool* ok) {
+        f.set(var, x);
+        return f.eval(ok);
+    };
+    double c = a, fc = fa, d = b - a, e = d;
+    for (int iter = 0; iter < 200; ++iter) {
+        if ((fb > 0 && fc > 0) || (fb < 0 && fc < 0)) {
+            c = a;
+            fc = fa;
+            d = b - a;
+            e = d;
+        }
+        if (std::fabs(fc) < std::fabs(fb)) {
+            a = b; b = c; c = a;
+            fa = fb; fb = fc; fc = fa;
+        }
+        const double tol1 = 2.0 * std::numeric_limits<double>::epsilon() *
+                                 std::fabs(b) + 0.5 * tol;
+        const double xm = 0.5 * (c - b);
+        if (std::fabs(xm) <= tol1 || fb == 0.0) {
+            *out = b;
+            return true;
+        }
+        if (std::fabs(e) >= tol1 && std::fabs(fa) > std::fabs(fb)) {
+            const double s = fb / fa;
+            double p = 0, q = 0;
+            if (a == c) {
+                p = 2.0 * xm * s;
+                q = 1.0 - s;
+            } else {
+                q = fa / fc;
+                const double r = fb / fc;
+                p = s * (2.0 * xm * q * (q - r) - (b - a) * (r - 1.0));
+                q = (q - 1.0) * (r - 1.0) * (s - 1.0);
+            }
+            if (p > 0) q = -q;
+            p = std::fabs(p);
+            const double min1 = 3.0 * xm * q - std::fabs(tol1 * q);
+            const double min2 = std::fabs(e * q);
+            if (2.0 * p < std::min(min1, min2)) {
+                e = d;
+                d = p / q;
+            } else {
+                d = xm;
+                e = d;
+            }
+        } else {
+            d = xm;
+            e = d;
+        }
+        a = b;
+        fa = fb;
+        if (std::fabs(d) > tol1)
+            b += d;
+        else
+            b += (xm >= 0.0 ? tol1 : -tol1);
+        bool ok = false;
+        fb = evalAt(b, &ok);
+        if (!ok) return false;
+    }
+    *out = b;
+    return std::isfinite(b);
+}
+
+} // namespace
+
 class CalculusPlugin final : public ISolverPlugin {
 public:
     std::string name() const override { return "ExactCalculusPlugin"; }
@@ -22,7 +94,9 @@ public:
         const std::string& a = req.requested_action;
         return a == "differentiate" || a == "integrate" || a == "limit" ||
                a == "sum" || a == "product" || a == "taylor" || a == "series" ||
-               a == "subs" || a == "evalf";
+               a == "subs" || a == "evalf" || a == "nsolve" ||
+               a == "implicit_diff" || a == "parametric_diff" ||
+               a == "series_test";
     }
 
     SolveOutcome execute(const SolveRequest& req) const override {
@@ -62,6 +136,110 @@ public:
                 return integrate(req, sub.expr, var, true, lo, hi);
             }
             return integrate(req, sub.expr, var, false, ode::Num(0), ode::Num(1));
+        }
+
+        if (p.is_call && (p.call == "implicit_diff" || p.call == "parametric_diff")) {
+            if (p.call == "implicit_diff") {
+                if (p.call_args.size() < 3) return {};
+                detail::ParsedInput F = detail::parseInput(p.call_args[0], req.variable);
+                if (!F.ok || !F.expr) return {};
+                const std::string xvar = detail::trim(p.call_args[1]);
+                const std::string yvar = detail::trim(p.call_args[2]);
+                if (xvar.empty() || yvar.empty() || xvar == yvar) return {};
+                int order = 1;
+                if (p.call_args.size() >= 4) {
+                    try { order = std::stoi(detail::trim(p.call_args[3])); }
+                    catch (...) { order = 1; }
+                }
+                Ex Fx = ode::simplifyStrong(ode::diff(F.expr, xvar));
+                Ex Fy = ode::simplifyStrong(ode::diff(F.expr, yvar));
+                Ex yp = ode::simplifyStrong(ode::Mul(
+                    ode::Num(-1), ode::Mul(Fx, ode::Pow(Fy, ode::Num(-1)))));
+                Ex value = yp;
+                if (order >= 2) {
+                    Ex dydx = ode::simplifyStrong(ode::diff(yp, xvar));
+                    Ex dydy = ode::simplifyStrong(ode::diff(yp, yvar));
+                    value = ode::simplifyStrong(
+                        ode::Add(dydx, ode::Mul(dydy, yp)));
+                }
+                auto out = detail::outcomeFor(req, value);
+                detail::addStep(out, "Implicit differentiation",
+                                value ? detail::latex(value) : "",
+                                "calculus.implicit_diff");
+                return out;
+            }
+            if (p.call_args.size() < 3) return {};
+            detail::ParsedInput xs = detail::parseInput(p.call_args[0], req.variable);
+            detail::ParsedInput ys = detail::parseInput(p.call_args[1], req.variable);
+            if (!xs.ok || !ys.ok || !xs.expr || !ys.expr) return {};
+            const std::string tvar = detail::trim(p.call_args[2]);
+            if (tvar.empty()) return {};
+            int order = 1;
+            if (p.call_args.size() >= 4) {
+                try { order = std::stoi(detail::trim(p.call_args[3])); }
+                catch (...) { order = 1; }
+            }
+            Ex dx = ode::simplifyStrong(ode::diff(xs.expr, tvar));
+            Ex dy = ode::simplifyStrong(ode::diff(ys.expr, tvar));
+            Ex first = ode::simplifyStrong(
+                ode::Mul(dy, ode::Pow(dx, ode::Num(-1))));
+            Ex value = first;
+            if (order >= 2) {
+                Ex ddx = ode::simplifyStrong(ode::diff(dx, tvar));
+                Ex ddy = ode::simplifyStrong(ode::diff(dy, tvar));
+                Ex num = ode::simplifyStrong(
+                    ode::Add(ode::Mul(dx, ddy),
+                             ode::Mul(ode::Num(-1), ode::Mul(dy, ddx))));
+                value = ode::simplifyStrong(
+                    ode::Mul(num, ode::Pow(dx, ode::Num(-3))));
+            }
+            auto out = detail::outcomeFor(req, value);
+            detail::addStep(out, "Parametric differentiation",
+                            value ? detail::latex(value) : "",
+                            "calculus.parametric_diff");
+            return out;
+        }
+
+        if (p.is_call && p.call == "series_test") {
+            if (p.call_args.size() < 2) return {};
+            detail::ParsedInput sub = detail::parseInput(p.call_args[0], req.variable);
+            if (!sub.ok || !sub.expr) return {};
+            std::string spec = detail::trim(p.call_args[1]);
+            std::string index = req.variable;
+            Rational start(1);
+            const size_t eq = spec.find('=');
+            if (eq != std::string::npos) {
+                index = detail::trim(spec.substr(0, eq));
+                try {
+                    start = Rational(std::stoll(detail::trim(spec.substr(eq + 1))));
+                } catch (...) { return {}; }
+            } else if (!spec.empty()) {
+                index = spec;
+            }
+            if (p.call_args.size() >= 3 && !detail::trim(p.call_args[2]).empty()) {
+                try {
+                    start = Rational(std::stoll(detail::trim(p.call_args[2])));
+                } catch (...) { return {}; }
+            }
+            if (index.empty()) index = "k";
+            detail::ParsedInput term = detail::parseInput(p.call_args[0], index);
+            if (!term.ok || !term.expr) return {};
+            bool converges = false;
+            std::string rule;
+            if (!classifySeries(term.expr, index, start, &converges, &rule))
+                return {};
+            auto out = detail::outcomeFor(req,
+                                          ode::Sym(converges ? "convergent"
+                                                             : "divergent"));
+            out.closed_form = true;
+            out.result_expr = converges ? "convergent" : "divergent";
+            out.result_latex = converges ? "\\text{convergent}" : "\\text{divergent}";
+            out.result_ir = *detail::irFromExpr(
+                ode::Sym(converges ? "convergent" : "divergent"));
+            detail::addStep(out, "Convergence test",
+                            converges ? "\\text{convergent}" : "\\text{divergent}",
+                            rule);
+            return out;
         }
 
         if (p.is_call && (p.call == "lim" || p.call == "limit")) {
@@ -189,6 +367,17 @@ public:
                             return out;
                         }
                     }
+                }
+                if (Ex value =
+                        alternatingHarmonicSum(core, coeff, index, start)) {
+                    out.closed_form = true;
+                    out.result_expr = detail::plain(value);
+                    out.result_latex = detail::latex(value);
+                    out.result_ir = *detail::irFromExpr(value);
+                    detail::addStep(out, "Alternating harmonic series",
+                                    detail::latex(value),
+                                    "series.alternating_harmonic");
+                    return out;
                 }
                 out.closed_form = false;
                 out.diagnostic_code = "exact.no_closed_form_sum";
@@ -509,6 +698,106 @@ public:
             Ex value = detail::simplifyExact(ode::substitute(prepared, var, rep.expr));
             auto out = detail::outcomeFor(req, value);
             detail::addStep(out, "Substitute", detail::latex(value), "calculus.subs");
+            return out;
+        }
+
+        if (p.is_call && (p.call == "nsolve" || p.call == "numeric_solve")) {
+            if (p.call_args.empty()) return {};
+            std::string var = req.variable;
+            if (p.call_args.size() >= 2 && !detail::trim(p.call_args[1]).empty())
+                var = detail::trim(p.call_args[1]);
+            detail::ParsedInput sub = detail::parseInput(p.call_args[0], var);
+            if (!sub.ok || !sub.expr) return {};
+            Ex f = sub.expr; // a relation parses to lhs - rhs
+            double lo = -20.0, hi = 20.0;
+            if (p.call_args.size() >= 4) {
+                try {
+                    lo = std::stod(detail::trim(p.call_args[2]));
+                    hi = std::stod(detail::trim(p.call_args[3]));
+                } catch (...) {
+                    return {};
+                }
+            }
+            if (!(lo < hi) || !std::isfinite(lo) || !std::isfinite(hi)) return {};
+            ode::PreparedReal prog(f);
+            if (!prog.ok()) return {};
+            auto evalAt = [&](double x, bool* ok) {
+                prog.set(var, x);
+                return prog.eval(ok);
+            };
+            const int steps = 2000;
+            const double dx = (hi - lo) / steps;
+            double root = 0;
+            bool found = false;
+            double prevX = lo, prevF = 0;
+            bool hasPrev = false;
+            // Prefer a bracket around/near the origin when several roots exist.
+            double bestRoot = 0, bestDist = std::numeric_limits<double>::infinity();
+            for (int i = 0; i <= steps; ++i) {
+                const double x = lo + i * dx;
+                bool ok = false;
+                const double fx = evalAt(x, &ok);
+                if (!ok) {
+                    hasPrev = false;
+                    continue;
+                }
+                if (fx == 0.0) {
+                    if (std::fabs(x) < bestDist) {
+                        bestDist = std::fabs(x);
+                        bestRoot = x;
+                        found = true;
+                    }
+                    hasPrev = true;
+                    prevX = x;
+                    prevF = fx;
+                    continue;
+                }
+                if (hasPrev && std::isfinite(prevF) && prevF != 0.0 &&
+                    ((prevF < 0 && fx > 0) || (prevF > 0 && fx < 0))) {
+                    double r = 0;
+                    if (brentRoot(prog, var, prevX, x, prevF, fx, 1e-12, &r)) {
+                        if (std::fabs(r) < bestDist) {
+                            bestDist = std::fabs(r);
+                            bestRoot = r;
+                            found = true;
+                        }
+                    }
+                }
+                prevX = x;
+                prevF = fx;
+                hasPrev = true;
+            }
+            if (!found) return {};
+            root = bestRoot;
+            // Residual check with the exact derivative of f at the root.
+            bool fOk = false;
+            const double fAtRoot = evalAt(root, &fOk);
+            if (!fOk || !std::isfinite(fAtRoot)) return {};
+            Ex df = ode::simplifyStrong(ode::diff(f, var));
+            ode::PreparedReal dprog(df);
+            double dAtRoot = 0.0;
+            if (dprog.ok()) {
+                dprog.set(var, root);
+                bool dOk = false;
+                dAtRoot = dprog.eval(&dOk);
+                if (!dOk) dAtRoot = 0.0;
+            }
+            if (std::fabs(fAtRoot) > 1e-10 * (1.0 + std::fabs(dAtRoot))) return {};
+
+            std::ostringstream oss;
+            oss << std::setprecision(13) << root;
+            SolveOutcome out;
+            out.handled = true;
+            out.closed_form = false;
+            out.numeric_only = true;
+            out.result_expr = oss.str();
+            out.result_latex = oss.str();
+            out.result_ir = req.input_ir;
+            out.finite_solutions.push_back(oss.str());
+            out.finite_solutions_latex.push_back(oss.str());
+            detail::addStep(out, "Numerical root (Brent)", oss.str(),
+                            "calculus.nsolve");
+            out.next_actions = {"subs", "evalf"};
             return out;
         }
 

@@ -62,6 +62,9 @@ std::string resolveAction(const SolveRequest& req, const ParsedInput& p) {
     if (!requested.empty()) return requested;
 
     if (p.is_call) {
+        // polar(r, theta) is the complex-number function; the matrix polar
+        // decomposition takes a single matrix argument and keeps its action.
+        if (p.call == "polar" && p.call_args.size() >= 2) return "simplify";
         if (const auto spec = ActionRegistry::instance().lookup(p.call))
             return spec->canonical;
     }

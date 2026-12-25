@@ -7,6 +7,8 @@
 
 #include "calc_kernel/core/plugin.hpp"
 
+#include "foundation/numeric/numeric.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -18,8 +20,17 @@ namespace calc_kernel {
 namespace {
 
 using detail::Ex;
+using ode::Add;
+using ode::Mul;
+using ode::Num;
+using ode::Pow;
 using ode::Poly;
 using ode::Rational;
+using ode::Sqrt;
+using ode::evalReal;
+using ode::parseExpr;
+using ode::simplify;
+using ode::simplifyStrong;
 
 bool samePoly(const Poly& a, const Poly& b) {
     if (a.c.size() != b.c.size()) return false;
@@ -332,6 +343,212 @@ Ex partialFractions(const Ex& expr, const std::string& var) {
     return result.empty() ? ode::Num(0) : ode::Add(result);
 }
 
+// ------------------------------------------------------- quaternion algebra
+struct QEx {
+    Ex w, x, y, z;
+};
+
+std::vector<Ex> quatComponents(const std::string& raw) {
+    std::string body = raw;
+    auto trimLocal = [](std::string& t) {
+        const auto a = t.find_first_not_of(" \t\r\n");
+        if (a == std::string::npos) { t.clear(); return; }
+        const auto b = t.find_last_not_of(" \t\r\n");
+        t = t.substr(a, b - a + 1);
+    };
+    trimLocal(body);
+    if (body.size() >= 2 && body.front() == '[' && body.back() == ']')
+        body = body.substr(1, body.size() - 2);
+    std::vector<Ex> out;
+    std::string cur;
+    for (char c : body) {
+        if (c == ',' || c == ';' || c == ' ' || c == '\t' || c == '\n') {
+            trimLocal(cur);
+            if (!cur.empty()) {
+                Ex e = simplify(parseExpr(cur));
+                if (!e) throw std::string("bad_quaternion_component");
+                out.push_back(simplifyStrong(e));
+                cur.clear();
+            }
+        } else {
+            cur.push_back(c);
+        }
+    }
+    trimLocal(cur);
+    if (!cur.empty()) {
+        Ex e = simplify(parseExpr(cur));
+        if (!e) throw std::string("bad_quaternion_component");
+        out.push_back(simplifyStrong(e));
+    }
+    if (out.size() != 4) throw std::string("bad_quaternion_size");
+    return out;
+}
+
+QEx toQuat(const std::vector<Ex>& v) {
+    return {v[0], v[1], v[2], v[3]};
+}
+
+QEx qMulEx(const QEx& a, const QEx& b) {
+    auto S = [](const Ex& e) { return simplifyStrong(e); };
+    const Ex w = S(Add({Mul(a.w, b.w), Mul(Num(-1), Mul(a.x, b.x)),
+                        Mul(Num(-1), Mul(a.y, b.y)),
+                        Mul(Num(-1), Mul(a.z, b.z))}));
+    const Ex x = S(Add({Mul(a.w, b.x), Mul(a.x, b.w), Mul(a.y, b.z),
+                        Mul(Num(-1), Mul(a.z, b.y))}));
+    const Ex y = S(Add({Mul(a.w, b.y), Mul(Num(-1), Mul(a.x, b.z)),
+                        Mul(a.y, b.w), Mul(a.z, b.x)}));
+    const Ex z = S(Add({Mul(a.w, b.z), Mul(a.x, b.y),
+                        Mul(Num(-1), Mul(a.y, b.x)), Mul(a.z, b.w)}));
+    return {w, x, y, z};
+}
+
+QEx qConjEx(const QEx& q) {
+    return {q.w, simplifyStrong(Mul(Num(-1), q.x)),
+            simplifyStrong(Mul(Num(-1), q.y)),
+            simplifyStrong(Mul(Num(-1), q.z))};
+}
+
+Ex qNormSqEx(const QEx& q) {
+    return simplifyStrong(Add({Mul(q.w, q.w), Mul(q.x, q.x),
+                               Mul(q.y, q.y), Mul(q.z, q.z)}));
+}
+
+Ex qNormEx(const QEx& q) {
+    return simplifyStrong(Sqrt(qNormSqEx(q)));
+}
+
+QEx qInvEx(const QEx& q) {
+    const Ex n2 = qNormSqEx(q);
+    const QEx c = qConjEx(q);
+    return {simplifyStrong(Mul(c.w, Pow(n2, Num(-1)))),
+            simplifyStrong(Mul(c.x, Pow(n2, Num(-1)))),
+            simplifyStrong(Mul(c.y, Pow(n2, Num(-1)))),
+            simplifyStrong(Mul(c.z, Pow(n2, Num(-1))))};
+}
+
+std::string qText(const QEx& q) {
+    return "[" + detail::plain(q.w) + ", " + detail::plain(q.x) + ", " +
+           detail::plain(q.y) + ", " + detail::plain(q.z) + "]";
+}
+
+bool qEqual(const QEx& a, const QEx& b) {
+    auto zero = [](const Ex& e) { return simplifyStrong(e)->isZero(); };
+    return zero(Add(a.w, Mul(Num(-1), b.w))) &&
+           zero(Add(a.x, Mul(Num(-1), b.x))) &&
+           zero(Add(a.y, Mul(Num(-1), b.y))) &&
+           zero(Add(a.z, Mul(Num(-1), b.z)));
+}
+
+SolveOutcome quaternionAction(const SolveRequest& req, const std::string& action,
+                              const detail::ParsedInput& p) {
+    SolveOutcome out;
+    out.handled = true;
+    out.closed_form = false;
+    out.numeric_only = false;
+    out.result_ir = req.input_ir;
+    if (p.call_args.empty()) {
+        out.diagnostic_code = "quat.bad_arguments";
+        return out;
+    }
+    try {
+        auto getQuat = [&](size_t index) {
+            return toQuat(quatComponents(p.call_args[index]));
+        };
+        if (action == "qmul") {
+            if (p.call_args.size() != 2) {
+                out.diagnostic_code = "quat.bad_arguments";
+                return out;
+            }
+            const QEx a = getQuat(0);
+            const QEx b = getQuat(1);
+            const QEx prod = qMulEx(a, b);
+            const Ex lhsNorm = qNormEx(prod);
+            const Ex rhsNorm = simplifyStrong(Mul(qNormEx(a), qNormEx(b)));
+            // Independent norm-multiplicativity verification.
+            const Ex diff = simplifyStrong(Add(lhsNorm, Mul(Num(-1), rhsNorm)));
+            bool ok = false;
+            const double diffVal = evalReal(diff, {}, &ok);
+            if (!ok || std::fabs(diffVal) > 1e-9) {
+                out.diagnostic_code = "quat.norm_identity_failed";
+                return out;
+            }
+            out.closed_form = true;
+            out.result_expr = qText(prod);
+            out.result_latex = qText(prod);
+            detail::addStep(out, "Quaternion product", qText(prod),
+                            "quat.qmul", "|q_1 q_2| = |q_1| |q_2|");
+            return out;
+        }
+        if (action == "qconj") {
+            if (p.call_args.size() != 1) {
+                out.diagnostic_code = "quat.bad_arguments";
+                return out;
+            }
+            const QEx q = getQuat(0);
+            const QEx c = qConjEx(q);
+            const QEx back = qConjEx(c);
+            if (!qEqual(back, q)) {
+                out.diagnostic_code = "quat.conjugation_involution_failed";
+                return out;
+            }
+            out.closed_form = true;
+            out.result_expr = qText(c);
+            out.result_latex = qText(c);
+            detail::addStep(out, "Quaternion conjugate", qText(c),
+                            "quat.qconj", "conj(conj(q)) = q");
+            return out;
+        }
+        if (action == "qnorm") {
+            if (p.call_args.size() != 1) {
+                out.diagnostic_code = "quat.bad_arguments";
+                return out;
+            }
+            const QEx q = getQuat(0);
+            const Ex norm = qNormEx(q);
+            out.closed_form = true;
+            out.result_expr = detail::plain(norm);
+            out.result_latex = detail::latex(norm);
+            out.result_ir = *detail::irFromExpr(norm);
+            detail::addStep(out, "Quaternion norm", detail::plain(norm),
+                            "quat.qnorm", "|q|^2 = q conj(q)");
+            return out;
+        }
+        if (action == "qinv") {
+            if (p.call_args.size() != 1) {
+                out.diagnostic_code = "quat.bad_arguments";
+                return out;
+            }
+            const QEx q = getQuat(0);
+            const Ex n2 = qNormSqEx(q);
+            if (simplifyStrong(n2)->isZero()) {
+                out.diagnostic_code = "quat.zero_quaternion";
+                return out;
+            }
+            const QEx inv = qInvEx(q);
+            const QEx identity = qMulEx(q, inv);
+            const QEx expected{Num(1), Num(0), Num(0), Num(0)};
+            if (!qEqual(identity, expected)) {
+                out.diagnostic_code = "quat.inverse_identity_failed";
+                return out;
+            }
+            out.closed_form = true;
+            out.result_expr = qText(inv);
+            out.result_latex = qText(inv);
+            detail::addStep(out, "Quaternion inverse", qText(inv),
+                            "quat.qinv", "q q^{-1} = (1, 0, 0, 0)");
+            return out;
+        }
+    } catch (const std::string& code) {
+        out.diagnostic_code = "quat." + code;
+        return out;
+    } catch (...) {
+        out.diagnostic_code = "quat.parse_failed";
+        return out;
+    }
+    out.diagnostic_code = "quat.unknown_action";
+    return out;
+}
+
 class PolyAlgebraPlugin final : public ISolverPlugin {
 public:
     std::string name() const override { return "PolyAlgebraPlugin"; }
@@ -340,13 +557,18 @@ public:
     bool can_handle(const SolveRequest& req) const override {
         const std::string& a = req.requested_action;
         return a == "expand" || a == "factor" || a == "partial_fractions" ||
-               a == "simplify";
+               a == "simplify" || a == "conj" || a == "re" || a == "im" ||
+               a == "arg" || a == "qmul" || a == "qconj" ||
+               a == "qnorm" || a == "qinv";
     }
 
     SolveOutcome execute(const SolveRequest& req) const override {
         detail::ParsedInput p = detail::parseInput(req.expression, req.variable);
         if (!p.ok) return {};
         const std::string action = req.requested_action;
+        if (action == "qmul" || action == "qconj" || action == "qnorm" ||
+            action == "qinv")
+            return quaternionAction(req, action, p);
 
         if (p.is_call && (p.call == "apart" || p.call == "partial_fractions")) {
             if (p.call_args.empty()) return {};
@@ -366,6 +588,11 @@ public:
             input = sub.expr;
         }
 
+        if ((action == "conj" || action == "re" || action == "im" ||
+             action == "arg") &&
+            !(input && input->isFunc(action))) {
+            input = ode::Fn(action, {input});
+        }
         if (action == "factor") {
             Ex result = factorExact(input, req.variable);
             auto out = detail::outcomeFor(req, result);
@@ -389,12 +616,16 @@ public:
         }
 
         // Simplify: keep the shortest exact shape of expanded, factored and
-        // canonical forms.
+        // canonical forms.  The explicit simplify action opts into logarithm
+        // expansion, which is not a global identity on negative arguments.
         Ex expanded = detail::simplifyExact(ode::expand(input));
         Ex canonical = detail::simplifyExact(input);
+        Ex logs = detail::simplifyExact(ode::expandLogIdentities(input));
         Ex best = canonical;
-        if (expanded && (!best || detail::plain(expanded).size() < detail::plain(best).size()))
-            best = expanded;
+        for (const Ex& cand : {expanded, logs}) {
+            if (cand && (!best || detail::plain(cand).size() < detail::plain(best).size()))
+                best = cand;
+        }
         auto out = detail::outcomeFor(req, best);
         out.next_actions = {"factor", "expand", "differentiate", "integrate", "solve"};
         return out;

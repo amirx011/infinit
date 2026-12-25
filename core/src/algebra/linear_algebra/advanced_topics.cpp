@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <cstdlib>
 #include <limits>
 #include <string>
 #include <vector>
@@ -125,11 +126,17 @@ Result linalgComplexHermitian(const TopicRequest& req) {
     addStep(r, "step.title.conjugate_transpose",
             Sym("A^H = " + linalg_adv::complexMatrixText(AH, 6, scale)));
     const bool square = isSquare(A);
-    double hres = 0.0, ures = 0.0;
-    bool herm = false, unit = false;
+    double hres = 0.0, ures = 0.0, nres = 0.0;
+    bool herm = false, unit = false, normal = false;
     if (square) {
         herm = linalg_adv::isHermitian(A, &hres);
         unit = linalg_adv::isUnitary(A, &ures);
+        const CMat AAH = linalg_adv::multiplyC(A, linalg_adv::adjoint(A));
+        const CMat AHA = linalg_adv::multiplyC(linalg_adv::adjoint(A), A);
+        const double ndiff = frobC(linalg_adv::subtractC(AAH, AHA));
+        const double nscale = std::max({1e-300, frobC(AAH), frobC(AHA)});
+        nres = ndiff / nscale;
+        normal = ndiff <= 1e-8 * nscale;
     }
     const bool involutive =
         relativeDifference(linalg_adv::adjoint(AH), A) <= 1e-8;
@@ -144,11 +151,18 @@ Result linalgComplexHermitian(const TopicRequest& req) {
                  ",   ||A^H A - I|| = " + numStr(ures, 6));
         r.functions.push_back("||A - A^H||_F / ||A||_F = " + numStr(hres, 6));
         r.functions.push_back("||A^H A - I||_F = " + numStr(ures, 6));
+        if (normal) {
+            addCheck(r, "check.normal_commutator_is_zero", true, "", "",
+                     "||A A^H - A^H A|| / scale = " + numStr(nres, 6));
+        }
+        r.functions.push_back("||A A^H - A^H A|| / scale = " +
+                              numStr(nres, 6));
     }
 
     std::string solution = "A^H = " + linalg_adv::complexMatrixText(AH, 6, scale) +
                            ",   Hermitian = " + (herm ? "true" : "false") +
-                           ",   unitary = " + (unit ? "true" : "false");
+                           ",   unitary = " + (unit ? "true" : "false") +
+                           ",   normal = " + (normal ? "true" : "false");
     addComplexMatrixFunction(r, "A^H", AH, scale);
 
     if (herm) {
@@ -186,6 +200,41 @@ Result linalgComplexHermitian(const TopicRequest& req) {
         addCheck(r, "check.unitary_factor_is_unitary",
                  orth <= 1e-7, "", "",
                  "||A^H A - I||_F = " + numStr(orth, 6));
+    }
+    if (normal && !herm && !unit) {
+        CMat Q, T;
+        std::string ncode;
+        if (!linalg_adv::complexSchur(A, Q, T, &ncode)) {
+            failCode(r, ncode.empty() ? "linalg_schur_not_converged" : ncode);
+            return r;
+        }
+        CVec values;
+        CMat vectors;
+        if (!linalg_adv::detail::triangularEigenvectors(T, Q, values, vectors)) {
+            failCode(r, "linalg_eigenvalues_unavailable");
+            return r;
+        }
+        const int n = static_cast<int>(A.size());
+        CMat diag(n, std::vector<C>(n, C(0.0, 0.0)));
+        for (int i = 0; i < n; ++i) diag[i][i] = values[i];
+        const CMat residual = linalg_adv::subtractC(
+            linalg_adv::multiplyC(A, vectors),
+            linalg_adv::multiplyC(vectors, diag));
+        const double res = frobC(residual) /
+                           std::max({1e-300, frobC(A), frobC(vectors),
+                                     linalg_adv::maxAbs(A)});
+        addCheck(r, "check.normal_spectral_factorization_holds",
+                 res <= 1e-7, "", "",
+                 "||A V - V Lambda||_F = " + numStr(frobC(residual), 6));
+        addComplexVectorFunction(r, "eigenvalues", values, scale);
+        r.functions.push_back("||A V - V Lambda||_F = " +
+                              numStr(frobC(residual), 6));
+        std::string vals;
+        for (size_t i = 0; i < values.size(); ++i) {
+            if (i) vals += ", ";
+            vals += linalg_adv::complexNumberText(values[i], 6, scale);
+        }
+        solution += ",   eigenvalues = (" + vals + ")";
     }
     addStep(r, "step.title.verify_the_factorization", Sym(solution));
     r.solution = Sym(solution);
@@ -234,6 +283,72 @@ Result linalgSchurPolar(const TopicRequest& req) {
         r.functions.push_back("||Q T Q^H - A|| / ||A|| = " + numStr(res, 6));
         r.solution = Sym("T = " + linalg_adv::complexMatrixText(T, 6, scale) +
                          ",   ||Q T Q^H - A|| / ||A|| = " + numStr(res, 6));
+        return r;
+    }
+    if (mode == "block_complement") {
+        r.closedForm = false;
+        const int n = static_cast<int>(A.size());
+        const std::string splitText = req.text("split", std::to_string(n / 2));
+        char* endp = nullptr;
+        const long splitLong = std::strtol(splitText.c_str(), &endp, 10);
+        if (endp == splitText.c_str() || *endp != '\0' || splitLong < 1 ||
+            splitLong >= n) {
+            failCode(r, "linalg_bad_matrix");
+            return r;
+        }
+        const int s = static_cast<int>(splitLong);
+        const int m = n - s;
+        CMat B(s, std::vector<C>(m, C(0.0, 0.0)));
+        CMat Cblock(m, std::vector<C>(s, C(0.0, 0.0)));
+        CMat D(m, std::vector<C>(m, C(0.0, 0.0)));
+        CMat A11(s, std::vector<C>(s, C(0.0, 0.0)));
+        for (int i = 0; i < s; ++i)
+            for (int j = 0; j < s; ++j) A11[i][j] = A[i][j];
+        for (int i = 0; i < s; ++i)
+            for (int j = 0; j < m; ++j) B[i][j] = A[i][s + j];
+        for (int i = 0; i < m; ++i)
+            for (int j = 0; j < s; ++j) Cblock[i][j] = A[s + i][j];
+        for (int i = 0; i < m; ++i)
+            for (int j = 0; j < m; ++j) D[i][j] = A[s + i][s + j];
+        addStep(r, "step.title.partition_the_block_matrix",
+                Sym("M = [A B; C D],   A is " + std::to_string(s) + "x" +
+                    std::to_string(s)));
+        CMat Ainv;
+        if (!linalg_adv::detail::complexInverseGj(A11, Ainv)) {
+            failCode(r, "linalg_singular_matrix");
+            return r;
+        }
+        const CMat S = linalg_adv::subtractC(
+            D, linalg_adv::multiplyC(linalg_adv::multiplyC(Cblock, Ainv), B));
+        addStep(r, "step.title.form_the_schur_complement",
+                Sym("S = D - C A^{-1} B = " +
+                    linalg_adv::complexMatrixText(S, 6, scale)));
+        C detM, detA, detS;
+        std::string dcode;
+        if (!linalg_adv::detail::complexDet(A, detM, &dcode) ||
+            !linalg_adv::detail::complexDet(A11, detA, &dcode) ||
+            !linalg_adv::detail::complexDet(S, detS, &dcode)) {
+            failCode(r, dcode.empty() ? "linalg_unavailable" : dcode);
+            return r;
+        }
+        const C detProduct = detA * detS;
+        const double detRes = std::abs(detM - detProduct) /
+                              std::max({1e-300, std::abs(detM),
+                                        std::abs(detProduct)});
+        addCheck(r, "check.block_schur_determinant_identity",
+                 std::isfinite(detRes) && detRes <= 1e-7, "", "",
+                 "|det(M) - det(A) det(S)| / scale = " +
+                     linalg_adv::complexNumberText(C(detRes, 0.0), 6, 1.0));
+        addComplexMatrixFunction(r, "S", S, scale);
+        r.functions.push_back("det(M) = " +
+                              linalg_adv::complexNumberText(detM, 6, scale));
+        r.functions.push_back("det(A) det(S) = " +
+                              linalg_adv::complexNumberText(detProduct, 6, scale));
+        r.solution = Sym(
+            "S = " + linalg_adv::complexMatrixText(S, 6, scale) +
+            ",   det(M) = " + linalg_adv::complexNumberText(detM, 6, scale) +
+            ",   det(A) det(S) = " +
+            linalg_adv::complexNumberText(detProduct, 6, scale));
         return r;
     }
     if (mode == "polar") {
@@ -717,32 +832,91 @@ Result linalgMatrixEquations(const TopicRequest& req) {
     Result r;
     baseId(r, "linalg_matrix_equations", "X");
     const std::string mode = lowerText(req.text("method", "sylvester"));
-    if (mode != "sylvester" && mode != "riccati") {
+    if (mode != "sylvester" && mode != "lyapunov" && mode != "riccati") {
         failCode(r, "linalg_bad_method");
         return r;
     }
     const bool sylvester = mode == "sylvester";
-    CMat A, B;
+    const bool lyapunov = mode == "lyapunov";
+    CMat A, B, Q;
     std::string code;
-    if (!parseComplexField(req, "matrix_a",
-                           sylvester ? "1, 2; 0, 3" : "-1, 1; 0, -2", A,
-                           code) ||
-        !parseComplexField(req, "matrix_b",
-                           sylvester ? "-2, 1; 0, -4" : "1, 0; 0, 1", B,
-                           code)) {
+    const std::string aDefault = sylvester ? "1, 2; 0, 3"
+                                 : (lyapunov ? "0.5, 0; 0, 0.25"
+                                             : "-1, 1; 0, -2");
+    if (!parseComplexField(req, "matrix_a", aDefault, A, code)) {
         failCode(r, code);
         return r;
     }
-    if (!isSquare(A) || !isSquare(B) || A.size() != B.size()) {
+    if (!isSquare(A)) {
         failCode(r, "linalg_dimension_mismatch");
         return r;
     }
-    const double scale = std::max({1e-300, linalg_adv::maxAbs(A),
-                                   linalg_adv::maxAbs(B)});
+    if (!lyapunov) {
+        if (!parseComplexField(req, "matrix_b",
+                               sylvester ? "-2, 1; 0, -4" : "1, 0; 0, 1",
+                               B, code)) {
+            failCode(r, code);
+            return r;
+        }
+        if (!isSquare(B) || A.size() != B.size()) {
+            failCode(r, "linalg_dimension_mismatch");
+            return r;
+        }
+    }
+    if (lyapunov) {
+        std::string qText = req.matrixText("matrix_q", "");
+        if (qText.empty()) qText = req.matrixText("matrix_c", "");
+        if (qText.empty()) qText = "1, 0; 0, 1";
+        if (!linalg_adv::parseComplexMatrix(qText, Q, code)) {
+            failCode(r, code);
+            return r;
+        }
+        if (Q.empty() || Q.front().empty()) {
+            failCode(r, "linalg_bad_matrix");
+            return r;
+        }
+        if (!isSquare(Q) || Q.size() != A.size()) {
+            failCode(r, "linalg_dimension_mismatch");
+            return r;
+        }
+    }
+    const double scale =
+        lyapunov ? std::max({1e-300, linalg_adv::maxAbs(A),
+                             linalg_adv::maxAbs(Q)})
+                 : std::max({1e-300, linalg_adv::maxAbs(A),
+                             linalg_adv::maxAbs(B)});
     addStep(r, "step.title.write_the_matrix",
             Sym("A = " + linalg_adv::complexMatrixText(A, 6, scale) +
-                ",   B = " + linalg_adv::complexMatrixText(B, 6, scale)));
+                (lyapunov
+                     ? ",   Q = " + linalg_adv::complexMatrixText(Q, 6, scale)
+                     : ",   B = " + linalg_adv::complexMatrixText(B, 6, scale))));
     CMat X;
+    if (lyapunov) {
+        if (!linalg_adv::solveDiscreteLyapunov(A, Q, X, &code)) {
+            failCode(r, code.empty() ? "linalg_lyapunov_singular" : code);
+            return r;
+        }
+        const CMat AX = linalg_adv::multiplyC(A, X);
+        const CMat AXAH = linalg_adv::multiplyC(AX, linalg_adv::adjoint(A));
+        const CMat lhs = linalg_adv::detail::addC(
+            linalg_adv::subtractC(AXAH, X), Q);
+        const double residual =
+            frobC(lhs) / std::max({1e-300, frobC(AXAH), frobC(X), frobC(Q)});
+        addStep(r, "step.title.solve_the_matrix_equation",
+                Sym("A X A^H - X + Q = 0"));
+        addCheck(r, "check.lyapunov_residual_is_small", residual <= 1e-7,
+                 "", "", "||A X A^H - X + Q|| / scale = " +
+                 numStr(residual, 6));
+        addCheck(r, "check.lyapunov_solution_is_hermitian",
+                 linalg_adv::isHermitian(X), "", "",
+                 "X = X^H");
+        addComplexMatrixFunction(r, "X", X, scale);
+        r.functions.push_back("||A X A^H - X + Q|| / scale = " +
+                              numStr(residual, 6));
+        r.solution = Sym("X = " + linalg_adv::complexMatrixText(X, 6, scale) +
+                         ",   residual = " + numStr(residual, 6));
+        return r;
+    }
     if (sylvester) {
         CMat C;
         if (!parseComplexField(req, "matrix_c", "1, 0; 0, 1", C, code)) {
@@ -774,7 +948,7 @@ Result linalgMatrixEquations(const TopicRequest& req) {
                          ",   residual = " + numStr(residual, 6));
         return r;
     }
-    CMat Q, R;
+    CMat R;
     if (!parseComplexField(req, "matrix_q", "1, 0; 0, 1", Q, code) ||
         !parseComplexField(req, "matrix_r", "1, 0; 0, 1", R, code)) {
         failCode(r, code);
@@ -825,7 +999,8 @@ Result linalgMatrixFunctions(const TopicRequest& req) {
     Result r;
     baseId(r, "linalg_matrix_functions", "S");
     const std::string mode = lowerText(req.text("method", "sqrt"));
-    if (mode != "sqrt" && mode != "log") {
+    if (mode != "sqrt" && mode != "log" && mode != "exp" &&
+        mode != "sin" && mode != "cos") {
         failCode(r, "linalg_bad_method");
         return r;
     }
@@ -859,6 +1034,97 @@ Result linalgMatrixFunctions(const TopicRequest& req) {
         addComplexMatrixFunction(r, "S", S, scale);
         r.functions.push_back("||S^2 - A|| / scale = " + numStr(residual, 6));
         r.solution = Sym("S = " + linalg_adv::complexMatrixText(S, 6, scale) +
+                         ",   residual = " + numStr(residual, 6));
+        return r;
+    }
+    if (mode == "exp") {
+        CMat E;
+        std::string ecode;
+        if (!linalg_adv::detail::matrixExp(A, E, &ecode)) {
+            failCode(r, ecode.empty() ? "linalg_matrix_exp_overflow" : ecode);
+            return r;
+        }
+        const int n = static_cast<int>(A.size());
+        CMat negA = A;
+        for (auto& row : negA)
+            for (C& z : row) z = -z;
+        CMat Eneg;
+        if (!linalg_adv::detail::matrixExp(negA, Eneg, &ecode)) {
+            failCode(r, ecode.empty() ? "linalg_matrix_exp_overflow" : ecode);
+            return r;
+        }
+        const double invRes = relativeDifference(
+            linalg_adv::multiplyC(E, Eneg),
+            linalg_adv::detail::identityC(n));
+        CMat halfA = A;
+        for (auto& row : halfA)
+            for (C& z : row) z *= 0.5;
+        CMat Ehalf;
+        if (!linalg_adv::detail::matrixExp(halfA, Ehalf, &ecode)) {
+            failCode(r, ecode.empty() ? "linalg_matrix_exp_overflow" : ecode);
+            return r;
+        }
+        const double semiRes = relativeDifference(
+            linalg_adv::multiplyC(Ehalf, Ehalf), E);
+        CMat At = linalg_adv::transposeC(A);
+        CMat Eat;
+        if (!linalg_adv::detail::matrixExp(At, Eat, &ecode)) {
+            failCode(r, ecode.empty() ? "linalg_matrix_exp_overflow" : ecode);
+            return r;
+        }
+        const double transRes = relativeDifference(
+            Eat, linalg_adv::transposeC(E));
+        addStep(r, "step.title.evaluate_the_matrix_function",
+                Sym("exp(A) = " + linalg_adv::complexMatrixText(E, 8, scale)));
+        addCheck(r, "check.matrix_exponential_group_holds",
+                 invRes <= 1e-7, "", "",
+                 "||exp(A) exp(-A) - I|| / scale = " +
+                     numStr(invRes, 6));
+        addCheck(r, "check.matrix_exponential_semigroup_holds",
+                 semiRes <= 1e-7, "", "",
+                 "||exp(A/2)^2 - exp(A)|| / scale = " +
+                     numStr(semiRes, 6));
+        addCheck(r, "check.matrix_exponential_transpose_holds",
+                 transRes <= 1e-7, "", "",
+                 "||exp(A^T) - exp(A)^T|| / scale = " +
+                     numStr(transRes, 6));
+        addComplexMatrixFunction(r, "exp(A)", E, scale);
+        r.functions.push_back("||exp(A/2)^2 - exp(A)|| / scale = " +
+                              numStr(semiRes, 6));
+        r.functions.push_back("||exp(A^T) - exp(A)^T|| / scale = " +
+                              numStr(transRes, 6));
+        r.solution = Sym("exp(A) = " +
+                         linalg_adv::complexMatrixText(E, 8, scale) +
+                         ",   residual = " + numStr(semiRes, 6));
+        return r;
+    }
+    if (mode == "sin" || mode == "cos") {
+        r.closedForm = false;
+        CMat Sin, Cos;
+        std::string fcode;
+        if (!linalg_adv::matrixSin(A, Sin, &fcode) ||
+            !linalg_adv::matrixCos(A, Cos, &fcode)) {
+            failCode(r, fcode.empty() ? "linalg_unavailable" : fcode);
+            return r;
+        }
+        const int n = static_cast<int>(A.size());
+        const CMat I = linalg_adv::detail::identityC(n);
+        const CMat pyth = linalg_adv::detail::addC(
+            linalg_adv::multiplyC(Sin, Sin), linalg_adv::multiplyC(Cos, Cos));
+        const double residual = relativeDifference(pyth, I);
+        const CMat& chosen = mode == "sin" ? Sin : Cos;
+        addStep(r, "step.title.evaluate_the_matrix_function",
+                Sym(mode + "(A) = " +
+                    linalg_adv::complexMatrixText(chosen, 8, scale)));
+        addCheck(r, "check.matrix_sin_cos_pythagorean_identity",
+                 residual <= 1e-7, "", "",
+                 "||sin(A)^2 + cos(A)^2 - I|| / scale = " +
+                     numStr(residual, 6));
+        addComplexMatrixFunction(r, mode + "(A)", chosen, scale);
+        r.functions.push_back("||sin(A)^2 + cos(A)^2 - I|| / scale = " +
+                              numStr(residual, 6));
+        r.solution = Sym(mode + "(A) = " +
+                         linalg_adv::complexMatrixText(chosen, 8, scale) +
                          ",   residual = " + numStr(residual, 6));
         return r;
     }

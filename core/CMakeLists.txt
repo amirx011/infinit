@@ -43,6 +43,7 @@ set(ODECORE_ODE_SOURCES
     src/differential_equations/ode/trajectories.cpp
     src/differential_equations/ode/variable_coefficients.cpp
     src/differential_equations/numerical/ode_numeric.cpp
+    src/differential_equations/numerical/dde_numeric.cpp
 )
 set(ODECORE_CALCULUS_SOURCES
     src/analysis/calculus/calculus_api.cpp
@@ -50,6 +51,7 @@ set(ODECORE_CALCULUS_SOURCES
     src/analysis/calculus/calculus_more.cpp
     src/analysis/calculus/limits.cpp
     src/analysis/calculus/calculus_topics.cpp
+    src/analysis/calculus/complex_analysis.cpp
     src/analysis/calculus/astdiff.cpp
     src/analysis/calculus/quadrature.cpp
     src/analysis/calculus/differentiation.cpp
@@ -58,6 +60,7 @@ set(ODECORE_CALCULUS_SOURCES
 set(ODECORE_GEOMETRY_SOURCES
     src/geometry/geometry.cpp
     src/geometry/plane/geometry_basic.cpp
+    src/geometry/plane/complex_geometry.cpp
     src/geometry/differential/geometry_diff.cpp
     src/geometry/analytic/geometry_lin.cpp
     src/geometry/projective/geometry_proj.cpp
@@ -122,6 +125,9 @@ set(ODECORE_LINEAR_SOURCES
     src/algebra/linear_algebra/advanced_sparse.cpp
     src/algebra/linear_algebra/advanced_functions.cpp
     src/algebra/linear_algebra/advanced_topics.cpp
+    src/algebra/linear_algebra/tensor_calculus.cpp
+    src/algebra/linear_algebra/structured_analysis.cpp
+    src/algebra/linear_algebra/optimization.cpp
 )
 set(ODECORE_DISCRETE_SOURCES
     src/discrete_mathematics/engine/combinatorics.cpp
@@ -162,6 +168,7 @@ set(ODECORE_TOPICS_DISCRETE_SOURCES
     src/probability/workbenches/discrete_distributions.cpp
     src/discrete_mathematics/workbenches/divide_conquer.cpp
     src/discrete_mathematics/workbenches/enumerative.cpp
+    src/discrete_mathematics/workbenches/finite_fields.cpp
     src/statistics/workbenches/estimation.cpp
     src/probability/workbenches/expectation.cpp
     src/discrete_mathematics/workbenches/generating_functions.cpp

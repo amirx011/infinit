@@ -942,6 +942,54 @@ Linear algebra is exact and property-tested, not spot-checked.
   (`en`/`fa` complete; the four fallback catalogues track gaps in
   `docs/i18n_gaps.md`).
 
+### 3.16 New topic routing, optimization and complex-analysis lessons
+
+- **Five registration points per workbench topic.** A new topic needs
+  (1) its domain header + `.cpp` and CMake source-list entry, (2) dispatch in
+  `core/src/workbenches/topics.cpp`, (3) registration and `knownFunctions()`
+  in `core/calc_kernel/src/kernel/action_registry.hpp` and
+  `human_parser.cpp`, (4) `workbench_bridge.cpp` in all four places:
+  `runAdvancedAction` topic test + key list, `can_handle`, `isRawMatrixAction`,
+  and the `advancedAction` boolean; (5) tests and i18n keys. Missing any point
+  leaves the core green but the calc-kernel bridge returns `unknown` or drops
+  numeric fields. Numeric bridge fields are parsed only from the bridge's
+  fixed numeric-key list (`x0`, `y0`, `c`, `r`, `R`, `radius`, `order`); add
+  any new numeric field there or it arrives only as text and `req.number()`
+  silently uses its fallback.
+- **Workbench checks are the verdict.** `addCheck(...)` with `ok=false`
+  clears `verified`; wrap handlers with `checked()`/`syncVerified` so the
+  invariant holds even after a later failure. Tests and the external adapter
+  (`topic_valid`) require `ok && verified` and every check `ok`; never force
+  `true` in an adapter when a live verified route exists. Keep `closedForm`
+  and `numericOnly` honest: Newton/contour/spectral numerics are
+  `numericOnly=true, closedForm=false`; exact KKT/SOS/residue results are
+  closed form.
+- **Hermitian eigenvector layout.** `linalg_adv::hermitianEigen` returns
+  ascending eigenvalues and eigenvectors as the *columns* of `vectors`
+  (`AV = V D`). Index `vectors[i][col]`, never `vectors[col]` as a row; reading
+  row `col` silently gives the wrong Rayleigh endpoint (the
+  `check.opt_rayleigh_extremal_eigenvectors` check caught this in
+  `optimization.cpp`; regression in `test_linear.cpp`).
+- **Complex analysis workbench** (`core/src/analysis/calculus/complex_analysis.cpp`,
+  routed as `complex_analysis` with five `case` values): `splitRealImag` needs
+  the substituted expression after `simplifyStrong(expand(substitute(f, "z",
+  x + i*y)))`; harmonic conjugates integrate `u_x` in `y` and fix the remainder
+  with `g'(x) = -u_y - v0_x`; contour integrals use the periodic trapezoidal
+  rule (compare `N=64` vs `N=128` and the Cauchy formula); residues use
+  `cancelCommon(together((z-z0)^m f))` differentiated `m-1` times, divided by
+  `(m-1)!`, cross-checked by a small-circle contour. Complex transcendental
+  checks evaluate `exp(ln z)`, `sin^2+cos^2`, Euler and `cosh^2-sinh^2` through
+  `evalComplex` and report `numericOnly=true`.
+- **i18n keys in new workbenches:** every literal `check.*`/`step.title.*`/
+  `step.note.*` key emitted by C++ must be inserted in sorted `en.json` and
+  `fa.json` with a real Persian translation (not English prose) and appended
+  to the `## Complete list` in `docs/i18n_gaps.md` for de/es/fr/ru. The guard's
+  L2 scan also derives `step.note.<name>` from `step.title.<name>` and scans
+  `failCode` codes; do not invent keys with prose that would raise the
+  English-fallback baseline in the four catalogues. `test_i18n_guard.py`
+  passes without touching `i18n_english_fallback_baseline.txt` when gaps are
+  documented.
+
 ---
 
 ## 4. Request flow
@@ -1158,7 +1206,7 @@ Moved to `docs/infinit-docs/screenshots-pipeline.md`. Read it before rebuilding 
 | Parser / implicit multiplication | `core/src/foundation/expression/parse.cpp` | regression tests, `docs/expressions.md` if syntax |
 | Simplification | `core/src/foundation/expression/expr.cpp`, `algebra.cpp`, `simplify_strong.cpp` | `test_simplify.cpp`, verify idempotence |
 | Integral / derivative | `core/src/analysis/calculus/*.cpp` + `internal.hpp`, `calculus_more.cpp` | `test_calculus*.cpp`, `python/tests` |
-| New topic | the owning `.cpp` in its math domain (`algebra/linear_algebra/`, `differential_equations/workbenches/`, `probability/workbenches/`, `statistics/workbenches/`, `discrete_mathematics/workbenches/`, `analysis/transforms/`); dispatch stays in `core/src/workbenches/topics.cpp` or `workbenches/discrete_probability/topics_discrete.cpp` | 6 locale files, `test_curriculum_topics.py`, `test_topic_edges.py`, app catalog |
+| New topic | the owning `.cpp` in its math domain (`algebra/linear_algebra/`, `differential_equations/workbenches/`, `probability/workbenches/`, `statistics/workbenches/`, `discrete_mathematics/workbenches/`, `analysis/transforms/`, `analysis/calculus/`); dispatch stays in `core/src/workbenches/topics.cpp` or `workbenches/discrete_probability/topics_discrete.cpp` | `core/CMakeLists.txt`, `calc_kernel/src/kernel/action_registry.hpp`, `human_parser.cpp`, `workbench_bridge.cpp` (four places), 6 locale files + `docs/i18n_gaps.md`, `test_curriculum_topics.py`, `test_topic_edges.py`, app catalog |
 | New calculus mode | `core/src/analysis/calculus/calculus_more.cpp` / `calculus_apps.cpp`, dispatch in `core/src/api/request_handling.cpp` | API docs, Python audit, Flutter page |
 | Graph mode | the owning `core/src/visualization/plotting/*.cpp`, request in `core/src/api/graph_json.cpp` | shape assertions in tests |
 | Flutter page | `app/lib/src/domains/<domain>/pages/` (generic workbenches: `app/lib/src/shared/workbenches/`), `_page` switch in `main.dart` | page index, nav entry, command palette, widgets tests |

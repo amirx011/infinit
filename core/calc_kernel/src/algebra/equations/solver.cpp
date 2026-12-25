@@ -20,7 +20,8 @@ public:
 
     bool can_handle(const SolveRequest& req) const override {
         const std::string& a = req.requested_action;
-        return a == "solve" || a == "inequality" || a == "roots";
+        return a == "solve" || a == "inequality" || a == "roots" ||
+               a == "solve_complex" || a == "complex_roots";
     }
 
     SolveOutcome execute(const SolveRequest& req) const override {
@@ -31,7 +32,8 @@ public:
         // The variable is part of the call: read it before parsing the body so
         // `solve(..., y)` builds its polynomial in y.
         if (p.is_call && (p.call == "inequality" || p.call == "solve" ||
-                          p.call == "roots")) {
+                          p.call == "roots" || p.call == "solve_complex" ||
+                          p.call == "complex_roots")) {
             if (p.call_args.empty()) return {};
             if (p.call_args.size() >= 2) {
                 std::string candidate = detail::trim(p.call_args[1]);
@@ -89,14 +91,78 @@ public:
         }
 
         // Trig equations first: they produce an ImageSet, not a finite list.
-        SolveOutcome trig = solveTrig(req, p.lhs, p.rhs, var);
+        SolveOutcome trig;
+        try {
+            trig = solveTrig(req, p.lhs, p.rhs, var);
+        } catch (const ode::OverflowError&) {
+            trig = solveNumericTrigEquation(req, p.lhs, p.rhs, var);
+        }
         if (trig.handled) return trig;
+        SolveOutcome inverseTrig = solveInverseTrigEquation(req, p.lhs, p.rhs, var);
+        if (inverseTrig.handled) return inverseTrig;
+
+        std::function<bool(const Ex&)> hasImagUnit = [&](const Ex& e) -> bool {
+            if (!e) return false;
+            if (e->isSym("i")) return true;
+            for (const auto& a : e->args)
+                if (hasImagUnit(a)) return true;
+            return false;
+        };
+        const bool complexDomain =
+            req.requested_action == "solve_complex" ||
+            req.requested_action == "complex_roots" ||
+            hasImagUnit(p.expr);
+        if (complexDomain) {
+            std::vector<Ex> cRoots;
+            bool exactComplex = true;
+            if (solveComplexPolynomial(p.expr, var, cRoots, exactComplex)) {
+                std::vector<Ex> verifiedComplex;
+                for (const auto& r : cRoots) {
+                    if (verifiesAt(p.expr, var, r)) verifiedComplex.push_back(r);
+                }
+                dedupeRoots(verifiedComplex);
+                std::stable_sort(verifiedComplex.begin(), verifiedComplex.end(),
+                                 [](const Ex& a, const Ex& b) {
+                                     return approx(a) < approx(b);
+                                 });
+                SolveOutcome out;
+                out.handled = true;
+                out.numeric_only = false;
+                out.closed_form = exactComplex;
+                if (verifiedComplex.empty()) {
+                    out.solution_set = "\\varnothing";
+                    out.result_expr = "\\varnothing";
+                    out.result_latex = "\\varnothing";
+                    out.result_ir = *detail::irFromExpr(ode::Num(0));
+                    detail::addStep(out, "No solution", "\\varnothing", "solveset.empty");
+                    return out;
+                }
+                for (const auto& r : verifiedComplex) {
+                    out.finite_solutions.push_back(detail::plain(r));
+                    out.finite_solutions_latex.push_back(detail::latex(r));
+                }
+                out.solution_set = "\\{";
+                for (size_t i = 0; i < verifiedComplex.size(); ++i) {
+                    if (i) out.solution_set += ",\\ ";
+                    out.solution_set += detail::latex(verifiedComplex[i]);
+                }
+                out.solution_set += "\\}";
+                out.result_expr = out.solution_set;
+                out.result_latex = out.solution_set;
+                out.result_ir = *detail::irFromExpr(verifiedComplex.front());
+                out.next_actions = {"simplify", "factor", "differentiate"};
+                detail::addStep(out, "Solve over the complex numbers",
+                                out.solution_set, "solveset.exact");
+                return out;
+            }
+        }
 
         const Ex diff = ode::expand(p.expr);
         SolveOutcome trans;
         // Log equations first: a negative power such as ln(1/x) must be
         // rewritten before the generic substitution reaches 0^-1.
         if (solveLogEquation(req, p.expr, var, &trans)) return trans;
+        if (solveHyperbolicEquation(req, p.expr, var, &trans)) return trans;
         if (solveTranscendentalEquation(req, p.expr, var, &trans)) return trans;
         if (solveExponentialPolynomial(req, p.expr, var, &trans)) return trans;
         if (solveAbsEquation(req, p.expr, var, &trans)) return trans;

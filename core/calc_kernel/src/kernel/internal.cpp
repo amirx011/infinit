@@ -144,7 +144,10 @@ ParsedInput parseInputUncached(const std::string& text, const std::string& varia
         return p;
     }
 
-    if (splitTopLevelCall(t, &p.call, &p.call_args) && isActionCall(p.call)) {
+    if (splitTopLevelCall(t, &p.call, &p.call_args) && isActionCall(p.call) &&
+        !(ActionRegistry::toLower(p.call) == "polar" && p.call_args.size() >= 2) &&
+        !(ActionRegistry::toLower(p.call) == "conj" || ActionRegistry::toLower(p.call) == "re" ||
+          ActionRegistry::toLower(p.call) == "im" || ActionRegistry::toLower(p.call) == "arg")) {
         p.is_call = true;
         p.ok = true;
         // Call plugins parse the arguments they need.  Keep a best-effort

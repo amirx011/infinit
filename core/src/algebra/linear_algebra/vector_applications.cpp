@@ -159,12 +159,78 @@ Result linalgProjection(const TopicRequest& req) {
         failCode(r, code);
         return r;
     }
+    if (V.empty() || V.front().empty()) {
+        failCode(r, "linalg_bad_matrix");
+        return r;
+    }
+    const int n = (int)V.front().size();
+    for (const auto& row : V) {
+        if ((int)row.size() != n) {
+            failCode(r, "linalg_bad_matrix");
+            return r;
+        }
+    }
+    std::string mode = req.text("mode", "vector");
+    for (char& c : mode)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (mode == "matrix") {
+        addStep(r, "step.title.write_the_vectors", Sym(vectorListText(V, "b_")),
+                "step.note.the_columns_of_the_matrix_are_the_vectors");
+        const SMat B = columnMatrix(V);
+        const SMat G = gramMatrix(B);
+        addStep(r, "step.title.build_the_gram_matrix",
+                Sym("B^T B = " + matText(G)),
+                "step.note.the_normal_equations_make_the_residual_orthogonal");
+        const Inverse inv = inverseByGaussJordan(G, true);
+        if (!inv.ok) {
+            failCode(r, "linalg_dependent_basis");
+            return r;
+        }
+        if (inv.symbolic)
+            r.assumptions.push_back("assumption.generic_symbolic_pivots");
+        for (const auto& op : inv.ops)
+            addStep(r, "step.title.eliminate", Sym(op));
+        addStep(r, "step.title.invert_the_matrix",
+                Sym("(B^T B)^{-1} = " + matText(inv.value)),
+                "step.note.the_inverse_is_read_off_the_right_half");
+        const SMat Bt = transposeMatrix(B);
+        SMat P = multiplyMatrices(multiplyMatrices(B, inv.value), Bt);
+        for (auto& row : P)
+            for (Ex& e : row) e = tidy(e);
+        const SMat I = identityMatrix(n);
+        SMat comp(n, std::vector<Ex>(n, Num(0)));
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j)
+                comp[i][j] = tidy(Add(I[i][j], Mul(Num(-1), P[i][j])));
+        SMat P2 = multiplyMatrices(P, P);
+        for (auto& row : P2)
+            for (Ex& e : row) e = tidy(e);
+        addStep(r, "step.title.compute_the_projection",
+                Sym("P = B (B^T B)^{-1} B^T = " + matText(P)),
+                "step.note.the_projection_is_the_closest_point_in_the_subspace");
+        addStep(r, "step.title.compute_the_projection",
+                Sym("I - P = " + matText(comp)),
+                "step.note.the_residual_is_orthogonal_to_every_basis_vector");
+        addCheck(r, "check.projection_matrix_is_idempotent",
+                 matricesEqual(P2, P), "", "", "P^2 = P");
+        addCheck(r, "check.projection_matrix_is_symmetric",
+                 matricesEqual(transposeMatrix(P), P), "", "", "P^T = P");
+        Ex tr = Num(0);
+        for (int i = 0; i < n; ++i) tr = simp(Add(tr, P[i][i]));
+        const int rank = vectorSetRank(V);
+        addCheck(r, "check.projection_matrix_trace_equals_rank",
+                 zeroEx(tidy(Add(tr, Mul(Num(-1), Num(rank))))), "", "",
+                 "tr(P) = rank(B) = " + std::to_string(rank));
+        r.functions.push_back("P = " + matText(P));
+        r.functions.push_back("I - P = " + matText(comp));
+        r.solution = Sym("P = " + matText(P) + ",   I - P = " + matText(comp));
+        return r;
+    }
     std::vector<Ex> v;
     if (!parseVectorText(req.text("vector", "3, 4"), v, code)) {
         failCode(r, code);
         return r;
     }
-    const int n = (int)V.front().size();
     if ((int)v.size() != n) {
         failCode(r, "linalg_dimension_mismatch");
         return r;

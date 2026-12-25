@@ -113,6 +113,17 @@ bool solveGeneralCRT(const std::vector<Congruence>& equations, Congruence* out);
 // Deterministic Miller–Rabin for the full unsigned 64-bit range.
 bool isPrime(unsigned long long n);
 
+// Integer square root with remainder: n = root^2 + rem and 0 <= rem <= 2*root.
+bool isqrtRem(uint64_t n, uint64_t* root, uint64_t* rem);
+
+// Smallest prime strictly greater than n, or 0 when the 64-bit range ends
+// before another prime exists.
+uint64_t nextPrime(uint64_t n);
+
+// Fermat's little theorem a^(p-1) = 1 (mod p) and Wilson's theorem
+// (p-1)! = -1 (mod p), for an odd prime p and gcd(a, p) = 1.
+bool fermatWilsonCheck(long long a, long long p);
+
 // The first deterministic Miller-Rabin base (from the seven-base set) that
 // proves n composite, or false when n is prime.  n must be within 64 bits.
 bool millerRabinWitness(unsigned long long n, unsigned long long* witness);

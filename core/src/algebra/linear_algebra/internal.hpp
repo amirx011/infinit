@@ -394,7 +394,21 @@ Result linalgRegularization(const TopicRequest& req);
 Result linalgMatrixEquations(const TopicRequest& req);
 Result linalgMatrixFunctions(const TopicRequest& req);
 
+Result linalgTensorOps(const TopicRequest& req);
+Result linalgMatrixCalculus(const TopicRequest& req);
+Result linalgGershgorin(const TopicRequest& req);
+Result linalgEigenTransforms(const TopicRequest& req);
+Result linalgPerturbation(const TopicRequest& req);
+Result linalgStructured(const TopicRequest& req);
+Result linalgMarkov(const TopicRequest& req);
+Result linalgOrthogonal(const TopicRequest& req);
+
 } // namespace linalg_detail
+
+Result optRayleigh(const TopicRequest& req);
+Result optKktQp(const TopicRequest& req);
+Result optConvex2d(const TopicRequest& req);
+Result calcInequalityVerify(const TopicRequest& req);
 
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC visibility pop

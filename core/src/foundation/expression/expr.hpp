@@ -357,7 +357,14 @@ Ex simplify(const Ex& a);   // canonical + light cleanup, idempotent
 // Multi-step simplification: adds quotient laws, polynomial expansion and a
 // real polynomial GCD on top of simplify(), and keeps the shortest form.
 Ex simplifyStrong(const Ex& a);
+// Expand logarithm identities ln(uv) = ln u + ln v and ln(u^k) = k ln u.
+// Kept separate from simplifyStrong because the identity needs a positive
+// branch assumption; explicit simplification actions opt in.
+Ex expandLogIdentities(const Ex& a);
 Ex expand(const Ex& a);
+// Split z into a + b*i with a and b free of the imaginary unit.  Returns
+// false when z is not a rational/polynomial/exponential expression in i.
+bool splitRealImag(const Ex& z, Ex& reOut, Ex& imOut);
 Ex together(const Ex& a);   // combine sums of fractions over one denominator
 Ex cancelCommon(const Ex& a);
 Ex factorOut(const Ex& a, const Ex& g);

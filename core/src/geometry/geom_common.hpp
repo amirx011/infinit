@@ -333,4 +333,51 @@ inline std::string plane3Text(const Ex& a, const Ex& b, const Ex& c,
            " z + " + toPlain(d) + " = 0";
 }
 
+// Exact 2D orientation helpers shared by the plane geometry and clipping
+// workbenches.  `signOfEx` classifies an exact expression by its value; a
+// rational coefficient keeps its sign even when the double value underflows.
+inline int signOfEx(const Ex& e) {
+    const Ex s = simplifyStrong(e);
+    if (!s) return 0;
+    if (s->isNum()) {
+        return s->num.n > 0 ? 1 : (s->num.n < 0 ? -1 : 0);
+    }
+    if (isZeroEx(s)) return 0;
+    bool ok = false;
+    const double value = realValue(s, &ok);
+    if (!ok || !std::isfinite(value)) return 0;
+    return value > 0.0 ? 1 : -1;
+}
+
+inline Ex orient2dEx(const Vec2Ex& a, const Vec2Ex& b, const Vec2Ex& c) {
+    return cross2(sub2(b, a), sub2(c, a));
+}
+
+inline bool onSegmentEx(const Vec2Ex& a, const Vec2Ex& b, const Vec2Ex& p) {
+    if (signOfEx(orient2dEx(a, b, p)) != 0) return false;
+    auto between = [](const Ex& value, const Ex& end1, const Ex& end2) {
+        const int s1 = signOfEx(Add({value, Mul(Num(-1), end1)}));
+        const int s2 = signOfEx(Add({value, Mul(Num(-1), end2)}));
+        return (s1 >= 0 && s2 <= 0) || (s1 <= 0 && s2 >= 0);
+    };
+    return between(p.x, a.x, b.x) && between(p.y, a.y, b.y);
+}
+
+inline bool segmentsCrossEx(const Vec2Ex& a, const Vec2Ex& b,
+                            const Vec2Ex& c, const Vec2Ex& d) {
+    const int o1 = signOfEx(orient2dEx(a, b, c));
+    const int o2 = signOfEx(orient2dEx(a, b, d));
+    const int o3 = signOfEx(orient2dEx(c, d, a));
+    const int o4 = signOfEx(orient2dEx(c, d, b));
+    if (((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) &&
+        ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0))) {
+        return true;
+    }
+    if (o1 == 0 && onSegmentEx(a, b, c)) return true;
+    if (o2 == 0 && onSegmentEx(a, b, d)) return true;
+    if (o3 == 0 && onSegmentEx(c, d, a)) return true;
+    if (o4 == 0 && onSegmentEx(c, d, b)) return true;
+    return false;
+}
+
 }  // namespace ode::geom

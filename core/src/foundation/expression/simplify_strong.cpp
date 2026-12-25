@@ -10,6 +10,7 @@
 // steps early.
 #include "foundation/expression/expr.hpp"
 #include "foundation/expression/poly.hpp"
+#include "foundation/numeric/numeric.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -519,6 +520,375 @@ Ex expLogRules(const Ex& a) {
     return a;
 }
 
+// ---------------------------------------------------------------- complex algebra
+
+bool containsImagUnit(const Ex& a) {
+    if (!a) return false;
+    if (a->isSym("i")) return true;
+    for (const auto& c : a->args)
+        if (containsImagUnit(c)) return true;
+    return false;
+}
+
+Ex piRational(long long n, long long d) {
+    if (n == 0) return Num(0);
+    return Mul(Num(Rational(n, d)), Sym("pi"));
+}
+
+static bool piRationalCoeff(const Ex& arg, Rational& q) {
+    if (!arg) return false;
+    if (arg->isSym("pi")) { q = Rational(1); return true; }
+    if (!arg->isMul()) return false;
+    Rational coefficient(1);
+    int piCount = 0;
+    for (const auto& factor : arg->args) {
+        if (factor->isNum()) coefficient = coefficient * factor->num;
+        else if (factor->isSym("pi")) ++piCount;
+        else return false;
+    }
+    if (piCount != 1) return false;
+    q = coefficient;
+    return true;
+}
+
+// Exact sin/cos at the special rational multiples of pi that produce
+// radicals.  Keeps complex rewrites such as polar(r, theta) and Euler's
+// formula fully evaluated even when the trig-Fu pipeline is not invoked.
+static Ex specialSinCosValue(const std::string& name, const Ex& arg) {
+    Rational q;
+    if (!piRationalCoeff(arg, q)) return nullptr;
+    // Reduce modulo 2.
+    if (q.d <= 0) return nullptr;
+    q = Rational(q.n % (2 * q.d), q.d);
+    if (q.n < 0) q = Rational(q.n + 2 * q.d, q.d);
+    const Rational zero(0), half(1, 2), one(1), threeHalves(3, 2), two(2);
+    const Rational sixth(1, 6), quarter(1, 4), third(1, 3);
+    const Rational eighth(1, 8), eighth3(3, 8), twelfth(1, 12), twelfth5(5, 12);
+    Rational ref;
+    int sinSign = 1, cosSign = 1;
+    if (q < half) ref = q;
+    else if (q < one) { ref = one - q; cosSign = -1; }
+    else if (q < threeHalves) { ref = q - one; sinSign = -1; cosSign = -1; }
+    else { ref = two - q; sinSign = -1; }
+    Ex sinV, cosV;
+    auto sqrtRatio = [](long long n, long long d) {
+        return Mul(Num(Rational(1, d)), Pow(Num(n), Num(Rational(1, 2))));
+    };
+    auto root = [](long long n) {
+        return Pow(Num(n), Num(Rational(1, 2)));
+    };
+    if (ref.isZero()) {
+        sinV = Num(0);
+        cosV = Num(1);
+    } else if (ref == sixth) {
+        sinV = Num(Rational(1, 2));
+        cosV = sqrtRatio(3, 2);
+    } else if (ref == quarter) {
+        sinV = sqrtRatio(2, 2);
+        cosV = sqrtRatio(2, 2);
+    } else if (ref == third) {
+        sinV = sqrtRatio(3, 2);
+        cosV = Num(Rational(1, 2));
+    } else if (ref == half) {
+        sinV = Num(1);
+        cosV = Num(0);
+    } else if (ref == twelfth) {
+        sinV = Mul(Num(Rational(1, 4)), Add(root(6), Mul(Num(-1), root(2))));
+        cosV = Mul(Num(Rational(1, 4)), Add(root(6), root(2)));
+    } else if (ref == twelfth5) {
+        sinV = Mul(Num(Rational(1, 4)), Add(root(6), root(2)));
+        cosV = Mul(Num(Rational(1, 4)), Add(root(6), Mul(Num(-1), root(2))));
+    } else if (ref == eighth) {
+        sinV = Mul(Num(Rational(1, 2)), Pow(Add(Num(2), Mul(Num(-1), root(2))), Num(Rational(1, 2))));
+        cosV = Mul(Num(Rational(1, 2)), Pow(Add(Num(2), root(2)), Num(Rational(1, 2))));
+    } else if (ref == eighth3) {
+        sinV = Mul(Num(Rational(1, 2)), Pow(Add(Num(2), root(2)), Num(Rational(1, 2))));
+        cosV = Mul(Num(Rational(1, 2)), Pow(Add(Num(2), Mul(Num(-1), root(2))), Num(Rational(1, 2))));
+    } else {
+        return nullptr;
+    }
+    if (sinSign < 0) sinV = Mul(Num(-1), sinV);
+    if (cosSign < 0) cosV = Mul(Num(-1), cosV);
+    if (name == "sin") return simplify(sinV);
+    if (name == "cos") return simplify(cosV);
+    return nullptr;
+}
+
+// Principal argument atan2(im, re) for the exact special angles.  Returns
+// nullptr when no simple rational multiple of pi describes the angle.
+Ex exactArg(const Ex& re, const Ex& im) {
+    Ex rr = simplify(re), ii = simplify(im);
+    if (!rr || !ii) return nullptr;
+    if (rr->isZero() && ii->isZero()) return nullptr;
+    if (ii->isZero()) {
+        bool ok = false;
+        double r = 0.0;
+        try { r = ode::evalReal(rr, {}, &ok); } catch (...) { ok = false; }
+        if (ok) return r >= 0 ? Num(0) : Sym("pi");
+        return nullptr;
+    }
+    if (rr->isZero()) {
+        bool ok = false;
+        double b = 0.0;
+        try { b = ode::evalReal(ii, {}, &ok); } catch (...) { ok = false; }
+        if (ok) return b > 0 ? piRational(1, 2) : piRational(-1, 2);
+        return nullptr;
+    }
+    bool okR = false, okI = false;
+    double a = 0.0, b = 0.0;
+    try {
+        a = ode::evalReal(rr, {}, &okR);
+        b = ode::evalReal(ii, {}, &okI);
+    } catch (...) { okR = okI = false; }
+    if (!okR || !okI || !std::isfinite(a) || !std::isfinite(b)) return nullptr;
+    const double theta = std::atan2(b, a);
+    struct Entry { long long n, d; double value; };
+    static const Entry table[] = {
+        {0, 1, 0.0},
+        {1, 6, 3.14159265358979323846 / 6.0},
+        {1, 4, 3.14159265358979323846 / 4.0},
+        {1, 3, 3.14159265358979323846 / 3.0},
+        {1, 2, 3.14159265358979323846 / 2.0},
+        {2, 3, 2.0 * 3.14159265358979323846 / 3.0},
+        {3, 4, 3.0 * 3.14159265358979323846 / 4.0},
+        {5, 6, 5.0 * 3.14159265358979323846 / 6.0},
+        {1, 1, 3.14159265358979323846},
+        {-1, 6, -3.14159265358979323846 / 6.0},
+        {-1, 4, -3.14159265358979323846 / 4.0},
+        {-1, 3, -3.14159265358979323846 / 3.0},
+        {-1, 2, -3.14159265358979323846 / 2.0},
+        {-2, 3, -2.0 * 3.14159265358979323846 / 3.0},
+        {-3, 4, -3.0 * 3.14159265358979323846 / 4.0},
+        {-5, 6, -5.0 * 3.14159265358979323846 / 6.0},
+        {-1, 1, -3.14159265358979323846}
+    };
+    for (const auto& e : table) {
+        if (std::fabs(theta - e.value) < 1e-11)
+            return piRational(e.n, e.d);
+    }
+    return nullptr;
+}
+
+// cos(u) + i sin(u) ^ n  ->  cos(n u) + i sin(n u), for integer n.
+Ex tryDeMoivre(const Ex& base, const Ex& exp, Ex& out) {
+    if (!base || !exp || !exp->isNum() || !exp->num.isInt()) return nullptr;
+    Ex re, im;
+    if (!splitRealImag(base, re, im)) return nullptr;
+    if (!re || !im) return nullptr;
+    re = simplify(re);
+    im = simplify(im);
+    if (!re->isFunc("cos") || re->args.size() != 1) return nullptr;
+    const Ex u = re->args[0];
+    Ex sArg;
+    bool positive = true;
+    if (im->isFunc("sin") && im->args.size() == 1 && equals(im->args[0], u)) {
+        sArg = im->args[0];
+    } else if (im->isMul() && im->args.size() == 2) {
+        Rational c(0); Ex rest;
+        if (im->args[0]->isNum()) { c = im->args[0]->num; rest = im->args[1]; }
+        if ((c == Rational(-1) || c == Rational(1)) && rest->isFunc("sin") &&
+            rest->args.size() == 1 && equals(rest->args[0], u)) {
+            sArg = rest->args[0];
+            positive = c.n > 0;
+        } else {
+            return nullptr;
+        }
+    } else {
+        return nullptr;
+    }
+    if (!sArg) return nullptr;
+    // (cos u - i sin u)^n = cos(n u) - i sin(n u).
+    Ex nu = simplify(Mul(exp, u));
+    Ex c = Fn("cos", {nu});
+    Ex s = Fn("sin", {nu});
+    if (!positive) s = Mul(Num(-1), s);
+    out = simplify(Add(c, Mul(Sym("i"), s)));
+    return out;
+}
+
+Ex simplifyComplex(const Ex& a);
+
+Ex simplifyComplexFunc(const Ex& f) {
+    const std::string& name = f->name;
+    if (f->args.empty()) return f;
+    if (name == "conj" && f->args.size() == 1) {
+        Ex re, im;
+        if (splitRealImag(f->args[0], re, im)) {
+            return simplify(Add(re, Mul(Num(-1), Mul(Sym("i"), im))));
+        }
+        return f;
+    }
+    if ((name == "re" || name == "im") && f->args.size() == 1) {
+        Ex re, im;
+        if (splitRealImag(f->args[0], re, im))
+            return name == "re" ? simplify(re) : simplify(im);
+        return f;
+    }
+    if (name == "abs" && f->args.size() == 1) {
+        if (!containsImagUnit(f->args[0])) return f;
+        Ex re, im;
+        if (splitRealImag(f->args[0], re, im)) {
+            if (simplify(im)->isZero()) return simplify(Fn("abs", {re}));
+            return simplify(Pow(Add(Mul(re, re), Mul(im, im)), Num(Rational(1, 2))));
+        }
+        return f;
+    }
+    if (name == "arg" && f->args.size() == 1) {
+        const Ex& z = f->args[0];
+        if (!containsImagUnit(z) && z->isNum() && z->num.isNeg())
+            return Sym("pi");
+        Ex re, im;
+        if (splitRealImag(z, re, im)) {
+            if (!containsImagUnit(z)) {
+                if (!re->isNum() || re->num.isNeg()) {
+                    if (Ex angle = exactArg(re, im)) return simplify(angle);
+                }
+            }
+            if (Ex angle = exactArg(re, im)) return simplify(angle);
+            return Fn("atan2", {simplify(im), simplify(re)});
+        }
+        return f;
+    }
+    if (name == "atan2" && f->args.size() == 2) {
+        if (Ex angle = exactArg(f->args[1], f->args[0])) return simplify(angle);
+        return f;
+    }
+    if (name == "polar" && f->args.size() == 2) {
+        Ex r = f->args[0], th = f->args[1];
+        Ex cv = specialSinCosValue("cos", th);
+        Ex sv = specialSinCosValue("sin", th);
+        Ex c = cv ? cv : Fn("cos", {th});
+        Ex s = sv ? sv : Fn("sin", {th});
+        return simplify(Mul(r, Add(c, Mul(Sym("i"), s))));
+    }
+    if (name == "exp" && f->args.size() == 1) {
+        Ex re, im;
+        if (splitRealImag(f->args[0], re, im)) {
+            Ex ims = simplify(im);
+            if (ims->isZero()) return simplify(Fn("exp", {simplify(re)}));
+            Ex ea = simplify(re)->isZero() ? Num(1) : Fn("exp", {simplify(re)});
+            Ex cv = specialSinCosValue("cos", ims);
+            Ex sv = specialSinCosValue("sin", ims);
+            Ex c = cv ? cv : Fn("cos", {ims});
+            Ex s = sv ? sv : Fn("sin", {ims});
+            return simplify(Mul(ea, Add(c, Mul(Sym("i"), s))));
+        }
+        return f;
+    }
+    if ((name == "ln" || name == "log") && f->args.size() == 1) {
+        const Ex& z = f->args[0];
+        const bool negativeReal = z->isNum() && z->num.isNeg();
+        if (containsImagUnit(z) || negativeReal) {
+            Ex re, im;
+            if (splitRealImag(z, re, im)) {
+                Ex mod = simplify(Pow(Add(Mul(re, re), Mul(im, im)), Num(Rational(1, 2))));
+                Ex angle = exactArg(re, im);
+                if (!angle) angle = Fn("atan2", {simplify(im), simplify(re)});
+                Ex lr = simplify(Fn("ln", {mod}));
+                return simplify(Add(lr, Mul(Sym("i"), angle)));
+            }
+        }
+        return f;
+    }
+    return f;
+}
+
+Ex makeComplexSum(const Ex& re, const Ex& im) {
+    Ex rr = simplify(re);
+    Ex ii = simplify(im);
+    if (!rr || !ii) return nullptr;
+    if (ii->isZero()) return rr;
+    Ex imag = Mul(Sym("i"), ii);
+    if (rr->isZero()) return simplify(imag);
+    return simplify(Add(rr, imag));
+}
+
+// Rewrite a complex expression into a + b*i, rationalising denominators and
+// reducing integer powers of i.  The split is semantic, so the rectangular
+// form wins over a compact but unevaluated shape such as 1/(1+2*i).
+Ex normalizeComplexRect(const Ex& e) {
+    if (!e || !containsImagUnit(e)) return e;
+    Ex re, im;
+    if (!splitRealImag(e, re, im)) return e;
+    Ex rebuilt = makeComplexSum(re, im);
+    return rebuilt ? rebuilt : e;
+}
+
+Ex simplifyComplex(const Ex& a) {
+    if (!a) return a;
+    if (a->isNum() || a->isSym()) return a;
+    if (a->isAdd()) {
+        std::vector<Ex> v;
+        for (const auto& t : a->args) v.push_back(simplifyComplex(t));
+        Ex s = simplify(Add(v));
+        Ex rect = normalizeComplexRect(s);
+        return rect ? rect : s;
+    }
+    if (a->isMul()) {
+        std::vector<Ex> v;
+        for (const auto& t : a->args) v.push_back(simplifyComplex(t));
+        Ex m = simplify(Mul(v));
+        Ex rect = normalizeComplexRect(m);
+        return rect ? rect : m;
+    }
+    if (a->isPow()) {
+        Ex base = simplifyComplex(a->args[0]);
+        Ex e = simplifyComplex(a->args[1]);
+        Ex dm;
+        if (tryDeMoivre(base, e, dm)) return dm;
+        Ex p = simplify(Pow(base, e));
+        Ex rect = normalizeComplexRect(p);
+        return rect ? rect : p;
+    }
+    if (a->isFunc()) {
+        std::vector<Ex> v;
+        for (const auto& t : a->args) v.push_back(simplifyComplex(t));
+        Ex rebuilt = Fn(a->name, v);
+        Ex f = simplifyComplexFunc(rebuilt);
+        Ex rect = normalizeComplexRect(f);
+        return rect ? rect : f;
+    }
+    return a;
+}
+
+// Expand ln(u v) -> ln u + ln v and ln(u^k) -> k ln(u).  normalRound accepts
+// the result only when it reads shorter, so a lone ln(a*b) is left factored
+// while ln(a*b) - ln(a) - ln(b) collapses to 0.
+Ex expandLogs(const Ex& a) {
+    if (!a) return a;
+    if (a->isFunc("ln") && a->args.size() == 1) {
+        Ex arg = expandLogs(a->args[0]);
+        if (arg->isMul()) {
+            std::vector<Ex> terms;
+            for (const auto& f : arg->args) terms.push_back(expandLogs(Fn("ln", {f})));
+            return Add(terms);
+        }
+        if (arg->isPow() && arg->args.size() == 2 && arg->args[1]->isNum()) {
+            const Ex k = arg->args[1];
+            Ex base = expandLogs(arg->args[0]);
+            return Mul(k, expandLogs(Fn("ln", {base})));
+        }
+        return Fn("ln", {arg});
+    }
+    if (a->isAdd()) {
+        std::vector<Ex> v;
+        for (const auto& t : a->args) v.push_back(expandLogs(t));
+        return Add(v);
+    }
+    if (a->isMul()) {
+        std::vector<Ex> v;
+        for (const auto& t : a->args) v.push_back(expandLogs(t));
+        return Mul(v);
+    }
+    if (a->isPow()) return Pow(expandLogs(a->args[0]), expandLogs(a->args[1]));
+    if (a->isFunc()) {
+        std::vector<Ex> v;
+        for (const auto& t : a->args) v.push_back(expandLogs(t));
+        return Fn(a->name, v);
+    }
+    return a;
+}
+
 // ---------------------------------------------------------------- driver
 
 // A negative leading coefficient in the denominator reads better as a minus in
@@ -733,6 +1103,8 @@ bool monomialForm(const Ex& t, std::map<std::string, Rational>& exps) {
 // (a denominator or an exponent).
 Ex presentPolynomial(const Ex& a) {
     if (!a) return a;
+    // Complex numbers keep the canonical a + b*i order handled by Add.
+    if (containsImagUnit(a)) return a;
     // Expanding a large product just to inspect it is not worth it.
     if (nodeCount(a) > 400) return a;
     Ex e;
@@ -874,6 +1246,17 @@ static Ex distributeNegatedSum(const Ex& a) {
     return Add(terms);
 }
 
+// True when the expression mentions any symbol that is not a mathematical
+// constant.  Constant complex expressions such as exp(i*pi/3) may be written
+// in rectangular form even when that costs a few extra nodes.
+bool hasFreeSymbol(const Ex& a) {
+    if (!a) return false;
+    if (a->isSym()) return !(a->name == "i" || a->name == "pi" || a->name == "e");
+    for (const auto& arg : a->args)
+        if (hasFreeSymbol(arg)) return true;
+    return false;
+}
+
 // One normalisation round.  Anything that comes out harder to read than it
 // went in is discarded, so this can only ever improve the expression.
 Ex normalRound(const Ex& a) {
@@ -991,6 +1374,12 @@ Ex normalRound(const Ex& a) {
         }
         consider(expLogRules(best));
         consider(applyLogQuotients(best));
+        {
+            Ex sc = simplifyComplex(best);
+            if (sc && !equals(sc, best) &&
+                (readability(sc) <= readability(best) || !hasFreeSymbol(sc)))
+                best = sc;
+        }
         consider(expand(best));
         consider(factorCommonTerm(best));
     } catch (...) {
@@ -998,7 +1387,141 @@ Ex normalRound(const Ex& a) {
     return best;
 }
 
+// Split z into real and imaginary parts.  Supports numbers, symbols, sums,
+// products, integer powers (including negative ones via rationalisation) and
+// the exponential/trigonometric functions on a complex argument.
+bool splitRealImagImpl(const Ex& z, Ex& reOut, Ex& imOut) {
+    if (!z) return false;
+    if (!containsImagUnit(z)) {
+        reOut = z;
+        imOut = Num(0);
+        return true;
+    }
+    if (z->isSym("i")) {
+        reOut = Num(0);
+        imOut = Num(1);
+        return true;
+    }
+    if (z->isAdd()) {
+        Ex re = Num(0), im = Num(0);
+        for (const auto& t : z->args) {
+            Ex a, b;
+            if (!splitRealImagImpl(t, a, b)) return false;
+            re = Add(re, a);
+            im = Add(im, b);
+        }
+        reOut = simplify(re);
+        imOut = simplify(im);
+        return true;
+    }
+    if (z->isMul()) {
+        Ex re = Num(1), im = Num(0);
+        for (const auto& f : z->args) {
+            Ex a, b;
+            if (!splitRealImagImpl(f, a, b)) return false;
+            Ex nr = simplify(Add(Mul(re, a), Mul(Num(-1), Mul(im, b))));
+            Ex ni = simplify(Add(Mul(re, b), Mul(im, a)));
+            re = nr;
+            im = ni;
+        }
+        reOut = re;
+        imOut = im;
+        return true;
+    }
+    if (z->isPow()) {
+        const Ex& e = z->args[1];
+        if (!e->isNum() || !e->num.isInt()) return false;
+        long long n = e->num.n;
+        Ex a, b;
+        if (!splitRealImagImpl(z->args[0], a, b)) return false;
+        if (n < 0) {
+            Ex denom = simplify(Add(Mul(a, a), Mul(b, b)));
+            Ex inv = simplify(Pow(denom, Num(-1)));
+            Ex ia = simplify(Mul(a, inv));
+            Ex ib = simplify(Mul(Num(-1), Mul(b, inv)));
+            a = ia;
+            b = ib;
+            n = -n;
+        }
+        Ex rr = Num(1), ri = Num(0), br = simplify(a), bi = simplify(b);
+        while (n > 0) {
+            if (n & 1LL) {
+                Ex nr = simplify(Add(Mul(rr, br), Mul(Num(-1), Mul(ri, bi))));
+                Ex ni = simplify(Add(Mul(rr, bi), Mul(ri, br)));
+                rr = nr;
+                ri = ni;
+            }
+            n >>= 1;
+            if (n > 0) {
+                Ex nbr = simplify(Add(Mul(br, br), Mul(Num(-1), Mul(bi, bi))));
+                Ex nbi = simplify(Mul(Num(2), Mul(br, bi)));
+                br = nbr;
+                bi = nbi;
+            }
+        }
+        reOut = simplify(rr);
+        imOut = simplify(ri);
+        return true;
+    }
+    if (z->isFunc() && z->args.size() == 1) {
+        const std::string& name = z->name;
+        if (name == "exp") {
+            Ex a, b;
+            if (!splitRealImagImpl(z->args[0], a, b)) return false;
+            Ex bs = simplify(b);
+            if (bs->isZero()) {
+                reOut = simplify(Fn("exp", {simplify(a)}));
+                imOut = Num(0);
+                return true;
+            }
+            Ex as = simplify(a);
+            Ex ea = as->isZero() ? Num(1) : Fn("exp", {as});
+            Ex cv = specialSinCosValue("cos", bs);
+            Ex sv = specialSinCosValue("sin", bs);
+            reOut = simplify(Mul(ea, cv ? cv : Fn("cos", {bs})));
+            imOut = simplify(Mul(ea, sv ? sv : Fn("sin", {bs})));
+            return true;
+        }
+        if (name == "sin" || name == "cos" || name == "sinh" || name == "cosh") {
+            Ex a, b;
+            if (!splitRealImagImpl(z->args[0], a, b)) return false;
+            Ex as = simplify(a), bs = simplify(b);
+            if (bs->isZero()) {
+                reOut = simplify(Fn(name, {as}));
+                imOut = Num(0);
+                return true;
+            }
+            if (name == "sin") {
+                reOut = simplify(Mul(Fn("sin", {as}), Fn("cosh", {bs})));
+                imOut = simplify(Mul(Fn("cos", {as}), Fn("sinh", {bs})));
+            } else if (name == "cos") {
+                reOut = simplify(Mul(Fn("cos", {as}), Fn("cosh", {bs})));
+                imOut = simplify(Mul(Num(-1), Mul(Fn("sin", {as}), Fn("sinh", {bs}))));
+            } else if (name == "sinh") {
+                reOut = simplify(Mul(Fn("sinh", {as}), Fn("cos", {bs})));
+                imOut = simplify(Mul(Fn("cosh", {as}), Fn("sin", {bs})));
+            } else {
+                reOut = simplify(Mul(Fn("cosh", {as}), Fn("cos", {bs})));
+                imOut = simplify(Mul(Fn("sinh", {as}), Fn("sin", {bs})));
+            }
+            return true;
+        }
+        if (name == "conj" || name == "re" || name == "im" || name == "abs" ||
+            name == "arg") {
+            Ex f = simplifyComplexFunc(z);
+            if (!equals(f, z)) return splitRealImagImpl(f, reOut, imOut);
+        }
+    }
+    return false;
+}
+
 } // namespace
+
+bool splitRealImag(const Ex& z, Ex& reOut, Ex& imOut) {
+    return splitRealImagImpl(z, reOut, imOut);
+}
+
+Ex expandLogIdentities(const Ex& a) { return expandLogs(a); }
 
 Ex simplifyStrong(const Ex& a) {
     if (!a) return a;
@@ -1020,7 +1543,12 @@ Ex simplifyStrong(const Ex& a) {
     for (int round = 0; round < 8; ++round) {
         Ex next = normalRound(cur);
         if (equals(next, cur)) break;
-        if (readability(next) > readability(cur)) break;
+        // Constant complex reinterpretation (Euler, log of a negative number,
+        // de Moivre) is semantic even when its rectangular form is longer.
+        const bool constantComplex =
+            containsImagUnit(next) && !hasFreeSymbol(next);
+        if (readability(next) > readability(cur) && !constantComplex)
+            break;
         cur = next;
     }
     try {

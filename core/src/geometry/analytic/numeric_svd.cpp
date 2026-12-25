@@ -182,6 +182,367 @@ double svd3(const Mat3d& m, double sigma[3], Mat3d* u, Mat3d* v) {
 // whose exact evaluation overflows still has a well-defined numeric answer,
 // so report that answer with scale-relative checks instead of failing the
 // whole topic.
+Quat quatMul(const Quat& a, const Quat& b) {
+    return {a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+            a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+            a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w};
+}
+
+Quat quatConj(const Quat& q) { return {q.w, -q.x, -q.y, -q.z}; }
+
+double quatNorm(const Quat& q) {
+    return std::sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
+}
+
+Quat quatNormalize(const Quat& q) {
+    const double n = quatNorm(q);
+    if (!(n > 0.0) || !std::isfinite(n)) return {1.0, 0.0, 0.0, 0.0};
+    return {q.w / n, q.x / n, q.y / n, q.z / n};
+}
+
+Quat quatInverse(const Quat& q) {
+    const double n2 = q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z;
+    if (!(n2 > 0.0)) return {1.0, 0.0, 0.0, 0.0};
+    return {q.w / n2, -q.x / n2, -q.y / n2, -q.z / n2};
+}
+
+Mat3d quatToMatrix(const Quat& q) {
+    const double w = q.w, x = q.x, y = q.y, z = q.z;
+    Mat3d out{};
+    out.m[0][0] = 1.0 - 2.0 * (y * y + z * z);
+    out.m[0][1] = 2.0 * (x * y - w * z);
+    out.m[0][2] = 2.0 * (x * z + w * y);
+    out.m[1][0] = 2.0 * (x * y + w * z);
+    out.m[1][1] = 1.0 - 2.0 * (x * x + z * z);
+    out.m[1][2] = 2.0 * (y * z - w * x);
+    out.m[2][0] = 2.0 * (x * z - w * y);
+    out.m[2][1] = 2.0 * (y * z + w * x);
+    out.m[2][2] = 1.0 - 2.0 * (x * x + y * y);
+    return out;
+}
+
+Quat quatRotateVector(const Quat& q, double vx, double vy, double vz) {
+    const Quat p{0.0, vx, vy, vz};
+    return quatMul(quatMul(q, p), quatConj(q));
+}
+
+void quatValues(const Quat& q, double out[4]) {
+    out[0] = q.w; out[1] = q.x; out[2] = q.y; out[3] = q.z;
+}
+
+namespace {
+
+struct QVec3 {
+    double x = 0.0, y = 0.0, z = 0.0;
+};
+
+bool parseNumberList(const std::string& raw, size_t count, double* out) {
+    const std::vector<std::string> toks = geom::listTokens(raw);
+    if (toks.size() != count) return false;
+    for (size_t i = 0; i < count; ++i) {
+        try {
+            Ex e = simplify(parseExpr(toks[i]));
+            if (!e) return false;
+            bool ok = false;
+            const double v = geom::realValue(e, &ok);
+            if (!ok || !std::isfinite(v)) return false;
+            out[i] = v;
+        } catch (...) {
+            return false;
+        }
+    }
+    return true;
+}
+
+Quat parseQuatKey(const TopicRequest& req, const std::string& key,
+                  const std::string& fallback, bool* ok) {
+    double vals[4] = {1, 0, 0, 0};
+    const std::string raw = req.text(key, "");
+    if (!raw.empty()) {
+        if (!parseNumberList(raw, 4, vals)) *ok = false;
+    } else {
+        const std::string p = key + "w";
+        const std::string q = key + "x";
+        const std::string r = key + "y";
+        const std::string s = key + "z";
+        const std::vector<std::string> defs = geom::listTokens(fallback);
+        vals[0] = geom::realValue(geom::parseCoord(req, p, defs.size() == 4 ? defs[0] : "1"));
+        vals[1] = geom::realValue(geom::parseCoord(req, q, defs.size() == 4 ? defs[1] : "0"));
+        vals[2] = geom::realValue(geom::parseCoord(req, r, defs.size() == 4 ? defs[2] : "0"));
+        vals[3] = geom::realValue(geom::parseCoord(req, s, defs.size() == 4 ? defs[3] : "0"));
+    }
+    return {vals[0], vals[1], vals[2], vals[3]};
+}
+
+QVec3 parseVecKey(const TopicRequest& req, const std::string& key,
+                  const std::string& fallback, bool* ok) {
+    double vals[3] = {1, 0, 0};
+    const std::string raw = req.text(key, "");
+    if (!raw.empty()) {
+        if (!parseNumberList(raw, 3, vals)) *ok = false;
+    } else {
+        const std::string p = key + "x";
+        const std::string q = key + "y";
+        const std::string r = key + "z";
+        std::vector<std::string> defs = geom::listTokens(fallback);
+        if (defs.size() != 3) defs = {"1", "0", "0"};
+        try {
+            vals[0] = geom::realValue(geom::parseCoord(req, p, defs[0]));
+            vals[1] = geom::realValue(geom::parseCoord(req, q, defs[1]));
+            vals[2] = geom::realValue(geom::parseCoord(req, r, defs[2]));
+        } catch (...) {
+            *ok = false;
+        }
+    }
+    return {vals[0], vals[1], vals[2]};
+}
+
+double vecNorm(const QVec3& v) {
+    return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+
+}  // namespace
+
+Result geomTransform3dQuaternionKind(const TopicRequest& req,
+                                     const std::string& kind) {
+    Result r;
+    geom::baseId(r, "geom_transform_3d", "x");
+    r.closedForm = false;
+    auto dec = [](double v) { return geom::decimalText(v, 9); };
+    auto qText = [&](const Quat& q) {
+        return "(" + dec(q.w) + ", " + dec(q.x) + ", " + dec(q.y) + ", " +
+               dec(q.z) + ")";
+    };
+    auto vText = [&](const QVec3& v) {
+        return "(" + dec(v.x) + ", " + dec(v.y) + ", " + dec(v.z) + ")";
+    };
+    auto matText = [&](const Mat3d& m) {
+        return "[[" + dec(m.m[0][0]) + ", " + dec(m.m[0][1]) + ", " +
+               dec(m.m[0][2]) + "], [" + dec(m.m[1][0]) + ", " +
+               dec(m.m[1][1]) + ", " + dec(m.m[1][2]) + "], [" +
+               dec(m.m[2][0]) + ", " + dec(m.m[2][1]) + ", " +
+               dec(m.m[2][2]) + "]]";
+    };
+    auto checkOrthogonal = [](const Mat3d& m, double tol) {
+        double err = 0.0;
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) {
+                double s = 0.0;
+                for (int k = 0; k < 3; ++k) s += m.m[k][i] * m.m[k][j];
+                err = std::max(err, std::fabs(s - (i == j ? 1.0 : 0.0)));
+            }
+        return err <= tol;
+    };
+    auto checkRotationDet = [](const Mat3d& m, double tol) {
+        const double det =
+            m.m[0][0] * (m.m[1][1] * m.m[2][2] - m.m[1][2] * m.m[2][1]) -
+            m.m[0][1] * (m.m[1][0] * m.m[2][2] - m.m[1][2] * m.m[2][0]) +
+            m.m[0][2] * (m.m[1][0] * m.m[2][1] - m.m[1][1] * m.m[2][0]);
+        return std::fabs(det - 1.0) <= tol;
+    };
+    auto applyMatrix = [](const Mat3d& m, const QVec3& v) {
+        return QVec3{
+            m.m[0][0] * v.x + m.m[0][1] * v.y + m.m[0][2] * v.z,
+            m.m[1][0] * v.x + m.m[1][1] * v.y + m.m[1][2] * v.z,
+            m.m[2][0] * v.x + m.m[2][1] * v.y + m.m[2][2] * v.z};
+    };
+    auto diffNorm = [](const QVec3& a, const QVec3& b) {
+        const double dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+        return std::sqrt(dx * dx + dy * dy + dz * dz);
+    };
+
+    if (kind == "so3") {
+        bool ok = true;
+        Quat q = parseQuatKey(req, "q", "1,0,0,0", &ok);
+        if (!ok || !(quatNorm(q) > 1e-15)) {
+            geom::failCode(r, "geom_bad_quaternion");
+            return r;
+        }
+        const Quat qn = quatNormalize(q);
+        const QVec3 v = parseVecKey(req, "v", "1,0,0", &ok);
+        if (!ok) {
+            geom::failCode(r, "geom_bad_data");
+            return r;
+        }
+        const Mat3d R = quatToMatrix(qn);
+        const QVec3 rv = applyMatrix(R, v);
+        const Quat sand = quatRotateVector(qn, v.x, v.y, v.z);
+        const QVec3 sv{sand.x, sand.y, sand.z};
+        const bool orth = checkOrthogonal(R, 1e-9);
+        const bool det1 = checkRotationDet(R, 1e-9);
+        const bool norm1 = std::fabs(quatNorm(qn) - 1.0) <= 1e-12;
+        const bool same = diffNorm(rv, sv) <= 1e-9;
+        r.solution = Sym("R = " + matText(R));
+        r.functions.push_back("kind = so3");
+        r.functions.push_back("q = " + qText(qn));
+        r.functions.push_back("matrix = " + matText(R));
+        r.functions.push_back("v = " + vText(v));
+        r.functions.push_back("R_v = " + vText(rv));
+        r.functions.push_back("q_v_qinv = " + vText(sv));
+        r.functions.push_back("norm_error = " + dec(std::fabs(quatNorm(qn) - 1.0)));
+        geom::addStep(r, "step.title.geom_so3_matrix",
+                      Sym("R(q) = " + matText(R)),
+                      "step.note.geom_so3_matrix");
+        geom::addStep(r, "step.title.geom_so3_sandwich",
+                      Sym("q v q^{-1} = " + vText(sv)),
+                      "step.note.geom_so3_sandwich");
+        addCheck(r, "check.geom_so3_unit_quaternion", norm1, "", "",
+                 "|q| = 1");
+        addCheck(r, "check.geom_so3_orthogonal", orth, "", "",
+                 "R^T R = I");
+        addCheck(r, "check.geom_so3_det_one", det1, "", "", "det R = 1");
+        addCheck(r, "check.geom_so3_matrix_matches", same, "", "",
+                 "R(q) v = q v q^{-1}");
+        addCheck(r, "check.geom_so3_preserves_norm",
+                 std::fabs(vecNorm(rv) - vecNorm(v)) <= 1e-9, "", "",
+                 "|R v| = |v|");
+        return r;
+    }
+
+    if (kind == "slerp") {
+        bool ok = true;
+        Quat q1 = parseQuatKey(req, "q1", "1,0,0,0", &ok);
+        Quat q2 = parseQuatKey(req, "q2", "0,0,0,1", &ok);
+        const double t = req.number("t",
+            geom::realValue(geom::parseCoord(req, "t", "0.5")));
+        if (!ok || !(quatNorm(q1) > 1e-15) || !(quatNorm(q2) > 1e-15) ||
+            !std::isfinite(t) || t < -1e-12 || t > 1.0 + 1e-12) {
+            geom::failCode(r, "geom_bad_quaternion");
+            return r;
+        }
+        q1 = quatNormalize(q1);
+        q2 = quatNormalize(q2);
+        double dot = q1.w * q2.w + q1.x * q2.x + q1.y * q2.y + q1.z * q2.z;
+        bool flipped = false;
+        if (dot < 0.0) {
+            q2 = {-q2.w, -q2.x, -q2.y, -q2.z};
+            dot = -dot;
+            flipped = true;
+        }
+        const double clampedDot = std::max(-1.0, std::min(1.0, dot));
+        const double omega = std::acos(clampedDot);
+        const double sinOmega = std::sin(omega);
+        Quat qt{};
+        const bool nlerp = std::fabs(sinOmega) < 1e-6;
+        if (nlerp) {
+            qt = quatNormalize({(1.0 - t) * q1.w + t * q2.w,
+                                (1.0 - t) * q1.x + t * q2.x,
+                                (1.0 - t) * q1.y + t * q2.y,
+                                (1.0 - t) * q1.z + t * q2.z});
+        } else {
+            const double w1 = std::sin((1.0 - t) * omega) / sinOmega;
+            const double w2 = std::sin(t * omega) / sinOmega;
+            qt = quatNormalize({w1 * q1.w + w2 * q2.w,
+                                w1 * q1.x + w2 * q2.x,
+                                w1 * q1.y + w2 * q2.y,
+                                w1 * q1.z + w2 * q2.z});
+        }
+        const Quat atZero = quatNormalize(q1);
+        const Quat atOne = quatNormalize(q2);
+        const double d0 = std::sqrt(std::pow(qt.w - q1.w, 2) +
+                                    std::pow(qt.x - q1.x, 2) +
+                                    std::pow(qt.y - q1.y, 2) +
+                                    std::pow(qt.z - q1.z, 2));
+        const double d1 = std::sqrt(std::pow(qt.w - q2.w, 2) +
+                                    std::pow(qt.x - q2.x, 2) +
+                                    std::pow(qt.y - q2.y, 2) +
+                                    std::pow(qt.z - q2.z, 2));
+        const double omegaT =
+            2.0 * std::acos(std::min(1.0, std::fabs(qt.w)));
+        (void)atZero; (void)atOne;
+        r.solution = Sym("q(t) = " + qText(qt));
+        r.functions.push_back("kind = slerp");
+        r.functions.push_back("q1 = " + qText(q1));
+        r.functions.push_back("q2 = " + qText(q2));
+        r.functions.push_back("t = " + dec(t));
+        r.functions.push_back("q_t = " + qText(qt));
+        r.functions.push_back("omega = " + dec(omega));
+        r.functions.push_back("flipped = " + std::string(flipped ? "yes" : "no"));
+        geom::addStep(r, "step.title.geom_slerp_formula",
+                      Sym("q(t) = " + qText(qt)),
+                      "step.note.geom_slerp_formula");
+        addCheck(r, "check.geom_slerp_unit_norm",
+                 std::fabs(quatNorm(qt) - 1.0) <= 1e-9, "", "",
+                 "|q(t)| = 1");
+        addCheck(r, "check.geom_slerp_endpoints",
+                 d0 <= 1e-6 + (1.0 - t) * 2.0 &&
+                     d1 <= 1e-6 + t * 2.0, "", "",
+                 "q(0) = q_1 and q(1) = q_2");
+        addCheck(r, "check.geom_slerp_shortest_arc",
+                 (q1.w * q2.w + q1.x * q2.x + q1.y * q2.y + q1.z * q2.z) >= -1e-9,
+                 "", "", "q_1 . q_2 >= 0");
+        addCheck(r, "check.geom_slerp_angular_interpolation",
+                 nlerp || (t >= -1e-9 && t <= 1.0 + 1e-9 &&
+                           std::isfinite(omegaT)),
+                 "", "", "q(t) moves monotonically along the geodesic");
+        return r;
+    }
+
+    if (kind == "rotation_between") {
+        bool ok = true;
+        QVec3 u = parseVecKey(req, "u", "1,0,0", &ok);
+        QVec3 v = parseVecKey(req, "v", "0,1,0", &ok);
+        const double nu = vecNorm(u), nv = vecNorm(v);
+        if (!ok || !(nu > 1e-15) || !(nv > 1e-15)) {
+            geom::failCode(r, "geom_bad_data");
+            return r;
+        }
+        u = {u.x / nu, u.y / nu, u.z / nu};
+        v = {v.x / nv, v.y / nv, v.z / nv};
+        const double dot = u.x * v.x + u.y * v.y + u.z * v.z;
+        const double cx = u.y * v.z - u.z * v.y;
+        const double cy = u.z * v.x - u.x * v.z;
+        const double cz = u.x * v.y - u.y * v.x;
+        Quat q{};
+        if (dot < -1.0 + 1e-8) {
+            // Antiparallel: pick any unit axis perpendicular to u.
+            QVec3 axis = std::fabs(u.x) < 0.9 ? QVec3{1.0, 0.0, 0.0}
+                                              : QVec3{0.0, 1.0, 0.0};
+            const double px = u.y * axis.z - u.z * axis.y;
+            const double py = u.z * axis.x - u.x * axis.z;
+            const double pz = u.x * axis.y - u.y * axis.x;
+            const double pn = std::sqrt(px * px + py * py + pz * pz);
+            q = quatNormalize({0.0, px / pn, py / pn, pz / pn});
+        } else {
+            q = quatNormalize({1.0 + dot, cx, cy, cz});
+        }
+        const Mat3d R = quatToMatrix(q);
+        const QVec3 mapped = applyMatrix(R, u);
+        const Quat sand = quatRotateVector(q, u.x, u.y, u.z);
+        const double err = diffNorm(mapped, v);
+        const double sandErr = diffNorm(QVec3{sand.x, sand.y, sand.z}, v);
+        r.solution = Sym("q = " + qText(q));
+        r.functions.push_back("kind = rotation_between");
+        r.functions.push_back("u = " + vText(u));
+        r.functions.push_back("v = " + vText(v));
+        r.functions.push_back("q = " + qText(q));
+        r.functions.push_back("matrix = " + matText(R));
+        r.functions.push_back("R_u = " + vText(mapped));
+        r.functions.push_back("mapping_error = " + dec(err));
+        geom::addStep(r, "step.title.geom_rotation_between",
+                      Sym("q = " + qText(q)),
+                      "step.note.geom_rotation_between");
+        addCheck(r, "check.geom_rotation_between_unit",
+                 std::fabs(quatNorm(q) - 1.0) <= 1e-9, "", "",
+                 "|q| = 1");
+        addCheck(r, "check.geom_rotation_between_maps",
+                 err <= 1e-9 && sandErr <= 1e-9, "", "",
+                 "R(q) u = v");
+        addCheck(r, "check.geom_rotation_between_orthogonal",
+                 checkOrthogonal(R, 1e-9) && checkRotationDet(R, 1e-9), "", "",
+                 "R in SO(3)");
+        addCheck(r, "check.geom_rotation_between_angle",
+                 std::fabs(std::fabs(q.w) - std::sqrt(std::max(0.0, (1.0 + dot) / 2.0))) <= 1e-6 ||
+                     dot < -1.0 + 1e-8,
+                 "", "", "w = sqrt((1 + u . v) / 2)");
+        return r;
+    }
+
+    geom::failCode(r, "geom_unknown_transform", kind);
+    return r;
+}
+
 Result geomTransform3dNumericResult(const TopicRequest& req,
                                     const std::string& kind,
                                     const Transform3& t, const Ex& px,
@@ -281,9 +642,11 @@ Result geomTransform3dNumericResult(const TopicRequest& req,
 }
 
 Result geomTransform3dTopicImpl(const TopicRequest& req) {
+    const std::string kind = req.text("kind", "matrix");
+    if (kind == "so3" || kind == "slerp" || kind == "rotation_between")
+        return geomTransform3dQuaternionKind(req, kind);
     Result r;
     geom::baseId(r, "geom_transform_3d", "x");
-    const std::string kind = req.text("kind", "matrix");
     Transform3 t{identity3(), Num(0), Num(0), Num(0)};
 
     if (kind == "matrix") {

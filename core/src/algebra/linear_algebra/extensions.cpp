@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "algebra/linear_algebra/internal.hpp"
+#include "algebra/linear_algebra/advanced_linear.hpp"
+#include "algebra/linear_algebra/advanced_linear_detail.hpp"
 
 #include <charconv>
 
@@ -186,12 +188,102 @@ Result linalgGraph(const TopicRequest& req) {
     for (size_t i = 0; i < cycles.size(); ++i)
         r.functions.push_back("cycle_" + std::to_string(i + 1) + " = " +
                               vectorText(cycles[i]));
+
+    const std::string lapFlag = trimText(req.text("laplacian", ""));
+    if (!lapFlag.empty() && lapFlag != "0" && lapFlag != "false") {
+        const SMat L = multiplyMatrices(transposeMatrix(B), B);
+        addStep(r, "step.title.build_structured_matrix",
+                Sym("L = B^T B = " + matText(L)));
+        const std::vector<Ex> ones((size_t)n, Num(1));
+        const std::vector<Ex> rowSums = multiplyMatrixVector(L, ones);
+        bool rowSumOk = true;
+        for (const auto& e : rowSums)
+            if (!zeroEx(e)) rowSumOk = false;
+        addCheck(r, "check.laplacian_row_sums_are_zero", rowSumOk, "", "",
+                 "L 1 = 0");
+
+        std::vector<std::vector<double>> Ld(
+            (size_t)n, std::vector<double>((size_t)n, 0.0));
+        bool numericOk = true;
+        double lscale = 0.0;
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j) {
+                bool ok = false;
+                const double value = evalReal(L[i][j], {}, &ok);
+                if (!ok || !std::isfinite(value)) numericOk = false;
+                Ld[i][j] = value;
+                lscale = std::max(lscale, std::fabs(value));
+            }
+        std::vector<double> evals;
+        std::vector<std::vector<double>> evecs;
+        const bool eigOk = numericOk && jacobiEigen(Ld, evals, evecs);
+        double minEv = 0.0;
+        double prodNonzero = 1.0;
+        if (eigOk) {
+            minEv = evals.empty() ? 0.0 : evals[0];
+            for (const double ev : evals)
+                minEv = std::min(minEv, ev);
+            for (const double ev : evals)
+                if (std::fabs(ev) > 1e-9 * std::max(1.0, lscale))
+                    prodNonzero *= ev;
+        }
+        addCheck(r, "check.laplacian_is_positive_semidefinite",
+                 eigOk && minEv >= -1e-8 * std::max(1.0, lscale), "", "",
+                 "min eigenvalue = " + numStr(minEv, 6));
+
+        SMat minor((size_t)(n - 1),
+                   std::vector<Ex>((size_t)(n - 1), Num(0)));
+        for (int i = 1; i < n; ++i)
+            for (int j = 1; j < n; ++j) minor[i - 1][j - 1] = L[i][j];
+        const Determinant cof = determinantByElimination(minor);
+        const Ex treeCount = tidy(cof.value);
+        bool cofactorOk = eigOk && std::isfinite(prodNonzero);
+        if (cofactorOk) {
+            bool ok = false;
+            const double cofNum = evalReal(treeCount, {}, &ok);
+            const double expectedTrees = prodNonzero / static_cast<double>(n);
+            cofactorOk = ok && std::isfinite(cofNum) &&
+                         std::fabs(cofNum - expectedTrees) <=
+                             1e-6 * std::max({1.0, std::fabs(cofNum),
+                                              std::fabs(expectedTrees)});
+        }
+        addCheck(r, "check.matrix_tree_cofactor_matches_spanning_trees",
+                 cofactorOk, "", "",
+                 "cofactor = " + plain(treeCount));
+        r.functions.push_back("L = " + matText(L));
+        r.functions.push_back("spanning_trees = " + plain(treeCount));
+        r.solution = Sym("components = " + std::to_string(components) +
+                         ",   rank(B) = " + std::to_string(rank) +
+                         ",   cycle dimension = " +
+                         std::to_string((int)edges.size() - rank) +
+                         ",   L = " + matText(L) +
+                         ",   spanning trees = " + plain(treeCount));
+    }
     return r;
 }
 
 // ---------------------------------------------------------------- DFT
 void fftRec(std::vector<std::complex<double>>& a, bool invert) {
     const int n = (int)a.size();
+    if (n <= 1) return;
+    if ((n & (n - 1)) != 0) {
+        const double pi = std::acos(-1.0);
+        const double sign = invert ? 1.0 : -1.0;
+        std::vector<std::complex<double>> out(
+            n, std::complex<double>(0.0, 0.0));
+        for (int k = 0; k < n; ++k) {
+            std::complex<double> sum(0.0, 0.0);
+            for (int j = 0; j < n; ++j) {
+                const double ang =
+                    sign * 2.0 * pi * static_cast<double>(k) *
+                    static_cast<double>(j) / static_cast<double>(n);
+                sum += a[j] * std::complex<double>(std::cos(ang), std::sin(ang));
+            }
+            out[k] = invert ? sum / static_cast<double>(n) : sum;
+        }
+        a.swap(out);
+        return;
+    }
     for (int i = 1, j = 0; i < n; ++i) {
         int bit = n >> 1;
         for (; j & bit; bit >>= 1) j ^= bit;
@@ -366,9 +458,99 @@ Result linalgSimilarity(const TopicRequest& req) {
 Result linalgMatrixExp(const TopicRequest& req) {
     Result r;
     baseId(r, "linalg_matrix_exp", "t");
+    const std::string rawMatrix =
+        req.matrixText("matrix", "0, 1; -1, 0");
+    // A complex-valued numeric matrix is handled by the dense complex
+    // exponential; the symbolic real route below is kept unchanged for the
+    // exact e^{At} cases.
+    linalg_adv::CMat complexA;
+    std::string complexCode;
+    bool complexInput = false;
+    if (linalg_adv::parseComplexMatrix(rawMatrix, complexA, complexCode, 80)) {
+        for (const auto& row : complexA) {
+            for (const linalg_adv::C& z : row) {
+                if (std::fabs(z.imag()) >
+                    1e-12 * std::max(1.0, std::abs(z))) {
+                    complexInput = true;
+                    break;
+                }
+            }
+            if (complexInput) break;
+        }
+    }
+    if (complexInput) {
+        const int n = (int)complexA.size();
+        if (n == 0 || (int)complexA.front().size() != n) {
+            failCode(r, "linalg_not_square");
+            return r;
+        }
+        for (const auto& row : complexA) {
+            if ((int)row.size() != n) {
+                failCode(r, "linalg_ragged_matrix");
+                return r;
+            }
+        }
+        const double scale =
+            std::max(1e-300, linalg_adv::maxAbs(complexA));
+        addStep(r, "step.title.write_the_matrix",
+                Sym("A = " +
+                    linalg_adv::complexMatrixText(complexA, 6, scale)));
+        linalg_adv::CMat E;
+        std::string ecode;
+        if (!linalg_adv::detail::matrixExp(complexA, E, &ecode)) {
+            failCode(r, ecode.empty() ? "linalg_matrix_exp_overflow" : ecode);
+            return r;
+        }
+        linalg_adv::CMat negA = complexA;
+        for (auto& row : negA)
+            for (linalg_adv::C& z : row) z = -z;
+        linalg_adv::CMat Eneg;
+        if (!linalg_adv::detail::matrixExp(negA, Eneg, &ecode)) {
+            failCode(r, ecode.empty() ? "linalg_matrix_exp_overflow" : ecode);
+            return r;
+        }
+        const linalg_adv::CMat I =
+            linalg_adv::detail::identityC(n);
+        const linalg_adv::CMat group =
+            linalg_adv::multiplyC(E, Eneg);
+        const double groupRes =
+            linalg_adv::frobeniusNorm(
+                linalg_adv::subtractC(group, I)) /
+            std::max({1e-300, linalg_adv::frobeniusNorm(E),
+                      linalg_adv::frobeniusNorm(Eneg),
+                      linalg_adv::frobeniusNorm(group)});
+        addStep(r, "step.title.exponentiate_the_diagonal",
+                Sym("e^{A} = " +
+                    linalg_adv::complexMatrixText(E, 8, scale)),
+                "step.note.the_exponential_of_a_complex_matrix");
+        addCheck(r, "check.matrix_exponential_inverse_holds",
+                 groupRes <= 1e-7, "", "",
+                 "||exp(A) exp(-A) - I|| / scale = " +
+                     numStr(groupRes, 6));
+        const linalg_adv::CMat iA =
+            linalg_adv::detail::scaleC(complexA, linalg_adv::C(0.0, 1.0));
+        if (linalg_adv::isHermitian(iA)) {
+            const double unitaryRes =
+                linalg_adv::frobeniusNorm(linalg_adv::subtractC(
+                    linalg_adv::multiplyC(linalg_adv::adjoint(E), E), I)) /
+                std::max({1e-300, linalg_adv::frobeniusNorm(E) *
+                                      linalg_adv::frobeniusNorm(E)});
+            addCheck(r, "check.complex_exponential_is_unitary",
+                     unitaryRes <= 1e-7, "", "",
+                     "||exp(A)^H exp(A) - I|| = " +
+                         numStr(unitaryRes, 6));
+        }
+        const std::string expText =
+            "e^{A} = " + linalg_adv::complexMatrixText(E, 8, scale);
+        r.functions.push_back(expText);
+        r.functions.push_back("||exp(A) exp(-A) - I|| / scale = " +
+                              numStr(groupRes, 6));
+        r.solution = Sym(expText + ",   residual = " + numStr(groupRes, 6));
+        return r;
+    }
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "0, 1; -1, 0"), A, code, 8)) {
+    if (!parseMatrixText(rawMatrix, A, code, 8)) {
         failCode(r, code);
         return r;
     }

@@ -113,7 +113,10 @@ Result solveTopic(const TopicRequest& req) {
         if (t == "ode_event") return numericOdeTopic(req, en);
         if (t == "numeric_ode_system" || t == "ode_numeric_system")
             return numericOdeSystemTopic(req, en);
+        if (t == "ode_complex" || t == "complex_ode")
+            return numericOdeComplexTopic(req, en);
         if (t == "ode_dae") return numericDaeTopic(req, en);
+        if (t == "ode_dde") return ddeTopic(req, en);
         if (t == "multistep") return multistep(req, en);
         if (t == "error_convergence") return errorConvergence(req, en);
         if (t == "linear_system") return linearSystem(req, en);
@@ -180,6 +183,18 @@ Result solveTopic(const TopicRequest& req) {
         if (t == "linalg_regularization") return linalgRegularizationTopic(req);
         if (t == "linalg_matrix_equations") return linalgMatrixEquationsTopic(req);
         if (t == "linalg_matrix_functions") return linalgMatrixFunctionsTopic(req);
+        if (t == "linalg_tensor_ops") return linalgTensorOpsTopic(req);
+        if (t == "linalg_matrix_calculus") return linalgMatrixCalculusTopic(req);
+        if (t == "linalg_gershgorin") return linalgGershgorinTopic(req);
+        if (t == "linalg_eigen_transforms") return linalgEigenTransformsTopic(req);
+        if (t == "linalg_perturbation") return linalgPerturbationTopic(req);
+        if (t == "linalg_structured") return linalgStructuredTopic(req);
+        if (t == "linalg_markov") return linalgMarkovTopic(req);
+        if (t == "linalg_orthogonal") return linalgOrthogonalTopic(req);
+        if (t == "opt_rayleigh") return optRayleighTopic(req);
+        if (t == "opt_kkt_qp") return optKktQpTopic(req);
+        if (t == "opt_convex_2d") return optConvex2dTopic(req);
+        if (t == "calc_inequality_verify") return calcInequalityVerifyTopic(req);
         if (t == "matrix_eigen") return matrixEigen(req, en);
         if (t == "phase_portrait") return phasePortrait(req, en);
         if (t == "critical_points") return criticalPoints(req, en);
@@ -304,6 +319,7 @@ Result solveTopic(const TopicRequest& req) {
         if (t == "heat_other_bc") return heatOtherBcTopic(req);
         if (t == "transcendental") return transcendentalTopic(req);
         if (t == "integration_techniques") return integrationTechniquesTopic(req);
+        if (t == "complex_analysis") return complexAnalysisTopic(req);
     } catch (const std::exception& e) {
         Result r;
         r.ok = false;

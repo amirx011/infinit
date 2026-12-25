@@ -143,6 +143,62 @@ static void testIntegrationTechniques() {
     }
 }
 
+static void testComplexAnalysis() {
+    {
+        Result r = solve("complex_analysis", {},
+                         {{"case", "cauchy_riemann"},
+                          {"u", "x^2-y^2"},
+                          {"v", "2*x*y"}});
+        expect(r.ok && r.verified && allChecksOk(r),
+               "the Cauchy-Riemann checks pass for z^2");
+        expect(r.closedForm, "the Cauchy-Riemann workbench is symbolic");
+        expect(allFunctions(r).find("f'(z) = 2*(x + i*y)") != std::string::npos,
+               "f'(z) = 2z is reported");
+    }
+    {
+        Result r = solve("complex_analysis", {},
+                         {{"case", "cauchy_riemann"}, {"f", "z^2"}});
+        expect(r.ok && r.verified && allChecksOk(r),
+               "f(z) = z^2 is split into real and imaginary parts");
+    }
+    {
+        Result r = solve("complex_analysis", {},
+                         {{"case", "harmonic"}, {"u", "x^2-y^2"}});
+        expect(r.ok && r.verified && allChecksOk(r),
+               "the Laplacian and harmonic conjugate checks pass");
+        expect(r.closedForm, "the harmonic conjugate is closed form");
+        expect(allFunctions(r).find("v = 2*x*y") != std::string::npos,
+               "the harmonic conjugate is v = 2xy");
+    }
+    {
+        Result r = solve("complex_analysis", {{"x0", 0.7}, {"y0", 0.4}},
+                         {{"case", "transcendental"}});
+        expect(r.ok && r.verified && allChecksOk(r),
+               "complex transcendental identities hold at z0");
+        expect(r.numericOnly && !r.closedForm,
+               "complex evaluations are reported as numerical");
+    }
+    {
+        Result r = solve("complex_analysis",
+                         {{"x0", 0.0}, {"y0", 0.0}, {"R", 1.0}},
+                         {{"case", "cauchy_integral"}, {"f", "exp(z)"}});
+        expect(r.ok && r.verified && allChecksOk(r),
+               "contour refinement agrees with the Cauchy integral formula");
+        expect(r.numericOnly, "the contour integral is numerical");
+    }
+    {
+        Result r = solve("complex_analysis", {{"order", 1.0}},
+                         {{"case", "residue"},
+                          {"f", "1/((z-1)*(z-2))"},
+                          {"z0", "1"}});
+        expect(r.ok && r.verified && allChecksOk(r),
+               "residue formula matches the contour integral");
+        expect(r.closedForm, "the residue is a closed symbolic value");
+        expect(allFunctions(r).find("Res(f, z0) = -1") != std::string::npos,
+               "Res(1/((z-1)(z-2)), 1) = -1");
+    }
+}
+
 static void testNumericOps() {
     {
         bool ok = false;
@@ -162,6 +218,7 @@ static void testNumericOps() {
 int main() {
     testTranscendental();
     testIntegrationTechniques();
+    testComplexAnalysis();
     testNumericOps();
     if (failures == 0) {
         std::cout << "all calculus topic tests passed\n";

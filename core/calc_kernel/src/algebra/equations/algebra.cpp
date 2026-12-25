@@ -3,6 +3,10 @@
 
 #include "algebra/equations/internal.hpp"
 
+#include "algebra/linear_algebra/advanced_linear.hpp"
+
+#include <complex>
+
 namespace calc_kernel {
 
 using namespace solveset_detail;
@@ -123,7 +127,16 @@ Ex piTimes(long long n, long long d) {
 // Principal exact angle for the values that appear in textbook equations.
 // The comparison is structural: sqrt(2)/2 and 1/sqrt(2) both square to 1/2.
 Ex specialInverse(const std::string& fname, const Ex& c) {
-    const Ex sq = ode::simplifyStrong(ode::Pow(c, ode::Num(2)));
+    Ex sq;
+    try {
+        sq = ode::simplifyStrong(ode::Pow(c, ode::Num(2)));
+    } catch (const ode::OverflowError&) {
+        // High-precision decimal coefficients cannot be squared exactly in
+        // int64; let the caller use the general inverse-function branch.
+        return nullptr;
+    } catch (const std::exception&) {
+        return nullptr;
+    }
     auto sqIs = [&](long long n, long long d) {
         return isZeroExact(ode::Add(
             sq, ode::Mul(ode::Num(-1), ode::Num(ode::Rational(n, d)))));
@@ -458,6 +471,495 @@ SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
                                   : ode::Sym("pi");
     const Ex step = ode::simplify(ode::Mul(period, invAbsSlope));
     return finishFamilies(std::move(families), step);
+}
+
+
+namespace {
+
+bool numericAffineArg(const Ex& arg, const std::string& var, double* a, double* b) {
+    if (!arg || !ode::dependsOn(arg, var)) return false;
+    try {
+        bool ok0 = false, ok1 = false, ok2 = false;
+        const double y0 = ode::evalReal(ode::substitute(arg, var, ode::Num(0)), {}, &ok0);
+        const double y1 = ode::evalReal(ode::substitute(arg, var, ode::Num(1)), {}, &ok1);
+        const double y2 = ode::evalReal(ode::substitute(arg, var, ode::Num(2)), {}, &ok2);
+        if (!ok0 || !ok1 || !ok2) return false;
+        const double slope = y1 - y0;
+        if (!std::isfinite(slope) || std::fabs(slope) < 1e-14) return false;
+        if (std::fabs((y2 - y1) - slope) > 1e-8 * (1.0 + std::fabs(slope))) return false;
+        *a = slope;
+        *b = y0;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+bool numericConstantValue(const Ex& e, const std::string& var, double* v) {
+    if (!e || ode::dependsOn(e, var)) return false;
+    const auto val = tryApprox(e);
+    if (!val || !std::isfinite(*val)) return false;
+    *v = *val;
+    return true;
+}
+
+bool matchUnaryFunctionSide(const Ex& lhs, const Ex& rhs, const std::string& var,
+                            const std::string& name, const Ex** inner,
+                            double* constant) {
+    if (lhs && lhs->isFunc(name) && lhs->args.size() == 1 &&
+        numericConstantValue(rhs, var, constant)) {
+        *inner = &lhs->args[0];
+        return true;
+    }
+    if (rhs && rhs->isFunc(name) && rhs->args.size() == 1 &&
+        numericConstantValue(lhs, var, constant)) {
+        *inner = &rhs->args[0];
+        return true;
+    }
+    return false;
+}
+
+SolveOutcome numericPrincipalOutcome(const SolveRequest& req, double root,
+                                     const std::string& rule) {
+    SolveOutcome out;
+    out.handled = true;
+    out.closed_form = true;
+    out.numeric_only = false;
+    Ex value;
+    try {
+        value = ode::Num(ode::Rational::fromDouble(root, 1000000000LL));
+    } catch (...) {
+        value = ode::Num(ode::Rational::fromDouble(root, 1000000LL));
+    }
+    (void)req;
+    out.finite_solutions.push_back(detail::plain(value));
+    out.finite_solutions_latex.push_back(detail::latex(value));
+    out.solution_set = "\\{" + detail::latex(value) + "\\}";
+    out.result_expr = detail::plain(value);
+    out.result_latex = detail::latex(value);
+    out.result_ir = *detail::irFromExpr(value);
+    out.next_actions = {"differentiate", "integrate"};
+    detail::addStep(out, "Solve the equation", out.result_latex, rule);
+    return out;
+}
+
+void emptyOutcome(SolveOutcome& out) {
+    out.handled = true;
+    out.closed_form = true;
+    out.numeric_only = false;
+    out.solution_set = "\\varnothing";
+    out.result_expr = "\\varnothing";
+    out.result_latex = "\\varnothing";
+    detail::addStep(out, "No real solution", "\\varnothing", "solveset.empty");
+}
+
+} // namespace
+
+SolveOutcome solveNumericTrigEquation(const SolveRequest& req, const Ex& lhs,
+                                      const Ex& rhs, const std::string& var) {
+    SolveOutcome out;
+    for (const std::string& name : {"sin", "cos", "tan"}) {
+        const Ex* inner = nullptr;
+        double c = 0.0;
+        if (!matchUnaryFunctionSide(lhs, rhs, var, name, &inner, &c)) continue;
+        double a = 0.0, b = 0.0;
+        if (!numericAffineArg(*inner, var, &a, &b)) continue;
+        double target = 0.0;
+        if (name == "sin") {
+            if (c > 1.0 + 1e-12 || c < -1.0 - 1e-12) {
+                emptyOutcome(out);
+                return out;
+            }
+            c = std::max(-1.0, std::min(1.0, c));
+            target = std::asin(c);
+        } else if (name == "cos") {
+            if (c > 1.0 + 1e-12 || c < -1.0 - 1e-12) {
+                emptyOutcome(out);
+                return out;
+            }
+            c = std::max(-1.0, std::min(1.0, c));
+            target = std::acos(c);
+        } else {
+            target = std::atan(c);
+        }
+        const double root = (target - b) / a;
+        if (!std::isfinite(root)) continue;
+        return numericPrincipalOutcome(req, root, "solveset.trig_numeric_principal");
+    }
+    return out;
+}
+
+SolveOutcome solveInverseTrigEquation(const SolveRequest& req, const Ex& lhs,
+                                      const Ex& rhs, const std::string& var) {
+    SolveOutcome out;
+    for (const std::string& name : {"asin", "acos", "atan"}) {
+        const Ex* inner = nullptr;
+        double c = 0.0;
+        if (!matchUnaryFunctionSide(lhs, rhs, var, name, &inner, &c)) continue;
+        double a = 0.0, b = 0.0;
+        if (!numericAffineArg(*inner, var, &a, &b)) continue;
+        double target = 0.0;
+        if (name == "asin") {
+            const double pi = 3.14159265358979323846;
+            if (c < -pi / 2.0 - 1e-12 || c > pi / 2.0 + 1e-12) {
+                emptyOutcome(out);
+                return out;
+            }
+            target = std::sin(c);
+        } else if (name == "acos") {
+            const double pi = 3.14159265358979323846;
+            if (c < -1e-12 || c > pi + 1e-12) {
+                emptyOutcome(out);
+                return out;
+            }
+            target = std::cos(c);
+        } else {
+            target = std::tan(c);
+        }
+        const double root = (target - b) / a;
+        if (!std::isfinite(root)) continue;
+        return numericPrincipalOutcome(req, root, "solveset.inverse_trig_principal");
+    }
+    return out;
+}
+
+
+// ------------------------------------------------------- complex polynomials
+
+namespace {
+
+bool hasImagUnit(const Ex& e) {
+    if (!e) return false;
+    if (e->isSym("i")) return true;
+    for (const auto& a : e->args)
+        if (hasImagUnit(a)) return true;
+    return false;
+}
+
+Ex makeRationalEx(const Rational& r) { return ode::Num(r); }
+
+Ex complexRect(const Ex& re, const Ex& im) {
+    Ex rr = ode::simplifyStrong(re);
+    Ex ii = ode::simplifyStrong(im);
+    if (!rr || !ii) return nullptr;
+    if (ii->isZero()) return rr;
+    return ode::simplifyStrong(ode::Add(rr, ode::Mul(ode::Sym("i"), ii)));
+}
+
+std::vector<Ex> purePowerRootsComplex(const Rational& constant,
+                                      const Rational& lead, int n) {
+    std::vector<Ex> out;
+    if (lead.isZero() || n <= 0) return out;
+    const Rational value = -constant / lead;
+    if (value.isZero()) {
+        out.push_back(ode::Num(0));
+        return out;
+    }
+    const bool negative = value.n < 0;
+    const Rational mag = negative ? -value : value;
+    Ex radius = ode::Pow(ode::Num(mag), ode::Num(Rational(1, n)));
+    radius = ode::simplifyStrong(radius);
+    for (int k = 0; k < n; ++k) {
+        // Negative value: angles are (2k+1)*pi/n; positive: 2k*pi/n.
+        const Rational coeff(negative ? (2LL * k + 1) : (2LL * k), n);
+        Ex angle = ode::Mul(ode::Num(coeff), ode::Sym("pi"));
+        Ex root = ode::simplifyStrong(
+            ode::Fn("polar", {radius, angle}));
+        if (root) out.push_back(root);
+    }
+    return out;
+}
+
+std::vector<Ex> quadraticRootsComplex(const Rational& a, const Rational& b,
+                                      const Rational& c) {
+    std::vector<Ex> out;
+    if (a.isZero()) {
+        if (!b.isZero()) out.push_back(ode::Num(-c / b));
+        return out;
+    }
+    const Rational disc = b * b - Rational(4) * a * c;
+    const Rational inv2a = Rational(1, 2) / a;
+    const Ex center = ode::Num(-b * inv2a);
+    if (disc.n >= 0) {
+        Ex rad = ode::Pow(ode::Num(disc), ode::Num(Rational(1, 2)));
+        Ex scale = ode::Num(inv2a);
+        out.push_back(ode::simplifyStrong(ode::Add(center, ode::Mul(scale, rad))));
+        out.push_back(ode::simplifyStrong(ode::Add(center, ode::Mul(ode::Num(-1), ode::Mul(scale, rad)))));
+    } else {
+        Ex rad = ode::Mul(
+            ode::Sym("i"),
+            ode::Pow(ode::Num(-disc), ode::Num(Rational(1, 2))));
+        Ex scale = ode::Num(inv2a);
+        out.push_back(ode::simplifyStrong(ode::Add(center, ode::Mul(scale, rad))));
+        out.push_back(ode::simplifyStrong(ode::Add(center, ode::Mul(ode::Num(-1), ode::Mul(scale, rad)))));
+    }
+    return out;
+}
+
+std::vector<Ex> cubicRootsComplex(const Rational& a, const Rational& b,
+                                  const Rational& c, const Rational& d) {
+    // Call the real solver for the repeated/casus-irreducibilis branches,
+    // which already produce all three real roots there.
+    const Rational A = b / a, B = c / a, C = d / a;
+    const Rational p = B - A * A / Rational(3);
+    const Rational q = A * A * A * Rational(2, 27) - A * B / Rational(3) + C;
+    const Rational halfQ = q / Rational(2);
+    const Rational thirdP = p / Rational(3);
+    const Rational disc = halfQ * halfQ + thirdP * thirdP * thirdP;
+    if (disc.n <= 0) return solveCubic(a, b, c, d);
+    const Rational shift = -A / Rational(3);
+    const Ex sq = ode::Sqrt(ode::Num(disc));
+    const Ex u = cubeRoot(ode::Add(ode::Num(-halfQ), sq));
+    const Ex v = cubeRoot(ode::Add(ode::Num(-halfQ), ode::Mul(ode::Num(-1), sq)));
+    const Ex sum = ode::Add(u, v);
+    std::vector<Ex> out;
+    out.push_back(ode::simplifyStrong(ode::Add(sum, ode::Num(shift))));
+    Ex center = ode::Add(ode::Mul(ode::Num(Rational(-1, 2)), sum), ode::Num(shift));
+    Ex amp = ode::Mul(
+        ode::Mul(ode::Num(Rational(1, 2)), ode::Pow(ode::Num(3), ode::Num(Rational(1, 2)))),
+        ode::Add(u, ode::Mul(ode::Num(-1), v)));
+    Ex imag = ode::Mul(ode::Sym("i"), amp);
+    out.push_back(ode::simplifyStrong(ode::Add(center, imag)));
+    out.push_back(ode::simplifyStrong(ode::Add(center, ode::Mul(ode::Num(-1), imag))));
+    return out;
+}
+
+bool syntheticDivide(const std::vector<Rational>& p, const Rational& root,
+                     std::vector<Rational>& q) {
+    const int n = int(p.size()) - 1;
+    if (n < 1) return false;
+    q.assign(size_t(n), Rational(0));
+    Rational carry = p[size_t(n)];
+    q[size_t(n - 1)] = carry;
+    for (int i = n - 1; i >= 1; --i) {
+        carry = p[size_t(i)] + carry * root;
+        q[size_t(i - 1)] = carry;
+    }
+    const Rational rem = p[0] + carry * root;
+    return rem.isZero();
+}
+
+Ex polyRationalToExpr(const std::vector<Rational>& c, const std::string& var) {
+    ode::Poly p;
+    p.c = c;
+    return ode::polyToExpr(p, var);
+}
+
+Ex numericComplexToEx(const std::complex<double>& z) {
+    auto rat = [](double v) {
+        if (!std::isfinite(v)) return Rational(0);
+        const double scale = 1e9;
+        const double scaled = std::round(v * scale);
+        if (std::fabs(scaled) > 9e18) return Rational(0);
+        return Rational(static_cast<long long>(scaled), 1000000000LL);
+    };
+    const Rational rr = rat(z.real() + 0.0);
+    const Rational ii = rat(z.imag() + 0.0);
+    Ex out = ode::Num(rr);
+    if (!ii.isZero()) out = ode::Add(out, ode::Mul(ode::Sym("i"), ode::Num(ii)));
+    return ode::simplify(out);
+}
+
+bool numericComplexRoots(const std::vector<Ex>& coeffs,
+                         std::vector<Ex>& roots) {
+    using C = std::complex<double>;
+    std::vector<C> c;
+    c.reserve(coeffs.size());
+    for (const auto& coeff : coeffs) {
+        bool ok = false;
+        C v(0.0, 0.0);
+        try { v = ode::evalComplex(coeff, {}, &ok); } catch (...) { ok = false; }
+        if (!ok || !std::isfinite(v.real()) || !std::isfinite(v.imag())) return false;
+        c.push_back(v);
+    }
+    while (c.size() > 1 && std::abs(c.back()) < 1e-14 * (1.0 + std::abs(c.front())))
+        c.pop_back();
+    int n = int(c.size()) - 1;
+    if (n <= 0) return true;
+    if (std::abs(c.back()) == 0.0) return false;
+    // Companion matrix for c_n z^n + ... + c_0.
+    ode::linalg_adv::CMat A(size_t(n), std::vector<C>(size_t(n), C(0.0, 0.0)));
+    for (int i = 1; i < n; ++i) A[size_t(i)][size_t(i - 1)] = C(1.0, 0.0);
+    for (int i = 0; i < n; ++i)
+        A[size_t(i)][size_t(n - 1)] = -c[size_t(i)] / c[size_t(n)];
+    ode::linalg_adv::CMat Q, T;
+    bool schurOk = false;
+    try { schurOk = ode::linalg_adv::complexSchur(A, Q, T, nullptr); }
+    catch (...) { schurOk = false; }
+    std::vector<C> rootsC;
+    if (schurOk && int(T.size()) == n) {
+        for (int i = 0; i < n; ++i) rootsC.push_back(T[size_t(i)][size_t(i)]);
+    } else {
+        // Durand-Kerner fallback.
+        const C seed(0.4, 0.9);
+        for (int i = 0; i < n; ++i) {
+            C z = std::pow(seed, i);
+            rootsC.push_back(z);
+        }
+        for (int it = 0; it < 200; ++it) {
+            double maxDelta = 0.0;
+            for (int i = 0; i < n; ++i) {
+                C p = c[size_t(n)];
+                for (int j = n - 1; j >= 0; --j) p = p * rootsC[size_t(i)] + c[size_t(j)];
+                C den(1.0, 0.0);
+                for (int j = 0; j < n; ++j)
+                    if (j != i) den *= (rootsC[size_t(i)] - rootsC[size_t(j)]);
+                if (std::abs(den) < 1e-30) continue;
+                C delta = p / den;
+                rootsC[size_t(i)] -= delta;
+                maxDelta = std::max(maxDelta, std::abs(delta));
+            }
+            if (maxDelta < 1e-13) break;
+        }
+    }
+    // Newton-Horner refinement.
+    for (auto& z : rootsC) {
+        for (int it = 0; it < 20; ++it) {
+            C p = c[size_t(n)], dp(0.0, 0.0);
+            for (int j = n - 1; j >= 0; --j) {
+                dp = dp * z + p;
+                p = p * z + c[size_t(j)];
+            }
+            if (std::abs(dp) < 1e-14) break;
+            C delta = p / dp;
+            z -= delta;
+            if (std::abs(delta) < 1e-14 * (1.0 + std::abs(z))) break;
+        }
+    }
+    // Clean tiny numerical noise and pair conjugate roots when the original
+    // coefficients are real.
+    double maxCoeff = 0.0;
+    for (const auto& coeff : c) maxCoeff = std::max(maxCoeff, std::abs(coeff));
+    bool realCoeffs = true;
+    for (const auto& coeff : c)
+        if (std::fabs(coeff.imag()) > 1e-12 * (1.0 + std::fabs(coeff.real()))) {
+            realCoeffs = false;
+            break;
+        }
+    if (realCoeffs) {
+        for (auto& z : rootsC)
+            if (std::fabs(z.imag()) <= 1e-7 * (1.0 + maxCoeff)) {
+                z = C(z.real(), 0.0);
+            }
+    }
+    roots.clear();
+    for (const auto& z : rootsC) roots.push_back(numericComplexToEx(z));
+    return true;
+}
+
+} // namespace
+
+bool solveComplexPolynomial(const Ex& eq, const std::string& var,
+                            std::vector<Ex>& roots, bool& exact) {
+    exact = true;
+    roots.clear();
+    std::vector<Ex> coeffs;
+    if (!ode::polyCoeffs(ode::expand(eq), var, coeffs)) return false;
+    while (coeffs.size() > 1 && coeffs.back()->isZero()) coeffs.pop_back();
+    const int degree = int(coeffs.size()) - 1;
+    if (degree <= 0) return true;
+
+    bool allNum = true;
+    std::vector<Rational> rc;
+    rc.reserve(coeffs.size());
+    for (const auto& c : coeffs) {
+        if (c && c->isNum()) rc.push_back(c->num);
+        else { allNum = false; break; }
+    }
+    if (!allNum) {
+        exact = false;
+        if (!numericComplexRoots(coeffs, roots)) return false;
+        return true;
+    }
+
+    // Pure power a*x^n + b = 0.
+    bool purePower = true;
+    for (int i = 1; i < degree; ++i)
+        if (!rc[size_t(i)].isZero()) { purePower = false; break; }
+    if (purePower) {
+        roots = purePowerRootsComplex(rc.front(), rc.back(), degree);
+        return true;
+    }
+
+    // Deflate rational roots to keep the remaining symbolic computation small.
+    std::vector<Rational> work = rc;
+    bool residualNeedsNumeric = false;
+    while (int(work.size()) - 1 > 0) {
+        const int deg = int(work.size()) - 1;
+        if (deg == 1) {
+            roots.push_back(ode::Num(-work[0] / work[1]));
+            work.assign(1, work[1]);
+            break;
+        }
+        if (deg == 2) {
+            for (auto& r : quadraticRootsComplex(work[2], work[1], work[0]))
+                roots.push_back(r);
+            work.assign(1, work[2]);
+            break;
+        }
+        // Look for rational roots via the existing exact solver on this
+        // reduced polynomial.  A clean rational root is preferred over a
+        // trigonometric cubic closed form even at degree three.
+        Ex current = polyRationalToExpr(work, var);
+        std::vector<Ex> cands;
+        try { cands = ode::solvePoly(current, var, deg); } catch (...) { cands.clear(); }
+        bool divided = false;
+        for (const auto& cand : cands) {
+            if (!cand || !cand->isNum()) continue;
+            std::vector<Rational> q;
+            if (syntheticDivide(work, cand->num, q)) {
+                roots.push_back(cand);
+                work = q;
+                divided = true;
+                break;
+            }
+        }
+        if (divided) continue;
+        if (deg == 3) {
+            for (auto& r : cubicRootsComplex(work[3], work[2], work[1], work[0]))
+                roots.push_back(r);
+            work.assign(1, work[3]);
+            break;
+        }
+        if (deg == 4 && work[3].isZero() && work[1].isZero()) {
+            // Biquadratic: solve in y = x^2.
+            std::vector<Ex> ys = quadraticRootsComplex(work[4], work[2], work[0]);
+            bool allRealYs = true;
+            std::vector<Ex> derived;
+            for (const auto& y : ys) {
+                if (!y || !y->isNum()) { allRealYs = false; break; }
+                const Rational yr = y->num;
+                if (yr.n >= 0) {
+                    Ex s = ode::simplifyStrong(ode::Pow(ode::Num(yr), ode::Num(Rational(1, 2))));
+                    derived.push_back(s);
+                    derived.push_back(ode::simplifyStrong(ode::Mul(ode::Num(-1), s)));
+                } else {
+                    Ex s = ode::simplifyStrong(ode::Mul(
+                        ode::Sym("i"),
+                        ode::Pow(ode::Num(-yr), ode::Num(Rational(1, 2)))));
+                    derived.push_back(s);
+                    derived.push_back(ode::simplifyStrong(ode::Mul(ode::Num(-1), s)));
+                }
+            }
+            if (allRealYs) {
+                for (auto& r : derived) roots.push_back(r);
+                work.assign(1, work[4]);
+                break;
+            }
+        }
+        residualNeedsNumeric = true;
+        break;
+    }
+    if (residualNeedsNumeric && int(work.size()) - 1 > 0) {
+        std::vector<Ex> numericRoots;
+        std::vector<Ex> residualCoeffs;
+        residualCoeffs.reserve(work.size());
+        for (const auto& r : work) residualCoeffs.push_back(ode::Num(r));
+        if (!numericComplexRoots(residualCoeffs, numericRoots)) return false;
+        for (auto& r : numericRoots) roots.push_back(r);
+        exact = false;
+    }
+    return true;
 }
 
 } // namespace solveset_detail

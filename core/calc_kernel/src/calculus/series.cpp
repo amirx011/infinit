@@ -3,6 +3,8 @@
 
 #include "calculus/internal.hpp"
 
+#include <complex>
+
 namespace calc_kernel {
 
 using namespace calculus_detail;
@@ -100,9 +102,16 @@ Ex telescopingSum(const Ex& term, const std::string& index, const Ex& lower,
 Ex geometricSum(const Ex& core, const Ex& coeff, const std::string& index,
                 const Rational& start, const Ex& upper, bool toInfinity) {
     if (!core || !core->isPow() || core->args.size() != 2) return nullptr;
-    if (!core->args[0]->isNum()) return nullptr;
-    const Rational b = core->args[0]->num;
-    if (b.isZero()) return nullptr;
+    const Ex base = core->args[0];
+    bool realBase = base && base->isNum();
+    bool complexBase = false;
+    if (!realBase) {
+        Ex re, im;
+        if (!base || !ode::splitRealImag(base, re, im)) return nullptr;
+        if (!im || im->isZero()) return nullptr;
+        complexBase = true;
+    }
+    if (realBase && base->num.isZero()) return nullptr;
     ode::Poly exponent;
     if (!ode::toPoly(core->args[1], index, exponent) || exponent.deg() != 1 ||
         exponent.c[1].isZero())
@@ -111,15 +120,26 @@ Ex geometricSum(const Ex& core, const Ex& coeff, const std::string& index,
     const Rational shift = exponent.c[0];
     // ratio = b^slope; its magnitude must be below one for a convergent
     // infinite sum.  It stays symbolic when slope is not an integer.
-    const Ex ratio = ode::Pow(ode::Num(b), ode::Num(slope));
+    Ex baseEx = realBase ? ode::Num(base->num) : base;
+    Ex ratio = ode::simplifyStrong(ode::Pow(baseEx, ode::Num(slope)));
     if (toInfinity) {
         bool ok = false;
-        double value = 0.0;
-        try { value = ode::evalReal(ratio, {}, &ok); } catch (...) { ok = false; }
-        if (!ok || std::fabs(value) >= 1.0) return nullptr;
+        double magnitude = 0.0;
+        if (complexBase) {
+            bool cok = false;
+            try {
+                const std::complex<double> z = ode::evalComplex(ratio, {}, &cok);
+                if (cok) { magnitude = std::abs(z); ok = true; }
+            } catch (...) { cok = false; }
+        } else {
+            double value = 0.0;
+            try { value = ode::evalReal(ratio, {}, &ok); } catch (...) { ok = false; }
+            magnitude = std::fabs(value);
+        }
+        if (!ok || magnitude >= 1.0) return nullptr;
     }
     Ex value = ode::Mul(
-        coeff, ode::Pow(ode::Num(b), ode::Num(shift)),
+        coeff, ode::Pow(baseEx, ode::Num(shift)),
         ode::Pow(ratio, ode::Num(start)));
     if (toInfinity) {
         value = ode::Mul(value,
@@ -136,7 +156,7 @@ Ex geometricSum(const Ex& core, const Ex& coeff, const std::string& index,
             ode::Pow(ode::Add(ode::Num(1), ode::Mul(ode::Num(-1), ratio)),
                      ode::Num(-1)));
     }
-    return ode::simplify(value);
+    return ode::simplifyStrong(value);
 }
 
 // Taylor/Maclaurin expansion around `center` to `order`, exact coefficients.
@@ -214,6 +234,246 @@ Ex evalNestedDiff(const Ex& e, const std::string& fallbackVar) {
     if (e->isPow() && args.size() == 2) return ode::Pow(args[0], args[1]);
     if (e->isFunc()) return ode::Fn(e->name, args);
     return e;
+}
+
+
+// Decompose a term into an alternating sign factor (-1)^(k + parity) and a
+// positive magnitude.  Returns false when no (-1)^k-type factor is present.
+bool splitAlternatingSign(const Ex& term, const std::string& index, Ex* positive,
+                          bool* hasAlternating, int* constantSign) {
+    if (positive) *positive = term;
+    if (hasAlternating) *hasAlternating = false;
+    if (constantSign) *constantSign = 1;
+    if (!term) return false;
+    std::vector<Ex> factors = term->isMul() ? term->args : std::vector<Ex>{term};
+    std::vector<Ex> kept;
+    bool alt = false;
+    int sign = 1;
+    for (const auto& f : factors) {
+        if (f->isNum()) {
+            if (f->num.isNeg()) sign = -sign;
+            Rational a = f->num.abs();
+            if (!(a == Rational(1))) kept.push_back(ode::Num(a));
+            continue;
+        }
+        if (f->isPow() && f->args.size() == 2 && f->args[0]->isNum() &&
+            f->args[0]->num == Rational(-1) &&
+            ode::dependsOn(f->args[1], index)) {
+            Ex de = ode::simplifyStrong(ode::diff(f->args[1], index));
+            if (de && de->isNum() && de->num.isInt()) {
+                const long long m = de->num.n;
+                Ex b = ode::simplifyStrong(
+                    ode::Add(f->args[1], ode::Mul(ode::Num(-m), ode::Sym(index))));
+                if (b && b->isNum() && b->num.isInt()) {
+                    long long par = ((b->num.n % 2) + 2) % 2;
+                    if (par) sign = -sign;
+                    if (m % 2 != 0) alt = true;
+                    continue;
+                }
+            }
+        }
+        kept.push_back(f);
+    }
+    if (kept.empty()) kept.push_back(ode::Num(1));
+    *positive = kept.size() == 1 ? kept[0] : ode::Mul(kept);
+    *hasAlternating = alt;
+    *constantSign = sign;
+    return true;
+}
+
+// Sum of an alternating harmonic series c * (-1)^(k+b) / k from k = 1.
+// Returns nullptr when the term has a different shape.
+Ex alternatingHarmonicSum(const Ex& core, const Ex& coeff, const std::string& index,
+                          const Rational& start) {
+    if (start != Rational(1)) return nullptr;
+    Ex positive;
+    bool alt = false;
+    int csign = 1;
+    if (!splitAlternatingSign(core, index, &positive, &alt, &csign) || !alt)
+        return nullptr;
+    const Ex invK = ode::Pow(ode::Sym(index), ode::Num(-1));
+    Ex diff = ode::simplifyStrong(ode::Add(positive, ode::Mul(ode::Num(-1), invK)));
+    if (!diff || !diff->isZero()) return nullptr;
+    // sum_{k=1}^oo (-1)^k/k = -ln(2).
+    Ex ln2 = ode::simplifyStrong(ode::Fn("ln", {ode::Num(2)}));
+    Ex value = ode::Mul(ode::Mul(ode::Num(-csign), coeff), ln2);
+    return ode::simplifyStrong(value);
+}
+
+// Classify the convergence of sum_{k=start}^oo term.  Sets *converges and
+// *rule (a stable identifier such as "alternating_series_test").
+bool classifySeries(const Ex& term, const std::string& index, const Rational& start,
+                    bool* converges, std::string* rule) {
+    if (!term || !converges || !rule) return false;
+    auto finiteLimit = [&](const Ex& e, Ex* value) {
+        detail::ExactLimit lim =
+            detail::exactLimit(e, index, ode::Sym("inf"), 0);
+        if (lim.kind == detail::ExactLimit::Kind::Finite && lim.value) {
+            if (value) *value = lim.value;
+            return 0;
+        }
+        if (lim.kind == detail::ExactLimit::Kind::PosInf) return 1;
+        if (lim.kind == detail::ExactLimit::Kind::NegInf) return -1;
+        return 2;
+    };
+    auto isZeroValue = [&](const Ex& e) {
+        Ex s = ode::simplifyStrong(e);
+        if (s && s->isZero()) return true;
+        bool ok = false;
+        try {
+            const double v = ode::evalReal(s, {}, &ok);
+            return ok && std::isfinite(v) && std::fabs(v) < 1e-12;
+        } catch (...) { return false; }
+    };
+
+    // A term that is undefined at the first index is not classifiable.
+    {
+        bool ok = false;
+        try {
+            const double v = ode::evalReal(
+                term, {{index, start.toDouble()}}, &ok);
+            if (!ok || !std::isfinite(v)) return false;
+        } catch (...) { return false; }
+    }
+
+    // Alternating factor detection comes first: Gruntz cannot take the limit
+    // of (-1)^k itself, so the nth-term test uses the positive magnitude for
+    // an alternating term.  The signed nth-term limit is used otherwise.
+    Ex positive;
+    bool alt = false;
+    int csign = 1;
+    splitAlternatingSign(term, index, &positive, &alt, &csign);
+    if (alt) {
+        Ex magLim;
+        const int magStatus = finiteLimit(positive, &magLim);
+        if (magStatus == 1) {
+            *converges = false;
+            *rule = "nth_term_test";
+            return true;
+        }
+        if (magStatus == 0 && !isZeroValue(magLim)) {
+            *converges = false;
+            *rule = "nth_term_test";
+            return true;
+        }
+        if (magStatus == 0 && isZeroValue(magLim)) {
+            bool decreasing = true;
+            double prev = std::numeric_limits<double>::infinity();
+            const long long kStart = std::max<long long>(start.n, 1);
+            for (long long k = kStart; k < kStart + 60; ++k) {
+                bool ok = false;
+                double v = 0.0;
+                try {
+                    v = ode::evalReal(term, {{index, static_cast<double>(k)}}, &ok);
+                } catch (...) { ok = false; }
+                if (!ok || !std::isfinite(v)) { decreasing = false; break; }
+                const double mag = std::fabs(v);
+                if (mag > prev + 1e-12) { decreasing = false; break; }
+                prev = mag;
+            }
+            if (decreasing) {
+                *converges = true;
+                *rule = "alternating_series_test";
+                return true;
+            }
+        }
+    } else {
+        // Step 1: nth-term test.
+        Ex nth;
+        const int nthStatus = finiteLimit(term, &nth);
+        if (nthStatus == 1 || nthStatus == -1) {
+            *converges = false;
+            *rule = "nth_term_test";
+            return true;
+        }
+        if (nthStatus == 0 && !isZeroValue(nth)) {
+            *converges = false;
+            *rule = "nth_term_test";
+            return true;
+        }
+    }
+
+    Ex baseTerm = alt ? positive : term;
+
+    // Step 3: ratio test, then root test.
+    Ex ratio = ode::simplifyStrong(ode::Mul(
+        ode::substitute(baseTerm, index, ode::Add(ode::Sym(index), ode::Num(1))),
+        ode::Pow(baseTerm, ode::Num(-1))));
+    Ex absRatio = ode::Fn("abs", {ratio});
+    Ex ratioLimit;
+    const int ratioStatus = finiteLimit(absRatio, &ratioLimit);
+    if (ratioStatus == 1) {
+        *converges = false;
+        *rule = "ratio_test";
+        return true;
+    }
+    if (ratioStatus == 0) {
+        bool ok = false;
+        double L = 0.0;
+        try { L = ode::evalReal(ratioLimit, {}, &ok); } catch (...) { ok = false; }
+        if (ok && std::isfinite(L)) {
+            if (L < 1.0 - 1e-9) {
+                *converges = true;
+                *rule = "ratio_test";
+                return true;
+            }
+            if (L > 1.0 + 1e-9) {
+                *converges = false;
+                *rule = "ratio_test";
+                return true;
+            }
+        }
+    }
+    Ex rootExpr = ode::Pow(ode::Fn("abs", {baseTerm}),
+                           ode::Pow(ode::Sym(index), ode::Num(-1)));
+    Ex rootLimit;
+    const int rootStatus = finiteLimit(rootExpr, &rootLimit);
+    if (rootStatus == 1) {
+        *converges = false;
+        *rule = "root_test";
+        return true;
+    }
+    if (rootStatus == 0) {
+        bool ok = false;
+        double L = 0.0;
+        try { L = ode::evalReal(rootLimit, {}, &ok); } catch (...) { ok = false; }
+        if (ok && std::isfinite(L)) {
+            if (L < 1.0 - 1e-9) {
+                *converges = true;
+                *rule = "root_test";
+                return true;
+            }
+            if (L > 1.0 + 1e-9) {
+                *converges = false;
+                *rule = "root_test";
+                return true;
+            }
+        }
+    }
+
+    // Step 4: leading-exponent comparison with a p-series.  For a term with
+    // asymptotic growth k^(-p), the logarithmic slope p = log(a(k)/a(2k))/log 2
+    // converges to the same exponent as the Gruntz leading term.
+    {
+        auto evalMag = [&](double k, bool* ok) {
+            try {
+                return std::fabs(ode::evalReal(baseTerm, {{index, k}}, ok));
+            } catch (...) { *ok = false; return 0.0; }
+        };
+        bool ok1 = false, ok2 = false;
+        const double a1 = evalMag(500.0, &ok1);
+        const double a2 = evalMag(1000.0, &ok2);
+        if (ok1 && ok2 && a1 > 0.0 && a2 > 0.0 &&
+            std::isfinite(a1) && std::isfinite(a2)) {
+            const double p = std::log(a1 / a2) / std::log(2.0);
+            if (std::isfinite(p) && p > -1e-9) {
+                *converges = p > 1.0 + 1e-9;
+                *rule = "p_series_comparison";
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 } // namespace calculus_detail

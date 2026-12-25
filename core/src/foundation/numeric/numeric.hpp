@@ -4,6 +4,7 @@
 #include "foundation/numeric/numeric_c.h"
 #include "foundation/model/solver.hpp"
 #include <cmath>
+#include <complex>
 #include <map>
 #include <string>
 #include <vector>
@@ -52,6 +53,9 @@ private:
 };
 
 double evalReal(const Ex& e, const std::map<std::string, double>& vars, bool* ok = nullptr);
+std::complex<double> evalComplex(
+    const Ex& e, const std::map<std::string, std::complex<double>>& vars = {},
+    bool* ok = nullptr);
 bool numericallyZero(const Ex& e, const std::vector<std::string>& syms, int samples = 8, double tol = 1e-7);
 bool numericallyEqual(const Ex& a, const Ex& b, const std::vector<std::string>& syms, int samples = 8,
                       double tol = 1e-7);

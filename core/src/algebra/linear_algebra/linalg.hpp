@@ -109,5 +109,18 @@ Result linalgLowRankTopic(const TopicRequest& req);
 Result linalgRegularizationTopic(const TopicRequest& req);
 Result linalgMatrixEquationsTopic(const TopicRequest& req);
 Result linalgMatrixFunctionsTopic(const TopicRequest& req);
+Result linalgTensorOpsTopic(const TopicRequest& req);
+Result linalgMatrixCalculusTopic(const TopicRequest& req);
+Result linalgGershgorinTopic(const TopicRequest& req);
+Result linalgEigenTransformsTopic(const TopicRequest& req);
+Result linalgPerturbationTopic(const TopicRequest& req);
+Result linalgStructuredTopic(const TopicRequest& req);
+Result linalgMarkovTopic(const TopicRequest& req);
+Result linalgOrthogonalTopic(const TopicRequest& req);
+// Classical inequalities and constrained optimization.
+Result optRayleighTopic(const TopicRequest& req);
+Result optKktQpTopic(const TopicRequest& req);
+Result optConvex2dTopic(const TopicRequest& req);
+Result calcInequalityVerifyTopic(const TopicRequest& req);
 
 } // namespace ode

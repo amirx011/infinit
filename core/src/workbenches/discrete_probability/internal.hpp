@@ -272,6 +272,7 @@ std::string linearTerm(long long base, bool negative,
                        unsigned long long magnitude);
 
 Result gcdTopic(const TopicRequest& req);
+Result finiteFieldTopic(const TopicRequest& req);
 
 Result booleanTopic(const TopicRequest& req);
 

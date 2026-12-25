@@ -132,7 +132,9 @@ Result numericalOde(const TopicRequest& req, bool en, NumMethod method);
 
 Result numericOdeTopic(const TopicRequest& req, bool en);
 Result numericOdeSystemTopic(const TopicRequest& req, bool en);
+Result numericOdeComplexTopic(const TopicRequest& req, bool en);
 Result numericDaeTopic(const TopicRequest& req, bool en);
+Result ddeTopic(const TopicRequest& req, bool en);
 
 bool marchMethod(const Ex& f, double x0, double y0, double h, int n,
                         NumMethod method, double& finalY);

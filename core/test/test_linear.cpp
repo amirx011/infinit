@@ -1392,13 +1392,16 @@ static void testPhase4Regressions() {
     {
         const std::string mm =
             "%%MatrixMarket matrix coordinate complex general\n"
-            "2 2 1\n"
-            "1 1 2 3\n";
+            "2 2 2\n"
+            "1 1 2 1\n"
+            "2 2 3 -1\n";
         Result r = solve("linalg_sparse_solve",
                          {{"matrix", mm}, {"rhs", "1, 2"},
-                          {"method", "gmres"}});
-        expectFail(r, "linalg_numeric_required",
-                   "LA-005 complex MatrixMarket entries are refused cleanly");
+                          {"method", "gmres"}},
+                         {{"max_iter", 40}});
+        expectOk(r, "LA-005 complex MatrixMarket entries solve iteratively");
+        expect(toPlain(r.solution).find("||A x - b||") != std::string::npos,
+               "LA-005 complex solve reports a residual certificate");
     }
     {
         const std::string mm =
@@ -2051,8 +2054,8 @@ static void testPhase4Regressions() {
                "LA-026 complex dot product conjugates its first argument");
         std::vector<Ex> c = {parseExpr("1"), parseExpr("i")};
         const Ex norm = linalg_detail::dotProduct(a, c);
-        expect(toPlain(norm) == "-i^2 + 1",
-               "LA-026 (1, i) dot (1, i) conjugates i to -i before multiplying");
+        expect(toPlain(norm) == "2",
+               "LA-026 (1, i) dot (1, i) conjugates i to -i and reduces i^2");
     }
 
     // ------------------------------------------- numerical scaling regressions
@@ -3164,6 +3167,210 @@ static void testPhase5Regressions() {
     }
 }
 
+static void testPhase3Regressions() {
+    // 3.1 Block Schur complement.
+    {
+        Result r = solve("linalg_schur_polar",
+                         {{"operation", "block_complement"},
+                          {"matrix", "4, 1, 1, 0; 1, 3, 0, 1; 1, 0, 5, 1; 0, 1, 1, 4"},
+                          {"split", "2"}});
+        expectOk(r, "block Schur complement verifies det(M) = det(A) det(S)");
+        expect(!r.closedForm, "the numerical block complement is not closed form");
+        expectFail(solve("linalg_schur_polar",
+                         {{"operation", "block_complement"},
+                          {"matrix", "4, 1; 1, 3"},
+                          {"split", "2"}}),
+                   "linalg_bad_matrix",
+                   "a split equal to the dimension is rejected");
+    }
+
+    // 3.1 Matrix sin and cos.
+    {
+        Result diag = solve("linalg_matrix_functions",
+                            {{"method", "sin"}, {"matrix", "1, 0; 0, 2"}});
+        expectOk(diag, "matrix sine of a diagonal matrix passes Pythagoras");
+        Result full = solve("linalg_matrix_functions",
+                            {{"method", "cos"}, {"matrix", "0.4, 0.2; 0.1, 0.3"}});
+        expectOk(full, "matrix cosine of a full matrix passes Pythagoras");
+        expect(!full.closedForm, "the numerical matrix cosine is not closed form");
+    }
+
+    // 3.2 Tensor operations.
+    {
+        Result kron = solve("linalg_tensor_ops",
+                            {{"operation", "kronecker"},
+                             {"matrix_a", "1, 2; 3, 4"},
+                             {"matrix_b", "0, 5; 6, 7"}});
+        expectOk(kron, "Kronecker product verifies trace and adjoint identities");
+        Result had = solve("linalg_tensor_ops",
+                           {{"operation", "hadamard"},
+                            {"matrix_a", "1, 2; 3, 4"},
+                            {"matrix_b", "5, 6; 7, 8"}});
+        expectOk(had, "Hadamard product verifies commutativity and norm bound");
+        Result vec = solve("linalg_tensor_ops",
+                           {{"operation", "vec"}, {"matrix_a", "1, 2; 3, 4"}});
+        expectOk(vec, "vectorization reports column-major order");
+        Result vecId = solve("linalg_tensor_ops",
+                             {{"operation", "vec"},
+                              {"matrix_a", "1, 2; 3, 4"},
+                              {"matrix_b", "1, 0; 0, 1"},
+                              {"matrix_c", "2, 1; 0, 1"}});
+        expectOk(vecId, "vec(A X B) = (B^T kron A) vec(X)");
+    }
+
+    // 3.2 Matrix calculus via dual numbers.
+    {
+        Result tr = solve("linalg_matrix_calculus",
+                          {{"operation", "trace_power"},
+                           {"matrix_a", "2, 1; 1, 3"},
+                           {"matrix_b", "1, 0; 0, 2"},
+                           {"x0", "1.5"},
+                           {"power", "3"}});
+        expectOk(tr, "trace power derivative matches closed form and central difference");
+        expect(!tr.closedForm, "the numerical derivative is not closed form");
+        Result det = solve("linalg_matrix_calculus",
+                           {{"operation", "det_jacobi"},
+                            {"matrix_a", "2, 1; 1, 3"},
+                            {"matrix_b", "1, 0; 0, 2"},
+                            {"x0", "0"}});
+        expectOk(det, "determinant derivative matches Jacobi formula");
+    }
+
+    // 3.3 Spectral analysis, perturbations and structured matrices.
+    {
+        Result g = solve("linalg_gershgorin",
+                         {{"matrix", "4, 1, 0; 1, 5, 1; 0, 1, 6"}});
+        expectOk(g, "all eigenvalues lie inside Gershgorin disks");
+        expect(!g.closedForm, "the numerical Gershgorin report is not closed form");
+        Result t = solve("linalg_eigen_transforms",
+                         {{"matrix", "2, 1; 1, 2"}, {"c", "1"}});
+        expectOk(t, "spectra of A^2, A^-1, A+cI and A^T match");
+        Result p = solve("linalg_perturbation",
+                         {{"matrix", "2, 1; 1, 3"},
+                          {"rhs", "5, 7"},
+                          {"delta_b", "1e-6, 0"}});
+        expectOk(p, "perturbation satisfies the forward error bound");
+        Result v = solve("linalg_structured",
+                         {{"kind", "vandermonde"}, {"nodes", "1, 2, 4"}});
+        expectOk(v, "Vandermonde determinant equals pairwise product 6");
+        expect(allFunctions(v).find("det(V) = 6") != std::string::npos,
+               "the Vandermonde determinant is 6");
+        Result circ = solve("linalg_structured",
+                            {{"kind", "circulant"},
+                             {"first_row", "1, 2, 3"}});
+        expectOk(circ, "3x3 circulant is normal and diagonalized by DFT");
+        Result mk = solve("linalg_markov",
+                          {{"matrix", "0.5, 0.5; 0.25, 0.75"}});
+        expectOk(mk, "Markov chain verifies entries, stationary vector and rho = 1");
+        Result q2 = solve("linalg_orthogonal", {{"matrix", "0, -1; 1, 0"}});
+        expectOk(q2, "2x2 rotation matrix is orthogonal with unit determinant");
+        expect(allFunctions(q2).find("rotation_angle") != std::string::npos,
+               "the 2D rotation angle is reported");
+        Result q3 = solve("linalg_orthogonal",
+                          {{"matrix", "1, 0, 0; 0, 0, -1; 0, 1, 0"}});
+        expectOk(q3, "3x3 orthogonal matrix preserves norms");
+    }
+
+    // 3.3 Projection matrices and graph Laplacian.
+    {
+        Result p = solve("linalg_projection",
+                         {{"mode", "matrix"},
+                          {"basis", "1, 0; 1, 1"}});
+        expectOk(p, "projection matrix is idempotent, symmetric and has trace = rank");
+        expect(allFunctions(p).find("I - P =") != std::string::npos,
+               "the complementary projection I - P is reported");
+        Result l = solve("linalg_graph",
+                         {{"nodes", "3"},
+                          {"edges", "1-2, 2-3, 3-1"},
+                          {"laplacian", "1"}});
+        expectOk(l, "triangle graph has Laplacian L = B^T B and 3 spanning trees");
+        expect(allFunctions(l).find("spanning_trees = 3") != std::string::npos,
+               "Kirchhoff cofactor gives 3 spanning trees");
+        Result l4 = solve("linalg_graph",
+                          {{"nodes", "4"},
+                           {"edges", "1-2, 2-3, 3-4, 4-1"},
+                           {"laplacian", "1"}});
+        expectOk(l4, "4-cycle graph Laplacian reports 4 spanning trees");
+        expect(allFunctions(l4).find("spanning_trees = 4") != std::string::npos,
+               "Kirchhoff cofactor gives 4 spanning trees");
+    }
+}
+
+static void testOptimizationPhase52() {
+    // 5.2 Optimization and inequality verification.
+    {
+        Result ray = solve("opt_rayleigh", {{"matrix", "2, 1; 1, 2"},
+                                            {"v", "1, 0"}});
+        expectOk(ray, "Rayleigh quotient is bounded by the extreme eigenvalues");
+        expect(ray.numericOnly && !ray.closedForm,
+               "Rayleigh quotient reports numeric spectral bounds");
+        expect(allFunctions(ray).find("lambda_min = 1") != std::string::npos,
+               "the minimum eigenvalue is 1");
+        expect(allFunctions(ray).find("lambda_max = 3") != std::string::npos,
+               "the maximum eigenvalue is 3");
+        expect(allFunctions(ray).find("R(A, v) = 2") != std::string::npos,
+               "R(A, (1,0)) = 2 for [[2,1],[1,2]]");
+
+        Result kkt = solve("opt_kkt_qp",
+                           {{"matrix_q", "2, 0; 0, 2"},
+                            {"c", "-2, -4"},
+                            {"matrix_a", "1, 1"},
+                            {"rhs", "1"}});
+        expectOk(kkt, "KKT saddle point is stationary and primal feasible");
+        expect(kkt.closedForm && !kkt.numericOnly,
+               "KKT solution stays exact and closed-form");
+        expect(allFunctions(kkt).find("x* = [[0]; [1]]") != std::string::npos,
+               "the KKT minimiser is x* = (0, 1)");
+        expect(allFunctions(kkt).find("f* = -3") != std::string::npos,
+               "the constrained minimum is -3");
+
+        Result convex = solve("opt_convex_2d",
+                              {{"matrix_q", "4, 1; 1, 3"},
+                               {"c", "-3, -2"}});
+        expectOk(convex, "2D convex quadratic is minimized with SPD Hessian");
+        expect(convex.closedForm, "quadratic convex minimiser is exact");
+        expect(allFunctions(convex).find("x* = ") != std::string::npos,
+               "the convex minimiser is reported");
+        expect(allFunctions(convex).find("f* = ") != std::string::npos,
+               "the convex minimum value is reported");
+
+        Result convexSym = solve("opt_convex_2d",
+                                 {{"f", "x^2 + 2*y^2"},
+                                  {"var", "x"},
+                                  {"var2", "y"}},
+                                 {{"x0", 0.5}, {"y0", -0.5}});
+        expectOk(convexSym, "symbolic 2D objective is minimized by Newton iteration");
+        expect(convexSym.numericOnly && !convexSym.closedForm,
+               "the Newton minimiser is labelled numerical");
+
+        Result amgm = solve("calc_inequality_verify",
+                            {{"kind", "am_gm"}, {"values", "1, 2, 3"}});
+        expectOk(amgm, "numeric AM-GM inequality holds");
+        expect(allFunctions(amgm).find("AM =") != std::string::npos,
+               "the arithmetic mean is reported");
+
+        Result cs = solve("calc_inequality_verify",
+                          {{"kind", "cauchy"},
+                           {"u", "1, 2, 3"},
+                           {"v", "3, 2, 1"}});
+        expectOk(cs, "numeric Cauchy-Schwarz inequality holds");
+
+        Result tri = solve("calc_inequality_verify",
+                           {{"kind", "triangle"},
+                            {"u", "1, 0"},
+                            {"v", "0, 1"}});
+        expectOk(tri, "numeric triangle inequality holds");
+
+        Result sos = solve("calc_inequality_verify",
+                           {{"kind", "sos"},
+                            {"expr", "(a-b)^2>=0"}});
+        expectOk(sos, "symbolic sum-of-squares certificate is nonnegative");
+        expect(sos.closedForm, "the SOS proof is an exact closed form");
+        expect(allFunctions(sos).find("SOS certificate") != std::string::npos,
+               "the sum-of-squares certificate is reported");
+    }
+}
+
 int main() {
     testSystemTheory();
     testComplexEigen();
@@ -3177,10 +3384,12 @@ int main() {
     testApplicationTopics();
     testExtendedTopics();
     testPhase2Regressions();
+    testPhase3Regressions();
     testPhase4Regressions();
     testAdvancedLinearAlgebra();
     testAdvancedLinearAlgebraRoadmap();
     testPhase5Regressions();
+    testOptimizationPhase52();
     if (failures == 0) {
         std::cout << "all linear tests passed\n";
         return 0;

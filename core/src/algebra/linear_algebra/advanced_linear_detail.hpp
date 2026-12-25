@@ -41,6 +41,7 @@ inline DMat identityD(int n) {
 }
 
 bool complexInverseGj(const CMat& A, CMat& inv, double* residual = nullptr);
+bool complexDet(const CMat& A, C& det, std::string* code = nullptr);
 CMat conjugateTranspose(const CMat& A);
 CMat scaleC(const CMat& A, C c);
 void sortEigenpairs(CVec& values, CMat& vectors, bool descending = false);

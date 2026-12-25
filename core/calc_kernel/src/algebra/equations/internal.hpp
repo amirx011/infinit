@@ -60,6 +60,11 @@ std::vector<Ex> solveCubic(const Rational& a, const Rational& b,
 
 std::vector<Ex> solvePurePower(const Ex& eq, const std::string& var, int n);
 
+// Complex-domain polynomial solving.  Returns false when the equation is not
+// a polynomial in var.  exact is false only when the roots are numerical.
+bool solveComplexPolynomial(const Ex& eq, const std::string& var,
+                            std::vector<Ex>& roots, bool& exact);
+
 // ----------------------------------------------------------------- trig sets
 struct TrigSolution {
     bool ok{false};
@@ -80,6 +85,12 @@ Ex specialInverse(const std::string& fname, const Ex& c);
 
 SolveOutcome solveTrig(const SolveRequest& req, const Ex& lhs, const Ex& rhs,
                        const std::string& var);
+
+SolveOutcome solveNumericTrigEquation(const SolveRequest& req, const Ex& lhs,
+                                      const Ex& rhs, const std::string& var);
+
+SolveOutcome solveInverseTrigEquation(const SolveRequest& req, const Ex& lhs,
+                                      const Ex& rhs, const std::string& var);
 
 bool isConstPositive(const Ex& e);
 
@@ -140,6 +151,9 @@ bool solveAbsEquation(const SolveRequest& req, const Ex& eq,
 bool finalizeTranscendental(const SolveRequest& req, const Ex& eq,
                             const std::string& var, std::vector<Ex> candidates,
                             SolveOutcome* out);
+
+bool solveHyperbolicEquation(const SolveRequest& req, const Ex& eq,
+                             const std::string& var, SolveOutcome* out);
 
 bool solveTranscendentalEquation(const SolveRequest& req, const Ex& eq,
                                  const std::string& var, SolveOutcome* out);

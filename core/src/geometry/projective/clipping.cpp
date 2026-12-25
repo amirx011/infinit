@@ -232,6 +232,137 @@ Result geomPolygonClipTopicImpl(const TopicRequest& req) {
         return r;
     }
 
+    std::string operation = req.text("operation", "intersection");
+    std::transform(operation.begin(), operation.end(), operation.begin(),
+                   [](unsigned char c) { return std::tolower(c); });
+    if (operation == "union") {
+        if (!convexPolygon(subjectCcw)) {
+            geom::failCode(r, "geom_nonconvex_subject", "subject");
+            return r;
+        }
+        const std::vector<Vec2> inter = clipPolygon(subjectCcw, windowCcw);
+        const Ex subjectArea = polygonArea(subjectCcw);
+        const Ex windowArea = polygonArea(windowCcw);
+        const Ex interArea = polygonArea(inter);
+        const Ex unionArea = simplifyStrong(
+            Add({subjectArea, windowArea, Mul(Num(-1), interArea)}));
+        auto strictlyInside = [&](const std::vector<Vec2>& poly, const Vec2& p) {
+            if (!pointOnOrInside(p, poly)) return false;
+            for (size_t i = 0; i < poly.size(); ++i) {
+                if (onSegment(poly[i], poly[(i + 1) % poly.size()], p)) return false;
+            }
+            return true;
+        };
+        std::vector<Vec2> cand;
+        auto pushUnique = [&](const Vec2& p) {
+            for (const Vec2& q : cand) if (samePoint(p, q)) return;
+            cand.push_back(p);
+        };
+        for (const Vec2& p : subjectCcw)
+            if (!strictlyInside(windowCcw, p)) pushUnique(p);
+        for (const Vec2& p : windowCcw)
+            if (!strictlyInside(subjectCcw, p)) pushUnique(p);
+        for (size_t i = 0; i < subjectCcw.size(); ++i) {
+            const Vec2& a = subjectCcw[i];
+            const Vec2& b = subjectCcw[(i + 1) % subjectCcw.size()];
+            for (size_t j = 0; j < windowCcw.size(); ++j) {
+                const Vec2& c = windowCcw[j];
+                const Vec2& d = windowCcw[(j + 1) % windowCcw.size()];
+                const Vec2 u = geom::sub2(b, a);
+                const Vec2 v = geom::sub2(d, c);
+                const Ex denom = geom::cross2(u, v);
+                if (geom::isZeroEx(denom)) continue;
+                const Ex t = simplifyStrong(
+                    Mul(geom::cross2(geom::sub2(c, a), v), Pow(denom, Num(-1))));
+                const Ex s = simplifyStrong(
+                    Mul(geom::cross2(geom::sub2(c, a), u), Pow(denom, Num(-1))));
+                const double tv = geom::realValue(t);
+                const double sv = geom::realValue(s);
+                if (tv < -1e-9 || tv > 1.0 + 1e-9 || sv < -1e-9 ||
+                    sv > 1.0 + 1e-9)
+                    continue;
+                pushUnique({simplifyStrong(Add(a.x, Mul(t, u.x))),
+                            simplifyStrong(Add(a.y, Mul(t, u.y)))});
+            }
+        }
+        bool disjoint = inter.size() < 3 ||
+                        geom::realValue(interArea) <= 1e-12;
+        std::vector<Vec2> unionPoly;
+        if (!disjoint) {
+            double cx = 0.0, cy = 0.0;
+            for (const Vec2& p : inter) {
+                cx += geom::realValue(p.x);
+                cy += geom::realValue(p.y);
+            }
+            cx /= static_cast<double>(inter.size());
+            cy /= static_cast<double>(inter.size());
+            unionPoly = cand;
+            std::sort(unionPoly.begin(), unionPoly.end(),
+                      [&](const Vec2& a, const Vec2& b) {
+                          const double aa = std::atan2(
+                              geom::realValue(a.y) - cy,
+                              geom::realValue(a.x) - cx);
+                          const double ba = std::atan2(
+                              geom::realValue(b.y) - cy,
+                              geom::realValue(b.x) - cx);
+                          return aa < ba;
+                      });
+        }
+        Ex unionPerimeter = unionPoly.size() >= 3
+                                ? polygonPerimeter(unionPoly)
+                                : simplifyStrong(Add(polygonPerimeter(subjectCcw),
+                                                      polygonPerimeter(windowCcw)));
+        bool allInside = true;
+        for (const Vec2& p : cand) {
+            if (!pointOnOrInside(p, subjectCcw) &&
+                !pointOnOrInside(p, windowCcw)) allInside = false;
+        }
+        bool areaIdentity = true;
+        bool vertexCountOk = true;
+        if (!disjoint) {
+            const Ex orderedArea = polygonArea(unionPoly);
+            areaIdentity = geom::nearEqual(orderedArea, unionArea, 1e-6);
+            vertexCountOk = unionPoly.size() >= 3 &&
+                            geom::realValue(unionPerimeter) > 0.0;
+        }
+        geom::addStep(r, "step.title.geom_union_area", unionArea,
+                      "step.note.geom_union_area");
+        geom::addStep(r, "step.title.geom_union_boundary",
+                      Sym(std::to_string(unionPoly.size()) + " vertices"),
+                      "step.note.geom_union_boundary");
+        r.solution = Sym("area = " + toPlain(unionArea));
+        r.functions.push_back("operation = union");
+        r.functions.push_back("area = " + toPlain(unionArea));
+        r.functions.push_back("perimeter = " + toPlain(unionPerimeter));
+        r.functions.push_back("subject_area = " + toPlain(subjectArea));
+        r.functions.push_back("window_area = " + toPlain(windowArea));
+        r.functions.push_back("intersection_area = " + toPlain(interArea));
+        r.functions.push_back("vertices = " + std::to_string(unionPoly.size()));
+        for (size_t i = 0; i < unionPoly.size(); ++i) {
+            r.functions.push_back("U" + std::to_string(i + 1) + " = " +
+                                  geom::point2Text(unionPoly[i].x, unionPoly[i].y));
+        }
+        addCheck(r, "check.geom_union_area_identity",
+                 geom::nearEqual(unionArea,
+                                 Add(subjectArea, windowArea,
+                                     Mul(Num(-1), interArea))),
+                 "", "", "A(A U B) = A(A) + A(B) - A(A cap B)");
+        addCheck(r, "check.geom_union_boundary_area", areaIdentity, "", "",
+                 "ordered union boundary reproduces the union area");
+        addCheck(r, "check.geom_union_vertices_on_boundary",
+                 allInside && vertexCountOk, "", "",
+                 "every union vertex lies in A or B");
+        addCheck(r, "check.geom_union_area_bounds",
+                 geom::realValue(unionArea) >=
+                         std::max(geom::realValue(subjectArea),
+                                  geom::realValue(windowArea)) - 1e-9 &&
+                     geom::realValue(unionArea) <=
+                         geom::realValue(subjectArea) +
+                             geom::realValue(windowArea) + 1e-9,
+                 "", "", "max(A(A), A(B)) <= A(A U B) <= A(A) + A(B)");
+        return r;
+    }
+
     const std::vector<Vec2> clipped = clipPolygon(subjectCcw, windowCcw);
     const Ex subjectArea = polygonArea(subjectCcw);
     const Ex windowArea = polygonArea(windowCcw);

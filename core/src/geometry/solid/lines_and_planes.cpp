@@ -303,6 +303,153 @@ Result geomLinePlane3dTopic(const TopicRequest& req) {
         return r;
     }
 
+    if (mode == "point_line_3d") {
+        if (geom::isZeroEx(geom::normSq3(lineDir))) {
+            geom::failCode(r, "geom_degenerate_line");
+            return r;
+        }
+        const Ex len2 = simplifyStrong(geom::normSq3(lineDir));
+        const geom::Vec3Ex w = geom::sub3(p0, linePoint);
+        const Ex t = simplifyStrong(
+            Mul(geom::dot3(w, lineDir), Pow(len2, Num(-1))));
+        const geom::Vec3Ex proj = scaledAdd(linePoint, t, lineDir);
+        const geom::Vec3Ex off = geom::sub3(p0, proj);
+        const Ex distance = simplifyStrong(geom::norm3(off));
+        const Ex formula = simplifyStrong(
+            Mul(geom::norm3(geom::cross3(w, lineDir)),
+                Pow(geom::norm3(lineDir), Num(-1))));
+        r.solution = Sym("distance = " + toPlain(distance) +
+                         ",  projection = " +
+                         geom::vector3Text(proj.x, proj.y, proj.z));
+        r.functions.push_back("t = " + toPlain(t));
+        r.functions.push_back("projection = " +
+                              geom::vector3Text(proj.x, proj.y, proj.z));
+        r.functions.push_back("distance = " + toPlain(distance));
+        r.functions.push_back("distance_cross = " + toPlain(formula));
+        geom::addStep(r, "step.title.geom_point_line_3d_distance", distance,
+                      "step.note.geom_point_line_3d_distance");
+        geom::addStep(r, "step.title.geom_point_line_3d_projection",
+                      Sym("Q = " + geom::vector3Text(proj.x, proj.y, proj.z)),
+                      "step.note.geom_point_line_3d_projection");
+        addCheck(r, "check.geom_point_line_projection_on_line",
+                 geom::isZeroEx(geom::normSq3(
+                     geom::cross3(geom::sub3(proj, linePoint), lineDir))),
+                 "", "", "(Q - P_0) x d = 0");
+        addCheck(r, "check.geom_point_line_perpendicular",
+                 geom::isZeroEx(geom::dot3(off, lineDir)), "", "",
+                 "(P - Q) . d = 0");
+        addCheck(r, "check.geom_point_line_distance_formula",
+                 geom::nearEqual(distance, formula), "", "",
+                 "d = |(P - P_0) x d| / |d|");
+        return r;
+    }
+
+    if (mode == "two_lines_3d") {
+        if (geom::isZeroEx(geom::normSq3(lineDir)) ||
+            geom::isZeroEx(geom::normSq3(secondDir))) {
+            geom::failCode(r, "geom_degenerate_line");
+            return r;
+        }
+        const geom::Vec3Ex delta = geom::sub3(secondPoint, linePoint);
+        const geom::Vec3Ex cr = geom::cross3(lineDir, secondDir);
+        const Ex crSq = simplifyStrong(geom::normSq3(cr));
+        if (geom::isZeroEx(crSq)) {
+            // Parallel or coincident.
+            const Ex parallelDist = simplifyStrong(
+                Mul(geom::norm3(geom::cross3(delta, lineDir)),
+                    Pow(geom::norm3(lineDir), Num(-1))));
+            const bool coincident = geom::isZeroEx(
+                geom::normSq3(geom::cross3(delta, lineDir)));
+            const std::string cls = coincident ? "coincident" : "parallel";
+            r.solution = Sym(cls + ",  distance = " + toPlain(parallelDist));
+            r.functions.push_back("classification = " + cls);
+            r.functions.push_back("distance = " + toPlain(parallelDist));
+            geom::addStep(r, "step.title.geom_two_lines_3d_classification",
+                          Sym(cls), "step.note.geom_two_lines_3d_classification");
+            addCheck(r, "check.geom_two_lines_parallel_cross_zero",
+                     geom::isZeroEx(geom::normSq3(cr)), "", "", "d_1 x d_2 = 0");
+            addCheck(r, "check.geom_two_lines_parallel_distance",
+                     geom::nearEqual(parallelDist,
+                                     Mul(geom::norm3(geom::cross3(delta, lineDir)),
+                                         Pow(geom::norm3(lineDir), Num(-1)))),
+                     "", "", "d = |(Q - P) x d_1| / |d_1|");
+            addCheck(r, "check.geom_two_lines_parallel_class_consistent",
+                     coincident == geom::isZeroEx(
+                         geom::normSq3(geom::cross3(delta, lineDir))),
+                     "", "", "coincident iff delta parallel to d_1");
+            return r;
+        }
+        const Ex triple = simplifyStrong(geom::dot3(delta, cr));
+        const bool intersecting = geom::isZeroEx(triple);
+        const Ex distance = simplifyStrong(
+            Mul(Fn("abs", {triple}), Pow(Sqrt(crSq), Num(-1))));
+        r.functions.push_back("distance = " + toPlain(distance));
+        r.functions.push_back("classification = " +
+                              std::string(intersecting ? "intersecting" : "skew"));
+        if (intersecting) {
+            const Ex dDotD = simplifyStrong(geom::normSq3(lineDir));
+            const Ex eDotE = simplifyStrong(geom::normSq3(secondDir));
+            const Ex dDotE = simplifyStrong(geom::dot3(lineDir, secondDir));
+            const auto ts = geom::solve2x2(
+                dDotD, Mul(Num(-1), dDotE), geom::dot3(lineDir, delta),
+                dDotE, Mul(Num(-1), eDotE), geom::dot3(secondDir, delta));
+            if (!ts.unique) {
+                geom::failCode(r, "geom_degenerate_line");
+                return r;
+            }
+            const geom::Vec3Ex P = scaledAdd(linePoint, ts.x, lineDir);
+            r.solution = Sym("intersecting at " +
+                             geom::vector3Text(P.x, P.y, P.z));
+            r.functions.push_back("intersection = " +
+                                  geom::vector3Text(P.x, P.y, P.z));
+            geom::addStep(r, "step.title.geom_two_lines_3d_intersection",
+                          Sym("P = " + geom::vector3Text(P.x, P.y, P.z)),
+                          "step.note.geom_two_lines_3d_intersection");
+            addCheck(r, "check.geom_two_lines_intersect_on_first",
+                     geom::isZeroEx(geom::normSq3(
+                         geom::cross3(geom::sub3(P, linePoint), lineDir))),
+                     "", "", "(P - P_1) x d_1 = 0");
+            addCheck(r, "check.geom_two_lines_intersect_on_second",
+                     geom::isZeroEx(geom::normSq3(
+                         geom::cross3(geom::sub3(P, secondPoint), secondDir))),
+                     "", "", "(P - P_2) x d_2 = 0");
+            addCheck(r, "check.geom_two_lines_coplanar_triple_zero",
+                     intersecting, "", "", "(P_2 - P_1) . (d_1 x d_2) = 0");
+        } else {
+            const Ex dDotD = simplifyStrong(geom::normSq3(lineDir));
+            const Ex eDotE = simplifyStrong(geom::normSq3(secondDir));
+            const Ex dDotE = simplifyStrong(geom::dot3(lineDir, secondDir));
+            const auto ts = geom::solve2x2(
+                dDotD, Mul(Num(-1), dDotE), geom::dot3(lineDir, delta),
+                dDotE, Mul(Num(-1), eDotE), geom::dot3(secondDir, delta));
+            if (!ts.unique) {
+                geom::failCode(r, "geom_degenerate_line");
+                return r;
+            }
+            const geom::Vec3Ex F1 = scaledAdd(linePoint, ts.x, lineDir);
+            const geom::Vec3Ex F2 = scaledAdd(secondPoint, ts.y, secondDir);
+            const geom::Vec3Ex perp = geom::sub3(F2, F1);
+            r.solution = Sym("skew,  distance = " + toPlain(distance));
+            r.functions.push_back("foot1 = " +
+                                  geom::vector3Text(F1.x, F1.y, F1.z));
+            r.functions.push_back("foot2 = " +
+                                  geom::vector3Text(F2.x, F2.y, F2.z));
+            geom::addStep(r, "step.title.geom_two_lines_3d_skew", distance,
+                          "step.note.geom_two_lines_3d_skew");
+            addCheck(r, "check.geom_two_lines_skew_distance",
+                     geom::nearEqual(distance, geom::norm3(perp)), "", "",
+                     "|F_1 F_2| = |triple| / |d_1 x d_2|");
+            addCheck(r, "check.geom_two_lines_skew_perpendicular",
+                     geom::isZeroEx(geom::dot3(perp, lineDir)) &&
+                         geom::isZeroEx(geom::dot3(perp, secondDir)),
+                     "", "", "(F_2 - F_1) . d_1 = (F_2 - F_1) . d_2 = 0");
+            addCheck(r, "check.geom_two_lines_skew_triple_nonzero",
+                     !intersecting && geom::realValue(distance) > 0.0, "", "",
+                     "(P_2 - P_1) . (d_1 x d_2) != 0");
+        }
+        return r;
+    }
+
     geom::failCode(r, "geom_unknown_case");
     return r;
 }

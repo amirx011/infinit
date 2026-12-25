@@ -3,6 +3,8 @@
 
 #include "algebra/equations/internal.hpp"
 
+#include <complex>
+
 namespace calc_kernel {
 
 using namespace solveset_detail;
@@ -83,7 +85,15 @@ Ex evaluateDerivatives(const Ex& e, const std::string& var) {
 // a valid strict weak ordering (unlike NaN).
 double approx(const Ex& e) {
     const auto v = tryApprox(e);
-    return v ? *v : std::numeric_limits<double>::infinity();
+    if (v) return *v;
+    if (!e) return std::numeric_limits<double>::infinity();
+    bool ok = false;
+    try {
+        const std::complex<double> z = ode::evalComplex(e, {}, &ok);
+        if (ok && std::isfinite(z.real()) && std::isfinite(z.imag()))
+            return z.real();
+    } catch (...) {}
+    return std::numeric_limits<double>::infinity();
 }
 
 bool isZeroExact(const Ex& e) {
@@ -135,10 +145,27 @@ bool verifiesAt(const Ex& expr, const std::string& var, const Ex& root) {
     double v = 0;
     try {
         v = ode::evalReal(value, {}, &ok);
-    } catch (...) {
+    } catch (...) { ok = false; }
+    if (!ok || !std::isfinite(v)) {
+        // Complex candidates: verify with complex evaluation.
+        bool cok = false;
+        try {
+            const std::complex<double> z = ode::evalComplex(value, {}, &cok);
+            if (cok && std::isfinite(z.real()) && std::isfinite(z.imag())) {
+                bool scaleOkC = false;
+                double scaleC = 0.0;
+                try {
+                    Ex s = ode::substitute(ode::Add(ode::Num(1), ode::Pow(expr, ode::Num(2))),
+                                           var, root);
+                    const std::complex<double> zs = ode::evalComplex(s, {}, &scaleOkC);
+                    if (scaleOkC) scaleC = std::abs(zs);
+                } catch (...) { scaleOkC = false; }
+                const double boundC = 1.0 + (scaleOkC && std::isfinite(scaleC) ? scaleC : 0.0);
+                return std::abs(z) <= 1e-8 * boundC;
+            }
+        } catch (...) { cok = false; }
         return false;
     }
-    if (!ok || !std::isfinite(v)) return false;
     bool scaleOk = false;
     double scale = 0;
     try {

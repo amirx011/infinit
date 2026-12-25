@@ -568,10 +568,184 @@ Result partitionsTopic(const TopicRequest& req) {
     return r;
 }
 
+// --------------------------------------------------- Fibonacci / Pell tasks
+Result fibonacciIdentitiesTopic(const TopicRequest& req) {
+    Result r = baseResult("discrete_recurrence");
+    long long m = 0, n = 0;
+    if (!intParam(req, "m", 10, &m) || !intParam(req, "n", 15, &n))
+        return codedFailure("bad_arguments");
+    if (m < 1 || n < 1 || m > 90 || n > 90)
+        return codedFailure("bad_arguments");
+    long long Fm = 0, Fn = 0, Fg = 0, Fnm1 = 0, Fnp1 = 0;
+    const long long g = std::gcd(m, n);
+    if (!infinit::discrete::fibonacciNumber(static_cast<unsigned long long>(m), &Fm) ||
+        !infinit::discrete::fibonacciNumber(static_cast<unsigned long long>(n), &Fn) ||
+        !infinit::discrete::fibonacciNumber(static_cast<unsigned long long>(g), &Fg) ||
+        !infinit::discrete::fibonacciNumber(static_cast<unsigned long long>(n - 1), &Fnm1) ||
+        !infinit::discrete::fibonacciNumber(static_cast<unsigned long long>(n + 1), &Fnp1)) {
+        return codedFailure("integer_overflow");
+    }
+    addStep(r, "step.title.discrete_fibonacci_identities",
+            Sym("F_" + std::to_string(m) + " = " + std::to_string(Fm) +
+                ", F_" + std::to_string(n) + " = " + std::to_string(Fn) +
+                ", gcd(" + std::to_string(m) + ", " + std::to_string(n) +
+                ") = " + std::to_string(g)),
+            "step.note.discrete_fibonacci_identities");
+    const long long gcdFib = std::gcd(Fm, Fn);
+    const bool gcdOk = gcdFib == Fg;
+    const __int128 cassini =
+        static_cast<__int128>(Fnp1) * Fnm1 - static_cast<__int128>(Fn) * Fn;
+    const long long sign = (n % 2 == 0) ? 1 : -1;
+    const bool cassiniOk = cassini == sign;
+    addStep(r, "step.title.discrete_fibonacci_cassini",
+            Sym("F_{n-1} F_{n+1} - F_n^2 = " + std::to_string(Fnp1) + "*" +
+                std::to_string(Fnm1) + " - " + std::to_string(Fn) + "^2 = " +
+                std::to_string(static_cast<long long>(cassini)) +
+                " = (-1)^" + std::to_string(n) + " = " + std::to_string(sign)),
+            "step.note.discrete_fibonacci_cassini");
+    answerText(r,
+               "gcd(F_" + std::to_string(m) + ", F_" + std::to_string(n) +
+                   ") = F_" + std::to_string(g) + " = " + std::to_string(Fg) +
+                   "; F_" + std::to_string(n - 1) + "*F_" + std::to_string(n + 1) +
+                   " - F_" + std::to_string(n) + "^2 = " + std::to_string(sign),
+               "\\gcd(F_" + std::to_string(m) + ", F_" + std::to_string(n) +
+                   ") = F_" + std::to_string(g) + " = " + std::to_string(Fg) +
+                   ",\\quad F_{" + std::to_string(n - 1) + "}F_{" +
+                   std::to_string(n + 1) + "} - F_{" + std::to_string(n) +
+                   "}^2 = " + std::to_string(sign));
+    addCheck(r, "check.discrete_fibonacci_gcd", gcdOk, "", "",
+             "gcd(F_m, F_n) = " + std::to_string(gcdFib) + " = F_" +
+                 std::to_string(g) + " = " + std::to_string(Fg));
+    addCheck(r, "check.discrete_fibonacci_cassini", cassiniOk, "", "",
+             "F_{n-1} F_{n+1} - F_n^2 = " + std::to_string(sign));
+    return r;
+}
+
+Result pellTopic(const TopicRequest& req) {
+    Result r = baseResult("discrete_recurrence");
+    long long D = 0;
+    if (!intParam(req, "D", 7, &D)) return codedFailure("bad_arguments");
+    if (D < 2 || D > 1000000LL) return codedFailure("bad_arguments");
+    uint64_t droot = 0, drem = 0;
+    infinit::discrete::isqrtRem(static_cast<uint64_t>(D), &droot, &drem);
+    if (drem == 0) return codedFailure("bad_arguments");
+
+    // Continued fraction of sqrt(D): the first convergent with norm +1 is
+    // the fundamental solution of x^2 - D y^2 = 1.
+    const long long a0 = static_cast<long long>(droot);
+    __int128 m = 0, d = 1, a = a0;
+    __int128 pprev = 0, pcur = 1, qprev = 1, qcur = 0;
+    long long x1 = 0, y1 = 0;
+    bool found = false;
+    for (int iter = 0; iter < 10000; ++iter) {
+        const __int128 pnext = a * pcur + pprev;
+        const __int128 qnext = a * qcur + qprev;
+        if (pnext > std::numeric_limits<long long>::max() ||
+            qnext > std::numeric_limits<long long>::max())
+            return codedFailure("integer_overflow");
+        if (pnext * pnext - static_cast<__int128>(D) * qnext * qnext == 1) {
+            x1 = static_cast<long long>(pnext);
+            y1 = static_cast<long long>(qnext);
+            found = true;
+            break;
+        }
+        m = d * a - m;
+        d = (D - m * m) / d;
+        a = (a0 + m) / d;
+        pprev = pcur;
+        pcur = pnext;
+        qprev = qcur;
+        qcur = qnext;
+    }
+    if (!found || y1 <= 0) return codedFailure("number_too_large");
+
+    long long count = 3;
+    if (!intParam(req, "count", 3, &count)) return codedFailure("bad_arguments");
+    if (count < 1 || count > 8) return codedFailure("bad_arguments");
+
+    // Verify the CF solution is indeed fundamental: no smaller y works.
+    bool fundamental = true;
+    if (y1 > 200000) {
+        fundamental = false;
+    } else {
+        for (long long y = 1; y < y1 && fundamental; ++y) {
+            const __int128 value =
+                1 + static_cast<__int128>(D) * y * y;
+            if (value > static_cast<__int128>(std::numeric_limits<uint64_t>::max()))
+                continue;
+            uint64_t rr = 0, rm = 0;
+            infinit::discrete::isqrtRem(static_cast<uint64_t>(value), &rr, &rm);
+            if (rm == 0 && static_cast<__int128>(rr) * rr -
+                                   static_cast<__int128>(D) * y * y == 1)
+                fundamental = false;
+        }
+    }
+
+    std::vector<std::pair<long long, long long>> solutions;
+    solutions.push_back({x1, y1});
+    long long xk = x1, yk = y1;
+    bool normOk = (static_cast<__int128>(x1) * x1 -
+                       static_cast<__int128>(D) * y1 * y1 == 1);
+    bool overflow = false;
+    for (long long k = 2; k <= count; ++k) {
+        const __int128 nx = static_cast<__int128>(xk) * x1 +
+                            static_cast<__int128>(D) * yk * y1;
+        const __int128 ny = static_cast<__int128>(xk) * y1 +
+                            static_cast<__int128>(yk) * x1;
+        if (nx > std::numeric_limits<long long>::max() ||
+            ny > std::numeric_limits<long long>::max()) {
+            overflow = true;
+            break;
+        }
+        xk = static_cast<long long>(nx);
+        yk = static_cast<long long>(ny);
+        solutions.push_back({xk, yk});
+        normOk = normOk && (static_cast<__int128>(xk) * xk -
+                                static_cast<__int128>(D) * yk * yk == 1);
+    }
+    if (overflow) return codedFailure("integer_overflow");
+
+    addStep(r, "step.title.discrete_pell_continued_fraction",
+            Sym("sqrt(" + std::to_string(D) + ") = [" + std::to_string(a0) +
+                "; overline{...}], fundamental solution (x_1, y_1) = (" +
+                std::to_string(x1) + ", " + std::to_string(y1) + ")"),
+            "step.note.discrete_pell_continued_fraction");
+    std::ostringstream plain, latex, gen;
+    for (std::size_t i = 0; i < solutions.size(); ++i) {
+        if (i) {
+            plain << ", ";
+            latex << ", ";
+            gen << " * (" << solutions[i].first << " + "
+                << solutions[i].second << " sqrt(" << D << "))";
+        } else {
+            gen << "(" << solutions[i].first << " + "
+                << solutions[i].second << " sqrt(" << D << "))";
+        }
+        plain << "(x_" << (i + 1) << ", y_" << (i + 1) << ") = ("
+              << solutions[i].first << ", " << solutions[i].second << ")";
+        latex << "(x_{" << (i + 1) << "}, y_{" << (i + 1) << "}) = ("
+              << solutions[i].first << ", " << solutions[i].second << ")";
+    }
+    addStep(r, "step.title.discrete_pell_powers",
+            Sym("(x + y sqrt(" + std::to_string(D) + "))^k = " + gen.str()),
+            "step.note.discrete_pell_powers");
+    answerText(r,
+               "x^2 - " + std::to_string(D) + " y^2 = 1: " + plain.str(),
+               "x^2 - " + std::to_string(D) + "y^2 = 1:\\quad " + latex.str());
+    addCheck(r, "check.discrete_pell_norm", normOk && solutions.size() ==
+                                                   static_cast<std::size_t>(count),
+             "", "", "x_k^2 - D y_k^2 = 1 for every generated solution");
+    addCheck(r, "check.discrete_pell_fundamental", fundamental, "", "",
+             "no smaller positive y solves the Pell equation");
+    return r;
+}
+
 Result recurrenceTopic(const TopicRequest& req) {
     const std::string task = trimCopy(req.text("task", "linear"));
     if (task == "master") return masterTheoremTopic(req);
     if (task == "akra") return akraBazziTopic(req);
+    if (task == "fibonacci_identities") return fibonacciIdentitiesTopic(req);
+    if (task == "pell") return pellTopic(req);
     if (!task.empty() && task != "linear") return codedFailure("bad_arguments");
 
     Result r = baseResult("discrete_recurrence");

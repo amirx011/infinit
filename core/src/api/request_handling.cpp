@@ -36,6 +36,37 @@ std::string trimCopy(const std::string& s) {
 
 ode::Result handleRaw(const JVal& req) {
     std::string mode = req.str("mode", "ode");
+    // A topic field named `mode` (for example linalg_projection's matrix
+    // mode) overwrites the top-level dispatch key in the flat JSON request.
+    // The presence of a `topic` name therefore selects the topic dispatcher
+    // regardless of the incoming mode value.
+    if (mode == "topic" || !req.str("topic").empty()) {
+        ode::TopicRequest topic;
+        topic.topic = req.str("topic");
+        topic.lang = req.str("lang", "en");
+        for (const auto& item : req.obj) {
+            if (item.second.kind == JVal::Num) {
+                topic.nums[item.first] = item.second.n;
+            } else if (item.second.kind == JVal::Str) {
+                topic.strs[item.first] = item.second.s;
+                // A number sent as text ("0.1" instead of 0.1) must not be
+                // silently replaced by the topic default. Parse without
+                // throwing: a topic field is usually text such as "en" or a
+                // matrix, and an exception escaping the C ABI aborts the app
+                // when the Flutter embedder interposes the unwinder.
+                const std::string& raw = item.second.s;
+                const char* begin = raw.c_str();
+                char* end = nullptr;
+                errno = 0;
+                const double value = std::strtod(begin, &end);
+                if (end != begin && *end == '\0' && errno != ERANGE &&
+                    std::isfinite(value))
+                    topic.nums[item.first] = value;
+            }
+        }
+        return ode::solveTopic(topic);
+    }
+
     if (mode == "format") {
         // Project-syntax text -> display LaTeX, without parsing or
         // simplifying it.  The handwriting corpus labels an edited reading
@@ -377,33 +408,6 @@ ode::Result handleRaw(const JVal& req) {
         }
         return ode::solvePDE(input, req.str("lang", "en"));
     }
-    if (mode == "topic") {
-        ode::TopicRequest topic;
-        topic.topic = req.str("topic");
-        topic.lang = req.str("lang", "en");
-        for (const auto& item : req.obj) {
-            if (item.second.kind == JVal::Num) {
-                topic.nums[item.first] = item.second.n;
-            } else if (item.second.kind == JVal::Str) {
-                topic.strs[item.first] = item.second.s;
-                // A number sent as text ("0.1" instead of 0.1) must not be
-                // silently replaced by the topic default. Parse without
-                // throwing: a topic field is usually text such as "en" or a
-                // matrix, and an exception escaping the C ABI aborts the app
-                // when the Flutter embedder interposes the unwinder.
-                const std::string& raw = item.second.s;
-                const char* begin = raw.c_str();
-                char* end = nullptr;
-                errno = 0;
-                const double value = std::strtod(begin, &end);
-                if (end != begin && *end == '\0' && errno != ERANGE &&
-                    std::isfinite(value))
-                    topic.nums[item.first] = value;
-            }
-        }
-        return ode::solveTopic(topic);
-    }
-
     // ------------------------------------------- applications of the derivative
     if (mode == "behaviour" || mode == "optimize") {
         const double lo = numberArg(req, "xmin", mode == "optimize" ? -5.0 : -10.0);

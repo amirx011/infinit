@@ -4,6 +4,7 @@
 #include "workbenches/internal.hpp"
 
 #include "differential_equations/numerical/ode_numeric.hpp"
+#include "algebra/linear_algebra/advanced_linear.hpp"
 #include "foundation/numeric/numeric.hpp"
 
 #include <cmath>
@@ -565,6 +566,218 @@ Result numericOdeSystemTopic(const TopicRequest& req, bool en) {
             if (!std::isfinite(v)) finiteOk = false;
     addRawCheck(r, "trajectory is finite", finiteOk,
                 "finite state at every accepted step");
+    if (opt.method == "bdf2" || opt.method == "bdf" || tr.stiff)
+        r.warnings.push_back("ode.w2");
+    return r;
+}
+
+// Complex-valued ODE system z' = f(x, z) reduced to the real 2n-dimensional
+// system (Re z, Im z) and integrated with the adaptive DOPRI5 core.  The
+// answer is inherently numerical (closedForm = false, numericOnly = true).
+Result numericOdeComplexTopic(const TopicRequest& req, bool en) {
+    (void)en;
+    Result r;
+    baseId(r, "topic", "ode_complex", "x");
+    std::vector<std::string> fTexts;
+    if (req.strs.count("f1") || req.nums.count("f1")) {
+        for (int i = 1; i <= 50; ++i) {
+            const std::string key = "f" + std::to_string(i);
+            if (!req.strs.count(key) && !req.nums.count(key)) break;
+            fTexts.push_back(req.text(key, "0"));
+        }
+    } else {
+        const std::string raw = req.listText("f", "");
+        if (raw.empty()) {
+            failCode(r, "bad_expression");
+            return r;
+        }
+        fTexts = splitExpressionList(raw);
+    }
+    if (fTexts.empty() || fTexts.size() > 25) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    const int n = (int)fTexts.size();
+    std::vector<Ex> fields;
+    fields.reserve(n);
+    try {
+        for (const auto& text : fTexts) fields.push_back(parseExpr(text));
+    } catch (const std::exception& e) {
+        failFrom(r, e, "complex ode");
+        return r;
+    }
+    auto parseComplexList = [&](const std::string& raw,
+                                std::vector<std::complex<double>>& out) {
+        out.clear();
+        std::string s = trim(raw);
+        while (s.size() >= 2 && s.front() == '[' && s.back() == ']')
+            s = trim(s.substr(1, s.size() - 2));
+        const auto parts = splitExpressionList(s);
+        for (const auto& part : parts) {
+            if (part.empty()) continue;
+            bool ok = false;
+            try {
+                const Ex e = parseExpr(part);
+                const auto z = evalComplex(e, {}, &ok);
+                if (!ok || !std::isfinite(z.real()) || !std::isfinite(z.imag()))
+                    return false;
+                out.push_back(z);
+            } catch (...) {
+                return false;
+            }
+        }
+        return !out.empty();
+    };
+    std::string z0Text = req.listText("z0", "");
+    if (z0Text.empty()) z0Text = req.listText("y0", "1");
+    std::vector<std::complex<double>> z0;
+    if (!parseComplexList(z0Text, z0)) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    if ((int)z0.size() != n) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    const double x0 = req.number("x0", req.number("t0", 0.0));
+    const double xend = req.number("xend", req.number("tend",
+                    req.number("x1", req.number("t1", 1.0))));
+    if (!std::isfinite(x0) || !std::isfinite(xend) || xend == x0) {
+        failCode(r, "bad_interval");
+        return r;
+    }
+    numeric::OdeNumOptions opt;
+    const double rtolIn = req.number("rtol", 1e-6);
+    const double atolIn = req.number("atol", 1e-9);
+    if (!std::isfinite(rtolIn) || !std::isfinite(atolIn) || rtolIn <= 0.0 ||
+        atolIn <= 0.0) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    opt.rtol = rtolIn;
+    opt.atol = atolIn;
+    const std::string method = req.text("method", "auto");
+    if (!(method == "auto" || method == "dopri5" || method == "dop853" ||
+          method == "bdf" || method == "bdf2" || method == "stiff" ||
+          method == "radau")) {
+        failCode(r, "bad_arguments");
+        return r;
+    }
+    opt.method = method == "stiff" ? "bdf" : method;
+    opt.denseSamples = clampedInt(req.number("dense", 0.0), 0, 4000);
+
+    std::vector<double> y0Real(2 * n, 0.0);
+    for (int k = 0; k < n; ++k) {
+        y0Real[2 * k] = z0[k].real();
+        y0Real[2 * k + 1] = z0[k].imag();
+    }
+    auto rhs = [&](double t, const std::vector<double>& state,
+                   std::vector<double>& dy) {
+        if ((int)state.size() != 2 * n) return false;
+        dy.assign(2 * n, 0.0);
+        std::map<std::string, std::complex<double>> vars;
+        vars["x"] = std::complex<double>(t, 0.0);
+        vars["t"] = std::complex<double>(t, 0.0);
+        for (int k = 0; k < n; ++k) {
+            const std::complex<double> zk(state[2 * k], state[2 * k + 1]);
+            vars["z" + std::to_string(k + 1)] = zk;
+            vars["y" + std::to_string(k + 1)] = zk;
+            if (n == 1) {
+                vars["z"] = zk;
+                vars["y"] = zk;
+            }
+        }
+        for (int i = 0; i < n; ++i) {
+            bool ok = false;
+            const auto value = evalComplex(fields[i], vars, &ok);
+            if (!ok || !std::isfinite(value.real()) ||
+                !std::isfinite(value.imag()))
+                return false;
+            dy[2 * i] = value.real();
+            dy[2 * i + 1] = value.imag();
+        }
+        return true;
+    };
+    numeric::OdeTrajectory tr =
+        numeric::integrateOde(rhs, x0, y0Real, xend, opt);
+    if (!tr.ok) {
+        r.ok = false;
+        r.verified = false;
+        r.errorCode = (tr.errorCode == "bad_interval" ||
+                       tr.errorCode == "bad_arguments")
+                          ? tr.errorCode
+                          : "evaluation_failed";
+        r.errorDetail = tr.errorDetail;
+        return r;
+    }
+    fillTrajectory(r, tr);
+    const double tFinal = tr.t.empty() ? xend : tr.t.back();
+    const auto complexAt = [&](const std::vector<double>& st, int k) {
+        return std::complex<double>(st[2 * k], st[2 * k + 1]);
+    };
+    std::ostringstream finalText;
+    for (int k = 0; k < n; ++k) {
+        if (k) finalText << ",  ";
+        finalText << (n == 1 ? "z" : "z" + std::to_string(k + 1)) << "("
+                   << numStr(tFinal, 8) << ") = "
+                   << linalg_adv::complexNumberText(
+                          complexAt(tr.y.back(), k), 8, 0.0);
+    }
+    r.solution = Sym(finalText.str());
+    r.hasNumeric = true;
+    r.numericValue = tr.y.back()[0];
+    r.point = "x=" + numStr(tFinal);
+    r.closedForm = false;
+    r.numericOnly = true;
+    r.method = tr.method;
+    r.numericNote =
+        "Adaptive numerical integration of the complex ODE system split into "
+        "real and imaginary parts.";
+    addStep(r, "step.title.write_the_complex_system",
+            Sym("z' = f(x, z),  n = " + std::to_string(n)),
+            "step.note.complex_system_is_split_into_real_and_imaginary_parts");
+    addStep(r, "step.title.read_the_final_value", Sym(finalText.str()));
+
+    // Initial state check.
+    bool initOk = !tr.y.empty() && tr.t.front() == x0;
+    double initErr = 0.0;
+    if (initOk && (int)tr.y.front().size() == 2 * n) {
+        for (int i = 0; i < 2 * n; ++i)
+            initErr = std::max(initErr, std::fabs(tr.y.front()[i] - y0Real[i]));
+        initOk = initErr <= 1e-12;
+    } else {
+        initOk = false;
+    }
+    addCheck(r, "check.complex_initial_state_matches", initOk, "", "",
+             "||z(t0) - z0|| = " + numStr(initErr, 6));
+
+    // Trajectory finiteness check.
+    bool finiteOk = !tr.y.empty();
+    for (const auto& st : tr.y)
+        for (double v : st)
+            if (!std::isfinite(v)) finiteOk = false;
+    addCheck(r, "check.complex_trajectory_is_finite", finiteOk, "", "",
+             "all accepted states are finite");
+
+    // Refinement check: halve the tolerance and compare endpoints.
+    numeric::OdeNumOptions fine = opt;
+    fine.rtol *= 0.1;
+    fine.atol *= 0.1;
+    fine.denseSamples = 0;
+    numeric::OdeTrajectory ref =
+        numeric::integrateOde(rhs, x0, y0Real, xend, fine);
+    double diff = std::numeric_limits<double>::infinity();
+    if (ref.ok && !ref.y.empty() && ref.y.back().size() == tr.y.back().size()) {
+        diff = 0.0;
+        for (int i = 0; i < 2 * n; ++i) {
+            const double scale = 1.0 + std::fabs(tr.y.back()[i]);
+            diff = std::max(diff, std::fabs(tr.y.back()[i] - ref.y.back()[i]) /
+                                      scale);
+        }
+    }
+    const bool refineOk = std::isfinite(diff) && diff < 100.0 * opt.rtol + 1e-9;
+    addCheck(r, "check.complex_refinement_agrees", refineOk, "", "",
+             "endpoint relative difference = " + numStr(diff, 6));
     if (opt.method == "bdf2" || opt.method == "bdf" || tr.stiff)
         r.warnings.push_back("ode.w2");
     return r;

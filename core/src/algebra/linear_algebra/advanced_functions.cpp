@@ -175,6 +175,81 @@ bool solveSylvester(const CMat& A, const CMat& B, const CMat& Rhs, CMat& X,
     return true;
 }
 
+bool solveDiscreteLyapunov(const CMat& A, const CMat& Q, CMat& X,
+                           std::string* code) {
+    const int n = (int)A.size();
+    if (n == 0 || (int)A.front().size() != n || (int)Q.size() != n ||
+        (int)Q.front().size() != n) {
+        if (code) *code = "linalg_dimension_mismatch";
+        return false;
+    }
+    for (const auto& row : A) {
+        if ((int)row.size() != n) {
+            if (code) *code = "linalg_ragged_matrix";
+            return false;
+        }
+    }
+    for (const auto& row : Q) {
+        if ((int)row.size() != n) {
+            if (code) *code = "linalg_ragged_matrix";
+            return false;
+        }
+    }
+    if (!allFinite(A) || !allFinite(Q)) {
+        if (code) *code = "linalg_numeric_required";
+        return false;
+    }
+    if (!isHermitian(Q)) {
+        if (code) *code = "linalg_not_hermitian";
+        return false;
+    }
+    // Row-major vectorization: vec(A X A^H) = (A ⊗ conj(A)) vec(X).
+    const int d = n * n;
+    CMat K(d, std::vector<C>(d, C(0.0, 0.0)));
+    CMat B(d, std::vector<C>(1, C(0.0, 0.0)));
+    for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < n; ++j) {
+            const int row = i * n + j;
+            B[row][0] = -Q[i][j];
+            for (int k = 0; k < n; ++k) {
+                for (int l = 0; l < n; ++l) {
+                    const int col = k * n + l;
+                    K[row][col] = A[i][k] * std::conj(A[j][l]);
+                    if (i == k && j == l) K[row][col] -= C(1.0, 0.0);
+                }
+            }
+        }
+    }
+    CMat sol;
+    double gres = 0.0;
+    if (!detail::gaussJordanSolve(K, B, sol, &gres)) {
+        if (code) *code = "linalg_lyapunov_singular";
+        return false;
+    }
+    if ((int)sol.size() != d || sol.empty() || sol.front().empty()) {
+        if (code) *code = "linalg_lyapunov_singular";
+        return false;
+    }
+    X.assign(n, std::vector<C>(n, C(0.0, 0.0)));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j) X[i][j] = sol[i * n + j][0];
+    // The unique solution for Hermitian Q is Hermitian; remove rounding
+    // asymmetry before reporting the certificate.
+    for (int i = 0; i < n; ++i) {
+        for (int j = i; j < n; ++j) {
+            const C avg = (X[i][j] + std::conj(X[j][i])) * 0.5;
+            X[i][j] = avg;
+            X[j][i] = std::conj(avg);
+        }
+    }
+    if (!allFinite(X)) {
+        if (code) *code = "linalg_unavailable";
+        return false;
+    }
+    if (code) code->clear();
+    return true;
+}
+
 bool solveRiccatiCare(const CMat& A, const CMat& B, const CMat& Q,
                       const CMat& R, CMat& X, std::string* code) {
     const int n = (int)A.size();
@@ -451,6 +526,111 @@ bool matrixLog(const CMat& A, CMat& L, std::string* code) {
     }
     L = multiplyQuad(Q, Lhat, adjoint(Q));
     if (!allFinite(L)) {
+        if (code) *code = "linalg_unavailable";
+        return false;
+    }
+    if (code) code->clear();
+    return true;
+}
+
+bool matrixSin(const CMat& A, CMat& S, std::string* code) {
+    const int n = (int)A.size();
+    if (n == 0 || (int)A.front().size() != n) {
+        if (code) *code = "linalg_not_square";
+        return false;
+    }
+    for (const auto& row : A) {
+        if ((int)row.size() != n) {
+            if (code) *code = "linalg_ragged_matrix";
+            return false;
+        }
+    }
+    if (!allFinite(A)) {
+        if (code) *code = "linalg_numeric_required";
+        return false;
+    }
+    const double scale = std::max(detail::kTiny, maxAbs(A));
+    const double tol = 1e-14 * scale;
+    bool diagonal = true;
+    for (int i = 0; i < n && diagonal; ++i)
+        for (int j = 0; j < n; ++j)
+            if (i != j && std::abs(A[i][j]) > tol) {
+                diagonal = false;
+                break;
+            }
+    if (diagonal) {
+        S.assign(n, std::vector<C>(n, C(0.0, 0.0)));
+        for (int i = 0; i < n; ++i) S[i][i] = std::sin(A[i][i]);
+        if (!allFinite(S)) {
+            if (code) *code = "linalg_unavailable";
+            return false;
+        }
+        if (code) code->clear();
+        return true;
+    }
+    const CMat iA = detail::scaleC(A, C(0.0, 1.0));
+    CMat Ep, Em;
+    std::string ios;
+    if (!detail::matrixExp(iA, Ep, &ios) ||
+        !detail::matrixExp(detail::scaleC(A, C(0.0, -1.0)), Em, &ios)) {
+        if (code) *code = ios.empty() ? "linalg_matrix_exp_overflow" : ios;
+        return false;
+    }
+    const CMat diff = detail::addC(Ep, detail::scaleC(Em, C(-1.0, 0.0)));
+    S = detail::scaleC(diff, C(0.0, -0.5));
+    if (!allFinite(S)) {
+        if (code) *code = "linalg_unavailable";
+        return false;
+    }
+    if (code) code->clear();
+    return true;
+}
+
+bool matrixCos(const CMat& A, CMat& out, std::string* code) {
+    const int n = (int)A.size();
+    if (n == 0 || (int)A.front().size() != n) {
+        if (code) *code = "linalg_not_square";
+        return false;
+    }
+    for (const auto& row : A) {
+        if ((int)row.size() != n) {
+            if (code) *code = "linalg_ragged_matrix";
+            return false;
+        }
+    }
+    if (!allFinite(A)) {
+        if (code) *code = "linalg_numeric_required";
+        return false;
+    }
+    const double scale = std::max(detail::kTiny, maxAbs(A));
+    const double tol = 1e-14 * scale;
+    bool diagonal = true;
+    for (int i = 0; i < n && diagonal; ++i)
+        for (int j = 0; j < n; ++j)
+            if (i != j && std::abs(A[i][j]) > tol) {
+                diagonal = false;
+                break;
+            }
+    if (diagonal) {
+        out.assign(n, std::vector<C>(n, C(0.0, 0.0)));
+        for (int i = 0; i < n; ++i) out[i][i] = std::cos(A[i][i]);
+        if (!allFinite(out)) {
+            if (code) *code = "linalg_unavailable";
+            return false;
+        }
+        if (code) code->clear();
+        return true;
+    }
+    const CMat iA = detail::scaleC(A, C(0.0, 1.0));
+    CMat Ep, Em;
+    std::string ios;
+    if (!detail::matrixExp(iA, Ep, &ios) ||
+        !detail::matrixExp(detail::scaleC(A, C(0.0, -1.0)), Em, &ios)) {
+        if (code) *code = ios.empty() ? "linalg_matrix_exp_overflow" : ios;
+        return false;
+    }
+    out = detail::scaleC(detail::addC(Ep, Em), C(0.5, 0.0));
+    if (!allFinite(out)) {
         if (code) *code = "linalg_unavailable";
         return false;
     }

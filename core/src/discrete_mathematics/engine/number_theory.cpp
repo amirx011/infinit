@@ -151,6 +151,45 @@ bool solveGeneralCRT(const std::vector<Congruence>& equations, Congruence* out) 
 
 bool isPrime(unsigned long long n) { return isPrimeUnsigned(n); }
 
+bool isqrtRem(uint64_t n, uint64_t* root, uint64_t* rem) {
+    if (!root || !rem) return false;
+    uint64_t r = static_cast<uint64_t>(std::sqrt(static_cast<long double>(n)));
+    // Correct the floating approximation with division so the adjustment
+    // comparisons never square a value near 2^32 and overflow uint64.
+    while (r > 0 && r > n / r) --r;
+    while (r < 0xFFFFFFFFULL && r + 1 <= n / (r + 1)) ++r;
+    *root = r;
+    *rem = n - r * r;
+    return true;
+}
+
+uint64_t nextPrime(uint64_t n) {
+    if (n < 2) return 2;
+    if (n >= std::numeric_limits<uint64_t>::max() - 1) return 0;
+    uint64_t candidate = n + 1;
+    if ((candidate & 1ULL) == 0) ++candidate;
+    while (candidate <= std::numeric_limits<uint64_t>::max() - 2) {
+        if (isPrimeUnsigned(candidate)) return candidate;
+        candidate += 2;
+    }
+    return 0;
+}
+
+bool fermatWilsonCheck(long long a, long long p) {
+    if (p < 2 || !isPrimeUnsigned(static_cast<unsigned long long>(p)))
+        return false;
+    const unsigned long long P = static_cast<unsigned long long>(p);
+    const unsigned long long normalized =
+        static_cast<unsigned long long>(((a % p) + p) % p);
+    if (normalized == 0) return false;
+    if (powModUnsigned(normalized, P - 1, P) != 1) return false;
+    unsigned long long fact = 1 % P;
+    for (unsigned long long k = 2; k < P; ++k)
+        fact = mulModUnsigned(fact, k, P);
+    const unsigned long long minusOne = (P - 1) % P;
+    return fact == minusOne;
+}
+
 bool millerRabinWitness(unsigned long long n, unsigned long long* witness) {
     return millerRabinWitnessUnsigned(n, witness);
 }
@@ -242,13 +281,19 @@ int jacobiSymbol(long long a, long long n) {
 }
 
 int legendreSymbol(long long a, long long p) {
-    // The Legendre symbol is only defined for an odd prime modulus.  Returning
-    // the Jacobi value for a composite would silently answer a different
-    // question, so report "undefined" as 0 instead.
+    // Euler's criterion: a^((p-1)/2) mod p is 1 for a nonzero square, p-1 for
+    // a non-residue and 0 for a = 0.  The symbol is only defined for an odd
+    // prime modulus, so composite moduli report "undefined" as 0.
     if (p < 3 || p % 2 == 0 ||
         !isPrimeUnsigned(static_cast<unsigned long long>(p)))
         return 0;
-    return jacobiSymbol(a % p, p);
+    const unsigned long long P = static_cast<unsigned long long>(p);
+    const long long reduced = ((a % p) + p) % p;
+    if (reduced == 0) return 0;
+    const unsigned long long value = powModUnsigned(
+        static_cast<unsigned long long>(reduced),
+        static_cast<unsigned long long>((p - 1) / 2), P);
+    return value == 1 ? 1 : (value == P - 1 ? -1 : 0);
 }
 
 bool primitiveRoot(long long p, long long* out) {

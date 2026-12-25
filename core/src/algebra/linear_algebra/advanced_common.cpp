@@ -525,6 +525,62 @@ bool complexInverseGj(const CMat& A, CMat& inv, double* residual) {
     return true;
 }
 
+bool complexDet(const CMat& A, C& det, std::string* code) {
+    const int n = (int)A.size();
+    if (n == 0 || (int)A.front().size() != n) {
+        if (code) *code = "linalg_not_square";
+        return false;
+    }
+    for (const auto& row : A) {
+        if ((int)row.size() != n) {
+            if (code) *code = "linalg_ragged_matrix";
+            return false;
+        }
+    }
+    if (!allFinite(A)) {
+        if (code) *code = "linalg_numeric_required";
+        return false;
+    }
+    CMat M = A;
+    const double scale = std::max(kTiny, maxAbs(A));
+    const double tol = scaledTol(scale, n, 128.0);
+    C result(1.0, 0.0);
+    for (int k = 0; k < n; ++k) {
+        int pivot = -1;
+        double best = tol;
+        for (int r = k; r < n; ++r) {
+            const double a = std::abs(M[r][k]);
+            if (a > best) {
+                best = a;
+                pivot = r;
+            }
+        }
+        if (pivot < 0) {
+            det = C(0.0, 0.0);
+            if (code) code->clear();
+            return true;
+        }
+        if (pivot != k) {
+            std::swap(M[pivot], M[k]);
+            result = -result;
+        }
+        const C lead = M[k][k];
+        result *= lead;
+        for (int r = k + 1; r < n; ++r) {
+            const C factor = M[r][k] / lead;
+            if (factor == C(0.0, 0.0)) continue;
+            for (int j = k + 1; j < n; ++j) M[r][j] -= factor * M[k][j];
+        }
+    }
+    if (!finiteC(result)) {
+        if (code) *code = "linalg_unavailable";
+        return false;
+    }
+    det = result;
+    if (code) code->clear();
+    return true;
+}
+
 bool gaussJordanSolve(const CMat& A, const CMat& B, CMat& X,
                       double* residual) {
     const int m = (int)A.size();

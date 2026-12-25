@@ -57,6 +57,34 @@ Result isPrimeTopic(const TopicRequest& req) {
     }
     addCheck(r, "check.discrete_isprime_witness", witnessOk, "", "",
              "a witness base proves compositeness");
+    uint64_t root = 0, rem = 0;
+    const bool sqrtDone = infinit::discrete::isqrtRem(
+        static_cast<uint64_t>(n), &root, &rem);
+    const bool sqrtIdentity =
+        sqrtDone && static_cast<__int128>(root) * root + rem ==
+                        static_cast<uint64_t>(n);
+    const bool sqrtBounds = sqrtDone && rem <= 2 * root;
+    addStep(r, "step.title.discrete_isqrt",
+            Sym("isqrtrem(" + std::to_string(n) + ") = (" +
+                std::to_string(root) + ", " + std::to_string(rem) +
+                "), r^2 + rem = n"),
+            "step.note.discrete_isqrt");
+    addCheck(r, "check.discrete_isqrt_identity", sqrtIdentity, "", "",
+             std::to_string(root) + "^2 + " + std::to_string(rem) + " = " +
+                 std::to_string(n));
+    addCheck(r, "check.discrete_isqrt_bounds", sqrtBounds, "", "",
+             "0 <= " + std::to_string(rem) + " <= 2*" + std::to_string(root));
+    const uint64_t np = infinit::discrete::nextPrime(
+        static_cast<uint64_t>(n));
+    const bool nextOk =
+        np > static_cast<uint64_t>(n) && infinit::discrete::isPrime(np);
+    addStep(r, "step.title.discrete_nextprime",
+            Sym("nextprime(" + std::to_string(n) + ") = " +
+                std::to_string(np)),
+            "step.note.discrete_nextprime");
+    addCheck(r, "check.discrete_nextprime", nextOk, "", "",
+             std::to_string(np) + " is prime and greater than " +
+                 std::to_string(n));
     return r;
 }
 

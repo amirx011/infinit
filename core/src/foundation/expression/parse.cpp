@@ -599,7 +599,7 @@ std::string preprocessDifferentials(const std::string& in, const std::string& in
 // Without it the regex engine backtracks into `sin`+`c` for `sinc(x)`;
 // a broad alnum lookahead would also stop guarded forms such as `sinx`.
 static const char* kFunctionNames =
-    "heaviside|sinc|rect|step|erfc|erf(?!c)|asinh|acosh|atanh|asin(?!h)|acos(?!h)|atan(?!h)|sinh|cosh|tanh|sin(?!h|c)|cos(?!h)|tan(?!h)|cot|sec|csc|ln|log|exp|sqrt|abs";
+    "heaviside|sinc|rect|step|erfc|erf(?!c)|asinh|acosh|atanh|asin(?!h)|acos(?!h)|atan(?!h)|sinh|cosh|tanh|sin(?!h|c)|cos(?!h)|tan(?!h)|cot|sec|csc|conj|polar|atan2|arg|ln|log|exp|sqrt|abs";
 
 // Names that must survive the implicit-product splitter as a unit. Function
 // names were already handled above; the constants, differential symbols and
@@ -608,6 +608,7 @@ static const char* kProtectedNames[] = {
     "heaviside", "sinc", "rect", "step",
     "erfc", "erf", "asinh", "acosh", "atanh", "asin", "acos", "atan",
     "sinh", "cosh", "tanh", "sin", "cos", "tan", "cot", "sec", "csc",
+    "conj", "polar", "atan2", "arg",
     "ln", "log", "exp", "sqrt", "abs", "Deriv", "Integral",
     "pi", "inf", "dx", "dy", "dt",
     "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta",
@@ -663,6 +664,7 @@ size_t functionLengthAt(const std::string& s, size_t pos, size_t end) {
         "heaviside", "sinc", "rect", "step",
         "asinh", "acosh", "atanh", "erfc", "asin", "acos", "atan", "sinh",
         "cosh", "tanh", "sqrt", "sin", "cos", "tan", "cot", "sec", "csc",
+        "conj", "polar", "atan2", "arg",
         "erf", "exp", "log", "abs", "ln"};
     size_t best = 0;
     for (const char* name : names) {

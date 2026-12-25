@@ -14,6 +14,7 @@ Result geomTriangleCentersTopic(const TopicRequest& req);
 Result geomCircleTheoremsTopic(const TopicRequest& req);
 Result geomPolygonMetricsTopic(const TopicRequest& req);
 Result geomSimilarityRatiosTopic(const TopicRequest& req);
+Result geomComplexPlaneTopic(const TopicRequest& req);
 Result geomSolids3dTopic(const TopicRequest& req);
 Result geomLine2dTopic(const TopicRequest& req);
 Result geomVectors3dTopic(const TopicRequest& req);

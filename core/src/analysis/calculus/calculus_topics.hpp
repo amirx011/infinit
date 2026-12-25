@@ -14,5 +14,6 @@ namespace ode {
 
 Result transcendentalTopic(const TopicRequest& req);
 Result integrationTechniquesTopic(const TopicRequest& req);
+Result complexAnalysisTopic(const TopicRequest& req);
 
 } // namespace ode

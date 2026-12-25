@@ -206,9 +206,27 @@ struct ExCmp {
     bool operator()(const Ex& a, const Ex& b) const { return compareExpr(a, b) < 0; }
 };
 
+// A pure imaginary term c*i (possibly i alone).  In a complex number a + b*i
+// the real constant reads first, unlike the usual constant-last ordering of a
+// polynomial such as x + 1.
+static bool isPureImagTerm(const Ex& a) {
+    if (!a) return false;
+    if (a->isSym("i")) return true;
+    for (const auto& f : a->args)
+        if (isPureImagTerm(f)) return true;
+    return false;
+}
+
 // add numeric term last for readability
 static bool termBefore(const Ex& a, const Ex& b) {
-    if (a->isNum() != b->isNum()) return !a->isNum();
+    const bool ai = isPureImagTerm(a);
+    const bool bi = isPureImagTerm(b);
+    if (ai != bi) return !ai;  // real part reads before the imaginary part
+    if (a->isNum() != b->isNum()) {
+        if (a->isNum() && bi) return true;
+        if (b->isNum() && ai) return false;
+        return !a->isNum();
+    }
     return compareExpr(a, b) < 0;
 }
 
@@ -296,6 +314,14 @@ Ex Pow(Ex base, Ex exp) {
     if (base->isFunc("exp") && base->args.size() == 1 &&
         exp->isNum() && exp->num.isInt())
         return Fn("exp", {Mul(base->args[0], exp)});
+    // Imaginary unit: i^n cycles through 1, i, -1, -i.
+    if (base->isSym("i") && exp->isNum() && exp->num.isInt()) {
+        const long long m = ((exp->num.n % 4) + 4) % 4;
+        if (m == 0) return Num(1);
+        if (m == 1) return Sym("i");
+        if (m == 2) return Num(-1);
+        return Mul(Num(-1), Sym("i"));
+    }
     if (exp->isNum()) {
         const Rational& q = exp->num;
         if (q.isZero()) return Num(1);
@@ -745,6 +771,7 @@ static const char* kKnownFunctions[] = {
     "sin", "cos", "tan", "cot", "sec", "csc",
     "asin", "acos", "atan", "asinh", "acosh", "atanh",
     "sinh", "cosh", "tanh", "sech", "csch", "exp", "ln", "log", "sqrt", "abs",
+    "conj", "re", "im", "arg", "polar", "atan2",
     "erf", "erfc", "fact", "deriv", "integral", "u", "delta",
     "rect", "sinc", "heaviside", "step"
 };

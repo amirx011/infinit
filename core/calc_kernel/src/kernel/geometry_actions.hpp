@@ -14,7 +14,7 @@
 
 namespace calc_kernel::detail {
 
-inline constexpr std::array<std::string_view, 41> kGeometryActionNames = {
+inline constexpr std::array<std::string_view, 42> kGeometryActionNames = {
     "geom_line_2d",
     "geom_triangle_solver",
     "geom_triangle_centers",
@@ -56,6 +56,7 @@ inline constexpr std::array<std::string_view, 41> kGeometryActionNames = {
     "geom_polygon_clip",
     "geom_convex_hull",
     "geom_mesh_simplify",
+    "geom_complex_plane",
 };
 
 inline bool isGeometryAction(std::string_view name) {

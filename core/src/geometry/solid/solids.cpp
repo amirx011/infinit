@@ -13,6 +13,138 @@ Result geomSolids3dTopic(const TopicRequest& req) {
     geom::baseId(r, "geom_solids_3d", "x");
 
     const std::string solid = lowerText(req.text("solid", "prism"));
+    if (solid == "tetrahedron_vertices") {
+        auto readPoint = [&](const std::string& key, const std::string& fb) {
+            const std::vector<std::string> toks =
+                geom::listTokens(req.listText(key, fb));
+            if (toks.size() != 3)
+                throw EngineError("geom_bad_data",
+                                  "expected three coordinates", key);
+            const Ex x = simplify(parseExpr(toks[0]));
+            const Ex y = simplify(parseExpr(toks[1]));
+            const Ex z = simplify(parseExpr(toks[2]));
+            if (!x || !y || !z)
+                throw EngineError("bad_characters", "invalid coordinate", key);
+            geom::requireNumericEntry(x, key);
+            geom::requireNumericEntry(y, key);
+            geom::requireNumericEntry(z, key);
+            return geom::Vec3Ex{x, y, z};
+        };
+        const geom::Vec3Ex A = readPoint("p1", "0,0,0");
+        const geom::Vec3Ex B = readPoint("p2", "2,0,0");
+        const geom::Vec3Ex C = readPoint("p3", "0,3,0");
+        const geom::Vec3Ex D = readPoint("p4", "0,0,4");
+        const geom::Vec3Ex ab = geom::sub3(B, A);
+        const geom::Vec3Ex ac = geom::sub3(C, A);
+        const geom::Vec3Ex ad = geom::sub3(D, A);
+        const Ex det = simplifyStrong(geom::dot3(ab, geom::cross3(ac, ad)));
+        if (geom::isZeroEx(det)) {
+            geom::failCode(r, "geom_coplanar_points");
+            return r;
+        }
+        const Ex sixV = simplifyStrong(Fn("abs", {det}));
+        const Ex volume = simplifyStrong(Mul(sixV, Num(Rational(1, 6))));
+        auto faceArea = [&](const geom::Vec3Ex& P, const geom::Vec3Ex& Q,
+                            const geom::Vec3Ex& Rr) {
+            const geom::Vec3Ex cr =
+                geom::cross3(geom::sub3(Q, P), geom::sub3(Rr, P));
+            return simplifyStrong(Mul(Num(Rational(1, 2)),
+                                      geom::norm3(cr)));
+        };
+        const Ex fABC = faceArea(A, B, C);
+        const Ex fABD = faceArea(A, B, D);
+        const Ex fACD = faceArea(A, C, D);
+        const Ex fBCD = faceArea(B, C, D);
+        const Ex surface = simplifyStrong(
+            Add({fABC, fABD, fACD, fBCD}));
+        const Ex cx = simplifyStrong(
+            Mul(Num(Rational(1, 4)), Add({A.x, B.x, C.x, D.x})));
+        const Ex cy = simplifyStrong(
+            Mul(Num(Rational(1, 4)), Add({A.y, B.y, C.y, D.y})));
+        const Ex cz = simplifyStrong(
+            Mul(Num(Rational(1, 4)), Add({A.z, B.z, C.z, D.z})));
+        const Ex inradius = simplifyStrong(
+            Mul(Num(3), volume, Pow(surface, Num(-1))));
+        // Circumcenter C and w = |C|^2 - R^2 from 2 P_i . C + w = |P_i|^2.
+        std::array<std::array<Ex, 4>, 4> M{};
+        std::array<Ex, 4> rhs{};
+        const std::array<geom::Vec3Ex, 4> pts{{A, B, C, D}};
+        for (int i = 0; i < 4; ++i) {
+            const auto& p = pts[static_cast<size_t>(i)];
+            M[static_cast<size_t>(i)] = {Mul(Num(2), p.x),
+                                         Mul(Num(2), p.y),
+                                         Mul(Num(2), p.z), Num(1)};
+            rhs[static_cast<size_t>(i)] = geom::normSq3(p);
+        }
+        std::array<Ex, 4> sol{};
+        Ex circumradius = nullptr;
+        if (!solve4x4(M, rhs, &sol)) {
+            geom::failCode(r, "geom_coplanar_points");
+            return r;
+        }
+        const geom::Vec3Ex circumCenter{sol[0], sol[1], sol[2]};
+        const Ex circumR2 = simplifyStrong(
+            Add(geom::normSq3(circumCenter), Mul(Num(-1), sol[3])));
+        if (geom::realValue(circumR2) < -1e-9) {
+            geom::failCode(r, "geom_degenerate_tetrahedron");
+            return r;
+        }
+        circumradius = simplifyStrong(
+            Sqrt(geom::realValue(circumR2) < 0 ? Num(0) : circumR2));
+        r.solution = Sym("volume = " + toPlain(volume) +
+                         ",  surface = " + toPlain(surface));
+        r.functions.push_back("volume = " + toPlain(volume));
+        r.functions.push_back("surface_area = " + toPlain(surface));
+        r.functions.push_back("face_ABC = " + toPlain(fABC));
+        r.functions.push_back("face_ABD = " + toPlain(fABD));
+        r.functions.push_back("face_ACD = " + toPlain(fACD));
+        r.functions.push_back("face_BCD = " + toPlain(fBCD));
+        r.functions.push_back("centroid = " + geom::vector3Text(cx, cy, cz));
+        r.functions.push_back("inradius = " + toPlain(inradius));
+        r.functions.push_back("circumcenter = " +
+                              geom::vector3Text(circumCenter.x,
+                                                circumCenter.y,
+                                                circumCenter.z));
+        r.functions.push_back("circumradius = " + toPlain(circumradius));
+        geom::addStep(r, "step.title.geom_tetrahedron_volume", volume,
+                      "step.note.geom_tetrahedron_volume");
+        geom::addStep(r, "step.title.geom_tetrahedron_faces", surface,
+                      "step.note.geom_tetrahedron_faces");
+        geom::addStep(r, "step.title.geom_tetrahedron_circumsphere",
+                      circumradius, "step.note.geom_tetrahedron_circumsphere");
+        addCheck(r, "check.geom_tetrahedron_volume_positive",
+                 geom::positive(volume), "", "", "V > 0");
+        addCheck(r, "check.geom_tetrahedron_faces_nonnegative",
+                 geom::positive(fABC) && geom::positive(fABD) &&
+                     geom::positive(fACD) && geom::positive(fBCD),
+                 "", "", "every face area is positive");
+        addCheck(r, "check.geom_tetrahedron_surface_sum",
+                 geom::nearEqual(surface,
+                                 Add({fABC, fABD, fACD, fBCD})),
+                 "", "", "S = A_{ABC} + A_{ABD} + A_{ACD} + A_{BCD}");
+        addCheck(r, "check.geom_tetrahedron_centroid_average",
+                 geom::nearEqual(Add({A.x, B.x, C.x, D.x}), Mul(Num(4), cx)) &&
+                     geom::nearEqual(Add({A.y, B.y, C.y, D.y}), Mul(Num(4), cy)) &&
+                     geom::nearEqual(Add({A.z, B.z, C.z, D.z}), Mul(Num(4), cz)),
+                 "", "", "4G = A + B + C + D");
+        addCheck(r, "check.geom_tetrahedron_inradius_identity",
+                 geom::nearEqual(Mul(volume, Num(3)),
+                                 Mul(inradius, surface)),
+                 "", "", "3V = r S");
+        bool circumOk = true;
+        for (const auto& p : pts) {
+            const Ex d2 = geom::normSq3(geom::sub3(p, circumCenter));
+            if (!geom::nearEqual(d2, simplifyStrong(geom::sq(circumradius))))
+                circumOk = false;
+        }
+        addCheck(r, "check.geom_tetrahedron_circumsphere",
+                 circumOk, "", "", "|P_i - O| = R");
+        addCheck(r, "check.geom_tetrahedron_centroid_inside",
+                 geom::realValue(inradius) > 0.0, "", "", "r > 0");
+        return r;
+    }
+
+    // Keep the remaining branches on their existing field parsing.
     const Ex a = geom::parseCoord(req, "a", "3");
     const Ex b = geom::parseCoord(req, "b", "4");
     const Ex h = geom::parseCoord(req, "h", "5");

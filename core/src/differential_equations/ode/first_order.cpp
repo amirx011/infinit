@@ -24,8 +24,8 @@ bool satisfiesRiccati(const Ex& c, const Ex& Pc, const Ex& Q, const Ex& R,
         static const double pts[] = {0.37, 1.71, 2.53, 3.17};
         for (double p : pts) {
             bool ok = false;
-            double v = evalReal(res, {{x, p}}, &ok);
-            if (ok && std::fabs(v) > 1e-6) return false;
+            const auto v = evalComplex(res, {{x, {p, 0.0}}}, &ok);
+            if (ok && std::abs(v) > 1e-6) return false;
         }
         Ex s = simplify(res);
         if (dependsOn(s, y)) return false;

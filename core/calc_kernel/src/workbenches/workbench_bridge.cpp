@@ -23,6 +23,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <map>
+#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -1085,6 +1087,71 @@ SolveOutcome runAdvancedAction(const SolveRequest& req, const std::string& call,
                                                    : "matrix.matrix_log");
     }
 
+    const std::string topic = call;
+    if (topic == "linalg_tensor_ops" || topic == "linalg_matrix_calculus" ||
+        topic == "linalg_gershgorin" || topic == "linalg_eigen_transforms" ||
+        topic == "linalg_perturbation" || topic == "linalg_structured" ||
+        topic == "linalg_markov" || topic == "linalg_orthogonal" ||
+        topic == "opt_rayleigh" || topic == "opt_kkt_qp" ||
+        topic == "opt_convex_2d" || topic == "calc_inequality_verify" ||
+        topic == "complex_analysis") {
+        static const std::vector<std::string> kTensorKeys = {
+            "operation", "matrix_a", "matrix_b", "matrix_c"};
+        static const std::vector<std::string> kCalculusKeys = {
+            "operation", "matrix_a", "matrix_b", "x0"};
+        static const std::vector<std::string> kGershgorinKeys = {"matrix"};
+        static const std::vector<std::string> kTransformsKeys = {"matrix", "c"};
+        static const std::vector<std::string> kPerturbationKeys = {
+            "matrix", "rhs", "delta_b"};
+        static const std::vector<std::string> kStructuredKeys = {"kind",
+                                                                 "nodes"};
+        static const std::vector<std::string> kMatrixOnlyKeys = {"matrix"};
+        static const std::vector<std::string> kRayleighKeys = {"matrix", "v"};
+        static const std::vector<std::string> kKktKeys = {"matrix_q", "c",
+                                                          "matrix_a", "rhs"};
+        static const std::vector<std::string> kConvexKeys = {"matrix_q", "c"};
+        static const std::vector<std::string> kInequalityKeys = {
+            "kind", "expr", "values", "u", "v"};
+        static const std::vector<std::string> kComplexAnalysisKeys = {
+            "case", "f", "u", "v", "z0", "order"};
+        const std::vector<std::string>* keys = &kMatrixOnlyKeys;
+        if (topic == "linalg_tensor_ops") keys = &kTensorKeys;
+        else if (topic == "linalg_matrix_calculus") keys = &kCalculusKeys;
+        else if (topic == "linalg_gershgorin") keys = &kGershgorinKeys;
+        else if (topic == "linalg_eigen_transforms") keys = &kTransformsKeys;
+        else if (topic == "linalg_perturbation") keys = &kPerturbationKeys;
+        else if (topic == "linalg_structured") keys = &kStructuredKeys;
+        else if (topic == "opt_rayleigh") keys = &kRayleighKeys;
+        else if (topic == "opt_kkt_qp") keys = &kKktKeys;
+        else if (topic == "opt_convex_2d") keys = &kConvexKeys;
+        else if (topic == "calc_inequality_verify") keys = &kInequalityKeys;
+        else if (topic == "complex_analysis") keys = &kComplexAnalysisKeys;
+        ode::TopicRequest treq;
+        treq.topic = topic;
+        treq.lang = "en";
+        for (size_t i = 0; i < callArgs.size(); ++i) {
+            const std::string raw = cleanToken(callArgs[i]);
+            const size_t eq = raw.find('=');
+            std::string key, value;
+            if (eq != std::string::npos) {
+                key = cleanToken(raw.substr(0, eq));
+                value = cleanToken(raw.substr(eq + 1));
+            } else if (i < keys->size()) {
+                key = (*keys)[i];
+                value = raw;
+            }
+            if (key.empty()) continue;
+            treq.strs[key] = value;
+            double number = 0.0;
+            const bool numericKey =
+                key == "x0" || key == "y0" || key == "c" || key == "radius" ||
+                key == "r" || key == "R" || key == "order";
+            if (numericKey && parseDoubleText(value, number))
+                treq.nums[key] = number;
+        }
+        return geometryOutcome(ode::solveTopic(treq), req);
+    }
+
     return {};
 }
 
@@ -1241,6 +1308,337 @@ bool solveLinearSystem(const std::vector<std::string>& equations,
     return true;
 }
 
+
+// ------------------------------------------------------- nonlinear systems
+bool systemValueIsZero(const Ex& value) {
+    if (!value) return false;
+    Ex s = detail::simplifyExact(ode::expand(value));
+    if (s && s->isZero()) return true;
+    bool ok = false;
+    try {
+        const double v = ode::evalReal(s ? s : value, {}, &ok);
+        if (ok && std::isfinite(v) && std::fabs(v) < 1e-9) return true;
+    } catch (...) {}
+    return false;
+}
+
+bool systemSatisfies(const std::vector<Ex>& equations,
+                     const std::vector<std::string>& vars,
+                     const std::vector<Ex>& values) {
+    for (const Ex& eq : equations) {
+        Ex e = eq;
+        for (size_t i = 0; i < vars.size() && i < values.size(); ++i)
+            e = ode::substitute(e, vars[i], values[i]);
+        if (!systemValueIsZero(e)) return false;
+    }
+    return true;
+}
+
+bool systemHasUnknown(const Ex& e, const std::vector<std::string>& vars) {
+    for (const auto& v : vars)
+        if (ode::dependsOn(e, v)) return true;
+    return false;
+}
+
+Ex detSmall(const std::vector<std::vector<Ex>>& m) {
+    const size_t n = m.size();
+    if (n == 0) return ode::Num(1);
+    if (n == 1) return m[0][0];
+    if (n == 2)
+        return detail::simplifyExact(ode::Add({
+            ode::Mul(m[0][0], m[1][1]),
+            ode::Mul(ode::Num(-1), ode::Mul(m[0][1], m[1][0]))}));
+    Ex total = ode::Num(0);
+    for (size_t col = 0; col < n; ++col) {
+        if (!m[0][col] || detail::simplifyExact(m[0][col])->isZero()) continue;
+        std::vector<std::vector<Ex>> sub(n - 1,
+                                          std::vector<Ex>(n - 1, ode::Num(0)));
+        for (size_t i = 1; i < n; ++i) {
+            size_t c2 = 0;
+            for (size_t j = 0; j < n; ++j) {
+                if (j == col) continue;
+                sub[i - 1][c2++] = m[i][j];
+            }
+        }
+        Ex term = ode::Mul(m[0][col], detSmall(sub));
+        if (col % 2) term = ode::Mul(ode::Num(-1), term);
+        total = ode::Add({total, term});
+    }
+    return detail::simplifyExact(ode::expand(total));
+}
+
+std::vector<std::vector<Ex>> sylvesterSmall(const std::vector<Ex>& p,
+                                            const std::vector<Ex>& q) {
+    const size_t m = p.size() - 1;
+    const size_t n = q.size() - 1;
+    std::vector<std::vector<Ex>> s(m + n, std::vector<Ex>(m + n, ode::Num(0)));
+    for (size_t row = 0; row < n; ++row)
+        for (size_t i = 0; i <= m; ++i)
+            s[row][row + i] = p[m - i];
+    for (size_t row = 0; row < m; ++row)
+        for (size_t i = 0; i <= n; ++i)
+            s[n + row][row + i] = q[n - i];
+    return s;
+}
+
+bool trimExprPoly(std::vector<Ex>* p) {
+    while (!p->empty() && systemValueIsZero(p->back())) p->pop_back();
+    return !p->empty();
+}
+
+bool solveSystemRec(const std::vector<Ex>& equations,
+                    const std::vector<std::string>& remVars,
+                    const std::vector<std::string>& allVars,
+                    std::map<std::string, Ex>& assigned,
+                    std::vector<std::vector<Ex>>& solutions,
+                    int depth) {
+    if (depth > 12) return false;
+    // Validate equations that no longer mention a remaining variable.
+    std::vector<Ex> active;
+    std::vector<bool> varUsed(remVars.size(), false);
+    for (const Ex& eq : equations) {
+        Ex e = detail::simplifyExact(ode::expand(eq));
+        if (!e) e = eq;
+        bool uses = false;
+        for (size_t i = 0; i < remVars.size(); ++i)
+            if (ode::dependsOn(e, remVars[i])) {
+                uses = true;
+                varUsed[i] = true;
+            }
+        if (!uses) {
+            if (!systemValueIsZero(e)) return false;
+            continue;
+        }
+        active.push_back(e);
+    }
+    if (active.empty()) {
+        if (!remVars.empty()) return false; // underdetermined or unassigned
+        std::vector<Ex> vals;
+        vals.reserve(allVars.size());
+        for (const auto& v : allVars) {
+            auto it = assigned.find(v);
+            if (it == assigned.end()) return false;
+            vals.push_back(it->second);
+        }
+        if (systemSatisfies(equations, allVars, vals)) {
+            solutions.push_back(vals);
+            return true;
+        }
+        return false;
+    }
+
+    // 1. Linear in one variable: solve it and substitute.
+    for (const Ex& eq : active) {
+        for (size_t vi = 0; vi < remVars.size(); ++vi) {
+            const std::string& v = remVars[vi];
+            if (!ode::dependsOn(eq, v)) continue;
+            std::vector<Ex> coeffs;
+            if (!ode::polyCoeffs(ode::expand(eq), v, coeffs)) continue;
+            if (coeffs.size() != 2) continue;
+            if (systemValueIsZero(coeffs[1])) continue;
+            Ex root = exactQuotient(ode::Mul(ode::Num(-1), coeffs[0]),
+                                    coeffs[1]);
+            root = detail::simplifyExact(root);
+            if (!root || ode::dependsOn(root, v)) continue;
+            std::map<std::string, Ex> next = assigned;
+            for (auto& kv : next)
+                kv.second = detail::simplifyExact(ode::substitute(kv.second, v, root));
+            next[v] = root;
+            std::vector<std::string> nextVars;
+            for (const auto& rv : remVars)
+                if (rv != v) nextVars.push_back(rv);
+            std::vector<Ex> nextEqs;
+            nextEqs.reserve(active.size());
+            for (const Ex& e : active)
+                nextEqs.push_back(detail::simplifyExact(
+                    ode::together(ode::expand(ode::substitute(e, v, root)))));
+            if (solveSystemRec(nextEqs, nextVars, allVars, next, solutions,
+                               depth + 1))
+                return true;
+        }
+    }
+
+    // 2. Univariate equation (possibly polynomial): solve all roots.
+    for (const Ex& eq : active) {
+        std::string onlyVar;
+        int count = 0;
+        for (const auto& v : remVars)
+            if (ode::dependsOn(eq, v)) {
+                onlyVar = v;
+                ++count;
+            }
+        if (count != 1) continue;
+        std::vector<Ex> coeffs;
+        if (!ode::polyCoeffs(ode::expand(eq), onlyVar, coeffs)) continue;
+        int deg = static_cast<int>(coeffs.size()) - 1;
+        if (deg < 1 || deg > 8) continue;
+        std::vector<Ex> roots;
+        try {
+            roots = ode::solvePoly(ode::expand(eq), onlyVar, deg);
+        } catch (...) { roots.clear(); }
+        if (roots.empty()) continue;
+        std::vector<std::string> nextVars;
+        for (const auto& v : remVars)
+            if (v != onlyVar) nextVars.push_back(v);
+        for (const Ex& root : roots) {
+            std::map<std::string, Ex> next = assigned;
+            const Ex simplified = detail::simplifyExact(root);
+            for (auto& kv : next)
+                kv.second = detail::simplifyExact(
+                    ode::substitute(kv.second, onlyVar, simplified));
+            next[onlyVar] = simplified;
+            std::vector<Ex> nextEqs;
+            for (const Ex& e : active)
+                nextEqs.push_back(detail::simplifyExact(ode::together(
+                    ode::expand(ode::substitute(e, onlyVar, root)))));
+            solveSystemRec(nextEqs, nextVars, allVars, next, solutions,
+                           depth + 1);
+        }
+        if (!solutions.empty()) return true;
+    }
+
+    // 3. Two-variable elimination by the Sylvester resultant in the second
+    // variable, then back-substitution and filtering.
+    if (remVars.size() == 2 && active.size() >= 2) {
+        const std::string xv = remVars[0], yv = remVars[1];
+        for (size_t i = 0; i < active.size(); ++i) {
+            for (size_t j = i + 1; j < active.size(); ++j) {
+                std::vector<Ex> p, q;
+                if (!ode::polyCoeffs(ode::expand(active[i]), yv, p)) continue;
+                if (!ode::polyCoeffs(ode::expand(active[j]), yv, q)) continue;
+                trimExprPoly(&p);
+                trimExprPoly(&q);
+                if (p.size() < 2 || q.size() < 2) continue;
+                if (p.size() + q.size() > 10) continue;
+                Ex resultant = detSmall(sylvesterSmall(p, q));
+                std::vector<Ex> yCoeffs;
+                if (!ode::polyCoeffs(ode::expand(resultant), yv, yCoeffs))
+                    continue;
+                if (yCoeffs.size() > 1) {
+                    // The resultant still depends on y; try the other order.
+                    std::swap(p, q);
+                }
+                Ex rx = resultant;
+                std::vector<Ex> rootsX;
+                try {
+                    rootsX = ode::solvePoly(ode::expand(rx), xv, 8);
+                } catch (...) { rootsX.clear(); }
+                for (const Ex& rxRoot : rootsX) {
+                    std::vector<Ex> fy, gy;
+                    Ex fi = detail::simplifyExact(
+                        ode::expand(ode::substitute(active[i], xv, rxRoot)));
+                    Ex gi = detail::simplifyExact(
+                        ode::expand(ode::substitute(active[j], xv, rxRoot)));
+                    if (!ode::polyCoeffs(fi, yv, fy) || fy.size() < 2)
+                        continue;
+                    std::vector<Ex> rootsY;
+                    try {
+                        rootsY = ode::solvePoly(fi, yv,
+                                                static_cast<int>(fy.size()) - 1);
+                    } catch (...) { rootsY.clear(); }
+                    for (const Ex& ry : rootsY) {
+                        Ex chk = ode::substitute(gi, yv, ry);
+                        if (!systemValueIsZero(chk)) continue;
+                        std::vector<Ex> vals{detail::simplifyExact(rxRoot),
+                                             detail::simplifyExact(ry)};
+                        if (systemSatisfies(equations, allVars, vals))
+                            solutions.push_back(vals);
+                    }
+                }
+                if (!solutions.empty()) return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Symmetric three-variable system e1 = c1, e2 = c2, e3 = c3: the variables
+// are the roots of t^3 - c1 t^2 + c2 t - c3, and every distinct ordering is a
+// solution branch.
+bool solveSymmetricVieta(const std::vector<Ex>& equations,
+                         const std::vector<std::string>& vars,
+                         std::vector<std::vector<Ex>>& solutions) {
+    if (vars.size() != 3 || equations.size() != 3) return false;
+    const Ex v0 = ode::Sym(vars[0]), v1 = ode::Sym(vars[1]),
+             v2 = ode::Sym(vars[2]);
+    const Ex e1 = ode::Add({v0, v1, v2});
+    const Ex e2 = ode::Add({ode::Mul(v0, v1), ode::Mul(v1, v2),
+                            ode::Mul(v2, v0)});
+    const Ex e3 = ode::Mul({v0, v1, v2});
+    Ex constants[4];
+    bool used[4] = {false, false, false, false};
+    for (const Ex& raw : equations) {
+        Ex f = detail::simplifyExact(ode::expand(raw));
+        int matched = 0;
+        Ex value;
+        for (int k = 1; k <= 3; ++k) {
+            const Ex& ek = k == 1 ? e1 : (k == 2 ? e2 : e3);
+            Ex diff = detail::simplifyExact(
+                ode::expand(ode::Add({f, ode::Mul(ode::Num(-1), ek)})));
+            if (!systemHasUnknown(diff, vars)) {
+                matched = k;
+                value = detail::simplifyExact(ode::Mul(ode::Num(-1), diff));
+                break;
+            }
+        }
+        if (!matched || used[matched]) return false;
+        used[matched] = true;
+        constants[matched] = value;
+    }
+    if (!used[1] || !used[2] || !used[3]) return false;
+    const Ex t = ode::Sym("t");
+    Ex poly = ode::Add({
+        ode::Pow(t, ode::Num(3)),
+        ode::Mul(ode::Num(-1), ode::Mul(constants[1], ode::Pow(t, ode::Num(2)))),
+        ode::Mul(constants[2], t),
+        ode::Mul(ode::Num(-1), constants[3])});
+    std::vector<Ex> roots;
+    try {
+        roots = ode::solvePoly(ode::expand(poly), "t", 3);
+    } catch (...) { roots.clear(); }
+    if (roots.size() != 3) return false;
+    std::vector<int> perm{0, 1, 2};
+    std::set<std::string> seen;
+    do {
+        std::vector<Ex> vals{detail::simplifyExact(roots[perm[0]]),
+                             detail::simplifyExact(roots[perm[1]]),
+                             detail::simplifyExact(roots[perm[2]])};
+        std::string key;
+        for (const auto& v : vals) key += detail::plain(v) + "|";
+        if (seen.insert(key).second && systemSatisfies(equations, vars, vals))
+            solutions.push_back(vals);
+    } while (std::next_permutation(perm.begin(), perm.end()));
+    return !solutions.empty();
+}
+
+bool solveNonlinearSystem(const std::vector<std::string>& equations,
+                          const std::vector<std::string>& vars,
+                          std::vector<std::vector<Ex>>* solutions) {
+    if (equations.empty() || vars.empty()) return false;
+    std::vector<Ex> exprs;
+    exprs.reserve(equations.size());
+    for (const auto& text : equations) {
+        detail::ParsedInput p = detail::parseInput(text, vars.front());
+        if (!p.ok || !p.expr || p.is_call) return false;
+        if (p.is_relation && p.relation != "=") return false;
+        exprs.push_back(p.expr);
+    }
+    solutions->clear();
+    if (solveSymmetricVieta(exprs, vars, *solutions)) return true;
+    std::map<std::string, Ex> assigned;
+    std::vector<std::vector<Ex>> found;
+    solveSystemRec(exprs, vars, vars, assigned, found, 0);
+    if (found.empty()) return false;
+    // Deterministic order and de-duplication.
+    std::set<std::string> seen;
+    for (const auto& vals : found) {
+        std::string key;
+        for (const auto& v : vals) key += detail::plain(v) + "|";
+        if (seen.insert(key).second) solutions->push_back(vals);
+    }
+    return !solutions->empty();
+}
+
 std::string matrixText(const Matrix& A) {
     std::string out = "[";
     for (size_t i = 0; i < A.size(); ++i) {
@@ -1265,7 +1663,7 @@ public:
         const std::string action =
             ActionRegistry::toLower(req.requested_action);
         return action == "matrix" || action == "ode" || action == "dsolve" ||
-               action == "ode_system" ||
+               action == "ode_system" || action == "ode_complex" ||
                action == "pde" ||
                action == "rref" || action == "trace" ||
                action == "eigenvalues" || action == "det" ||
@@ -1284,7 +1682,17 @@ public:
                action == "randomized_svd" || action == "tikhonov" ||
                action == "tsvd" || action == "sylvester" ||
                action == "riccati" || action == "matrix_sqrt" ||
-               action == "matrix_log" || detail::isGeometryAction(action);
+               action == "matrix_log" || action == "linalg_tensor_ops" ||
+               action == "linalg_matrix_calculus" ||
+               action == "linalg_gershgorin" ||
+               action == "linalg_eigen_transforms" ||
+               action == "linalg_perturbation" ||
+               action == "linalg_structured" || action == "linalg_markov" ||
+               action == "linalg_orthogonal" || action == "opt_rayleigh" ||
+               action == "opt_kkt_qp" || action == "opt_convex_2d" ||
+               action == "calc_inequality_verify" ||
+               action == "complex_analysis" ||
+               detail::isGeometryAction(action);
     }
 
     SolveOutcome execute(const SolveRequest& req) const override {
@@ -1293,6 +1701,7 @@ public:
             ActionRegistry::toLower(req.requested_action);
         const bool isRawDeAction = requested == "ode" || requested == "dsolve" ||
                                    requested == "ode_system" ||
+                                   requested == "ode_complex" ||
                                    requested == "pde";
         const auto isRawMatrixAction = [](const std::string& a) {
             if (a == "matrix" || a == "det" || a == "inverse" ||
@@ -1306,7 +1715,16 @@ public:
                    a == "schur" || a == "polar" || a == "jordan" ||
                    a == "ldlt" || a == "lanczos" || a == "arnoldi" ||
                    a == "randomized_svd" || a == "matrix_sqrt" ||
-                   a == "matrix_log";
+                   a == "matrix_log" || a == "linalg_tensor_ops" ||
+                   a == "linalg_matrix_calculus" ||
+                   a == "linalg_gershgorin" ||
+                   a == "linalg_eigen_transforms" ||
+                   a == "linalg_perturbation" ||
+                   a == "linalg_structured" ||
+                   a == "linalg_markov" || a == "linalg_orthogonal" ||
+                   a == "opt_rayleigh" || a == "opt_kkt_qp" ||
+                   a == "opt_convex_2d" || a == "calc_inequality_verify" ||
+                   a == "complex_analysis";
         };
         if (!p.ok) {
             // A raw ODE/PDE equation or initial/boundary clauses are not a
@@ -1376,7 +1794,15 @@ public:
             call == "lanczos" || call == "arnoldi" ||
             call == "randomized_svd" || call == "tikhonov" ||
             call == "tsvd" || call == "sylvester" || call == "riccati" ||
-            call == "matrix_sqrt" || call == "matrix_log";
+            call == "matrix_sqrt" || call == "matrix_log" ||
+            call == "linalg_tensor_ops" || call == "linalg_matrix_calculus" ||
+            call == "linalg_gershgorin" ||
+            call == "linalg_eigen_transforms" ||
+            call == "linalg_perturbation" || call == "linalg_structured" ||
+            call == "linalg_markov" || call == "linalg_orthogonal" ||
+            call == "opt_rayleigh" || call == "opt_kkt_qp" ||
+            call == "opt_convex_2d" || call == "calc_inequality_verify" ||
+            call == "complex_analysis";
         if (advancedAction) {
             SolveOutcome advanced =
                 runAdvancedAction(req, call, callArgs);
@@ -1465,9 +1891,33 @@ public:
             out.handled = true;
             out.numeric_only = false;
             if (!solveLinearSystem(equations, vars, &solution)) {
-                out.closed_form = false;
-                out.diagnostic_code = "matrix.nonlinear_or_inconsistent_system";
-                out.result_ir = req.input_ir;
+                std::vector<std::vector<Ex>> branches;
+                if (!solveNonlinearSystem(equations, vars, &branches)) {
+                    out.closed_form = false;
+                    out.diagnostic_code = "matrix.nonlinear_or_inconsistent_system";
+                    out.result_ir = req.input_ir;
+                    return out;
+                }
+                std::string plainText, tex;
+                std::vector<IRPtr> branchIr;
+                for (size_t b = 0; b < branches.size(); ++b) {
+                    if (b) {
+                        plainText += "; ";
+                        tex += " \\quad\\text{or}\\quad ";
+                    }
+                    for (size_t i = 0; i < vars.size() && i < branches[b].size(); ++i) {
+                        if (i) { plainText += ", "; tex += ",\\quad "; }
+                        plainText += vars[i] + "=" + detail::plain(branches[b][i]);
+                        tex += vars[i] + "=" + detail::latex(branches[b][i]);
+                        branchIr.push_back(detail::irFromExpr(branches[b][i]));
+                    }
+                }
+                out.closed_form = true;
+                out.result_expr = plainText;
+                out.result_latex = tex;
+                assignResultIR(out, irList(std::move(branchIr)), req.input_ir);
+                detail::addStep(out, "Nonlinear elimination", tex,
+                                "matrix.solve_system");
                 return out;
             }
             std::string plainText, tex;
@@ -1613,6 +2063,42 @@ public:
             assignResultIR(out, matrixIR(inv), req.input_ir);
             detail::addStep(out, "Matrix inverse", out.result_latex,
                             "matrix.inverse");
+            return out;
+        }
+
+        if (call == "ode_complex") {
+            if (callArgs.empty()) return {};
+            ode::TopicRequest treq;
+            treq.topic = "ode_complex";
+            treq.lang = "en";
+            treq.strs["f"] = cleanToken(callArgs[0]);
+            if (callArgs.size() > 1) treq.strs["z0"] = cleanToken(callArgs[1]);
+            double x0 = 0.0, xend = 1.0;
+            if (callArgs.size() > 2 && parseDoubleText(callArgs[2], x0))
+                treq.nums["x0"] = x0;
+            if (callArgs.size() > 3 && parseDoubleText(callArgs[3], xend))
+                treq.nums["xend"] = xend;
+            if (callArgs.size() > 4) treq.strs["method"] = cleanToken(callArgs[4]);
+            ode::Result r = ode::solveTopic(treq);
+            SolveOutcome out;
+            out.handled = true;
+            out.numeric_only = r.numericOnly;
+            out.closed_form = r.ok && r.closedForm && !r.numericOnly;
+            if (r.solution) {
+                out.result_expr = detail::plain(r.solution);
+                out.result_latex = detail::latex(r.solution);
+                assignResultIR(out, detail::irFromExpr(r.solution), req.input_ir);
+            } else {
+                out.result_ir = req.input_ir;
+            }
+            for (const auto& s : r.steps) {
+                out.proof.steps.push_back({
+                    s.title.empty() ? s.titleKey : s.title,
+                    s.math ? detail::latex(s.math) : s.noteMath,
+                    s.note.empty() ? s.noteKey : s.note,
+                    s.titleKey
+                });
+            }
             return out;
         }
 

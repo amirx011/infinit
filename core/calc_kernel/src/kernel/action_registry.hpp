@@ -105,7 +105,10 @@ private:
         r.add({"expand"}, "poly_algebra");
         r.add({"factor", "factorize"}, "poly_algebra");
         r.add({"partial_fractions", "apart"}, "poly_algebra");
+        r.group({"conj", "re", "im", "arg"}, "poly_algebra");
+        r.group({"qmul", "qconj", "qnorm", "qinv"}, "poly_algebra");
         r.add({"solve", "roots"}, "solveset");
+        r.add({"solve_complex", "complex_roots"}, "solveset");
         r.add({"inequality"}, "solveset");
         r.add({"solve_system"}, "workbench_bridge");
         // Calculus.
@@ -118,6 +121,11 @@ private:
         r.add({"taylor", "maclaurin"}, "calculus");
         r.add({"subs"}, "calculus");
         r.add({"evalf"}, "calculus", /*numeric_allowed=*/true);
+        r.add({"nsolve", "numeric_solve"}, "calculus",
+              /*numeric_allowed=*/true);
+        r.add({"implicit_diff"}, "calculus");
+        r.add({"parametric_diff"}, "calculus");
+        r.add({"series_test"}, "calculus");
         // Matrices and linear algebra.  Each operation keeps its canonical
         // name so an explicit action and a call can be checked against each
         // other; the workbench bridge owns all of them.
@@ -137,10 +145,17 @@ private:
                  "generalized_eigen", "jordan", "ldlt",
                  "sparse_preconditioned_solve", "lanczos", "arnoldi",
                  "randomized_svd", "tikhonov", "tsvd", "sylvester", "riccati",
-                 "matrix_sqrt", "matrix_log"},
+                 "matrix_sqrt", "matrix_log", "linalg_tensor_ops",
+                 "linalg_matrix_calculus", "linalg_gershgorin",
+                 "linalg_eigen_transforms", "linalg_perturbation",
+                 "linalg_structured", "linalg_markov", "linalg_orthogonal"},
+                "workbench_bridge");
+        r.group({"opt_rayleigh", "opt_kkt_qp", "opt_convex_2d",
+                 "calc_inequality_verify", "complex_analysis"},
                 "workbench_bridge");
         r.add({"ode", "dsolve"}, "workbench_bridge");
         r.add({"ode_system", "numeric_ode_system"}, "workbench_bridge");
+        r.add({"ode_complex", "complex_ode"}, "workbench_bridge");
         r.add({"pde"}, "workbench_bridge");
         // Geometry workbenches.  Exact/approximate geometry answers are not
         // numeric-only, so StrictExact may keep their closed-form steps.

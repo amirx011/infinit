@@ -101,6 +101,23 @@ struct Mat3d {
     double m[3][3];
 };
 
+// Unit-quaternion helpers shared by the quaternion transform kinds.
+struct Quat {
+    double w = 1.0, x = 0.0, y = 0.0, z = 0.0;
+};
+
+Quat quatMul(const Quat& a, const Quat& b);
+Quat quatConj(const Quat& q);
+double quatNorm(const Quat& q);
+Quat quatNormalize(const Quat& q);
+Quat quatInverse(const Quat& q);
+Mat3d quatToMatrix(const Quat& q);
+Quat quatRotateVector(const Quat& q, double vx, double vy, double vz);
+void quatValues(const Quat& q, double out[4]);
+
+Result geomTransform3dQuaternionKind(const TopicRequest& req,
+                                     const std::string& kind);
+
 Mat3d identity3d();
 
 void jacobiEigen3(const Mat3d& input, double values[3], Mat3d* vectors);

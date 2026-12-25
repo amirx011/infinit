@@ -19,10 +19,12 @@ const std::unordered_set<std::string>& knownFunctions() {
             "sin",    "cos",      "tan",     "cot",     "sec",      "csc",
             "asin",   "acos",     "atan",    "sinh",    "cosh",     "tanh",
             "ln",     "log",      "exp",     "sqrt",    "abs",      "floor",
-            "ceil",   "diff",     "integral", "int",    "lim",      "limit",
+            "ceil",   "conj",     "re",      "im",      "arg",      "polar",
+            "atan2",  "diff",     "integral", "int",    "lim",      "limit",
             "sum",    "product",  "solve",   "factor",  "expand",   "simplify",
             "taylor", "det",      "rank",    "rref",    "integrate", "subs",
-            "evalf",  "jacobian_det", "mgf_pmf", "inverse", "transpose", "trace",
+            "evalf",  "nsolve", "numeric_solve", "implicit_diff", "parametric_diff",
+            "series_test", "jacobian_det", "mgf_pmf", "inverse", "transpose", "trace",
             "eigenvalues", "multiply", "product_matrix", "matrix_add",
             "add_matrices", "matrix_subtract", "subtract_matrices", "matrix_scale",
             "scale_matrix", "matrix_scalar", "solve_system",
@@ -32,7 +34,9 @@ const std::unordered_set<std::string>& knownFunctions() {
             "sparse_preconditioned_solve", "lanczos", "arnoldi",
             "randomized_svd", "tikhonov", "tsvd", "sylvester", "riccati",
             "matrix_sqrt", "matrix_log", "ode", "dsolve", "ode_system",
-            "numeric_ode_system", "pde"};
+            "numeric_ode_system", "ode_complex", "complex_ode", "pde",
+            "opt_rayleigh", "opt_kkt_qp", "opt_convex_2d",
+            "calc_inequality_verify", "complex_analysis"};
         for (const auto name : detail::kGeometryActionNames)
             fns.emplace(name);
         return fns;

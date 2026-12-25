@@ -14,6 +14,103 @@ Result geomSphere3dTopic(const TopicRequest& req) {
 
     const std::string mode = lowerText(req.text("case", "from_equation"));
 
+    if (mode == "line_sphere") {
+        const geom::Vec3Ex center{geom::parseCoord(req, "cx", "0"),
+                                  geom::parseCoord(req, "cy", "0"),
+                                  geom::parseCoord(req, "cz", "0")};
+        const Ex radius = geom::parseCoord(req, "r", "5");
+        const geom::Vec3Ex p0{geom::parseCoord(req, "x0", "-6"),
+                              geom::parseCoord(req, "y0", "0"),
+                              geom::parseCoord(req, "z0", "0")};
+        const geom::Vec3Ex dir{geom::parseCoord(req, "dx", "1"),
+                               geom::parseCoord(req, "dy", "0"),
+                               geom::parseCoord(req, "dz", "0")};
+        if (!geom::positive(radius)) {
+            geom::failCode(r, "geom_nonpositive_length");
+            return r;
+        }
+        const Ex a = simplifyStrong(geom::normSq3(dir));
+        if (geom::isZeroEx(a)) {
+            geom::failCode(r, "geom_degenerate_line");
+            return r;
+        }
+        const geom::Vec3Ex w = geom::sub3(p0, center);
+        const Ex b = simplifyStrong(Mul(Num(2), geom::dot3(dir, w)));
+        const Ex c = simplifyStrong(
+            Add(geom::normSq3(w), Mul(Num(-1), geom::sq(radius))));
+        const Ex disc = simplifyStrong(
+            Add(geom::sq(b), Mul(Num(-4), Mul(a, c))));
+        bool ok = false;
+        const double discValue = geom::realValue(disc, &ok);
+        if (!ok || !std::isfinite(discValue)) {
+            geom::failCode(r, "geom_bad_data");
+            return r;
+        }
+        if (discValue < -1e-9) {
+            geom::failCode(r, "geom_line_misses_sphere");
+            return r;
+        }
+        const double discSafe = std::max(0.0, discValue);
+        const Ex root = simplifyStrong(Sqrt(geom::realValue(disc) < 0 ? Num(0) : disc));
+        const Ex twoA = simplifyStrong(Mul(Num(2), a));
+        const Ex t1 = simplifyStrong(
+            Mul(Add(Mul(Num(-1), b), Mul(Num(-1), root)), Pow(twoA, Num(-1))));
+        const Ex t2 = simplifyStrong(
+            Mul(Add(Mul(Num(-1), b), root), Pow(twoA, Num(-1))));
+        const bool tangent = discSafe <= 1e-12;
+        const geom::Vec3Ex I1 = scaledAdd(p0, t1, dir);
+        const geom::Vec3Ex I2 = scaledAdd(p0, t2, dir);
+        auto onSphere = [&](const geom::Vec3Ex& p) {
+            return geom::nearEqual(geom::normSq3(geom::sub3(p, center)),
+                                   geom::sq(radius));
+        };
+        auto onLine = [&](const geom::Vec3Ex& p) {
+            return geom::isZeroEx(geom::normSq3(
+                geom::cross3(geom::sub3(p, p0), dir)));
+        };
+        r.solution = Sym(
+            tangent ? "tangent at " + geom::vector3Text(I1.x, I1.y, I1.z)
+                    : "I1 = " + geom::vector3Text(I1.x, I1.y, I1.z) +
+                          ",  I2 = " + geom::vector3Text(I2.x, I2.y, I2.z));
+        r.functions.push_back("a = " + toPlain(a));
+        r.functions.push_back("b = " + toPlain(b));
+        r.functions.push_back("c = " + toPlain(c));
+        r.functions.push_back("discriminant = " + toPlain(disc));
+        r.functions.push_back("t1 = " + toPlain(t1));
+        if (!tangent) r.functions.push_back("t2 = " + toPlain(t2));
+        if (!tangent) {
+            r.functions.push_back("I1 = " + geom::vector3Text(I1.x, I1.y, I1.z));
+            r.functions.push_back("I2 = " + geom::vector3Text(I2.x, I2.y, I2.z));
+        } else {
+            r.functions.push_back("tangent_point = " +
+                                  geom::vector3Text(I1.x, I1.y, I1.z));
+        }
+        geom::addStep(r, "step.title.geom_line_sphere_quadratic",
+                      Sym("a t^2 + b t + c = 0"),
+                      "step.note.geom_line_sphere_quadratic");
+        geom::addStep(r, "step.title.geom_line_sphere_intersection",
+                      Sym("I_1 = " + geom::vector3Text(I1.x, I1.y, I1.z)),
+                      "step.note.geom_line_sphere_intersection");
+        addCheck(r, "check.geom_line_sphere_discriminant_nonnegative",
+                 discSafe >= 0.0, "", "", "D = b^2 - 4ac >= 0");
+        addCheck(r, "check.geom_line_sphere_points_on_sphere",
+                 onSphere(I1) && (tangent || onSphere(I2)), "", "",
+                 "|I - C|^2 = R^2");
+        addCheck(r, "check.geom_line_sphere_points_on_line",
+                 onLine(I1) && (tangent || onLine(I2)), "", "",
+                 "(I - P_0) x d = 0");
+        addCheck(r, "check.geom_line_sphere_quadratic_roots",
+                 geom::nearEqual(Add({Mul(a, geom::sq(t1)),
+                                      Mul(b, t1), c}),
+                                 Num(0)) &&
+                     (tangent ||
+                      geom::nearEqual(Add({Mul(a, geom::sq(t2)),
+                                           Mul(b, t2), c}),
+                                      Num(0))),
+                 "", "", "a t_i^2 + b t_i + c = 0");
+        return r;
+    }
+
     const geom::Vec3Ex center{geom::parseCoord(req, "cx", "0"),
                               geom::parseCoord(req, "cy", "0"),
                               geom::parseCoord(req, "cz", "0")};

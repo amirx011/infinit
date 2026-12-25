@@ -1235,14 +1235,115 @@ bool solveMissingDependent(Builder& b, const Ex& F, int order) {
     return true;
 }
 
+
+// Autonomous conservative equation y'' = f(y): multiply by y' and integrate
+// once to the energy first integral E = y'^2/2 + V(y) = C1 with V' = -f.
+// The general second integral is often non-elementary (y'' + y^3 = 0 has an
+// elliptic integral), but the energy relation is exact and independently
+// checkable: dE/dx = y' (y'' - f(y)) = 0.
+bool solveConservativeSecondOrder(Builder& b, const Ex& F) {
+    Ex marker = Sym("__q");
+    Ex G = substituteSubexpr(F, Deriv(Sym(b.y), b.x, 2), marker);
+    std::vector<Ex> cs;
+    if (!polyCoeffs(expand(G), "__q", cs) || cs.size() != 2 ||
+        cs[1]->isZero())
+        return false;
+    Ex rhs = simplify(expand(Mul(Num(-1), cs[0], Pow(cs[1], Num(-1)))));
+    if (!rhs) return false;
+    const Ex velocity = Deriv(Sym(b.y), b.x, 1);
+    Ex rhsV = substituteSubexpr(rhs, velocity, Sym("__v"));
+    if (dependsOn(rhsV, b.x) || dependsOn(rhsV, "__v") ||
+        dependsOn(rhsV, "__q"))
+        return false;
+    if (!dependsOn(rhsV, b.y)) return false;
+    std::vector<std::string> rhsSyms;
+    collectSymbols(rhsV, rhsSyms);
+    for (const auto& name : rhsSyms)
+        if (name != b.y) return false;
+
+    // V(y) = - integral f(y) dy; reject when the quadrature is not elementary.
+    Ex V = integrate(Mul(Num(-1), rhs), b.y);
+    if (!V || hasUnevaluatedIntegral(V)) return false;
+    V = simplify(V);
+    Ex dV = simplify(diff(V, b.y));
+    Ex symbolicResidual = simplify(expand(Add(rhs, dV)));
+    const bool symbolicOk = symbolicResidual && symbolicResidual->isZero();
+    if (!symbolicOk) return false;
+
+    // Independent chain-rule check of the energy along the ODE.
+    Ex yp = Deriv(Sym(b.y), b.x, 1);
+    Ex energy = Add(Mul(Num(1), Pow(yp, Num(2)), Pow(Num(2), Num(-1))), V);
+    Ex dEdx = simplify(expand(Add(Mul(yp, rhs), Mul(yp, dV))));
+    const bool derivOk = dEdx && dEdx->isZero();
+
+    // Numerical energy stability from a sample initial state (y(0)=1, y'(0)=0).
+    bool numericOk = false;
+    double drift = std::numeric_limits<double>::infinity();
+    numeric::OdeNumOptions nopt;
+    nopt.rtol = 1e-8;
+    nopt.atol = 1e-10;
+    nopt.denseOutput = false;
+    nopt.events = false;
+    numeric::OdeTrajectory traj;
+    const bool integrated = numeric::integrateSymbolicRhs(
+        rhs, b.x, b.y, 2, 0.0, {1.0, 0.0}, 1.0, traj, nopt);
+    if (integrated && !traj.t.empty() && traj.t.size() == traj.y.size()) {
+        bool evOk = false;
+        const double v0 = evalReal(V, {{b.y, 1.0}}, &evOk);
+        if (evOk && std::isfinite(v0)) {
+            const double e0 = 0.5 * 0.0 * 0.0 + v0;
+            double maxDrift = 0.0;
+            bool allFinite = true;
+            for (size_t i = 0; i < traj.t.size(); ++i) {
+                if (traj.y[i].size() < 2) { allFinite = false; break; }
+                bool ok = false;
+                const double vi = evalReal(V, {{b.y, traj.y[i][0]}}, &ok);
+                if (!ok || !std::isfinite(vi) ||
+                    !std::isfinite(traj.y[i][1])) {
+                    allFinite = false;
+                    break;
+                }
+                const double e = 0.5 * traj.y[i][1] * traj.y[i][1] + vi;
+                maxDrift = std::max(maxDrift, std::fabs(e - e0));
+            }
+            drift = maxDrift;
+            numericOk = allFinite && std::isfinite(maxDrift) && maxDrift <= 1e-5;
+        }
+    }
+
+    b.r.ok = true;
+    b.r.order = 2;
+    b.r.normalized = F;
+    Ex relation = simplify(Add(energy, Mul(Num(-1), Cst(1))));
+    setSolution(b.r, "reduction_missing_x", relation, false, nullptr);
+    b.r.method = "energy_first_integral";
+    b.r.steps.clear();
+    b.step("ode.t.energy_first_integral", F, "ode.n.energy_first_integral",
+           pjson({{"V", toPlain(V)}}));
+    b.step("ode.t.energy_relation", relation, "ode.n.energy_relation");
+    b.r.checks.clear();
+    const bool energyOk = symbolicOk && derivOk && numericOk;
+    addCheckKey(b.r, "ode.c_energy", energyOk,
+                energyOk ? "ode.c_energy_ok"
+                         : "ode.c_energy_numeric_fail",
+                pjson({{"drift", std::to_string(drift)}}));
+    if (integrated && !traj.t.empty()) {
+        b.r.trajectoryX = traj.t;
+        b.r.trajectoryY = traj.y;
+        b.r.numericMethod = traj.method;
+        b.r.numericSteps = traj.steps;
+    }
+    b.r.verified = energyOk;
+    return true;
+}
+
 // Equations with no explicit x: substitute y′ = p(y), y″ = p·dp/dy.  Solve the
 // resulting first-order equation for p(y), then separate dy/p(y) = dx.
-bool solveMissingIndependent(Builder& b, const Ex& F, int order) {
+bool solveMissingIndependentGeneric(Builder& b, const Ex& F, int order) {
     if (order != 2) {
         b.fail("ode.f3");
         return true;
     }
-    if (solveAutonomousQuadratic(b, F)) return true;
     const std::string pName = freshSymbol(F);
     bool reducible = true;
     Ex G = reduceMissingX(F, b.y, b.x, pName, reducible);
@@ -1320,6 +1421,30 @@ bool solveMissingIndependent(Builder& b, const Ex& F, int order) {
     }
     suggestDirectMethod(b, F, order);
     return true;
+}
+
+// Prefer the generic p = y' reduction whenever it yields a verified, finite
+// relation.  Autonomous conservative equations whose second integral is
+// non-elementary (for example y'' + y^3 = 0) fall back to the exact energy
+// first integral, which is still independently checkable.
+bool solveMissingIndependent(Builder& b, const Ex& F, int order) {
+    if (order != 2) {
+        b.fail("ode.f3");
+        return true;
+    }
+    if (solveAutonomousQuadratic(b, F)) return true;
+    const Result before = b.r;
+    const bool genericReturned = solveMissingIndependentGeneric(b, F, order);
+    const Result generic = b.r;
+    bool genericUsable = genericReturned && generic.ok && generic.solution &&
+                         !hasUnevaluatedIntegral(generic.solution);
+    for (const auto& c : generic.checks)
+        if (!c.ok) genericUsable = false;
+    if (genericUsable) return true;
+    b.r = before;
+    if (solveConservativeSecondOrder(b, F)) return true;
+    b.r = generic;
+    return genericReturned;
 }
 
 // Honest numeric fallback for a second-order equation with no supported closed

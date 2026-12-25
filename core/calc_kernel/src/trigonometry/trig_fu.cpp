@@ -315,6 +315,14 @@ Ex runPipeline(const Ex& input, bool tanFocused) {
     return e;
 }
 
+bool hasImaginaryUnit(const Ex& e) {
+    if (!e) return false;
+    if (e->isSym("i")) return true;
+    for (const auto& a : e->args)
+        if (hasImaginaryUnit(a)) return true;
+    return false;
+}
+
 class TrigFuPlugin final : public ISolverPlugin {
 public:
     std::string name() const override { return "TrigFuPlugin"; }
@@ -330,6 +338,12 @@ public:
         detail::ParsedInput p = detail::parseInput(req.expression, req.variable);
         if (!p.ok) return {};
         Ex original = p.expr;
+        // Complex trig expressions carry their canonical form in simplifyExact:
+        // de Moivre and Euler rewrites must run before the real-only pipeline.
+        if (hasImaginaryUnit(original)) {
+            Ex complexForm = detail::simplifyExact(original);
+            if (complexForm) original = complexForm;
+        }
         Ex rl1 = runPipeline(original, true);
         Ex rl2 = runPipeline(original, false);
         Ex best = costMetric(rl1) <= costMetric(rl2) ? rl1 : rl2;

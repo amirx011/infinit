@@ -86,6 +86,15 @@ Ex computeTaylor(const Ex& f, const std::string& var, const Ex& center, int orde
 
 Ex evalNestedDiff(const Ex& e, const std::string& fallbackVar);
 
+bool splitAlternatingSign(const Ex& term, const std::string& index, Ex* positive,
+                          bool* hasAlternating, int* constantSign);
+
+Ex alternatingHarmonicSum(const Ex& core, const Ex& coeff, const std::string& index,
+                          const Rational& start);
+
+bool classifySeries(const Ex& term, const std::string& index, const Rational& start,
+                    bool* converges, std::string* rule);
+
 std::unique_ptr<ISolverPlugin> makeCalculusPluginImpl();
 
 } // namespace calculus_detail

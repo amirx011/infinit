@@ -3,6 +3,7 @@
 #include "foundation/numeric/numeric_c.h"
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <limits>
 #include <string>
 #include <vector>
@@ -38,6 +39,10 @@ struct Compiler {
             case Kind::Sym:
                 if (a->name == "pi") { emit(ODE_CONST, kPi); return; }
                 if (a->name == "e") { emit(ODE_CONST, kE); return; }
+                // The real evaluator must never silently treat the imaginary
+                // unit as a free variable defaulting to zero; complex
+                // expressions go through evalComplex instead.
+                if (a->name == "i") { ok = false; return; }
                 emit(ODE_VAR, 0, varIndex(a->name));
                 return;
             case Kind::Add:
@@ -116,7 +121,35 @@ double RealProgram::eval(const double* values) const {
     return ode_eval_rpn(code.data(), (int)code.size(), values);
 }
 
+namespace {
+
+bool exprHasImagUnit(const Ex& e) {
+    if (!e) return false;
+    if (e->isSym() && e->name == "i") return true;
+    for (const auto& a : e->args)
+        if (exprHasImagUnit(a)) return true;
+    return false;
+}
+
+} // namespace
+
 double evalReal(const Ex& e, const std::map<std::string, double>& vars, bool* okp) {
+    // A complex expression is evaluated over C; a vanishing imaginary part
+    // gives its real value, while a genuinely non-real value has no real
+    // evaluation and fails honestly.
+    if (exprHasImagUnit(e)) {
+        std::map<std::string, std::complex<double>> cvars;
+        for (const auto& kv : vars) cvars[kv.first] = std::complex<double>(kv.second, 0.0);
+        bool cok = false;
+        const std::complex<double> v = evalComplex(e, cvars, &cok);
+        if (!cok || std::fabs(v.imag()) >
+                       1e-9 * std::max(1.0, std::fabs(v.real()))) {
+            if (okp) *okp = false;
+            return std::nan("");
+        }
+        if (okp) *okp = true;
+        return v.real();
+    }
     const RealProgram program = compileReal(e);
     if (!program.ok) { if (okp) *okp = false; return std::nan(""); }
     std::vector<double> vals(program.vars.size(), 0.0);
@@ -127,6 +160,126 @@ double evalReal(const Ex& e, const std::map<std::string, double>& vars, bool* ok
     double v = program.eval(vals.data());
     if (okp) *okp = std::isfinite(v);
     return v;
+}
+
+namespace {
+
+std::complex<double> evalComplexNode(
+    const Ex& e, const std::map<std::string, std::complex<double>>& vars,
+    bool& ok) {
+    using C = std::complex<double>;
+    if (!ok || !e) { ok = false; return C(0.0, 0.0); }
+    switch (e->kind) {
+        case Kind::Num:
+            return C(e->num.toDouble(), 0.0);
+        case Kind::Sym: {
+            if (e->name == "i") return C(0.0, 1.0);
+            if (e->name == "pi") return C(kPi, 0.0);
+            if (e->name == "e") return C(kE, 0.0);
+            auto it = vars.find(e->name);
+            if (it == vars.end()) {
+                ok = false;
+                return C(0.0, 0.0);
+            }
+            return it->second;
+        }
+        case Kind::Add: {
+            if (e->args.empty()) return C(0.0, 0.0);
+            C sum = evalComplexNode(e->args[0], vars, ok);
+            for (size_t i = 1; i < e->args.size(); ++i)
+                sum += evalComplexNode(e->args[i], vars, ok);
+            return sum;
+        }
+        case Kind::Mul: {
+            if (e->args.empty()) return C(1.0, 0.0);
+            C prod = evalComplexNode(e->args[0], vars, ok);
+            for (size_t i = 1; i < e->args.size(); ++i)
+                prod *= evalComplexNode(e->args[i], vars, ok);
+            return prod;
+        }
+        case Kind::Pow: {
+            if (e->args.size() != 2) { ok = false; return C(0.0, 0.0); }
+            const C base = evalComplexNode(e->args[0], vars, ok);
+            const C exp = evalComplexNode(e->args[1], vars, ok);
+            if (!ok) return C(0.0, 0.0);
+            // Preserve exact integer powers to avoid branch noise near 0.
+            if (e->args[1]->isNum() && e->args[1]->num.isInt()) {
+                long long n = e->args[1]->num.n;
+                if (n == 0) return C(1.0, 0.0);
+                bool neg = n < 0;
+                unsigned long long m = neg ? (unsigned long long)(-(n + 1)) + 1ULL
+                                           : (unsigned long long)n;
+                C result(1.0, 0.0), b = base;
+                while (m) {
+                    if (m & 1ULL) result *= b;
+                    m >>= 1ULL;
+                    if (m) b *= b;
+                }
+                if (neg) {
+                    if (std::abs(result) == 0.0) { ok = false; return C(0.0, 0.0); }
+                    result = C(1.0, 0.0) / result;
+                }
+                return result;
+            }
+            return std::pow(base, exp);
+        }
+        case Kind::Func: {
+            if (e->args.size() != 1) { ok = false; return C(0.0, 0.0); }
+            const std::string& n = e->name;
+            if (n == "decimal" || n == "u" || n == "step") {
+                if (n == "decimal") return evalComplexNode(e->args[0], vars, ok);
+            }
+            if (n == "delta") return C(0.0, 0.0);
+            const C a = evalComplexNode(e->args[0], vars, ok);
+            if (!ok) return C(0.0, 0.0);
+            if (n == "sin") return std::sin(a);
+            if (n == "cos") return std::cos(a);
+            if (n == "tan") return std::tan(a);
+            if (n == "cot") return std::cos(a) / std::sin(a);
+            if (n == "sec") return C(1.0, 0.0) / std::cos(a);
+            if (n == "csc") return C(1.0, 0.0) / std::sin(a);
+            if (n == "asin") return std::asin(a);
+            if (n == "acos") return std::acos(a);
+            if (n == "atan") return std::atan(a);
+            if (n == "sinh") return std::sinh(a);
+            if (n == "cosh") return std::cosh(a);
+            if (n == "tanh") return std::tanh(a);
+            if (n == "asinh") return std::asinh(a);
+            if (n == "acosh") return std::acosh(a);
+            if (n == "atanh") return std::atanh(a);
+            if (n == "sech") return C(1.0, 0.0) / std::cosh(a);
+            if (n == "csch") return C(1.0, 0.0) / std::sinh(a);
+            if (n == "exp") return std::exp(a);
+            if (n == "ln" || n == "log") return std::log(a);
+            if (n == "sqrt") return std::sqrt(a);
+            if (n == "abs") return C(std::abs(a), 0.0);
+            if (n == "arg") return C(std::arg(a), 0.0);
+            if (n == "conj") return std::conj(a);
+            if (n == "re") return C(a.real(), 0.0);
+            if (n == "im") return C(a.imag(), 0.0);
+            if (n == "erf") return std::erf(a.real());
+            if (n == "erfc") return std::erfc(a.real());
+            if (n == "fact") return C(std::tgamma(a.real() + 1.0), 0.0);
+            ok = false;
+            return C(0.0, 0.0);
+        }
+    }
+    ok = false;
+    return C(0.0, 0.0);
+}
+
+} // namespace
+
+std::complex<double> evalComplex(
+    const Ex& e, const std::map<std::string, std::complex<double>>& vars,
+    bool* okp) {
+    bool ok = true;
+    const std::complex<double> v = evalComplexNode(e, vars, ok);
+    const bool finite = ok && std::isfinite(v.real()) && std::isfinite(v.imag());
+    if (okp) *okp = finite;
+    return finite ? v : std::complex<double>(
+        std::numeric_limits<double>::quiet_NaN(),
+        std::numeric_limits<double>::quiet_NaN());
 }
 
 static double sampleCoord(int i, int which) {

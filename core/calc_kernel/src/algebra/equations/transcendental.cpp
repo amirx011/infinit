@@ -695,6 +695,80 @@ bool finalizeTranscendental(const SolveRequest& req, const Ex& eq,
     return true;
 }
 
+// Hyperbolic equations coef*sinh/cosh/tanh(u) + rest = 0 with u linear in the
+// unknown.  Inverting the outer function gives asinh/acosh/atanh exact forms;
+// cosh and tanh also carry domain restrictions that decide between two roots,
+// a double root and the empty set.
+bool solveHyperbolicEquation(const SolveRequest& req, const Ex& eq,
+                             const std::string& var, SolveOutcome* out) {
+    const Ex combined = ode::together(eq);
+    Ex atom, harg;
+    std::string hname;
+    int count = 0;
+    std::function<void(const Ex&)> walk = [&](const Ex& e) {
+        if (!e) return;
+        if (e->isFunc() && e->args.size() == 1 &&
+            (e->name == "sinh" || e->name == "cosh" || e->name == "tanh") &&
+            ode::dependsOn(e->args[0], var)) {
+            if (!atom) {
+                atom = e;
+                harg = e->args[0];
+                hname = e->name;
+            }
+            ++count;
+            return;
+        }
+        for (const auto& a : e->args) walk(a);
+    };
+    walk(combined);
+    if (!atom || count != 1) return false;
+
+    // Replace the single hyperbolic atom by __u and require the remainder to
+    // be linear in __u with no unknown left.
+    const Ex u = ode::Sym("__u");
+    Ex sub = ode::simplifyStrong(ode::substituteSubexpr(combined, atom, u));
+    if (!sub || ode::dependsOn(sub, var)) return false;
+    Poly p;
+    if (!ode::toPoly(ode::expand(sub), "__u", p) || p.deg() != 1) return false;
+    if (p.c[1].isZero()) return false;
+
+    const Rational cRat = -(p.c[0] / p.c[1]);
+    const Ex c = ode::Num(cRat);
+
+    std::vector<Ex> targets;
+    if (hname == "sinh") {
+        targets.push_back(ode::simplifyStrong(ode::Fn("asinh", {c})));
+    } else if (hname == "cosh") {
+        if (cRat < Rational(1)) return emptyRealSolutionSet(out);
+        if (cRat == Rational(1)) {
+            targets.push_back(ode::Num(0));
+        } else {
+            Ex a = ode::simplifyStrong(ode::Fn("acosh", {c}));
+            targets.push_back(a);
+            targets.push_back(ode::simplifyStrong(ode::Mul(ode::Num(-1), a)));
+        }
+    } else { // tanh
+        if (!(cRat.abs() < Rational(1))) return emptyRealSolutionSet(out);
+        targets.push_back(ode::simplifyStrong(ode::Fn("atanh", {c})));
+    }
+
+    Ex slope, offset;
+    if (!linearArg(harg, var, &slope, &offset)) return false;
+
+    std::vector<Ex> candidates;
+    for (const auto& target : targets) {
+        if (!target) return false;
+        // Solve the affine equation u = target; u has already been verified
+        // to be linear in var, so a direct division is enough.
+        Ex diffEx = ode::Add(target, ode::Mul(ode::Num(-1), offset));
+        Ex r = ode::simplifyStrong(
+            ode::Mul(diffEx, ode::Pow(slope, ode::Num(-1))));
+        if (r) candidates.push_back(r);
+    }
+    if (candidates.empty()) return false;
+    return finalizeTranscendental(req, eq, var, candidates, out);
+}
+
 bool solveTranscendentalEquation(const SolveRequest& req, const Ex& eq,
                                  const std::string& var, SolveOutcome* out) {
     const Ex combined = ode::together(eq);

@@ -4331,6 +4331,259 @@ int main() {
         }
     }
 
+    // Phase 2 geometry workbenches: 2D line/circle/polygon, union, 3D solids,
+    // lines/spheres, quaternions and the complex plane.
+    {
+        auto allChecksOk = [](const Result& r) {
+            if (r.checks.empty()) return false;
+            for (const auto& c : r.checks)
+                if (!c.ok) return false;
+            return true;
+        };
+        auto geometryCase = [&](const std::string& topic,
+                                std::map<std::string, std::string> strs) {
+            TopicRequest req;
+            req.topic = topic;
+            req.lang = "en";
+            req.strs = std::move(strs);
+            return solveTopic(req);
+        };
+
+        const Result mid = geometryCase(
+            "geom_line_2d", {{"case", "distance_midpoint"},
+                             {"x1", "0"}, {"y1", "0"},
+                             {"x2", "4"}, {"y2", "0"}});
+        expect(mid.ok && mid.verified && allChecksOk(mid) &&
+                   hasCheck(mid, "check.geom_distance_squared_identity") &&
+                   hasCheck(mid, "check.geom_midpoint_equidistant") &&
+                   hasFn(mid, "distance = 4") && hasFn(mid, "midpoint = (2, 0)"),
+               "line distance and midpoint case verifies");
+
+        const Result between = geometryCase(
+            "geom_line_2d", {{"case", "betweenness"},
+                             {"x1", "0"}, {"y1", "0"},
+                             {"x2", "4"}, {"y2", "0"},
+                             {"x3", "2"}, {"y3", "0"}});
+        expect(between.ok && between.verified && allChecksOk(between) &&
+                   hasCheck(between, "check.geom_betweenness_collinear") &&
+                   hasCheck(between, "check.geom_betweenness_additivity"),
+               "line betweenness case verifies");
+
+        const Result perp = geometryCase(
+            "geom_line_2d", {{"case", "parallel_perpendicular"},
+                             {"a1", "1"}, {"b1", "0"}, {"c1", "0"},
+                             {"a2", "0"}, {"b2", "1"}, {"c2", "0"}});
+        expect(perp.ok && perp.verified && allChecksOk(perp) &&
+                   hasFn(perp, "relation = perpendicular"),
+               "line perpendicular/parallel relation case verifies");
+
+        const Result pseg = geometryCase(
+            "geom_line_2d", {{"case", "point_segment_distance"},
+                             {"x0", "2"}, {"y0", "3"},
+                             {"x1", "0"}, {"y1", "0"},
+                             {"x2", "4"}, {"y2", "0"}});
+        expect(pseg.ok && pseg.verified && allChecksOk(pseg) &&
+                   hasFn(pseg, "distance = 3") && hasFn(pseg, "closest = (2, 0)"),
+               "point-segment distance case verifies");
+
+        const Result pld = geometryCase(
+            "geom_line_2d", {{"case", "parallel_line_distance"},
+                             {"a1", "1"}, {"b1", "0"}, {"c1", "-2"},
+                             {"a2", "2"}, {"b2", "0"}, {"c2", "-6"}});
+        expect(pld.ok && pld.verified && allChecksOk(pld) &&
+                   hasFn(pld, "distance = 1"),
+               "parallel line distance case verifies");
+
+        const Result segx = geometryCase(
+            "geom_line_2d", {{"case", "segment_intersection"},
+                             {"x1", "0"}, {"y1", "0"},
+                             {"x2", "4"}, {"y2", "4"},
+                             {"x3", "0"}, {"y3", "4"},
+                             {"x4", "4"}, {"y4", "0"}});
+        expect(segx.ok && segx.verified && allChecksOk(segx) &&
+                   hasFn(segx, "intersection = (2, 2)"),
+               "segment intersection case verifies");
+
+        const Result lc = geometryCase(
+            "geom_circle_theorems", {{"case", "line_circle"},
+                                     {"h1", "0"}, {"k1", "0"}, {"r1", "5"},
+                                     {"a1", "0"}, {"b1", "1"}, {"c1", "-3"}});
+        expect(lc.ok && lc.verified && allChecksOk(lc) &&
+                   hasCheck(lc, "check.geom_chord_length_identity"),
+               "line-circle intersection case verifies");
+
+        const Result bbox = geometryCase(
+            "geom_polygon_metrics", {{"case", "bounding_box"}, {"n", "3"},
+                                     {"x1", "0"}, {"y1", "0"},
+                                     {"x2", "4"}, {"y2", "0"},
+                                     {"x3", "1"}, {"y3", "3"}});
+        expect(bbox.ok && bbox.verified && allChecksOk(bbox) &&
+                   hasFn(bbox, "box_area = 12") &&
+                   hasCheck(bbox, "check.geom_bounding_box_contains_all"),
+               "bounding box case verifies");
+
+        const Result turning = geometryCase(
+            "geom_polygon_metrics", {{"case", "polyline_turning"}, {"n", "4"},
+                                     {"x1", "0"}, {"y1", "0"},
+                                     {"x2", "2"}, {"y2", "0"},
+                                     {"x3", "2"}, {"y3", "2"},
+                                     {"x4", "0"}, {"y4", "2"}});
+        expect(turning.ok && turning.verified && allChecksOk(turning) &&
+                   hasCheck(turning, "check.geom_polyline_turning_full_revolution"),
+               "polyline turning case verifies");
+
+        const Result inside = geometryCase(
+            "geom_polygon_metrics", {{"case", "point_distance"}, {"n", "4"},
+                                     {"x1", "0"}, {"y1", "0"},
+                                     {"x2", "2"}, {"y2", "0"},
+                                     {"x3", "2"}, {"y3", "2"},
+                                     {"x4", "0"}, {"y4", "2"},
+                                     {"px", "1"}, {"py", "1"}});
+        expect(inside.ok && inside.verified && allChecksOk(inside) &&
+                   hasFn(inside, "distance = 0"),
+               "point-in-polygon distance is zero");
+
+        const Result outside = geometryCase(
+            "geom_polygon_metrics", {{"case", "point_distance"}, {"n", "4"},
+                                     {"x1", "0"}, {"y1", "0"},
+                                     {"x2", "2"}, {"y2", "0"},
+                                     {"x3", "2"}, {"y3", "2"},
+                                     {"x4", "0"}, {"y4", "2"},
+                                     {"px", "5"}, {"py", "1"}});
+        expect(outside.ok && outside.verified && allChecksOk(outside) &&
+                   hasFn(outside, "distance = 3"),
+               "point-outside-polygon distance verifies");
+
+        const Result uni = geometryCase(
+            "geom_polygon_clip", {{"operation", "union"},
+                                  {"subject", "0,0; 2,0; 2,2; 0,2"},
+                                  {"window", "1,0; 3,0; 3,2; 1,2"}});
+        expect(uni.ok && uni.verified && allChecksOk(uni) &&
+                   hasFn(uni, "area = 6") &&
+                   hasCheck(uni, "check.geom_union_area_identity"),
+               "polygon union area and checks verify");
+
+        const Result tet = geometryCase(
+            "geom_solids_3d", {{"solid", "tetrahedron_vertices"},
+                               {"p1", "(0,0,0)"}, {"p2", "(2,0,0)"},
+                               {"p3", "(0,3,0)"}, {"p4", "(0,0,4)"}});
+        expect(tet.ok && tet.verified && allChecksOk(tet) &&
+                   hasFn(tet, "volume = 4") && hasFn(tet, "surface_area = 12") == false,
+               "tetrahedron vertices case verifies");
+        double surf = 0.0;
+        expect(evalNumericText(fnText(tet, "surface_area"), &surf) &&
+                   std::fabs(surf - 13.0 - std::sqrt(61.0)) < 1e-9,
+               "tetrahedron surface area matches its faces sum");
+        expect(tet.checks.size() >= 7 &&
+                   std::all_of(tet.checks.begin(), tet.checks.end(),
+                               [](const Check& c) { return c.ok; }),
+               "tetrahedron checks all pass");
+
+        const Result ls = geometryCase(
+            "geom_sphere_3d", {{"case", "line_sphere"},
+                               {"cx", "0"}, {"cy", "0"}, {"cz", "0"},
+                               {"r", "5"},
+                               {"x0", "-6"}, {"y0", "0"}, {"z0", "0"},
+                               {"dx", "1"}, {"dy", "0"}, {"dz", "0"}});
+        expect(ls.ok && ls.verified && allChecksOk(ls) &&
+                   hasFn(ls, "I1 = (-5, 0, 0)") &&
+                   hasFn(ls, "I2 = (5, 0, 0)"),
+               "line-sphere intersections verify");
+
+        const Result pl3 = geometryCase(
+            "geom_line_plane_3d", {{"case", "point_line_3d"},
+                                   {"x0", "0"}, {"y0", "2"}, {"z0", "0"},
+                                   {"lx", "0"}, {"ly", "0"}, {"lz", "0"},
+                                   {"dx", "1"}, {"dy", "0"}, {"dz", "0"}});
+        expect(pl3.ok && pl3.verified && allChecksOk(pl3) &&
+                   hasFn(pl3, "distance = 2") &&
+                   hasFn(pl3, "projection = (0, 0, 0)"),
+               "point-line 3D distance and projection verify");
+
+        const Result twoIntersect = geometryCase(
+            "geom_line_plane_3d", {{"case", "two_lines_3d"},
+                                   {"lx", "0"}, {"ly", "0"}, {"lz", "0"},
+                                   {"dx", "1"}, {"dy", "0"}, {"dz", "0"},
+                                   {"mx", "0"}, {"my", "1"}, {"mz", "0"},
+                                   {"ex", "0"}, {"ey", "1"}, {"ez", "0"}});
+        expect(twoIntersect.ok && twoIntersect.verified &&
+                   allChecksOk(twoIntersect) &&
+                   hasFn(twoIntersect, "classification = intersecting") &&
+                   hasFn(twoIntersect, "intersection = (0, 0, 0)"),
+               "intersecting 3D lines verify");
+
+        const Result skew = geometryCase(
+            "geom_line_plane_3d", {{"case", "two_lines_3d"},
+                                   {"lx", "0"}, {"ly", "0"}, {"lz", "0"},
+                                   {"dx", "1"}, {"dy", "0"}, {"dz", "0"},
+                                   {"mx", "0"}, {"my", "1"}, {"mz", "1"},
+                                   {"ex", "0"}, {"ey", "1"}, {"ez", "0"}});
+        expect(skew.ok && skew.verified && allChecksOk(skew) &&
+                   hasFn(skew, "classification = skew") &&
+                   hasFn(skew, "distance = 1"),
+               "skew 3D lines distance verifies");
+
+        const Result so3 = geometryCase(
+            "geom_transform_3d", {{"kind", "so3"},
+                                  {"q", "0,0,0,1"},
+                                  {"v", "1,0,0"}});
+        expect(so3.ok && so3.verified && allChecksOk(so3) &&
+                   hasCheck(so3, "check.geom_so3_orthogonal") &&
+                   hasCheck(so3, "check.geom_so3_matrix_matches"),
+               "SO(3) quaternion rotation verifies");
+
+        const Result slerp = geometryCase(
+            "geom_transform_3d", {{"kind", "slerp"},
+                                  {"q1", "1,0,0,0"},
+                                  {"q2", "0,0,0,1"},
+                                  {"t", "1/2"}});
+        expect(slerp.ok && slerp.verified && allChecksOk(slerp) &&
+                   hasCheck(slerp, "check.geom_slerp_unit_norm"),
+               "quaternion SLERP verifies");
+
+        const Result rot = geometryCase(
+            "geom_transform_3d", {{"kind", "rotation_between"},
+                                  {"u", "1,0,0"},
+                                  {"v", "0,1,0"}});
+        expect(rot.ok && rot.verified && allChecksOk(rot) &&
+                   hasCheck(rot, "check.geom_rotation_between_maps"),
+               "quaternion rotation-between-vectors verifies");
+
+        const Result mob = geometryCase(
+            "geom_complex_plane", {{"case", "mobius"},
+                                   {"a", "1"}, {"b", "0"},
+                                   {"c", "0"}, {"d", "1"},
+                                   {"z1", "0"}, {"z2", "1"},
+                                   {"z3", "i"}, {"z4", "1+i"}});
+        expect(mob.ok && mob.verified && allChecksOk(mob) &&
+                   hasCheck(mob, "check.geom_mobius_cross_ratio_invariant"),
+               "Möbius transformation case verifies");
+
+        const Result inv = geometryCase(
+            "geom_complex_plane", {{"case", "inversion"},
+                                   {"z", "1+i"}, {"c", "0"}, {"R", "1"}});
+        expect(inv.ok && inv.verified && allChecksOk(inv) &&
+                   hasCheck(inv, "check.geom_inversion_involution") &&
+                   hasCheck(inv, "check.geom_inversion_distance_product"),
+               "complex inversion case verifies");
+
+        const Result stereo = geometryCase(
+            "geom_complex_plane", {{"case", "stereographic"},
+                                   {"X", "3/5"}, {"Y", "4/5"}, {"Z", "0"}});
+        expect(stereo.ok && stereo.verified && allChecksOk(stereo) &&
+                   hasCheck(stereo, "check.geom_stereographic_unit_sphere") &&
+                   hasCheck(stereo, "check.geom_stereographic_round_trip"),
+               "stereographic projection case verifies");
+
+        const Result conf = geometryCase(
+            "geom_complex_plane", {{"case", "conformal"},
+                                   {"f", "z^2"}, {"z0", "1+i"},
+                                   {"v1", "1"}, {"v2", "i"}});
+        expect(conf.ok && conf.verified && allChecksOk(conf) &&
+                   hasCheck(conf, "check.geom_conformal_angle_preserved"),
+               "conformal angle preservation case verifies");
+    }
+
     // D1 shared parsing regressions (BUG-17)
     {
         TopicRequest req;

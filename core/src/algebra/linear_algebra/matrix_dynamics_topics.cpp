@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "workbenches/internal.hpp"
+#include "algebra/linear_algebra/advanced_linear.hpp"
+#include "algebra/linear_algebra/advanced_linear_detail.hpp"
+#include "foundation/numeric/numeric.hpp"
+
+#include <complex>
 
 namespace ode {
 
@@ -17,10 +22,100 @@ namespace topics_detail {
 Result linearSystem(const TopicRequest& req, bool en) {
     Result r;
     baseId(r, "topic", "linear_system", "t");
-    const double a = req.number("a", 0.0);
-    const double b = req.number("b", 1.0);
-    const double c = req.number("c", -1.0);
-    const double d = req.number("d", 0.0);
+    const std::string rawMatrix = req.matrixText("matrix", "");
+    linalg_adv::CMat cMat;
+    std::string cMcode;
+    bool parsedMatrix = false;
+    if (!rawMatrix.empty()) {
+        if (!linalg_adv::parseComplexMatrix(rawMatrix, cMat, cMcode, 80)) {
+            failCode(r, cMcode.empty() ? "linalg_bad_matrix" : cMcode);
+            return r;
+        }
+        parsedMatrix = true;
+        if (cMat.empty()) {
+            failCode(r, "linalg_bad_matrix");
+            return r;
+        }
+        const size_t n0 = cMat.front().size();
+        for (const auto& row : cMat)
+            if (row.size() != n0 || row.size() != cMat.size()) {
+                failCode(r, "linalg_not_square");
+                return r;
+            }
+    }
+    bool complexMatrix = false;
+    if (parsedMatrix) {
+        for (const auto& row : cMat)
+            for (const auto& z : row)
+                if (std::fabs(z.imag()) > 1e-12 * std::max(1.0, std::abs(z)))
+                    complexMatrix = true;
+    }
+    // Complex-valued linear systems: build the fundamental matrix Phi(t) =
+    // exp(t A) numerically with the complex Schur/exp machinery and verify
+    // the two defining identities.  This path is genuinely approximate, so
+    // closedForm is false.
+    if (parsedMatrix && complexMatrix) {
+        const int n = (int)cMat.size();
+        const double scale = std::max(1e-300, linalg_adv::maxAbs(cMat));
+        r.closedForm = false;
+        r.numericOnly = true;
+        r.normalized = Sym("X' = A X");
+        r.order = 1;
+        addStep(r, "step.title.write_the_coefficient_matrix",
+                Sym("A = " + linalg_adv::complexMatrixText(cMat, 6, scale)),
+                "step.note.the_system_is_x_ax_by_y_cx_dy");
+        linalg_adv::CMat E, I = linalg_adv::detail::identityC(n);
+        std::string ecode;
+        if (!linalg_adv::detail::matrixExp(cMat, E, &ecode)) {
+            failCode(r, ecode.empty() ? "linalg_matrix_exp_overflow" : ecode);
+            return r;
+        }
+        // Phi(0) = exp(0) = I.
+        linalg_adv::CMat Z(n, std::vector<linalg_adv::C>(n, linalg_adv::C(0, 0)));
+        linalg_adv::CMat Phi0;
+        if (!linalg_adv::detail::matrixExp(Z, Phi0, &ecode)) {
+            failCode(r, ecode.empty() ? "linalg_matrix_exp_overflow" : ecode);
+            return r;
+        }
+        const double zeroRes =
+            linalg_adv::frobeniusNorm(linalg_adv::subtractC(Phi0, I));
+        addCheck(r, "check.phi_at_zero_is_the_identity", zeroRes <= 1e-9, "", "",
+                 "||Phi(0) - I||_F = " + numStr(zeroRes, 4));
+        // Phi'(t) = A Phi(t): central difference of exp((1 +/- h) A) against A exp(A).
+        const double h = 1e-5;
+        linalg_adv::CMat Ap = linalg_adv::detail::scaleC(cMat, linalg_adv::C(1.0 + h, 0));
+        linalg_adv::CMat Am = linalg_adv::detail::scaleC(cMat, linalg_adv::C(1.0 - h, 0));
+        linalg_adv::CMat Ep, Em;
+        if (!linalg_adv::detail::matrixExp(Ap, Ep, &ecode) ||
+            !linalg_adv::detail::matrixExp(Am, Em, &ecode)) {
+            failCode(r, ecode.empty() ? "linalg_matrix_exp_overflow" : ecode);
+            return r;
+        }
+        linalg_adv::CMat dPhi(n, std::vector<linalg_adv::C>(n, linalg_adv::C(0, 0)));
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j)
+                dPhi[i][j] = (Ep[i][j] - Em[i][j]) / (2.0 * h);
+        const linalg_adv::CMat APhi = linalg_adv::multiplyC(cMat, E);
+        const double odeRes = linalg_adv::frobeniusNorm(
+            linalg_adv::subtractC(dPhi, APhi));
+        const double odeScale = std::max(
+            {1e-300, linalg_adv::frobeniusNorm(dPhi),
+             linalg_adv::frobeniusNorm(APhi)});
+        const double relOde = odeRes / odeScale;
+        addCheck(r, "check.phi_satisfies_the_system", relOde <= 1e-6, "", "",
+                 "||Phi' - A Phi|| / scale = " + numStr(relOde, 6));
+        addStep(r, "step.title.write_the_general_solution",
+                Sym("Phi(t) = exp(t A),  Phi(1) = " +
+                    linalg_adv::complexMatrixText(E, 6, scale)),
+                "step.note.the_exponential_of_a_complex_matrix");
+        r.solution = Sym("X(t) = exp(t A) C,  exp(A) = " +
+                         linalg_adv::complexMatrixText(E, 6, scale));
+        return r;
+    }
+    const double a = parsedMatrix ? cMat[0][0].real() : req.number("a", 0.0);
+    const double b = parsedMatrix ? cMat[0][1].real() : req.number("b", 1.0);
+    const double c = parsedMatrix ? cMat[1][0].real() : req.number("c", -1.0);
+    const double d = parsedMatrix ? cMat[1][1].real() : req.number("d", 0.0);
     const double tr = a + d;
     const double det = a * d - b * c;
     const double disc = tr * tr - 4.0 * det;

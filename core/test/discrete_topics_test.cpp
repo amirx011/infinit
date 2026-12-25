@@ -2911,6 +2911,81 @@ int main() {
     expect(!r.ok && r.errorCode == "bad_arguments",
            "a negative count is refused");
 
+    // ------------------------------------- Phase 5.1: number theory and F_p
+    r = run("discrete_recurrence", {}, {{"task", "fibonacci_identities"},
+                                        {"m", "10"}, {"n", "15"}});
+    expect(r.ok && plain(r) == "gcd(F_10, F_15) = F_5 = 5; F_14*F_16 - F_15^2 = -1",
+           "Fibonacci gcd and Cassini identities are exact");
+    expect(checkPassed(r, "check.discrete_fibonacci_gcd") &&
+               checkPassed(r, "check.discrete_fibonacci_cassini"),
+           "the Fibonacci identities are verified independently");
+
+    r = run("discrete_recurrence", {}, {{"task", "pell"}, {"D", "7"}});
+    expect(r.ok && plain(r) ==
+                        "x^2 - 7 y^2 = 1: (x_1, y_1) = (8, 3), (x_2, y_2) = "
+                        "(127, 48), (x_3, y_3) = (2024, 765)",
+           "Pell D=7 gives the fundamental solution (8, 3) and its powers");
+    expect(checkPassed(r, "check.discrete_pell_norm") &&
+               checkPassed(r, "check.discrete_pell_fundamental"),
+           "the Pell norm and minimality are verified");
+    r = run("discrete_recurrence", {}, {{"task", "pell"}, {"D", "4"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "the Pell equation refuses a perfect square D");
+
+    r = run("discrete_isprime", {{"n", 100}});
+    expect(r.ok && checkPassed(r, "check.discrete_isqrt_identity") &&
+               checkPassed(r, "check.discrete_isqrt_bounds") &&
+               checkPassed(r, "check.discrete_nextprime"),
+           "isprime also certifies integer sqrtrem and nextprime");
+
+    r = run("discrete_finite_field", {}, {{"task", "fermat_wilson"},
+                                         {"a", "3"}, {"p", "101"}});
+    expect(r.ok && plain(r).find("3^(p-1) = 1") != std::string::npos &&
+               checkPassed(r, "check.discrete_finite_fermat") &&
+               checkPassed(r, "check.discrete_finite_wilson") &&
+               checkPassed(r, "check.discrete_finite_fermat_wilson"),
+           "Fermat and Wilson theorems hold modulo 101");
+
+    r = run("discrete_finite_field", {}, {{"task", "quadratic_residue"},
+                                         {"a", "2"}, {"p", "7"}});
+    expect(r.ok && plain(r).find("Legendre(2/7) = 1") != std::string::npos &&
+               checkPassed(r, "check.discrete_finite_euler") &&
+               checkPassed(r, "check.discrete_finite_square_root"),
+           "2 is a quadratic residue modulo 7");
+    r = run("discrete_finite_field", {}, {{"task", "quadratic_residue"},
+                                         {"a", "3"}, {"p", "7"}});
+    expect(r.ok && plain(r).find("Legendre(3/7) = -1") != std::string::npos,
+           "3 is a non-residue modulo 7");
+
+    r = run("discrete_finite_field", {}, {{"task", "primitive_root"},
+                                         {"p", "11"}});
+    expect(r.ok && plain(r) == "primitive root modulo 11: g = 2" &&
+               checkPassed(r, "check.discrete_finite_primitive_generator") &&
+               checkPassed(r, "check.discrete_finite_primitive_order") &&
+               checkPassed(r, "check.discrete_finite_group_sum"),
+           "2 generates the multiplicative group modulo 11");
+
+    r = run("discrete_finite_field", {}, {{"task", "poly_factor_fp"},
+                                         {"poly", "x^2-1"}, {"p", "7"}});
+    expect(r.ok && plain(r) == "x^2 + 6 = (x - 1)(x - 6) (mod 7)" &&
+               checkPassed(r, "check.discrete_finite_poly_product") &&
+               checkPassed(r, "check.discrete_finite_poly_degree"),
+           "x^2 - 1 factors over F_7 as (x-1)(x-6)");
+    r = run("discrete_finite_field", {}, {{"task", "poly_factor_fp"},
+                                         {"poly", "(x-1)^2*(x-2)"}, {"p", "7"}});
+    expect(r.ok && plain(r) ==
+                        "x^3 + 3x^2 + 5x + 5 = (x - 1)^2(x - 2) (mod 7)",
+           "repeated roots keep their multiplicity over F_7");
+    r = run("discrete_finite_field", {}, {{"task", "poly_factor_fp"},
+                                         {"poly", "x^2+1"}, {"p", "7"}});
+    expect(r.ok && plain(r) == "x^2 + 1 = (x^2 + 1) (mod 7)",
+           "x^2 + 1 is irreducible over F_7");
+
+    r = run("discrete_finite_field", {}, {{"task", "fermat_wilson"},
+                                         {"a", "2"}, {"p", "9"}});
+    expect(!r.ok && r.errorCode == "bad_arguments",
+           "the finite-field route refuses a composite modulus");
+
     // ---------------------------------------------------------- invalid inputs
     // An explicitly empty list is invalid input, not a request for the topic's
     // demo data.  The UI omits empty fields, so only API callers see this.

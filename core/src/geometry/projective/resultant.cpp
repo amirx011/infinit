@@ -57,6 +57,23 @@ bool numericPoly(const std::vector<Ex>& p) {
     return true;
 }
 
+// A coefficient that is a complex number a + b i: only rational constants and
+// the imaginary unit, with no polynomial variables or parameters.
+bool complexConstant(const Ex& c) {
+    if (!c) return false;
+    if (c->isNum()) return true;
+    if (c->isSym()) return c->name == "i";
+    for (const Ex& a : c->args)
+        if (!complexConstant(a)) return false;
+    return true;
+}
+
+bool complexNumericPoly(const std::vector<Ex>& p) {
+    for (const Ex& c : p)
+        if (!complexConstant(c)) return false;
+    return true;
+}
+
 std::vector<std::vector<Ex>> sylvesterMatrix(const std::vector<Ex>& p,
                                              const std::vector<Ex>& q) {
     const size_t m = p.size() - 1;
@@ -249,19 +266,23 @@ Result geomResultantElimTopicImpl(const TopicRequest& req) {
     }
 
     const bool numeric = numericPoly(cp) && numericPoly(cq);
+    const bool complexNumeric =
+        numeric || (complexNumericPoly(cp) && complexNumericPoly(cq));
     std::vector<Ex> gcd;
     std::string gcdText = "1";
     std::string rootsText;
-    if (numeric) {
+    if (complexNumeric) {
         gcd = polyGcd(cp, cq);
         if (gcd.size() > 1) {
             gcdText = polyText(gcd, var);
-            const std::vector<Ex> roots = solvePoly(
-                polyToExpr(gcd, var), var,
-                std::min<int>(4, static_cast<int>(gcd.size()) - 1));
-            for (size_t i = 0; i < roots.size(); ++i) {
-                if (i) rootsText += ", ";
-                rootsText += toPlain(roots[i]);
+            if (numeric) {
+                const std::vector<Ex> roots = solvePoly(
+                    polyToExpr(gcd, var), var,
+                    std::min<int>(4, static_cast<int>(gcd.size()) - 1));
+                for (size_t i = 0; i < roots.size(); ++i) {
+                    if (i) rootsText += ", ";
+                    rootsText += toPlain(roots[i]);
+                }
             }
         }
     }
@@ -293,7 +314,7 @@ Result geomResultantElimTopicImpl(const TopicRequest& req) {
              geom::isZeroEx(Add({swapped, Mul(Num(-1), Mul(sign, resultant))})),
              "", "", "Res(q, p) = (-1)^{mn} Res(p, q)");
 
-    if (numeric) {
+    if (complexNumeric) {
         const bool zero = geom::isZeroEx(resultant);
         const bool shared = gcd.size() > 1;
         addCheck(r, "check.geom_resultant_gcd", zero == shared, "", "",
