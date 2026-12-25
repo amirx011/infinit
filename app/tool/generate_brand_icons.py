@@ -21,6 +21,7 @@ RES = APP / "android" / "app" / "src" / "main" / "res"
 BRANDING = APP / "assets" / "branding"
 
 MARK_ACCENT = "#4F8DF7"
+MARK_MONOCHROME = "#FFFFFF"
 
 DENSITIES = {
     "mdpi": 48,
@@ -37,10 +38,20 @@ def hex_rgb(value: str) -> tuple[int, int, int]:
 
 
 def recolor(source: Image.Image, accent: str) -> Image.Image:
-    """Tint the white mark with the brand accent, keeping its alpha."""
+    """Tint the mark with one flat colour, keeping its alpha."""
     tint = Image.new("RGBA", source.size, (*hex_rgb(accent), 255))
     tint.putalpha(source.getchannel("A"))
     return tint
+
+
+def adaptive_foreground(source_mark: Image.Image) -> Image.Image:
+    """Place the mark inside the 108dp adaptive safe zone at xxxhdpi."""
+    side = round(192 * 2.25)  # xxxhdpi legacy 192 -> 108dp adaptive tile
+    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    icon = source_mark.copy()
+    icon.thumbnail((int(side * 0.62), int(side * 0.62)), Image.LANCZOS)
+    canvas.alpha_composite(icon, ((side - icon.width) // 2, (side - icon.height) // 2))
+    return canvas
 
 
 BLACK = "#000000"
@@ -113,20 +124,25 @@ def desktop_icon(foreground: Image.Image, size: int) -> Image.Image:
 
 
 def main() -> None:
-    source_foreground = Image.open(RES / "drawable-xxxhdpi" / "ic_launcher_foreground.png").convert("RGBA")
     source_mark = Image.open(BRANDING / "infinit-mark.png").convert("RGBA")
+    source_foreground = adaptive_foreground(source_mark)
 
     # An adaptive foreground is 108dp square, so it is 2.25x the legacy size.
     def foreground_size(legacy: int) -> int:
         return round(legacy * 2.25)
 
     default_fg = recolor(source_foreground, MARK_ACCENT)
+    default_mono = recolor(source_foreground, MARK_MONOCHROME)
     for density, size in DENSITIES.items():
         target = (foreground_size(size), foreground_size(size))
         fg = default_fg if default_fg.size == target else default_fg.resize(
             target, Image.LANCZOS
         )
+        mono = default_mono if default_mono.size == target else default_mono.resize(
+            target, Image.LANCZOS
+        )
         fg.save(RES / f"drawable-{density}" / "ic_launcher_foreground.png")
+        mono.save(RES / f"drawable-{density}" / "ic_launcher_monochrome.png")
         legacy_icon(default_fg, size, False).save(RES / f"mipmap-{density}" / "ic_launcher.png")
         legacy_icon(default_fg, size, True).save(RES / f"mipmap-{density}" / "ic_launcher_round.png")
 

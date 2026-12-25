@@ -254,19 +254,6 @@ def build_lockups() -> None:
     render(LOGO / "lockup-stacked.svg", LOGO / "lockup-stacked.png", width=1000)
 
 
-def build_android_sources() -> None:
-    """White adaptive foreground and monochrome layer, mark inside the safe zone."""
-    mark = Image.open(APP_BRANDING / "infinit-mark.png").convert("RGBA")
-    res = APP / "android" / "app" / "src" / "main" / "res"
-    side = round(192 * 2.25)  # xxxhdpi legacy 192 -> 108dp adaptive tile
-    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    icon = mark.copy()
-    icon.thumbnail((int(side * 0.62), int(side * 0.62)), Image.LANCZOS)
-    canvas.alpha_composite(icon, ((side - icon.width) // 2, (side - icon.height) // 2))
-    canvas.save(res / "drawable-xxxhdpi" / "ic_launcher_foreground.png")
-    canvas.save(res / "drawable-xxxhdpi" / "ic_launcher_monochrome.png")
-
-
 def grid_tile(size: int) -> Image.Image:
     """The launcher tile: black graph paper with the axes one shade brighter."""
     tile = Image.new("RGBA", (size, size), BLACK)
@@ -402,7 +389,6 @@ def main() -> None:
     build_concepts()
     build_mark()
     build_app_icon_svg()
-    build_android_sources()
     build_lockups()
     build_contact_sheet()
     print("brand kit:", BRAND)
