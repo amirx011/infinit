@@ -1021,6 +1021,10 @@ Notes:
 - Local APK builds need
   `--android-skip-build-dependency-validation`:
   `FLUTTER_BIN=/home/RooTx/flutter/bin bash scripts/android/build_android.sh --android-skip-build-dependency-validation`.
+  If the Gradle cache has no `io.flutter:x86_64_release` jar for the active
+  Flutter revision (and the network refuses it), build arm64 only:
+  `INFINIT_ANDROID_ABIS=arm64-v8a flutter build apk --release --no-pub --split-per-abi --target-platform android-arm64 --dart-define=INFINIT_NEURAL_SCANNER=true --android-skip-build-dependency-validation`
+  from `app/`; the output is `app-arm64-v8a-release.apk`.
 - `flutter test`/`pub get` may rewrite `app/pubspec.lock` when the local SDK
   differs. Do not commit that churn unless you intentionally upgrade Flutter.
 - Scanner changes have an extra gate: rebuild `core/build` (readings load
