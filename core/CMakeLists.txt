@@ -318,6 +318,7 @@ endif()
 
 option(ODE_BUILD_TESTS "Build native test executables" ON)
 option(ODE_BUILD_STATIC "Build the static library" ON)
+option(ODE_BUILD_BENCHMARKS "Build Google Benchmark targets (offline local source)" OFF)
 
 if(MSVC)
   # The sources are UTF-8 (π, −, ·, … in literals), so the compiler must read
@@ -466,6 +467,32 @@ endif()
 # library with its own C ABI; the same objects are also linked into
 # libodecore so the shipped bundle keeps one native dependency.
 add_subdirectory(calc_kernel)
+
+# Optional native performance benchmarks.  Off by default so ordinary PR,
+# mobile, desktop and release builds stay strictly offline and unchanged.
+if(ODE_BUILD_BENCHMARKS)
+  if(WIN32)
+    set(_infinit_benchmark_default "$ENV{USERPROFILE}/benchmark")
+  else()
+    set(_infinit_benchmark_default "$ENV{HOME}/benchmark")
+  endif()
+  set(INFINIT_BENCHMARK_DIR "${_infinit_benchmark_default}" CACHE PATH
+      "Local Google Benchmark source checkout (pinned commit)")
+  if(NOT EXISTS "${INFINIT_BENCHMARK_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR
+      "ODE_BUILD_BENCHMARKS=ON requires Google Benchmark sources at "
+      "INFINIT_BENCHMARK_DIR=${INFINIT_BENCHMARK_DIR}. Provide a local "
+      "checkout (commit 44fe2bc08fd94dc07c531b8aa8c839e49f1314fc) or pass "
+      "-DINFINIT_BENCHMARK_DIR=...; no network fetch is attempted.")
+  endif()
+  set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+  set(BENCHMARK_ENABLE_GTEST_TESTS OFF CACHE BOOL "" FORCE)
+  set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+  set(BENCHMARK_DOWNLOAD_DEPENDENCIES OFF CACHE BOOL "" FORCE)
+  add_subdirectory("${INFINIT_BENCHMARK_DIR}" "${CMAKE_BINARY_DIR}/third_party/benchmark"
+                   EXCLUDE_FROM_ALL)
+  add_subdirectory(benchmark)
+endif()
 
 if(ODE_BUILD_TESTS)
   add_executable(odetest test/test_main.cpp)

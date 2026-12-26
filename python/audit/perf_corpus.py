@@ -18,8 +18,10 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "bughunt"))
+sys.path.insert(0, str(ROOT / "python" / "audit"))
 
 from harness import Engine  # noqa: E402
+from report_env import collect_env  # noqa: E402
 
 
 def requests() -> list[tuple[str, dict]]:
@@ -44,7 +46,7 @@ def main() -> int:
     cases = requests()
     engine.call({"mode": "ode", "input": "y' = y", "lang": "en"})  # warm-up
 
-    rows: list[tuple[float, str, str]] = []
+    rows: list[tuple[float, str, str, bool]] = []
     failures = 0
     for label, request in cases:
         samples: list[float] = []
@@ -53,14 +55,16 @@ def main() -> int:
             start = time.perf_counter()
             response = engine.call(dict(request))
             samples.append((time.perf_counter() - start) * 1000.0)
-        if not response.get("ok"):
+        ok = bool(response.get("ok"))
+        if not ok:
             failures += 1
-        rows.append((statistics.median(samples), label, request["mode"]))
+        rows.append((statistics.median(samples), label, request["mode"], ok))
 
     rows.sort(reverse=True)
     slowest = rows[:20]
     total = sum(row[0] for row in rows)
 
+    env = collect_env()
     lines = [
         "# Solve timings on the fixed corpora",
         "",
@@ -72,13 +76,14 @@ def main() -> int:
         "| # | ms | mode | input / case |",
         "|---|---|---|---|",
     ]
-    for index, (ms, label, mode) in enumerate(slowest, 1):
+    for index, (ms, label, mode, _ok) in enumerate(slowest, 1):
         safe = label.replace("|", "\\|")
         lines.append(f"| {index} | {ms:.1f} | {mode} | `{safe}` |")
     lines.append("")
     lines.append(
-        "Host: Linux x86_64, release `libodecore`; this is a debug-free C++ build "
-        "but the Python ctypes bridge adds call overhead to every row."
+        f"Host: {env.get('os') or 'unknown'} ({env.get('machine') or 'unknown'}), "
+        f"{env.get('build_type')} `libodecore`; the Python ctypes bridge adds call "
+        "overhead to every row."
     )
     lines.append("")
     lines.append(
@@ -93,9 +98,34 @@ def main() -> int:
     (reports / "perf_solves.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (reports / "perf_solves.json").write_text(
         json.dumps(
-            [{"ms": ms, "case": label, "mode": mode} for ms, label, mode in slowest],
+            {
+                "schema_version": "1.0",
+                "generator": "python/audit/perf_corpus.py",
+                "env": env,
+                "summary": {
+                    "cases": len(rows),
+                    "failures": failures,
+                    "runs_per_case": 3,
+                    "warmup_calls": 1,
+                    "total_ms": round(total, 3),
+                    "slowest_ms": round(rows[0][0], 3),
+                },
+                "slowest": [
+                    {"ms": round(ms, 3), "case": label, "mode": mode}
+                    for ms, label, mode, _ok in slowest
+                ],
+                "cases": [
+                    {
+                        "ms": round(ms, 3),
+                        "case": label,
+                        "mode": mode,
+                        "ok": ok,
+                    }
+                    for ms, label, mode, ok in rows
+                ],
+            },
             ensure_ascii=False,
-            indent=1,
+            indent=2,
         )
         + "\n",
         encoding="utf-8",

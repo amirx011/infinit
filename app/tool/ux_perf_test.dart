@@ -9,6 +9,7 @@
 // Everything here is measured on the widget side (build and layout, plus the
 // real wall clock for the engine), not in the raster thread: `flutter test`
 // has no GPU. The report says so.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -106,6 +107,45 @@ String _cpu() {
 
 String _ms(Duration duration) =>
     (duration.inMicroseconds / 1000).toStringAsFixed(1);
+
+String? _commandLine(String executable, List<String> arguments) {
+  try {
+    final result = Process.runSync(
+      executable,
+      arguments,
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    );
+    if (result.exitCode != 0) return null;
+    final text = (result.stdout as String).trim();
+    if (text.isEmpty) return null;
+    return text.split('\n').first.trim();
+  } catch (_) {
+    return null;
+  }
+}
+
+String? _gitCommit() => _commandLine('git', ['-C', '..', 'rev-parse', 'HEAD']);
+
+bool? _gitDirty() {
+  try {
+    final result = Process.runSync(
+      'git',
+      ['-C', '..', 'status', '--porcelain'],
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    );
+    if (result.exitCode != 0) return null;
+    return (result.stdout as String).trim().isNotEmpty;
+  } catch (_) {
+    return null;
+  }
+}
+
+String? _compiler() =>
+    _commandLine('c++', ['--version']) ??
+    _commandLine('clang++', ['--version']) ??
+    _commandLine('g++', ['--version']);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -242,6 +282,37 @@ void main() {
 
     Directory('../reports').createSync(recursive: true);
     File('../reports/ux_perf.md').writeAsStringSync(report.toString());
+    final jsonReport = const JsonEncoder.withIndent('  ').convert({
+      'schema_version': '1.0',
+      'generator': 'app/tool/ux_perf_test.dart',
+      'env': {
+        'commit': _gitCommit(),
+        'dirty_worktree': _gitDirty(),
+        'compiler': _compiler(),
+        'build_type': 'debug',
+        'cpu': _cpu(),
+        'os': Platform.operatingSystem,
+        'os_version': Platform.operatingSystemVersion,
+        'dart': Platform.version,
+        'flutter': _flutterVersion(),
+      },
+      'measurements': {
+        'native_engine_version': version,
+        'first_frame_cold_ms':
+            double.parse((coldFrame.inMicroseconds / 1000).toStringAsFixed(3)),
+        'next_launch_warm_ms':
+            double.parse((warmFrame.inMicroseconds / 1000).toStringAsFixed(3)),
+        'solve_ms':
+            double.parse((solveTime.inMicroseconds / 1000).toStringAsFixed(3)),
+        'scroll_frame_mean_ms': double.parse(mean.toStringAsFixed(3)),
+        'scroll_frame_p95_ms': double.parse(p95.toStringAsFixed(3)),
+        'scroll_frame_worst_ms': double.parse(worst.toStringAsFixed(3)),
+        'scroll_frames': frames.length,
+        'frames_over_16ms_budget': overBudget,
+        'scroll_frames_us': frames,
+      },
+    });
+    File('../reports/ux_perf.json').writeAsStringSync('$jsonReport\n');
     // Keep the run visible in the test log too.
     stdout.write(report);
   });

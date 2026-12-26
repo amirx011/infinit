@@ -16,8 +16,10 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "bughunt"))
+sys.path.insert(0, str(ROOT / "python" / "audit"))
 
 from harness import Engine  # noqa: E402
+from report_env import collect_env  # noqa: E402
 
 REQUESTS = [
     {"mode": "ode", "input": "y' = y", "lang": "en"},
@@ -75,8 +77,31 @@ def main() -> int:
         "\n".join(lines) + "\n", encoding="utf-8"
     )
     (reports / "memory_solves.json").write_text(
-        json.dumps({"before_kb": before, "peak_kb": peak, "growth_kb": growth,
-                    "steady_kb": steady, "samples_kb": samples}, indent=1) + "\n",
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "generator": "python/audit/mem_solves.py",
+                "env": collect_env(),
+                "summary": {
+                    "calls": 1000,
+                    "warmup_calls": 1,
+                    "sample_interval": 100,
+                    "before_kb": before,
+                    "peak_kb": peak,
+                    "growth_kb": growth,
+                    "steady_kb": steady,
+                },
+                "measurements": {
+                    "before_kb": before,
+                    "peak_kb": peak,
+                    "growth_kb": growth,
+                    "steady_kb": steady,
+                    "samples_kb": samples,
+                },
+            },
+            indent=2,
+        )
+        + "\n",
         encoding="utf-8",
     )
     print("\n".join(lines))

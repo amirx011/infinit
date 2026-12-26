@@ -886,6 +886,17 @@
         "url": "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage",
         "generator_script": "scripts/linux/package_appimage.sh",
         "status": "pinned_supply_chain"
+      },
+      {
+        "name": "google-benchmark",
+        "spdx": "Apache-2.0",
+        "purpose": "Native C++ performance measurement (runtime only; not a correctness oracle)",
+        "version": "1.10.0",
+        "commit": "44fe2bc08fd94dc07c531b8aa8c839e49f1314fc",
+        "sha256": "3cb3aad265e0e57edde2ee1cf1581af40012bc8e543fc291029e348d7ad60d3b",
+        "url": "https://codeload.github.com/google/benchmark/tar.gz/44fe2bc08fd94dc07c531b8aa8c839e49f1314fc",
+        "generator_script": "scripts/audit/fetch_benchmark.sh",
+        "status": "pinned_phase5"
       }
     ]
   },

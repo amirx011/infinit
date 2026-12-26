@@ -6,11 +6,15 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FLUTTER_BIN="${FLUTTER_BIN:-$HOME/toolchains/flutter-sdk/bin}"
 
 echo "== native build =="
-"$ROOT/scripts/common/build_core.sh"
+ODE_BUILD_BENCHMARKS=ON "$ROOT/scripts/common/build_core.sh"
 
 echo
 echo "== native tests =="
 ctest --test-dir "$ROOT/core/build" --output-on-failure
+
+echo
+echo "== native benchmarks =="
+"$ROOT/scripts/audit/run_benchmarks.sh"
 
 echo
 echo "== app version single source =="
