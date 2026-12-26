@@ -1131,6 +1131,22 @@ Notes:
   Parallel Flutter test files must pass a private `stageRoot` to
   `ScannerEngine.load` (and `ScannerModelAssets.stage` uses a unique staging
   directory) instead of racing on the per-user model directory.
+- `scripts/common/build_core.sh` forwards `INFINIT_BENCHMARK_DIR` when it is
+  set, so the `ODE_BUILD_BENCHMARKS=ON` build used by `run_tests.sh` can point
+  at a pinned local checkout instead of the default `~/benchmark`.
+- The Nightly sanitizer job must build `core/build` before the Python bug-hunt
+  suites: `python/bughunt/harness.py` defaults to
+  `core/build/lib/libodecore.so`, so an earlier run fails or tests stale code.
+  It also installs `fonts-noto-core` alongside `clang` because the mixed
+  harness runs Flutter goldens that need Noto Sans Mono.
+- `scripts/audit/verification_inventory.py` parses test sources from
+  `core/calc_kernel/CMakeLists.txt`; those paths are relative to `calc_kernel/`
+  and must keep that prefix, or `_ctest_collection()` looks for nonexistent
+  `core/test/*` files and misroutes the kernel suite. The kernel C ABI header
+  root is `core/calc_kernel/include/calc_kernel/c_api.h`.
+- In `metamorphic.py`, `probability_moments` cross-checks the `DescrStatsW`
+  weighted result against both scipy and the engine's own output. Keep that
+  two-way comparison when extending a reference-library check.
 - `test_i18n_guard.py` scans the filesystem, not Git: even git-ignored
   `reports/` files with Persian UI copy fail L0. Keep non-English XML/log
   evidence outside the repository (for example `/tmp/opencode/`).
@@ -1144,7 +1160,11 @@ Notes:
 
 ### 5.3 Release
 
-- CI: `.github/workflows/ci.yml` (native, python, flutter).
+- CI: `.github/workflows/ci.yml` (native, python, flutter) and
+  `.github/workflows/nightly.yml`. The Flutter job downloads the native
+  `core-build` artifact and must not install `libopencv-dev`: the native job
+  builds without OpenCV, so videoio is off, and Dart camera tests use a fake
+  `MethodChannel` or skip when no desktop feed is available.
 - Release: `.github/workflows/release.yml`. `workflow_dispatch` bumps the
   version in `app/pubspec.yaml`, commits, tags and builds. Pushing a `v*` tag
   builds the version already in `pubspec.yaml`; the tag must match it.
