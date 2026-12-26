@@ -117,8 +117,9 @@ scripts/common/fetch_scanner_model.sh                 # verified INT8 pair, ~31 
 
 ```text
 app/lib/
-  main.dart                  shell facade: InfinitApp, HomeScreen and its state
-  app/shell/                 navigation, command palette, header, home, status bar, viewport
+  main.dart                  entry point and bootstrap
+  app/shell/                 InfinitApp, HomeScreen, page factory, shortcuts, assistant
+                             wiring, navigation, command palette, header, home, status bar, viewport
   src/app_version.dart       generated from app/pubspec.yaml
   src/shared/                models, catalog, widgets, charts, editor, i18n, UI tokens, workbenches
   src/engine/native_engine.dart  FFI/isolate bridge to the native engine and calculator kernel

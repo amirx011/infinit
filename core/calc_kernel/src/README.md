@@ -16,6 +16,8 @@ discrete_mathematics/   number theory plugin
 probability_statistics/
   discrete_probability/ discrete probability distributions and conditional probability plugin
 workbenches/            bridge from the core workbenches into kernel plugins
+                        (workbench_bridge.cpp dispatch + matrix_exact.cpp, system_solver.cpp,
+                        advanced_linalg_bridge.cpp, shared hidden declarations in internal.hpp)
 ```
 
 Every `.cpp` is compiled once through `calc_kernel_objs` in

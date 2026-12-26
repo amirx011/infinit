@@ -13,18 +13,30 @@ foundation/
   presentation/     LaTeX conversion/document, localization, step hints, topics request
 algebra/
   linear_algebra/   symbolic matrices, decompositions, spectral/numeric and advanced complex/sparse methods
+                    (advanced.cpp keeps the public linalg_adv sparse-solve API; advanced_exact_topics.cpp,
+                    advanced_dense_decompositions.cpp, advanced_eigenvalues.cpp, advanced_sparse_matrix.cpp,
+                    advanced_sparse_preconditioners.cpp, advanced_sparse_iterative.cpp and
+                    advanced_sparse_complex.cpp hold the implementation; shared hidden declarations in internal.hpp)
 analysis/
   calculus/         differentiation, integration, limits, calculus applications/topics
   special_functions/ Bessel, Legendre, Laguerre, Chebyshev, quadrature helpers
   transforms/       Laplace/Fourier transform workbench
 differential_equations/
   ode/              classification, first/higher-order solvers, series, linear systems
+                    (higher_order.cpp + undetermined_coefficients.cpp, variation_of_parameters.cpp,
+                    order_reduction.cpp, cauchy_euler.cpp)
   pde/              heat, wave, Fourier and separation-of-variables series
+                    (pde_advanced.cpp + pde_heat_kernel.cpp, pde_characteristics.cpp,
+                    pde_polar_spherical.cpp, pde_poisson_helmholtz.cpp, internal.hpp)
   boundary_value/   BVP and orthogonal special series
+                    (bvp_advanced.cpp + bvp_shooting.cpp, bvp_collocation.cpp, bvp_beam.cpp,
+                    bvp_symbolic.cpp, internal.hpp)
   dynamical_systems/ phase portraits and stability
   workbenches/      ODE/PDE application calculators
 geometry/
   plane/            basic 2D geometry
+                    (geometry_basic.cpp + geometry_lines.cpp, geometry_triangles.cpp,
+                    geometry_circles.cpp, geometry_polygons.cpp, geometry_similarity.cpp, internal.hpp)
   solid/            3D vectors, planes, solids, spheres
   analytic/         conics, quadrics, transforms, least squares, SVD
   projective/       projective geometry, convex hull, clipping, Bezier, meshes

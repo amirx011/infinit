@@ -20,14 +20,15 @@ product areas live in `src/features/`.
 | File | Responsibility | Proposed modules | Status |
 | --- | --- | --- | --- |
 | `src/charts.dart` | Plot data, layout, painters, chart widgets | `src/shared/charts/`: `plot_models.dart` (data types), `plot_canvas.dart` (frame, MathPlot, painter), `plot_widgets.dart` (curve/field/multi/ODE plots), `plot_3d.dart` (surface/geometry), `plot_stats.dart` (distribution/regression/graph) | complete |
-| `src/widgets.dart` | Shared result and teaching widgets | `src/shared/widgets/`: `learning.dart`, `result_view.dart`, `steps.dart`, `feedback.dart`, `choice_picker.dart`, `math_text.dart` | complete |
-| `main.dart` | App shell, routing, drawer, command palette, page factory | `app/shell/`: `navigation/navigation.dart`, `navigation/page_ids.dart`, `command_palette.dart`, `header.dart`, `home.dart`, `status_bar.dart`, `app_state.dart`, `desktop_viewport.dart`; `main.dart` keeps the entry point and `HomeScreenState` | complete |
-| `src/topic_catalog.dart` | Topic metadata and workbench specs | `src/shared/catalog/topic_catalog.dart` and `models.dart`; the catalog map stays one data literal so duplicate keys fail at analysis time | complete |
+| `src/widgets.dart` | Shared result and teaching widgets | `src/shared/widgets/`: `learning.dart`, `result_view.dart` (composition), `result_scopes.dart`, `result_tabs.dart`, `result_solution_plan.dart`, `result_specialized_answers.dart`, `steps.dart`, `feedback.dart`, `choice_picker.dart`, `math_text.dart` | complete |
+| `main.dart` | App shell, routing, drawer, command palette, page factory | `app/shell/`: `navigation/navigation.dart`, `navigation/page_ids.dart`, `command_palette.dart`, `header.dart`, `home.dart`, `status_bar.dart`, `app_state.dart`, `desktop_viewport.dart`, `infinit_app.dart`, `home_screen.dart` (`HomeScreen`/`HomeScreenState`), `page_factory.dart`, `shortcuts_dialog.dart`, `assistant_scanner_wiring.dart`; `main.dart` keeps the entry point and bootstrap | complete |
+| `src/topic_catalog.dart` | Topic metadata and workbench specs | `src/shared/catalog/topic_catalog.dart` aggregates domain part maps (`ode_catalog.dart`, `linear_algebra_catalog.dart`, `dynamical_systems_catalog.dart`, `transforms_catalog.dart`, `pde_catalog.dart`, `special_functions_catalog.dart`, `bvp_catalog.dart`, `calculus_catalog.dart`, `geometry_elementary_catalog.dart`, `geometry_analytic_catalog.dart`, `discrete_mathematics_catalog.dart`, `probability_statistics_catalog.dart`) in original order; `app/test/topic_catalog_integrity_test.dart` guards duplicate keys and key order against the baseline | complete (owner approved override of prior single-literal decision) |
 | `src/scanner/scan_flow.dart` | Capture, recognition, review, validation | `src/features/scanner/flow/`: `scan_entry.dart` (sources and entry), `scan_flow_page.dart`, `scan_stages.dart`, `scan_crop.dart`, `scan_result.dart`, `scan_button.dart`, `scan_confirm.dart`, `scan_flow.dart` | complete |
 | `src/scanner/board.dart` | Board rendering and gestures | `src/features/scanner/board/`: `board_page.dart` (state, gestures, recognition), `board_ink.dart` (typed keys and ink painter), `board_store.dart` | complete |
 | tool pages (`src/pages/`) | One file per workbench | `src/domains/<domain>/pages/` for calculus, differential equations, linear algebra and geometry; generic workbenches stay in `src/shared/workbenches/` | complete |
 | `src/models.dart` | Shared JSON-contract model types | `src/shared/models/`: `result.dart` (Ex/Step/Check/SolveResult), `plot_models.dart` (sample/field/trajectory/surface/curve3D), `geometry.dart` (2D scene primitives), `values.dart` (list coercions); `models.dart` is an export barrel | complete |
 | product areas | Scanner UI, study library, notebook, saved problems, settings, about | `src/features/<area>/` | complete |
+| `src/features/assistant/pages/model_manager_page.dart` | Model manager screen state and views | part mixins over a private state base: `model_manager_actions.dart`, `model_manager_widgets.dart`, `model_manager_catalog_view.dart`, `model_manager_installed_view.dart`, `model_manager_huggingface.dart` | complete |
 | notebook workspace | Markdown cells, store/export, matrix tables, plots, inspector, history, precise staleness | `src/features/notebook/` | complete |
 | notebook session | Stateless `env` contract, exact ODE env expansion, lazy session regexes; no native session object | `core/calc_kernel/`, `core/src/api/` | complete (Phase 3 measured) |
 
@@ -56,28 +57,34 @@ Rules for every Flutter slice:
 | `calc_kernel/src/calculus/calculus.cpp` | Calculus plugin (limits/integrals/series) | `calc_kernel/src/calculus/*.cpp` + `internal.hpp`: limit helpers, integration, series, plugin | complete |
 | `calc_kernel/src/probability_statistics/discrete_probability/discrete_prob_plugin.cpp` | Discrete/probability plugin | sibling `parsing.cpp`, `plugin.cpp` + `internal.hpp`: parsing, plugin | complete |
 | `calc_kernel/src/algebra/equations/solveset.cpp` | Exact equation solving | `calc_kernel/src/algebra/equations/*.cpp` + `internal.hpp`: helpers, polynomial/radical algebra, transcendental, inequality, solver | complete |
+| `src/algebra/linear_algebra/advanced.cpp` | Advanced linear algebra workbenches | flat siblings `advanced_exact_topics.cpp`, `advanced_dense_decompositions.cpp`, `advanced_eigenvalues.cpp`, `advanced_sparse_matrix.cpp`, `advanced_sparse_preconditioners.cpp`, `advanced_sparse_iterative.cpp`, `advanced_sparse_complex.cpp` + `internal.hpp`; the public `linalg_adv` sparse-solve API stays in `advanced.cpp` | complete |
+| `calc_kernel/src/workbenches/workbench_bridge.cpp` | `WorkbenchBridgePlugin` dispatch | flat siblings `matrix_exact.cpp`, `system_solver.cpp`, `advanced_linalg_bridge.cpp` + `internal.hpp`; plugin dispatch stays in `workbench_bridge.cpp` | complete |
+| `src/differential_equations/ode/higher_order.cpp` | Higher-order ODE solvers | flat siblings `undetermined_coefficients.cpp`, `variation_of_parameters.cpp`, `order_reduction.cpp`, `cauchy_euler.cpp` | complete |
+| `src/differential_equations/pde/pde_advanced.cpp` | Advanced PDE topic workbenches | flat siblings `pde_heat_kernel.cpp`, `pde_characteristics.cpp`, `pde_polar_spherical.cpp`, `pde_poisson_helmholtz.cpp` + `internal.hpp` | complete |
+| `src/geometry/plane/geometry_basic.cpp` | Plane geometry topic workbenches | flat siblings `geometry_lines.cpp`, `geometry_triangles.cpp`, `geometry_circles.cpp`, `geometry_polygons.cpp`, `geometry_similarity.cpp` + `internal.hpp` | complete |
+| `src/differential_equations/boundary_value/bvp_advanced.cpp` | Advanced BVP topic workbenches | flat siblings `bvp_shooting.cpp`, `bvp_collocation.cpp`, `bvp_beam.cpp`, `bvp_symbolic.cpp` + `internal.hpp` | complete |
 
 Files reviewed and deliberately left intact:
 
-- `app/lib/src/shared/catalog/topic_catalog.dart` still holds the catalogue as
-  one data literal. Splitting it into spreads would let a duplicate key
-  silently win at runtime, which a single literal rejects at analysis time. The
-  spec types already live in `topic_catalog/models.dart`.
-- `app/lib/src/shared/widgets/result_view.dart` is one stateful widget whose
-  private helpers are methods on `_ResultViewState`. Moving them out would
-  change the class structure and state access, not just the file layout.
 - `app/lib/app/shell/navigation/navigation.dart` is a coherent drawer/route
   table; further splitting would separate entries from the routes they point
   at.
 
+The earlier decision to keep `topic_catalog.dart` and `result_view.dart`
+unified was overridden with owner approval on 2026-12-26; the catalogue
+duplicate-key and key-order guarantee now lives in
+`app/test/topic_catalog_integrity_test.dart`.
+
 ## Dart domain map
 
 `app/lib` is a vertical-slice tree. Each domain owns its pages and data;
-`main.dart`/`page_ids.dart` map navigation entries to those pages, and
-`src/shared/catalog/topic_catalog.dart` stays a single shared data literal so a
-duplicate topic id fails at analysis time instead of silently winning at
-runtime. Adding a domain means adding its `src/domains/<domain>/` slice and a
-navigation arm, not another dispatcher inside the catalog.
+`home_screen.dart`/`page_factory.dart`/`page_ids.dart` map navigation entries
+to those pages, and `src/shared/catalog/topic_catalog.dart` aggregates the
+domain part maps in original order; `app/test/topic_catalog_integrity_test.dart`
+guards that the part lengths sum to `kTopicCatalog.length` (no duplicate keys)
+and that flattened key order matches the baseline. Adding a domain means adding
+its `src/domains/<domain>/` slice, a navigation arm, and any new catalog part
+map in that aggregation list, not another dispatcher inside the catalog.
 
 - `src/domains/calculus/` — limits, derivatives, integrals, series, behaviour,
   tangent/related rates, optimization, partial derivatives, theorems.

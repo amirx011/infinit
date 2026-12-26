@@ -176,9 +176,10 @@ python/
   infinit_engine/          SymPy oracle + verify_candidate / verify_parametric
   tests/                   oracle, cross-check, topics, i18n guard, regressions
 app/
-  lib/main.dart            shell facade: InfinitApp, HomeScreen and its state
-  lib/app/shell/           navigation, command palette, header, home, status bar,
-                           app state and desktop viewport
+  lib/main.dart            entry point and bootstrap
+  lib/app/shell/           InfinitApp, HomeScreen, page factory, shortcuts,
+                           assistant wiring, navigation, command palette, header,
+                           home, status bar, app state and desktop viewport
   lib/src/shared/          narrow shared core: models, catalog, widgets, charts,
                            editor, i18n, UI tokens and UX helpers
   lib/src/engine/          FFI bridge; readings run in a background isolate
@@ -214,7 +215,9 @@ A 2026-12 behavior-preserving refactor moved the largest files behind facades;
 public imports and APIs did not change.
 
 - Flutter: the tree is grouped by vertical mathematical domain. `main.dart`
-  keeps `InfinitApp`/`HomeScreen`; shell parts live in `app/lib/app/shell/`;
+  keeps the entry point and bootstrap; `InfinitApp`, `HomeScreen`/`HomeScreenState`,
+  `page_factory.dart`, `shortcuts_dialog.dart` and `assistant_scanner_wiring.dart`
+  live in `app/lib/app/shell/`;
   shared models, widgets, charts, editor, i18n and UI/UX helpers live in
   `src/shared/`; the FFI bridge is `src/engine/native_engine.dart`; domain
   pages/data live in `src/domains/{calculus,differential_equations,
@@ -227,12 +230,19 @@ public imports and APIs did not change.
   place because the version script and audit read it there. The shared model
   types are split under `src/shared/models/{result,plot_models,geometry,values}.dart`
   and re-exported by `models.dart`, so callers keep one import.
-- Do not split `topic_catalog.dart` into domain maps joined with spreads: a
-  duplicate key would silently win at runtime, while the single literal fails
-  at analysis time. Do not lift `result_view.dart` helpers out of
-  `_ResultViewState`, or the shell's drawer helpers out of `main.dart`, without
-  a deliberate state-boundary refactor; their private coupling is the reason
-  they stayed whole.
+- `topic_catalog.dart` is the aggregation point for domain part maps
+  (`*_catalog.dart`) joined with spreads in original key order.
+  `app/test/topic_catalog_integrity_test.dart` mirrors the 219-key baseline and
+  asserts that the sum of part lengths equals `kTopicCatalog.length`
+  (duplicate-key guard) plus flattened key order, because spreads do not fail
+  at analysis time; keep the aggregation order and the test in sync when
+  adding a topic. `result_view.dart` is split into part files
+  (`result_scopes.dart`, `result_tabs.dart`, `result_solution_plan.dart`,
+  `result_specialized_answers.dart`) as private extensions on the state so
+  `setState`/private access stays intact; `widgets.dart` registers them. Do not
+  split `navigation.dart` further or move shell/result private state helpers
+  out of their parts without a deliberate state-boundary refactor and owner
+  approval.
 - `scripts/audit/check_license.sh`, `scripts/common/gen_app_version.sh`,
   `scripts/android/build_android_fa.sh` and `i18n_leak_allowlist.txt` contain
   literal paths; update them in the same commit as any move they scan.
@@ -264,8 +274,15 @@ public imports and APIs did not change.
   objects and calc-kernel include dirs to the API objects.
 - Never re-create an `.inc` fragment or a pure-include facade; add a real TU
   and register it in CMake.
-- `docs/refactoring-plan.md` is the authoritative map. It records why the
-  catalogue literal, `result_view.dart` and `navigation.dart` stay intact.
+- The 2026-12-26 decomposition split `advanced.cpp` (flat `advanced_*.cpp`),
+  `workbench_bridge.cpp` (`matrix_exact.cpp`, `system_solver.cpp`,
+  `advanced_linalg_bridge.cpp`), `higher_order.cpp`, `pde_advanced.cpp`,
+  `geometry_basic.cpp` and `bvp_advanced.cpp` into flat sibling TUs with one
+  local `internal.hpp` each; public entry points and exported `libodecore.so`
+  symbols are unchanged.
+- `docs/refactoring-plan.md` is the authoritative map. It records the split
+  layout, the `topic_catalog.dart` integrity test, and why `navigation.dart`
+  stays intact.
 - Thresholds follow `references/refactoring-rules.md`: 500 lines means
   review, 800 means high-priority review, and neither forces a split. Split
   by responsibility, never to hit a line count, and never in the same patch
@@ -282,8 +299,8 @@ notebook. Keep that redirect: 165 lives in persisted state.
 - The home screen embeds `NotebookPage` directly (`ValueKey('home-notebook')`)
   instead of an ask bar; the old `_AskHero` / "Type here…" entry was removed.
   Scan/Write/Upload remain a compact `_HomeActions` row below the notebook.
-  `_HomePage` requires `engine`, `engineError` and `store`; `main.dart` must
-  pass them at every `_HomePage` call site. Any home/notebook change updates
+  `_HomePage` requires `engine`, `engineError` and `store`; `page_factory.dart`
+  must pass them at every `_HomePage` call site. Any home/notebook change updates
   `widget_test.dart`, the accessibility tests and all 18 home goldens.
 
 - `model/notebook_document.dart` owns cells, sources, outputs and the schema.
@@ -830,7 +847,9 @@ Linear algebra is exact and property-tested, not spot-checked.
   `app/assets/assistant/study_i18n_terms.json` and is loaded once by
   `StudyConcepts.load()` before routing; keep Persian out of Dart source
   (regex literals may use `\uXXXX` escapes) so `check_i18n.sh` stays green.
-- `GlobalAssistantHost` in `main.dart` wraps the body stack and every pushed
+- `GlobalAssistantHost` (`src/features/assistant/widgets/global_assistant_host.dart`,
+  mounted from `app/lib/app/shell/home_screen.dart` and
+  `assistant_scanner_wiring.dart`) wraps the body stack and every pushed
   route (`StudyBrowserPage`, `_ModuleDirectoryPage` via `_withAssistantHost`)
   so the assistant FAB (hidden on the assistant page) opens an
   offstage-preserved panel from every page. `AssistantPage` merges its
@@ -1209,13 +1228,13 @@ Moved to `docs/infinit-docs/screenshots-pipeline.md`. Read it before rebuilding 
 | New topic | the owning `.cpp` in its math domain (`algebra/linear_algebra/`, `differential_equations/workbenches/`, `probability/workbenches/`, `statistics/workbenches/`, `discrete_mathematics/workbenches/`, `analysis/transforms/`, `analysis/calculus/`); dispatch stays in `core/src/workbenches/topics.cpp` or `workbenches/discrete_probability/topics_discrete.cpp` | `core/CMakeLists.txt`, `calc_kernel/src/kernel/action_registry.hpp`, `human_parser.cpp`, `workbench_bridge.cpp` (four places), 6 locale files + `docs/i18n_gaps.md`, `test_curriculum_topics.py`, `test_topic_edges.py`, app catalog |
 | New calculus mode | `core/src/analysis/calculus/calculus_more.cpp` / `calculus_apps.cpp`, dispatch in `core/src/api/request_handling.cpp` | API docs, Python audit, Flutter page |
 | Graph mode | the owning `core/src/visualization/plotting/*.cpp`, request in `core/src/api/graph_json.cpp` | shape assertions in tests |
-| Flutter page | `app/lib/src/domains/<domain>/pages/` (generic workbenches: `app/lib/src/shared/workbenches/`), `_page` switch in `main.dart` | page index, nav entry, command palette, widgets tests |
+| Flutter page | `app/lib/src/domains/<domain>/pages/` (generic workbenches: `app/lib/src/shared/workbenches/`), `_page` switch in `app/lib/app/shell/page_factory.dart` | page index, nav entry, command palette, widgets tests |
 | Nav entry / icon | `_navSections` in `app/lib/app/shell/navigation/navigation.dart` | reserved index list, `kTopicCatalog`, 6 locales |
-| Home header / wordmark | `_Header` in `app/lib/app/shell/header.dart`, `SystemIcon` in `app/lib/src/shared/ui/system_icon.dart`, `_screenTitle` in `main.dart` | `InfinitMark` sizing, RTL check, home goldens. The header is transparent over the page background; desktop menu/close glyphs come from the OS (`infinit/system_ui` GTK theme lookup on Linux, Segoe Fluent/MDL2 on Windows) with a Material fallback. Do not paint a card surface behind the bar. |
+| Home header / wordmark | `_Header` in `app/lib/app/shell/header.dart`, `SystemIcon` in `app/lib/src/shared/ui/system_icon.dart`, `_screenTitle` in `app/lib/app/shell/home_screen.dart` | `InfinitMark` sizing, RTL check, home goldens. The header is transparent over the page background; desktop menu/close glyphs come from the OS (`infinit/system_ui` GTK theme lookup on Linux, Segoe Fluent/MDL2 on Windows) with a Material fallback. Do not paint a card surface behind the bar. |
 | Native window chrome | `app/linux/runner/my_application.cc` (GTK header bar CSS, system window buttons), `app/windows/runner/flutter_window.cpp` (DWM caption colours), `DesktopChromeSync` in `app/lib/src/shared/ui/desktop_chrome.dart` | `infinit/system_ui` method `chrome` sends the resolved app palette (`dark`, `background`, `foreground`, `muted`; computed from settings, not `Theme.of`, so theme animation sends no intermediate colours). Linux startup defaults match the dark charcoal palette (`#181818` window/header, `#ECECEC` ink, `#9A9A9A` muted) so launch never flashes pure black. Linux repaints `headerbar.infinit-header` and draws the three window buttons as tinted alpha masks of the desktop's own glyphs: on KDE (window decorations are not in the icon theme) first `~/.config/gtk-3.0/assets/{minimize,maximize,maximized,close}-normal.svg` generated by kde-gtk-config, then `breeze-<stem>-symbolic.svg` from the Breeze/Breeze-Dark theme assets; elsewhere the GTK icon theme's `window-minimize/maximize/restore/close-symbolic` names; Cairo primitives only if nothing resolves. Windows keeps native system caption buttons and sets `DWMWA_CAPTION_COLOR`/`DWMWA_TEXT_COLOR`/`DWMWA_BORDER_COLOR` (Win11) plus immersive dark mode. Flutter goldens never show this native chrome; the Linux runner change needs a desktop rebuild and the Windows runner is only verified when compiled on Windows. |
-| Theme palettes | `app/lib/src/shared/ui/theme.dart` (`OdePalette`, `OdePaletteSurfaces`, `OdeColors.themed`, `buildOdeTheme`), `app/lib/app/shell/app_state.dart` (`setPalette`, `load`), `app/lib/src/features/settings/pages/settings_page.dart` (palette dropdown) | Six named palettes: four dark (`indigo`, `rose`, `catppuccin`, `emerald`) and two light (`paper`, `frost`). `indigo` keeps the exact Cursor Charcoal surfaces (`#181818` canvas, `#141414` gutter, `#1F1F1F` card, `#252526` elevated, `#2B2B2B` border, `#ECECEC` ink, `#9A9A9A` muted); every palette carries its own `OdePaletteSurfaces`, accents for both modes and a native `brightness`. The palette is the sole appearance control: `AppSettings.isDark` derives from `OdePalette.byId(_palette).isDark`, `main.dart` builds one `MaterialApp` theme from that brightness, and there is no `themeMode`, `setThemeMode`, drawer switcher or separate stored `theme`. Legacy `theme` keys are ignored and no longer rewritten; legacy palette ids migrate `ocean -> frost`, `amber -> paper`, `graphite -> indigo`. `OdeColors.themed` uses the native surfaces when `dark == palette.isDark`, keeps the opposite-mode fallback for component tests, and lets high-contrast overrides win. Settings uses a dropdown with swatch, name and Light/Dark indicator (no grid, and no prefix icon at narrow widths: the row overflows at 320 dp / 200% text with one). Study WebView CSS tokens and `darkMode` follow the active palette. Every custom `_SwitchRow` switch carries `Semantics(label: title)` so the settings tap-target test passes once the shorter page brings it into the phone viewport. Test harnesses pick `indigo` for dark goldens and `frost` for light ones; do not reintroduce a light/dark/system selector. Assert palettes and migration in `test/theme_switch_test.dart` and `test/nonmath_settings_test.dart`, WCAG contrast for every palette/mode in `test/contrast_test.dart`, and regenerate the matrix goldens after visual changes. Retired mode locale keys were removed from all six catalogues, so the English-fallback baseline dropped with them. |
+| Theme palettes | `app/lib/src/shared/ui/theme.dart` (`OdePalette`, `OdePaletteSurfaces`, `OdeColors.themed`, `buildOdeTheme`), `app/lib/app/shell/app_state.dart` (`setPalette`, `load`), `app/lib/src/features/settings/pages/settings_page.dart` (palette dropdown) | Six named palettes: four dark (`indigo`, `rose`, `catppuccin`, `emerald`) and two light (`paper`, `frost`). `indigo` keeps the exact Cursor Charcoal surfaces (`#181818` canvas, `#141414` gutter, `#1F1F1F` card, `#252526` elevated, `#2B2B2B` border, `#ECECEC` ink, `#9A9A9A` muted); every palette carries its own `OdePaletteSurfaces`, accents for both modes and a native `brightness`. The palette is the sole appearance control: `AppSettings.isDark` derives from `OdePalette.byId(_palette).isDark`, `infinit_app.dart` builds one `MaterialApp` theme from that brightness, and there is no `themeMode`, `setThemeMode`, drawer switcher or separate stored `theme`. Legacy `theme` keys are ignored and no longer rewritten; legacy palette ids migrate `ocean -> frost`, `amber -> paper`, `graphite -> indigo`. `OdeColors.themed` uses the native surfaces when `dark == palette.isDark`, keeps the opposite-mode fallback for component tests, and lets high-contrast overrides win. Settings uses a dropdown with swatch, name and Light/Dark indicator (no grid, and no prefix icon at narrow widths: the row overflows at 320 dp / 200% text with one). Study WebView CSS tokens and `darkMode` follow the active palette. Every custom `_SwitchRow` switch carries `Semantics(label: title)` so the settings tap-target test passes once the shorter page brings it into the phone viewport. Test harnesses pick `indigo` for dark goldens and `frost` for light ones; do not reintroduce a light/dark/system selector. Assert palettes and migration in `test/theme_switch_test.dart` and `test/nonmath_settings_test.dart`, WCAG contrast for every palette/mode in `test/contrast_test.dart`, and regenerate the matrix goldens after visual changes. Retired mode locale keys were removed from all six catalogues, so the English-fallback baseline dropped with them. |
 | Android launcher icon | `app/android/app/src/main/AndroidManifest.xml`, `MainActivity.kt`, `app/tool/generate_brand_icons.py`, `app/tool/build_brand.py` | The launcher icon is fixed: `MainActivity` is the only MAIN/LAUNCHER entry and owns `@mipmap/ic_launcher` / `@mipmap/ic_launcher_round`; changing the in-app palette never recolors or switches it. `generate_brand_icons.py` is the only writer of `res/drawable-*/ic_launcher_foreground.png` (flat `#4F8DF7`) and `ic_launcher_monochrome.png` (pure white), plus the legacy mipmaps, splash and desktop icons; `build_brand.py` must not write Android launcher resources. A past regression let `build_brand.py` overwrite the xxxhdpi foreground and monochrome with ink `#0F1B33`, so the adaptive icon faded into its black background on API 26+; `test/brand_icons_test.dart` now guards the accent and monochrome colours at all five densities. Do not reintroduce per-palette `activity-alias` entries, a launcher trampoline activity, generated per-palette icons or a `set_launcher_icon` method-channel call. Confirm `adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER` lists exactly one `ir.infinit` entry. |
-| Home entry / embedded notebook | `_HomePage`, `_HomeActions` in `app/lib/app/shell/home.dart`; `NotebookPage` in `app/lib/src/features/notebook/pages/notebook_page.dart`; `_HomePage` call sites in `app/lib/main.dart` | pass `engine`, `engineError`, `store` at every call site; cell 48 dp targets and wrapped controls; widget/a11y tests; 18 home goldens |
+| Home entry / embedded notebook | `_HomePage`, `_HomeActions` in `app/lib/app/shell/home.dart`; `NotebookPage` in `app/lib/src/features/notebook/pages/notebook_page.dart`; `_HomePage` call sites in `app/lib/app/shell/page_factory.dart` | pass `engine`, `engineError`, `store` at every call site; cell 48 dp targets and wrapped controls; widget/a11y tests; 18 home goldens |
 | Examples | `_Examples` in `app/lib/app/shell/home.dart`, `ExampleList` in `app/lib/src/shared/widgets/learning.dart`, `ExampleRow` in `app/lib/src/shared/widgets/calc_widgets.dart` | home rows always visible; each module list collapses under `examples-toggle`, rows out of the tree when closed, 20 module pages |
 | Math surface styling | `MathBlock` in `app/lib/src/shared/widgets/math_text.dart`, `MathInputField` in `app/lib/src/shared/ux/math_input.dart` | flat surface, accent rule, workbench goldens |
 | Flutter goldens | `app/test/goldens/matrix/`, `design_golden_test.dart` | regenerate and inspect; never lower tolerance |

@@ -128,7 +128,7 @@ All live in `app/lib/src/shared/widgets/widgets.dart` unless noted.
 | `EmptyState` | explains an empty panel and offers one action | with/without action |
 | `LoadingSkeleton` | static bars shaped like the arriving content | labelled or decorative |
 | `ErrorBanner` | failure title, plain message, hint, retry | with/without retry |
-| `SolveStatusBar` (in `main.dart`) | one progress-and-cancel bar for every running computation | hidden / running |
+| `SolveStatusBar` (in `app/lib/app/shell/status_bar.dart`) | one progress-and-cancel bar for every running computation | hidden / running |
 | `MathBlock` | display math with a copy action and horizontal scroll | plain / accent |
 | `MathInline` | one formula inside a sentence | custom size and colour |
 | `MathText` | prose with `$...$` inline and `$$...$$` display math | max lines, overflow, alignment |

@@ -70,9 +70,12 @@ phases before any code is changed.
 - No release, packaging, signing or store build as part of this work.
 - No rewrite of `result_view.dart`, `navigation.dart`, `settings_page.dart`,
   `native_engine.dart`, `scan_flow_page.dart` or `board_page.dart` beyond the
-  minimal edits this plan requires.
-- No change to the `TopicSpec` catalogue literal in
-  `topic_catalog.dart`; its compile-time duplicate-key rejection is a feature.
+  minimal edits this plan requires. (`result_view.dart` was later decomposed
+  into focused part files on 2026-12-26; `navigation.dart` stays unified.)
+- No change to the `TopicSpec` catalogue in `topic_catalog.dart`. It was later
+  split into domain part maps on 2026-12-26; the single-literal compile-time
+  duplicate-key check is replaced by `app/test/topic_catalog_integrity_test.dart`,
+  which asserts part-length sums and baseline key order.
 
 ---
 
