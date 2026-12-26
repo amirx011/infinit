@@ -16,6 +16,9 @@ set(CALC_KERNEL_SOURCES
     src/calculus/calculus.cpp
     src/calculus/gruntz.cpp
     src/workbenches/workbench_bridge.cpp
+    src/workbenches/matrix_exact.cpp
+    src/workbenches/system_solver.cpp
+    src/workbenches/advanced_linalg_bridge.cpp
     src/probability_statistics/discrete_probability/discrete_prob_plugin.cpp
     src/calculus/integration.cpp
     src/calculus/limit_helpers.cpp
