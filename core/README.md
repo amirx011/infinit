@@ -25,10 +25,14 @@ See [`src/README.md`](src/README.md) for the domain layout. The linear-algebra
 domain lives in `src/algebra/linear_algebra/`:
 
 - `linalg.cpp`, `core_topics.cpp`, `decompositions.cpp`, `extensions.cpp`,
-  `numeric_methods.cpp`, `games_and_spectral.cpp` — exact rational workbenches
-  and the original dense numerical tools;
-- `advanced.cpp` — sparse storage, preconditioners, iterative solvers and the
-  sparse workbench topics;
+  `numeric_methods.cpp`, `numeric_decompositions.cpp`, `numeric_spectral.cpp`,
+  `games_and_spectral.cpp` — exact rational workbenches and dense numerical
+  tools (`numeric_methods.cpp` keeps iterative solvers, linear programming and
+  matrix games; `numeric_decompositions.cpp` covers positive definite, SVD
+  helpers and norms; `numeric_spectral.cpp` covers power iteration and QR);
+- `advanced.cpp` — public `linalg_adv` sparse-solve API; the matrix,
+  decomposition, eigenvalue, preconditioner and iterative implementations live
+  in the sibling `advanced_*.cpp` units;
 - `advanced_common.cpp`, `advanced_complex.cpp`, `advanced_schur.cpp`,
   `advanced_forms.cpp`, `advanced_jordan.cpp`, `advanced_sparse.cpp`,
   `advanced_functions.cpp` — the advanced numerical layer;

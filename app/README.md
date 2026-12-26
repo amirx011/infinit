@@ -2,8 +2,8 @@
 
 The interface for the native `libodecore` engine. It ships in six languages, handles right-to-left layouts, and runs on Linux, Android and Windows. The optional math assistant is off by default and loads a user-chosen local GGUF model through `libinfinit_llm.so` / `infinit_llm.dll`.
 
-- `lib/main.dart`: app shell, routing and keyboard shortcuts
-- `lib/app/shell/`: header, drawer and navigation tree, home page, command palette, status bar, app state and desktop viewport
+- `lib/main.dart`: entry point and bootstrap
+- `lib/app/shell/`: `infinit_app.dart` (app shell), `home_screen.dart` (home and navigation tree), `page_factory.dart` (routing), `shortcuts_dialog.dart` (keyboard shortcuts), `assistant_scanner_wiring.dart` (assistant and scanner wiring), plus header, drawer, command palette, status bar, app state and desktop viewport
 - `lib/src/app_version.dart`: generated app version constants from `pubspec.yaml`
 - `lib/src/engine/native_engine.dart`: FFI/isolate bridge to the native engine and calculator kernel
 - `lib/src/shared/`: `catalog/`, `charts/`, `editor/`, `i18n/`, `models/`, `ui/`, `ux/`, `widgets/` and `workbenches/`

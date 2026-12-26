@@ -48,8 +48,6 @@ bool zeroEx(const Ex& e);
 
 bool isProvablyZero(const Ex& e);
 
-size_t sizeOf(const Ex& e);
-
 bool hasSymbols(const Ex& e);
 
 bool hasDivision(const Ex& e);
@@ -220,19 +218,6 @@ Result linalgProjection(const TopicRequest& req);
 Result linalgGramSchmidt(const TopicRequest& req);
 
 // ---------------------------------------------------------------- QR
-// Defined with the extension routines below.  The QR certificate evaluates
-// these numerically: multiplying two radical matrices symbolically expands
-// their common denominators until an int64 overflows.
-std::vector<std::vector<double>> multiplyNumeric(
-    const std::vector<std::vector<double>>& A,
-    const std::vector<std::vector<double>>& B);
-
-std::vector<std::vector<double>> transposeNumeric(
-    const std::vector<std::vector<double>>& A);
-
-bool closeMatrix(const std::vector<std::vector<double>>& A,
-                 const std::vector<std::vector<double>>& B, double tol);
-
 Result linalgQr(const TopicRequest& req);
 
 Result linalgLeastSquares(const TopicRequest& req);
@@ -282,8 +267,6 @@ Result linalgPower(const TopicRequest& req);
 
 Result linalgSolve(const TopicRequest& req);
 
-Ex approxEx(double v);
-
 SMat approxMatrix(const std::vector<std::vector<double>>& A);
 
 std::string complexText(double re, double im, int digits = 6);
@@ -305,6 +288,9 @@ bool jacobiEigen(std::vector<std::vector<double>> A,
                  std::vector<std::vector<double>>& vectors,
                  int maxSweeps = 80);
 
+// The QR certificate evaluates these numerically: multiplying two radical
+// matrices symbolically expands their common denominators until an int64
+// overflows.
 std::vector<std::vector<double>> multiplyNumeric(
     const std::vector<std::vector<double>>& A,
     const std::vector<std::vector<double>>& B);

@@ -24,17 +24,6 @@
 #include <vector>
 
 namespace ode {
-namespace {
-
-double eval2(const Ex& e, double x, double s, bool* okOut = nullptr) {
-    bool ok = false;
-    const double v = evalReal(e, {{"x", x}, {"s", s}}, &ok);
-    if (okOut) *okOut = ok && std::isfinite(v);
-    return ok && std::isfinite(v) ? v : std::numeric_limits<double>::quiet_NaN();
-}
-
-}  // namespace
-
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC visibility push(hidden)
 #endif

@@ -118,14 +118,6 @@ void addCheckPde(Result& r, const std::string& nameKey, bool ok,
 #pragma GCC visibility pop
 #endif
 
-namespace {
-
-double legendrePoly(double n, double mu) {
-    return legendreP(static_cast<int>(std::llround(n)), mu);
-}
-
-} // namespace
-
 // ---------------------------------------------------------------- variable coefficient classification
 Result pdeClassifyVarTopic(const TopicRequest& req, bool en) {
     (void)en;
