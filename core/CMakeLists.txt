@@ -568,6 +568,18 @@ if(ODE_BUILD_TESTS)
       ${CMAKE_CURRENT_SOURCE_DIR}/calc_kernel/include
       ${CMAKE_CURRENT_SOURCE_DIR}/calc_kernel/src)
 
+  add_executable(odetest_assistant_contract test/test_assistant_contract.cpp)
+  target_link_libraries(odetest_assistant_contract PRIVATE odecore)
+  target_include_directories(odetest_assistant_contract PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/calc_kernel/include
+      ${CMAKE_CURRENT_SOURCE_DIR}/calc_kernel/src)
+
+  add_executable(odetest_ffi_leaks test/test_ffi_leaks.cpp)
+  target_link_libraries(odetest_ffi_leaks PRIVATE odecore)
+  target_include_directories(odetest_ffi_leaks PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/calc_kernel/include
+      ${CMAKE_CURRENT_SOURCE_DIR}/calc_kernel/src)
+
   enable_testing()
   add_test(NAME algebra COMMAND odetest)
   add_test(NAME ode COMMAND odetest_ode)
@@ -601,6 +613,8 @@ if(ODE_BUILD_TESTS)
   endif()
   add_test(NAME ode_policy COMMAND odetest_policy)
   add_test(NAME assistant_bridge COMMAND odetest_assistant_bridge)
+  add_test(NAME assistant_contract COMMAND odetest_assistant_contract)
+  add_test(NAME assistant_ffi_leaks COMMAND odetest_ffi_leaks)
 
   # 250 independent sweep cases, registered one by one so a regression names
   # the exact input that broke.
