@@ -1177,6 +1177,9 @@ Notes:
   CI asset. Latest published release is `v1.1.9`; `v1.1.5` is a tag without a
   published GitHub Release.
 - Do not create a release tag unless the user asks.
+- Before publishing a release (triggering `release.yml` or pushing a release
+  tag), run `Nightly verification` on `main` and wait for it to succeed. CI
+  alone is not enough.
 - Moving an existing tag (for example after a packaging fix) is allowed only
   with explicit approval. Move the annotated tag, not just the ref, then
   expect a full rebuild:

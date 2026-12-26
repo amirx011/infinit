@@ -15,6 +15,8 @@
 ## Owner rules
 
 - Builds, packaging and releases only when asked (`SKILL.md §0`).
+- Before publishing a release, run `Nightly verification`
+  (`.github/workflows/nightly.yml`) on `main` and wait for it to succeed.
 - Never move or force-push a published tag. One release per week at most.
 - Commits: one logical change group, root cause in the message, no drive-by refactors.
 - Replies: Persian prose, English for code, paths, identifiers and commit messages.
