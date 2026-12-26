@@ -1032,7 +1032,7 @@ Result calcInequalityVerify(const TopicRequest& req) {
         const long double n = (long double)vals.size();
         const long double am = sum / n;
         const long double gm = std::pow(prod, 1.0L / n);
-        const long double tol = 1e-12L * (1.0L + std::fabsl(am));
+        const long double tol = 1e-12L * (1.0L + std::fabs(am));
         const bool ok = positive && am + tol >= gm;
         addStep(r, "step.title.write_the_matrix", Sym("values = " + raw));
         addCheck(r, "check.ineq_numeric_am_gm", ok, "", "",
